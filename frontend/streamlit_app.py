@@ -82,6 +82,8 @@ if getattr(lab_view, "REVISION", 0) < 2:
     lab_view = importlib.reload(lab_view)
 if getattr(strategy_page, "REVISION", 0) < 4:
     strategy_page = importlib.reload(strategy_page)
+if getattr(PC, "REVISION", 0) < 2:
+    PC = importlib.reload(PC)
 if getattr(universe_page, "REVISION", 0) < 2:
     universe_page = importlib.reload(universe_page)
 if getattr(T, "REVISION", 0) < 2:
@@ -883,14 +885,13 @@ def _completed_for(api_base: str, ticker: str, aid) -> list:
 
 def _completed_block(api_base: str, ticker: str, trials: list, key: str,
                      heading: str = "Past trials", total: int | None = None) -> None:
-    """A selector of the asset's past studies. Nothing is shown until one is picked; the
-    one picked opens beneath it: its clinical scorecard, the results in words and the
-    points to weigh, read from what the sponsor posted (``/trials/{nct}/report``). Drawn
-    nothing where there is no study."""
+    """The asset's past studies by phase: a phase is picked first and lists its studies
+    in a table, and the one clicked opens beneath it: its clinical scorecard, the results
+    in words and the points to weigh, read from what the sponsor posted
+    (``/trials/{nct}/report``). Drawn nothing where there is no study."""
     options = [t for t in trials or [] if PC.nct_id_number(t.get("nct_id")) is not None]
     if not options:
         return
-    labels = {t["nct_id"]: PC.completed_label(t) for t in options}
     posted = sum(1 for t in options if t.get("has_results"))
     unread = sum(1 for t in options if t.get("has_results") is None)
     shown = (f"latest {len(options)} of {total}" if total and total > len(options)
@@ -902,12 +903,32 @@ def _completed_block(api_base: str, ticker: str, trials: list, key: str,
                 f'{f" &middot; {unread} not fetched yet" if unread else ""}'
                 '</div>',
                 unsafe_allow_html=True)
-    nct = st.selectbox("Past trial", list(labels), index=None,
-                       format_func=lambda n: labels[n],
-                       placeholder="Pick a past trial to see its results",
-                       label_visibility="collapsed", key=f"trial_pick_{key}")
-    if not nct:
+    # A phase first, then the phase's studies as a table, then the one clicked: a
+    # product with forty past studies listed every one of them in one dropdown.
+    groups = PC.phase_groups(options)
+    chips = {phase: PC.phase_chip(phase, ts) for phase, ts in groups}
+    phase = st.pills("Phase", list(chips), key=f"trial_phase_{key}",
+                     format_func=lambda p: chips[p], label_visibility="collapsed")
+    if not phase:
+        st.markdown('<div class="byline">Pick a phase to list its past trials.</div>',
+                    unsafe_allow_html=True)
         return
+    in_phase = dict(groups)[phase]
+    picked = st.dataframe(
+        PC.phase_rows(in_phase), key=f"trial_rows_{key}_{phase}", on_select="rerun",
+        selection_mode="single-row", hide_index=True, width="stretch",
+        column_config={
+            "Completed": st.column_config.TextColumn(width="small"),
+            "Participants": st.column_config.NumberColumn(format="%d", width="small"),
+            "Study": st.column_config.TextColumn(width="large"),
+            "Results": st.column_config.TextColumn(width="small"),
+            "NCT": st.column_config.TextColumn(width="small")})
+    rows = getattr(getattr(picked, "selection", None), "rows", None) or []
+    if not rows:
+        st.markdown('<div class="byline">Click a trial for its results.</div>',
+                    unsafe_allow_html=True)
+        return
+    nct = in_phase[rows[0]]["nct_id"]
     try:
         report = api_get(api_base, f"/trials/{nct}/report")
     except Exception as exc:                                        # noqa: BLE001

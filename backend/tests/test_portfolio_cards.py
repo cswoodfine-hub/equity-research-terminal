@@ -437,3 +437,27 @@ def test_a_move_inside_one_month_is_said_in_days_to_the_day():
     text = _text(PC.pipeline_card_html(_programme(), None, TODAY, row))
     assert "1 Feb 2029 → 28 Feb 2029 +27 days" in text
     assert PC.day_text("2029-02") == "Feb 2029" and PC.day_text("") == ""
+
+
+def test_past_trials_group_by_phase_most_mature_first_newest_first_within():
+    import portfolio_cards as P
+    trials = [{"nct_id": "NCT1", "phase": "Phase 1", "completion_date": "2023-01-01"},
+              {"nct_id": "NCT2", "phase": "Phase 3", "completion_date": "2022-01-01"},
+              {"nct_id": "NCT3", "phase": "Phase 3", "completion_date": "2025-06-01"},
+              {"nct_id": "NCT4", "phase": None, "completion_date": "2024-01-01"},
+              {"nct_id": "NCT5", "phase": "Phase 4", "completion_date": "2024-08-01"}]
+    groups = P.phase_groups(trials)
+    assert [g for g, _ in groups] == ["Phase 4", "Phase 3", "Phase 1", "No phase"]
+    assert [t["nct_id"] for t in dict(groups)["Phase 3"]] == ["NCT3", "NCT2"]
+    assert P.phase_chip("Phase 3", dict(groups)["Phase 3"]) == "Phase 3 · 2"
+
+
+def test_a_phase_row_says_whether_results_are_posted_unposted_or_not_fetched():
+    import portfolio_cards as P
+    rows = P.phase_rows([{"nct_id": "NCT1", "title": "A", "enrollment": 99,
+                          "completion_date": "2025-01-15", "has_results": True},
+                         {"nct_id": "NCT2", "has_results": False},
+                         {"nct_id": "NCT3", "has_results": None}])
+    assert [r["Results"] for r in rows] == ["posted", "none posted", "not fetched yet"]
+    assert rows[0]["Participants"] == 99 and rows[0]["NCT"] == "NCT1"
+    assert rows[1]["Study"] == "NCT2"
