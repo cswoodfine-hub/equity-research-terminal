@@ -16,13 +16,19 @@ import re
 
 from components import charts as CH
 
-TABS = ("hunt", "draft", "record", "ma")
-TAB_LABELS = {"hunt": "Hunt", "draft": "Draft", "record": "Record", "ma": "M&A lab"}
+# Bumped when a builder the page calls is added, for a server running from a worktree.
+REVISION = 2
+
+TABS = ("hunt", "draft", "gates", "record", "ma")
+TAB_LABELS = {"hunt": "Hunt", "draft": "Draft", "gates": "Gate cockpit", "record": "Record",
+              "ma": "M&A lab"}
 TAB_WORDS = {
     "hunt": "Where the register's rules fired lately, the price against the book's gate "
             "odds, and leads from the book's reads.",
     "draft": "Write an idea down, test a rule through the harness, put a read on the "
              "record.",
+    "gates": "Pick a priced gate: the odds the price pays for against the book's, and which "
+             "of the book's inputs would have to be wrong for the gap to close.",
     "record": "Every rule tried, kept or dropped, the thesis log and the model's record.",
     "ma": "Which small and mid-cap targets fit which big pharma acquirers.",
 }
@@ -170,18 +176,151 @@ def gate_odds_html(payload: dict | None, limit: int | None = None) -> str:
     out = ['<div class="lb-rows">']
     for r in rows:
         regime = REGIME_WORDS.get(r.get("regime"), r.get("regime") or NO_DATA)
-        implied = (f'the price pays for {share(r["p_mkt"])}'
-                   if _num(r.get("p_mkt")) and 0 <= r["p_mkt"] <= 1 else
-                   "the price sits outside both of its legs, so it implies no odds")
+        implied = gate_price_words(r)
         out.append(
             f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
             f'</span>{ticker_link(r.get("ticker"))}'
             f'<span class="lb-words">{esc(r.get("asset_name") or "a gate")}: the book holds '
             f'{share(r.get("p_book"))}; {implied}</span>'
             f'<span class="lb-meta">{esc(regime)}; the gate swings {share(r.get("share"))} '
-            f'of the book\'s value</span></div>')
+            f'of the book\'s value; <a href="{esc(gate_href(r.get("ticker"), r.get("asset_id")))}"'
+            f' target="_self">open in the cockpit</a></span></div>')
     out.append("</div>")
     return "".join(out)
+
+
+# --- the gate cockpit -----------------------------------------------------------------------
+def gate_href(ticker, asset_id) -> str:
+    """The cockpit with one gate open: ``?t=gates&g=TICKER-ASSET``."""
+    safe = ticker if TICKER.fullmatch(str(ticker or "")) else ""
+    aid = asset_id if isinstance(asset_id, int) and not isinstance(asset_id, bool) else ""
+    return f"?engine=strategy&t=gates&g={safe}-{aid}"
+
+
+def per_share(value) -> str:
+    return f"{value:,.2f}" if _num(value) else NO_DATA
+
+
+def _legs(row: dict) -> tuple:
+    """(rest, failure, success) per share from a gate row's recorded legs."""
+    span, rest, fair = row.get("span"), row.get("rest"), row.get("fair_value")
+    if not all(_num(v) for v in (span, rest, fair, row.get("p_book"))):
+        return None, None, None
+    failure = (fair - rest) - row["p_book"] * span
+    return rest, failure, failure + span
+
+
+def gate_price_words(row: dict) -> str:
+    """What the price says about one gate, in its regime: the odds it pays for, or where
+    it sits outside both outcomes, the payoff it needs. Never "no odds" and nothing more."""
+    p, price = row.get("p_mkt"), row.get("price")
+    if not _num(p):
+        return "the price cannot be read against the legs"
+    if 0 <= p <= 1:
+        return f"the price pays for {share(p)}"
+    rest, failure, success = _legs(row)
+    if p > 1 and _num(success) and success > 0 and _num(price):
+        return (f"the price needs the asset worth {(price - rest) / success:.1f}x the "
+                "book's value if it passes")
+    if p < 0 and _num(failure) and _num(price):
+        return (f"the price is {per_share(rest + failure - price)} a share under the "
+                "book's value if it fails")
+    return "the price sits outside both outcomes"
+
+
+def gate_option(row: dict) -> str:
+    """A gate as one line in the picker."""
+    return (f'{row.get("expected_date") or "undated"} · {row.get("ticker")} · '
+            f'{short(row.get("asset_name") or "a gate", 40)}')
+
+
+def cockpit_head_html(c: dict) -> str:
+    """The three figures and the verdict in words, before anything else."""
+    if not c:
+        return ""
+    be, book = c.get("breakeven"), c.get("p_book")
+    gate, needs = c.get("gate") or {}, c.get("needs") or {}
+    regime = c.get("regime")
+    gap = (f"{(be - book) * 100:+.0f} points" if _num(be) and _num(book)
+           and regime == "odds" else "outside the legs")
+    out = ['<div class="lb-stats">',
+           _stat("Breakeven odds", share(be),
+                 "the odds at which the book's value equals the price"
+                 + ("; over 100%, no odds reach it" if _num(be) and be > 1 else
+                    "; below nought, the price is under the failure case"
+                    if _num(be) and be < 0 else "")),
+           _stat("The book holds", share(book), "from the same day's legs"),
+           _stat("Gap", esc(gap), REGIME_WORDS.get(regime, "")),
+           _stat("Gate swings", share(gate.get("share")), "of the book's value"),
+           "</div>"]
+    if regime == "odds":
+        line = (f"The price pays for {share(be)} that the gate passes, against the book's "
+                f"{share(book)}. That is a disagreement about odds, and the readout "
+                "settles it.")
+    elif needs.get("kind") == "above success" and _num(needs.get("multiple")):
+        line = (f"The price sits above the book's value even if the gate passes: it needs "
+                f"the asset worth {needs['multiple']:.1f}x the book's value if it passes, "
+                f"{per_share(needs.get('gap'))} a share more. The readout cannot settle that; "
+                "the question is the payoff, not the odds.")
+    elif needs.get("kind") == "below failure":
+        line = (f"The price is {per_share(-(needs.get('gap') or 0))} a share under the "
+                "book's value even if the gate fails. The disagreement is about the failure "
+                "case or the rest of the company, not the odds.")
+    else:
+        line = "The price cannot be read against this gate's legs."
+    out.append(f'<div class="lb-sentence">{esc(line)}</div>')
+    out.append(f'<div class="byline">{esc(gate.get("asset_name"))}, '
+               f'{esc(gate.get("gate_label") or "the next gate")}, due '
+               f'{esc(gate.get("expected_date") or NO_DATA)}. Legs and price as recorded '
+               f'{esc(c.get("as_of") or NO_DATA)}.</div>')
+    return "".join(out)
+
+
+def legs_figure(c: dict, width: int = 760) -> str:
+    legs = (c or {}).get("legs") or {}
+    rest = legs.get("rest")
+    if not _num(rest):
+        return ""
+    pts = [{"label": "fails", "value": rest + legs["failure"], "tone": "down"},
+           {"label": "book now", "value": legs.get("fair_value"), "tone": "now"},
+           {"label": "passes", "value": rest + legs["success"], "tone": "up"}]
+    return CH.legs_line(pts, legs.get("price"), width=width,
+                        caption="the company's value per share in each outcome, the rest "
+                                "of the company included")
+
+
+def _step_words(row: dict) -> tuple:
+    kind = row.get("kind")
+    if kind == "multiple":
+        return f"x{row['low_step']:g}", f"x{row['high_step']:g}"
+    if kind == "years":
+        return (f"{row['low_step']:+d} yr", f"{row['high_step']:+d} yr")
+    return (f"{row['low_step'] * 100:+.0f} pt", f"{row['high_step'] * 100:+.0f} pt")
+
+
+def tornado_figure(c: dict, width: int = 760) -> str:
+    """Which input moves the breakeven most, at the settings in force."""
+    rows = [r for r in (c or {}).get("tornado") or [] if r.get("why") is None
+            and _num(r.get("low")) and _num(r.get("high"))]
+    centre = (c or {}).get("breakeven_set")
+    if not rows or not _num(centre):
+        return ""
+    drawn = []
+    for r in rows:
+        lo, hi = _step_words(r)
+        drawn.append({"label": f"{r['label']} {lo} / {hi}", "low": r["low"], "high": r["high"]})
+    return CH.tornado(drawn, width=width, height=34 + 28 * len(drawn), centre=centre,
+                      value_fmt=lambda v: f"{v * 100:.0f}%", label_width=200)
+
+
+def tornado_note(c: dict) -> str:
+    skipped = [r for r in (c or {}).get("tornado") or [] if r.get("why")]
+    ignored = (c or {}).get("ignored") or {}
+    bits = [f"{r['label']}: {r['why']}" for r in skipped]
+    bits += [f"{k}: {v}" for k, v in ignored.items() if k not in {r["key"] for r in skipped}]
+    if not bits:
+        return ""
+    return ('<div class="byline">Not read by this model. ' + esc("; ".join(bits)) + ".</div>")
 
 
 # --- Draft: a test's result -----------------------------------------------------------------

@@ -38,7 +38,7 @@ import strategy_view as SV
 import trading_page
 
 # Bumped when the page's calls change, for a server running from a worktree.
-REVISION = 3
+REVISION = 4
 
 HOLD_SECONDS = 60
 FAIL_HOLD_S = 30
@@ -140,7 +140,8 @@ def _apply_link() -> None:
     tab = (st.query_params.get("t") or "").lower()
     horizon = (st.query_params.get("h") or "").lower()
     pick = (st.query_params.get("pick") or "").upper()
-    seen = (tab, horizon, pick)
+    gate = (st.query_params.get("g") or "").upper()
+    seen = (tab, horizon, pick, gate)
     if st.session_state.get("_sg_linked") == seen:
         return
     st.session_state["_sg_linked"] = seen
@@ -150,6 +151,8 @@ def _apply_link() -> None:
         st.session_state["sg_lead_h"] = horizon
     if pick:
         st.session_state["sg_pick"] = pick
+    if gate:
+        st.session_state["sg_gate"] = gate
 
 
 def _go(tab: str, **state) -> None:
@@ -271,6 +274,102 @@ def _hunt(api_base: str, kit, companies: list) -> None:
              "the book's. The book's Phase 3 odds have not ranked outcomes so far (AUC 0.53 "
              "on 145 readouts), so a gap here is a question, not an edge.")
     _leads(api_base, kit)
+
+
+# --- the gate cockpit ------------------------------------------------------------------------
+def _gate_key(row: dict) -> str:
+    return f'{row.get("ticker")}-{row.get("asset_id")}'
+
+
+def _reset_settings() -> None:
+    for key in ("sg_g_peak", "sg_g_price", "sg_g_launch", "sg_g_wacc"):
+        st.session_state.pop(key, None)
+
+
+def _gates(api_base: str, kit) -> None:
+    """One priced gate at a time: the breakeven odds against the book's, what the price
+    needs where it sits outside the legs, and the inputs that move the breakeven most.
+    Settings re-run the asset's forecast through the API; nothing is saved."""
+    listed, problem = read(api_base, "/lab/gates")
+    rows = (listed or {}).get("rows") or []
+    kit.section("Gate cockpit", count=len(rows),
+                basis="gates that carry a fifth of their company, soonest first")
+    if problem:
+        kit.state("The gates did not load", SV.esc(problem), error=True)
+        return
+    if not rows:
+        kit.state("No gate to open", SV.esc((listed or {}).get("reason")
+                                           or "No priced gate carries its company."))
+        return
+    keys = [_gate_key(r) for r in rows]
+    by_key = dict(zip(keys, rows))
+    if st.session_state.get("sg_gate") not in by_key:
+        st.session_state["sg_gate"] = keys[0]
+    chosen = st.selectbox("Gate", keys, key="sg_gate", on_change=_reset_settings,
+                          format_func=lambda k: LV.gate_option(by_key[k]))
+    row = by_key[chosen]
+    path = f'/lab/gates/{row["ticker"]}/{row["asset_id"]}'
+
+    base, problem = live(api_base, path)
+    if problem or not base:
+        kit.state("The cockpit did not load", SV.esc(problem or "no answer"), error=True)
+        return
+    inputs = base.get("inputs") or {}
+    left, right = st.columns([3, 2], gap="medium")
+    with right:
+        _html('<div class="sg-sub">Settings</div>')
+        with st.form("sg_gate_form", border=False):
+            peak = st.number_input("Peak sales (x the book's)", 0.1, 10.0, step=0.1,
+                                   key="sg_g_peak", value=1.0, format="%.2f")
+            price = st.number_input("Net price (x the book's)", 0.1, 10.0, step=0.1,
+                                    key="sg_g_price", value=1.0, format="%.2f")
+            launch = (st.number_input("Launch year", int(inputs["launch"]) - 5,
+                                      int(inputs["launch"]) + 10, step=1,
+                                      key="sg_g_launch", value=int(inputs["launch"]))
+                      if inputs.get("launch") else None)
+            wacc = (st.number_input("Discount rate (%)", 1.0, 30.0, step=0.5,
+                                    key="sg_g_wacc", value=round(inputs["wacc"] * 100, 2),
+                                    format="%.2f")
+                    if inputs.get("wacc") is not None else None)
+            st.form_submit_button("Run the settings")
+        _html('<div class="byline">Each setting re-runs the asset\'s forecast. The rest of '
+              'the company and the odds at each leg are held. Nothing is saved.</div>')
+    # The rate goes only when it was moved: the box shows it rounded, and sending the
+    # rounded figure back would move the breakeven by the rounding.
+    wacc_moved = wacc is not None and abs(wacc - round(inputs["wacc"] * 100, 2)) > 1e-9
+    params = {"peak": peak, "price": price, "launch": launch,
+              "wacc": (wacc / 100.0) if wacc_moved else None}
+    moved = (abs(peak - 1.0) > 1e-9 or abs(price - 1.0) > 1e-9
+             or (launch is not None and launch != inputs.get("launch"))
+             or (wacc is not None and abs(wacc - round(inputs["wacc"] * 100, 2)) > 1e-9))
+    cockpit = base
+    if moved:
+        cockpit, problem = live(api_base, path + _query(**params))
+        if problem or not cockpit:
+            with right:
+                kit.state("Those settings did not run", SV.esc(problem or "no answer"),
+                          error=True)
+            cockpit = base
+    with left:
+        _html(LV.cockpit_head_html(base))
+        _figure(LV.legs_figure(base))
+        if base.get("reason"):
+            kit.state("Nothing to move", SV.esc(base["reason"]))
+            return
+        if moved and cockpit is not base:
+            _html(f'<div class="lb-sentence">At these settings the breakeven is '
+                  f'{SV.esc(LV.share(cockpit.get("breakeven_set")))}, against '
+                  f'{SV.esc(LV.share(base.get("breakeven")))} at the book\'s inputs.</div>')
+    with left:
+        kit.section("What moves the breakeven",
+                    basis="each input moved one step either way from the settings in force")
+        _figure(LV.tornado_figure(cockpit))
+        _html(LV.tornado_note(cockpit))
+    kit.note("Indicative, like the forecast sliders it is built on: it calibrates which "
+             "input the gap rests on, not a new value. The book's Phase 3 odds have not "
+             "ranked outcomes so far (AUC 0.53 on 145 readouts), so a gap is a question, "
+             "not an edge. Whether the book's odds beat the market's is what the call log "
+             "measures as gates resolve.")
 
 
 # --- the leads (the book's reads by theme) ---------------------------------------------------
@@ -683,7 +782,7 @@ def render(api_base: str, kit) -> None:
             clear()
             st.rerun()
         if st.button("Back to the engines", key="sg_back"):
-            for key in ("engine", "t", "h", "pick"):
+            for key in ("engine", "t", "h", "pick", "g"):
                 st.query_params.pop(key, None)
             st.session_state.pop("engine", None)
             st.rerun()
@@ -704,6 +803,8 @@ def render(api_base: str, kit) -> None:
         _hunt(api_base, kit, companies or [])
     elif tab == "draft":
         _draft(api_base, kit, companies or [])
+    elif tab == "gates":
+        _gates(api_base, kit)
     elif tab == "record":
         _record(api_base, kit)
     else:

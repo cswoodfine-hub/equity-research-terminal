@@ -35,6 +35,8 @@ try:                                    # the click component; the page draws wi
 except Exception:                       # pragma: no cover - a broken install only
     _uvboard = None
 
+# Bumped when the page's layout changes, for a server that holds the module in memory.
+REVISION = 2
 WINDOW_KEYS = {label: key for key, label in UC.WINDOWS}
 DEFAULT_WINDOW_LABEL = UC.WIN_LABEL["1y"]
 TABS = ("Key insights", "Catalysts", "Comps")
@@ -161,10 +163,10 @@ def _window_label() -> str:
 
 @st.fragment
 def _command(api_base: str, p: dict) -> None:
-    # One control line: the week, the regions over a window and the window's switch, the
-    # close. The last column is left empty: the view switch is drawn over it
-    # (universe.css).
-    kick, lead, win, right, _switch = st.columns([0.13, 0.33, 0.17, 0.2, 0.17],
+    # One control line: the window's switch at the left, then the week, the regions over
+    # that window and the close. The last column is left empty: the view switch is drawn
+    # over it (universe.css).
+    win, kick, lead, right, _switch = st.columns([0.17, 0.13, 0.33, 0.2, 0.17],
                                                  vertical_alignment="center", gap="small")
     with win:
         st.segmented_control("Moves over", list(WINDOW_KEYS), default=DEFAULT_WINDOW_LABEL,

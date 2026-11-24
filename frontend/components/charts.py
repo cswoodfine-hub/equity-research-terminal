@@ -2820,3 +2820,53 @@ def event_path(points: Sequence[dict], width: int = 760, height: int = 240,
         out.append(_text(pad_l, height - 1, caption, 9, TK.MUTED, "start"))
     out.append("</svg>")
     return "".join(out)
+
+
+def legs_line(points: Sequence[dict], price: Optional[float], width: int = 760,
+              value_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """One gate's outcomes on one line of value per share, with the price on it.
+
+    Each point: {label, value, tone?} where tone is "down", "up" or "now". The price is a
+    marker of its own in the flag colour, so a price outside both outcomes reads at a
+    glance as outside them. Labels alternate above and below the line so neighbours do not
+    print over each other. Nothing usable draws nothing.
+    """
+    usable = [p for p in points if isinstance(p.get("value"), (int, float))]
+    if not usable:
+        return ""
+    value_fmt = value_fmt or (lambda v: _fmt(v, 2))
+    height = 92 if caption else 80
+    pad_l, pad_r = 24, 24
+    values = [p["value"] for p in usable] + (
+        [price] if isinstance(price, (int, float)) else [])
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or abs(hi) or 1.0
+    x = _scale((lo - span * 0.06, hi + span * 0.06), (pad_l, width - pad_r))
+    cy = 40
+    out = [_svg_open(width, height, "the price against the book's value if the gate fails, "
+                                    "now and if it passes")]
+    out.append(f'<line x1="{pad_l}" y1="{cy}" x2="{width - pad_r}" y2="{cy}"'
+               f' stroke="{TK.RULE_STRONG}" stroke-width="2"/>')
+    tones = {"down": TK.DOWN, "up": TK.UP, "now": TK.TEXT}
+    ordered = sorted(usable, key=lambda p: p["value"])
+    for i, p in enumerate(ordered):
+        px_ = x(p["value"])
+        colour = tones.get(p.get("tone"), TK.MUTED)
+        out.append(f'<circle cx="{px_:.1f}" cy="{cy}" r="5" fill="{colour}">'
+                   f'<title>{_esc(p["label"])}: {_esc(value_fmt(p["value"]))}</title>'
+                   f'</circle>')
+        above = i % 2 == 0
+        ty = cy - 12 if above else cy + 20
+        out.append(_text(px_, ty, f'{p["label"]} {value_fmt(p["value"])}', 9.5, colour,
+                         "middle", MONO))
+    if isinstance(price, (int, float)):
+        px_ = x(price)
+        out.append(f'<line x1="{px_:.1f}" y1="{cy - 22}" x2="{px_:.1f}" y2="{cy + 22}"'
+                   f' stroke="{TK.FLAG}" stroke-width="2"><title>price '
+                   f'{_esc(value_fmt(price))}</title></line>')
+        out.append(_text(px_, cy - 26, f"price {value_fmt(price)}", 10, TK.FLAG, "middle",
+                         MONO))
+    if caption:
+        out.append(_text(pad_l, height - 4, caption, 9, TK.MUTED, "start"))
+    out.append("</svg>")
+    return "".join(out)

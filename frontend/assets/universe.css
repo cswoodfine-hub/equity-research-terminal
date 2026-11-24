@@ -65,27 +65,27 @@
    and below, which here would push the band away from the row. */
 .stApp [data-testid="stLayoutWrapper"]:has(.st-key-uv_window) { margin-top: 0;
   margin-bottom: 0; }
-/* With the command centre drawn, the Universe view switch (Overview, Markets, Policy) moves
+/* With the command centre drawn, the Universe view switch (Overview, Markets, Policy,
+   Coverage, Book and data) moves
    to the right end of the window control's row, so the page opens on one control line.
    The row keeps an empty last column where it sits. Any other view, and any other
    company, keeps the switch where it was. */
 [data-baseweb="tab-panel"]:has(.st-key-uv_window) { position: relative; }
 [data-baseweb="tab-panel"]:has(.st-key-uv_window) .st-key-universe_view {
   position: absolute; top: 6px; right: 0; width: auto; z-index: 3; }
-/* The week, the lead and the window are each as wide as they need, so the lead never
-   cuts and the window's three options never wrap; the window's column takes the rest,
-   which puts the close at the right, and the last column stands under the view switch,
-   which is drawn over it. The column ratios universe_page.py passes are only the
-   fallback. */
+/* The window leads the row at the left, then the week; each is as wide as it needs, so
+   the window's three options never wrap. The lead takes the rest, which puts the close
+   at the right, and the last column stands under the view switch, which is drawn over
+   it. The column ratios universe_page.py passes are only the fallback. */
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
   > [data-testid="stColumn"] { flex: 0 0 auto !important; width: auto !important; }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
-  > [data-testid="stColumn"]:nth-child(2) { flex: 1 1 0 !important; min-width: 0; }
+  > [data-testid="stColumn"]:nth-child(3) { flex: 1 1 0 !important; min-width: 0; }
 /* The window switch keeps its three buttons on one line; the regional line beside it is
    the column that gives way (it ends in an ellipsis, its full text on hover). */
 .st-key-uv_window div { flex-wrap: nowrap !important; }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
-  > [data-testid="stColumn"]:last-child { flex: 0 0 212px !important; }
+  > [data-testid="stColumn"]:last-child { flex: 0 0 420px !important; }
 .uv-lead { font-family: var(--font-ui); font-size: 13px; line-height: 20px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uv-lead b { font-family: var(--font-mono); font-weight: 600; letter-spacing: -0.01em; }

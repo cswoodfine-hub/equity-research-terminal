@@ -39,6 +39,8 @@ import theme as T
 import trading_page
 import strategy_page
 import strategy_view
+import lab_view
+import book_data_view as BDV
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -68,14 +70,22 @@ from components import tokens as TK
 # is written against is reloaded once, here.
 if getattr(compsval, "REVISION", 0) < 5:
     compsval = importlib.reload(compsval)
-if getattr(FB, "REVISION", 0) < 7:
+if getattr(FB, "REVISION", 0) < 8:
     FB = importlib.reload(FB)
 if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
 if getattr(strategy_view, "REVISION", 0) < 2:
     strategy_view = importlib.reload(strategy_view)
-if getattr(strategy_page, "REVISION", 0) < 3:
+if not hasattr(CH, "legs_line"):
+    CH = importlib.reload(CH)
+if getattr(lab_view, "REVISION", 0) < 2:
+    lab_view = importlib.reload(lab_view)
+if getattr(strategy_page, "REVISION", 0) < 4:
     strategy_page = importlib.reload(strategy_page)
+if getattr(universe_page, "REVISION", 0) < 2:
+    universe_page = importlib.reload(universe_page)
+if getattr(T, "REVISION", 0) < 2:
+    T = importlib.reload(T)
 
 # Overridable so run.sh can point a frontend at whichever API port it started.
 DEFAULT_API = os.getenv("ER_API_BASE", "http://localhost:8000")
@@ -111,6 +121,9 @@ LANDING_TOKENS = {
     "up": TK.UP, "down": TK.DOWN, "flag": TK.FLAG,
     "orange-book": TK.ORANGE_BOOK, "purple-book": TK.PURPLE_BOOK,
     "engine-biotech": TK.ENGINE_BIOTECH,
+    # Read softly: a server holding the tokens module from before the hub had a colour
+    # of its own would otherwise fail on the front door.
+    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#4A7FD4"),
     "font-ui": TK.FONT_UI, "font-mono": TK.FONT_MONO, "font-prose": TK.FONT_PROSE,
 }
 # The Comps valuation view is the same kind of iframe, with more of the palette: the faint
@@ -10198,6 +10211,35 @@ _COVERAGE_STATES = {
 }
 
 
+def _book_data_view(api_base: str) -> None:
+    """Where each number comes from and whether the book reconciles: the last full
+    refresh's sources in lineage order, then every check the book runs as a count over its
+    whole, with the list behind it a click away (backend/book_data.py)."""
+    try:
+        board = api_get(api_base, "/book/data")
+    except Exception as exc:                                        # noqa: BLE001
+        state("Book and data unavailable", f"the API did not answer: {exc}", error=True)
+        return
+    try:
+        watch = api_get(api_base, "/watch")
+    except Exception:                                               # noqa: BLE001
+        watch = None
+    st.markdown('<div class="byline">Every figure in the terminal is rebuilt from the '
+                'sources below on each refresh. The checks under them say where the book '
+                'is complete and where it is not; select a tile for the list behind it.'
+                '</div>', unsafe_allow_html=True)
+    section("Data sources", basis="in lineage order, as the last full refresh read them")
+    st.markdown(BDV.source_cards(board), unsafe_allow_html=True)
+    st.markdown(BDV.run_line(board, watch), unsafe_allow_html=True)
+    section("Data quality", count=len(board.get("tiles") or []),
+            basis="each check as a count over its whole")
+    st.markdown(BDV.tiles_html(board), unsafe_allow_html=True)
+    note("Green is complete, amber is not, grey is still computing: company reads come "
+         "from the cache the API keeps warm, so a tile says how many it has not read "
+         "rather than counting them as none. Recorded prices that were not closes are a "
+         "record kept and scored both ways, not a fault to clear.")
+
+
 def _coverage_view(api_base: str) -> None:
     """How complete the book is, which is the question that has no page anywhere else.
 
@@ -11645,7 +11687,7 @@ with main:
     _stage = (company or {}).get("stage") or "unknown"
     _sells = _stage != "clinical"
     _wanted = [("universe", "Universe"), ("insights", "Key insights"),
-               ("prices", "Prices"), ("financials", "Financials"),
+               ("prices", "Price"), ("financials", "Financials"),
                # Named for what it lists. It was "Pipeline", and the pipeline as a set of
                # assets is the Portfolio tab's to show; this one is the registry's
                # studies, by area and by compound.
@@ -11756,7 +11798,8 @@ with main:
         # away and they still belong to the universe rather than to a company, so
         # they are views here rather than tabs of their own.
         _view = st.segmented_control(
-            "Universe view", ["Overview", "Markets", "Policy", "Coverage"],
+            "Universe view", ["Overview", "Markets", "Policy", "Coverage",
+                              "Book and data"],
             default="Overview",
             key="universe_view", label_visibility="collapsed") or "Overview"
 
@@ -11772,6 +11815,8 @@ with main:
             _policy_view(api_base)
         elif _view == "Coverage":
             _coverage_view(api_base)
+        elif _view == "Book and data":
+            _book_data_view(api_base)
         elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
               and universe_page.render(api_base, ticker)):
             _ranked_above = True

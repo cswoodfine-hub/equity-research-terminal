@@ -34,11 +34,13 @@ import positioning as positioning_module
 import thesis_log
 import event_signal as event_signal_module
 import signal_test
+import gate_cockpit as gate_cockpit_module
 import gate_odds as gate_odds_module
 import comparator_link as comparator_link_module
 import refusal_calendar as refusal_calendar_module
 import catalyst_outcomes as catalyst_outcomes_module
 import street as street_module
+import book_data as book_data_module
 import completeness as completeness_module
 import shelf as shelf_module
 import valuation_history as valuation_history_module
@@ -1897,6 +1899,14 @@ def company_shelf(ticker: str) -> dict:
     return out
 
 
+@app.get("/book/data")
+def book_data_view() -> dict:
+    """Book and data: the last full refresh's sources in lineage order, and every check the
+    book runs as a count over its whole with the list behind it. Company reads come from
+    the response cache, so a tile not computed yet says so."""
+    return book_data_module.build(None)
+
+
 @app.get("/completeness")
 def completeness_board() -> dict:
     """How complete the book is, company by company: coverage, whether it reaches a
@@ -2253,6 +2263,33 @@ def lab_marks(ticker: str) -> dict:
         return lab_module.marks(ticker)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/lab/gates")
+def lab_gates() -> dict:
+    """The gates that carry a fifth of their company, soonest first, each with the odds
+    the price pays for and the book's."""
+    return gate_cockpit_module.gates(None)
+
+
+@app.get("/lab/gates/{ticker}/{asset_id}")
+def lab_gate(ticker: str, asset_id: int,
+             peak: Optional[float] = Query(default=None),
+             price: Optional[float] = Query(default=None),
+             launch: Optional[int] = Query(default=None),
+             wacc: Optional[float] = Query(default=None)) -> dict:
+    """One gate in the cockpit: the breakeven odds against the book's, what the price
+    needs where it sits outside the legs, and which input moves the breakeven most.
+    Re-runs the asset's forecast; saves nothing."""
+    try:
+        out = gate_cockpit_module.cockpit(None, ticker, asset_id, {
+            "peak": peak, "price": price, "launch": launch, "wacc": wacc})
+    except gate_cockpit_module.CockpitError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no gate on asset {asset_id} carries {ticker.upper()}")
+    return out
 
 
 @app.get("/lab/tries")

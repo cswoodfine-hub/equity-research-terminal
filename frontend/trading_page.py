@@ -374,7 +374,7 @@ def _price(api_base, company, kit, rule, slot, frame, have):
                    "Yahoo's live read laid over them where the stored series does not yet "
                    "hold the bar. The live read writes nothing to the book. Other intraday "
                    "sizes, the fair value line and why the price moved "
-                   "are on the Prices tab.")
+                   "are on the Price tab.")
 
     chart()
 

@@ -165,7 +165,7 @@ var size = 0, dpr = 1, bw = 0, bh = 0, offX = 0, offY = 0;
 var hover = -1, chosen = -1;
 // The hub is the fourth target: the Strategy page, across all three engines. It is held
 // apart from the wedges' indices because it is not a wedge and takes no sector.
-var HUB = -2, hubLit = 0, hubText = "#E8EDEA";
+var HUB = -2, hubLit = 0, hubText = "#4A7FD4";   // the Strategy hub is blue
 var lit = [], take = 0, launch = 0;
 var spin = 0, life = 0, t0 = null, running = false;
 
@@ -570,7 +570,9 @@ function dial(g, ruleStrong, rule) {
 }
 
 function hubPlate(g, ground, ruleStrong) {
-  var tint = ruleStrong, glow = 0;
+  // The hub is blue at rest, so the Strategy page reads as a target before it is
+  // hovered; a hovered wedge still lends the hub its own colour.
+  var tint = hubText, glow = 0;
   for (var i = 0; i < ENGINES.length; i++) {
     if (lit[i] > glow) { glow = lit[i]; tint = ENGINES[i].accent; }
   }
@@ -582,6 +584,8 @@ function hubPlate(g, ground, ruleStrong) {
   ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
   ctx.fillStyle = ground; ctx.fill();
   ctx.restore();
+  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
+  ctx.fillStyle = hexA(hubText, 0.16 + hubLit * 0.16); ctx.fill();
   [1, 0.66, 0.34].forEach(function (f, i) {
     ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * f * (1 + open * 1.6 + hubLit * 0.08 * (1 - i * 0.3)), 0, TAU);
     ctx.strokeStyle = hexA(tint, (0.42 + glow * 0.48) * (1 - i * 0.2));
@@ -750,7 +754,7 @@ window.addEventListener("message", function (e) {
     };
   });
   lit = ENGINES.map(function () { return 0; });
-  hubText = tok("text", "#E8EDEA"); hubLit = 0;
+  hubText = tok("strategy-hub", "#4A7FD4"); hubLit = 0;
   chosen = -1; hover = -1; take = 0; launch = 0;
   cap.style.opacity = "";
   setHover(-1);

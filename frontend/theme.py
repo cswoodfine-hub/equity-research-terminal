@@ -126,6 +126,9 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 # The redesigned Universe tab's own rules (.uv-), read the same way and injected after the
 # research primitives it builds on; its click component receives the same text.
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
+# The stylesheets are read once, on import. Bumped when one changes, so a running server
+# reloads this module and serves the new text (streamlit_app.py).
+REVISION = 2
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
@@ -1340,6 +1343,46 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 .lb-stat .k {{ font-size: 11px; color: var(--muted); }}
 .lb-stat .v {{ font-family: var(--font-mono); font-size: 1.05rem; margin-top: 0.1rem; }}
 .lb-stat .n {{ font-size: 10.5px; color: var(--muted); margin-top: 0.1rem; }}
+.sg-sub {{ font-size: 11px; color: var(--muted); text-transform: uppercase;
+          letter-spacing: 0.06em; margin: 0.2rem 0 0.3rem; }}
+/* Book and data: sources in lineage order, then the checks as tiles. */
+.bd-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0; border: 1px solid var(--rule); background: var(--panel);
+            margin: 0.3rem 0 0.6rem; }}
+.bd-card {{ position: relative; padding: 0.55rem 0.7rem 0.6rem; font-size: 11.5px;
+           border-left: 1px solid var(--rule); min-width: 0; }}
+.bd-card:first-child {{ border-left: none; }}
+.bd-arrow {{ position: absolute; left: -6px; top: 0.55rem; color: var(--muted);
+            background: var(--panel); line-height: 1; }}
+.bd-h {{ font-weight: 600; font-size: 12px; margin-bottom: 0.2rem; display: flex;
+        align-items: center; gap: 0.35rem; }}
+.bd-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+          flex: 0 0 7px; }}
+.bd-card.warn .bd-dot {{ background: var(--flag); }}
+.bd-card.bad .bd-dot {{ background: var(--down); }}
+.bd-l {{ color: var(--text); margin-top: 0.08rem; overflow-wrap: anywhere; }}
+.bd-m {{ color: var(--muted); }}
+.bd-w {{ color: var(--flag); }}
+.bd-more {{ margin-top: 0.3rem; }}
+.bd-more summary {{ cursor: pointer; color: var(--muted); font-size: 11px; }}
+.bd-more ul, .bd-list {{ margin: 0.3rem 0 0; padding-left: 1rem; font-size: 11px;
+                        max-height: 16rem; overflow-y: auto; }}
+.bd-src {{ font-family: var(--font-mono); }}
+.bd-list li, .bd-more li {{ font-size: 11.5px !important; margin: 0.1rem 0 !important;
+                          line-height: 1.35; }}
+.bd-tiles {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 0.5rem; margin: 0.3rem 0 0.6rem; align-items: start; }}
+.bd-tile {{ background: var(--panel); border: 1px solid var(--rule);
+           padding: 0.55rem 0.7rem; min-width: 0; }}
+.bd-tile summary {{ cursor: pointer; list-style: none; }}
+.bd-tile summary::-webkit-details-marker {{ display: none; }}
+.bd-tile[open] {{ grid-column: 1 / -1; }}
+.bd-fig {{ font-family: var(--font-mono); font-size: 1.35rem; color: var(--up); }}
+.bd-tile.warn .bd-fig {{ color: var(--flag); }}
+.bd-tile.pending .bd-fig {{ color: var(--muted); }}
+.bd-of {{ font-size: 0.85rem; color: var(--muted); }}
+.bd-lab {{ font-size: 11.5px; margin-top: 0.1rem; }}
+.bd-note {{ font-size: 10.5px; color: var(--muted); margin-top: 0.2rem; }}
 .lb-table {{ font-size: 12px; border-collapse: collapse; width: 100%; }}
 .lb-table th {{ color: var(--muted); font-weight: 500; text-align: left;
                border-bottom: 1px solid var(--rule); padding: 0.25rem 0.4rem; }}

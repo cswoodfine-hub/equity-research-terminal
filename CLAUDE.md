@@ -71,6 +71,8 @@ ER Tool/
     desk_layout.py          # the Trading tab's saved boards, kept on this machine
     strategy.py             # the Strategy lab's leads by horizon, risk, the procurement lab
     lab.py, lab_blocks.py   # the Strategy lab: drafts, tries, the register write; the event blocks
+    gate_cockpit.py         # the lab's gate cockpit: breakeven odds and what moves them
+    book_data.py            # Book and data: sources in lineage order, the checks as tiles
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
@@ -344,8 +346,8 @@ no single page connects and every figure it uses is one the book computed.
   its heading and sized by its corners through `components/boardgrid`, a frame that
   draws its handles in a layer of its own and sends the drop to `trading_view.place`.
 - The Strategy lab is the middle of the engine dial (`?engine=strategy`, the hub of
-  `components/enginepick`): a place to draft ideas and test them, with four tabs, Hunt,
-  Draft, Record and M&A lab (`backend/lab.py`, `backend/lab_blocks.py`,
+  `components/enginepick`, drawn blue; big pharma's wedge is green): a place to draft ideas
+  and test them, with five tabs, Hunt, Draft, Gate cockpit, Record and M&A lab (`backend/lab.py`, `backend/lab_blocks.py`,
   `frontend/strategy_page.py`, `frontend/lab_view.py`, `docs/design/strategy.md`). A rule
   is one event block from `lab_blocks` (8-K items, trial results, approvals, deals, price
   moves, drawdowns, runway), dated filters, a side and a horizon, measured only through
@@ -357,6 +359,18 @@ no single page connects and every figure it uses is one the book computed.
   running a test. The leads (`backend/strategy.py`) and the procurement lab
   (`takeover_fit`, registered and not measured) stay, and the three themes are also
   panels on the Trading board.
+  The Gate cockpit (`backend/gate_cockpit.py`, `/lab/gates`) opens one gate that carries a
+  fifth of its company: the breakeven odds (the odds the price pays for, one number under
+  both names), the book's, what the price needs where it sits outside the legs, and a
+  tornado of which input moves the breakeven, each re-running the asset's forecast with
+  the rest of the company and the odds at each leg held. It saves nothing.
+- Book and data is a view of the Universe tab (`backend/book_data.py`, `/book/data`,
+  `frontend/book_data_view.py`): the last full refresh's sources in lineage order, then
+  each check as a count over its whole (companies valued, asset models that build,
+  catalysts priced, revenue carried at nothing, sources read cleanly, prices that were not
+  closes, history tables in step, call tables current), the list behind each a click
+  away. Company reads come from the response cache, so a tile says what it has not read.
+  `/book/data` is never cached.
 
 ### The call log follows the committed record
 

@@ -1929,6 +1929,8 @@ def company_rollup(db_path, ticker: str):
                       "npv_share": result["npv"] * share, "counted": counted,
                       "mode": result.get("mode"), "pos": result.get("pos"),
                       "is_marketed": marketed, "gate": gate,
+                      # The most advanced trial phase, for the value by phase chart.
+                      "phase": state.get("phase"),
                       # The launch floor's compact form; read by nothing on the value path.
                       "launch": launch_timing.summary(state.get("launch")),
                       "loe_year": result.get("loe_year"),

@@ -145,7 +145,8 @@ def test_gate_odds_rows_say_the_regime_and_an_implied_odds_outside_range_says_so
     text = _visible(LV.gate_odds_html(payload))
     assert text.index("DYN") < text.index("NAMS")          # soonest first
     assert "the price pays for 70%" in text
-    assert "the price sits outside both of its legs, so it implies no odds" in text
+    assert "the price sits outside both outcomes" in text
+    assert "implies no odds" not in text
     assert "a payoff gap the readout cannot settle" in text
     assert "odds gap: the readout settles it" in text
 
@@ -200,4 +201,66 @@ def test_every_word_the_builders_print_keeps_the_house_style():
                 continue
             _clean(node.value)
     for markup in (LV.result_html(TEST), LV.floors_html(TEST), LV.horizons_html(TEST)):
+        _clean(_visible(markup))
+
+
+# --- the gate cockpit ----------------------------------------------------------------------
+GATE = {"ticker": "DYN", "asset_id": 2070, "asset_name": "DYNE-251", "expected_date": "2027-01",
+        "price": 16.41, "fair_value": 14.03, "rest": 10.54, "span": 4.0, "p_book": 0.87,
+        "p_mkt": 1.46, "regime": "payoff above success", "share": 0.29}
+
+
+def test_outside_the_legs_a_gate_row_says_what_payoff_the_price_needs():
+    text = _visible(LV.gate_odds_html({"rows": [GATE]}))
+    assert "the price needs the asset worth" in text and "x the book's value if it passes" in text
+    assert "open in the cockpit" in text
+    low = dict(GATE, price=12.0, p_mkt=-0.3, regime="payoff below failure")
+    assert "a share under the book's value if it fails" in _visible(LV.gate_odds_html({"rows": [low]}))
+    inside = dict(GATE, p_mkt=0.7, regime="odds")
+    assert "the price pays for 70%" in _visible(LV.gate_odds_html({"rows": [inside]}))
+
+
+def test_a_gate_link_opens_the_cockpit_and_a_strange_one_is_refused():
+    assert LV.gate_href("DYN", 2070) == "?engine=strategy&t=gates&g=DYN-2070"
+    assert LV.gate_href('"><x', "1; drop") == "?engine=strategy&t=gates&g=-"
+    assert "gates" in LV.TABS and LV.TAB_LABELS["gates"] == "Gate cockpit"
+
+
+COCKPIT = {"gate": GATE, "as_of": "2026-11-24", "breakeven": 1.46, "p_book": 0.87,
+           "regime": "payoff above success",
+           "needs": {"kind": "above success", "multiple": 1.46, "gap": 1.84},
+           "legs": {"price": 16.41, "rest": 10.54, "failure": 0.0, "now": 3.49,
+                    "success": 4.0, "fair_value": 14.03},
+           "breakeven_set": 1.46,
+           "tornado": [{"key": "price", "label": "Net price", "kind": "multiple",
+                        "low_step": 0.8, "high_step": 1.2, "low": 1.82, "high": 1.21,
+                        "why": None},
+                       {"key": "launch", "label": "Launch year", "kind": "years",
+                        "low_step": 1, "high_step": -1, "low": None, "high": None,
+                        "why": "the product is already on sale"}]}
+
+
+def test_the_cockpit_leads_with_the_breakeven_and_says_the_regime_in_words():
+    text = _visible(LV.cockpit_head_html(COCKPIT))
+    assert text.startswith("Breakeven odds 146%")
+    assert "over 100%, no odds reach it" in text and "The book holds 87%" in text
+    assert "needs the asset worth 1.5x the book's value if it passes" in text
+    assert "the question is the payoff, not the odds" in text
+    odds = dict(COCKPIT, breakeven=0.78, p_book=0.53, regime="odds", needs={"kind": "odds"})
+    text = _visible(LV.cockpit_head_html(odds))
+    assert "+25 points" in text and "the readout settles it" in text
+    low = dict(COCKPIT, breakeven=-0.2, regime="payoff below failure",
+               needs={"kind": "below failure", "gap": -1.5})
+    assert "1.50 a share under the book's value even if the gate fails" in _visible(
+        LV.cockpit_head_html(low))
+
+
+def test_the_tornado_draws_only_levers_the_model_reads_and_names_the_rest():
+    svg = LV.tornado_figure(COCKPIT)
+    assert svg.startswith("<svg") and "Net price x0.8 / x1.2" in svg and "Launch" not in svg
+    assert "Launch year: the product is already on sale" in _visible(LV.tornado_note(COCKPIT))
+    assert LV.tornado_figure(dict(COCKPIT, breakeven_set=None)) == ""
+    legs = LV.legs_figure(COCKPIT)
+    assert "price 16.41" in legs and "passes 14.54" in legs and "fails 10.54" in legs
+    for markup in (LV.cockpit_head_html(COCKPIT), LV.tornado_note(COCKPIT)):
         _clean(_visible(markup))

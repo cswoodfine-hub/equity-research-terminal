@@ -20,7 +20,7 @@ because that count is what a survivor is weighed against.
 
 ## The page
 
-Four tabs along the top, one drawn at a time (a segmented control, `sg_tab`, so a button
+Five tabs along the top, one drawn at a time (a segmented control, `sg_tab`, so a button
 can move between them; `?t=` opens one):
 
 - **Hunt.** A price chart (the Trading tab's own panel, `trading_page._price`) for a
@@ -38,6 +38,18 @@ can move between them; `?t=` opens one):
   "Test" measures it and keeps the try. A **read** is a claim on one company, what it
   rests on and what would show it wrong; "Put on the record" appends it to the thesis
   log. Size and exit on a priced gate sits folded underneath.
+- **Gate cockpit.** One gate that carries a fifth of its company, picked from a list
+  soonest first (`?t=gates&g=TICKER-ASSET` opens one; every row of Price against the book
+  links here). It leads with the breakeven odds, the odds at which the book's value equals
+  the price. That is the same number as the odds the price pays for (`gate_odds`), because
+  both come from price = rest + failure + p x (success - failure), so it is shown once.
+  Beside it, the book's odds, the gap, and where the price sits outside both outcomes,
+  what payoff it needs (the asset worth N times the book's value if it passes). Settings
+  (peak sales, net price, launch year, discount rate) and a tornado re-run the asset's
+  forecast through `forecast.build`; the legs move with the ratio of the varied NPV to the
+  base, the rest of the company and the odds at each leg held. A lever the model does not
+  read is named, not applied. On a patient-built model the size lever is the peak share of
+  patients, which moves revenue less than in proportion, so it is not called peak sales.
 - **Record.** The register with each rule's verdict, the reads on the record with their
   marks, and the lab's recent tests.
 - **M&A lab.** The procurement lab, unchanged.
@@ -102,6 +114,8 @@ the liquidity floor the harness applies.
 | `POST /lab/register` | the rule put on the register, written first or searched; 409 if there |
 | `GET /lab/firing?days=` | where live rules and forward-only blocks fired, newest first |
 | `GET /lab/marks/{ticker}` | every day each rule on the register fired on one company |
+| `GET /lab/gates` | the gates that carry a fifth of their company, soonest first |
+| `GET /lab/gates/{ticker}/{asset_id}?peak=&price=&launch=&wacc=` | one gate in the cockpit: breakeven, needs, tornado; saves nothing |
 | `GET /lab/tries` | how many tests on how many rules, and the latest |
 | `GET`, `PUT /lab/drafts`, `DELETE /lab/drafts/{id}` | the drafts, each rule with its register status and test count |
 | `GET /strategy`, `/strategy/size`, `/strategy/lab` | the leads, size and exit, the M&A lab (unchanged) |

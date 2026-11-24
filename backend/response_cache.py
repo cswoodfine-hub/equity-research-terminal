@@ -56,6 +56,9 @@ BYPASS = "x-cache-bypass"
 SKIP = "x-cache-skip"
 # Reads that must be live, or that write. Matched as prefixes or substrings of the path.
 NEVER_PATHS = ("/health", "/runs/latest", "/as-of",
+               # Assembled from other cached reads as they warm; caching it would
+               # freeze the tiles at whatever was computed first.
+               "/book/data",
                # The user's own account: always live, never on disk.
                "/portfolio/",
                # The thesis log is marked against today's prices and read straight after
