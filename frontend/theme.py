@@ -137,6 +137,14 @@ _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
 _DRUGCARD_CSS = (_ASSETS / "drugcard.css").read_text()
 
 
+# The ring's key rows each light their own wedge: one pair of rules a row, for as many
+# areas as a company's pipeline spans (the registry's twelve and a few spare).
+_APIE_KEY_HOVER = "\n".join(
+    f'.apie:has(.kr[data-i="{i}"]:hover) .s[data-i="{i}"] path {{ opacity: 1; }}\n'
+    f'.apie:has(.kr[data-i="{i}"]:hover) .s[data-i="{i}"] .ct {{ opacity: 1; }}'
+    for i in range(16))
+
+
 def css() -> str:
     """Scoped stylesheet: tokens, fonts, shell, and every component class."""
     tokens_root = _TOKENS_CSS.replace("/* Design tokens. Mirrored in "
@@ -2048,6 +2056,94 @@ a.td-lead:hover .t {{ color: var(--up); }}
 table.pt-tbl td.t a {{ color: var(--text); text-decoration: underline;
   text-decoration-color: var(--rule-strong); text-underline-offset: 2px; }}
 table.pt-tbl td.t a:hover {{ text-decoration-color: var(--up); }}
+/* A study whose registry date moved says under the date what it was. */
+table.pt-tbl td.d .was {{ display: block; font-size: 10px; color: var(--flag); }}
+
+/* The pipeline's compounds by disease area: a ring with its key beside it. Hovering a
+   wedge or a row of the key dims the others and puts that area's count and phases in the
+   middle of the ring, where the total stands when nothing is hovered. CSS only, so the
+   ring is markdown like every other chart here. */
+.apie {{ display: flex; flex-direction: column; align-items: center; gap: 10px; }}
+.apie svg {{ display: block; overflow: visible; }}
+.apie .s path {{ stroke: var(--ground); stroke-width: 2px; transition: opacity 90ms linear; }}
+.apie text {{ pointer-events: none; text-anchor: middle; font-family: var(--font-ui); }}
+.apie text.n {{ font-family: var(--font-mono); font-size: 22px; font-weight: 600;
+               fill: var(--text); }}
+.apie text.a {{ font-size: 10.5px; fill: var(--text); }}
+.apie text.b {{ font-size: 8.5px; fill: var(--muted); }}
+.apie .c0 text.a {{ fill: var(--muted); }}
+.apie .ct, .apie .c0 {{ transition: opacity 90ms linear; }}
+.apie .ct {{ opacity: 0; }}
+.apie svg:has(.s:hover) .s:not(:hover) path,
+.apie:has(.kr:hover) .s path {{ opacity: 0.25; }}
+.apie .s:hover .ct {{ opacity: 1; }}
+.apie svg:has(.s:hover) .c0, .apie:has(.kr:hover) .c0 {{ opacity: 0; }}
+{_APIE_KEY_HOVER}
+/* A completed study clicked open: its clinical scorecard (five rows, each a coloured
+   mark, the rule's name, its reading and the figures it read), the results in words, the
+   arms and safety side by side, the company's words and the points to weigh. */
+.tr {{ margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule-strong); }}
+.tr-title {{ font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.3; }}
+.tr-head {{ font-size: 11px; color: var(--muted); margin: 3px 0 4px; }}
+.tr-head a {{ color: var(--muted); text-decoration: underline;
+             text-decoration-color: var(--rule-strong); text-underline-offset: 2px; }}
+.tr-sub {{ font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase;
+          color: var(--muted); margin: 14px 0 5px; }}
+.tr-card {{ display: flex; flex-direction: column; }}
+.tr-row {{ display: grid; grid-template-columns: 10px 170px 230px minmax(0, 1fr);
+          gap: 0.7rem; align-items: baseline; padding: 5px 0;
+          border-bottom: 1px solid var(--rule); font-size: 12px; }}
+.tr-row i {{ width: 8px; height: 8px; border-radius: 2px; background: var(--muted);
+            align-self: center; }}
+.tr-row.good i {{ background: var(--up); }}
+.tr-row.bad i {{ background: var(--down); }}
+.tr-row.good .v {{ color: var(--up); }}
+.tr-row.bad .v {{ color: var(--down); }}
+.tr-row .k {{ color: var(--text); }}
+.tr-row .v {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text); }}
+.tr-row .t {{ color: var(--muted); font-size: 11px; }}
+.tr-sum {{ font-size: 12.5px; line-height: 1.55; color: var(--text); margin: 0; }}
+.tr-two {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }}
+.tr-what {{ font-size: 11px; color: var(--muted); margin-bottom: 4px; }}
+.tr-role {{ font-size: 8.5px; letter-spacing: 0.05em; text-transform: uppercase;
+           padding: 0 3px; border: 1px solid var(--rule-strong); color: var(--muted); }}
+.tr-role.ref {{ border-color: var(--flag); color: var(--flag); }}
+.tr-q {{ font-size: 12px; line-height: 1.45; color: var(--text); padding: 4px 0 6px 10px;
+        border-left: 2px solid var(--rule-strong); margin-bottom: 6px; }}
+.tr-q span {{ display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }}
+.tr-factors {{ margin: 0; padding-left: 1.1rem; font-size: 12px; line-height: 1.5;
+              color: var(--text); }}
+.tr-factors li {{ margin-bottom: 3px; }}
+/* The Portfolio tab starts directly under the tab row. Its marker takes no row, and the
+   air the stylesheet gives every block holding a row of buttons (the tab's own wrapper,
+   the Assets row, the pipeline's columns) is taken out here, where the rows follow one
+   another tightly. */
+[data-testid="stElementContainer"]:has(.pf-top) {{ display: none; }}
+[data-baseweb="tab-panel"]:has(.pf-top) [data-testid="stLayoutWrapper"] {{
+  margin-top: 0 !important; margin-bottom: 0 !important; }}
+[data-baseweb="tab-panel"]:has(.pf-top)
+  [class*="st-key-fin_ctl_pf_"] [data-testid="stElementContainer"] {{
+  margin-top: 0 !important; margin-bottom: 0 !important; }}
+[data-baseweb="tab-panel"]:has(.pf-top) .pos {{ padding: 0 0 0.25rem; }}
+/* The line above and below the pipeline's card grid: what is shown, and what the grid
+   could not place. */
+.pipe-line {{ font-size: 11px; color: var(--muted); margin: 0 0 6px; line-height: 1.4; }}
+/* The card grid scrolls in place, sized to the window so the whole side is one screen:
+   the window less the top bar, the tabs, the figures and the filters above the grid.
+   Streamlit sizes the grid's wrapper by its flex basis, so that is what is set. */
+div:has(> [class*="st-key-pipe_grid_"]) {{
+  flex: 0 0 max(300px, calc(100vh - 360px)) !important;
+  height: max(300px, calc(100vh - 360px)) !important; }}
+[class*="st-key-pipe_grid_"] {{ height: 100% !important; }}
+.apie-key {{ width: 100%; display: flex; flex-direction: column; gap: 1px; }}
+.apie-key .kr {{ display: flex; align-items: center; gap: 7px; font-size: 11.5px;
+                padding: 2px 4px; border-radius: 2px; cursor: default; }}
+.apie-key .kr:hover {{ background: var(--panel); }}
+.apie-key .kr i {{ flex: 0 0 auto; width: 9px; height: 9px; border-radius: 2px; }}
+.apie-key .kr .l {{ flex: 1 1 auto; color: var(--text); overflow: hidden;
+                   text-overflow: ellipsis; white-space: nowrap; }}
+.apie-key .kr .c {{ font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+                   color: var(--muted); }}
 table.pt-tbl td.t span {{ display: block; font-family: var(--font-mono); font-size: 10.5px;
   color: var(--muted); margin-top: 2px; }}
 /* A link on a section's rule reads as part of the rule until the pointer is on it. */
@@ -2242,11 +2338,6 @@ section[data-testid="stSidebar"] .block-container {{ padding-top: 1.2rem; }}
 
 /* Radios and pills follow the same quiet square language. */
 .stRadio [role="radiogroup"] label, .stPills [data-baseweb] {{ border-radius: var(--radius); }}
-
-/* The area and phase pills sit under the therapeutic area chart, which draws to the
-   edge of its container. Without a gap the first row of chips met the last bar. */
-[class*="st-key-area_pills_"] {{ margin-top: 1.15rem; }}
-[class*="st-key-phase_pills_"] {{ margin-top: 0.2rem; }}
 
 /* Quality floor: focus must be visible, and motion is opt-out. */
 *:focus-visible {{ outline: 2px solid var(--text); outline-offset: 1px; }}
