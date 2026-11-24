@@ -441,7 +441,10 @@ async def handle(request, call_next):
 # The reads a company page makes that cost more than a moment, in the form the page asks
 # for them, so a warmed entry is the one the page hits.
 GLOBAL_READS = ("/screen", "/productivity/scorecard", "/pipeline", "/price-grid?days=90",
-                "/indications", "/areas")
+                "/indications", "/areas",
+                # The Strategy page's first paint and its lab (backend/strategy.py).
+                "/strategy?horizon=day", "/strategy?horizon=swing",
+                "/strategy?horizon=growth", "/strategy/lab")
 # The last one embeds the company's verdict through ``cached_json`` (comps_context), so it
 # stays last: each company's verdict is warm before its context is built.
 COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",

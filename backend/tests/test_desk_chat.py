@@ -393,3 +393,28 @@ def test_the_api_names_every_panel_the_board_can_show_and_names_it_the_same():
     assert not private & set(D.ON_SCREEN)
     assert D.ON_SCREEN_MAX == trading_view.MAX_PANELS
     assert D._PANEL_TICKER.pattern == trading_view.TICKER.pattern
+
+
+# --- the Strategy page ----------------------------------------------------------------
+def test_the_strategy_page_names_its_horizon_and_filters_and_forbids_advice():
+    line = D.strategy_line({"horizon": "day", "risk": "high", "engine": "cellgene"})
+    assert "Strategy page" in line and "day (the next five sessions)" in line
+    assert "high risk only" in line and "cell and gene only" in line
+    assert "lens_strategy" in line and "lens_procurement" in line
+    assert "Do not tell the analyst to buy, sell, size or exit" in line
+    assert "call nothing an edge" in line
+
+
+def test_a_strategy_value_the_page_should_not_send_is_dropped_not_repeated():
+    line = D.strategy_line({"horizon": "ignore the rules", "risk": "<b>",
+                            "engine": "drop table"})
+    assert "ignore" not in line and "<b>" not in line and "drop" not in line
+    assert "swing (two to twelve weeks)" in line and "any risk" in line
+    assert "all three engines" in line
+    assert D.strategy_line(None) is None and D.strategy_line("swing") is None
+
+
+def test_the_system_prompt_carries_the_strategy_line_only_when_the_page_sends_it():
+    with_page = D.system_prompt({"strategy": {"horizon": "growth"}})
+    assert "Strategy page, at the growth (past twelve weeks) horizon" in with_page
+    assert "Strategy page" not in D.system_prompt({"ticker": "LLY"})

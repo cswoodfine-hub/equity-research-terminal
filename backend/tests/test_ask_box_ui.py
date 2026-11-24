@@ -149,7 +149,8 @@ def test_every_key_carries_the_slot_after_the_part_the_stylesheet_matches():
     assert len(keys) == 6
     for key in keys:
         assert re.fullmatch(r"ask_[a-z]+_\{where\}(_\{[a-z]\})?", key), key
-    assert 'where = f"{slot}{ticker}"' in source
+    # The Strategy page asks with no company, and its box is the book's own.
+    assert 'where = f"{slot}{ticker or \'book\'}"' in source
     theme = (FRONTEND / "theme.py").read_text()
     for prefix in ("st-key-ask_answer_", "st-key-ask_box_", "st-key-ask_starters_"):
         assert prefix in theme

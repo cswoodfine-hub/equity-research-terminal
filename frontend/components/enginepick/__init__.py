@@ -32,6 +32,7 @@ def engine_pick(panels: list, *, tokens: dict, key=None):
     """Render the front door and report the click.
 
     ``panels`` is [{engine, label, tagline}]. Returns ``{"engine": key, "nonce"}`` for a
-    card, or None when nothing has been clicked.
+    wedge, ``{"engine": "strategy", "nonce"}`` for the hub in the middle (the Strategy
+    page, across all three engines), or None when nothing has been clicked.
     """
     return _component(panels=panels, tokens=tokens, key=key, default=None)

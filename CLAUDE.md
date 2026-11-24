@@ -69,6 +69,7 @@ ER Tool/
     thesis_log.py           # dated, falsifiable reads, appended to ledger/theses.ndjson
     desk_chat.py            # the Ask tab: a question answered from the desk tools' reads
     desk_layout.py          # the Trading tab's saved boards, kept on this machine
+    strategy.py             # the Strategy page: themes by horizon, risk, the procurement lab
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
@@ -341,6 +342,16 @@ no single page connects and every figure it uses is one the book computed.
   The board is a twelve-column grid: a panel has a place and a size in cells, is moved by
   its heading and sized by its corners through `components/boardgrid`, a frame that
   draws its handles in a layer of its own and sends the drop to `trading_view.place`.
+- The Strategy page is the middle of the engine dial (`?engine=strategy`, the hub of
+  `components/enginepick`), across all three engines: growth, catalysts and volatility,
+  and buyouts at a day, swing or growth horizon, risk a separate factor on every row
+  (`backend/strategy.py`, `frontend/strategy_view.py`, `frontend/strategy_page.py`,
+  `docs/design/strategy.md`). It frames the book's reads and gives no instruction: size
+  and exit are the book's arithmetic for a sum typed (`/strategy/size`), and every view
+  carries the signal register's verdict. The procurement lab counts six stated conditions
+  for each target and acquirer; the rule is `takeover_fit` in `data/signals.csv`,
+  registered and not measured. `lens_strategy` and `lens_procurement` read it, and the
+  three themes are also panels on the Trading board.
 
 ### The call log follows the committed record
 

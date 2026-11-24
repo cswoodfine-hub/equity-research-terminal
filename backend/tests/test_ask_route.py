@@ -38,7 +38,8 @@ def test_a_question_reaches_the_box_with_its_company_and_its_history(asked):
                                                      "steps": []}
     assert seen["question"] == "Is it funded?"
     assert seen["history"] == [{"role": "user", "text": "earlier"}]
-    assert seen["context"] == {"ticker": "LLY", "name": "Eli Lilly", "showing": None}
+    assert seen["context"] == {"ticker": "LLY", "name": "Eli Lilly", "showing": None,
+                              "strategy": None}
     assert callable(seen["fetch"])
 
 
@@ -63,3 +64,11 @@ def test_asking_is_never_served_from_the_cache_and_clears_nothing():
     import response_cache
     assert not response_cache.cacheable("/ask", "")
     assert any("/ask".startswith(prefix) for prefix in response_cache.QUIET_WRITES)
+
+
+def test_the_strategy_pages_horizon_and_filters_reach_the_box_as_sent(asked):
+    client, seen = asked
+    page = {"horizon": "day", "risk": "high", "engine": None}
+    got = client.post("/ask", json={"question": "Which gates?", "strategy": page})
+    assert got.status_code == 200
+    assert seen["context"]["strategy"] == page and seen["context"]["ticker"] is None

@@ -37,6 +37,7 @@ import scorecard_chart
 import treemap
 import theme as T
 import trading_page
+import strategy_page
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -68,8 +69,10 @@ if getattr(compsval, "REVISION", 0) < 5:
     compsval = importlib.reload(compsval)
 if getattr(FB, "REVISION", 0) < 7:
     FB = importlib.reload(FB)
-if getattr(trading_page, "REVISION", 0) < 14:
+if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
+if getattr(strategy_page, "REVISION", 0) < 2:
+    strategy_page = importlib.reload(strategy_page)
 
 # Overridable so run.sh can point a frontend at whichever API port it started.
 DEFAULT_API = os.getenv("ER_API_BASE", "http://localhost:8000")
@@ -10377,7 +10380,7 @@ def _ask_reads_html(steps: list) -> str:
 
 
 def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
-              showing_key: str = "") -> None:
+              showing_key: str = "", context_key: str = "") -> None:
     """Put one question to the API and keep the exchange. A failure to reach the API is
     kept as an exchange too, so the reader sees what happened beside what they asked.
 
@@ -10394,6 +10397,11 @@ def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
     showing = st.session_state.get(showing_key) if showing_key else None
     if showing:
         body["showing"] = showing
+    # The Strategy page's horizon and filters, as words the API checks against its own
+    # list (desk_chat.strategy_line). Never a figure the page shows.
+    page = st.session_state.get(context_key) if context_key else None
+    if isinstance(page, dict):
+        body["strategy"] = page
     with st.spinner("Reading the book"):
         try:
             got = api_post_body(api_base, "/ask", body, timeout=300)
@@ -10404,7 +10412,7 @@ def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
 
 @st.fragment
 def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
-             showing_key: str = "") -> None:
+             showing_key: str = "", context_key: str = "", starters: tuple = ()) -> None:
     """The Ask tab: a question about the book, answered from the book.
 
     A fragment, so asking redraws this tab and not the other eleven. The conversation is
@@ -10417,8 +10425,10 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
     both copies take the same styles. The conversation's own key carries no slot: it is
     one conversation a company, shown in both places.
     """
-    key = f"ask_turns_{ticker}"
-    where = f"{slot}{ticker}"
+    # The Strategy page asks about the book, not one company: its conversation is the
+    # book's own, and it names no company to the model.
+    key = f"ask_turns_{ticker or 'book'}"
+    where = f"{slot}{ticker or 'book'}"
     turns = st.session_state.setdefault(key, [])
     section("Ask the book")
     try:
@@ -10437,6 +10447,8 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
         f'figures are the book\'s. Research, not advice. Model: {html_escape(str(status.get("model") or ""))}.'
         + (' It is told which panels are open on the board, by name, and not what they '
            'show.' if showing_key else '')
+        + (' It is told the horizon and filters chosen above, and not what the page '
+           'shows.' if context_key else '')
         + '</div>', unsafe_allow_html=True)
 
     pending = st.session_state.pop(f"ask_pending_{where}", None)
@@ -10461,19 +10473,20 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
         # the ten seconds a read takes are not ten seconds of a page that did nothing.
         st.markdown(f'<div class="ask-turn"><div class="ask-q">{html_escape(pending)}</div></div>',
                     unsafe_allow_html=True)
-        _ask_send(api_base, ticker, name, key, pending, showing_key)
+        _ask_send(api_base, ticker, name, key, pending, showing_key, context_key)
         st.rerun(scope="fragment")
 
     if not turns:
         with st.container(key=f"ask_starters_{where}", horizontal=True):
-            for n, text in enumerate(ASK_STARTERS):
+            for n, text in enumerate(starters or ASK_STARTERS):
                 if st.button(text.format(ticker=ticker), key=f"ask_start_{where}_{n}"):
                     st.session_state[f"ask_pending_{where}"] = text.format(ticker=ticker)
                     st.rerun(scope="fragment")
 
     with st.container(key=f"ask_box_{where}"):
-        typed = st.chat_input(f"Ask about {ticker} or anything in the book",
-                              key=f"ask_input_{where}")
+        typed = st.chat_input(f"Ask about {ticker} or anything in the book" if ticker
+                              else "Ask about the three themes, the lab or anything in "
+                                   "the book", key=f"ask_input_{where}")
     if typed:
         st.session_state[f"ask_pending_{where}"] = typed
         st.rerun(scope="fragment")
@@ -10501,6 +10514,14 @@ _TRADING_KIT = types.SimpleNamespace(
     draw_chart=drawchart.draw_chart, report_lead=_report_lead,
     report_landed=_report_landed, snapshot_strip=snapshot_strip,
     board_grid=boardgrid.board_grid)
+
+# The same for the Strategy page, whose Ask box is the book's own conversation and is told
+# the tab's horizon and the filters through ``context_key``, and whose price chart is the
+# Trading tab's, drawn with that tab's kit.
+_STRATEGY_KIT = types.SimpleNamespace(
+    section=section, state=state, note=note, trading=_TRADING_KIT,
+    ask=lambda api_base, context_key, starters, slot: _ask_tab(
+        api_base, "", "", slot=slot, context_key=context_key, starters=starters))
 
 
 def _universe_overview(api_base, engine, _engine_name, _covered, _all_changes,
@@ -10986,6 +11007,11 @@ if not companies:
 # keeps the engine it was last on.
 ENGINES = ("pharma", "biotech", "cellgene")
 engine = (st.query_params.get("engine") or "").lower()
+# The middle of the dial: the Strategy page runs across all three engines, so it opens
+# before any engine narrows the universe and has no company picker of its own.
+if engine == "strategy":
+    strategy_page.render(api_base, _STRATEGY_KIT)
+    st.stop()
 if engine not in ENGINES:
     engine = ""
 if not engine and st.session_state.get("engine") in ENGINES:
@@ -11004,6 +11030,9 @@ if not engine and not (st.query_params.get("ticker") or ""):
     if isinstance(picked, dict) and picked.get("nonce") != st.session_state.get(
             "_engine_nonce"):
         st.session_state["_engine_nonce"] = picked.get("nonce")
+        if picked.get("engine") == "strategy":
+            st.query_params["engine"] = "strategy"
+            st.rerun()
         if picked.get("engine") in ENGINES:
             st.query_params["engine"] = picked["engine"]
             st.session_state["engine"] = picked["engine"]

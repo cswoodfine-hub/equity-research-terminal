@@ -61,6 +61,7 @@ import filing_diff as filing_diff_module
 import consensus as consensus_module
 import forecast_note
 import pending_acquisitions
+import strategy as strategy_module
 import forecast_history as forecast_history_module
 import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
@@ -2163,6 +2164,41 @@ def company_holders(ticker: str, top: int = Query(default=15, ge=1, le=50)) -> d
     return out
 
 
+@app.get("/strategy")
+def strategy_view(horizon: str = Query(default="swing"), risk: Optional[str] = None,
+                  engine: Optional[str] = None, ticker: Optional[str] = None) -> dict:
+    """The Strategy page: growth, catalysts and volatility, and buyouts at one horizon
+    (day, swing or growth), each row carrying its risk from stated facts, filtered by
+    risk and engine (backend/strategy.py). The book's reads framed, not advice, and it
+    carries the register's verdict that no signal has passed."""
+    try:
+        return strategy_module.build(horizon=horizon, risk=risk or None,
+                                     engine=engine or None,
+                                     ticker=(ticker or "").upper() or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/strategy/size")
+def strategy_size(catalyst_id: int, size: float = Query(default=10000.0),
+                  exit_by: Optional[str] = None) -> dict:
+    """The book's arithmetic for a sum entered against one priced gate: shares at the
+    recorded price, the change in the book's value of them if the gate passes or fails,
+    and whether the gate falls before an exit date. Not a price forecast, not advice."""
+    return strategy_module.size_view(catalyst_id=catalyst_id, size=size, exit_by=exit_by)
+
+
+@app.get("/strategy/lab")
+def strategy_lab(target: Optional[str] = None, acquirer: Optional[str] = None,
+                 max_cap_bn: float = Query(default=strategy_module.SME_CAP / 1e9)) -> dict:
+    """The procurement lab: small and mid-cap targets against big pharma acquirers, each
+    pair with which of six stated conditions hold (aligned area, shared platform, bought
+    in the area, exclusivity need, affordable, late stage). A count of conditions, not a
+    probability; the rule is registered as takeover_fit and not yet measured."""
+    return strategy_module.lab(target=target or None, acquirer=acquirer or None,
+                               max_cap=max(0.1, min(max_cap_bn, 1000.0)) * 1e9)
+
+
 @app.get("/watch")
 def watch_status() -> dict:
     """The watch's timer and what its last pass found: the look at press feeds and
@@ -2188,6 +2224,9 @@ class AskIn(BaseModel):
     # The panels open on the Trading tab's board, as {"panel", "ticker"} pairs. Names
     # only: desk_chat.on_screen keeps the known ones and drops the rest.
     showing: Optional[list] = None
+    # The Strategy page's horizon, risk and engine, when asked from there. Words only:
+    # desk_chat.strategy_line keeps the known values and drops the rest.
+    strategy: Optional[dict] = None
 
 
 @app.get("/ask/status")
@@ -2204,7 +2243,8 @@ def ask(body: AskIn, request: Request) -> dict:
     no model key, a provider that failed, or nothing asked."""
     return desk_chat.answer(
         body.question, history=body.history,
-        context={"ticker": body.ticker, "name": body.name, "showing": body.showing},
+        context={"ticker": body.ticker, "name": body.name, "showing": body.showing,
+                 "strategy": body.strategy},
         fetch=desk_chat.api_fetch(str(request.base_url)))
 
 

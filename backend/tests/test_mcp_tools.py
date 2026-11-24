@@ -280,3 +280,36 @@ def test_insider_dealing_keeps_the_summary_whole_and_cuts_the_list():
     assert out["transactions"]["shown"] == 30 and out["transactions"]["total"] == 60
     row = out["transactions"]["rows"][0]
     assert "url" not in row and row["footnotes"].endswith("[cut]")
+
+
+# --- the Strategy tools ---------------------------------------------------------------
+STRATEGY = {"as_of": "2026-11-23", "today": "2026-11-24", "horizon_words": "two to twelve",
+            "themes": {"growth": {"rows": [{"ticker": "LLY"}]},
+                       "catalysts": {"rows": [{"ticker": "DYN"}] * 30, "unpriced": []},
+                       "buyouts": {"rows": [], "pending": []}},
+            "signals": {"line": "None has passed.", "tried": 5, "passed": []},
+            "record": {"calls": 3}, "edge_line": "No edge.", "advice_line": "Not advice."}
+
+
+def test_strategy_sends_only_the_filters_given_and_cuts_a_long_theme():
+    api = Api({"/strategy": STRATEGY})
+    out = T.call("lens_strategy", {"theme": "catalysts", "risk": "high"}, api)
+    assert api.asked[0][2] == {"horizon": "swing", "risk": "high"}
+    assert list(out["themes"]) == ["catalysts"]
+    assert out["themes"]["catalysts"]["rows"]["total"] == 30
+    assert "None has passed." == out["signals"]["line"]
+    assert "Not advice." in out["reading"]
+
+
+def test_strategy_refuses_a_horizon_it_does_not_know_and_names_the_ones_there_are():
+    with pytest.raises(T.ToolError, match="day, swing, growth"):
+        T.call("lens_strategy", {"horizon": "week"}, Api({"/strategy": STRATEGY}))
+
+
+def test_procurement_passes_the_target_and_cap_and_carries_the_rules_status():
+    api = Api({"/strategy/lab": {"pairs": [{"target": "SMMT", "count": 5}], "total": 1,
+                                 "rule": "takeover_fit", "status": "registered",
+                                 "reading": "Not a probability."}})
+    out = T.call("lens_procurement", {"target": "smmt", "max_cap_bn": 20}, api)
+    assert api.asked[0][2] == {"target": "SMMT", "max_cap_bn": 20}
+    assert out["status"] == "registered" and out["reading"] == "Not a probability."

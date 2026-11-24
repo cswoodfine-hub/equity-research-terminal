@@ -546,18 +546,22 @@ def _blend(low: str, high: str, t: float) -> str:
 
 def heatmap_grid(row_labels: Sequence[str], col_labels: Sequence[str],
                  cells: dict, width: int = 980, height: int = 460,
-                 flag_note: str = "uncurated", highlight: str | None = None) -> str:
+                 flag_note: str = "uncurated", highlight: str | None = None,
+                 zero_is_figure: bool = False, label: str = "catalyst grid") -> str:
     """Universe grid. cells[(row, col)] = {count, weight 0..1, flagged bool}.
 
     A missing cell stays ground with no figure: absence of data is not a zero.
     Weight drives the fill from panel toward the data colour; the count is printed
     in the cell, so colour is never the only signal. A flagged cell carries an
     amber corner tick.
+
+    ``zero_is_figure`` prints a nought on the ground where a count of nought is an answer
+    (no condition holds) rather than an absence; a missing cell still draws nothing.
     """
     pad_l, pad_t = 64, 30
     cw = (width - pad_l - 6) / max(len(col_labels), 1)
     ch = (height - pad_t - 6) / max(len(row_labels), 1)
-    out = [_svg_open(width, height, "catalyst grid")]
+    out = [_svg_open(width, height, label)]
     for j, col in enumerate(col_labels):
         out.append(_text(pad_l + cw * j + cw / 2, pad_t - 10, col, 9, TK.TEXT,
                          "middle", MONO))
@@ -579,6 +583,9 @@ def heatmap_grid(row_labels: Sequence[str], col_labels: Sequence[str],
                            f' width="{cw - 2:.1f}" height="{ch - 2:.1f}"'
                            f' fill="{TK.GROUND}" stroke="{TK.RULE}"'
                            f' stroke-width="0.5"/>')
+                if zero_is_figure and cell and cell.get("count") == 0:
+                    out.append(_text(cx + cw / 2, cy + ch / 2 + 3.5, 0, 9.5,
+                                     TK.MUTED, "middle", MONO))
                 continue
             weight = max(0.0, min(1.0, cell.get("weight", 0.5)))
             fill = _blend(TK.PANEL, TK.UP, 0.15 + 0.85 * weight)
@@ -2687,5 +2694,51 @@ def countdown_rows(rows: Sequence[dict], window_days: int, width: int = 520) -> 
         out.append(_text(x1 + 8, cy + 3.5, f'{r.get("date_text") or ""} · {when}', 9.5,
                          TK.MUTED, "start", MONO))
         out.append("</g>")
+    out.append("</svg>")
+    return "".join(out)
+
+
+# --- swing bars -----------------------------------------------------------------------
+def swing_bars(rows: Sequence[dict], width: int = 520, label_width: int = 150,
+               value_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """Each row a gate's two legs either side of where the book stands now: the loss if
+    it fails to the left in the down colour, the gain if it passes to the right in the up
+    colour, on one shared axis through nought.
+
+    Each row: {label, down (nought or below), up (nought or above), note?}. Both figures
+    are printed at the right, so the bar is never the only signal. A row missing either
+    leg is left off: half a swing drawn is a swing misread.
+    """
+    usable = [r for r in rows if isinstance(r.get("down"), (int, float))
+              and isinstance(r.get("up"), (int, float))]
+    if not usable:
+        return ""
+    value_fmt = value_fmt or (lambda v: _fmt(v, 2))
+    row_h, pad_t, pad_r, pad_b = 20, 18, 118, 22 if caption else 8
+    height = int(pad_t + row_h * len(usable) + pad_b)
+    reach = max(max(abs(r["down"]), abs(r["up"])) for r in usable) or 1.0
+    x = _scale((-reach * 1.04, reach * 1.04), (label_width, width - pad_r))
+    zero = x(0.0)
+    out = [_svg_open(width, height, "the loss if each gate fails and the gain if it passes")]
+    out.append(_text(label_width, pad_t - 6, "if it fails", 9, TK.MUTED, "start"))
+    out.append(_text(width - pad_r, pad_t - 6, "if it passes", 9, TK.MUTED, "end"))
+    out.append(f'<line x1="{zero:.1f}" y1="{pad_t - 2}" x2="{zero:.1f}"'
+               f' y2="{height - pad_b}" stroke="{TK.MUTED}" stroke-dasharray="2 3"/>')
+    for i, r in enumerate(usable):
+        cy = pad_t + row_h * i + row_h / 2
+        tip = (f'{r["label"]}: {value_fmt(r["down"])} if it fails, '
+               f'{value_fmt(r["up"])} if it passes'
+               + (f'. {r["note"]}' if r.get("note") else ""))
+        out.append(_text(label_width - 8, cy + 3.5, r["label"], 10, TK.TEXT, "end"))
+        lx, rx = x(r["down"]), x(r["up"])
+        out.append(f'<rect x="{lx:.1f}" y="{cy - 5:.1f}" width="{max(zero - lx, 0.8):.1f}"'
+                   f' height="10" fill="{TK.DOWN}" opacity="0.85"><title>{_esc(tip)}</title></rect>')
+        out.append(f'<rect x="{zero:.1f}" y="{cy - 5:.1f}" width="{max(rx - zero, 0.8):.1f}"'
+                   f' height="10" fill="{TK.UP}" opacity="0.85"><title>{_esc(tip)}</title></rect>')
+        out.append(_text(width - pad_r + 8, cy + 3.5,
+                         f'{value_fmt(r["down"])} / {value_fmt(r["up"])}', 9, TK.TEXT,
+                         "start", MONO))
+    if caption:
+        out.append(_text(label_width, height - 6, caption, 9, TK.MUTED, "start"))
     out.append("</svg>")
     return "".join(out)

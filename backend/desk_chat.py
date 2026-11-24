@@ -101,7 +101,10 @@ def house_style(text: str) -> str:
 ON_SCREEN = {"price": "Price chart", "fundamentals": "Fundamentals",
              "news": "Company news",
              "results": "Latest results", "trend": "Growth and margin",
-             "filings": "Filings"}
+             "filings": "Filings",
+             "strategy_growth": "Growth read",
+             "strategy_catalysts": "Catalysts and volatility",
+             "strategy_buyouts": "Buyouts and fit"}
 ON_SCREEN_MAX = 12
 _PANEL_TICKER = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
 
@@ -125,6 +128,35 @@ def on_screen(showing) -> list:
     return named
 
 
+# The Strategy page's controls, as the model is told them. Only these words reach the
+# prompt: anything else the page sends is dropped, like an unknown panel.
+STRATEGY_HORIZONS = {"day": "day (the next five sessions)",
+                     "swing": "swing (two to twelve weeks)",
+                     "growth": "growth (past twelve weeks)"}
+STRATEGY_RISKS = ("low", "medium", "high")
+STRATEGY_ENGINES = {"pharma": "big pharma", "biotech": "biotech",
+                    "cellgene": "cell and gene"}
+
+
+def strategy_line(strategy) -> str | None:
+    """The sentence that tells the model the analyst is on the Strategy page, at which
+    horizon and filters, or None when the page did not say so."""
+    if not isinstance(strategy, dict):
+        return None
+    horizon = STRATEGY_HORIZONS.get(strategy.get("horizon"), STRATEGY_HORIZONS["swing"])
+    risk = strategy.get("risk") if strategy.get("risk") in STRATEGY_RISKS else None
+    engine = STRATEGY_ENGINES.get(strategy.get("engine"))
+    return ("The analyst is on the Strategy page, at the " + horizon + " horizon, "
+            + (f"{risk} risk only" if risk else "any risk") + ", "
+            + (f"{engine} only" if engine else "all three engines") + ". The page has "
+            "three themes, growth, catalysts and volatility, and buyouts, and a "
+            "procurement lab of acquirer and target fit: lens_strategy and "
+            "lens_procurement read exactly what it shows. Frame an answer by theme and "
+            "horizon. Do not tell the analyst to buy, sell, size or exit: the size and "
+            "exit figures on the page are the book's own arithmetic. No signal has passed "
+            "its test, so call nothing an edge.")
+
+
 def tools() -> list:
     """The desk tools as a model is offered them here."""
     held = () if os.getenv("CHAT_ALLOW_PORTFOLIO") == "1" else HELD_BACK
@@ -142,6 +174,9 @@ def system_prompt(context: dict | None = None, today: dt.date | None = None) -> 
         lines.append(f"The analyst is on the page for {ticker}"
                      + (f" ({name})" if name else "")
                      + ". A question that names no company is about this one.")
+    page = strategy_line((context or {}).get("strategy"))
+    if page:
+        lines.append(page)
     panels = on_screen((context or {}).get("showing"))
     if panels:
         lines.append("Open on the analyst's board now: " + ", ".join(panels) + ". These "
