@@ -62,6 +62,7 @@ import consensus as consensus_module
 import forecast_note
 import pending_acquisitions
 import strategy as strategy_module
+import lab as lab_module
 import forecast_history as forecast_history_module
 import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
@@ -2199,6 +2200,93 @@ def strategy_lab(target: Optional[str] = None, acquirer: Optional[str] = None,
                                max_cap=max(0.1, min(max_cap_bn, 1000.0)) * 1e9)
 
 
+class LabRuleIn(BaseModel):
+    spec: dict
+    note: Optional[str] = None
+
+
+class LabDraftIn(BaseModel):
+    draft: dict
+
+
+@app.get("/lab/blocks")
+def lab_blocks_view() -> dict:
+    """What a rule in the Strategy lab can be built from: the event blocks, the dated
+    filters, the sides and horizons, and the bar a rule must clear (backend/lab_blocks.py)."""
+    return lab_module.catalogue()
+
+
+@app.post("/lab/test")
+def lab_test(body: LabRuleIn) -> dict:
+    """Measure one rule through signal_test, against XBI and a same-day placebo after
+    costs, and keep the try in ledger/lab_tries.ndjson. A rule not on the register counts
+    as searched. 400 for a rule that cannot be measured."""
+    try:
+        return lab_module.run_test(body.spec)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/lab/register")
+def lab_register(body: LabRuleIn) -> dict:
+    """Put a rule on the register (data/signals.csv): written first if it was never
+    tested, searched if it was. 409 for a rule already there."""
+    try:
+        return lab_module.register_rule(body.spec, note=body.note or "")
+    except ValueError as exc:
+        status = 409 if "already on the register" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc))
+
+
+@app.get("/lab/firing")
+def lab_firing(days: int = Query(default=lab_module.FIRING_DAYS, ge=1, le=365)) -> dict:
+    """Where each live rule on the register, and each forward-only block, fired in the
+    last ``days`` days, newest first. Never ordered by a backtest."""
+    return lab_module.firing(days=days)
+
+
+@app.get("/lab/marks/{ticker}")
+def lab_marks(ticker: str) -> dict:
+    """Every day each rule on the register fired on one company, for the strip under its
+    price chart."""
+    try:
+        return lab_module.marks(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/lab/tries")
+def lab_tries() -> dict:
+    """How many tests the lab has run and on how many distinct rules: what a surviving
+    rule is weighed against."""
+    rows = lab_module.tries()
+    return {"tests": len(rows), "rules": len({r["hash"] for r in rows}),
+            "recent": rows[-20:][::-1]}
+
+
+@app.get("/lab/drafts")
+def lab_drafts() -> dict:
+    """The analyst's drafts, newest first: rules and reads not yet written down, each rule
+    with whether it is on the register and how many times it has been tested."""
+    return {"drafts": lab_module.drafts_view()}
+
+
+@app.put("/lab/drafts")
+def lab_save_draft(body: LabDraftIn) -> dict:
+    """Save one draft, kept in backend/cache, outside the book: a save moves no stamp."""
+    try:
+        return lab_module.save_draft(body.draft)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/lab/drafts/{draft_id}")
+def lab_remove_draft(draft_id: str) -> dict:
+    if not lab_module.remove_draft(draft_id):
+        raise HTTPException(status_code=404, detail="no such draft")
+    return {"removed": draft_id}
+
+
 @app.get("/watch")
 def watch_status() -> dict:
     """The watch's timer and what its last pass found: the look at press feeds and
@@ -2225,7 +2313,7 @@ class AskIn(BaseModel):
     # only: desk_chat.on_screen keeps the known ones and drops the rest.
     showing: Optional[list] = None
     # The Strategy page's horizon, risk and engine, when asked from there. Words only:
-    # desk_chat.strategy_line keeps the known values and drops the rest.
+    # desk_chat.lab_line keeps the known values and drops the rest.
     strategy: Optional[dict] = None
 
 

@@ -1,121 +1,130 @@
-# The Strategy page
+# The Strategy lab
 
-The middle of the engine dial. Agreed with the user on 2026-11-24.
+The middle of the engine dial (`?engine=strategy`). First built on 2026-11-24 as a page of
+the book's reads by horizon; rebuilt the same day, at the user's ask, as a lab: "a place
+to draft and create ideas, detect high alpha signals, hunting profit".
 
-## What it is for
+## What it is for, and what "alpha" means here
 
-One page across all three engines that frames the book's reads by theme and by horizon:
+The book already had the measurement and nothing on screen that used it:
+`backend/signal_test.py` (entry at the next close, against XBI and a placebo on the same
+days, after one spread a round trip, t by month and by company, both halves, four
+liquidity floors), the register of every rule tried (`data/signals.csv`) and the thesis
+log (`backend/thesis_log.py`). On 2026-11-24 the register held five rules, none passed,
+and the one lead that had looked real (officer purchases, t 2.9 on the book's names) had
+died on companies outside the book.
 
-- **Growth.** Who grows revenue, the book's value against the price, whose results the
-  book has just read.
-- **Catalysts and volatility.** The priced gates ahead, each with the change in the book's
-  value per share if it passes or fails, ranked by that swing against the price.
-- **Buyouts.** Acquisitions announced and reported, deals agreed and not completed, and
-  the procurement lab.
+So in the lab a high-alpha signal is a rule that survives the bench, and hunting is
+drafting, testing and dropping rules quickly while keeping count of how many were tried,
+because that count is what a survivor is weighed against.
 
-Three horizons, as the user set them: **day** (the next five sessions, and the week behind
-for what has happened), **swing** (two to twelve weeks ahead, 90 days behind) and
-**growth** (past twelve weeks ahead, five years behind). Risk is a separate factor on
-every row, not a horizon: high where a gate carries a fifth or more of the book's value,
-or under 12 months of cash, or volatility of 60% a year or more; low where none of those
-holds, the company generates cash or has 24 months of it, and volatility is under 30%;
-medium otherwise. A fact the book does not hold is named as unknown and never makes a
-name low.
+## The page
 
-## The layout
+Four tabs along the top, one drawn at a time (a segmented control, `sg_tab`, so a button
+can move between them; `?t=` opens one):
 
-Revised with the user the same day: the page reads like an engine's pages. Day, Swing and
-Growth are the tabs along the top, where an engine has Universe and Key insights; risk
-and engine are filters above them, shared by all three. Each tab leads with a price chart
-(the Trading tab's own price panel, `trading_page._price`), empty until a stock is chosen
-from the picker above it or by clicking any ticker in that tab's lists, which opens
-`?engine=strategy&h=<tab>&pick=<ticker>`. The Ask box sits beside the chart, as on the
-Trading tab, told that tab's horizon. Under the chart: the three themes at that horizon,
-size and exit (the chosen stock's gates offered first), and on the Growth tab the
-procurement lab.
+- **Hunt.** A price chart (the Trading tab's own panel, `trading_page._price`) for a
+  chosen stock, with every day a rule on the register fired on it as a strip under it (a
+  dropped rule's mark is hollow). **Firing now**: where each live rule, and each
+  forward-only block, fired in the last 30 days, newest first. **Price against the book**:
+  `/gate-odds`, gates whose swing is a fifth of their company, the odds the price implies
+  against the book's and whether the gap is about the odds or the payoff. **Leads**: the
+  book's reads by theme (growth, catalysts and volatility, buyouts) at a day, swing or
+  growth horizon, filtered by risk and engine, from `/strategy`. "Draft a read on X"
+  opens Draft with a read on the chosen stock.
+- **Draft.** The analyst's drafts in a rail, the open one in the middle, the Ask box
+  beside it. A **rule** is one event block, its parameters, four dated filters, a side
+  and a horizon, laid out as the sentence reads; "Write it down" puts it on the register,
+  "Test" measures it and keeps the try. A **read** is a claim on one company, what it
+  rests on and what would show it wrong; "Put on the record" appends it to the thesis
+  log. Size and exit on a priced gate sits folded underneath.
+- **Record.** The register with each rule's verdict, the reads on the record with their
+  marks, and the lab's recent tests.
+- **M&A lab.** The procurement lab, unchanged.
 
-## The rule it is built under
+## The rules that keep the hunt honest
 
-Research, not advice. The page frames the book's reads. It does not issue buy, sell,
-size or exit instructions. Size and exit are the book's own arithmetic for a sum the
-reader types: shares at the price the last refresh recorded, and the change in the book's
-value of those shares at each leg of the chosen gate. That is not a price forecast, and
-the page says so where it shows it.
+- **Every test is a try, and every try is kept**, one line in `ledger/lab_tries.ndjson`,
+  keyed by a hash of the rule (`lab_blocks.spec_hash`). Changing any field makes a new
+  rule and a new try. Every result says how many times this rule and the lab have been
+  tested.
+- **Tested before written down is searched.** A rule put on the register after any test of
+  it enters as `searched` and needs t of 3; only a rule written down first is
+  `written_first` and needs 2. The page says so before Test is pressed.
+- **Dated facts only.** A block or filter may read only what was known on the event day.
+  `signal_test.UNDATED_COLUMNS` are refused, and a test reads every finder's source for
+  them. Engine is today's and every result filtered by it says so.
+- **Not enough history, no verdict.** A block whose history is shorter than the
+  harness's minimums is forward only: shown where it fires, never measured.
+- **Nothing is ranked by its backtest.** Hunt orders by date and status.
+- **The model writes nothing.** The Ask box is told the tab and the open idea's kind,
+  block, side and horizon as words (`desk_chat.lab_line`), and is told not to write the
+  rule, the claim or what would prove it wrong. `lens_lab` reads the register, the firing
+  list and the count of tests, and runs no test, so a model cannot search through cuts.
 
-Every view carries the signal register's verdict (`/signals`, `data/signals.csv`) and the
-model's record against the street (`call_log.score`, what `lens_track_record` reads).
-On 2026-11-24 no signal had passed, the model's one-month information coefficient was
--0.15 against the street's +0.25, and the Phase 3 odds had not ranked outcomes. So the
-page calls nothing an edge, and the day view carries that most.
+## Event blocks (`backend/lab_blocks.py`)
 
-## The procurement lab
+| Block | Source | Dated by |
+|---|---|---|
+| 8-K item (2.02, 5.02, 1.01, 8.01, 2.01, 3.02, 1.02) | `filings`, title from `edgar_items` | EDGAR's acceptance time |
+| Trial result, positive or negative, any phase or Phase 3 | `trial_readouts` | the filing's acceptance time, else the day |
+| First approval of a drug, US or any | `approvals`, placed with today's owner | the approval day |
+| Deal announced, by type | `deals` | the announcement day |
+| One-day move of X% up or down | `prices` | the close it happened at |
+| Down X% from the year's high | `prices`, highest close of 252 sessions | the close it happened at |
+| Runway under N months | `signal_test.short_runway` | 60 days after a quarter, 90 after a year |
+| Gate ahead that carries the company (forward only) | `gate_calls` against `model_calls` | the day the book recorded it |
 
-The user's words: a tool for business development at a pharma company, to work out which
-biotechs are the likeliest strategic acquisitions and by whom, with aligned research.
+A filing accepted before the New York close is dated the day before, so the harness
+enters at that session's close; after the close, or with no time, the entry is the next
+session's close (`lab_blocks.known_day`).
 
-The book cannot give a probability of a bid without a measured rule, so the lab counts
-six stated conditions for every small or mid-cap target (under $10bn, outside big pharma)
-against every big pharma acquirer:
+Filters: market value at the event (that day's close times the last diluted share count
+public by then, 60 days after its period), engine (today's), first event in N days, and
+the liquidity floor the harness applies.
 
-| Condition | Holds when |
-|---|---|
-| area | the acquirer has a marketed or Phase 2 or later asset in the target's lead area (`disease_areas.index`) |
-| platform | both run assets in one modality theme (`themes_view`) |
-| bought there | the acquirer announced an acquisition in that area inside five years (`deals`, area by `therapeutic_areas.classify`) |
-| needs | a fifth or more of the acquirer's revenue loses exclusivity inside five years (`/screen`) |
-| affordable | the target is worth a tenth of the acquirer or less (`/comps` market values) |
-| late | the target's lead asset is in Phase 3, filed or marketed |
+## Storage
 
-The target's lead asset is its furthest-advanced active asset, the book's per-share value
-breaking a tie, placed in an area by `product_areas.area_for`. A condition the book cannot
-judge is unknown and not counted. The rule ("four or more of the six") is registered in
-`data/signals.csv` as `takeover_fit`, written first, status registered, and not measured:
-the companies already bought have left the book, so a test needs names outside it, dated
-as they stood before each bid.
-
-## How it stays current
-
-- `GET /strategy` is held by the response cache against the database's stamp, so it is
-  fresh after the refresh and after any watch pass that writes. `strategy.inputs_for`
-  holds the inputs in memory against the database's modification time, so a change of
-  filter costs milliseconds, not the three seconds of a full read.
-- The page's themes are a fragment that re-reads every five minutes, and the page shows the
-  watch's last pass.
-- `lens_strategy` and `lens_procurement` read the same routes, so the Ask box and any MCP
-  client see what the page shows. The page's Ask box is told the horizon and filters, as
-  words `desk_chat.strategy_line` checks against its own list, and never a figure.
-- The three themes are also panels on the Trading board (group "Strategy"), each for the
-  panel's company at all three horizons, through the board's own registry.
+- Drafts: `backend/cache/lab_drafts.json` (`ER_TOOL_LAB_DRAFTS`), outside `data/`, so a
+  save moves no stamp.
+- Tries: `ledger/lab_tries.ndjson` (`ER_TOOL_LAB_TRIES`), beside the thesis log.
+- A registered rule: a row in `data/signals.csv` with its `spec` as JSON (`ER_TOOL_SIGNALS`
+  moves the file for a copy of the book; `signal_test.REGISTER` and the lab read the same
+  one). A registration moves the data stamp, which is right: `/signals` reads that file.
+- `/lab/` is never cached; `/lab/test` and `/lab/drafts` clear nothing.
 
 ## Routes
 
 | Route | Returns |
 |---|---|
-| `GET /strategy?horizon=&risk=&engine=&ticker=` | the three themes at one horizon, filtered, with the standing lines |
-| `GET /strategy/lab?target=&acquirer=&max_cap_bn=` | target and acquirer pairs with the conditions that hold |
-| `GET /strategy/size?catalyst_id=&size=&exit_by=` | the size and exit arithmetic for one priced gate |
+| `GET /lab/blocks` | the blocks, filters, sides, horizons and the bar a rule must clear |
+| `POST /lab/test` | one rule measured: verdict, counts, the path figure, floors, other horizons, tries |
+| `POST /lab/register` | the rule put on the register, written first or searched; 409 if there |
+| `GET /lab/firing?days=` | where live rules and forward-only blocks fired, newest first |
+| `GET /lab/marks/{ticker}` | every day each rule on the register fired on one company |
+| `GET /lab/tries` | how many tests on how many rules, and the latest |
+| `GET`, `PUT /lab/drafts`, `DELETE /lab/drafts/{id}` | the drafts, each rule with its register status and test count |
+| `GET /strategy`, `/strategy/size`, `/strategy/lab` | the leads, size and exit, the M&A lab (unchanged) |
 
-## What was built
+## First measurements (2026-11-24)
 
-- `backend/strategy.py`, the three routes in `main.py`, `/strategy` reads in the cache's
-  warm list, `takeover_fit` in `data/signals.csv`.
-- `mcp_tools.lens_strategy`, `mcp_tools.lens_procurement`; `desk_chat.strategy_line` and
-  the board's three panel names in `ON_SCREEN`; `AskIn.strategy`.
-- `frontend/strategy_view.py` (pure), `frontend/strategy_page.py`, `charts.swing_bars`,
-  the `.sg-` styles, the hub as a fourth target in `components/enginepick`.
-- Tests: `test_strategy.py`, `test_strategy_view.py`, and cases in `test_desk_chat.py`
-  and `test_mcp_tools.py`.
+The two rules registered on 2026-11-23 with no event source got one from the 8-K block
+and were measured for the first time, against a copy of the book:
+
+- `leadership_change` (item 5.02, which also covers appointments): 361 events, 65
+  companies, median -4.5% against XBI at three months, but 59% on the rule's side against
+  59% for the placebo; t 0.77 by month and 0.32 by company after costs. Dropped.
+- `results_release` (item 2.02): 896 events, 65 companies, median -6.0%, 61% against 59%
+  for the placebo; t 1.03 and 0.76. Dropped.
+
+The change feed's -8.8% and -10.3% were the book's names lagging XBI, which any day shows.
 
 ## Known gaps
 
-- The deals reader names counterparties loosely ("Austin" for Austin's Ollin Biosciences,
-  "Billion Takeover" from a headline), and `deals.is_party` accepts them. The page groups
-  one buyer's same-day headlines into one row naming every party; the reader itself is
-  not fixed here.
-- Growth's swing view uses dated catalysts only. The book holds no results calendar, so
-  "results due inside twelve weeks" cannot be asked.
-- A revenue of $100m or more is the floor for ranking growth. IPSC shows +1,557% on
-  $109m, which is the screen's figure and a collaboration payment, not a business
-  growing at that rate.
-- The model's twelve-month value gap is from its last recorded call, which covers 51
-  companies; the rest show as not valued.
+- Testing on companies outside the book needs prices for XBI members the book does not
+  cover. A rule that passes here is still `survivors_only` until it holds there.
+- Combining two blocks ("A within N days of B") is not built.
+- A test's full result lives in the page session; the try line keeps its counts and
+  verdict, not the figure.
+- The deals reader still names some counterparties loosely and does not say which side
+  of a deal a company was on, so the deal block is by type only.

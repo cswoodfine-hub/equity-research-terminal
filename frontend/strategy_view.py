@@ -16,6 +16,9 @@ import re
 from components import charts as CH
 from components import tokens as TK
 
+# Bumped when a builder the lab calls changes, for a server running from a worktree.
+REVISION = 2
+
 THEMES = ("growth", "catalysts", "buyouts")
 THEME_LABELS = {"growth": "Growth", "catalysts": "Catalysts and volatility",
                 "buyouts": "Buyouts"}
@@ -72,11 +75,11 @@ def company_href(ticker: str, engine) -> str:
 
 
 def pick_href(ticker: str, horizon: str) -> str:
-    """Where a ticker in a horizon's lists goes: the same tab, with the company drawn on
-    its price chart."""
+    """Where a ticker in the lab's leads goes: the Hunt tab, with the company drawn on its
+    price chart and the leads kept at the same horizon."""
     safe = ticker if re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,11}", str(ticker or "")) else ""
     tab = horizon if horizon in HORIZONS else "swing"
-    return f"?engine=strategy&h={tab}&pick={safe}"
+    return f"?engine=strategy&t=hunt&h={tab}&pick={safe}"
 
 
 def company_cell(row: dict, horizon: str | None = None) -> str:
@@ -90,14 +93,16 @@ def company_cell(row: dict, horizon: str | None = None) -> str:
             f'{esc(row["ticker"])}</a>')
 
 
-def empty_chart_html(horizon: str) -> str:
-    """The chart's place before a stock is chosen: the frame and its grid, and what to do."""
+def empty_chart_html(horizon: str, line: str | None = None) -> str:
+    """The chart's place before a stock is chosen: the frame and its grid, and what to do.
+    ``line`` replaces the closing sentence."""
     words = {"day": "the next five sessions", "swing": "two to twelve weeks",
              "growth": "the long view"}.get(horizon, "")
+    closing = line or f"This tab reads {words}."
     return ('<div class="sg-empty" role="img" aria-label="price chart, no stock chosen">'
             '<div class="sg-empty-in"><div class="t">Select a stock</div>'
             f'<div class="d">Pick one above, or a ticker in the lists below, to draw its '
-            f'price here. This tab reads {esc(words)}.</div></div></div>')
+            f'price here. {esc(closing)}</div></div></div>')
 
 
 def risk_chip(risk: dict | None) -> str:

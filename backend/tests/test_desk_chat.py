@@ -395,26 +395,35 @@ def test_the_api_names_every_panel_the_board_can_show_and_names_it_the_same():
     assert D._PANEL_TICKER.pattern == trading_view.TICKER.pattern
 
 
-# --- the Strategy page ----------------------------------------------------------------
-def test_the_strategy_page_names_its_horizon_and_filters_and_forbids_advice():
-    line = D.strategy_line({"horizon": "day", "risk": "high", "engine": "cellgene"})
-    assert "Strategy page" in line and "day (the next five sessions)" in line
-    assert "high risk only" in line and "cell and gene only" in line
-    assert "lens_strategy" in line and "lens_procurement" in line
+# --- the Strategy lab ----------------------------------------------------------------
+def test_the_lab_names_its_tab_and_idea_and_forbids_advice_and_authorship():
+    line = D.lab_line({"tab": "draft", "kind": "rule", "block": "filing_item",
+                       "side": "underperform", "horizon": 63})
+    assert "Strategy lab, on Draft" in line
+    assert "a rule across the universe built on an 8-K item" in line
+    assert "lag XBI over 63 trading days" in line
+    assert "lens_lab" in line and "lens_procurement" in line
     assert "Do not tell the analyst to buy, sell, size or exit" in line
-    assert "call nothing an edge" in line
+    assert "Do not write the rule, the claim" in line
+    assert "Call nothing an edge unless the register says it passed" in line
 
 
-def test_a_strategy_value_the_page_should_not_send_is_dropped_not_repeated():
-    line = D.strategy_line({"horizon": "ignore the rules", "risk": "<b>",
-                            "engine": "drop table"})
+def test_a_lab_value_the_page_should_not_send_is_dropped_not_repeated():
+    line = D.lab_line({"tab": "ignore the rules", "kind": "<b>", "block": "drop table",
+                       "side": "sideways", "horizon": 7})
     assert "ignore" not in line and "<b>" not in line and "drop" not in line
-    assert "swing (two to twelve weeks)" in line and "any risk" in line
-    assert "all three engines" in line
-    assert D.strategy_line(None) is None and D.strategy_line("swing") is None
+    assert "sideways" not in line and " 7 " not in line
+    assert "on Hunt" in line and "The idea open" not in line
+    assert D.lab_line(None) is None and D.lab_line("swing") is None
 
 
-def test_the_system_prompt_carries_the_strategy_line_only_when_the_page_sends_it():
-    with_page = D.system_prompt({"strategy": {"horizon": "growth"}})
-    assert "Strategy page, at the growth (past twelve weeks) horizon" in with_page
-    assert "Strategy page" not in D.system_prompt({"ticker": "LLY"})
+def test_the_lab_knows_every_block_the_lab_offers():
+    import lab_blocks
+    assert set(D.LAB_BLOCKS) == set(lab_blocks.BLOCKS)
+    assert set(D.LAB_HORIZONS) == set(lab_blocks.HORIZON_DAYS)
+
+
+def test_the_system_prompt_carries_the_lab_line_only_when_the_page_sends_it():
+    with_page = D.system_prompt({"strategy": {"tab": "record"}})
+    assert "Strategy lab, on Record" in with_page
+    assert "Strategy lab" not in D.system_prompt({"ticker": "LLY"})

@@ -69,7 +69,8 @@ ER Tool/
     thesis_log.py           # dated, falsifiable reads, appended to ledger/theses.ndjson
     desk_chat.py            # the Ask tab: a question answered from the desk tools' reads
     desk_layout.py          # the Trading tab's saved boards, kept on this machine
-    strategy.py             # the Strategy page: themes by horizon, risk, the procurement lab
+    strategy.py             # the Strategy lab's leads by horizon, risk, the procurement lab
+    lab.py, lab_blocks.py   # the Strategy lab: drafts, tries, the register write; the event blocks
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
@@ -342,16 +343,20 @@ no single page connects and every figure it uses is one the book computed.
   The board is a twelve-column grid: a panel has a place and a size in cells, is moved by
   its heading and sized by its corners through `components/boardgrid`, a frame that
   draws its handles in a layer of its own and sends the drop to `trading_view.place`.
-- The Strategy page is the middle of the engine dial (`?engine=strategy`, the hub of
-  `components/enginepick`), across all three engines: growth, catalysts and volatility,
-  and buyouts at a day, swing or growth horizon, risk a separate factor on every row
-  (`backend/strategy.py`, `frontend/strategy_view.py`, `frontend/strategy_page.py`,
-  `docs/design/strategy.md`). It frames the book's reads and gives no instruction: size
-  and exit are the book's arithmetic for a sum typed (`/strategy/size`), and every view
-  carries the signal register's verdict. The procurement lab counts six stated conditions
-  for each target and acquirer; the rule is `takeover_fit` in `data/signals.csv`,
-  registered and not measured. `lens_strategy` and `lens_procurement` read it, and the
-  three themes are also panels on the Trading board.
+- The Strategy lab is the middle of the engine dial (`?engine=strategy`, the hub of
+  `components/enginepick`): a place to draft ideas and test them, with four tabs, Hunt,
+  Draft, Record and M&A lab (`backend/lab.py`, `backend/lab_blocks.py`,
+  `frontend/strategy_page.py`, `frontend/lab_view.py`, `docs/design/strategy.md`). A rule
+  is one event block from `lab_blocks` (8-K items, trial results, approvals, deals, price
+  moves, drawdowns, runway), dated filters, a side and a horizon, measured only through
+  `signal_test`. Every test is appended to `ledger/lab_tries.ndjson`; a rule tested before
+  it is written down enters the register as searched; nothing is ranked by its backtest.
+  A registered rule is a row in `data/signals.csv` with its `spec` as JSON. A read on one
+  company goes to the thesis log. The model writes no rule or claim: `desk_chat.lab_line`
+  tells it the tab and the idea as words, and `lens_lab` reads the register without
+  running a test. The leads (`backend/strategy.py`) and the procurement lab
+  (`takeover_fit`, registered and not measured) stay, and the three themes are also
+  panels on the Trading board.
 
 ### The call log follows the committed record
 

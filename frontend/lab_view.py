@@ -1,0 +1,398 @@
+"""The Strategy lab's markup: pure builders on plain dicts from the API.
+
+``backend/lab.py`` and ``backend/signal_test.py`` make every figure; this module only
+draws them. Nothing here reads the network, Streamlit or the clock, so a figure on the
+page is one the API sent, and one it did not send says so rather than reading as nought.
+
+The lab's words are careful in one direction above all: a rule that has not passed is
+never called an edge, a test is always shown with how many tests stand behind it, and
+nothing tells the reader to trade.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+
+from components import charts as CH
+
+TABS = ("hunt", "draft", "record", "ma")
+TAB_LABELS = {"hunt": "Hunt", "draft": "Draft", "record": "Record", "ma": "M&A lab"}
+TAB_WORDS = {
+    "hunt": "Where the register's rules fired lately, the price against the book's gate "
+            "odds, and leads from the book's reads.",
+    "draft": "Write an idea down, test a rule through the harness, put a read on the "
+             "record.",
+    "record": "Every rule tried, kept or dropped, the thesis log and the model's record.",
+    "ma": "Which small and mid-cap targets fit which big pharma acquirers.",
+}
+# A read on one company is marked by thesis_log in calendar days.
+READ_HORIZONS = ((30, "1 month"), (90, "3 months"), (182, "6 months"), (365, "1 year"))
+SIDE_WORDS = {"outperform": "beat XBI", "underperform": "lag XBI"}
+STATUS_WORDS = {"registered": "registered", "passed": "passed", "dropped": "dropped",
+                "forward only": "forward only"}
+REGIME_WORDS = {
+    "odds": "odds gap: the readout settles it",
+    "payoff above success": "price above full success: a payoff gap the readout cannot "
+                            "settle",
+    "payoff below failure": "price below failure: a payoff gap the readout cannot settle",
+}
+NO_DATA = "no free data"
+TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
+
+
+def esc(text) -> str:
+    return html.escape(str(text if text is not None else ""), quote=True)
+
+
+def _num(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def pct(value, signed: bool = True, decimals: int = 1) -> str:
+    if not _num(value):
+        return NO_DATA
+    text = f"{abs(value) * 100:,.{decimals}f}%"
+    if value < 0:
+        return "−" + text
+    return ("+" + text) if signed else text
+
+
+def share(value) -> str:
+    return pct(value, signed=False, decimals=0)
+
+
+def tstat(value) -> str:
+    return f"{value:.2f}" if _num(value) else "cannot be computed"
+
+
+def money(value) -> str:
+    if not _num(value):
+        return NO_DATA
+    if value >= 1e6:
+        return f"${value / 1e6:,.0f}m"
+    if value >= 1e3:
+        return f"${value / 1e3:,.0f}k"
+    return f"${value:,.0f}"
+
+
+def hunt_href(ticker: str) -> str:
+    """Where a ticker in the lab's lists goes: Hunt, with the company on the chart."""
+    safe = ticker if TICKER.fullmatch(str(ticker or "")) else ""
+    return f"?engine=strategy&t=hunt&pick={safe}"
+
+
+def ticker_link(ticker, name=None) -> str:
+    if not ticker:
+        return '<span class="lb-tk">no company</span>'
+    return (f'<a class="sg-tk" href="{esc(hunt_href(ticker))}" target="_self"'
+            f' title="{esc(name or ticker)}: draw it on the chart">{esc(ticker)}</a>')
+
+
+def status_chip(status) -> str:
+    key = status if status in STATUS_WORDS else "registered"
+    return f'<span class="lb-st {esc(key.replace(" ", "-"))}">{esc(STATUS_WORDS[key])}</span>'
+
+
+def short(text, limit: int = 110) -> str:
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+# --- Hunt -----------------------------------------------------------------------------------
+def firing_html(payload: dict | None) -> str:
+    """Where the live rules fired, newest first, each with its status beside it."""
+    rows = (payload or {}).get("rows") or []
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for r in rows:
+        side = SIDE_WORDS.get(r.get("side"))
+        claim = (f'claims the share will {esc(side)} over {esc(r["horizon_days"])} '
+                 f'trading days' if side and r.get("horizon_days") else
+                 "shown where it fires, not measured")
+        out.append(
+            f'<div class="lb-row"><span class="lb-day">{esc(r.get("day"))}</span>'
+            f'{ticker_link(r.get("ticker"), r.get("company"))}'
+            f'{status_chip(r.get("status"))}'
+            f'<span class="lb-words" title="{esc(r.get("words"))}">'
+            f'{esc(short(r.get("words"), 120))}</span>'
+            f'<span class="lb-meta">{claim}</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def unbuilt_line(payload: dict | None) -> str:
+    rules = (payload or {}).get("unbuilt") or []
+    if not rules:
+        return ""
+    names = ", ".join(r["name"] for r in rules)
+    return (f'<div class="byline">{len(rules)} registered rule'
+            f'{"s have" if len(rules) != 1 else " has"} no way to find events yet and '
+            f'cannot show where {"they fire" if len(rules) != 1 else "it fires"}: '
+            f'{esc(names)}.</div>')
+
+
+def marks_strip(marks: dict | None, start: str, width: int = 900) -> str:
+    """Every day each rule on the register fired on the chosen company, on one time axis
+    from ``start``. A dropped rule's mark is hollow: it fired, and it did not pass."""
+    items = []
+    for rule in (marks or {}).get("rules") or []:
+        for day in rule.get("days") or []:
+            if day >= start:
+                items.append({"date": day, "label": rule["rule"],
+                              "filled": rule.get("status") != "dropped",
+                              "note": f'{rule.get("status")}: {short(rule.get("words"), 90)}'})
+    return CH.date_strip(items, start, width=width) if items else ""
+
+
+def marks_summary(marks: dict | None) -> str:
+    rules = (marks or {}).get("rules") or []
+    if not rules:
+        return ('<div class="byline">No rule on the register has fired on this company. '
+                'The strip shows only rules written down.</div>')
+    parts = [f'{esc(r["rule"])} ({len(r["days"])}, {esc(r.get("status"))})' for r in rules]
+    return ('<div class="byline">Rules that have fired on this company, with how often '
+            'and their status: ' + "; ".join(parts) + '. A hollow mark is a dropped rule.'
+            '</div>')
+
+
+def gate_odds_html(payload: dict | None, limit: int | None = None) -> str:
+    """Gates where the price and the book disagree, dated, with the regime in words."""
+    rows = list((payload or {}).get("rows") or [])
+    rows.sort(key=lambda r: str(r.get("expected_date") or "9999"))
+    if limit:
+        rows = rows[:limit]
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for r in rows:
+        regime = REGIME_WORDS.get(r.get("regime"), r.get("regime") or NO_DATA)
+        implied = (f'the price pays for {share(r["p_mkt"])}'
+                   if _num(r.get("p_mkt")) and 0 <= r["p_mkt"] <= 1 else
+                   "the price sits outside both of its legs, so it implies no odds")
+        out.append(
+            f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
+            f'</span>{ticker_link(r.get("ticker"))}'
+            f'<span class="lb-words">{esc(r.get("asset_name") or "a gate")}: the book holds '
+            f'{share(r.get("p_book"))}; {implied}</span>'
+            f'<span class="lb-meta">{esc(regime)}; the gate swings {share(r.get("share"))} '
+            f'of the book\'s value</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+# --- Draft: a test's result -----------------------------------------------------------------
+def tries_line(tries: dict | None) -> str:
+    t = tries or {}
+    if not t:
+        return ""
+    return (f'This exact rule has been tested {t.get("this_rule", 0)} '
+            f'time{"s" if t.get("this_rule") != 1 else ""}; the lab has run '
+            f'{t.get("lab", 0)} tests on {t.get("rules", 0)} rules. A rule that passes '
+            f'is one of all of them.')
+
+
+def path_figure(test: dict | None, width: int = 760) -> str:
+    if not test or not test.get("path"):
+        return ""
+    side = SIDE_WORDS.get((test.get("spec") or {}).get("side"), "")
+    return CH.event_path(test["path"], width=width,
+                         caption=f"above nought is the side the rule claims ({side}); "
+                                 "before costs; band is the middle half of events")
+
+
+def _stat(label, value, note="") -> str:
+    return (f'<div class="lb-stat"><div class="k">{esc(label)}</div>'
+            f'<div class="v">{value}</div>'
+            + (f'<div class="n">{esc(note)}</div>' if note else "") + "</div>")
+
+
+def result_html(test: dict | None) -> str:
+    """A test's answer: the verdict first, then the counts the verdict rests on, how many
+    tests stand behind it, and what was left out and why."""
+    if not test:
+        return ""
+    r = test.get("result") or {}
+    net = r.get("over_placebo_net") or {}
+    verdict = r.get("verdict") or "nothing to measure"
+    passed = bool(r.get("passes_backtest"))
+    out = [f'<div class="lb-verdict {"pass" if passed else "no"}">'
+           f'<span class="lb-v">{"Passes the backtest" if passed else "Does not pass"}'
+           f'</span> {esc(verdict)}</div>']
+    if test.get("warning"):
+        out.append(f'<div class="lb-warn">{esc(test["warning"])}</div>')
+    if r.get("measured"):
+        need = test.get("t_needed")
+        out.append('<div class="lb-stats">')
+        out.append(_stat("Events measured", f'{r["measured"]:,}',
+                         f'{net.get("companies", 0)} companies, {net.get("months", 0)} months'))
+        out.append(_stat("Median against XBI", pct(r.get("median_against_xbi")),
+                         f'at {test["spec"]["horizon"]} sessions'))
+        out.append(_stat("On the rule's side of XBI", share(r.get("on_side_of_xbi")),
+                         f'placebo {share(r.get("placebo_on_side_of_xbi"))}'))
+        out.append(_stat("Over placebo, after costs", pct(net.get("mean")),
+                         f'median {pct(net.get("median"))}'))
+        out.append(_stat("t by month", tstat(net.get("t_by_month")),
+                         f'needs {need:.0f}' if _num(need) else ""))
+        out.append(_stat("t by company", tstat(net.get("t_by_company")),
+                         f'needs {need:.0f}' if _num(need) else ""))
+        out.append("</div>")
+        halves = r.get("halves") or []
+        if halves:
+            out.append('<div class="byline">Halves: ' + "; ".join(
+                f'{esc(h.get("first", "")[:7])} to {esc(h.get("last", "")[:7])} '
+                f'{pct(h.get("mean"))} (t {tstat(h.get("t_by_month"))})' for h in halves)
+                + f'. Spread charged: median {pct(r.get("median_spread"), signed=False)} a '
+                  f'round trip. {esc(r.get("costs") or "")}.</div>')
+        fwd = r.get("forward") or {}
+        if "since" in fwd:
+            out.append(f'<div class="byline">Since the rule was written on '
+                       f'{esc(fwd["since"])}: {fwd.get("n", 0)} events, the only part of '
+                       f'the record that cannot have been fitted.</div>')
+    line = tries_line(test.get("tries"))
+    if line:
+        out.append(f'<div class="byline">{esc(line)}</div>')
+    left = test.get("left_out") or {}
+    dropped = r.get("dropped") or {}
+    words = {"inside_gap": "inside the gap", "other_engine": "on another engine",
+             "outside_band": "outside the market value band",
+             "no_market_value": "with no market value on file", "same_day": "on the same day",
+             "no_entry_day": "with no session after them", "no_price_at_entry":
+             "with no price at entry", "window_not_over": "whose window has not closed",
+             "too_thin_to_trade": "too thin to trade", "no_spread": "with no spread on file",
+             "no_placebo": "with no placebo"}
+    gone = [f'{v:,} {words.get(k, k)}' for k, v in {**left, **dropped}.items() if v]
+    out.append(f'<div class="byline">Found {test.get("found", 0):,} events'
+               + (f'; left out {", ".join(gone)}' if gone else "") + '.</div>')
+    for note in test.get("notes") or []:
+        out.append(f'<div class="byline">{esc(note)}</div>')
+    return "".join(out)
+
+
+def floors_html(test: dict | None) -> str:
+    rows = (test or {}).get("by_liquidity_floor") or []
+    if not rows:
+        return ""
+    out = ['<table class="lb-table"><thead><tr><th>Traded a day at least</th>'
+           '<th>Measured</th><th>Median against XBI</th><th>t by month</th>'
+           '<th>t by company</th></tr></thead><tbody>']
+    for f in rows:
+        out.append(f'<tr><td>{money(f.get("floor")) if f.get("floor") else "no floor"}</td>'
+                   f'<td>{f.get("measured", 0):,}</td>'
+                   f'<td>{pct(f.get("median_against_xbi"))}</td>'
+                   f'<td>{tstat(f.get("t_by_month"))}</td>'
+                   f'<td>{tstat(f.get("t_by_company"))}</td></tr>')
+    out.append("</tbody></table>")
+    return "".join(out)
+
+
+def horizons_html(test: dict | None) -> str:
+    rows = (test or {}).get("other_horizons") or {}
+    if not rows:
+        return ""
+    out = ['<table class="lb-table"><thead><tr><th>Horizon</th><th>Measured</th>'
+           '<th>Median against XBI</th><th>On side</th><th>Placebo</th><th>t by month</th>'
+           '</tr></thead><tbody>']
+    for label, h in rows.items():
+        out.append(f'<tr><td>{esc(label)}</td><td>{h.get("measured", 0):,}</td>'
+                   f'<td>{pct(h.get("median_against_xbi"))}</td>'
+                   f'<td>{share(h.get("on_side_of_xbi"))}</td>'
+                   f'<td>{share(h.get("placebo_on_side_of_xbi"))}</td>'
+                   f'<td>{tstat(h.get("t_by_month"))}</td></tr>')
+    out.append("</tbody></table>")
+    return ("".join(out) + '<div class="byline">Another horizon is context, not a second '
+            'chance: the rule is judged at the horizon it names.</div>')
+
+
+def draft_status(draft: dict | None, standard: dict | None) -> str:
+    """What the page says about a rule draft before it is tested."""
+    if not draft or draft.get("kind") != "rule":
+        return ""
+    s = standard or {}
+    reg = draft.get("registered")
+    if reg:
+        return (f'<div class="byline">On the register as {esc(reg["name"])}, '
+                f'{esc(reg["basis"]).replace("_", " ")}, {esc(reg["status"])}. '
+                f'Tested {draft.get("tests", 0)} times.</div>')
+    tested = draft.get("tests", 0)
+    if tested:
+        return (f'<div class="lb-warn">Tested {tested} time{"s" if tested != 1 else ""} and '
+                f'not written down: if it is put on the register now it goes in as searched '
+                f'and needs t of {s.get("t_searched", 3):.0f}.</div>')
+    return (f'<div class="lb-warn">Not tested and not written down. Write it down first and '
+            f'it needs t of {s.get("t_written_first", 2):.0f}; test it first and it counts '
+            f'as searched and needs {s.get("t_searched", 3):.0f}.</div>')
+
+
+def thesis_body(read: dict) -> dict:
+    """A read draft as the thesis log takes it."""
+    return {"ticker": str(read.get("ticker") or "").upper(), "side": read.get("side"),
+            "horizon_days": int(read.get("horizon_days") or 90),
+            "claim": read.get("claim") or "", "rests_on": read.get("rests_on") or "",
+            "wrong_if": read.get("wrong_if") or ""}
+
+
+# --- Record ---------------------------------------------------------------------------------
+def register_html(payload: dict | None) -> str:
+    """Every rule on the register, kept or dropped, each with its verdict."""
+    rows = (payload or {}).get("signals") or []
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for s in rows:
+        r = s.get("result") or {}
+        net = r.get("over_placebo_net") or {}
+        figures = (f'{r.get("measured", 0):,} measured, median {pct(r.get("median_against_xbi"))} '
+                   f'against XBI, t {tstat(net.get("t_by_month"))} by month and '
+                   f'{tstat(net.get("t_by_company"))} by company'
+                   if r.get("measured") else "not measured")
+        out.append(
+            f'<div class="lb-row lb-reg"><span class="lb-name">{esc(s.get("name"))}</span>'
+            f'{status_chip(s.get("status"))}'
+            f'<span class="lb-words" title="{esc(s.get("rule"))}">{esc(short(s.get("rule"), 150))}'
+            f'</span><span class="lb-meta">{esc(SIDE_WORDS.get(s.get("side"), ""))} over '
+            f'{esc(s.get("horizon_days"))} sessions; written {esc(s.get("written"))}, '
+            f'{esc(str(s.get("basis") or "").replace("_", " "))}; {figures}. '
+            f'{esc(s.get("verdict") or "")}</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def register_line(payload: dict | None, tries: dict | None) -> str:
+    p = payload or {}
+    rows = p.get("signals") or []
+    passed = sum(1 for s in rows if s.get("status") == "passed")
+    t = tries or {}
+    return (f'<div class="byline">{len(rows)} rules on the register, {p.get("dropped", 0)} '
+            f'dropped, {passed} passed. The lab has run {t.get("tests", 0)} tests on '
+            f'{t.get("rules", 0)} distinct rules. Passing is a backtest on the book\'s own '
+            f'names and is never proven until it holds outside them.</div>')
+
+
+def theses_html(payload: dict | None) -> str:
+    rows = (payload or {}).get("theses") or []
+    summary = (payload or {}).get("summary") or {}
+    if not rows:
+        return ('<div class="byline">No read is on the record yet. Write one in Draft and '
+                'put it on the record: it is marked against XBI on its due date and never '
+                'changed.</div>')
+    out = [f'<div class="byline">{summary.get("theses", 0)} reads, {summary.get("open", 0)} '
+           f'open, {summary.get("marked", 0)} marked, {summary.get("right", 0)} right, on '
+           f'{summary.get("companies", 0)} companies and {summary.get("starting_days", 0)} '
+           f'starting days.</div><div class="lb-rows">']
+    for t in rows:
+        state = t.get("status") or "open"
+        mark = (f'{pct(t.get("excess"))} against XBI'
+                + (" so far" if state == "open" else
+                   (", right" if t.get("right") else ", wrong")))
+        out.append(
+            f'<div class="lb-row"><span class="lb-day">{esc(t.get("as_of"))}</span>'
+            f'{ticker_link(t.get("ticker"))}<span class="lb-st {esc(state)}">{esc(state)}</span>'
+            f'<span class="lb-words">{esc(short(t.get("claim"), 140))}</span>'
+            f'<span class="lb-meta">{esc(SIDE_WORDS.get(t.get("side"), ""))} by '
+            f'{esc(t.get("due"))}; {mark}</span></div>')
+    out.append("</div>")
+    return "".join(out)

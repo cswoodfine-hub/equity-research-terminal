@@ -68,13 +68,26 @@ def test_the_builders_touch_no_streamlit_network_or_clock():
     assert "today()" not in source and ".now(" not in source
 
 
-def test_the_page_writes_nothing_to_the_book_and_reaches_no_broker():
+def test_the_page_writes_only_to_the_lab_and_the_thesis_log_and_reaches_no_broker():
+    """The lab writes drafts, tries, register rows and reads on the record, through one
+    helper that refuses any other path."""
     source = PAGE.read_text()
-    assert "method=\"POST\"" not in source and "api_post" not in source
-    assert "urlopen(" in source and "Request(" not in source
+    assert source.count("urllib.request.Request(") == 1 and "api_post" not in source
+    assert 'WRITES = ("/lab/test", "/lab/register", "/lab/drafts", "/theses")' in source
     assert "broker" not in source.lower().replace("reaches the broker", "")
-    for path in ("/refresh", "/catalysts/", "/theses", "/watch\")"):
+    for path in ("/refresh", "/catalysts/", "/watch\")", "/desk/"):
         assert f'"{path}' not in source
+    tree = ast.parse(source, feature_version=(3, 9))
+    sent = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "_send":
+            target = node.args[2]
+            if isinstance(target, ast.JoinedStr):
+                target = target.values[0]
+            assert isinstance(target, ast.Constant), ast.dump(node)
+            sent.append(target.value)
+    assert sent and all(p.startswith(("/lab/test", "/lab/register", "/lab/drafts",
+                                      "/theses")) for p in sent), sent
 
 
 # --- figures and their absence --------------------------------------------------------
@@ -92,12 +105,12 @@ def test_a_company_link_opens_it_on_its_own_engine_and_refuses_a_strange_ticker(
     assert SV.company_href('"><script>', "pharma") == "?ticker=&engine=pharma"
 
 
-def test_a_ticker_on_a_horizons_tab_draws_it_on_that_tabs_chart():
-    assert SV.pick_href("DYN", "day") == "?engine=strategy&h=day&pick=DYN"
-    assert SV.pick_href("DYN", "week") == "?engine=strategy&h=swing&pick=DYN"
-    assert SV.pick_href("<x>", "growth") == "?engine=strategy&h=growth&pick="
+def test_a_ticker_in_the_leads_draws_it_on_the_hunt_chart_at_the_same_horizon():
+    assert SV.pick_href("DYN", "day") == "?engine=strategy&t=hunt&h=day&pick=DYN"
+    assert SV.pick_href("DYN", "week") == "?engine=strategy&t=hunt&h=swing&pick=DYN"
+    assert SV.pick_href("<x>", "growth") == "?engine=strategy&t=hunt&h=growth&pick="
     on_tab = SV.catalyst_rows_html([GATE], "swing")
-    assert 'href="?engine=strategy&amp;h=swing&amp;pick=DYN"' in on_tab
+    assert 'href="?engine=strategy&amp;t=hunt&amp;h=swing&amp;pick=DYN"' in on_tab
     assert "Draw DYN on the chart" in on_tab
     off_tab = SV.catalyst_rows_html([GATE])
     assert 'href="?ticker=DYN&amp;engine=biotech"' in off_tab
@@ -107,6 +120,8 @@ def test_before_a_stock_is_chosen_the_chart_says_what_to_do_and_draws_no_figure(
     markup = SV.empty_chart_html("day")
     text = _visible(markup)
     assert "Select a stock" in text and "the next five sessions" in text
+    other = _visible(SV.empty_chart_html("swing", line="Marks go under the chart."))
+    assert other.endswith("Marks go under the chart.") and "two to twelve" not in other
     assert "<svg" not in markup and 'aria-label="price chart, no stock chosen"' in markup
 
 
@@ -126,11 +141,12 @@ def test_a_gate_row_shows_both_legs_its_odds_and_its_risk_with_the_reason_on_hov
     assert 'href="?ticker=DYN&amp;engine=biotech"' in markup
 
 
-def test_the_page_opens_on_the_tab_a_link_names_and_puts_three_horizons_on_top():
+def test_the_page_opens_on_the_tab_a_link_names_and_draws_one_tab_at_a_time():
     source = PAGE.read_text()
-    assert "st.tabs([SV.HORIZON_LABELS[h] for h in SV.HORIZONS]" in source
-    assert "default=SV.HORIZON_LABELS[opening]" in source
+    assert 'st.segmented_control("Lab", list(LV.TABS), key="sg_tab"' in source
+    assert 'st.query_params.get("t")' in source
     assert "trading_page._price(" in source       # the Trading tab's own price panel
+    assert 'if tab == "hunt":' in source and "elif tab == \"draft\":" in source
 
 
 def test_a_gate_with_no_odds_says_so_instead_of_a_nought():

@@ -443,6 +443,35 @@ def procurement(fetch, args):
             "status": got.get("status"), "reading": got.get("reading")}
 
 
+def lab_record(fetch, args):
+    """The Strategy lab's record: every rule on the register with its verdict, what fired
+    lately, and how many tests the lab has run. Reads only: the tool runs no test, so a
+    model working through it cannot search through cuts of a rule."""
+    try:
+        days = int(args.get("days") or 30)
+    except (TypeError, ValueError):
+        raise ToolError("days must be a whole number")
+    days = max(1, min(days, 365))
+    register = _get(fetch, "/signals")
+    firing = _get(fetch, "/lab/firing", days=days)
+    tries = _soft(fetch, "/lab/tries")
+    keep = ("name", "rule", "side", "horizon_days", "basis", "written", "status", "verdict")
+    rules = [dict({k: r.get(k) for k in keep},
+                  measured=(r.get("result") or {}).get("measured"),
+                  median_against_xbi=(r.get("result") or {}).get("median_against_xbi"))
+             for r in register.get("signals") or []]
+    return {"rules": _rows(rules, limit=40, text=400), "tried": register.get("tried"),
+            "dropped": register.get("dropped"),
+            "passed": sum(1 for r in rules if r["status"] == "passed"),
+            "firing": _rows(firing.get("rows"), limit=30, text=300),
+            "firing_since": firing.get("since"),
+            "tests": (tries or {}).get("tests") if isinstance(tries, dict) else None,
+            "rules_tested": (tries or {}).get("rules") if isinstance(tries, dict) else None,
+            "reading": ("A rule passes only through backend/signal_test.py: t of 2 by month "
+                        "and by company after costs if written down before any test, 3 if "
+                        "found by testing. Passing is a backtest on the book's own names, "
+                        "never proven. Count the tests beside any survivor.")}
+
 
 def revenue_at_risk(fetch, args):
     ticker = _ticker(args)
@@ -749,6 +778,16 @@ TOOLS = [
          "acquirer": {"type": "string", "description": "One acquirer's ticker."},
          "max_cap_bn": {"type": "number", "description": "The largest target market "
                                                          "value in USD bn; 10 by default."}})},
+    {"name": "lens_lab", "title": "Strategy lab: the register and what is firing",
+     "handler": lab_record,
+     "description": "Every rule the Strategy lab's register holds, kept or dropped, with "
+                    "its verdict from the one test harness (against XBI and a same-day "
+                    "placebo, after costs); where each live rule fired in the last days; "
+                    "and how many tests the lab has run. Runs no test. No rule has "
+                    "passed unless a row says passed.",
+     "schema": _schema({
+         "days": {"type": "integer", "description": "How far back the firing list "
+                                                    "looks, in days; 30 by default."}})},
     {"name": "lens_revenue_at_risk", "title": "Revenue at risk", "handler": revenue_at_risk,
      "description": "Revenue losing exclusivity by year, each product's exclusivity date "
                     "with its basis and any patent challenge, and Medicare price "

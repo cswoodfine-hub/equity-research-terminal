@@ -38,6 +38,7 @@ import treemap
 import theme as T
 import trading_page
 import strategy_page
+import strategy_view
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -71,7 +72,9 @@ if getattr(FB, "REVISION", 0) < 7:
     FB = importlib.reload(FB)
 if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
-if getattr(strategy_page, "REVISION", 0) < 2:
+if getattr(strategy_view, "REVISION", 0) < 2:
+    strategy_view = importlib.reload(strategy_view)
+if getattr(strategy_page, "REVISION", 0) < 3:
     strategy_page = importlib.reload(strategy_page)
 
 # Overridable so run.sh can point a frontend at whichever API port it started.
@@ -10447,7 +10450,7 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
         f'figures are the book\'s. Research, not advice. Model: {html_escape(str(status.get("model") or ""))}.'
         + (' It is told which panels are open on the board, by name, and not what they '
            'show.' if showing_key else '')
-        + (' It is told the horizon and filters chosen above, and not what the page '
+        + (' It is told the tab and the idea open, and not what the page '
            'shows.' if context_key else '')
         + '</div>', unsafe_allow_html=True)
 
@@ -10485,7 +10488,7 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
 
     with st.container(key=f"ask_box_{where}"):
         typed = st.chat_input(f"Ask about {ticker} or anything in the book" if ticker
-                              else "Ask about the three themes, the lab or anything in "
+                              else "Ask about the lab, a result or anything in "
                                    "the book", key=f"ask_input_{where}")
     if typed:
         st.session_state[f"ask_pending_{where}"] = typed

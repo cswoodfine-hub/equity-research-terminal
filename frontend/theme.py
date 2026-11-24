@@ -1302,6 +1302,49 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 .sg-c.yes {{ color: var(--up); }}
 .sg-c.no {{ color: var(--muted); }}
 .sg-c.unk {{ color: var(--flag); }}
+/* --- The Strategy lab's own rows (lab_view.py) --------------------------------------- */
+.st-key-sg_lead_controls, .st-key-sg_pickrow, .st-key-sg_new {{ align-items: flex-end;
+  gap: 1rem; }}
+[class*="st-key-sg_rule_"], [class*="st-key-sg_read_"] {{ align-items: flex-end;
+  gap: 0.8rem; flex-wrap: wrap; }}
+.lb-tagline {{ margin: 0.1rem 0 0.3rem; }}
+.lb-rows {{ font-size: 12px; }}
+.lb-row {{ display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem;
+          row-gap: 0.1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }}
+.lb-row .lb-day {{ flex: 0 0 76px; color: var(--muted); font-family: var(--font-mono);
+                  font-size: 11px; }}
+.lb-row .lb-name {{ flex: 0 0 auto; font-family: var(--font-mono); font-weight: 600; }}
+.lb-row .lb-words {{ flex: 1 1 18rem; min-width: 0; }}
+.lb-row .lb-meta {{ flex: 1 1 100%; margin-left: calc(76px + 0.6rem); color: var(--muted); }}
+.lb-reg .lb-meta {{ margin-left: 0; }}
+.lb-st {{ font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+         border: 1px solid var(--rule-strong); padding: 0 0.3rem; color: var(--muted); }}
+.lb-st.passed {{ color: var(--up); border-color: var(--up); }}
+.lb-st.dropped {{ color: var(--muted); text-decoration: line-through; }}
+.lb-st.registered, .lb-st.open {{ color: var(--flag); border-color: var(--flag); }}
+.lb-st.forward-only {{ color: var(--text); }}
+.lb-sentence {{ font-family: var(--font-prose); font-size: 1.05rem; margin: 0.5rem 0 0.3rem;
+               color: var(--text); }}
+.lb-warn {{ border-left: 2px solid var(--flag); padding: 0.3rem 0.6rem; font-size: 12px;
+           background: var(--panel); margin: 0.3rem 0; }}
+.lb-flash {{ border-left: 2px solid var(--up); padding: 0.3rem 0.6rem; font-size: 12px;
+            background: var(--panel); margin: 0.3rem 0; }}
+.lb-verdict {{ font-size: 12.5px; margin: 0.4rem 0; }}
+.lb-verdict .lb-v {{ font-family: var(--font-ui); font-weight: 700; text-transform: uppercase;
+                    letter-spacing: 0.08em; margin-right: 0.4rem; }}
+.lb-verdict.no .lb-v {{ color: var(--muted); }}
+.lb-verdict.pass .lb-v {{ color: var(--up); }}
+.lb-stats {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.5rem; margin: 0.5rem 0; }}
+.lb-stat {{ background: var(--panel); border: 1px solid var(--rule); padding: 0.45rem 0.6rem; }}
+.lb-stat .k {{ font-size: 11px; color: var(--muted); }}
+.lb-stat .v {{ font-family: var(--font-mono); font-size: 1.05rem; margin-top: 0.1rem; }}
+.lb-stat .n {{ font-size: 10.5px; color: var(--muted); margin-top: 0.1rem; }}
+.lb-table {{ font-size: 12px; border-collapse: collapse; width: 100%; }}
+.lb-table th {{ color: var(--muted); font-weight: 500; text-align: left;
+               border-bottom: 1px solid var(--rule); padding: 0.25rem 0.4rem; }}
+.lb-table td {{ font-family: var(--font-mono); padding: 0.25rem 0.4rem;
+               border-bottom: 1px solid var(--rule); }}
 /* A list on the board runs in a panel that can be a sixth of the page wide (three across,
    beside the Ask box) or all of it (one across). The feed's four columns in a row left the
    headline a few characters at the narrow end, so a row is measured against its own

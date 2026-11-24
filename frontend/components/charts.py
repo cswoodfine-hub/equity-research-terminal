@@ -2742,3 +2742,81 @@ def swing_bars(rows: Sequence[dict], width: int = 520, label_width: int = 150,
         out.append(_text(label_width, height - 6, caption, 9, TK.MUTED, "start"))
     out.append("</svg>")
     return "".join(out)
+
+
+# --- event path -------------------------------------------------------------------------
+def event_path(points: Sequence[dict], width: int = 760, height: int = 240,
+               y_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """What shares did after a rule's events, day by day from entry, against the same
+    days' placebo: the figure a test leads with.
+
+    Each point: {day, median, q25, q75, placebo?, n}. The rule's median is the line in the
+    measured colour, the middle half of its events a band behind it, and the placebo's
+    median a dashed muted line, all on the signal's side (above nought is the side the
+    rule claims). The last point's figures are printed at the right, so the lines are
+    never the only signal. Fewer than two usable points draws nothing.
+    """
+    usable = [p for p in points if all(isinstance(p.get(k), (int, float))
+                                       for k in ("day", "median", "q25", "q75"))]
+    if len(usable) < 2:
+        return ""
+    y_fmt = y_fmt or (lambda v: f"{v * 100:+.1f}%")
+    pad_l, pad_r, top, bottom = 52, 120, 14, 26 if caption else 18
+    days = [0] + [p["day"] for p in usable]
+    values = [0.0]
+    for p in usable:
+        values += [p["q25"], p["q75"], p["median"]]
+        if isinstance(p.get("placebo"), (int, float)):
+            values.append(p["placebo"])
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or 0.01
+    lo, hi = lo - span * 0.08, hi + span * 0.08
+    x = _scale((0, max(days)), (pad_l, width - pad_r))
+    y = _scale((lo, hi), (height - bottom, top))
+    out = [_svg_open(width, height, "excess over XBI after the rule's events, against "
+                                    "the placebo")]
+    for tick in _nice_ticks(lo, hi, 4):
+        ty = y(tick)
+        out.append(f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{width - pad_r}" y2="{ty:.1f}"'
+                   f' stroke="{TK.RULE}"/>')
+        out.append(_text(pad_l - 6, ty + 3.5, y_fmt(tick), 9, TK.MUTED, "end", MONO))
+    zy = y(0.0)
+    out.append(f'<line x1="{pad_l}" y1="{zy:.1f}" x2="{width - pad_r}" y2="{zy:.1f}"'
+               f' stroke="{TK.MUTED}" stroke-dasharray="2 3"/>')
+    band = ([(x(0), y(0.0))] + [(x(p["day"]), y(p["q75"])) for p in usable]
+            + [(x(p["day"]), y(p["q25"])) for p in reversed(usable)])
+    out.append('<polygon points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in band)
+               + f'" fill="{TK.UP}" opacity="0.14"/>')
+    line = [(x(0), y(0.0))] + [(x(p["day"]), y(p["median"])) for p in usable]
+    out.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in line)
+               + f'" fill="none" stroke="{TK.UP}" stroke-width="2"/>')
+    placebo = [p for p in usable if isinstance(p.get("placebo"), (int, float))]
+    if placebo:
+        pl = [(x(0), y(0.0))] + [(x(p["day"]), y(p["placebo"])) for p in placebo]
+        out.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in pl)
+                   + f'" fill="none" stroke="{TK.MUTED}" stroke-width="1.5"'
+                     f' stroke-dasharray="4 3"/>')
+    for p in usable:
+        tip = (f'day {p["day"]}: median {y_fmt(p["median"])}, middle half '
+               f'{y_fmt(p["q25"])} to {y_fmt(p["q75"])}'
+               + (f', placebo {y_fmt(p["placebo"])}'
+                  if isinstance(p.get("placebo"), (int, float)) else "")
+               + f', {p.get("n", 0)} events')
+        out.append(f'<circle cx="{x(p["day"]):.1f}" cy="{y(p["median"]):.1f}" r="5"'
+                   f' fill="transparent"><title>{_esc(tip)}</title></circle>')
+    last = usable[-1]
+    out.append(_text(width - pad_r + 8, y(last["median"]) + 3.5,
+                     f'rule {y_fmt(last["median"])}', 9.5, TK.UP, "start", MONO))
+    if isinstance(last.get("placebo"), (int, float)):
+        py = y(last["placebo"])
+        if abs(py - y(last["median"])) < 12:
+            py += 12 if py >= y(last["median"]) else -12
+        out.append(_text(width - pad_r + 8, py + 3.5, f'placebo {y_fmt(last["placebo"])}',
+                         9.5, TK.MUTED, "start", MONO))
+    out.append(_text(pad_l, height - (12 if caption else 4), "entry", 9, TK.MUTED, "start"))
+    out.append(_text(width - pad_r, height - (12 if caption else 4),
+                     f'{max(days)} sessions', 9, TK.MUTED, "end"))
+    if caption:
+        out.append(_text(pad_l, height - 1, caption, 9, TK.MUTED, "start"))
+    out.append("</svg>")
+    return "".join(out)
