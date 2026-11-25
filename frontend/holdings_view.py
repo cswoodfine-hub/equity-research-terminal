@@ -8,10 +8,15 @@ beside a holding is the model's, not a recommendation to buy or sell.
 
 from __future__ import annotations
 
+# Bumped when the tab's layout changes, for a server that holds the module in memory.
+REVISION = 2
+
+import datetime as _dt
 import json
 import urllib.error
 import urllib.request
 from html import escape
+from zoneinfo import ZoneInfo as _ZoneInfo
 
 import streamlit as st
 
@@ -76,6 +81,22 @@ _CSS = """<style>
 .hd tr.d .sep{margin:0 8px;color:var(--rule-strong)}
 .hd tr.d b.up{color:var(--up);font-weight:500} .hd tr.d b.down{color:var(--down);font-weight:500}
 .hd .hd-n{color:var(--muted);font-size:11.5px;margin-top:10px;line-height:1.5}
+.jr{font-size:13px;color:var(--text);margin:0 0 14px}
+.jr .jr-h{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+  margin:4px 0 6px}
+.jr .jr-c{border:1px solid var(--rule);background:var(--panel);padding:10px 14px;
+  margin:0 0 8px}
+.jr .jr-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.jr .jr-t .nm{font-weight:600;font-size:14px} .jr .jr-t .tk{color:var(--muted);font-size:11px}
+.jr .jr-t .mv{margin-left:auto;font-size:20px;font-weight:600}
+.jr .jr-t .mv.up{color:var(--up)} .jr .jr-t .mv.down{color:var(--down)}
+.jr .jr-why{font-family:var(--font-prose);font-size:14px;margin:4px 0 6px}
+.jr .jr-why span{color:var(--muted);font-family:var(--font-ui);font-size:11px;
+  text-transform:uppercase;letter-spacing:.06em;margin-right:8px}
+.jr .jr-f{font-size:12px;color:var(--muted);line-height:1.6}
+.jr .jr-f b{color:var(--text);font-weight:500}
+.jr .jr-f b.up{color:var(--up)} .jr .jr-f b.down{color:var(--down)}
+.jr .jr-none{color:var(--muted);font-size:12px}
 </style>"""
 
 
@@ -84,6 +105,13 @@ _CSS = """<style>
 @st.cache_data(ttl=300, show_spinner=False)
 def _read(api_base: str, path: str):
     with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=120) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+# The journal's prices move through the session, so they are held a minute, not five.
+@st.cache_data(ttl=60, show_spinner=False)
+def _read_live(api_base: str, path: str):
+    with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -327,7 +355,102 @@ def _table(mine: dict) -> str:
     return f'<div class="hd-t"><table>{head}<tbody>{"".join(body)}</tbody></table></div>'
 
 
+def _price(v, cur) -> str:
+    """A share price in its own quote: pence for a London line, the currency otherwise."""
+    if v is None:
+        return "no free data"
+    if cur in ("GBp", "GBX"):
+        return f"{v:,.0f}p"
+    return _money(v, cur, pence=True)
+
+
+def _when(iso, tz: str | None = None) -> str:
+    """A UTC stamp as the day and the UK clock time the analyst acted at."""
+    try:
+        stamp = _dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return str(iso or "")
+    local = stamp.astimezone(_ZoneInfo("Europe/London"))
+    return local.strftime("%-d %b %Y, %H:%M UK")
+
+
+def _placed_card(e: dict) -> str:
+    latest, pos = e.get("latest") or {}, e.get("position") or {}
+    cur = e.get("currency")
+    fills = "".join(
+        f'<div>{"Bought" if f.get("side") == "buy" else "Sold"} '
+        f'<b>{f.get("quantity") or 0:,.2f}</b> at <b>{_price(f.get("price"), cur)}</b>, '
+        f'{_money(f.get("value"), f.get("value_currency") or "GBP")} · {_when(f.get("at"))}'
+        + (f' · realised <b class="{_tone(f.get("realised"))}">'
+           f'{_money(f.get("realised"), "GBP", signed=True, pence=True)}</b>'
+           if f.get("realised") is not None else "") + "</div>"
+        for f in e.get("fills") or [])
+    move = e.get("move_since_first")
+    held = (f'<div>Held now <b>{pos.get("shares") or 0:,.2f}</b> shares, worth '
+            f'<b>{_money(e.get("value_now"), "GBP")}</b>; gain on what is held '
+            f'<b class="{_tone(e.get("gain_unrealised"))}">'
+            f'{_money(e.get("gain_unrealised"), "GBP", signed=True)}</b></div>'
+            if pos.get("shares") else "")
+    last = (f'<div>Last {_price(latest.get("price"), cur)} at {escape(str(latest.get("as_of")))} '
+            f'{escape(e.get("venue") or "")} time</div>' if latest else
+            "<div>No live price could be read.</div>")
+    return (f'<div class="jr-c"><div class="jr-t"><span class="nm">{escape(e.get("name") or "")}'
+            f'</span><span class="tk">{escape(e.get("ticker") or "")} · {escape(e.get("venue") or "")}'
+            f'</span><span class="mv {_tone(move)}">{_pct(move)}</span></div>'
+            f'<div class="jr-why"><span>Why</span>{escape(e.get("why") or "No reason written.")}</div>'
+            f'<div class="jr-f">{fills}{held}{last}'
+            f'<div>The move is since the first buy.</div></div></div>')
+
+
+def _passed_card(e: dict) -> str:
+    latest, ref = e.get("latest") or {}, e.get("reference") or {}
+    cur = e.get("currency")
+    move = e.get("move_since")
+    side = "buy" if (e.get("side") or "buy") == "buy" else "sell"
+    return (f'<div class="jr-c"><div class="jr-t"><span class="nm">{escape(e.get("name") or "")}'
+            f'</span><span class="tk">{escape(e.get("ticker") or "")} · {escape(e.get("venue") or "")}'
+            f'</span><span class="mv {_tone(move)}">{_pct(move)}</span></div>'
+            f'<div class="jr-why"><span>Why</span>{escape(e.get("why") or "")} '
+            f'<span>Not placed</span>{escape(e.get("not_placed") or "")}</div>'
+            f'<div class="jr-f"><div>Wanted to {side} at {_when(e.get("at"))}: '
+            f'<b>{_price(ref.get("price"), cur)}</b> on the {escape(ref.get("bar") or "")} '
+            f'{escape(e.get("venue") or "")} bar</div>'
+            + (f'<div>Last <b>{_price(latest.get("price"), cur)}</b> at '
+               f'{escape(str(latest.get("as_of")))} {escape(e.get("venue") or "")} time</div>'
+               if latest else "<div>No live price could be read.</div>")
+            + f'<div>The move is the {side}\'s side since that price, before costs; no '
+              'order was placed.</div></div></div>')
+
+
+def journal_html(journal: dict | None) -> str:
+    """Trades placed on the terminal's reads, then trades wanted and not placed."""
+    j = journal or {}
+    placed, passed = j.get("placed") or [], j.get("passed") or []
+    out = ['<div class="jr"><div class="jr-h">Trades placed with the terminal</div>']
+    out += [_placed_card(e) for e in placed] or [
+        '<div class="jr-none">No trade recorded yet.</div>']
+    out.append('<div class="jr-h">Trades wanted and not placed</div>')
+    out += [_passed_card(e) for e in passed] or [
+        '<div class="jr-none">None recorded.</div>']
+    out.append("</div>")
+    return "".join(out)
+
+
 def render(api_base: str) -> None:
+    # The trades the terminal led to lead the tab; the whole account is folded under them,
+    # since most of it was bought before the terminal existed.
+    try:
+        journal = _read_live(api_base, "/portfolio/journal")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        journal = None
+        st.warning(f"The trade journal did not load: {exc}")
+    if journal is not None:
+        st.markdown(_CSS + journal_html(journal), unsafe_allow_html=True)
+    with st.expander("The whole Trading 212 account"):
+        _account(api_base)
+
+
+def _account(api_base: str) -> None:
     try:
         with st.spinner("Reading your Trading 212 account"):
             perf = _read(api_base, "/portfolio/performance")

@@ -13323,6 +13323,8 @@ with main:
         # The user's own Trading 212 account beside the model (holdings_view.py). The same
         # whichever company is picked: it is the account, not the company in focus.
         import holdings_view
+        if getattr(holdings_view, "REVISION", 0) < 2:
+            holdings_view = importlib.reload(holdings_view)
         holdings_view.render(api_base)
 
     # --- Themes: the universe read by modality rather than by ticker ------

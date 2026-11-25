@@ -1120,6 +1120,15 @@ def portfolio_mine() -> dict:
     return my_portfolio.mine(None)
 
 
+@app.get("/portfolio/journal")
+def portfolio_journal() -> dict:
+    """The analyst's trade journal (backend/trade_journal.py): trades placed on the
+    terminal's reads with the reason written at the time, and trades wanted and not
+    placed, each with its move since its own price. Kept on this machine; never cached."""
+    import trade_journal
+    return trade_journal.build()
+
+
 @app.get("/portfolio/history")
 def portfolio_history_view() -> dict:
     """The user's Trading 212 account valued every trading day since its first deposit,
