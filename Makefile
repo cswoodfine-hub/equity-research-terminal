@@ -1,7 +1,7 @@
 # Equity research terminal.
 PY := backend/.venv/bin/python
 
-.PHONY: dev test verify hooks refresh refresh-daily tearsheets tearsheets-all \
+.PHONY: dev test verify hooks refresh refresh-daily pulse tearsheets tearsheets-all \
         history-export history-rebuild clean
 
 dev:            ## start the API (8000) and the UI (8501)
@@ -33,6 +33,9 @@ refresh:        ## pull every source for the whole universe (needs the API up)
 
 refresh-daily:  ## run the scheduled refresh directly (no API needed); logs to logs/
 	$(PY) backend/scheduled_refresh.py
+
+pulse:          ## read the daily pulse into the book, copied from claude/pulse-feed; no prices
+	$(PY) backend/pulse_refresh.py
 
 tearsheets:     ## write tearsheets for LLY, BMY, MRK to exports/ (needs the API up)
 	@for t in LLY BMY MRK; do \

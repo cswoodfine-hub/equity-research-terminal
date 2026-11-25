@@ -311,4 +311,10 @@ class PressIrFetcher(BaseFetcher):
             notes.append(f"{self.ticker}: feed newest item is {behind} days old"
                          f" ({self.newest_published(rows)}); the URL seeded for this"
                          f" company has stopped carrying its releases")
-        return RefreshResult(SOURCE, written, notes=notes)
+        # The count is what the feed answered with, not what was new. The watch reads the
+        # same feeds every hour and records each release as it lands, so by the morning
+        # refresh there is usually nothing new left to write. Counting writes, a feed
+        # that answered in full read as one that had gone quiet: two runs to 2026-11-25
+        # were marked partial for press_ir while all 56 feeds returned 2,461 items. What
+        # was new is in the note above.
+        return RefreshResult(SOURCE, len(rows), notes=notes)
