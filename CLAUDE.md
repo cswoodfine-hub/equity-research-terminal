@@ -230,6 +230,10 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   schedule (now `17 4 * * *` and `17 9 * * 1-5`) is the backup. The workflow's gate job
   skips a scheduled run whose kind has already run that day, and the trigger sends nothing
   where GitHub has.
+- A clone of `main` has no `data/pulse` folder, so on the analyst's machine the fetcher
+  copies the files from `origin/claude/pulse-feed` into `backend/cache/pulse` before
+  reading (`news_pulse.from_branch`: one `git fetch`, soft; the copy last fetched is read
+  when it fails). `make pulse` runs the pulse pass alone, at any hour, touching no price.
 - That pass opens no `refresh_runs` row on purpose: `/runs/latest` is what the top bar
   reads for "last refresh", and a pulse pass that opened one would have the terminal
   date the universe to the morning's briefing.
@@ -456,6 +460,7 @@ make verify              # the suite, with a real exit code; run it from the rep
 make hooks               # install the pre-push hook, which runs make verify
 make refresh             # pull every source for the universe (needs the API up)
 make refresh-daily       # the same with no server, logged to logs/
+make pulse               # read the daily pulse from its branch into the book; no prices
 make history-rebuild     # rebuild the database from data/history/*.ndjson
 ```
 

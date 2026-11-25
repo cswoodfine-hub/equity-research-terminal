@@ -230,8 +230,26 @@ def test_a_second_run_repeats_nothing(tmp_path, monkeypatch):
     again.force = True
     monkeypatch.setattr("fetchers.press_ir.urllib.request.urlopen",
                         lambda *a, **k: _Response(AZN))
-    assert again.run().rows_fetched == 0
+    held = _rows(path, "SELECT COUNT(*) c FROM news")[0]["c"]
+    result = again.run()
+    assert _rows(path, "SELECT COUNT(*) c FROM news")[0]["c"] == held
     assert _rows(path, "SELECT COUNT(*) c FROM changes")[0]["c"] == before
+    assert not any("releases," in n for n in result.notes)
+
+
+def test_a_feed_with_nothing_new_still_counts_what_it_read(tmp_path, monkeypatch):
+    """The watch records a release the hour it lands, so the morning refresh usually
+    finds every item held. A feed that answered is not a source gone quiet: the count is
+    what the feed returned, and what was new is in the notes."""
+    fetcher, path = _fetcher(tmp_path, monkeypatch)
+    first = fetcher.run()
+    again = PressIrFetcher("AZN", db_path=path)
+    again.force = True
+    monkeypatch.setattr("fetchers.press_ir.urllib.request.urlopen",
+                        lambda *a, **k: _Response(AZN))
+    result = again.run()
+    assert result.rows_fetched == first.rows_fetched > 0
+    assert result.errors == []
 
 
 def test_only_a_recent_release_becomes_a_change(tmp_path, monkeypatch):
