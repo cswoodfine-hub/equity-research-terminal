@@ -115,12 +115,21 @@ def upsert_asset(conn, company_id, internal_code, brand, generic, modality,
         (internal_code,)).fetchall()
     row = next((r for r in held if (r[1] or "").strip() and (brand or "").strip()
                 and same_brand_family(r[1], brand)), held[0] if held else None)
+    via_alias = False
     if row is None:
         merged_into = resolve_alias(conn, internal_code)
         if merged_into is not None:
             row = conn.execute("SELECT id, brand_name FROM assets WHERE id = ?",
                                (merged_into,)).fetchone()
+            via_alias = row is not None
     if row is not None:
+        # A row reached through an alias is a merge's survivor, and the merge or the
+        # alias map chose its name: the combined line a filer reports. The application
+        # is one brand inside it, so its name is no tidier spelling of the row's. Read
+        # as one, BLA761210 renamed "Rybrevant / Lazcluze" to "Rybrevant" on the
+        # refresh of 2026-11-25, and Simponi Simponi Aria, Piqray Vijoice and Nurtec
+        # ODT / Vydura with it, which left their seed files and readouts naming nothing.
+        #
         # The name is filled in or tidied, never changed to another product's. This
         # wrote brand_name = COALESCE(?, brand_name) whatever the row was called, so a
         # register naming the application's other product renamed the asset to it:
@@ -128,7 +137,8 @@ def upsert_asset(conn, company_id, internal_code, brand, generic, modality,
         # withdrawn from sale, with Kesimpta's revenue and forecast still on the row.
         # Kesimpta was then created a second time and the revenue stood in the book
         # twice.
-        named = brand if same_brand_family(row[1], brand) else None
+        named = (None if via_alias and (row[1] or "").strip()
+                 else brand if same_brand_family(row[1], brand) else None)
         conn.execute(
             """
             UPDATE assets

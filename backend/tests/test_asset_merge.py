@@ -759,6 +759,37 @@ def test_a_register_naming_the_other_product_does_not_rename_the_asset(tmp_path)
     conn.close()
 
 
+def test_an_application_reached_through_an_alias_does_not_rename_the_survivor(tmp_path):
+    """What emptied four seed files on 2026-11-25. J&J reports amivantamab and
+    lazertinib as one line, so the book holds "Rybrevant / Lazcluze" and the merge
+    folded BLA761210 (RYBREVANT) into it as an alias. The approvals refresh then found
+    the row through that alias, read RYBREVANT as a tidier spelling of the same family
+    and renamed the row "Rybrevant", and every seed, readout and landscape row naming
+    the combined line named nothing."""
+    import assets_util
+    path, conn = _seed(tmp_path)
+    company = conn.execute("SELECT id FROM companies WHERE ticker='LLY'").fetchone()[0]
+    combined = _asset(conn, "LLY", brand="Rybrevant / Lazcluze",
+                      generic="Amivantamab-Vmjw", marketed=1)
+    conn.execute("INSERT INTO asset_aliases (internal_code, asset_id, note)"
+                 " VALUES ('BLA761210', ?, 'absorbed by merge')", (combined,))
+    conn.commit()
+    assert assets_util.upsert_asset(conn, company, "BLA761210", "RYBREVANT",
+                                    "Amivantamab-Vmjw", "biologic") == combined
+    assert conn.execute("SELECT brand_name FROM assets WHERE id = ?",
+                        (combined,)).fetchone()[0] == "Rybrevant / Lazcluze"
+    # A survivor with no name yet still takes one.
+    unnamed = _asset(conn, "LLY", brand=None, generic="Lazertinib", marketed=1)
+    conn.execute("INSERT INTO asset_aliases (internal_code, asset_id, note)"
+                 " VALUES ('NDA219008', ?, 'absorbed by merge')", (unnamed,))
+    conn.commit()
+    assets_util.upsert_asset(conn, company, "NDA219008", "LAZCLUZE", "Lazertinib",
+                             "small molecule")
+    assert conn.execute("SELECT brand_name FROM assets WHERE id = ?",
+                        (unnamed,)).fetchone()[0] == "LAZCLUZE"
+    conn.close()
+
+
 def test_with_both_products_on_file_each_register_row_finds_its_own(tmp_path):
     """Once the application's two products are two assets, a row naming one of them goes
     to that one, not to whichever has the lower id."""
