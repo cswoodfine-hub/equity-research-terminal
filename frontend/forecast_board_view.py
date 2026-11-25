@@ -46,6 +46,11 @@ GROUP_NAME = {"marketed": "Products on sale", "lines": "Other revenue lines",
 GROUP_ORDER = ("marketed", "lines", "pipeline", "assumed")
 # Value by phase over time: the board's stages, bottom to top as the money is earned.
 NEW_PLANT = "New plant for added revenue"
+# The part of a reported year's revenue no product's own filed figure carries.
+REPORTED_REST = "Reported, not by product"
+# Products with filed revenue the forecast does not model: off patent, sold off, or too
+# small to carry a model. Reported years only, since nothing models them forward.
+UNMODELLED = "Products not in the forecast"
 WORKING = "Working capital for growth"
 USE_NAME = {"capex": "Capex", "acquisitions": "Acquisitions",
             "intangibles": "Intangibles bought", "dividends": "Dividends",
@@ -81,6 +86,7 @@ USE_COLOUR = {"capex": TK.ORANGE_BOOK, "acquisitions": TK.PURPLE_BOOK,
 _BASE = [TK.UP, TK.PURPLE_BOOK, TK.FLAG, TK.FDA, TK.DOWN, TK.FDA_BIO,
          TK.PHASE_RAMP["Phase 2"], _mix(TK.UP, TK.TEXT, 0.5)]
 REPORTED_COLOUR = _mix(TK.MUTED, TK.GROUND, 0.15)
+UNMODELLED_COLOUR = _mix(TK.FDA, TK.GROUND, 0.45)
 
 
 # ------------------------------------------------------------------------ small tools
@@ -260,8 +266,10 @@ def columns(x_labels: list, bands: list, *, width: int = 820, height: int = 330,
         out.append(CH._text(pad_l - 6, y(t) + 3.2, fmt(t), 9, TK.MUTED, "end", CH.MONO))
     if split_at and 0 < split_at < n:
         sx = pad_l + slot * split_at
+        # In the muted colour, not the hairline's: on the dark ground the hairline was
+        # too faint to read as where the figures stop being filed and start being modelled.
         out.append(f'<line x1="{sx:.1f}" y1="{top - 12}" x2="{sx:.1f}" y2="{floor}"'
-                   f' stroke="{TK.RULE_STRONG}" stroke-width="1" stroke-dasharray="3,3"/>')
+                   f' stroke="{TK.MUTED}" stroke-width="1.2" stroke-dasharray="4,3"/>')
         out.append(CH._text(sx - 5, top - 4, "reported", 8.5, TK.MUTED, "end", CH.MONO))
         out.append(CH._text(sx + 5, top - 4, "forecast", 8.5, TK.MUTED, "start", CH.MONO))
     if rule_at and 0 < rule_at[0] < n:
@@ -748,6 +756,34 @@ def company_figure(board: dict, measure: str = "revenue", split: str = "group",
             why_phase = "by phase is drawn for revenue; this measure is shown by source"
         else:
             why_phase = ""
+        # Revenue is the one measure a filer reports by product, so its reported years
+        # split as the forecast does: each product's own filed revenue, and the rest of
+        # the reported total as one band, named for what it is. Profit, costs and cash
+        # are filed for the company alone and stay one reported band.
+        by_product = (key == "revenue" and split in ("product", "group") and years_r
+                      and any(a.get("reported") for a in board.get("assets") or []))
+        products_r = {}
+        if by_product:
+            for y in years_r:
+                got = [at(a.get("reported"), y) for a in board.get("assets") or []]
+                got = [v for v in got if v is not None]
+                products_r[y] = sum(got) if got else None
+            total_r = rp(key)
+            # Every product's filed revenue, the ones the forecast does not model too;
+            # where the board does not carry it, the modelled products' alone.
+            every = [max(at(reported.get("product_revenue"), y) or 0.0, products_r.get(y) or 0.0)
+                     or None for y in years_r]
+            rest_r, unmodelled = [], []
+            for y, total, all_sold in zip(years_r, total_r, every):
+                sold = products_r.get(y)
+                unmodelled.append(None if all_sold is None
+                                  else (all_sold - (sold or 0.0)) or None)
+                rest_r.append(total if all_sold is None or total is None
+                              else max(total - all_sold, 0.0) or None)
+            bands[0] = {"name": REPORTED_REST, "colour": REPORTED_COLOUR,
+                        "values": rest_r + pad_f}
+            bands.insert(1, {"name": UNMODELLED, "colour": UNMODELLED_COLOUR,
+                             "values": unmodelled + pad_f})
         if split == "phase":
             stage_years = (board.get("by_phase") or {}).get("years") or []
             for st_ in phased:
@@ -762,28 +798,46 @@ def company_figure(board: dict, measure: str = "revenue", split: str = "group",
         elif split == "product":
             ranked = [a for a in board.get("assets") or [] if a.get("counted")]
             head = ranked[:TOP_PRODUCTS]
+
+            def filed(assets):
+                """Their reported revenue in each reported year, or the pad."""
+                if not by_product:
+                    return pad_r
+                out = []
+                for y in years_r:
+                    got = [at(a.get("reported"), y) for a in assets]
+                    got = [v for v in got if v is not None]
+                    out.append(sum(got) if got else None)
+                return out
             for i, a in enumerate(head):
                 bands.append({"name": a["name"][:20], "colour": _BASE[i % len(_BASE)],
-                              "values": pad_r + [_asset_year(a, key, y, basis)
-                                                 for y in years_f]})
+                              "values": filed([a]) + [_asset_year(a, key, y, basis)
+                                                      for y in years_f]})
             rest = {}
             for y in years_f:
                 named = sum((at((groups.get(g) or {}).get(key), y) or 0.0)
                             for g in ("marketed", "pipeline"))
                 shown = sum((_asset_year(a, key, y, basis) or 0.0) for a in head)
                 rest[y] = named - shown
-            if len(ranked) > len(head):
-                bands.append({"name": f"{len(ranked) - len(head)} smaller products",
-                              "colour": TK.RULE_STRONG, "values": fc(rest)})
+            others = [a for a in board.get("assets") or [] if a not in head]
+            if len(ranked) > len(head) or (by_product and any(filed(others))):
+                n_others = max(len(ranked) - len(head),
+                               sum(1 for o in others if by_product and o.get("reported")))
+                bands.append({"name": f"{n_others} smaller products",
+                              "colour": TK.RULE_STRONG,
+                              "values": filed(others) + [rest.get(y) for y in years_f]})
             for g in ("lines", "assumed"):
                 bands.append({"name": GROUP_NAME[g], "colour": GROUP_COLOUR[g],
                               "hatched": g == "assumed",
                               "values": fc((groups.get(g) or {}).get(key))})
         else:
             for g in GROUP_ORDER:
+                sold = ([products_r.get(y) for y in years_r] if by_product and g == "marketed"
+                        else pad_r)
                 bands.append({"name": GROUP_NAME[g], "colour": GROUP_COLOUR[g],
                               "hatched": g == "assumed",
-                              "values": fc((groups.get(g) or {}).get(key))})
+                              "values": sold + [at((groups.get(g) or {}).get(key), y)
+                                                for y in years_f]})
         if plant:
             bands.append({"name": NEW_PLANT, "colour": _mix(TK.ORANGE_BOOK, TK.TEXT, 0.35),
                           "values": fc({y: -v for y, v in new_plant.items()})})

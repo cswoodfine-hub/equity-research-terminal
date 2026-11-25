@@ -106,7 +106,7 @@ from fetchers.press_ir import PressIrFetcher
 from fetchers.press_page import PressPageFetcher
 from fetchers.prices import (FiveMinuteBarsFetcher, HourlyBarsFetcher,
                              IntradayPricesFetcher, PricesFetcher)
-from fetchers.product_revenue_sec import ProductRevenueFetcher
+from fetchers.product_revenue_sec import ProductRevenueFetcher, ProductRevenueHistoryFetcher
 from fetchers.pharmacology import PharmacologyFetcher
 from fetchers.trial_results import TrialResultsFetcher
 from fetchers.trials_completed import TrialsCompletedFetcher
@@ -218,7 +218,8 @@ def _universe_fetchers(db_path):
     sets, which say who held each company's shares at the last quarter end)."""
     return [OrangeBookFetcher(db_path), PurpleBookFetcher(db_path),
             EuMedicinesFetcher(db_path), PmdaApprovalsFetcher(db_path),
-            ProductRevenueFetcher(db_path), FxEcbFetcher(db_path),
+            ProductRevenueFetcher(db_path), ProductRevenueHistoryFetcher(db_path),
+            FxEcbFetcher(db_path),
             NewsFdaFetcher(db_path), PulseNewsFetcher(db_path), AdCommFetcher(db_path),
             ParagraphIvFetcher(db_path), PteFetcher(db_path),
             UseCodesFetcher(db_path),
@@ -565,6 +566,12 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         trial_reads["study_names"] = landed_readouts.fill_names(db_path)
     except Exception as exc:  # noqa: BLE001
         trial_reads["study_names"] = {"errors": [str(exc)]}
+    # The opening of each release read before openings were kept, which names the study
+    # the result is about; the page alone, no model.
+    try:
+        trial_reads["release_leads"] = press_readouts.fill_leads(db_path)
+    except Exception as exc:  # noqa: BLE001
+        trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     # Derived readouts run after the trial fetch and before the diff, so a completion
@@ -908,6 +915,12 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         trial_reads["study_names"] = landed_readouts.fill_names(db_path)
     except Exception as exc:  # noqa: BLE001
         trial_reads["study_names"] = {"errors": [str(exc)]}
+    # The opening of each release read before openings were kept, which names the study
+    # the result is about; the page alone, no model.
+    try:
+        trial_reads["release_leads"] = press_readouts.fill_leads(db_path)
+    except Exception as exc:  # noqa: BLE001
+        trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     readouts = catalysts.derive_readouts(db_path)
