@@ -82,6 +82,9 @@ if getattr(lab_view, "REVISION", 0) < 2:
     lab_view = importlib.reload(lab_view)
 if getattr(strategy_page, "REVISION", 0) < 4:
     strategy_page = importlib.reload(strategy_page)
+import catalysts_readouts as _CR
+if getattr(_CR, "REVISION", 0) < 5:
+    importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
 if getattr(universe_page, "REVISION", 0) < 2:
@@ -93,26 +96,24 @@ if getattr(T, "REVISION", 0) < 2:
 DEFAULT_API = os.getenv("ER_API_BASE", "http://localhost:8000")
 DEFAULT_TICKER = "LLY"
 
-# The companies whose Universe overview is the redesigned command centre (universe_page,
-# universe_cc) and whose Catalysts tab is the dated readout list: the eighteen big pharma
-# companies the command centre reads. Every other company keeps today's overview exactly.
-_REDESIGN_TICKERS = {"ABBV", "AMGN", "AZN", "BAYN", "BIIB", "BMY", "GILD", "GSK", "JNJ",
-                     "LLY", "MRK", "NVO", "NVS", "PFE", "REGN", "ROG", "SNY", "VRTX"}
-
-
 def _universe_redesigned(ticker: str, view: str, engine: str | None = None) -> bool:
-    """True when the Universe tab draws the redesigned overview for ``ticker``: the
-    Overview view of a company in the set, or of any company on the biotech engine (the
-    catalyst focus list), which the command centre reads as its own group against XBI.
-    Markets, Policy and the as-of branch stay."""
-    return view == "Overview" and (ticker in _REDESIGN_TICKERS or engine == "biotech")
+    """True when the Universe tab draws the command centre (universe_page, universe_cc):
+    the Overview view of every company, read as its engine's group: big pharma, the
+    catalyst focus list and cell and gene, the last two against XBI. It was the eighteen
+    big pharma companies and the focus list, which left cell and gene on a page a
+    generation older. Markets, Policy, Coverage, Book and data and the as-of branch stay,
+    and the old overview still draws where the command centre's read fails."""
+    return view == "Overview"
 
 
 def _catalysts_redesigned(ticker: str) -> bool:
-    """True when the Catalysts tab draws the redesigned body for ``ticker`` (catalysts_page,
-    catalysts_readouts). The calendar fold under it stays for every company it does not
-    draw."""
-    return ticker in _REDESIGN_TICKERS
+    """True when the Catalysts tab draws the dated readout list (catalysts_page,
+    catalysts_readouts): every company, since its read (/companies/{t}/catalysts/view) is
+    the same for all of them. It was the eighteen big pharma companies, which left every
+    biotech on the older Drivers and At stake tab. That tab and the calendar fold under it
+    still draw where the read fails, and everywhere with ER_CATALYSTS_REDESIGN=0, which is
+    how its own tests reach it."""
+    return os.getenv("ER_CATALYSTS_REDESIGN", "1") != "0"
 
 # The landing page renders inside a component iframe, which inherits none of the host
 # page's CSS variables, so the tokens it needs are handed across. One source of truth

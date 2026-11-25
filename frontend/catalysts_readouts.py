@@ -39,7 +39,7 @@ import re
 import catalysts_view as CV
 from catalysts_view import MINUS, NO_DATA, esc, usd, pct, dm, dmy, mon
 
-REVISION = 4
+REVISION = 5
 
 # --------------------------------------------------------------------------- layout
 BAR_W = 300          # the bar column, drawn 1:1, its zero at the middle
@@ -285,9 +285,13 @@ def readouts(p) -> list:
         if d is None or d > h24 or (_month_end(d) if month else d) < today:
             continue
         g = by_id.get(e.get("gate_asset"))
+        # A gate read from its stake is that catalyst's own, study or not (an FDA date
+        # has none); a verdict's gate is the event's where the study and the date agree.
+        stake_own = (g is not None and g.get("from_stake")
+                     and str((g.get("stake") or {}).get("id")) == str(e.get("id")))
         own = (g is not None and g["in24"] and g["asset_id"] not in anchored
-               and _gate_nct(g) is not None and e.get("nct") == _gate_nct(g)
-               and str(e.get("date")) == str(g.get("date")))
+               and (stake_own or (_gate_nct(g) is not None and e.get("nct") == _gate_nct(g)
+                                  and str(e.get("date")) == str(g.get("date")))))
         if own:
             anchored.add(g["asset_id"])
         rows.append(_event_row(e, d, month, g if own else None, today))

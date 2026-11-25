@@ -174,6 +174,37 @@ def test_every_line_with_a_priced_next_gate_is_served_with_its_legs():
     assert t["stake"] is None and t["development"]["why"] == "no cost read"
 
 
+def test_a_line_priced_from_its_stake_alone_is_served_a_gate_from_the_stake():
+    """Stated legs and indication layers price the calendar's stake with no gate in the
+    verdict; the line is still a priced gate, its legs the stake's own a share."""
+    src = _src()
+    src["verdict"]["modelled"].append({"asset_id": 15, "name": "Stated", "per_share": 3.0,
+                                       "is_marketed": False, "phase": "Phase 2"})
+    src["stakes"]["priced"].append({
+        "id": 21, "asset_id": 15, "asset_name": "Stated", "catalyst_type": "data readout",
+        "expected_date": "2027-03-31", "title": "data readout", "description": "words",
+        "priced": True, "legs_basis": "stated", "pos_now": 0.5, "pos_success": 1.0,
+        "pos_failure": 0.0, "rnpv_now": 500.0, "rnpv_success": 1000.0, "rnpv_failure": 0.0,
+        "swing": 1000.0, "per_share": 5.0})
+    src["stakes"]["priced"].append({
+        "id": 22, "asset_id": 16, "asset_name": "Filed", "catalyst_type": "PDUFA",
+        "expected_date": "2027-01-21", "priced": True, "legs_basis": "stated",
+        "rnpv_now": 80.0, "rnpv_success": 100.0, "rnpv_failure": 0.0, "swing": 100.0,
+        "per_share": 2.0})
+    out = cc.assemble(src)
+    gates = {g["asset_id"]: g for g in out["gates"]}
+    g = gates[15]
+    assert g["from_stake"] and g["gate"] == "p2_to_p3"          # the line's own phase
+    assert (g["now"], g["success"], g["failure"]) == (2.5, 5.0, 0.0)
+    assert g["swing"] == 5.0 and g["stake"]["id"] == 21 and g["trial"] is None
+    assert gates[16]["gate"] == "nda_to_approval" and gates[16]["name"] == "Filed"
+    ev = {e["id"]: e for e in out["events"]}
+    assert ev[21]["gate_asset"] == 15 and ev[22]["gate_asset"] == 16
+    # A line with a gate of its own keeps it; the stake does not add a second.
+    assert [x["asset_id"] for x in out["gates"]].count(10) == 1
+    json.dumps(out, allow_nan=False)
+
+
 def test_a_missing_figure_stays_null_never_zero():
     src = _src()
     src["verdict"]["modelled"][0]["gate"]["per_share_success"] = None
@@ -275,11 +306,21 @@ def test_book_guard_every_gate_matches_its_sources(book):
     lines = {m["asset_id"]: m for m in verdict["modelled"]}
     priced = [m for m in verdict["modelled"]
               if isinstance(m.get("gate"), dict) and m["gate"].get("per_share_now") is not None]
-    assert {g["asset_id"] for g in out["gates"]} == {m["asset_id"] for m in priced}
     stakes = forecast_view.catalyst_stakes(None, "AZN")
     by_asset = {}
     for s in stakes.get("priced") or []:
         by_asset.setdefault(s["asset_id"], []).append(s)
+    from_verdict = [g for g in out["gates"] if not g.get("from_stake")]
+    assert {g["asset_id"] for g in from_verdict} == {m["asset_id"] for m in priced}
+    # Every other priced line is served from its largest stake, once, its legs at the
+    # stake's own per-share swing.
+    from_stake = [g for g in out["gates"] if g.get("from_stake")]
+    assert {g["asset_id"] for g in from_stake} == set(by_asset) - {m["asset_id"]
+                                                                   for m in priced}
+    for g in from_stake:
+        assert g["stake"]["id"] in {s["id"] for s in by_asset[g["asset_id"]]}
+        assert g["swing"] == pytest.approx(g["stake"]["per_share"], abs=0.01), g["name"]
+    out = dict(out, gates=from_verdict)
     dev = development.for_company(None, "AZN", TODAY)
     dev_rows = {r["asset_id"]: r for part in ("failing", "rows", "uncosted", "refused")
                 for r in dev.get(part) or []}

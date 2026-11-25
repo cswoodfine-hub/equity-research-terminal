@@ -14,7 +14,8 @@ The house style of every string a reader sees. Registry titles are quoted verbat
 hovers only, so <title> elements and title= attributes are left out of the check.
 
 The switch: read out of the Streamlit script by name (it runs the whole app on import), so
-a company outside ``_REDESIGN_TICKERS`` provably takes today's tab, called as before.
+every company provably takes the redesign, and today's tab, called as before, still draws
+where the redesign's read fails.
 
 Then the page itself in AppTest on the saved payload with the read replaced and the click
 component stood in for by a reader's click, the gate dialog's facts drawn by the Forecast
@@ -828,25 +829,25 @@ def test_the_gate_dialog_keeps_the_full_detail(payload):
 def switch():
     tree = ast.parse(APP.read_text(), feature_version=(3, 9))
     keep = [n for n in tree.body
-            if (isinstance(n, ast.FunctionDef) and n.name == "_catalysts_redesigned")
-            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "_REDESIGN_TICKERS"
-                                                  for t in n.targets))]
-    space: dict = {}
+            if isinstance(n, ast.FunctionDef) and n.name == "_catalysts_redesigned"]
+    import os
+    space: dict = {"os": os}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
     return space
 
 
-BIG_PHARMA = {"ABBV", "AMGN", "AZN", "BAYN", "BIIB", "BMY", "GILD", "GSK", "JNJ",
-            "LLY", "MRK", "NVO", "NVS", "PFE", "REGN", "ROG", "SNY", "VRTX"}
-
-
-def test_the_big_pharma_companies_take_the_redesign(switch):
-    assert switch["_REDESIGN_TICKERS"] == BIG_PHARMA
+def test_every_company_takes_the_redesign(switch):
+    """It was the eighteen big pharma companies; a biotech and a cell and gene name read
+    the same /catalysts/view, so they take the same tab."""
     on = switch["_catalysts_redesigned"]
-    for t in BIG_PHARMA:
+    for t in ("LLY", "SNY", "DYN", "CAPR", "CRSP", "ABEO", "ADAPY"):
         assert on(t)
-    for t in ("CRSP", "ABEO", "ADAPY"):
-        assert not on(t)
+    assert "_REDESIGN_TICKERS" not in APP.read_text()
+
+
+def test_the_older_tab_can_be_switched_back_on(switch, monkeypatch):
+    monkeypatch.setenv("ER_CATALYSTS_REDESIGN", "0")
+    assert not switch["_catalysts_redesigned"]("LLY")
 
 
 def _tab_block():
@@ -861,10 +862,10 @@ def _tab_block():
 
 
 @pytest.mark.parametrize("ticker,drawn,want", [
-    ("CRSP", True, ["today"]), ("ABEO", True, ["today"]),
+    ("CRSP", True, ["redesign"]), ("DYN", True, ["redesign"]),
     ("AZN", True, ["redesign"]), ("LLY", True, ["redesign"]),
-    ("AZN", False, ["redesign", "today"])])
-def test_every_other_company_keeps_todays_tab(switch, ticker, drawn, want):
+    ("AZN", False, ["redesign", "today"]), ("CRSP", False, ["redesign", "today"])])
+def test_todays_tab_draws_only_where_the_redesign_cannot(switch, ticker, drawn, want):
     calls = []
     page = types.SimpleNamespace(
         render=lambda api_base, t, kit: calls.append("redesign") or drawn,
@@ -1184,9 +1185,9 @@ def test_live_app_azn_draws_the_redesign():
 
 
 @needs_api
-def test_live_app_another_company_keeps_todays_tab():
+def test_live_app_a_cell_and_gene_company_draws_the_redesign_too():
     md = _catalysts_markdown("CRSP")
-    assert 'class="cx' not in md
+    assert "Drivers and risks" not in md and "Calendar, 24 months" not in md
 
 
 # --- the repeat dates, which are not gaps -------------------------------------------

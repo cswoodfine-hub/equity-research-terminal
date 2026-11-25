@@ -65,7 +65,9 @@ BENCHMARKS = {"pharma": (BENCHMARK, "global big pharma"),
               "biotech": ("XBI", "S&P biotech"), "cellgene": ("XBI", "S&P biotech")}
 # The group's name on the page where the scorecard's cohort does not describe it: the
 # biotech engine is a chosen list, not the commercial or clinical cohort of its focal name.
-ENGINE_COHORT = {"biotech": {"label": "Catalyst focus list", "noun": "focus list companies"}}
+ENGINE_COHORT = {"biotech": {"label": "Catalyst focus list", "noun": "focus list companies"},
+                 # Cell and gene is read as its own group too: all of it, against XBI.
+                 "cellgene": {"label": "Cell and gene", "noun": "cell and gene companies"}}
 
 
 def benchmark_for(engine: str | None) -> tuple:
@@ -96,7 +98,9 @@ DUE_DAYS = 14
 # The catalyst focus list's week (the biotech engine): what moves a small or mid-cap
 # biotech is its next binary event, the share price itself, the money it raises, the
 # analysts and the shorts, so its feed reads those as well as the majors' rules.
-FOCUS_ENGINES = ("biotech",)
+# Cell and gene companies are clinical-stage names like the focus list: their week is the
+# same binary events, share moves, money raised, analysts and shorts.
+FOCUS_ENGINES = ("biotech", "cellgene")
 BINARY_DAYS = 90            # an FDA decision or pivotal readout this close is the story
 # A registry date is the study's primary completion, and the topline follows it: eight
 # matched toplines came 0 to 127 days after (event_moves.READOUT_LAG_DAYS), so the options
