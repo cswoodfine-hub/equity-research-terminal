@@ -55,8 +55,10 @@ def run(fetcher_fn=None, db_path=None) -> int:
         result = fetcher_fn(db_path)
         rows = getattr(result, "rows_fetched", 0)
         errors = list(getattr(result, "errors", None) or [])
+        new = [n for n in getattr(result, "notes", None) or [] if n.startswith("pulse: ")]
         scheduled_refresh._log(
-            f"pulse: {rows} items read"
+            f"pulse: {rows} items in recent briefings"
+            + (f"; {new[0][len('pulse: '):]}" if new else "")
             + (f"; {len(errors)} errors: {errors[0]}" if errors else ""))
         return 0
     except Exception as exc:                       # a hard failure to run at all

@@ -44,6 +44,9 @@ _GIT_TIMEOUT_S = 60
 # briefing on the branch, and a month of them arriving as today's changes would be noise;
 # older items still reach news and the sector feed.
 CHANGE_WINDOW_DAYS = 7
+# The run counts the items in the briefings of the last few days, read this run or before.
+# Four days reaches back from a Tuesday morning refresh to Friday's briefing over a weekend.
+RECENT_DAYS = 4
 
 
 def pulse_dir() -> pathlib.Path:
@@ -231,8 +234,21 @@ class PulseNewsFetcher(BaseFetcher):
                     " file_sha = excluded.file_sha, fetched_at = datetime('now')",
                     (day, briefing["read"], len(briefing["items"]), briefing["sha"]))
             conn.commit()
+            # The count is what the briefings hold, not what was new. The briefings are
+            # copied in as they land, by `make pulse` or by the run before, so a morning
+            # refresh usually finds every one already read. Counting writes, a pulse that
+            # was arriving every weekday read as one that had gone quiet: five runs to
+            # 2026-11-27 were marked so while the 26 and 27 Nov briefings held 18 items.
+            # A pulse that has stopped still reads as quiet once its last briefing is
+            # older than RECENT_DAYS. What was new is in the note.
+            recent = (today - dt.timedelta(days=RECENT_DAYS)).isoformat()
+            held = conn.execute(
+                "SELECT COALESCE(SUM(items), 0) FROM pulse_reads WHERE pulse_date >= ?",
+                (recent,)).fetchone()[0]
         finally:
             conn.close()
+        notes = ([f"pulse: {written} new items from {len(rows)} briefings"]
+                 if rows else [])
         # A dropped item is reported, not failed on: the briefing still reached the inbox,
         # and a run marked partial every time it skips a link teaches nothing.
-        return RefreshResult(self.source, written, notes=list(self.problems))
+        return RefreshResult(self.source, held, notes=notes + list(self.problems))

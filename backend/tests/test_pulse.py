@@ -14,6 +14,7 @@ import main
 import materiality
 import pulse
 import seed
+from fetchers import news_pulse
 from fetchers.news_pulse import PulseNewsFetcher
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pulse"
@@ -58,7 +59,8 @@ def test_every_item_reaches_news_and_universe_ones_reach_the_feed(tmp_path):
     path, folder = _book(tmp_path)
     result = _run(path, folder)
     assert result.rows_fetched == 5 and result.errors == []
-    assert result.notes == ["2026-10-30.json item 4: no headline or no link"]
+    assert result.notes == ["pulse: 5 new items from 1 briefings",
+                            "2026-10-30.json item 4: no headline or no link"]
     conn = db.get_connection(path)
     news = {r["url"].rsplit("/", 1)[1]: r["ticker"] for r in conn.execute(
         "SELECT n.url, c.ticker FROM news n LEFT JOIN companies c ON c.id = n.company_id"
@@ -72,8 +74,9 @@ def test_every_item_reaches_news_and_universe_ones_reach_the_feed(tmp_path):
     assert changes == [("LLY", "pulse_deal", "high"), ("REGN", "pulse_deal", "medium"),
                        ("ROG", "pulse_deal", "medium"), ("VRTX", "pulse_other", "low")]
     assert materiality.change_reason("pulse_deal") == "daily pulse (AI summary), deal"
-    # The same file read again adds nothing.
-    assert _run(path, folder).rows_fetched == 0
+    # The same file read again adds nothing, and still counts what it holds.
+    again = _run(path, folder)
+    assert again.rows_fetched == 5 and again.notes == []
     assert conn.execute("SELECT COUNT(*) FROM changes").fetchone()[0] == 4
 
 
@@ -86,13 +89,27 @@ def test_an_old_briefing_reaches_news_but_not_the_feed(tmp_path):
     assert conn.execute("SELECT COUNT(*) FROM changes").fetchone()[0] == 0
 
 
+def test_a_pulse_with_nothing_new_is_not_quiet_but_one_that_stopped_is(tmp_path):
+    """Five runs to 2026-11-27 read the pulse as quiet while it arrived every weekday:
+    the briefings had been copied and read already, and the count was of writes. The
+    count is of the items in recent briefings, so a stopped pulse still reads as quiet."""
+    path, folder = _book(tmp_path)
+    _run(path, folder)
+    for days, held in ((0, 5), (news_pulse.RECENT_DAYS, 5), (news_pulse.RECENT_DAYS + 1, 0)):
+        fetcher = PulseNewsFetcher(path, folder=folder, today=TODAY + dt.timedelta(days=days))
+        assert fetcher.upsert(fetcher.normalise(fetcher.fetch())).rows_fetched == held
+
+
 def test_a_changed_file_is_read_again_and_updates_its_items(tmp_path):
     path, folder = _book(tmp_path)
     _run(path, folder)
     payload = _payload()
     payload["items"][0]["tier"] = 2
     (folder / "2026-10-30.json").write_text(json.dumps(payload))
-    assert _run(path, folder).rows_fetched == 0             # updated, not new
+    again = _run(path, folder)                              # updated, not new
+    assert again.rows_fetched == 5
+    assert again.notes == ["pulse: 0 new items from 1 briefings",
+                           "2026-10-30.json item 4: no headline or no link"]
     conn = db.get_connection(path)
     assert conn.execute("SELECT tier FROM pulse_items WHERE url LIKE '%lilly-testco'"
                         ).fetchone()[0] == 2
