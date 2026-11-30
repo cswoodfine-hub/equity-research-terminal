@@ -170263,3 +170263,4 @@
 {"captured_at": "2026-11-30 06:20:05", "entity_key": "NDA020068:6", "entity_type": "supplement", "id": 170263, "payload": "{\"approval_date\": \"1997-01-24\", \"ticker\": \"IOVA\"}", "refresh_run_id": 151, "source": "supplements"}
 {"captured_at": "2026-11-30 06:20:05", "entity_key": "NDA020068:7", "entity_type": "supplement", "id": 170264, "payload": "{\"approval_date\": \"1997-01-24\", \"ticker\": \"IOVA\"}", "refresh_run_id": 151, "source": "supplements"}
 {"captured_at": "2026-11-30 06:20:05", "entity_key": "NDA020068:3", "entity_type": "supplement", "id": 170265, "payload": "{\"approval_date\": \"1995-06-16\", \"ticker\": \"IOVA\"}", "refresh_run_id": 151, "source": "supplements"}
+{"captured_at": "2026-11-30 10:01:11", "entity_key": "daily_pulse", "entity_type": "feed", "id": 170266, "payload": "{\"briefings\": [\"2026-11-30\"], \"items\": 9, \"problems\": [], \"fetch_kind\": \"live\"}", "refresh_run_id": null, "source": "pulse"}
