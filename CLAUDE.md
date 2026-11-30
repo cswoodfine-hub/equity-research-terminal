@@ -72,6 +72,8 @@ ER Tool/
     strategy.py             # the Strategy lab's leads by horizon, risk, the procurement lab
     lab.py, lab_blocks.py   # the Strategy lab: drafts, tries, the register write; the event blocks
     gate_cockpit.py         # the lab's gate cockpit: breakeven odds and what moves them
+    gate_calibration.py     # each signed readout against the stake recorded before it
+    implied_record.py       # the options' priced move for each event ahead, kept by day
     book_data.py            # Book and data: sources in lineage order, the checks as tiles
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
@@ -368,6 +370,18 @@ no single page connects and every figure it uses is one the book computed.
   both names), the book's, what the price needs where it sits outside the legs, and a
   tornado of which input moves the breakeven, each re-running the asset's forecast with
   the rest of the company and the odds at each leg held. It saves nothing.
+  Above its own list the cockpit draws the events ahead by what the options market
+  prices (`gate_calibration.market`, from `implied_moves`, which the scheduled run
+  appends each day through `implied_record.py`), because a gate the book sizes under a
+  fifth of its company never reaches that list and a company the book does not value has
+  no gate at all. `/lab/gates/calibration` sets every signed readout beside the gate call
+  recorded before it: the stake, the ceiling the odds could reach, and whether the share
+  moved beyond it. Read on 2026-11-30: 39 signed readouts since the call log began, 8
+  with a gate priced on the drug, and 4 of the 6 measured moved further than any odds
+  could carry the asset as the book sizes it. The cause that day was coverage before
+  legs: 32 of 75 companies were refused a value because their row in
+  `data/no_borrowings.csv` is dated to one balance sheet and expires when the next
+  quarter is filed.
 - Book and data is a view of the Universe tab (`backend/book_data.py`, `/book/data`,
   `frontend/book_data_view.py`): the last full refresh's sources in lineage order, then
   each check as a count over its whole (companies valued, asset models that build,

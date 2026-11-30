@@ -50,6 +50,12 @@ can move between them; `?t=` opens one):
   base, the rest of the company and the odds at each leg held. A lever the model does not
   read is named, not applied. On a patient-built model the size lever is the peak share of
   patients, which moves revenue less than in proportion, so it is not called peak sales.
+  As built, 2026-11-30: above that list the tab draws "Sized by the market", the events
+  ahead ordered by the options market's priced move with the book's stake beside each or
+  the reason there is none, and one sentence from `/lab/gates/calibration` on how the
+  book's stakes have compared with what shares did. The fifth-of-the-company rule stays
+  for the cockpit itself, since the inversion means nothing below it; the market's list
+  is what shows a gate the book sizes too small, or a company it does not value.
 - **Record.** The register with each rule's verdict, the reads on the record with their
   marks, and the lab's recent tests.
 - **M&A lab.** The procurement lab, unchanged.
