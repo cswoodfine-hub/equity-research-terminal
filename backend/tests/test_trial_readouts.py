@@ -106,6 +106,21 @@ def test_candidates_keeps_result_bearing_forms_and_skips_seen(tmp_path):
     assert got == {"8k-fd", "6k-1"}          # not the earnings, the 10-K, or the seen one
 
 
+def test_a_filing_is_a_candidate_the_day_it_is_filed(tmp_path):
+    """The watch reads a result the hour it is filed, so the reader must not hold a
+    filing back: Summit's HARMONi-3 result, filed 2026-11-30, waited two days."""
+    db_file = tmp_path / "t.db"
+    lly = _seed(db_file)
+    today = dt.date.today().isoformat()
+    conn = db.get_connection(db_file)
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, title, url)"
+                 " VALUES (?, '8-K', ?, '8k-today', 'Other events', 'https://sec.gov/t.htm')",
+                 (lly, today))
+    conn.commit()
+    conn.close()
+    assert "8k-today" in {c["accession"] for c in trial_readouts.candidates(db_file)}
+
+
 def test_store_writes_a_signed_readout_and_is_idempotent(tmp_path):
     db_file = tmp_path / "t.db"
     lly = _seed(db_file)

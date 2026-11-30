@@ -138,7 +138,13 @@ def readout_text(filing: dict, get=None) -> tuple[str, str]:
 
 
 def candidates(db_path=None, lookback_days: int = LOOKBACK_DAYS, today=None) -> list[dict]:
-    """Recent 8-K (Reg FD / Other events) and 6-K filings that might announce a result."""
+    """Recent 8-K (Reg FD / Other events) and 6-K filings that might announce a result.
+
+    A filing is a candidate the day it is filed. Until 2026-11-30 the query held every
+    filing back two days, a rule from the reader's first build with no reason on record,
+    and the watch (``watch.py``), which exists to read a result the hour it is announced,
+    calls this reader: Summit's HARMONi-3 squamous result, filed at 14:13 UTC that day,
+    would have waited until 2 December."""
     today = today or dt.date.today()
     cutoff = (today - dt.timedelta(days=lookback_days)).isoformat()
     conn = db.get_connection(db_path)
@@ -151,7 +157,7 @@ def candidates(db_path=None, lookback_days: int = LOOKBACK_DAYS, today=None) -> 
                    c.ticker
               FROM filings f JOIN companies c ON c.id = f.company_id
              WHERE f.form_type IN ('8-K', '6-K') AND f.filed_date >= ?
-               AND f.url IS NOT NULL AND f.url <> '' AND f.filed_date <= date('now', '-2 days')
+               AND f.url IS NOT NULL AND f.url <> ''
              ORDER BY f.filed_date DESC
             """,
             (cutoff,))]
