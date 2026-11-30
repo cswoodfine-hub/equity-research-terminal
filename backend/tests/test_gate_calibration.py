@@ -1,0 +1,213 @@
+"""The gate calibration (gate_calibration.py) and the implied move record
+(implied_record.py).
+
+What can go wrong: a stake read from a call made after the readout, a readout matched to
+a gate on another drug, a reaction called explained when no odds could reach it, an
+event with no stake dropped from the count, an implied move rewritten on a second run or
+invented where no chain answered.
+"""
+
+import datetime as dt
+
+import pytest
+
+import db
+import gate_calibration as G
+import history
+import implied_record as IR
+import universe_command
+
+
+# --- the pure parts ---------------------------------------------------------------------
+def test_a_drug_field_is_every_name_it_carries():
+    assert G.drug_names("Rhapsido (remibrutinib)") == ["rhapsido", "remibrutinib"]
+    assert G.same_drug("Rhapsido (remibrutinib)", "Remibrutinib")
+    assert G.same_drug("ivonescimab", "X", ["Ivonescimab"])
+    assert not G.same_drug("ivonescimab", "Keytruda", ["pembrolizumab"])
+    assert not G.same_drug("abc", "abc")                  # under four characters decides nothing
+    assert G.in_title("ivonescimab", "Ivonescimab HARMONi-3 squamous cohort primary PFS")
+    assert not G.in_title("ivonescimab", "Phase 3, Keytruda")
+
+
+def test_a_stake_is_the_leg_less_the_risked_value_and_the_ceiling_is_certainty():
+    call = {"price": 10.0, "per_share_now": 1.0, "per_share_success": 1.2,
+            "per_share_failure": 0.9, "pos_now": 0.4}
+    up = G.stake(call, "positive")
+    assert up["move"] == pytest.approx(0.02) and up["weight"] == pytest.approx(0.1)
+    assert up["ceiling"] == pytest.approx((1.0 / 0.4 - 1.0) / 10.0)   # the odds taken to one
+    assert up["step"] == pytest.approx(0.2)
+    down = G.stake(call, "negative")
+    assert down["move"] == pytest.approx(-0.01) and down["ceiling"] == pytest.approx(-0.1)
+    assert G.stake({"price": None, "per_share_now": 1.0}, "positive")["move"] is None
+
+
+def test_the_verdict_says_whether_the_legs_could_have_carried_the_reaction():
+    assert G.verdict(0.01, 0.02, 0.15) == "within"
+    assert G.verdict(0.10, 0.02, 0.15) == "legs"          # beyond the stake, inside the ceiling
+    assert G.verdict(0.90, 0.02, 0.15) == "size"          # no odds reach it
+    assert G.verdict(-0.05, 0.02, 0.15) == "wrong way"
+    assert G.verdict(-0.30, -0.01, -0.10) == "size"
+    assert G.verdict(None, 0.02, 0.15) is None and G.verdict(0.1, None, None) is None
+
+
+# --- the build ----------------------------------------------------------------------------
+def _days(start: dt.date, n: int) -> list:
+    out, day = [], start
+    while len(out) < n:
+        if day.weekday() < 5:
+            out.append(day.isoformat())
+        day += dt.timedelta(days=1)
+    return out
+
+
+def _book(tmp_path):
+    """Two companies. AAA: a gate priced on its drug before a readout that doubled the
+    share. BBB: valued, a readout on a drug with no gate. A third readout is older than
+    the call log."""
+    path = str(tmp_path / "c.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'AAA')")
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (2, 'BBB', 'BBB')")
+    days = _days(dt.date(2026, 9, 1), 60)
+    event = days[40]
+    for i, day in enumerate(days):
+        conn.execute("INSERT INTO prices (company_id, as_of, close, interval, source)"
+                     " VALUES (1, ?, ?, '1d', 'test')", (day, 20.0 if i >= 40 else 10.0))
+        conn.execute("INSERT INTO prices (company_id, as_of, close, interval, source)"
+                     " VALUES (2, ?, 50, '1d', 'test')", (day,))
+        conn.execute("INSERT INTO benchmark_prices (symbol, as_of, close) VALUES ('XBI', ?, 100)",
+                     (day,))
+    before, after = days[38], days[45]
+    for ticker, price in (("AAA", 10.0), ("BBB", 50.0)):
+        for as_of in (days[30], before, after):
+            conn.execute("INSERT INTO model_calls (as_of, ticker, cohort, price, price_date,"
+                         " fair_value) VALUES (?, ?, 'biotech', ?, ?, 12)",
+                         (as_of, ticker, price, as_of))
+    gate = ("INSERT INTO gate_calls (as_of, ticker, catalyst_id, asset_name, expected_date,"
+            " pos_now, pos_success, pos_failure, per_share_now, per_share_success,"
+            " per_share_failure, price) VALUES (?, 'AAA', 7, 'Wonderdrug', ?, 0.4, 0.5, 0.3,"
+            " 1.0, ?, 0.75, ?)")
+    conn.execute(gate, (before, event, 1.25, 10.0))
+    # A call made after the readout, with a far larger stake: it must never be the one read.
+    conn.execute(gate, (after, event, 9.0, 20.0))
+    readout = ("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+               " event_date, quote, source_url) VALUES (?, ?, ?, 3, ?, ?, 'q', 'u')")
+    conn.execute(readout, ("a-1", 1, "wonderdrug", "positive", event))
+    conn.execute(readout, ("a-1-press", 1, "Wonderdrug", "positive", event))   # the same event
+    conn.execute(readout, ("b-1", 2, "otherdrug", "positive", event))
+    conn.execute(readout, ("a-0", 1, "wonderdrug", "negative", days[5]))       # before the log
+    conn.commit()
+    conn.close()
+    return path, event, before
+
+
+def test_a_readout_is_set_against_the_stake_recorded_before_it(tmp_path, monkeypatch):
+    path, event, before = _book(tmp_path)
+    monkeypatch.setattr(G.engines, "home", lambda db_path=None: {"AAA": "biotech",
+                                                                 "BBB": "biotech"})
+    got = G.build(path, since="2026-01-01")
+    rows = {(r["ticker"], r["event_date"], r["outcome"]): r for r in got["rows"]}
+    assert len(got["rows"]) == 3                       # the press copy is the same event
+    aaa = rows[("AAA", event, "positive")]
+    assert aaa["state"] == "priced" and aaa["call_date"] == before
+    assert aaa["book_move"] == pytest.approx(0.025)    # (1.25 - 1.0) / 10, not the later call's
+    assert aaa["reaction"] == pytest.approx(1.0)       # 10 to 20 against a flat benchmark
+    assert aaa["ceiling"] == pytest.approx(0.15) and aaa["verdict"] == "size"
+    assert rows[("BBB", event, "positive")]["state"] == "no_gate"
+    old = [r for r in got["rows"] if r["outcome"] == "negative"][0]
+    assert old["state"] == "before_log" and old["book_move"] is None
+    s = got["summary"]
+    assert s["states"]["priced"]["events"] == 1 and s["states"]["no_gate"]["events"] == 1
+    assert s["priced"]["verdicts"] == {"size": 1}
+    assert s["priced"]["median_abs_book_move"] == pytest.approx(0.025)
+
+
+def test_the_book_today_counts_who_carries_a_gate_at_all(tmp_path, monkeypatch):
+    path, _event, _before = _book(tmp_path)
+    monkeypatch.setattr(G.engines, "home", lambda db_path=None: {"AAA": "biotech",
+                                                                 "BBB": "biotech"})
+    today = G.build(path, since="2026-01-01")["book_today"]
+    biotech = [e for e in today["by_engine"] if e["engine"] == "biotech"][0]
+    assert biotech["companies"] == 2 and biotech["companies_valued"] == 2
+    assert biotech["companies_with_gates"] == 1 and biotech["gates"] == 1
+
+
+# --- the implied move record --------------------------------------------------------------
+def _calendar(tmp_path):
+    path = str(tmp_path / "i.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'AAA')")
+    cat = ("INSERT INTO catalysts (company_id, catalyst_type, expected_date,"
+           " date_confidence, title, status, is_curated) VALUES (1, ?, ?, 'estimated', ?, ?, ?)")
+    conn.execute(cat, ("data readout", "2026-12-15", "Wonderdrug Phase 3 topline", "pending", 1))
+    conn.execute(cat, ("data readout", "2026-12-20", "Phase 3, Wonderdrug registry", "pending", 0))
+    conn.execute(cat, ("PDUFA", "2028-06-01", "Wonderdrug PDUFA", "pending", 1))     # too far
+    conn.execute(cat, ("data readout", "2026-12-10", "Wonderdrug old", "met", 1))    # closed
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_the_record_appends_once_a_day_and_invents_nothing(tmp_path):
+    path = _calendar(tmp_path)
+    today = dt.date(2026, 12, 1)
+    asked = []
+
+    def moves(requests):
+        asked.extend(requests)
+        # the curated event's chain answers; the registry one has no expiry late enough
+        return {("AAA", "2026-12-15"): {"expiry": "2026-12-18", "iv": 1.2, "years": 0.05,
+                                        "move": 0.27, "spot": 10.0}}
+
+    got = IR.record(path, today=today, moves_fn=moves)
+    lag = (dt.date(2026, 12, 20) + dt.timedelta(days=IR.TOPLINE_LAG_DAYS)).isoformat()
+    assert sorted(asked) == [("AAA", "2026-12-15"), ("AAA", lag)]   # registry dates lag
+    assert got == {"as_of": "2026-12-01", "events": 2, "written": 1, "kept": 0, "no_chain": 1}
+    again = IR.record(path, today=today, moves_fn=lambda r: {
+        ("AAA", "2026-12-15"): {"expiry": "2026-12-18", "iv": 9.9, "years": 0.05,
+                                "move": 2.2, "spot": 10.0}})
+    assert again["written"] == 0 and again["kept"] == 1
+    conn = db.get_connection(path)
+    try:
+        rows = conn.execute("SELECT move, title FROM implied_moves").fetchall()
+        assert [(r["move"], r["title"]) for r in rows] == [(0.27, "Wonderdrug Phase 3 topline")]
+        assert IR.before(conn, "AAA", "2026-12-02")[0]["move"] == 0.27
+        assert IR.before(conn, "AAA", "2026-12-01") == []          # the same day is not before
+        assert ("AAA", "Wonderdrug Phase 3 topline") in IR.latest(conn)
+    finally:
+        conn.close()
+
+
+def test_the_market_list_is_ordered_by_the_priced_move_and_says_what_the_book_holds(tmp_path):
+    path = _calendar(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (2, 'BBB', 'BBB')")
+    add = ("INSERT INTO implied_moves (as_of, ticker, symbol, title, expected_date,"
+           " options_from, expiry, iv, years, move) VALUES ('2026-12-01', ?, ?, ?, ?, ?,"
+           " '2026-12-18', 1.0, 0.05, ?)")
+    conn.execute(add, ("AAA", "AAA", "Wonderdrug Phase 3 topline", "2026-12-15",
+                       "2026-12-15", 0.30))
+    conn.execute(add, ("BBB", "BBB", "Otherdrug Phase 3", "2026-12-16", "2026-12-16", 0.60))
+    conn.execute("INSERT INTO model_calls (as_of, ticker, cohort, price, price_date,"
+                 " fair_value) VALUES ('2026-12-01', 'AAA', 'biotech', 10, '2026-11-30', 12)")
+    conn.execute("INSERT INTO gate_calls (as_of, ticker, catalyst_id, asset_id, asset_name,"
+                 " expected_date, pos_now, pos_success, pos_failure, per_share_now,"
+                 " per_share_success, per_share_failure, price) VALUES ('2026-12-01', 'AAA',"
+                 " 7, 3, 'Wonderdrug', '2026-12-15', 0.4, 0.5, 0.3, 1.0, 1.25, 0.75, 10)")
+    conn.commit()
+    got = G.market(conn, today=dt.date(2026, 12, 2))
+    conn.close()
+    assert [r["ticker"] for r in got["rows"]] == ["BBB", "AAA"]     # the larger priced move first
+    bbb, aaa = got["rows"]
+    assert bbb["state"] == "not_valued" and bbb["book_up"] is None
+    assert aaa["state"] == "priced" and aaa["asset_id"] == 3
+    assert aaa["book_up"] == pytest.approx(0.025) and aaa["ratio"] == pytest.approx(12.0)
+
+
+def test_the_record_travels_with_the_history_and_keeps_the_tab_s_lag():
+    assert "implied_moves" in history.HISTORY_TABLES
+    assert history.SAME_ROW["implied_moves"] == (
+        ("as_of", "ticker", "title", "options_from"), True)
+    assert IR.TOPLINE_LAG_DAYS == universe_command.TOPLINE_LAG_DAYS

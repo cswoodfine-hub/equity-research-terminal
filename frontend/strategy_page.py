@@ -286,12 +286,29 @@ def _reset_settings() -> None:
         st.session_state.pop(key, None)
 
 
+def _market(api_base: str, kit, market: dict | None) -> None:
+    """The events ahead by what the options market prices, above the cockpit's own list:
+    a gate the book sizes under a fifth of its company never reaches that list, and a
+    company the book does not value has no gate at all."""
+    rows = (market or {}).get("rows") or []
+    kit.section("Sized by the market", count=len(rows),
+                basis="events ahead, largest options-implied move first")
+    cal, _problem = read(api_base, "/lab/gates/calibration")
+    _html(LV.calibration_line(cal))
+    if rows:
+        _html(LV.market_html(market))
+    else:
+        kit.state("No implied move on file", SV.esc((market or {}).get("reason")
+                                                    or "Nothing has been recorded yet."))
+
+
 def _gates(api_base: str, kit) -> None:
     """One priced gate at a time: the breakeven odds against the book's, what the price
     needs where it sits outside the legs, and the inputs that move the breakeven most.
     Settings re-run the asset's forecast through the API; nothing is saved."""
     listed, problem = read(api_base, "/lab/gates")
     rows = (listed or {}).get("rows") or []
+    _market(api_base, kit, (listed or {}).get("market"))
     kit.section("Gate cockpit", count=len(rows),
                 basis="gates that carry a fifth of their company, soonest first")
     if problem:

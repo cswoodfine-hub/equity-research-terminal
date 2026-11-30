@@ -55,8 +55,16 @@ def gates(db_path=None, today=None) -> dict:
                                               str(r.get("expected_date") or "9999")))
     for r in rows:
         r["breakeven"] = r["p_mkt"]
+    # The same events ordered by what the options market prices, so a gate the book
+    # sizes under a fifth of its company is still on the page (gate_calibration.market).
+    import gate_calibration
+    conn = db.get_connection(db_path)
+    try:
+        market = gate_calibration.market(conn, today=today)
+    finally:
+        conn.close()
     return {"as_of": got["as_of"], "min_share": got["min_share"], "rows": rows,
-            "regimes": got["regimes"], "reason": got["reason"]}
+            "regimes": got["regimes"], "reason": got["reason"], "market": market}
 
 
 def _shift_years(series: dict, years: int) -> dict:

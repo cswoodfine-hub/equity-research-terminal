@@ -25,6 +25,7 @@ import fair_value
 import backtest as backtest_module
 import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
+import gate_calibration as gate_calibration_module
 import desk_chat
 import desk_layout
 import event_calendar as event_calendar_module
@@ -2310,6 +2311,14 @@ def lab_gates() -> dict:
     """The gates that carry a fifth of their company, soonest first, each with the odds
     the price pays for and the book's."""
     return gate_cockpit_module.gates(None)
+
+
+@app.get("/lab/gates/calibration")
+def lab_gates_calibration(since: str = Query(default=gate_calibration_module.SINCE)) -> dict:
+    """Every signed readout with the share's reaction and the stake the book had recorded
+    for it beforehand: how far apart they are, and whether the legs or the asset's size
+    is the reason."""
+    return gate_calibration_module.build(None, since=since)
 
 
 @app.get("/lab/gates/{ticker}/{asset_id}")

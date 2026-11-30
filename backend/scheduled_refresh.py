@@ -133,6 +133,19 @@ def _record_corrections(db_path) -> None:
         _log(f"price corrections not recorded: {type(exc).__name__}: {exc}")
 
 
+def _record_implied(db_path) -> None:
+    """What the options market prices for each event ahead, appended for the day
+    (implied_record.py). Logged and never fatal: a refused chain costs the day's row."""
+    try:
+        import call_log
+        import implied_record
+        if not call_log.enabled():          # the suite's switch: no chain is read in a test
+            return
+        _log(f"implied moves: {json.dumps(implied_record.record(db_path))}")
+    except Exception as exc:
+        _log(f"implied moves not recorded: {type(exc).__name__}: {exc}")
+
+
 def force_mode(env=None, today=None):
     """True (fetch every source) or "daily" (fetch what is due daily, let slower sources
     skip inside their TTL), from ``ER_REFRESH_FORCE``.
@@ -188,6 +201,7 @@ def run(refresh_fn=None, db_path=None) -> int:
         if status in ("complete", "partial"):
             _record_calls(db_path, result.get("id"))
             _record_corrections(db_path)
+            _record_implied(db_path)
         return 0 if status in ("complete", "partial") else 1
     except Exception as exc:                       # a hard failure to run at all
         _log(f"failed: {type(exc).__name__}: {exc}")

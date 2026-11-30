@@ -264,3 +264,31 @@ def test_the_tornado_draws_only_levers_the_model_reads_and_names_the_rest():
     assert "price 16.41" in legs and "passes 14.54" in legs and "fails 10.54" in legs
     for markup in (LV.cockpit_head_html(COCKPIT), LV.tornado_note(COCKPIT)):
         _clean(_visible(markup))
+
+
+def test_the_market_list_says_what_the_options_price_and_what_the_book_holds():
+    market = {"rows": [
+        {"ticker": "AAA", "title": "Wonderdrug Phase 3 topline", "expected_date": "2026-12-15",
+         "as_of": "2026-12-01", "expiry": "2026-12-18", "implied_move": 0.6, "asset_id": 3,
+         "book_up": 0.025, "book_down": -0.025, "ratio": 24.0, "state": "priced"},
+        {"ticker": "BBB", "title": "Otherdrug Phase 3", "expected_date": "2026-12-16",
+         "as_of": "2026-12-01", "expiry": "2026-12-18", "implied_move": 0.3, "asset_id": None,
+         "book_up": None, "book_down": None, "ratio": None, "state": "not_valued"}]}
+    out = LV.market_html(market)
+    assert "options price a move of 60.0% by 2026-12-18" in out
+    assert "+2.5% on success" in out and "24.0 times its larger leg" in out
+    assert "g=AAA-3" in out
+    assert "the book has no value for the company" in out
+    assert LV.market_html({"rows": []}) == "" and LV.market_html(None) == ""
+
+
+def test_the_calibration_line_counts_what_was_priced_and_says_nothing_with_no_events():
+    cal = {"log_start": "2026-10-09", "summary": {
+        "states": {"priced": {"events": 8}, "no_gate": {"events": 25},
+                   "not_valued": {"events": 6}, "before_log": {"events": 192}},
+        "priced": {"events": 6, "median_abs_book_move": 0.0014,
+                   "median_abs_reaction": 0.0265, "verdicts": {"size": 4, "within": 1}}}}
+    out = LV.calibration_line(cal)
+    assert "Of 39 signed readouts" in out and "for 8." in out
+    assert "0.14%" in out and "2.6%" in out and "and 4 moved further" in out
+    assert LV.calibration_line({"summary": {"states": {}}}) == ""

@@ -189,6 +189,62 @@ def gate_odds_html(payload: dict | None, limit: int | None = None) -> str:
     return "".join(out)
 
 
+MARKET_STATES = {
+    "priced": "",
+    "no_gate": "the book values the company and prices no gate on this event",
+    "not_valued": "the book has no value for the company, so no gate is priced",
+}
+
+
+def market_html(market: dict | None, limit: int = 12) -> str:
+    """The events ahead ordered by the move the options market prices, each with the
+    book's stake beside it or the reason there is none. The priced move is the share's
+    whole move to the first expiry after the event, and the line says so."""
+    rows = list((market or {}).get("rows") or [])[:limit]
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for r in rows:
+        if r.get("state") == "priced":
+            book = (f'the book\'s stake is {pct(r.get("book_up"))} on success and '
+                    f'{pct(r.get("book_down"))} on failure')
+            if _num(r.get("ratio")):
+                book += f', so the options price {r["ratio"]:,.1f} times its larger leg'
+            link = (f'; <a href="{esc(gate_href(r.get("ticker"), r.get("asset_id")))}"'
+                    f' target="_self">open the asset</a>' if r.get("asset_id") else "")
+        else:
+            book, link = MARKET_STATES.get(r.get("state"), NO_DATA), ""
+        out.append(
+            f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
+            f'</span>{ticker_link(r.get("ticker"))}'
+            f'<span class="lb-words">{esc(short(r.get("title"), 90))}: options price a move of '
+            f'{pct(r.get("implied_move"), signed=False)} by {esc(r.get("expiry"))}</span>'
+            f'<span class="lb-meta">{esc(book)}{link}; read {esc(r.get("as_of"))}</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def calibration_line(cal: dict | None) -> str:
+    """One sentence on how the book's stakes have compared with what shares did."""
+    s = (cal or {}).get("summary") or {}
+    priced, states = s.get("priced") or {}, s.get("states") or {}
+    since_log = sum((states.get(k) or {}).get("events") or 0
+                    for k in ("priced", "no_gate", "not_valued"))
+    if not since_log:
+        return ""
+    held = (states.get("priced") or {}).get("events") or 0
+    words = (f"Of {since_log} signed readouts since the call log began on "
+             f"{esc(cal.get('log_start'))}, the book had priced a gate on the drug for {held}.")
+    if priced.get("events"):
+        beyond = (priced.get("verdicts") or {}).get("size") or 0
+        words += (f" Where it had and the reaction is measured ({priced['events']}), the "
+                  f"median stake was {pct(priced.get('median_abs_book_move'), signed=False, decimals=2)}"
+                  f" of the price against a median move of "
+                  f"{pct(priced.get('median_abs_reaction'), signed=False)}, and {beyond} moved "
+                  f"further than any odds could carry the asset as the book sizes it.")
+    return f'<div class="lb-warn">{words}</div>'
+
+
 # --- the gate cockpit -----------------------------------------------------------------------
 def gate_href(ticker, asset_id) -> str:
     """The cockpit with one gate open: ``?t=gates&g=TICKER-ASSET``."""
