@@ -2,8 +2,10 @@
 No network (the model reply and the documents are supplied directly)."""
 
 import datetime as dt
+import json
 
 import db
+import history
 import seed
 import trial_readouts
 
@@ -279,3 +281,229 @@ def test_reread_relabels_a_blank_row_and_stamps_it_once(tmp_path, monkeypatch):
     # Nothing left to read: the stamp holds.
     assert trial_readouts.reread(db_file, today=dt.date(2026, 11, 9))["read"] == 0
 
+
+
+# --- the size of the result ----------------------------------------------------
+_SUMMIT = ("Summit Therapeutics today announced topline results from its Phase 3 trial of "
+           "ivonescimab monotherapy against pembrolizumab monotherapy. The trial met its "
+           "primary endpoint of progression-free survival (PFS). Median PFS improved by "
+           "4.0 months in the ivonescimab arm compared to the pembrolizumab arm, with a "
+           "hazard ratio of 0.70. Overall survival data were not yet mature.")
+_SUMMIT_EFFECT = ("Median PFS improved by 4.0 months in the ivonescimab arm compared to "
+                  "the pembrolizumab arm, with a hazard ratio of 0.70.")
+
+
+def _summit_reply(**changed):
+    reply = {"found": True, "drug": "ivonescimab", "phase": 3, "outcome": "positive",
+             "quote": "The trial met its primary endpoint of progression-free survival "
+                      "(PFS).",
+             "endpoint": "progression-free survival", "comparator": "pembrolizumab",
+             "hazard_ratio": 0.70, "effect_quote": _SUMMIT_EFFECT}
+    reply.update(changed)
+    return reply
+
+
+def test_a_hazard_ratio_counts_only_beside_its_words():
+    """The number the model returns is kept where the text prints it next to "hazard
+    ratio" or "HR", and nowhere else: not a number from another clause, not a
+    percentage, not the hormone receptor's "HR"."""
+    stated = trial_readouts.stated_hazard_ratio
+    assert stated(0.70, "with a hazard ratio of 0.70 against the control arm") == 0.70
+    assert stated(0.7, "Hazard Ratio (HR) 0.70; 95% CI 0.58 to 0.85") == 0.7   # as numbers
+    assert stated("0.70", "PFS favoured the drug (HR=0.70, p<0.001)") == 0.70
+    assert stated(0.62, "the hazard ratio for progression or death was 0.62") == 0.62
+    assert stated(0.70, "a 0.70 hazard ratio was observed") == 0.70          # leading it
+    # Not in the text at all, or in the text and nowhere near the words.
+    assert stated(0.65, "with a hazard ratio of 0.70") is None
+    assert stated(0.70, "Shares rose 0.70 dollars. " + "Nothing else was said. " * 8
+                  + "A hazard ratio was not reported.") is None
+    # "4.0 months" in the clause before is not the ratio.
+    assert stated(4.0, _SUMMIT) is None and stated(0.70, _SUMMIT) == 0.70
+    # A longer number that contains it, a percentage, and HR as hormone receptor.
+    assert stated(0.7, "hazard ratio of 0.75") is None
+    assert stated(2, "hazard ratio fell 2% from the interim look") is None
+    assert stated(0.70, "in HR-positive disease 0.70 of patients responded") is None
+    assert stated(0.70, "in HR+/HER2- breast cancer, 0.70 of patients responded") is None
+    # Out of range, and things that are not a number.
+    assert stated(0, "hazard ratio of 0") is None
+    assert stated(7.5, "hazard ratio of 7.5") is None
+    for junk in (None, True, "about 0.70", [0.70], {"value": 0.70}, float("nan")):
+        assert stated(junk, "hazard ratio of 0.70") is None
+    assert stated(0.70, "") is None and stated(0.70, None) is None
+
+
+def test_the_summit_result_keeps_its_size_and_its_comparator():
+    """Filed 2026-11-30: a four month gain in median PFS at a hazard ratio of 0.70, of
+    which the book kept the word positive."""
+    v = trial_readouts.validate(_summit_reply(), _SUMMIT)
+    assert (v["drug"], v["phase"], v["outcome"]) == ("ivonescimab", 3, "positive")
+    assert v["hazard_ratio"] == 0.70
+    assert v["endpoint"] == "progression-free survival"
+    assert v["comparator"] == "pembrolizumab"
+    assert v["effect_quote"] == _SUMMIT_EFFECT
+
+
+def test_a_hazard_ratio_the_text_does_not_state_is_dropped_and_the_readout_kept():
+    v = trial_readouts.validate(_summit_reply(hazard_ratio=0.62), _SUMMIT)
+    assert v["hazard_ratio"] is None
+    assert (v["drug"], v["phase"], v["outcome"]) == ("ivonescimab", 3, "positive")
+    # The rest of what the text does state is untouched by the one that failed.
+    assert v["comparator"] == "pembrolizumab" and v["effect_quote"] == _SUMMIT_EFFECT
+
+
+def test_a_comparator_the_text_does_not_name_is_dropped_and_the_readout_kept():
+    v = trial_readouts.validate(
+        _summit_reply(comparator="pembrolizumab plus chemotherapy"), _SUMMIT)
+    assert v["comparator"] is None
+    assert (v["drug"], v["phase"], v["outcome"]) == ("ivonescimab", 3, "positive")
+    assert v["hazard_ratio"] == 0.70 and v["endpoint"] == "progression-free survival"
+
+
+def test_an_endpoint_or_an_effect_sentence_from_outside_the_text_is_dropped():
+    """Each field stands or falls alone. A short name must be a word of the text and not
+    a run of letters inside one; the effect sentence must be in the text to its last
+    figure, and must carry a figure."""
+    doc = _SUMMIT.replace("Overall survival data were not yet mature.",
+                          "The diagnosis was confirmed centrally.")
+    v = trial_readouts.validate(_summit_reply(endpoint="OS"), doc)       # only in "diagnosis"
+    assert v["endpoint"] is None and v["outcome"] == "positive"
+    assert trial_readouts.validate(_summit_reply(endpoint="PFS"), doc)["endpoint"] == "PFS"
+    # The opening is the text's and the figure at the end is not.
+    invented = _SUMMIT_EFFECT.replace("0.70", "0.52")
+    v = trial_readouts.validate(_summit_reply(effect_quote=invented), _SUMMIT)
+    assert v["effect_quote"] is None and v["outcome"] == "positive"
+    # A sentence of the text that states no size.
+    v = trial_readouts.validate(
+        _summit_reply(effect_quote="Overall survival data were not yet mature."), _SUMMIT)
+    assert v["effect_quote"] is None and v["hazard_ratio"] == 0.70
+    # Whatever shape the model hands back, the readout is not lost to it.
+    v = trial_readouts.validate(
+        _summit_reply(endpoint=["PFS"], comparator=7, hazard_ratio="lower",
+                      effect_quote={"text": _SUMMIT_EFFECT}), _SUMMIT)
+    assert (v["drug"], v["outcome"]) == ("ivonescimab", "positive")
+    assert trial_readouts.effect_values(v) == (None, None, None, None)
+
+
+def test_a_reply_without_the_effect_fields_reads_as_it_always_did():
+    old = {"found": True, "drug": "tirzepatide", "phase": 3, "outcome": "positive",
+           "quote": "its Phase 3 STELLAR trial of tirzepatide met its primary "
+                    "endpoint, demonstrating a statistically significant reduction in "
+                    "the primary measure."}
+    v = trial_readouts.validate(old, _DOC)
+    assert {k: v[k] for k in ("drug", "phase", "outcome", "quote")} == {
+        "drug": "tirzepatide", "phase": 3, "outcome": "positive", "quote": old["quote"]}
+    assert trial_readouts.effect_values(v) == (None, None, None, None)
+    # The effect fields cannot rescue a reply the old rules turn away.
+    assert trial_readouts.validate(_summit_reply(drug="aducanumab"), _SUMMIT) is None
+    assert trial_readouts.validate(_summit_reply(found=False), _SUMMIT) is None
+    # A result built before the fields existed still stores.
+    assert trial_readouts.effect_values({"drug": "x"}) == (None, None, None, None)
+    assert trial_readouts.effect_values(None) == (None, None, None, None)
+
+
+def test_the_prompt_asks_for_the_effect_after_the_rules_it_already_had():
+    prompt = trial_readouts.SYSTEM_PROMPT
+    for field in trial_readouts.EFFECT_FIELDS:
+        assert f'"{field}"' in prompt, field
+    marks = [prompt.index(f"\n{n}. ") for n in range(1, 10)]
+    assert marks == sorted(marks)
+    assert prompt.index("5. quote is one sentence") < prompt.index("6. endpoint")
+
+
+_EFFECT_COLUMNS = "endpoint, comparator, hazard_ratio, effect_quote"
+
+
+def _read_with(monkeypatch, pages, reply):
+    monkeypatch.setattr(trial_readouts, "_get", lambda url: pages[url])
+    monkeypatch.setattr(trial_readouts.llm, "provider", lambda prefer=None: "test")
+    monkeypatch.setattr(trial_readouts.llm, "complete",
+                        lambda system, user, max_tokens, thinking_budget=None:
+                        reply if "ivonescimab" in user else '{"found": false}')
+    monkeypatch.setattr(trial_readouts.time, "sleep", lambda s: None)
+
+
+def test_the_stored_row_carries_the_effect(tmp_path, monkeypatch):
+    """From the filing to the row: what the text states is stored, what it does not is
+    null, and a filing with no result has no effect at all."""
+    db_file = tmp_path / "t.db"
+    _seed(db_file)
+    release = _SUMMIT + " The company will host a conference call today." * 150
+    assert len(release) >= trial_readouts.ENVELOPE_CHARS
+    pages = {"https://sec.gov/8k-fd.htm": release,
+             "https://sec.gov/6k-1.htm": "FORM 6-K. A dividend was declared.",
+             "https://sec.gov/index.json": '{"directory": {"item": []}}'}
+    # The comparator the model adds from what it knows is not in the release.
+    _read_with(monkeypatch, pages,
+               json.dumps(_summit_reply(comparator="pembrolizumab plus chemotherapy")))
+
+    got = trial_readouts.extract(db_file)
+    assert got["read"] == 2 and got["positive"] == 1 and got["errors"] == []
+    conn = db.get_connection(db_file)
+    row = conn.execute(f"SELECT drug, outcome, {_EFFECT_COLUMNS} FROM trial_readouts"
+                       " WHERE accession = '8k-fd'").fetchone()
+    assert (row["drug"], row["outcome"]) == ("ivonescimab", "positive")
+    assert row["hazard_ratio"] == 0.70 and row["endpoint"] == "progression-free survival"
+    assert row["effect_quote"] == _SUMMIT_EFFECT and row["comparator"] is None
+    blank = conn.execute(f"SELECT outcome, {_EFFECT_COLUMNS} FROM trial_readouts"
+                         " WHERE accession = '6k-1'").fetchone()
+    assert tuple(blank) == ("none", None, None, None, None)
+    conn.close()
+
+
+def test_a_second_reading_writes_the_effect_only_where_the_row_still_says_none(tmp_path):
+    db_file = tmp_path / "t.db"
+    lly = _seed(db_file)
+    conn = db.get_connection(db_file)
+    conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                 " event_date, quote) VALUES ('signed', ?, 'tirzepatide', 3, 'negative',"
+                 " '2026-08-11', 'did not meet its primary endpoint')", (lly,))
+    result = trial_readouts.validate(_summit_reply(), _SUMMIT)
+    today = dt.date(2026, 11, 30)
+    trial_readouts._relabel(conn, "8k-seen", result, "primary+exhibit", today)
+    trial_readouts._relabel(conn, "signed", result, "primary+exhibit", today)
+    conn.commit()
+    seen = conn.execute(f"SELECT outcome, {_EFFECT_COLUMNS} FROM trial_readouts"
+                        " WHERE accession = '8k-seen'").fetchone()
+    assert tuple(seen) == ("positive", "progression-free survival", "pembrolizumab", 0.70,
+                           _SUMMIT_EFFECT)
+    kept = conn.execute(f"SELECT drug, outcome, {_EFFECT_COLUMNS} FROM trial_readouts"
+                        " WHERE accession = 'signed'").fetchone()
+    assert tuple(kept) == ("tirzepatide", "negative", None, None, None, None)
+    conn.close()
+
+
+def test_the_effect_travels_through_the_committed_history(tmp_path):
+    """The export writes every column the table has and the rebuild loads every column a
+    line carries, so the fields go out and come back, and a line written before they
+    existed loads with them empty."""
+    src = tmp_path / "src.db"
+    lly = _seed(src)
+    conn = db.get_connection(src)
+    filing = {"accession": "8k-fd", "company_id": lly, "filed_date": "2026-11-30",
+              "url": "https://sec.gov/8k-fd.htm"}
+    trial_readouts._store(conn, filing, trial_readouts.validate(_summit_reply(), _SUMMIT),
+                          "primary")
+    conn.commit()
+    conn.close()
+    out = tmp_path / "history"
+    assert history.export(src, out, tables=["trial_readouts"]) == {"trial_readouts": 2}
+    lines = [json.loads(line) for line in
+             (out / "trial_readouts.ndjson").read_text().splitlines()]
+    new = next(r for r in lines if r["accession"] == "8k-fd")
+    assert new["hazard_ratio"] == 0.70 and new["effect_quote"] == _SUMMIT_EFFECT
+    # The other line as a file written before the migration has it: no such keys.
+    old = next(r for r in lines if r["accession"] == "8k-seen")
+    for field in trial_readouts.EFFECT_FIELDS:
+        del old[field]
+    (out / "trial_readouts.ndjson").write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in (old, new)))
+
+    fresh = tmp_path / "fresh.db"
+    assert history.rebuild(fresh, out, tables=["trial_readouts"]) == {"trial_readouts": 2}
+    conn = db.get_connection(fresh)
+    rows = {r["accession"]: tuple(r)[1:] for r in conn.execute(
+        f"SELECT accession, {_EFFECT_COLUMNS} FROM trial_readouts")}
+    conn.close()
+    assert rows["8k-fd"] == ("progression-free survival", "pembrolizumab", 0.70,
+                             _SUMMIT_EFFECT)
+    assert rows["8k-seen"] == (None, None, None, None)

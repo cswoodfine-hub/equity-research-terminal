@@ -16,6 +16,14 @@ never turned into a signed event.
 Without a model the module does nothing and says so; the backtest then has no readout
 signal, which is the honest state rather than an invented one.
 
+A result has a size as well as a sign. "Median PFS improved by 4.0 months, with a hazard
+ratio of 0.70" and a trial that scraped past its endpoint are both positive, so the
+reader also carries what the text states about the size: the primary endpoint, the
+comparator, the hazard ratio and one sentence that gives the figure. Each is held to the
+text like the result itself (``effect``), each is null where the text does not state it,
+and none of them decides whether the row is a readout: one that fails its check is
+dropped alone and the result stands as it would have without it.
+
 A row that found nothing is not final. ``reread`` reads such rows a second time with
 the exhibit, because the first reading followed an 8-K to its exhibit only when the
 cover lacked the cheap hint and never followed a 6-K, and the resolver lets a result
@@ -38,7 +46,9 @@ import pdufa                     # reuse strip_html and the fatal-error test
 LOOKBACK_DAYS = 950              # about 2.6 years, so measured events keep a forward window
 # gemini-flash-latest thinks before it answers; at a small budget the reasoning eats it
 # all and the JSON truncates, which silently loses a real readout to a "none". The budget
-# is set well above the capped reasoning so the whole record comes back.
+# is set well above the capped reasoning so the whole record comes back. The record with
+# its effect fields is two sentences and a few short values, some 300 tokens at most, so
+# the budget still holds it several times over.
 MAX_TOKENS = 2048
 THINKING_BUDGET = 256
 _TIMEOUT_S = 30
@@ -70,13 +80,37 @@ _RESTATED = re.compile(
     r"late-breaking|(?:data|results) (?:to be |were |was |being )?presented|"
     r"presentation (?:of|at)|full (?:results|data) from|published in", re.I)
 
+# What the reader carries about the size of a result, beside its sign. All optional.
+EFFECT_FIELDS = ("endpoint", "comparator", "hazard_ratio", "effect_quote")
+# Where a hazard ratio is stated: "hazard ratio of 0.70", "hazard ratio (HR) 0.70",
+# "HR=0.70". "HR" is matched in capitals only, and never where it is the hormone
+# receptor: "HR+", "HR-positive", "HR+/HER2-".
+_HR_TERM = re.compile(
+    r"(?i:hazard\s+ratios?)|\bHR\b(?![+/]|-/|[\s-]*(?:positive|negative))")
+# A number standing on its own: not part of a longer one, a word or a code ("NCT0123"),
+# and not a percentage, which a hazard ratio never is.
+_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\d%]|\.\d)")
+# How far from those words the number may sit, in characters. The ratio follows the
+# words ("the hazard ratio for progression or death was 0.70") and only rarely leads
+# them ("a 0.70 hazard ratio"), so the reach back is short: a wide one would let "4.0
+# months" in the clause before stand in for the ratio.
+HR_AFTER = 80
+HR_BEFORE = 12
+HR_MAX = 5.0
+# An endpoint or a comparator is a phrase and the effect quote is a sentence. Anything
+# longer is the model handing back a paragraph.
+PHRASE_CHARS = 200
+EFFECT_QUOTE_CHARS = 600
+
 SYSTEM_PROMPT = """You read a company's press release or filing and decide whether it \
 announces the topline or primary-endpoint result of a Phase 2 or Phase 3 clinical trial, \
 and whether the result was positive or negative.
 
 Return JSON only, no prose:
 {"found": bool, "drug": str or null, "phase": 2 or 3 or null,
- "outcome": "positive" or "negative" or null, "quote": str or null}
+ "outcome": "positive" or "negative" or null, "quote": str or null,
+ "endpoint": str or null, "comparator": str or null,
+ "hazard_ratio": number or null, "effect_quote": str or null}
 
 Rules, in order of importance:
 1. found is true ONLY when the text reports the RESULT of a Phase 2 or Phase 3 trial: \
@@ -88,7 +122,20 @@ statistically significant benefit, "negative" when it did not meet the endpoint 
 3. phase is 2 or 3, exactly as the text states. A Phase 1 result or an unstated phase is \
 not in scope; return {"found": false}.
 4. drug is the product, written exactly as the text writes it.
-5. quote is one sentence copied verbatim from the text that states the result."""
+5. quote is one sentence copied verbatim from the text that states the result.
+6. endpoint is the primary endpoint the result is stated on, written exactly as the text \
+writes it (for example "progression-free survival"). null when the text does not name it.
+7. comparator is what the drug was compared against, written exactly as the text writes \
+it (for example "placebo" or "pembrolizumab plus chemotherapy"). null when the text \
+names none.
+8. hazard_ratio is the hazard ratio the text states for the primary endpoint, as a \
+number (for example 0.70). null when the text states none. Never work one out, and \
+never take one from a secondary endpoint, a subgroup or a confidence interval.
+9. effect_quote is one sentence copied verbatim from the text that states the size of \
+the effect: a hazard ratio, a difference in medians, a difference in response rates, a \
+p-value. null when the text gives no figure.
+Rules 6 to 9 never change found, drug, phase, outcome or quote. Where the text does not \
+state one of them, return null for it and do not infer it."""
 
 
 def _get(url: str) -> str:
@@ -175,12 +222,87 @@ def _normalise(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
+def stated_hazard_ratio(value, document: str) -> float | None:
+    """The hazard ratio the model returned, where the document states that number
+    beside the words "hazard ratio" or "HR"; None otherwise.
+
+    The number has to be one (not a sentence about one), above nought and at most
+    HR_MAX, and written in the document within HR_AFTER characters after those words or
+    HR_BEFORE before them. Compared as numbers, so 0.7 finds "0.70". What this cannot
+    tell is which number beside the words is the ratio: a bound of the confidence
+    interval printed after it would pass too, which is why the prompt forbids one.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        ratio = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not 0 < ratio <= HR_MAX:
+        return None
+    text = document or ""
+    terms = [(m.start(), m.end()) for m in _HR_TERM.finditer(text)]
+    if not terms:
+        return None
+    for number in _NUMBER.finditer(text):
+        if abs(float(number.group(0)) - ratio) > 1e-9:
+            continue
+        for start, end in terms:
+            if 0 <= number.start() - end <= HR_AFTER or 0 <= start - number.end() <= HR_BEFORE:
+                return ratio
+    return None
+
+
+def _stated(value, haystack: str) -> str | None:
+    """A phrase the model returned, where the document carries it as whole words."""
+    if not isinstance(value, str):
+        return None
+    phrase = " ".join(value.split())
+    needle = _normalise(phrase)
+    if len(needle) < 2 or len(phrase) > PHRASE_CHARS:
+        return None
+    return phrase if f" {needle} " in f" {haystack} " else None
+
+
+def effect(reply: dict | None, document: str) -> dict:
+    """What the reply says about the size of the result, each field held to the text:
+    {endpoint, comparator, hazard_ratio, effect_quote}, None where the model gave
+    nothing or gave something the document does not carry.
+
+    The endpoint and the comparator must be in the document as whole words, so "OS" is
+    not found in "diagnosis". The hazard ratio must stand beside its words
+    (``stated_hazard_ratio``). The effect sentence must be in the document from its
+    first word to its last, since its figures are the point of it and the end of a long
+    sentence is where an invented one would sit, and it must carry a figure at all.
+    Never raises and never fails as a whole: each field stands or falls alone.
+    """
+    reply = reply if isinstance(reply, dict) else {}
+    haystack = _normalise(document)
+    sentence = reply.get("effect_quote")
+    sentence = sentence.strip() if isinstance(sentence, str) else ""
+    needle = _normalise(sentence)
+    kept = (len(needle) >= 25 and len(sentence) <= EFFECT_QUOTE_CHARS
+            and needle in haystack and re.search(r"\d", sentence))
+    return {"endpoint": _stated(reply.get("endpoint"), haystack),
+            "comparator": _stated(reply.get("comparator"), haystack),
+            "hazard_ratio": stated_hazard_ratio(reply.get("hazard_ratio"), document),
+            "effect_quote": sentence if kept else None}
+
+
+def effect_values(result: dict | None) -> tuple:
+    """The effect fields of a validated result in column order, None for each one a
+    result does not carry (a row that found nothing, a result built before they were)."""
+    return tuple((result or {}).get(field) for field in EFFECT_FIELDS)
+
+
 def validate(reply: dict | None, document: str) -> dict | None:
-    """The classified readout as {drug, phase, outcome, quote}, or None on any failure.
+    """The classified readout as {drug, phase, outcome, quote} with its effect fields,
+    or None on any failure of the first four.
 
     The phase and outcome must be in scope, and the drug and the result sentence must be
     found in the document, so a label the model produced from its own knowledge cannot
-    become an event."""
+    become an event. The effect fields are checked after and apart (``effect``): one
+    that fails is None and the readout is returned all the same."""
     if not reply or not reply.get("found"):
         return None
     try:
@@ -200,7 +322,8 @@ def validate(reply: dict | None, document: str) -> dict | None:
         return None
     if _RESTATED.search(quote):
         return None
-    return {"drug": drug, "phase": phase, "outcome": outcome, "quote": quote}
+    return {"drug": drug, "phase": phase, "outcome": outcome, "quote": quote,
+            **effect(reply, document)}
 
 
 def _classify(document: str, filing: dict, complete) -> dict | None:
@@ -216,14 +339,15 @@ def _store(conn, filing: dict, result: dict | None, read_from: str | None = None
         """
         INSERT INTO trial_readouts
             (accession, company_id, drug, phase, outcome, event_date, quote, source_url,
-             read_from)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             read_from, endpoint, comparator, hazard_ratio, effect_quote)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(accession) DO NOTHING
         """,
         (filing["accession"], filing["company_id"],
          result["drug"] if result else None, result["phase"] if result else None,
          result["outcome"] if result else "none", filing["filed_date"],
-         result["quote"] if result else None, filing["url"], read_from))
+         result["quote"] if result else None, filing["url"], read_from,
+         *effect_values(result)))
 
 
 def _relabel(conn, accession: str, result: dict | None, read_from: str, today) -> None:
@@ -233,10 +357,11 @@ def _relabel(conn, accession: str, result: dict | None, read_from: str, today) -
     if result:
         conn.execute(
             """UPDATE trial_readouts SET drug = ?, phase = ?, outcome = ?, quote = ?,
+                      endpoint = ?, comparator = ?, hazard_ratio = ?, effect_quote = ?,
                       read_from = ?, reread_at = ?
                 WHERE accession = ? AND outcome = 'none'""",
             (result["drug"], result["phase"], result["outcome"], result["quote"],
-             read_from, today.isoformat(), accession))
+             *effect_values(result), read_from, today.isoformat(), accession))
     else:
         conn.execute("UPDATE trial_readouts SET read_from = ?, reread_at = ?"
                      " WHERE accession = ? AND outcome = 'none'",

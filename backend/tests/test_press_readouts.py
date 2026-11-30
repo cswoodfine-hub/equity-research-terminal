@@ -2,6 +2,7 @@
 and storage. No network; the page and the model reply are supplied."""
 
 import datetime as dt
+import json
 
 import db
 import press_readouts as PR
@@ -85,3 +86,29 @@ def test_a_release_that_restates_a_filing_is_a_duplicate_not_a_second_event(tmp_
     assert row["outcome"] == "duplicate" and row["quote"].startswith("duplicate of 0001-26-9")
     assert conn.execute("SELECT COUNT(*) FROM trial_readouts WHERE outcome = 'positive'").fetchone()[0] == 1
     conn.close()
+
+
+def test_a_release_keeps_the_size_of_its_result(tmp_path, monkeypatch):
+    """The releases go through the filings' classifier, so the effect it validated
+    against the release is stored on the release's row; what the release does not state
+    is left empty."""
+    db_file = tmp_path / "t.db"
+    _seed(db_file)
+    sized = ("Overall survival improved against placebo, with a hazard ratio of 0.73 "
+             "(p=0.004).")
+    doc = _DOC + " " + sized
+    reply = json.dumps({**json.loads(_REPLY), "endpoint": "overall survival",
+                        "comparator": "placebo", "hazard_ratio": 0.61,   # not in the text
+                        "effect_quote": sized})
+    monkeypatch.setattr(PR.llm, "provider", lambda prefer=None: "test")
+    monkeypatch.setattr(trial_readouts.llm, "complete",
+                        lambda system, user, max_tokens, thinking_budget=None:
+                        reply if "BALTIC" in user else '{"found": false}')
+    monkeypatch.setattr(PR.time, "sleep", lambda s: None)
+    pages = {"https://x/1": doc, "https://x/4": "Roche presents Phase III data. " * 60}
+    assert PR.extract(db_file, get=pages.__getitem__)["positive"] == 1
+    conn = db.get_connection(db_file)
+    row = conn.execute("SELECT outcome, endpoint, comparator, hazard_ratio, effect_quote"
+                       " FROM trial_readouts WHERE accession = 'news:1'").fetchone()
+    conn.close()
+    assert tuple(row) == ("positive", "overall survival", "placebo", None, sized)

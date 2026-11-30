@@ -148,19 +148,22 @@ def _duplicate_of(conn, company_id, result: dict, day: str):
 
 def _store(conn, row: dict, result: dict | None, duplicate: str | None,
            lead: str | None = None) -> None:
+    """The row for one release. The effect fields the classifier validated against this
+    release go on it as the drug and the phase do, a duplicate's included: they are
+    what this text states, whichever row carries the event."""
     outcome = "duplicate" if duplicate else (result["outcome"] if result else "none")
     conn.execute(
         """INSERT INTO trial_readouts
                (accession, company_id, drug, phase, outcome, event_date, quote, source_url,
-                source, read_from, lead)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'release', ?)
+                source, read_from, lead, endpoint, comparator, hazard_ratio, effect_quote)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'release', ?, ?, ?, ?, ?)
            ON CONFLICT(accession) DO NOTHING""",
         (key(row["id"]), row["company_id"],
          result["drug"] if result else None, result["phase"] if result else None,
          outcome, str(row["filed_date"])[:10],
          (f"duplicate of {duplicate}: " if duplicate else "") + (result["quote"] if result else "")
          if result else None,
-         row["url"], SOURCE, lead))
+         row["url"], SOURCE, lead, *trial_readouts.effect_values(result)))
 
 
 def extract(db_path=None, limit: int = MAX_PER_RUN, today=None, get=None) -> dict:

@@ -130,6 +130,7 @@ def build(db_path=None, *, ticker: str | None = None, phase: int | None = None,
         found = conn.execute(
             f"""SELECT r.company_id, c.ticker, c.name, r.drug, r.phase, r.outcome,
                        r.event_date, r.quote, r.source_url, r.nct_id, r.source,
+                       r.endpoint, r.comparator, r.hazard_ratio, r.effect_quote,
                        f.accepted_at
                   FROM trial_readouts r JOIN companies c ON c.id = r.company_id
                   LEFT JOIN filings f ON f.accession = r.accession
@@ -146,6 +147,10 @@ def build(db_path=None, *, ticker: str | None = None, phase: int | None = None,
             "ticker": r["ticker"], "company": r["name"], "engine": home.get(r["ticker"]),
             "drug": r["drug"], "phase": r["phase"], "outcome": r["outcome"],
             "event_date": r["event_date"], "quote": r["quote"],
+            # The size of the result where the text stated one: null on every row read
+            # before the reader carried it, and on a result announced without a figure.
+            "endpoint": r["endpoint"], "comparator": r["comparator"],
+            "hazard_ratio": r["hazard_ratio"], "effect_quote": r["effect_quote"],
             "source_url": r["source_url"], "nct_id": r["nct_id"],
             "read_from": r["source"] or "filing",
             "abnormal": _abnormal(series, bars, r["company_id"], r["event_date"] or "",
