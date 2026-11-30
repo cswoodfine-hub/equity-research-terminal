@@ -180,6 +180,13 @@ def test_the_record_appends_once_a_day_and_invents_nothing(tmp_path):
         conn.close()
 
 
+def test_a_day_on_which_no_chain_answers_says_so(tmp_path):
+    path = _calendar(tmp_path)
+    got = IR.record(path, today=dt.date(2026, 12, 1), moves_fn=lambda requests: {})
+    assert got["written"] == 0 and got["no_chain"] == 2
+    assert "refusing" in got["note"]
+
+
 def test_the_market_list_is_ordered_by_the_priced_move_and_says_what_the_book_holds(tmp_path):
     path = _calendar(tmp_path)
     conn = db.get_connection(path)

@@ -9,7 +9,9 @@ market had expected the day before (migration 119 has the case that showed it).
 readout and regulatory decision due inside ``HORIZON_DAYS`` at a company with a US line,
 it reads the chain once a company and appends one row an event. A day already on file is
 left as it was. A chain that is refused, or lists no expiry late enough, writes nothing:
-no figure is carried forward from another day and none is estimated.
+no figure is carried forward from another day and none is estimated. Where no chain
+answers for any event the result says so, since that is the source refusing the machine
+and not a quiet day.
 
 A registry-derived readout is dated by its study's primary completion, and a topline
 follows that by months, so its options are read from ``TOPLINE_LAG_DAYS`` later, the rule
@@ -101,6 +103,12 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
         conn.commit()
     finally:
         conn.close()
+    if out["events"] and out["no_chain"] == out["events"]:
+        # Cboe answered 403 to every symbol from the analyst's machine on 2026-11-30, and
+        # the chain reader takes a 403 for a share with no listed options. One share
+        # without options is ordinary; every share at once is the source refusing.
+        out["note"] = ("no chain answered for any of the day's events: the options "
+                       "source may be refusing this machine")
     return out
 
 
