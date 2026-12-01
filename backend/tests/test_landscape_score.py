@@ -817,7 +817,18 @@ def test_the_book_guard(book, disease, capsys):
         assert names[first] == "Tirzepatide"
         assert cell[first]["effect"] == pytest.approx(1.73, abs=0.01) and cell[first]["k"] == 5
     if disease == "Carcinoma, Non-Small-Cell Lung":
-        assert {"Osimertinib", "Pembrolizumab"} <= set(order[:3])
+        # Both were pinned to the top three until the refresh of 2026-11-25. That run was
+        # the first to read posted results from studies still active (041ce293), and it
+        # brought in NCT03456076, adjuvant alectinib against chemotherapy with a
+        # disease-free survival hazard ratio of 0.24 (0.13 to 0.45). Alectinib went from
+        # seventh to third and pembrolizumab to fourth, 0.4 of a point behind, with the
+        # third to seventh drugs inside two points and every one of their rank ranges
+        # reaching first place. The card says pembrolizumab could sit anywhere from 1 to
+        # 12, so a place in the top three is not something it claims. What it does claim
+        # is held: the range reaches the top three and the rank stays in the top five.
+        assert "Osimertinib" in order[:3]
+        pembrolizumab = next(a for a in placed if a["name"] == "Pembrolizumab")
+        assert pembrolizumab["rank"] <= 5 and pembrolizumab["rank_range"][0] <= 3
         pembro = next(aid for aid, n in names.items() if n == "Pembrolizumab")
         assert {s["why"] for s in built["skipped"]
                 if s["asset_id"] == pembro and s["nct_id"] == "NCT03976362"} == {"in both arms"}
