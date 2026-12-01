@@ -1451,3 +1451,26 @@ test("R4.9 house style over the scorecard's fixed copy and every line the frame 
   }
   assert.deepEqual(bad, []);
 });
+
+// The divisor is the newest weighted count, a quarter's where one ended after the last fiscal
+// year (forecast_view.share_count_pick), and the record's market.shares_basis says which.
+test("flag text names a quarter's weighted count where the record says the count is one", () => {
+  const fy = {periods: {FY0: {label: "FY2025"}}, market: {shares_basis: "FY2025 weighted average diluted"}};
+  const q = {periods: {FY0: {label: "FY2025"}}, market: {shares_basis: "weighted average diluted, quarter to 2026-09-30"}};
+  const stale = {code: "stale_shares", params: {as_of: "2012-07-13"}};
+  assert.equal(flagText(stale, fy).text,
+    "The cover-page share count on file is from 13 Jul 2012, so market cap uses FY2025 weighted diluted shares.");
+  assert.equal(flagText(stale, q).text,
+    "The cover-page share count on file is from 13 Jul 2012, so market cap uses weighted diluted shares for the quarter to 30 Sep 2026.");
+  assert.equal(flagText({code: "cover_count_exception", params: {reason: "A reason."}}, q).text,
+    "A reason. Market cap uses weighted diluted shares for the quarter to 30 Sep 2026.");
+  assert.equal(flagText("market_cap_diluted_route", q).text,
+    "No cover-page share count on file, so market cap uses weighted diluted shares for the quarter to 30 Sep 2026, per US-listed share.");
+  const routes = {code: "market_cap_disagreement", params: {pct: 0.3, primary: 1000, alt: 1300,
+    primary_basis: "shares_outstanding", alt_basis: "diluted_weighted"}};
+  assert.match(flagText(routes, q).text, /from weighted diluted shares for the quarter to 30 Sep 2026\./);
+  assert.match(flagText(routes, fy).text, /from FY weighted diluted shares\./);
+  // A record with no basis on it, or none at all, reads as it always did.
+  assert.match(flagText(stale, null).text, /uses FY weighted diluted shares\.$/);
+  for (const r of [fy, q]) assert.deepEqual(lintCopy(flagText(stale, r).text, "sentence", []), []);
+});

@@ -353,7 +353,12 @@ def test_lly_diluted_route_by_exception(out, valuation_db):
     assert _codes(lly, "cover_count_exception")
     assert m["market_cap_basis_text"].endswith(cv.COVER_COUNT_EXCEPTIONS["LLY"])
     assert m["market_cap_shares_m"] == pytest.approx(m["market_cap_usd_m"] / m["price"])
-    assert m["shares_diluted_m"] == pytest.approx(899.3)
+    # The first quarter of 2026's weighted diluted count, 895.9mm, which ended after the
+    # 2025 year whose average is 899.3mm: the divisor is the newest period's count.
+    assert m["shares_diluted_m"] == pytest.approx(895.9)
+    assert m["shares_basis"] == "weighted average diluted, quarter to 2026-03-31"
+    assert m["market_cap_basis_text"].startswith(
+        "Weighted diluted shares for the quarter to 2026-03-31, per US-listed share")
     assert m["price"] == LLY_PRICE
     net_debt = cashflow.build_cashflow(valuation_db, "LLY")["net_debt_usd"] / 1e6
     assert lly["ev"]["ev_usd_m"] == pytest.approx(m["market_cap_usd_m"] + net_debt)
