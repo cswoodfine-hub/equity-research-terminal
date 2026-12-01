@@ -38,7 +38,7 @@ import strategy_view as SV
 import trading_page
 
 # Bumped when the page's calls change, for a server running from a worktree.
-REVISION = 4
+REVISION = 5
 
 HOLD_SECONDS = 60
 FAIL_HOLD_S = 30
@@ -297,9 +297,33 @@ def _market(api_base: str, kit, market: dict | None) -> None:
     _html(LV.calibration_line(cal))
     if rows:
         _html(LV.market_html(market))
+        _history(api_base, rows)
     else:
         kit.state("No implied move on file", SV.esc((market or {}).get("reason")
                                                     or "Nothing has been recorded yet."))
+    # Since the call log began: before it the book had recorded no stake to set a
+    # readout against, and the options record is younger still.
+    readouts = [r for r in (cal or {}).get("rows") or [] if r.get("state") != "before_log"]
+    if readouts:
+        _fold(f"Each signed readout against what was priced before it ({len(readouts)})",
+              LV.calibration_html({"rows": readouts}))
+
+
+def _history(api_base: str, rows: list) -> None:
+    """One priced event's move by the day it was read, from the daily record."""
+    with st.expander("How a priced move has changed"):
+        keys = list(range(len(rows)))
+        chosen = st.selectbox("Event", keys, key="sg_implied",
+                              format_func=lambda i: LV.history_option(rows[i]))
+        row = rows[chosen if chosen in keys else 0]
+        got, problem = read(api_base, f'/companies/{urllib.parse.quote(str(row["ticker"]))}'
+                                      "/implied")
+        if problem:
+            _html(f'<div class="byline">The record did not load: {SV.esc(problem)}</div>')
+            return
+        event = LV.history_event(got, row.get("title"))
+        _figure(LV.history_svg(event))
+        _html(LV.history_words(event))
 
 
 def _gates(api_base: str, kit) -> None:

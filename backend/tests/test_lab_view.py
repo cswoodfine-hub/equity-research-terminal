@@ -292,3 +292,53 @@ def test_the_calibration_line_counts_what_was_priced_and_says_nothing_with_no_ev
     assert "Of 39 signed readouts" in out and "for 8." in out
     assert "0.14%" in out and "2.6%" in out and "and 4 moved further" in out
     assert LV.calibration_line({"summary": {"states": {}}}) == ""
+
+
+def test_a_priced_move_says_when_it_was_quoted_as_well_as_read():
+    market = {"rows": [{"ticker": "BMY", "title": "KarXT Phase 3", "state": "no_gate",
+                        "expected_date": "2026-12-09", "expiry": "2026-12-11",
+                        "implied_move": 0.07, "as_of": "2026-12-01",
+                        "quoted_at": "2026-11-27T13:00:00"}]}
+    text = _visible(LV.market_html(market))
+    assert "options price a move of 7.0% by 2026-12-11" in text
+    assert "quoted 2026-11-27, read 2026-12-01" in text
+    assert LV.quoted_words({"as_of": "2026-12-01"}) == "read 2026-12-01"
+
+
+def test_each_signed_readout_keeps_the_three_measures_apart():
+    cal = {"rows": [
+        {"ticker": "SMMT", "drug": "ivonescimab", "phase": 3, "outcome": "positive",
+         "event_date": "2026-11-30", "reaction": 0.915, "state": "priced",
+         "book_move": 0.029, "call_date": "2026-11-27", "implied_move": 0.31,
+         "implied_as_of": "2026-11-27"},
+        {"ticker": "AAA", "drug": "wonderdrug", "phase": "Phase 3", "outcome": "negative",
+         "event_date": "2026-11-12", "reaction": None, "state": "not_valued",
+         "implied_move": None}]}
+    text = _visible(LV.calibration_html(cal))
+    assert "ivonescimab Phase 3 met its endpoint: the share moved +91.5%" in text
+    assert "the book\'s stake on that outcome was +2.90% (recorded 2026-11-27)" in text.replace("&#x27;", "\'")
+    assert "options had priced ±31.0% (read 2026-11-27)" in text
+    assert "the reaction is not measured yet" in text
+    assert "the book had no value for the company" in text
+    assert "no priced move was on file before it" in text
+    assert LV.calibration_html({"rows": []}) == ""
+    assert not any(w in text.lower() for w in BANNED)
+
+
+def test_a_move_s_history_draws_from_the_second_read_and_says_what_it_is():
+    one = {"title": "T", "rows": [{"as_of": "2026-11-10", "move": 0.2, "iv": 0.4,
+                                   "expiry": "2027-03-19", "quoted_at": "2026-11-06T16:00"}]}
+    assert LV.history_svg(one) == ""
+    assert "One read so far" in _visible(LV.history_words(one))
+    two = {"title": "T", "rows": one["rows"] + [
+        {"as_of": "2026-11-20", "move": 0.25, "iv": 0.5, "expiry": "2027-04-16",
+         "quoted_at": "2026-11-18T16:00"}]}
+    assert LV.history_svg(two).startswith("<svg")
+    words = _visible(LV.history_words(two))
+    assert "±25.0% by 2027-04-16" in words and "quoted 2026-11-18, read 2026-11-20" in words
+    assert "Read on 2 days from 2026-11-10, when it was ±20.0%" in words
+    assert "The expiry read moved from 2027-03-19" in words
+    assert "not the event" in words
+    assert "No read of this event" in _visible(LV.history_words(None))
+    assert LV.history_event({"events": [two]}, "T") is two
+    assert LV.history_event({"events": [two]}, "other") is None

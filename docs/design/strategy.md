@@ -56,6 +56,13 @@ can move between them; `?t=` opens one):
   book's stakes have compared with what shares did. The fifth-of-the-company rule stays
   for the cockpit itself, since the inversion means nothing below it; the market's list
   is what shows a gate the book sizes too small, or a company it does not value.
+  As built, 2026-12-01: each row of that list says when its figure was quoted as well as
+  read, since the options source runs a day behind. Under the list a fold draws one
+  event's priced move by the day it was read (`/companies/{ticker}/implied`), from the
+  second read on, with the sentence that it is the share's whole move to the expiry and
+  that the days are not evenly spaced. A second fold lists every signed readout as one
+  line: what the share did, the stake the book had recorded on that outcome, and the
+  move the options had priced before it. Three measures, kept apart and not netted.
 - **Record.** The register with each rule's verdict, the reads on the record with their
   marks, and the lab's recent tests.
 - **M&A lab.** The procurement lab, unchanged.

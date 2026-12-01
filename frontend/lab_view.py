@@ -15,9 +15,10 @@ import html
 import re
 
 from components import charts as CH
+from components import tokens as TK
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 2
+REVISION = 3
 
 TABS = ("hunt", "draft", "gates", "record", "ma")
 TAB_LABELS = {"hunt": "Hunt", "draft": "Draft", "gates": "Gate cockpit", "record": "Record",
@@ -219,9 +220,114 @@ def market_html(market: dict | None, limit: int = 12) -> str:
             f'</span>{ticker_link(r.get("ticker"))}'
             f'<span class="lb-words">{esc(short(r.get("title"), 90))}: options price a move of '
             f'{pct(r.get("implied_move"), signed=False)} by {esc(r.get("expiry"))}</span>'
-            f'<span class="lb-meta">{esc(book)}{link}; read {esc(r.get("as_of"))}</span></div>')
+            f'<span class="lb-meta">{esc(book)}{link}; {esc(quoted_words(r))}</span></div>')
     out.append("</div>")
     return "".join(out)
+
+
+def quoted_words(row: dict) -> str:
+    """When a recorded move was quoted and read. The options source runs a day behind,
+    so the quote is a session or two older than the read and the line says both."""
+    read = row.get("as_of") or row.get("read") or NO_DATA
+    quoted = str(row.get("quoted_at") or "")[:10]
+    if quoted and quoted != read:
+        return f"quoted {quoted}, read {read}"
+    return f"read {read}"
+
+
+CALIBRATION_STATES = {
+    "no_gate": "the book valued the company and had priced no gate on the drug",
+    "not_valued": "the book had no value for the company",
+    "before_log": "before the call log began",
+}
+OUTCOMES = {"positive": "met its endpoint", "negative": "missed its endpoint"}
+
+
+def calibration_html(cal: dict | None, limit: int | None = None) -> str:
+    """Each signed readout as one line: what the share did, the stake the book had
+    recorded before it, and the move the options had priced the day before. The three
+    are different measures and the line keeps them apart: the reaction is one day's move
+    against the benchmark, the stake is the book's swing on that outcome, and the priced
+    move is the share's whole one standard deviation to the next expiry."""
+    rows = list((cal or {}).get("rows") or [])
+    if limit:
+        rows = rows[:limit]
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for r in rows:
+        did = (f'the share moved {pct(r.get("reaction"))}' if _num(r.get("reaction"))
+               else "the reaction is not measured yet")
+        if r.get("state") == "priced":
+            book = (f'the book\'s stake on that outcome was {pct(r.get("book_move"), decimals=2)}'
+                    f' (recorded {esc(r.get("call_date"))})')
+        else:
+            book = esc(CALIBRATION_STATES.get(r.get("state"), NO_DATA))
+        if _num(r.get("implied_move")):
+            market = (f'options had priced ±{pct(r.get("implied_move"), signed=False)} '
+                      f'(read {esc(r.get("implied_as_of"))})')
+        else:
+            market = "no priced move was on file before it"
+        phase = r.get("phase")               # the readers store the phase as a number
+        if phase is not None and not str(phase).lower().startswith("phase"):
+            phase = f"Phase {phase}"
+        what = " ".join(str(x) for x in (r.get("drug"), phase) if x)
+        out.append(
+            f'<div class="lb-row"><span class="lb-day">{esc(r.get("event_date") or NO_DATA)}'
+            f'</span>{ticker_link(r.get("ticker"))}'
+            f'<span class="lb-words">{esc(short(what, 70))} '
+            f'{esc(OUTCOMES.get(r.get("outcome"), r.get("outcome") or ""))}: {did}</span>'
+            f'<span class="lb-meta">{book}; {market}</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def history_option(row: dict) -> str:
+    """A priced event as one line in the history picker."""
+    return (f'{row.get("ticker")} · {row.get("expected_date") or "undated"} · '
+            f'{short(row.get("title"), 50)}')
+
+
+def history_event(payload: dict | None, title: str | None) -> dict | None:
+    """The event of that title in a company's series, the nearest where two share it."""
+    found = [e for e in (payload or {}).get("events") or [] if e.get("title") == title]
+    return found[0] if found else None
+
+
+def history_svg(event: dict | None, width: int = 760) -> str:
+    """The priced move by the day it was read. Nothing for fewer than two reads: one
+    point is a figure, not a path, and the words carry it."""
+    rows = [r for r in (event or {}).get("rows") or [] if _num(r.get("move"))]
+    if len(rows) < 2:
+        return ""
+    return CH.line_chart(
+        [{"name": "priced move, % of the price", "colour": TK.TEXT,
+          "values": [round(r["move"] * 100, 2) for r in rows]}],
+        [str(r.get("as_of") or "")[5:] for r in rows], width, 200,
+        y_fmt=lambda v: f"{v:,.1f}%", zero=True)
+
+
+def history_words(event: dict | None) -> str:
+    """The path in a sentence: how many reads, the first and the newest, and when the
+    newest was quoted."""
+    rows = [r for r in (event or {}).get("rows") or [] if _num(r.get("move"))]
+    if not rows:
+        return ('<div class="byline">No read of this event is on file.</div>')
+    first, last = rows[0], rows[-1]
+    words = (f'Options priced ±{pct(last["move"], signed=False)} by {esc(last.get("expiry"))} '
+             f'at {pct(last.get("iv"), signed=False, decimals=0)} volatility, '
+             f'{esc(quoted_words(last))}.')
+    if len(rows) > 1:
+        words += (f' Read on {len(rows)} days from {esc(first.get("as_of"))}, when it was '
+                  f'±{pct(first["move"], signed=False)}.')
+        if first.get("expiry") != last.get("expiry"):
+            words += (f' The expiry read moved from {esc(first.get("expiry"))}, so the two '
+                      'figures cover different spans.')
+    else:
+        words += " One read so far: the path draws from the second."
+    words += (" It is the share's whole move to that expiry, not the event's alone, and "
+              "it is read by turns, so the days are not evenly spaced.")
+    return f'<div class="byline">{words}</div>'
 
 
 def calibration_line(cal: dict | None) -> str:
