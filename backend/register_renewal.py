@@ -1,0 +1,176 @@
+"""Which curated balance sheet rows a new quarter has overtaken, and the filing to read.
+
+Two registers are dated to one balance sheet and are not carried to the next:
+
+* ``data/no_borrowings.csv`` says a filer had borrowed nothing on a date. ``cashflow``
+  takes debt as nil only where a row's date is the balance sheet's own, so the day the
+  next quarter's figures arrive the row no longer answers, net cash is not on file and
+  the company loses its fair value and every priced gate with it. That is the safe way
+  to fail, and it failed silently: on 2026-11-30, 32 of 75 companies had been unvalued
+  since their third-quarter reports and nothing said so.
+* ``data/other_claims.csv`` holds claims a filing states in words. A claim does not
+  lapse, which is the opposite hazard: an amount dated to June stays in the arithmetic
+  after the September balance sheet has moved it, or has already taken it in. Ultragenyx's
+  voucher proceeds were a claim "not in the 30 June figures" and would have been counted
+  twice once a balance sheet held the cash.
+
+``worklist`` names both the day they happen. It reads and changes nothing: a row is a
+filer's own statement and somebody has to read the filing, since two of the companies
+whose rows lapsed in the third quarter of 2026 had borrowed by then (Viking, Autolus).
+The scheduled run puts the count in its health summary, so a lapse is a notice the next
+morning and not a discovery a month on.
+
+    backend/.venv/bin/python backend/register_renewal.py        # the list, with links
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import sys
+
+import cashflow
+import db
+import other_claims
+
+PERIODIC_FORMS = ("10-Q", "10-K", "20-F", "40-F", "6-K")
+
+
+def _register_rows(path=None) -> dict:
+    """{ticker: sorted balance sheet dates on file} from the register of borrowings."""
+    source = cashflow.NO_BORROWINGS if path is None else path
+    out: dict = {}
+    try:
+        with open(source, newline="", encoding="utf-8") as handle:
+            rows = csv.DictReader(l for l in handle if not l.lstrip().startswith("#"))
+            for row in rows:
+                ticker = (row.get("ticker") or "").strip().upper()
+                day = (row.get("as_of") or "").strip()
+                if ticker and day:
+                    out.setdefault(ticker, []).append(day)
+    except OSError:
+        return {}
+    return {t: sorted(days) for t, days in out.items()}
+
+
+def _filing(conn, company_id: int, balance_date: str) -> dict | None:
+    """The first periodic report filed on or after a balance sheet date: where the
+    statement for that date is, if the company makes one."""
+    marks = ",".join("?" * len(PERIODIC_FORMS))
+    row = conn.execute(
+        f"""SELECT form_type, filed_date, accession, url FROM filings
+             WHERE company_id = ? AND form_type IN ({marks}) AND filed_date >= ?
+             ORDER BY filed_date, id LIMIT 1""",
+        (company_id, *PERIODIC_FORMS, balance_date)).fetchone()
+    return dict(row) if row else None
+
+
+def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
+    """{"borrowings": [...], "claims": [...], "counts": {...}}.
+
+    ``borrowings``: every company with cash on a balance sheet, no debt line within a
+    year of it and no register row for that date. ``state`` is "lapsed" where an earlier
+    balance sheet had a row (the valuation was lost when the quarter rolled) and "never"
+    where none ever did. ``claims``: every curated claim dated before its company's
+    balance sheet, to be read again against the newer filing.
+    """
+    rows = _register_rows(register_path)
+    curated = other_claims.curated(claims_path)
+    conn = db.get_connection(db_path)
+    borrowings, claims = [], []
+    try:
+        for co in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker"):
+            ticker = (co["ticker"] or "").upper()
+            anchor = cashflow._instant(conn, co["id"], "CashAndEquivalents")
+            balance = anchor["period_end"] if anchor else None
+            if not balance:
+                continue
+            for line in curated.get(ticker, []):
+                if line.get("as_of") and line["as_of"] < balance:
+                    claims.append({"ticker": ticker, "item": line["item"],
+                                   "label": line["label"], "as_of": line["as_of"],
+                                   "balance_date": balance,
+                                   "value": line["value"] * line["sign"]})
+            if cashflow._instant_at(conn, co["id"], "TotalDebt", balance,
+                                    cashflow.DEBT_WITHIN_DAYS):
+                continue
+            held = rows.get(ticker, [])
+            if balance in held:
+                continue
+            earlier = [d for d in held if d < balance]
+            borrowings.append({
+                "ticker": ticker, "balance_date": balance,
+                "state": "lapsed" if earlier else "never",
+                "last_row": earlier[-1] if earlier else None,
+                "filing": _filing(conn, co["id"], balance)})
+    finally:
+        conn.close()
+    lapsed = [b["ticker"] for b in borrowings if b["state"] == "lapsed"]
+    return {"borrowings": borrowings, "claims": claims,
+            "counts": {"lapsed": len(lapsed),
+                       "never": sum(1 for b in borrowings if b["state"] == "never"),
+                       "claims": len(claims)},
+            "lapsed": lapsed}
+
+
+def _lapsed_last_run(db_path) -> list | None:
+    """The lapsed list the last finished run recorded, or None where none did."""
+    conn = db.get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT detail FROM refresh_runs WHERE finished_at IS NOT NULL
+                ORDER BY id DESC LIMIT 5""").fetchall()
+    finally:
+        conn.close()
+    for row in rows:
+        try:
+            held = ((json.loads(row["detail"] or "{}").get("health") or {})
+                    .get("registers"))
+        except ValueError:
+            continue
+        if held is not None:
+            return list(held.get("lapsed") or [])
+    return None
+
+
+def health(db_path=None) -> dict | None:
+    """The part of ``worklist`` a run's health summary carries, or None where it cannot
+    be read. Never raises: a check on the registers must not cost a run.
+
+    ``new`` is the companies lapsed now that the last run did not list, and is what
+    makes a run abnormal: a row that stays lapsed is in every summary, and a notice
+    every morning for the same three companies would teach the reader to ignore it.
+    The first run to carry the check counts every lapsed row as new."""
+    try:
+        work = worklist(db_path)
+        before = _lapsed_last_run(db_path)
+    except Exception:
+        return None
+    lapsed = work["lapsed"]
+    return {"lapsed": lapsed,
+            "new": sorted(set(lapsed) - set(before or [])),
+            "never": work["counts"]["never"],
+            "claims_to_reread": sorted({c["ticker"] for c in work["claims"]})}
+
+
+def _print(work: dict) -> None:
+    counts = work["counts"]
+    print(f"register of borrowings: {counts['lapsed']} lapsed, {counts['never']} never "
+          f"stated; claims older than their balance sheet: {counts['claims']}")
+    for b in work["borrowings"]:
+        filing = b["filing"] or {}
+        print(f"  {b['ticker']:6} {b['state']:6} balance sheet {b['balance_date']}"
+              f"  last row {b['last_row'] or 'none'}"
+              f"  read: {filing.get('form_type') or 'no report on file'} "
+              f"{filing.get('filed_date') or ''} {filing.get('url') or ''}".rstrip())
+    for c in work["claims"]:
+        print(f"  {c['ticker']:6} claim  {c['item']} dated {c['as_of']}, balance sheet "
+              f"{c['balance_date']}: {c['value']:+,.1f}")
+
+
+if __name__ == "__main__":
+    result = worklist()
+    if "--json" in sys.argv:
+        print(json.dumps(result, indent=1))
+    else:
+        _print(result)

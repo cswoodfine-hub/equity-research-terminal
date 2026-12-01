@@ -1948,6 +1948,15 @@ def book_data_view() -> dict:
     return book_data_module.build(None)
 
 
+@app.get("/book/registers")
+def book_registers() -> dict:
+    """The curated balance sheet rows a new quarter has overtaken: companies whose
+    no-borrowings row has lapsed, with the filing to read, and claims dated before their
+    company's balance sheet. Reads only."""
+    import register_renewal
+    return register_renewal.worklist(None)
+
+
 @app.get("/completeness")
 def completeness_board() -> dict:
     """How complete the book is, company by company: coverage, whether it reaches a

@@ -76,6 +76,7 @@ ER Tool/
     implied_record.py       # the options' priced move for each event ahead, kept by day
     options_marketdata.py   # the documented options source the record reads, by token
     book_data.py            # Book and data: sources in lineage order, the checks as tiles
+    register_renewal.py     # curated balance sheet rows a new quarter has overtaken
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
@@ -407,6 +408,24 @@ no single page connects and every figure it uses is one the book computed.
   closes, history tables in step, call tables current), the list behind each a click
   away. Company reads come from the response cache, so a tile says what it has not read.
   `/book/data` is never cached.
+
+### The balance sheet registers are renewed each quarter
+
+- `data/no_borrowings.csv` is dated to one balance sheet on purpose: a row answers only
+  for the date it quotes, so when the next quarter's figures arrive the company is refused
+  a value until someone reads the new filing. On 2026-11-30 that had left 32 of 75
+  companies unvalued for weeks without a word. Now `backend/register_renewal.py` lists
+  every company in that state with the report to read, `GET /book/registers` serves the
+  list, and the daily run's health summary counts the lapsed rows and is abnormal on the
+  day a row newly lapses.
+- Renewing a row is reading the filing, never copying the last row forward: Viking and
+  Autolus had borrowed by the third quarter of 2026. A liability that is not a loan but
+  stands ahead of shareholders (warrants at fair value, sold royalties, a financing
+  arrangement) is a claim in `data/other_claims.csv` at the filer's carrying amount, and
+  the register row says so.
+- A claim does not lapse, so the same list names every curated claim dated before its
+  company's balance sheet: read it again, because the newer sheet may have moved the
+  amount or taken it in (cash from a sale that has since closed is counted twice).
 
 ### The call log follows the committed record
 
