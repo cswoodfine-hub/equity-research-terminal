@@ -396,6 +396,83 @@ def runway(fetch, args):
                     "of a raise inside twelve months"}
 
 
+STRATEGY_THEMES = ("growth", "catalysts", "buyouts")
+STRATEGY_HORIZONS = ("day", "swing", "growth")
+STRATEGY_RISKS = ("low", "medium", "high")
+STRATEGY_ENGINES = ("pharma", "biotech", "cellgene")
+
+
+def _choice(args: dict, key: str, allowed: tuple, default=None):
+    value = str(args.get(key) or "").strip().lower() or default
+    if value is not None and value not in allowed:
+        raise ToolError(f"{key} must be one of {', '.join(allowed)}")
+    return value
+
+
+def strategy(fetch, args):
+    theme = _choice(args, "theme", STRATEGY_THEMES)
+    horizon = _choice(args, "horizon", STRATEGY_HORIZONS, "swing")
+    got = _get(fetch, "/strategy", horizon=horizon,
+               risk=_choice(args, "risk", STRATEGY_RISKS),
+               engine=_choice(args, "engine", STRATEGY_ENGINES),
+               ticker=str(args.get("ticker") or "").strip().upper() or None)
+    themes = got.get("themes") or {}
+    shown = {name: {k: (_rows(v, limit=25, text=300) if isinstance(v, list) else v)
+                    for k, v in part.items()}
+             for name, part in themes.items() if not theme or name == theme}
+    return {"as_of": got.get("as_of"), "today": got.get("today"),
+            "horizon": horizon, "horizon_words": got.get("horizon_words"),
+            "risk": got.get("risk"), "risk_words": got.get("risk_words"),
+            "engine": got.get("engine"), "themes": shown,
+            "signals": {k: got.get("signals", {}).get(k)
+                        for k in ("line", "tried", "passed", "dropped", "registered")},
+            "record": got.get("record"),
+            "reading": (got.get("edge_line") or "") + " " + (got.get("advice_line") or "")}
+
+
+def procurement(fetch, args):
+    params = {"target": str(args.get("target") or "").strip().upper() or None,
+              "acquirer": str(args.get("acquirer") or "").strip().upper() or None}
+    if args.get("max_cap_bn") not in (None, ""):
+        params["max_cap_bn"] = args["max_cap_bn"]
+    got = _get(fetch, "/strategy/lab", **params)
+    return {"today": got.get("today"), "pairs": _rows(got.get("pairs"), limit=30, text=300),
+            "total": got.get("total"), "targets": got.get("targets"),
+            "acquirers": got.get("acquirers"), "conditions": got.get("conditions"),
+            "unvalued_targets": got.get("unvalued_targets"), "rule": got.get("rule"),
+            "status": got.get("status"), "reading": got.get("reading")}
+
+
+def lab_record(fetch, args):
+    """The Strategy lab's record: every rule on the register with its verdict, what fired
+    lately, and how many tests the lab has run. Reads only: the tool runs no test, so a
+    model working through it cannot search through cuts of a rule."""
+    try:
+        days = int(args.get("days") or 30)
+    except (TypeError, ValueError):
+        raise ToolError("days must be a whole number")
+    days = max(1, min(days, 365))
+    register = _get(fetch, "/signals")
+    firing = _get(fetch, "/lab/firing", days=days)
+    tries = _soft(fetch, "/lab/tries")
+    keep = ("name", "rule", "side", "horizon_days", "basis", "written", "status", "verdict")
+    rules = [dict({k: r.get(k) for k in keep},
+                  measured=(r.get("result") or {}).get("measured"),
+                  median_against_xbi=(r.get("result") or {}).get("median_against_xbi"))
+             for r in register.get("signals") or []]
+    return {"rules": _rows(rules, limit=40, text=400), "tried": register.get("tried"),
+            "dropped": register.get("dropped"),
+            "passed": sum(1 for r in rules if r["status"] == "passed"),
+            "firing": _rows(firing.get("rows"), limit=30, text=300),
+            "firing_since": firing.get("since"),
+            "tests": (tries or {}).get("tests") if isinstance(tries, dict) else None,
+            "rules_tested": (tries or {}).get("rules") if isinstance(tries, dict) else None,
+            "reading": ("A rule passes only through backend/signal_test.py: t of 2 by month "
+                        "and by company after costs if written down before any test, 3 if "
+                        "found by testing. Passing is a backtest on the book's own names, "
+                        "never proven. Count the tests beside any survivor.")}
+
+
 def revenue_at_risk(fetch, args):
     ticker = _ticker(args)
     excl = _soft(fetch, f"/companies/{ticker}/exclusivities")
@@ -671,6 +748,46 @@ TOOLS = [
      "description": "Cash, burn, months of runway, the day the cash runs out, whether it "
                     "lasts to the next dated catalyst, and the modelled chance of a raise.",
      "schema": _schema({"ticker": _T}, ("ticker",))},
+    {"name": "lens_strategy", "title": "Strategy by theme and horizon", "handler": strategy,
+     "description": "The Strategy page's read: growth, catalysts and volatility, and "
+                    "buyouts at one horizon (day, swing or growth), every row with its "
+                    "risk from stated facts (a gate carrying the value, months of cash, "
+                    "volatility), filtered by risk and engine. Carries the signal "
+                    "register's verdict and the model's record. Framing, not advice.",
+     "schema": _schema({
+         "theme": {"type": "string", "enum": list(STRATEGY_THEMES),
+                   "description": "One theme; all three when left out."},
+         "horizon": {"type": "string", "enum": list(STRATEGY_HORIZONS),
+                     "description": "day: five sessions ahead; swing: two to twelve "
+                                    "weeks; growth: past twelve weeks. Swing by default."},
+         "risk": {"type": "string", "enum": list(STRATEGY_RISKS),
+                  "description": "Only rows at this risk level."},
+         "engine": {"type": "string", "enum": list(STRATEGY_ENGINES),
+                    "description": "Only companies on this engine."},
+         "ticker": {"type": "string", "description": "Only this company's rows."}})},
+    {"name": "lens_procurement", "title": "Procurement lab: acquirer and target fit",
+     "handler": procurement,
+     "description": "Small and mid-cap targets outside big pharma against the big pharma "
+                    "acquirers, each pair with which of six stated conditions hold: "
+                    "aligned research area, shared platform, an acquisition in the area "
+                    "in five years, exclusivity need, affordable, late-stage lead. A "
+                    "count of conditions, not a probability of a bid; the rule is "
+                    "registered and not yet measured.",
+     "schema": _schema({
+         "target": {"type": "string", "description": "One target's ticker."},
+         "acquirer": {"type": "string", "description": "One acquirer's ticker."},
+         "max_cap_bn": {"type": "number", "description": "The largest target market "
+                                                         "value in USD bn; 10 by default."}})},
+    {"name": "lens_lab", "title": "Strategy lab: the register and what is firing",
+     "handler": lab_record,
+     "description": "Every rule the Strategy lab's register holds, kept or dropped, with "
+                    "its verdict from the one test harness (against XBI and a same-day "
+                    "placebo, after costs); where each live rule fired in the last days; "
+                    "and how many tests the lab has run. Runs no test. No rule has "
+                    "passed unless a row says passed.",
+     "schema": _schema({
+         "days": {"type": "integer", "description": "How far back the firing list "
+                                                    "looks, in days; 30 by default."}})},
     {"name": "lens_revenue_at_risk", "title": "Revenue at risk", "handler": revenue_at_risk,
      "description": "Revenue losing exclusivity by year, each product's exclusivity date "
                     "with its basis and any patent challenge, and Medicare price "

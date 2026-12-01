@@ -45,9 +45,10 @@ def test_a_pass_that_reads_a_briefing_logs_its_count_and_returns_zero(
     log_dir = _redirect(tmp_path, monkeypatch)
     from fetchers.base import RefreshResult
     fake = lambda path: RefreshResult(source="pulse", rows_fetched=5, errors=[],
-                                      skipped_ttl=False, elapsed_ms=4, notes=[])
+                                      skipped_ttl=False, elapsed_ms=4,
+                                      notes=["pulse: 5 new items from 1 briefings"])
     assert pulse_refresh.run(fetcher_fn=fake) == 0
-    assert "pulse: 5 items read" in (log_dir / "refresh.log").read_text()
+    assert "pulse: 5 items in recent briefings; 5 new items from 1 briefings" in (log_dir / "refresh.log").read_text()
 
 
 def test_an_empty_folder_is_a_quiet_day_and_not_a_failure(tmp_path, monkeypatch):
@@ -56,7 +57,7 @@ def test_an_empty_folder_is_a_quiet_day_and_not_a_failure(tmp_path, monkeypatch)
     fake = lambda path: RefreshResult(source="pulse", rows_fetched=0, errors=[],
                                       skipped_ttl=False, elapsed_ms=1, notes=[])
     assert pulse_refresh.run(fetcher_fn=fake) == 0
-    assert "pulse: 0 items read" in (log_dir / "refresh.log").read_text()
+    assert "pulse: 0 items in recent briefings" in (log_dir / "refresh.log").read_text()
 
 
 def test_a_hard_failure_is_reported_and_returns_non_zero(tmp_path, monkeypatch):

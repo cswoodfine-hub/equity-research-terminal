@@ -217,7 +217,13 @@ def for_company(db_path=None, ticker: str = "", today=None, pending_path=None,
     # (data/acquisitions.csv): Beckley Psytech's for AtaiBeckley, Zomagen's for Ventyx.
     registered = [n for n in acquisitions.sponsor_names(ticker, ledger_path)
                   if _plausible(n)]
-    return sorted(dict.fromkeys(found + registered + _held_pending(ticker, pending_path)))
+    # The ledger's own targets, read from the file: the deals table holds them only
+    # after a refresh has loaded the ledger, which it does after the studies are fetched.
+    cutoff = ((today or dt.date.today()) - dt.timedelta(days=WITHIN_DAYS)).isoformat()
+    ledger = [n.strip() for n in acquisitions.targets(ticker, ledger_path, cutoff)
+              if _plausible(n)]
+    return sorted(dict.fromkeys(found + ledger + registered
+                                + _held_pending(ticker, pending_path)))
 
 
 def _searched_before(conn, ticker: str, today=None) -> list:

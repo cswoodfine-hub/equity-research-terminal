@@ -199,3 +199,31 @@ def test_the_live_board_reconciles_with_the_sum_of_the_parts(book):
             assert cash["free_cash_flow"][year] == pytest.approx(
                 sum(groups[k]["free_cash_flow"].get(year, 0.0) for k in B.GROUPS)
                 - cash["growth_investment"][year])
+
+
+def test_value_by_phase_adds_up_to_the_company_on_each_basis_and_names_each_stage():
+    verdict = _with_launches()
+    verdict["modelled"][1]["phase"] = "Phase 2/3"
+    parts = B._parts(verdict)
+    got = B.by_phase(parts, [2026, 2027])
+    stages = [s["stage"] for s in got["weighted"]]
+    # bottom to top as the money is earned; the placeholder is not a stage of its own
+    assert stages == ["On sale", "Phase 3", "Other revenue lines", B.ASSUMED]
+    for basis, weighted in (("weighted", True), ("success", False)):
+        company = B.total(parts, "revenue", weighted)
+        for i, year in enumerate(got["years"]):
+            assert sum((s["values"][i] or 0.0) for s in got[basis]) == pytest.approx(
+                company.get(year, 0.0))
+    phase3 = next(s for s in got["weighted"] if s["stage"] == "Phase 3")
+    assert phase3["values"] == [None, 20.0] and phase3["assets"] == ["Pipeline"]
+    assert next(s for s in got["success"] if s["stage"] == "Phase 3")["values"][1] == 40.0
+
+
+def test_a_pipeline_asset_with_no_phase_on_file_is_said_to_have_none():
+    parts = B._parts(_verdict())
+    assert B.stage(next(p for p in parts if p["name"] == "Pipeline")) == "Phase not on file"
+    for phase, stage in (("Phase 1/2", "Phase 2"), ("Phase 4", "Approved, not on sale"),
+                         ("Phase 1", "Phase 1")):
+        part = dict(next(p for p in parts if p["name"] == "Pipeline"))
+        part["row"] = dict(part["row"], phase=phase)
+        assert B.stage(part) == stage

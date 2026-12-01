@@ -19,13 +19,14 @@ import math
 from components import charts as CH
 from components import tokens as TK
 
-REVISION = 7
+REVISION = 8
 
 # ----------------------------------------------------------------------- the choices
 MEASURES = {"revenue": "Revenue", "operating_profit": "Operating profit",
             "free_cash_flow": "Free cash flow", "cash_uses": "Where cash went",
             "costs": "Costs", "rd": "R&D", "capex": "Capex"}
-SPLITS = {"group": "By source", "product": "By product", "none": "Total"}
+SPLITS = {"group": "By source", "phase": "By phase", "product": "By product",
+          "none": "Total"}
 VIEWS = {"year": "Each year", "cum": "Cumulative"}
 BASES = {"weighted": "Weighted by chances", "success": "If all succeed"}
 VALUE_VIEWS = {"source": "By source", "area": "By area", "evidence": "By evidence"}
@@ -43,6 +44,7 @@ TOP_LINES = 5
 GROUP_NAME = {"marketed": "Products on sale", "lines": "Other revenue lines",
               "pipeline": "Named pipeline", "assumed": "Launches the model assumes"}
 GROUP_ORDER = ("marketed", "lines", "pipeline", "assumed")
+# Value by phase over time: the board's stages, bottom to top as the money is earned.
 NEW_PLANT = "New plant for added revenue"
 # The part of a reported year's revenue no product's own filed figure carries.
 REPORTED_REST = "Reported, not by product"
@@ -73,6 +75,12 @@ GROUP_COLOUR = {"marketed": TK.UP, "lines": GREY, "pipeline": TK.PURPLE_BOOK,
 COST_COLOUR = {"cost_of_goods": TK.ORANGE_BOOK, "sga": TK.PURPLE_BOOK, "rd": TK.UP,
                "other_costs": GREY, "tax": TK.FLAG}
 EVIDENCE_COLOUR = {"evidence": TK.UP, "partial evidence": TK.FLAG, "assumption": TK.DOWN}
+STAGE_COLOUR = {"On sale": TK.UP, "Approved, not on sale": _mix(TK.UP, TK.TEXT, 0.45),
+                "Phase 3": TK.PURPLE_BOOK, "Phase 2": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.35),
+                "Phase 1": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.62),
+                "Phase not on file": TK.RULE_STRONG, "Other revenue lines": GREY,
+                "Launches the model assumes": TK.ORANGE_BOOK}
+STAGE_HATCHED = ("Phase not on file", "Launches the model assumes")
 USE_COLOUR = {"capex": TK.ORANGE_BOOK, "acquisitions": TK.PURPLE_BOOK,
               "intangibles": TK.FDA_BIO, "dividends": TK.UP, "buybacks": TK.FLAG}
 _BASE = [TK.UP, TK.PURPLE_BOOK, TK.FLAG, TK.FDA, TK.DOWN, TK.FDA_BIO,
@@ -740,6 +748,14 @@ def company_figure(board: dict, measure: str = "revenue", split: str = "group",
                           "values": [-c if ok else None for c, ok in zip(spent, both)]})
         else:
             bands.append({"name": "Reported", "colour": REPORTED_COLOUR, "values": rp(key)})
+        phased = (board.get("by_phase") or {}).get(basis)
+        if split == "phase" and (key != "revenue" or phased is None):
+            # Phase is a split of revenue: a cost or a cash flow by phase would charge
+            # the company's overheads to a trial stage. Drawn by source instead, and said.
+            split = "group"
+            why_phase = "by phase is drawn for revenue; this measure is shown by source"
+        else:
+            why_phase = ""
         # Revenue is the one measure a filer reports by product, so its reported years
         # split as the forecast does: each product's own filed revenue, and the rest of
         # the reported total as one band, named for what it is. Profit, costs and cash
@@ -768,7 +784,15 @@ def company_figure(board: dict, measure: str = "revenue", split: str = "group",
                         "values": rest_r + pad_f}
             bands.insert(1, {"name": UNMODELLED, "colour": UNMODELLED_COLOUR,
                              "values": unmodelled + pad_f})
-        if split == "none":
+        if split == "phase":
+            stage_years = (board.get("by_phase") or {}).get("years") or []
+            for st_ in phased:
+                series = dict(zip(stage_years, st_["values"]))
+                bands.append({"name": st_["stage"],
+                              "colour": STAGE_COLOUR.get(st_["stage"], GREY),
+                              "hatched": st_["stage"] in STAGE_HATCHED,
+                              "values": fc(series)})
+        elif split == "none":
             bands.append({"name": "Forecast", "colour": TK.UP, "values": fc(company.get(key))})
             plant = False                      # the company's line is already net of it
         elif split == "product":
@@ -819,7 +843,9 @@ def company_figure(board: dict, measure: str = "revenue", split: str = "group",
                           "values": fc({y: -v for y, v in new_plant.items()})})
             bands.append({"name": WORKING, "colour": TK.DOWN,
                           "values": fc({y: -v for y, v in working.items()})})
-        why = (board.get("basis") or {}).get(key) or ""
+        why = "; ".join(w for w in ((board.get("basis") or {}).get(key) or "", why_phase,
+                                    "a product's stage is its most advanced trial phase"
+                                    if split == "phase" else "") if w)
     for band in bands:                         # a band of nothing but nils is not a band
         if all(v in (None, 0, 0.0) for v in band["values"]):
             band["values"] = [None] * len(years)

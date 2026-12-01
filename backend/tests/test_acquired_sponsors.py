@@ -139,13 +139,15 @@ def _universe(tmp_path):
 def test_a_headline_is_believed_only_when_it_names_the_buyer(tmp_path):
     path = _universe(tmp_path)
     today = __import__("datetime").date(2026, 10, 12)
+    # The deals table alone: the ledger's own targets are another test's.
+    none = tmp_path / "no_ledger.csv"
     # Another company's acquisition, read off this company's news search.
-    assert acquired_sponsors.for_company(path, "GPCR", today=today) == []
+    assert acquired_sponsors.for_company(path, "GPCR", today=today, ledger_path=none) == []
     # The company's own filing stands whatever its sentence leads with.
-    assert acquired_sponsors.for_company(path, "BMRN", today=today) \
+    assert acquired_sponsors.for_company(path, "BMRN", today=today, ledger_path=none) \
         == ["Amicus Therapeutics"]
     # J&J named only as the rival is not J&J's deal; a place is not a company.
-    assert acquired_sponsors.for_company(path, "JNJ", today=today) \
+    assert acquired_sponsors.for_company(path, "JNJ", today=today, ledger_path=none) \
         == ["Halda Therapeutics"]
 
 
@@ -228,3 +230,22 @@ def test_a_deal_held_as_pending_is_searched_without_a_headline(tmp_path):
     # Another company's pending deal is not this one's.
     assert acquired_sponsors.for_company(path, "LLY", pending_path=pending,
                                          ledger_path=empty) == []
+
+
+def test_a_ledger_row_is_searched_before_the_refresh_has_loaded_it(tmp_path):
+    """A refresh fetches a company's studies before it writes the ledger into deals, so
+    a target the deals table does not hold yet is read from the ledger itself. A row
+    the ledger marks as no acquisition, and one older than the window, are not."""
+    ledger = tmp_path / "acquisitions.csv"
+    ledger.write_text(
+        "ticker,target,asset,event_date,status,accounting,upfront_musd,contingent_musd,"
+        "total_musd,announced_value,phase,sponsor_names,source,quote,note\n"
+        "LLY,\"Newco, Inc.\",,2026-06-24,completed,asset acquisition,900,,,,,,s,q,\n"
+        "LLY,Rumoured Bio,,2026-06-01,not an acquisition,,,,,,,,s,q,\n"
+        "LLY,Ancient Pharma,,2015-01-01,completed,,,,,,,,s,q,\n"
+        "MRK,Someone Else Bio,,2026-06-01,completed,,,,,,,,s,q,\n")
+    names = acquired_sponsors.for_company(_seed(tmp_path), "LLY",
+                                          today=__import__("datetime").date(2026, 7, 27),
+                                          ledger_path=ledger)
+    assert "Newco, Inc." in names
+    assert not {"Rumoured Bio", "Ancient Pharma", "Someone Else Bio"} & set(names)

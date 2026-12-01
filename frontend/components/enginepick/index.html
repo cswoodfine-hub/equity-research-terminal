@@ -163,6 +163,9 @@ var ENGINES = [];
 // works in dial coordinates from 0 to size.
 var size = 0, dpr = 1, bw = 0, bh = 0, offX = 0, offY = 0;
 var hover = -1, chosen = -1;
+// The hub is the fourth target: the Strategy page, across all three engines. It is held
+// apart from the wedges' indices because it is not a wedge and takes no sector.
+var HUB = -2, hubLit = 0, hubText = "#4A7FD4";   // the Strategy hub is blue
 var lit = [], take = 0, launch = 0;
 var spin = 0, life = 0, t0 = null, running = false;
 
@@ -244,20 +247,29 @@ function placeHits() {
     b.addEventListener("click", function () { choose(i); });
     stage.appendChild(b);
   });
+  var h = document.createElement("button");
+  h.className = "hit"; h.type = "button";
+  h.setAttribute("data-engine", "strategy");
+  h.textContent = "Strategy. Growth, catalysts and buyouts across all three engines.";
+  h.style.left = "50%"; h.style.top = "50%";
+  h.addEventListener("focus", function () { setHover(HUB); });
+  h.addEventListener("blur", function () { setHover(-1); });
+  h.addEventListener("click", function () { choose(HUB); });
+  stage.appendChild(h);
 }
 
 function setHover(i) {
   if (hover === i) return;
   hover = i;
-  var e = ENGINES[i];
-  canvas.classList.toggle("live", i >= 0);
+  var e = i === HUB ? { label: "Strategy", accent: hubText } : ENGINES[i];
+  canvas.classList.toggle("live", i >= 0 || i === HUB);
   if (e) {
     capName.textContent = e.label;
     capName.style.color = e.accent;
     capName.classList.add("on");
     capBar.classList.add("on");
     capBar.style.color = e.accent;
-  } else if (chosen < 0) {
+  } else if (chosen < 0 && chosen !== HUB) {
     capName.textContent = "Select an engine";
     capName.style.color = "";
     capName.classList.remove("on");
@@ -266,7 +278,22 @@ function setHover(i) {
 }
 
 function choose(i) {
-  if (chosen >= 0 || !ENGINES[i]) return;
+  if (chosen >= 0 || chosen === HUB) return;
+  if (i === HUB) {
+    // The hub opens rather than a wedge sweeping: the wedges give way and the eye
+    // widens, then the page is reported.
+    chosen = HUB;
+    capName.textContent = "Strategy";
+    capName.style.color = hubText;
+    capName.classList.add("on");
+    capBar.classList.add("on");
+    capBar.style.color = hubText;
+    setTimeout(function () {
+      Streamlit.value({ engine: "strategy", nonce: Date.now() });
+    }, reduced ? 0 : 620);
+    return;
+  }
+  if (!ENGINES[i]) return;
   chosen = i;
   var e = ENGINES[i];
   capName.textContent = e.label;
@@ -543,18 +570,24 @@ function dial(g, ruleStrong, rule) {
 }
 
 function hubPlate(g, ground, ruleStrong) {
-  var tint = ruleStrong, glow = 0;
+  // The hub is blue at rest, so the Strategy page reads as a target before it is
+  // hovered; a hovered wedge still lends the hub its own colour.
+  var tint = hubText, glow = 0;
   for (var i = 0; i < ENGINES.length; i++) {
     if (lit[i] > glow) { glow = lit[i]; tint = ENGINES[i].accent; }
   }
+  if (hubLit > glow) { glow = hubLit; tint = hubText; }
+  var open = chosen === HUB ? ease(take) : 0;
   ctx.save();
   ctx.shadowColor = hexA(tint, 0.5 * glow);
   ctx.shadowBlur = size * 0.07 * glow;
-  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub, 0, TAU);
+  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
   ctx.fillStyle = ground; ctx.fill();
   ctx.restore();
+  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
+  ctx.fillStyle = hexA(hubText, 0.16 + hubLit * 0.16); ctx.fill();
   [1, 0.66, 0.34].forEach(function (f, i) {
-    ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * f, 0, TAU);
+    ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * f * (1 + open * 1.6 + hubLit * 0.08 * (1 - i * 0.3)), 0, TAU);
     ctx.strokeStyle = hexA(tint, (0.42 + glow * 0.48) * (1 - i * 0.2));
     ctx.lineWidth = i === 0 ? 1.2 : 0.7; ctx.stroke();
   });
@@ -569,10 +602,12 @@ function frame(t) {
   if (t0 === null) t0 = t;
   var dt = Math.min(64, t - t0); t0 = t;
   spin += dt * 0.000028; life += dt * 0.0016;
-  if (chosen >= 0) {
+  if (chosen >= 0 || chosen === HUB) {
     take = Math.min(1, take + dt / 620);
     if (take > 0.82) launch = Math.min(1, launch + dt / 520);
   }
+  var hubWant = (hover === HUB || chosen === HUB) ? 1 : 0;
+  hubLit += (hubWant - hubLit) * Math.min(1, dt / 130);
   for (var i = 0; i < ENGINES.length; i++) {
     var want = (i === hover || i === chosen) ? 1 : 0;
     lit[i] += (want - lit[i]) * Math.min(1, dt / 130);
@@ -612,7 +647,8 @@ function frame(t) {
   ENGINES.forEach(function (e, i) {
     var s = sector(i), k = lit[i];
     // The ones not chosen give way rather than sitting there dimmed.
-    var fade = (chosen >= 0 && i !== chosen) ? Math.max(0, 1 - take * 2.2) : 1;
+    var fade = ((chosen >= 0 && i !== chosen) || chosen === HUB)
+      ? Math.max(0, 1 - take * 2.2) : 1;
     if (fade <= 0.001) return;
     var turn = k * 0.018, grow = k * size * 0.022;
 
@@ -683,12 +719,15 @@ canvas.addEventListener("pointermove", function (ev) {
   var b = canvas.getBoundingClientRect(), g = geom();
   var dx = ev.clientX - b.left - offX - g.c, dy = ev.clientY - b.top - offY - g.c;
   var r = Math.hypot(dx, dy);
-  if (r < g.hub || r > g.rim * 1.10) { setHover(-1); return; }
+  if (r < g.hub) { setHover(HUB); return; }
+  if (r > g.rim * 1.10) { setHover(-1); return; }
   var rel = ((Math.atan2(dy, dx) - START) % TAU + TAU) % TAU;
   setHover(Math.min(ENGINES.length - 1, Math.floor(rel / (TAU / ENGINES.length))));
 });
 canvas.addEventListener("pointerleave", function () { setHover(-1); });
-canvas.addEventListener("click", function () { if (hover >= 0) choose(hover); });
+canvas.addEventListener("click", function () {
+  if (hover >= 0 || hover === HUB) choose(hover);
+});
 window.addEventListener("resize", measure);
 
 window.addEventListener("message", function (e) {
@@ -715,6 +754,7 @@ window.addEventListener("message", function (e) {
     };
   });
   lit = ENGINES.map(function () { return 0; });
+  hubText = tok("strategy-hub", "#4A7FD4"); hubLit = 0;
   chosen = -1; hover = -1; take = 0; launch = 0;
   cap.style.opacity = "";
   setHover(-1);

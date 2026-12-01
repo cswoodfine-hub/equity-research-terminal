@@ -33,7 +33,7 @@ NO_DATA = "no free data"
 # The order the picker lists them in: the market first, then what was said and filed,
 # then what is dated ahead, then the book's own reading of it, which is the least proven.
 GROUPS = ("Market", "News", "Fiscal", "Catalysts", "The book's view", "Positioning",
-          "Your record", "Free-form")
+          "Strategy", "Your record", "Free-form")
 
 # cost: "free" is a read the page has already made, "light" is one read of the book,
 # "heavy" runs the forecast when the cache is cold, "live" asks a source outside the book.
@@ -67,6 +67,20 @@ PANELS = (
     {"id": "filings", "title": "Filings", "group": "Fiscal", "wide": False,
      "cost": "light", "private": False, "reads": ("/companies/{ticker}/filings",),
      "about": "Two years of filings by month and form, the newest opening on EDGAR."},
+    # The Strategy page's three themes for the panel's company, at every horizon
+    # (backend/strategy.py, strategy_view's builders).
+    {"id": "strategy_growth", "title": "Growth read", "group": "Strategy", "wide": False,
+     "cost": "light", "private": False,
+     "reads": ("/strategy?horizon={horizon}&ticker={ticker}",),
+     "about": "Revenue growth, exclusivity and the book's value against the price, by horizon."},
+    {"id": "strategy_catalysts", "title": "Catalysts and volatility", "group": "Strategy",
+     "wide": False, "cost": "light", "private": False,
+     "reads": ("/strategy?horizon={horizon}&ticker={ticker}",),
+     "about": "Each priced gate's legs against the price, day, swing and growth, with risk."},
+    {"id": "strategy_buyouts", "title": "Buyouts and fit", "group": "Strategy",
+     "wide": False, "cost": "light", "private": False,
+     "reads": ("/strategy?horizon=growth&ticker={ticker}", "/strategy/lab"),
+     "about": "Deals announced and reported, and the procurement lab's fits for the company."},
     {"id": "ask", "title": "Ask the book", "group": "Free-form", "wide": False,
      "cost": "light", "private": False, "reads": ("/ask/status",),
      "about": "A question about the company or the book, answered from the book's reads."},

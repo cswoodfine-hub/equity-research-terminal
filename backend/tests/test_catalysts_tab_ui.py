@@ -1,4 +1,6 @@
-"""The Catalysts tab (company-scorecard.md 1.5, 5.4), driven server-side through AppTest.
+"""The older Catalysts tab (company-scorecard.md 1.5, 5.4), driven server-side through
+AppTest. Every company now takes the redesigned tab (test_catalysts_redesign_ui.py); this
+one draws where that read fails, and the tests switch the redesign off to reach it.
 
 The tab opens on Drivers and risks: the events of the next 12 months beside what could
 cost the company, ranked and worded by ``drivers.section``, the same function Key insights
@@ -81,12 +83,22 @@ def _patch_button_group_serialisation():
 
 
 def _open(ticker: str):
+    """The app on ``ticker`` with the redesigned tab switched off: every company takes the
+    redesign now, so the tab these tests are about is the one drawn where its read fails."""
     from streamlit.testing.v1 import AppTest
 
     _patch_button_group_serialisation()
     test = AppTest.from_file(str(APP), default_timeout=300)
     test.query_params["ticker"] = ticker
-    test.run()
+    before = os.environ.get("ER_CATALYSTS_REDESIGN")
+    os.environ["ER_CATALYSTS_REDESIGN"] = "0"
+    try:
+        test.run()
+    finally:
+        if before is None:
+            os.environ.pop("ER_CATALYSTS_REDESIGN", None)
+        else:
+            os.environ["ER_CATALYSTS_REDESIGN"] = before
     return test
 
 

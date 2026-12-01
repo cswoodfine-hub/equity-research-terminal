@@ -48,7 +48,9 @@ from __future__ import annotations
 import bisect
 import csv
 import datetime as dt
+import json
 import math
+import os
 import pathlib
 import random
 import statistics
@@ -57,9 +59,12 @@ import benchmark_series
 import db
 
 DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
-REGISTER = DATA_DIR / "signals.csv"
+# ER_TOOL_SIGNALS moves it, for a copy of the book; the Strategy lab writes to the same file.
+REGISTER = pathlib.Path(os.getenv("ER_TOOL_SIGNALS") or DATA_DIR / "signals.csv")
 
-HORIZONS = (("1 month", 21), ("3 months", 63), ("6 months", 126))
+# A week is there for the Strategy lab's day horizon; the minimums below are the same at
+# every horizon.
+HORIZONS = (("1 week", 5), ("1 month", 21), ("3 months", 63), ("6 months", 126))
 PLACEBO_DRAWS = 60
 PLACEBO_SEED = 11
 SPREAD_WINDOW = 21                 # trading days before entry the spread is estimated on
@@ -109,10 +114,18 @@ def register(path=None) -> list[dict]:
                 raise ValueError(f"signals.csv: {name} has side {side!r}, basis {basis!r}, "
                                  f"status {status!r}")
             written = dt.date.fromisoformat((row.get("written") or "").strip()).isoformat()
+            # A rule built in the Strategy lab carries its blocks as JSON, so the harness
+            # finds its events through lab_blocks rather than by name.
+            text = (row.get("spec") or "").strip()
+            try:
+                spec = json.loads(text) if text else None
+            except ValueError:
+                raise ValueError(f"signals.csv: {name} has a spec that is not JSON")
             out.append({"name": name, "rule": (row.get("rule") or "").strip(),
                         "side": side, "basis": basis, "written": written,
                         "horizon_days": int(row.get("horizon_days") or 0),
-                        "status": status, "note": (row.get("note") or "").strip()})
+                        "status": status, "note": (row.get("note") or "").strip(),
+                        "spec": spec})
     return out
 
 
@@ -336,6 +349,59 @@ def measure(prices: dict, bench: tuple, events: list, *, side: str = "outperform
     return out
 
 
+PATH_STEPS = 12
+PATH_DRAWS = 20
+
+
+def path(prices: dict, bench: tuple, events: list, *, side: str = "outperform",
+         horizon: int = 126, seed: int = PLACEBO_SEED, draws: int = PATH_DRAWS,
+         min_dollar_volume: float = MIN_DOLLAR_VOLUME, steps: int = PATH_STEPS) -> list:
+    """What the share did against XBI at points from entry to the horizon, on the
+    signal's side, beside the same-day placebo: the figure a result leads with.
+
+    The events are taken as ``measure`` takes them (entry at the next close, the same
+    liquidity floor, a spread on file), so the figure and the counts describe one set.
+    Before costs: a cost is paid once a round trip, not at each point, and the counts
+    carry it. The placebo is the median single share drawn on the same days, pooled, not
+    the median of averaged baskets: one share's return is skewed and a basket's is not, so
+    comparing a share with a basket shows a gap the counts do not. Each point is
+    [{day, n, median, q25, q75, placebo}]."""
+    sign = SIDES[side]
+    rng = random.Random(seed)
+    pool = sorted(prices)
+    marks = sorted({max(1, round(horizon * k / steps)) for k in range(1, steps + 1)})
+    got = {m: [] for m in marks}
+    placebo = {m: [] for m in marks}
+    for e in sorted(events, key=lambda e: (e["day"], e["company_id"])):
+        entry = entry_day(bench[0], e["day"])
+        series = prices.get(e["company_id"]) if entry else None
+        i = _index(series, entry) if series else None
+        if i is None or forward(series, bench, entry, horizon) is None:
+            continue
+        traded = dollar_volume(series, i)
+        if traded is None or traded < min_dollar_volume or spread(series, i) is None:
+            continue
+        others = rng.sample([c for c in pool if c != e["company_id"]],
+                            min(draws, len(pool) - 1))
+        for m in marks:
+            v = forward(series, bench, entry, m)
+            if v is None:
+                continue
+            got[m].append(sign * v)
+            drawn = [forward(prices[c], bench, entry, m) for c in others]
+            placebo[m].extend(sign * x for x in drawn if x is not None)
+    out = []
+    for m in marks:
+        values = sorted(got[m])
+        if not values:
+            continue
+        q = lambda f: values[min(len(values) - 1, int(f * len(values)))]
+        out.append({"day": m, "n": len(values), "median": statistics.median(values),
+                    "q25": q(0.25), "q75": q(0.75),
+                    "placebo": statistics.median(placebo[m]) if placebo[m] else None})
+    return out
+
+
 # --- where each signal's events come from -------------------------------------------------
 def first_in(rows: list, gap_days: int = 30) -> list:
     """One event a company a cluster: the first day with none in the ``gap_days`` before
@@ -425,6 +491,16 @@ def build(db_path=None, register_path=None) -> dict:
         for entry in register(register_path):
             row = dict(entry)
             source = SOURCES.get(entry["name"])
+            floor = MIN_DOLLAR_VOLUME
+            if source is None and entry.get("spec"):
+                import lab_blocks
+                spec = lab_blocks.normalise(entry["spec"])
+                if spec["horizon"] != entry["horizon_days"] or spec["side"] != entry["side"]:
+                    raise ValueError(f"signals.csv: {entry['name']} has a spec whose side "
+                                     "or horizon is not the row's")
+                floor = spec["filters"]["min_dollar_volume"]
+                source = (lambda conn, spec=spec:
+                          lab_blocks.events(conn, spec, prices)["events"])
             if source is None:
                 row["verdict"] = "registered; no event source is built for it yet"
             elif not bench[0]:
@@ -433,21 +509,22 @@ def build(db_path=None, register_path=None) -> dict:
                 events = source(conn)
                 row["result"] = measure(prices, bench, events, side=entry["side"],
                                         horizon=entry["horizon_days"], basis=entry["basis"],
-                                        written=entry["written"])
+                                        written=entry["written"], min_dollar_volume=floor)
                 row["verdict"] = row["result"]["verdict"]
                 row["by_liquidity_floor"] = [
                     dict({k: v for k, v in measure(
                         prices, bench, events, side=entry["side"],
                         horizon=entry["horizon_days"], basis=entry["basis"],
-                        written=entry["written"], min_dollar_volume=floor).items()
+                        written=entry["written"], min_dollar_volume=level).items()
                         if k in ("measured", "median_against_xbi", "on_side_of_xbi",
                                  "placebo_on_side_of_xbi", "over_placebo_net",
-                                 "passes_backtest")}, floor=floor)
-                    for floor in FLOORS]
+                                 "passes_backtest")}, floor=level)
+                    for level in FLOORS]
                 row["other_horizons"] = {
                     label: {k: v for k, v in measure(
                         prices, bench, events, side=entry["side"], horizon=days,
-                        basis=entry["basis"], written=entry["written"]).items()
+                        basis=entry["basis"], written=entry["written"],
+                        min_dollar_volume=floor).items()
                         if k in ("measured", "median_against_xbi", "on_side_of_xbi",
                                  "placebo_on_side_of_xbi", "over_placebo_net")}
                     for label, days in HORIZONS if days != entry["horizon_days"]}

@@ -1,0 +1,852 @@
+"""The Strategy lab, drawn: the middle of the engine dial, across all three engines.
+
+``lab_view`` and ``strategy_view`` build the markup; ``backend/lab.py``,
+``backend/signal_test.py`` and ``backend/strategy.py`` make every figure. This module is
+the Streamlit side. The house's helpers come in as ``kit`` (the section rule, the state
+block, the folded note, the Ask box, and the Trading tab's kit for the price chart).
+
+Four tabs, one drawn at a time:
+
+- **Hunt.** A price chart for a chosen stock with every day a registered rule fired on it,
+  where the register's live rules fired in the last month, the gates where the price and
+  the book's odds disagree, and the book's reads by theme at a horizon as leads.
+- **Draft.** The analyst's drafts: a rule built from the lab's blocks, written down and
+  tested through the one harness, or a read on one company put on the thesis log.
+- **Record.** The register, kept and dropped, the thesis log, and the lab's tests.
+- **M&A lab.** Acquirer and target fit.
+
+What it writes, and nothing else: a draft (``/lab/drafts``, a file beside the book), a
+try (``/lab/test``, a line in ledger/), a rule on the register (``/lab/register``) and a
+read on the thesis log (``/theses``). Every write goes through ``_send``, which refuses any
+other path. No control reaches the broker or places an order, and nothing here tells the
+reader to trade.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import streamlit as st
+
+import lab_view as LV
+import strategy_view as SV
+import trading_page
+
+# Bumped when the page's calls change, for a server running from a worktree.
+REVISION = 5
+
+HOLD_SECONDS = 60
+FAIL_HOLD_S = 30
+LOOK_EVERY = "300s"      # the leads re-read on this timer
+CHART_ROWS = 16          # the price chart's height, in the Trading board's grid rows
+STRIP_YEARS = 5          # the rule marks under the chart go back this far
+WRITES = ("/lab/test", "/lab/register", "/lab/drafts", "/theses")
+STARTERS = {
+    "hunt": ("Which gates does the price disagree with the book on, and is it the odds or "
+             "the payoff?",
+             "What has the register's rules fired on this month?"),
+    "draft": ("What does a result like this one need before it means anything?",
+              "Which of the book's reads has this rule's events in it?"),
+}
+
+
+# --- reading and writing --------------------------------------------------------------------
+@st.cache_data(ttl=HOLD_SECONDS, show_spinner=False)
+def _fetch(api_base: str, path: str, timeout: int):
+    with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def read(api_base: str, path: str, timeout: int = 60) -> tuple:
+    """(the payload, None), or (None, why it could not be read). Never raises; a failure
+    is held for half a minute so a cold read is not asked for twice at once."""
+    held = st.session_state.setdefault("_sg_failed", {})
+    failed = held.get((api_base, path))
+    if failed and time.monotonic() - failed[0] < FAIL_HOLD_S:
+        return None, failed[1]
+    try:
+        return _fetch(api_base, path, timeout), None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        reason = str(exc).rstrip(".")
+        held[(api_base, path)] = (time.monotonic(), reason)
+        return None, reason
+
+
+def live(api_base: str, path: str, timeout: int = 30) -> tuple:
+    """A read that must not be held: the lab's drafts and tries change under the page."""
+    try:
+        with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8")), None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return None, str(exc).rstrip(".")
+
+
+def _send(api_base: str, verb: str, path: str, body: dict | None = None,
+          timeout: int = 120) -> tuple:
+    """The page's only write. (payload, None), or (None, the API's reason)."""
+    if not path.startswith(WRITES):
+        raise ValueError(f"the lab does not write to {path}")
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(api_base.rstrip("/") + path, data=data, method=verb,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8")), None
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        return None, str(detail or exc).rstrip(".")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return None, str(exc).rstrip(".")
+
+
+def clear() -> None:
+    _fetch.clear()
+
+
+def _query(**params) -> str:
+    kept = {k: v for k, v in params.items() if v not in (None, "", "any", "all")}
+    return ("?" + urllib.parse.urlencode(kept)) if kept else ""
+
+
+def _figure(svg: str) -> None:
+    if svg:
+        st.markdown(f'<div class="chart-mount stretch sg-fig">{svg}</div>',
+                    unsafe_allow_html=True)
+
+
+def _html(markup: str) -> None:
+    if markup:
+        st.markdown(markup, unsafe_allow_html=True)
+
+
+def _fold(label: str, markup: str) -> None:
+    if markup:
+        with st.expander(label):
+            st.markdown(markup, unsafe_allow_html=True)
+
+
+# --- the tab and the links ------------------------------------------------------------------
+def _apply_link() -> None:
+    """A ticker clicked in a list arrives as ``?t=&h=&pick=``: apply it once, before the
+    widgets it sets are drawn."""
+    tab = (st.query_params.get("t") or "").lower()
+    horizon = (st.query_params.get("h") or "").lower()
+    pick = (st.query_params.get("pick") or "").upper()
+    gate = (st.query_params.get("g") or "").upper()
+    seen = (tab, horizon, pick, gate)
+    if st.session_state.get("_sg_linked") == seen:
+        return
+    st.session_state["_sg_linked"] = seen
+    if tab in LV.TABS:
+        st.session_state["sg_tab"] = tab
+    if horizon in SV.HORIZONS:
+        st.session_state["sg_lead_h"] = horizon
+    if pick:
+        st.session_state["sg_pick"] = pick
+    if gate:
+        st.session_state["sg_gate"] = gate
+
+
+def _go(tab: str, **state) -> None:
+    """For a button's on_click: move to a tab and set what it opens on."""
+    st.session_state["sg_tab"] = tab
+    for key, value in state.items():
+        st.session_state[key] = value
+
+
+def _tab_bar() -> str:
+    start = {} if "sg_tab" in st.session_state else {"default": "hunt"}
+    chosen = st.segmented_control("Lab", list(LV.TABS), key="sg_tab", **start,
+                                  format_func=lambda t: LV.TAB_LABELS[t],
+                                  label_visibility="collapsed")
+    if chosen not in LV.TABS:
+        chosen = st.session_state.get("_sg_tab_last", "hunt")
+    st.session_state["_sg_tab_last"] = chosen
+    return chosen
+
+
+# --- Hunt -----------------------------------------------------------------------------------
+def _new_read(api_base: str, ticker: str, horizon_days: int = 90) -> None:
+    got, problem = _send(api_base, "PUT", "/lab/drafts", {"draft": {
+        "kind": "read", "read": {"ticker": ticker, "side": "outperform",
+                                 "horizon_days": horizon_days}}})
+    if got:
+        _go("draft", _sg_sel_next=got["id"])
+    else:
+        st.session_state["_sg_flash"] = f"The draft was not saved: {problem}"
+
+
+def _picker(companies: list):
+    names = {c["ticker"]: c.get("name") or "" for c in companies}
+    held = st.session_state.get("sg_pick")
+    if held and held not in names:
+        st.session_state["sg_pick"] = None
+    start = {} if "sg_pick" in st.session_state else {"index": None}
+    return st.selectbox("Stock", sorted(names), key="sg_pick", **start,
+                        placeholder="Select a stock",
+                        format_func=lambda t: f"{t}  {names.get(t, '')}")
+
+
+def _marks(api_base: str, pick: str) -> None:
+    marks, problem = read(api_base, f"/lab/marks/{urllib.parse.quote(pick)}")
+    if problem:
+        return
+    start = (dt.date.today() - dt.timedelta(days=365 * STRIP_YEARS)).isoformat()
+    _figure(LV.marks_strip(marks, start))
+    _html(LV.marks_summary(marks))
+
+
+def _leads(api_base: str, kit) -> None:
+    kit.section("Leads", basis="the book's reads by theme")
+    with st.container(key="sg_lead_controls", horizontal=True):
+        start = {} if "sg_lead_h" in st.session_state else {"default": "swing"}
+        horizon = st.segmented_control(
+            "Horizon", list(SV.HORIZONS), key="sg_lead_h", **start,
+            format_func=lambda h: SV.HORIZON_LABELS[h]) or "swing"
+        risk = st.segmented_control(
+            "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
+            format_func=lambda r: r.capitalize(),
+            help="High: a gate carrying a fifth of the book's value, under 12 months of "
+                 "cash, or volatility of 60% a year or more. Low: none of those, "
+                 "cash-generating or 24 months of cash, and volatility under 30%.") or "any"
+        engine = st.selectbox(
+            "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine",
+            format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
+    _themes(api_base, kit, {"risk": risk, "engine": engine}, horizon)
+
+
+def _hunt(api_base: str, kit, companies: list) -> None:
+    st.session_state["sg_context_hunt"] = {"tab": "hunt"}
+    with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="bottom"):
+        pick = _picker(companies)
+        if pick:
+            st.button(f"Draft a read on {pick}", key="sg_draft_read",
+                      on_click=_new_read, args=(api_base, pick))
+            engine = next((c.get("engine") for c in companies if c["ticker"] == pick), None)
+            _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
+                  f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
+    left, right = st.columns([5, 2], gap="medium")
+    with left:
+        if pick:
+            trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
+                                "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
+            _marks(api_base, pick)
+        else:
+            _html(SV.empty_chart_html(
+                "swing", line="The days each registered rule fired on it are marked "
+                              "under the chart."))
+    with right:
+        kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
+
+    firing, problem = read(api_base, "/lab/firing")
+    rows = (firing or {}).get("rows") or []
+    kit.section("Firing now", count=len(rows), basis="the last 30 days")
+    if problem:
+        kit.state("The firing list did not load", SV.esc(problem), error=True)
+    elif not rows:
+        kit.state("Nothing fired", "No live rule on the register fired in the last 30 "
+                                   "days. Write a rule down in Draft and it is watched here.")
+    else:
+        _html(LV.firing_html(firing))
+    _html(LV.unbuilt_line(firing))
+    kit.note("Ordered by date, never by a backtest. Registered means written down and "
+             "not yet passed; no rule has passed unless its chip says so.")
+
+    odds, problem = read(api_base, "/gate-odds")
+    gates = (odds or {}).get("rows") or []
+    kit.section("Price against the book", count=len(gates),
+                basis="gates that carry a fifth of their company")
+    if problem:
+        kit.state("The gate odds did not load", SV.esc(problem), error=True)
+    elif gates:
+        _html(LV.gate_odds_html(odds, limit=8))
+        _fold(f"All {len(gates)}", LV.gate_odds_html({"rows": gates[8:]}) if len(gates) > 8
+              else "")
+    kit.note("The odds the price pays for, with the rest of the company taken out, against "
+             "the book's. The book's Phase 3 odds have not ranked outcomes so far (AUC 0.53 "
+             "on 145 readouts), so a gap here is a question, not an edge.")
+    _leads(api_base, kit)
+
+
+# --- the gate cockpit ------------------------------------------------------------------------
+def _gate_key(row: dict) -> str:
+    return f'{row.get("ticker")}-{row.get("asset_id")}'
+
+
+def _reset_settings() -> None:
+    for key in ("sg_g_peak", "sg_g_price", "sg_g_launch", "sg_g_wacc"):
+        st.session_state.pop(key, None)
+
+
+def _market(api_base: str, kit, market: dict | None) -> None:
+    """The events ahead by what the options market prices, above the cockpit's own list:
+    a gate the book sizes under a fifth of its company never reaches that list, and a
+    company the book does not value has no gate at all."""
+    rows = (market or {}).get("rows") or []
+    kit.section("Sized by the market", count=len(rows),
+                basis="events ahead, largest options-implied move first")
+    cal, _problem = read(api_base, "/lab/gates/calibration")
+    _html(LV.calibration_line(cal))
+    if rows:
+        _html(LV.market_html(market))
+        _history(api_base, rows)
+    else:
+        kit.state("No implied move on file", SV.esc((market or {}).get("reason")
+                                                    or "Nothing has been recorded yet."))
+    # Since the call log began: before it the book had recorded no stake to set a
+    # readout against, and the options record is younger still.
+    readouts = [r for r in (cal or {}).get("rows") or [] if r.get("state") != "before_log"]
+    if readouts:
+        _fold(f"Each signed readout against what was priced before it ({len(readouts)})",
+              LV.calibration_html({"rows": readouts}))
+
+
+def _history(api_base: str, rows: list) -> None:
+    """One priced event's move by the day it was read, from the daily record."""
+    with st.expander("How a priced move has changed"):
+        keys = list(range(len(rows)))
+        chosen = st.selectbox("Event", keys, key="sg_implied",
+                              format_func=lambda i: LV.history_option(rows[i]))
+        row = rows[chosen if chosen in keys else 0]
+        got, problem = read(api_base, f'/companies/{urllib.parse.quote(str(row["ticker"]))}'
+                                      "/implied")
+        if problem:
+            _html(f'<div class="byline">The record did not load: {SV.esc(problem)}</div>')
+            return
+        event = LV.history_event(got, row.get("title"))
+        _figure(LV.history_svg(event))
+        _html(LV.history_words(event))
+
+
+def _gates(api_base: str, kit) -> None:
+    """One priced gate at a time: the breakeven odds against the book's, what the price
+    needs where it sits outside the legs, and the inputs that move the breakeven most.
+    Settings re-run the asset's forecast through the API; nothing is saved."""
+    listed, problem = read(api_base, "/lab/gates")
+    rows = (listed or {}).get("rows") or []
+    _market(api_base, kit, (listed or {}).get("market"))
+    kit.section("Gate cockpit", count=len(rows),
+                basis="gates that carry a fifth of their company, soonest first")
+    if problem:
+        kit.state("The gates did not load", SV.esc(problem), error=True)
+        return
+    if not rows:
+        kit.state("No gate to open", SV.esc((listed or {}).get("reason")
+                                           or "No priced gate carries its company."))
+        return
+    keys = [_gate_key(r) for r in rows]
+    by_key = dict(zip(keys, rows))
+    if st.session_state.get("sg_gate") not in by_key:
+        st.session_state["sg_gate"] = keys[0]
+    chosen = st.selectbox("Gate", keys, key="sg_gate", on_change=_reset_settings,
+                          format_func=lambda k: LV.gate_option(by_key[k]))
+    row = by_key[chosen]
+    path = f'/lab/gates/{row["ticker"]}/{row["asset_id"]}'
+
+    base, problem = live(api_base, path)
+    if problem or not base:
+        kit.state("The cockpit did not load", SV.esc(problem or "no answer"), error=True)
+        return
+    inputs = base.get("inputs") or {}
+    left, right = st.columns([3, 2], gap="medium")
+    with right:
+        _html('<div class="sg-sub">Settings</div>')
+        with st.form("sg_gate_form", border=False):
+            peak = st.number_input("Peak sales (x the book's)", 0.1, 10.0, step=0.1,
+                                   key="sg_g_peak", value=1.0, format="%.2f")
+            price = st.number_input("Net price (x the book's)", 0.1, 10.0, step=0.1,
+                                    key="sg_g_price", value=1.0, format="%.2f")
+            launch = (st.number_input("Launch year", int(inputs["launch"]) - 5,
+                                      int(inputs["launch"]) + 10, step=1,
+                                      key="sg_g_launch", value=int(inputs["launch"]))
+                      if inputs.get("launch") else None)
+            wacc = (st.number_input("Discount rate (%)", 1.0, 30.0, step=0.5,
+                                    key="sg_g_wacc", value=round(inputs["wacc"] * 100, 2),
+                                    format="%.2f")
+                    if inputs.get("wacc") is not None else None)
+            st.form_submit_button("Run the settings")
+        _html('<div class="byline">Each setting re-runs the asset\'s forecast. The rest of '
+              'the company and the odds at each leg are held. Nothing is saved.</div>')
+    # The rate goes only when it was moved: the box shows it rounded, and sending the
+    # rounded figure back would move the breakeven by the rounding.
+    wacc_moved = wacc is not None and abs(wacc - round(inputs["wacc"] * 100, 2)) > 1e-9
+    params = {"peak": peak, "price": price, "launch": launch,
+              "wacc": (wacc / 100.0) if wacc_moved else None}
+    moved = (abs(peak - 1.0) > 1e-9 or abs(price - 1.0) > 1e-9
+             or (launch is not None and launch != inputs.get("launch"))
+             or (wacc is not None and abs(wacc - round(inputs["wacc"] * 100, 2)) > 1e-9))
+    cockpit = base
+    if moved:
+        cockpit, problem = live(api_base, path + _query(**params))
+        if problem or not cockpit:
+            with right:
+                kit.state("Those settings did not run", SV.esc(problem or "no answer"),
+                          error=True)
+            cockpit = base
+    with left:
+        _html(LV.cockpit_head_html(base))
+        _figure(LV.legs_figure(base))
+        if base.get("reason"):
+            kit.state("Nothing to move", SV.esc(base["reason"]))
+            return
+        if moved and cockpit is not base:
+            _html(f'<div class="lb-sentence">At these settings the breakeven is '
+                  f'{SV.esc(LV.share(cockpit.get("breakeven_set")))}, against '
+                  f'{SV.esc(LV.share(base.get("breakeven")))} at the book\'s inputs.</div>')
+    with left:
+        kit.section("What moves the breakeven",
+                    basis="each input moved one step either way from the settings in force")
+        _figure(LV.tornado_figure(cockpit))
+        _html(LV.tornado_note(cockpit))
+    kit.note("Indicative, like the forecast sliders it is built on: it calibrates which "
+             "input the gap rests on, not a new value. The book's Phase 3 odds have not "
+             "ranked outcomes so far (AUC 0.53 on 145 readouts), so a gap is a question, "
+             "not an edge. Whether the book's odds beat the market's is what the call log "
+             "measures as gates resolve.")
+
+
+# --- the leads (the book's reads by theme) ---------------------------------------------------
+def _growth(kit, payload, horizon) -> None:
+    part = payload["themes"]["growth"]
+    rows = part.get("rows") or []
+    kit.section("Growth", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
+    if not rows:
+        kit.state("Nothing at this horizon",
+                  {"day": "No results were read in the last week.",
+                   "swing": "No company growing revenue 10% or more has a dated event "
+                            "in the next twelve weeks.",
+                   "growth": "No company with revenue of $100m or more passes the "
+                             "filters."}[horizon])
+        return
+    if horizon != "day":
+        _figure(SV.growth_figure(rows))
+    _html(SV.growth_rows_html(rows[:SV.SHOWN], horizon))
+    _fold(f"All {len(rows)}", SV.growth_rows_html(rows[SV.SHOWN:], horizon))
+
+
+def _catalysts(kit, payload, horizon) -> None:
+    part = payload["themes"]["catalysts"]
+    rows, unpriced = part.get("rows") or [], part.get("unpriced") or []
+    kit.section("Catalysts and volatility", count=len(rows),
+                basis=SV.HORIZON_LABELS[horizon].lower())
+    if not rows and not unpriced:
+        kit.state("Nothing dated at this horizon",
+                  "No pending catalyst falls in the window under these filters.")
+        return
+    _figure(SV.catalyst_figure(rows))
+    _html(SV.catalyst_rows_html(rows[:SV.SHOWN], horizon))
+    _fold(f"All {len(rows)} priced", SV.catalyst_rows_html(rows[SV.SHOWN:], horizon))
+    _fold(f"{len(unpriced)} dated with no priced gate", SV.unpriced_html(unpriced, horizon))
+
+
+def _buyouts(kit, payload, horizon) -> None:
+    part = payload["themes"]["buyouts"]
+    rows = part.get("rows") or []
+    kit.section("Buyouts", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
+    if rows:
+        _figure(SV.buyout_figure(rows))
+        _html(SV.buyout_rows_html(rows[:SV.SHOWN], horizon))
+        _fold(f"All {len(rows)}", SV.buyout_rows_html(rows[SV.SHOWN:], horizon))
+    else:
+        kit.state("No deal in the window",
+                  "No acquisition was announced or reported for a company in the book "
+                  "in the look back.")
+    _html(SV.pending_html(part.get("pending") or []))
+
+
+@st.fragment(run_every=LOOK_EVERY)
+def _themes(api_base: str, kit, controls: dict, horizon: str) -> None:
+    payload, problem = read(api_base, "/strategy" + _query(
+        horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
+    if problem:
+        kit.state("The leads did not load", SV.esc(problem), error=True)
+        return
+    cols = st.columns(3, gap="medium")
+    with cols[0]:
+        _growth(kit, payload, horizon)
+    with cols[1]:
+        _catalysts(kit, payload, horizon)
+    with cols[2]:
+        _buyouts(kit, payload, horizon)
+    kit.note("Each gate's legs are the change in the book's value per share if it passes "
+             "or fails. A ticker draws that company on the chart above. These are the "
+             "book's reads framed by theme: a lead to write a rule or a read from, not a "
+             "signal.")
+
+
+# --- Draft ----------------------------------------------------------------------------------
+def _new_rule(api_base: str) -> None:
+    got, problem = _send(api_base, "PUT", "/lab/drafts", {"draft": {
+        "kind": "rule", "spec": {"block": "filing_item"}}})
+    if got:
+        st.session_state["_sg_sel_next"] = got["id"]
+    else:
+        st.session_state["_sg_flash"] = f"The draft was not saved: {problem}"
+
+
+def _new_blank_read(api_base: str) -> None:
+    got, problem = _send(api_base, "PUT", "/lab/drafts", {"draft": {
+        "kind": "read", "read": {"side": "outperform", "horizon_days": 90}}})
+    if got:
+        st.session_state["_sg_sel_next"] = got["id"]
+    else:
+        st.session_state["_sg_flash"] = f"The draft was not saved: {problem}"
+
+
+def _remove(api_base: str, draft_id: str) -> None:
+    _send(api_base, "DELETE", f"/lab/drafts/{urllib.parse.quote(draft_id)}")
+    st.session_state["_sg_sel_next"] = None
+
+
+def _choice(label, options, key, current, fmt=None, **kw):
+    """A selectbox that opens on the draft's value the first time it is drawn."""
+    options = list(options)
+    start = {} if key in st.session_state else {
+        "index": options.index(current) if current in options else 0}
+    return st.selectbox(label, options, key=key, format_func=fmt or str, **start, **kw)
+
+
+def _rule_editor(api_base: str, kit, draft: dict, catalogue: dict) -> dict:
+    """The rule's fields, laid out as the sentence reads. Returns the spec as drawn."""
+    did, spec = draft["id"], draft["spec"]
+    blocks = {b["key"]: b for b in catalogue["blocks"]}
+    filters = {f["key"]: f for f in catalogue["filters"]}
+    k = lambda name: f"sg_r_{did}_{name}"
+    with st.container(key=f"sg_rule_{did}", horizontal=True):
+        block_key = _choice("After", list(blocks), k("block"), spec["block"],
+                            fmt=lambda b: blocks[b]["label"]
+                            + ("" if blocks[b]["testable"] else " (forward only)"))
+        block = blocks[block_key]
+        params = {}
+        for p in block["params"]:
+            current = spec["params"].get(p["name"]) if block_key == spec["block"] else None
+            if p["kind"] == "choice":
+                labels = dict(p["choices"])
+                params[p["name"]] = _choice(p["name"].replace("_", " ").capitalize(),
+                                            [c[0] for c in p["choices"]],
+                                            k(f"{block_key}_{p['name']}"),
+                                            current if current is not None else p["default"],
+                                            fmt=lambda v, labels=labels: labels.get(v, v))
+            else:
+                key = k(f"{block_key}_{p['name']}")
+                value = st.number_input(
+                    p["name"].capitalize(), min_value=float(p["min"]),
+                    max_value=float(p["max"]), step=1.0, key=key,
+                    **({} if key in st.session_state else
+                       {"value": float(current if current is not None else p["default"])}))
+                params[p["name"]] = int(value) if value == int(value) else value
+    with st.container(key=f"sg_rule_f_{did}", horizontal=True):
+        chosen = {}
+        for name in ("cap", "engine", "gap_days", "min_dollar_volume"):
+            f = filters[name]
+            fmt = {"gap_days": lambda v: "every event" if not v else f"first in {v} days",
+                   "min_dollar_volume": lambda v: "no floor" if not v else LV.money(v),
+                   "engine": lambda v: "any engine" if v == "any"
+                   else SV.ENGINE_LABELS.get(v, v)}.get(name)
+            chosen[name] = _choice(f["label"], f["choices"], k(name),
+                                   spec["filters"].get(name, f["default"]), fmt=fmt)
+        side = _choice("The share", catalogue["sides"], k("side"), spec["side"],
+                       fmt=lambda s: LV.SIDE_WORDS[s])
+        horizons = dict((d, label) for label, d in catalogue["horizons"])
+        horizon = _choice("Over", list(horizons), k("horizon"), spec["horizon"],
+                          fmt=lambda d: f"{horizons[d]}, {d} sessions")
+    return {"block": block_key, "params": params, "filters": chosen, "side": side,
+            "horizon": horizon}
+
+
+def _rule(api_base: str, kit, draft: dict, catalogue: dict) -> None:
+    spec = _rule_editor(api_base, kit, draft, catalogue)
+    sent = f"_sg_sent_{draft['id']}"
+    if spec != draft["spec"] and st.session_state.get(sent) != spec:
+        # Saved once a change, so a value the API writes back differently (a float for
+        # an int) cannot set the page saving and rerunning forever.
+        st.session_state[sent] = spec
+        _send(api_base, "PUT", "/lab/drafts",
+              {"draft": {"id": draft["id"], "kind": "rule", "spec": spec,
+                         "title": ""}})
+        st.rerun()
+    _html(f'<div class="lb-sentence">{SV.esc(draft.get("words") or "")}</div>')
+    _html(LV.draft_status(draft, catalogue.get("standard")))
+    result_key = f"sg_res_{draft['id']}"
+    with st.container(key=f"sg_rule_act_{draft['id']}", horizontal=True):
+        if not draft.get("registered"):
+            if st.button("Write it down", key=f"sg_reg_{draft['id']}",
+                         help="Puts the rule on the register as it stands. Written down "
+                              "before any test, it needs t of 2 to pass; after one, 3."):
+                got, problem = _send(api_base, "POST", "/lab/register", {"spec": spec})
+                if got:
+                    clear()
+                    st.session_state["_sg_flash"] = (
+                        f"On the register as {got['name']}, "
+                        f"{got['basis'].replace('_', ' ')}.")
+                else:
+                    st.session_state["_sg_flash"] = f"Not written down: {problem}"
+                st.rerun()
+        if st.button("Test", key=f"sg_test_{draft['id']}", type="primary",
+                     help="Measures the rule against XBI and a same-day placebo after "
+                          "costs, and keeps the try."):
+            with st.spinner("Measuring against XBI and the placebo"):
+                got, problem = _send(api_base, "POST", "/lab/test", {"spec": spec})
+            if got:
+                st.session_state[result_key] = got
+            else:
+                st.session_state["_sg_flash"] = f"The test did not run: {problem}"
+            st.rerun()
+        st.button("Remove draft", key=f"sg_rm_{draft['id']}", on_click=_remove,
+                  args=(api_base, draft["id"]))
+    test = st.session_state.get(result_key)
+    if test and test.get("hash") != draft.get("hash"):
+        test = None
+    if test:
+        kit.section("Result", basis=f"against {test.get('benchmark', 'XBI')}")
+        _figure(LV.path_figure(test))
+        _html(LV.result_html(test))
+        _fold("At each liquidity floor", LV.floors_html(test))
+        _fold("At the other horizons", LV.horizons_html(test))
+
+
+def _read(api_base: str, kit, draft: dict, companies: list) -> None:
+    did, read = draft["id"], draft.get("read") or {}
+    names = {c["ticker"]: c.get("name") or "" for c in companies}
+    k = lambda name: f"sg_t_{did}_{name}"
+    with st.container(key=f"sg_read_{did}", horizontal=True):
+        options = sorted(names)
+        start = ({} if k("ticker") in st.session_state else
+                 {"index": options.index(read["ticker"])
+                  if read.get("ticker") in options else None})
+        ticker = st.selectbox("Company", options, key=k("ticker"), **start,
+                              placeholder="Select a company",
+                              format_func=lambda t: f"{t}  {names.get(t, '')}")
+        side = _choice("The share will", ["outperform", "underperform"], k("side"),
+                       read.get("side") or "outperform", fmt=lambda s: LV.SIDE_WORDS[s])
+        horizons = dict(LV.READ_HORIZONS)
+        horizon = _choice("Over", list(horizons), k("horizon"),
+                          read.get("horizon_days") or 90, fmt=lambda d: horizons[d])
+    claim = st.text_area("The claim, in a sentence", value=read.get("claim") or "",
+                         key=k("claim"), height=70)
+    rests = st.text_area("What in the book it rests on", value=read.get("rests_on") or "",
+                         key=k("rests"), height=70)
+    wrong = st.text_area("What would show it was wrong", value=read.get("wrong_if") or "",
+                         key=k("wrong"), height=70)
+    now = {"ticker": ticker, "side": side, "horizon_days": horizon, "claim": claim,
+           "rests_on": rests, "wrong_if": wrong}
+    if any(str(now[f] or "") != str(read.get(f) or "") for f in now):
+        _send(api_base, "PUT", "/lab/drafts",
+              {"draft": {"id": did, "kind": "read", "read": now, "title": ""}})
+    with st.container(key=f"sg_read_act_{did}", horizontal=True):
+        if st.button("Put on the record", key=f"sg_rec_{did}", type="primary",
+                     help="Appends the read to the thesis log. It is marked against XBI on "
+                          "its due date and can never be changed."):
+            got, problem = _send(api_base, "POST", "/theses", LV.thesis_body(now))
+            if got:
+                _send(api_base, "DELETE", f"/lab/drafts/{urllib.parse.quote(did)}")
+                st.session_state["_sg_sel_next"] = None
+                st.session_state["_sg_flash"] = (
+                    f"On the record as thesis {got.get('id')}, due {got.get('due')}.")
+            else:
+                st.session_state["_sg_flash"] = f"Not put on the record: {problem}"
+            st.rerun()
+        st.button("Remove draft", key=f"sg_rm_{did}", on_click=_remove,
+                  args=(api_base, did))
+    kit.note("A read is marked against XBI from the last close on the day it is put on the "
+             "record to the due date, and is right when the excess falls on its side. It "
+             "is never re-marked or edited; a second thought is a new read.")
+
+
+def _size_fold(api_base: str, kit) -> None:
+    with st.expander("Size and exit on a priced gate"):
+        horizon = st.segmented_control("Window", list(SV.HORIZONS), key="sg_size_h",
+                                       default="swing",
+                                       format_func=lambda h: SV.HORIZON_LABELS[h]) or "swing"
+        payload, problem = read(api_base, "/strategy" + _query(horizon=horizon))
+        rows = ((payload or {}).get("themes") or {}).get("catalysts", {}).get("rows") or []
+        if problem or not rows:
+            kit.state("No priced gate in this window", "Choose another window.")
+            return
+        with st.container(key="sg_size_controls", horizontal=True):
+            choice = st.selectbox("Gate", range(len(rows)), key=f"sg_size_gate_{horizon}",
+                                  format_func=lambda i: SV.size_option(rows[i]))
+            size = st.number_input("Sum, USD", min_value=0.0, value=10000.0, step=1000.0,
+                                   key="sg_size_sum")
+            how = st.segmented_control("Exit", ["gate", "date"], default="gate",
+                                       key="sg_exit", format_func=lambda e: {
+                                           "gate": "At the gate", "date": "By a date"}[e]) \
+                or "gate"
+            when = (st.date_input("Exit by", value=dt.date.today() + dt.timedelta(days=90),
+                                  key="sg_exit_by") if how == "date" else None)
+        chosen = rows[min(choice or 0, len(rows) - 1)]
+        params = {"catalyst_id": chosen["catalyst_id"], "size": size}
+        if when:
+            params["exit_by"] = when.isoformat()
+        out, problem = read(api_base, "/strategy/size?" + urllib.parse.urlencode(params))
+        if problem:
+            kit.state("The arithmetic did not load", SV.esc(problem), error=True)
+            return
+        _html(SV.size_html(out))
+
+
+def _draft(api_base: str, kit, companies: list) -> None:
+    catalogue, problem = read(api_base, "/lab/blocks")
+    if problem:
+        kit.state("The lab did not load", SV.esc(problem), error=True)
+        return
+    got, problem = live(api_base, "/lab/drafts")
+    drafts = (got or {}).get("drafts") or []
+    ids = [d["id"] for d in drafts]
+    if "_sg_sel_next" in st.session_state:
+        st.session_state["sg_draft_sel"] = st.session_state.pop("_sg_sel_next")
+    if st.session_state.get("sg_draft_sel") not in ids:
+        st.session_state["sg_draft_sel"] = ids[0] if ids else None
+    rail, main, side = st.columns([2, 5, 2], gap="medium")
+    with rail:
+        with st.container(key="sg_new", horizontal=True):
+            st.button("New rule", key="sg_new_rule", on_click=_new_rule, args=(api_base,))
+            st.button("New read", key="sg_new_read", on_click=_new_blank_read,
+                      args=(api_base,))
+        if drafts:
+            titles = {d["id"]: (("Rule: " if d["kind"] == "rule" else "Read: ")
+                                + LV.short(d.get("title"), 60)) for d in drafts}
+            st.radio("Drafts", ids, key="sg_draft_sel", format_func=titles.get,
+                     label_visibility="collapsed")
+        else:
+            _html('<div class="byline">No drafts yet. A rule is built from the lab\'s '
+                  'blocks and tested against XBI; a read is a claim on one company put '
+                  'on the record.</div>')
+    draft = next((d for d in drafts if d["id"] == st.session_state.get("sg_draft_sel")),
+                 None)
+    context = {"tab": "draft"}
+    if draft:
+        context["kind"] = draft["kind"]
+        if draft["kind"] == "rule":
+            context.update(block=draft["spec"]["block"], side=draft["spec"]["side"],
+                           horizon=draft["spec"]["horizon"])
+        else:
+            context["side"] = (draft.get("read") or {}).get("side")
+    st.session_state["sg_context_draft"] = context
+    with main:
+        if problem:
+            kit.state("The drafts did not load", SV.esc(problem), error=True)
+        elif not draft:
+            kit.state("Start with an idea", "New rule: an event the book records, and "
+                      "what the share does after it. New read: a claim on one company, "
+                      "with what would show it wrong.")
+        elif draft["kind"] == "rule":
+            _rule(api_base, kit, draft, catalogue)
+        else:
+            _read(api_base, kit, draft, companies)
+        _size_fold(api_base, kit)
+    with side:
+        kit.ask(api_base, "sg_context_draft", STARTERS["draft"], "sg_draft_")
+
+
+# --- Record ---------------------------------------------------------------------------------
+def _record(api_base: str, kit) -> None:
+    st.session_state["sg_context_record"] = {"tab": "record"}
+    register, problem = read(api_base, "/signals", timeout=120)
+    tries, _ = live(api_base, "/lab/tries")
+    kit.section("The register", count=len((register or {}).get("signals") or []),
+                basis="every rule tried, kept or dropped")
+    if problem:
+        kit.state("The register did not load", SV.esc(problem), error=True)
+    else:
+        _html(LV.register_line(register, tries))
+        _html(LV.register_html(register))
+    theses, problem = live(api_base, "/theses")
+    kit.section("Reads on the record", basis="the thesis log, marked against XBI")
+    if problem:
+        kit.state("The thesis log did not load", SV.esc(problem), error=True)
+    else:
+        _html(LV.theses_html(theses))
+    recent = (tries or {}).get("recent") or []
+    kit.section("Recent tests", count=(tries or {}).get("tests", 0),
+                basis="every test is kept")
+    if recent:
+        _html('<div class="lb-rows">' + "".join(
+            f'<div class="lb-row"><span class="lb-day">{SV.esc(str(t.get("at"))[:10])}</span>'
+            f'<span class="lb-words">{SV.esc(LV.short(t.get("words") or t.get("hash"), 120))}'
+            f'</span><span class="lb-meta">{SV.esc(t.get("verdict") or "")}</span></div>'
+            for t in recent) + "</div>")
+    else:
+        kit.state("No test yet", "Tests run in Draft are kept here, one line each.")
+
+
+# --- M&A lab --------------------------------------------------------------------------------
+def _ma(api_base: str, kit) -> None:
+    st.session_state["sg_context_ma"] = {"tab": "ma"}
+    kit.section("Procurement lab", basis="acquirer and target fit")
+    first, _ = read(api_base, "/strategy/lab")
+    targets = (first or {}).get("target_list") or []
+    acquirers = (first or {}).get("acquirer_list") or []
+    with st.container(key="sg_lab_controls", horizontal=True):
+        target = st.selectbox("Target", ["any", *targets], key="sg_lab_target",
+                              format_func=lambda t: "Any target" if t == "any" else t)
+        acquirer = st.selectbox("Acquirer", ["any", *acquirers], key="sg_lab_acquirer",
+                                format_func=lambda t: "Any acquirer" if t == "any" else t)
+        cap = st.select_slider("Largest target, USD bn", options=[1, 2, 5, 10, 20, 50],
+                               value=10, key="sg_lab_cap")
+    lab, problem = read(api_base, "/strategy/lab" + _query(
+        target=target, acquirer=acquirer, max_cap_bn=None if cap == 10 else cap))
+    if problem:
+        kit.state("The procurement lab did not load", SV.esc(problem), error=True)
+        return
+    if not lab.get("pairs"):
+        kit.state("No pair under these choices",
+                  "No target under the size limit, or the target named is worth more "
+                  "than it, or has no market value on file.")
+        return
+    _html(f'<div class="byline">{lab["targets"]} targets against {lab["acquirers"]} '
+          f'acquirers, {lab["total"]} pairs; the {len(lab["pairs"])} with most conditions '
+          f'met are listed.</div>')
+    _figure(SV.lab_figure(lab))
+    _html(SV.lab_rows_html(lab["pairs"][:12], "growth"))
+    _fold(f"All {len(lab['pairs'])} listed pairs", SV.lab_rows_html(lab["pairs"][12:], "growth"))
+    _html(SV.lab_reading_html(lab))
+
+
+# --- the page -------------------------------------------------------------------------------
+def render(api_base: str, kit) -> None:
+    """The whole page. ``kit`` carries section, state, note, ask(api_base, context_key,
+    starters, slot) and trading, the Trading tab's kit for the price chart."""
+    _apply_link()
+    _html('<div class="sg-title">Strategy lab</div>')
+    with st.container(key="sg_head", horizontal=True, vertical_alignment="center"):
+        tab = _tab_bar()
+        if st.button("Read again", key="sg_reload"):
+            clear()
+            st.rerun()
+        if st.button("Back to the engines", key="sg_back"):
+            for key in ("engine", "t", "h", "pick", "g"):
+                st.query_params.pop(key, None)
+            st.session_state.pop("engine", None)
+            st.rerun()
+    _html(f'<div class="byline lb-tagline">{SV.esc(LV.TAB_WORDS[tab])}</div>')
+    standing, _ = read(api_base, "/strategy?horizon=swing")
+    watch, _ = read(api_base, "/watch", timeout=10)
+    if standing:
+        _html(SV.standing_html(standing))
+        _html(SV.watch_line(watch, standing.get("as_of")))
+    flash = st.session_state.pop("_sg_flash", None)
+    if flash:
+        _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
+    companies, problem = read(api_base, "/companies")
+    if problem:
+        kit.state("The company list did not load", SV.esc(problem), error=True)
+        return
+    if tab == "hunt":
+        _hunt(api_base, kit, companies or [])
+    elif tab == "draft":
+        _draft(api_base, kit, companies or [])
+    elif tab == "gates":
+        _gates(api_base, kit)
+    elif tab == "record":
+        _record(api_base, kit)
+    else:
+        _ma(api_base, kit)

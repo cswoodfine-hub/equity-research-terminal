@@ -126,6 +126,9 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 # The redesigned Universe tab's own rules (.uv-), read the same way and injected after the
 # research primitives it builds on; its click component receives the same text.
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
+# The stylesheets are read once, on import. Bumped when one changes, so a running server
+# reloads this module and serves the new text (streamlit_app.py).
+REVISION = 2
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
@@ -1246,6 +1249,153 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 [data-testid="stElementContainer"]:has(iframe[title*="boardgrid"]) {{
   position: absolute !important; width: 0; height: 0; overflow: hidden; }}
 .td-hint {{ margin: 0; align-self: center; }}
+/* --- The Strategy page (strategy_page.py) ---------------------------------------- */
+.sg-title {{ font-family: var(--font-ui); font-size: 0.95rem; font-weight: 700;
+            letter-spacing: 0.22em; text-transform: uppercase; align-self: center;
+            margin-right: auto; }}
+.st-key-sg_head, .st-key-sg_controls, .st-key-sg_size_controls, .st-key-sg_lab_controls {{
+  align-items: flex-end; gap: 1rem; }}
+.sg-standing {{ border-left: 2px solid var(--flag); padding: 0.4rem 0.7rem;
+               font-size: 12px; color: var(--text); background: var(--panel);
+               margin: 0.4rem 0 0.2rem; }}
+.sg-fig {{ margin-bottom: 0.4rem; }}
+/* The chart's place before a stock is chosen: the price panel's frame and a faint grid,
+   at the height the chart will take, so choosing one does not move the page. */
+.sg-empty {{ height: 560px; border: 1px solid var(--rule); position: relative;
+            background-color: var(--ground);
+            background-image: linear-gradient(var(--rule) 1px, transparent 1px),
+                              linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+            background-size: 100% 70px, 120px 100%; display: grid; place-items: center; }}
+.sg-empty-in {{ background: var(--ground); padding: 0.8rem 1.2rem; text-align: center;
+               border: 1px solid var(--rule-strong); max-width: 28rem; }}
+.sg-empty-in .t {{ font-family: var(--font-ui); font-size: 0.9rem; letter-spacing: 0.18em;
+                  text-transform: uppercase; color: var(--text); }}
+.sg-empty-in .d {{ font-size: 12px; color: var(--muted); margin-top: 0.35rem; }}
+.sg-hw {{ align-self: center; margin: 0 0 0.4rem; }}
+.st-key-sg_pickrow_day, .st-key-sg_pickrow_swing, .st-key-sg_pickrow_growth {{ gap: 1rem; }}
+.sg-h {{ font-size: 10.5px; color: var(--muted); text-transform: uppercase;
+        letter-spacing: 0.12em; margin: 0.5rem 0 0.1rem; }}
+.sg-list {{ font-size: 12px; }}
+/* A row is the date and the line on top, and its figures and risk under the line, so it
+   reads in a column a third of the page wide as well as in one the whole width. */
+.sg-row {{ display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.55rem;
+          row-gap: 0.15rem; padding: 0.32rem 0; border-bottom: 1px solid var(--rule); }}
+.sg-row .d {{ flex: 0 0 72px; color: var(--muted); font-family: var(--font-mono);
+             font-size: 11px; }}
+.sg-row .t {{ flex: 1 1 calc(100% - 72px - 0.6rem); min-width: 0; }}
+.sg-row .v {{ margin-left: calc(72px + 0.55rem); font-family: var(--font-mono);
+             font-size: 11px; }}
+.sg-row .sg-risk {{ margin-left: auto; }}
+.sg-row .m, .sg-lab .m {{ color: var(--muted); }}
+.sg-row .up {{ color: var(--up); }}
+.sg-row .dn {{ color: var(--down); }}
+.sg-row a, .sg-lab a {{ color: inherit; }}
+.sg-tk {{ font-family: var(--font-mono); font-weight: 600; text-decoration: none; }}
+.sg-tk:hover {{ text-decoration: underline; }}
+.sg-quiet .sg-row {{ opacity: 0.8; }}
+.sg-risk {{ font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+           letter-spacing: 0.06em; padding: 0 0.3rem; border: 1px solid var(--rule-strong);
+           border-radius: var(--radius-small); color: var(--muted); cursor: help; }}
+.sg-risk.high {{ color: var(--down); border-color: var(--down); }}
+.sg-risk.low {{ color: var(--up); border-color: var(--up); }}
+.sg-size {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+           gap: 0.6rem; margin: 0.4rem 0; }}
+.sg-tile {{ background: var(--panel); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; }}
+.sg-tile .k {{ font-size: 11px; color: var(--muted); }}
+.sg-tile .v {{ font-family: var(--font-mono); font-size: 1.05rem; margin-top: 0.15rem; }}
+.sg-lab {{ font-size: 12px; overflow-x: auto; }}
+.sg-lab-row {{ display: grid; align-items: baseline; column-gap: 0.5rem; padding: 0.28rem 0;
+              grid-template-columns: 9rem 4.5rem minmax(12rem, 1fr) repeat(6, 4.6rem) 4rem;
+              border-bottom: 1px solid var(--rule); min-width: 52rem; }}
+.sg-lab-head {{ color: var(--muted); font-size: 10.5px; text-transform: lowercase; }}
+.sg-lab-row .h, .sg-lab-row .sg-c {{ text-align: center; }}
+.sg-lab-row .n {{ font-family: var(--font-mono); text-align: right; }}
+.sg-c.yes {{ color: var(--up); }}
+.sg-c.no {{ color: var(--muted); }}
+.sg-c.unk {{ color: var(--flag); }}
+/* --- The Strategy lab's own rows (lab_view.py) --------------------------------------- */
+.st-key-sg_lead_controls, .st-key-sg_pickrow, .st-key-sg_new {{ align-items: flex-end;
+  gap: 1rem; }}
+[class*="st-key-sg_rule_"], [class*="st-key-sg_read_"] {{ align-items: flex-end;
+  gap: 0.8rem; flex-wrap: wrap; }}
+.lb-tagline {{ margin: 0.1rem 0 0.3rem; }}
+.lb-rows {{ font-size: 12px; }}
+.lb-row {{ display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem;
+          row-gap: 0.1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }}
+.lb-row .lb-day {{ flex: 0 0 76px; color: var(--muted); font-family: var(--font-mono);
+                  font-size: 11px; }}
+.lb-row .lb-name {{ flex: 0 0 auto; font-family: var(--font-mono); font-weight: 600; }}
+.lb-row .lb-words {{ flex: 1 1 18rem; min-width: 0; }}
+.lb-row .lb-meta {{ flex: 1 1 100%; margin-left: calc(76px + 0.6rem); color: var(--muted); }}
+.lb-reg .lb-meta {{ margin-left: 0; }}
+.lb-st {{ font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+         border: 1px solid var(--rule-strong); padding: 0 0.3rem; color: var(--muted); }}
+.lb-st.passed {{ color: var(--up); border-color: var(--up); }}
+.lb-st.dropped {{ color: var(--muted); text-decoration: line-through; }}
+.lb-st.registered, .lb-st.open {{ color: var(--flag); border-color: var(--flag); }}
+.lb-st.forward-only {{ color: var(--text); }}
+.lb-sentence {{ font-family: var(--font-prose); font-size: 1.05rem; margin: 0.5rem 0 0.3rem;
+               color: var(--text); }}
+.lb-warn {{ border-left: 2px solid var(--flag); padding: 0.3rem 0.6rem; font-size: 12px;
+           background: var(--panel); margin: 0.3rem 0; }}
+.lb-flash {{ border-left: 2px solid var(--up); padding: 0.3rem 0.6rem; font-size: 12px;
+            background: var(--panel); margin: 0.3rem 0; }}
+.lb-verdict {{ font-size: 12.5px; margin: 0.4rem 0; }}
+.lb-verdict .lb-v {{ font-family: var(--font-ui); font-weight: 700; text-transform: uppercase;
+                    letter-spacing: 0.08em; margin-right: 0.4rem; }}
+.lb-verdict.no .lb-v {{ color: var(--muted); }}
+.lb-verdict.pass .lb-v {{ color: var(--up); }}
+.lb-stats {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.5rem; margin: 0.5rem 0; }}
+.lb-stat {{ background: var(--panel); border: 1px solid var(--rule); padding: 0.45rem 0.6rem; }}
+.lb-stat .k {{ font-size: 11px; color: var(--muted); }}
+.lb-stat .v {{ font-family: var(--font-mono); font-size: 1.05rem; margin-top: 0.1rem; }}
+.lb-stat .n {{ font-size: 10.5px; color: var(--muted); margin-top: 0.1rem; }}
+.sg-sub {{ font-size: 11px; color: var(--muted); text-transform: uppercase;
+          letter-spacing: 0.06em; margin: 0.2rem 0 0.3rem; }}
+/* Book and data: sources in lineage order, then the checks as tiles. */
+.bd-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0; border: 1px solid var(--rule); background: var(--panel);
+            margin: 0.3rem 0 0.6rem; }}
+.bd-card {{ position: relative; padding: 0.55rem 0.7rem 0.6rem; font-size: 11.5px;
+           border-left: 1px solid var(--rule); min-width: 0; }}
+.bd-card:first-child {{ border-left: none; }}
+.bd-arrow {{ position: absolute; left: -6px; top: 0.55rem; color: var(--muted);
+            background: var(--panel); line-height: 1; }}
+.bd-h {{ font-weight: 600; font-size: 12px; margin-bottom: 0.2rem; display: flex;
+        align-items: center; gap: 0.35rem; }}
+.bd-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+          flex: 0 0 7px; }}
+.bd-card.warn .bd-dot {{ background: var(--flag); }}
+.bd-card.bad .bd-dot {{ background: var(--down); }}
+.bd-l {{ color: var(--text); margin-top: 0.08rem; overflow-wrap: anywhere; }}
+.bd-m {{ color: var(--muted); }}
+.bd-w {{ color: var(--flag); }}
+.bd-more {{ margin-top: 0.3rem; }}
+.bd-more summary {{ cursor: pointer; color: var(--muted); font-size: 11px; }}
+.bd-more ul, .bd-list {{ margin: 0.3rem 0 0; padding-left: 1rem; font-size: 11px;
+                        max-height: 16rem; overflow-y: auto; }}
+.bd-src {{ font-family: var(--font-mono); }}
+.bd-list li, .bd-more li {{ font-size: 11.5px !important; margin: 0.1rem 0 !important;
+                          line-height: 1.35; }}
+.bd-tiles {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 0.5rem; margin: 0.3rem 0 0.6rem; align-items: start; }}
+.bd-tile {{ background: var(--panel); border: 1px solid var(--rule);
+           padding: 0.55rem 0.7rem; min-width: 0; }}
+.bd-tile summary {{ cursor: pointer; list-style: none; }}
+.bd-tile summary::-webkit-details-marker {{ display: none; }}
+.bd-tile[open] {{ grid-column: 1 / -1; }}
+.bd-fig {{ font-family: var(--font-mono); font-size: 1.35rem; color: var(--up); }}
+.bd-tile.warn .bd-fig {{ color: var(--flag); }}
+.bd-tile.pending .bd-fig {{ color: var(--muted); }}
+.bd-of {{ font-size: 0.85rem; color: var(--muted); }}
+.bd-lab {{ font-size: 11.5px; margin-top: 0.1rem; }}
+.bd-note {{ font-size: 10.5px; color: var(--muted); margin-top: 0.2rem; }}
+.lb-table {{ font-size: 12px; border-collapse: collapse; width: 100%; }}
+.lb-table th {{ color: var(--muted); font-weight: 500; text-align: left;
+               border-bottom: 1px solid var(--rule); padding: 0.25rem 0.4rem; }}
+.lb-table td {{ font-family: var(--font-mono); padding: 0.25rem 0.4rem;
+               border-bottom: 1px solid var(--rule); }}
 /* A list on the board runs in a panel that can be a sixth of the page wide (three across,
    beside the Ask box) or all of it (one across). The feed's four columns in a row left the
    headline a few characters at the narrow end, so a row is measured against its own

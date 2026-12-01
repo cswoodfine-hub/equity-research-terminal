@@ -57,6 +57,24 @@ def test_a_readout_carries_its_own_windows_against_the_benchmark(tmp_path):
     assert row["abnormal"]["runup_1m"] == 0.0
     # Day 80 plus 21 trading days runs off a hundred-day series: empty, not estimated.
     assert row["abnormal"]["after_1m"] is None
+    # A row read before the reader carried the size of a result says nothing about it.
+    assert (row["endpoint"], row["comparator"], row["hazard_ratio"],
+            row["effect_quote"]) == (None, None, None, None)
+
+
+def test_a_readout_carries_the_size_of_its_result_where_the_text_gave_one(tmp_path):
+    path, conn, days = _book(tmp_path)
+    _readout(conn, 1, days[80], "positive")
+    conn.execute("UPDATE trial_readouts SET endpoint = 'progression-free survival',"
+                 " comparator = 'pembrolizumab', hazard_ratio = 0.70,"
+                 " effect_quote = 'Median PFS improved by 4.0 months, with a hazard ratio"
+                 " of 0.70.'")
+    conn.commit()
+    conn.close()
+    row = CR.build(path)["comparables"][0]
+    assert row["hazard_ratio"] == 0.70 and row["comparator"] == "pembrolizumab"
+    assert row["endpoint"] == "progression-free survival"
+    assert row["effect_quote"].endswith("a hazard ratio of 0.70.")
 
 
 def test_a_companys_own_readouts_are_kept_apart_from_its_comparables(tmp_path):

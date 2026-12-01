@@ -69,6 +69,14 @@ ER Tool/
     thesis_log.py           # dated, falsifiable reads, appended to ledger/theses.ndjson
     desk_chat.py            # the Ask tab: a question answered from the desk tools' reads
     desk_layout.py          # the Trading tab's saved boards, kept on this machine
+    strategy.py             # the Strategy lab's leads by horizon, risk, the procurement lab
+    lab.py, lab_blocks.py   # the Strategy lab: drafts, tries, the register write; the event blocks
+    gate_cockpit.py         # the lab's gate cockpit: breakeven odds and what moves them
+    gate_calibration.py     # each signed readout against the stake recorded before it
+    implied_record.py       # the options' priced move for each event ahead, kept by day
+    options_marketdata.py   # the documented options source the record reads, by token
+    book_data.py            # Book and data: sources in lineage order, the checks as tiles
+    register_renewal.py     # curated balance sheet rows a new quarter has overtaken
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
@@ -179,6 +187,48 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - The Prices tab reads Yahoo for itself, apart from the refresh: `/companies/{ticker}/prices/live` (`backend/prices_live.py`) asks the same chart endpoint for five sessions of 5 minute bars and a month of hourly ones, holds the answer in the API's memory for about a minute and writes nothing. No bar, no snapshot, no `refresh_runs` row: a path that cannot write cannot file an intraday price as a close, and a write a minute would move the stamp `response_cache` keeps every valuation against. The page lays the live bars over the stored series (`price_chart.merge_live`) and re-reads each minute while the regular session is open.
 - The chart endpoint's `meta` carries no market state and no stated delay (read 2026-11-23). It carries `currentTradingPeriod`, the hours of the pre, regular and post sessions, and `regularMarketTime`, the last trade; whether a session is open is worked out from those. While one is open the last element of an intraday series is the last trade, stamped to the second with a volume of nought, not a bar. `parse_chart` stamps every bar with the one `gmtoffset` in the meta, so bars from the other side of a clock change come out an hour off; each entry of `tradingPeriods` carries its own offset, and the live read drops the sessions that differ.
 
+### Options (the implied move before an event)
+
+- Cboe's delayed chain (`cdn-api.cboe.com/api/global/delayed_quotes/options/{symbol}.json`)
+  was the source until 2026-11-30, when it began answering 403 with Cloudflare's "you have
+  been blocked" page to every symbol. It is behind bot protection: do not vary headers to
+  get past it. The Universe tab still asks it and falls back to the recorded figure.
+- MarketData.app is the source the daily record reads (`options_marketdata.py`):
+  `https://api.marketdata.app/v1/options/expirations/{symbol}/` and
+  `.../options/chain/{symbol}/?expiration=&strikeLimit=2`, token as
+  `Authorization: Bearer` from `MARKETDATA_TOKEN`, never in the address. Free plan, read
+  2026-12-01: 100 credits a day, a quote one credit a contract, options a day delayed,
+  internal use only. So the record asks for four contracts an event, stops at its budget
+  and counts what it did not reach. 203 is the provider's cached tier and reads as 200.
+  With no token it reads nothing and the run's log line says so.
+- The budget reaches about a tenth of the calendar a day (2026-12-01: 179 reads wanted,
+  about 19 afforded), so `implied_record.order` says whose turn it is: half the credits
+  to the events nearest their date, soonest first, and half to whichever is most overdue,
+  where an event wants reading once for each seventh of the time left to it. Read soonest
+  first, 116 of the 179 were not read once in 45 days. `implied_asks` (migration 123) is
+  the ledger of what was asked for each day, figure or none: an event already asked for
+  today is not paid for again by a second run, and one whose chain gave nothing has had
+  its turn. It is a working table and does not travel with `data/history`.
+- The delay is a full day, not a session. Read on Tuesday 2026-12-01 between
+  13:14 and 13:55 UTC, before New York opened, a chain was quoted at Friday's close, not
+  Monday's: a morning run records the close of two sessions back, and `quoted_at` on each
+  row says which. That is one reading.
+- The token is read from `.env` by `python-dotenv`, which only the project's `.venv`
+  has. Under the system `python3` the file is skipped without a word and the provider
+  answers 401.
+- Where the record is read. The cockpit's "Sized by the market" list, with each move's
+  path by the day it was read (`GET /companies/{ticker}/implied`,
+  `implied_record.series`, `lab_view.history_svg`) and every signed readout beside the
+  stake and the move priced before it (`lab_view.calibration_html`). The Universe tab's
+  event items, where the live chain gives nothing, for a row read in the last 45 days
+  (`universe_command.RECORDED_DAYS`: it was 3 while the same events were read daily, and
+  a turn can now take five weeks to come round). `/companies/{ticker}/positioning`, as
+  `options.recorded`, where the live chain is refused. And a tile on Book and data:
+  events ahead with a figure on file, amber when no read has been made in three days.
+  Every one of them prints the day the figure was quoted.
+- Only the scheduled run should spend the token's credits: the same account's budget is
+  shared by every machine that holds it.
+
 ### LOE and patents
 
 - FDA Orange Book (small molecules) and Purple Book (biologics) publish downloadable data files with exclusivity and expiry dates. Download and refresh weekly. These power the LOE cliff chart.
@@ -242,6 +292,10 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   schedule (now `17 4 * * *` and `17 9 * * 1-5`) is the backup. The workflow's gate job
   skips a scheduled run whose kind has already run that day, and the trigger sends nothing
   where GitHub has.
+- A clone of `main` has no `data/pulse` folder, so on the analyst's machine the fetcher
+  copies the files from `origin/claude/pulse-feed` into `backend/cache/pulse` before
+  reading (`news_pulse.from_branch`: one `git fetch`, soft; the copy last fetched is read
+  when it fails). `make pulse` runs the pulse pass alone, at any hour, touching no price.
 - That pass opens no `refresh_runs` row on purpose: `/runs/latest` is what the top bar
   reads for "last refresh", and a pulse pass that opened one would have the terminal
   date the universe to the morning's briefing.
@@ -357,6 +411,62 @@ no single page connects and every figure it uses is one the book computed.
   The board is a twelve-column grid: a panel has a place and a size in cells, is moved by
   its heading and sized by its corners through `components/boardgrid`, a frame that
   draws its handles in a layer of its own and sends the drop to `trading_view.place`.
+- The Strategy lab is the middle of the engine dial (`?engine=strategy`, the hub of
+  `components/enginepick`, drawn blue; big pharma's wedge is green): a place to draft ideas
+  and test them, with five tabs, Hunt, Draft, Gate cockpit, Record and M&A lab (`backend/lab.py`, `backend/lab_blocks.py`,
+  `frontend/strategy_page.py`, `frontend/lab_view.py`, `docs/design/strategy.md`). A rule
+  is one event block from `lab_blocks` (8-K items, trial results, approvals, deals, price
+  moves, drawdowns, runway), dated filters, a side and a horizon, measured only through
+  `signal_test`. Every test is appended to `ledger/lab_tries.ndjson`; a rule tested before
+  it is written down enters the register as searched; nothing is ranked by its backtest.
+  A registered rule is a row in `data/signals.csv` with its `spec` as JSON. A read on one
+  company goes to the thesis log. The model writes no rule or claim: `desk_chat.lab_line`
+  tells it the tab and the idea as words, and `lens_lab` reads the register without
+  running a test. The leads (`backend/strategy.py`) and the procurement lab
+  (`takeover_fit`, registered and not measured) stay, and the three themes are also
+  panels on the Trading board.
+  The Gate cockpit (`backend/gate_cockpit.py`, `/lab/gates`) opens one gate that carries a
+  fifth of its company: the breakeven odds (the odds the price pays for, one number under
+  both names), the book's, what the price needs where it sits outside the legs, and a
+  tornado of which input moves the breakeven, each re-running the asset's forecast with
+  the rest of the company and the odds at each leg held. It saves nothing.
+  Above its own list the cockpit draws the events ahead by what the options market
+  prices (`gate_calibration.market`, from `implied_moves`, which the scheduled run
+  appends each day through `implied_record.py`), because a gate the book sizes under a
+  fifth of its company never reaches that list and a company the book does not value has
+  no gate at all. `/lab/gates/calibration` sets every signed readout beside the gate call
+  recorded before it: the stake, the ceiling the odds could reach, and whether the share
+  moved beyond it. Read on 2026-11-30: 39 signed readouts since the call log began, 8
+  with a gate priced on the drug, and 4 of the 6 measured moved further than any odds
+  could carry the asset as the book sizes it. The cause that day was coverage before
+  legs: 32 of 75 companies were refused a value because their row in
+  `data/no_borrowings.csv` is dated to one balance sheet and expires when the next
+  quarter is filed.
+- Book and data is a view of the Universe tab (`backend/book_data.py`, `/book/data`,
+  `frontend/book_data_view.py`): the last full refresh's sources in lineage order, then
+  each check as a count over its whole (companies valued, asset models that build,
+  catalysts priced, revenue carried at nothing, sources read cleanly, prices that were not
+  closes, history tables in step, call tables current), the list behind each a click
+  away. Company reads come from the response cache, so a tile says what it has not read.
+  `/book/data` is never cached.
+
+### The balance sheet registers are renewed each quarter
+
+- `data/no_borrowings.csv` is dated to one balance sheet on purpose: a row answers only
+  for the date it quotes, so when the next quarter's figures arrive the company is refused
+  a value until someone reads the new filing. On 2026-11-30 that had left 32 of 75
+  companies unvalued for weeks without a word. Now `backend/register_renewal.py` lists
+  every company in that state with the report to read, `GET /book/registers` serves the
+  list, and the daily run's health summary counts the lapsed rows and is abnormal on the
+  day a row newly lapses.
+- Renewing a row is reading the filing, never copying the last row forward: Viking and
+  Autolus had borrowed by the third quarter of 2026. A liability that is not a loan but
+  stands ahead of shareholders (warrants at fair value, sold royalties, a financing
+  arrangement) is a claim in `data/other_claims.csv` at the filer's carrying amount, and
+  the register row says so.
+- A claim does not lapse, so the same list names every curated claim dated before its
+  company's balance sheet: read it again, because the newer sheet may have moved the
+  amount or taken it in (cash from a sale that has since closed is counted twice).
 
 ### The call log follows the committed record
 
@@ -431,7 +541,7 @@ class Fetcher(Protocol):
 - One fetcher module per source under `backend/fetchers/`. No cross-imports between fetchers.
 - Every parser has a unit test with a saved sample payload in `tests/fixtures/`. EDGAR and ClinicalTrials payloads are messy and change; tests catch drift.
 - Never fabricate a value. If a source has no data for a field, store null and let the UI show "no free data" rather than an estimate. This rule is absolute.
-- Secrets live in `.env` and are never committed. `SEC_USER_AGENT` is the one the core needs: EDGAR blocks requests without it and `seed.py` uses it to resolve CIKs. Optional: `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FMP_API_KEY`, `OPENFDA_API_KEY`, `CONTACT_EMAIL`, `T212_API_KEY` and `T212_API_SECRET`. `.env.example` lists them.
+- Secrets live in `.env` and are never committed. `SEC_USER_AGENT` is the one the core needs: EDGAR blocks requests without it and `seed.py` uses it to resolve CIKs. Optional: `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FMP_API_KEY`, `OPENFDA_API_KEY`, `MARKETDATA_TOKEN`, `CONTACT_EMAIL`, `T212_API_KEY` and `T212_API_SECRET`. `.env.example` lists them.
 - Small commits, one concern each. Conventional commit messages.
 
 ## Running
@@ -442,6 +552,7 @@ make verify              # the suite, with a real exit code; run it from the rep
 make hooks               # install the pre-push hook, which runs make verify
 make refresh             # pull every source for the universe (needs the API up)
 make refresh-daily       # the same with no server, logged to logs/
+make pulse               # read the daily pulse from its branch into the book; no prices
 make history-rebuild     # rebuild the database from data/history/*.ndjson
 ```
 

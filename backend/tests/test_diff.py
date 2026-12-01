@@ -137,7 +137,10 @@ def test_baseline_then_detect_then_idempotent(tmp_path):
     conn.execute("UPDATE trials SET overall_status='Terminated', "
                  "primary_completion_date='2028-12-31', phase='Phase 3' WHERE nct_id='NCT001'")
     conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, title, url)"
-                 " VALUES (?, '8-K', '2026-06-01', 'ACC-2', 'New 8-K', 'http://x/2')", (cid,))
+                 " VALUES (?, '8-K', ?, 'ACC-2', 'New 8-K', 'http://x/2')",
+                 # Dated inside the recency window whatever day the suite runs: the fixed
+                 # '2026-06-01' this carried fell out of it on 2026-12-01 and the test failed.
+                 (cid, (date.today() - timedelta(days=10)).isoformat()))
     conn.commit()
     conn.close()
 

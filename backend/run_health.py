@@ -90,7 +90,7 @@ def _source_rows(sources) -> list[dict]:
 
 
 def summarise(started_at, sources, quiet=None, readers=None, model=None,
-              job_started_at=None, no_model=None) -> dict:
+              job_started_at=None, no_model=None, registers=None) -> dict:
     """The health summary for one finished run.
 
     ``sources`` is the run's source list as it goes into the detail. ``quiet`` is what
@@ -98,7 +98,11 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     model seam kept for it (``llm.Count.as_dict``). ``model`` is the provider the run
     had, or None where it had none, and ``no_model`` is then why, in the seam's words
     (``llm.reader_gap``). ``job_started_at`` is when the scheduled job itself began,
-    where the schedule says (``ER_JOB_STARTED_AT``).
+    where the schedule says (``ER_JOB_STARTED_AT``). ``registers`` is
+    ``register_renewal.health``: the companies whose row in the register of borrowings a
+    new balance sheet has overtaken, each of which has lost its valuation until the row
+    is read again. Only the ones lapsed since the last run make a run abnormal; the
+    count is in the line while any row is lapsed, and the list in the summary every day.
     """
     started = parse_utc(started_at)
     session = in_us_session(started)
@@ -150,6 +154,14 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     if model is None:
         reasons.append(no_model or
                        "no model provider is configured, so the readers read nothing")
+    lapsed = sorted((registers or {}).get("lapsed") or [])
+    newly = sorted((registers or {}).get("new") or [])
+    if newly:
+        reasons.append(
+            f"{len(newly)} compan{'ies have' if len(newly) != 1 else 'y has'} lost "
+            "the valuation since the last run: a new balance sheet is on file and the "
+            "no-borrowings row for it has not been read (data/no_borrowings.csv; "
+            "backend/register_renewal.py lists the filings): " + ", ".join(newly))
 
     abnormal = bool(reasons)
     where = {True: "inside", False: "outside"}.get(session)
@@ -161,7 +173,8 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
                 f"{n} ({quiet_runs[n]} run{'s' if quiet_runs[n] != 1 else ''})"
                 for n in quiet_names) or "none")
             + f"; readers failing every call: {', '.join(readers_failed) or 'none'}"
-            + ("" if model else "; readers did not run: no model"))
+            + ("" if model else "; readers did not run: no model")
+            + (f"; register rows lapsed: {len(lapsed)}" if lapsed else ""))
     out = {"abnormal": abnormal, "line": line, "reasons": reasons,
            "started_at": started.strftime(_STAMP) if started else None,
            "start_hour_utc": started.hour if started else None,
@@ -172,6 +185,8 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
            "model": model, "readers": asked, "readers_failed": readers_failed}
     if job_started_at:
         out["job_started_at"] = str(job_started_at)
+    if registers is not None:
+        out["registers"] = registers
     return out
 
 

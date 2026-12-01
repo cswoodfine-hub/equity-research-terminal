@@ -366,7 +366,101 @@ def _gate_rows(src: dict, priced_by_asset: dict, by_nct: dict, areas: dict,
                       "is_marketed": bool(m.get("is_marketed")), "pos": _num(m.get("pos"))},
             "development": dev.get(aid),
         })
+    # A line priced from stated legs or an indication layer carries its stake on the
+    # calendar and no gate in the verdict, so the list read every such readout as "no priced
+    # gate": every biotech's, and eleven of Lilly's. Its gate row is built from the stake.
+    gated = {r["asset_id"] for r in rows}
+    modelled = {m.get("asset_id"): m for m in verdict.get("modelled") or []
+                if isinstance(m, dict)}
+    for aid, stake in priced_by_asset.items():
+        if aid in gated:
+            continue
+        row = _stake_gate(stake, modelled.get(aid), areas, trials, by_nct,
+                          launch.get(aid) or (modelled.get(aid) or {}).get("launch") or {},
+                          dev.get(aid))
+        if row:
+            rows.append(row)
     return rows
+
+
+# The gate a stake decides where the stake names none: an FDA decision for a filing, else
+# the phase of the study it is read on.
+_STAKE_GATE_BY_PHASE = {"3": "p3_to_nda", "2/3": "p3_to_nda", "2": "p2_to_p3"}
+_REGULATORY = ("PDUFA", "ADCOMM", "REGULATORY", "FILING", "APPROVAL")
+
+
+def _stake_gate(stake: dict, line: dict | None, areas: dict, trials: dict, by_nct: dict,
+                lt: dict, development) -> dict | None:
+    """A gate row from a priced stake: its legs a share at the stake's own per-share swing
+    over its swing (as the call log records them), its date, its study and its odds."""
+    swing, per = _num(stake.get("swing")), _num(stake.get("per_share"))
+    if not swing or per is None:
+        return None
+    factor = per / swing
+
+    def leg(key):
+        v = _num(stake.get(key))
+        return v * factor if v is not None else None
+
+    now, success, failure = leg("rnpv_now"), leg("rnpv_success"), leg("rnpv_failure")
+    if None in (now, success, failure):
+        return None
+    aid = stake.get("asset_id")
+    nct = (stake.get("description")
+           if str(stake.get("description") or "").startswith("NCT") else None)
+    detail = _trial(trials.get(nct)) if nct else None
+    kind = str(stake.get("catalyst_type") or "").upper()
+    gate = stake.get("gate")
+    if not gate:
+        if any(k in kind for k in _REGULATORY):
+            gate = "nda_to_approval"
+        else:
+            phase = phase_of(stake.get("title"), detail) or ""
+            gate = _STAKE_GATE_BY_PHASE.get(str(phase).replace("Phase ", "").strip())
+    line = line or {}
+    if not gate:
+        # The line's own most advanced trial phase, where the catalyst names none.
+        line_phase = str(line.get("phase") or "").replace("Phase ", "").strip()
+        gate = {"3": "p3_to_nda", "2/3": "p3_to_nda", "2": "p2_to_p3",
+                "1/2": "p2_to_p3"}.get(line_phase)
+    verdict_gate = {"gate": gate, "label": stake.get("gate_label"),
+                    "date": stake.get("expected_date"), "legs_basis": stake.get("legs_basis"),
+                    "pos_now": _num(stake.get("pos_now")),
+                    "pos_success": _num(stake.get("pos_success")),
+                    "pos_failure": _num(stake.get("pos_failure")),
+                    "per_share_now": now, "per_share_success": success,
+                    "per_share_failure": failure, "basis": stake.get("basis") or "",
+                    "p_gate": _num(stake.get("p_gate")), "held": None, "band": None}
+    return {
+        "asset_id": aid, "name": line.get("name") or stake.get("asset_name"),
+        "area": areas.get(aid), "gate": gate, "label": stake.get("gate_label"),
+        "date": stake.get("expected_date"), "date_basis": None, "due": False, "why": None,
+        "registry_date": stake.get("registry_date") or stake.get("expected_date"),
+        "guided": _guided(stake.get("guided_date"), stake.get("guided_confidence"),
+                          stake.get("guided_source_url"), stake.get("guided_note")),
+        "floor": None,
+        "trial": ({"nct_id": nct, **{k: v for k, v in (detail or {}).items()
+                                     if k != "phase" and v is not None}} if nct else None),
+        "now": now, "success": success, "failure": failure, "swing": success - failure,
+        "held": None, "held_studies": [], "open_studies": [],
+        "p_gate": _num(stake.get("p_gate")), "p_gate_published": _num(stake.get("p_gate_published")),
+        "pos_now": _num(stake.get("pos_now")), "pos_success": _num(stake.get("pos_success")),
+        "pos_failure": _num(stake.get("pos_failure")), "evidence": {},
+        "basis": stake.get("basis") or "", "band": None,
+        "legs_basis": stake.get("legs_basis"), "stated_pos": None,
+        "rnpv_now": _num(stake.get("rnpv_now")), "rnpv_success": _num(stake.get("rnpv_success")),
+        "rnpv_failure": _num(stake.get("rnpv_failure")),
+        "verdict_gate": verdict_gate, "launch": lt,
+        "stake": {k: stake.get(k) for k in STAKE_FIELDS},
+        "move": (by_nct.get(nct) or [None])[0] if nct else None,
+        "model": {"per_share": _num(line.get("per_share")),
+                  "peak_revenue": _num(line.get("peak_revenue")),
+                  "peak_year": line.get("peak_year"), "loe_year": line.get("loe_year"),
+                  "is_marketed": bool(line.get("is_marketed")), "pos": _num(line.get("pos"))},
+        "development": development,
+        # Read from the stake, not the verdict's gate: said so where the card shows legs.
+        "from_stake": True,
+    }
 
 
 def _guided(date, confidence, url, note) -> dict | None:

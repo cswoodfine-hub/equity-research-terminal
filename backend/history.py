@@ -63,6 +63,11 @@ HISTORY_TABLES = [
     # (price_record.py). Found the day after, from the daily series, by the one run that
     # writes the record, so it travels with the snapshots and calls it stands beside.
     "price_corrections",
+    # The move the options market priced for each event ahead, on the day it was read
+    # (implied_record.py). A chain is a quote of the moment: no source hands back what
+    # the market expected a month ago, so the record travels with the calls it is read
+    # beside.
+    "implied_moves",
     # Every change to an analyst assumption (assumption_log.py). The assumptions table
     # itself reseeds from data/assumptions/*.csv, so the seeds and this ledger together
     # carry the model through a rebuild; the ledger alone carries what the seeds cannot,
@@ -124,6 +129,9 @@ SAME_ROW = {
     "catalyst_resolutions": (("catalyst_id", "outcome", "dedupe"), True),
     # A correction is named by what it corrects, never by a number (migration 115).
     "price_corrections": (("kind", "ref_key"), True),
+    # An implied move is named by its event's company, title and day, never by the
+    # catalyst's number, which the two books give apart (migration 119).
+    "implied_moves": (("as_of", "ticker", "title", "options_from"), True),
     "trial_readouts": (("accession",), True),
     "consensus_estimates": (("company_id", "metric", "period", "as_of"), True),
 }
@@ -135,7 +143,8 @@ SAME_ROW = {
 # two different rows here is proof of two books. Everywhere else it is proof only when
 # the book is not a continuation of the files (``_Compared``).
 NEVER_DELETED = frozenset({"refresh_runs", "snapshots", "fx_rates", "model_calls",
-                           "gate_calls", "valuation_snapshots", "price_corrections"})
+                           "gate_calls", "valuation_snapshots", "price_corrections",
+                           "implied_moves"})
 
 
 class Parted(Exception):

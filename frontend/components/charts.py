@@ -556,18 +556,22 @@ def _blend(low: str, high: str, t: float) -> str:
 
 def heatmap_grid(row_labels: Sequence[str], col_labels: Sequence[str],
                  cells: dict, width: int = 980, height: int = 460,
-                 flag_note: str = "uncurated", highlight: str | None = None) -> str:
+                 flag_note: str = "uncurated", highlight: str | None = None,
+                 zero_is_figure: bool = False, label: str = "catalyst grid") -> str:
     """Universe grid. cells[(row, col)] = {count, weight 0..1, flagged bool}.
 
     A missing cell stays ground with no figure: absence of data is not a zero.
     Weight drives the fill from panel toward the data colour; the count is printed
     in the cell, so colour is never the only signal. A flagged cell carries an
     amber corner tick.
+
+    ``zero_is_figure`` prints a nought on the ground where a count of nought is an answer
+    (no condition holds) rather than an absence; a missing cell still draws nothing.
     """
     pad_l, pad_t = 64, 30
     cw = (width - pad_l - 6) / max(len(col_labels), 1)
     ch = (height - pad_t - 6) / max(len(row_labels), 1)
-    out = [_svg_open(width, height, "catalyst grid")]
+    out = [_svg_open(width, height, label)]
     for j, col in enumerate(col_labels):
         out.append(_text(pad_l + cw * j + cw / 2, pad_t - 10, col, 9, TK.TEXT,
                          "middle", MONO))
@@ -589,6 +593,9 @@ def heatmap_grid(row_labels: Sequence[str], col_labels: Sequence[str],
                            f' width="{cw - 2:.1f}" height="{ch - 2:.1f}"'
                            f' fill="{TK.GROUND}" stroke="{TK.RULE}"'
                            f' stroke-width="0.5"/>')
+                if zero_is_figure and cell and cell.get("count") == 0:
+                    out.append(_text(cx + cw / 2, cy + ch / 2 + 3.5, 0, 9.5,
+                                     TK.MUTED, "middle", MONO))
                 continue
             weight = max(0.0, min(1.0, cell.get("weight", 0.5)))
             fill = _blend(TK.PANEL, TK.UP, 0.15 + 0.85 * weight)
@@ -2697,5 +2704,179 @@ def countdown_rows(rows: Sequence[dict], window_days: int, width: int = 520) -> 
         out.append(_text(x1 + 8, cy + 3.5, f'{r.get("date_text") or ""} · {when}', 9.5,
                          TK.MUTED, "start", MONO))
         out.append("</g>")
+    out.append("</svg>")
+    return "".join(out)
+
+
+# --- swing bars -----------------------------------------------------------------------
+def swing_bars(rows: Sequence[dict], width: int = 520, label_width: int = 150,
+               value_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """Each row a gate's two legs either side of where the book stands now: the loss if
+    it fails to the left in the down colour, the gain if it passes to the right in the up
+    colour, on one shared axis through nought.
+
+    Each row: {label, down (nought or below), up (nought or above), note?}. Both figures
+    are printed at the right, so the bar is never the only signal. A row missing either
+    leg is left off: half a swing drawn is a swing misread.
+    """
+    usable = [r for r in rows if isinstance(r.get("down"), (int, float))
+              and isinstance(r.get("up"), (int, float))]
+    if not usable:
+        return ""
+    value_fmt = value_fmt or (lambda v: _fmt(v, 2))
+    row_h, pad_t, pad_r, pad_b = 20, 18, 118, 22 if caption else 8
+    height = int(pad_t + row_h * len(usable) + pad_b)
+    reach = max(max(abs(r["down"]), abs(r["up"])) for r in usable) or 1.0
+    x = _scale((-reach * 1.04, reach * 1.04), (label_width, width - pad_r))
+    zero = x(0.0)
+    out = [_svg_open(width, height, "the loss if each gate fails and the gain if it passes")]
+    out.append(_text(label_width, pad_t - 6, "if it fails", 9, TK.MUTED, "start"))
+    out.append(_text(width - pad_r, pad_t - 6, "if it passes", 9, TK.MUTED, "end"))
+    out.append(f'<line x1="{zero:.1f}" y1="{pad_t - 2}" x2="{zero:.1f}"'
+               f' y2="{height - pad_b}" stroke="{TK.MUTED}" stroke-dasharray="2 3"/>')
+    for i, r in enumerate(usable):
+        cy = pad_t + row_h * i + row_h / 2
+        tip = (f'{r["label"]}: {value_fmt(r["down"])} if it fails, '
+               f'{value_fmt(r["up"])} if it passes'
+               + (f'. {r["note"]}' if r.get("note") else ""))
+        out.append(_text(label_width - 8, cy + 3.5, r["label"], 10, TK.TEXT, "end"))
+        lx, rx = x(r["down"]), x(r["up"])
+        out.append(f'<rect x="{lx:.1f}" y="{cy - 5:.1f}" width="{max(zero - lx, 0.8):.1f}"'
+                   f' height="10" fill="{TK.DOWN}" opacity="0.85"><title>{_esc(tip)}</title></rect>')
+        out.append(f'<rect x="{zero:.1f}" y="{cy - 5:.1f}" width="{max(rx - zero, 0.8):.1f}"'
+                   f' height="10" fill="{TK.UP}" opacity="0.85"><title>{_esc(tip)}</title></rect>')
+        out.append(_text(width - pad_r + 8, cy + 3.5,
+                         f'{value_fmt(r["down"])} / {value_fmt(r["up"])}', 9, TK.TEXT,
+                         "start", MONO))
+    if caption:
+        out.append(_text(label_width, height - 6, caption, 9, TK.MUTED, "start"))
+    out.append("</svg>")
+    return "".join(out)
+
+
+# --- event path -------------------------------------------------------------------------
+def event_path(points: Sequence[dict], width: int = 760, height: int = 240,
+               y_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """What shares did after a rule's events, day by day from entry, against the same
+    days' placebo: the figure a test leads with.
+
+    Each point: {day, median, q25, q75, placebo?, n}. The rule's median is the line in the
+    measured colour, the middle half of its events a band behind it, and the placebo's
+    median a dashed muted line, all on the signal's side (above nought is the side the
+    rule claims). The last point's figures are printed at the right, so the lines are
+    never the only signal. Fewer than two usable points draws nothing.
+    """
+    usable = [p for p in points if all(isinstance(p.get(k), (int, float))
+                                       for k in ("day", "median", "q25", "q75"))]
+    if len(usable) < 2:
+        return ""
+    y_fmt = y_fmt or (lambda v: f"{v * 100:+.1f}%")
+    pad_l, pad_r, top, bottom = 52, 120, 14, 26 if caption else 18
+    days = [0] + [p["day"] for p in usable]
+    values = [0.0]
+    for p in usable:
+        values += [p["q25"], p["q75"], p["median"]]
+        if isinstance(p.get("placebo"), (int, float)):
+            values.append(p["placebo"])
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or 0.01
+    lo, hi = lo - span * 0.08, hi + span * 0.08
+    x = _scale((0, max(days)), (pad_l, width - pad_r))
+    y = _scale((lo, hi), (height - bottom, top))
+    out = [_svg_open(width, height, "excess over XBI after the rule's events, against "
+                                    "the placebo")]
+    for tick in _nice_ticks(lo, hi, 4):
+        ty = y(tick)
+        out.append(f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{width - pad_r}" y2="{ty:.1f}"'
+                   f' stroke="{TK.RULE}"/>')
+        out.append(_text(pad_l - 6, ty + 3.5, y_fmt(tick), 9, TK.MUTED, "end", MONO))
+    zy = y(0.0)
+    out.append(f'<line x1="{pad_l}" y1="{zy:.1f}" x2="{width - pad_r}" y2="{zy:.1f}"'
+               f' stroke="{TK.MUTED}" stroke-dasharray="2 3"/>')
+    band = ([(x(0), y(0.0))] + [(x(p["day"]), y(p["q75"])) for p in usable]
+            + [(x(p["day"]), y(p["q25"])) for p in reversed(usable)])
+    out.append('<polygon points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in band)
+               + f'" fill="{TK.UP}" opacity="0.14"/>')
+    line = [(x(0), y(0.0))] + [(x(p["day"]), y(p["median"])) for p in usable]
+    out.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in line)
+               + f'" fill="none" stroke="{TK.UP}" stroke-width="2"/>')
+    placebo = [p for p in usable if isinstance(p.get("placebo"), (int, float))]
+    if placebo:
+        pl = [(x(0), y(0.0))] + [(x(p["day"]), y(p["placebo"])) for p in placebo]
+        out.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in pl)
+                   + f'" fill="none" stroke="{TK.MUTED}" stroke-width="1.5"'
+                     f' stroke-dasharray="4 3"/>')
+    for p in usable:
+        tip = (f'day {p["day"]}: median {y_fmt(p["median"])}, middle half '
+               f'{y_fmt(p["q25"])} to {y_fmt(p["q75"])}'
+               + (f', placebo {y_fmt(p["placebo"])}'
+                  if isinstance(p.get("placebo"), (int, float)) else "")
+               + f', {p.get("n", 0)} events')
+        out.append(f'<circle cx="{x(p["day"]):.1f}" cy="{y(p["median"]):.1f}" r="5"'
+                   f' fill="transparent"><title>{_esc(tip)}</title></circle>')
+    last = usable[-1]
+    out.append(_text(width - pad_r + 8, y(last["median"]) + 3.5,
+                     f'rule {y_fmt(last["median"])}', 9.5, TK.UP, "start", MONO))
+    if isinstance(last.get("placebo"), (int, float)):
+        py = y(last["placebo"])
+        if abs(py - y(last["median"])) < 12:
+            py += 12 if py >= y(last["median"]) else -12
+        out.append(_text(width - pad_r + 8, py + 3.5, f'placebo {y_fmt(last["placebo"])}',
+                         9.5, TK.MUTED, "start", MONO))
+    out.append(_text(pad_l, height - (12 if caption else 4), "entry", 9, TK.MUTED, "start"))
+    out.append(_text(width - pad_r, height - (12 if caption else 4),
+                     f'{max(days)} sessions', 9, TK.MUTED, "end"))
+    if caption:
+        out.append(_text(pad_l, height - 1, caption, 9, TK.MUTED, "start"))
+    out.append("</svg>")
+    return "".join(out)
+
+
+def legs_line(points: Sequence[dict], price: Optional[float], width: int = 760,
+              value_fmt: Callable[[float], str] = None, caption: str = "") -> str:
+    """One gate's outcomes on one line of value per share, with the price on it.
+
+    Each point: {label, value, tone?} where tone is "down", "up" or "now". The price is a
+    marker of its own in the flag colour, so a price outside both outcomes reads at a
+    glance as outside them. Labels alternate above and below the line so neighbours do not
+    print over each other. Nothing usable draws nothing.
+    """
+    usable = [p for p in points if isinstance(p.get("value"), (int, float))]
+    if not usable:
+        return ""
+    value_fmt = value_fmt or (lambda v: _fmt(v, 2))
+    height = 92 if caption else 80
+    pad_l, pad_r = 24, 24
+    values = [p["value"] for p in usable] + (
+        [price] if isinstance(price, (int, float)) else [])
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or abs(hi) or 1.0
+    x = _scale((lo - span * 0.06, hi + span * 0.06), (pad_l, width - pad_r))
+    cy = 40
+    out = [_svg_open(width, height, "the price against the book's value if the gate fails, "
+                                    "now and if it passes")]
+    out.append(f'<line x1="{pad_l}" y1="{cy}" x2="{width - pad_r}" y2="{cy}"'
+               f' stroke="{TK.RULE_STRONG}" stroke-width="2"/>')
+    tones = {"down": TK.DOWN, "up": TK.UP, "now": TK.TEXT}
+    ordered = sorted(usable, key=lambda p: p["value"])
+    for i, p in enumerate(ordered):
+        px_ = x(p["value"])
+        colour = tones.get(p.get("tone"), TK.MUTED)
+        out.append(f'<circle cx="{px_:.1f}" cy="{cy}" r="5" fill="{colour}">'
+                   f'<title>{_esc(p["label"])}: {_esc(value_fmt(p["value"]))}</title>'
+                   f'</circle>')
+        above = i % 2 == 0
+        ty = cy - 12 if above else cy + 20
+        out.append(_text(px_, ty, f'{p["label"]} {value_fmt(p["value"])}', 9.5, colour,
+                         "middle", MONO))
+    if isinstance(price, (int, float)):
+        px_ = x(price)
+        out.append(f'<line x1="{px_:.1f}" y1="{cy - 22}" x2="{px_:.1f}" y2="{cy + 22}"'
+                   f' stroke="{TK.FLAG}" stroke-width="2"><title>price '
+                   f'{_esc(value_fmt(price))}</title></line>')
+        out.append(_text(px_, cy - 26, f"price {value_fmt(price)}", 10, TK.FLAG, "middle",
+                         MONO))
+    if caption:
+        out.append(_text(pad_l, height - 4, caption, 9, TK.MUTED, "start"))
     out.append("</svg>")
     return "".join(out)

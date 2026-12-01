@@ -101,7 +101,10 @@ def house_style(text: str) -> str:
 ON_SCREEN = {"price": "Price chart", "fundamentals": "Fundamentals",
              "news": "Company news",
              "results": "Latest results", "trend": "Growth and margin",
-             "filings": "Filings"}
+             "filings": "Filings",
+             "strategy_growth": "Growth read",
+             "strategy_catalysts": "Catalysts and volatility",
+             "strategy_buyouts": "Buyouts and fit"}
 ON_SCREEN_MAX = 12
 _PANEL_TICKER = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
 
@@ -125,6 +128,53 @@ def on_screen(showing) -> list:
     return named
 
 
+# The Strategy lab's tab and the idea open on it, as the model is told them. Only these
+# words reach the prompt: anything else the page sends is dropped, like an unknown panel.
+LAB_TABS = {"hunt": "Hunt (where the register's rules fired lately, the price against "
+                    "the book's gate odds, and leads from the book's reads)",
+            "draft": "Draft (writing and testing a rule or a read)",
+            "record": "Record (the register, the thesis log and the model's record)",
+            "ma": "M&A lab (acquirer and target fit)"}
+LAB_KINDS = {"rule": "a rule across the universe", "read": "a read on one company"}
+LAB_SIDES = {"outperform": "beat XBI", "underperform": "lag XBI"}
+LAB_HORIZONS = (5, 21, 63, 126, 252)
+LAB_BLOCKS = {"filing_item": "an 8-K item", "readout": "a trial result",
+              "approval": "a first approval", "deal": "a deal",
+              "price_move": "a one-day move", "drawdown": "a fall from the year's high",
+              "runway": "a short cash runway", "gate_ahead": "a gate ahead"}
+
+
+def lab_line(strategy) -> str | None:
+    """The sentence that tells the model the analyst is in the Strategy lab, on which tab
+    and with what kind of idea open, or None when the page did not say so."""
+    if not isinstance(strategy, dict):
+        return None
+    tab = LAB_TABS.get(strategy.get("tab"), LAB_TABS["hunt"])
+    kind = LAB_KINDS.get(strategy.get("kind"))
+    side = LAB_SIDES.get(strategy.get("side"))
+    horizon = strategy.get("horizon") if strategy.get("horizon") in LAB_HORIZONS else None
+    block = LAB_BLOCKS.get(strategy.get("block"))
+    idea = ""
+    if kind:
+        idea = " The idea open is " + kind
+        if block and strategy.get("kind") == "rule":
+            idea += f" built on {block}"
+        if side:
+            idea += f", claiming the share will {side}"
+        if horizon:
+            idea += f" over {horizon} trading days"
+        idea += "."
+    return ("The analyst is in the Strategy lab, on " + tab + "." + idea + " The lab "
+            "writes ideas down, tests rules through the book's one harness (against XBI "
+            "and a same-day placebo, after costs) and keeps every test. lens_lab reads the "
+            "register, what fired and how many tests were run; lens_strategy and "
+            "lens_procurement read the leads and the M&A lab. Explain reads and results. "
+            "Do not write the rule, the claim or what would prove it wrong: those are the "
+            "analyst's. Do not tell the analyst to buy, sell, size or exit. Call nothing "
+            "an edge unless the register says it passed, and say how many tests stand "
+            "behind a result where it matters.")
+
+
 def tools() -> list:
     """The desk tools as a model is offered them here."""
     held = () if os.getenv("CHAT_ALLOW_PORTFOLIO") == "1" else HELD_BACK
@@ -142,6 +192,9 @@ def system_prompt(context: dict | None = None, today: dt.date | None = None) -> 
         lines.append(f"The analyst is on the page for {ticker}"
                      + (f" ({name})" if name else "")
                      + ". A question that names no company is about this one.")
+    page = lab_line((context or {}).get("strategy"))
+    if page:
+        lines.append(page)
     panels = on_screen((context or {}).get("showing"))
     if panels:
         lines.append("Open on the analyst's board now: " + ", ".join(panels) + ". These "

@@ -317,6 +317,50 @@ def _case(parts: list, weighted: bool, opening, share, rule: dict) -> dict:
     return {"company": company, "groups": groups}
 
 
+# Value by phase over time: each year's risk-adjusted revenue split by how far each part
+# has got, the way a build-out is drawn by project status. Bottom to top in the order the
+# money is earned: what is on sale, then the pipeline by phase, then what no named product
+# carries. A trial phase is the asset's most advanced (``assumptions.load``).
+STAGES = ("On sale", "Approved, not on sale", "Phase 3", "Phase 2", "Phase 1",
+          "Phase not on file", "Other revenue lines", ASSUMED)
+PHASE_STAGE = {"Phase 4": "Approved, not on sale", "Phase 3": "Phase 3",
+               "Phase 2/3": "Phase 3", "Phase 2": "Phase 2", "Phase 1/2": "Phase 2",
+               "Phase 1": "Phase 1"}
+
+
+def stage(part: dict) -> str:
+    """The stage one part is drawn in."""
+    if part["kind"] == "lines":
+        return "Other revenue lines"
+    if part["kind"] == "assumed":
+        return ASSUMED
+    if part["kind"] == "marketed":
+        return "On sale"
+    return PHASE_STAGE.get((part["row"].get("phase") or "").strip(), "Phase not on file")
+
+
+def by_phase(parts: list, years: list) -> dict:
+    """{years, weighted, success}: revenue by year and stage on each basis, each stage
+    {stage, values, assets}. Weighted takes each part at the odds its value uses, success
+    in full. A stage with nothing in it is left out. On each basis the stages add up to
+    the company's revenue, which a test holds."""
+    out = {"years": list(years)}
+    for basis, weighted in (("weighted", True), ("success", False)):
+        stages = []
+        for name in STAGES:
+            members = [p for p in parts if p["counted"] and stage(p) == name]
+            if not members:
+                continue
+            flow = total(members, "revenue", weighted)
+            values = [flow.get(y) for y in years]
+            if not any(values):
+                continue
+            stages.append({"stage": name, "values": values,
+                           "assets": [p["name"] for p in members if p["id"] is not None]})
+        out[basis] = stages
+    return out
+
+
 def _evidence(conn, asset_ids: list) -> dict:
     """{asset id: {evidence, partial evidence, assumption}} by count of base rows."""
     out = {a: {"evidence": 0, "partial evidence": 0, "assumption": 0} for a in asset_ids}
@@ -467,6 +511,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
         "value": {"equity_per_share": equity,
                   "source": [{"label": lab, "per_share": v} for lab, v in value
                              if v is not None]},
+        "by_phase": by_phase(parts, list(range(f_first, f_last + 1))),
         "capex_rule": rule, "basis": BASIS,
         "not_valued": [u.get("name") for u in (coverage.get("unmodelled") or [])],
     }

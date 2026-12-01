@@ -341,9 +341,11 @@ def _read(calls: dict, name: str, reader, *args, **kwargs):
 def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) -> dict:
     """The run's health summary (``run_health``), with each reader whose every model
     call failed marked on its own entry in the detail."""
+    import register_renewal
     health = run_health.summarise(
         _started_at(db_path, run_id), sources, quiet, calls, llm.provider(),
-        job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap())
+        job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
+        registers=register_renewal.health(db_path))
     run_health.mark_failed_readers(health, outputs)
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
     # with no forecast, late-stage assets the engine refuses, anchors behind the latest

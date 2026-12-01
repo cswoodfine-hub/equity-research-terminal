@@ -399,3 +399,20 @@ def test_the_refused_quarter_is_a_gap_not_a_wrong_number(loaded):
                          ("2021-10-03", statements.YTD))})
     assert q4 not in values["Revenues"]
     assert ("Revenues", q4) not in filled
+
+
+def test_one_quarter_a_year_is_not_a_quarterly_view():
+    """A 20-F filer's half-year 6-K gives a three-month tag inside each half: one quarter a
+    year. That is not a run of quarters, so the tab reads it on the annual basis."""
+    by_metric = {"Revenues": {("2025-06-30", "Q"): 10.0, ("2024-06-30", "Q"): 9.0,
+                              ("2023-06-30", "Q"): 8.0, ("2025-12-31", "FY"): 40.0},
+                 "CostOfRevenue": {("2025-06-30", "YTD"): 5.0}}
+    assert not financials_view._has_quarters(by_metric, {}, 12)
+    assert not financials_view._has_quarters({"Assets": {("2025-06-30", "instant"): 1.0}},
+                                             {}, 12)
+
+
+def test_adjacent_quarters_are_a_quarterly_view_with_or_without_revenue():
+    """A clinical-stage company sells nothing and still has a loss every quarter."""
+    loss = {"NetIncomeLoss": {("2025-09-30", "Q"): -5.0, ("2025-06-30", "Q"): -4.0}}
+    assert financials_view._has_quarters(loss, {}, 12)

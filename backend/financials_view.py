@@ -440,8 +440,7 @@ def build_statements(db_path=None, ticker: str = "", basis: str = QUARTERLY,
     return {
         "ticker": ticker, "name": company["name"], "currency": currency,
         "basis": basis, "is_sec_filer": bool(company["is_sec_filer"]),
-        "has_interim": any(kind in (statements.Q, statements.YTD)
-                           for periods in by_metric.values() for _, kind in periods),
+        "has_interim": _has_quarters(by_metric, q4_map, fy_end_month),
         "statements": out,
         "snapshot": _snapshot(by_metric, months_by_key, fy_end_month, currency),
         # Annual shows DEFAULT_PERIODS years; the extra stored year is not shown, it is the
@@ -449,6 +448,27 @@ def build_statements(db_path=None, ticker: str = "", basis: str = QUARTERLY,
         "trend": build_trend(values, months_by_key, fy_end_month, basis,
                              limit=TREND_YEARS if basis == ANNUAL else TREND_QUARTERS),
     }
+
+
+# Two quarters this close are adjacent: the quarterly view is a run of quarters, not one
+# a year.
+ADJACENT_DAYS = 120
+
+
+def _has_quarters(by_metric: dict, q4_map: dict, fy_end_month) -> bool:
+    """Whether the income statement has a run of quarters to show: two adjacent three-month
+    periods at least. A 20-F filer's half-year 6-K gives a six-month period and the odd
+    three-month tag inside it, which is one quarter a year: Sanofi had none, AstraZeneca and
+    Novartis only a second quarter each year, so a quarterly view showed nothing or a
+    column a year, and the tab fell back to panels instead of its figure. Those read on the
+    annual basis. A company with no revenue still has quarters (a net loss each quarter),
+    which is why revenue is not the test."""
+    keys = {key for line in statements.lines_for("income")
+            for key in by_metric.get(line.key, {})} | set(q4_map)
+    periods = _periods_for("income", QUARTERLY, keys, fy_end_month, DEFAULT_PERIODS * 2)
+    ends = sorted(dt.date.fromisoformat(str(end)[:10]) for end, kind in periods
+                  if kind == statements.Q)
+    return any((b - a).days <= ADJACENT_DAYS for a, b in zip(ends, ends[1:]))
 
 
 def _latest(series: dict, kinds) -> tuple | None:

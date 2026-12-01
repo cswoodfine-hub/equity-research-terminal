@@ -56,6 +56,9 @@ BYPASS = "x-cache-bypass"
 SKIP = "x-cache-skip"
 # Reads that must be live, or that write. Matched as prefixes or substrings of the path.
 NEVER_PATHS = ("/health", "/runs/latest", "/as-of",
+               # Assembled from other cached reads as they warm; caching it would
+               # freeze the tiles at whatever was computed first.
+               "/book/data",
                # The user's own account: always live, never on disk.
                "/portfolio/",
                # The thesis log is marked against today's prices and read straight after
@@ -67,7 +70,10 @@ NEVER_PATHS = ("/health", "/runs/latest", "/as-of",
                # The watch's status is the timer's own state, in this process.
                "/watch",
                # The Trading tab's saved boards are read straight after a write to them.
-               "/desk/")
+               "/desk/",
+               # The Strategy lab's drafts and tries are files beside the book that no
+               # stamp covers, and a test is a measurement, not a read to hold.
+               "/lab/")
 # The positioning read is short interest and an options chain, which move with the market
 # and not with the book, so no stamp of the book can say when it is out of date.
 # The live price read is Yahoo's bars as they stand this minute. It keeps its own hold
@@ -87,7 +93,11 @@ QUIET_WRITES = ("/theses",
                 "/watch",
                 # A saved board is the reader's arrangement of panels, in a file beside
                 # the book (desk_layout.py). It changes no figure any read is made from.
-                "/desk/")
+                "/desk/",
+                # A test in the Strategy lab appends a try to ledger/ and a draft is saved
+                # to backend/cache; neither changes a figure. A registration writes
+                # data/signals.csv, which moves the data stamp of itself.
+                "/lab/test", "/lab/drafts")
 MAX_ENTRIES = 3000
 # A stale entry is recomputed at most this often, so a writer that commits every few
 # seconds cannot keep the book recomputing in a loop.
@@ -441,7 +451,10 @@ async def handle(request, call_next):
 # The reads a company page makes that cost more than a moment, in the form the page asks
 # for them, so a warmed entry is the one the page hits.
 GLOBAL_READS = ("/screen", "/productivity/scorecard", "/pipeline", "/price-grid?days=90",
-                "/indications", "/areas")
+                "/indications", "/areas",
+                # The Strategy page's first paint and its lab (backend/strategy.py).
+                "/strategy?horizon=day", "/strategy?horizon=swing",
+                "/strategy?horizon=growth", "/strategy/lab")
 # The last one embeds the company's verdict through ``cached_json`` (comps_context), so it
 # stays last: each company's verdict is warm before its context is built.
 COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",

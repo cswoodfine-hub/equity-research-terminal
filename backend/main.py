@@ -25,6 +25,7 @@ import fair_value
 import backtest as backtest_module
 import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
+import gate_calibration as gate_calibration_module
 import desk_chat
 import desk_layout
 import event_calendar as event_calendar_module
@@ -34,11 +35,13 @@ import positioning as positioning_module
 import thesis_log
 import event_signal as event_signal_module
 import signal_test
+import gate_cockpit as gate_cockpit_module
 import gate_odds as gate_odds_module
 import comparator_link as comparator_link_module
 import refusal_calendar as refusal_calendar_module
 import catalyst_outcomes as catalyst_outcomes_module
 import street as street_module
+import book_data as book_data_module
 import completeness as completeness_module
 import shelf as shelf_module
 import valuation_history as valuation_history_module
@@ -61,6 +64,8 @@ import filing_diff as filing_diff_module
 import consensus as consensus_module
 import forecast_note
 import pending_acquisitions
+import strategy as strategy_module
+import lab as lab_module
 import forecast_history as forecast_history_module
 import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
@@ -1116,6 +1121,15 @@ def portfolio_mine() -> dict:
     return my_portfolio.mine(None)
 
 
+@app.get("/portfolio/journal")
+def portfolio_journal() -> dict:
+    """The analyst's trade journal (backend/trade_journal.py): trades placed on the
+    terminal's reads with the reason written at the time, and trades wanted and not
+    placed, each with its move since its own price. Kept on this machine; never cached."""
+    import trade_journal
+    return trade_journal.build()
+
+
 @app.get("/portfolio/history")
 def portfolio_history_view() -> dict:
     """The user's Trading 212 account valued every trading day since its first deposit,
@@ -1926,6 +1940,23 @@ def company_shelf(ticker: str) -> dict:
     return out
 
 
+@app.get("/book/data")
+def book_data_view() -> dict:
+    """Book and data: the last full refresh's sources in lineage order, and every check the
+    book runs as a count over its whole with the list behind it. Company reads come from
+    the response cache, so a tile not computed yet says so."""
+    return book_data_module.build(None)
+
+
+@app.get("/book/registers")
+def book_registers() -> dict:
+    """The curated balance sheet rows a new quarter has overtaken: companies whose
+    no-borrowings row has lapsed, with the filing to read, and claims dated before their
+    company's balance sheet. Reads only."""
+    import register_renewal
+    return register_renewal.worklist(None)
+
+
 @app.get("/completeness")
 def completeness_board() -> dict:
     """How complete the book is, company by company: coverage, whether it reaches a
@@ -2156,6 +2187,28 @@ def company_calendar(ticker: str,
     return got
 
 
+@app.get("/companies/{ticker}/implied")
+def company_implied(ticker: str) -> dict:
+    """The move the options priced for each of a company's events, by the day it was
+    read: the daily record (implied_record.py) as a series. Reads the book and asks no
+    source."""
+    import implied_record
+    conn = db.get_connection()
+    try:
+        known = conn.execute("SELECT ticker FROM companies WHERE ticker = ?",
+                             (ticker.strip().upper(),)).fetchone()
+        if known is None:
+            raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+        events = implied_record.series(conn, known["ticker"])
+    finally:
+        conn.close()
+    return {"ticker": known["ticker"], "events": events,
+            "note": ("One standard deviation to the first expiry on or after the event, "
+                     "as quoted on each day: the share's whole priced move to that expiry, "
+                     "not the event's alone. Read by turns, so the days are not evenly "
+                     "spaced.")}
+
+
 @app.get("/companies/{ticker}/positioning")
 def company_positioning(ticker: str, parts: Optional[str] = Query(default=None)) -> dict:
     """Short interest, the move the options price, insider dealing and institutional
@@ -2194,6 +2247,163 @@ def company_holders(ticker: str, top: int = Query(default=15, ge=1, le=50)) -> d
     return out
 
 
+@app.get("/strategy")
+def strategy_view(horizon: str = Query(default="swing"), risk: Optional[str] = None,
+                  engine: Optional[str] = None, ticker: Optional[str] = None) -> dict:
+    """The Strategy page: growth, catalysts and volatility, and buyouts at one horizon
+    (day, swing or growth), each row carrying its risk from stated facts, filtered by
+    risk and engine (backend/strategy.py). The book's reads framed, not advice, and it
+    carries the register's verdict that no signal has passed."""
+    try:
+        return strategy_module.build(horizon=horizon, risk=risk or None,
+                                     engine=engine or None,
+                                     ticker=(ticker or "").upper() or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/strategy/size")
+def strategy_size(catalyst_id: int, size: float = Query(default=10000.0),
+                  exit_by: Optional[str] = None) -> dict:
+    """The book's arithmetic for a sum entered against one priced gate: shares at the
+    recorded price, the change in the book's value of them if the gate passes or fails,
+    and whether the gate falls before an exit date. Not a price forecast, not advice."""
+    return strategy_module.size_view(catalyst_id=catalyst_id, size=size, exit_by=exit_by)
+
+
+@app.get("/strategy/lab")
+def strategy_lab(target: Optional[str] = None, acquirer: Optional[str] = None,
+                 max_cap_bn: float = Query(default=strategy_module.SME_CAP / 1e9)) -> dict:
+    """The procurement lab: small and mid-cap targets against big pharma acquirers, each
+    pair with which of six stated conditions hold (aligned area, shared platform, bought
+    in the area, exclusivity need, affordable, late stage). A count of conditions, not a
+    probability; the rule is registered as takeover_fit and not yet measured."""
+    return strategy_module.lab(target=target or None, acquirer=acquirer or None,
+                               max_cap=max(0.1, min(max_cap_bn, 1000.0)) * 1e9)
+
+
+class LabRuleIn(BaseModel):
+    spec: dict
+    note: Optional[str] = None
+
+
+class LabDraftIn(BaseModel):
+    draft: dict
+
+
+@app.get("/lab/blocks")
+def lab_blocks_view() -> dict:
+    """What a rule in the Strategy lab can be built from: the event blocks, the dated
+    filters, the sides and horizons, and the bar a rule must clear (backend/lab_blocks.py)."""
+    return lab_module.catalogue()
+
+
+@app.post("/lab/test")
+def lab_test(body: LabRuleIn) -> dict:
+    """Measure one rule through signal_test, against XBI and a same-day placebo after
+    costs, and keep the try in ledger/lab_tries.ndjson. A rule not on the register counts
+    as searched. 400 for a rule that cannot be measured."""
+    try:
+        return lab_module.run_test(body.spec)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/lab/register")
+def lab_register(body: LabRuleIn) -> dict:
+    """Put a rule on the register (data/signals.csv): written first if it was never
+    tested, searched if it was. 409 for a rule already there."""
+    try:
+        return lab_module.register_rule(body.spec, note=body.note or "")
+    except ValueError as exc:
+        status = 409 if "already on the register" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc))
+
+
+@app.get("/lab/firing")
+def lab_firing(days: int = Query(default=lab_module.FIRING_DAYS, ge=1, le=365)) -> dict:
+    """Where each live rule on the register, and each forward-only block, fired in the
+    last ``days`` days, newest first. Never ordered by a backtest."""
+    return lab_module.firing(days=days)
+
+
+@app.get("/lab/marks/{ticker}")
+def lab_marks(ticker: str) -> dict:
+    """Every day each rule on the register fired on one company, for the strip under its
+    price chart."""
+    try:
+        return lab_module.marks(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/lab/gates")
+def lab_gates() -> dict:
+    """The gates that carry a fifth of their company, soonest first, each with the odds
+    the price pays for and the book's."""
+    return gate_cockpit_module.gates(None)
+
+
+@app.get("/lab/gates/calibration")
+def lab_gates_calibration(since: str = Query(default=gate_calibration_module.SINCE)) -> dict:
+    """Every signed readout with the share's reaction and the stake the book had recorded
+    for it beforehand: how far apart they are, and whether the legs or the asset's size
+    is the reason."""
+    return gate_calibration_module.build(None, since=since)
+
+
+@app.get("/lab/gates/{ticker}/{asset_id}")
+def lab_gate(ticker: str, asset_id: int,
+             peak: Optional[float] = Query(default=None),
+             price: Optional[float] = Query(default=None),
+             launch: Optional[int] = Query(default=None),
+             wacc: Optional[float] = Query(default=None)) -> dict:
+    """One gate in the cockpit: the breakeven odds against the book's, what the price
+    needs where it sits outside the legs, and which input moves the breakeven most.
+    Re-runs the asset's forecast; saves nothing."""
+    try:
+        out = gate_cockpit_module.cockpit(None, ticker, asset_id, {
+            "peak": peak, "price": price, "launch": launch, "wacc": wacc})
+    except gate_cockpit_module.CockpitError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no gate on asset {asset_id} carries {ticker.upper()}")
+    return out
+
+
+@app.get("/lab/tries")
+def lab_tries() -> dict:
+    """How many tests the lab has run and on how many distinct rules: what a surviving
+    rule is weighed against."""
+    rows = lab_module.tries()
+    return {"tests": len(rows), "rules": len({r["hash"] for r in rows}),
+            "recent": rows[-20:][::-1]}
+
+
+@app.get("/lab/drafts")
+def lab_drafts() -> dict:
+    """The analyst's drafts, newest first: rules and reads not yet written down, each rule
+    with whether it is on the register and how many times it has been tested."""
+    return {"drafts": lab_module.drafts_view()}
+
+
+@app.put("/lab/drafts")
+def lab_save_draft(body: LabDraftIn) -> dict:
+    """Save one draft, kept in backend/cache, outside the book: a save moves no stamp."""
+    try:
+        return lab_module.save_draft(body.draft)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/lab/drafts/{draft_id}")
+def lab_remove_draft(draft_id: str) -> dict:
+    if not lab_module.remove_draft(draft_id):
+        raise HTTPException(status_code=404, detail="no such draft")
+    return {"removed": draft_id}
+
+
 @app.get("/watch")
 def watch_status() -> dict:
     """The watch's timer and what its last pass found: the look at press feeds and
@@ -2219,6 +2429,9 @@ class AskIn(BaseModel):
     # The panels open on the Trading tab's board, as {"panel", "ticker"} pairs. Names
     # only: desk_chat.on_screen keeps the known ones and drops the rest.
     showing: Optional[list] = None
+    # The Strategy page's horizon, risk and engine, when asked from there. Words only:
+    # desk_chat.lab_line keeps the known values and drops the rest.
+    strategy: Optional[dict] = None
 
 
 @app.get("/ask/status")
@@ -2235,7 +2448,8 @@ def ask(body: AskIn, request: Request) -> dict:
     no model key, a provider that failed, or nothing asked."""
     return desk_chat.answer(
         body.question, history=body.history,
-        context={"ticker": body.ticker, "name": body.name, "showing": body.showing},
+        context={"ticker": body.ticker, "name": body.name, "showing": body.showing,
+                 "strategy": body.strategy},
         fetch=desk_chat.api_fetch(str(request.base_url)))
 
 

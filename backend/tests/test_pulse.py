@@ -14,6 +14,7 @@ import main
 import materiality
 import pulse
 import seed
+from fetchers import news_pulse
 from fetchers.news_pulse import PulseNewsFetcher
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pulse"
@@ -58,7 +59,8 @@ def test_every_item_reaches_news_and_universe_ones_reach_the_feed(tmp_path):
     path, folder = _book(tmp_path)
     result = _run(path, folder)
     assert result.rows_fetched == 5 and result.errors == []
-    assert result.notes == ["2026-10-30.json item 4: no headline or no link"]
+    assert result.notes == ["pulse: 5 new items from 1 briefings",
+                            "2026-10-30.json item 4: no headline or no link"]
     conn = db.get_connection(path)
     news = {r["url"].rsplit("/", 1)[1]: r["ticker"] for r in conn.execute(
         "SELECT n.url, c.ticker FROM news n LEFT JOIN companies c ON c.id = n.company_id"
@@ -72,8 +74,9 @@ def test_every_item_reaches_news_and_universe_ones_reach_the_feed(tmp_path):
     assert changes == [("LLY", "pulse_deal", "high"), ("REGN", "pulse_deal", "medium"),
                        ("ROG", "pulse_deal", "medium"), ("VRTX", "pulse_other", "low")]
     assert materiality.change_reason("pulse_deal") == "daily pulse (AI summary), deal"
-    # The same file read again adds nothing.
-    assert _run(path, folder).rows_fetched == 0
+    # The same file read again adds nothing, and still counts what it holds.
+    again = _run(path, folder)
+    assert again.rows_fetched == 5 and again.notes == []
     assert conn.execute("SELECT COUNT(*) FROM changes").fetchone()[0] == 4
 
 
@@ -86,13 +89,27 @@ def test_an_old_briefing_reaches_news_but_not_the_feed(tmp_path):
     assert conn.execute("SELECT COUNT(*) FROM changes").fetchone()[0] == 0
 
 
+def test_a_pulse_with_nothing_new_is_not_quiet_but_one_that_stopped_is(tmp_path):
+    """Five runs to 2026-11-27 read the pulse as quiet while it arrived every weekday:
+    the briefings had been copied and read already, and the count was of writes. The
+    count is of the items in recent briefings, so a stopped pulse still reads as quiet."""
+    path, folder = _book(tmp_path)
+    _run(path, folder)
+    for days, held in ((0, 5), (news_pulse.RECENT_DAYS, 5), (news_pulse.RECENT_DAYS + 1, 0)):
+        fetcher = PulseNewsFetcher(path, folder=folder, today=TODAY + dt.timedelta(days=days))
+        assert fetcher.upsert(fetcher.normalise(fetcher.fetch())).rows_fetched == held
+
+
 def test_a_changed_file_is_read_again_and_updates_its_items(tmp_path):
     path, folder = _book(tmp_path)
     _run(path, folder)
     payload = _payload()
     payload["items"][0]["tier"] = 2
     (folder / "2026-10-30.json").write_text(json.dumps(payload))
-    assert _run(path, folder).rows_fetched == 0             # updated, not new
+    again = _run(path, folder)                              # updated, not new
+    assert again.rows_fetched == 5
+    assert again.notes == ["pulse: 0 new items from 1 briefings",
+                           "2026-10-30.json item 4: no headline or no link"]
     conn = db.get_connection(path)
     assert conn.execute("SELECT tier FROM pulse_items WHERE url LIKE '%lilly-testco'"
                         ).fetchone()[0] == 2
@@ -169,3 +186,74 @@ def test_the_panel_names_its_source_and_folds_older_briefings():
     # The older briefing is folded.
     assert '<details class="pt-more"><summary>2026-10-29 · 1 item<' in markup
     assert space["_pulse_html"]({"items": []}) == ""
+
+
+def _git(cwd, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+def test_a_clone_with_no_folder_copies_the_briefings_from_the_branch(tmp_path, monkeypatch):
+    """A clone of main has no data/pulse: the files live only on the pulse branch, so a
+    refresh on the analyst's machine read nothing. With no folder the fetcher copies them
+    from the branch first, and a file already copied is left as it is."""
+    import shutil as _sh
+    if not _sh.which("git"):
+        import pytest
+        pytest.skip("git not installed")
+    from fetchers import news_pulse
+    origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
+    _git(tmp_path, "init", "-q", "--bare", str(origin))
+    _git(tmp_path, "init", "-q", str(work))
+    _git(work, "checkout", "-q", "-b", news_pulse.BRANCH)
+    (work / "data" / "pulse").mkdir(parents=True)
+    _sh.copy(FIXTURES / "2026-10-30.json", work / "data" / "pulse")
+    (work / "data" / "pulse" / "README.md").write_text("not a briefing")
+    _git(work, "add", ".")
+    _git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "p")
+    _git(work, "push", "-q", str(origin), news_pulse.BRANCH)
+    _git(tmp_path, "clone", "-q", str(origin), str(clone))
+
+    monkeypatch.setenv("ER_PULSE_FROM_BRANCH", "1")
+    dest = tmp_path / "cache" / "pulse"
+    assert news_pulse.from_branch(dest, repo=clone) == []
+    assert sorted(p.name for p in dest.iterdir()) == ["2026-10-30.json"]
+    assert (dest / "2026-10-30.json").read_bytes() == \
+        (FIXTURES / "2026-10-30.json").read_bytes()
+
+    # Read through the fetcher as a refresh would: no folder given, none in the repo.
+    path, _ = _book(tmp_path)
+    monkeypatch.delenv("ER_PULSE_DIR", raising=False)
+    monkeypatch.setattr(news_pulse, "DEFAULT_DIR", tmp_path / "absent")
+    monkeypatch.setattr(news_pulse, "BRANCH_DIR", dest)
+    monkeypatch.setattr(news_pulse, "REPO_DIR", clone)
+    fetcher = PulseNewsFetcher(path, today=TODAY)
+    result = fetcher.upsert(fetcher.normalise(fetcher.fetch()))
+    assert result.rows_fetched == 5
+
+
+def test_a_branch_that_cannot_be_reached_is_a_note_not_a_failure(tmp_path, monkeypatch):
+    """No remote, no network, no git: the copy already there is read and the run says
+    why nothing new came, in a note rather than an error."""
+    from fetchers import news_pulse
+    monkeypatch.setenv("ER_PULSE_FROM_BRANCH", "1")
+
+    def no_git(*a, **k):
+        raise FileNotFoundError("git")
+
+    problems = news_pulse.from_branch(tmp_path / "dest", repo=tmp_path, run=no_git)
+    assert len(problems) == 1 and "could not copy" in problems[0]
+
+    class Failed:
+        returncode, stdout, stderr = 1, "", "fatal: no remote"
+
+    problems = news_pulse.from_branch(tmp_path / "dest", repo=tmp_path,
+                                      run=lambda *a, **k: Failed())
+    assert "could not fetch" in problems[0] and "no origin/" in problems[1]
+
+
+def test_the_suite_never_fetches_the_branch(monkeypatch):
+    from fetchers import news_pulse
+    called = []
+    assert news_pulse.from_branch(run=lambda *a, **k: called.append(a)) == []
+    assert called == []

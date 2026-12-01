@@ -37,6 +37,10 @@ import scorecard_chart
 import treemap
 import theme as T
 import trading_page
+import strategy_page
+import strategy_view
+import lab_view
+import book_data_view as BDV
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -66,35 +70,50 @@ from components import tokens as TK
 # is written against is reloaded once, here.
 if getattr(compsval, "REVISION", 0) < 5:
     compsval = importlib.reload(compsval)
-if getattr(FB, "REVISION", 0) < 7:
+if getattr(FB, "REVISION", 0) < 8:
     FB = importlib.reload(FB)
-if getattr(trading_page, "REVISION", 0) < 14:
+if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
+if getattr(strategy_view, "REVISION", 0) < 2:
+    strategy_view = importlib.reload(strategy_view)
+if not hasattr(CH, "legs_line"):
+    CH = importlib.reload(CH)
+if getattr(lab_view, "REVISION", 0) < 2:
+    lab_view = importlib.reload(lab_view)
+if getattr(strategy_page, "REVISION", 0) < 4:
+    strategy_page = importlib.reload(strategy_page)
+import catalysts_readouts as _CR
+if getattr(_CR, "REVISION", 0) < 5:
+    importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
+if getattr(PC, "REVISION", 0) < 2:
+    PC = importlib.reload(PC)
+if getattr(universe_page, "REVISION", 0) < 2:
+    universe_page = importlib.reload(universe_page)
+if getattr(T, "REVISION", 0) < 2:
+    T = importlib.reload(T)
 
 # Overridable so run.sh can point a frontend at whichever API port it started.
 DEFAULT_API = os.getenv("ER_API_BASE", "http://localhost:8000")
 DEFAULT_TICKER = "LLY"
 
-# The companies whose Universe overview is the redesigned command centre (universe_page,
-# universe_cc) and whose Catalysts tab is the dated readout list: the eighteen big pharma
-# companies the command centre reads. Every other company keeps today's overview exactly.
-_REDESIGN_TICKERS = {"ABBV", "AMGN", "AZN", "BAYN", "BIIB", "BMY", "GILD", "GSK", "JNJ",
-                     "LLY", "MRK", "NVO", "NVS", "PFE", "REGN", "ROG", "SNY", "VRTX"}
-
-
 def _universe_redesigned(ticker: str, view: str, engine: str | None = None) -> bool:
-    """True when the Universe tab draws the redesigned overview for ``ticker``: the
-    Overview view of a company in the set, or of any company on the biotech engine (the
-    catalyst focus list), which the command centre reads as its own group against XBI.
-    Markets, Policy and the as-of branch stay."""
-    return view == "Overview" and (ticker in _REDESIGN_TICKERS or engine == "biotech")
+    """True when the Universe tab draws the command centre (universe_page, universe_cc):
+    the Overview view of every company, read as its engine's group: big pharma, the
+    catalyst focus list and cell and gene, the last two against XBI. It was the eighteen
+    big pharma companies and the focus list, which left cell and gene on a page a
+    generation older. Markets, Policy, Coverage, Book and data and the as-of branch stay,
+    and the old overview still draws where the command centre's read fails."""
+    return view == "Overview"
 
 
 def _catalysts_redesigned(ticker: str) -> bool:
-    """True when the Catalysts tab draws the redesigned body for ``ticker`` (catalysts_page,
-    catalysts_readouts). The calendar fold under it stays for every company it does not
-    draw."""
-    return ticker in _REDESIGN_TICKERS
+    """True when the Catalysts tab draws the dated readout list (catalysts_page,
+    catalysts_readouts): every company, since its read (/companies/{t}/catalysts/view) is
+    the same for all of them. It was the eighteen big pharma companies, which left every
+    biotech on the older Drivers and At stake tab. That tab and the calendar fold under it
+    still draw where the read fails, and everywhere with ER_CATALYSTS_REDESIGN=0, which is
+    how its own tests reach it."""
+    return os.getenv("ER_CATALYSTS_REDESIGN", "1") != "0"
 
 # The landing page renders inside a component iframe, which inherits none of the host
 # page's CSS variables, so the tokens it needs are handed across. One source of truth
@@ -105,6 +124,9 @@ LANDING_TOKENS = {
     "up": TK.UP, "down": TK.DOWN, "flag": TK.FLAG,
     "orange-book": TK.ORANGE_BOOK, "purple-book": TK.PURPLE_BOOK,
     "engine-biotech": TK.ENGINE_BIOTECH,
+    # Read softly: a server holding the tokens module from before the hub had a colour
+    # of its own would otherwise fail on the front door.
+    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#4A7FD4"),
     "font-ui": TK.FONT_UI, "font-mono": TK.FONT_MONO, "font-prose": TK.FONT_PROSE,
 }
 # The Comps valuation view is the same kind of iframe, with more of the palette: the faint
@@ -864,14 +886,13 @@ def _completed_for(api_base: str, ticker: str, aid) -> list:
 
 def _completed_block(api_base: str, ticker: str, trials: list, key: str,
                      heading: str = "Past trials", total: int | None = None) -> None:
-    """A selector of the asset's past studies. Nothing is shown until one is picked; the
-    one picked opens beneath it: its clinical scorecard, the results in words and the
-    points to weigh, read from what the sponsor posted (``/trials/{nct}/report``). Drawn
-    nothing where there is no study."""
+    """The asset's past studies by phase: a phase is picked first and lists its studies
+    in a table, and the one clicked opens beneath it: its clinical scorecard, the results
+    in words and the points to weigh, read from what the sponsor posted
+    (``/trials/{nct}/report``). Drawn nothing where there is no study."""
     options = [t for t in trials or [] if PC.nct_id_number(t.get("nct_id")) is not None]
     if not options:
         return
-    labels = {t["nct_id"]: PC.completed_label(t) for t in options}
     posted = sum(1 for t in options if t.get("has_results"))
     unread = sum(1 for t in options if t.get("has_results") is None)
     shown = (f"latest {len(options)} of {total}" if total and total > len(options)
@@ -883,12 +904,32 @@ def _completed_block(api_base: str, ticker: str, trials: list, key: str,
                 f'{f" &middot; {unread} not fetched yet" if unread else ""}'
                 '</div>',
                 unsafe_allow_html=True)
-    nct = st.selectbox("Past trial", list(labels), index=None,
-                       format_func=lambda n: labels[n],
-                       placeholder="Pick a past trial to see its results",
-                       label_visibility="collapsed", key=f"trial_pick_{key}")
-    if not nct:
+    # A phase first, then the phase's studies as a table, then the one clicked: a
+    # product with forty past studies listed every one of them in one dropdown.
+    groups = PC.phase_groups(options)
+    chips = {phase: PC.phase_chip(phase, ts) for phase, ts in groups}
+    phase = st.pills("Phase", list(chips), key=f"trial_phase_{key}",
+                     format_func=lambda p: chips[p], label_visibility="collapsed")
+    if not phase:
+        st.markdown('<div class="byline">Pick a phase to list its past trials.</div>',
+                    unsafe_allow_html=True)
         return
+    in_phase = dict(groups)[phase]
+    picked = st.dataframe(
+        PC.phase_rows(in_phase), key=f"trial_rows_{key}_{phase}", on_select="rerun",
+        selection_mode="single-row", hide_index=True, width="stretch",
+        column_config={
+            "Completed": st.column_config.TextColumn(width="small"),
+            "Participants": st.column_config.NumberColumn(format="%d", width="small"),
+            "Study": st.column_config.TextColumn(width="large"),
+            "Results": st.column_config.TextColumn(width="small"),
+            "NCT": st.column_config.TextColumn(width="small")})
+    rows = getattr(getattr(picked, "selection", None), "rows", None) or []
+    if not rows:
+        st.markdown('<div class="byline">Click a trial for its results.</div>',
+                    unsafe_allow_html=True)
+        return
+    nct = in_phase[rows[0]]["nct_id"]
     try:
         report = api_get(api_base, f"/trials/{nct}/report")
     except Exception as exc:                                        # noqa: BLE001
@@ -10365,6 +10406,35 @@ _COVERAGE_STATES = {
 }
 
 
+def _book_data_view(api_base: str) -> None:
+    """Where each number comes from and whether the book reconciles: the last full
+    refresh's sources in lineage order, then every check the book runs as a count over its
+    whole, with the list behind it a click away (backend/book_data.py)."""
+    try:
+        board = api_get(api_base, "/book/data")
+    except Exception as exc:                                        # noqa: BLE001
+        state("Book and data unavailable", f"the API did not answer: {exc}", error=True)
+        return
+    try:
+        watch = api_get(api_base, "/watch")
+    except Exception:                                               # noqa: BLE001
+        watch = None
+    st.markdown('<div class="byline">Every figure in the terminal is rebuilt from the '
+                'sources below on each refresh. The checks under them say where the book '
+                'is complete and where it is not; select a tile for the list behind it.'
+                '</div>', unsafe_allow_html=True)
+    section("Data sources", basis="in lineage order, as the last full refresh read them")
+    st.markdown(BDV.source_cards(board), unsafe_allow_html=True)
+    st.markdown(BDV.run_line(board, watch), unsafe_allow_html=True)
+    section("Data quality", count=len(board.get("tiles") or []),
+            basis="each check as a count over its whole")
+    st.markdown(BDV.tiles_html(board), unsafe_allow_html=True)
+    note("Green is complete, amber is not, grey is still computing: company reads come "
+         "from the cache the API keeps warm, so a tile says how many it has not read "
+         "rather than counting them as none. Recorded prices that were not closes are a "
+         "record kept and scored both ways, not a fault to clear.")
+
+
 def _coverage_view(api_base: str) -> None:
     """How complete the book is, which is the question that has no page anywhere else.
 
@@ -10518,7 +10588,7 @@ def _ask_reads_html(steps: list) -> str:
 
 
 def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
-              showing_key: str = "") -> None:
+              showing_key: str = "", context_key: str = "") -> None:
     """Put one question to the API and keep the exchange. A failure to reach the API is
     kept as an exchange too, so the reader sees what happened beside what they asked.
 
@@ -10535,6 +10605,11 @@ def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
     showing = st.session_state.get(showing_key) if showing_key else None
     if showing:
         body["showing"] = showing
+    # The Strategy page's horizon and filters, as words the API checks against its own
+    # list (desk_chat.strategy_line). Never a figure the page shows.
+    page = st.session_state.get(context_key) if context_key else None
+    if isinstance(page, dict):
+        body["strategy"] = page
     with st.spinner("Reading the book"):
         try:
             got = api_post_body(api_base, "/ask", body, timeout=300)
@@ -10545,7 +10620,7 @@ def _ask_send(api_base: str, ticker: str, name: str, key: str, question: str,
 
 @st.fragment
 def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
-             showing_key: str = "") -> None:
+             showing_key: str = "", context_key: str = "", starters: tuple = ()) -> None:
     """The Ask tab: a question about the book, answered from the book.
 
     A fragment, so asking redraws this tab and not the other eleven. The conversation is
@@ -10558,8 +10633,10 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
     both copies take the same styles. The conversation's own key carries no slot: it is
     one conversation a company, shown in both places.
     """
-    key = f"ask_turns_{ticker}"
-    where = f"{slot}{ticker}"
+    # The Strategy page asks about the book, not one company: its conversation is the
+    # book's own, and it names no company to the model.
+    key = f"ask_turns_{ticker or 'book'}"
+    where = f"{slot}{ticker or 'book'}"
     turns = st.session_state.setdefault(key, [])
     section("Ask the book")
     try:
@@ -10578,6 +10655,8 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
         f'figures are the book\'s. Research, not advice. Model: {html_escape(str(status.get("model") or ""))}.'
         + (' It is told which panels are open on the board, by name, and not what they '
            'show.' if showing_key else '')
+        + (' It is told the tab and the idea open, and not what the page '
+           'shows.' if context_key else '')
         + '</div>', unsafe_allow_html=True)
 
     pending = st.session_state.pop(f"ask_pending_{where}", None)
@@ -10602,19 +10681,20 @@ def _ask_tab(api_base: str, ticker: str, name: str, slot: str = "",
         # the ten seconds a read takes are not ten seconds of a page that did nothing.
         st.markdown(f'<div class="ask-turn"><div class="ask-q">{html_escape(pending)}</div></div>',
                     unsafe_allow_html=True)
-        _ask_send(api_base, ticker, name, key, pending, showing_key)
+        _ask_send(api_base, ticker, name, key, pending, showing_key, context_key)
         st.rerun(scope="fragment")
 
     if not turns:
         with st.container(key=f"ask_starters_{where}", horizontal=True):
-            for n, text in enumerate(ASK_STARTERS):
+            for n, text in enumerate(starters or ASK_STARTERS):
                 if st.button(text.format(ticker=ticker), key=f"ask_start_{where}_{n}"):
                     st.session_state[f"ask_pending_{where}"] = text.format(ticker=ticker)
                     st.rerun(scope="fragment")
 
     with st.container(key=f"ask_box_{where}"):
-        typed = st.chat_input(f"Ask about {ticker} or anything in the book",
-                              key=f"ask_input_{where}")
+        typed = st.chat_input(f"Ask about {ticker} or anything in the book" if ticker
+                              else "Ask about the lab, a result or anything in "
+                                   "the book", key=f"ask_input_{where}")
     if typed:
         st.session_state[f"ask_pending_{where}"] = typed
         st.rerun(scope="fragment")
@@ -10642,6 +10722,14 @@ _TRADING_KIT = types.SimpleNamespace(
     draw_chart=drawchart.draw_chart, report_lead=_report_lead,
     report_landed=_report_landed, snapshot_strip=snapshot_strip,
     board_grid=boardgrid.board_grid)
+
+# The same for the Strategy page, whose Ask box is the book's own conversation and is told
+# the tab's horizon and the filters through ``context_key``, and whose price chart is the
+# Trading tab's, drawn with that tab's kit.
+_STRATEGY_KIT = types.SimpleNamespace(
+    section=section, state=state, note=note, trading=_TRADING_KIT,
+    ask=lambda api_base, context_key, starters, slot: _ask_tab(
+        api_base, "", "", slot=slot, context_key=context_key, starters=starters))
 
 
 def _universe_overview(api_base, engine, _engine_name, _covered, _all_changes,
@@ -11127,6 +11215,11 @@ if not companies:
 # keeps the engine it was last on.
 ENGINES = ("pharma", "biotech", "cellgene")
 engine = (st.query_params.get("engine") or "").lower()
+# The middle of the dial: the Strategy page runs across all three engines, so it opens
+# before any engine narrows the universe and has no company picker of its own.
+if engine == "strategy":
+    strategy_page.render(api_base, _STRATEGY_KIT)
+    st.stop()
 if engine not in ENGINES:
     engine = ""
 if not engine and st.session_state.get("engine") in ENGINES:
@@ -11145,6 +11238,9 @@ if not engine and not (st.query_params.get("ticker") or ""):
     if isinstance(picked, dict) and picked.get("nonce") != st.session_state.get(
             "_engine_nonce"):
         st.session_state["_engine_nonce"] = picked.get("nonce")
+        if picked.get("engine") == "strategy":
+            st.query_params["engine"] = "strategy"
+            st.rerun()
         if picked.get("engine") in ENGINES:
             st.query_params["engine"] = picked["engine"]
             st.session_state["engine"] = picked["engine"]
@@ -11754,7 +11850,7 @@ with main:
     _stage = (company or {}).get("stage") or "unknown"
     _sells = _stage != "clinical"
     _wanted = [("universe", "Universe"), ("insights", "Key insights"),
-               ("prices", "Prices"), ("financials", "Financials")]
+               ("prices", "Price"), ("financials", "Financials")]
     # There is no Trials tab: the registry's studies read on the compound cards of the
     # Portfolio tab's Pipeline side, and in full in the dialog each card opens.
     # Every company has a Portfolio: what it sells and what it is developing, as assets. It
@@ -11862,7 +11958,8 @@ with main:
         # away and they still belong to the universe rather than to a company, so
         # they are views here rather than tabs of their own.
         _view = st.segmented_control(
-            "Universe view", ["Overview", "Markets", "Policy", "Coverage"],
+            "Universe view", ["Overview", "Markets", "Policy", "Coverage",
+                              "Book and data"],
             default="Overview",
             key="universe_view", label_visibility="collapsed") or "Overview"
 
@@ -11878,6 +11975,8 @@ with main:
             _policy_view(api_base)
         elif _view == "Coverage":
             _coverage_view(api_base)
+        elif _view == "Book and data":
+            _book_data_view(api_base)
         elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
               and universe_page.render(api_base, ticker)):
             _ranked_above = True
@@ -13225,6 +13324,8 @@ with main:
         # The user's own Trading 212 account beside the model (holdings_view.py). The same
         # whichever company is picked: it is the account, not the company in focus.
         import holdings_view
+        if getattr(holdings_view, "REVISION", 0) < 2:
+            holdings_view = importlib.reload(holdings_view)
         holdings_view.render(api_base)
 
     # --- Themes: the universe read by modality rather than by ticker ------

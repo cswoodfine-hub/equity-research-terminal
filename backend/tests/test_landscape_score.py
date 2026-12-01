@@ -818,10 +818,13 @@ def test_the_book_guard(book, disease, capsys):
         assert cell[first]["effect"] == pytest.approx(1.73, abs=0.01) and cell[first]["k"] == 5
     if disease == "Carcinoma, Non-Small-Cell Lung":
         # Osimertinib leads and pembrolizumab is among the leaders. "Both in the top
-        # three" held until 2026-11-27, when alectinib (71.9) edged pembrolizumab (71.5)
-        # into fourth: a gap of 0.4 between two drugs whose own rank ranges both run
-        # from 1 to 12. The guard asks what the scorecard itself claims, a place in the
-        # top five and a range that reaches the top three, not an order inside a tie.
+        # three" held until the refresh of 2026-11-25, the first to read posted results
+        # from studies still active (041ce293). It brought in NCT03456076, adjuvant
+        # alectinib against chemotherapy with a disease-free survival hazard ratio of
+        # 0.24 (0.13 to 0.45), and alectinib (71.9) edged pembrolizumab (71.5) into
+        # fourth: a gap of 0.4 between two drugs whose own rank ranges both run from 1
+        # to 12. The guard asks what the scorecard itself claims, a place in the top five
+        # and a range that reaches the top three, not an order inside a tie.
         assert "Osimertinib" in order[:3]
         assert "Pembrolizumab" in order[:5]
         assert next(a for a in placed if a["name"] == "Pembrolizumab")["rank_range"][0] <= 3

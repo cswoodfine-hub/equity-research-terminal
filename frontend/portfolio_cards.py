@@ -755,6 +755,49 @@ def completed_label(t) -> str:
     return " · ".join(p for p in parts if p)
 
 
+# Bumped when a builder the app calls is added, for a server that holds the module.
+REVISION = 2
+
+
+# Past studies by phase: most mature first, since a reader opens a product's pivotal
+# studies before its first-in-human ones.
+PHASE_ORDER = ("Phase 4", "Phase 3", "Phase 2/3", "Phase 2", "Phase 1/2", "Phase 1",
+               "Early Phase 1")
+UNPHASED = "No phase"
+
+
+def phase_of(t) -> str:
+    return (t.get("phase") or "").strip() or UNPHASED
+
+
+def phase_groups(trials) -> list:
+    """[(phase, studies newest first)], most mature phase first."""
+    groups: dict = {}
+    for t in trials or []:
+        groups.setdefault(phase_of(t), []).append(t)
+    order = {p: i for i, p in enumerate(PHASE_ORDER)}
+    ranked = sorted(groups.items(), key=lambda kv: (order.get(kv[0], len(PHASE_ORDER)), kv[0]))
+    return [(p, sorted(ts, key=lambda t: t.get("completion_date") or "", reverse=True))
+            for p, ts in ranked]
+
+
+def phase_chip(phase: str, trials) -> str:
+    """A phase as its chip reads: the phase and how many past studies it holds."""
+    return f"{phase} · {len(trials)}"
+
+
+RESULTS_WORDS = {True: "posted", False: "none posted", None: "not fetched yet"}
+
+
+def phase_rows(trials) -> list:
+    """One row per study for the phase's table, in the order given."""
+    return [{"Completed": month_text(t.get("completion_date")) or "no date",
+             "Participants": t.get("enrollment"),
+             "Study": str(t.get("title") or t.get("nct_id") or ""),
+             "Results": RESULTS_WORDS.get(t.get("has_results"), "not fetched yet"),
+             "NCT": t.get("nct_id")} for t in trials or []]
+
+
 def _count(v) -> str:
     return f"{int(v):,}" if isinstance(v, (int, float)) and v else ""
 

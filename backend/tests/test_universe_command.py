@@ -738,3 +738,19 @@ def test_big_pharma_keeps_its_week():
     for src in (_src(), _src(engine="pharma", focus=_focus_src()["focus"])):
         kinds = {i["kind"] for i in uc.assemble(src, "AZN")["week_items"]}
         assert not kinds & {"binary", "mover", "financing", "street", "short"}
+
+
+def test_a_recorded_options_move_says_the_day_it_was_quoted_and_where_it_came_from():
+    import universe_command
+    near = dict(_focus_src()["focus"]["near"][0])
+    live = universe_command._binary_items({"focus": {"near": [near]}},
+                                          {"LLY": {"price": 800.0}}, dt.date(2026, 10, 1))[0]
+    assert "quoted" not in live["head"] and live["src"].endswith("Cboe delayed options")
+    near["move"] = dict(near["move"], recorded="2026-09-28", source="marketdata",
+                        quoted_at="2026-09-25T16:00:00")
+    kept = universe_command._binary_items({"focus": {"near": [near]}},
+                                          {"LLY": {"price": 800.0}}, dt.date(2026, 10, 1))[0]
+    assert "options price ±16% by 30 Oct, quoted 25 Sep" in kept["head"]
+    row = dict(kept["rows"])["Options price"]
+    assert "; quoted 25 Sep" in row and ", read 28 Sep" in row
+    assert "MarketData.app, a day delayed" in kept["src"]

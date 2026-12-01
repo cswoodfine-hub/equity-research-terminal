@@ -1,0 +1,157 @@
+# The Strategy lab
+
+The middle of the engine dial (`?engine=strategy`). First built on 2026-11-24 as a page of
+the book's reads by horizon; rebuilt the same day, at the user's ask, as a lab: "a place
+to draft and create ideas, detect high alpha signals, hunting profit".
+
+## What it is for, and what "alpha" means here
+
+The book already had the measurement and nothing on screen that used it:
+`backend/signal_test.py` (entry at the next close, against XBI and a placebo on the same
+days, after one spread a round trip, t by month and by company, both halves, four
+liquidity floors), the register of every rule tried (`data/signals.csv`) and the thesis
+log (`backend/thesis_log.py`). On 2026-11-24 the register held five rules, none passed,
+and the one lead that had looked real (officer purchases, t 2.9 on the book's names) had
+died on companies outside the book.
+
+So in the lab a high-alpha signal is a rule that survives the bench, and hunting is
+drafting, testing and dropping rules quickly while keeping count of how many were tried,
+because that count is what a survivor is weighed against.
+
+## The page
+
+Five tabs along the top, one drawn at a time (a segmented control, `sg_tab`, so a button
+can move between them; `?t=` opens one):
+
+- **Hunt.** A price chart (the Trading tab's own panel, `trading_page._price`) for a
+  chosen stock, with every day a rule on the register fired on it as a strip under it (a
+  dropped rule's mark is hollow). **Firing now**: where each live rule, and each
+  forward-only block, fired in the last 30 days, newest first. **Price against the book**:
+  `/gate-odds`, gates whose swing is a fifth of their company, the odds the price implies
+  against the book's and whether the gap is about the odds or the payoff. **Leads**: the
+  book's reads by theme (growth, catalysts and volatility, buyouts) at a day, swing or
+  growth horizon, filtered by risk and engine, from `/strategy`. "Draft a read on X"
+  opens Draft with a read on the chosen stock.
+- **Draft.** The analyst's drafts in a rail, the open one in the middle, the Ask box
+  beside it. A **rule** is one event block, its parameters, four dated filters, a side
+  and a horizon, laid out as the sentence reads; "Write it down" puts it on the register,
+  "Test" measures it and keeps the try. A **read** is a claim on one company, what it
+  rests on and what would show it wrong; "Put on the record" appends it to the thesis
+  log. Size and exit on a priced gate sits folded underneath.
+- **Gate cockpit.** One gate that carries a fifth of its company, picked from a list
+  soonest first (`?t=gates&g=TICKER-ASSET` opens one; every row of Price against the book
+  links here). It leads with the breakeven odds, the odds at which the book's value equals
+  the price. That is the same number as the odds the price pays for (`gate_odds`), because
+  both come from price = rest + failure + p x (success - failure), so it is shown once.
+  Beside it, the book's odds, the gap, and where the price sits outside both outcomes,
+  what payoff it needs (the asset worth N times the book's value if it passes). Settings
+  (peak sales, net price, launch year, discount rate) and a tornado re-run the asset's
+  forecast through `forecast.build`; the legs move with the ratio of the varied NPV to the
+  base, the rest of the company and the odds at each leg held. A lever the model does not
+  read is named, not applied. On a patient-built model the size lever is the peak share of
+  patients, which moves revenue less than in proportion, so it is not called peak sales.
+  As built, 2026-11-30: above that list the tab draws "Sized by the market", the events
+  ahead ordered by the options market's priced move with the book's stake beside each or
+  the reason there is none, and one sentence from `/lab/gates/calibration` on how the
+  book's stakes have compared with what shares did. The fifth-of-the-company rule stays
+  for the cockpit itself, since the inversion means nothing below it; the market's list
+  is what shows a gate the book sizes too small, or a company it does not value.
+  As built, 2026-12-01: each row of that list says when its figure was quoted as well as
+  read, since the options source runs a day behind. Under the list a fold draws one
+  event's priced move by the day it was read (`/companies/{ticker}/implied`), from the
+  second read on, with the sentence that it is the share's whole move to the expiry and
+  that the days are not evenly spaced. A second fold lists every signed readout as one
+  line: what the share did, the stake the book had recorded on that outcome, and the
+  move the options had priced before it. Three measures, kept apart and not netted.
+- **Record.** The register with each rule's verdict, the reads on the record with their
+  marks, and the lab's recent tests.
+- **M&A lab.** The procurement lab, unchanged.
+
+## The rules that keep the hunt honest
+
+- **Every test is a try, and every try is kept**, one line in `ledger/lab_tries.ndjson`,
+  keyed by a hash of the rule (`lab_blocks.spec_hash`). Changing any field makes a new
+  rule and a new try. Every result says how many times this rule and the lab have been
+  tested.
+- **Tested before written down is searched.** A rule put on the register after any test of
+  it enters as `searched` and needs t of 3; only a rule written down first is
+  `written_first` and needs 2. The page says so before Test is pressed.
+- **Dated facts only.** A block or filter may read only what was known on the event day.
+  `signal_test.UNDATED_COLUMNS` are refused, and a test reads every finder's source for
+  them. Engine is today's and every result filtered by it says so.
+- **Not enough history, no verdict.** A block whose history is shorter than the
+  harness's minimums is forward only: shown where it fires, never measured.
+- **Nothing is ranked by its backtest.** Hunt orders by date and status.
+- **The model writes nothing.** The Ask box is told the tab and the open idea's kind,
+  block, side and horizon as words (`desk_chat.lab_line`), and is told not to write the
+  rule, the claim or what would prove it wrong. `lens_lab` reads the register, the firing
+  list and the count of tests, and runs no test, so a model cannot search through cuts.
+
+## Event blocks (`backend/lab_blocks.py`)
+
+| Block | Source | Dated by |
+|---|---|---|
+| 8-K item (2.02, 5.02, 1.01, 8.01, 2.01, 3.02, 1.02) | `filings`, title from `edgar_items` | EDGAR's acceptance time |
+| Trial result, positive or negative, any phase or Phase 3 | `trial_readouts` | the filing's acceptance time, else the day |
+| First approval of a drug, US or any | `approvals`, placed with today's owner | the approval day |
+| Deal announced, by type | `deals` | the announcement day |
+| One-day move of X% up or down | `prices` | the close it happened at |
+| Down X% from the year's high | `prices`, highest close of 252 sessions | the close it happened at |
+| Runway under N months | `signal_test.short_runway` | 60 days after a quarter, 90 after a year |
+| Gate ahead that carries the company (forward only) | `gate_calls` against `model_calls` | the day the book recorded it |
+
+A filing accepted before the New York close is dated the day before, so the harness
+enters at that session's close; after the close, or with no time, the entry is the next
+session's close (`lab_blocks.known_day`).
+
+Filters: market value at the event (that day's close times the last diluted share count
+public by then, 60 days after its period), engine (today's), first event in N days, and
+the liquidity floor the harness applies.
+
+## Storage
+
+- Drafts: `backend/cache/lab_drafts.json` (`ER_TOOL_LAB_DRAFTS`), outside `data/`, so a
+  save moves no stamp.
+- Tries: `ledger/lab_tries.ndjson` (`ER_TOOL_LAB_TRIES`), beside the thesis log.
+- A registered rule: a row in `data/signals.csv` with its `spec` as JSON (`ER_TOOL_SIGNALS`
+  moves the file for a copy of the book; `signal_test.REGISTER` and the lab read the same
+  one). A registration moves the data stamp, which is right: `/signals` reads that file.
+- `/lab/` is never cached; `/lab/test` and `/lab/drafts` clear nothing.
+
+## Routes
+
+| Route | Returns |
+|---|---|
+| `GET /lab/blocks` | the blocks, filters, sides, horizons and the bar a rule must clear |
+| `POST /lab/test` | one rule measured: verdict, counts, the path figure, floors, other horizons, tries |
+| `POST /lab/register` | the rule put on the register, written first or searched; 409 if there |
+| `GET /lab/firing?days=` | where live rules and forward-only blocks fired, newest first |
+| `GET /lab/marks/{ticker}` | every day each rule on the register fired on one company |
+| `GET /lab/gates` | the gates that carry a fifth of their company, soonest first |
+| `GET /lab/gates/{ticker}/{asset_id}?peak=&price=&launch=&wacc=` | one gate in the cockpit: breakeven, needs, tornado; saves nothing |
+| `GET /lab/tries` | how many tests on how many rules, and the latest |
+| `GET`, `PUT /lab/drafts`, `DELETE /lab/drafts/{id}` | the drafts, each rule with its register status and test count |
+| `GET /strategy`, `/strategy/size`, `/strategy/lab` | the leads, size and exit, the M&A lab (unchanged) |
+
+## First measurements (2026-11-24)
+
+The two rules registered on 2026-11-23 with no event source got one from the 8-K block
+and were measured for the first time, against a copy of the book:
+
+- `leadership_change` (item 5.02, which also covers appointments): 361 events, 65
+  companies, median -4.5% against XBI at three months, but 59% on the rule's side against
+  59% for the placebo; t 0.77 by month and 0.32 by company after costs. Dropped.
+- `results_release` (item 2.02): 896 events, 65 companies, median -6.0%, 61% against 59%
+  for the placebo; t 1.03 and 0.76. Dropped.
+
+The change feed's -8.8% and -10.3% were the book's names lagging XBI, which any day shows.
+
+## Known gaps
+
+- Testing on companies outside the book needs prices for XBI members the book does not
+  cover. A rule that passes here is still `survivors_only` until it holds there.
+- Combining two blocks ("A within N days of B") is not built.
+- A test's full result lives in the page session; the try line keeps its counts and
+  verdict, not the figure.
+- The deals reader still names some counterparties loosely and does not say which side
+  of a deal a company was on, so the deal block is by type only.

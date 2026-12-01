@@ -19,7 +19,8 @@ filing's title) are marked as such and checked to be the source's; registry and 
 titles in hovers (<title> elements and title= attributes) are left out of the check.
 
 The switch: read out of the Streamlit script by name (it runs the whole app on import), so
-a company outside ``_REDESIGN_TICKERS`` provably takes today's overview, called as before.
+every company's Overview provably takes the command centre, and today's overview, called
+as before, still draws where its read fails.
 
 Then the app itself through AppTest against an API, skipped when none is up, like the
 other tab tests.
@@ -847,35 +848,29 @@ def test_the_band_is_one_height_with_taller_ranked_rows():
 def switch():
     tree = ast.parse(APP.read_text(), feature_version=(3, 9))
     keep = [n for n in tree.body
-            if (isinstance(n, ast.FunctionDef) and n.name == "_universe_redesigned")
-            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "_REDESIGN_TICKERS"
-                                                  for t in n.targets))]
+            if isinstance(n, ast.FunctionDef) and n.name == "_universe_redesigned"]
     space: dict = {}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
     return space
 
 
-BIG_PHARMA = {"ABBV", "AMGN", "AZN", "BAYN", "BIIB", "BMY", "GILD", "GSK", "JNJ",
-            "LLY", "MRK", "NVO", "NVS", "PFE", "REGN", "ROG", "SNY", "VRTX"}
-
-
-def test_the_big_pharma_companies_take_the_redesign(switch):
-    assert switch["_REDESIGN_TICKERS"] == BIG_PHARMA
+def test_every_engine_takes_the_command_centre_on_its_overview(switch):
+    """Big pharma, the catalyst focus list and cell and gene each read as their own group;
+    the other views are not the command centre's."""
     on = switch["_universe_redesigned"]
-    for t in BIG_PHARMA:
-        assert on(t, "Overview")
-    assert not on("AZN", "Markets") and not on("AZN", "Policy")
-    for t in ("CRSP", "ABEO", "ADAPY"):
-        assert not on(t, "Overview")
+    for t, engine in (("LLY", "pharma"), ("SNY", "pharma"), ("CAPR", "biotech"),
+                      ("CRSP", "cellgene"), ("ABEO", "cellgene"), ("INCY", None)):
+        assert on(t, "Overview", engine)
+    for view in ("Markets", "Policy", "Coverage", "Book and data"):
+        assert not on("CRSP", view, "cellgene")
+    assert "_REDESIGN_TICKERS" not in APP.read_text()
 
 
-def test_the_catalyst_focus_list_takes_the_redesign_and_cell_and_gene_does_not(switch):
-    """The biotech engine is the catalyst focus list, and its Universe tab is the same
-    command centre as big pharma's, read against XBI. Cell and gene keeps today's page."""
-    on = switch["_universe_redesigned"]
-    assert on("CAPR", "Overview", "biotech") and on("ARGX", "Overview", "biotech")
-    assert not on("CAPR", "Markets", "biotech")
-    assert not on("CRSP", "Overview", "cellgene") and not on("INCY", "Overview", None)
+def test_cell_and_gene_reads_its_own_week_like_the_focus_list():
+    import universe_command as U
+    assert "cellgene" in U.FOCUS_ENGINES and "biotech" in U.FOCUS_ENGINES
+    assert U.ENGINE_COHORT["cellgene"]["label"] == "Cell and gene"
+    assert U.benchmark_for("cellgene")[0] == "XBI"
 
 
 def test_every_other_company_keeps_todays_overview_called_as_before():
@@ -932,9 +927,9 @@ def test_live_app_azn_draws_the_command_centre():
 
 
 @needs_api
-def test_live_app_another_company_keeps_todays_overview():
+def test_live_app_a_cell_and_gene_company_draws_the_command_centre_too():
     md = _universe_markdown("CRSP")
-    assert "uw-idx" not in md and "Headlines this week" in md
+    assert 'class="uv uw-idx"' in md and "Headlines this week" not in md
 
 
 # ------------------------------------------------------------- the page, offline

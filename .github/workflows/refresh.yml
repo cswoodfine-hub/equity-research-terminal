@@ -111,6 +111,12 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_2 || secrets.GROQ_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OPENFDA_API_KEY: ${{ secrets.OPENFDA_API_KEY }}
+      # The options source for the implied move kept before each event
+      # (backend/options_marketdata.py, backend/implied_record.py). Cboe's chain has
+      # refused every script since 2026-11-30, so without this secret the run records
+      # no implied move and its log line says so. A free MarketData.app token, added
+      # by a person under Settings > Secrets and variables > Actions.
+      MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
     steps:
       - name: Note when the job began
         # The refresh records when it started fetching, which is after the restore, the

@@ -270,6 +270,25 @@ def test_stated_legs_tied_to_two_events_are_priced_on_the_first_once(tmp_path):
         V.resolve_catalyst(path, "VRTX", 13, "met")
 
 
+def test_legs_applied_on_one_event_do_not_price_the_next(tmp_path):
+    """Stated legs are one event's answer. Once that event resolves and pos stands on a
+    leg, the asset's next catalyst is not priced on the same pair: Summit's 2027
+    non-squamous readout was, after the squamous one resolved on 2026-11-30."""
+    path = _seed(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
+                 " expected_date, title, status) VALUES (13, 1, 1, 'PDUFA',"
+                 " date('now', '+200 days'), 'Casgevy decision', 'pending')")
+    conn.commit(); conn.close()
+    done = V.resolve_catalyst(path, "VRTX", 10, "met")
+    assert done["route"] == "stated legs"
+    got = _by_id(V.catalyst_stakes(path, "VRTX"))
+    assert not got[13]["priced"] and got[13]["reason"] == "legs_spent"
+    assert "catalyst 10, which resolved met" in got[13]["why"]
+    with pytest.raises(ValueError, match="state new legs"):
+        V.resolve_catalyst(path, "VRTX", 13, "met")
+
+
 # --- derived legs ------------------------------------------------------------
 BANNED = ("additionally", "highlight", "underscore", "pivotal", "showcase", "testament")
 MYELOMA = ("D009101", "Multiple Myeloma")

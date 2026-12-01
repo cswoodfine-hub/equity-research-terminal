@@ -29,13 +29,14 @@ import urllib.request
 import streamlit as st
 
 import price_chart
+import strategy_view as SV
 import trading_view as TV
 import trend
 from components import tokens as TK
 
 # Bumped when the page's calls change: a server running from a worktree does not
 # re-import a module under a dot-directory, so streamlit_app reloads one behind this.
-REVISION = 14
+REVISION = 15
 
 HOLD_SECONDS = 60
 SHOWING_KEY = "td_showing"   # where the session holds what is on the board, for the box
@@ -373,7 +374,7 @@ def _price(api_base, company, kit, rule, slot, frame, have):
                    "Yahoo's live read laid over them where the stored series does not yet "
                    "hold the bar. The live read writes nothing to the book. Other intraday "
                    "sizes, the fair value line and why the price moved "
-                   "are on the Prices tab.")
+                   "are on the Price tab.")
 
     chart()
 
@@ -446,8 +447,96 @@ def _clear_turns(key: str) -> None:
     st.session_state[key] = []
 
 
+
+# --------------------------------------------------------------- the Strategy panels
+# The Strategy page's themes for the panel's company, each horizon its own block. The
+# markup is strategy_view's, so a row reads the same here as on the page.
+def _strategy_reads(api_base, company):
+    got, problem = {}, None
+    for horizon in SV.HORIZONS:
+        payload, problem = read(api_base, "/strategy?" + urllib.parse.urlencode(
+            {"horizon": horizon, "ticker": company}))
+        if problem:
+            return None, problem
+        got[horizon] = payload
+    return got, None
+
+
+def _strategy_growth(api_base, company, kit, rule, slot, frame, have):
+    label, basis = rule
+    got, problem = _strategy_reads(api_base, company)
+    kit.section(label, basis=basis)
+    with _body(slot, frame):
+        if problem:
+            _failed(kit, "The growth read", problem)
+            return
+        shown = False
+        for horizon in SV.HORIZONS:
+            rows = got[horizon]["themes"]["growth"]["rows"]
+            if rows:
+                shown = True
+                st.markdown(f'<div class="sg-h">{SV.HORIZON_LABELS[horizon]}</div>'
+                            + SV.growth_rows_html(rows, horizon, link=False), unsafe_allow_html=True)
+        if not shown:
+            kit.state(f"No growth read for {TV.esc(company)}",
+                      "No results read this week, no dated event inside twelve weeks with "
+                      "revenue growing 10% or more, and revenue under $100m or none.")
+        kit.note(SV.esc(got["swing"].get("edge_line") or ""))
+
+
+def _strategy_catalysts(api_base, company, kit, rule, slot, frame, have):
+    label, basis = rule
+    got, problem = _strategy_reads(api_base, company)
+    kit.section(label, basis=basis)
+    with _body(slot, frame):
+        if problem:
+            _failed(kit, "The catalysts read", problem)
+            return
+        rows = [r for h in SV.HORIZONS for r in got[h]["themes"]["catalysts"]["rows"]]
+        if not rows:
+            kit.state(f"No priced gate for {TV.esc(company)} in two years",
+                      "The last refresh recorded no priced gate for the company inside "
+                      "the three horizons.")
+        else:
+            _figure(SV.catalyst_figure(rows, width=frame["width"]))
+            for horizon in SV.HORIZONS:
+                part = got[horizon]["themes"]["catalysts"]["rows"]
+                if part:
+                    st.markdown(f'<div class="sg-h">{SV.HORIZON_LABELS[horizon]}</div>'
+                                + SV.catalyst_rows_html(part), unsafe_allow_html=True)
+        kit.note(SV.esc(got["swing"].get("edge_line") or ""))
+
+
+def _strategy_buyouts(api_base, company, kit, rule, slot, frame, have):
+    label, basis = rule
+    deals, problem = read(api_base, "/strategy?" + urllib.parse.urlencode(
+        {"horizon": "growth", "ticker": company}))
+    kit.section(label, basis=basis)
+    with _body(slot, frame):
+        if problem:
+            _failed(kit, "The buyouts read", problem)
+            return
+        rows = deals["themes"]["buyouts"]["rows"]
+        if rows:
+            st.markdown(SV.buyout_rows_html(rows[:6]), unsafe_allow_html=True)
+        else:
+            kit.state(f"No deal on file for {TV.esc(company)} in five years",
+                      "No acquisition announced or reported in the look back.")
+        side = "acquirer" if company in (read(api_base, "/strategy/lab")[0] or {}).get(
+            "acquirer_list", []) else "target"
+        lab, problem = read(api_base, "/strategy/lab?" + urllib.parse.urlencode(
+            {side: company}))
+        if lab and lab.get("pairs"):
+            st.markdown(f'<div class="sg-h">Procurement lab, as {side}</div>'
+                        + SV.lab_rows_html(lab["pairs"][:8]), unsafe_allow_html=True)
+        kit.note("The lab's fit is a count of six stated conditions, not a probability "
+                 "of a bid; the rule is registered and not yet measured.")
+
+
 DRAW = {"price": _price, "fundamentals": _fundamentals, "news": _news, "results": _results,
-        "trend": _trend, "filings": _filings, "ask": _ask}
+        "trend": _trend, "filings": _filings, "ask": _ask,
+        "strategy_growth": _strategy_growth, "strategy_catalysts": _strategy_catalysts,
+        "strategy_buyouts": _strategy_buyouts}
 
 
 # ----------------------------------------------------------------------------- the board
