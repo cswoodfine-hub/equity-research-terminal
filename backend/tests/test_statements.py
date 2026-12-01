@@ -172,6 +172,40 @@ def test_a_convertible_note_is_debt_when_it_is_the_only_borrowing_tagged():
     assert series["2026-09-30"]["val"] == 1012616000
 
 
+def test_a_convertible_note_is_debt_under_the_notes_payable_name_too():
+    """Viking tags its 2.00% notes due 2032 ConvertibleLongTermNotesPayable and nothing
+    else (10-Q 0001193125-26-436432). Read under ConvertibleDebtNoncurrent alone, the
+    $250.7mm was no debt line, and the company was refused a value for want of one."""
+    facts = {"us-gaap": {
+        "ConvertibleLongTermNotesPayable": {"units": {"USD": [
+            {"end": "2025-12-31", "val": 0, "form": "10-Q", "filed": "2026-10-29"},
+            {"end": "2026-09-30", "val": 250656000, "form": "10-Q", "filed": "2026-10-29"},
+        ]}},
+    }}
+    series = total_debt_series(facts)
+    assert series["2026-09-30"]["val"] == 250656000
+    assert series["2026-09-30"]["concept"].startswith("ConvertibleLongTermNotesPayable")
+    assert series["2025-12-31"]["val"] == 0
+
+
+def test_notes_payable_converts_beside_a_drawn_line_resolve_to_nothing():
+    """Moderna tags $2,958mm of converts and a $591mm long-term line at 2026-09-30, and
+    stopped tagging LongTermDebtNoncurrent after June. The note alone is not its debt
+    and neither is June's $591mm, so the series is empty and the filing is read."""
+    facts = {"us-gaap": {
+        "LongTermDebtNoncurrent": {"units": {"USD": [
+            {"end": "2026-06-30", "val": 591000000, "form": "10-Q", "filed": "2026-07-31"},
+        ]}},
+        "ConvertibleLongTermNotesPayable": {"units": {"USD": [
+            {"end": "2026-09-30", "val": 2958000000, "form": "10-Q", "filed": "2026-11-06"},
+        ]}},
+        "LongTermLineOfCredit": {"units": {"USD": [
+            {"end": "2026-09-30", "val": 591000000, "form": "10-Q", "filed": "2026-11-06"},
+        ]}},
+    }}
+    assert total_debt_series(facts) == {}
+
+
 def test_a_long_term_tag_from_a_repaid_instrument_does_not_block_current_converts():
     """Alnylam carries a 2022 long-term tag for an instrument that no longer exists and
     tags its converts now. The two never share a balance sheet, so the converts stand on

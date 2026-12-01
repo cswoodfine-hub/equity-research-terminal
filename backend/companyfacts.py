@@ -325,11 +325,22 @@ LEASE_MIXED_CANDIDATES = [
 ]
 
 
+# A convertible note under either of the two names filers give it. Alnylam tags
+# ConvertibleDebtNoncurrent; Viking, Revolution Medicines and Moderna tag
+# ConvertibleLongTermNotesPayable, and are the three in this book that did at
+# 2026-09-30. Read under the first name alone, Viking's $250.7mm of 2.00% notes due 2032
+# was no debt line at all and the company lost its value for it.
+CONVERTIBLE_NONCURRENT = [("us-gaap", "ConvertibleDebtNoncurrent"),
+                          ("us-gaap", "ConvertibleLongTermNotesPayable")]
+CONVERTIBLE_CURRENT = [("us-gaap", "ConvertibleDebtCurrent"),
+                       ("us-gaap", "ConvertibleNotesPayableCurrent")]
+
+
 def _convertible_split(facts: dict) -> dict:
     """Convertible notes, non-current plus the current portion, at every date both or
     the non-current alone resolve."""
-    _, noncurrent = instant_series(facts, [("us-gaap", "ConvertibleDebtNoncurrent")])
-    _, current = instant_series(facts, [("us-gaap", "ConvertibleDebtCurrent")])
+    _, noncurrent = instant_series(facts, CONVERTIBLE_NONCURRENT)
+    _, current = instant_series(facts, CONVERTIBLE_CURRENT)
     out = {}
     for key, entry in noncurrent.items():
         near = current.get(key)
@@ -339,7 +350,8 @@ def _convertible_split(facts: dict) -> dict:
             continue
         out[key] = {"val": entry["val"] + (near["val"] if near else 0),
                     "unit": entry["unit"],
-                    "concept": "ConvertibleDebtNoncurrent + current portion"}
+                    "concept": f"{entry.get('concept') or 'ConvertibleDebtNoncurrent'}"
+                               " + current portion"}
     return out
 
 
