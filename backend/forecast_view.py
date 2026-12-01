@@ -722,6 +722,9 @@ def _diluted_shares(conn, company_id: int):
     row = _share_count_row(conn, company_id)
     ordinary = row["value"] if row else None
     if ordinary:
+        # Shares the filed count does not hold yet: an issue since it, or a security that
+        # is common stock in all but name and has not converted (issued_after.py).
+        ordinary += _issued_since(conn, company_id, row)
         return _to_price_units(conn, company_id, ordinary)
     income = conn.execute(
         """SELECT value, fiscal_year FROM financials WHERE company_id = ?
@@ -737,6 +740,16 @@ def _diluted_shares(conn, company_id: int):
         return None
     ordinary = income["value"] / eps["value"]
     return _to_price_units(conn, company_id, ordinary) if ordinary > 0 else None
+
+
+def _issued_since(conn, company_id: int, count) -> float:
+    """Common shares, as converted, the register holds for this company beyond its filed
+    count. Nought for a company with no row, which is nearly all of them."""
+    import issued_after
+    row = conn.execute("SELECT ticker FROM companies WHERE id = ?", (company_id,)).fetchone()
+    if row is None:
+        return 0.0
+    return issued_after.shares(row["ticker"], count["period_end"] if count else None)["total"] or 0.0
 
 
 # --- what a catalyst is worth ---------------------------------------------------------
@@ -2658,8 +2671,13 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
     Plus the equity raised after the balance sheet date whose shares the divisor already
     counts (financings.inside_share_count), so cash and shares stand on one date. Dyne's
     July 2026 offering was in its share count and not its cash, which read $2.17 a share
-    short. Stated filed proceeds in dollars only; the Financials tab is not changed."""
+    short. Stated filed proceeds in dollars only; the Financials tab is not changed.
+
+    And the proceeds of an issue the register holds that closed after the balance sheet
+    (issued_after.py), whose shares the divisor adds on the same rule, so the two move
+    together. A raise entered there is not also taken from the filing text."""
     import financings
+    import issued_after
     try:
         import cashflow
         built = cashflow.build_cashflow(db_path, ticker)
@@ -2677,6 +2695,15 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         count = _share_count_row(conn, company_id)
         raised = financings.inside_share_count(
             conn, company_id, as_of, count["period_end"] if count else None)
+    if (built.get("currency") or "USD") == "USD" and isinstance(as_of, str):
+        entered = issued_after.cash(ticker, as_of)
+        taken = issued_after.month_closed(ticker)
+        kept = [r for r in raised["rows"] if r.get("closed_month") not in taken]
+        listed = [{"closed_month": r["closed"][:7], "amount_usd": r["proceeds_usd"],
+                   "kind": r["security"], "evidence": r["quote"], "filed_date": None,
+                   "form_type": "register"} for r in entered["rows"]]
+        raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
+                  "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
     return {"net_cash": (-net_debt / 1e6 + extra) if net_debt is not None else None,
             "cash": inputs["cash"] / 1e6 + extra, "currency": built.get("currency"),

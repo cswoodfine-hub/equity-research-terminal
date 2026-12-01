@@ -464,6 +464,20 @@ no single page connects and every figure it uses is one the book computed.
   stands ahead of shareholders (warrants at fair value, sold royalties, a financing
   arrangement) is a claim in `data/other_claims.csv` at the filer's carrying amount, and
   the register row says so.
+- An issue that closes after the newest balance sheet and share count is in neither.
+  `data/issued_after_balance_sheet.csv` (`backend/issued_after.py`) carries it in one row,
+  cash and shares together, quoted from the filing: the proceeds are added to net cash
+  until a balance sheet dated on or after the closing arrives, and the shares to the
+  divisor until the count in use ends on or after `in_count_from`. A security that is
+  common stock in all but name and has not converted leaves that date blank, because a
+  loss-making filer keeps it out of its diluted count for as long as it stands; enter the
+  date when the filer reports the conversion. Summit's $2.0bn from AstraZeneca on
+  2026-10-05 (108,955,369 shares as converted) is the first row. Only a security that
+  shares with the common as if converted belongs there; one with a claim of its own ahead
+  of the common is a row in `other_claims.csv`. Read the terms before choosing.
+- The divisor is the newest weighted average diluted count filed, the quarter's or the
+  year's, whichever period ended later (`forecast_view.share_count_pick`). Until
+  2026-12-01 it was the last full year's, against the newest quarter's cash.
 - A claim does not lapse, so the same list names every curated claim dated before its
   company's balance sheet: read it again, because the newer sheet may have moved the
   amount or taken it in (cash from a sale that has since closed is counted twice).
