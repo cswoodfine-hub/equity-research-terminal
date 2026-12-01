@@ -13,6 +13,13 @@ no figure is carried forward from another day and none is estimated. Where no ch
 answers for any event the result says so, since that is the source refusing the machine
 and not a quiet day.
 
+The source. Cboe's delayed chain, the one the Universe tab was built on, has refused
+every script since 2026-11-30 (bot protection, not a missing listing). Where
+``MARKETDATA_TOKEN`` is set the record reads MarketData.app's documented API instead
+(``options_marketdata.py``): a day delayed, inside a daily credit budget, soonest event
+first, with the events the budget did not reach counted in the result. Each row says
+which source it came from and when its quote was made (migration 121).
+
 A registry-derived readout is dated by its study's primary completion, and a topline
 follows that by months, so its options are read from ``TOPLINE_LAG_DAYS`` later, the rule
 the Universe tab uses (``universe_command.TOPLINE_LAG_DAYS``). A curated date and a
@@ -76,15 +83,28 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
     ``moves_fn`` stands in for ``market_reads.implied_moves`` in tests."""
     today = today or dt.datetime.now(dt.timezone.utc).date()
     as_of = as_of or today.isoformat()
-    if moves_fn is None:
-        import market_reads
-        moves_fn = market_reads.implied_moves
     conn = db.get_connection(db_path)
     out = {"as_of": as_of, "events": 0, "written": 0, "kept": 0, "no_chain": 0}
     try:
         events = due(conn, today)
         out["events"] = len(events)
-        moves = moves_fn([(e["symbol"], e["options_from"]) for e in events]) if events else {}
+        requests = [(e["symbol"], e["options_from"]) for e in events]
+        moves = {}
+        if moves_fn is not None:
+            moves = moves_fn(requests) if events else {}
+        elif events:
+            import options_marketdata
+            if options_marketdata.token():
+                answer = options_marketdata.read(requests)
+                moves = answer["moves"]
+                out.update(source=answer["source"], credits=answer["credits"],
+                           left_for_budget=answer["left"])
+                if answer["refused"]:
+                    out["refused"] = answer["refused"]
+            else:
+                import market_reads
+                moves = market_reads.implied_moves(requests)
+                out["source"] = "cboe"
         for e in events:
             move = moves.get((e["symbol"], e["options_from"]))
             if not move or move.get("move") is None or move.get("iv") is None:
@@ -93,22 +113,28 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
             cur = conn.execute(
                 """INSERT OR IGNORE INTO implied_moves
                        (as_of, ticker, symbol, catalyst_id, title, catalyst_type,
-                        expected_date, options_from, expiry, iv, years, move, spot)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        expected_date, options_from, expiry, iv, years, move, spot,
+                        source, quoted_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (as_of, e["ticker"], e["symbol"], e["catalyst_id"], e["title"],
                  e["catalyst_type"], e["expected_date"], e["options_from"],
                  move.get("expiry"), move["iv"], move.get("years"), move["move"],
-                 move.get("spot")))
+                 move.get("spot"), move.get("source") or out.get("source"),
+                 move.get("quoted_at")))
             out["written" if cur.rowcount == 1 else "kept"] += 1
         conn.commit()
     finally:
         conn.close()
     if out["events"] and out["no_chain"] == out["events"]:
-        # Cboe answered 403 to every symbol from the analyst's machine on 2026-11-30, and
-        # the chain reader takes a 403 for a share with no listed options. One share
-        # without options is ordinary; every share at once is the source refusing.
-        out["note"] = ("no chain answered for any of the day's events: the options "
-                       "source may be refusing this machine")
+        # Cboe answered 403 to every symbol on 2026-11-30, and the chain reader takes a
+        # 403 for a share with no listed options. One share without options is ordinary;
+        # every share at once is the source refusing.
+        if out.get("source") == "cboe":
+            out["note"] = ("no chain answered for any of the day's events: Cboe refuses "
+                           "scripts, and MARKETDATA_TOKEN is not set for the other source")
+        else:
+            out["note"] = ("no chain answered for any of the day's events: "
+                           + (out.get("refused") or "the options source gave nothing"))
     return out
 
 

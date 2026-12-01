@@ -614,16 +614,45 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
         stakes[t] = _stakes(t, db_path)
     moves = market_reads.implied_moves([(symbols[n["ticker"]], n["options_from"])
                                         for n in near])
+    stored = _recorded_moves(db_path, today)
     for n in near:
         priced = {r.get("id"): r for r in (stakes.get(n["ticker"]) or {}).get("priced") or []}
         hit = priced.get(n["id"]) or {}
         n["stake"] = {"pos_now": hit.get("pos_now"), "per_share": hit.get("per_share"),
                       "pos_success": hit.get("pos_success"),
                       "pos_failure": hit.get("pos_failure")} if hit else None
-        n["move"] = moves.get((symbols[n["ticker"]], n["options_from"]))
+        n["move"] = (moves.get((symbols[n["ticker"]], n["options_from"]))
+                     or stored.get((n["ticker"], n["title"])))
     return {"targets": targets, "financings": money, "near": near,
             "short": market_reads.short_interest(sorted(set(symbols.values()))),
             "symbols": symbols}
+
+
+RECORDED_DAYS = 3                # how old a recorded implied move may be and still be shown
+
+
+def _recorded_moves(db_path, today: dt.date) -> dict:
+    """{(ticker, title): move} from the daily record (``implied_record``), for an event
+    the live chain gives nothing for. Cboe's chain has refused every script since
+    2026-11-30, so the live read is usually empty and the scheduled run's record is the
+    figure there is. Only a row read in the last ``RECORDED_DAYS`` days is shown, and it
+    carries the day it was read as ``recorded``."""
+    import implied_record
+    try:
+        conn = db.get_connection(db_path)
+    except Exception:
+        return {}
+    try:
+        rows = implied_record.latest(conn)
+    except Exception:
+        return {}
+    finally:
+        conn.close()
+    floor = (today - dt.timedelta(days=RECORDED_DAYS)).isoformat()
+    return {key: {"expiry": r["expiry"], "iv": r["iv"], "years": r["years"],
+                  "move": r["move"], "spot": r["spot"], "recorded": r["as_of"],
+                  "source": r.get("source")}
+            for key, r in rows.items() if (r.get("as_of") or "") >= floor}
 
 
 def _stakes(ticker: str, db_path):

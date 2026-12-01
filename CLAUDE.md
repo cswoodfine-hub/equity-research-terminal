@@ -74,6 +74,7 @@ ER Tool/
     gate_cockpit.py         # the lab's gate cockpit: breakeven odds and what moves them
     gate_calibration.py     # each signed readout against the stake recorded before it
     implied_record.py       # the options' priced move for each event ahead, kept by day
+    options_marketdata.py   # the documented options source the record reads, by token
     book_data.py            # Book and data: sources in lineage order, the checks as tiles
     call_sync.py            # append the call log's missing days from data/history
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
@@ -184,6 +185,23 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - FMP's paid tier is the stable fallback for quotes and the one genuinely useful cheap dataset, consensus EPS and revenue. Everything else has a free route.
 - The Prices tab reads Yahoo for itself, apart from the refresh: `/companies/{ticker}/prices/live` (`backend/prices_live.py`) asks the same chart endpoint for five sessions of 5 minute bars and a month of hourly ones, holds the answer in the API's memory for about a minute and writes nothing. No bar, no snapshot, no `refresh_runs` row: a path that cannot write cannot file an intraday price as a close, and a write a minute would move the stamp `response_cache` keeps every valuation against. The page lays the live bars over the stored series (`price_chart.merge_live`) and re-reads each minute while the regular session is open.
 - The chart endpoint's `meta` carries no market state and no stated delay (read 2026-11-23). It carries `currentTradingPeriod`, the hours of the pre, regular and post sessions, and `regularMarketTime`, the last trade; whether a session is open is worked out from those. While one is open the last element of an intraday series is the last trade, stamped to the second with a volume of nought, not a bar. `parse_chart` stamps every bar with the one `gmtoffset` in the meta, so bars from the other side of a clock change come out an hour off; each entry of `tradingPeriods` carries its own offset, and the live read drops the sessions that differ.
+
+### Options (the implied move before an event)
+
+- Cboe's delayed chain (`cdn-api.cboe.com/api/global/delayed_quotes/options/{symbol}.json`)
+  was the source until 2026-11-30, when it began answering 403 with Cloudflare's "you have
+  been blocked" page to every symbol. It is behind bot protection: do not vary headers to
+  get past it. The Universe tab still asks it and falls back to the recorded figure.
+- MarketData.app is the source the daily record reads (`options_marketdata.py`):
+  `https://api.marketdata.app/v1/options/expirations/{symbol}/` and
+  `.../options/chain/{symbol}/?expiration=&strikeLimit=2`, token as
+  `Authorization: Bearer` from `MARKETDATA_TOKEN`, never in the address. Free plan, read
+  2026-12-01: 100 credits a day, a quote one credit a contract, options a day delayed,
+  internal use only. So the record asks for four contracts an event, soonest event first,
+  stops at its budget, and counts what it did not reach. 203 is the provider's cached
+  tier and reads as 200. With no token it reads nothing and the run's log line says so.
+- Only the scheduled run should spend the token's credits: the same account's budget is
+  shared by every machine that holds it.
 
 ### LOE and patents
 
@@ -463,7 +481,7 @@ class Fetcher(Protocol):
 - One fetcher module per source under `backend/fetchers/`. No cross-imports between fetchers.
 - Every parser has a unit test with a saved sample payload in `tests/fixtures/`. EDGAR and ClinicalTrials payloads are messy and change; tests catch drift.
 - Never fabricate a value. If a source has no data for a field, store null and let the UI show "no free data" rather than an estimate. This rule is absolute.
-- Secrets live in `.env` and are never committed. `SEC_USER_AGENT` is the one the core needs: EDGAR blocks requests without it and `seed.py` uses it to resolve CIKs. Optional: `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FMP_API_KEY`, `OPENFDA_API_KEY`, `CONTACT_EMAIL`, `T212_API_KEY` and `T212_API_SECRET`. `.env.example` lists them.
+- Secrets live in `.env` and are never committed. `SEC_USER_AGENT` is the one the core needs: EDGAR blocks requests without it and `seed.py` uses it to resolve CIKs. Optional: `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `FMP_API_KEY`, `OPENFDA_API_KEY`, `MARKETDATA_TOKEN`, `CONTACT_EMAIL`, `T212_API_KEY` and `T212_API_SECRET`. `.env.example` lists them.
 - Small commits, one concern each. Conventional commit messages.
 
 ## Running
