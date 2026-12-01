@@ -72,7 +72,47 @@ def _options(db_path, ticker: str) -> dict:
         return {"ok": False, "reason": "no US listing on file to read a chain for"}
     if got.get("ok") is False and "no listed options" in (got.get("reason") or ""):
         got = {**got, "reason": _NO_CHAIN}
-    return {"source": "Cboe delayed quotes", **got}
+    out = {"source": "Cboe delayed quotes", **got}
+    if out.get("ok") is False:
+        out["recorded"] = _recorded(db_path, ticker)
+    return out
+
+
+def _recorded(db_path, ticker: str) -> dict:
+    """The newest move the daily record holds for each of the company's events ahead,
+    for when the live chain gives nothing. A different read from the comparison the live
+    chain makes: the share's whole priced move to the first expiry after the event, as
+    quoted on the day shown, and not set against the model's legs."""
+    import datetime as dt
+
+    import implied_record
+    try:
+        conn = db.get_connection(db_path)
+        try:
+            events = implied_record.series(conn, ticker)
+        finally:
+            conn.close()
+    except Exception as exc:
+        return {"ok": False, "reason": f"the options record could not be read: {exc}"}
+    today = dt.date.today()
+    rows = []
+    for e in events:
+        due = implied_record._day(e.get("expected_date"))
+        if due is not None and due < today:
+            continue
+        m = e["rows"][-1]
+        rows.append({"event": e["title"], "expected_date": e.get("expected_date"),
+                     "expiry": m["expiry"], "implied_move": round(m["move"], 4),
+                     "iv": round(m["iv"], 4), "read": m["as_of"],
+                     "quoted_at": m.get("quoted_at"), "source": m.get("source"),
+                     "reads_on_file": len(e["rows"])})
+    if not rows:
+        return {"ok": False, "reason": "the daily options record holds no event ahead "
+                                       "for this company"}
+    return {"ok": True, "rows": rows,
+            "note": ("From the scheduled run's record, not read now. One standard deviation "
+                     "to the first expiry after the event, which carries the weeks between "
+                     "them too.")}
 
 
 def _from_book(module_name: str, db_path, ticker: str) -> dict:

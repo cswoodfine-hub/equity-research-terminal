@@ -16,10 +16,11 @@ Credits. A quote costs one credit a contract, so a whole chain is never asked fo
 call lists a symbol's expiries; one more asks for the two strikes nearest the money at
 the first expiry on or after the event, calls and puts, which is four contracts and all
 the at-the-money read uses (``event_moves._atm`` interpolates between the strikes either
-side of the price). Events are read soonest first and the read stops at ``DAILY_CREDITS``
-or when the provider says the day's credits are gone. What was not reached is counted,
-never estimated: an event comes inside the budget as it draws near, which is when the
-market's figure for it means most.
+side of the price). The read stops at ``DAILY_CREDITS`` or when the provider says the
+day's credits are gone, and what was not reached is counted, never estimated. Whose turn
+it is each day is the record's to say (``implied_record.order``): on 2026-12-01 the
+calendar held 179 reads against a budget that reaches about 19, and read soonest first
+the same 19 were asked for every day while 116 were not read once in 45 days.
 
 The answer is turned into the shape Cboe's chain had and read by the same parser
 (``event_moves.parse_chain``), so the two sources cannot disagree on what at the money
@@ -140,13 +141,17 @@ def as_cboe(payload: dict | None) -> dict | None:
 
 
 def read(requests: list, get=None, budget: int = DAILY_CREDITS, pause: float = PAUSE_S,
-         key: str | None = None) -> dict:
-    """{"moves": {(symbol, day): move or None}, "credits", "left", "refused"} for
-    [(symbol, event day)]. Soonest day first; ``left`` counts the events the budget or a
-    refusal did not reach. ``get`` stands in for the HTTP read in tests."""
+         key: str | None = None, ordered: bool = False) -> dict:
+    """{"moves": {(symbol, day): move or None}, "credits", "left", "refused", "reached"}
+    for [(symbol, event day)]. Soonest day first, or in the caller's own order where
+    ``ordered`` (``implied_record.order`` decides whose turn it is). ``left`` counts the
+    events the budget or a refusal did not reach and ``reached`` lists the ones that were
+    asked for, with or without a figure: a None in ``moves`` does not say which.
+    ``get`` stands in for the HTTP read in tests."""
     import event_moves
     import market_reads
-    out = {"moves": {}, "credits": 0, "left": 0, "refused": None, "source": SOURCE}
+    out = {"moves": {}, "credits": 0, "left": 0, "refused": None, "source": SOURCE,
+           "reached": []}
     key = key or token()
     if get is None:
         if not key:
@@ -185,7 +190,11 @@ def read(requests: list, get=None, budget: int = DAILY_CREDITS, pause: float = P
             chains[at] = event_moves.parse_chain(as_cboe(payload), symbol)
         return chains[at]
 
-    for symbol, day in sorted({tuple(r) for r in requests}, key=lambda r: (r[1], r[0])):
+    if ordered:
+        turns = list(dict.fromkeys(tuple(r) for r in requests))
+    else:
+        turns = sorted({tuple(r) for r in requests}, key=lambda r: (r[1], r[0]))
+    for symbol, day in turns:
         out["moves"][(symbol, day)] = None
         try:
             when = dt.date.fromisoformat(day)
@@ -201,10 +210,12 @@ def read(requests: list, get=None, budget: int = DAILY_CREDITS, pause: float = P
             out["left"] += 1
             continue
         except Exception:                     # a malformed answer costs this event only
+            out["reached"].append((symbol, day))
             continue
         if chain is _LEFT:
             out["left"] += 1
             continue
+        out["reached"].append((symbol, day))
         move = market_reads.implied_move(chain, when)
         if move:
             move["source"] = SOURCE

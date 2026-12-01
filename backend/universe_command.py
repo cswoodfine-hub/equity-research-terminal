@@ -628,7 +628,12 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
             "symbols": symbols}
 
 
-RECORDED_DAYS = 3                # how old a recorded implied move may be and still be shown
+# How old a recorded implied move may be and still be shown. Three days until 2026-12-01,
+# when the record read the same nearest events every day. It now takes turns
+# (implied_record.order), and an event months off is read about once in five weeks, so a
+# three day window would hide most of what is on file. The figure is shown for as long as
+# a turn can take to come round, and always with the day it was quoted.
+RECORDED_DAYS = 45
 
 
 def _recorded_moves(db_path, today: dt.date) -> dict:
@@ -636,7 +641,8 @@ def _recorded_moves(db_path, today: dt.date) -> dict:
     the live chain gives nothing for. Cboe's chain has refused every script since
     2026-11-30, so the live read is usually empty and the scheduled run's record is the
     figure there is. Only a row read in the last ``RECORDED_DAYS`` days is shown, and it
-    carries the day it was read as ``recorded``."""
+    carries the day it was read as ``recorded`` and the time of its quote as
+    ``quoted_at``, which the source's delay puts a session or two before that."""
     import implied_record
     try:
         conn = db.get_connection(db_path)
@@ -651,7 +657,7 @@ def _recorded_moves(db_path, today: dt.date) -> dict:
     floor = (today - dt.timedelta(days=RECORDED_DAYS)).isoformat()
     return {key: {"expiry": r["expiry"], "iv": r["iv"], "years": r["years"],
                   "move": r["move"], "spot": r["spot"], "recorded": r["as_of"],
-                  "source": r.get("source")}
+                  "source": r.get("source"), "quoted_at": r.get("quoted_at")}
             for key, r in rows.items() if (r.get("as_of") or "") >= floor}
 
 
@@ -1465,6 +1471,18 @@ def _usd(v) -> str:
     return f"${v / 1e9:.2f}bn" if abs(v) >= 1e9 else f"${v / 1e6:,.0f}mm"
 
 
+OPTION_SOURCES = {"marketdata": "the daily options record (MarketData.app, a day delayed)",
+                  "cboe": "the daily options record (Cboe delayed options)"}
+
+
+def _quoted(move: dict) -> str | None:
+    """The day a recorded move was quoted, or the day it was read where the row keeps no
+    quote time. None for a live read, which is of the moment."""
+    if not move.get("recorded"):
+        return None
+    return str(move.get("quoted_at") or move["recorded"])[:10]
+
+
 def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
     """Each FDA decision or Phase 3 readout inside BINARY_DAYS, soonest first: the model's
     odds and swing a share where it prices the event, and the one standard deviation move
@@ -1483,8 +1501,10 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
             parts.append(f"the model's swing is ${stake['per_share']:.2f} a share"
                          + (f" at {stake['pos_now']:.0%} odds" if stake.get("pos_now") is not None
                             else ""))
+        quoted = _quoted(move)
         if move.get("move") is not None:
-            parts.append(f"options price ±{move['move']:.0%} by {_dshort(move['expiry'])}")
+            parts.append(f"options price ±{move['move']:.0%} by {_dshort(move['expiry'])}"
+                         + (f", quoted {_dshort(quoted)}" if quoted else ""))
         when = (f"by the end of {_dlong(n['date'])[3:]}" if n["month"]
                 else _dshort(n["date"]))
         head = f"{name} {what}, {when}" + (": " + "; ".join(parts) if parts else "")
@@ -1499,7 +1519,9 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
                 ["Model swing a share", f"${stake['per_share']:.2f}"
                  if stake.get("per_share") is not None else "no free data"],
                 ["Options price", (f"±{move['move']:.0%} by the {_dlong(move['expiry'])} expiry, "
-                                   f"one standard deviation at {move['iv']:.0%} volatility")
+                                   f"one standard deviation at {move['iv']:.0%} volatility"
+                                   + (f"; quoted {_dlong(quoted)}, read {_dlong(move['recorded'])}"
+                                      if quoted else ""))
                  if move.get("move") is not None else "no listed options that late"],
                 ["Close", companies[t].get("price")]]
         out.append({"kind": "binary", "tag": "FDA date" if n["regulatory"] else "readout",
@@ -1508,7 +1530,9 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
                     "days": days, "mini": {"type": "countdown", "days": days,
                                            "of": BINARY_DAYS},
                     "rows": rows, "url": None,
-                    "src": "/catalysts, catalyst stakes, Cboe delayed options"})
+                    "src": "/catalysts, catalyst stakes, " + (
+                        OPTION_SOURCES.get(move.get("source"), "the daily options record")
+                        if move.get("recorded") else "Cboe delayed options")})
         if len(out) >= BINARY_ITEMS:
             break
     return out

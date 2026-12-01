@@ -198,9 +198,34 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   `.../options/chain/{symbol}/?expiration=&strikeLimit=2`, token as
   `Authorization: Bearer` from `MARKETDATA_TOKEN`, never in the address. Free plan, read
   2026-12-01: 100 credits a day, a quote one credit a contract, options a day delayed,
-  internal use only. So the record asks for four contracts an event, soonest event first,
-  stops at its budget, and counts what it did not reach. 203 is the provider's cached
-  tier and reads as 200. With no token it reads nothing and the run's log line says so.
+  internal use only. So the record asks for four contracts an event, stops at its budget
+  and counts what it did not reach. 203 is the provider's cached tier and reads as 200.
+  With no token it reads nothing and the run's log line says so.
+- The budget reaches about a tenth of the calendar a day (2026-12-01: 179 reads wanted,
+  about 19 afforded), so `implied_record.order` says whose turn it is: half the credits
+  to the events nearest their date, soonest first, and half to whichever is most overdue,
+  where an event wants reading once for each seventh of the time left to it. Read soonest
+  first, 116 of the 179 were not read once in 45 days. `implied_asks` (migration 123) is
+  the ledger of what was asked for each day, figure or none: an event already asked for
+  today is not paid for again by a second run, and one whose chain gave nothing has had
+  its turn. It is a working table and does not travel with `data/history`.
+- The delay is a full day, not a session. Read on Tuesday 2026-12-01 between
+  13:14 and 13:55 UTC, before New York opened, a chain was quoted at Friday's close, not
+  Monday's: a morning run records the close of two sessions back, and `quoted_at` on each
+  row says which. That is one reading.
+- The token is read from `.env` by `python-dotenv`, which only the project's `.venv`
+  has. Under the system `python3` the file is skipped without a word and the provider
+  answers 401.
+- Where the record is read. The cockpit's "Sized by the market" list, with each move's
+  path by the day it was read (`GET /companies/{ticker}/implied`,
+  `implied_record.series`, `lab_view.history_svg`) and every signed readout beside the
+  stake and the move priced before it (`lab_view.calibration_html`). The Universe tab's
+  event items, where the live chain gives nothing, for a row read in the last 45 days
+  (`universe_command.RECORDED_DAYS`: it was 3 while the same events were read daily, and
+  a turn can now take five weeks to come round). `/companies/{ticker}/positioning`, as
+  `options.recorded`, where the live chain is refused. And a tile on Book and data:
+  events ahead with a figure on file, amber when no read has been made in three days.
+  Every one of them prints the day the figure was quoted.
 - Only the scheduled run should spend the token's credits: the same account's budget is
   shared by every machine that holds it.
 

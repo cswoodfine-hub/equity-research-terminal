@@ -141,6 +141,34 @@ def _tile(key, label, count, whole, *, items=None, unit=None, note=None, missing
             "items": items or [], "not_computed": missing}
 
 
+OPTIONS_STALE_DAYS = 3           # a weekend and a day: longer and the record has stopped
+
+
+def _options_tile(conn, today=None) -> dict:
+    import datetime as dt
+
+    import implied_record
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    try:
+        cov = implied_record.coverage(conn, today)
+    except Exception as exc:                                      # noqa: BLE001
+        return _tile("options", "events ahead with an options figure on file", None, None,
+                     note=f"could not be read: {exc}")
+    last = implied_record._day(cov.get("last_day"))
+    fresh = last is not None and (today - last).days <= OPTIONS_STALE_DAYS
+    if last is None:
+        note = "nothing recorded yet: the scheduled run needs MARKETDATA_TOKEN"
+    else:
+        note = (f"last read {cov['last_day']}: {cov['asked']} asked for, "
+                f"{cov['figures']} with a figure; {len(cov['never_asked'])} not asked "
+                "for yet. Read by turns inside a daily credit budget")
+        if not fresh:
+            note += f"; no read in {(today - last).days} days"
+    return _tile("options", "events ahead with an options figure on file",
+                 cov["with_figure"], cov["events"], items=cov["never_asked"], note=note,
+                 complete=fresh)
+
+
 def _ndjson_last(path: Path, field: str):
     """The largest ``field`` in an NDJSON file, reading only its last few lines."""
     try:
@@ -269,6 +297,11 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      note=(f"{pr.get('sessions')} sessions, {pr.get('first')} to "
                            f"{pr.get('last')}; left as written and scored both ways")
                      if pr.get("rows") else "none on file"))
+
+    # 6b. The options record: how much of the calendar ahead has a figure on file, and
+    # whether the last read is recent. Amber when it has stopped: a token refused or a
+    # day's credits gone shows here and not only in a run's log line.
+    out.append(_options_tile(conn))
 
     # 7. The book against the committed record.
     try:

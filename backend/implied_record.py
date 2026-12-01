@@ -25,6 +25,19 @@ follows that by months, so its options are read from ``TOPLINE_LAG_DAYS`` later,
 the Universe tab uses (``universe_command.TOPLINE_LAG_DAYS``). A curated date and a
 regulatory date are read from the day itself.
 
+Whose turn it is. The documented source charges a credit a contract and its free plan
+reaches about a tenth of the calendar a day, so ``order`` spends the day's credits in
+two halves. The first goes to the events nearest their date, soonest first, since the
+figure the day before a readout is the one the record exists for. The second goes to
+whichever event is most overdue: an event wants reading once for every seventh of the
+time left to it (daily inside a fortnight, about monthly at six months), and overdue is
+the days since it was last asked for over that. One never asked for comes first. Run
+against the calendar of 2026-12-01 this read every event inside a week about every 1.3
+days and every event at all at least once in six weeks, where soonest first left 116 of
+179 unread. ``implied_asks`` (migration 123) is the ledger it reads: an event asked for
+whose chain gave nothing has had its turn, and one already asked for today is not paid
+for twice by a second run.
+
 ``latest`` and ``before`` are the two reads: what the market prices now for each event,
 and what it priced on the last day before a given one.
 """
@@ -37,6 +50,9 @@ import db
 
 HORIZON_DAYS = 180
 TOPLINE_LAG_DAYS = 120          # universe_command's own figure; a test holds them equal
+NEAR_SHARE = 0.5                # of the day's credits, kept for the events nearest their date
+WANTED_PARTS = 7                # an event wants reading once for each seventh of the time left
+CONTRACTS = 4                   # options_marketdata asks two strikes, each with two sides
 
 
 def _day(text: str | None) -> dt.date | None:
@@ -77,26 +93,95 @@ def due(conn, today: dt.date) -> list:
     return out
 
 
+def _name(e: dict) -> tuple:
+    """An event as the record names it: company, title and the day its options are read
+    from (migration 119), never the catalyst's number."""
+    return (e["ticker"], e["title"], e["options_from"])
+
+
+def asked(conn) -> dict:
+    """{(ticker, title, options_from): the last day it was asked for}, from the ledger
+    of asks and from the moves on file, which is all a rebuilt book has."""
+    out: dict = {}
+    for table in ("implied_asks", "implied_moves"):
+        if not _exists(conn, table):
+            continue
+        for r in conn.execute(f"SELECT ticker, title, options_from, MAX(as_of) AS last"
+                              f" FROM {table} GROUP BY ticker, title, options_from"):
+            key = (r["ticker"], r["title"], r["options_from"])
+            if r["last"] and r["last"] > out.get(key, ""):
+                out[key] = r["last"]
+    return out
+
+
+def order(events: list, last: dict, today: dt.date, budget: int) -> list:
+    """The day's reads, [(symbol, options_from)], in the order the credits should go.
+    ``last`` is ``asked``'s answer. Half the budget to the nearest events, soonest first,
+    then every other by how overdue it is, one never asked for before any that was."""
+    reads: dict = {}
+    for e in events:
+        day = _day(e["expected_date"])
+        if day is None:
+            continue
+        key = (e["symbol"], e["options_from"])
+        seen = _day(last.get(_name(e)))
+        if key not in reads:
+            reads[key] = {"day": day, "seen": seen, "unseen": seen is None}
+            continue
+        got = reads[key]                  # two events on one chain: the nearer, the staler
+        got["day"] = min(got["day"], day)
+        got["unseen"] = got["unseen"] or seen is None
+        if seen is not None and (got["seen"] is None or seen < got["seen"]):
+            got["seen"] = seen
+    near, spent, symbols = [], 0, set()
+    for key in sorted(reads, key=lambda k: (reads[k]["day"], k)):
+        cost = CONTRACTS + (0 if key[0] in symbols else 1)    # a symbol's expiries, once
+        if spent + cost > budget * NEAR_SHARE:
+            break
+        spent += cost
+        symbols.add(key[0])
+        near.append(key)
+
+    def overdue(key):
+        got = reads[key]
+        left = (got["day"] - today).days
+        if got["unseen"]:
+            return (0, 0.0, left, key)
+        wanted = max(1, left // WANTED_PARTS)
+        return (1, -((today - got["seen"]).days / wanted), left, key)
+    return near + sorted((k for k in reads if k not in set(near)), key=overdue)
+
+
 def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
            moves_fn=None) -> dict:
-    """Append the day's implied moves. {"as_of", "events", "written", "kept", "no_chain"}.
-    ``moves_fn`` stands in for ``market_reads.implied_moves`` in tests."""
+    """Append the day's implied moves. {"as_of", "events", "written", "kept", "no_chain"},
+    and ``asked_today`` for the events an earlier run the same day already asked for,
+    which are not asked for again. ``moves_fn`` stands in for
+    ``market_reads.implied_moves`` in tests."""
     today = today or dt.datetime.now(dt.timezone.utc).date()
     as_of = as_of or today.isoformat()
     conn = db.get_connection(db_path)
-    out = {"as_of": as_of, "events": 0, "written": 0, "kept": 0, "no_chain": 0}
+    out = {"as_of": as_of, "events": 0, "written": 0, "kept": 0, "no_chain": 0,
+           "asked_today": 0}
     try:
         events = due(conn, today)
         out["events"] = len(events)
+        last = asked(conn)
+        done = [e for e in events if last.get(_name(e)) == as_of]
+        out["asked_today"] = len(done)
+        events = [e for e in events if last.get(_name(e)) != as_of]
         requests = [(e["symbol"], e["options_from"]) for e in events]
-        moves = {}
+        moves, reached = {}, None
         if moves_fn is not None:
             moves = moves_fn(requests) if events else {}
         elif events:
             import options_marketdata
             if options_marketdata.token():
-                answer = options_marketdata.read(requests)
+                answer = options_marketdata.read(
+                    order(events, last, today, options_marketdata.DAILY_CREDITS),
+                    ordered=True)
                 moves = answer["moves"]
+                reached = {tuple(r) for r in answer.get("reached") or ()}
                 out.update(source=answer["source"], credits=answer["credits"],
                            left_for_budget=answer["left"])
                 if answer["refused"]:
@@ -106,8 +191,17 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
                 moves = market_reads.implied_moves(requests)
                 out["source"] = "cboe"
         for e in events:
-            move = moves.get((e["symbol"], e["options_from"]))
-            if not move or move.get("move") is None or move.get("iv") is None:
+            at = (e["symbol"], e["options_from"])
+            move = moves.get(at)
+            got = bool(move) and move.get("move") is not None and move.get("iv") is not None
+            if reached is not None and at in reached:
+                conn.execute(
+                    """INSERT OR IGNORE INTO implied_asks
+                           (as_of, ticker, symbol, title, options_from, source, outcome)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (as_of, e["ticker"], e["symbol"], e["title"], e["options_from"],
+                     out.get("source"), "move" if got else "none"))
+            if not got:
                 out["no_chain"] += 1
                 continue
             cur = conn.execute(
@@ -125,7 +219,7 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
         conn.commit()
     finally:
         conn.close()
-    if out["events"] and out["no_chain"] == out["events"]:
+    if out["events"] and out["no_chain"] == out["events"] - out["asked_today"] > 0:
         # Cboe answered 403 to every symbol on 2026-11-30, and the chain reader takes a
         # 403 for a share with no listed options. One share without options is ordinary;
         # every share at once is the source refusing.
@@ -138,9 +232,9 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
     return out
 
 
-def _exists(conn) -> bool:
+def _exists(conn, table: str = "implied_moves") -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'"
-                        " AND name = 'implied_moves'").fetchone() is not None
+                        " AND name = ?", (table,)).fetchone() is not None
 
 
 def latest(conn) -> dict:
@@ -153,6 +247,54 @@ def latest(conn) -> dict:
                     GROUP BY ticker, title) n
                ON n.ticker = m.ticker AND n.title = m.title AND n.last = m.as_of""")
     return {(r["ticker"], r["title"]): dict(r) for r in rows}
+
+
+def series(conn, ticker: str) -> list:
+    """Every event on file for a company, each with its reads in day order: how the
+    move the options priced for it changed as it drew near. An event is its title and
+    the day its options are read from; the date shown is the one its newest row holds."""
+    if not _exists(conn):
+        return []
+    events: dict = {}
+    for r in conn.execute("SELECT * FROM implied_moves WHERE ticker = ?"
+                          " ORDER BY as_of, id", (ticker,)):
+        got = events.setdefault((r["title"], r["options_from"]), {
+            "title": r["title"], "options_from": r["options_from"], "rows": []})
+        got.update(catalyst_type=r["catalyst_type"], expected_date=r["expected_date"])
+        got["rows"].append({"as_of": r["as_of"], "quoted_at": r["quoted_at"],
+                            "expiry": r["expiry"], "iv": r["iv"], "move": r["move"],
+                            "spot": r["spot"], "source": r["source"]})
+    return sorted(events.values(),
+                  key=lambda e: (str(e.get("expected_date") or "9999"), e["title"]))
+
+
+def coverage(conn, today: dt.date | None = None) -> dict:
+    """How much of the calendar ahead the record holds a figure for, and what the last
+    day's read did. Counts only: which event is whose turn is ``order``'s to say."""
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    events = due(conn, today)
+    last = asked(conn)
+    held = set()
+    if _exists(conn):
+        held = {(r["ticker"], r["title"], r["options_from"]) for r in conn.execute(
+            "SELECT DISTINCT ticker, title, options_from FROM implied_moves")}
+    out = {"events": len(events),
+           "with_figure": sum(1 for e in events if _name(e) in held),
+           "never_asked": [{"ticker": e["ticker"], "name": e["title"],
+                            "why": f"due {e['expected_date']}, not asked for yet"}
+                           for e in events if _name(e) not in last],
+           "last_day": None, "asked": 0, "figures": 0, "source": None}
+    if _exists(conn, "implied_asks"):
+        day = conn.execute("SELECT MAX(as_of) FROM implied_asks").fetchone()[0]
+        if day:
+            row = conn.execute(
+                "SELECT COUNT(*) AS n, SUM(outcome = 'move') AS got, MAX(source) AS source"
+                " FROM implied_asks WHERE as_of = ?", (day,)).fetchone()
+            out.update(last_day=day, asked=row["n"], figures=row["got"] or 0,
+                       source=row["source"])
+    if out["last_day"] is None and _exists(conn):
+        out["last_day"] = conn.execute("SELECT MAX(as_of) FROM implied_moves").fetchone()[0]
+    return out
 
 
 def before(conn, ticker: str, day: str) -> list:

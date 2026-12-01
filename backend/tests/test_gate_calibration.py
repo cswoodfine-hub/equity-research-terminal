@@ -164,11 +164,14 @@ def test_the_record_appends_once_a_day_and_invents_nothing(tmp_path):
     got = IR.record(path, today=today, moves_fn=moves)
     lag = (dt.date(2026, 12, 20) + dt.timedelta(days=IR.TOPLINE_LAG_DAYS)).isoformat()
     assert sorted(asked) == [("AAA", "2026-12-15"), ("AAA", lag)]   # registry dates lag
-    assert got == {"as_of": "2026-12-01", "events": 2, "written": 1, "kept": 0, "no_chain": 1}
+    assert got == {"as_of": "2026-12-01", "events": 2, "written": 1, "kept": 0, "no_chain": 1,
+                   "asked_today": 0}
     again = IR.record(path, today=today, moves_fn=lambda r: {
         ("AAA", "2026-12-15"): {"expiry": "2026-12-18", "iv": 9.9, "years": 0.05,
                                 "move": 2.2, "spot": 10.0}})
-    assert again["written"] == 0 and again["kept"] == 1
+    # The day's row is on file, so the event is not asked for again, and the figure a
+    # second read would have brought is not written over the first.
+    assert again["written"] == 0 and again["asked_today"] == 1
     conn = db.get_connection(path)
     try:
         rows = conn.execute("SELECT move, title FROM implied_moves").fetchall()

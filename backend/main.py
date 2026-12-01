@@ -2187,6 +2187,28 @@ def company_calendar(ticker: str,
     return got
 
 
+@app.get("/companies/{ticker}/implied")
+def company_implied(ticker: str) -> dict:
+    """The move the options priced for each of a company's events, by the day it was
+    read: the daily record (implied_record.py) as a series. Reads the book and asks no
+    source."""
+    import implied_record
+    conn = db.get_connection()
+    try:
+        known = conn.execute("SELECT ticker FROM companies WHERE ticker = ?",
+                             (ticker.strip().upper(),)).fetchone()
+        if known is None:
+            raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+        events = implied_record.series(conn, known["ticker"])
+    finally:
+        conn.close()
+    return {"ticker": known["ticker"], "events": events,
+            "note": ("One standard deviation to the first expiry on or after the event, "
+                     "as quoted on each day: the share's whole priced move to that expiry, "
+                     "not the event's alone. Read by turns, so the days are not evenly "
+                     "spaced.")}
+
+
 @app.get("/companies/{ticker}/positioning")
 def company_positioning(ticker: str, parts: Optional[str] = Query(default=None)) -> dict:
     """Short interest, the move the options price, insider dealing and institutional

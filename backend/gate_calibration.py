@@ -277,6 +277,7 @@ def market(conn, today=None) -> dict:
         row = {"ticker": ticker, "title": title, "catalyst_type": m.get("catalyst_type"),
                "expected_date": m.get("expected_date"), "as_of": m["as_of"],
                "expiry": m["expiry"], "implied_move": round(m["move"], 4),
+               "quoted_at": m.get("quoted_at"), "source": m.get("source"),
                "asset_id": None, "book_up": None, "book_down": None, "ratio": None,
                "state": "priced" if on_event else "no_gate" if valued else "not_valued"}
         if on_event:
