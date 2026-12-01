@@ -23,6 +23,15 @@ os.environ.setdefault("ER_TOOL_BIOTECH_FOCUS", "0")
 os.environ["T212_API_KEY"] = ""
 os.environ["T212_API_SECRET"] = ""
 
+# Nor does a test that runs git act on this repository. A pre-push hook started from a
+# linked worktree exports GIT_DIR as an absolute path, and every `git -C <tmp>` a test
+# runs then answers for the real repository instead of the one in its temporary folder:
+# on 2026-12-01 test_pulse's `git init --bare` set core.bare on the shared config and
+# every checkout read "this operation must be run in a work tree" until it was put back.
+for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+              "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"):
+    os.environ.pop(_name, None)
+
 import pytest
 
 import db
