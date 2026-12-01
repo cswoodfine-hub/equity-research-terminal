@@ -738,7 +738,7 @@ RESOLVE_NOTES = {
     "nda_to_approval": "An FDA decision resolves when openFDA lists the approval.",
 }
 # Every reason a catalyst carries no stake, in the order they are tested.
-STAKE_REASONS = ("no_forecast", "stated_elsewhere", "nil", "no_gate",
+STAKE_REASONS = ("no_forecast", "stated_elsewhere", "legs_spent", "nil", "no_gate",
                  "regulatory_not_gate", "not_a_gate", "no_trial_link", "past_gate",
                  "not_gate_phase", "phase_ahead_of_book", "other_indication",
                  "same_gate_later", "already_approved", "needs_layer", "in_the_base",
@@ -809,6 +809,7 @@ def _legs_state(conn, asset_id: int) -> dict:
     if all(v is not None for v in on_file.values()):
         state["stated"] = on_file
         state["cited"] = _cited_studies(conn, asset_id)
+        state["spent"] = _legs_spent(conn, asset_id)
         return state
     lone = [key for key, v in on_file.items() if v is not None]
     if lone:
@@ -819,6 +820,28 @@ def _legs_state(conn, asset_id: int) -> dict:
         state["legs"], state["gathered"] = pos_granular.legs_for_inputs(
             conn, asset_id, inputs)
     return state
+
+
+# The stamp ``_resolve_stated`` leaves on the asset's pos row when it steps it to a leg.
+_RESOLVED_STAMP = re.compile(r"^catalyst (\d+) resolved (met|missed)\b")
+
+
+def _legs_spent(conn, asset_id: int) -> dict | None:
+    """{catalyst_id, outcome} where the stated legs on file have already been applied.
+
+    Stated legs are one event's answer. Resolving that event steps the asset's pos to
+    the leg that happened and stamps the row, and the legs stay on file. Read again,
+    they priced the asset's next catalyst as though they were written for it: on
+    2026-11-30 Summit's HARMONi-3 squamous readout resolved met, pos went to its success
+    leg of 0.4841, and the non-squamous readout of 2027 was then priced on the same
+    pair, a success worth nothing and a failure worth the squamous failure. Until new
+    legs are stated the next event has none."""
+    row = conn.execute(
+        """SELECT source FROM assumptions WHERE asset_id = ? AND scenario = 'base'
+              AND key = 'pos' AND indication_id IS NULL AND year IS NULL
+            ORDER BY id DESC LIMIT 1""", (asset_id,)).fetchone()
+    hit = _RESOLVED_STAMP.match((row["source"] if row else None) or "")
+    return {"catalyst_id": int(hit.group(1)), "outcome": hit.group(2)} if hit else None
 
 
 def _cited_studies(conn, asset_id: int) -> list:
@@ -1462,10 +1485,18 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         # The analyst's own legs, once, on the event they are tied to: linear in the
         # probability, so one build stands for the two runs whatif would make.
         lead, elsewhere = _stated_choice(conn, rows, state)
+        spent = state.get("spent")
         for row in rows:
             if built is None:
                 refuse(row, "no_forecast", "No forecast can be built for this asset yet, "
                        "so nothing is at stake.")
+                continue
+            if spent:
+                refuse(row, "legs_spent",
+                       f"The stated legs on file were written for catalyst "
+                       f"{spent['catalyst_id']}, which resolved {spent['outcome']}, and "
+                       f"the odds already stand on that leg. This event has no legs of "
+                       f"its own until new ones are stated.")
                 continue
             if row["id"] != lead:
                 refuse(row, "stated_elsewhere", elsewhere[row["id"]], priced_on=lead)
@@ -1755,6 +1786,11 @@ def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str):
         conn.close()
 
     if state["stated"] is not None:
+        if state.get("spent"):
+            raise ValueError(
+                f"the stated legs on file were applied when catalyst "
+                f"{state['spent']['catalyst_id']} resolved {state['spent']['outcome']}; "
+                f"state new legs for this event before resolving it")
         if catalyst_id != lead:
             raise ValueError(elsewhere.get(catalyst_id) or
                              "this catalyst is not the event the stated legs price")
