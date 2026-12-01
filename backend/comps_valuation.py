@@ -674,8 +674,13 @@ def _diluted_basis(conn, company_id: int):
             year = _snap(row["period_end"])[1]
             return (f"FY{year} weighted average diluted",
                     f"FY{year} weighted diluted shares, per US-listed share", "weighted")
-        return (f"weighted average diluted at {row['period_end'][:10]}",
-                "weighted diluted shares, per US-listed share", "weighted")
+        # A later quarter's count, which share_count_pick takes over the year's. The
+        # words "quarter to" and the date are what the frame reads to say so (core.js,
+        # weightedWords), so the two change together.
+        end = row["period_end"][:10]
+        return (f"weighted average diluted, quarter to {end}",
+                f"weighted diluted shares for the quarter to {end}, per US-listed share",
+                "weighted")
     row = conn.execute(
         """SELECT period_end FROM financials WHERE company_id = ?
             AND metric = 'NetIncomeLoss' AND period_type = 'FY'

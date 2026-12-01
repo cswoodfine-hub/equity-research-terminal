@@ -70,8 +70,16 @@ def test_named_cases(book, payload):
     assert regn["market"]["market_cap_basis"] == "diluted_weighted" and _flag(regn, "stale_shares")
     assert lly["market"]["market_cap_basis"] == "diluted_weighted"
     assert _flag(lly, "cover_count_exception")
-    assert iova["market"]["market_cap_alt_usd_m"] is None
-    assert iova["na"]["market.market_cap_alt_usd_m"] == "share_count_scale"
+    # Iovance tags some periods in thousands (the 2025 year, the June 2026 quarter) and
+    # some in full (the September 2026 quarter, 455,919,000). Where the newest period on
+    # file is in thousands there is no second route and the record says why; where it is
+    # in full the two routes are one company's shares. Never a route a thousand times out.
+    alt = iova["market"]["market_cap_alt_usd_m"]
+    if alt is None:
+        assert iova["na"]["market.market_cap_alt_usd_m"] == "share_count_scale"
+    else:
+        ratio = alt / iova["market"]["market_cap_usd_m"]
+        assert 1 / cv.SHARE_SCALE_LIMIT < ratio < cv.SHARE_SCALE_LIMIT
     for ticker in ("BNTX", "ARGX", "LEGN"):
         assert by[ticker]["filer"]["kind"] == "20-F filer", ticker
     # BioNTech's record now says Germany, as its 20-F does; the other two still say US.
