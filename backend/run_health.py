@@ -102,7 +102,7 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     ``register_renewal.health``: the companies whose row in the register of borrowings a
     new balance sheet has overtaken, each of which has lost its valuation until the row
     is read again. Only the ones lapsed since the last run make a run abnormal; the
-    whole list is in the line and the summary every day.
+    count is in the line while any row is lapsed, and the list in the summary every day.
     """
     started = parse_utc(started_at)
     session = in_us_session(started)
@@ -174,7 +174,7 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
                 for n in quiet_names) or "none")
             + f"; readers failing every call: {', '.join(readers_failed) or 'none'}"
             + ("" if model else "; readers did not run: no model")
-            + (f"; register rows lapsed: {len(lapsed)}" if registers is not None else ""))
+            + (f"; register rows lapsed: {len(lapsed)}" if lapsed else ""))
     out = {"abnormal": abnormal, "line": line, "reasons": reasons,
            "started_at": started.strftime(_STAMP) if started else None,
            "start_hour_utc": started.hour if started else None,
