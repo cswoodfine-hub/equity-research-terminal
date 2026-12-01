@@ -216,6 +216,18 @@ def sponsor_names(ticker: str, path=None) -> list[str]:
     return out
 
 
+def targets(ticker: str, path=None, since: str = "") -> list[str]:
+    """The companies the ledger says this one bought on or after ``since``, by the name
+    the ledger gives them: every row ``load`` would write into ``deals`` as a curated
+    acquisition, read from the file itself. ``acquired_sponsors.for_company`` asks, so
+    a row added to the ledger is searched on the first refresh after it and not the
+    second: a refresh fetches a company's studies before it loads the ledger, and on
+    2026-12-01 Novartis's were read at 13:21 and Excellergy's row written at 13:34."""
+    return [r["target"] for r in rows(path)
+            if r["ticker"].upper() == (ticker or "").upper()
+            and r["status"].lower() not in REMOVED and r["event_date"] >= since]
+
+
 def without_terms(conn, ticker: str | None = None, within_days: int = 1825,
                   today=None) -> list[dict]:
     """Acquisition rows nobody has read the terms of: no figure parsed, and no ledger
