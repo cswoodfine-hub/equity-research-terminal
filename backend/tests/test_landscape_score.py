@@ -817,18 +817,17 @@ def test_the_book_guard(book, disease, capsys):
         assert names[first] == "Tirzepatide"
         assert cell[first]["effect"] == pytest.approx(1.73, abs=0.01) and cell[first]["k"] == 5
     if disease == "Carcinoma, Non-Small-Cell Lung":
-        # Both were pinned to the top three until the refresh of 2026-11-25. That run was
-        # the first to read posted results from studies still active (041ce293), and it
-        # brought in NCT03456076, adjuvant alectinib against chemotherapy with a
-        # disease-free survival hazard ratio of 0.24 (0.13 to 0.45). Alectinib went from
-        # seventh to third and pembrolizumab to fourth, 0.4 of a point behind, with the
-        # third to seventh drugs inside two points and every one of their rank ranges
-        # reaching first place. The card says pembrolizumab could sit anywhere from 1 to
-        # 12, so a place in the top three is not something it claims. What it does claim
-        # is held: the range reaches the top three and the rank stays in the top five.
+        # Osimertinib leads and pembrolizumab is among the leaders. "Both in the top
+        # three" held until the refresh of 2026-11-25, the first to read posted results
+        # from studies still active (041ce293). It brought in NCT03456076, adjuvant
+        # alectinib against chemotherapy with a disease-free survival hazard ratio of
+        # 0.24 (0.13 to 0.45), and alectinib (71.9) edged pembrolizumab (71.5) into
+        # fourth: a gap of 0.4 between two drugs whose own rank ranges both run from 1
+        # to 12. The guard asks what the scorecard itself claims, a place in the top five
+        # and a range that reaches the top three, not an order inside a tie.
         assert "Osimertinib" in order[:3]
-        pembrolizumab = next(a for a in placed if a["name"] == "Pembrolizumab")
-        assert pembrolizumab["rank"] <= 5 and pembrolizumab["rank_range"][0] <= 3
+        assert "Pembrolizumab" in order[:5]
+        assert next(a for a in placed if a["name"] == "Pembrolizumab")["rank_range"][0] <= 3
         pembro = next(aid for aid, n in names.items() if n == "Pembrolizumab")
         assert {s["why"] for s in built["skipped"]
                 if s["asset_id"] == pembro and s["nct_id"] == "NCT03976362"} == {"in both arms"}

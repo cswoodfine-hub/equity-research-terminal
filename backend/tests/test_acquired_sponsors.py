@@ -30,8 +30,23 @@ def _seed(tmp_path):
 
 def test_only_recent_acquisitions_are_searched(tmp_path):
     names = acquired_sponsors.for_company(_seed(tmp_path), "LLY",
-                                          today=__import__("datetime").date(2026, 7, 27))
+                                          today=__import__("datetime").date(2026, 7, 27),
+                                          ledger_path=tmp_path / "no_ledger.csv")
     assert names == ["Centessa Pharmaceuticals", "Verve Therapeutics"]
+
+
+def test_the_ledger_adds_the_names_a_target_registers_under(tmp_path):
+    """AtaiBeckley's studies are Beckley Psytech Limited's on the registry."""
+    ledger = tmp_path / "acquisitions.csv"
+    ledger.write_text(
+        "ticker,target,asset,event_date,status,accounting,upfront_musd,contingent_musd,"
+        "total_musd,announced_value,phase,sponsor_names,source,quote,note\n"
+        "LLY,AtaiBeckley Inc.,BPL-003,2026-09-01,completed,asset acquisition,2610,,,,"
+        "Phase 2,Beckley Psytech Limited,0000059478-26-000108,q,\n")
+    names = acquired_sponsors.for_company(_seed(tmp_path), "LLY",
+                                          today=__import__("datetime").date(2026, 7, 27),
+                                          ledger_path=ledger)
+    assert "Beckley Psytech Limited" in names
 
 
 def test_a_name_must_be_specific_enough_to_search_with():
@@ -67,6 +82,8 @@ def test_a_headline_fragment_is_not_a_sponsor():
     assert not acquired_sponsors._plausible("OURO MEDICINES TO FURTHER EXPAND")
     assert not acquired_sponsors._plausible("Tubulis Adding Potentially Best-in-Class")
     assert not acquired_sponsors._plausible("Arcellx Ahead")
+    # "Sanofi's Deal To Buy Biotech Firm Is Just What The Doctor Ordered", 2026-11-24.
+    assert not acquired_sponsors._plausible("Is Just What")
     # Real names still pass, commas and all.
     assert acquired_sponsors._plausible("Arcellx, Inc.")
     assert acquired_sponsors._plausible("Centessa Pharmaceuticals")
@@ -175,3 +192,39 @@ def test_a_rumour_is_not_an_acquisition():
 def test_a_city_is_not_the_company_bought():
     """'AstraZeneca buys St. Louis vaccine startup Omniose' stored 'St. Louis'."""
     assert not acquired_sponsors._plausible("St. Louis")
+
+
+def test_a_deal_held_as_pending_is_searched_without_a_headline(tmp_path):
+    """Sanofi and Insmed, 2026-11-23. The deals table held a rumour ("considering a
+    deal") and a headline whose counterparty parsed as "Is Just What", so no headline
+    vouched for the acquisition. The pending register does: a row there is the decision
+    to hold the target's products in the acquirer's name."""
+    path = str(tmp_path / "acq.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (ticker, name) VALUES ('SNY', 'Sanofi')")
+    cid = conn.execute("SELECT id FROM companies").fetchone()["id"]
+    conn.execute(
+        "INSERT INTO deals (company_id, deal_type, counterparty, event_date, quote)"
+        " VALUES (?, 'acquisition', 'Insmed', '2026-11-19',"
+        " 'Sanofi considering a deal to acquire Insmed, according to report')", (cid,))
+    conn.commit()
+    conn.close()
+    pending = tmp_path / "pending.csv"
+    pending.write_text(
+        "acquirer,asset,target,announced,terms,basis\n"
+        "SNY,Brinsupri,Insmed Incorporated,2026-11-23,$175.00 a share in cash,an Item 1.01\n"
+        "SNY,Arikayce Kit,Insmed Incorporated,2026-11-23,$175.00 a share in cash,an Item 1.01\n"
+        # One short word is still not a name a registry can be searched with.
+        "SNY,Somedrug,Engage,2026-11-23,terms,basis\n")
+    empty = tmp_path / "none.csv"
+    empty.write_text("acquirer,asset,target,announced,terms,basis\n")
+
+    assert acquired_sponsors.for_company(path, "SNY", pending_path=empty,
+                                         ledger_path=empty) == []
+    assert acquired_sponsors.for_company(path, "SNY", pending_path=pending,
+                                         ledger_path=empty) == [
+        "Insmed Incorporated"]
+    # Another company's pending deal is not this one's.
+    assert acquired_sponsors.for_company(path, "LLY", pending_path=pending,
+                                         ledger_path=empty) == []
