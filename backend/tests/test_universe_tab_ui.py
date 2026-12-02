@@ -1129,3 +1129,40 @@ def test_the_fda_row_marks_every_approval_of_the_year_and_names_never_overlap(pa
     assert out.count('class="mo"') == 12 and 'class="today"' in out
     assert '<section class="uw-fda"' in UC.front_html(payload)
     _house_style(_visible(out))
+
+
+def test_a_stale_universe_payload_is_asked_for_again_past_the_cache(monkeypatch):
+    """The API hands a broad read its last saved copy while it recomputes. The page held
+    that copy for five minutes, so the morning's first Universe page was the evening's."""
+    import json as _json
+
+    import universe_page
+    seen = []
+
+    class Answer:
+        def __init__(self, state, body):
+            self.headers, self._body = {"x-cache": state}, body
+
+        def read(self):
+            return _json.dumps(self._body).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(request, timeout=None):
+        bypass = getattr(request, "get_header", lambda *_: None)("X-cache-bypass")
+        seen.append(bypass)
+        return Answer("miss", {"day": "today"}) if bypass else Answer("stale", {"day": "old"})
+    monkeypatch.setattr(universe_page.urllib.request, "urlopen", urlopen)
+    assert universe_page._read("http://api", "LLY", "all") == {"day": "today"}
+    assert seen == [None, "1"]
+
+    seen.clear()
+    monkeypatch.setattr(universe_page.urllib.request, "urlopen",
+                        lambda request, timeout=None: (seen.append(1),
+                                                       Answer("hit", {"day": "today"}))[1])
+    assert universe_page._read("http://api", "LLY", "all") == {"day": "today"}
+    assert seen == [1]                                   # a current answer is asked for once

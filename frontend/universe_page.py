@@ -48,10 +48,28 @@ FRAME_TOKENS = {"ground": TK.GROUND, "panel": TK.PANEL, "rule": TK.RULE,
 
 
 def _read(api_base: str, ticker: str, part: str) -> dict:
-    path = (f"/universe/command?ticker={urllib.parse.quote(ticker)}"
-            f"&part={urllib.parse.quote(part)}")
-    with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=180) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    """The payload as the book stands now, never the API's last saved copy.
+
+    The API answers a broad read whose book has moved with the copy it holds and
+    recomputes behind it (``x-cache: stale``). After a restart every copy is one read
+    back from disk, so the first Universe page of the morning was the evening's, and
+    this page then held it for five minutes: on 2026-12-02 the day's briefing was in
+    the book at 10:53 UTC and the ranked list still led with Monday's at 10:58. A stale
+    answer is asked for again past the cache, which takes a second or two once the
+    company reads are warm, and that answer is the one the API keeps."""
+    url = (api_base.rstrip("/") + f"/universe/command?ticker={urllib.parse.quote(ticker)}"
+           f"&part={urllib.parse.quote(part)}")
+    with urllib.request.urlopen(url, timeout=180) as resp:
+        stale = (resp.headers.get("x-cache") or "").lower() == "stale"
+        payload = json.loads(resp.read().decode("utf-8"))
+    if not stale:
+        return payload
+    try:
+        again = urllib.request.Request(url, headers={"x-cache-bypass": "1"})
+        with urllib.request.urlopen(again, timeout=180) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return payload                    # the saved copy is better than no page
 
 
 class _Incomplete(Exception):
