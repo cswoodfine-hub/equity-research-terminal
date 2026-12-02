@@ -465,3 +465,22 @@ Not valued, and why.
   count, 798.2mm, plus the conversion shares. Engine: $5.92 a share.
 - **The published book.** As section 6 says, the rows reach it from `main`; the `pos` edit is in
   this book's ledger only.
+
+## 8. New legs, 2026-12-02
+
+The pair written for the squamous PFS readout was spent on it. The owner ruled a new pair for
+HARMONi-3's analyses of the first half of 2027, on the seed's own reading that survival decides
+and a PFS result carries no weight of its own: the first-line lung line at 0.92 on a survival win
+(filing to approval) and 0.20 without one, the 0.20 a judgement no source fixes. As the asset's
+blend, with every other line where it stands: `pos_success` 0.721612, `pos_failure` 0.256911.
+They imply a 39.5% chance of the win and multiply back to the blend.
+
+Engine on the live book: the gate swings $1,926.7mm of Summit's share, $2.12 a share on 907.2mm
+shares, 10.4% of the $20.41 close, where the spent pair swung $0.26. The engine prices it on
+catalyst 1607, the non-squamous PFS analysis, which is dated to the same half as the interim OS
+(1608) and sorts first.
+
+A row in `data/seed_row_adoptions.csv` lets the seed restate `pos` on a book that still holds the
+resolver's 0.4841, so the published book takes the blend and its catalysts stop reading
+`legs_spent`. Tried on a copy in that state: three rows corrected, the gate priced, a second load
+a no-op. A book that already holds the blend is left alone.
