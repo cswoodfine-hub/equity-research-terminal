@@ -25,6 +25,15 @@ if [ -z "$("$PY" -c "import sys; sys.path.insert(0,'backend'); import db; c=db.g
   ( cd backend && "../$PY" seed.py ) || echo "Seed step reported an issue; check network for CIK resolution."
 fi
 
+# The morning's briefing, before the app opens. The daily pulse commits it to its own
+# branch at about 08:40 UTC and the scheduled pass reads it into the published book, not
+# this one: started here without this step, the terminal showed the day before's news
+# until somebody ran a refresh or `make pulse`. Soft: no network, no branch or a briefing
+# not yet written leaves the copy last read. No price is touched. ER_PULSE_ON_START=0 skips it.
+if [ "${ER_PULSE_ON_START:-1}" != "0" ]; then
+  "$PY" backend/pulse_refresh.py || echo "The daily pulse was not read; the last copy stands."
+fi
+
 echo "API  → http://localhost:$API_PORT"
 echo "UI   → http://localhost:$UI_PORT"
 
