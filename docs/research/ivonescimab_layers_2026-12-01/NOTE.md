@@ -416,3 +416,52 @@ What this does not cover.
   anchor times a multiple of 0.2998, which is how this note reads it.
 - The registry record for Akeso's HARMONi-GI1 has not been updated since 2026-01-21 although
   Summit reports the study positive.
+
+## 7. Three more layers, valued later the same day
+
+The owner asked for what sections 4 and the head and neck ruling left out to be valued. Each was
+left out for a reason that still stands, so each row says what it rests on. Applied to the real
+checkout (uncommitted when this was written) and to the live book after a backup
+(`backend/er_tool.db.backup-pre-ivonescimab-three-layers-202612011645`).
+
+| Layer | Pool and funnel | Peak share | Launch | Probability | Summit's share, $mm (engine) |
+|---|---|---|---|---|---|
+| Head and neck (ILLUMINE) | The seven held rows, unchanged | 0.12 | 2032 | 0.43884 | 63.2 (144.0 certain) |
+| Biliary tract (EA2251) | 13,056 x 0.632 x 0.455, about 3,750 a year | 0.21136 (anchor 0.705 x 0.2998) | 2030 | 0.107955 | 10.0 (92.5 certain) |
+| Stage III lung (HARMONi-10) | 192,650 x 0.0532, the oleclumab seed's funnel by name, about 10,250 a year | 0.184377 (anchor 0.615 x 0.2998) | 2033 | 0.43884 | 99.4 (226.4 certain) |
+
+- **Head and neck** is against the book's precedent for a study that does not run in the United
+  States. The peak row's note says so.
+- **Biliary tract** has two inputs graded judgement. The advanced share is Healey's 63.2%, a claims
+  flag for metastatic disease during follow-up with no numerator printed, read in the full text;
+  it is not the unresectable or advanced share at diagnosis, and no counted US figure for that was
+  found. The anchor is 170 of 241 from one conference abstract (Sahai et al., ASCO GI 2026), with
+  the 71 derived, and leans high. The ex-US multiple is nil: a US cooperative group study.
+- **Stage III lung** reuses measured inputs the book already holds for the identical setting
+  (Hansen, Miller and Arunachalam, as `azn_oleclumab.csv` and `rog_alecensa.csv` carry them;
+  Arunachalam's 262 of 426 was re-read in its Table 1). What it lacks is a date: the study is not
+  registered, so the launch is PACIFIC-9's span from start to primary completion applied from the
+  end of 2026, plus the convention's two years. It sits on the Lung Neoplasms name, which no other
+  asset claims, so the crowding rule does not see its rivals.
+- **The blend** moves from 0.448755 to 0.440267, entered in the terminal with reason `correction`
+  as before. Left at 0.448755 the book would carry $1,860.6mm of Summit's share, not $1,825.4mm.
+
+Engine on the live book: Summit's share of ivonescimab $1,652.9mm to $1,825.4mm, the company
+$4.19 to $4.51 a share. A dry-run reconcile afterwards changes nothing. Seed, pool, layer,
+assumption and evidence tests: 276 pass. The full suite was not run.
+
+Not valued, and why.
+
+- **A takeover premium.** The book has no source for one and no key to hold it.
+- **AstraZeneca's $2.0bn.** Summit sold AstraZeneca 108,955.3686 shares of Class A convertible
+  preferred stock, convertible into 108,955,369 common shares at $18.3561, closed on 2026-10-05
+  (8-K 0001193125-26-405776; Q3 2026 10-Q). Summit's slides of 2026-11-30 give about $2.57bn of
+  cash and investments at 2026-10-31. The book holds $629.8mm of cash at 2026-09-30, none of the
+  proceeds and none of the shares, and divides by 747.7mm shares where the 10-Q's cover gives
+  799,763,918 at 2026-10-30. As converted, about (2,500 + 630 + 2,000) / 908.7mm; as a claim ahead
+  of the common, nothing is added. Ruled the same day, as converted, on the terms in the 8-K's Item 5.03
+  (dividends and liquidation as converted, no redemption at what was paid): the row is in
+  `data/issued_after_balance_sheet.csv`, with the divisor moved to the newest quarter's weighted
+  count, 798.2mm, plus the conversion shares. Engine: $5.92 a share.
+- **The published book.** As section 6 says, the rows reach it from `main`; the `pos` edit is in
+  this book's ledger only.

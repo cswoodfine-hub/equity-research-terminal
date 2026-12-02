@@ -524,6 +524,15 @@ function fyYear(rec) {
   return m ? m[1] : "";
 }
 function fmtEps(v) { return isNum(v) ? fmtNumber(v, 2) : NULL; }
+/**
+ * The weighted diluted count in words: the fiscal year's, or a later quarter's where the
+ * record's `market.shares_basis` says the count is one ("..., quarter to 2026-09-30", which
+ * comps_valuation._diluted_basis writes; the two change together).
+ */
+function weightedWords(rec, fyWord, noun = "shares") {
+  const m = /quarter to (\d{4}-\d{2}-\d{2})/.exec(get(rec, "market.shares_basis") || "");
+  return m ? `weighted diluted ${noun} for the quarter to ${fmtDate(m[1])}` : `${fyWord} weighted diluted ${noun}`;
+}
 
 /**
  * `flagText(flag, record?)` -> {chip, text} for every code of 2.5 and the client flags of 3.4.
@@ -534,6 +543,7 @@ export function flagText(flag, rec = null) {
   const p = f.params || {};
   const yr = fyYear(rec);
   const fyWord = yr ? `FY${yr}` : "FY";
+  const wtd = weightedWords(rec, fyWord);
   switch (f.code) {
     case "stale_price":
       return {chip: "Stale price", text: oneDay(`Price is from ${fmtDate(p.as_of)}, ${p.trading_days ?? p.days ?? "some"} trading days old.`)};
@@ -562,16 +572,16 @@ export function flagText(flag, rec = null) {
     case "includes_minorities":
       return {chip: "Includes minorities", text: `IFRS ${p.line || "profit"} here includes non-controlling interests; the share attributable to shareholders is not stored for this filer.`};
     case "market_cap_diluted_route":
-      return {chip: "Diluted shares", text: `No cover-page share count on file, so market cap uses ${fyWord} weighted diluted shares, per US-listed share.`};
+      return {chip: "Diluted shares", text: `No cover-page share count on file, so market cap uses ${wtd}, per US-listed share.`};
     case "stale_shares":
-      return {chip: "Stale share count", text: `The cover-page share count on file is from ${fmtDate(p.as_of)}, so market cap uses ${fyWord} weighted diluted shares.`};
+      return {chip: "Stale share count", text: `The cover-page share count on file is from ${fmtDate(p.as_of)}, so market cap uses ${wtd}.`};
     case "cover_count_exception":
-      return {chip: "Share count exception", text: `${p.reason ? stripStop(p.reason) + "." : ""} Market cap uses ${fyWord} weighted diluted shares.`.trim()};
+      return {chip: "Share count exception", text: `${p.reason ? stripStop(p.reason) + "." : ""} Market cap uses ${wtd}.`.trim()};
     case "market_cap_disagreement": {
       const pct = isNum(p.pct) ? (Math.abs(p.pct) <= 1.5 ? wholePct(p.pct) : Math.round(p.pct)) : p.pct;
       const a = isNum(p.primary) ? fmtMoneyProse(p.primary) : p.primary;
       const b = isNum(p.alt) ? fmtMoneyProse(p.alt) : p.alt;
-      const BW = {shares_outstanding: "the cover-page share count", diluted_weighted: "FY weighted diluted shares"};
+      const BW = {shares_outstanding: "the cover-page share count", diluted_weighted: weightedWords(rec, "FY")};
       const pb = BW[p.primary_basis] || p.primary_basis || "the primary count", ab = BW[p.alt_basis] || p.alt_basis || "the other count";
       return {chip: "Market cap routes disagree", text: `Market cap routes disagree by ${pct}%: ${a} from ${pb} and ${b} from ${ab}. ${ucfirst(pb)} is used: ${stripStop(p.reason || "it is the more recent count")}.`};
     }
@@ -632,8 +642,8 @@ export const STATE_COPY = {
   stale_balance_sheet: {severity: "amber", where: ["cells"], title: "Stale balance sheet", detail: "Balance sheet from {date}, {days} days old. Enterprise value uses it as filed."},
   stale_consensus: {severity: "amber", where: ["cells"], title: "Stale consensus", detail: "Consensus last checked {date}, {days} days ago."},
   stale_fiscal_year: {severity: "amber", where: ["cells"], title: "Stale fiscal year", detail: "Latest filed fiscal year is {label}, more than 15 months old."},
-  stale_shares: {severity: "amber", where: ["cells"], title: "Stale share count", detail: "The cover-page share count on file is from {date}, so market cap uses FY{year} weighted diluted shares."},
-  cover_count_exception: {severity: "info", where: ["cells"], title: "Share count exception", detail: "{reason} Market cap uses FY{year} weighted diluted shares."},
+  stale_shares: {severity: "amber", where: ["cells"], title: "Stale share count", detail: "The cover-page share count on file is from {date}, so market cap uses {basis}."},
+  cover_count_exception: {severity: "info", where: ["cells"], title: "Share count exception", detail: "{reason} Market cap uses {basis}."},
   disagreement: {severity: "amber", where: ["cells"], title: "Data-source disagreement", detail: "Market cap routes disagree by {pct}%: {a} from {primary} and {b} from {alt}. {Primary} is used: {reason}."},
   includes_minorities: {severity: "amber", where: ["cells"], title: "Includes minorities", detail: "IFRS {line} here includes non-controlling interests; the share attributable to shareholders is not stored for this filer."},
   fx_converted: {severity: "info", where: ["cells", "context"], title: "Currency converted", detail: "Converted from {cur} at the ECB reference rate of {date}: 1 {cur} = {rate} USD."},
@@ -719,7 +729,7 @@ export const COLUMNS = [
   col("change_1d", "company", "1 day", "%", "pct1", ["-"], "n", "C", "Change between the last two closes. Unadjusted, so an ex-dividend day reads as a fall.", {signed: true, prose: "1-day price change"}),
   col("ttm_price_change", "company", "12 months", "%", "pct1", ["-"], "n", "C", "Share price change over the trailing twelve months.", {signed: true, prose: "12-month price change"}),
   col("spark_90d", "company", "90 days", null, "spark", ["-"], "n", "S", "Daily closes over the last 90 days, ending on the last close.", {width: 96}),
-  col("market_cap", "company", "Market cap", "{cur} bn", "money1", ["-"], "n", "C", "Price times shares. Shares outstanding from the latest cover page when it is under 400 days old; otherwise FY weighted diluted shares, per US-listed share. The cell tooltip names the route.", {prose: "market cap"}),
+  col("market_cap", "company", "Market cap", "{cur} bn", "money1", ["-"], "n", "C", "Price times shares. Shares outstanding from the latest cover page when it is under 400 days old; otherwise the newest weighted diluted shares on file, a quarter's or a fiscal year's, per US-listed share. The cell tooltip names the route.", {prose: "market cap"}),
   col("ev", "company", "EV", "{cur} bn", "money1", ["-"], "n", "C", "Enterprise value: market cap plus net debt at the latest balance sheet. Excludes leases, pensions, minorities and other claims, which the bridge can apply separately.", {prose: "enterprise value"}),
   col("revenue", "company", "Revenue", "{cur} bn", "money1", ["FY0", "LTM"], "n", "S", "Revenue for the last fiscal year, or the last twelve months where interim filings allow, converted at the ECB reference rate.", {prose: "revenue"}),
   // Valuation
@@ -2098,7 +2108,7 @@ export function bridge(focal, rows, inputs = {}, ctx = {}) {
       : `Off: peer enterprise values exclude these claims. Turn on to apply ${T}'s filed claims (${fmtMoneyProse(ocTotal, cur, ctx.fx)}).`};
   const sharesOptions = [
     {id: "market_cap", label: `Shares behind the market cap: ${get(focal, "market.market_cap_basis_text") || "market cap basis"}`, value: numAt(focal, "market.market_cap_shares_m")},
-    {id: "diluted", label: "FY diluted weighted average", value: numAt(focal, "market.shares_diluted_m")},
+    {id: "diluted", label: "Diluted weighted average", value: numAt(focal, "market.shares_diluted_m")},
     {id: "analyst", label: "Enter a count", value: isNum(inp.sharesOverride) ? inp.sharesOverride : null},
   ];
   const out = {enabled: false, reason: null, reasonId: null, colId, basis: colId ? resolveBasis(colId, basis) : null,
@@ -2205,7 +2215,7 @@ export function bridge(focal, rows, inputs = {}, ctx = {}) {
   steps.push({id: "shares", label: "Shares", value: S, text: fmtNumber(S, 1), unit: "m",
     source: inp.sharesSource === "analyst" ? "analyst" : "sourced",
     sourceText: inp.sharesSource === "analyst" ? "Analyst" : inp.sharesSource === "diluted"
-      ? `Sourced: ${get(focal, "market.shares_basis") || "FY weighted diluted"}` : `Sourced: ${get(focal, "market.market_cap_basis_text") || "market cap shares"}`,
+      ? `Sourced: ${get(focal, "market.shares_basis") || "weighted diluted"}` : `Sourced: ${get(focal, "market.market_cap_basis_text") || "market cap shares"}`,
     editable: true});
   steps.push({id: "per_share", label: "Implied value per share", value: out.V, text: isNum(out.V) ? fmtNumber(out.V, 2) : NULL,
     unit: "USD", source: "calculated", sourceText: out.negativeEquity ? STATE_COPY.negative_equity.detail : "Calculated", editable: false});
@@ -4022,7 +4032,7 @@ export const SCORECARD_COPY = {
   otherMetrics: "Not scored for {noun}",
   exclusivity: "Exclusivity losses in 24 months",
   noExclusivity: "No exclusivity loss in 24 months.",
-  marketCapAlt: "Market cap {primary} on the latest cover count; {alt} on the FY0 weighted diluted count",
+  marketCapAlt: "Market cap {primary} on the latest cover count; {alt} on the {basis}",
   table: {rank: "#", range: "range", company: "co.", score: "score", rankTitle: "Rank in the cohort",
     rangeTitle: "Where the rank falls in 90 of 100 random weightings of the pillars and their measures",
     scoreTitle: "Company score, 0 to 100: the average of the business pillars"},
@@ -4359,8 +4369,11 @@ function scorecardDetail(A, t) {
   const dis = (rec.flags || []).find((f) => f && f.code === "market_cap_disagreement");
   const pr = dis && dis.params ? dis.params : null;
   const fy0 = get(rec, "periods.FY0.label") || "FY0";
+  // The count the alternative was struck on: "FY2025 weighted diluted count", or "weighted
+  // diluted count for the quarter to 30 Sep 2026" where a later quarter is the count.
   const marketCapAltText = pr && isNum(pr.primary) && isNum(pr.alt)
-    ? fill(SCORECARD_COPY.marketCapAlt, {primary: fmtMoneyProse(pr.primary), alt: fmtMoneyProse(pr.alt)}).replace("FY0", fy0) + "." : null;
+    ? fill(SCORECARD_COPY.marketCapAlt, {primary: fmtMoneyProse(pr.primary), alt: fmtMoneyProse(pr.alt),
+      basis: weightedWords(rec, fy0, "count")}) + "." : null;
   const exclusivityRows = (r.exclusivity_losses || []).map((x) => ({asset: x.asset || "",
     lead: x.share_text ? `${x.share_text} of ${x.fy || fy0} revenue` : SC_DOT,
     text: `${x.asset || "An asset"} exclusivity ends ${x.date_text || fmtDate(x.date)}`, basis: x.basis || null}));

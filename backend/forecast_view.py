@@ -635,22 +635,52 @@ def share_count_pick(conn, company_id: int):
     """(metric, row, scaled) for the filed share count the divisor is read from, or
     (None, None, False).
 
-    The preference is the weighted average diluted count, then the cover page, except
-    where the two cannot both be share counts (SHARE_SCALE_LIMIT). ``scaled`` is True
-    where that exception is what chose the cover count, which is why comps has no second
-    count to read the market cap against.
+    The rule: the newest weighted average diluted count the company has filed, the
+    quarter's or the year's, whichever period ended later, and the quarter's where both
+    end on one day. The cover page only where no weighted count is filed, or where the
+    two cannot both be share counts (SHARE_SCALE_LIMIT). ``scaled`` is True where that
+    exception is what chose the cover count, which is why comps has no second count to
+    read the market cap against.
+
+    The quarter's count is the same concept as the year's and three to twelve months
+    fresher. Before this rule only the year's was read, so on 2026-12-01 the divisor
+    was the 2025 average while net cash was the 30 September 2026 balance sheet: a
+    company that raised money in between had the cash counted and the shares not.
+    Measured that day on the 60 companies that move from the year's count to the
+    quarter's: the quarter's is a median 5.4% above the year's, more than 10% above it
+    for 24 and more than 50% above it for 7 (Century 139%, Altimmune 133%, Korro 90%),
+    and below it for 11, where shares were bought back or a profitable year's option
+    dilution fell away in a loss-making quarter (Exelixis 9%, Abeona 13%).
+
+    Not the cover page, though it is newer still. It is one class of stock where there
+    are two, it is dated weeks after the balance sheet and so counts shares whose cash
+    is not in it, it leaves out pre-funded warrants (Solid Biosciences: 111.6mm on the
+    cover against 151.0mm weighted, which counts the 40.1mm warrants), it carries no
+    option dilution, and it can be years old (Regeneron's is from 2012).
+
+    A nine-month or six-month average is never read: it is staler than the quarter that
+    ends it. A filer with no quarterly XBRL (a 20-F filer, Roche, Bayer) has no
+    quarter's row and stays on what it had.
+
+    What the rule does not reach. An average over the quarter carries only part of the
+    shares issued inside it: Cabaletta's warrants were exercised around 12 September
+    2026 and its quarter's average is 186.8mm against 215.7mm on the cover. And from the
+    10-K until the first quarter's 10-Q the newest period is the year again.
     """
-    rows = {}
-    for metric in ("WeightedAverageDilutedShares", "SharesOutstanding"):
-        row = conn.execute(
-            """SELECT value, period_type, period_end FROM financials
-                WHERE company_id = ? AND metric = ?
-                AND period_type IN ('FY', 'instant') ORDER BY fiscal_year DESC,
-                period_end DESC LIMIT 1""", (company_id, metric)).fetchone()
-        if row and row["value"]:
-            rows[metric] = row
-    weighted = rows.get("WeightedAverageDilutedShares")
-    outstanding = rows.get("SharesOutstanding")
+    weighted = conn.execute(
+        """SELECT value, period_type, period_end FROM financials
+            WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares'
+              AND period_type IN ('FY', 'Q') AND value > 0
+            ORDER BY period_end DESC,
+                     CASE period_type WHEN 'Q' THEN 0 ELSE 1 END LIMIT 1""",
+        (company_id,)).fetchone()
+    outstanding = conn.execute(
+        """SELECT value, period_type, period_end FROM financials
+            WHERE company_id = ? AND metric = 'SharesOutstanding'
+              AND period_type IN ('FY', 'instant') ORDER BY fiscal_year DESC,
+            period_end DESC LIMIT 1""", (company_id,)).fetchone()
+    if not (outstanding and outstanding["value"]):
+        outstanding = None
     if (weighted and outstanding
             and outstanding["value"] / weighted["value"] > SHARE_SCALE_LIMIT):
         return "SharesOutstanding", outstanding, True
@@ -692,6 +722,9 @@ def _diluted_shares(conn, company_id: int):
     row = _share_count_row(conn, company_id)
     ordinary = row["value"] if row else None
     if ordinary:
+        # Shares the filed count does not hold yet: an issue since it, or a security that
+        # is common stock in all but name and has not converted (issued_after.py).
+        ordinary += _issued_since(conn, company_id, row)
         return _to_price_units(conn, company_id, ordinary)
     income = conn.execute(
         """SELECT value, fiscal_year FROM financials WHERE company_id = ?
@@ -707,6 +740,16 @@ def _diluted_shares(conn, company_id: int):
         return None
     ordinary = income["value"] / eps["value"]
     return _to_price_units(conn, company_id, ordinary) if ordinary > 0 else None
+
+
+def _issued_since(conn, company_id: int, count) -> float:
+    """Common shares, as converted, the register holds for this company beyond its filed
+    count. Nought for a company with no row, which is nearly all of them."""
+    import issued_after
+    row = conn.execute("SELECT ticker FROM companies WHERE id = ?", (company_id,)).fetchone()
+    if row is None:
+        return 0.0
+    return issued_after.shares(row["ticker"], count["period_end"] if count else None)["total"] or 0.0
 
 
 # --- what a catalyst is worth ---------------------------------------------------------
@@ -2628,8 +2671,13 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
     Plus the equity raised after the balance sheet date whose shares the divisor already
     counts (financings.inside_share_count), so cash and shares stand on one date. Dyne's
     July 2026 offering was in its share count and not its cash, which read $2.17 a share
-    short. Stated filed proceeds in dollars only; the Financials tab is not changed."""
+    short. Stated filed proceeds in dollars only; the Financials tab is not changed.
+
+    And the proceeds of an issue the register holds that closed after the balance sheet
+    (issued_after.py), whose shares the divisor adds on the same rule, so the two move
+    together. A raise entered there is not also taken from the filing text."""
     import financings
+    import issued_after
     try:
         import cashflow
         built = cashflow.build_cashflow(db_path, ticker)
@@ -2647,6 +2695,15 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         count = _share_count_row(conn, company_id)
         raised = financings.inside_share_count(
             conn, company_id, as_of, count["period_end"] if count else None)
+    if (built.get("currency") or "USD") == "USD" and isinstance(as_of, str):
+        entered = issued_after.cash(ticker, as_of)
+        taken = issued_after.month_closed(ticker)
+        kept = [r for r in raised["rows"] if r.get("closed_month") not in taken]
+        listed = [{"closed_month": r["closed"][:7], "amount_usd": r["proceeds_usd"],
+                   "kind": r["security"], "evidence": r["quote"], "filed_date": None,
+                   "form_type": "register"} for r in entered["rows"]]
+        raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
+                  "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
     return {"net_cash": (-net_debt / 1e6 + extra) if net_debt is not None else None,
             "cash": inputs["cash"] / 1e6 + extra, "currency": built.get("currency"),
