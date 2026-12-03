@@ -485,6 +485,16 @@ no single page connects and every figure it uses is one the book computed.
   nothing netted: the price is not guessed. The company sum carries
   `paid_after_balance_sheet` and `paid_after_rows`, and the deal page says which way
   each closed deal stands. Contingent payments are not netted here.
+- A deal's contingent payments are broken into tranches in `data/deal_payments.csv`
+  (`backend/deal_payments.py`), one row a tranche with the filing's words. Each row says
+  what it waits on in a form a forecast can place: `asset_id` (the book's asset it rides
+  on; empty for a programme the book does not hold, which is listed and never valued),
+  `event` (`phase_start`, `approval`, `first_sale`, `sales`, or `unstated` where the
+  filing gives the money and not the event), `phase`, `region`, `sales_musd` and
+  `deadline` where the filing names them. A CVR stated by the share keeps
+  `amount_musd` empty. As of 2026-12-03 the eight deals with a modelled asset and a
+  contingent total ($5.26bn) are filled; Gracell, HI-Bio, Vega and TJ Bio's thresholds
+  are not stated in any filing read. None of it moves a value yet.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.

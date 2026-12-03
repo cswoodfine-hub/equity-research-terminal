@@ -19,9 +19,18 @@ import pathlib
 
 DATA = pathlib.Path(__file__).resolve().parent.parent / "data" / "deal_payments.csv"
 FIELDS = ("ticker", "target", "kind", "amount_musd", "amount_text", "trigger", "deadline",
-          "source", "quote", "note")
+          "asset_id", "event", "phase", "region", "sales_musd", "source", "quote", "note")
 # What a tranche is paid on. A deferred payment is owed whatever happens.
 KINDS = ("development", "regulatory", "commercial", "cvr", "deferred")
+# The event a tranche waits on, in a form a forecast can place: a trial phase starting
+# (``phase`` names it; dosing the first or fifth participant is a start), an approval
+# (``region`` names where), annual net sales passing ``sales_musd``, a first commercial
+# sale, or ``unstated`` where the filing gives the money and not the event ("development
+# and regulatory milestones"). ``trigger`` keeps the filing's own words in every case.
+EVENTS = ("phase_start", "approval", "first_sale", "sales", "unstated")
+# The asset a tranche rides on is the book's asset id, so its own odds can weigh it.
+# Empty where the tranche rides on a programme the book does not hold, or on any of
+# several, and then the tranche is listed and never valued.
 
 
 def rows(path=None) -> list[dict]:
@@ -38,10 +47,19 @@ def rows(path=None) -> list[dict]:
         if not (row["ticker"] and row["target"] and row["kind"] in KINDS
                 and row["trigger"] and row["quote"]):
             continue
+        for key in ("amount_musd", "sales_musd"):
+            try:
+                row[key] = float(row[key]) if row[key] else None
+            except ValueError:
+                row[key] = None
         try:
-            row["amount_musd"] = float(row["amount_musd"]) if row["amount_musd"] else None
+            row["asset_id"] = int(row["asset_id"]) if row["asset_id"] else None
         except ValueError:
-            row["amount_musd"] = None
+            row["asset_id"] = None
+        if row["event"] not in EVENTS:
+            row["event"] = None
+        for key in ("phase", "region", "deadline"):
+            row[key] = row[key] or None
         out.append(row)
     return out
 

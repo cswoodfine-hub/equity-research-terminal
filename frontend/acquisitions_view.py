@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 5
+REVISION = 6
 NO_DATA = "no free data"
 STATUS = {"announced": "announced", "agreed": "agreed, not closed", "completed": "closed"}
 KINDS = {"development": "development milestone", "regulatory": "regulatory milestone",
@@ -309,14 +309,17 @@ def _tranches(deal: dict) -> str:
     payments = deal.get("payments") or []
     out = '<div class="dq-h" role="heading" aria-level="3">What is still to pay</div>'
     if payments:
+        names = {a.get("asset_id"): a.get("name") for a in deal.get("assets") or []}
         for p in payments:
             amount = " · ".join(x for x in (
                 money(p.get("amount_musd")) if _num(p.get("amount_musd")) else "",
                 p.get("amount_text") or "") if x)
             by = f'by {when(p["deadline"])}' if p.get("deadline") else "no deadline stated"
+            rides = (f'rides on {names.get(p["asset_id"]) or "asset " + str(p["asset_id"])}'
+                     if p.get("asset_id") else "on a programme the book does not hold")
             out += (f'<div class="dq-tr"><span class="n">{esc(KINDS.get(p.get("kind"), p.get("kind")))}'
                     f'</span><span class="v">{esc(amount)}</span>'
-                    f'<span class="w">on {esc(p.get("trigger"))} · {esc(by)}</span></div>')
+                    f'<span class="w">on {esc(p.get("trigger"))} · {esc(by)} · {esc(rides)}</span></div>')
         notes = list(dict.fromkeys(p.get("note") for p in payments if p.get("note")))
         if notes:
             out += f'<p class="dq-meta">{esc(" ".join(notes))}</p>'

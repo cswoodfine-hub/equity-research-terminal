@@ -280,3 +280,47 @@ def test_the_deal_page_says_how_the_price_stands_in_the_value(tmp_path, monkeypa
     for word in BANNED:
         assert word not in text.lower()
     assert "—" not in text
+
+
+# Each tranche says what it waits on in a form a forecast can place: the book's asset it
+# rides on, the event (a phase start, an approval, a sales threshold), where, and by
+# when. The filing's own words stay in ``trigger``.
+
+def test_a_tranche_row_reads_its_asset_event_and_threshold(tmp_path):
+    path = tmp_path / "p.csv"
+    path.write_text(
+        ",".join(P.FIELDS) + "\n"
+        + "AAA,Target,commercial,750,up to $750m,annual US net sales milestones,,3549,sales,,US,1000,s,q,\n"
+        + "AAA,Target,cvr,,$1.00 a share,a Phase 3 start,2030-01-01,,phase_start,Phase 3,,,s,q,\n"
+        + "AAA,Target,cvr,,$1.00 a share,something,,x,sometime,,,,s,q,\n")
+    got = P.rows(path)
+    assert (got[0]["asset_id"], got[0]["event"], got[0]["region"], got[0]["sales_musd"]) == (
+        3549, "sales", "US", 1000.0)
+    assert (got[1]["asset_id"], got[1]["event"], got[1]["phase"], got[1]["deadline"]) == (
+        None, "phase_start", "Phase 3", "2030-01-01")
+    assert got[2]["asset_id"] is None and got[2]["event"] is None   # unreadable, not guessed
+
+
+def test_the_register_on_file_is_whole():
+    rows = P.rows()
+    assert rows, "the register is empty"
+    for r in rows:
+        assert r["event"] in P.EVENTS, r
+        assert r["amount_musd"] is not None or r["amount_text"], r
+        if r["event"] == "phase_start":
+            assert r["phase"] or r["asset_id"] is None, r
+    on_assets = {(r["ticker"], r["asset_id"]) for r in rows if r["asset_id"]}
+    assert ("LLY", 3550) in on_assets and ("INCY", 3549) in on_assets
+
+
+def test_the_deal_page_names_the_asset_a_tranche_rides_on(tmp_path):
+    deal = {"target": "T", "status": "completed", "contingent_musd": 1000.0,
+            "assets": [{"asset_id": 7, "name": "wonderdrug"}],
+            "payments": [
+                {"kind": "cvr", "amount_musd": None, "amount_text": "$1.00 a share",
+                 "trigger": "a Phase 3 start", "deadline": "2030-01-01", "asset_id": 7},
+                {"kind": "cvr", "amount_musd": None, "amount_text": "$1.00 a share",
+                 "trigger": "approval of another", "deadline": None, "asset_id": None}]}
+    text = _visible(AQ._tranches(deal))
+    assert "rides on wonderdrug" in text and "1 Jan 2030" in text
+    assert "on a programme the book does not hold" in text
