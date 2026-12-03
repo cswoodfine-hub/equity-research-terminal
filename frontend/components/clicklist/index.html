@@ -31,6 +31,7 @@ const Streamlit = {
 };
 
 let wired = false;
+let lastMarkup = null;
 let fontsCopied = false;
 
 function copyFontFaces() {
@@ -82,21 +83,37 @@ window.addEventListener("message", function (e) {
   const rows = a.rows || [];
   // Each row's html is the row element itself, built server-side from escaped values.
   // Insert them in order, then tag each with its id by position.
-  l.innerHTML = rows.map(function (r) { return r.html; }).join("");
+  // A render with the rows it already holds leaves them alone. Streamlit sends the same
+  // arguments again whenever the page reruns or the frame is resized, and rebuilding the
+  // list on each one shut a fold the reader had just opened and dropped the keyboard's
+  // place in it. Where the rows have changed, the folds that were open stay open.
+  const markup = rows.map(function (r) { return r.html; }).join("");
+  const same = markup === lastMarkup;
+  const wasOpen = Array.prototype.map.call(l.querySelectorAll("details"),
+                                           function (el) { return el.open; });
+  lastMarkup = markup;
+  if (!same) {
+    l.innerHTML = markup;
+    Array.prototype.forEach.call(l.querySelectorAll("details"), function (el, i) {
+      if (wasOpen[i]) el.open = true;
+    });
+  }
   Array.prototype.forEach.call(l.children, function (row, i) {
     const r = rows[i];
     if (!r) return;
     row.setAttribute("data-id", r.id);
     row.setAttribute("tabindex", "0");
     row.setAttribute("role", "button");
-    if (a.selected != null && r.id === a.selected) row.classList.add("sel");
+    row.classList.toggle("sel", a.selected != null && r.id === a.selected);
   });
 
   requestAnimationFrame(fit);
   // A <details> inside a row changes the height after the fact.
-  l.querySelectorAll("details").forEach(function (el) {
-    el.addEventListener("toggle", function () { requestAnimationFrame(fit); });
-  });
+  if (!same) {
+    l.querySelectorAll("details").forEach(function (el) {
+      el.addEventListener("toggle", function () { requestAnimationFrame(fit); });
+    });
+  }
 
   if (!wired) {
     wired = true;

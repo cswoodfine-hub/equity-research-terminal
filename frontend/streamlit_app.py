@@ -7767,6 +7767,46 @@ def _china_bd_body(got: dict) -> None:
          "one, since a partial sum reads as a total and is not one.")
 
 
+def _acquisitions(api_base: str, ticker: str) -> None:
+    """The company's acquisitions, below the rest of Key insights for now, in the form of
+    the expiries list: a row a deal with a bar for its size, solid for what is paid and
+    open for what is still to pay (acquisitions_view.py over
+    /companies/{ticker}/acquisitions). A row is the hit area: clicking it opens the deal.
+    The list shows the newest five, and a small triangle under them opens the rest. The tab
+    was fitted to one screen without this block, and where it sits is still to be
+    decided. A company with no deal on the ledger shows nothing."""
+    import acquisitions_view as AQ
+    try:
+        got = api_get(api_base, f"/companies/{ticker}/acquisitions")
+    except Exception:
+        return
+    deals = got.get("deals") or []
+    if not deals:
+        return
+    st.markdown(_ki_section_html("Acquisitions", "$ · click a deal to open it"),
+                unsafe_allow_html=True)
+    clicked = clicklist.click_list(AQ.rows(got), tokens=_BOOK_TOKENS, selected=None,
+                                   css=AQ.ROW_CSS, key=f"acq_list_{ticker}")
+    st.markdown(AQ.key_html(), unsafe_allow_html=True)
+    # A click is acted on once: the nonce changes per click, so a rerun for any other
+    # reason does not reopen the deal the reader has closed.
+    if (isinstance(clicked, dict) and isinstance(clicked.get("id"), int)
+            and clicked.get("nonce") != st.session_state.get("acq_nonce")
+            and 0 <= clicked["id"] < len(deals)):
+        st.session_state["acq_nonce"] = clicked.get("nonce")
+        _deal_dialog(deals[clicked["id"]])
+
+
+def _deal_dialog(deal: dict) -> None:
+    import acquisitions_view as AQ
+
+    @st.dialog(str(deal.get("target") or "Deal"), width="large")
+    def _body():
+        st.markdown(AQ.dossier_html(deal), unsafe_allow_html=True)
+
+    _body()
+
+
 # --- Key insights: the company on one page (company-scorecard.md 1.3 and 5.3) -------
 # Every number on the tab is a scorecard object, a figure the strip has always read, or a
 # catalyst or change row, and each is said once: the strip holds what the bars and the
@@ -10342,6 +10382,7 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict) -> N
                 unsafe_allow_html=True)
 
     _china_bd(api_base, ticker)
+    _acquisitions(api_base, ticker)
 
 
 _PULSE_TIERS = {1: "T1", 2: "T2", 3: "T3"}

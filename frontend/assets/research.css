@@ -941,6 +941,83 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-ex .v { font-family: var(--font-mono); text-align: right; color: var(--text); }
 .ki-ro.more, .ki-ex.more { display: block; height: auto; border-bottom: 0; padding-top: 4px;
   font-size: 11.5px; color: var(--muted); }
+/* Acquisitions. The list's own rules travel with its rows (acquisitions_view.ROW_CSS),
+   since it is drawn in the clickable list's frame; the key under it is the page's. */
+.ki-aq-key { font-family: var(--font-ui); font-size: 11px; color: var(--muted);
+  padding: 2px 4px 0; }
+.ki-aq-key i { display: inline-block; box-sizing: border-box; width: 14px; height: 8px;
+  margin: 0 5px 0 12px; }
+.ki-aq-key .p { background: var(--text); margin-left: 0; }
+.ki-aq-key .o { border: 1px solid var(--muted); }
+.ki-aq-key .u { background: var(--rule-strong); }
+/* The page behind one deal: a sentence, the money as one bar, then ruled lists. No
+   cards and no fills: the hairlines and the type do the work, as on the rest of the tab. */
+.dq { font-family: var(--font-ui); color: var(--text); font-size: 12.5px; }
+.dq ::selection { background: var(--rule-strong); color: var(--text); }
+.dq .dq-lede { font-family: var(--font-prose); font-size: 20px; line-height: 1.32;
+  max-width: 58ch; margin: 0 0 4px; text-wrap: balance; }
+.dq .dq-src { margin: 0 0 14px; }
+.dq-bar { display: flex; height: 16px; align-items: stretch; }
+.dq-bar i { display: block; box-sizing: border-box; height: 16px; }
+.dq-bar .p { background: var(--text); }
+.dq-bar .o { border: 1px solid var(--muted); border-left-width: 0; }
+.dq-bar .o:first-child { border-left-width: 1px; }
+.dq-bar .u { background: var(--rule-strong); }
+.dq-none { color: var(--muted); border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule); padding: 8px 0; }
+.dq-figs { display: flex; flex-wrap: wrap; gap: 6px 36px; padding: 9px 0 0; }
+.dq-fig { display: flex; flex-direction: column; gap: 1px; }
+.dq-fig .k { font-family: var(--font-ui-narrow); font-size: 10.5px; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); }
+.dq-fig .k i { display: inline-block; box-sizing: border-box; width: 10px; height: 8px;
+  margin-right: 6px; }
+.dq-fig .k .p { background: var(--text); }
+.dq-fig .k .o { border: 1px solid var(--muted); }
+.dq-fig .k .u { background: var(--rule-strong); }
+.dq-fig .v { font-family: var(--font-mono); font-size: 19px; font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em; }
+.dq-steps { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px;
+  margin: 18px 0 0; border-bottom: 1px solid var(--rule-strong); font-size: 12px; }
+.dq-steps span { padding: 0 0 5px; font-weight: 500; }
+.dq-steps .done { color: var(--muted); }
+.dq-steps .todo { color: var(--rule-strong); }
+.dq-steps .on { color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--up); }
+.dq-steps .dq-wait { margin-left: auto; color: var(--flag); font-weight: 500; }
+.dq-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; }
+.dq .dq-h { font-family: var(--font-ui-narrow); font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  margin: 22px 0 0; padding: 0 0 4px; border-bottom: 1px solid var(--rule-strong); }
+.dq-row, .dq-tr, .dq-as, .dq-cmp { display: grid; align-items: baseline; gap: 0 12px;
+  min-height: 24px; padding: 3px 0; border-bottom: 1px solid var(--rule); }
+.dq-row { grid-template-columns: minmax(0, 1fr) auto; }
+.dq-tr { grid-template-columns: minmax(0, 1fr) auto; }
+.dq-tr .w { grid-column: 1 / -1; }
+.dq-as { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1.6fr) auto; }
+.dq-cmp { grid-template-columns: 96px minmax(0, 1fr) 64px; align-items: center; }
+.dq .k { color: var(--muted); }
+.dq .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dq .w { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.dq-tr .w { white-space: normal; }
+.dq .v { font-family: var(--font-mono); font-size: 12px; text-align: right;
+  font-variant-numeric: tabular-nums; }
+.dq .v.none { color: var(--muted); }
+.dq-cmp .t { display: block; height: 10px; }
+.dq-cmp .t i { display: block; height: 10px; box-sizing: border-box; }
+.dq-cmp .t .p { background: var(--text); }
+.dq-cmp .t .k { background: var(--up); }
+.dq .dq-meta { color: var(--muted); font-size: 11.5px; line-height: 1.5; max-width: 78ch;
+  margin: 7px 0 0; }
+.dq-meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: var(--muted); }
+.dq-meta a:hover { text-decoration-color: var(--text); }
+.dq-meta a:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.dq .dq-quote { font-family: var(--font-prose); font-size: 15px; line-height: 1.5;
+  max-width: 68ch; margin: 10px 0 0; padding: 0; border: 0; color: var(--text);
+  font-style: normal; }
+@media (max-width: 720px) { .dq-cols { grid-template-columns: minmax(0, 1fr); }
+  .dq-as { grid-template-columns: minmax(0, 1fr) auto; }
+  .dq-as .w { grid-column: 1 / -1; white-space: normal; } }
 /* The cohort as one table: a caps group, then a row a measure, its value, its place and
    every peer on a strip where right is better. */
 .ki-ct-g { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
