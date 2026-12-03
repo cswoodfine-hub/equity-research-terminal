@@ -1,0 +1,53 @@
+"""The payments a deal is made of, one row a tranche (data/deal_payments.csv).
+
+The acquisition ledger (acquisitions.py) holds a deal's upfront and contingent totals.
+What the contingent part is made of sits in a filing's note: which milestone, how much,
+by when. A total cannot be placed in a forecast, since a payment owed on approval and one
+owed on a sales threshold fall in different years and on different odds. This register
+breaks a deal's contingent total into its tranches, each with the filing's own words.
+
+A deal with no rows here still has its two totals from the ledger, and a reader of it is
+told the tranches have not been broken out. Nothing is derived: a tranche the filing
+states a share at (a CVR at $4.60 a share) keeps that wording in ``amount_text`` and
+leaves ``amount_musd`` empty until a filing gives the dollars.
+"""
+
+from __future__ import annotations
+
+import csv
+import pathlib
+
+DATA = pathlib.Path(__file__).resolve().parent.parent / "data" / "deal_payments.csv"
+FIELDS = ("ticker", "target", "kind", "amount_musd", "amount_text", "trigger", "deadline",
+          "source", "quote", "note")
+# What a tranche is paid on. A deferred payment is owed whatever happens.
+KINDS = ("development", "regulatory", "commercial", "cvr", "deferred")
+
+
+def rows(path=None) -> list[dict]:
+    """The register's rows, comment lines skipped. A row without a deal, a kind the
+    register knows, a trigger and a quote is left out."""
+    source = pathlib.Path(path) if path else DATA
+    if not source.exists():
+        return []
+    with source.open(newline="", encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("#")]
+    out = []
+    for r in csv.DictReader(lines):
+        row = {k: (r.get(k) or "").strip() for k in FIELDS}
+        if not (row["ticker"] and row["target"] and row["kind"] in KINDS
+                and row["trigger"] and row["quote"]):
+            continue
+        try:
+            row["amount_musd"] = float(row["amount_musd"]) if row["amount_musd"] else None
+        except ValueError:
+            row["amount_musd"] = None
+        out.append(row)
+    return out
+
+
+def for_deal(ticker: str, target: str, path=None) -> list[dict]:
+    """A deal's tranches in the order the register gives them."""
+    import acquisitions
+    return [r for r in rows(path) if r["ticker"].upper() == (ticker or "").upper()
+            and acquisitions.same_target(r["target"], target)]

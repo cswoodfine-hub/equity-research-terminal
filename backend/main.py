@@ -578,6 +578,18 @@ def company_deals(ticker: str) -> dict:
     return {"ticker": ticker.upper(), "deals": deals_module.recent(None, ticker)}
 
 
+@app.get("/companies/{ticker}/acquisitions")
+def company_acquisitions(ticker: str) -> dict:
+    """The company's acquisitions from the ledger, newest first, each with its terms and
+    their source, the tranches of its contingent part, whether it has closed, the assets
+    that came with it and whether the book models them. Reads and joins; values nothing."""
+    import deal_dossier
+    got = deal_dossier.for_company(None, ticker)
+    if got is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return got
+
+
 @app.get("/companies/{ticker}/readouts")
 def company_readouts(ticker: str) -> dict:
     """Signed Phase 2 and Phase 3 trial readouts classified from the filings that
