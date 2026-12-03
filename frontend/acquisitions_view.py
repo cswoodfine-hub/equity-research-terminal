@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 4
+REVISION = 5
 NO_DATA = "no free data"
 STATUS = {"announced": "announced", "agreed": "agreed, not closed", "completed": "closed"}
 KINDS = {"development": "development milestone", "regulatory": "regulatory milestone",
@@ -261,6 +261,35 @@ def _payment(deal: dict) -> str:
     return f'{bar}<div class="dq-figs">{key}</div>'
 
 
+SYMBOL = {"USD": "$", "EUR": "€", "GBP": "£"}
+
+
+def local(amount, currency) -> str:
+    """Millions in the filer's own currency: £7.4bn, €275mm, CHF 1.2bn."""
+    if not _num(amount):
+        return NO_DATA
+    sign = SYMBOL.get(currency or "USD")
+    text = money(amount).lstrip("$")
+    return f"{sign}{text}" if sign else f"{currency} {text}"
+
+
+def _in_value(deal: dict) -> str:
+    """One line on how the price paid stands in the company's value today."""
+    got = deal.get("in_value")
+    if not got:
+        return ""
+    sheet = when(got.get("balance_sheet_as_of"))
+    if got.get("how") == "netted":
+        amount = local(got.get("amount"), got.get("currency"))
+        rate = (f", the ledger's dollar figure at the rate of {when(got['rate_as_of'])}"
+                if got.get("currency") not in (None, "USD") and got.get("rate_as_of") else "")
+        return (f'<div class="dq-net"><b>{esc(amount)} off net cash</b>{esc(rate)}. The value '
+                f'stands on a balance sheet dated {esc(sheet)}, before this deal closed, so '
+                'the book takes the upfront off until a later one arrives.</div>')
+    return (f'<div class="dq-net">Paid before the balance sheet the value stands on '
+            f'({esc(sheet)}), so the filing already carries it.</div>')
+
+
 def _terms(deal: dict) -> str:
     lines = [("Upfront", money(deal.get("upfront_musd"))),
              ("Contingent, up to", money(deal.get("contingent_musd"))
@@ -390,6 +419,6 @@ def dossier_html(deal: dict | None) -> str:
         return ""
     return ('<div class="dq">'
             f'<p class="dq-lede">{esc(lede(deal))}</p>' + _where(deal)
-            + _payment(deal) + _steps(deal)
+            + _payment(deal) + _in_value(deal) + _steps(deal)
             + f'<div class="dq-cols"><div>{_terms(deal)}</div><div>{_tranches(deal)}</div></div>'
             + _bought(deal) + _compare(deal) + _source(deal) + '</div>')

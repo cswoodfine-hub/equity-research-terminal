@@ -94,6 +94,36 @@ def rows(path=None) -> list[dict]:
     return out
 
 
+def paid_after(ticker: str, balance_sheet_as_of, path=None) -> list[dict]:
+    """The completed deals this company paid for after its balance sheet date, each with
+    the upfront in dollar millions as the ledger states it.
+
+    A balance sheet dated before a deal closed still holds the cash that went out on it:
+    Novartis valued off its 2025 year end kept the $11.7bn it paid for Avidity in
+    February 2026. Netted until a balance sheet dated after closing arrives, when the
+    filing carries it and this list drops the row on its own. A date that is not a full
+    day (a bare fiscal year) places nothing. A deal with no upfront is listed with None
+    and nets nothing: the price is not guessed."""
+    if not balance_sheet_as_of or len(str(balance_sheet_as_of)) < 10:
+        return []
+    as_of = str(balance_sheet_as_of)[:10]
+    out = []
+    for r in rows(path):
+        if r["ticker"].upper() != ticker.upper() or r["status"] != "completed":
+            continue
+        if r["event_date"][:10] <= as_of:
+            continue
+        up = (r["upfront_musd"] or "").replace(",", "")
+        try:
+            upfront = float(up) if up else None
+        except ValueError:
+            upfront = None
+        out.append({"target": r["target"], "asset": r["asset"],
+                    "closed": r["event_date"][:10], "upfront_musd": upfront,
+                    "source": r["source"]})
+    return sorted(out, key=lambda r: r["closed"])
+
+
 def _musd(value: str) -> float | None:
     """A column in millions as dollars, or None where the file leaves it empty."""
     value = (value or "").strip().replace(",", "")

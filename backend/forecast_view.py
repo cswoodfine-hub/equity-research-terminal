@@ -2705,10 +2705,46 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
                   "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
-    return {"net_cash": (-net_debt / 1e6 + extra) if net_debt is not None else None,
+    paid = _paid_after(conn, db_path, ticker, as_of, built.get("currency") or "USD")
+    spent = paid["total"] or 0.0
+    return {"net_cash": (-net_debt / 1e6 + extra - spent) if net_debt is not None else None,
             "cash": inputs["cash"] / 1e6 + extra, "currency": built.get("currency"),
             "as_of": as_of, "debt_basis": inputs.get("debt_basis"),
-            "raised_after": extra or None, "raised_rows": raised["rows"]}
+            "raised_after": extra or None, "raised_rows": raised["rows"],
+            "paid_after": paid["total"], "paid_rows": paid["rows"]}
+
+
+def _paid_after(conn, db_path, ticker: str, as_of, currency: str) -> dict:
+    """{total, rows}: the upfront paid on deals that closed after the balance sheet, in
+    the reporting currency's millions, to come off net cash.
+
+    Net cash only, not cash: a deal paid with new borrowing leaves cash where it was and
+    adds debt the filing does not yet show, and either way net cash is lower by the price.
+
+    The ledger states the price in dollars. A euro or sterling filer's is turned into its
+    own currency at the rate the per-share figure is translated back at
+    (fx.latest_usd_rates, as _shares_in_price_units uses), so the dollar price comes off
+    the dollar value per share exactly. The rate on the closing day would be the filer's
+    own book figure; the reference history starts on 2026-07-24, after most of this
+    year's closings, and a mix of two rates would move the per-share figure by the
+    currency's change rather than by the price. No rate, nothing netted, and the row
+    says so."""
+    import acquisitions
+    got = acquisitions.paid_after(ticker, as_of)
+    if not got:
+        return {"total": None, "rows": []}
+    rate, rate_as_of = 1.0, None
+    if currency != "USD":
+        import fx as fx_module
+        rates = fx_module.latest_usd_rates(db_path or _db_of(conn))
+        rate, rate_as_of = rates.get(currency), rates.get("as_of")
+    rows, total = [], 0.0
+    for r in got:
+        local = (r["upfront_musd"] / rate) if (r["upfront_musd"] is not None and rate) else None
+        rows.append({**r, "amount": local, "currency": currency,
+                     "rate": None if currency == "USD" else rate, "rate_as_of": rate_as_of})
+        total += local or 0.0
+    return {"total": total or None, "rows": rows}
 
 
 def _dividends(conn, company_id: int):
@@ -3261,6 +3297,8 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "debt_basis": balance.get("debt_basis") if balance else None,
         "raised_after_balance_sheet": balance.get("raised_after") if balance else None,
         "raised_after_rows": balance.get("raised_rows") if balance else [],
+        "paid_after_balance_sheet": balance.get("paid_after") if balance else None,
+        "paid_after_rows": balance.get("paid_rows") if balance else [],
         "equity": equity, "equity_per_share": equity_ps,
         "cost_of_equity": ke, "cost_of_equity_basis": ke_basis,
         "dividends": dividends, "dividends_year": div_year, "dps": dps,

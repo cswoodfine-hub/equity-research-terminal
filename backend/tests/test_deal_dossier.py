@@ -203,3 +203,80 @@ def test_the_list_is_the_expiries_form_with_a_bar_scaled_to_the_largest_deal():
     assert "paid" in key and "still to pay" in key and "not split on the ledger" in key
     # The rows are drawn in a frame of their own, so their rules travel with them.
     assert ".ki-aq" in AQ.ROW_CSS and "focus-visible" in AQ.ROW_CSS
+
+
+# The price paid on a deal that closed after the acquirer's balance sheet comes off net
+# cash until a later balance sheet arrives (acquisitions.paid_after,
+# forecast_view._paid_after). Novartis valued off its 2025 year end still held the
+# $11.7bn it paid for Avidity in February 2026.
+
+def test_only_closed_deals_after_the_balance_sheet_are_listed_with_their_upfront(tmp_path):
+    import acquisitions
+    _path, ledger = _book(tmp_path)
+    got = acquisitions.paid_after("AAA", "2025-12-31", path=ledger)
+    assert [(r["target"], r["closed"], r["upfront_musd"]) for r in got] == [
+        ("Target Bio, Inc.", "2026-06-24", 900.0)]      # agreed and removed rows are not
+    assert acquisitions.paid_after("AAA", "2026-06-30", path=ledger) == []   # filed since
+    assert acquisitions.paid_after("AAA", "2026-06-24", path=ledger) == []   # closed that day
+    assert acquisitions.paid_after("AAA", "2025", path=ledger) == []         # no full date
+    assert acquisitions.paid_after("AAA", None, path=ledger) == []
+
+
+def test_a_deal_with_no_upfront_is_listed_and_nets_nothing(tmp_path, monkeypatch):
+    import acquisitions
+    import forecast_view as fv
+    monkeypatch.setattr(acquisitions, "paid_after", lambda t, a, path=None: [
+        {"target": "Known", "asset": "", "closed": "2026-03-01", "upfront_musd": 1200.0,
+         "source": "s"},
+        {"target": "Unread", "asset": "", "closed": "2026-04-01", "upfront_musd": None,
+         "source": "s"}])
+    got = fv._paid_after(None, str(tmp_path / "none.db"), "AAA", "2025-12-31", "USD")
+    assert got["total"] == 1200.0
+    assert [r["amount"] for r in got["rows"]] == [1200.0, None]
+    assert got["rows"][0]["rate"] is None                 # a dollar filer uses no rate
+
+
+def test_a_euro_filer_takes_the_dollar_price_off_at_the_rate_its_value_is_read_at(
+        tmp_path, monkeypatch):
+    import acquisitions
+    import forecast_view as fv
+    import fx
+    monkeypatch.setattr(acquisitions, "paid_after", lambda t, a, path=None: [
+        {"target": "Perfuse", "asset": "", "closed": "2026-06-17", "upfront_musd": 300.0,
+         "source": "s"}])
+    monkeypatch.setattr(fx, "latest_usd_rates",
+                        lambda db_path=None: {"EUR": 1.2, "as_of": "2026-11-30"})
+    got = fv._paid_after(None, "x.db", "BAYN", "2025-12-31", "EUR")
+    assert round(got["total"], 6) == 250.0               # 300 dollars at 1.2 a euro
+    assert got["rows"][0]["rate_as_of"] == "2026-11-30"
+    monkeypatch.setattr(fx, "latest_usd_rates", lambda db_path=None: {})
+    got = fv._paid_after(None, "x.db", "BAYN", "2025-12-31", "EUR")
+    assert got["total"] is None and got["rows"][0]["amount"] is None   # no rate, no guess
+
+
+def test_the_deal_page_says_how_the_price_stands_in_the_value(tmp_path, monkeypatch):
+    path, ledger = _book(tmp_path)
+    held = {"sotp": {"balance_sheet_as_of": "2025-12-31", "paid_after_rows": [
+        {"target": "Target Bio, Inc.", "amount": 750.0, "currency": "GBP",
+         "rate_as_of": "2026-11-30"}]}, "modelled": []}
+    monkeypatch.setattr(D, "_held", lambda ticker: held)
+    deal = next(d for d in D.for_company(path, "AAA", ledger)["deals"]
+                if d["target"] == "Target Bio, Inc.")
+    assert deal["in_value"]["how"] == "netted"
+    text = _visible(AQ.dossier_html(deal))
+    assert "£750mm off net cash" in text and "31 Dec 2025" in text
+    assert "rate of 30 Nov 2026" in text
+    held["sotp"] = {"balance_sheet_as_of": "2026-09-30", "paid_after_rows": []}
+    deal = next(d for d in D.for_company(path, "AAA", ledger)["deals"]
+                if d["target"] == "Target Bio, Inc.")
+    assert deal["in_value"]["how"] == "in the filing"
+    assert "already carries it" in _visible(AQ.dossier_html(deal))
+    pending = next(d for d in D.for_company(path, "AAA", ledger)["deals"]
+                   if d["status"] == "agreed")
+    assert pending["in_value"] is None                   # not paid, nothing to say
+    monkeypatch.setattr(D, "_held", lambda ticker: None)
+    deal = D.for_company(path, "AAA", ledger)["deals"][0]
+    assert deal["in_value"] is None                      # cold forecast, says nothing
+    for word in BANNED:
+        assert word not in text.lower()
+    assert "—" not in text

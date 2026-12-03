@@ -99,15 +99,44 @@ def _assets(conn, company_id: int, target: str, asset_text: str) -> list[dict]:
     return out
 
 
-def _valued(ticker: str) -> dict:
-    """{asset_id: {rnpv_share, per_share}} from the company's forecast where the API has
-    it warm, else nothing. A deal page is opened often and a company's forecast is slow
-    to build cold, so the page reads what is there and says when it is not."""
+def _held(ticker: str) -> dict | None:
+    """The company's forecast where the API has it warm, else None. A deal page is
+    opened often and a company's forecast is slow to build cold, so the page reads what
+    is there and says when it is not."""
     try:
         import response_cache
-        held = response_cache.cached_json(f"/companies/{ticker}/forecast-verdict")
+        return response_cache.cached_json(f"/companies/{ticker}/forecast-verdict")
     except Exception:
-        held = None
+        return None
+
+
+def _netting(held: dict | None) -> tuple:
+    """(the balance sheet date the company sum stands on, {target: the row the sum took
+    off net cash for it}), from the warm forecast. (None, {}) when it is cold."""
+    sotp = (held or {}).get("sotp") or {}
+    return (sotp.get("balance_sheet_as_of"),
+            {r.get("target"): r for r in sotp.get("paid_after_rows") or []})
+
+
+def _in_value(deal: dict, as_of, netted: dict) -> dict | None:
+    """How a closed deal's price stands in the company's value today: taken off net cash
+    by the book because the balance sheet predates it, or already in the filed balance
+    sheet. None where the forecast is cold or the deal has not closed."""
+    if deal["status"] != "completed" or not as_of or len(str(as_of)) < 10:
+        return None
+    row = netted.get(deal["target"])
+    if row is not None:
+        return {"how": "netted", "amount": row.get("amount"), "currency": row.get("currency"),
+                "balance_sheet_as_of": str(as_of)[:10], "rate_as_of": row.get("rate_as_of")}
+    if (deal["event_date"] or "")[:10] <= str(as_of)[:10]:
+        return {"how": "in the filing", "balance_sheet_as_of": str(as_of)[:10]}
+    return None
+
+
+def _valued(ticker: str, held: dict | None = None) -> dict:
+    """{asset_id: {rnpv_share, per_share}} from the company's warm forecast, else nothing."""
+    if held is None:
+        held = _held(ticker)
     if not held:
         return {}
     return {a.get("asset_id"): {"rnpv_share": a.get("rnpv_share"),
@@ -137,7 +166,9 @@ def for_company(db_path=None, ticker: str = "", ledger_path=None) -> dict | None
                                (ticker,)).fetchone()
         if company is None:
             return None
-        values = _valued(ticker)
+        held = _held(ticker)
+        values = _valued(ticker, held)
+        as_of, netted = _netting(held)
         pending = pending_acquisitions.for_company(ticker)
         deals = []
         for r in acquisitions.rows(ledger_path):
@@ -175,6 +206,7 @@ def for_company(db_path=None, ticker: str = "", ledger_path=None) -> dict | None
             deal["book_value_musd"] = (round(sum(a["value"]["rnpv_share"] for a in modelled), 1)
                                        if modelled else None)
             deal["stage"], deal["waiting_on"] = _stage(deal)
+            deal["in_value"] = _in_value(deal, as_of, netted)
             deals.append(deal)
     finally:
         conn.close()

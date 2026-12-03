@@ -475,6 +475,16 @@ no single page connects and every figure it uses is one the book computed.
   2026-10-05 (108,955,369 shares as converted) is the first row. Only a security that
   shares with the common as if converted belongs there; one with a claim of its own ahead
   of the common is a row in `other_claims.csv`. Read the terms before choosing.
+- The same gap runs the other way for a deal. A completed row in `data/acquisitions.csv`
+  dated after the acquirer's balance sheet has its `upfront_musd` taken off net cash
+  (`acquisitions.paid_after`, `forecast_view._paid_after`) until a balance sheet dated on
+  or after the closing arrives; net cash only, since a deal paid with new borrowing
+  leaves cash alone and adds debt the filing does not show yet. A euro or sterling
+  filer's is turned into its own currency at the rate its per-share figure is read back
+  at, so the dollar price comes off the dollar value exactly. No upfront on the ledger,
+  nothing netted: the price is not guessed. The company sum carries
+  `paid_after_balance_sheet` and `paid_after_rows`, and the deal page says which way
+  each closed deal stands. Contingent payments are not netted here.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
