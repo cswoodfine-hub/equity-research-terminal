@@ -64,7 +64,6 @@ gild_symtuza_revenue_share.csv
 jnj_abiomed.csv
 jnj_iti_1284.csv
 jnj_surgical.csv
-mrk_cd388_injection.csv
 mrk_efinopegdutide.csv
 nvs_tour006_20_mg.csv
 pfe_pfizer_centre_one.csv
@@ -72,3 +71,11 @@ sny_aldurazyme.csv
 sny_blu_808.csv
 sny_elenestinib.csv
 uthr_tyvaso_ipf.csv
+# GSK's two Nuvalent products, loaded 2026-12-04: the scheduled book holds both assets (the trial
+# fetcher reads Nuvalent as GSK's, and data/marketed_additions.csv adds Nelkarmi), but this
+# machine's database predates them. Take them off once a refresh or a restore brings them here.
+gsk_jideytro.csv
+gsk_nelkarmi.csv
+# Gilead's anito-cel, loaded 2026-12-04: its studies are led by Kite, A Gilead Company, which joined Gilead's
+# sponsor names the same day, so the asset exists only once a refresh has read them. Take it off then.
+gild_anito_cel.csv

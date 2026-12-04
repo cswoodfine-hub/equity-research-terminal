@@ -476,7 +476,7 @@ def test_the_readouts_are_the_catalysts_lists_events_soonest_first(view, board, 
     one of that asset's catalysts carries, still ahead, its date no more precise than the
     catalyst's and marked estimated unless the company stated or confirmed it; no asset
     the Drivers list's own rules call decisive (a regulatory date, a late-stage readout or
-    a valued unapproved event) is left out; soonest first, the first five shown."""
+    a valued unapproved event) is left out; soonest first, the first _KI_READOUTS_SHOWN shown."""
     ctx = json.loads((DRIVERS / f"ctx_{ticker}.json").read_text())
     feed = json.loads((DRIVERS / f"feed_{ticker}.json").read_text())
     today = dt.date.fromisoformat(board["today"])
@@ -516,8 +516,9 @@ def test_the_readouts_are_the_catalysts_lists_events_soonest_first(view, board, 
                 if it.get("asset") and _ahead(it.get("date"), board["today"])
                 and _decides(it) and not (arm and arm.search(str(it["asset"]["name"])))}
     assert decisive <= listed, (ticker, sorted(decisive - listed))
-    assert shown["rows"] == full[:5]
-    assert shown["more"] == len(full) - 5
+    n = view["_KI_READOUTS_SHOWN"]
+    assert shown["rows"] == full[:n]
+    assert shown["more"] == len(full) - n
     assert shown["total"] == len(full)
 
 

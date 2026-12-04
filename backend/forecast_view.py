@@ -2747,6 +2747,65 @@ def _paid_after(conn, db_path, ticker: str, as_of, currency: str) -> dict:
     return {"total": total or None, "rows": rows}
 
 
+# How long a bought asset is shown apart from the company's own, in months from the
+# closing of the deal that brought it. After that it is part of the business it joined.
+ACQUIRED_MONTHS = 24
+
+
+def _acquired(conn, company_id: int, ticker: str, lines: list, as_of) -> dict:
+    """{asset_id: {target, closed}} for the counted assets that came with a deal closed
+    within ACQUIRED_MONTHS of ``as_of``. An asset that changed hands twice is dated by
+    its first closing: Biogen bought felzartamab with HI-Bio in 2024, and the 2026
+    greater China licence from TJ Bio does not make it newly acquired."""
+    import datetime as dt
+    import acquisitions
+    import deal_dossier
+    try:
+        day = dt.date.fromisoformat(str(as_of)[:10]) if as_of else dt.date.today()
+    except ValueError:
+        day = dt.date.today()
+    since = day - dt.timedelta(days=round(ACQUIRED_MONTHS * 30.44))
+    held = {l["asset_id"] for l in lines if l.get("asset_id") is not None}
+    first: dict = {}
+    for r in acquisitions.rows():
+        if (r["ticker"].upper() != ticker.upper()
+                or (r.get("status") or "").lower() != "completed"
+                or len(r.get("event_date") or "") < 10):
+            continue
+        for a in deal_dossier._assets(conn, company_id, r["target"], r.get("asset") or ""):
+            if a["asset_id"] not in held:
+                continue
+            seen = first.get(a["asset_id"])
+            if seen is None or r["event_date"] < seen["closed"]:
+                first[a["asset_id"]] = {"target": r["target"], "closed": r["event_date"][:10]}
+    return {k: v for k, v in first.items() if v["closed"] >= since.isoformat()}
+
+
+def _owed_on_deals(conn, db_path, ticker: str, lines: list, currency: str) -> dict:
+    """{total, rows}: the risk-weighted contingent payments owed on closed deals
+    (deal_owed.for_company), in the reporting currency's millions at the valuation
+    anchor. A euro or sterling filer's is turned at the rate _paid_after uses; no rate,
+    nothing deducted, and the rows say why."""
+    import deal_owed
+    try:
+        got = deal_owed.for_company(ticker, lines, _valuation_anchor(conn))
+    except Exception:
+        return {"total": None, "rows": []}
+    rate, rate_as_of = 1.0, None
+    if currency and currency != "USD":
+        import fx as fx_module
+        rates = fx_module.latest_usd_rates(db_path or _db_of(conn))
+        rate, rate_as_of = rates.get(currency), rates.get("as_of")
+    rows = []
+    for r in got["rows"]:
+        local = (r["pv_musd"] / rate) if (r.get("pv_musd") is not None and rate) else None
+        rows.append({**r, "pv": local, "currency": currency or "USD",
+                     "rate": None if (currency or "USD") == "USD" else rate,
+                     "rate_as_of": rate_as_of})
+    total = sum(r["pv"] for r in rows if r["status"] == "owed" and r.get("pv"))
+    return {"total": total or None, "rows": rows}
+
+
 def _dividends(conn, company_id: int):
     """The last full year's dividends paid, in millions, and the year. Filers sign the
     outflow both ways, so the magnitude is taken."""
@@ -3206,6 +3265,23 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # outside net cash (other_claims).
     claims = other_claims.for_company(conn, ticker)
     claims_total = claims["total"] if not claims.get("reason") else 0.0
+    # What the company still owes on its closed deals, each tranche risk-weighted on the
+    # bought asset's own line (deal_owed.py). It stands at the valuation anchor like an
+    # rNPV, so it is carried to the price date as the enterprise value is.
+    owed = _owed_on_deals(conn, db_path, ticker, counted,
+                          balance.get("currency") if balance else "USD")
+    owed_today = ((owed["total"] or 0.0) * ((1.0 + ke) ** years_to_price)
+                  if ke is not None else (owed["total"] or 0.0))
+    # The assets bought in the last two years, shown apart from the company's own in the
+    # bridge. Inside the marketed and pipeline sums above, not added to them.
+    bought = _acquired(conn, company_id, ticker, counted, close_date)
+    acquired_rows = [{"asset_id": l["asset_id"], "name": l.get("name"),
+                      "is_marketed": bool(l.get("is_marketed")),
+                      "rnpv_share": l["rnpv_share"], **bought[l["asset_id"]]}
+                     for l in counted if l.get("asset_id") in bought]
+    a_marketed = sum(r["rnpv_share"] for r in acquired_rows if r["is_marketed"])
+    a_pipeline = sum(r["rnpv_share"] for r in acquired_rows if not r["is_marketed"])
+    paid = (balance.get("paid_after") or 0.0) if balance else 0.0
     # A company that sells things and whose products are all unmodelled has no sum to
     # take to a share price. The parts are cash, a pipeline and nothing for the business
     # the company actually runs, so the figure reads as a company worth its balance
@@ -3223,7 +3299,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # reading that only asked whether the product value was nil.
     sells_unmodelled = (bool((coverage or {}).get("unmodelled"))
                         and (m_rnpv + s_rnpv) == 0)
-    equity = ((enterprise_today + net_cash + claims_total)
+    equity = ((enterprise_today + net_cash + claims_total - owed_today)
               if net_cash is not None and not sells_unmodelled else None)
     dividends, div_year = _dividends(conn, company_id)
     equity_ps = per_share(equity)
@@ -3299,6 +3375,24 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "raised_after_rows": balance.get("raised_rows") if balance else [],
         "paid_after_balance_sheet": balance.get("paid_after") if balance else None,
         "paid_after_rows": balance.get("paid_rows") if balance else [],
+        # Risk-weighted contingent payments still owed on closed deals, in the reporting
+        # currency at the price date, and every tranche with how it stands.
+        # The assets bought within ACQUIRED_MONTHS, a part of marketed and pipeline above:
+        # a bridge draws them as a bar of their own and those two bars less them.
+        "acquired": {"n": len(acquired_rows), "months": ACQUIRED_MONTHS,
+                     "rnpv": a_marketed + a_pipeline,
+                     "per_share": per_share(a_marketed + a_pipeline) if acquired_rows else None,
+                     "marketed_per_share": per_share(a_marketed) if acquired_rows else None,
+                     "pipeline_per_share": per_share(a_pipeline) if acquired_rows else None,
+                     "rows": acquired_rows},
+        # Net cash before the price of deals closed after the balance sheet, and that
+        # price as a step of its own: the two add to net_cash_per_share.
+        "net_cash_filed_per_share": (per_share(net_cash + paid)
+                                     if net_cash is not None else None),
+        "paid_after_per_share": per_share(-paid) if paid else None,
+        "owed_on_deals": owed_today or None,
+        "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
+        "owed_rows": owed["rows"],
         "equity": equity, "equity_per_share": equity_ps,
         "cost_of_equity": ke, "cost_of_equity_basis": ke_basis,
         "dividends": dividends, "dividends_year": div_year, "dps": dps,

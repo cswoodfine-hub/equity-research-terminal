@@ -46,6 +46,7 @@ import announced_readouts
 import landed_readouts
 import curated_catalysts
 import curated_register
+import local_edits
 import discontinued
 import db
 import deals
@@ -500,6 +501,9 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     conn = db.get_connection(db_path)
     try:
         mapped["assumption_seeds"] = assumptions_module.load_seeds(conn)["written"]
+        # The analyst's hand edits and readout resolutions from the Mac, which the seeds
+        # do not carry (local_edits.py): written only where this book differs.
+        mapped["local_edits"] = local_edits.apply(conn)
         mapped["line_seeds"] = company_lines.load_seeds(conn)["written"]
         mapped["consensus_seeds"] = consensus_module.load_seeds(conn)["written"]
         # Hand-entered catalysts from the repo, so a rebuilt book carries the FDA
@@ -863,6 +867,9 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     conn = db.get_connection(db_path)
     try:
         mapped["assumption_seeds"] = assumptions_module.load_seeds(conn)["written"]
+        # The analyst's hand edits and readout resolutions from the Mac, which the seeds
+        # do not carry (local_edits.py): written only where this book differs.
+        mapped["local_edits"] = local_edits.apply(conn)
         mapped["line_seeds"] = company_lines.load_seeds(conn)["written"]
         mapped["consensus_seeds"] = consensus_module.load_seeds(conn)["written"]
         # Hand-entered catalysts from the repo, so a rebuilt book carries the FDA

@@ -395,3 +395,55 @@ def test_the_gate_builds_a_layer_at_its_own_price(tmp_path):
     conn.commit()
     assert IL.build(conn, 1, 7)["peak_revenue"] == pytest.approx(2 * plain, rel=0.01)
     conn.close()
+
+
+def test_a_layer_on_a_patient_built_product_keeps_its_own_price_and_stopping():
+    """A layer that states its own price or stopping rate is its own stock. Pooled, a
+    first-line layer of a later-line cancer drug was billed one later-line course a
+    patient (Nelkarmi's ALKAZAR layer at about a tenth of its own terms). The layer's
+    revenue is now its own patients carried at its own persistence and price, and the
+    product's own business is unchanged by it."""
+    core_only = _patient_inputs({})
+    core_only["indications"] = core_only["indications"][:1]
+    base = _revenue(core_only)
+    layer = {"base_pool_overlap_pct": 0.0, "pos": 1.0}
+    pooled = forecast.build(_patient_inputs(layer))
+    own = forecast.build(_patient_inputs({**layer, "net_price_per_patient": 0.1,
+                                          "discontinuation_pct": 0.1}))
+    # The layer's patients, recovered from the pooled build: the pool's extra stock is
+    # theirs at the product's 30% stopping and 0.02 net price.
+    started = pooled["patients"]["by_indication"]["Arthritis, Psoriatic"]["used"]
+    stock = forecast.treated_stock(started, 0.1)
+    expected = [b + s * 0.1 for b, s in zip(base, stock)]
+    assert own["revenue"] == pytest.approx(expected, rel=1e-9)
+    assert own["revenue"][-1] > 3 * (pooled["revenue"][-1] - base[-1])
+    assert any("its own stock" in n and "90% persistence" in n for n in own["notes"])
+    # The treated count is both stocks.
+    assert own["patients"]["treated"][-1] == pytest.approx(
+        forecast.treated_stock(_patients(core_only), 0.3)[-1] + stock[-1])
+
+
+def _patients(inputs):
+    return forecast.build(inputs)["patients"]["total"]
+
+
+def test_a_layer_stating_only_a_price_keeps_the_products_stopping_rate():
+    layer = {"base_pool_overlap_pct": 0.0, "pos": 1.0}
+    core_only = _patient_inputs({})
+    core_only["indications"] = core_only["indications"][:1]
+    base = _revenue(core_only)
+    own = forecast.build(_patient_inputs({**layer, "net_price_per_patient": 0.05}))
+    started = own["patients"]["by_indication"]["Arthritis, Psoriatic"]["used"]
+    expected = [b + s * 0.05 for b, s in zip(base, forecast.treated_stock(started, 0.3))]
+    assert own["revenue"] == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_one_time_layer_is_billed_at_its_own_price():
+    layer = {"base_pool_overlap_pct": 0.0, "pos": 1.0}
+    inputs = _patient_inputs({**layer, "net_price_per_patient": 2.0})
+    inputs["scalars"]["therapy_mode"] = "one_time"
+    built = forecast.build(inputs)
+    core = built["patients"]["by_indication"]["Psoriasis"]["used"]
+    extra = built["patients"]["by_indication"]["Arthritis, Psoriatic"]["used"]
+    assert built["revenue"] == pytest.approx(
+        [c * 0.02 + e * 2.0 for c, e in zip(core, extra)], rel=1e-9)

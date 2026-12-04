@@ -11,7 +11,7 @@ from __future__ import annotations
 import html
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 6
+REVISION = 7
 NO_DATA = "no free data"
 STATUS = {"announced": "announced", "agreed": "agreed, not closed", "completed": "closed"}
 KINDS = {"development": "development milestone", "regulatory": "regulatory milestone",
@@ -97,7 +97,7 @@ STAGES = ("logged", "terms read", "in the pipeline", "modelled")
 # insights (research.css, .ki-ex) with a bar before the figure.
 ROW_CSS = """
 .ki-aq { display: grid; gap: 0 10px; align-items: center; height: 24px;
-  grid-template-columns: 86px minmax(0, 1.1fr) minmax(0, 1fr) 132px 52px;
+  grid-template-columns: 80px minmax(0, 1fr) 96px 48px;
   border-bottom: 1px solid var(--rule); font-size: 12.5px; padding: 0 4px;
   transition: background-color 100ms linear; }
 .ki-aq:hover { background: var(--panel); }
@@ -109,7 +109,7 @@ ROW_CSS = """
 .ki-aq .d.open { color: var(--flag); }
 .ki-aq .n { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
-.ki-aq .w { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden;
+.ki-aq .w { display: none; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; text-align: right; }
 .ki-aq .b { display: flex; height: 8px; align-items: stretch; }
 .ki-aq .b i { display: block; box-sizing: border-box; height: 8px; }
@@ -170,7 +170,7 @@ def _row(deal: dict, place: int, largest: float, inner: bool = False) -> str:
     value = figure(deal.get("total_musd"))
     own = f' data-id="{place}" tabindex="0" role="button"' if inner else ""
     return (
-        f'<div class="ki-aq"{own} title="{esc(tip)}. Open the deal.">'
+        f'<div class="ki-aq"{own} title="{esc(what(deal))}. {esc(tip)}. Open the deal.">'
         f'<span class="d{"" if deal.get("status") == "completed" else " open"}">'
         f'{esc(when(deal.get("event_date")))}</span>'
         f'<span class="n">{esc(short(deal.get("target"), 44))}</span>'
@@ -201,9 +201,11 @@ def rows(payload: dict | None, limit: int = ROWS) -> list:
 
 def key_html() -> str:
     """What the bar's three fills mean, said once under the list."""
-    return ('<div class="ki-aq-key"><i class="p"></i>paid<i class="o"></i>still to pay, '
-            'contingent payments at their most<i class="u"></i>not split on the ledger'
-            '</div>')
+    # Each fill and its words in one span, so a narrow column breaks the key between
+    # items, never inside one.
+    return ('<div class="ki-aq-key"><span><i class="p"></i>paid</span>'
+            '<span><i class="o"></i>still to pay, contingent payments at their most</span>'
+            '<span><i class="u"></i>not split on the ledger</span></div>')
 
 
 # --- the page behind one deal ---------------------------------------------------------------
@@ -305,6 +307,26 @@ def _terms(deal: dict) -> str:
     return f'<div class="dq-h" role="heading" aria-level="3">Terms</div><div class="dq-dl">{rows_}</div>{said}'
 
 
+def _owed(o: dict | None) -> str:
+    """How the company sum stands a tranche (deal_owed.py), in one line: what it takes
+    off the value, or why it takes nothing. Empty where the forecast is cold."""
+    if not o:
+        return ""
+    status = o.get("status")
+    if status == "owed":
+        pv = o.get("pv")
+        cur = o.get("currency") or "USD"
+        figure = (f"{local(pv, cur)}" if _num(pv) else money(o.get("pv_musd")))
+        odds = f'{o["probability"]:.0%}' if _num(o.get("probability")) else "the asset's odds"
+        return (f"in the value: {figure} off the equity, at {odds} odds, "
+                f"paid in {o.get('year')} on the model")
+    if status == "lapsed":
+        return f"in the value at nothing: {o.get('reason')}"
+    if status == "not reached":
+        return f"in the value at nothing: {o.get('reason')}"
+    return f"not in the value: {o.get('reason')}"
+
+
 def _tranches(deal: dict) -> str:
     payments = deal.get("payments") or []
     out = '<div class="dq-h" role="heading" aria-level="3">What is still to pay</div>'
@@ -317,9 +339,12 @@ def _tranches(deal: dict) -> str:
             by = f'by {when(p["deadline"])}' if p.get("deadline") else "no deadline stated"
             rides = (f'rides on {names.get(p["asset_id"]) or "asset " + str(p["asset_id"])}'
                      if p.get("asset_id") else "on a programme the book does not hold")
+            stands = _owed(p.get("owed"))
             out += (f'<div class="dq-tr"><span class="n">{esc(KINDS.get(p.get("kind"), p.get("kind")))}'
                     f'</span><span class="v">{esc(amount)}</span>'
-                    f'<span class="w">on {esc(p.get("trigger"))} · {esc(by)} · {esc(rides)}</span></div>')
+                    f'<span class="w">on {esc(p.get("trigger"))} · {esc(by)} · {esc(rides)}</span>'
+                    + (f'<span class="w dq-owed">{esc(stands)}</span>' if stands else "")
+                    + '</div>')
         notes = list(dict.fromkeys(p.get("note") for p in payments if p.get("note")))
         if notes:
             out += f'<p class="dq-meta">{esc(" ".join(notes))}</p>'

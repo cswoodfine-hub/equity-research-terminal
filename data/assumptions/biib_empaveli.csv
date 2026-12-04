@@ -1,0 +1,60 @@
+# Confirmed and loaded 2026-12-04 from the draft of the same day.
+# Empaveli (BIIB). $206mm a year at the third quarter of 2026 pace; Apellis reported $102.4mm in FY2025.
+#
+# Pegcetacoplan, subcutaneous, for PNH in adults and, since 2025-07-28, for C3G and primary
+# IC-MPGN from age 12 (DailyMed set c23d89e9-b00b-4520-e053-2995a90a95af). NDA 215014 (an
+# NDA, not a BLA: the Orange Book lists it and the Purple Book does not). Bought with
+# Apellis Pharmaceuticals, closed 2026-05-14 (data/acquisitions.csv; Biogen 10-Q
+# 0000875045-26-000096). Biogen carries the bought product at its own cost ratios, as the
+# book does for every acquired product.
+#
+# Marketed, anchored on the newest reported quarter at an annual rate. Biogen reports
+# Empaveli from the close only and Apellis filed nothing after its 10-Q to 2026-03-31, so
+# 2026-04-01 to 2026-05-13 is reported by no one. Reported trajectory, US net product
+# revenue, $mm (Apellis 10-Qs and 10-K, then Biogen): Q1 2025 19.7, Q2 20.8 (both PNH
+# only), Q3 26.8, Q4 35.1 (FY 102.4 less nine months 67.3); Q1 2026 41.3; 2026-05-14 to
+# 06-30 30.4; Q3 2026 51.5. FY2024 98.1, all PNH.
+#
+# Loss of exclusivity. The loader reads the date from the book.
+# The book sets 2033-11-15 on the Orange Book drug substance patents 10035822, 10875893 and
+# 11292815 (loe.for_assets, read 2026-12-04). NCE exclusivity ended 2026-05-14; orphan
+# exclusivity for C3G and IC-MPGN (ODE-533, ODE-539) runs to 2032-07-28, inside the patent
+# date. Apellis's FY2025 10-K (0001193125-26-065179, Intellectual property): its composition
+# of matter families "would expire in 2032 or 2033", and it has "submitted applications for
+# patent term extension for certain of these patents". None is on the book's
+# patent_term_extensions table. An extension on this NDA could run at most to 2035-05-14,
+# fourteen years from approval: the bull case, not taken. Product patents (11040107,
+# 11844841, 12290566) run to 2038.
+#
+# Royalty. Owed to the University of Pennsylvania under the non-ophthalmic licence, netted
+# in economics_share. Nothing is owed to SFJ (bought out in May 2024). Sobi holds systemic
+# pegcetacoplan outside the US (Aspaveli) and pays royalties to Biogen, cut by 90% under the
+# July 2025 buy-down until a cap is reached: income, not a cost, booked by Biogen in royalty
+# and other revenue ($380.0mm intangible, Biogen 10-Q Note 2) and not valued here.
+#
+# Not modelled: the paediatric PNH study (NCT04901936, Phase 2) and FSGS (NCT07213960,
+# Phase 2/3, registered under book asset 3546 "APL2", which is pegcetacoplan under its
+# development code). Neither is drafted as a layer.
+#
+# A draft, held out of the value until the analyst confirms its JUDGEMENT rows.
+ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+BIIB,Empaveli,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
+BIIB,Empaveli,,US,base,base_revenue,,206.0,,mm USD,"a 2026 run rate, not a reported year: the third quarter of 2026, the first full quarter Biogen reports, $51.5mm, at four times. Biogen 10-Q for the quarter to 2026-09-30 (0000875045-26-000096), Note on revenue, product revenue table, row EMPAVELI: United States 51.5, rest of world nil; MD&A, Specialized Immunology: 'U.S. revenue for SYFOVRE and EMPAVELI were $191.3 million and $51.5 million'. The nine months it reports, $81.9mm, are $30.4mm for 2026-05-14 to 2026-06-30 and the $51.5mm third quarter. The book's asset_revenue rows 1520 and 1522 carry the same figures","the anchor. Not the house's nine months plus a fourth quarter, because 2026-04-01 to 2026-05-13 is reported by no one: Apellis's last 10-Q (0001492422-26-000108) ends at 2026-03-31 with $41.3mm for the quarter. The 48-day stub at its own daily pace is $231mm a year, 12% above this anchor; a fill of the channel at the change of owner cannot be ruled out, so the full quarter is taken. US only: Sobi sells pegcetacoplan outside the US as Aspaveli"
+BIIB,Empaveli,,US,base,revenue_growth_pct,,0.6672,,"annual, near term","JUDGEMENT on the measure; the figures are filed. The annualised pace across the newest three quarters reported: $35.1mm in the fourth quarter of 2025 (FY2025 $102.4mm, Apellis 10-K 0001193125-26-065179, less nine months $67.3mm, 10-Q 0001193125-25-257374) to $51.5mm in the third quarter of 2026 (Biogen 10-Q 0000875045-26-000096): (51.5 / 35.1)^(4/3) - 1 = 66.7%","not the +92% year on year that Biogen prints (8-K 0000875045-26-000094, exhibit 99.1: $52mm against $27mm, 'Strong demand growth in nephrology indications'), because the third quarter of 2025 held only the first two months of the kidney label (approved 2025-07-28) and the comparison measures the launch's start rather than its pace. Only 2027 rests on this row: $344mm, and the ceiling binds from 2028"
+BIIB,Empaveli,,US,base,revenue_ceiling_musd,,501.6,,mm USD,"JUDGEMENT on the share; the rest is filed or measured. PNH held at what it sold alone before the kidney label: $40.5mm in the first half of 2025 'for PNH' (Apellis 10-Q 0000950170-25-100545), $81.0mm a year. C3G and primary IC-MPGN: 5,000 US patients ('together affect an estimated 5,000 people in the United States', Apellis 10-Q 0001193125-25-257374, the pool nvs_fabhalta.csv carries) at a 25% share and $336,450 net a patient-year. The price: CMS Medicare Part D 2024, the book's drug_demand row for Empaveli, $28,564,239.48 over 118,640 units = $240.76 a mL; the label's 1,080 mg (20 mL) twice weekly (DailyMed set c23d89e9-b00b-4520-e053-2995a90a95af, sections 2.2, 2.3 and 16) is 2,085.7 mL a year, $502,165 gross; less Biogen's 33.0% reserves for discounts and allowances (FY2025 10-K 0000875045-26-000013, as biib_skyclarys.csv takes it). 81.0 + 0.25 x 5,000 x 0.336450 = 501.6","the 25% is the analyst input: the peak share nvs_fabhalta.csv gives Fabhalta in the same pool, so the two complement inhibitors labelled there hold half of it between them. For more: Empaveli covers IC-MPGN as well as C3G and treats from age 12, where Fabhalta is labelled for adults with C3G. For less: Fabhalta is a capsule and Empaveli a twice-weekly subcutaneous infusion. Today the kidney business is about $125mm a year ($206mm less $81mm of PNH), about 372 patients at the net price, 7.4% of the pool. Biogen's company-wide reserve rate reads heavy for a sole-source rare disease product. The 2024 Part D row covers 0.80 of a labelled year a beneficiary (1,671 mL against 2,086), PNH patients in a mature year"
+BIIB,Empaveli,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
+BIIB,Empaveli,,US,base,growth_fade_years,,5,,years,"measured from 32 drugs that grew 50% to 100% a year: the median took 5 years of fading growth to reach its peak revenue (quartiles 3 to at least 9), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 18 of them censored because they are still near their best or lost exclusivity at their peak","the ceiling binds in the second year, before the fade matters"
+BIIB,Empaveli,,US,base,forecast_start_year,,2027,,year,the year after the 2026 anchor,
+BIIB,Empaveli,,US,base,forecast_years,,12,,years,"set to run past the 2033-11-15 loss of exclusivity the book holds (Orange Book drug substance patents 10035822, 10875893 and 11292815) and through the erosion tail, to 2038",
+BIIB,Empaveli,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"
+BIIB,Empaveli,,US,base,economics_share,,0.887010,,share of the asset,"JUDGEMENT on the rate; the royalty is filed. Apellis pays the University of Pennsylvania 'low single-digit royalties' on net sales of each licensed product under the non-ophthalmic licence, and incurred $7.3mm and $6.4mm of royalty expense in 2025 and 2024 'on sales of EMPAVELI and Aspaveli' (Apellis FY2025 10-K 0001193125-26-065179, Patent License Agreement with Penn). Sobi's Aspaveli sales are in the base, so no rate on Empaveli alone can be read. Taken at Syfovre's measured Penn rate, 3.2544% ($19.1mm on $586.9mm in 2025). Check: Sobi's FY2024 royalty to Apellis, $18.4mm at 'high teens to high twenties', puts Aspaveli at $63mm to $108mm, and $6.4mm over $98.1mm of Empaveli plus that is 3.10% to 3.96%, which holds 3.25%. Netted as gsk_nelkarmi.csv nets a royalty: 1 - 0.032544 / 0.288025, the pre-tax margin Biogen's cost rows here leave (1 - 0.2431 - 0.2461 - 0.1798 - 0.042975)","the term is the later of the last Penn patent (the 10-K: 'terms that extend to 2026') or 'a specified number of years after the first commercial sale', which the filing does not give; carried for the whole forecast, so it may overstate the cost in the later years. The share of sublicence income owed to Penn falls on Sobi's payments, not on Empaveli's sales, and is left out. Recompute if the cost rows change"
+BIIB,Empaveli,,US,base,cogs_pct,,0.2431,,share of revenue,"BIIB FY2025, computed from the filed lines",
+BIIB,Empaveli,,US,base,sga_pct,,0.2461,,share of revenue,"BIIB FY2025, computed from the filed lines",
+BIIB,Empaveli,,US,base,rd_pct,,0.1798,,share of revenue,"BIIB FY2025, computed from the filed lines",
+BIIB,Empaveli,,US,base,other_costs_pct,,0.042975,,share of revenue,"derived: BIIB generated $6,043mm of free cash flow on $29,402mm of revenue over 2023, 2024 and 2025, a 20.55% margin, against the 28.0% its filed expense lines leave. Restated before interest: BIIB paid $762mm of interest inside operating cash flow over 2023 to 2025, 2.59% of revenue. The free cash flow above is struck after it and the valuation already charges the debt by subtracting net debt, so the charge falls by that much, from 8.78% to 6.19%. Restated at replacement capex: BIIB spent $584mm on plant over 2023 to 2025 against $814mm of plant depreciation, 0.78% of revenue below what keeps the plant running. Taken at depreciation, the charge rises from 6.19% to 7.11%. Restated without one-off cash: BIIB's free cash flow over 2023 to 2025 carried $444mm of deal payments in operating cash flow, capital allocation whose assets the book values separately; $234mm of US transition tax (2025 instalment 234mm). None recurs, so the charge falls from 7.11% to 4.66%. Restated without working capital build: over 2023 to 2025 BIIB's cash flow statement shows receivables down $386mm, inventories up $469mm, payables and accrued liabilities down $6mm, a working capital build of $89mm, 0.30% of revenue. Growth ties that cash up once, not on every product for ever, so the charge falls from 4.66% to 4.30%.","amortisation of acquired intangibles, restructuring and capital spending, none of which the filed expense lines carry"
+BIIB,Empaveli,,US,base,tax_rate,,0.1552,,effective rate,aggregate effective rate over the 6 years to 2025 with positive pre-tax income,
+BIIB,Empaveli,,US,base,risk_free,,0.0501,,,"10-year Treasury constant maturity (FRED DGS10), 2026-09-16: 5.01%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
+BIIB,Empaveli,,US,base,erp,,0.0414,,,"Damodaran implied US equity risk premium, 2026-09-01: 4.14% on the trailing twelve month with adjusted payout basis, against his own 4.75% US Treasury. The 0.22% US default spread is not added back, since this book discounts at the raw ten-year (pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm)",
+BIIB,Empaveli,,US,base,beta,,0.68,,,"computed from 261 weekly returns vs S&P 500, 2021-W34 to 2026-W35, Blume-adjusted (0.52 raw)",
+BIIB,Empaveli,,US,base,cost_of_debt,,0.056,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-09-16: 5.60%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
+BIIB,Empaveli,,US,base,debt_weight,,0.161284,,,"filed TotalDebt of $6,288mm over debt plus market capitalisation: 147.6mm shares at 2026-04-27 at the $221.50 close of 2026-08-27",

@@ -9,8 +9,9 @@
 # of the year, and the COVID part is Novavax's vaccine, on which Novavax takes a royalty.
 # Established medicines: Lovenox, Praluent, Aprovel, Soliqua, Alprolix, Eloctate, Fasturtec,
 # industrial sales of active ingredients to third parties, and 'Others', a tail Sanofi does
-# not break down. Launches: Ayvakit, which came with Blueprint in July 2025 and is a growth
-# product rather than a tail, with Qfitlia and Wayrilz beside it.
+# not break down. Launches: Qfitlia and Wayrilz. Ayvakit, which came with Blueprint in July
+# 2025, was on this line until 2026-12-04 and now has a product model of its own
+# (data/assumptions/sny_ayvakit.csv), so it is out of the line rather than counted twice.
 #
 # Other revenues of 3,090 (VaxServe distribution of other companies' products 1,780, contract
 # manufacturing 557, Opella products 487, royalties 146, sales to Opella 120) sit outside net
@@ -54,8 +55,8 @@ SNY,Established medicines,base,erp,0.0414,,,"Damodaran implied US equity risk pr
 SNY,Established medicines,base,beta,0.61,,,"computed from 261 weekly returns vs S&P 500, 2021-W35 to 2026-W36, Blume-adjusted (0.41 raw)",
 SNY,Established medicines,base,cost_of_debt,0.056,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-09-16: 5.60%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
 SNY,Established medicines,base,debt_weight,0.188414,,,"filed TotalDebt of 18,702mm EUR at 2025-12-31 over debt plus market capitalisation",
-SNY,Launches,base,base_revenue,321.0,,mm EUR,"Sanofi FY2025 20-F (0001628280-26-008403), net sales by product: Ayvakit 305, Qfitlia 9, Wayrilz 7, EUR mm","Ayvakit came with the Blueprint acquisition in July 2025, so 2025 holds less than half a year of it"
-SNY,Launches,base,revenue_growth_pct,1.529595,,"annual, near term","to the latest run rate in 2026, the engine's own convention (a half annualised where no quarter is given): Ayvakit 367, Wayrilz 27 and Qfitlia 12 in the first half of 2026 (6-K 0001628280-26-050803), 812 a year, against 321","held there from 2027: no peak is modelled, and no exclusivity, so this reads low while they grow and high once they lose it"
+SNY,Launches,base,base_revenue,16.0,,mm EUR,"Sanofi FY2025 20-F (0001628280-26-008403), net sales by product: Qfitlia 9, Wayrilz 7, EUR mm. Ayvakit's 305 is on its own model since 2026-12-04 (data/assumptions/sny_ayvakit.csv)","both launched in 2025, so the year holds part of each"
+SNY,Launches,base,revenue_growth_pct,3.875,,"annual, near term","to the latest run rate in 2026, the engine's own convention (a half annualised where no quarter is given): Wayrilz 27 and Qfitlia 12 in the first half of 2026 (6-K 0001628280-26-050803), 78 a year, against 16. Ayvakit's 367 is on its own model since 2026-12-04","held there from 2027: no peak is modelled, and no exclusivity, so this reads low while they grow and high once they lose it"
 SNY,Launches,base,terminal_growth_pct,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,"faded to flat: a collection of products does not renew itself, the launch line does that"
 SNY,Launches,base,growth_fade_years,1,,years,one year: the rate carries 2025 to the latest run rate and stops,
 SNY,Launches,base,forecast_start_year,2026,,year,the year after the last reported full year,

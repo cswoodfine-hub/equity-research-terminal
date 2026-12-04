@@ -151,6 +151,14 @@ def for_asset(conn, asset_id: int) -> set:
         return set()
     said = set(indication_mapping.tokens(
         covered_text(current_label(conn, asset_id) or "")))
+    # A carcinoma is a neoplasm. The vocabulary reads "cancer" and "tumour" as the MeSH
+    # word and not "carcinoma" or "adenocarcinoma", so RASONQUE's "metastatic pancreatic
+    # adenocarcinoma" did not cover Pancreatic Neoplasms, its own approved business read
+    # as a layer, and with every indication a layer the risking stood aside and its lung
+    # and first-line layers went into the value at full odds. Measured 2026-12-04, it is
+    # the only pair in the book this changes.
+    if said & {"carcinoma", "adenocarcinoma"}:
+        said.add("neoplasm")
     out = set()
     for pair in pairs:
         if (pair["phase"] or "") == "Phase 4":
