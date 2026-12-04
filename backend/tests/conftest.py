@@ -13,6 +13,9 @@ os.environ.setdefault("ER_TOOL_CALL_LOG", "0")
 # Nor does a test that starts the app start its timer: the watch asks every company's
 # press feed and EDGAR, on a thread that would outlive the test.
 os.environ.setdefault("ER_TOOL_WATCH_MINUTES", "0")
+# Nor does a test that runs the watch or the refresh ask EDGAR whether the real
+# register's pending deals have closed (deal_closings.py); its own tests pass a reader.
+os.environ.setdefault("ER_TOOL_DEAL_CLOSINGS", "0")
 # Nor does a test that runs the pulse fetcher without a folder fetch the pulse branch.
 os.environ.setdefault("ER_PULSE_FROM_BRANCH", "0")
 # A fixture universe is placed by the engine rule alone; the catalyst focus list names

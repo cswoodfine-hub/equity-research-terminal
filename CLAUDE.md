@@ -253,6 +253,23 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   also needs its application in `data/loe_link.csv`, since the Orange Book attaches
   patents by applicant, and a seed file under `data/assumptions/` to be valued. The rows
   come out when the target files its Item 2.01, or when the deal breaks.
+- A pending deal's assets are held in the acquirer's name and left out of its value
+  (`forecast_view._pending_deals`): they leave every sum, and the company sum states the
+  value with the deal beside it (`pending`, `with_pending_per_share`), which is the whole
+  sum run again with the assets in, less the ledger's price in the reporting currency.
+  The whole sum, because the assets also size the future pipeline and the growth charge:
+  on 2026-12-04 Insmed's three assets are €5.21 a Sanofi share at their rNPV and move the
+  sum by €6.97; Sanofi reads €65.56 without the deal and €55.72 with it (price €16.81).
+  The target's own net cash is not added. The deal page shows both.
+- The closing watcher (`deal_closings.py`) reads each pending target's EDGAR filing list
+  by `target_cik` in the register, once an hour from the watch and once from the full
+  refresh before the snapshots, and records the first 8-K with Item 2.01 filed on or
+  after the announcement in `deal_closings`. From then the register leaves the deal out
+  (its assets count) and the ledger reads it completed on that day (its upfront comes
+  off net cash until a later balance sheet). Nothing is written on a quiet pass. The
+  suite sets `ER_TOOL_DEAL_CLOSINGS=0`, so only a test that passes a reader asks.
+  `valuation_snapshots` keeps `acquired_per_share`, `paid_after_per_share`,
+  `owed_on_deals_per_share` and `with_pending_per_share` (migration 124).
 - A bought product carries the acquirer's cost ratios, like every product in that
   company's book, and the seed says what that costs. Decided on 2026-11-26 for Insmed:
   no filer publishes a margin for the combination, the target's own ratios describe a

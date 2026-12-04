@@ -91,7 +91,26 @@ def rows(path=None) -> list[dict]:
         row = {k: (r.get(k) or "").strip() for k in FIELDS}
         if row["ticker"] and row["target"] and row["event_date"]:
             out.append(row)
+    if path is None:
+        _closed(out)
     return out
+
+
+def _closed(out: list) -> None:
+    """A deal the watcher found completed (deal_closings.py) reads as completed on the day
+    the target filed its Item 2.01, so its upfront is netted (paid_after) and what it owes
+    is valued (deal_owed), before anyone edits this file. In place."""
+    import deal_closings
+    found = deal_closings.closed_default()
+    for row in out:
+        hit = next((c for (t, target), c in found.items()
+                    if t == row["ticker"].upper() and same_target(target, row["target"])), None)
+        if hit and row["status"].lower() not in ("completed",) + REMOVED:
+            row["status"] = "completed"
+            row["event_date"] = hit["closed_on"]
+            row["note"] = (f"{row['note']} Completed on {hit['closed_on']} per the target's "
+                           f"8-K {hit['accession']} (Item 2.01), found by the closing "
+                           "watcher.").strip()
 
 
 def paid_after(ticker: str, balance_sheet_as_of, path=None) -> list[dict]:

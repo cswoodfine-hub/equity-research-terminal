@@ -7,7 +7,8 @@ refresh has finished. So a readout the whole calendar was waiting on sat unread 
 most of a day, and the terminal's gate stayed open through the session that priced it.
 
 This is the look in between. It asks two things and only two: each company's press feed,
-and each SEC filer's filing list. Those are where a result, an acceptance or an approval
+and each SEC filer's filing list. (And, for a deal agreed and not completed, the
+target's own filing list, for the 8-K that says it closed: deal_closings.py.) Those are where a result, an acceptance or an approval
 is said first, each is one request a company, and neither touches a price. A run during
 a session is safe for the reason the live price read is: nothing here goes near the
 price history.
@@ -219,6 +220,17 @@ def _closed(db_path) -> dict:
         conn.close()
 
 
+def deals(db_path=None) -> dict:
+    """Whether a pending acquisition has closed, from each target's own filing list
+    (deal_closings.py). One request a pending target, and nothing written unless a
+    completion is found, as the rest of the watch. Soft."""
+    import deal_closings
+    try:
+        return deal_closings.check(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        return {"asked": 0, "found": [], "errors": [f"{type(exc).__name__}: {exc}"[:200]]}
+
+
 def run(db_path=None, today: dt.date | None = None, make=None, pause: float = PAUSE_S,
         refresh_in_flight=None) -> dict:
     """One pass: look, and read if the look found anything.
@@ -246,6 +258,7 @@ def run(db_path=None, today: dt.date | None = None, make=None, pause: float = PA
         out["skipped"] = "a refresh is running, and it reads these sources itself"
         return out
     out["look"] = look(db_path, make=make, pause=pause)
+    out["deals"] = deals(db_path)
     found = sum(out["look"]["new"].values())
     if found:
         before = _closed(db_path)
@@ -269,7 +282,12 @@ def sentence(result: dict) -> str:
     if closed:
         line += "; closed " + ", ".join(
             f"{c['ticker']} {c['kind']} {c['outcome']}" for c in closed[:6])
-    problems = len(look_.get("errors") or []) + len((result.get("read") or {}).get("errors") or [])
+    completed = (result.get("deals") or {}).get("found") or []
+    if completed:
+        line += "; deal completed " + ", ".join(
+            f"{d['ticker']} buys {d['target']} ({d['closed_on']})" for d in completed)
+    problems = (len(look_.get("errors") or []) + len((result.get("read") or {}).get("errors") or [])
+                + len((result.get("deals") or {}).get("errors") or []))
     return line + (f"; {problems} steps did not answer" if problems else "")
 
 

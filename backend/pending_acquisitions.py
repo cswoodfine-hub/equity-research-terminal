@@ -21,19 +21,32 @@ import pathlib
 import db
 
 DATA = db.BACKEND_DIR.parent / "data" / "pending_acquisitions.csv"
-FIELDS = ("acquirer", "asset", "target", "announced", "terms", "basis")
+FIELDS = ("acquirer", "asset", "target", "announced", "terms", "basis", "target_cik")
 
 
-def rows(path=None) -> list[dict]:
-    """The register's rows, comment lines skipped. A missing file is an empty register."""
+def rows(path=None, include_closed: bool = False, closings=None) -> list[dict]:
+    """The register's rows, comment lines skipped. A missing file is an empty register.
+
+    A deal the watcher has found completed (deal_closings.py: the target's 8-K with Item
+    2.01) is left out, so its assets count as the acquirer's from that day, unless
+    ``include_closed``. ``closings`` is that record, read from the book when not given;
+    a register read from another path is read as it stands."""
     source = pathlib.Path(path) if path else DATA
     if not source.exists():
         return []
     with source.open(newline="", encoding="utf-8") as handle:
         lines = [line for line in handle if not line.lstrip().startswith("#")]
-    return [{k: (r.get(k) or "").strip() for k in FIELDS}
-            for r in csv.DictReader(lines)
-            if (r.get("acquirer") or "").strip() and (r.get("asset") or "").strip()]
+    out = [{k: (r.get(k) or "").strip() for k in FIELDS}
+           for r in csv.DictReader(lines)
+           if (r.get("acquirer") or "").strip() and (r.get("asset") or "").strip()]
+    if include_closed:
+        return out
+    if closings is None and path is None:
+        import deal_closings
+        closings = deal_closings.closed_default()
+    if not closings:
+        return out
+    return [r for r in out if (r["acquirer"].upper(), r["target"]) not in closings]
 
 
 def for_company(ticker: str, path=None) -> list[dict]:
@@ -53,8 +66,8 @@ def sentence(entry: dict, acquirer_name: str | None = None) -> str:
     return (f"{entry['asset']} is held in {who}'s book, but {who} has not completed its "
             f"acquisition of {entry['target']}: the deal was agreed on "
             f"{entry['announced']} for {entry['terms']}, and no completion has been "
-            f"filed. Until it is, the valuation counts an asset {who} does not yet own "
-            f"and leaves out the price it has agreed to pay for it.")
+            f"filed. Until it is, the company's value leaves both the asset and the price "
+            f"out, and states its value with the deal beside it (assets in, price out).")
 
 
 _FORMS = {"inc", "incorporated", "corp", "corporation", "co", "company", "plc", "ag",

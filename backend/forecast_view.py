@@ -2781,6 +2781,64 @@ def _acquired(conn, company_id: int, ticker: str, lines: list, as_of) -> dict:
     return {k: v for k, v in first.items() if v["closed"] >= since.isoformat()}
 
 
+def _pending_deals(ticker: str, lines: list) -> dict:
+    """{asset_ids, deals}: the counted lines held for a deal agreed and not completed
+    (pending_acquisitions.py, which drops a deal the closing watcher found completed),
+    grouped by target, each with the price the acquisition ledger states."""
+    import acquisitions
+    import pending_acquisitions
+    rows = pending_acquisitions.for_company(ticker)
+    if not rows:
+        return {"asset_ids": set(), "deals": []}
+    by_name = {(l.get("name") or "").strip().lower(): l for l in lines}
+    ledger = acquisitions.rows()
+    deals: dict = {}
+    for r in rows:
+        line = by_name.get(r["asset"].strip().lower())
+        deal = deals.setdefault(r["target"], {
+            "target": r["target"], "announced": r["announced"], "terms": r["terms"],
+            "assets": [], "rnpv": 0.0, "price_musd": None})
+        if line is not None:
+            deal["assets"].append({"asset_id": line["asset_id"], "name": line.get("name"),
+                                   "rnpv_share": line["rnpv_share"]})
+            deal["rnpv"] += line["rnpv_share"]
+    for deal in deals.values():
+        agreed = next((x for x in ledger if x["ticker"].upper() == ticker.upper()
+                       and acquisitions.same_target(x["target"], deal["target"])
+                       and x["status"].lower() not in ("completed",) + acquisitions.REMOVED),
+                      None)
+        if agreed is not None:
+            for key in ("total_musd", "upfront_musd"):
+                try:
+                    deal["price_musd"] = float(agreed[key])
+                    break
+                except (TypeError, ValueError):
+                    continue
+    ids = {a["asset_id"] for d in deals.values() for a in d["assets"]}
+    return {"asset_ids": ids, "deals": list(deals.values())}
+
+
+def _pending_view(conn, db_path, pending: dict, currency: str) -> dict:
+    """{assets_rnpv, price_local, price_rate, rate_as_of}: the pending deals' assets at
+    their rNPV, and their prices in the reporting currency at the rate _paid_after uses.
+    A deal with no price on the ledger leaves the price None, and no value with the
+    deal is stated."""
+    assets = sum(d["rnpv"] for d in pending["deals"])
+    prices = [d["price_musd"] for d in pending["deals"]]
+    if not pending["deals"] or any(p is None for p in prices):
+        return {"assets_rnpv": assets, "price_local": None, "price_rate": None,
+                "rate_as_of": None, "currency": currency or "USD"}
+    rate, rate_as_of = 1.0, None
+    if currency and currency != "USD":
+        import fx as fx_module
+        rates = fx_module.latest_usd_rates(db_path or _db_of(conn))
+        rate, rate_as_of = rates.get(currency), rates.get("as_of")
+    price_local = (sum(prices) / rate) if rate else None
+    return {"assets_rnpv": assets, "price_local": price_local, "currency": currency or "USD",
+            "price_rate": None if (currency or "USD") == "USD" else rate,
+            "rate_as_of": rate_as_of}
+
+
 def _owed_on_deals(conn, db_path, ticker: str, lines: list, currency: str) -> dict:
     """{total, rows}: the risk-weighted contingent payments owed on closed deals
     (deal_owed.for_company), in the reporting currency's millions at the valuation
@@ -3194,7 +3252,8 @@ def _growth_investment(conn, ticker: str, parts: list, anchor, wacc, opening=Non
 
 
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
-          shares, close, reported_revenue: list, coverage, close_date=None):
+          shares, close, reported_revenue: list, coverage, close_date=None,
+          leave_pending_out: bool = True):
     """The sum of the parts, and the twelve-month value it rolls to.
 
     Marketed products count at their rNPV, which for an approved product is its NPV.
@@ -3213,6 +3272,12 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     counted = [l for l in lines if l.get("counted", True)]
+    # A deal agreed and not completed is not in the value (deal step 6): its assets, held
+    # in this company's name so their studies and approvals are read, come out of every
+    # sum below, and the value with the deal (assets in, price out) is stated beside it.
+    pending = (_pending_deals(ticker, counted) if leave_pending_out
+               else {"asset_ids": set(), "deals": []})
+    counted = [l for l in counted if l.get("asset_id") not in pending["asset_ids"]]
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]
@@ -3303,6 +3368,24 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
               if net_cash is not None and not sells_unmodelled else None)
     dividends, div_year = _dividends(conn, company_id)
     equity_ps = per_share(equity)
+    # The value with the pending deals in: the whole sum again with their assets counted,
+    # less the price agreed in the reporting currency. The whole sum, not the assets'
+    # rNPV added on: the bought products also size the book's future pipeline and its
+    # growth charge: Insmed's three assets are 5.21 a Sanofi share at their rNPV and move
+    # the whole sum by 6.97. The target's own cash and debt are not added: the book does not
+    # hold its balance sheet, and the price is the equity value the filing states.
+    pending_view = _pending_view(conn, db_path, pending,
+                                 balance.get("currency") if balance else "USD")
+    with_assets = None
+    if pending["deals"] and equity is not None:
+        with_assets = _sotp(conn, db_path, ticker, company_id, lines, streams, shares,
+                            close, reported_revenue, coverage, close_date=close_date,
+                            leave_pending_out=False).get("equity")
+    pending_view["value"] = ((with_assets - equity)
+                             if with_assets is not None else None)
+    with_pending_ps = (per_share(with_assets - pending_view["price_local"])
+                       if (with_assets is not None
+                           and pending_view["price_local"] is not None) else None)
     dps = per_share(dividends)
     forward = None
     if equity_ps is not None and ke is not None:
@@ -3390,6 +3473,15 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash_filed_per_share": (per_share(net_cash + paid)
                                      if net_cash is not None else None),
         "paid_after_per_share": per_share(-paid) if paid else None,
+        # Deals agreed and not completed, left out of the value; with them in, beside it.
+        "pending": {**pending_view, "deals": pending["deals"],
+                    "value_per_share": per_share(pending_view["value"])
+                    if pending_view["value"] is not None else None,
+                    "assets_per_share": per_share(pending_view["assets_rnpv"])
+                    if pending["deals"] else None,
+                    "price_per_share": per_share(pending_view["price_local"])
+                    if pending_view["price_local"] is not None else None},
+        "with_pending_per_share": with_pending_ps,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],
