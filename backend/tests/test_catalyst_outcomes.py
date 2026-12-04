@@ -97,7 +97,8 @@ def test_a_window_still_open_is_left_alone(tmp_path):
     path, conn = _book(tmp_path)
     _catalyst(conn, 1, "data readout", "2026-11", "Phase 3, Rhapsido", "NCT00000001")   # the month is open
     assert CO.resolve(path, today=TODAY, fetch=False) == {"met": 0, "missed": 0, "slipped": 0,
-                                                          "unknown": 0, "open": 0, "overturned": 0}
+                                                          "unknown": 0, "open": 0, "overturned": 0,
+                                                          "named": 0}
     assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "pending"
 
 
