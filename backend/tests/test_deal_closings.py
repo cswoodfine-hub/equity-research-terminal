@@ -154,6 +154,42 @@ def test_a_pending_deal_is_its_assets_and_the_ledger_price(monkeypatch, tmp_path
     assert forecast_view._pending_deals("AZN", _lines()) == {"asset_ids": set(), "deals": []}
 
 
+def test_the_headline_counts_a_priced_deal_and_states_the_value_without(monkeypatch):
+    """The deal's assets are in the value and its price is off it, and the bridge's
+    steps still end on the equity: the price is a step of its own."""
+    import forecast_view as fv
+    pending = {"asset_ids": {1, 2}, "deals": [
+        {"target": "Insmed Inc", "assets": [{"asset_id": 1, "rnpv_share": 9000.0},
+                                            {"asset_id": 2, "rnpv_share": 800.0}],
+         "rnpv": 9800.0, "price_musd": 41000.0}]}
+    monkeypatch.setattr(fv, "_pending_deals", lambda t, l: pending)
+    import db as db_
+    v = fv.company_verdict(str(db_.DB_PATH), "SNY")
+    s = (v or {}).get("sotp") or {}
+    if s.get("equity_per_share") is None:
+        pytest.skip("the book on this machine holds no Sanofi sum")
+    assert s["pending_price_per_share"] < 0
+    assert s["without_pending_per_share"] > s["equity_per_share"]
+    assert s["pending"]["value_per_share"] == pytest.approx(
+        s["equity_per_share"] - s["pending_price_per_share"] - s["without_pending_per_share"])
+    assert [d["target"] for d in s["pending"]["deals"]] == ["Insmed Inc"]
+    assert {r["asset_id"] for r in s["acquired"]["rows"] if r.get("pending")} <= {1, 2}
+
+
+def test_a_deal_with_no_price_is_left_out_not_counted_free(monkeypatch):
+    """Counting the assets without a price to take off would value a free purchase."""
+    import forecast_view as fv
+    pending = {"asset_ids": {1}, "deals": [{"target": "X", "assets": [{"asset_id": 1}],
+                                            "rnpv": 10.0, "price_musd": None}]}
+    monkeypatch.setattr(fv, "_pending_deals", lambda t, l: pending)
+    import db as db_
+    s = ((fv.company_verdict(str(db_.DB_PATH), "SNY") or {}).get("sotp")) or {}
+    if s.get("equity_per_share") is None:
+        pytest.skip("the book on this machine holds no Sanofi sum")
+    assert s["pending_price_per_share"] is None and s["without_pending_per_share"] is None
+    assert s["pending"]["left_out"] == ["X"]
+
+
 def test_a_deal_with_no_price_states_no_value_with_it(monkeypatch):
     monkeypatch.setattr(acquisitions, "rows", lambda path=None: [])
     pending = {"asset_ids": {1}, "deals": [{"target": "X", "rnpv": 10.0, "price_musd": None}]}
@@ -165,8 +201,9 @@ def test_the_deal_page_states_the_value_with_and_without_the_deal():
                           "assets_rnpv": 5.21, "price": 16.81, "currency": "EUR",
                           "rate_as_of": "2026-11-30", "several": False}}
     html = acquisitions_view._with_deal(deal)
-    assert "€65.56 a share without the deal, €55.72 with it" in html
-    assert "its assets add €6.97 a share (€5.21 at their own" in html
+    assert "€55.72 a share with the deal, €65.56 without it" in html
+    assert "The headline counts the deal before it closes" in html
+    assert "Its assets add €6.97 a share (€5.21 at their own" in html
     assert "the price takes €16.81" in html
     assert acquisitions_view._with_deal({"with_deal": None}) == ""
 

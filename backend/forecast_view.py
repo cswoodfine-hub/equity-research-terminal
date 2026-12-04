@@ -3253,7 +3253,7 @@ def _growth_investment(conn, ticker: str, parts: list, anchor, wacc, opening=Non
 
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
           shares, close, reported_revenue: list, coverage, close_date=None,
-          leave_pending_out: bool = True):
+          count_pending: bool = True):
     """The sum of the parts, and the twelve-month value it rolls to.
 
     Marketed products count at their rNPV, which for an approved product is its NPV.
@@ -3272,12 +3272,18 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     counted = [l for l in lines if l.get("counted", True)]
-    # A deal agreed and not completed is not in the value (deal step 6): its assets, held
-    # in this company's name so their studies and approvals are read, come out of every
-    # sum below, and the value with the deal (assets in, price out) is stated beside it.
-    pending = (_pending_deals(ticker, counted) if leave_pending_out
-               else {"asset_ids": set(), "deals": []})
-    counted = [l for l in counted if l.get("asset_id") not in pending["asset_ids"]]
+    # A deal agreed and not completed counts in the headline: its assets, held in this
+    # company's name, are valued as the company's, and the price agreed comes off the
+    # equity as a claim of its own (pending_price below), so the value is the business
+    # the company will own and not the business plus a free purchase. The value without
+    # the deal is stated beside it. A deal whose price the ledger does not state is left
+    # out altogether, since its assets cannot be counted without the price.
+    pending = _pending_deals(ticker, counted)
+    out_ids = {a["asset_id"] for d in pending["deals"]
+               if not count_pending or d["price_musd"] is None for a in d["assets"]}
+    counted = [l for l in counted if l.get("asset_id") not in out_ids]
+    priced = {**pending, "deals": [d for d in pending["deals"]
+                                   if count_pending and d["price_musd"] is not None]}
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]
@@ -3340,6 +3346,11 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # The assets bought in the last two years, shown apart from the company's own in the
     # bridge. Inside the marketed and pipeline sums above, not added to them.
     bought = _acquired(conn, company_id, ticker, counted, close_date)
+    # The assets of a deal agreed and counted are bought assets too, not yet closed.
+    for d in priced["deals"]:
+        for a in d["assets"]:
+            bought.setdefault(a["asset_id"], {"target": d["target"], "closed": None,
+                                              "pending": True})
     acquired_rows = [{"asset_id": l["asset_id"], "name": l.get("name"),
                       "is_marketed": bool(l.get("is_marketed")),
                       "rnpv_share": l["rnpv_share"], **bought[l["asset_id"]]}
@@ -3364,28 +3375,33 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # reading that only asked whether the product value was nil.
     sells_unmodelled = (bool((coverage or {}).get("unmodelled"))
                         and (m_rnpv + s_rnpv) == 0)
-    equity = ((enterprise_today + net_cash + claims_total - owed_today)
+    # The price of the deals counted, in the reporting currency at the rate the netting
+    # uses, off the equity like the upfront of a deal closed after the balance sheet. A
+    # price that cannot be turned into the reporting currency (no rate on file) cannot be
+    # taken off, so the sum is the one without the deal.
+    pending_view = _pending_view(conn, db_path, priced,
+                                 balance.get("currency") if balance else "USD")
+    if priced["deals"] and pending_view["price_local"] is None:
+        return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
+                     reported_revenue, coverage, close_date=close_date, count_pending=False)
+    pending_price = pending_view["price_local"] or 0.0
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price)
               if net_cash is not None and not sells_unmodelled else None)
     dividends, div_year = _dividends(conn, company_id)
     equity_ps = per_share(equity)
-    # The value with the pending deals in: the whole sum again with their assets counted,
-    # less the price agreed in the reporting currency. The whole sum, not the assets'
-    # rNPV added on: the bought products also size the book's future pipeline and its
-    # growth charge: Insmed's three assets are 5.21 a Sanofi share at their rNPV and move
-    # the whole sum by 6.97. The target's own cash and debt are not added: the book does not
-    # hold its balance sheet, and the price is the equity value the filing states.
-    pending_view = _pending_view(conn, db_path, pending,
-                                 balance.get("currency") if balance else "USD")
-    with_assets = None
-    if pending["deals"] and equity is not None:
-        with_assets = _sotp(conn, db_path, ticker, company_id, lines, streams, shares,
-                            close, reported_revenue, coverage, close_date=close_date,
-                            leave_pending_out=False).get("equity")
-    pending_view["value"] = ((with_assets - equity)
-                             if with_assets is not None else None)
-    with_pending_ps = (per_share(with_assets - pending_view["price_local"])
-                       if (with_assets is not None
-                           and pending_view["price_local"] is not None) else None)
+    # The value without the deals agreed: the whole sum again with their assets left out
+    # and no price. The whole sum, not the assets' rNPV taken off: the bought products
+    # also size the book's future pipeline and its growth charge, so on 2026-12-04
+    # Insmed's three assets are 5.21 a Sanofi share at their rNPV and 6.97 of the sum.
+    # The target's own cash and debt are not added: the book does not hold its balance
+    # sheet, and the price is the equity value the filing states.
+    without = None
+    if priced["deals"] and equity is not None:
+        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
+                        reported_revenue, coverage, close_date=close_date,
+                        count_pending=False).get("equity")
+    pending_view["value"] = ((equity + pending_price - without)
+                             if without is not None else None)
     dps = per_share(dividends)
     forward = None
     if equity_ps is not None and ke is not None:
@@ -3473,15 +3489,21 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash_filed_per_share": (per_share(net_cash + paid)
                                      if net_cash is not None else None),
         "paid_after_per_share": per_share(-paid) if paid else None,
-        # Deals agreed and not completed, left out of the value; with them in, beside it.
-        "pending": {**pending_view, "deals": pending["deals"],
+        # Deals agreed and not completed, counted: their assets in the value (and in the
+        # acquired bar), their price a step of its own after net cash, and the value
+        # without them beside it. A deal with no price on the ledger is listed in
+        # ``left_out`` and not counted.
+        "pending": {**pending_view, "deals": priced["deals"],
+                    "left_out": [d["target"] for d in pending["deals"]
+                                 if d not in priced["deals"]],
                     "value_per_share": per_share(pending_view["value"])
                     if pending_view["value"] is not None else None,
                     "assets_per_share": per_share(pending_view["assets_rnpv"])
-                    if pending["deals"] else None,
+                    if priced["deals"] else None,
                     "price_per_share": per_share(pending_view["price_local"])
                     if pending_view["price_local"] is not None else None},
-        "with_pending_per_share": with_pending_ps,
+        "pending_price_per_share": per_share(-pending_price) if pending_price else None,
+        "without_pending_per_share": per_share(without) if without is not None else None,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],

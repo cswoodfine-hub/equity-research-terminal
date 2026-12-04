@@ -88,9 +88,9 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                        (company_id, as_of, captured_at, close, equity_per_share, upside,
                         coverage_share, marketed_per_share, pipeline_per_share,
                         future_per_share, acquired_per_share, paid_after_per_share,
-                        owed_on_deals_per_share, with_pending_per_share, refused,
-                        refresh_run_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        owed_on_deals_per_share, pending_price_per_share,
+                        without_pending_per_share, refused, refresh_run_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (company_id, as_of) DO UPDATE SET
                        captured_at = excluded.captured_at,
                        close = excluded.close,
@@ -103,7 +103,8 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                        acquired_per_share = excluded.acquired_per_share,
                        paid_after_per_share = excluded.paid_after_per_share,
                        owed_on_deals_per_share = excluded.owed_on_deals_per_share,
-                       with_pending_per_share = excluded.with_pending_per_share,
+                       pending_price_per_share = excluded.pending_price_per_share,
+                       without_pending_per_share = excluded.without_pending_per_share,
                        refused = excluded.refused,
                        refresh_run_id = excluded.refresh_run_id""",
                 (row["id"], sotp.get("price_date") or stamp[:10], stamp, close, equity,
@@ -115,12 +116,13 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                  # The deals, so a later reader can tell a call moved by a purchase from
                  # one moved by the model: the bought assets inside the value, the price
                  # of deals closed after the balance sheet, the tranches still owed (both
-                 # negative, as the bridge shows them), and the value with the deals
-                 # agreed and not completed (migration 124).
+                 # negative, as the bridge shows them), the price of deals agreed and
+                 # counted (negative), and the value without them (migration 124).
                  (sotp.get("acquired") or {}).get("per_share"),
                  sotp.get("paid_after_per_share"),
                  sotp.get("owed_on_deals_per_share"),
-                 sotp.get("with_pending_per_share"),
+                 sotp.get("pending_price_per_share"),
+                 sotp.get("without_pending_per_share"),
                  why, run_id))
             written += 1
             refused += 1 if equity is None else 0

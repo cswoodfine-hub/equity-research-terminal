@@ -3993,6 +3993,10 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("paid_after_per_share"):
             steps.append({"label": "paid since", "value": s["paid_after_per_share"],
                           "kind": "step"})
+        # The price of deals agreed and not completed, whose assets the sum counts.
+        if s.get("pending_price_per_share"):
+            steps.append({"label": "price agreed", "value": s["pending_price_per_share"],
+                          "kind": "step"})
         # Pensions, minorities, deal instalments owed and stakes held at equity. The
         # equity figure counts them, so a bridge without them ended above the headline:
         # AstraZeneca's bars summed to 175.93 against the 175.38 printed over them.
@@ -8456,7 +8460,8 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         run += v
     if acq.get("n"):
         v = acq.get("per_share") or 0.0
-        named = ", ".join(f"{r.get('name')} ({r.get('target')}, {r.get('closed', '')[:7]})"
+        named = ", ".join(f"{r.get('name')} ({r.get('target')}, "
+                          f"{(r.get('closed') or '')[:7] or 'agreed, not closed'})"
                           for r in acq_rows[:4])
         steps.append({"label": "acquired", "value": v, "kind": "step",
                       "tip": (f"{_ki_plural(acq['n'], 'asset')} bought in the last "
@@ -8500,6 +8505,7 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
     # and what is still owed on deals (deal_owed.py) are bars of their own.
     owed = s.get("owed_on_deals_per_share") or 0.0
     paid = s.get("paid_after_per_share") or 0.0
+    agreed = s.get("pending_price_per_share") or 0.0
     claims = s.get("other_claims_per_share") or 0.0
     net = s.get("net_cash_per_share")
     # No equity figure is the same end as no debt line: the sum stops at the enterprise
@@ -8532,6 +8538,12 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         steps.append({"label": "paid since", "value": paid, "kind": "step",
                       "tip": f"upfront on deals closed after the balance sheet: {names}"})
         run += paid
+    if agreed:
+        names = ", ".join(d.get("target") or "" for d in (s.get("pending") or {}).get("deals") or [])
+        steps.append({"label": "price agreed", "value": agreed, "kind": "step",
+                      "tip": f"price of deals agreed and not closed, whose assets are "
+                             f"counted: {names}"})
+        run += agreed
     if owed:
         valued = [r for r in s.get("owed_rows") or [] if r.get("status") == "owed"]
         names = ", ".join(r.get("target") or "" for r in valued)

@@ -294,7 +294,7 @@ def _in_value(deal: dict) -> str:
 
 def _with_deal(deal: dict) -> str:
     """For a deal agreed and not completed: the value as the book states it, with the
-    deal left out, and the value with it in, side by side."""
+    deal counted, and the value without it, side by side."""
     got = deal.get("with_deal")
     if not got or not _num(got.get("without")) or not _num(got.get("with")):
         return ""
@@ -313,12 +313,15 @@ def _with_deal(deal: dict) -> str:
         rate = (f", the dollar price at the rate of {when(got['rate_as_of'])}"
                 if got.get("currency") not in (None, "USD") and got.get("rate_as_of") else "")
         parts.append(f"the price takes {ps(got['price'])}{rate}")
-    both = (" With it, " + " and ".join(parts) + ".") if parts else ""
-    several = (" The figure with it counts every deal the company has pending."
+    both = "; ".join(parts)
+    both = f" {both[:1].upper()}{both[1:]}." if both else ""
+    several = (" The headline counts every deal the company has agreed."
                if got.get("several") else "")
-    return (f'<div class="dq-net"><b>{esc(ps(got["without"]))} a share without the deal, '
-            f'{esc(ps(got["with"]))} with it.</b> Until it closes the book leaves the '
-            f'assets and the price out of the company\'s value.{esc(both)}{esc(several)}</div>')
+    return (f'<div class="dq-net"><b>{esc(ps(got["with"]))} a share with the deal, '
+            f'{esc(ps(got["without"]))} without it.</b> The headline counts the deal '
+            f'before it closes: the company\'s value is the business it will own, less '
+            f'what it has agreed to pay.{esc(both)}'
+            f'{esc(several)}</div>')
 
 
 def _terms(deal: dict) -> str:

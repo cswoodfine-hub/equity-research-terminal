@@ -28,14 +28,14 @@ def test_the_deal_is_found_by_acquirer_and_by_asset(tmp_path):
     assert P.for_company("NVS", f) == []
 
 
-def test_the_sentence_says_the_value_leaves_the_deal_out_and_states_it_with_it(tmp_path):
+def test_the_sentence_says_the_value_counts_the_deal_and_states_it_without(tmp_path):
     """Until 2026-12-04 the value counted an asset the company had not bought, without the
-    price it agreed to pay. Since deal step 6 it leaves both out and states the value with
-    the deal beside it, and the sentence says which."""
+    price it agreed to pay. Since deal step 6 it counts both, the asset in and the price
+    off, and states the value without the deal beside it, and the sentence says which."""
     said = P.sentence(P.for_asset("VRTX", "Palsonify", _file(tmp_path)), "Vertex")
     assert "has not completed its acquisition of Crinetics Pharmaceuticals" in said
-    assert "leaves both the asset and the price out" in said
-    assert "with the deal beside it" in said
+    assert "counts the asset and takes the price off" in said
+    assert "without the deal beside it" in said
 
 
 def test_the_note_states_the_deal_first_on_both_pages():

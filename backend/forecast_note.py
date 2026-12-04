@@ -478,6 +478,8 @@ def _sotp_headline(v: dict) -> str | None:
         material.append((s["other_claims_per_share"], "other claims on the equity"))
     if s.get("owed_on_deals_per_share"):
         material.append((s["owed_on_deals_per_share"], "payments still owed on deals"))
+    if s.get("pending_price_per_share"):
+        material.append((s["pending_price_per_share"], "payments due on deals agreed and not closed"))
     for val, what in material:
         if abs(val) > 0.1 * abs(whole):
             clauses.append(f"{what} {_verb(not what.startswith(('other', 'payments')), val)} "
