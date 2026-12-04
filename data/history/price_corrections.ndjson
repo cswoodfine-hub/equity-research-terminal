@@ -4319,3 +4319,7 @@
 {"found_at": "2026-11-28 06:24:34", "id": 4319, "kind": "gate_call", "price_date": "2026-11-18", "recorded": 275.739990234375, "ref_key": "JNJ|2026-11-18|983|4119", "settled": 272.70001220703125, "ticker": "JNJ"}
 {"found_at": "2026-11-28 06:24:34", "id": 4320, "kind": "gate_call", "price_date": "2026-11-23", "recorded": 151.74000549316406, "ref_key": "NVS|2026-11-23|1023|4126", "settled": 151.94000244140625, "ticker": "NVS"}
 {"found_at": "2026-11-28 06:24:34", "id": 4321, "kind": "gate_call", "price_date": "2026-11-23", "recorded": 151.74000549316406, "ref_key": "NVS|2026-11-23|1056|4126", "settled": 151.94000244140625, "ticker": "NVS"}
+{"found_at": "2026-12-04 05:39:59", "id": 4322, "kind": "snapshot", "price_date": "2026-12-02", "recorded": 0.027499999850988388, "ref_key": "ADAPY|2026-12-03 03:49:51", "settled": 0.028999999165534973, "ticker": "ADAPY"}
+{"found_at": "2026-12-04 05:39:59", "id": 4323, "kind": "snapshot", "price_date": "2026-12-02", "recorded": 14.779999732971191, "ref_key": "BAYN|2026-12-03 03:51:04", "settled": 14.800000190734863, "ticker": "BAYN"}
+{"found_at": "2026-12-04 05:39:59", "id": 4324, "kind": "model_call", "price_date": "2026-12-02", "recorded": 14.779999732971191, "ref_key": "BAYN|2026-12-03", "settled": 14.800000190734863, "ticker": "BAYN"}
+{"found_at": "2026-12-04 05:40:00", "id": 4325, "kind": "gate_call", "price_date": "2026-12-02", "recorded": 14.779999732971191, "ref_key": "BAYN|2026-12-03|267|232", "settled": 14.800000190734863, "ticker": "BAYN"}
