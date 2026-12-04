@@ -12,6 +12,9 @@
     color: var(--text); font-family: var(--font-ui); font-size: 14px;
     -webkit-font-smoothing: antialiased;
   }
+  /* flow-root keeps a first or last row's margin inside the list, so the height
+     measured is the height drawn. */
+  #l { display: flow-root; }
   #l > * { cursor: pointer; }
   #l > *:focus-visible { outline: 1px solid var(--muted); outline-offset: -1px; }
 </style>
@@ -62,9 +65,167 @@ function copyFontFaces() {
   } catch (e) { /* cross-origin or no access: the fallback stack stands */ }
 }
 
+// --- Fill the window (the fitted Key insights) -------------------------------------
+// With a fit config the rows come in groups (data-g), each with a fold after it. Rows
+// move between a group and its fold until the list ends where the page wants it: high
+// enough for the foot to stay on screen, or level with the column of fixed parts where
+// that runs lower. Everything is measured on the host page, which is same-origin.
+let fitCfg = null;
+let fitting = false;
+
+function docTop(el) {
+  // An element's top in the page's own coordinates, whichever box is scrolling.
+  let y = el.getBoundingClientRect().top, p = el.parentElement;
+  while (p) { y += p.scrollTop || 0; p = p.parentElement; }
+  return y;
+}
+
+function rightColumn(D) {
+  // The fixed column, its rows, and where it would end with its rows at their own height.
+  const box = D.querySelector("." + fitCfg.right);
+  if (!box) return null;
+  const rows = box.querySelectorAll(".ki-ct");
+  const now = rows.length ? rows[0].getBoundingClientRect().height : 0;
+  const base = parseFloat(box.getAttribute("data-row") || "0") || now;
+  if (!box.getAttribute("data-row") && now) box.setAttribute("data-row", String(now));
+  const bottom = docTop(box) + box.getBoundingClientRect().height;
+  return { box: box, rows: rows, base: base,
+           natural: bottom - (now - base) * rows.length };
+}
+
+function groups(l) {
+  const out = {};
+  l.querySelectorAll("details[data-g]").forEach(function (fold) {
+    const g = fold.getAttribute("data-g");
+    out[g] = { fold: fold, noun: fold.getAttribute("data-noun") || "more" };
+  });
+  Object.keys(out).forEach(function (g) {
+    out[g].shown = Array.prototype.filter.call(
+      l.querySelectorAll('#l > [data-g="' + g + '"]'),
+      function (el) { return el.tagName !== "DETAILS"; });
+  });
+  return out;
+}
+
+function relabel(gr) {
+  const n = gr.fold.querySelectorAll("[data-id]").length;
+  gr.fold.hidden = n === 0;
+  const span = gr.fold.querySelector("summary span");
+  if (span) span.textContent = n + " " + gr.noun;
+  const sum = gr.fold.querySelector("summary");
+  if (sum) sum.title = "Show the other " + n;
+}
+
+function hide(gr) {
+  // The last row shown goes to the top of the fold.
+  const row = gr.shown.pop();
+  const sum = gr.fold.querySelector("summary");
+  sum.insertAdjacentElement("afterend", row);
+  relabel(gr);
+}
+
+function show(gr) {
+  // The first row in the fold comes back above it.
+  const row = gr.fold.querySelector("summary + [data-id]");
+  if (!row) return false;
+  gr.fold.insertAdjacentElement("beforebegin", row);
+  gr.shown.push(row);
+  relabel(gr);
+  return true;
+}
+
+function fitRows() {
+  if (!fitCfg || fitting) return;
+  const fe = window.frameElement;
+  if (!fe || !fe.getBoundingClientRect().width) return;   // a hidden tab: nothing to fit
+  fitting = true;
+  try {
+    const P = window.parent, D = P.document, l = document.getElementById("l");
+    const foot = D.querySelector(".st-key-" + fitCfg.foot);
+    const footH = foot ? foot.getBoundingClientRect().height : 0;
+    const right = rightColumn(D);
+    // Where the columns should end: above the foot on screen, or level with the fixed
+    // column where that column already runs lower.
+    // The fixed column's rows give up to 5px each, so it can end there too.
+    let target = P.innerHeight - footH - (fitCfg.gap || 0);
+    const least = right ? right.natural - 5 * right.rows.length : -Infinity;
+    if (least > target) target = least;
+    const top = docTop(fe);
+    const avail = target - top;
+    const gs = groups(l);
+    const keys = Object.keys(gs);
+    const h = function () { return l.getBoundingClientRect().height; };
+    // Take from the group with the most rows shown, keeping one in each.
+    let guard = 200;
+    while (h() > avail && guard-- > 0) {
+      let pick = null;
+      keys.forEach(function (k) {
+        if (gs[k].shown.length > 1 && (!pick || gs[k].shown.length >= gs[pick].shown.length)) pick = k;
+      });
+      if (!pick) break;
+      hide(gs[pick]);
+    }
+    // Give back to the group with the fewest shown while a row still fits.
+    guard = 200;
+    while (guard-- > 0) {
+      let pick = null;
+      keys.forEach(function (k) {
+        const has = gs[k].fold.querySelector("summary + [data-id]");
+        if (has && (!pick || gs[k].shown.length < gs[pick].shown.length)) pick = k;
+      });
+      if (!pick || !show(gs[pick])) break;
+      if (h() > avail) { hide(gs[pick]); break; }
+    }
+    // The fixed column's rows take the slack, or give it, so its last row ends on the
+    // same line.
+    // They stretch only as far as the lowest list in the band: a list stops a row short
+    // of the line, and the fixed column ending below it left the gap above the foot
+    // uneven. Every fitted frame does this, so whichever settles last sets it.
+    if (right && right.rows.length) {
+      const band = fe.closest('[class*="st-key-ki_band3"]') || D;
+      let lists = 0;
+      band.querySelectorAll("iframe").forEach(function (f) {
+        const b = f.getBoundingClientRect();
+        if (b.height) lists = Math.max(lists, docTop(f) + b.height - 4);
+      });
+      const goal = lists ? Math.min(target, Math.max(lists, least)) : target;
+      const per = Math.max(-5, Math.min(12, (goal - right.natural) / right.rows.length));
+      right.box.style.setProperty("--ki-ct-h", (right.base + per).toFixed(2) + "px");
+    }
+  } finally {
+    fitting = false;
+  }
+  fit();
+}
+
+let lastHeight = -1;
 function fit() {
   const l = document.getElementById("l");
-  Streamlit.height(Math.ceil(l.getBoundingClientRect().height) + 4);
+  const h = Math.ceil(l.getBoundingClientRect().height) + 4;
+  if (h === lastHeight) return;
+  lastHeight = h;
+  Streamlit.height(h);
+}
+// Measured once, the height was taken before the copied fonts had loaded and before the
+// column settled at its width, so a list's last line (its fold) was cut off. Measure
+// again whenever the list changes size, and once the fonts are in.
+if (window.ResizeObserver) {
+  // Width changes (a tab shown, a window resized) refit the rows; a height change from
+  // the fit itself only resizes the frame.
+  let lastWidth = -1;
+  new ResizeObserver(function (entries) {
+    const w = Math.round(entries[0].contentRect.width);
+    if (fitCfg && w !== lastWidth && w > 0) { lastWidth = w; setTimeout(fitRows, 30); }
+    fit();
+  }).observe(document.getElementById("l"));
+}
+try {
+  window.parent.addEventListener("resize", function () {
+    if (fitCfg) setTimeout(fitRows, 30);
+  });
+} catch (e) { /* no host page: nothing to fit to */ }
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(function () { requestAnimationFrame(fit); });
 }
 
 window.addEventListener("message", function (e) {
@@ -98,7 +259,10 @@ window.addEventListener("message", function (e) {
       if (wasOpen[i]) el.open = true;
     });
   }
-  Array.prototype.forEach.call(l.children, function (row, i) {
+  fitCfg = a.fit || null;
+  // A fitted list's rows carry their own ids and move about, so they are not tagged by
+  // position.
+  if (!fitCfg) Array.prototype.forEach.call(l.children, function (row, i) {
     const r = rows[i];
     if (!r) return;
     row.setAttribute("data-id", r.id);
@@ -107,7 +271,11 @@ window.addEventListener("message", function (e) {
     row.classList.toggle("sel", a.selected != null && r.id === a.selected);
   });
 
-  requestAnimationFrame(fit);
+  // Timers, not animation frames, for the fit: a page in a background tab gets no
+  // frames, and a list that never refits keeps the height it had at its last width.
+  if (fitCfg && !same) setTimeout(fitRows, 0); else requestAnimationFrame(fit);
+  // The foot and the fixed column draw after this frame; look again once they have.
+  if (fitCfg && !same) setTimeout(fitRows, 400);
   // A <details> inside a row changes the height after the fact.
   if (!same) {
     l.querySelectorAll("details").forEach(function (el) {

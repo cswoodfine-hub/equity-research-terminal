@@ -340,14 +340,20 @@ class TrialsFetcher(BaseFetcher):
         # a study under whoever registered it, and Centessa still sponsors its own
         # studies months after Lilly acquired it.
         acquired = acquired_sponsors.for_company(self.db_path, self.ticker)
+        # A cell of several names ("Gilead Sciences|Kite, A Gilead Company") is several
+        # names the company registers its own studies under: a subsidiary that files
+        # in its own name, as Kite does for every Gilead cell therapy. Each is searched
+        # as the company's own, the way trials_completed already reads the cell.
+        own = term if isinstance(term, list) else [term]
         studies: list[dict] = []
         errors = []
-        for term_index, sponsor in enumerate([term] + acquired):
+        for term_index, sponsor in enumerate(own + acquired):
+            is_own = term_index < len(own)
             try:
                 studies.extend(
-                    self._studies_for(sponsor, acquired if term_index else None))
+                    self._studies_for(sponsor, None if is_own else acquired))
             except Exception as exc:
-                if not term_index:
+                if is_own:
                     raise          # the company's own sponsor failing is a real failure
                 # An acquired name is read off a headline and can be unusable as a
                 # query. Losing it costs that one company's studies, not the run.
@@ -357,7 +363,7 @@ class TrialsFetcher(BaseFetcher):
         # parse_studies is keyed on nct_id, so the duplicate settles itself.
         collaborated = []
         try:
-            collaborated = self._collaborator_studies(term, {st.get("protocolSection", {})
+            collaborated = self._collaborator_studies(own[0], {st.get("protocolSection", {})
                                                              .get("identificationModule", {})
                                                              .get("nctId")
                                                              for st in studies})

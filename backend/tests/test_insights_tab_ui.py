@@ -439,6 +439,41 @@ def test_the_bridge_runs_from_what_is_sold_to_the_twelve_month_value_and_adds_up
     assert "<title>net debt −15.28, other claims −0.54" in svg   # the merge lists its parts
 
 
+def test_bought_assets_the_price_paid_since_and_what_is_owed_are_bars_of_their_own(view):
+    """Deal steps 1, 3 and 4: an asset bought in the last two years leaves the marketed or
+    pipeline bar for an acquired one; the upfront on a deal closed after the balance sheet
+    and the milestones still owed are their own steps; the whole still reaches the equity
+    to the cent."""
+    s = dict(AZN_SOTP,
+             acquired={"n": 2, "months": 24, "per_share": 7.5, "marketed_per_share": 5.0,
+                       "pipeline_per_share": 2.5,
+                       "rows": [{"name": "Alpha", "target": "A Co", "closed": "2026-03-01",
+                                 "is_marketed": True},
+                                {"name": "Beta", "target": "B Co", "closed": "2025-09-01",
+                                 "is_marketed": False}]},
+             net_cash_per_share=-15.28 - 4.0, paid_after_per_share=-4.0,
+             paid_after_rows=[{"target": "A Co"}],
+             owed_on_deals_per_share=-0.25, owed_rows=[{"target": "B Co", "status": "owed"}])
+    s["equity_per_share"] = 89.61 + 12.32 + 88.76 + 10.58 - 3.62 - 15.28 - 0.54 - 4.0 - 0.25
+    s["forward_12m"] = s["equity_per_share"] * 1.076 - 3.17
+    b = view["_ki_bridge"](s, s["forward_12m"])
+    assert b["ok"], b["reason"]
+    labels = [x["label"] for x in b["steps"]]
+    assert labels[:3] == ["marketed", "pipeline", "acquired"]
+    assert labels[labels.index("net debt"):labels.index("today") + 1] == [
+        "net debt", "paid since", "owed", "today"]
+    by = {x["label"]: x for x in b["steps"]}
+    assert by["marketed"]["value"] == pytest.approx(89.61 - 5.0)
+    assert by["pipeline"]["value"] == pytest.approx(12.32 - 2.5)
+    assert by["acquired"]["value"] == pytest.approx(7.5)
+    assert "Alpha (A Co, 2026-03)" in by["acquired"]["tip"]
+    # The filed net debt, with the price paid since as its own step.
+    assert by["net debt"]["value"] == pytest.approx(-15.28 - 0.54)
+    assert by["paid since"]["value"] == pytest.approx(-4.0) and "A Co" in by["paid since"]["tip"]
+    assert by["owed"]["value"] == pytest.approx(-0.25) and "B Co" in by["owed"]["tip"]
+    assert b["end"] == pytest.approx(s["forward_12m"])
+
+
 def test_a_bridge_that_does_not_add_up_is_not_drawn(view):
     off = dict(AZN_SOTP, equity_per_share=AZN_SOTP["equity_per_share"] + 1)
     assert not view["_ki_bridge"](off)["ok"]
@@ -2575,8 +2610,9 @@ def test_short_of_a_full_list_the_registrys_later_readouts_fill_it(view):
 def test_the_saved_readouts_are_late_stage_and_valued_events_soonest_first(view, board, ticker,
                                                                          head):
     items = _ctx(ticker)["catalysts"]["items"]
+    # Five asked for, to test the ranking; the tab shows _KI_READOUTS_SHOWN.
     out = view["_ki_readouts"](items, _today(board), prose=drivers.indication_prose,
-                               min_pct=drivers.DRIVER_MIN_PCT)
+                               min_pct=drivers.DRIVER_MIN_PCT, shown=5)
     assert [r["asset"] for r in out["rows"]] == head
     dates = [r["date"] for r in out["rows"]]
     assert dates == sorted(dates)
@@ -2596,7 +2632,8 @@ def test_the_saved_readouts_are_late_stage_and_valued_events_soonest_first(view,
 
 def test_the_readouts_list_marks_an_estimated_date_and_says_how_many_more(view, board):
     out = view["_ki_readouts"](_ctx("LLY")["catalysts"]["items"], _today(board),
-                               prose=drivers.indication_prose, min_pct=drivers.DRIVER_MIN_PCT)
+                               prose=drivers.indication_prose, min_pct=drivers.DRIVER_MIN_PCT,
+                               shown=5)
     markup = view["_ki_readouts_html"](out)
     pattern = (r'<div class="ki-ro" title="[^"]*"><span class="d"><i>(.)</i>([^<]*)</span>'
                r'<span class="n( pipeline)?">([^<]*)</span><span class="w">([^<]*)</span>')
@@ -2651,7 +2688,7 @@ EXPIRY_VERDICT = {"modelled": [
 def test_expiries_are_the_next_losses_of_the_products_that_matter(view):
     losses = [{"asset": "Lynparza", "asset_id": 67, "date": "2027-09-08", "share_text": "5.6%"}]
     out = view["_ki_expiries"](EXPIRY_EXCLUSIVITIES, EXPIRY_VERDICT, _expiry_record(), losses,
-                               dt.date(2026, 10, 2), True)
+                               dt.date(2026, 10, 2), True, shown=5)
     assert [(r["when"], r["asset"], r["share_text"], r["value"]) for r in out["rows"]] == [
         # Farxiga's first application lapsed in April 2026; its later one has not, and a
         # date already gone never hides it.
@@ -2677,7 +2714,8 @@ def test_expiries_are_the_next_losses_of_the_products_that_matter(view):
 
 
 def test_with_nothing_material_every_expiry_is_listed(view):
-    out = view["_ki_expiries"](EXPIRY_EXCLUSIVITIES, {}, {}, [], dt.date(2026, 10, 2), False)
+    out = view["_ki_expiries"](EXPIRY_EXCLUSIVITIES, {}, {}, [], dt.date(2026, 10, 2), False,
+                               shown=5)
     # Unsold's orphan term is not a loss of exclusivity, material or not.
     assert [(r["when"], r["asset"]) for r in out["rows"]] == [
         ("4 Apr 2027", "Farxiga"), ("8 Sep 2027", "Lynparza"), ("13 Mar 2028", "Koselugo"),
@@ -3341,7 +3379,23 @@ def _tab(app, label):
 
 
 def _markdown(block) -> list:
-    return [str(e.value) for e in _walk(block) if getattr(e, "type", "") == "markdown"]
+    """The tab's markup in drawing order: each markdown block, and each row of the click
+    lists Key insights draws its lists through (readouts and expiries, key assets), which
+    are components and so not markdown."""
+    import json as _json
+    out = []
+    for e in _walk(block):
+        kind = getattr(e, "type", "")
+        if kind == "markdown":
+            out.append(str(e.value))
+        elif kind == "component_instance":
+            proto = getattr(e, "proto", None)
+            if proto is None or "clicklist" not in proto.component_name \
+                    or "-ki_" not in proto.id:
+                continue
+            rows = (_json.loads(proto.json_args or "{}").get("rows") or [])
+            out.append("".join(str(r.get("html") or "") for r in rows))
+    return out
 
 
 def _labels(md: list) -> list:
@@ -3528,12 +3582,12 @@ def test_the_live_cohort_table_names_its_rank_without_a_score(tab, view):
 
 
 @live
-def test_the_live_what_changed_leaves_restatements_and_rates_to_news(tab):
-    ticker = tab["ticker"]
-    block = next((m for m in _markdown(tab["tab"]) if "ki-changes" in m), "")
-    assert "restated" not in block and "Treasury" not in block
-    assert not re.search(rf'<span class="t">{ticker} ', block)
-    assert block.count('class="fitem') <= 3
+def test_the_live_news_is_six_lines_in_two_columns(tab):
+    # The tab is drawn to fit the window (_key_insights_tab, fit): News runs the full
+    # width in two columns of three.
+    block = next((m for m in _markdown(tab["tab"]) if "ki-news" in m), "")
+    assert block.count('class="fitem') <= 6
+    assert "ki-news2" in block or 'class="fitem' not in block
 
 
 @live
@@ -3544,7 +3598,10 @@ def test_the_live_tab_drops_the_old_blocks(tab):
                  "Drivers, risks and catalysts", "Upcoming readouts", "Patent expiries"):
         assert gone not in labels
     for kept in ("Morning note", "Readouts and decisions", "Key assets",
-                 "Loss of exclusivity", "What changed"):
+                 "Loss of exclusivity", "News"):
+        assert kept in labels
+    assert "What changed" not in labels           # replaced by News on 2026-12-03
+    for kept in ():
         assert kept in labels
     for label in labels:
         _sentence_case(label)

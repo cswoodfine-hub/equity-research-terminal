@@ -483,7 +483,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
              ("Plant for growth", growth.get("per_share")),
              ("Rolled forward to today", sotp.get("carry_per_share")),
              ("Net cash or debt", sotp.get("net_cash_per_share")),
-             ("Other claims", sotp.get("other_claims_per_share") or None)]
+             ("Other claims", sotp.get("other_claims_per_share") or None),
+             ("Owed on deals", sotp.get("owed_on_deals_per_share") or None)]
     close, equity = verdict.get("close"), sotp.get("equity_per_share")
     coverage = verdict.get("coverage") or {}
     return {

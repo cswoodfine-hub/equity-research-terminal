@@ -12,7 +12,7 @@ ROG,Roche Holding AG,SIX Swiss,CH,CHF,RHHBY,1,0,,,https://www.roche.com/media/re
 SNY,Sanofi,Euronext Paris,FR,EUR,SNY,1,1,,,https://www.sanofi.com/en/media-room/press-releases,Sanofi,sanofi-aventis|Genzyme,SANOFI,SANOFI|GENZYME|AVENTIS,SANOFI|GENZYME|AVENTIS,
 BMY,Bristol-Myers Squibb Co,NYSE,US,USD,,0,1,,https://www.stocktitan.net/rss/news/BMY,,Bristol-Myers Squibb,Bristol-Myers Squibb,BRISTOL MYERS SQUIBB,BRISTOL|CELGENE,BRISTOL|CELGENE,
 AMGN,Amgen Inc,Nasdaq,US,USD,,0,1,,https://investors.amgen.com/rss/news-releases.xml,,Amgen,Amgen,AMGEN,AMGEN,AMGEN,
-GILD,Gilead Sciences Inc,Nasdaq,US,USD,,0,1,,https://www.gilead.com/sxa/search/results/?s=%7B276E1983-B53E-4B38-8908-26E0B8F4DA3C%7D&itemid=%7BA4D0C034-D2C5-4144-B486-FFAEDC2EBD77%7D&sig=news&v=%7B2A9EDDAC-CB70-42FB-A43E-582BFD84406B%7D&p=50&e=0&o=News%20Date%2CDescending,,Gilead Sciences,Gilead Sciences,GILEAD,GILEAD,GILEAD|KITE,
+GILD,Gilead Sciences Inc,Nasdaq,US,USD,,0,1,,https://www.gilead.com/sxa/search/results/?s=%7B276E1983-B53E-4B38-8908-26E0B8F4DA3C%7D&itemid=%7BA4D0C034-D2C5-4144-B486-FFAEDC2EBD77%7D&sig=news&v=%7B2A9EDDAC-CB70-42FB-A43E-582BFD84406B%7D&p=50&e=0&o=News%20Date%2CDescending,,"Gilead Sciences|Kite, A Gilead Company",Gilead Sciences,GILEAD,GILEAD,GILEAD|KITE,
 VRTX,Vertex Pharmaceuticals Inc,Nasdaq,US,USD,,0,1,,https://investors.vrtx.com/rss/news-releases.xml,,Vertex Pharmaceuticals Incorporated,Vertex Pharmaceuticals,VERTEX,VERTEX PHARM,VERTEX,
 REGN,Regeneron Pharmaceuticals Inc,Nasdaq,US,USD,,0,1,,https://investor.regeneron.com/rss/news-releases.xml,,Regeneron Pharmaceuticals,Regeneron Pharmaceuticals,REGENERON,REGENERON,REGENERON,
 BIIB,Biogen Inc,Nasdaq,US,USD,,0,1,,https://investors.biogen.com/rss/news-releases.xml,,Biogen,Biogen,BIOGEN,BIOGEN,BIOGEN,

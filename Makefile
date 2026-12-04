@@ -45,6 +45,9 @@ tearsheets:     ## write tearsheets for LLY, BMY, MRK to exports/ (needs the API
 tearsheets-all: ## write a tearsheet for every company to exports/ (no API needed)
 	$(PY) backend/tearsheet.py
 
+export-edits:   ## write this Mac's hand edits and resolutions to data/local_*.csv; commit and push them
+	cd backend && .venv/bin/python local_edits.py
+
 history-export: ## dump the snapshot history to data/history/*.ndjson for commit
 	$(PY) backend/history.py export
 

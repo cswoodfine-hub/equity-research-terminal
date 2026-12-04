@@ -118,6 +118,13 @@ def _netting(held: dict | None) -> tuple:
             {r.get("target"): r for r in sotp.get("paid_after_rows") or []})
 
 
+def _owed(held: dict | None) -> dict:
+    """{(target, trigger): how the company sum stands each tranche} from the warm
+    forecast's owed rows (deal_owed.py), or {} when it is cold."""
+    sotp = (held or {}).get("sotp") or {}
+    return {(r.get("target"), r.get("trigger")): r for r in sotp.get("owed_rows") or []}
+
+
 def _in_value(deal: dict, as_of, netted: dict) -> dict | None:
     """How a closed deal's price stands in the company's value today: taken off net cash
     by the book because the balance sheet predates it, or already in the filed balance
@@ -131,6 +138,14 @@ def _in_value(deal: dict, as_of, netted: dict) -> dict | None:
     if (deal["event_date"] or "")[:10] <= str(as_of)[:10]:
         return {"how": "in the filing", "balance_sheet_as_of": str(as_of)[:10]}
     return None
+
+
+def _owed_view(row: dict | None) -> dict | None:
+    """A tranche's standing in the company sum, as the deal page shows it."""
+    if not row:
+        return None
+    return {k: row.get(k) for k in ("status", "reason", "year", "probability", "pv",
+                                    "pv_musd", "currency")}
 
 
 def _valued(ticker: str, held: dict | None = None) -> dict:
@@ -169,6 +184,7 @@ def for_company(db_path=None, ticker: str = "", ledger_path=None) -> dict | None
         held = _held(ticker)
         values = _valued(ticker, held)
         as_of, netted = _netting(held)
+        owed = _owed(held)
         pending = pending_acquisitions.for_company(ticker)
         deals = []
         for r in acquisitions.rows(ledger_path):
@@ -194,7 +210,8 @@ def for_company(db_path=None, ticker: str = "", ledger_path=None) -> dict | None
                               or (r["source"] if r["source"].startswith("http") else None),
                 "source_form": filing["form_type"] if filing else None,
                 "quote": r["quote"] or None, "note": r["note"] or None,
-                "payments": deal_payments.for_deal(ticker, r["target"]),
+                "payments": [{**p, "owed": _owed_view(owed.get((p["target"], p["trigger"])))}
+                             for p in deal_payments.for_deal(ticker, r["target"])],
                 "assets": assets,
                 "pending": [{"asset": p.get("asset"), "terms": p.get("terms"),
                              "basis": p.get("basis")} for p in waiting],

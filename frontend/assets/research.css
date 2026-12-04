@@ -19,6 +19,9 @@
 /* ------------------------------------------------------------------------------------ */
 
 :root {
+  /* A cohort row's height on Key insights: the fitted page's list frames set it on the
+     column so its last row ends on the lists' line (components/clicklist). */
+  --ki-ct-h: 22px;
   /* Colour roles derived from the tokens. The computed values sit in the contrast
      table of spec 9.6. */
   --clinical: var(--purple-book);                                     /* clinical and pipeline only */
@@ -821,14 +824,18 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-band.c3e { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr); }
 .ki-band.c3e .ki-cell > .ki-sec:not(:first-child) { margin-top: 16px; }
 .ki-cell { min-width: 0; }
+.ki-band.c3e.ki-solo { grid-template-columns: minmax(0, 1fr); }
+.st-key-ki_band3 [data-testid="stElementContainer"]:has(> div .ki-band) { margin-top: 0; }
 [data-testid="stElementContainer"]:has(> div .ki-band) { margin-top: 1.1rem; }
 /* Air between the bands, more than inside them, so each reads as one block. */
 [data-testid="stElementContainer"]:has(> div .ki-band)
   ~ [data-testid="stElementContainer"]:has(> div .ki-band) { margin-top: 1.6rem; }
 .ki-sec { margin-bottom: 8px; min-width: 0; }
-/* A long head gives way to its chip rather than pushing the page sideways. */
-.ki-sec .sec-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; }
+/* A long head keeps its title and its chip gives way ("Where 557.32 comes from" was
+   cut to "Wher..." while the chip stood whole), rather than pushing the page sideways. */
+.ki-sec .sec-label { flex: 0 0 auto; max-width: 100%; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.ki-sec .sec-basis { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ki-band { overflow-x: clip; }
 @media (max-width: 1179.98px) {
   .ki-band.c2, .ki-band.c3e {
@@ -860,6 +867,14 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-sub { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
 /* On the lead's baseline, so the call stays level with the chart beside it. */
 .ki-lead .ki-sub { margin: 0 0 0 4px; font-size: 12px; }
+/* Under about 1360px the call's line ran past its cell and its words wrapped to a line
+   of their own, which pushed the tab 35px down: the line is set a size smaller there. */
+@media (max-width: 1359.98px) {
+  .ki-lead { gap: 8px; }
+  .ki-word { font-size: 20px; }
+  .ki-fig { font-size: 26px; }
+  .ki-move { font-size: 13px; }
+  .ki-lead .ki-sub { font-size: 11px; margin-left: 0; } }
 .ki-figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 14px;
   border-top: 1px solid var(--rule); padding-top: 8px; }
 /* The business row under the market row, on the same five columns. */
@@ -867,6 +882,9 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-f { min-width: 0; }
 .ki-f .v { display: block; font-family: var(--font-mono); font-size: 16px; font-weight: 600;
   color: var(--text); white-space: nowrap; }
+/* At 16px "$1,245.7bn" is wider than a fifth of the strip below about 1360px and ran
+   into the figure beside it. */
+@media (max-width: 1359.98px) { .ki-figs .ki-f .v { font-size: 13px; } }
 .ki-f .v.up { color: var(--up); }
 .ki-f .v.down { color: var(--down); }
 .ki-f .v.none { color: var(--muted); }
@@ -895,8 +913,11 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 /* The note's buttons clear its rule. */
 .st-key-ki_note_buttons { margin-top: 0.6rem; }
 /* The morning note: three short paragraphs at a reading size, open on arrival. */
-.ki-brief p { font-size: 13px; line-height: 1.45; color: var(--text); margin: 0 0 7px; }
+.ki-brief p { font-size: 12px; line-height: 1.4; color: var(--text); margin: 0 0 4px; }
 .ki-brief p:last-child { margin-bottom: 0; }
+/* Narrower than about 1360px the note wraps to more lines than the columns beside it
+   hold, and its column ran a hundred pixels past theirs. */
+@media (max-width: 1359.98px) { .ki-brief p { font-size: 11.5px; line-height: 1.38; } }
 .ki-brief b { font-weight: 600; }
 /* Key assets: two short tables on one value scale, the name, a bar, the value, and when
    each is decided. A pipeline compound is purple wherever the tab names one. */
@@ -943,11 +964,12 @@ select.u-input { padding-right: 20px; cursor: pointer; }
   font-size: 11.5px; color: var(--muted); }
 /* Acquisitions. The list's own rules travel with its rows (acquisitions_view.ROW_CSS),
    since it is drawn in the clickable list's frame; the key under it is the page's. */
-.ki-aq-key { font-family: var(--font-ui); font-size: 11px; color: var(--muted);
-  padding: 2px 4px 0; }
-.ki-aq-key i { display: inline-block; box-sizing: border-box; width: 14px; height: 8px;
-  margin: 0 5px 0 12px; }
-.ki-aq-key .p { background: var(--text); margin-left: 0; }
+.ki-aq-key { font-family: var(--font-ui); font-size: 9.5px; line-height: 1.4; color: var(--muted);
+  padding: 2px 4px 0; display: flex; flex-wrap: wrap; gap: 0 10px; }
+.ki-aq-key span { white-space: nowrap; }
+.ki-aq-key i { display: inline-block; box-sizing: border-box; width: 10px; height: 6px;
+  margin: 0 4px 0 0; }
+.ki-aq-key .p { background: var(--text); }
 .ki-aq-key .o { border: 1px solid var(--muted); }
 .ki-aq-key .u { background: var(--rule-strong); }
 /* The page behind one deal: a sentence, the money as one bar, then ruled lists. No
@@ -1001,6 +1023,8 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .dq .w { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
 .dq-tr .w { white-space: normal; }
+/* How the company sum stands the tranche (deal_owed.py), under its terms. */
+.dq-tr .w.dq-owed { color: var(--text); padding-top: 1px; }
 .dq .v { font-family: var(--font-mono); font-size: 12px; text-align: right;
   font-variant-numeric: tabular-nums; }
 .dq .v.none { color: var(--muted); }
@@ -1027,7 +1051,7 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-ct-g:first-child { margin-top: 0; }
 .ki-ct-g i { font-style: normal; text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .ki-ct-g .rb { float: right; font-weight: 400; text-transform: none; letter-spacing: 0; }
-.ki-ct { display: grid; grid-template-columns: minmax(0, 1fr) 68px 50px 136px; gap: 0 8px;
+.ki-ct { display: grid; grid-template-columns: minmax(0, 1fr) 68px 50px 112px; gap: 0 8px;
   align-items: center; height: 22px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
 .ki-ct.none { display: block; height: auto; padding: 3px 0; color: var(--muted);
   font-size: 12px; }
@@ -1039,6 +1063,10 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .ki-ct .p { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .ki-ct .p.up { color: var(--up); }
 .ki-ct .p.down { color: var(--down); }
+/* Under about 1360px the column is too narrow for every measure's name at full width:
+   the value and the place take what they need and the name keeps the rest. */
+@media (max-width: 1359.98px) {
+  .ki-ct { grid-template-columns: minmax(0, 1fr) 68px 46px 98px; gap: 0 6px; } }
 
 /* ------------------------------------------------------------------------------------ */
 /* The next gate (Forecast tab, builds 1 to 3)                                           */
@@ -1065,3 +1093,40 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .u-gate .t.n { color: var(--text); white-space: nowrap; }
 .u-gate .t.n.pipeline { color: var(--purple-book); }
 .u-gate thead td { border-bottom-color: var(--rule-strong); }
+
+/* Key insights, fitted to the window: the price chart is drawn once a band of widths,
+   each the call's height (streamlit_app._key_insights_tab, fit). */
+.ki-fs svg { max-height: none; }
+/* The call's rows spread to the chart's height, so the row has no gap under either. */
+.ki-band.c2.ki-fit-top { align-items: stretch; }
+.ki-fit-top > .ki-cell:first-child { display: flex; flex-direction: column; }
+.ki-fit-top .pos.ki-call { flex: 1 1 auto; display: flex; flex-direction: column;
+  justify-content: space-between; gap: 0; }
+.ki-fit-top .pos.ki-call > * { flex: 0 0 auto; }
+/* The cohort's rows take the column's slack; the list frames set the height. */
+.ki-fit-right .ki-ct:not(.none) { height: var(--ki-ct-h); }
+/* The fit tab starts 10px under the tab bar, not 21: the first band's margin is cut to
+   4px there. */
+[role="tabpanel"]:has(.st-key-ki_band3_fit) [data-testid="stElementContainer"]:has(> div .ki-band.c2) { margin-top: 4px; }
+/* News 8px under the columns: the block gap and the head's own margin made it 21px. */
+.st-key-ki_fit_foot { margin-top: -13px; }
+/* News the full width, in two columns read down. */
+.feed.ki-news2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-flow: column; grid-template-rows: repeat(3, auto); column-gap: 32px; }
+/* The middle and right columns' titles on the Morning note's line: the note's head
+   sits under the buttons' block and the theme's margin, the key assets' head in a frame,
+   the value chart's at the column's top, so each column is lowered by its own amount.
+   The note's prose sits 4px further under its head. */
+.st-key-ki_band3_fit > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) { padding-top: 15px; }
+.st-key-ki_band3_fit > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) { padding-top: 20px; }
+.st-key-ki_band3_fit .ki-brief { margin-top: 4px; }
+/* The note's buttons on the morning note's head line, at its right: a block of no height,
+   so nothing below moves, and the head's chip stops short of them. */
+.st-key-ki_fit_notebtn { position: relative; height: 0; margin-bottom: -4px; z-index: 2; }
+.st-key-ki_fit_notebtn [data-testid="stHorizontalBlock"] { position: absolute; right: 0;
+  top: 22px; width: 164px; gap: 6px; }
+.st-key-ki_fit_notebtn [data-testid="stButton"] button { min-height: 0; height: 20px;
+  padding: 0 6px; }
+.st-key-ki_fit_notebtn [data-testid="stButton"] button p { font-size: 10.5px; line-height: 1; }
+.st-key-ki_band3_fit [data-testid="stColumn"]:first-child .ki-cell > div.ki-sec:first-of-type {
+  padding-right: 172px; }

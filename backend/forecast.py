@@ -1285,13 +1285,37 @@ def build(inputs: dict) -> dict:
         total_patients = [sum(per_indication[n]["used"][i] for n in per_indication)
                           for i in range(len(years))]
 
+    # An indication that states its own price or stopping rate is its own stock, at its
+    # own terms (layer_terms), as a marketed product's layer already is. Pooled with the
+    # rest it took the product's: a first-line layer of a later-line cancer drug was
+    # billed one later-line course a patient, where first-line patients stay on the drug
+    # for years (Nelkarmi's ALKAZAR layer at about a tenth of its own terms). An
+    # indication that states neither stays in the pool, exactly as before.
+    own_terms = {}
+    if mode in ("one_time", "chronic"):
+        by_name = {(e.get("name") or ""): (e.get("scalars") or {})
+                   for e in inputs.get("indications") or []}
+        for name in per_indication:
+            own = by_name.get(name) or {}
+            if any(own.get(k) is not None for k in LAYER_PRICE_KEYS):
+                own_terms[name] = layer_terms(scalars, own)
+    pooled = [sum(per_indication[n]["used"][i] for n in per_indication
+                  if n not in own_terms) for i in range(len(years))]
+
     if mode in ("marketed", "franchise", "launch"):
         pass                    # revenue is already built above
     elif mode == "one_time":
         # Billed once, so the year's patients are the year's revenue.
         treated = total_patients
         revenue = [p * price * _price_factor(scalars, i)
-                   for i, p in enumerate(treated)]
+                   for i, p in enumerate(pooled)]
+        for name, (lprice, _ldisc) in own_terms.items():
+            if lprice is None:
+                raise ForecastError([f"{name}: a price of its own is stated in part; "
+                                     "give the list price or the net price"])
+            revenue = [r + p * lprice * _price_factor(scalars, i) for i, (r, p)
+                       in enumerate(zip(revenue, per_indication[name]["used"]))]
+            notes.append(f"{name} is billed at its own price, {lprice:,.4f}mm a patient")
     else:
         discontinuation = scalars.get("discontinuation_pct")
         if discontinuation is None:
@@ -1300,9 +1324,20 @@ def build(inputs: dict) -> dict:
                 "chronic revenue is the stock still on therapy, not the year's new "
                 "starts, and without this the two cannot be told apart)"])
         opening = scalars.get("opening_treated_patients") or 0.0
-        treated = treated_stock(total_patients, discontinuation, opening)
+        stock = treated_stock(pooled, discontinuation, opening)
         revenue = [p * price * _price_factor(scalars, i)
-                   for i, p in enumerate(treated)]
+                   for i, p in enumerate(stock)]
+        treated = list(stock)
+        for name, (lprice, ldisc) in own_terms.items():
+            if lprice is None or ldisc is None:
+                raise ForecastError([f"{name}: its own price or stopping rate is stated, "
+                                     "and the other has no value here or on the product"])
+            own_stock = treated_stock(per_indication[name]["used"], ldisc)
+            revenue = [r + p * lprice * _price_factor(scalars, i)
+                       for i, (r, p) in enumerate(zip(revenue, own_stock))]
+            treated = [t + p for t, p in zip(treated, own_stock)]
+            notes.append(f"{name} is its own stock: {lprice:,.4f}mm a patient-year, "
+                         f"carried forward at {(1 - ldisc):.0%} persistence a year")
         notes.append(
             f"chronic mode: revenue is the treated stock x annual net price, carried "
             f"forward at {(1 - discontinuation):.0%} persistence a year"

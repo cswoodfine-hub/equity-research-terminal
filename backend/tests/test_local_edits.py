@@ -1,0 +1,86 @@
+"""The route up from the Mac to the published book (backend/local_edits.py).
+
+What can go wrong: a hand edit or a resolved readout that never leaves the Mac, so the
+published book prices BEACON as pending after Beam reported it met; a seed load carried
+as if it were a hand edit; an apply that writes again on every run; a slip carried as a
+closure.
+"""
+
+import db
+import assumptions
+import local_edits as L
+
+
+def _book(path, value=None, status="pending"):
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'BEAM', 'Beam')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES (7, 1, 'BEAM-101')")
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                 " title, status) VALUES (9, 1, 7, 'data readout', '2028-02', 'Phase 1/2, BEACON', ?)",
+                 (status,))
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                 " title, status) VALUES (10, 1, 7, 'data readout', '2027-05', 'Phase 1, ESCAPE',"
+                 " 'pending')")
+    if value is not None:
+        assumptions.save(conn, 7, [{"key": "pos", "value": value, "source": "published chain"}],
+                         reason="initial_seed")
+    conn.commit()
+    return conn
+
+
+def test_a_hand_edit_and_a_closed_readout_reach_the_other_book_once(tmp_path):
+    mac = _book(str(tmp_path / "mac.db"), value=0.715)
+    assumptions.save(mac, 7, [{"key": "pos", "value": 0.931, "source": "catalyst 9 resolved met"}],
+                     changed_by="analyst", reason="readout", rationale="stepped on resolution")
+    # A seed load is not a hand edit: the seed files carry it already.
+    assumptions.save(mac, 7, [{"key": "cogs_pct", "value": 0.2, "source": "seed"}],
+                     reason="initial_seed")
+    mac.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                " source, evidence, basis, dedupe) VALUES (9, 'met', '2026-11-10', '2026-11-23',"
+                " 'posted:press', 'BEACON achieved the primary efficacy endpoint', 'press', 'x')")
+    mac.execute("UPDATE catalysts SET status = 'met' WHERE id = 9")
+    # A slip leaves its catalyst pending: it is not a closure.
+    mac.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                " source, evidence, basis, dedupe) VALUES (10, 'slipped', NULL, '2026-11-20',"
+                " 'registry', 'date moved', 'registry', 'y')")
+    mac.commit()
+    edits, res = tmp_path / "edits.csv", tmp_path / "res.csv"
+    mac.close()
+    got = L.export(str(tmp_path / "mac.db"), edits, res)
+    assert got == {"edits": 1, "resolutions": 2}
+    text = edits.read_text()
+    assert "BEAM-101" in text and "readout" in text and "cogs_pct" not in text
+
+    pub = _book(str(tmp_path / "pub.db"), value=0.715)
+    first = L.apply(pub, edits, res)
+    pub.commit()
+    assert first["edits"] == {"written": 1, "same": 0, "missing": 0}
+    assert first["resolutions"]["closed"] == 1
+    assert pub.execute("SELECT value FROM assumptions WHERE asset_id = 7 AND key = 'pos'"
+                       ).fetchone()["value"] == 0.931
+    assert pub.execute("SELECT status FROM catalysts WHERE id = 9").fetchone()["status"] == "met"
+    assert pub.execute("SELECT status FROM catalysts WHERE id = 10").fetchone()["status"] == "pending"
+    # The ledger records who made it and that it came up from the Mac.
+    edit = pub.execute("SELECT changed_by, reason, rationale FROM assumption_edits"
+                       " WHERE asset_id = 7 AND key = 'pos' ORDER BY id DESC").fetchone()
+    assert edit["changed_by"] == "analyst" and edit["reason"] == "readout"
+    assert edit["rationale"].startswith("from data/local_edits.csv")
+    # Idempotent: a second run writes and closes nothing.
+    again = L.apply(pub, edits, res)
+    assert again["edits"] == {"written": 0, "same": 1, "missing": 0}
+    assert again["resolutions"]["closed"] == 0
+    pub.close()
+
+
+def test_a_row_the_book_does_not_hold_is_skipped_not_guessed(tmp_path):
+    edits = tmp_path / "edits.csv"
+    edits.write_text(",".join(L.EDIT_FIELDS) + "\n"
+                     "BEAM,BEAM-999,,US,base,pos,,0.5,,,s,,correction,a,2026-12-01,r\n"
+                     "BEAM,BEAM-101,No Such Disease,US,base,pos,,0.5,,,s,,correction,a,2026-12-01,r\n")
+    pub = _book(str(tmp_path / "pub.db"), value=0.715)
+    got = L.apply_edits(pub, edits)
+    assert got == {"written": 0, "same": 0, "missing": 2}
+    assert L.apply_resolutions(pub, tmp_path / "absent.csv") == {"closed": 0, "already": 0,
+                                                                 "missing": 0}
+    pub.close()

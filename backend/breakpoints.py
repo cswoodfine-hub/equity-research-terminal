@@ -245,7 +245,10 @@ class Book:
         self.net_cash = sotp["net_cash"]
         # Filed claims outside cash and debt, already in the equity above. A trial that
         # rebuilds equity has to carry them too or every break-point moves by their size.
-        self.other_claims = sotp.get("other_claims_total") or 0.0
+        # So are the contingent payments owed on closed deals (deal_owed.py), which the
+        # equity takes off as a claim of its own.
+        self.other_claims = ((sotp.get("other_claims_total") or 0.0)
+                             - (sotp.get("owed_on_deals") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]
         self.streams = list(verdict.get("streams") or [])
         self.parts = self.counted + self.streams

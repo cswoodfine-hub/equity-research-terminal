@@ -1173,3 +1173,23 @@ def test_legs_at_different_gates_are_not_one_event(tmp_path):
     got = V.catalyst_stakes(path, "AZN")
     assert got["priced"] == []
     assert [r["reason"] for r in got["unpriced"]] == ["no_indication_link"]
+
+
+def test_a_carcinoma_label_covers_the_neoplasm_it_is(tmp_path):
+    """RASONQUE is indicated in "metastatic pancreatic adenocarcinoma" and its business is
+    filed under Pancreatic Neoplasms. The vocabulary read "cancer" as a neoplasm but not
+    "adenocarcinoma", so its own approved business read as a layer, every indication
+    became a layer, and its lung and first-line layers went into the value unrisked."""
+    label = ("RASONQUE is indicated for the treatment of adult patients with metastatic "
+             "pancreatic adenocarcinoma who have received at least one prior systemic "
+             "therapy.")
+    path = _approved_db(tmp_path, label, indication="Pancreatic Neoplasms")
+    conn = db.get_connection(path)
+    assert AI.for_asset(conn, 1) == {5}
+    conn.close()
+    # The word alone does not approve another organ.
+    (tmp_path / "lung").mkdir()
+    path = _approved_db(tmp_path / "lung", label, indication="Lung Neoplasms")
+    conn = db.get_connection(path)
+    assert AI.for_asset(conn, 1) == set()
+    conn.close()

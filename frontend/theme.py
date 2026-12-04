@@ -121,7 +121,8 @@ _FONT_FACE_CSS = _font_faces()
 _TOKENS_CSS = (_ASSETS / "tokens.css").read_text()
 # The shared primitives of the research tabs (.u- classes and the derived colour roles).
 # Injected after the tokens it reads; the Comps valuation component receives the same
-# text as its shared_css arg, so both surfaces draw from one file.
+# text as its shared_css arg, so both surfaces draw from one file. Read when this module
+# loads: a running app picks up an edit to the sheet only once a .py file changes too.
 _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 # The redesigned Universe tab's own rules (.uv-), read the same way and injected after the
 # research primitives it builds on; its click component receives the same text.

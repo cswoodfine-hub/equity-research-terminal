@@ -494,13 +494,49 @@ no single page connects and every figure it uses is one the book computed.
   `deadline` where the filing names them. A CVR stated by the share keeps
   `amount_musd` empty. As of 2026-12-03 the eight deals with a modelled asset and a
   contingent total ($5.26bn) are filled; Gracell, HI-Bio, Vega and TJ Bio's thresholds
-  are not stated in any filing read. None of it moves a value yet.
+  are not stated in any filing read.
+- What a closed deal still owes is taken off equity as a claim of its own
+  (`deal_owed.py`, `forecast_view._owed_on_deals`, `owed_on_deals` on the company sum).
+  Each tranche is valued on the bought asset's line: an approval or first sale at the
+  asset's probability in the first year the model has it selling, and nothing where the
+  deadline falls first; a sales threshold in the first year the product's modelled
+  revenue (the US part, for a US threshold) passes it; a deferred payment at face.
+  Discounted at the asset's rate to the valuation anchor and carried to the price date
+  with the enterprise value. Beside the engine, not in it: the asset's rNPV and gate do
+  not move. Listed and not deducted: a phase start (approval odds are the wrong odds),
+  an unstated event, a programme the book does not hold, a tranche stated by the share,
+  another region's approval, an asset already selling. A pending deal owes nothing until
+  it closes. On 2026-12-04 only Lilly's Centessa CVR is valued: $1,542mm at 17.6% in
+  2029, $225mm at the price date, $0.25 a share.
+- The value bridge shows the deals apart (`forecast_view._acquired`, `ACQUIRED_MONTHS`):
+  an asset whose first closed deal is within 24 months of the price date leaves the
+  marketed or pipeline bar for an "acquired" one (`acquired` on the company sum, a
+  part of those two sums, never added to them); the upfront on a deal closed after
+  the balance sheet is a "paid since" step after net cash as filed
+  (`net_cash_filed_per_share` plus `paid_after_per_share` is `net_cash_per_share`);
+  and what is owed on deals is its own step. Both bridges still end on the equity to
+  the cent. On 2026-12-04: Novartis acquired $1.43 (Avidity) against $8.12 paid since,
+  Lilly acquired $1.92 across six bought pipeline assets, GSK paid $5.33 since and
+  shows no acquired bar because none of Nuvalent's assets is modelled.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
 - A claim does not lapse, so the same list names every curated claim dated before its
   company's balance sheet: read it again, because the newer sheet may have moved the
   amount or taken it in (cash from a sale that has since closed is counted twice).
+
+### The Mac's book follows the published one, and its hand work goes up
+
+- The scheduled run publishes its whole database as a release asset (`data-latest`,
+  `er_tool.db.gz`). The Mac's launchd jobs (06:00 refresh, 10:00 pulse) wait for their run
+  and swap that book in (`deploy/sync_book.py`). The book lives outside iCloud, in
+  `~/Library/Application Support/NovatalisLens/book/`, as dated files with `current.db`
+  pointing at one; `backend/er_tool.db` links to `current.db`.
+- A swap is refused while the Mac holds a hand edit whose value the published book lacks.
+  Hand edits (any assumption write but a seed load) and readout resolutions go up as
+  `data/local_edits.csv` and `data/local_resolutions.csv` (`make export-edits`, then commit
+  and push); the refresh applies them after the seeds load (`local_edits.apply`), only where
+  the published value differs or the catalyst is still pending. A slip is not carried.
 
 ### The call log follows the committed record
 

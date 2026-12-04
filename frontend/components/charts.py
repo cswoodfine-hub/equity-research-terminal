@@ -1417,7 +1417,13 @@ def waterfall(steps: Sequence[dict], width: int = 760, height: int = 280,
                        f'<tspan x="{cx:.1f}" y="{height - 9}">{_esc(second)}</tspan>'
                        "</text>")
         else:
-            out.append(_text(cx, height - 10, label, 9, TK.MUTED, "middle", UI))
+            # One word wider than its slot is set smaller to fit it: with the deal bars a
+            # company sum runs to twelve steps, and "marketed", "pipeline" and "acquired"
+            # read as one word at 9px in the Key insights column.
+            size = 9.0
+            if len(label) * 4.9 > slot - 4:
+                size = max(6.5, round((slot - 4) / (len(label) * 0.545), 1))
+            out.append(_text(cx, height - 10, label, size, TK.MUTED, "middle", UI))
     if reference and reference.get("value") is not None and reference.get("label"):
         out.append(_text(width - 8, y(reference["value"]) - 4,
                          f"{reference['label']} {value_fmt(reference['value'])}", 9,
