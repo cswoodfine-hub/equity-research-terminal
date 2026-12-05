@@ -270,13 +270,16 @@ def test_the_market_list_says_what_the_options_price_and_what_the_book_holds():
     market = {"rows": [
         {"ticker": "AAA", "title": "Wonderdrug Phase 3 topline", "expected_date": "2026-12-15",
          "as_of": "2026-12-01", "expiry": "2026-12-18", "implied_move": 0.6, "asset_id": 3,
-         "book_up": 0.025, "book_down": -0.025, "ratio": 24.0, "state": "priced"},
+         "event_move": 0.55, "book_up": 0.025, "book_down": -0.025, "ratio": 22.0,
+         "state": "priced"},
         {"ticker": "BBB", "title": "Otherdrug Phase 3", "expected_date": "2026-12-16",
          "as_of": "2026-12-01", "expiry": "2026-12-18", "implied_move": 0.3, "asset_id": None,
-         "book_up": None, "book_down": None, "ratio": None, "state": "not_valued"}]}
+         "event_move": 0.0, "book_up": None, "book_down": None, "ratio": None,
+         "state": "not_valued"}]}
     out = LV.market_html(market)
-    assert "options price a move of 60.0% by 2026-12-18" in out
-    assert "+2.5% on success" in out and "24.0 times its larger leg" in out
+    assert "options price 55.0% for the event itself, 60.0% by 2026-12-18 in all" in out
+    assert "+2.5% on success" in out and "22.0 times its larger leg for the event" in out
+    assert "no more than the share's ordinary moves" in out.replace("&#x27;", "'")
     assert "g=AAA-3" in out
     assert "the book has no value for the company" in out
     assert LV.market_html({"rows": []}) == "" and LV.market_html(None) == ""
@@ -300,7 +303,7 @@ def test_a_priced_move_says_when_it_was_quoted_as_well_as_read():
                         "implied_move": 0.07, "as_of": "2026-12-01",
                         "quoted_at": "2026-11-27T13:00:00"}]}
     text = _visible(LV.market_html(market))
-    assert "options price a move of 7.0% by 2026-12-11" in text
+    assert "options price 7.0% by 2026-12-11; the event alone cannot be read" in text
     assert "quoted 2026-11-27, read 2026-12-01" in text
     assert LV.quoted_words({"as_of": "2026-12-01"}) == "read 2026-12-01"
 
@@ -338,7 +341,7 @@ def test_a_move_s_history_draws_from_the_second_read_and_says_what_it_is():
     assert "±25.0% by 2027-04-16" in words and "quoted 2026-11-18, read 2026-11-20" in words
     assert "Read on 2 days from 2026-11-10, when it was ±20.0%" in words
     assert "The expiry read moved from 2027-03-19" in words
-    assert "not the event" in words
+    assert "the event's own line is the one to compare across days" in words.replace("&#x27;", "'")
     assert "No read of this event" in _visible(LV.history_words(None))
     assert LV.history_event({"events": [two]}, "T") is two
     assert LV.history_event({"events": [two]}, "other") is None

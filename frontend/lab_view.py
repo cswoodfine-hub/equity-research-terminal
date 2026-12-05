@@ -197,10 +197,23 @@ MARKET_STATES = {
 }
 
 
+def event_words(r: dict) -> str:
+    """The event's own priced move, beside the whole move to the expiry that holds it."""
+    whole = f'{pct(r.get("implied_move", r.get("move")), signed=False)} by {esc(r.get("expiry"))}'
+    event = r.get("event_move")
+    if not _num(event):
+        return f"options price {whole}; the event alone cannot be read ({esc(r.get('event_why') or r.get('why') or NO_DATA)})"
+    if event == 0:
+        return (f"options price {whole}, no more than the share's ordinary moves over "
+                "those days, so nothing for the event itself")
+    return f"options price {pct(event, signed=False)} for the event itself, {whole} in all"
+
+
 def market_html(market: dict | None, limit: int = 12) -> str:
-    """The events ahead ordered by the move the options market prices, each with the
-    book's stake beside it or the reason there is none. The priced move is the share's
-    whole move to the first expiry after the event, and the line says so."""
+    """The events ahead ordered by the move the options market prices for the event
+    itself, each with the book's stake beside it or the reason there is none. The
+    event's move is the whole move to the first expiry after it less the share's
+    ordinary days to that expiry; the line gives both."""
     rows = list((market or {}).get("rows") or [])[:limit]
     if not rows:
         return ""
@@ -210,7 +223,8 @@ def market_html(market: dict | None, limit: int = 12) -> str:
             book = (f'the book\'s stake is {pct(r.get("book_up"))} on success and '
                     f'{pct(r.get("book_down"))} on failure')
             if _num(r.get("ratio")):
-                book += f', so the options price {r["ratio"]:,.1f} times its larger leg'
+                book += (f', so the options price {r["ratio"]:,.1f} times its larger leg '
+                         'for the event')
             link = (f'; <a href="{esc(gate_href(r.get("ticker"), r.get("asset_id")))}"'
                     f' target="_self">open the asset</a>' if r.get("asset_id") else "")
         else:
@@ -218,8 +232,7 @@ def market_html(market: dict | None, limit: int = 12) -> str:
         out.append(
             f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
             f'</span>{ticker_link(r.get("ticker"))}'
-            f'<span class="lb-words">{esc(short(r.get("title"), 90))}: options price a move of '
-            f'{pct(r.get("implied_move"), signed=False)} by {esc(r.get("expiry"))}</span>'
+            f'<span class="lb-words">{esc(short(r.get("title"), 90))}: {event_words(r)}</span>'
             f'<span class="lb-meta">{esc(book)}{link}; {esc(quoted_words(r))}</span></div>')
     out.append("</div>")
     return "".join(out)
@@ -301,8 +314,11 @@ def history_svg(event: dict | None, width: int = 760) -> str:
     if len(rows) < 2:
         return ""
     return CH.line_chart(
-        [{"name": "priced move, % of the price", "colour": TK.TEXT,
-          "values": [round(r["move"] * 100, 2) for r in rows]}],
+        [{"name": "whole move to the expiry, % of the price", "colour": TK.MUTED,
+          "values": [round(r["move"] * 100, 2) for r in rows]},
+         {"name": "the event itself, % of the price", "colour": TK.TEXT,
+          "values": [round(r["event_move"] * 100, 2) if _num(r.get("event_move")) else None
+                     for r in rows]}],
         [str(r.get("as_of") or "")[5:] for r in rows], width, 200,
         y_fmt=lambda v: f"{v:,.1f}%", zero=True)
 
@@ -325,8 +341,14 @@ def history_words(event: dict | None) -> str:
                       'figures cover different spans.')
     else:
         words += " One read so far: the path draws from the second."
-    words += (" It is the share's whole move to that expiry, not the event's alone, and "
-              "it is read by turns, so the days are not evenly spaced.")
+    if _num(last.get("event_move")):
+        words += (f" Less the share's ordinary moves over the {last.get('sessions')} sessions"
+                  f" to that expiry ({pct(last.get('ordinary_vol'), signed=False, decimals=0)}"
+                  f" a year), the event itself is priced at "
+                  f"±{pct(last['event_move'], signed=False)}.")
+    words += (" The whole move falls as the event nears because fewer ordinary days are"
+              " left in it; the event's own line is the one to compare across days. Reads"
+              " come by turns, so the days are not evenly spaced.")
     return f'<div class="byline">{words}</div>'
 
 

@@ -228,6 +228,18 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   Every one of them prints the day the figure was quoted.
 - Only the scheduled run should spend the token's credits: the same account's budget is
   shared by every machine that holds it.
+- The recorded move runs to the first expiry after the event, so it carries the share's
+  ordinary days as well as the event: over 202 past readouts (research/lse_readouts,
+  study 5) it read 2.7 times its eve value 60 sessions out. Every view that compares
+  events therefore leads with the event's own move (`implied_record.event_only`): the
+  expiry's variance less the share's ordinary variance to it, ordinary being the plain
+  spread of its last 130 daily log returns in the book. Chosen on that history: it holds
+  flat from 60 sessions out to the eve and ranks reactions as the raw move does; a robust
+  or trimmed spread drifts back to the raw shape. Where the options price no more than
+  the ordinary days the event's move is nil, and is said to be (38 of 96 events on
+  2026-12-05). The cockpit's "Sized by the market" list is ordered by it, its ratio is
+  the event's move over the book's larger leg, and the move's history and the Universe
+  tab's readout items show both figures.
 
 ### LOE and patents
 
