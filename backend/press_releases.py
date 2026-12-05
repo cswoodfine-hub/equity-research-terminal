@@ -21,6 +21,7 @@ forbidden from importing each other.
 from __future__ import annotations
 
 import datetime as dt
+import email.utils
 import html
 import json
 import re
@@ -253,6 +254,14 @@ def _as_date(raw: str) -> str | None:
     try:                                             # RFC 822, the RSS default
         return dt.datetime.strptime(raw[:25].strip(), _RSS_DATE).date().isoformat()
     except ValueError:
+        pass
+    # RFC 822 allows a two-digit year, and the Equisolve investor sites write one
+    # ("Wed, 02 Dec 26 07:30:00 -0500"): until 2026-12-05 every item of Abeona's,
+    # Atara's, Cabaletta's and Capricor's feeds came out undated. The standard library's
+    # reader takes either form; the date is the one the feed states, in its own zone.
+    try:
+        return email.utils.parsedate_to_datetime(raw).date().isoformat()
+    except (TypeError, ValueError, IndexError):
         return None
 
 

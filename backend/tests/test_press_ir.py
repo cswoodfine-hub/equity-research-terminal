@@ -780,3 +780,17 @@ def test_a_decision_date_reaches_the_calendar_once(tmp_path):
     _forget_news(path)
     assert _announce(path, "AZN", title, url, "2026-10-01", dt.date(2026, 10, 3)) == (1, 0, 0)
     assert _rows(path, "SELECT COUNT(*) c FROM catalysts")[0]["c"] == 1
+
+
+def test_an_equisolve_feed_s_two_digit_years_are_read():
+    """Equisolve's investor sites date items "Wed, 02 Dec 26 07:30:00 -0500", which RFC
+    822 allows; until 2026-12-05 every such item came out undated."""
+    import pathlib
+    import press_releases
+    xml = (pathlib.Path(__file__).parent / "fixtures" / "ir_feed_equisolve_abeo.xml").read_text()
+    items = press_releases.parse_feed(xml)
+    assert len(items) == 3
+    assert all(i["published"] and i["published"].startswith("2026-") for i in items)
+    assert items[0]["published"] == "2026-12-02"
+    assert press_releases._as_date("Thu, 03 Dec 2026 13:33:11 GMT") == "2026-12-03"
+    assert press_releases._as_date("not a date") is None
