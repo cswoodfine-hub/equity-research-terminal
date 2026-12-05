@@ -103,6 +103,34 @@ after the two-outcome fits failed.
 These are candidates to read, not corrections: one readout's move carries read-through
 to other indications and the mechanism.
 
+**The five largest gaps, read against the filings (5 December).** Four of them are not
+evidence about the drug:
+
+| Asset | What the event was | What moved the shares | Reading |
+|---|---|---|---|
+| dazodalibep (Amgen), 2026-11-11 | the full data of a topline already out on 22 September | +0.4% raw; the "net" move is XBI falling 2.5% | not evidence |
+| Hibsago (GSK), 2026-05-28 | conference data of a January topline | −2.0%, with pharma peers | not evidence |
+| Wayrilz (Sanofi), 2025-09-03 | a re-filed approval release | amlitelimab's COAST 1 data the next day, −9.1% | not evidence |
+| Koselugo (AstraZeneca), 2024-11-12 | KOMET, on results day | the results, a raised guide and a detained China president, all that morning | not evidence |
+| Rhapsido (Novartis), 2026-09-01 | REMODEL in relapsing MS, an ad hoc release with no other news | +4.7% against a pharma index | **the book is too small** |
+
+Rhapsido's gap is real.
+- **The size of it:** the book holds a $435mm peak, held flat at the 2026 run rate.
+  Novartis's own guidance of 19 November is $8bn across CSU, CIndU and relapsing MS (6-K
+  0001171843-26-007584, in the book).
+- **What the seed is missing:** it has no MS layer at all.
+- **One correction made:** its myasthenia gravis layer was still at 61% odds after the
+  study stopped for futility (NCT06744920). It is now nil.
+
+**Three faults in the method, which a rerun should fix before the ranking is used:**
+1. **The wrong benchmark.** XBI nets large-cap pharma against small biotech, so XBI's own
+   swings become "net moves" for Amgen and AstraZeneca. Large-cap events should be netted
+   against a pharma index.
+2. **Repeat presentations.** Three of the five events resolved nothing new: repeat
+   presentations of data already out, and a re-filed release. They should be dropped.
+3. **Wrong sign.** A met readout on which the share fell cannot give a positive market
+   value. Such events should be left out, not read as large values.
+
 ### 4. Timing
 
 Reported as measured; see the panel above. On 168 of 221 events the session that
