@@ -1,0 +1,102 @@
+# Pre-registration: does genetic support separate Phase 3 outcomes? (phase 1)
+
+Written 4 December 2026, before any genetic score was fetched or computed. Known before
+writing: the book's base-rate odds rank these outcomes at AUC 0.53 (edge test of
+2026-11-23); the published work finds targets with human genetic support about twice to
+2.6 times as likely to reach approval (Nelson 2015, King 2019, Minikel 2024).
+
+## Events
+
+Every Phase 3 result the book's reader signed positive or negative (`trial_readouts`,
+phase 3) from 1 January 2024, folded: the same company and drug within 30 days is one
+event, negative if any of its rows is negative. 195 rows before folding (169 positive, 26
+negative).
+
+## The score
+
+- **Drug to target:** the drug's name matched to the company's asset in the book, then to
+  Open Targets (search, drug), its mechanisms of action, and their target genes (ChEMBL's,
+  as Open Targets carries them).
+- **Disease:** the asset's indications in the book (`asset_indications`, with MeSH ids)
+  and the conditions of its Phase 3 trials in the registry table, mapped to Open Targets
+  disease ids; narrowed to those named in the announcement's own text where any are, else
+  all of them (flagged as unspecific).
+- **Genetic support:** the Open Targets genetic association score (datatype
+  `genetic_association`) for the target and disease, the maximum over the drug's targets
+  and the event's diseases. Nought where Open Targets holds no genetic evidence for any pair.
+  Events whose drug maps to no target (most antibodies to non-human targets, vaccines, gene
+  therapies replacing a gene) are reported apart and not scored.
+
+## Tests (each one, no others)
+
+- **H1:** the score ranks positive above negative results: AUC above 0.5, with an
+  interval from resampling companies.
+- **H2:** the positive rate among events with any genetic support (score above nought)
+  is higher than among those without; difference with the same interval.
+- Beside both: the base-rate odds' AUC on the same events.
+
+## What it cannot show
+
+26 negatives make the interval wide. The sample is announcement-selected (companies
+announce wins more readily than losses). A pass here is a first read only; the full model
+(phase 2) is trained on the registry's completed trials with labels from Drugs@FDA.
+
+## Amendment, 4 December 2026, after the first three rows and before any outcome was compared
+
+Asciminib in chronic myeloid leukaemia scored nought: its genetic evidence (the BCR-ABL
+fusion) is somatic, which Open Targets files as `somatic_mutation`, not
+`genetic_association`. The registered score stays germline only. A secondary score, the
+larger of the two datatypes, is recorded beside it and its AUC reported as secondary, as
+Minikel 2024 counts oncology support.
+
+## Robustness pass, 4 December 2026, after the registered result was seen
+
+The registered test scored 68 of 176 events (H1 AUC 0.48, interval 0.32 to 0.69): 84
+drugs found no target in Open Targets' drug index (among them remibrutinib, ivonescimab
+and empasiprubart) and 24 found no disease. At the analyst's request the mapping is
+repaired and the same tests rerun: targets from ChEMBL's own mechanism records (the
+parent molecule's, target components to gene symbols, symbols to Ensembl ids through
+Open Targets), and diseases through Open Targets' search where the exact-name mapping
+found none. Nothing else changes. Because the registered result had been seen, this is
+a robustness check, not a new test, and is reported as such.
+
+# Phase 2: a model of trial success from the registry (pre-registration)
+
+Written 4 December 2026, before any registry record for phase 2 was fetched. AACT now
+needs an account to download, so the same data is read from ClinicalTrials.gov's own API
+(v2): industry-sponsored interventional Phase 2, 2/3 and 3 trials with a primary
+completion from 2008 to 2023 (32,943, of which 19,541 have posted results).
+
+## Labels
+
+- **Primary, A: met the primary endpoint.** A trial whose posted results carry a
+  statistical analysis of a primary outcome: met where any primary analysis reports a
+  p-value of 0.05 or less, missed where every one is above it. Trials without such an
+  analysis carry no A label.
+- **Secondary, B: stopped for lack of efficacy.** A terminated trial whose stated reason
+  names efficacy or futility (missed); a completed trial with label A met (met).
+
+## Features: only what was known when the trial started
+
+From the registry's design fields, which an outcome does not edit: phase; allocation;
+masking; arm types (placebo comparator, active comparator); number of arms; primary
+purpose; intervention type; the condition's MeSH branch (therapeutic area); oncology;
+the primary endpoint's kind from its words (survival or mortality, event or time to
+event, response rate, scale or score, biomarker or laboratory value); the sponsor's size
+(trials registered before this one) and its record (its share of A-met among its trials
+that completed before this one started); how many earlier trials the same intervention
+had; and genetic support where the intervention maps to a target (Open Targets, as in
+phase 1). Not used: enrollment, site counts, status, dates after the start, anything from
+the results section.
+
+## Model and test
+
+- Baseline: the met rate by phase and therapeutic area, from the training years.
+- Model: L2-regularised logistic regression on the features above.
+- **Out of time:** fitted on trials with primary completion up to 2018, tested on 2019 to
+  2023, which the fit never sees. Reported: AUC and Brier for the model and the baseline,
+  the difference with an interval from resampling sponsors, and calibration in tenths.
+- **Passing:** the model's test AUC above the baseline's, the interval on the difference
+  above nought, and its calibration within 5 points in each tenth with 50 or more trials.
+- Each feature's coefficient is reported. A feature dropped or a cut tried after the test
+  set is seen is reported as searched.
