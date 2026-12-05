@@ -137,3 +137,54 @@ Reported for A2: the same table as the first fit (AUC, Brier, the gain over the 
 with its interval, calibration in tenths, every coefficient), once without and once with
 the genetic features. An intercept re-estimated on the last three training years
 (2016 to 2018) is reported beside the plain fit as a calibration check, searched.
+
+## Round three, 5 December 2026: the drug's own Phase 2 result
+
+Written before any Phase 2 result was linked to a Phase 3 trial. The test years have been
+seen for the design features (rounds one and two), not for this feature.
+
+**The feature.** For a Phase 3 or 2/3 trial carrying label A2, the drug's earlier Phase 2
+trials in the registry: a Phase 2 trial whose experimental arms share a drug with the
+Phase 3's experimental arms (names cleaned as in `genetics_registry.clean_names`, a name
+that is a comparator in either trial not counted), that shares a MeSH branch with it, and
+whose primary completion is before the Phase 3's start. Of those carrying label A2:
+- `p2_met`: any met its first comparison against control;
+- `p2_z`: the largest z of those comparisons, from the p-value (two-sided, z = Φ⁻¹(1 − p/2),
+  capped at 5; a "> x" p-value counted at x);
+- `p2_effect`: that z scaled by the trial's size, 2z / sqrt(enrolment), a standardised
+  effect that does not grow with the sample;
+- `p2_linked`: whether any such Phase 2 exists.
+
+**Tests, out of time as before** (train to 2018 completions, test 2019 to 2023), on
+Phase 3 and 2/3 trials only:
+1. The met rate of the Phase 3 by its Phase 2 status (met, missed, none on file), with
+   intervals from resampling sponsors, in each period.
+2. The AUC of `p2_effect` and of `p2_z` among linked Phase 3s, test years.
+3. The round two A2 model refitted with the four features: test AUC against the same
+   model without them, the gain's interval from resampling sponsors. Passing: the
+   interval above nought.
+
+The Phase 2's completion, not its results posting, dates it: sponsors announce a topline
+long before posting, so the market has the sign at completion. That is an assumption, and
+the posting date is reported beside it.
+
+## Round three, shadow mode widened, 5 December 2026
+
+Written before any trial below was fetched. The book's pending gates resolve at about
+ten a quarter, so the registered test of 50 would take more than a year. This adds a
+second, wider forward test that the registry resolves by itself.
+
+- **Trials.** Every industry-sponsored interventional Phase 2, 2/3 or 3 trial with a
+  control arm (placebo, sham, active comparator or no intervention), a drug or biologic
+  intervention, a primary completion from 1 June 2025 to 30 November 2026, and no results
+  posted on 5 December 2026. Fetched from ClinicalTrials.gov's API (v2).
+- **Predictions.** The round two A2 model without genetic features (`model_a2.json`,
+  fitted on completions to 2018), its features built exactly as shadow mode builds them,
+  and the training years' phase-and-area met rate as the baseline. One row a trial in
+  `pos/shadow_wide.ndjson`, dated 5 December 2026. Nothing is refitted.
+- **Resolution.** A trial resolves when its results post with a label A2, the first
+  posting after 5 December 2026 (a record whose results first posted on or before that
+  date is dropped).
+- **The test.** When 200 have resolved: the model's AUC against the baseline's, the
+  difference's interval from resampling sponsors, and the Brier score of each. Passing: the
+  interval above nought. Read every quarter until then, counted, not scored.
