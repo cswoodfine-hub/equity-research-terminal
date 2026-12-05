@@ -7,7 +7,11 @@ Newton's method in numpy, its penalty chosen by five-fold cross-validation insid
 training years only. Reported: AUC and Brier for both, the AUC difference with an interval
 from resampling sponsors in the test years, calibration in tenths, and every coefficient.
 
-Writes ``pos/fit_results.json``.
+Writes ``pos/fit_results.json``. Round two (PREREGISTRATION.md, searched):
+``python fit.py a2`` fits label A2 and ``python fit.py a2 genetics`` adds the genetic
+features (``pos/trial_genetics.json``), each writing ``pos/fit_results_<label>[_genetics].json``
+and the fitted model to ``pos/model_<...>.json`` for shadow mode, with the intercept
+re-estimated on 2016 to 2018 reported beside the plain fit.
 """
 
 from __future__ import annotations
@@ -32,6 +36,14 @@ def area(r):
     return (r["branches"] or ["None"])[0]
 
 
+LABEL = "label_a"
+GENETICS = None                 # {nct: {"genetic": score or None}} when the features are on
+
+
+def sponsor_key():
+    return "sponsor_prior_met_rate_a2" if LABEL == "label_a2" else "sponsor_prior_met_rate"
+
+
 def design(rows, branches):
     names = (["phase 2/3", "phase 3", "randomised", "placebo arm", "active comparator", "log arms"]
              + [f"masking {m.lower()}" for m in MASKS[1:]]
@@ -39,7 +51,8 @@ def design(rows, branches):
              + [f"intervention {t.lower()}" for t in ITYPES]
              + [f"area {b}" for b in branches] + ["oncology"]
              + [f"endpoint {k}" for k in KINDS]
-             + ["sponsor record (logit)", "log sponsor trials", "log drug's earlier trials"])
+             + ["sponsor record (logit)", "log sponsor trials", "log drug's earlier trials"]
+             + (["genetic support score", "genetic support mapped"] if GENETICS is not None else []))
     X = []
     for r in rows:
         v = [r["phase"] == "2/3", r["phase"] == "3", r["allocation"] == "RANDOMIZED",
@@ -49,8 +62,11 @@ def design(rows, branches):
         v += [t in (r["intervention_types"] or []) for t in ITYPES]
         v += [b in (r["branches"] or []) for b in branches] + [bool(r["oncology"])]
         v += [k in (r["endpoint_kinds"] or []) for k in KINDS]
-        p = r["sponsor_prior_met_rate"]
+        p = r[sponsor_key()]
         v += [math.log(p / (1 - p)), math.log1p(r["sponsor_prior_trials"]), math.log1p(r["drug_prior_trials"])]
+        if GENETICS is not None:
+            g = (GENETICS.get(r["nct"]) or {}).get("genetic")
+            v += [g or 0.0, g is not None]
         X.append([float(x) for x in v])
     return np.array(X), names
 
@@ -112,7 +128,7 @@ def calibration(p, y):
 
 
 def main():
-    rows = [r for r in json.loads((STORE / "trials.json").read_text()) if r["label_a"] is not None]
+    rows = [r for r in json.loads((STORE / "trials.json").read_text()) if r[LABEL] is not None]
     train = [r for r in rows if r["primary_completion"] <= SPLIT]
     test = [r for r in rows if r["primary_completion"] > SPLIT]
     counts: dict = {}
@@ -122,8 +138,8 @@ def main():
     branches = sorted(b for b, n in counts.items() if n >= 100)
     Xtr, names = design(train, branches)
     Xte, _ = design(test, branches)
-    ytr = np.array([r["label_a"] for r in train], float)
-    yte = np.array([r["label_a"] for r in test], float)
+    ytr = np.array([r[LABEL] for r in train], float)
+    yte = np.array([r[LABEL] for r in test], float)
     Ztr, Zte, mu, sd = standardise(Xtr, Xte)
     # The penalty, by five-fold cross-validation inside the training years.
     rng = random.Random(1)
@@ -148,8 +164,8 @@ def main():
     # The baseline: training met rate by phase and area, shrunk to the phase rate.
     cell, phase_rate = {}, {}
     for r in train:
-        cell.setdefault((r["phase"], area(r)), []).append(r["label_a"])
-        phase_rate.setdefault(r["phase"], []).append(r["label_a"])
+        cell.setdefault((r["phase"], area(r)), []).append(r[LABEL])
+        phase_rate.setdefault(r["phase"], []).append(r[LABEL])
     def base(r):
         c = cell.get((r["phase"], area(r)), [])
         pr = sum(phase_rate[r["phase"]]) / len(phase_rate[r["phase"]])
@@ -181,7 +197,34 @@ def main():
                                   key=lambda x: -abs(x["per_sd"]))}
     res["passes"] = bool(res["model"]["auc"] > res["baseline"]["auc"] and res["auc_difference_interval"][0] > 0
                          and res["calibration_within_5_points"])
-    (STORE / "fit_results.json").write_text(json.dumps(res, indent=1))
+    # The intercept re-estimated on the last three training years (searched, round two).
+    late = np.array([r["primary_completion"] >= "2016-01-01" for r in train])
+    z_late = np.hstack([np.ones((late.sum(), 1)), Ztr[late]]) @ w
+    shift = 0.0
+    for _ in range(50):
+        q = 1 / (1 + np.exp(-(z_late + shift)))
+        step = (q.sum() - ytr[late].sum()) / max((q * (1 - q)).sum(), 1e-9)
+        shift -= step
+        if abs(step) < 1e-10:
+            break
+    p_shift = 1 / (1 + np.exp(-(np.hstack([np.ones((len(Zte), 1)), Zte]) @ w + shift)))
+    cal2 = calibration(p_shift, yte)
+    res["recalibrated"] = {"late_years": int(late.sum()), "intercept_shift": float(shift),
+                           "brier": float(((p_shift - yte) ** 2).mean()), "calibration": cal2,
+                           "calibration_within_5_points": all(
+                               abs(c["predicted"] - c["observed"]) <= 0.05 for c in cal2 if c["n"] >= 50)}
+    res["label"] = LABEL
+    res["genetics"] = GENETICS is not None
+    if GENETICS is not None:
+        res["genetics_mapped_train"] = int(sum(1 for r in train if (GENETICS.get(r["nct"]) or {}).get("genetic") is not None))
+        res["genetics_mapped_test"] = int(sum(1 for r in test if (GENETICS.get(r["nct"]) or {}).get("genetic") is not None))
+    suffix = "" if LABEL == "label_a" and GENETICS is None else (
+        "_" + LABEL.split("_")[1] + ("_genetics" if GENETICS is not None else ""))
+    (STORE / f"fit_results{suffix}.json").write_text(json.dumps(res, indent=1))
+    (STORE / f"model{suffix or '_a'}.json").write_text(json.dumps({
+        "label": LABEL, "genetics": GENETICS is not None, "branches": branches, "names": names,
+        "w": w.tolist(), "mu": mu.tolist(), "sd": sd.tolist(), "intercept_shift": shift,
+        "fitted_on": f"primary completion to {SPLIT}", "penalty": lam}, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k not in ("coefficients", "calibration")}, indent=1))
     print("calibration:", [(round(c["predicted"], 2), round(c["observed"], 2), c["n"]) for c in cal])
     for c in res["coefficients"][:15]:
@@ -191,5 +234,9 @@ def main():
 if __name__ == "__main__":
     # numpy 2.0 with macOS's Accelerate raises spurious floating-point warnings in matrix
     # products even on random data; the results are checked finite instead.
+    if len(sys.argv) > 1 and sys.argv[1] == "a2":
+        LABEL = "label_a2"
+    if "genetics" in sys.argv[1:]:
+        GENETICS = json.loads((STORE / "trial_genetics.json").read_text())
     with np.errstate(all="ignore"):
         main()

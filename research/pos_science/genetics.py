@@ -35,7 +35,7 @@ FOLD_DAYS = 30
 class OpenTargets:
     def __init__(self):
         STORE.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(STORE / "cache.db")
+        self.db = sqlite3.connect(STORE / "cache.db", timeout=120)
         self.db.execute("CREATE TABLE IF NOT EXISTS answers (key TEXT PRIMARY KEY, body TEXT)")
 
     def gql(self, query: str, variables: dict) -> dict:

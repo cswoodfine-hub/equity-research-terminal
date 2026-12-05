@@ -28,7 +28,8 @@ of the options' priced move.
   - Buying every straddle: positive mean, negative median.
   - Selling straddles: loses.
 - **Genetic support doesn't separate wins from losses at announced Phase 3.** AUC 0.48 on
-  87 events.
+  87 events. **Across the whole registry it does.** Supported trials met their endpoint 14
+  points more often in the test years (interval 4 to 22).
 - **A registry-wide model ranks trial outcomes better than the base rate, out of time.**
   AUC 0.691 against 0.646. It fails its own calibration test, so it has not passed.
 
@@ -253,6 +254,57 @@ Most of that is the met rate drifting down from 68% to 64% between the two perio
   analyses, so more chances of one p ≤ 0.05.
 - Blinding: +0.25 to +0.28.
 
+### Round two (5 December, searched)
+
+Written into the pre-registration before it ran. Because the test years had been seen,
+everything here is searched; the first fit stands as the registered result.
+
+**Label A2** keeps one comparison a trial: the first listed analysis against a control
+group, on the first primary outcome. 4,894 trials carry it (60% met, against 67% for A),
+and it agrees with A on 93% of them.
+
+| Fit | AUC | Baseline AUC | Gain interval | Brier | Calibrated within 5 points |
+|---|---|---|---|---|---|
+| Round one, label A (registered) | 0.691 | 0.646 | 0.023 to 0.067 | 0.209 | no |
+| Label A2 | 0.713 | 0.700 | −0.004 to 0.031 | 0.211 | yes |
+| Label A2 with genetic support | 0.716 | 0.700 | −0.003 to 0.035 | 0.211 | yes |
+
+**Most of round one's gain was the label.** With one comparison a trial, the arms
+coefficient disappears and the phase-and-area base rate ranks nearly as well as the
+model. The model is now calibrated. No fit passes, since the gain's interval reaches
+below nought.
+
+**Genetic support.** Trials were mapped to targets through Open Targets and ChEMBL, and
+conditions to diseases by exact name. 2,406 of 4,894 trials could be scored, and 828 of
+them have support. Among the mapped trials:
+
+| Period | Met with support | Met without | Gap, interval from resampling sponsors |
+|---|---|---|---|
+| Training (to 2018) | 70.7% of 583 | 55.1% of 1,139 | +15.6 points (9.3 to 20.9) |
+| Test (2019 to 2023) | 69.4% of 245 | 55.8% of 439 | +13.6 points (4.0 to 22.2) |
+
+Within phase in the test years, the gap is +18 points at Phase 2 and +10 at Phase 3.
+
+This is the literature's effect, and it holds out of time. It adds little to the model
+(coefficient +0.14 a standard deviation) because it overlaps with therapeutic area.
+
+It is not the phase 1 result, where support separated nothing among announced Phase 3
+readouts at the book's companies. Those are selected results, 85% positive. The registry
+holds every posted result.
+
+**Two limits on the genetic result:**
+- **Not point in time.** The genetic evidence is today's, so a trial from 2010 is scored
+  with associations published since.
+- **Only mapped trials count.** Trials that could be mapped may differ from those that
+  could not.
+
+**Shadow mode.** Both A2 models have scored the 112 pending gates that name their trial.
+The predictions are in `pos/shadow.ndjson`, dated, beside the book's gate odds. The two
+rank the gates alike (rank correlation 0.69). The model is the more confident at Phase
+2: median 47% against the book's 27%, but it predicts the endpoint being met while the
+book prices the step passing. The registered test is 50 resolved readouts. One has
+resolved.
+
 ## Caveats
 
 - **The high-confidence timing grade is selection-biased.** It requires a detected price
@@ -270,16 +322,12 @@ Most of that is the met rate drifting down from 68% to 64% between the two perio
 
 ## What could follow
 
-- Show the event-only priced variance, not the raw one standard deviation move, wherever
-  the book ranks pending events by the options.
-- Read the assets with the largest market gaps in study 3, starting with dazodalibep and
-  bepirovirsen.
-- Phase 2:
-  - tighten the label (the primary analysis against control only);
-  - add the pre-registered genetic support feature;
-  - run it in shadow mode on the book's pending gates.
-- Write the 63-session lag after met readouts into `data/signals.csv` as a new rule, and
-  measure it only on events after today.
+- Decide how Novartis's $8bn Rhapsido guidance enters the book: a ceiling the sales grow
+  to, or a relapsing MS layer with its own odds (not both, which counts MS twice).
+- Score shadow mode as the book's pending readouts resolve (`python shadow.py score`), and
+  rerun `shadow.py` after each refresh so the newest gate calls are predicted too.
+- Rerun study 3 with the method fixed (a pharma index for large caps, readouts only, no
+  wrong-sign events) before using its ranking again.
 
 ## Where everything is
 

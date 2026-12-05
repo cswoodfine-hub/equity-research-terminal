@@ -100,3 +100,40 @@ the results section.
   above nought, and its calibration within 5 points in each tenth with 50 or more trials.
 - Each feature's coefficient is reported. A feature dropped or a cut tried after the test
   set is seen is reported as searched.
+
+## Round two, 5 December 2026, after the first out-of-time result was seen
+
+The first fit (test AUC 0.691 against the baseline's 0.646, interval on the gain 0.023 to
+0.067) failed calibration by 4 to 7 points, and its third largest coefficient was the
+number of arms, which label A rewards for multiplicity: more arms, more primary analyses,
+more chances of one p at 0.05 or less. Three changes, written before any of them is run.
+Because the test years have been seen, every result of this round is reported as
+searched, beside the first fit, which stands as the registered result.
+
+- **Label A2: the first comparison against control.** A trial with at least one control
+  arm in its protocol (placebo, sham, active comparator or no intervention). On its first
+  listed primary outcome measure with analyses, the first listed analysis that sets an
+  experimental group against a control group, a group being control where its title is a
+  control arm's label (either containing the other, case and punctuation aside) or names
+  placebo, vehicle or sham. Met where that one p-value is 0.05 or less, missed where it is
+  above, the "> x" rule as for A. One analysis a trial, so the number of arms cannot buy a
+  win; single-arm trials carry no A2. The first listed comparison is usually the main one
+  (the highest dose, the intention-to-treat set); it is a convention, not a reading of
+  each trial.
+- **Genetic support, the feature already registered.** Each trial's drug and biologic
+  interventions to targets through Open Targets' drug index and ChEMBL's measured activity
+  (as in the phase 1 robustness pass), its conditions to diseases through Open Targets'
+  exact-name mapping, and the largest germline genetic association score across the
+  pairs. Two features: the score where mapped, nought where not, and whether it mapped.
+  The somatic score is recorded and not used, as in phase 1.
+- **Shadow mode.** The refitted model is applied to the book's pending Phase 2 and 3
+  readouts whose registry record it can read, and each prediction is appended, dated, to
+  `pos/shadow.ndjson` beside the book's own odds for the same gate. Nothing reaches the
+  book. Each is scored when the book resolves the readout. This is the out-of-sample test
+  that cannot have been seen: it is judged on 50 resolved readouts by AUC against the
+  book's odds and by Brier.
+
+Reported for A2: the same table as the first fit (AUC, Brier, the gain over the baseline
+with its interval, calibration in tenths, every coefficient), once without and once with
+the genetic features. An intercept re-estimated on the last three training years
+(2016 to 2018) is reported beside the plain fit as a calibration check, searched.
