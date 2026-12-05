@@ -1,6 +1,7 @@
 """After the reaction: does the share keep going? (study 7)
 
-The two rules registered in data/signals.csv on 2026-12-04, before this ran, measured by
+The rules registered in data/signals.csv for it (two on 2026-12-04 before this ran, one on
+2026-12-05 after, judged on later events only), measured by
 the book's own harness (backend/signal_test.measure): entry at the close of the session
 after the first close that follows the news, against XBI, against a same-day placebo of
 the book's other companies, after one spread a round trip, t by month and by company.
@@ -78,22 +79,28 @@ def main(book: str):
                        "outcome": e["outcome"], "reaction": r, "react": post,
                        "confidence": t.get("confidence")})
     out = {"events": len(events), "rules": {}, "paths": {}}
-    for name, outcome, sign, side in (("readout_positive_drift", "met", 1, "outperform"),
-                                      ("readout_negative_drift", "missed", -1, "underperform")):
+    # readout_positive_lag (registered 2026-12-05, searched) is the positive events at 63
+    # sessions, underperform, found on the events to that day: only later ones count.
+    for name, outcome, sign, side, written, after in (
+            ("readout_positive_drift", "met", 1, "outperform", "2026-12-04", ""),
+            ("readout_negative_drift", "missed", -1, "underperform", "2026-12-04", ""),
+            ("readout_positive_lag", "met", 1, "underperform", "2026-12-05", "2026-12-05")):
+        basis = "searched" if name == "readout_positive_lag" else "written_first"
         for subset, keep in (("all", lambda e: True), ("high", lambda e: e["confidence"] == "high")):
             ev = [{"company_id": e["company_id"], "day": e["react"]} for e in events
-                  if e["outcome"] == outcome and sign * e["reaction"] > 0 and keep(e)]
+                  if e["outcome"] == outcome and sign * e["reaction"] > 0 and keep(e)
+                  and e["react"] > after]
             res = {"events": len(ev)}
             for label, h in T.HORIZONS:
-                m = T.measure(prices, bench, ev, side=side, horizon=h, basis="written_first",
-                              written="2026-12-04")
+                m = T.measure(prices, bench, ev, side=side, horizon=h, basis=basis,
+                              written=written)
                 res[label] = {k: m.get(k) for k in (
                     "measured", "median_against_xbi", "mean_against_xbi", "on_side_of_xbi",
                     "placebo_on_side_of_xbi", "over_placebo_net", "halves",
                     "winners_capped", "passes_backtest", "verdict", "dropped")}
             res["by_floor_21"] = [
                 dict({k: v for k, v in T.measure(prices, bench, ev, side=side, horizon=21,
-                                                  basis="written_first", written="2026-12-04",
+                                                  basis=basis, written=written,
                                                   min_dollar_volume=f).items()
                       if k in ("measured", "over_placebo_net", "passes_backtest")}, floor=f)
                 for f in T.FLOORS]
