@@ -289,3 +289,61 @@ def test_curated_product_revenue_is_written_in_units_and_survives_a_rerun(tmp_pa
     assert rows[(2025, "FY")]["value"] == pytest.approx(655e6) and rows[(2025, "FY")]["is_curated"] == 1
     assert rows[(2026, "Q2")]["value"] == pytest.approx(335e6) and len(rows) == 2
     assert "0000318154-26-000010" in rows[(2025, "FY")]["source"]
+
+
+def test_a_table_that_only_fits_the_company_in_thousands_is_read_in_thousands(monkeypatch):
+    """Alnylam's Q4 2025 product table is in thousands with the scale line outside the
+    slice read: the millions default stored Amvuttra's quarter as $826.6bn."""
+    import revenue_earnings as RE
+    import revenue_mdna
+    monkeypatch.setattr(revenue_mdna, "parse", lambda body, brands, rev=None: {})
+    monkeypatch.setattr(RE, "read_geography_blocks", lambda body: {"Amvuttra": 826588.0, "Onpattro": 31687.0})
+    got = RE.read_table("Amvuttra 826,588 Onpattro 31,687", ["Amvuttra", "Onpattro"], 3_700_000_000.0)
+    assert got == {"Amvuttra": 826_588_000.0, "Onpattro": 31_687_000.0}
+
+
+def test_a_table_that_fits_the_company_at_no_scale_is_refused(monkeypatch):
+    import revenue_earnings as RE
+    import revenue_mdna
+    monkeypatch.setattr(revenue_mdna, "parse", lambda body, brands, rev=None: {})
+    monkeypatch.setattr(RE, "read_geography_blocks", lambda body: {"Amvuttra": 9_000_000.0})
+    assert RE.read_table("(in millions) Amvuttra 9,000,000", ["Amvuttra"], 3_700_000_000.0) == {}
+
+
+def test_a_table_within_the_company_keeps_its_stated_scale(monkeypatch):
+    import revenue_earnings as RE
+    import revenue_mdna
+    monkeypatch.setattr(revenue_mdna, "parse", lambda body, brands, rev=None: {})
+    monkeypatch.setattr(RE, "read_geography_blocks", lambda body: {"Amvuttra": 826.6})
+    assert RE.read_table("Amvuttra 826.6", ["Amvuttra"], 3_700_000_000.0) == {"Amvuttra": 826.6e6}
+
+
+def test_a_fourth_quarter_is_bounded_by_the_year_ending_that_day():
+    import sqlite3
+    import revenue_earnings as RE
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE financials (company_id, metric, period_type, period_end, fiscal_year, value, unit)")
+    conn.execute("INSERT INTO financials VALUES (1, 'Revenues', 'FY', '2025-12-31', 2025, 3.7e9, 'USD')")
+    assert RE._quarter_revenue(conn, 1, "2025-12-31") == (3.7e9, "USD")
+    conn.execute("INSERT INTO financials VALUES (1, 'Revenues', 'Q', '2025-12-31', 2025, 1.1e9, 'USD')")
+    assert RE._quarter_revenue(conn, 1, "2025-12-31") == (1.1e9, "USD")
+
+
+def test_a_stored_exhibit_row_beyond_its_company_is_purged_and_a_hand_row_kept():
+    import sqlite3
+    import revenue_earnings as RE
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript("""
+        CREATE TABLE financials (company_id, metric, period_type, period_end, fiscal_year, value, unit);
+        CREATE TABLE assets (id INTEGER PRIMARY KEY, owner_company_id);
+        CREATE TABLE asset_revenue (id INTEGER PRIMARY KEY, asset_id, period_end, value, source, is_curated);
+        INSERT INTO financials VALUES (1, 'Revenues', 'FY', '2025-12-31', 2025, 3.7e9, 'USD');
+        INSERT INTO assets VALUES (121, 1);
+    """)
+    conn.execute("INSERT INTO asset_revenue VALUES (1, 121, '2025-12-31', 826588000000.0, ?, 0)", (RE.SOURCE,))
+    conn.execute("INSERT INTO asset_revenue VALUES (2, 121, '2025-12-31', 826588000000.0, ?, 1)", (RE.SOURCE,))
+    conn.execute("INSERT INTO asset_revenue VALUES (3, 121, '2025-12-31', 826588000.0, ?, 0)", (RE.SOURCE,))
+    assert RE.purge_beyond_company(conn) == 1
+    assert [r[0] for r in conn.execute("SELECT id FROM asset_revenue ORDER BY id")] == [2, 3]

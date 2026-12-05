@@ -490,7 +490,19 @@ def read_table(body: str, brands, company_revenue=None) -> dict:
             # The table states its own scale. Both filers reading this way print
             # millions, but the statement is read rather than assumed.
             scale = revenue_mdna.scale(body)
-            return {brand: value * scale for brand, value in got.items()}
+            out = {brand: value * scale for brand, value in got.items()}
+            # The parts cannot exceed the whole, as revenue_mdna.parse holds its own
+            # tables to. Alnylam prints its Q4 2025 product table in thousands with the
+            # scale line outside the slice read, so the millions default stored Amvuttra's
+            # quarter as $826.6bn. A table that states no scale and only fits the
+            # company's revenue in thousands is read in thousands; one that fits at
+            # neither is refused rather than half-trusted.
+            if company_revenue and sum(out.values()) > company_revenue:
+                stated = revenue_mdna._SCALE.search(body or "")
+                if not stated and sum(out.values()) / 1e3 <= company_revenue:
+                    return {brand: value * 1e3 for brand, value in got.items()}
+                return {}
+            return out
     return {}
 
 
@@ -525,6 +537,15 @@ def _quarter_revenue(conn, company_id: int, period_end: str):
         "SELECT value, unit FROM financials WHERE company_id = ?"
         "  AND metric = 'Revenues' AND period_type = 'Q' AND period_end = ?"
         "  ORDER BY fiscal_year DESC LIMIT 1", (company_id, period_end)).fetchone()
+    if row:
+        return row["value"], row["unit"]
+    # A fourth quarter has no quarterly total of its own: the 10-K reports the year.
+    # The year ending the same day is a looser ceiling, but it still catches a
+    # thousandfold misreading, which no ceiling at all let through.
+    row = conn.execute(
+        "SELECT value, unit FROM financials WHERE company_id = ?"
+        "  AND metric = 'Revenues' AND period_type = 'FY' AND period_end = ?"
+        "  ORDER BY fiscal_year DESC LIMIT 1", (company_id, period_end)).fetchone()
     return (row["value"], row["unit"]) if row else (None, None)
 
 
@@ -539,6 +560,7 @@ def extract(db_path=None) -> dict:
     conn = db.get_connection(db_path)
     written, skipped_no_period = 0, 0
     try:
+        removed = purge_beyond_company(conn)
         for company in conn.execute(
                 "SELECT id, ticker, reporting_currency FROM companies"):
             sections = conn.execute(
@@ -605,4 +627,24 @@ def extract(db_path=None) -> dict:
         conn.commit()
     finally:
         conn.close()
-    return {"written": written, "skipped_no_period": skipped_no_period}
+    return {"written": written, "skipped_no_period": skipped_no_period, "removed": removed}
+
+
+def purge_beyond_company(conn) -> int:
+    """Delete stored exhibit rows that earn more than their company did in the period.
+
+    The pass only inserts, so a row read at the wrong scale before the ceiling held would
+    stay on file for ever: Alnylam's four Q4 2025 products sat at a thousand times their
+    size (Amvuttra $826.6bn) from 2026-10-29. A hand-entered row is never touched.
+    """
+    gone = 0
+    for row in conn.execute(
+            """SELECT r.id, r.value, r.period_end, a.owner_company_id AS company_id
+                 FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
+                WHERE r.source = ? AND COALESCE(r.is_curated, 0) = 0""", (SOURCE,)).fetchall():
+        ceiling, _unit = _quarter_revenue(conn, row["company_id"], row["period_end"])
+        if ceiling and row["value"] > ceiling:
+            conn.execute("DELETE FROM asset_revenue WHERE id = ?", (row["id"],))
+            gone += 1
+    conn.commit()
+    return gone
