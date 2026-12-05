@@ -242,7 +242,7 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                 assert assumptions.dated(row[isrc]) == "2026-09-01", path.name
                 # The variant is named, so the choice among his five is visible.
                 assert "trailing twelve month" in row[isrc], path.name
-    assert seen == 795        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
+    assert seen == 806        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
                               # then nineteen big pharma late-stage seeds less amlitelimab, retired, 2026-09-25,
                               # then eleven Phase 3 seeds and nineteen verified from a parallel branch, 2026-09-26
                               # then 87 big pharma Phase 2 and 3 seeds, 2026-09-28
@@ -286,3 +286,5 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                               # then Emrelis, Redemplo, Livdelzi, Pombiliti, Palsonify and mRNA-1982's model, 2026-11-16
                               # then AK-OTOF, split from the AAVAnc80 capsid row, 2026-11-16,
                               # then Insmed's Brinsupri, Arikayce and TPIP, held for Sanofi while the deal is pending, 2026-11-26
+                              # then eleven size-gap models, 2026-12-05: Alnylam's Amvuttra, Givlaari, Oxlumo and
+                              # Onpattro, Spikevax, BNT327, zoldonrasib, Vykat XR, Galafold, Aldurazyme and INCA033989

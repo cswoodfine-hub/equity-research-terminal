@@ -1,0 +1,43 @@
+# Aldurazyme (BMRN). Laronidase, an enzyme replacement for mucopolysaccharidosis I, FDA
+# approval 2003-04-30 (BLA 125058). $208.5mm in FY2025, and not valued by the book until
+# this file.
+#
+# The economics are already in the reported line. BioMarin manufactures the product and
+# supplies it to Sanofi, which has 'the exclusive right to distribute, market and sell
+# ALDURAZYME globally'; BioMarin receives 'payments ranging from 39.5% to 50% on worldwide
+# net ALDURAZYME sales by Sanofi depending on sales volume' (FY2025 10-K
+# 0001048477-26-000004, Business). The $208.5mm BioMarin reports as 'ALDURAZYME net product
+# revenues marketed by Sanofi' is BioMarin's own revenue from that arrangement, so it is
+# anchored whole and no partner share is taken again (economics_share 1.0 below).
+#
+# Lumpy by BioMarin's own account: 'lower sales volume due to timing of order fulfillment to
+# Sanofi' (10-Q 0001048477-26-000023, MD&A). FY2021 to FY2025: $122.8mm, $128.4mm, $131.2mm,
+# $183.9mm, $208.5mm (FY2023 10-K 0001048477-24-000016 and FY2025 10-K). Grown on the nine
+# months, as every BioMarin sibling is, which is -14.0%; the trailing twelve months read
+# -6.0% and the full years +13.4%. The rate is the weakest row here.
+#
+# The company cost ratios overstate this product's selling cost, since Sanofi sells it; they
+# are copied verbatim from bmrn_kuvan.csv regardless, as the dossier convention requires.
+#
+# No price or discontinuation: CMS 2024 holds Aldurazyme in Part D with 11 beneficiaries,
+# too few to anchor on, as bmrn_pombiliti.csv says of its own 13.
+ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+BMRN,Aldurazyme,,US,base,therapy_mode,,,marketed,,"approved and selling: FDA approval 2003-04-30, BLA 125058 (label setid a80ac249-cae4-41f3-88bb-344088b20e60, SPL version 39, the book's labels table)",no patient funnel is rebuilt for a product that files its own sales
+BMRN,Aldurazyme,,US,base,base_revenue,,208.508,,mm USD,"filed: BioMarin FY2025 10-K (0001048477-26-000004), Net Product Revenues by product, 'ALDURAZYME 208,508 183,887 131,248' (in thousands, 2025, 2024, 2023), the line the 10-Q names 'ALDURAZYME net product revenues marketed by Sanofi'","the anchor: BioMarin's own revenue under the Sanofi collaboration, its share of worldwide sales"
+BMRN,Aldurazyme,,US,base,revenue_growth_pct,,-0.139791,,"annual, near term","BioMarin's 10-Q (0001048477-26-000023, filed 2026-11-03), Note on revenue, the 'ALDURAZYME' row: $136,879 thousand in the nine months of 2026 against $159,123 thousand in the nine months of 2025 (third quarter $56,598 thousand against $53,709 thousand)","the nine months, the comparison every BioMarin sibling seed uses. BioMarin attributes the fall to 'timing of order fulfillment to Sanofi', so it is likely too low: the trailing twelve months to 2026-09-30 read $186.3mm against $198.2mm, -6.0% (FY2025 less the nine months of 2025 plus the nine months of 2026; FY2024 less the nine months of 2024, $144.8mm from 10-Q 0001048477-25-000107, plus the nine months of 2025), and FY2025 over FY2024 +13.4%"
+BMRN,Aldurazyme,,US,base,growth_fade_years,,5,,years,"the engine's own default, stated rather than left implied",as bmrn_kuvan.csv carries for a declining line
+BMRN,Aldurazyme,,US,base,forecast_start_year,,2026,,year,the year after the FY2025 figure the anchor is taken from,
+BMRN,Aldurazyme,,US,base,forecast_years,,10,,years,"set to run eight years past a loss already in the base, as bmrn_naglazyme.csv does: reference product exclusivity, twelve years from the 2003-04-30 approval, lapsed in 2015, and no biosimilar followed (the book's biosimilar_licences table, 107 FDA 351(k) licences, none naming Aldurazyme as its reference product)",
+BMRN,Aldurazyme,,US,base,pos,,1.0,,,"approved and selling: FDA approval 2003-04-30, BLA 125058","stated, because no development phase applies"
+BMRN,Aldurazyme,,US,base,economics_share,,1.0,,share of pre-tax profit,"BioMarin FY2025 10-K (0001048477-26-000004), Business: 'We receive payments ranging from 39.5% to 50% on worldwide net ALDURAZYME sales by Sanofi depending on sales volume.' The anchor is those payments as BioMarin books them, so Sanofi's part is already outside it","1.0 because the partner share is taken before the reported line, not after it"
+BMRN,Aldurazyme,,US,base,cogs_pct,,0.222721,,share of revenue,"BMRN FY2025, computed from the filed lines: cost of sales $717.4mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Aldurazyme,,US,base,sga_pct,,0.357941,,share of revenue,"BMRN FY2025, computed from the filed lines: selling, general and administrative expense $1,153.0mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Aldurazyme,,US,base,rd_pct,,0.286202,,share of revenue,"BMRN FY2025, computed from the filed lines: research and development expense $921.9mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Aldurazyme,,US,base,other_costs_pct,,0.0,,share of revenue,"derived and found to be nil: BioMarin generated $1,274.9mm of free cash flow over 2023 to 2025 (operating cash flow of $159.3mm, $572.8mm and $828.0mm less capital spending of $96.7mm, $85.4mm and $103.0mm) on revenue of $8,494.4mm, a 15.01% margin. Restated before interest, at replacement capex, without one-off cash and without working capital build, that is a 32.65% pre-tax cash margin against the 13.31% its filed cost lines leave, so the charge solves to -19.34% and is held at nil. A charge below nil credits the book with cash its own costs do not leave, and BioMarin does not state where it books amortisation of acquired intangibles, so no floor below nil applies (charge_floor.py)","amortisation of acquired intangibles above all, then the rest"
+BMRN,Aldurazyme,,US,base,tax_rate,,0.22213,,effective rate,"BMRN aggregate effective rate over the three years to 2025, each with positive pre-tax income: tax of $20.9mm, $114.9mm and $133.6mm on pre-tax income of $188.6mm, $541.8mm and $482.5mm","BioMarin's own, as every BioMarin asset carries"
+BMRN,Aldurazyme,,US,base,risk_free,,0.0505,,,"10-year Treasury constant maturity (FRED DGS10), 2026-10-28: 5.05%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
+BMRN,Aldurazyme,,US,base,erp,,0.0414,,,"Damodaran implied US equity risk premium, 2026-09-01: 4.14% on the trailing twelve month with adjusted payout basis, against his own 4.75% US Treasury. The 0.22% US default spread is not added back, since this book discounts at the raw ten-year (pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm)",
+BMRN,Aldurazyme,,US,base,beta,,0.73,,,"computed from 261 weekly returns vs S&P 500, 2021-W43 to 2026-W44, Blume-adjusted (0.59 raw)",
+BMRN,Aldurazyme,,US,base,cost_of_debt,,0.0566,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-10-28: 5.66%. Refreshed with the data (fetchers/rates_fred.py)",
+BMRN,Aldurazyme,,US,base,debt_weight,,0.269201,,,"filed: $4,186.1mm of total debt at 2026-06-30, over debt plus market capitalisation: 197.7mm diluted shares at the $57.49 close of 2026-10-29",
+BMRN,Aldurazyme,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
