@@ -119,10 +119,20 @@ def test_gates_in_the_window_are_ranked_by_their_swing_against_the_price():
 
 def test_a_dated_event_with_no_priced_gate_is_listed_apart_not_dropped():
     cat = {"id": 9, "ticker": "CCC", "catalyst_type": "PDUFA", "title": "PDUFA, Drug C",
-           "expected_date": "2026-11-27", "date_confidence": "confirmed", "asset_id": 5}
+           "expected_date": "2026-11-27", "date_confidence": "confirmed", "asset_id": 5,
+           "asset_name": "Drug C"}
     got = S.catalyst_rows(inputs(catalysts=[cat]), "day", TODAY)
     assert got["rows"] == []
     assert [r["catalyst_id"] for r in got["unpriced"]] == [9]
+    assert got["unpriced"][0]["asset"] == "Drug C" and got["unpriced"][0]["phase"] is None
+
+
+def test_a_registry_title_gives_its_phase_and_a_combined_phase_reads_as_the_later():
+    assert S.phase_of("Phase 3, Rinvoq") == 3
+    assert S.phase_of("Phase 2/3, Imaavy") == 3
+    assert S.phase_of("phase 1, a first study") == 1
+    assert S.phase_of("relutrigine PDUFA") is None
+    assert S.phase_of(None) is None
 
 
 def test_a_gate_missing_a_leg_is_left_out_rather_than_drawn_half():

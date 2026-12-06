@@ -305,6 +305,14 @@ def market(conn, today=None) -> dict:
                        ratio=round(event / largest, 1) if largest and event is not None
                        else None)
         rows.append(row)
+    # How exactly the date is known: a PDUFA date the company filed is a day, a registry
+    # estimate is not, and a page should not print the second as the first.
+    ids = [r["catalyst_id"] for r in rows if r.get("catalyst_id") is not None]
+    known = {r[0]: r[1] for r in conn.execute(
+        f"SELECT id, date_confidence FROM catalysts WHERE id IN ({','.join('?' * len(ids))})",
+        ids)} if ids else {}
+    for r in rows:
+        r["date_confidence"] = known.get(r.get("catalyst_id"))
     rows.sort(key=lambda r: (r["event_move"] is None, -(r["event_move"] or 0.0),
                              -r["implied_move"]))
     return {"rows": rows, "call_date": last_call,

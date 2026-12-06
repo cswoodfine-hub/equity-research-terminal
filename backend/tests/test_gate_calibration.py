@@ -216,6 +216,7 @@ def test_the_market_list_is_ordered_by_the_priced_move_and_says_what_the_book_ho
     assert aaa["state"] == "priced" and aaa["asset_id"] == 3
     assert aaa["event_move"] is None and "closes" in aaa["event_why"]
     assert aaa["book_up"] == pytest.approx(0.025) and aaa["ratio"] is None
+    assert aaa["date_confidence"] is None      # no catalyst number, so no precision
 
 
 # --- the event's own move --------------------------------------------------------------------

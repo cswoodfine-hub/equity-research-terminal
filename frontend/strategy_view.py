@@ -435,10 +435,11 @@ def theme_summary(payload: dict, theme: str) -> tuple:
     return part.get("rows") or [], part
 
 
-# --- the signals band: every horizon on one screen -----------------------------------
-# The Hunt tab reads like Key insights: one grid, a column a horizon, each column a set of
-# short dated lists in the Key insights row (date, name, one figure), so the week, the
-# quarter and the year sit side by side instead of behind a toggle.
+# --- the Hunt deck: every signal on one screen --------------------------------------
+# The Hunt tab is one grid the height of the window: the biggest moves ahead and the
+# price against the book down the first column, then the week, the next twelve weeks and
+# the year beside it, each column scrolling on its own. A company with several trials in
+# a window is one row, its key trial first, the rest folded under it.
 
 BAND_ROWS = 5            # rows a list shows before its fold
 BAND = (("day", "Short term", "this week"),
@@ -446,6 +447,7 @@ BAND = (("day", "Short term", "this week"),
         ("growth", "Long term", "12 months and more"))
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
            "Dec")
+EXACT = ("confirmed", "stated")     # a day the FDA or the company has set
 
 
 def day_text(value) -> str:
@@ -461,26 +463,58 @@ def day_text(value) -> str:
             else f"{_MONTHS[month - 1]} {year}")
 
 
+def when(value, confidence) -> tuple:
+    """(text, exact, why): a date as precisely as it is known. A day only where the FDA
+    or the company has set one; a registry estimate is a month, because the registry's
+    day is when the study's last data is due, not when the results are shared."""
+    text = str(value or "")
+    m = re.fullmatch(r"(\d{4})-(\d{2})(?:-(\d{2}))?", text[:10])
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        return day_text(value), False, "no day on file"
+    year, month, day = m.group(1), int(m.group(2)), m.group(3)
+    conf = str(confidence or "").lower()
+    if conf == "quarter":
+        return (f"Q{(month - 1) // 3 + 1} {year}", False,
+                "the company guides to a quarter, not a day")
+    if conf == "half":
+        return (f"H{1 if month <= 6 else 2} {year}", False,
+                "the company guides to a half year, not a day")
+    if day and conf in EXACT:
+        return (f"{int(day)} {_MONTHS[month - 1]} {year}", True,
+                "a day set by the FDA or stated by the company")
+    if conf in ("estimated", "month"):
+        return (f"{_MONTHS[month - 1]} {year}", False,
+                "the registry's estimate of when the study's last data is collected; "
+                "results follow, on a day companies do not announce in advance")
+    return f"{_MONTHS[month - 1]} {year}", False, "the day is not confirmed"
+
+
+def _when_cell(value, confidence) -> str:
+    text, exact, why = when(value, confidence)
+    return (f'<span class="d{" x" if exact else ""}" title="{esc(why)}">'
+            f'{esc(text)}</span>')
+
+
 def _ticker(row: dict, horizon: str) -> str:
     return company_cell(row, horizon)
 
 
 def _band_row(lead: str, ticker: str, what: str, value: str, tip: str = "",
-              estimated: bool = False, value_cls: str = "") -> str:
-    mark = '<i title="not confirmed by the company">○</i>' if estimated else ""
+              value_cls: str = "") -> str:
     return (f'<div class="sg-hr" title="{esc(tip)}">'
-            f'<span class="d">{mark}{lead}</span>'
+            f'<span class="d">{lead}</span>'
             f'<span class="n">{ticker} <span class="w">{what}</span></span>'
             f'<span class="v{" " + value_cls if value_cls else ""}">{value}</span></div>')
 
 
-def _band_list(title: str, rows: list, total: int, empty: str, header: str = "") -> str:
+def _band_list(title: str, rows: list, total, empty: str, header: str = "",
+               shown: int = BAND_ROWS) -> str:
     head = (f'<div class="sg-hsub"><span>{esc(title)}</span>'
-            f'<span class="c">{total}</span></div>')
+            f'<span class="c">{esc(total)}</span></div>')
     if not rows:
         return head + f'<div class="ki-empty">{esc(empty)}</div>'
-    shown, rest = rows[:BAND_ROWS], rows[BAND_ROWS:]
-    body = header + "".join(shown)
+    first, rest = rows[:shown], rows[shown:]
+    body = header + "".join(first)
     if rest:
         body += (f'<details class="sg-hmore"><summary>{len(rest)} more</summary>'
                  + "".join(rest) + "</details>")
@@ -498,11 +532,15 @@ def implied_index(market: dict | None) -> dict:
     return out
 
 
-def implied_for(index: dict, row: dict) -> dict | None:
+def implied_for(index: dict, row: dict, exact: bool = False) -> dict | None:
+    """The read for one event. ``exact`` takes only a read made for this event: the month's
+    read is the company's chain, which every trial that month shares."""
     if not index:
         return None
-    return (index.get(("id", row.get("catalyst_id")))
-            or index.get((row.get("ticker"), str(row.get("expected_date") or "")[:7])))
+    got = index.get(("id", row.get("catalyst_id")))
+    if got or exact:
+        return got
+    return index.get((row.get("ticker"), str(row.get("expected_date") or "")[:7]))
 
 
 def implied_words(m: dict | None) -> str:
@@ -521,61 +559,113 @@ def implied_words(m: dict | None) -> str:
         parts.append(f'implied volatility {pct(m["iv"])} a year')
     if _num(m.get("ordinary_vol")):
         parts.append(f'against {pct(m["ordinary_vol"])} on ordinary days')
-    when = str(m.get("quoted_at") or m.get("as_of") or "")[:10]
-    return "; ".join(parts) + (f" (quoted {when})" if when else "")
+    when_quoted = str(m.get("quoted_at") or m.get("as_of") or "")[:10]
+    return "; ".join(parts) + (f" (quoted {when_quoted})" if when_quoted else "")
 
 
-def _event_row(lead: str, ticker: str, what: str, book: str, options: str, tip: str,
-               estimated: bool, book_cls: str, options_cls: str) -> str:
-    mark = '<i title="not confirmed by the company">○</i>' if estimated else ""
-    return (f'<div class="sg-hr ev" title="{esc(tip)}">'
-            f'<span class="d">{mark}{lead}</span>'
-            f'<span class="n">{ticker} <span class="w">{what}</span></span>'
-            f'<span class="v{" " + book_cls if book_cls else ""}">{book}</span>'
-            f'<span class="v{" " + options_cls if options_cls else ""}">{options}</span></div>')
+# --- events: one row a company, its key trial first ---------------------------------
+
+def _phase_tag(row: dict) -> str:
+    label = str(row.get("gate") or row.get("kind") or row.get("catalyst_type") or "").lower()
+    if row.get("phase"):
+        return f'Ph{row["phase"]}'
+    m = re.search(r"phase\s*([1-4])", label)
+    if m:
+        return f"Ph{m.group(1)}"
+    if any(w in label for w in ("pdufa", "fda", "decision", "approval")):
+        return "FDA"
+    return ""
 
 
-EVENT_HEAD = ('<div class="sg-hr ev h"><span></span><span></span>'
-              '<span class="v" title="the book\'s gap between passing and failing, as a '
+def _trial_words(row: dict) -> str:
+    """The drug and, where the book has no drug for it, the registry's title."""
+    if row.get("asset"):
+        return str(row["asset"])
+    title = re.sub(r"^\s*phase\s*[1-4](?:\s*/\s*[1-4])?\s*,\s*", "", str(row.get("title") or ""),
+                   flags=re.I)
+    return title or str(row.get("kind") or "event")
+
+
+def trial_rank(row: dict, implied: dict | None = None) -> tuple:
+    """What makes one trial matter more than another, in order: a stake the book prices
+    (the gap between passing and failing as a share of the price), then a move the options
+    price on this event, then the phase, then a drug the book models. Lower sorts first."""
+    stake = row.get("swing_to_price") if _num(row.get("swing_to_price")) else None
+    move = (implied_for(implied, row, exact=True) or {}).get("event_move")
+    move = move if _num(move) else None
+    phase = row.get("phase") or {"Ph3": 3, "Ph2": 2, "Ph1": 1, "Ph4": 4,
+                                 "FDA": 5}.get(_phase_tag(row), 0)
+    return (stake is None, -(stake or 0.0), move is None, -(move or 0.0), -phase,
+            not row.get("asset"), str(row.get("expected_date") or ""))
+
+
+def _why_key(n: int, key: dict) -> str:
+    if n < 2:
+        return ""
+    if _num(key.get("swing_to_price")):
+        return (f"Key trial: the largest stake the book prices among the company's {n} "
+                f"trials in this window. ")
+    return (f"Key trial of {n} in this window: the book prices none of them, so it is "
+            f"ranked by the options, then by phase. ")
+
+
+def _event_line(row: dict, horizon: str, implied: dict | None, tip_lead: str = "",
+                sub: bool = False, chain: bool = False) -> str:
+    """One trial: its date at its own precision, the drug, the book's stake and the
+    options' move. ``chain`` lets the row borrow the company's chain read for its month."""
+    swing = row.get("swing_to_price")
+    m = implied_for(implied, row, exact=not chain)
+    move = (m or {}).get("event_move")
+    tag = _phase_tag(row)
+    if _num(swing):
+        odds = pct(row.get("p_gate")) if _num(row.get("p_gate")) else "odds not set"
+        tip = (f'{row.get("asset") or ""}, {row.get("gate") or "event"} at {odds}. If it '
+               f'passes {signed_usd(row.get("if_passes"))} a share, if it fails '
+               f'{signed_usd(row.get("if_fails"))}; the gap between the two is '
+               f'{pct(swing, decimals=1)} of the price.')
+    else:
+        tip = (f'{row.get("title") or row.get("kind") or "event"}: the book prices no gate '
+               f'on this trial.')
+    who = ("" if sub else _ticker(row, horizon) + " ")
+    return (f'<div class="sg-hr ev{" sub" if sub else ""}" '
+            f'title="{esc(tip_lead + tip + " " + implied_words(m) + ".")}">'
+            f'{_when_cell(row.get("expected_date"), row.get("date_confidence"))}'
+            f'<span class="n">{who}</span><span class="w">'
+            + (f'<span class="ph">{esc(tag)}</span> ' if tag else "")
+            + f'{esc(short(_trial_words(row), 48))}</span>'
+            f'<span class="v a1{"" if _num(swing) else " none"}">'
+            f'{esc(pct(swing, decimals=1)) if _num(swing) else "–"}</span>'
+            f'<span class="v a2{"" if _num(move) else " none"}">'
+            f'{esc(pct(move, decimals=1)) if _num(move) else "–"}</span></div>')
+
+
+def company_events(part: dict, implied: dict | None = None) -> list:
+    """[(ticker, [trials, key first])], companies ordered by their key trial."""
+    by = {}
+    for r in list(part.get("rows") or []) + list(part.get("unpriced") or []):
+        by.setdefault(r.get("ticker"), []).append(r)
+    groups = [(t, sorted(rows, key=lambda r: trial_rank(r, implied))) for t, rows in by.items()]
+    groups.sort(key=lambda g: trial_rank(g[1][0], implied))
+    return groups
+
+
+def _company_block(ticker: str, trials: list, horizon: str, implied: dict | None) -> str:
+    key, rest = trials[0], trials[1:]
+    line = _event_line(key, horizon, implied, _why_key(len(trials), key), chain=True)
+    if not rest:
+        return line
+    more = "".join(_event_line(r, horizon, implied, sub=True) for r in rest)
+    line = line.replace('</span><span class="w">', f' <span class="sg-n">+{len(rest)}</span>'
+                        '</span><span class="w">', 1)
+    return (f'<details class="sg-co"><summary>{line}</summary>'
+            f'<div class="sg-co-body">{more}</div></details>')
+
+
+EVENT_HEAD = ('<div class="sg-hr ev h"><span class="d"></span><span class="n"></span>'
+              '<span class="w"></span><span class="v a1" title="the book\'s gap between passing and failing, as a '
               'share of the price">book</span>'
-              '<span class="v" title="one standard deviation of the event alone, from the '
+              '<span class="v a2" title="one standard deviation of the event alone, from the '
               'option chain">options</span></div>')
-
-
-def _catalyst_band_rows(part: dict, horizon: str, implied: dict | None = None) -> list:
-    rows = list(part.get("rows") or [])
-    if horizon == "growth":
-        # A year out, what matters is how much rides on the event, not which comes first.
-        rows.sort(key=lambda r: -(r.get("swing_to_price") or 0))
-    out = []
-    for r in rows:
-        odds = pct(r.get("p_gate")) if _num(r.get("p_gate")) else "odds not set"
-        tip = (f'{r.get("name") or r["ticker"]}: {r.get("asset") or ""}, '
-               f'{r.get("gate") or "event"} at {odds}. If it passes '
-               f'{signed_usd(r.get("if_passes"))} a share, if it fails '
-               f'{signed_usd(r.get("if_fails"))}; the book\'s gap between the two is '
-               f'{pct(r.get("swing_to_price"), decimals=1)} of the price.')
-        swing = r.get("swing_to_price")
-        m = implied_for(implied, r)
-        move = (m or {}).get("event_move")
-        out.append(_event_row(
-            esc(day_text(r.get("expected_date"))), _ticker(r, horizon),
-            esc(short(r.get("asset") or "", 40)),
-            esc(pct(swing, decimals=1)) if _num(swing) else "–",
-            esc(pct(move, decimals=1)) if _num(move) else "–",
-            tip + " " + implied_words(m) + ".",
-            (r.get("date_confidence") or "") != "confirmed",
-            "" if _num(swing) else "none", "" if _num(move) else "none"))
-    for r in part.get("unpriced") or []:
-        m = implied_for(implied, r)
-        move = (m or {}).get("event_move")
-        out.append(_event_row(
-            esc(day_text(r.get("expected_date"))), _ticker(r, horizon),
-            esc(short(r.get("title") or r.get("kind") or "", 40)), "–",
-            esc(pct(move, decimals=1)) if _num(move) else "–",
-            "a dated event with no priced gate in the book; " + implied_words(m) + ".",
-            True, "none", "" if _num(move) else "none"))
-    return out
 
 
 def _growth_band_rows(part: dict, horizon: str) -> list:
@@ -593,7 +683,7 @@ def _growth_band_rows(part: dict, horizon: str) -> list:
         if horizon == "day":
             lead, what = esc(day_text(r.get("read_at"))), esc(short(r.get("read") or "", 60))
         elif horizon == "swing":
-            lead = esc(day_text(r.get("next_date")))
+            lead = esc(when(r.get("next_date"), r.get("next_confidence"))[0])
             what = esc(short(r.get("next_event") or "", 60))
         else:
             lead = esc(pct(r.get("revenue_growth"), signed=True))
@@ -633,46 +723,47 @@ def _empty_words(theme: str, horizon: str) -> str:
     }.get((theme, horizon), "Nothing at this horizon.")
 
 
+def _head(label: str, basis: str) -> str:
+    return (f'<div class="sec ki-sec"><span class="sec-label">{esc(label)}</span>'
+            f'<span class="sec-basis">{esc(basis)}</span></div>')
+
+
+EVENT_ROWS = 12          # companies a horizon shows before its fold
+SIDE_ROWS = 4            # growth and deal rows before theirs
+
+
 def horizon_column_html(payload: dict | None, horizon: str, problem: str | None = None,
                         implied: dict | None = None) -> str:
-    """One horizon's column: its head, then events, growth and deals as short lists."""
+    """One horizon's column: its head, then events (a row a company, its key trial
+    first), growth and deals as short lists."""
     label, basis = next((l, b) for h, l, b in BAND if h == horizon)
-    head = (f'<div class="sec ki-sec"><span class="sec-label">{esc(label)}</span>'
-            f'<span class="sec-basis">{esc(basis)}</span></div>')
+    head = _head(label, basis)
     if problem or not payload:
         return head + (f'<div class="ki-empty">This horizon did not load: '
                        f'{esc(problem or "no answer")}.</div>')
     themes = payload.get("themes") or {}
     cat, gro, buy = (themes.get("catalysts") or {}, themes.get("growth") or {},
                      themes.get("buyouts") or {})
-    cat_rows = _catalyst_band_rows(cat, horizon, implied)
+    groups = company_events(cat, implied)
+    trials = sum(len(t) for _c, t in groups)
+    blocks = [_company_block(t, rows, horizon, implied) for t, rows in groups]
+    count = (f"{len(groups)} · {trials} trials" if trials != len(groups) else str(trials))
     parts = [
-        _band_list("Events" + (", largest stake first" if horizon == "growth" else ""),
-                   cat_rows, len(cat_rows), _empty_words("catalysts", horizon), EVENT_HEAD),
+        _band_list("Events, key trial first", blocks, count,
+                   _empty_words("catalysts", horizon), EVENT_HEAD, shown=EVENT_ROWS),
         _band_list({"day": "Results read", "swing": "Growing, with an event",
                     "growth": "Growing, against the book"}[horizon],
                    _growth_band_rows(gro, horizon), len(gro.get("rows") or []),
-                   _empty_words("growth", horizon)),
+                   _empty_words("growth", horizon), shown=SIDE_ROWS),
         _band_list("Deals", _deal_band_rows(buy, horizon), len(buy.get("rows") or []),
-                   _empty_words("buyouts", horizon)),
+                   _empty_words("buyouts", horizon), shown=SIDE_ROWS),
     ]
     return head + "".join(f'<div class="sg-hblock">{p}</div>' for p in parts)
 
 
-def horizons_band_html(payloads: dict, problems: dict | None = None,
-                       market: dict | None = None) -> str:
-    """The three horizons side by side, one grid, the Key insights band. ``market`` is
-    the options' record of events ahead (``/lab/gates`` market), set beside each event."""
-    problems = problems or {}
-    implied = implied_index(market)
-    cells = "".join(f'<div class="ki-cell">{horizon_column_html(payloads.get(h), h, problems.get(h), implied)}</div>'
-                    for h, _l, _b in BAND)
-    return f'<div class="ki-band c3e sg-band">{cells}</div>'
-
-
 # --- the biggest moves ahead: what the options price, with the book's stake beside it --
 
-OPPORTUNITIES = 6
+OPPORTUNITIES = 8
 PRICED_OVER_BOOK = 2.0   # the options' move at this multiple of the book's stake is flagged
 
 
@@ -693,65 +784,185 @@ def _book_stakes(payloads: dict) -> dict:
 def _kind(m: dict) -> tuple:
     t = str(m.get("catalyst_type") or "").lower()
     if "pdufa" in t or "decision" in t or "approval" in t:
-        return "PDUFA", "PDUFA"
+        return "PDUFA", "FDA"
     if "readout" in t or "data" in t:
-        return "data_readout", "readout"
+        return "data_readout", "data"
     return "catalyst", t or "event"
+
+
+def _move_line(m: dict, book: dict, n_more: int = 0, sub: bool = False) -> str:
+    swing = book.get("swing_to_price")
+    _k, label = _kind(m)
+    name = book.get("asset") or short(m.get("title") or "", 70)
+    ratio = (m["event_move"] / swing) if _num(swing) and swing > 0 else None
+    flag = (f'<span class="sg-ox" title="the options price {ratio:,.1f} times the book\'s '
+            f'stake">{ratio:,.1f}×</span>' if ratio is not None and ratio >= PRICED_OVER_BOOK
+            else "")
+    stake = (f"book's stake {pct(swing, decimals=1)}" if _num(swing)
+             else "no stake in the book's last call")
+    iv = f'IV {pct(m.get("iv"))} a year' if _num(m.get("iv")) else "IV not read"
+    tip = f'{m.get("title") or ""}. {implied_words(m)}; {stake}.'
+    href = esc(pick_href(m.get("ticker") or "", "swing"))
+    who = ("" if sub else
+           f'<a class="sg-tk" href="{href}" target="_self" title="Look up '
+           f'{esc(m.get("ticker"))}">{esc(m.get("ticker"))}</a> ')
+    more = f'<span class="sg-n">+{n_more}</span>' if n_more else ""
+    return (f'<div class="sg-hr mv{" sub" if sub else ""}" title="{esc(tip)}">'
+            f'{_when_cell(m.get("expected_date"), m.get("date_confidence"))}'
+            f'<span class="n">{who}{more}</span>'
+            f'<span class="w"><span class="ph">{esc(label)}</span> {esc(short(name, 48))}</span>'
+            f'<span class="v a1 b">{esc(pct(m["event_move"], decimals=1))}</span>'
+            f'<span class="v a2 f">{flag}</span>'
+            f'<span class="v a3 l">{esc(iv.replace(" a year", ""))}</span></div>')
+
+
+MOVE_HEAD = ('<div class="sg-hr mv h"><span class="d"></span><span class="n"></span>'
+             '<span class="w"></span><span class="v a1" title="one standard deviation of '
+             'the event alone, from the option chain">move</span><span class="v a2" '
+             'title="the options\' move over the book\'s stake, where it is twice or '
+             'more">×book</span><span class="v a3" title="the chain\'s implied volatility '
+             'a year">IV</span></div>')
 
 
 def opportunities_html(market: dict | None, payloads: dict | None = None,
                        limit: int = OPPORTUNITIES) -> str:
-    """The events ahead with the largest move the options price on the event alone, a
-    lead box each: the move, the implied volatility, and the book's stake beside it."""
+    """The events ahead with the largest move the options price on the event alone, a row
+    a company: its largest event first and the rest folded under it, with the book's stake
+    and the implied volatility beside the move."""
     rows = [m for m in (market or {}).get("rows") or [] if _num(m.get("event_move"))
             and m["event_move"] > 0]
     if not rows:
         return ('<div class="ki-empty">No event ahead has an options read on file: the '
                 'scheduled refresh records them each day.</div>')
     stakes = _book_stakes(payloads or {})
-    seen, picked = set(), []
-    for m in sorted(rows, key=lambda r: -r["event_move"]):
-        key = (m.get("ticker"), str(m.get("expected_date") or "")[:7], m.get("event_move"))
-        if key in seen:           # one chain, several events in its window: name it once
-            continue
-        seen.add(key)
-        picked.append(m)
-        if len(picked) == limit:
-            break
-    boxes = []
-    for m in picked:
-        book = (stakes.get(m.get("catalyst_id"))
+
+    def book_of(m):
+        return (stakes.get(m.get("catalyst_id"))
                 or stakes.get((m.get("ticker"), str(m.get("expected_date") or "")[:7])) or {})
-        swing = book.get("swing_to_price")
-        kind, label = _kind(m)
-        name = book.get("asset") or short(m.get("title") or "", 70)
-        ratio = (m["event_move"] / swing) if _num(swing) and swing > 0 else None
-        flag = (f'<span class="sg-ox">{ratio:,.1f}× the book</span>'
-                if ratio is not None and ratio >= PRICED_OVER_BOOK else "")
-        stake = (f"book's stake {pct(swing, decimals=1)}" if _num(swing)
-                 else "no stake in the book's last call")
-        iv = f'IV {pct(m.get("iv"))} a year' if _num(m.get("iv")) else "IV not read"
-        terms = [("Event", m.get("title") or ""),
-                 ("Event alone", pct(m["event_move"], decimals=1)),
-                 ("To the expiry", f'{pct(m.get("implied_move"), decimals=1)} by {m.get("expiry")}'),
-                 ("Implied volatility", f'{pct(m.get("iv"))} a year' if _num(m.get("iv")) else "not read"),
-                 ("Ordinary days", f'{pct(m.get("ordinary_vol"))} a year' if _num(m.get("ordinary_vol")) else "not read"),
-                 ("Book's stake", (f'{pct(swing, decimals=1)} of the price between passing and failing'
-                                   + (f', at odds of {pct(book.get("p_gate"))}' if _num(book.get("p_gate")) else ""))
-                                  if _num(swing) else "none: the book prices no gate on this event"),
-                 ("Quoted", str(m.get("quoted_at") or m.get("as_of") or "")[:10])]
-        body = "".join(f'<div class="lead-r"><span class="lead-rk">{esc(k)}</span>'
-                       f'<span class="lead-rv">{esc(v)}</span></div>' for k, v in terms)
-        href = esc(pick_href(m.get("ticker") or "", "swing"))
-        boxes.append(
-            f'<details class="lead lead-{kind} sg-opp"><summary>'
-            f'<span class="lead-chev"></span><span class="lead-f">{esc(label)}</span>'
-            f'<span class="lead-d">{esc(day_text(m.get("expected_date")))}</span>'
-            f'<span class="lead-h"><a class="lead-tk sg-tk" href="{href}" target="_self" '
-            f'title="Draw {esc(m.get("ticker"))} on the chart">{esc(m.get("ticker"))}</a>'
-            f'{esc(short(name, 60))}</span>'
-            f'<span class="sg-of"><b>{esc(pct(m["event_move"], decimals=1))}</b>'
-            f'<span>priced move</span>{flag}</span>'
-            f'<span class="sg-ol">{esc(iv)} · {esc(stake)}</span>'
-            f'</summary><div class="lead-body">{body}</div></details>')
-    return f'<div class="leads sg-opps">{"".join(boxes)}</div>'
+
+    by, order = {}, []
+    for m in sorted(rows, key=lambda r: (-r["event_move"],
+                                         -(book_of(r).get("swing_to_price") or 0))):
+        if m.get("ticker") not in by:
+            order.append(m.get("ticker"))
+        by.setdefault(m.get("ticker"), []).append(m)
+    blocks = []
+    for t in order[:limit]:
+        events = by[t]
+        key, rest = events[0], events[1:]
+        line = _move_line(key, book_of(key), len(rest))
+        if rest:
+            more = "".join(_move_line(m, book_of(m), sub=True) for m in rest)
+            blocks.append(f'<details class="sg-co"><summary>{line}</summary>'
+                          f'<div class="sg-co-body">{more}</div></details>')
+        else:
+            blocks.append(line)
+    tail = ""
+    if len(order) > limit:
+        tail = (f'<details class="sg-hmore"><summary>{len(order) - limit} more</summary>'
+                + "".join(_move_line(by[t][0], book_of(by[t][0])) for t in order[limit:])
+                + "</details>")
+    return f'<div class="sg-hlist sg-moves">{MOVE_HEAD}{"".join(blocks)}{tail}</div>'
+
+
+def _priced_cell(r: dict) -> str:
+    """The odds the price pays for, or which side of the two legs the price sits."""
+    p_mkt = r.get("p_mkt")
+    if _num(p_mkt) and 0 <= p_mkt <= 1:
+        return pct(p_mkt)
+    return {"payoff above success": "> pass", "payoff below failure": "< fail"}.get(
+        r.get("regime"), "–")
+
+
+def book_gap_html(odds: dict | None, limit: int = 6) -> str:
+    """The gates that carry a fifth of their company, soonest first, in one line each:
+    the book's odds against the odds the price pays for."""
+    rows = sorted((odds or {}).get("rows") or [],
+                  key=lambda r: str(r.get("expected_date") or "9999"))
+    if not rows:
+        return _band_list("Price against the book", [], 0,
+                          "No gate carries a fifth of its company.")
+    out = []
+    for r in rows:
+        p_mkt = r.get("p_mkt")
+        priced = (pct(p_mkt) if _num(p_mkt) and 0 <= p_mkt <= 1
+                  else {"payoff above success": "more than full success",
+                        "payoff below failure": "less than failure"}.get(
+                            r.get("regime"), "a figure outside the legs"))
+        tip = (f'{r.get("asset_name") or "a gate"}: the book holds {pct(r.get("p_book"))}; '
+               f'the price pays for {priced}. The gate swings {pct(r.get("share"))} of the '
+               f'book\'s value.')
+        aid = r.get("asset_id") if isinstance(r.get("asset_id"), int) else ""
+        safe = r.get("ticker") if re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,11}", str(r.get("ticker") or "")) else ""
+        href = esc(f"?engine=strategy&t=gates&g={safe}-{aid}")
+        out.append(
+            f'<div class="sg-hr gp" title="{esc(tip)}">'
+            f'{_when_cell(r.get("expected_date"), r.get("date_confidence"))}'
+            f'<span class="n"><a class="sg-tk" href="{href}" target="_self">'
+            f'{esc(r.get("ticker"))}</a></span><span class="w">'
+            f'{esc(short(r.get("asset_name") or "", 36))}</span>'
+            f'<span class="v a1">{esc(pct(r.get("p_book")))}</span>'
+            f'<span class="v a2{"" if _num(p_mkt) and 0 <= p_mkt <= 1 else " none"}">'
+            f'{esc(_priced_cell(r))}</span></div>')
+    head = ('<div class="sg-hr gp h"><span class="d"></span><span class="n"></span>'
+            '<span class="w"></span><span class="v a1" title="the book\'s odds">book</span>'
+            '<span class="v a2" title="the odds the price pays for, with the rest of the '
+            'company taken out; > pass where the price is above full success, < fail where it is below failure">price</span>'
+            '</div>')
+    return _band_list("Price against the book", out, len(rows), "", head, shown=limit)
+
+
+def firing_line(firing: dict | None) -> str:
+    rows = (firing or {}).get("rows") or []
+    live = (firing or {}).get("rules_live")
+    if not rows:
+        return (f'<div class="sg-hsub"><span>Firing now</span><span class="c">0</span></div>'
+                f'<div class="ki-empty">No live rule fired in the last 30 days'
+                f'{f" ({live} live)" if isinstance(live, int) else ""}.</div>')
+    out = [_band_row(esc(day_text(r.get("day"))),
+                     f'<span class="sg-tk">{esc(r.get("ticker"))}</span>',
+                     esc(short(r.get("words") or "", 60)), esc(r.get("status") or ""),
+                     r.get("words") or "") for r in rows]
+    return _band_list("Firing now", out, len(rows), "")
+
+
+def deck_html(payloads: dict, problems: dict | None = None, market: dict | None = None,
+              odds: dict | None = None, firing: dict | None = None) -> str:
+    """The whole Hunt tab in one grid: the moves and the price against the book in the
+    first column, the three horizons beside them."""
+    problems = problems or {}
+    implied = implied_index(market)
+    n_moves = len({m.get("ticker") for m in (market or {}).get("rows") or []
+                   if _num(m.get("event_move")) and m["event_move"] > 0})
+    first = (f'<section class="sg-cell sg-c1">'
+             f'{_head("Biggest moves ahead", f"options · {n_moves} companies")}'
+             f'{opportunities_html(market, payloads)}'
+             f'<div class="sg-hblock">{book_gap_html(odds)}</div>'
+             f'<div class="sg-hblock">{firing_line(firing)}</div></section>')
+    cols = "".join(f'<section class="sg-cell">'
+                   f'{horizon_column_html(payloads.get(h), h, problems.get(h), implied)}'
+                   f'</section>' for h, _l, _b in BAND)
+    return f'<div class="sg-deck">{first}{cols}</div>'
+
+
+def horizons_band_html(payloads: dict, problems: dict | None = None,
+                       market: dict | None = None) -> str:
+    """The three horizons alone, for a page with no room for the first column."""
+    problems = problems or {}
+    implied = implied_index(market)
+    cells = "".join(f'<section class="sg-cell">'
+                    f'{horizon_column_html(payloads.get(h), h, problems.get(h), implied)}'
+                    f'</section>' for h, _l, _b in BAND)
+    return f'<div class="sg-deck sg-deck3">{cells}</div>'
+
+
+DECK_LEGEND = ("A day appears only where the FDA or the company has set one (in bold); "
+               "otherwise the month or quarter the study is due, since results come on a "
+               "day no company announces in advance. Book: the gap between passing and "
+               "failing as a share of the price. Options and move: one standard deviation "
+               "of the event alone. A size, not a direction: the book's stake against the "
+               "options has not ranked realised moves (rank correlation −0.15 on 58 "
+               "readouts). +N opens a company's other trials. Research, not advice.")
+
+DECK_SHORT = ("Bold dates are set by the FDA or the company; the rest are the month a study "
+              "is due. Sizes, not directions. Research, not advice. More on the figures")

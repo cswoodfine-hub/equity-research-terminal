@@ -151,6 +151,7 @@ def _apply_link() -> None:
         st.session_state["sg_lead_h"] = horizon
     if pick:
         st.session_state["sg_pick"] = pick
+        st.session_state["_sg_open_pick"] = True
     if gate:
         st.session_state["sg_gate"] = gate
 
@@ -184,6 +185,10 @@ def _new_read(api_base: str, ticker: str, horizon_days: int = 90) -> None:
         st.session_state["_sg_flash"] = f"The draft was not saved: {problem}"
 
 
+def _open_pick() -> None:
+    st.session_state["_sg_open_pick"] = True
+
+
 def _picker(companies: list):
     names = {c["ticker"]: c.get("name") or "" for c in companies}
     held = st.session_state.get("sg_pick")
@@ -191,7 +196,8 @@ def _picker(companies: list):
         st.session_state["sg_pick"] = None
     start = {} if "sg_pick" in st.session_state else {"index": None}
     return st.selectbox("Stock", sorted(names), key="sg_pick", **start,
-                        placeholder="Select a stock",
+                        placeholder="Look up a stock", on_change=_open_pick,
+                        label_visibility="collapsed",
                         format_func=lambda t: f"{t}  {names.get(t, '')}")
 
 
@@ -204,103 +210,71 @@ def _marks(api_base: str, pick: str) -> None:
     _html(LV.marks_summary(marks))
 
 
-def _signals(api_base: str, kit) -> None:
-    """Every horizon on one screen: the filters, then the band."""
-    with st.container(key="sg_lead_controls", horizontal=True):
-        risk = st.segmented_control(
-            "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
-            format_func=lambda r: r.capitalize(),
-            help="High: a gate carrying a fifth of the book's value, under 12 months of "
-                 "cash, or volatility of 60% a year or more. Low: none of those, "
-                 "cash-generating or 24 months of cash, and volatility under 30%.") or "any"
-        engine = st.selectbox(
-            "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine",
-            format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
-    _band(api_base, kit, {"risk": risk, "engine": engine})
+def _hunt_controls(companies: list) -> dict:
+    """The Hunt tab's filters and its stock lookup, on the tab bar's own line."""
+    risk = st.segmented_control(
+        "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
+        format_func=lambda r: "Any risk" if r == "any" else r.capitalize(),
+        label_visibility="collapsed",
+        help="High: a gate carrying a fifth of the book's value, under 12 months of "
+             "cash, or volatility of 60% a year or more. Low: none of those, "
+             "cash-generating or 24 months of cash, and volatility under 30%.") or "any"
+    engine = st.selectbox(
+        "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine", label_visibility="collapsed",
+        format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
+    pick = _picker(companies)
+    return {"risk": risk, "engine": engine, "pick": pick}
 
 
 @st.fragment(run_every=LOOK_EVERY)
-def _band(api_base: str, kit, controls: dict) -> None:
+def _deck(api_base: str, kit, controls: dict) -> None:
+    """The whole tab in one grid the height of the window (``SV.deck_html``)."""
     payloads, problems = {}, {}
     for horizon in SV.HORIZONS:
         payloads[horizon], problems[horizon] = read(api_base, "/strategy" + _query(
             horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
     gates, _problem = read(api_base, "/lab/gates")
-    market = (gates or {}).get("market")
-    kit.section("Biggest upcoming opportunities", count=len((market or {}).get("rows") or []),
-                basis="the largest moves the options price on the event alone")
-    _html(SV.opportunities_html(market, payloads))
-    kit.note("The size of a move, not its direction. Ordered by the options' move on the "
-             "event alone, with the expiry's ordinary days taken out; × the book flags an "
-             "event the options price at twice the book's stake or more. The book's stake "
-             "against the options has not ranked realised moves (rank correlation −0.15 on "
-             "58 readouts), so a gap is a question to put, not an edge.")
-    _html(SV.horizons_band_html(payloads, problems, market))
+    odds, _problem = read(api_base, "/gate-odds")
+    firing, _problem = read(api_base, "/lab/firing")
+    _html(SV.deck_html(payloads, problems, (gates or {}).get("market"), odds, firing))
     pending = ((payloads.get("growth") or {}).get("themes") or {}).get("buyouts") or {}
-    _html(SV.pending_html(pending.get("pending") or []))
-    kit.note("Book is the book's gap between passing and failing, as a share of the "
-             "price; options is one standard deviation of the event alone, from the option "
-             "chain (a dash where none is read). ○ marks a date the company has not "
-             "confirmed. A ticker "
-             "draws the company on the chart below. These are the book's reads by horizon: "
-             "a lead to write a rule or a read from, not a signal.")
+    standing, _ = read(api_base, "/strategy?horizon=swing")
+    watch, _ = read(api_base, "/watch", timeout=10)
+    foot = [f'<div>{SV.esc(SV.DECK_LEGEND)}</div>']
+    if standing:
+        foot.append(SV.standing_html(standing))
+        foot.append(SV.watch_line(watch, standing.get("as_of")))
+    foot.append(SV.pending_html(pending.get("pending") or []))
+    foot.append(LV.unbuilt_line(firing))
+    _html(f'<details class="sg-foot"><summary>{SV.esc(SV.DECK_SHORT)}</summary>'
+          + "".join(foot) + "</details>")
 
 
-def _hunt(api_base: str, kit, companies: list) -> None:
-    st.session_state["sg_context_hunt"] = {"tab": "hunt"}
-    _signals(api_base, kit)
+@st.dialog("Look up a stock", width="large")
+def _lookup(api_base: str, kit, companies: list, pick: str) -> None:
+    """One company's price with the days each rule fired on it, a draft, and the Ask
+    box, over the deck rather than under it."""
+    engine = next((c.get("engine") for c in companies if c["ticker"] == pick), None)
+    name = next((c.get("name") for c in companies if c["ticker"] == pick), "") or ""
+    with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="center"):
+        _html(f'<div class="sg-pickname"><b>{SV.esc(pick)}</b> {SV.esc(name)}</div>')
+        st.button(f"Draft a read on {pick}", key="sg_draft_read",
+                  on_click=_new_read, args=(api_base, pick))
+        _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
+              f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
+    trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
+                        "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
+    _marks(api_base, pick)
+    st.session_state["sg_context_hunt"] = {"tab": "hunt", "ticker": pick}
+    kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
 
-    left, right = st.columns([5, 7], gap="large")
-    with left:
-        firing, problem = read(api_base, "/lab/firing")
-        rows = (firing or {}).get("rows") or []
-        kit.section("Firing now", count=len(rows), basis="the last 30 days")
-        if problem:
-            kit.state("The firing list did not load", SV.esc(problem), error=True)
-        elif not rows:
-            kit.state("Nothing fired", "No live rule on the register fired in the last "
-                                       "30 days. Write a rule down in Draft and it is "
-                                       "watched here.")
-        else:
-            _html(LV.firing_html(firing))
-        _html(LV.unbuilt_line(firing))
-        kit.note("Ordered by date, never by a backtest. Registered means written down and "
-                 "not yet passed; no rule has passed unless its chip says so.")
-    with right:
-        odds, problem = read(api_base, "/gate-odds")
-        gates = (odds or {}).get("rows") or []
-        kit.section("Price against the book", count=len(gates),
-                    basis="gates that carry a fifth of their company")
-        if problem:
-            kit.state("The gate odds did not load", SV.esc(problem), error=True)
-        elif gates:
-            _html(LV.gate_odds_html(odds, limit=6))
-            if len(gates) > 6:
-                _fold(f"All {len(gates)}", LV.gate_odds_html({"rows": gates[6:]}))
-        kit.note("The odds the price pays for, with the rest of the company taken out, "
-                 "against the book's. The book's Phase 3 odds have not ranked outcomes so "
-                 "far (AUC 0.53 on 145 readouts), so a gap here is a question, not an edge.")
 
-    kit.section("Look up a stock", basis="its price, and the days each rule fired on it")
-    with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="bottom"):
-        pick = _picker(companies)
-        if pick:
-            st.button(f"Draft a read on {pick}", key="sg_draft_read",
-                      on_click=_new_read, args=(api_base, pick))
-            engine = next((c.get("engine") for c in companies if c["ticker"] == pick), None)
-            _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
-                  f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
-    left, right = st.columns([5, 2], gap="medium")
-    with left:
-        if pick:
-            trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
-                                "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
-            _marks(api_base, pick)
-        else:
-            _html('<div class="ki-empty">Pick a stock above, or a ticker in the lists, to '
-                  'draw its price with the days each registered rule fired on it.</div>')
-    with right:
-        kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
+def _hunt(api_base: str, kit, companies: list, controls: dict) -> None:
+    st.session_state.setdefault("sg_context_hunt", {"tab": "hunt"})
+    _deck(api_base, kit, controls)
+    pick = controls.get("pick")
+    if pick and st.session_state.pop("_sg_open_pick", False):
+        _lookup(api_base, kit, companies, pick)
 
 
 # --- the gate cockpit ------------------------------------------------------------------------
@@ -774,9 +748,13 @@ def render(api_base: str, kit) -> None:
     """The whole page. ``kit`` carries section, state, note, ask(api_base, context_key,
     starters, slot) and trading, the Trading tab's kit for the price chart."""
     _apply_link()
+    companies, problem = read(api_base, "/companies")
     _html('<div class="sg-title">Strategy lab</div>')
+    controls = {}
     with st.container(key="sg_head", horizontal=True, vertical_alignment="center"):
         tab = _tab_bar()
+        if tab == "hunt" and not problem:
+            controls = _hunt_controls(companies or [])
         if st.button("Read again", key="sg_reload"):
             clear()
             st.rerun()
@@ -785,22 +763,23 @@ def render(api_base: str, kit) -> None:
                 st.query_params.pop(key, None)
             st.session_state.pop("engine", None)
             st.rerun()
+    flash = st.session_state.pop("_sg_flash", None)
+    if flash:
+        _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
+    if problem:
+        kit.state("The company list did not load", SV.esc(problem), error=True)
+        return
+    if tab == "hunt":
+        # One screen: the standing lines and the watch move to the deck's foot.
+        _hunt(api_base, kit, companies or [], controls)
+        return
     _html(f'<div class="byline lb-tagline">{SV.esc(LV.TAB_WORDS[tab])}</div>')
     standing, _ = read(api_base, "/strategy?horizon=swing")
     watch, _ = read(api_base, "/watch", timeout=10)
     if standing:
         _html(SV.standing_html(standing))
         _html(SV.watch_line(watch, standing.get("as_of")))
-    flash = st.session_state.pop("_sg_flash", None)
-    if flash:
-        _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
-    companies, problem = read(api_base, "/companies")
-    if problem:
-        kit.state("The company list did not load", SV.esc(problem), error=True)
-        return
-    if tab == "hunt":
-        _hunt(api_base, kit, companies or [])
-    elif tab == "draft":
+    if tab == "draft":
         _draft(api_base, kit, companies or [])
     elif tab == "gates":
         _gates(api_base, kit)

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 import statistics
 
 import db
@@ -126,6 +127,17 @@ def span_of(value) -> tuple | None:
         nxt = (first.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
         return first, nxt - dt.timedelta(days=1)
     return None
+
+
+_PHASE = re.compile(r"^\s*phase\s*([1-4])(?:\s*/\s*([1-4]))?\b", re.I)
+
+
+def phase_of(title) -> int | None:
+    """The phase a registry title leads with ("Phase 2/3, ..." is 3), or None."""
+    m = _PHASE.match(str(title or ""))
+    if not m:
+        return None
+    return int(m.group(2) or m.group(1))
 
 
 def ahead_in(value, horizon: str, today: dt.date) -> bool:
@@ -231,6 +243,7 @@ def catalyst_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
     unpriced = [{"ticker": c["ticker"], "name": names[c["ticker"]]["name"],
                  "engine": names[c["ticker"]]["engine"], "catalyst_id": c["id"],
                  "kind": c["catalyst_type"], "title": c["title"],
+                 "asset": c.get("asset_name"), "phase": phase_of(c["title"]),
                  "expected_date": c["expected_date"],
                  "date_confidence": c["date_confidence"],
                  "risk": risk_of(c["ticker"], inputs)}
@@ -281,7 +294,8 @@ def growth_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
                 first = dated.get(c["ticker"])
                 if first is None or span_of(c["expected_date"])[0] < span_of(first["expected_date"])[0]:
                     dated[c["ticker"]] = c
-        rows = [row(t, next_event=dated[t]["title"], next_date=dated[t]["expected_date"])
+        rows = [row(t, next_event=dated[t]["title"], next_date=dated[t]["expected_date"],
+                    next_confidence=dated[t]["date_confidence"])
                 for t in with_revenue
                 if (screen[t].get("revenue_growth") or 0) >= FAST_GROWTH and t in dated]
     else:
@@ -487,8 +501,10 @@ def load(conn, today: dt.date) -> dict:
             g["share"] = None
     catalysts = _rows(conn, """
         SELECT c.id, co.ticker, c.catalyst_type, c.title, c.expected_date,
-               c.date_confidence, c.asset_id
+               c.date_confidence, c.asset_id,
+               COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset_name
           FROM catalysts c JOIN companies co ON co.id = c.company_id
+          LEFT JOIN assets a ON a.id = c.asset_id
          WHERE c.status = 'pending' AND c.expected_date IS NOT NULL""")
     results = _rows(conn, f"""
         SELECT entity_key AS key, new_value AS headline, detected_at FROM changes

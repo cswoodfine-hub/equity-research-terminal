@@ -205,3 +205,26 @@ The horizon toggle and the per-theme figures (scatter, strip, catalyst bars) lef
 `gate_calibration.market` rows now carry `iv` and `catalyst_id` for the join. Under the
 band, the note says what the figure is: a move's size, not its direction, and the book's
 stake against the options has not ranked realised moves (rank correlation −0.15 on 58).
+
+## As built, 2026-12-06: the Hunt tab on one screen
+
+- The Hunt tab is one grid the height of the window (`strategy_view.deck_html`, `.sg-deck`):
+  the biggest moves ahead, the price against the book and the firing list in the first
+  column, then this week, the next 12 weeks and 12 months and more. A column scrolls on
+  its own under a sticky head; the page does not scroll. Under 1100px the grid drops to
+  two columns and the page scrolls again.
+- The filters and the stock lookup sit on the tab bar's line. The lookup opens over the
+  deck as a dialog (`_lookup`): the price chart, the days each rule fired, a draft and
+  the Ask box. A ticker in any list opens it.
+- A company with several trials in a window is one row (`company_events`). Its key trial
+  leads and the rest fold under a `+N`. The order (`trial_rank`): the stake the book
+  prices (pass less fail, as a share of the price), then the move the options price on
+  that event, then the phase, then a drug the book models. On 2026-12-06 the next twelve
+  weeks held 107 trials across 29 companies; AstraZeneca carried 13.
+- A date is a day only where the FDA or the company has set one (`when`, `confirmed` or
+  `stated`, drawn in bold). A registry estimate is shown as its month, because the
+  registry's day is when the study's last data is due, not when results are shared.
+  Quarter and half guidance read Q4 2026 and H1 2027. Of 776 pending catalysts on
+  2026-12-06, 10 carried a day the FDA or the company set.
+- The standing lines, the watch, pending deals and the legend fold into one line at the
+  foot.
