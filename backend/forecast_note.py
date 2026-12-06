@@ -203,7 +203,9 @@ def body(v: dict) -> list[str]:
 def _deals(v: dict) -> list[str]:
     """A pending acquisition, stated first: it decides whether the asset below is the
     company's at all, so it comes before anything the model says about its value."""
-    return list((v or {}).get("pending_acquisitions") or [])
+    bid = (v or {}).get("takeover_bid") or {}
+    return ([bid["sentence"]] if bid.get("sentence") else []) + list(
+        (v or {}).get("pending_acquisitions") or [])
 
 
 def write(v: dict) -> dict:

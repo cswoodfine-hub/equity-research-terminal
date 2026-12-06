@@ -77,3 +77,41 @@ def test_debt_is_nil_only_on_the_date_a_filer_states_no_borrowings(tmp_path, mon
     assert "0000879169-26-000056" in got["inputs"]["debt_basis"]
     stated.write_text("ticker,as_of,accession,quote,note\nINCY,2026-03-31,a,q,\n")
     assert cashflow.build_cashflow(path, "INCY")["net_debt"] is None
+
+
+def test_long_term_investments_count_as_cash_only_where_a_filing_says_they_are_bonds(
+        tmp_path, monkeypatch):
+    """Krystal tags its bonds held beyond a year as long-term investments, the tag that
+    carries Lilly's equity stakes. A register row quoting the note reads them as cash from
+    the balance sheet it was read on; a filer with no row, or a sheet before the row, does
+    not."""
+    monkeypatch.setattr(cashflow, "NO_BORROWINGS", tmp_path / "none.csv")
+    register = tmp_path / "lti.csv"
+    register.write_text("# bonds\nticker,as_of,accession,caption,quote,note\n"
+                        "INCY,2026-06-30,0001,Long-term investments,\"corporate bonds\",\n")
+    monkeypatch.setattr(cashflow, "LONG_TERM_AS_CASH", register)
+    rows = [("Revenues", "FY", 2025, "2025-12-31", 300e6),
+            ("CashAndEquivalents", "instant", 2026, "2026-09-30", 462.8e6),
+            ("ShortTermInvestments", "instant", 2026, "2026-09-30", 449.0e6),
+            ("LongTermInvestments", "instant", 2026, "2026-09-30", 282.3e6)]
+    got = cashflow.build_cashflow(_company(tmp_path, rows), "INCY")
+    assert got["inputs"]["cash"] == 462.8e6 + 449.0e6 + 282.3e6
+    assert got["inputs"]["cash_lines"][-1] == "LongTermInvestments"
+    register.write_text("ticker,as_of,accession,caption,quote,note\n"
+                        "INCY,2026-12-31,0001,Long-term investments,\"bonds\",\n")
+    got = cashflow.build_cashflow(str(tmp_path / "cf.db"), "INCY")
+    assert "LongTermInvestments" not in got["inputs"]["cash_lines"]
+
+
+def test_a_tagged_long_term_marketable_line_wins_over_the_register(tmp_path, monkeypatch):
+    monkeypatch.setattr(cashflow, "NO_BORROWINGS", tmp_path / "none.csv")
+    register = tmp_path / "lti.csv"
+    register.write_text("ticker,as_of,accession,caption,quote,note\n"
+                        "INCY,2026-06-30,0001,Long-term investments,bonds,\n")
+    monkeypatch.setattr(cashflow, "LONG_TERM_AS_CASH", register)
+    got = cashflow.build_cashflow(_company(tmp_path, [
+        ("Revenues", "FY", 2025, "2025-12-31", 300e6),
+        ("CashAndEquivalents", "instant", 2026, "2026-09-30", 100e6),
+        ("MarketableSecuritiesNoncurrent", "instant", 2026, "2026-09-30", 50e6),
+        ("LongTermInvestments", "instant", 2026, "2026-09-30", 50e6)]), "INCY")
+    assert got["inputs"]["cash"] == 150e6

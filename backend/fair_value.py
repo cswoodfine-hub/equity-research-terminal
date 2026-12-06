@@ -467,6 +467,26 @@ def takeover(book: B.Book, deals: list[dict] | None = None) -> dict | None:
                       "control premium is in every one of them")}
 
 
+def agreed_bid(book: B.Book) -> dict | None:
+    """An agreed cash bid for the company itself (pending_takeovers.py): the cash at the
+    low and the middle, the cash and the contingent right at its most at the high. Only
+    where the bid is in the currency the book values the company in."""
+    bid = (book.verdict or {}).get("takeover_bid") or {}
+    cash = bid.get("cash_per_share")
+    reporting = (((book.sotp or {}).get("fx") or {}).get("currency") or "USD").upper()
+    if not cash or (bid.get("currency") or "USD").upper() != reporting:
+        return None
+    cvr = bid.get("cvr_max_per_share") or 0.0
+    return {"lens": f"agreed cash bid by {bid.get('acquirer')}", "key": "agreed_bid",
+            "low": cash, "mid": cash, "high": cash + cvr,
+            "basis": (f"{bid.get('acquirer')} agreed on {bid.get('announced')} to pay "
+                      f"${cash:,.2f} a share in cash"
+                      + (f", plus a contingent value right of up to ${cvr:,.2f} on "
+                         "milestones the book does not price" if cvr else "")
+                      + f" ({bid.get('accession')}). The price is this less the chance "
+                      "the deal fails")}
+
+
 # --- the market's own markers -----------------------------------------------------
 def price_targets(book: B.Book) -> dict | None:
     conn = db.get_connection(book.db_path)
@@ -608,7 +628,7 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
     if currency:
         lenses.append(currency)
     lenses += comps(book, peers)
-    for extra in (takeover(book), price_targets(book), trading_range(book)):
+    for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
         if extra:
             lenses.append(extra)
     sotp = book.sotp or {}

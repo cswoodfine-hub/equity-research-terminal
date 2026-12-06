@@ -49,6 +49,32 @@ def stated_no_borrowings(ticker: str, balance_date: str | None, path=None) -> di
     return None
 
 
+# Some filers tag their marketable debt securities held beyond a year as long-term
+# investments, the tag that can also carry equity stakes, so the valuation left Krystal's,
+# Vaxcyte's and Sarepta's bonds out of cash every quarter a curated row did not stand in
+# for them. Where a filing says what the line holds and it is debt securities only, a row
+# here lets the valuation read it as the long-term marketable securities line, from the
+# balance sheet the row was read on onwards. A filer that also tags the long-term
+# marketable securities line is read from that line and this does nothing.
+LONG_TERM_AS_CASH = (pathlib.Path(__file__).resolve().parent.parent / "data"
+                     / "long_term_investments_as_cash.csv")
+
+
+def long_term_as_cash(ticker: str, balance_date: str | None, path=None) -> dict | None:
+    """The curated statement that a filer's long-term investments are debt securities,
+    read on or before ``balance_date``, or None."""
+    source = pathlib.Path(path) if path else LONG_TERM_AS_CASH
+    if not balance_date or not source.exists():
+        return None
+    with source.open(newline="", encoding="utf-8") as handle:
+        rows = csv.DictReader(line for line in handle if not line.lstrip().startswith("#"))
+        found = [row for row in rows
+                 if (row.get("ticker") or "").strip().upper() == ticker.upper()
+                 and (row.get("as_of") or "").strip()
+                 and row["as_of"].strip() <= balance_date]
+    return max(found, key=lambda row: row["as_of"]) if found else None
+
+
 def _fy(conn, cid, metric):
     """The latest full fiscal year of a flow line, or None."""
     return conn.execute(
@@ -132,6 +158,10 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
             debt = _instant_at(conn, cid, "TotalDebt", balance_date, DEBT_WITHIN_DAYS)
             cash_rows = {name: _instant_at(conn, cid, name, balance_date)
                          for name in _CASH_LINES}
+            if (cash_rows.get("MarketableSecuritiesNoncurrent") is None
+                    and long_term_as_cash(ticker, balance_date)):
+                cash_rows["LongTermInvestments"] = _instant_at(
+                    conn, cid, "LongTermInvestments", balance_date)
         else:
             debt, cash_rows = None, {name: None for name in _CASH_LINES}
         rates = fx.latest_usd_rates(db_path)

@@ -277,6 +277,14 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   reads €55.72 with Insmed and €65.56 without; Insmed's assets are €5.21 a share at their
   rNPV and €6.97 of the sum, against a €16.81 price. The target's own net cash is not
   added. The deal page shows both.
+- A company in the book that has agreed to be bought for cash is the other side, held in
+  `data/pending_takeovers.csv` (`backend/pending_takeovers.py`), one row a target quoting
+  the Item 1.01: the cash a share, a contingent value right at its most, and the expected
+  closing. The verdict carries it as `takeover_bid`, the company note leads with it, and
+  fair value shows it as a lens ("agreed cash bid"), the right at the high end only. The
+  company's own value is still worked out: it is what a holder keeps if the deal breaks,
+  and the price is the bid less that chance, not a read on the drugs. Added 2026-12-06 for
+  Curium's bid for Lantheus. The row comes out on the target's Item 2.01 or a break.
 - The closing watcher (`deal_closings.py`) reads each pending target's EDGAR filing list
   by `target_cik` in the register, once an hour from the watch and once from the full
   refresh before the snapshots, and records the first 8-K with Item 2.01 filed on or

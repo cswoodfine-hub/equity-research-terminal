@@ -3609,4 +3609,17 @@ def company_verdict(db_path, ticker: str):
         "placeholders": rollup.get("placeholders") or [],
         "shared_lines": rollup.get("shared_lines") or [],
         "combined": rollup["combined"], "reported_revenue": rollup["reported_revenue"],
+        # An agreed cash bid for the company itself (pending_takeovers.py): the price is
+        # the bid less the chance it fails, so pct_of_price is no longer a read on the
+        # drugs. None where no bid is on file.
+        "takeover_bid": _takeover_bid(rollup["ticker"], close, company["name"]),
     }
+
+
+def _takeover_bid(ticker: str, close, name: str | None):
+    import pending_acquisitions
+    import pending_takeovers
+    try:
+        return pending_takeovers.bid(ticker, close, pending_acquisitions.short_name(name))
+    except Exception:
+        return None
