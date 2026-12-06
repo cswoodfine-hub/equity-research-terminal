@@ -1,18 +1,24 @@
 # Aucatzyl (AUTL). obecabtagene autoleucel (obe-cel), an autologous CD19 CAR T given as
 # one infusion, approved 2024-11-08 in adult relapsed or refractory B-ALL only.
 #
-# Marketed, anchored on a 2026 run rate of 143.8mm USD: the first half of 2026 as
-# reported, $71.9mm, twice, inside Autolus's own FY2026 guidance of $140mm to $150mm.
+# Marketed, anchored on a 2026 run rate of 154.4mm USD: the nine months of 2026 as
+# reported, $113.1mm, and the fourth quarter at the third quarter's pace, $41.2mm. It sits
+# on Autolus's own FY2026 guidance, now 'at or exceeding the upper end of $150 million'
+# (8-K exhibit 99.1, 0001730463-26-000141, filed 2026-11-10).
 #
-# NOT YET VALUABLE: revenue_growth_pct is left out, so the engine will refuse this
-# model until it is written. The launch rate is +93.5% (143.8 against FY2025 74.3), and
-# the brief requires a launch rate to carry a ceiling from a named published peak or be
-# solved to one. Neither Autolus's filings nor its decks (8-K EX-99.2 of 2026-08-11)
-# name a revenue peak; the only peak they give is a 65% to 70% gross margin. Faded
-# over the measured five years for the 50% to 100% band it would reach about 640mm in
-# 2030; that is arithmetic, not a forecast anyone has published, so it is not seeded.
-# What releases it: a published Aucatzyl peak, set as revenue_ceiling_musd, and the
-# growth row solved to it.
+# The house refused this model (NOT YET VALUABLE) until a published Aucatzyl peak existed:
+# Autolus names none, and its decks give only a 65% to 70% peak gross margin (8-K exhibit
+# 99.2, 0001730463-26-000141). The analyst asked on 6 December 2026 for it to be valued,
+# and a published peak stands: William Blair's $300mm (Matt Phipps, as reported by
+# BioPharma Dive, 2024-11-11). The refusal is lifted the way nbix_crenessity.csv lifted
+# its own: the run rate as the anchor and a rate solved to reach the published peak,
+# fading to nought as it arrives (revenue_ceiling_musd).
+#
+# The peak is old and low. It was struck before launch on a presumed $450,000 price, under
+# the $525,000 list Autolus set, and the 2026 run rate is already half of it. A Quartr
+# summary of Autolus's presentation at the Jefferies conference of 2026-11-17 puts the US
+# adult r/r ALL opportunity at $500mm; that is a third party's summary of a talk, not a
+# document Autolus filed, so it is the case for more and not the ceiling.
 #
 # Company half: Autolus has no profitable year, so the cost ratios, tax and other-costs
 # charge are Gilead's as gild_yescarta.csv carries them (Tecartus is the CD19 CAR T in
@@ -21,6 +27,9 @@
 # the owner, as Axsome's was; no AUTL sibling seed exists to copy from.
 #
 # Price is an analogue (Breyanzi's Medicare Part B 2025 figure), not Aucatzyl's own.
+#
+# Sold and not modelled: license revenue of $17 thousand in the nine months of 2026
+# (10-Q 0001730463-26-000148), immaterial.
 #
 # Layer, one pending readout: Lupus Nephritis, LUMINA (NCT07053800), 2028-08, Phase 2,
 # built on the book's autoimmune CAR-T conventions and the data/epidemiology.csv pool.
@@ -31,6 +40,9 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 AUTL,Aucatzyl,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 AUTL,Aucatzyl,,US,base,base_revenue,,154.4,,mm USD,"a 2026 run rate, not a reported year: the nine months of 2026 as reported, $113mm, and the fourth quarter at the third quarter's pace, $41.2mm. Autolus's the 10-Q Note 3 Revenue table, 'Product revenue, net recognized after estimated deductions for rebates and chargebacks for the three and nine months ended September 30, 2026, and 2025 (in thousands)'; the same row is on the Condensed Consolidated Statements of Operations (0001730463-26-000148, filed 2026-11-10), the 'Aucatzyl' row","the anchor, and a conservative one for a product still climbing, since a launch's fourth quarter is usually above its third; replaces the 144mm struck on the first half of 2026 with the second half at the second quarter's pace (2026-11-27)"
+AUTL,Aucatzyl,,US,base,revenue_growth_pct,,0.24016,,"annual, near term","solved, not observed: the rate that carries the 154.4mm run rate to the 300mm peak at the end of a five-year fade, fading to nought as it arrives (forecast.grown_revenue, fade_to 0.0). The observed rate, +95% in the third quarter of 2026 against the third quarter of 2025 ($41.2mm against $21.1mm, 10-Q 0001730463-26-000148), is a launch and not a forecast",re-solve when Autolus files FY2026 or a newer peak is published. At the $500mm the Quartr summary carries it would be 0.452335
+AUTL,Aucatzyl,,US,base,revenue_ceiling_musd,,300,,mm USD,"William Blair, as reported by BioPharma Dive on 2024-11-11 (Jonathan Gardner, 'Autolus FDA approval, Aucatzyl obe-cel CAR-T'): 'Matt Phipps, an analyst with William Blair, had estimated peak sales of $300 million for Aucatzyl based on a presumed price of $450,000'","the only published peak with a named publisher. The case for more: the list price came in at $525,000, above the price the peak assumed, and a Quartr summary of Autolus's Jefferies presentation of 2026-11-17 gives 'The U.S. adult relapsed/refractory ALL peak-sales opportunity is estimated at $500M'. The case against: a 2024 broker note, not refreshed since launch"
+AUTL,Aucatzyl,,US,base,growth_fade_years,,5,,years,"the engine's own default, stated rather than left implied, and the ramp the solved rate is struck over: William Blair gives no peak year",
 AUTL,Aucatzyl,,US,base,forecast_start_year,,2027,,year,the year after the 2026 run rate the anchor is taken from,2026 is left out of the valuation rather than filled with an estimate
 AUTL,Aucatzyl,,US,base,forecast_years,,12,,years,"set to run past the 2036-11-08 loss of exclusivity the book holds (loe.for_assets: reference product exclusivity, 12 years from the 2024-11-08 approval of BLA 125813)",2027 to 2038
 AUTL,Aucatzyl,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat

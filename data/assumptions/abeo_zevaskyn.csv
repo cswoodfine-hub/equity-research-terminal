@@ -6,16 +6,22 @@
 # Marketed, anchored on a 2026 run rate of 47.1mm USD: the first nine months as reported
 # plus a fourth quarter at the third quarter's pace.
 #
-# NOT YET VALUABLE: revenue_growth_pct is left out, so the engine will refuse this model
-# until it is written. There is no reported period to measure a rate against. Zevaskyn's
-# first sale was in December 2025 and the nine months to 2025-09-30 carried no product
-# revenue at all, so there is no like-for-like comparison of the kind the two Iovance files
-# in this batch use. What is filed is three quarters of a launch, 8.7mm, 11.4mm and 13.5mm,
-# whose sequential steps are +30.5% and +18.5%; turning those into an annual rate and
-# compounding it is arithmetic, not a forecast anyone has published. Abeona gives no revenue
-# guidance, names no peak, and the book holds no consensus revenue line for ABEO, only EPS.
-# What releases it: Abeona's own revenue guidance, or a published Zevaskyn peak set as
-# revenue_ceiling_musd with the growth solved to it.
+# The house refused this model (NOT YET VALUABLE) because there is no reported period to
+# measure a rate against: the first sale was in December 2025, Abeona gives no revenue
+# guidance and names no peak. The release it named was 'a published Zevaskyn peak set as
+# revenue_ceiling_musd with the growth solved to it'. The analyst asked on 6 December 2026
+# for it to be valued, and a published peak stands: H.C. Wainwright's 'peak U.S. sales of
+# around $600 million' (Raghuram Selvaraju, as reported by Benzinga, 2025-04-30). The
+# refusal is lifted the way nbix_crenessity.csv lifted its own: the run rate as the anchor
+# and a rate solved to reach the published peak, fading to nought as it arrives.
+#
+# The peak is a judgement the launch has not yet supported. The same note forecast 130.4mm
+# for 2026, against the 47.1mm run rate. At the 2.57mm net price per application below,
+# 600mm is about 233 applications a year, and Abeona's plant runs about six patient slots a
+# month, rising to ten by mid-2027 (Zacks SCR, David Bautz, 2026-11-13, from the third
+# quarter call), about 120 a year. Zacks's own model reaches 91.0mm in 2028 and gives no
+# peak. H.C. Wainwright's earlier figure, at initiation, was 'peak sales of over $300M in
+# the U.S. alone' (The Fly, via TipRanks, 2024-07-03).
 #
 # Company half: Abeona has no profitable year from operations, so sga_pct, rd_pct and
 # tax_rate are Krystal Biotech's as krys_vyjuvek.csv carries them. Vyjuvek is the other
@@ -31,9 +37,8 @@
 # not a patient-year. It is net, divided out of filed revenue and a filed treatment count,
 # because no free source gives the wholesale acquisition cost.
 #
-# NO other_costs_pct. The book solves that charge against a company's own free cash flow.
-# Abeona's has been negative in every year on file (-76.3mm USD from operations in FY2025),
-# so the reconciliation cannot be struck. Absent, the engine reads it as nil.
+# Sold and not modelled: nothing. License and other revenues are nil in the nine months of
+# 2026 (10-Q 0001493152-26-050738); the 0.4mm of 2025 was a one-off.
 #
 # A seed row follows this file until someone edits it in the terminal: a corrected or
 # deleted row here reaches the book on the next load (assumptions.reconcile_seeds), and
@@ -41,8 +46,10 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 ABEO,Zevaskyn,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 ABEO,Zevaskyn,,US,base,base_revenue,,47.082,,mm USD,"a 2026 run rate, not a reported year: the first nine months of 2026 as reported, 33,591 thousand, plus a fourth quarter at the third quarter's pace, 13,491 thousand, is 47,082 thousand (10-Q 0001493152-26-050738, for the quarter to 2026-09-30, filed 2026-11-09, 'Product revenue, net, resulting from the sale of ZEVASKYN, for the nine months ended September 30, 2026 was $33.6 million' and $13.5 million for the three months). The method is the one krys_vyjuvek.csv uses","FY2025 is not usable as the anchor. Zevaskyn was approved 2025-04-28 and Abeona 'recorded our first sale in December of 2025', so FY2025 product revenue was 2.4mm USD on one treatment. The 2026 run rate is also light by one treatment: revenue was not recognised for a third-quarter treatment because the batch failed an identity assay release criterion (8-K exhibit 99.1, 0001493152-26-050609, filed 2026-11-09)"
+ABEO,Zevaskyn,,US,base,revenue_growth_pct,,1.160218,,"annual, near term","solved, not observed: the rate that carries the 47.082mm run rate to the 600mm peak at the end of a five-year fade, fading to nought as it arrives (forecast.grown_revenue, fade_to 0.0). No rate is observed: the nine months to 2025-09-30 carried no product revenue (10-Q 0001493152-26-050738), and the sequential quarters of 2026, 8.7mm, 11.4mm and 13.5mm, are a launch","re-solve when Abeona files FY2026 or a newer peak is published. At H.C. Wainwright's initiation figure of over 300mm (The Fly, via TipRanks, 2024-07-03) it would be 0.774837"
+ABEO,Zevaskyn,,US,base,revenue_ceiling_musd,,600,,mm USD,"H.C. Wainwright, as reported by Benzinga on 2025-04-30 ('Abeona Surges After FDA Clears First Gene Therapy For Severe Genetic Skin Disease'): 'HC Wainwright continues to project peak U.S. sales of around $600 million', analyst Raghuram Selvaraju, after the $3.1mm list price was set","a US peak for a US model, and a judgement the launch has not yet supported. The case against: the same note forecast 130.4mm for 2026 against a 47.1mm run rate, and 600mm at the 2.57mm net price is about 233 applications a year against a plant of about ten slots a month by mid-2027 (Zacks SCR, 2026-11-13). The case for: Abeona counts about 750 patients in the target population (the same Benzinga report)"
 ABEO,Zevaskyn,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
-ABEO,Zevaskyn,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",inert until revenue_growth_pct is written
+ABEO,Zevaskyn,,US,base,growth_fade_years,,5,,years,"the engine's own default, stated rather than left implied, and the ramp the solved rate is struck over: H.C. Wainwright gives no peak year",
 ABEO,Zevaskyn,,US,base,forecast_start_year,,2027,,year,the year after the 2026 run rate the anchor is taken from,2026 is left out of the valuation rather than filled with an estimate
 ABEO,Zevaskyn,,US,base,forecast_years,,16,,years,"set to run five years past the 2037-04-28 loss of exclusivity the book holds (loe.for_assets: reference product exclusivity, twelve years from the 2025-04-28 approval of BLA 125807, Purple Book)",2027 to 2042
 ABEO,Zevaskyn,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"
