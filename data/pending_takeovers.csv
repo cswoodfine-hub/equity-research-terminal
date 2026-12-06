@@ -1,0 +1,19 @@
+# A company in the book that has agreed to be bought for cash (backend/pending_takeovers.py).
+#
+# The target's side of a deal: its share price is the bid less the chance the deal fails, so
+# the verdict, the company note and fair value say so first. The cash is the agreed price a
+# share; a contingent value right is stated at its most and never added to it. A row comes
+# out when the target files its Item 2.01, or when the deal breaks.
+#
+# Lantheus: merger agreement of 3 August 2026 with Curium US Holdings LLC and Coco Merger Sub
+# Inc. (8-K 0001193125-26-331138, Items 1.01, 5.02, 9.01, filed 2026-08-04): "$102.50 per share
+# in cash, without interest" and one non-tradable CVR of up to $12.00 a share, on prostate cancer
+# diagnostics sales in FY2030 above $950mm to $1,750mm ($1, $1, $2, $2, $2), neurology
+# diagnostics sales above $300mm and $350mm in any of FY2028 to 2030 ($2, $1) and DEFINITY sales
+# above $400mm in FY2030 ($1), lapsing on 1 January 2031. Stockholders approved on 14 October
+# 2026 (8-K 0001193125-26-421732); the FTC issued a Second Request on 21 October (8-K
+# 0001193125-26-428324). Outside date 2 May 2027, extendable to no later than 30 November 2027.
+# Termination fees: Curium $385mm (or $100mm on regulatory grounds), Lantheus $228mm. No Item
+# 2.01 on Lantheus's filing list read 2026-12-06.
+target,acquirer,announced,cash_per_share,cvr_max_per_share,currency,terms,accession,expected_close
+LNTH,Curium,2026-08-03,102.50,12.00,USD,$102.50 a share in cash and a contingent value right of up to $12.00 on FY2028 to FY2030 sales milestones,0001193125-26-331138,in the first half of 2027
