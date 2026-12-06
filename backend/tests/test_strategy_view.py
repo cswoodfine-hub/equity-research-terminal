@@ -229,3 +229,84 @@ def test_the_dials_hub_opens_the_strategy_page_and_a_keyboard_reaches_it():
     assert 'engine: "strategy"' in source
     assert 'setAttribute("data-engine", "strategy")' in source
     assert "if (r < g.hub) { setHover(HUB); return; }" in source
+
+
+def test_the_hunt_band_lays_every_horizon_side_by_side():
+    """The Hunt tab reads like Key insights: the week, the next twelve weeks and the year
+    in three columns, each a set of short dated lists, a fold past five rows, and a gap
+    said as a gap."""
+    cat = {"ticker": "DYN", "name": "Dyne", "engine": "biotech", "asset": "DYNE-251",
+           "gate": "Phase 3 readout", "expected_date": "2027-01-21",
+           "date_confidence": "confirmed", "p_gate": 0.87, "if_passes": 0.5,
+           "if_fails": -3.5, "swing_to_price": 0.227}
+    growth = {"ticker": "LEGN", "name": "Legend", "engine": "biotech", "revenue": 9e8,
+              "revenue_growth": 0.64, "upside_12m": 2.08}
+    unvalued = {**growth, "ticker": "IPSC", "name": "Century", "upside_12m": None,
+                "revenue_growth": 15.5}
+    payloads = {
+        "day": {"themes": {"catalysts": {"rows": []}, "growth": {"rows": []},
+                           "buyouts": {"rows": []}}},
+        "swing": {"themes": {"catalysts": {"rows": [cat] * 7}, "growth": {"rows": []},
+                             "buyouts": {"rows": []}}},
+        "growth": {"themes": {"catalysts": {"rows": [cat]},
+                              "growth": {"rows": [unvalued, growth]},
+                              "buyouts": {"rows": []}}},
+    }
+    page = SV.horizons_band_html(payloads)
+    assert page.count('class="ki-cell"') == 3
+    assert "this week" in page and "next 12 weeks" in page and "12 months and more" in page
+    assert "No dated event in the next five sessions." in page
+    assert "21 Jan 2027" in page and "22.7%" in page
+    assert "2 more" in page                      # seven events, five shown
+    long_term = page.split("12 months and more")[1]
+    assert long_term.index("LEGN") < long_term.index("IPSC")   # valued first
+    assert "not valued" in long_term
+    failed = SV.horizons_band_html({}, {"day": "timed out"})
+    assert "This horizon did not load: timed out." in failed
+
+
+def test_a_date_keeps_its_own_precision():
+    assert SV.day_text("2026-12-09") == "9 Dec 2026"
+    assert SV.day_text("2027-12") == "Dec 2027"
+    assert SV.day_text(None) == SV.NO_DATA
+
+
+def _market_row(**kw):
+    row = {"ticker": "DYN", "title": "DYNE-251 PDUFA", "catalyst_type": "PDUFA",
+           "expected_date": "2027-01-21", "implied_move": 0.79, "event_move": 0.725,
+           "iv": 1.45, "ordinary_vol": 0.57, "expiry": "2027-02-19", "catalyst_id": 1218,
+           "quoted_at": "2026-11-30T16:00:00"}
+    return {**row, **kw}
+
+
+def test_an_event_row_sets_the_options_move_beside_the_books_stake():
+    cat = {"ticker": "DYN", "name": "Dyne", "engine": "biotech", "catalyst_id": 1218,
+           "asset": "DYNE-251", "expected_date": "2027-01-21", "date_confidence": "confirmed",
+           "p_gate": 0.87, "if_passes": 0.5, "if_fails": -3.5, "swing_to_price": 0.227}
+    other = {**cat, "ticker": "AXSM", "catalyst_id": 9, "asset": "AXS-12"}
+    payloads = {"swing": {"themes": {"catalysts": {"rows": [cat, other]},
+                                     "growth": {"rows": []}, "buyouts": {"rows": []}}}}
+    page = SV.horizons_band_html(payloads, market={"rows": [_market_row()]})
+    swing = page.split("next 12 weeks")[1]
+    assert ">book<" in swing and ">options<" in swing
+    assert "72.5%" in swing                     # Dyne's event move, joined by catalyst
+    assert "implied volatility 145% a year" in swing
+    assert "no options read on file for this event" in swing     # AXSM has none
+
+
+def test_the_biggest_moves_ahead_lead_with_the_options_and_flag_a_gap_to_the_book():
+    book = {"ticker": "DYN", "catalyst_id": 1218, "asset": "DYNE-251",
+            "expected_date": "2027-01-21", "swing_to_price": 0.227, "p_gate": 0.87}
+    payloads = {"swing": {"themes": {"catalysts": {"rows": [book]}}}}
+    market = {"rows": [_market_row(),
+                       _market_row(ticker="PRAX", catalyst_id=5, title="relutrigine PDUFA",
+                                   event_move=0.23, expected_date="2026-12-27"),
+                       _market_row(ticker="ZERO", event_move=0.0),
+                       _market_row(ticker="NONE", event_move=None)]}
+    page = SV.opportunities_html(market, payloads)
+    assert page.count('class="lead ') == 2                  # nil and unread moves left out
+    assert page.index("DYN") < page.index("PRAX")           # largest move first
+    assert "3.2× the book" in page                          # 0.725 over 0.227
+    assert "no stake in the book&#x27;s last call" in page
+    assert "IV 145% a year" in page
+    assert "No event ahead has an options read" in SV.opportunities_html({"rows": []})

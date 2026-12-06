@@ -1299,6 +1299,61 @@ details.prof-summary.long[open] > summary {{ display: none; }}
            border-radius: var(--radius-small); color: var(--muted); cursor: help; }}
 .sg-risk.high {{ color: var(--down); border-color: var(--down); }}
 .sg-risk.low {{ color: var(--up); border-color: var(--up); }}
+/* The signals band (Hunt): the week, the quarter and the year side by side, the Key
+   insights band and row. A column is three short dated lists under one section rule. */
+.ki-band.c3e.sg-band {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+@media (max-width: 1179.98px) {{
+  .ki-band.c3e.sg-band {{ grid-template-columns: minmax(0, 1fr); row-gap: 20px; }}
+}}
+.sg-hblock + .sg-hblock {{ margin-top: 12px; }}
+.sg-hsub {{ display: flex; align-items: baseline; justify-content: space-between;
+           font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+           color: var(--muted); margin: 8px 0 2px; }}
+.sg-hsub .c {{ font-family: var(--font-mono); letter-spacing: 0; }}
+.sg-hr {{ display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 0 10px;
+         align-items: center; height: 22px; border-bottom: 1px solid var(--rule);
+         font-size: 12.5px; }}
+.sg-hr .d {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text);
+            white-space: nowrap; }}
+.sg-hr .d i {{ font-style: normal; color: var(--muted); font-size: 9px; margin-right: 5px; }}
+.sg-hr .n {{ min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            color: var(--text); }}
+.sg-hr .n .sg-tk {{ color: var(--text); text-decoration: none; }}
+.sg-hr .n .sg-tk:hover {{ text-decoration: underline; text-underline-offset: 2px; }}
+.sg-hr .w {{ color: var(--muted); font-size: 11.5px; }}
+.sg-hr .v {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text);
+            text-align: right; white-space: nowrap; }}
+.sg-hr .v.none {{ color: var(--muted); }}
+.sg-hr:hover {{ background: var(--panel); }}
+/* An event row carries two figures: the book's stake and the options' priced move. */
+.sg-hr.ev {{ grid-template-columns: 86px minmax(0, 1fr) 46px 52px; }}
+.sg-hr.ev.h {{ height: 16px; border-bottom-color: var(--rule-strong); }}
+.sg-hr.ev.h .v {{ font-family: var(--font-ui); font-size: 9.5px; letter-spacing: 0.07em;
+                 text-transform: uppercase; color: var(--muted); cursor: help; }}
+.sg-hr.ev.h:hover {{ background: none; }}
+/* The biggest moves ahead: lead boxes, six to a row, each the move the options price on
+   the event alone, its implied volatility and the book's stake beside it. */
+.leads.sg-opps {{ --lead-cols: 6; --lead-cols-narrow: 3; margin-top: 0.4rem; }}
+@media (max-width: 1179.98px) {{ .leads.sg-opps {{ --lead-cols: 3; }} }}
+.sg-opp > summary {{ grid-template-areas: "chev chip date" ".    head head" ".    fig  fig"
+                                         ".    line line"; }}
+.sg-opp .lead-tk {{ text-decoration: none; color: var(--text); }}
+.sg-opp .lead-tk:hover {{ text-decoration: underline; text-underline-offset: 2px; }}
+.sg-of {{ grid-area: fig; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+         margin-top: 2px; }}
+.sg-of b {{ font-family: var(--font-mono); font-size: 17px; font-weight: 600;
+           color: var(--text); font-feature-settings: 'tnum' 1, 'lnum' 1; }}
+.sg-of > span {{ font-size: 10.5px; color: var(--muted); }}
+.sg-of .sg-ox {{ font-family: var(--font-mono); font-size: 10px; color: var(--flag);
+                border: 1px solid var(--flag); border-radius: var(--radius-small);
+                padding: 0 4px; }}
+.sg-ol {{ grid-area: line; font-family: var(--font-mono); font-size: 10.5px;
+         color: var(--muted); }}
+.sg-hmore > summary {{ list-style: none; cursor: pointer; font-size: 11.5px;
+                      color: var(--muted); padding: 4px 0 0; width: max-content; }}
+.sg-hmore > summary::-webkit-details-marker {{ display: none; }}
+.sg-hmore > summary:hover {{ color: var(--text); }}
+.sg-hmore[open] > summary {{ padding-bottom: 2px; }}
 .sg-size {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
            gap: 0.6rem; margin: 0.4rem 0; }}
 .sg-tile {{ background: var(--panel); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; }}

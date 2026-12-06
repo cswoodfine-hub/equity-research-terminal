@@ -204,13 +204,9 @@ def _marks(api_base: str, pick: str) -> None:
     _html(LV.marks_summary(marks))
 
 
-def _leads(api_base: str, kit) -> None:
-    kit.section("Leads", basis="the book's reads by theme")
+def _signals(api_base: str, kit) -> None:
+    """Every horizon on one screen: the filters, then the band."""
     with st.container(key="sg_lead_controls", horizontal=True):
-        start = {} if "sg_lead_h" in st.session_state else {"default": "swing"}
-        horizon = st.segmented_control(
-            "Horizon", list(SV.HORIZONS), key="sg_lead_h", **start,
-            format_func=lambda h: SV.HORIZON_LABELS[h]) or "swing"
         risk = st.segmented_control(
             "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
             format_func=lambda r: r.capitalize(),
@@ -220,11 +216,72 @@ def _leads(api_base: str, kit) -> None:
         engine = st.selectbox(
             "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine",
             format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
-    _themes(api_base, kit, {"risk": risk, "engine": engine}, horizon)
+    _band(api_base, kit, {"risk": risk, "engine": engine})
+
+
+@st.fragment(run_every=LOOK_EVERY)
+def _band(api_base: str, kit, controls: dict) -> None:
+    payloads, problems = {}, {}
+    for horizon in SV.HORIZONS:
+        payloads[horizon], problems[horizon] = read(api_base, "/strategy" + _query(
+            horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
+    gates, _problem = read(api_base, "/lab/gates")
+    market = (gates or {}).get("market")
+    kit.section("Biggest upcoming opportunities", count=len((market or {}).get("rows") or []),
+                basis="the largest moves the options price on the event alone")
+    _html(SV.opportunities_html(market, payloads))
+    kit.note("The size of a move, not its direction. Ordered by the options' move on the "
+             "event alone, with the expiry's ordinary days taken out; × the book flags an "
+             "event the options price at twice the book's stake or more. The book's stake "
+             "against the options has not ranked realised moves (rank correlation −0.15 on "
+             "58 readouts), so a gap is a question to put, not an edge.")
+    _html(SV.horizons_band_html(payloads, problems, market))
+    pending = ((payloads.get("growth") or {}).get("themes") or {}).get("buyouts") or {}
+    _html(SV.pending_html(pending.get("pending") or []))
+    kit.note("Book is the book's gap between passing and failing, as a share of the "
+             "price; options is one standard deviation of the event alone, from the option "
+             "chain (a dash where none is read). ○ marks a date the company has not "
+             "confirmed. A ticker "
+             "draws the company on the chart below. These are the book's reads by horizon: "
+             "a lead to write a rule or a read from, not a signal.")
 
 
 def _hunt(api_base: str, kit, companies: list) -> None:
     st.session_state["sg_context_hunt"] = {"tab": "hunt"}
+    _signals(api_base, kit)
+
+    left, right = st.columns([5, 7], gap="large")
+    with left:
+        firing, problem = read(api_base, "/lab/firing")
+        rows = (firing or {}).get("rows") or []
+        kit.section("Firing now", count=len(rows), basis="the last 30 days")
+        if problem:
+            kit.state("The firing list did not load", SV.esc(problem), error=True)
+        elif not rows:
+            kit.state("Nothing fired", "No live rule on the register fired in the last "
+                                       "30 days. Write a rule down in Draft and it is "
+                                       "watched here.")
+        else:
+            _html(LV.firing_html(firing))
+        _html(LV.unbuilt_line(firing))
+        kit.note("Ordered by date, never by a backtest. Registered means written down and "
+                 "not yet passed; no rule has passed unless its chip says so.")
+    with right:
+        odds, problem = read(api_base, "/gate-odds")
+        gates = (odds or {}).get("rows") or []
+        kit.section("Price against the book", count=len(gates),
+                    basis="gates that carry a fifth of their company")
+        if problem:
+            kit.state("The gate odds did not load", SV.esc(problem), error=True)
+        elif gates:
+            _html(LV.gate_odds_html(odds, limit=6))
+            if len(gates) > 6:
+                _fold(f"All {len(gates)}", LV.gate_odds_html({"rows": gates[6:]}))
+        kit.note("The odds the price pays for, with the rest of the company taken out, "
+                 "against the book's. The book's Phase 3 odds have not ranked outcomes so "
+                 "far (AUC 0.53 on 145 readouts), so a gap here is a question, not an edge.")
+
+    kit.section("Look up a stock", basis="its price, and the days each rule fired on it")
     with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="bottom"):
         pick = _picker(companies)
         if pick:
@@ -240,40 +297,10 @@ def _hunt(api_base: str, kit, companies: list) -> None:
                                 "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
             _marks(api_base, pick)
         else:
-            _html(SV.empty_chart_html(
-                "swing", line="The days each registered rule fired on it are marked "
-                              "under the chart."))
+            _html('<div class="ki-empty">Pick a stock above, or a ticker in the lists, to '
+                  'draw its price with the days each registered rule fired on it.</div>')
     with right:
         kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
-
-    firing, problem = read(api_base, "/lab/firing")
-    rows = (firing or {}).get("rows") or []
-    kit.section("Firing now", count=len(rows), basis="the last 30 days")
-    if problem:
-        kit.state("The firing list did not load", SV.esc(problem), error=True)
-    elif not rows:
-        kit.state("Nothing fired", "No live rule on the register fired in the last 30 "
-                                   "days. Write a rule down in Draft and it is watched here.")
-    else:
-        _html(LV.firing_html(firing))
-    _html(LV.unbuilt_line(firing))
-    kit.note("Ordered by date, never by a backtest. Registered means written down and "
-             "not yet passed; no rule has passed unless its chip says so.")
-
-    odds, problem = read(api_base, "/gate-odds")
-    gates = (odds or {}).get("rows") or []
-    kit.section("Price against the book", count=len(gates),
-                basis="gates that carry a fifth of their company")
-    if problem:
-        kit.state("The gate odds did not load", SV.esc(problem), error=True)
-    elif gates:
-        _html(LV.gate_odds_html(odds, limit=8))
-        _fold(f"All {len(gates)}", LV.gate_odds_html({"rows": gates[8:]}) if len(gates) > 8
-              else "")
-    kit.note("The odds the price pays for, with the rest of the company taken out, against "
-             "the book's. The book's Phase 3 odds have not ranked outcomes so far (AUC 0.53 "
-             "on 145 readouts), so a gap here is a question, not an edge.")
-    _leads(api_base, kit)
 
 
 # --- the gate cockpit ------------------------------------------------------------------------
@@ -411,75 +438,6 @@ def _gates(api_base: str, kit) -> None:
              "ranked outcomes so far (AUC 0.53 on 145 readouts), so a gap is a question, "
              "not an edge. Whether the book's odds beat the market's is what the call log "
              "measures as gates resolve.")
-
-
-# --- the leads (the book's reads by theme) ---------------------------------------------------
-def _growth(kit, payload, horizon) -> None:
-    part = payload["themes"]["growth"]
-    rows = part.get("rows") or []
-    kit.section("Growth", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
-    if not rows:
-        kit.state("Nothing at this horizon",
-                  {"day": "No results were read in the last week.",
-                   "swing": "No company growing revenue 10% or more has a dated event "
-                            "in the next twelve weeks.",
-                   "growth": "No company with revenue of $100m or more passes the "
-                             "filters."}[horizon])
-        return
-    if horizon != "day":
-        _figure(SV.growth_figure(rows))
-    _html(SV.growth_rows_html(rows[:SV.SHOWN], horizon))
-    _fold(f"All {len(rows)}", SV.growth_rows_html(rows[SV.SHOWN:], horizon))
-
-
-def _catalysts(kit, payload, horizon) -> None:
-    part = payload["themes"]["catalysts"]
-    rows, unpriced = part.get("rows") or [], part.get("unpriced") or []
-    kit.section("Catalysts and volatility", count=len(rows),
-                basis=SV.HORIZON_LABELS[horizon].lower())
-    if not rows and not unpriced:
-        kit.state("Nothing dated at this horizon",
-                  "No pending catalyst falls in the window under these filters.")
-        return
-    _figure(SV.catalyst_figure(rows))
-    _html(SV.catalyst_rows_html(rows[:SV.SHOWN], horizon))
-    _fold(f"All {len(rows)} priced", SV.catalyst_rows_html(rows[SV.SHOWN:], horizon))
-    _fold(f"{len(unpriced)} dated with no priced gate", SV.unpriced_html(unpriced, horizon))
-
-
-def _buyouts(kit, payload, horizon) -> None:
-    part = payload["themes"]["buyouts"]
-    rows = part.get("rows") or []
-    kit.section("Buyouts", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
-    if rows:
-        _figure(SV.buyout_figure(rows))
-        _html(SV.buyout_rows_html(rows[:SV.SHOWN], horizon))
-        _fold(f"All {len(rows)}", SV.buyout_rows_html(rows[SV.SHOWN:], horizon))
-    else:
-        kit.state("No deal in the window",
-                  "No acquisition was announced or reported for a company in the book "
-                  "in the look back.")
-    _html(SV.pending_html(part.get("pending") or []))
-
-
-@st.fragment(run_every=LOOK_EVERY)
-def _themes(api_base: str, kit, controls: dict, horizon: str) -> None:
-    payload, problem = read(api_base, "/strategy" + _query(
-        horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
-    if problem:
-        kit.state("The leads did not load", SV.esc(problem), error=True)
-        return
-    cols = st.columns(3, gap="medium")
-    with cols[0]:
-        _growth(kit, payload, horizon)
-    with cols[1]:
-        _catalysts(kit, payload, horizon)
-    with cols[2]:
-        _buyouts(kit, payload, horizon)
-    kit.note("Each gate's legs are the change in the book's value per share if it passes "
-             "or fails. A ticker draws that company on the chart above. These are the "
-             "book's reads framed by theme: a lead to write a rule or a read from, not a "
-             "signal.")
 
 
 # --- Draft ----------------------------------------------------------------------------------

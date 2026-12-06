@@ -155,3 +155,53 @@ The change feed's -8.8% and -10.3% were the book's names lagging XBI, which any 
   verdict, not the figure.
 - The deals reader still names some counterparties loosely and does not say which side
   of a deal a company was on, so the deal block is by type only.
+
+## As built, 2026-12-06: the Hunt tab laid out like Key insights
+
+At the user's ask, the Hunt tab reads the way Key insights does: bands on one screen, with
+no toggle hiding a horizon.
+
+**Band 1, signals by horizon.** One grid, `.ki-band.c3e.sg-band`, in three equal columns:
+- Short term · this week;
+- Short term · next 12 weeks;
+- Long term · 12 months and more.
+
+They come from `/strategy` at the day, swing and growth horizons, under the same risk and
+engine filters. Each column holds three short lists in the Key insights row (date, name,
+one figure; 22 px, hairline, mono), five rows and then a fold
+(`strategy_view.horizons_band_html`):
+- **Events:** the figure is the book's gap between passing and failing, as a share of
+  the price. ○ marks a date the company has not confirmed. In the long-term column the
+  largest stake comes first.
+- **Growth:** results read this week, growers with an event in the window, or a year
+  out against the book, valued companies first and the largest gap first.
+- **Deals.**
+
+A horizon that fails to load says so in its own column. Below 1180 px the columns stack.
+
+**Band 2:** Firing now beside Price against the book.
+
+**Band 3:** Look up a stock, with the picker, the price chart with the days each rule
+fired, and Ask the book.
+
+The horizon toggle and the per-theme figures (scatter, strip, catalyst bars) left the tab.
+
+**Implied volatility and the biggest moves ahead (2026-12-06).** Two additions:
+- **The opportunities band.** Above the horizons sits "Biggest upcoming opportunities":
+  six lead boxes for the events ahead, ordered by the move the options price on the
+  event alone (`implied_record.event_only`, served by `/lab/gates` as `market`).
+  - **Each box shows:** the move, the chain's implied volatility a year, and the book's
+    stake (its gap between passing and failing, as a share of the price) or that the
+    book's last call holds none.
+  - **The flag:** an amber "× the book" chip marks an options move at twice the book's
+    stake or more.
+  - **Opened:** the event, the move to the expiry, the ordinary days' volatility, the
+    book's odds and the day it was quoted.
+  - **One chain, one box:** a chain whose window holds several events is named once.
+- **The options column.** Every event row in the horizon columns carries an options
+  column beside the book's, joined by catalyst number and then by ticker and month. A
+  dash means no read on file.
+
+`gate_calibration.market` rows now carry `iv` and `catalyst_id` for the join. Under the
+band, the note says what the figure is: a move's size, not its direction, and the book's
+stake against the options has not ranked realised moves (rank correlation −0.15 on 58).

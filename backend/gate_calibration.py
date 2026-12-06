@@ -284,6 +284,10 @@ def market(conn, today=None) -> dict:
         row = {"ticker": ticker, "title": title, "catalyst_type": m.get("catalyst_type"),
                "expected_date": m.get("expected_date"), "as_of": m["as_of"],
                "expiry": m["expiry"], "implied_move": round(m["move"], 4),
+               # The chain's own implied volatility a year, and the book's number for the
+               # event, so a page can set the two beside a catalyst it already lists.
+               "iv": round(m["iv"], 4) if m.get("iv") is not None else None,
+               "catalyst_id": m.get("catalyst_id"),
                "event_move": None if m["event_move"] is None else round(m["event_move"], 4),
                "ordinary_vol": None if m["ordinary_vol"] is None else round(m["ordinary_vol"], 4),
                "event_why": m["why"],
