@@ -423,3 +423,57 @@ Written when the logging was put on a daily schedule, before any forward result.
   step 7 reads them in, and only on a book whose newest close is at most four days old.
 - The runner is `research/edge/daily_log.py`. A day it does not run is a day with no
   new rows, never a backfilled one.
+
+# Step 9: what the market pays for in biotech that the book does not model (descriptive)
+
+Written 7 December 2026 before any figure below was computed. A decomposition, not a
+test: nothing is adopted from it, and any input it points to is changed only after its
+own forward test. Population: the biotech and cell and gene engines with a value on file.
+
+- **The market's enterprise value** is the close times the diluted shares, less the
+  book's net cash and other claims (the equity bridge run backwards). The gap to explain
+  is that less the book's enterprise value today, after the spend to launch.
+- **Odds.** The market's value over the book's with every pipeline product unrisked
+  (its NPV in place of its rNPV): the multiple the market pays if it prices success as
+  certain. Near 1 says the market prices odds the book does not.
+- **Peak.** The multiple on the book's product values (marketed and pipeline rNPV) that
+  meets the market's value, every other part held. Compared with the published error in
+  launch peak forecasts.
+- **Breadth.** The company's clinical assets (Phase 1 to 3) with no model in the book,
+  counted from `asset_indications`, set against the peak multiple by Spearman.
+- **Takeover.** The value of a bid, as the chance of one within three years times the
+  published premium, both from sources; compared with the share of the gap it covers.
+- **Platform.** The peak multiple on cell and gene against biotech.
+- Reported as medians and counts across companies; per-company rows rest on the book's
+  own figures and no LSE data, so they may be written in full.
+
+## Step 9, amendment, written after the single-input figures and before this one
+
+No one input reaches the market's value (odds multiple median 2.0 and peak multiple 3.7
+where the market sits above the book), so the sourced corrections are applied together,
+each at its published size and none fitted: (a) every pipeline product's odds recalibrated
+by the step 2 fit, expit(0.939 + 1.669 logit p), its rNPV scaled by the ratio; (b) every
+product value at the mean peak, x1.3 and x1.65 (report A3); (c) a takeover option on
+equity of P x premium, P the chance of a bid in three years at 2% and 5% a year (Penn,
+0.021 for small firms; a count of 42 public biotechs in 621 over about eighteen months),
+premium 53% (H1 2026 median, Gibson Dunn survey of $1-25bn biopharma targets). Reported
+as the market's value over the corrected book, median over the companies where the
+market sits above the book, low and high cases.
+
+# L5, the sourced corrections lens, registered 7 December 2026 before it was computed
+
+Decided by the analyst: the three corrections step 9 found close most of the gap go
+beside the headline as a lens, not into it, so the tests that were registered to decide
+them still run. Logged monthly in step 7 as L5, scored exactly as L1 to L3.
+
+- **Odds (S0).** Each pipeline product whose gate is Phase 3 (p3_to_nda), its rNPV times
+  expit(0.939 + 1.669·logit p) / p. Phase 3 only, as S0 is registered: the fit was made
+  on Phase 3 readouts. (Step 9's descriptive run applied it to every pipeline product.)
+- **Mean peak (A3).** ×1.3 (low) and ×1.65 (high) on every pipeline product and every
+  marketed product whose modelled peak year is after the price date, after the odds. A
+  product past its peak has no peak forecast left to be skewed.
+- **Takeover option (A10).** Equity times 1 + P·0.53, P the chance of a bid in three
+  years at 2% (low) and 5% (high) a year, only where the market value is $25bn or less
+  (the survey's target range).
+- Carried to the price date with the enterprise value; the spend to launch, net cash and
+  claims as the book has them. The lens is low, the average of the two, and high.
