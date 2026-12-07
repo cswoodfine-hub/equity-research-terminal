@@ -24,6 +24,7 @@ sys.path.insert(0, str(HERE.parent.parent / "backend"))
 
 import breakpoints as B  # noqa: E402
 import db  # noqa: E402
+import fair_value  # noqa: E402
 import forecast  # noqa: E402
 import forecast_view as V  # noqa: E402
 import insiders  # noqa: E402
@@ -151,13 +152,20 @@ def main() -> dict:
         except Exception:                                         # noqa: BLE001
             short = {}
         dtc = ((short or {}).get("latest") or {}).get("days_to_cover")
+        # L5, the sourced corrections (PREREGISTRATION.md, "L5"): fair_value's lens.
+        try:
+            l5 = fair_value.sourced_corrections(b) or {}
+        except Exception:                                         # noqa: BLE001
+            l5 = {}
         rows.append({"run": run, "ticker": t, "close": b.close, "book": b.equity,
                      "recompute_base": base,
                      "l1_erosion": None if (l1 is None or math.isnan(l1)) else l1,
                      "l2_beta_cap": None if (l2 is None or math.isnan(l2)) else l2,
                      "l3_cash_floor": l3, "cash_floor_share": floor["floor"],
                      "cash_floor_why": floor["why"], "officer_bought_90d": officer_bought(t),
-                     "days_to_cover": dtc})
+                     "days_to_cover": dtc,
+                     "l5_low": l5.get("low"), "l5_mid": l5.get("mid"),
+                     "l5_high": l5.get("high")})
     dtcs = sorted(r["days_to_cover"] for r in rows if r["days_to_cover"] is not None)
     cut = dtcs[int(SHORT_TOP * (len(dtcs) - 1))] if dtcs else None
     for r in rows:

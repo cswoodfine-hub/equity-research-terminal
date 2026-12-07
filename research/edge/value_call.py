@@ -44,7 +44,8 @@ END_SLACK = 5           # a close must fall this close to its month end
 MIN_NAMES = 10
 PERMUTATIONS = 1000
 SEED = 20261207
-LENS_KEYS = {"L1": "l1_erosion", "L2": "l2_beta_cap", "L3": "l3_cash_floor"}
+LENS_KEYS = {"L1": "l1_erosion", "L2": "l2_beta_cap", "L3": "l3_cash_floor",
+             "L5": "l5_mid"}       # L5 from the first lens rows that carry it
 
 
 # --- dates ---------------------------------------------------------------------------
@@ -106,8 +107,8 @@ def lens_value(row: dict, key: str) -> float | None:
     """The lens read against its own no-change rerun and put on the book's level: a lens
     that does not move a company is the book."""
     book, base, lens = row.get("book"), row.get("recompute_base"), row.get(key)
-    if book is None:
-        return None
+    if book is None or key not in row:
+        return None                 # a row logged before the lens existed
     if lens is None or not base:
         return book
     return lens / base * book

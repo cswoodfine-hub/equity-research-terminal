@@ -44,6 +44,8 @@ def test_a_lens_is_read_against_its_own_rerun_and_is_the_book_where_it_is_silent
            "l1_erosion": None}
     assert V.lens_value(row, "l2_beta_cap") == pytest.approx(55.80 * 1.02)
     assert V.lens_value(row, "l1_erosion") == 55.80
+    # A lens added later (L5) is absent, not the book, on rows logged before it.
+    assert V.lens_value(row, "l5_mid") is None
 
 
 def test_fama_macbeth_and_the_placebo():

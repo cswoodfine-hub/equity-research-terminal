@@ -262,6 +262,67 @@ def fade_range(book: B.Book, measured: dict | None = None) -> dict | None:
                       "every other assumption held")}
 
 
+# --- the sourced corrections (L5) ----------------------------------------------------
+# Registered in research/edge/PREREGISTRATION.md ("L5") before it was computed. Each is
+# already a forecaster under test (S0 in step 5, A3 in step 4, the takeover option in
+# step 6); together they are about the size of what the market pays above the book in
+# biotech (docs/research/2026-12-07-what-the-market-pays-for.md). A lens beside the
+# headline, not in it, so those tests still run; not in MODEL_LENSES, so no rating moves.
+RECAL = (0.939, 1.669)          # step 2: expit(a + b logit p), 113 Phase 3 readouts
+PEAK_MEAN = (1.3, 1.65)         # mean over median peak, report A3 (Cha, Rifai and Sarraf)
+BID_RATE = (0.02, 0.05)         # bids a year: Penn 0.021 small firms; 42 of 621 biotechs
+BID_YEARS = 3
+BID_PREMIUM = 0.53              # median control premium, H1 2026, $1-25bn biopharma targets
+BID_CAP_MUSD = 25000.0          # the survey's largest target
+
+
+def _recalibrated(p: float) -> float:
+    p = min(max(p, 0.01), 0.99)
+    return 1.0 / (1.0 + math.exp(-(RECAL[0] + RECAL[1] * math.log(p / (1.0 - p)))))
+
+
+def sourced_corrections(book: B.Book) -> dict | None:
+    """L5: the book with Phase 3 odds recalibrated, still-climbing products at their mean
+    peak, and a takeover option where the company is the size bidders buy."""
+    sotp = book.sotp or {}
+    if not sotp.get("enterprise") or not book.shares:
+        return None
+    carry = sotp["enterprise_today"] / sotp["enterprise"]
+    price_year = int(str(sotp.get("price_date") or "0")[:4] or 0)
+    odds_add, climbing = 0.0, 0.0
+    phase3 = 0
+    for part in book.counted:
+        value = part.get("rnpv_share") or 0.0
+        pos = part.get("pos")
+        # A product in Phase 3 is the p3_to_nda gate; the line carries its phase, not
+        # the gate's name.
+        if not part.get("is_marketed") and part.get("phase") == "Phase 3" and pos:
+            extra = value * (_recalibrated(pos) / pos - 1.0)
+            odds_add += extra
+            value += extra
+            phase3 += 1
+        if not part.get("is_marketed") or (part.get("peak_year") or 0) > price_year:
+            climbing += value
+    cap = book.close * book.shares / 1e6
+    bid = cap <= BID_CAP_MUSD
+
+    def at(peak: float, rate: float) -> float:
+        lift = (odds_add + (peak - 1.0) * climbing) * carry
+        equity = book.equity + book.per_share(lift)
+        if bid and equity > 0:
+            equity *= 1.0 + (1.0 - (1.0 - rate) ** BID_YEARS) * BID_PREMIUM
+        return equity
+    low, high = at(PEAK_MEAN[0], BID_RATE[0]), at(PEAK_MEAN[1], BID_RATE[1])
+    return {"lens": "sum of the parts, sourced corrections", "key": "sourced_corrections",
+            "low": min(low, high), "mid": (low + high) / 2, "high": max(low, high),
+            "phase3_recalibrated": phase3, "takeover_option": bid,
+            "basis": ("Phase 3 odds recalibrated on the book's own readouts (step 2), every "
+                      "product still climbing at its mean peak (x1.3 to x1.65), and "
+                      + ("a takeover option at 2% to 5% a year and a 53% premium"
+                         if bid else "no takeover option above a $25bn market value")
+                      + "; a lens under test, not the headline")}
+
+
 # --- trading comparables ----------------------------------------------------------
 def _ntm_eps(conn, company_id: int, as_of: str) -> dict | None:
     """Next-twelve-months EPS: the two consensus fiscal years weighted by the months of
@@ -627,6 +688,9 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
     currency = translation_range(book)
     if currency:
         lenses.append(currency)
+    corrected = sourced_corrections(book)
+    if corrected:
+        lenses.append(corrected)
     lenses += comps(book, peers)
     for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
         if extra:
