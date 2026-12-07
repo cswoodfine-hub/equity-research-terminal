@@ -760,7 +760,7 @@ _NUMERIC_KEYS = frozenset((
     "ramp_midpoint_year", "ramp_steepness", "base_pool_overlap_pct",
     "untreated_carryover_pct", "discontinuation_pct", "list_price_per_patient",
     "net_price_per_patient", "gross_to_net_pct", "cogs_per_patient", "pos",
-    "pos_success", "pos_failure", "base_revenue", "revenue_growth_pct",
+    "pos_given_lead", "pos_success", "pos_failure", "base_revenue", "revenue_growth_pct",
     "terminal_growth_pct", "growth_fade_years", "revenue_ceiling_musd",
     "forecast_start_year", "forecast_years", "cogs_pct", "sga_pct", "rd_pct",
     "other_costs_pct", "tax_rate", "wacc", "risk_free", "erp", "beta",

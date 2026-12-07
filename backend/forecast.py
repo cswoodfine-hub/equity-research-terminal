@@ -421,7 +421,7 @@ def _indication_layers(inputs: dict, years, scalars: dict, price) -> tuple:
             continue                      # approved, or the caller did not say
         own = ind.get("scalars") or {}
         overlap = own.get("base_pool_overlap_pct")
-        pos = own.get("pos")
+        pos = layer_pos(own, marketed=True)
         name = ind.get("name") or "an unapproved indication"
         # Asked before the pool, because an indication wholly inside the approved
         # business needs no pool: it is nil whatever its prevalence is, and saying so is
@@ -477,21 +477,34 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
     own psoriasis reads as unapproved where the book holds no label), and an unmarked row
     is the product's business. Where every indication would count as a layer the marking
     cannot be right, since a selling product sells something, and nothing is changed.
+
+    A product not yet approved holds a layer the same way, but only where the research
+    says so with ``pos_given_lead``: the odds the indication is approved once the asset's
+    lead indication is. The asset's own pos still multiplies the whole build, so the
+    layer is carried at the two together, and a pipeline layer stated with a plain
+    ``pos`` would be risked twice. Relutrigine is the case it was written for: filed in
+    SCN2A and SCN8A DEE, with EMERALD reading out in broad DEEs weeks before the
+    decision, and summed at the filing's odds the broad pool was certain the day the NDA
+    was. The key is opt-in because 23 pipeline assets already state an overlap, most
+    with a plain pos whose meaning for an unapproved asset was never written down, and
+    reading those as layers would revalue them unasked. Once the product sells, the same
+    figure is the layer's pos, so the seed carries over unchanged.
     Mutates ``per_indication`` in place.
     """
-    if not inputs.get("is_marketed"):
-        return
+    marketed = bool(inputs.get("is_marketed"))
     by_name = {(e.get("name") or ""): e for e in inputs.get("indications") or []}
     layers = {}
     for name in per_indication:
         entry = by_name.get(name) or {}
         own = entry.get("scalars") or {}
-        if entry.get("approved") is False and own.get("base_pool_overlap_pct") is not None:
+        if entry.get("approved") is not False or own.get("base_pool_overlap_pct") is None:
+            continue
+        if marketed or own.get("pos_given_lead") is not None:
             layers[name] = own
     if not layers or len(layers) == len(per_indication):
         return
     for name, own in layers.items():
-        overlap, pos = own["base_pool_overlap_pct"], own.get("pos")
+        overlap, pos = own["base_pool_overlap_pct"], layer_pos(own, marketed)
         kept = 0.0 if overlap >= 1.0 or pos is None else (1.0 - overlap) * pos
         result = per_indication[name]
         result["used"] = [p * kept for p in result["used"]]
@@ -501,9 +514,24 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
         elif pos is None:
             notes.append(f"{name} is not in the line: an unapproved indication is added "
                          "only once its pos is stated")
-        else:
+        elif marketed:
             notes.append(f"{name} is added as a layer at {pos:.0%} odds, "
                          f"{1 - overlap:.0%} of its pool outside the approved business")
+        else:
+            notes.append(f"{name} is added as a layer at {pos:.0%} odds once the lead "
+                         f"indication is approved, {1 - overlap:.0%} of its pool outside "
+                         f"the lead's, and at the asset's own odds on top")
+
+
+def layer_pos(own: dict, marketed: bool):
+    """The odds an indication layer is carried at.
+
+    On a selling product, ``pos``, else ``pos_given_lead``: the lead is approved, so the
+    odds given it are the odds. On a product not yet approved, ``pos_given_lead`` only,
+    since the asset's own pos is applied to the whole build after the layer."""
+    if marketed and own.get("pos") is not None:
+        return own["pos"]
+    return own.get("pos_given_lead")
 
 
 def net_price(scalars: dict):

@@ -1343,6 +1343,94 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
     return priced
 
 
+def _lead_layers(conn, asset_id: int) -> dict:
+    """{indication_id: pos_given_lead} for an unapproved asset's indications that the
+    research marks as layers on its lead (``forecast._risk_patient_layers``): an overlap
+    stated short of the whole pool and the odds given the lead's approval."""
+    marked: dict = {}
+    for r in conn.execute(
+            """SELECT indication_id, key, value FROM assumptions
+                WHERE asset_id = ? AND scenario = 'base' AND indication_id IS NOT NULL
+                  AND year IS NULL AND value IS NOT NULL
+                  AND key IN ('pos_given_lead', 'base_pool_overlap_pct')""", (asset_id,)):
+        marked.setdefault(r["indication_id"], {})[r["key"]] = r["value"]
+    return {iid: keys["pos_given_lead"] for iid, keys in marked.items()
+            if keys.get("pos_given_lead") is not None
+            and keys.get("base_pool_overlap_pct") is not None
+            and keys["base_pool_overlap_pct"] < 1.0}
+
+
+def _lead_layer_gate(conn, rows: list, state: dict) -> list:
+    """[(row, priced)] for readouts in a layer on an asset not yet approved.
+
+    The forecast carries such a layer at its odds given the lead's approval times the
+    asset's own odds (``forecast._risk_patient_layers``), so the readout is a gate of its
+    own: the layer's value between its legs, at the published transitions from the
+    study's phase, each leg times the asset's own probability, because the layer sells
+    only if the lead is approved. Without it the readout was the stated legs' second
+    date and staked nothing, though it decides a pool twenty times the lead's.
+
+    One readout per layer; a later one in the same layer is the same gate again.
+    """
+    asset_id, built = state["asset_id"], state["built"]
+    if built is None or built.get("pos") is None:
+        return []
+    asset = conn.execute("SELECT is_marketed FROM assets WHERE id = ?",
+                         (asset_id,)).fetchone()
+    if asset is None or asset["is_marketed"]:
+        return []
+    marked = _lead_layers(conn, asset_id)
+    if not marked:
+        return []
+    table = pos_granular.transitions()
+    lead_pos = built["pos"]
+    priced, seen = [], set()
+    for row in sorted(rows, key=lambda r: (r.get("expected_date") or "", r["id"])):
+        pair_id = row.get("asset_indication_id")
+        if not pair_id or pair_id in seen:
+            continue
+        pair = conn.execute(
+            "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
+            "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
+            " WHERE ai.id = ?", (pair_id,)).fetchone()
+        if pair is None or pair["asset_id"] != asset_id \
+                or pair["indication_id"] not in marked:
+            continue
+        gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
+        if gate is None:
+            continue
+        layer = indication_layer.build(conn, asset_id, pair["indication_id"])
+        if not layer or not layer.get("ok") or not layer.get("npv"):
+            continue
+        area = (pair["therapeutic_area"] or pos_granular.AREA_TO_REPORT.get(
+            assumptions_module.load(conn, asset_id).get("therapeutic_area") or ""))
+        odds = _published_odds(table, gate, area)
+        if odds is None:
+            continue
+        p_gate, after = odds
+        given = marked[pair["indication_id"]]
+        seen.add(pair_id)
+        priced.append((row, {
+            "npv": layer["npv"], "pos_now": given * lead_pos,
+            "pos_success": after * lead_pos, "pos_failure": 0.0,
+            "card": {
+                "legs_basis": "indication layer",
+                "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
+                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
+                "basis": (f"an indication layered on an asset not yet approved, valued "
+                          f"bottom-up over its own pool at {given:.1%} odds given the "
+                          f"lead's approval and the asset's own {lead_pos:.1%} on top; the "
+                          f"legs are the published {area or 'All indications'} "
+                          f"transitions after the gate, times the asset's own odds"),
+                "layer_peak_revenue": layer.get("peak_revenue"),
+                "layer_ceiling_binds": layer.get("ceiling_binds"),
+                "resolvable": False,
+                "resolve_note": ("The layer is derived, so there is no stated "
+                                 "probability to step."),
+            }}))
+    return priced
+
+
 def _asset_area(conn, asset_id: int):
     row = conn.execute(
         "SELECT i.therapeutic_area FROM asset_indications ai"
@@ -1523,6 +1611,26 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
             rows = [r for r in rows if r["id"] not in said]
             if not rows:
                 return priced, unpriced
+
+    # A layer on an asset not yet approved is its own gate, whatever prices the lead:
+    # the stated legs are one event's answer and the layer is another event.
+    led = _lead_layer_gate(conn, rows, state)
+    if led:
+        for row, got in led:
+            priced.append({**out(row), "priced": True, **money(
+                row, got["pos_success"], got["pos_failure"],
+                npv=got["npv"], pos_now=got["pos_now"]), **got["card"]})
+        gated = {r.get("asset_indication_id"): r["id"] for r, _ in led}
+        done = {r["id"] for r, _ in led}
+        for row in [r for r in rows if r["id"] not in done
+                    and r.get("asset_indication_id") in gated]:
+            refuse(row, "same_gate_later",
+                   "An earlier readout in the same indication carries this layer, so it "
+                   "is priced there once rather than again here.",
+                   priced_on=gated[row["asset_indication_id"]])
+        rows = [r for r in rows if r.get("asset_indication_id") not in gated]
+        if not rows:
+            return priced, unpriced
 
     if state["stated"] is not None:
         # The analyst's own legs, once, on the event they are tied to: linear in the
