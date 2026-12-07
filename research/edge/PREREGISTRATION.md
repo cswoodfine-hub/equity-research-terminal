@@ -477,3 +477,171 @@ them still run. Logged monthly in step 7 as L5, scored exactly as L1 to L3.
   (the survey's target range).
 - Carried to the price date with the enterprise value; the spend to launch, net cash and
   claims as the book has them. The lens is low, the average of the two, and high.
+
+# P1, the Investment Portfolio, registered 7 December 2026 before it was computed
+
+Asked for by the analyst: a weighted portfolio of the covered names built to capture what
+alpha the evidence supports. No signal in the book has passed its harness (lens_lab: 0 of
+8) and the book's own upside has ranked the wrong way so far (one-month IC −0.17 on one
+independent month; the street's +0.14), so the portfolio does not rest on the book's
+headline. It blends four sourced signals, sizes by Grinold's rule, and is itself a
+forecaster scored forward. Research, not advice. Script `research/edge/portfolio.py`.
+
+- **Eligible.** The book values the company (breakpoints.Book ok); the 60-session median
+  traded value is $5mm a day or more; the close is $3 or more; at least 250 sessions of
+  closes; L5's midpoint above nil; not a cash-burning company with under 12 months of
+  runway (the financing is then the position).
+- **Cohort.** The engine; a company on no engine counts as biotech. Ranks are taken within
+  cohort where it holds 5 or more eligible names, else across all.
+- **Signals, each a percentile rank in 0 to 1.**
+  - *Street, 0.30.* Mean analyst target over close, within cohort. Da and Schaumburg
+    (2011, J. Financial Markets): target-implied return ranked within industry earns
+    alpha where the raw level does not. The only input with a positive measured IC here.
+    No target on file reads 0.5.
+  - *Value, 0.25.* L5 midpoint over close, within cohort: the book with step 9's sourced
+    corrections, ranked within cohort because the book's level bias differs by cohort
+    (medians −4% pharma, −45% biotech).
+  - *Momentum, 0.20.* Return from 252 to 21 sessions back, within cohort (Jegadeesh and
+    Titman 1993; within industry, Moskowitz and Grinblatt 1999).
+  - *Funding, 0.15.* Cash generative or 36 months of runway or more 1; 24 to 36 0.67; 12
+    to 24 0.33. Issuers underperform (Loughran and Ritter 1995); weighted low because the
+    book's own short-runway test did not pass.
+  - *Steadiness, 0.10.* One minus the percentile of one-year daily volatility across all
+    eligible names (lottery-like stocks underperform: Ang, Hodrick, Xing and Zhang 2006;
+    Bali, Cakici and Whitelaw 2011).
+- **Selection.** The 20 highest composite scores.
+- **Weights.** Active weight proportional to z over volatility (Grinold: alpha = IC·σ·z,
+  weight ∝ alpha/σ²), z the composite's standard score across the eligible names. Capped
+  at 8% and floored at 2.5% a name, cell and gene 20% at most, no cohort over 50%,
+  solved by repeated capping and rescaling.
+- **Benchmark.** The portfolio's own cohort mix at formation: the pharma weight in XLV and
+  the rest in XBI. A date-matched placebo of 1,000 random 20-name sets from the eligible
+  names, weighted by the same rule with random scores, is the bar to clear.
+- **Record.** Rebuilt at each month end with step 7 and appended to
+  `research/edge/portfolio_ledger.ndjson`; first read at twelve months (December 2027),
+  scored as excess over the benchmark against the placebo's distribution. Weights and
+  signals are not changed before that read except by an amendment written first.
+
+## P1, correction, 7 December 2026, after the first run (holdings seen) and before any return
+
+Two faults found in the first run, both fixed before the portfolio was written up; the
+signal weights, the selection and the sizing rule are unchanged.
+
+- **The caps did not bind.** The rescaling loop let the last renormalisation lift names
+  past 8% and pharma past 50%. Replaced by a bounded fill: clip to the floor and cap,
+  scale a cohort over its cap down, then hand the remainder to names with room in
+  proportion to z over volatility, until the weights sum to one.
+- **Inputs the book already knows are wrong read neutral (0.5), never estimated.**
+  Value for GSK and Ionis: `docs/research/2026-12-07-layers-productivity-burn.md` says
+  their product revenue is barely on file ($0.8bn, $0.1bn), so their pipeline value
+  rests on the pool's rate and their gap "measures missing data". Street for Sanofi:
+  four targets ranging 57 to 136.32, a converted ordinary-share figure beside ADR
+  figures, so the mean is in no one unit. Each is listed in the output with its reason.
+
+## P1, a backtest over the last year, registered 7 December 2026 before it was run
+
+Asked for by the analyst. It does not change P1 or its forward test, and it cannot stand
+in for it: two of P1's signals have no history. Street targets are on file from 29
+October 2026 and the book's values from 9 October 2026, so 55% of the rule cannot be
+rebuilt as it stood a year ago. Script `research/edge/portfolio_backtest.py`.
+
+- **Two runs, reported side by side and never blended.**
+  - *A, the rebuildable rule, point in time.* Rebuilt at each of the 12 month ends from
+    November 2025 to October 2026, held to the next, on what was knowable that day:
+    momentum and volatility from closes to that day, funding from balance sheets taken
+    as public 60 days after a quarter end and 90 after a year end (signal_test's dating).
+    Weights renormalised over the three: momentum 0.20, funding 0.15 and steadiness 0.10
+    of 0.45. Selection, sizing, caps and filters as P1 (liquidity, close, runway on that
+    day's data); the book-values filter is dropped, since it has no history.
+  - *B, today's 20 held for the year.* Illustration only, with look-ahead: today's
+    momentum signal is last year's return, so B is biased upward by construction.
+- **Returns.** Closes, so dividends are left out on both sides (XLV pays about 1.5%).
+  20 basis points a side on turnover in A.
+- **Measured against.** The blend of each month's pharma weight in XLV and the rest in
+  XBI; XBI and XLV alone; and a placebo of 1,000 random 20-name sets drawn each month
+  from the same eligible names, sized by the same rule. A's place in the placebo's
+  distribution of twelve-month excess is the result.
+- **What it cannot show.** Twelve months is one draw: no figure here is significant and
+  none is read as evidence the rule works or fails. The names are today's covered list,
+  so companies that left the book are missing (survivors only).
+
+# Step 10: the four measurements of the readout report, registered 7 December 2026
+
+Asked for by the analyst, from `reports/Biopharma opportunity and readout edge.md` ("How a
+researcher could earn a genuine advantage in 2027"). Written before any figure below was
+computed. Known before writing: step 3 already sizes a market gap at the book's odds from
+the MarketData record (one expiry); the local LSE study `pending_odds.py` already reads the
+two-expiry event move m for pending readouts and inverts it against the book's gap; step 4a
+already reverse-solved every gap of 30% or more. Nothing here changes the book.
+
+## 10a. Market-sized gaps and odds that do not lean on the book's legs
+
+Added to `research/lse_readouts/pending_odds.py` (local only: London Strategic Edge data):
+
+- **gap_market = m / sqrt(p(1 − p))**, the two-expiry event move carried to a gap at the
+  book's odds; and **gap_market_half = 2m**, the smallest gap any odds allow. Logged beside
+  the book's gap, which stays a separate forecast.
+- **q_smile**, the market's own odds: study 1's two-outcome fit (`implied.two_outcomes`) on
+  the first expiry after the readout's window, on the week's trades to the read day. Kept
+  only where it passes study 1's rule (F-test at 5%, six or more strikes between 0.6 and 1.6
+  times the price); otherwise none, and the reason is logged. No estimate stands in.
+
+## 10b. The 2027 forecast set
+
+`research/edge/forecast_set.py`, run daily by `daily_log.py` (change-only rows):
+
+- For every pending readout and FDA decision in the newest gate record dated in 2027 or
+  before: the book's odds (p_gate, else pos_now), S0 where the gate is Phase 3, the
+  evidence-adjusted odds E1 where the report gives one, and the step 3 market gap and
+  implied move. Committed ledger `research/edge/forecast_set_ledger.ndjson`. q_smile stays
+  in the local LSE ledger and is joined at scoring only.
+- **E1, evidence-adjusted.** The report's speculative column, one figure an event, as
+  written on 7 December 2026 (the first figure where the report gives two), in
+  `research/edge/evidence_odds_2026-12-07.csv`. Single-analyst judgement, not calibrated.
+  It is never revised; later views would be a new forecaster with its own date.
+- **Scoring**, at the book's resolution of each event (met or missed in catalysts), from
+  the newest row before the event: Brier and log loss for each forecaster on the events it
+  covers. **The encompassing test:** a logistic regression of the outcome on logit(book)
+  and logit(q_smile), company-clustered; the book's term carrying weight once the market's
+  is in is the only result that would count as an edge on odds. Read at 30 resolved events
+  with both forecasts, 10 companies at least; |t| > 3 to count. Sizing: absolute error of
+  the realised one-session abnormal move against the book's leg and the market-sized leg,
+  as step 3 registers it.
+
+## 10c. The give-back after met readouts, split by an offering
+
+The events of `readout_positive_lag` (met, the share up over the reaction; study 7's
+panel, local), each marked by whether the company filed a 424B4 or 424B5 prospectus (an
+underwritten or shelf offering) on EDGAR from the reaction session to 30 calendar days
+after it. Forms read from each company's EDGAR submissions record; an at-the-market
+programme's supplement counts as an offering and is a stated weakness.
+
+- Measured by `signal_test.measure` at 63 sessions, side underperform, against XBI and a
+  same-day placebo, after one spread a round trip, $1mm a day floor, t by month and by
+  company. Each group alone, and the difference in mean excess with a company-clustered t.
+- **Read:** the give-back is a supply effect if the offering group lags and the other does
+  not, the difference at |t| > 2. Descriptive: the events are the ones the searched rule
+  was found on, so nothing here passes a rule; it says whether the mechanism is worth a
+  rule written for later events.
+
+## 10d. The three named gaps, one input at a time
+
+Vaxcyte (VAX-31), Lilly (Foundayo, orforglipron) and Revolution (Rasonque, daraxonrasib),
+on today's book (burn to launch included). For the named asset: its value and the
+company's equity with one input moved to a sourced bound, each alone: peak (the ceiling at
+the report's market-implied peak and at 1.65 times, the A3 upper case), indications (A2:
+each unmodelled Phase 2 or 3 indication at the asset's size times the area's chain), odds
+(to the step 2 recalibration and to 0.95), launch year (one year earlier). Then
+`breakpoints`' own solve for the price on that asset's levers. A gap is called a sizing
+error where a single sourced input closes most of it, and a view where none does.
+
+## Step 10a, amendment, 7 December 2026, after the first smile fits and before any resolved
+
+The first run kept 54 two-outcome fits on 78 pending readouts, but 33 sit at the fit's
+bounds (0.97 or above) and 32 share an expiry with another of the company's events, so the
+fit reads the share's ordinary skew rather than the readout. No outcome is known for any.
+q_smile counts in the 10b scoring only where all four hold: the resampled interval is
+narrower than 0.3; q lies inside 0.03 to 0.97; the readout is the company's only pending
+event in that expiry window; the book's gap on it is 5% of the price or more (the event can
+move the share). On the first run one readout passes (uniQure's AMT-130, q 0.33 against the
+book's 0.94). Rows that fail are kept on the local ledger with the reason.

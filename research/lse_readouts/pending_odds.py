@@ -38,6 +38,15 @@ NY = ZoneInfo("America/New_York")
 HORIZON_DAYS = 200
 LEDGER = STORE / "pending_odds.ndjson"
 SCORE_AT, MIN_COMPANIES = 30, 10
+VERSION = 2          # 10a (research/edge/PREREGISTRATION.md): market gaps and smile odds
+
+
+def last_weekday(today: dt.date | None = None) -> str:
+    """The newest full session the store can hold: the weekday before today."""
+    day = (today or dt.date.today()) - dt.timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= dt.timedelta(days=1)
+    return day.isoformat()
 
 
 def _close(day: str) -> dt.datetime:
@@ -158,6 +167,34 @@ def invert(m: float, gap: float, p: float) -> dict:
             "beyond_legs": False, "ratio": r}
 
 
+def market_gaps(m: float | None, p: float | None) -> dict:
+    """10a: the event move carried to a gap at the book's odds, and the least any odds allow."""
+    if m is None:
+        return {"gap_market": None, "gap_market_half": None}
+    return {"gap_market": m / math.sqrt(p * (1 - p)) if p and 0 < p < 1 else None,
+            "gap_market_half": 2 * m}
+
+
+def smile_odds(client: Client, und: str, day: str, expiry: str | None, spot: float | None,
+               iv: float | None, t: float | None, seed: int) -> dict:
+    """10a: the market's own odds, study 1's two-outcome fit on the expiry after the window,
+    from the week's trades to ``day``. None, with why, where the fit is not kept."""
+    if not expiry or not spot or not iv or not t:
+        return {"q_smile": None, "smile_why": "no expiry, close or volatility to fit on"}
+    week = (dt.date.fromisoformat(day) - dt.timedelta(days=7)).isoformat()
+    rows = client.flow(und, week, day, expiry=expiry, strike_min=round(spot * 0.3, 2),
+                       strike_max=round(spot * 3, 2)) or []
+    got = _imp.two_outcomes(_imp.smile(rows), spot, t, iv, seed) if rows else {"why": "no trades"}
+    if not got.get("kept"):
+        return {"q_smile": None, "smile_why": got.get("why") or
+                f"no better than one lognormal (p {got.get('p_value', float('nan')):.2f})",
+                "smile_strikes": got.get("core_strikes")}
+    return {"q_smile": got["q"], "q_smile_interval": got.get("q_interval"),
+            "gap_smile": got["gap"], "gap_smile_interval": got.get("gap_interval"),
+            "smile_p_value": got["p_value"], "smile_strikes": got.get("core_strikes"),
+            "smile_why": None}
+
+
 def gate_p(g: dict) -> float | None:
     if g["p_gate"] is not None:
         return g["p_gate"]
@@ -215,19 +252,25 @@ def run(book: str, day: str):
                                                 ("how", "move", "e1", "e2", "e3", "iv1", "iv2", "iv3", "why")}}
         if ev.get("move") is not None:
             row.update(invert(ev["move"], gap, p))
+        row["version"] = VERSION
+        row.update(market_gaps(ev.get("move"), p))
+        row.update(smile_odds(client, und, day, ev.get("e2"), ev.get("spot"), ev.get("iv2"),
+                              ev.get("t2"), seed=int(g["catalyst_id"])))
         out.append(row)
         print(f'{g["ticker"]:5} {str(g["asset_name"])[:28]:28} {g["expected_date"]:10} p {p:.2f} '
               f'gap {gap:7.2%} move {ev.get("move") or 0:6.2%} '
               f'q {row.get("q") if row.get("q") is None else round(row["q"], 2)} '
-              f'R {row.get("ratio") and round(row["ratio"], 1)} {ev.get("why") or ""}', flush=True)
+              f'R {row.get("ratio") and round(row["ratio"], 1)} '
+              f'qs {row.get("q_smile") if row.get("q_smile") is None else round(row["q_smile"], 2)} '
+              f'{ev.get("why") or row.get("smile_why") or ""}', flush=True)
     seen = set()
     if LEDGER.exists():
         for line in LEDGER.read_text().splitlines():
             e = json.loads(line)
-            seen.add((e["read_on"], e["catalyst_id"]))
+            seen.add((e["read_on"], e["catalyst_id"], e.get("version", 1)))
     with LEDGER.open("a") as f:
         for r in out:
-            if (r["read_on"], r["catalyst_id"]) not in seen:
+            if (r["read_on"], r["catalyst_id"], VERSION) not in seen:
                 f.write(json.dumps(r, default=str) + "\n")
     print("calls", client.calls)
     return out
@@ -282,7 +325,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["score"]:
         score(book)
     else:
-        rows = run(book, sys.argv[1] if len(sys.argv) > 1 else "2026-12-04")
+        rows = run(book, sys.argv[1] if len(sys.argv) > 1 else last_weekday())
         s = summary(rows)
         (STORE / "results_pending_odds.json").write_text(json.dumps({"summary": s, "rows": rows},
                                                                      indent=1, default=str))

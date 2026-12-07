@@ -74,8 +74,8 @@ def test_a_failing_step_is_logged_and_the_rest_still_run(monkeypatch, tmp_path):
     got = D.run(dt.date(2026, 12, 30), runner=runner)
     assert got["failed"] == ["step 3 legs"]
     assert [s["step"] for s in got["steps"] if s.get("ok")] == [
-        "registry shadow", "step 5 shadow odds", "step 4 overlays", "step 6 lenses",
-        "step 7 value call"]
+        "registry shadow", "step 5 shadow odds", "step 4 overlays",
+        "step 10 forecast set", "step 10 market odds", "step 6 lenses", "P1 portfolio", "step 7 value call"]
     assert "1 failed (step 3 legs)" in (tmp_path / "research.log").read_text()
 
 

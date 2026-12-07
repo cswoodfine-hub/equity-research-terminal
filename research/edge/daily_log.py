@@ -9,8 +9,8 @@ runs every day on this Mac, where the LSE store is. In order:
    step 5's S3 reads.
 3. Step 5's shadow odds, step 4's overlay factors and step 3's legs, each appending a row
    only where a gate's figures changed.
-4. Step 6's lenses, in the last seven days of a month only (the window step 7 reads
-   them in), and only on a book whose closes are current.
+4. Step 6's lenses and the P1 portfolio, in the last seven days of a month only (the
+   window step 7 reads them in), and only on a book whose closes are current.
 5. Step 7's month, once its return has ended.
 
 A step that fails is logged and the rest still run. Nothing is committed and nothing in
@@ -47,7 +47,10 @@ STEPS = [
                          "import overlays, json; print(json.dumps({'written': "
                          "overlays.log_pending()}))"], None),
     ("step 3 legs", ["research/edge/legs.py"], None),
+    ("step 10 forecast set", ["research/edge/forecast_set.py"], None),
+    ("step 10 market odds", ["research/lse_readouts/pending_odds.py"], None),
     ("step 6 lenses", ["research/edge/lenses.py"], "lenses"),
+    ("P1 portfolio", ["research/edge/portfolio.py"], "lenses"),
     ("step 7 value call", ["research/edge/value_call.py"], None),
 ]
 

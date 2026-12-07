@@ -1,0 +1,25 @@
+# E1, evidence-adjusted odds (PREREGISTRATION.md, step 10b). The speculative column of
+# reports/Biopharma opportunity and readout edge.md as written on 7 December 2026, the first
+# figure where it gives two. Single-analyst judgement, not calibrated; never revised.
+catalyst_id,ticker,event,p,basis
+1246,PRAX,relutrigine PDUFA (SCN2A/8A DEE),0.85,extended once; filing class 86.7%
+1235,PRAX,EMERALD broad DEE Phase 3,0.65,relutrigine efficacy in SCN2A/8A; broad population
+1247,PRAX,ulixacaltamide PDUFA (essential tremor),0.78,mixed Phase 3 history
+1217,NVO,CagriSema US decision,0.85,by 31 December 2026
+1218,DYN,DYNE-251 PDUFA (DMD accelerated),0.80,accelerated on dystrophin; class 86.7%
+1220,DYN,DYNE-101 ACHIEVE registrational cohort,0.40,Avidity HARBOR missed on vHOT
+1221,SRPT,Amondys 45 conversion,0.20,ESSENCE missed (p=0.309); traditional approval
+1222,SRPT,Vyondys 53 conversion,0.20,ESSENCE missed (p=0.309); traditional approval
+1219,NTLA,lonvo-z PDUFA (HAE),0.88,on time; filing class 90.6%
+1015,NTLA,nex-z MAGNITUDE (ATTR-CM),0.70,positive if it reads
+1248,NAMS,PREVAIL interim stops for efficacy,0.15,needs significance on two MACE endpoints
+1607,SMMT,HARMONi-3 non-squamous PFS,0.65,squamous cohort HR 0.70
+1233,PCVX,VAX-31 Phase 3 in adults 50 and over,0.95,OPUS-1 positive; vaccines class 85.4%
+1617,QURE,AMT-130 PDUFA (Huntington's),0.50,FDA reversed twice on external controls
+1269,AXSM,AXS-12 PDUFA (cataplexy),0.85,filing class
+932,VKTX,VANQUISH-1 primary endpoint,0.95,validated mechanism; risk is profile not a miss
+929,STOK,zorevunersen EMPEROR (Dravet),0.70,genetic support; large open-label effects
+589,ALLO,cema-cel ALPHA3,0.45,allogeneic durability risk
+911,RVMD,RASolute 303 first-line PDAC,0.80,second-line OS HR 0.40 on the same drug
+787,LLY,eloralintide Phase 3,0.92,amylin mechanism; Phase 2 weight loss
+1609,VRTX,inaxaplin AMPLITUDE interim,0.65,supports an accelerated filing
