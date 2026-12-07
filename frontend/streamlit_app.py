@@ -4007,6 +4007,14 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("owed_on_deals_per_share"):
             steps.append({"label": "owed on deals", "value": s["owed_on_deals_per_share"],
                           "kind": "step"})
+        # A clinical-stage company's spending before its first launch, and the cost of
+        # raising what its cash does not cover (forecast_view._burn_to_launch).
+        if s.get("burn_to_launch_per_share"):
+            steps.append({"label": "to launch", "value": s["burn_to_launch_per_share"],
+                          "kind": "step"})
+        if s.get("issue_cost_per_share"):
+            steps.append({"label": "raise cost", "value": s["issue_cost_per_share"],
+                          "kind": "step"})
         steps.append({"label": "equity", "kind": "end"})
     else:
         steps.append({"label": "net cash", "value": None, "kind": "null"})
@@ -8551,6 +8559,18 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": f"milestones still owed on deals, at the bought asset's odds: "
                              f"{names}"})
         run += owed
+    to_launch = s.get("burn_to_launch_per_share") or 0.0
+    raise_cost = s.get("issue_cost_per_share") or 0.0
+    basis = s.get("burn_to_launch_basis") or {}
+    if to_launch:
+        steps.append({"label": "to launch", "value": to_launch, "kind": "step",
+                      "tip": f"cash spent from the balance sheet to the first launch in "
+                             f"{basis.get('launch_year')}, at the trailing burn"})
+        run += to_launch
+    if raise_cost:
+        steps.append({"label": "raise cost", "value": raise_cost, "kind": "step",
+                      "tip": "cost of raising what cash does not cover to launch"})
+        run += raise_cost
     steps.append({"label": "today", "kind": "end"})
     eq = s.get("equity_per_share")
     if eq is None or abs(run - eq) > 0.01:

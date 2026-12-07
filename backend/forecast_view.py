@@ -3005,6 +3005,102 @@ def _valuation_anchor(conn):
     return f"{row['y']}-12-31" if row and row["y"] else None
 
 
+# What a raise costs the holders it dilutes, as a share of the cash it brings in: the
+# direct costs of a US seasoned equity offering, 7.1% of proceeds (Lee, Lochhead, Ritter
+# and Zhao, "The costs of raising capital", Journal of Financial Research 19(1), 1996,
+# offerings of 1990 to 1994), and the offer priced 3.2% under the prior close
+# (Altinkilic and Hansen, 1990s offerings; Corwin, Journal of Finance 2003, read 2.2%
+# for 1980 to 1998 and the discount rising). Neither is biotech's own figure and both
+# are old; later studies read both higher, so this is a floor.
+ISSUE_COST = 0.071 + 0.032
+
+
+def _signed_years(start: str | None, end: str | None) -> float | None:
+    import datetime as dt
+    try:
+        return (dt.date.fromisoformat(end[:10]) - dt.date.fromisoformat(start[:10])).days / 365.25
+    except (TypeError, ValueError):
+        return None
+
+
+def _burn_to_launch(conn, company_id: int, marketed: list, pipeline: list,
+                    balance: dict | None, ke: float | None, close_date) -> dict:
+    """The cash a clinical-stage company spends before its first modelled launch, and
+    the cost of raising what its net cash does not cover, both in the reporting
+    currency's millions at the price date.
+
+    A pipeline product's cash flows start in its launch year, and every cost they carry
+    is a ratio of its own revenue. So the money spent getting there, the research and the
+    company around it, was charged nowhere, and a company burning $962mm a year for three
+    years before its first launch was valued as if it reached market for free (Vaxcyte,
+    2026-12-07). This is that spend: the trailing twelve months of operating cash flow
+    (runway.trailing_burn), from the balance sheet date to 1 January of the first year a
+    modelled pipeline product sells, discounted at the cost of equity. Full burn to that
+    date, not risked: the spending comes before the readouts that would cut it.
+
+    Then the raise. The cash to launch less net cash is the shortfall, which has to come
+    from new shares, and a raise costs the holders it dilutes ISSUE_COST of what it
+    brings in. Discounted from the day the cash runs out at the current burn. A raise at
+    fair value is otherwise neutral, since the spend is already charged above.
+
+    Only a company the filings show selling nothing (runway.stage), with no marketed
+    product modelled, a negative trailing operating cash flow in dollars, and a modelled
+    launch to spend towards. Anything else returns nil with the reason."""
+    import runway
+    out = {"value": 0.0, "issue_cost": 0.0, "burn_annual": None, "basis": None,
+           "from": None, "launch_year": None, "cash_needed": None, "shortfall": None,
+           "reason": None}
+    if marketed:
+        out["reason"] = "a marketed product is modelled; its costs are in its own lines"
+        return out
+    if runway.stage(conn, company_id) != runway.CLINICAL:
+        out["reason"] = "the filings show product sales"
+        return out
+    if not balance or balance.get("net_cash") is None or ke is None:
+        out["reason"] = "no balance sheet or cost of equity on file"
+        return out
+    if (balance.get("currency") or "USD") != "USD":
+        out["reason"] = "not a dollar filer"
+        return out
+    burn = runway.trailing_burn(conn, company_id)
+    if burn.get("burn") is None or burn["burn"] >= 0:
+        out["reason"] = "no negative operating cash flow on file"
+        return out
+    launches = []
+    for part in pipeline:
+        for year, row in zip(part.get("dcf_years") or [], part.get("pnl_share") or []):
+            if (row.get("revenue") or 0) > 0:
+                launches.append(year)
+                break
+    if not launches:
+        out["reason"] = "no modelled launch to spend towards"
+        return out
+    rate = burn["burn"] / -1e6
+    start = balance.get("as_of")
+    launch = f"{min(launches)}-01-01"
+    span = _signed_years(start, launch)
+    to_price = _signed_years(close_date, start)
+    if span is None or to_price is None:
+        out["reason"] = "no balance sheet date"
+        return out
+    out.update(burn_annual=rate, basis=burn.get("basis"), **{"from": start},
+               launch_year=min(launches))
+    if span <= 0:
+        out["reason"] = "the first modelled launch is before the balance sheet date"
+        return out
+    g = math.log(1.0 + ke)
+    # sum of rate * (1+ke)^-(t - price) over t from start to launch, continuously
+    out["value"] = rate * math.exp(-g * to_price) * (1.0 - math.exp(-g * span)) / g
+    need = rate * span
+    short = max(0.0, need - balance["net_cash"])
+    out["cash_needed"], out["shortfall"] = need, short
+    if short > 0:
+        runs_out = to_price + max(balance["net_cash"], 0.0) / rate
+        out["issue_cost"] = (short * ISSUE_COST / (1.0 - ISSUE_COST)
+                             * math.exp(-g * max(runs_out, 0.0)))
+    return out
+
+
 def _years_between(start: str | None, end: str | None) -> float:
     import datetime as dt
     if not (start and end):
@@ -3493,7 +3589,13 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
                      reported_revenue, coverage, close_date=close_date, count_pending=False)
     pending_price = pending_view["price_local"] or 0.0
-    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price)
+    # The spending before the first launch, and the cost of raising what net cash does
+    # not cover (_burn_to_launch): charged nowhere else.
+    to_launch = _burn_to_launch(conn, company_id, marketed, pipeline, balance, ke,
+                                close_date)
+    launch_cost = to_launch["value"] + to_launch["issue_cost"]
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+               - launch_cost)
               if net_cash is not None and not sells_unmodelled else None)
     dividends, div_year = _dividends(conn, company_id)
     equity_ps = per_share(equity)
@@ -3611,6 +3713,15 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                     "price_per_share": per_share(pending_view["price_local"])
                     if pending_view["price_local"] is not None else None},
         "pending_price_per_share": per_share(-pending_price) if pending_price else None,
+        # The cash spent before the first launch and the cost of raising the shortfall,
+        # each a step of its own after net cash; the basis says what was charged and why.
+        "burn_to_launch": to_launch["value"] or None,
+        "burn_to_launch_per_share": (per_share(-to_launch["value"])
+                                     if to_launch["value"] else None),
+        "issue_cost": to_launch["issue_cost"] or None,
+        "issue_cost_per_share": (per_share(-to_launch["issue_cost"])
+                                 if to_launch["issue_cost"] else None),
+        "burn_to_launch_basis": to_launch,
         "without_pending_per_share": per_share(without) if without is not None else None,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,

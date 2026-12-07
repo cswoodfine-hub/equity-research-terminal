@@ -251,9 +251,15 @@ class Book:
         # trial on Sanofi valued Insmed as a free purchase, $72.61 a share with nothing
         # changed against the $55.80 stated, and its discount-rate lens read a low above
         # its middle.
+        # The spending before a clinical-stage company's first launch and the cost of
+        # raising its shortfall (forecast_view._burn_to_launch) come off the same way.
+        # Held at the base book's launch date: a trial that moves the launch does not
+        # move the spend to it.
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
                              - (sotp.get("owed_on_deals") or 0.0)
-                             - ((sotp.get("pending") or {}).get("price_local") or 0.0))
+                             - ((sotp.get("pending") or {}).get("price_local") or 0.0)
+                             - (sotp.get("burn_to_launch") or 0.0)
+                             - (sotp.get("issue_cost") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]
         self.streams = list(verdict.get("streams") or [])
         self.parts = self.counted + self.streams

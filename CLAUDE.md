@@ -539,6 +539,19 @@ no single page connects and every figure it uses is one the book computed.
   `amount_musd` empty. As of 2026-12-03 the eight deals with a modelled asset and a
   contingent total ($5.26bn) are filled; Gracell, HI-Bio, Vega and TJ Bio's thresholds
   are not stated in any filing read.
+- A clinical-stage company's spending before its first launch is taken off equity as a
+  step of its own (`forecast_view._burn_to_launch`, `burn_to_launch` on the company sum).
+  A pipeline product's cash flows start in its launch year and every cost they carry is
+  a ratio of its own revenue, so until 2026-12-07 the money spent getting there was
+  charged nowhere: Vaxcyte, burning $962mm a year with its first launch in 2030, read
+  $27.64 and now reads $10.02. The trailing twelve months of operating cash flow
+  (`runway.trailing_burn`), from the balance sheet to 1 January of the first year a
+  modelled pipeline product sells, discounted at the cost of equity, in full and not
+  risked. Then the shortfall against net cash is raised at `ISSUE_COST` (7.1% direct
+  costs and a 3.2% offer discount, both published and old, so a floor), discounted from
+  the day the cash runs out (`issue_cost`). Only where the filings show no product sales,
+  no marketed product is modelled, the filer reports in dollars and a launch is modelled.
+  `breakpoints.Book` carries both, held at the base launch date.
 - What a closed deal still owes is taken off equity as a claim of its own
   (`deal_owed.py`, `forecast_view._owed_on_deals`, `owed_on_deals` on the company sum).
   Each tranche is valued on the bought asset's line: an approval or first sale at the
