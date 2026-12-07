@@ -97,8 +97,9 @@ _PHASE = re.compile(r"\bPhase\s*(\d)", re.I)
 
 
 # A guided date is the last day of the period the company names, and the confidence
-# says how long that period is.
-_GUIDED_MONTHS = {"month": 1, "quarter": 3, "half": 6}
+# says how long that period is. "Mid-2027" is held as 2027-08-31 and read as May to
+# August; "2027" as its last day and the whole year.
+_GUIDED_MONTHS = {"month": 1, "quarter": 3, "half": 6, "mid": 4, "year": 12}
 
 
 def window_of(cat) -> tuple[str, str] | None:

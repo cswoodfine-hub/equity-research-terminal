@@ -210,7 +210,7 @@ def _outcome_legs(conn) -> set:
 
 # --- catalysts -------------------------------------------------------------------------
 def _precision(date: str, confidence) -> str:
-    if confidence in ("quarter", "half"):
+    if confidence in ("quarter", "half", "mid", "year"):
         return confidence
     return "month" if _MONTH.fullmatch(date or "") else "day"
 

@@ -98,8 +98,12 @@ def test_every_committed_title_names_its_product_and_indication():
                 # named, with how wide that period is and the page it stands on.
                 assert C.guided_ncts(row) == row["guides_nct"].split(), row["title"]
                 assert all(n in row["description"] for n in C.guided_ncts(row)), row["title"]
-                assert row["date_confidence"] in ("month", "quarter", "half"), row["title"]
+                assert row["date_confidence"] in ("month", "quarter", "half", "mid",
+                                                  "year"), row["title"]
                 assert len(row["expected_date"]) == 10 and row["source_url"], row["title"]
+                # "Mid-2027" is held as 31 August and "2027" as 31 December.
+                end = {"mid": "-08-31", "year": "-12-31"}.get(row["date_confidence"])
+                assert end is None or row["expected_date"].endswith(end), row["title"]
             continue
         assert not row.get("guides_nct"), row["title"]
         product, indication = applications.parse_title(row["title"])

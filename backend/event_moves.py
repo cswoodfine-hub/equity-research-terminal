@@ -286,6 +286,10 @@ def _span(row: dict) -> tuple:
     if confidence == "half":
         return (day.replace(month=1, day=1) if day.month <= 6
                 else day.replace(month=7, day=1)), day
+    if confidence == "year":
+        return day.replace(month=1, day=1), day
+    if confidence == "mid":            # held as 31 August: May to August
+        return day.replace(month=5, day=1), day
     if confidence == "estimated" and (row.get("source_url") or "").startswith(REGISTRY_URL):
         return day, day + dt.timedelta(days=READOUT_LAG_DAYS)
     return day, day

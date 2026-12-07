@@ -9967,6 +9967,10 @@ def _ki_readouts(items: list, today, prose=None, shown: int = _KI_READOUTS_SHOWN
             when = f"Q{(mo + 2) // 3} {iso[:4]}"
         elif prec == "half":
             when = f"H{1 if mo <= 6 else 2} {iso[:4]}"
+        elif prec == "mid":
+            when = f"mid-{iso[:4]}"
+        elif prec == "year":
+            when = iso[:4]
         elif prec == "day" and not est and len(iso) >= 10:
             when = _ki_day(iso[:10])
         else:

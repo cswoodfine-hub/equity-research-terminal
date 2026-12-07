@@ -308,11 +308,28 @@ def market(conn, today=None) -> dict:
     # How exactly the date is known: a PDUFA date the company filed is a day, a registry
     # estimate is not, and a page should not print the second as the first.
     ids = [r["catalyst_id"] for r in rows if r.get("catalyst_id") is not None]
-    known = {r[0]: r[1] for r in conn.execute(
-        f"SELECT id, date_confidence FROM catalysts WHERE id IN ({','.join('?' * len(ids))})",
+    # Where the company has said when, its date is the one shown.
+    known = {r[0]: r for r in conn.execute(
+        f"SELECT id, date_confidence, guided_date, guided_confidence, is_curated,"
+        f"       expected_date FROM catalysts WHERE id IN ({','.join('?' * len(ids))})",
         ids)} if ids else {}
     for r in rows:
-        r["date_confidence"] = known.get(r.get("catalyst_id"))
+        k = known.get(r.get("catalyst_id"))
+        r["date_confidence"] = k[1] if k else None
+        curated = bool(k and k[4] and (k[1] or "estimated") != "estimated")
+        r["guided"] = bool(k and (k[2] or curated))
+        if k and k[2]:
+            r["expected_date"], r["date_confidence"] = k[2], k[3]
+        elif curated and k[5]:
+            # The options were read against the date on file then; a curated row
+            # restated since (Bristol's ADEPT-2 moved to 2027) is shown at its own.
+            r["expected_date"] = k[5]
+        exact = str(r.get("date_confidence") or "").lower() in ("confirmed", "stated")
+        try:
+            due = dt.date.fromisoformat(str(r.get("expected_date") or "")[:10])
+        except ValueError:
+            due = None
+        r["days_to"] = (due - today).days if exact and due else None
     rows.sort(key=lambda r: (r["event_move"] is None, -(r["event_move"] or 0.0),
                              -r["implied_move"]))
     return {"rows": rows, "call_date": last_call,

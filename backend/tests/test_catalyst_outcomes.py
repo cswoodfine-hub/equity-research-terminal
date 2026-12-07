@@ -467,6 +467,11 @@ def test_a_result_inside_the_companys_period_is_matched_there(tmp_path):
     assert CO.window_of({"expected_date": "2026-10-01", "guided_date": "2027-06-30",
                          "guided_confidence": "half"}) == ("2027-01-01", "2027-06-30")
     assert CO.window_of({"expected_date": "2026-10-01"}) == ("2026-10-01", "2026-10-01")
+    # "Mid-2027" is held as 31 August and read as May to August; "2027" as the year.
+    assert CO.window_of({"guided_date": "2027-08-31", "guided_confidence": "mid"}) == \
+        ("2027-05-01", "2027-08-31")
+    assert CO.window_of({"guided_date": "2027-12-31", "guided_confidence": "year"}) == \
+        ("2027-01-01", "2027-12-31")
     _guide(conn, 1, "2027-06-30", "half")
     assert CO.resolve(path, today=dt.date(2027, 7, 10), fetch=False)["met"] == 1
     row = conn.execute("SELECT status, updated_at, expected_date FROM catalysts WHERE id = 1"

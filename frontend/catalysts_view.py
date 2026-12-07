@@ -195,6 +195,10 @@ def guided_period(guided, year=True) -> str:
         return f"Q{(d.month - 1) // 3 + 1}{yr}"
     if conf == "half":
         return f"H{1 if d.month <= 6 else 2}{yr}"
+    if conf == "mid":
+        return f"mid-{d.year}" if year else "mid-year"
+    if conf == "year":
+        return str(d.year)
     return dmy(d) if year else dm(d)
 
 

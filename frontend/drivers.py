@@ -341,6 +341,10 @@ def date_parts(it: dict) -> tuple:
         text = f"Q{(mo + 2) // 3} {year}"
     elif prec == "half":
         text = f"H{1 if mo <= 6 else 2} {year}"
+    elif prec == "mid":
+        text = f"mid-{year}"
+    elif prec == "year":
+        text = year
     elif prec == "month" or estimated:
         text = f"{MONTHS[mo - 1]} {year}"
     else:
