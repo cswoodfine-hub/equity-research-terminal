@@ -176,6 +176,26 @@ def test_the_headline_counts_a_priced_deal_and_states_the_value_without(monkeypa
     assert {r["asset_id"] for r in s["acquired"]["rows"] if r.get("pending")} <= {1, 2}
 
 
+def test_every_trial_on_the_book_takes_the_price_off_too(monkeypatch):
+    """The break-points, the fair value lenses and every what-if rebuild the equity from
+    the parts through ``breakpoints.Book``. It carried net cash and the claims and not
+    the price of a deal agreed, so with nothing changed it read Sanofi at $72.61 against
+    the $55.80 stated: Insmed's assets valued as a free purchase in every trial."""
+    import breakpoints
+    import forecast_view as fv
+    pending = {"asset_ids": {1, 2}, "deals": [
+        {"target": "Insmed Inc", "assets": [{"asset_id": 1, "rnpv_share": 9000.0},
+                                            {"asset_id": 2, "rnpv_share": 800.0}],
+         "rnpv": 9800.0, "price_musd": 41000.0}]}
+    monkeypatch.setattr(fv, "_pending_deals", lambda t, l: pending)
+    book = breakpoints.Book(str(db.DB_PATH), "SNY")
+    if not book.ok or not book.sotp.get("pending_price_per_share"):
+        pytest.skip("the book on this machine holds no Sanofi sum with a deal priced")
+    unchanged = book.equity_with(lambda part, inputs: None, lambda part, scalars: None)
+    assert unchanged == pytest.approx(book.equity, abs=1e-6)
+    assert book.equity_without([]) == pytest.approx(book.equity, abs=1e-6)
+
+
 def test_a_deal_with_no_price_is_left_out_not_counted_free(monkeypatch):
     """Counting the assets without a price to take off would value a free purchase."""
     import forecast_view as fv

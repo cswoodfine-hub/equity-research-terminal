@@ -246,9 +246,14 @@ class Book:
         # Filed claims outside cash and debt, already in the equity above. A trial that
         # rebuilds equity has to carry them too or every break-point moves by their size.
         # So are the contingent payments owed on closed deals (deal_owed.py), which the
-        # equity takes off as a claim of its own.
+        # equity takes off as a claim of its own. And so is the price of a deal agreed
+        # and not closed, whose assets are already among the parts: left out, every
+        # trial on Sanofi valued Insmed as a free purchase, $72.61 a share with nothing
+        # changed against the $55.80 stated, and its discount-rate lens read a low above
+        # its middle.
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
-                             - (sotp.get("owed_on_deals") or 0.0))
+                             - (sotp.get("owed_on_deals") or 0.0)
+                             - ((sotp.get("pending") or {}).get("price_local") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]
         self.streams = list(verdict.get("streams") or [])
         self.parts = self.counted + self.streams
