@@ -226,5 +226,45 @@ stake against the options has not ranked realised moves (rank correlation −0.1
   registry's day is when the study's last data is due, not when results are shared.
   Quarter and half guidance read Q4 2026 and H1 2027. Of 776 pending catalysts on
   2026-12-06, 10 carried a day the FDA or the company set.
+- The company's own period wins over the registry's (`strategy.company_dates`, and the
+  options list in `gate_calibration.market`): the guided date of migration 110, or a
+  curated row the company or the FDA dated. It is drawn in full colour (`.d.g`) and the
+  registry's month in grey. A curated row that copies a registry estimate stays grey.
+  Two periods were added for what companies say: "2027" (`year`, held as 31 December)
+  and "mid-2027" (`mid`, held as 31 August and read as May to August).
+- Researched 2026-12-06 for the deck's key trials: 20 rows in
+  `data/curated_catalysts.csv` dating 22 studies from the companies' Q3 2026 releases,
+  filings, decks and calls, each quote checked against its source. No company had named
+  a day for any of them. Several moved later than the registry suggested (Exelixis
+  STELLAR-304 and Pfizer MEVPRO-1 to Q1 2027, Bristol's ADEPT-2 to 2027, Axsome SUSTAIN
+  to H2 2027, Rocket RP-A501 to mid-2028).
 - The standing lines, the watch, pending deals and the legend fold into one line at the
   foot.
+
+
+## As built, 2026-12-06: quicker to read
+
+- **Noise out.** A readout that will not make a headline is tagged `quiet` in
+  `strategy.quiet_reason`: one the settled register has read (`settled_readouts`, a
+  kind that decides nothing, such as already read out or not pursued), or an extension,
+  access or long-term safety study by its registry title. Each column leaves them out and
+  lists them under one fold with the reason ("18 left out" at twelve weeks on
+  2026-12-06). AbbVie's INTREPID (met 2026-10-22) went into `announced_readouts.csv` and
+  Gilead's Asian Trodelvy study (reported 2023) into `settled_readouts.csv`.
+- **The unsized fold.** Companies whose trials carry neither a stake in the book nor an
+  options read of their own fold under one line, so a sized trial is never pushed off
+  the screen by one nobody has sized.
+- **This week is honest.** Three lists: a day the FDA or the company set in the next
+  seven days; a period the company guided to that ends this month (`strategy.due_in`,
+  so a Q4 2026 readout is this week's as well as the twelve weeks'); and the registry's
+  estimates for the month, folded.
+- **Days left.** A set day within the year shows the days to it (`days_to`, from the
+  API, since the builders read no clock).
+- **The next 90 days** (`timeline_svg`, above the columns): a dot a set day, sized by
+  the larger of the book's stake and the options' move, the eight largest named; a bar a
+  company's own period ending inside the window. Registry estimates are left off.
+- **The card.** A ticker or a drug in any row opens the popup on that trial
+  (`?pick=&ev=`): the verdict in one line (which side sizes it larger), when and on whose
+  word with the company's own sentence and its page (`date_note`, `date_url`), the
+  book's pass and fail values, the options' move and its path, and the record on signed
+  readouts at the same phase. Then the chart as before.

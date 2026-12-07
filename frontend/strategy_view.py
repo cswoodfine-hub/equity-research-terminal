@@ -10,7 +10,9 @@ recorded price) and nothing here says buy, sell, target or edge.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
+import math
 import re
 
 from components import charts as CH
@@ -463,36 +465,79 @@ def day_text(value) -> str:
             else f"{_MONTHS[month - 1]} {year}")
 
 
-def when(value, confidence) -> tuple:
+def when(value, confidence, guided: bool = False) -> tuple:
     """(text, exact, why): a date as precisely as it is known. A day only where the FDA
     or the company has set one; a registry estimate is a month, because the registry's
-    day is when the study's last data is due, not when the results are shared."""
+    day is when the study's last data is due, not when the results are shared.
+    ``guided`` marks a month, quarter or half the company itself has given."""
     text = str(value or "")
     m = re.fullmatch(r"(\d{4})-(\d{2})(?:-(\d{2}))?", text[:10])
     if not m or not 1 <= int(m.group(2)) <= 12:
         return day_text(value), False, "no day on file"
     year, month, day = m.group(1), int(m.group(2)), m.group(3)
     conf = str(confidence or "").lower()
+    said = "the company's own guidance: "
     if conf == "quarter":
-        return (f"Q{(month - 1) // 3 + 1} {year}", False,
-                "the company guides to a quarter, not a day")
+        out = f"Q{(month - 1) // 3 + 1} {year}"
+        return out, False, said + out if guided else "the company guides to a quarter, not a day"
     if conf == "half":
-        return (f"H{1 if month <= 6 else 2} {year}", False,
-                "the company guides to a half year, not a day")
+        out = f"H{1 if month <= 6 else 2} {year}"
+        return out, False, said + out if guided else "the company guides to a half year, not a day"
+    if conf == "year":
+        return year, False, said + year
+    if conf == "mid":
+        return f"mid-{year}", False, said + f"mid-{year}"
     if day and conf in EXACT:
         return (f"{int(day)} {_MONTHS[month - 1]} {year}", True,
                 "a day set by the FDA or stated by the company")
+    out = f"{_MONTHS[month - 1]} {year}"
+    if guided:
+        return out, False, said + out
     if conf in ("estimated", "month"):
-        return (f"{_MONTHS[month - 1]} {year}", False,
+        return (out, False,
                 "the registry's estimate of when the study's last data is collected; "
                 "results follow, on a day companies do not announce in advance")
-    return f"{_MONTHS[month - 1]} {year}", False, "the day is not confirmed"
+    return out, False, "the day is not confirmed"
 
 
-def _when_cell(value, confidence) -> str:
-    text, exact, why = when(value, confidence)
-    return (f'<span class="d{" x" if exact else ""}" title="{esc(why)}">'
+def payload_today(payloads: dict | None) -> dt.date | None:
+    """The day the reads were made, as the API states it: the builders read no clock."""
+    for p in (payloads or {}).values():
+        try:
+            return dt.date.fromisoformat(str((p or {}).get("today") or "")[:10])
+        except ValueError:
+            continue
+    return None
+
+
+def _when_cell(value, confidence, guided: bool = False, left=None) -> str:
+    """The date at its precision. A day the FDA or the company set within the year also
+    says how many days are left (``left``, from the API), the figure a decision before
+    the event needs."""
+    text, exact, why = when(value, confidence, guided)
+    mark = " x" if exact else (" g" if guided else "")
+    left = left if exact and isinstance(left, int) else None
+    if left is not None and 0 <= left <= 365:
+        go = "today" if left == 0 else f"{left}d"
+        return (f'<span class="d{mark}" title="{esc(f"{why}: {text}, in {left} days")}">'
+                f'{esc(" ".join(text.split()[:2]))} <span class="dd">{go}</span></span>')
+    return (f'<span class="d{mark}" title="{esc(why)}">'
             f'{esc(text)}</span>')
+
+
+def event_href(ticker: str, catalyst_id) -> str:
+    """Where a trial goes when clicked: the Hunt tab with its card open."""
+    safe = ticker if re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,11}", str(ticker or "")) else ""
+    cid = catalyst_id if isinstance(catalyst_id, int) else ""
+    return f"?engine=strategy&t=hunt&pick={safe}&ev={cid}"
+
+
+def _ev_link(row: dict, inner: str, cls: str = "sg-ev") -> str:
+    """``inner`` as a link to the trial's card, where the trial has a number."""
+    if not isinstance(row.get("catalyst_id"), int):
+        return inner
+    return (f'<a class="{cls}" href="{esc(event_href(row.get("ticker"), row["catalyst_id"]))}" '
+            f'target="_self">{inner}</a>')
 
 
 def _ticker(row: dict, horizon: str) -> str:
@@ -577,6 +622,13 @@ def _phase_tag(row: dict) -> str:
     return ""
 
 
+def ph_class(tag: str) -> str:
+    """The tag's colour class: the phase ramp for a phase, FDA blue for a decision,
+    violet for a readout. The tag's own text is the second signal."""
+    return {"Ph1": "p1", "Ph2": "p2", "Ph3": "p3", "Ph4": "p3", "FDA": "fda",
+            "data": "rd"}.get(tag, "")
+
+
 def _trial_words(row: dict) -> str:
     """The drug and, where the book has no drug for it, the registry's title."""
     if row.get("asset"):
@@ -626,13 +678,14 @@ def _event_line(row: dict, horizon: str, implied: dict | None, tip_lead: str = "
     else:
         tip = (f'{row.get("title") or row.get("kind") or "event"}: the book prices no gate '
                f'on this trial.')
-    who = ("" if sub else _ticker(row, horizon) + " ")
+    who = ("" if sub else
+           _ev_link(row, esc(row.get("ticker")), "sg-tk") + " ")
     return (f'<div class="sg-hr ev{" sub" if sub else ""}" '
             f'title="{esc(tip_lead + tip + " " + implied_words(m) + ".")}">'
-            f'{_when_cell(row.get("expected_date"), row.get("date_confidence"))}'
+            f'{_when_cell(row.get("expected_date"), row.get("date_confidence"), row.get("guided"), row.get("days_to"))}'
             f'<span class="n">{who}</span><span class="w">'
-            + (f'<span class="ph">{esc(tag)}</span> ' if tag else "")
-            + f'{esc(short(_trial_words(row), 48))}</span>'
+            + (f'<span class="ph {ph_class(tag)}">{esc(tag)}</span> ' if tag else "")
+            + _ev_link(row, esc(short(_trial_words(row), 48))) + '</span>'
             f'<span class="v a1{"" if _num(swing) else " none"}">'
             f'{esc(pct(swing, decimals=1)) if _num(swing) else "–"}</span>'
             f'<span class="v a2{"" if _num(move) else " none"}">'
@@ -683,7 +736,8 @@ def _growth_band_rows(part: dict, horizon: str) -> list:
         if horizon == "day":
             lead, what = esc(day_text(r.get("read_at"))), esc(short(r.get("read") or "", 60))
         elif horizon == "swing":
-            lead = esc(when(r.get("next_date"), r.get("next_confidence"))[0])
+            lead = esc(when(r.get("next_date"), r.get("next_confidence"),
+                                r.get("next_guided"))[0])
             what = esc(short(r.get("next_event") or "", 60))
         else:
             lead = esc(pct(r.get("revenue_growth"), signed=True))
@@ -732,10 +786,73 @@ EVENT_ROWS = 12          # companies a horizon shows before its fold
 SIDE_ROWS = 4            # growth and deal rows before theirs
 
 
+def sized(trials: list, implied: dict | None) -> bool:
+    """True where any of a company's trials carries a stake in the book or an options
+    read of its own."""
+    return any(_num(r.get("swing_to_price"))
+               or _num((implied_for(implied, r, exact=True) or {}).get("event_move"))
+               for r in trials)
+
+
+def _events(rows: list, horizon: str, implied: dict | None, title: str, empty: str,
+            shown: int = EVENT_ROWS, fold_all: bool = False) -> str:
+    """Companies with a stake or an options read, key trial first; the rest folded under
+    one line, so a trial nobody has sized does not push one that is sized off the screen.
+    ``fold_all`` folds every company, for a list worth keeping but not reading first."""
+    groups = company_events({"rows": rows}, implied)
+    trials = sum(len(g) for _t, g in groups)
+    count = f"{len(groups)} · {trials} trials" if trials != len(groups) else str(trials)
+    if fold_all:
+        live, rest = [], groups
+        body = (f'<div class="sg-hsub"><span>{esc(title)}</span>'
+                f'<span class="c">{esc(count)}</span></div>')
+    else:
+        live = [(t, g) for t, g in groups if sized(g, implied)]
+        rest = [(t, g) for t, g in groups if not sized(g, implied)]
+        blocks = [_company_block(t, g, horizon, implied) for t, g in live]
+        words = empty if not groups else "None of these carries a stake in the book or an options read."
+        body = _band_list(title, blocks, count, words, EVENT_HEAD if blocks else "",
+                          shown=shown)
+    if rest:
+        n = sum(len(g) for _t, g in rest)
+        label = (f"Show all {n}" if fold_all else
+                 f"{len(rest)} {'company' if len(rest) == 1 else 'companies'} with no stake "
+                 f"or options read · {n} {'trial' if n == 1 else 'trials'}")
+        body += (f'<details class="sg-hmore sg-unsized"><summary>{esc(label)}</summary>'
+                 + EVENT_HEAD + "".join(_company_block(t, g, horizon, implied) for t, g in rest)
+                 + "</details>")
+    return body
+
+
+def _quiet(rows: list) -> str:
+    """The studies left out, with why: an extension, an access study, or one the settled
+    register has read and found to decide nothing."""
+    if not rows:
+        return ""
+    lines = "".join(
+        f'<div class="sg-hr" title="{esc(r.get("quiet"))}"><span class="d">'
+        f'{esc(when(r.get("expected_date"), r.get("date_confidence"))[0])}</span>'
+        f'<span class="n">{esc(r.get("ticker"))} <span class="w">'
+        f'{esc(short(r.get("trial_title") or _trial_words(r), 60))}</span></span>'
+        f'<span class="v none">left out</span></div>' for r in rows)
+    return (f'<details class="sg-hmore sg-quiet"><summary>{len(rows)} left out: extension, '
+            f'access and settled studies</summary>{lines}</details>')
+
+
+def _tier(row: dict) -> int:
+    """This week's three kinds of date: a day set by the FDA or the company, the
+    company's own period, and the registry's estimate."""
+    if (str(row.get("date_confidence") or "").lower() in EXACT
+            and len(str(row.get("expected_date") or "")) >= 10):
+        return 0
+    return 1 if row.get("guided") else 2
+
+
 def horizon_column_html(payload: dict | None, horizon: str, problem: str | None = None,
                         implied: dict | None = None) -> str:
     """One horizon's column: its head, then events (a row a company, its key trial
-    first), growth and deals as short lists."""
+    first, the unsized folded), growth and deals as short lists. This week separates a
+    day that is set from a month someone guessed."""
     label, basis = next((l, b) for h, l, b in BAND if h == horizon)
     head = _head(label, basis)
     if problem or not payload:
@@ -744,13 +861,24 @@ def horizon_column_html(payload: dict | None, horizon: str, problem: str | None 
     themes = payload.get("themes") or {}
     cat, gro, buy = (themes.get("catalysts") or {}, themes.get("growth") or {},
                      themes.get("buyouts") or {})
-    groups = company_events(cat, implied)
-    trials = sum(len(t) for _c, t in groups)
-    blocks = [_company_block(t, rows, horizon, implied) for t, rows in groups]
-    count = (f"{len(groups)} · {trials} trials" if trials != len(groups) else str(trials))
+    rows = list(cat.get("rows") or []) + list(cat.get("unpriced") or [])
+    quiet = [r for r in rows if r.get("quiet")]
+    live = [r for r in rows if not r.get("quiet")]
+    if horizon == "day":
+        tiers = [[r for r in live if _tier(r) == k] for k in (0, 1, 2)]
+        events = (
+            _events(tiers[0], horizon, implied, "Set for the next 7 days",
+                    "No event has a day set by the FDA or the company in the next seven "
+                    "days.")
+            + _events(tiers[1], horizon, implied, "Company guidance, this month",
+                      "No company has guided a result to this month.")
+            + (_events(tiers[2], horizon, implied, "Registry estimates, this month", "",
+                       fold_all=True) if tiers[2] else ""))
+    else:
+        events = _events(live, horizon, implied, "Events, key trial first",
+                         _empty_words("catalysts", horizon))
     parts = [
-        _band_list("Events, key trial first", blocks, count,
-                   _empty_words("catalysts", horizon), EVENT_HEAD, shown=EVENT_ROWS),
+        events + _quiet(quiet),
         _band_list({"day": "Results read", "swing": "Growing, with an event",
                     "growth": "Growing, against the book"}[horizon],
                    _growth_band_rows(gro, horizon), len(gro.get("rows") or []),
@@ -802,15 +930,13 @@ def _move_line(m: dict, book: dict, n_more: int = 0, sub: bool = False) -> str:
              else "no stake in the book's last call")
     iv = f'IV {pct(m.get("iv"))} a year' if _num(m.get("iv")) else "IV not read"
     tip = f'{m.get("title") or ""}. {implied_words(m)}; {stake}.'
-    href = esc(pick_href(m.get("ticker") or "", "swing"))
-    who = ("" if sub else
-           f'<a class="sg-tk" href="{href}" target="_self" title="Look up '
-           f'{esc(m.get("ticker"))}">{esc(m.get("ticker"))}</a> ')
+    who = ("" if sub else _ev_link(m, esc(m.get("ticker")), "sg-tk") + " ")
     more = f'<span class="sg-n">+{n_more}</span>' if n_more else ""
     return (f'<div class="sg-hr mv{" sub" if sub else ""}" title="{esc(tip)}">'
-            f'{_when_cell(m.get("expected_date"), m.get("date_confidence"))}'
+            f'{_when_cell(m.get("expected_date"), m.get("date_confidence"), m.get("guided"), m.get("days_to"))}'
             f'<span class="n">{who}{more}</span>'
-            f'<span class="w"><span class="ph">{esc(label)}</span> {esc(short(name, 48))}</span>'
+            f'<span class="w"><span class="ph {ph_class("FDA" if label == "FDA" else "data" if label == "data" else "")}">{esc(label)}</span> '
+            f'{_ev_link(m, esc(short(name, 48)))}</span>'
             f'<span class="v a1 b">{esc(pct(m["event_move"], decimals=1))}</span>'
             f'<span class="v a2 f">{flag}</span>'
             f'<span class="v a3 l">{esc(iv.replace(" a year", ""))}</span></div>')
@@ -926,6 +1052,246 @@ def firing_line(firing: dict | None) -> str:
     return _band_list("Firing now", out, len(rows), "")
 
 
+# --- the next 90 days on one line ---------------------------------------------------------
+
+TIMELINE_DAYS = 90
+_PERIOD_MONTHS = {"month": 1, "quarter": 3, "half": 6, "mid": 4, "year": 12}
+
+
+def period_span(value, confidence) -> tuple | None:
+    """(first day, last day) of a company's period, held as its last day."""
+    try:
+        end = dt.date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+    months = _PERIOD_MONTHS.get(str(confidence or "").lower())
+    if not months:
+        return None
+    back = end.year * 12 + end.month - months
+    return dt.date(back // 12, back % 12 + 1, 1), end
+
+
+def _timeline_events(payloads: dict, market: dict | None) -> list:
+    """Every dated event the horizons and the options hold, once each, with its size:
+    the larger of the book's stake and the options' move."""
+    moves = {m.get("catalyst_id"): m for m in (market or {}).get("rows") or []
+             if m.get("catalyst_id") is not None}
+    out = {}
+    for h in ("day", "swing", "growth"):
+        cat = (((payloads or {}).get(h) or {}).get("themes") or {}).get("catalysts") or {}
+        for r in list(cat.get("rows") or []) + list(cat.get("unpriced") or []):
+            if r.get("quiet") or r.get("catalyst_id") is None:
+                continue
+            out.setdefault(r["catalyst_id"], dict(r))
+    for cid, m in moves.items():
+        row = out.setdefault(cid, {"catalyst_id": cid, "ticker": m.get("ticker"),
+                                   "asset": None, "title": m.get("title"),
+                                   "expected_date": m.get("expected_date"),
+                                   "date_confidence": m.get("date_confidence"),
+                                   "guided": m.get("guided")})
+        row["event_move"] = m.get("event_move")
+    for r in out.values():
+        sizes = [v for v in (r.get("swing_to_price"), r.get("event_move")) if _num(v)]
+        r["size"] = max(sizes) if sizes else None
+    return list(out.values())
+
+
+def timeline_svg(payloads: dict, market: dict | None, today: dt.date | None = None,
+                 width: int = 1400, height: int = 48) -> str:
+    """The next 90 days on one line. A dot is a day set for an event, FDA blue where the
+    FDA set it and paper white where the company did, sized by the larger of the book's
+    stake and the options' move; a hollow dot is unsized. A bar above the line is a
+    company's own period ending inside the 90 days, its events counted. Registry
+    estimates are left off, since their day is when the last data is collected."""
+    today = today or payload_today(payloads)
+    if today is None:
+        return ""
+    last = today + dt.timedelta(days=TIMELINE_DAYS)
+    left, right, axis = 96, width - 70, 28
+    span = (right - left) / TIMELINE_DAYS
+
+    def x(day):
+        return left + (day - today).days * span
+
+    parts = [f'<text x="0" y="{axis + 3}" class="tl-k">NEXT 90 DAYS</text>',
+             f'<line x1="{left}" y1="{axis}" x2="{right}" y2="{axis}" class="tl-ax"/>']
+    for i in range(0, TIMELINE_DAYS + 1):
+        day = today + dt.timedelta(days=i)
+        if i == 0:
+            parts.append(f'<line x1="{x(day):.1f}" y1="{axis - 7}" x2="{x(day):.1f}" '
+                         f'y2="{axis + 7}" class="tl-now"/>'
+                         f'<text x="{x(day):.1f}" y="{height - 2}" class="tl-m" '
+                         f'text-anchor="middle">TODAY</text>')
+        elif day.day == 1:
+            parts.append(f'<line x1="{x(day):.1f}" y1="{axis - 5}" x2="{x(day):.1f}" '
+                         f'y2="{axis + 5}" class="tl-ax"/>'
+                         f'<text x="{x(day) + 3:.1f}" y="{axis - 7}" class="tl-m">'
+                         f'{_MONTHS[day.month - 1].upper()}</text>')
+        elif day.weekday() == 0:
+            parts.append(f'<line x1="{x(day):.1f}" y1="{axis - 2}" x2="{x(day):.1f}" '
+                         f'y2="{axis + 2}" class="tl-wk"/>')
+    events = _timeline_events(payloads, market)
+    periods, dots = {}, []
+    for r in events:
+        conf = str(r.get("date_confidence") or "").lower()
+        text = str(r.get("expected_date") or "")
+        if conf in EXACT and len(text) >= 10:
+            d = dt.date.fromisoformat(text[:10])
+            if today <= d <= last:
+                dots.append((d, r))
+        elif r.get("guided"):
+            # A period is drawn where it ends inside the 90 days: one running past them
+            # says nothing about which weeks are busy.
+            got = period_span(text, conf)
+            if got and today <= got[1] <= last:
+                periods.setdefault((max(got[0], today), got[1],
+                                    when(text, conf, True)[0]), []).append(r)
+    for i, ((a, b, name), rows) in enumerate(sorted(periods.items(), key=lambda k: k[0][:2])):
+        y = 7 - (i % 2) * 5
+        tip = f"{name}, the companies' own guidance: " + "; ".join(
+            f'{r.get("ticker")} {_trial_words(r)}' for r in rows[:12]) + (
+            f" and {len(rows) - 12} more" if len(rows) > 12 else "")
+        parts.append(f'<g class="tl-p"><title>{esc(tip)}</title>'
+                     f'<rect x="{x(a):.1f}" y="{y}" width="{max(x(b) - x(a), 3):.1f}" '
+                     f'height="3"/><text x="{x(b) + 5:.1f}" y="{y + 4}" class="tl-c">'
+                     f'{esc(name)} · {len(rows)} guided</text></g>')
+    dots.sort(key=lambda t: -(t[1].get("size") or 0))
+    for d, r in reversed(dots):     # smallest first, so a large dot is drawn on top
+        size = r.get("size")
+        rad = 2.5 + 6.5 * math.sqrt(min(size, 0.8) / 0.8) if _num(size) else 2.5
+        fda = _phase_tag(r) == "FDA" or "pdufa" in str(r.get("kind") or r.get("title") or "").lower()
+        tip = (f'{r.get("ticker")} {_trial_words(r)}: {day_text(d.isoformat())}, in '
+               f'{(d - today).days} days, {"set by the FDA" if fda else "stated by the company"}'
+               + (f'; the larger of the book\'s stake and the options\' move is '
+                  f'{pct(size, decimals=1)}' if _num(size) else "; no stake or options read"))
+        cls = "tl-d " + ("fda" if fda else "co") + ("" if _num(size) else " none")
+        parts.append(f'<a href="{esc(event_href(r.get("ticker"), r.get("catalyst_id")))}" '
+                     f'target="_self"><circle cx="{x(d):.1f}" cy="{axis}" r="{rad:.1f}" '
+                     f'class="{cls}"><title>{esc(tip)}</title></circle></a>')
+    named, labelled = set(), 0
+    for d, r in dots:               # the eight largest carry their ticker, once a day
+        if labelled >= 8 or not _num(r.get("size")) or (d, r.get("ticker")) in named:
+            continue
+        named.add((d, r.get("ticker")))
+        labelled += 1
+        parts.append(f'<text x="{x(d):.1f}" y="{axis + 16}" text-anchor="middle" '
+                     f'class="tl-t">{esc(r.get("ticker"))}</text>')
+    return (f'<svg class="sg-line" viewBox="0 0 {width} {height}" width="100%" '
+            f'preserveAspectRatio="xMinYMid meet" role="img" aria-label="Dated events in '
+            f'the next 90 days">{"".join(parts)}</svg>')
+
+
+# --- one trial's card: what you need before the event -------------------------------------
+
+def _date_words(row: dict) -> str:
+    conf = str(row.get("date_confidence") or "").lower()
+    text, exact, _why = when(row.get("expected_date"), conf, row.get("guided"))
+    left = row.get("days_to")
+    if exact:
+        who = "set by the FDA" if _phase_tag(row) == "FDA" else "stated by the company"
+        return f"{text}, {who}" + (f", in {left} days" if left is not None and left >= 0 else "")
+    if row.get("guided"):
+        return f"{text}, the company's own guidance"
+    return (f"{text}, the registry's estimate of when the study's last data is collected; "
+            f"results follow on a day no company announces in advance")
+
+
+def record_words(cal: dict | None, phase) -> str:
+    """The book's record on readouts like this one, from the calibration: how many signed
+    readouts at the phase, the median one-day move against the benchmark, and how often
+    the share moved further than the stake the book had recorded."""
+    rows = [r for r in (cal or {}).get("rows") or [] if _num(r.get("reaction"))]
+    same = [r for r in rows if phase and r.get("phase") == phase] or rows
+    if not same:
+        return "No signed readout with a measured move is on file yet."
+    moves = sorted(abs(r["reaction"]) for r in same)
+    median = moves[len(moves) // 2] if len(moves) % 2 else (
+        moves[len(moves) // 2 - 1] + moves[len(moves) // 2]) / 2
+    priced = [r for r in same if _num(r.get("book_move"))]
+    beyond = sum(1 for r in priced if abs(r["reaction"]) > abs(r["book_move"]))
+    which = f"at Phase {phase}" if phase and same is not rows else "of every kind"
+    out = (f"{len(same)} signed readouts {which} with a measured move: median one-day "
+           f"move against the benchmark {pct(median, decimals=1)}.")
+    if priced:
+        out += (f" The book had a stake on {len(priced)}; the share moved further than "
+                f"the stake on {beyond}.")
+    return out + " The book's stake has not ranked realised moves, so read it as a size."
+
+
+def verdict_words(stake, move) -> str:
+    """The row in one line: which side sees the larger move."""
+    if _num(stake) and _num(move) and stake > 0:
+        r = move / stake
+        if r >= PRICED_OVER_BOOK:
+            return f"The options price {r:,.1f}× the book's stake: the market expects far more than the book."
+        if r <= 1 / PRICED_OVER_BOOK:
+            return f"The book's stake is {1 / r:,.1f}× the options' move: the book sees more riding on it than the market."
+        return "The book and the options size this event alike."
+    if _num(stake):
+        return "Only the book sizes this event: no options read is on file."
+    if _num(move):
+        return "Only the options size this event: the book prices no gate on it."
+    return "Neither the book nor the options size this event."
+
+
+def _kpi(label: str, value, note: str = "") -> str:
+    """One cell of the card's strip: a micro label over a mono figure, a missing figure
+    drawn as a dash in Slate."""
+    have = value not in (None, "")
+    return (f'<div class="sg-k"><span class="k">{esc(label)}</span>'
+            f'<span class="f{"" if have else " none"}">{esc(value if have else "–")}</span>'
+            + (f'<span class="m">{esc(note)}</span>' if note else "") + '</div>')
+
+
+def event_card_html(row: dict, move: dict | None, cal: dict | None) -> str:
+    """One trial before its event: the verdict, four figures, then when and on whose
+    word, what the book has riding on it, what the options charge, and how readouts like
+    it have gone."""
+    stake = row.get("swing_to_price")
+    em = (move or {}).get("event_move")
+    tag = _phase_tag(row)
+    trial = row.get("trial_title") or row.get("trial") or row.get("title") or ""
+    note, url = row.get("date_note"), row.get("date_url")
+    src = (f' <a href="{esc(url)}" target="_blank" rel="noopener">Source</a>' if url else "")
+    said = (f'<blockquote class="sg-cq">{esc(short(note, 320))}</blockquote>' if note else "")
+    if _num(stake):
+        odds = (f'Odds {pct(row.get("p_gate"))}. ' if _num(row.get("p_gate"))
+                else "The book sets no odds on this gate. ")
+        book = (f'{odds}If it passes {signed_usd(row.get("if_passes"))} a share, if it '
+                f'fails {signed_usd(row.get("if_fails"))}, against a price of '
+                f'{usd(row.get("price"))}.')
+    else:
+        book = "The book prices no gate on this trial."
+    if _num(em):
+        opts = (f'{pct(move.get("implied_move"), decimals=1)} to the {move.get("expiry")} '
+                f'expiry, implied volatility {pct(move.get("iv"))} a year. Quoted '
+                f'{str(move.get("quoted_at") or move.get("as_of") or "")[:10]}.')
+    else:
+        opts = "No options read for this event is on file."
+    left = row.get("days_to")
+    ratio = (em / stake) if _num(stake) and _num(em) and stake > 0 else None
+    strip = (_kpi("Days left", left if isinstance(left, int) and left >= 0 else None,
+                  "" if isinstance(left, int) else "no set day")
+             + _kpi("Book stake", pct(stake, decimals=1) if _num(stake) else None)
+             + _kpi("Options move", pct(em, decimals=1) if _num(em) else None)
+             + _kpi("Options ÷ book", f"{ratio:,.1f}×" if ratio is not None else None))
+    head = (f'<div class="sg-ch"><span class="sg-ct">{esc(row.get("ticker"))}</span>'
+            f'<span class="sg-cn">{esc(_trial_words(row))}</span>'
+            + (f'<span class="ph {ph_class(tag)}">{esc(tag)}</span>' if tag else "")
+            + '</div>')
+    return (f'<div class="sg-card">{head}'
+            f'<div class="sg-cs">{esc(short(trial, 160))}</div>'
+            f'<div class="sg-cv">{esc(verdict_words(stake, em))}</div>'
+            f'<div class="sg-kpi">{strip}</div>'
+            f'<dl><dt>When</dt><dd>{esc(_date_words(row))}.{src}{said}</dd>'
+            f'<dt>Book</dt><dd>{esc(book)}</dd>'
+            f'<dt>Options</dt><dd>{esc(opts)}</dd>'
+            f'<dt>Record</dt><dd>{esc(record_words(cal, row.get("phase")))}</dd>'
+            f'<dt>Timing</dt><dd>The move lands within minutes of the news, so the choice '
+            f'is whether to hold before the date, not to chase after it. Research, not '
+            f'advice.</dd></dl></div>')
+
+
 def deck_html(payloads: dict, problems: dict | None = None, market: dict | None = None,
               odds: dict | None = None, firing: dict | None = None) -> str:
     """The whole Hunt tab in one grid: the moves and the price against the book in the
@@ -935,14 +1301,15 @@ def deck_html(payloads: dict, problems: dict | None = None, market: dict | None 
     n_moves = len({m.get("ticker") for m in (market or {}).get("rows") or []
                    if _num(m.get("event_move")) and m["event_move"] > 0})
     first = (f'<section class="sg-cell sg-c1">'
-             f'{_head("Biggest moves ahead", f"options · {n_moves} companies")}'
+             f'{_head("Biggest moves ahead", f"options · {n_moves}")}'
              f'{opportunities_html(market, payloads)}'
              f'<div class="sg-hblock">{book_gap_html(odds)}</div>'
              f'<div class="sg-hblock">{firing_line(firing)}</div></section>')
     cols = "".join(f'<section class="sg-cell">'
                    f'{horizon_column_html(payloads.get(h), h, problems.get(h), implied)}'
                    f'</section>' for h, _l, _b in BAND)
-    return f'<div class="sg-deck">{first}{cols}</div>'
+    return (f'<div class="sg-linebox">{timeline_svg(payloads, market)}</div>'
+            f'<div class="sg-deck">{first}{cols}</div>')
 
 
 def horizons_band_html(payloads: dict, problems: dict | None = None,
@@ -956,13 +1323,21 @@ def horizons_band_html(payloads: dict, problems: dict | None = None,
     return f'<div class="sg-deck sg-deck3">{cells}</div>'
 
 
-DECK_LEGEND = ("A day appears only where the FDA or the company has set one (in bold); "
-               "otherwise the month or quarter the study is due, since results come on a "
-               "day no company announces in advance. Book: the gap between passing and "
+DECK_LEGEND = ("A day appears only where the FDA or the company has set one (in bold). "
+               "A month, quarter or half in full colour is the company's own guidance; "
+               "one in grey is the registry's estimate of when the study's last data is "
+               "collected, since results come on a day no company announces in advance. "
+               "Book: the gap between passing and "
                "failing as a share of the price. Options and move: one standard deviation "
                "of the event alone. A size, not a direction: the book's stake against the "
                "options has not ranked realised moves (rank correlation −0.15 on 58 "
-               "readouts). +N opens a company's other trials. Research, not advice.")
+               "readouts). +N opens a company's other trials; a ticker or a drug opens "
+               "the trial's card. A set day shows the days left. The line above the "
+               "columns is the next 90 days: a dot a set day, sized by the larger of the "
+               "book's stake and the options' move, a bar a company's period ending in "
+               "them. Extension, access and settled studies are left out and listed; "
+               "companies with neither a stake nor an options read are folded. "
+               "Research, not advice.")
 
-DECK_SHORT = ("Bold dates are set by the FDA or the company; the rest are the month a study "
-              "is due. Sizes, not directions. Research, not advice. More on the figures")
+DECK_SHORT = ("Bold dates are set by the FDA or the company, dark ones guided by the "
+              "company, grey ones the registry's estimate. Sizes, not directions. Research, not advice. More on the figures")

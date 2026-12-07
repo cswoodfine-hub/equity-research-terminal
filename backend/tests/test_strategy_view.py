@@ -259,7 +259,7 @@ def test_the_hunt_deck_puts_every_signal_in_one_grid():
     assert "Biggest moves ahead" in page and "Price against the book" in page
     assert "No live rule fired in the last 30 days (3 live)." in page
     assert "this week" in page and "next 12 weeks" in page and "12 months and more" in page
-    assert "No dated event in the next five sessions." in page
+    assert "No event has a day set by the FDA or the company in the next seven days." in page
     assert "21 Jan 2027" in page and "22.7%" in page
     assert "2 more" in page                      # two past the fold
     long_term = page.split("12 months and more")[1]
@@ -310,6 +310,19 @@ def test_a_date_is_a_day_only_where_the_fda_or_the_company_set_one():
     assert SV.when("2027-03", "month")[0] == "Mar 2027"
 
 
+
+def test_a_period_the_company_gave_is_said_to_be_the_companys_and_drawn_apart():
+    text, exact, why = SV.when("2026-12-31", "month", guided=True)
+    assert (text, exact) == ("Dec 2026", False) and "company's own guidance" in why
+    assert SV.when("2027-03-31", "quarter", guided=True)[2].endswith("Q1 2027")
+    assert SV.when("2027-12-31", "year", guided=True)[0] == "2027"
+    assert SV.when("2027-08-31", "mid", guided=True)[0] == "mid-2027"
+    assert 'class="d g"' in SV._when_cell("2026-12-31", "month", True)
+    # A registry month stays grey, and a day the company set stays bold.
+    assert 'class="d"' in SV._when_cell("2026-12-08", "estimated")
+    assert 'class="d x"' in SV._when_cell("2027-01-08", "stated", True)
+
+
 def _market_row(**kw):
     row = {"ticker": "DYN", "title": "DYNE-251 PDUFA", "catalyst_type": "PDUFA",
            "expected_date": "2027-01-21", "implied_move": 0.79, "event_move": 0.725,
@@ -356,3 +369,105 @@ def test_the_biggest_moves_ahead_lead_with_the_options_and_flag_a_gap_to_the_boo
     assert "IV 145%" in page
     assert '<span class="d x"' in page and "21 Jan 2027" in page
     assert "No event ahead has an options read" in SV.opportunities_html({"rows": []})
+
+
+# --- the Hunt tab made quicker to read: noise out, This week honest, days, the line, the card
+
+def _payloads(day=(), swing=(), growth=(), today="2026-12-06"):
+    def p(rows):
+        return {"today": today, "themes": {"catalysts": {"rows": [r for r in rows if "swing_to_price" in r],
+                                                         "unpriced": [r for r in rows if "swing_to_price" not in r]},
+                                           "growth": {"rows": []}, "buyouts": {"rows": []}}}
+    return {"day": p(day), "swing": p(swing), "growth": p(growth)}
+
+
+def test_a_set_day_says_how_many_days_are_left_and_a_period_does_not():
+    cell = SV._when_cell("2027-01-21", "confirmed", left=46)
+    assert "21 Jan" in cell and "46d" in cell and "in 46 days" in cell
+    assert "d</span>" not in SV._when_cell("2027-03-31", "quarter", True, left=None)
+    assert "today" in SV._when_cell("2026-12-06", "stated", left=0)
+
+
+def test_a_trial_and_its_ticker_open_its_card():
+    row = {"ticker": "DYN", "catalyst_id": 1218, "asset": "DYNE-251", "swing_to_price": 0.2,
+           "expected_date": "2027-01-21", "date_confidence": "confirmed"}
+    line = SV._event_line(row, "swing", None)
+    assert line.count("?engine=strategy&amp;t=hunt&amp;pick=DYN&amp;ev=1218") == 2
+    assert SV.event_href("dyn; drop", 5).endswith("pick=&ev=5")
+
+
+def test_studies_that_decide_nothing_are_left_out_and_said_and_the_unsized_fold():
+    sized = {"ticker": "DYN", "catalyst_id": 1, "asset": "DYNE-251", "swing_to_price": 0.2,
+             "expected_date": "2027-01-21", "date_confidence": "confirmed"}
+    bare = {"ticker": "PFE", "catalyst_id": 2, "title": "Phase 3, Lorbrena",
+            "expected_date": "2027-01", "date_confidence": "month"}
+    quiet = {"ticker": "UTHR", "catalyst_id": 3, "title": "Phase 3, Ralinepag",
+             "trial_title": "Long-Term Open-Label Extension of Ralinepag",
+             "quiet": "an extension, access or long-term safety study, by its registry title",
+             "expected_date": "2027-01", "date_confidence": "month"}
+    col = SV.horizon_column_html(_payloads(swing=[sized, bare, quiet])["swing"], "swing")
+    assert "1 left out: extension, access and settled studies" in col
+    assert "Long-Term Open-Label Extension of Ralinepag" in col
+    assert "1 company with no stake or options read · 1 trial" in col
+    # The sized company comes before the fold, the bare one inside it.
+    assert col.index("DYNE-251") < col.index("no stake or options read") < col.index("Lorbrena")
+
+
+def test_this_week_separates_a_set_day_from_the_companys_month_and_the_registrys_guess():
+    set_day = {"ticker": "PRAX", "catalyst_id": 1, "asset": "relutrigine",
+               "expected_date": "2026-12-09", "date_confidence": "confirmed", "kind": "PDUFA"}
+    guided = {"ticker": "NVO", "catalyst_id": 2, "asset": "CagriSema", "guided": True,
+              "expected_date": "2026-12-31", "date_confidence": "quarter"}
+    guess = {"ticker": "KRYS", "catalyst_id": 3, "asset": "VYJUVEK",
+             "expected_date": "2026-12", "date_confidence": "month"}
+    col = _visible(SV.horizon_column_html(_payloads(day=[set_day, guided, guess])["day"], "day"))
+    a, b, c = (col.index(w) for w in ("Set for the next 7 days", "Company guidance, this month",
+                                      "Registry estimates, this month"))
+    assert a < col.index("relutrigine") < b < col.index("CagriSema") < c < col.index("VYJUVEK")
+    assert "Show all 1" in col
+
+
+def test_the_line_draws_set_days_and_guided_periods_and_leaves_the_registry_off():
+    rows = [{"ticker": "DYN", "catalyst_id": 1, "asset": "DYNE-251", "swing_to_price": 0.23,
+             "expected_date": "2027-01-21", "date_confidence": "confirmed"},
+            {"ticker": "NVO", "catalyst_id": 2, "asset": "CagriSema", "guided": True,
+             "expected_date": "2026-12-31", "date_confidence": "quarter"},
+            {"ticker": "AZN", "catalyst_id": 3, "asset": "Datroway", "guided": True,
+             "expected_date": "2027-06-30", "date_confidence": "half"},
+            {"ticker": "KRYS", "catalyst_id": 4, "asset": "VYJUVEK",
+             "expected_date": "2027-01-15", "date_confidence": "estimated"}]
+    svg = SV.timeline_svg(_payloads(swing=rows), None)
+    assert svg.count("<circle") == 1 and ">DYN</text>" in svg
+    assert "Q4 2026 · 1 guided" in svg and "H1 2027" not in svg and "KRYS" not in svg
+    assert "tl-d fda" not in svg and "tl-d co" in svg     # a gate day the company stated
+    assert "ev=1" in svg
+    assert SV.timeline_svg({}, None) == ""        # no day from the API, no line
+    assert SV.period_span("2027-08-31", "mid")[0].isoformat() == "2027-05-01"
+
+
+def test_the_card_says_whose_date_what_each_side_sizes_and_the_record():
+    row = {"ticker": "EXEL", "catalyst_id": 707, "asset": "Zanzalintinib", "guided": True,
+           "expected_date": "2027-03-31", "date_confidence": "quarter", "phase": 3,
+           "swing_to_price": 0.001, "if_passes": 0.03, "if_fails": -0.03, "price": 67.25,
+           "date_note": "'expects topline results ... in the first quarter of 2027.'",
+           "date_url": "https://www.sec.gov/x.htm"}
+    move = {"event_move": 0.142, "implied_move": 0.27, "expiry": "2027-05-21", "iv": 0.39,
+            "quoted_at": "2026-11-30T16:00:00"}
+    cal = {"rows": [{"phase": 3, "reaction": 0.10, "book_move": 0.02},
+                    {"phase": 3, "reaction": -0.01, "book_move": 0.05},
+                    {"phase": 2, "reaction": 0.30}]}
+    card = _visible(SV.event_card_html(row, move, cal))
+    assert "Q1 2027, the company's own guidance" in card and "first quarter of 2027" in card
+    assert "The options price 142.0× the book's stake" in card
+    assert "The book sets no odds on this gate." in card
+    assert "2 signed readouts at Phase 3" in card and "further than the stake on 1" in card
+    assert 'href="https://www.sec.gov/x.htm"' in SV.event_card_html(row, move, cal)
+    _clean(card)
+    assert SV.verdict_words(None, None).startswith("Neither")
+    assert SV.verdict_words(0.2, 0.05).startswith("The book's stake is 4.0×")
+
+
+def test_a_trial_clicked_in_the_deck_opens_the_popup_on_its_card():
+    source = PAGE.read_text()
+    assert 'st.query_params.get("ev")' in source and "_event_card(api_base, pick, ev)" in source
+    assert 'st.session_state["sg_ev"] = None' in source     # a ticker chosen by hand: no card

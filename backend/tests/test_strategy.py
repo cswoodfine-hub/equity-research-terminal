@@ -338,3 +338,43 @@ def test_every_sentence_the_read_carries_keeps_the_house_style_and_advises_nothi
         assert "—" not in text
         assert not [b for b in BANNED if b in low], text
         assert not [a for a in ADVICE if re.search(rf"\b{a}\b", low)], text
+
+
+def test_a_gate_is_dated_by_the_company_where_it_has_said_when():
+    gates = [{"catalyst_id": 1, "expected_date": "2026-09-30", "date_confidence": "estimated"},
+             {"catalyst_id": 2, "expected_date": "2027-01-21", "date_confidence": "estimated"}]
+    catalysts = [{"id": 1, "expected_date": "2026-12-31", "date_confidence": "month",
+                  "guided": 1},
+                 {"id": 2, "expected_date": "2027-01-21", "date_confidence": "estimated",
+                  "guided": 0}]
+    got = S.company_dates(gates, catalysts)
+    # The registry had the study overdue; the company says December.
+    assert (got[0]["expected_date"], got[0]["date_confidence"], got[0]["guided"]) == \
+        ("2026-12-31", "month", True)
+    assert (got[1]["expected_date"], got[1]["guided"]) == ("2027-01-21", False)
+
+
+def test_a_study_that_decides_nothing_is_tagged_quiet_and_why():
+    settled = {(7, "NCT04639986"): {"kind": "already_read_out"}}
+    got = S.quiet_reason({"asset_id": 7, "study": "NCT04639986"}, settled)
+    assert "already published" in got
+    assert "extension" in S.quiet_reason({"trial_title": "Extended Access of Momelotinib"}, {})
+    assert S.quiet_reason({"trial_title": "A Phase 3 Study of Nex-z in ATTR-CM"}, {}) is None
+
+
+def test_a_period_the_company_guided_to_this_month_is_this_weeks_too():
+    today = dt.date(2026, 12, 6)
+    q4 = {"expected_date": "2026-12-31", "date_confidence": "quarter", "guided": True}
+    assert S.due_in(q4, "day", today) and S.due_in(q4, "swing", today)
+    assert not S.due_in({**q4, "guided": False}, "day", today)
+    assert not S.due_in({**q4, "expected_date": "2027-03-31"}, "day", today)
+    assert S.days_left({"expected_date": "2027-01-21", "date_confidence": "confirmed"}, today) == 46
+    assert S.days_left({"expected_date": "2027-01-21", "date_confidence": "estimated"}, today) is None
+
+
+def test_a_date_carries_the_sentence_and_page_it_rests_on():
+    assert S.date_source({"guided_note": "Q1 2027", "guided_source_url": "u"}) == ("Q1 2027", "u")
+    assert S.date_source({"is_curated": 1, "date_confidence": "confirmed", "study": "PDUFA text",
+                          "source_url": "v"}) == ("PDUFA text", "v")
+    assert S.date_source({"study": "NCT05678673", "date_confidence": "estimated"}) == \
+        (None, "https://clinicaltrials.gov/study/NCT05678673")

@@ -141,7 +141,8 @@ def _apply_link() -> None:
     horizon = (st.query_params.get("h") or "").lower()
     pick = (st.query_params.get("pick") or "").upper()
     gate = (st.query_params.get("g") or "").upper()
-    seen = (tab, horizon, pick, gate)
+    ev = st.query_params.get("ev") or ""
+    seen = (tab, horizon, pick, gate, ev)
     if st.session_state.get("_sg_linked") == seen:
         return
     st.session_state["_sg_linked"] = seen
@@ -152,6 +153,8 @@ def _apply_link() -> None:
     if pick:
         st.session_state["sg_pick"] = pick
         st.session_state["_sg_open_pick"] = True
+        # A trial clicked in the deck opens on its card; a ticker alone on the chart.
+        st.session_state["sg_ev"] = int(ev) if ev.isdigit() else None
     if gate:
         st.session_state["sg_gate"] = gate
 
@@ -187,6 +190,7 @@ def _new_read(api_base: str, ticker: str, horizon_days: int = 90) -> None:
 
 def _open_pick() -> None:
     st.session_state["_sg_open_pick"] = True
+    st.session_state["sg_ev"] = None
 
 
 def _picker(companies: list):
@@ -250,6 +254,44 @@ def _deck(api_base: str, kit, controls: dict) -> None:
           + "".join(foot) + "</details>")
 
 
+def _event_card(api_base: str, pick: str, ev: int) -> None:
+    """The trial's card: its date and on whose word, the book's stake, the options' move
+    and its path, and the record on readouts like it (``SV.event_card_html``)."""
+    row = None
+    for horizon in SV.HORIZONS:
+        payload, _p = read(api_base, f"/strategy?horizon={horizon}")
+        cat = ((payload or {}).get("themes") or {}).get("catalysts") or {}
+        row = next((r for r in list(cat.get("rows") or []) + list(cat.get("unpriced") or [])
+                    if r.get("catalyst_id") == ev), None)
+        if row:
+            break
+    gates, _p = read(api_base, "/lab/gates")
+    move = next((m for m in ((gates or {}).get("market") or {}).get("rows") or []
+                 if m.get("catalyst_id") == ev), None)
+    if row is None and move is None:
+        _html('<div class="ki-empty">That trial is no longer on the calendar.</div>')
+        return
+    row = dict(row or {"ticker": pick, "catalyst_id": ev, "title": move.get("title"),
+                       "kind": move.get("catalyst_type"),
+                       "expected_date": move.get("expected_date"),
+                       "date_confidence": move.get("date_confidence"),
+                       "guided": move.get("guided")})
+    if not row.get("phase"):
+        tag = SV._phase_tag(row) or SV._phase_tag({"title": (move or {}).get("title")
+                                                   or row.get("trial")})
+        row["phase"] = int(tag[2]) if tag.startswith("Ph") else None
+    cal, _p = read(api_base, "/lab/gates/calibration")
+    _html(SV.event_card_html(row, move, cal))
+    if move:
+        implied, _p = read(api_base, f"/companies/{urllib.parse.quote(pick)}/implied")
+        event = next((e for e in (implied or {}).get("events") or []
+                      if e.get("title") == move.get("title")), None)
+        path = LV.history_svg(event) if event else ""
+        if path:
+            _html('<div class="sg-hsub"><span>The options\' move by the day it was read'
+                  '</span></div>' + path)
+
+
 @st.dialog("Look up a stock", width="large")
 def _lookup(api_base: str, kit, companies: list, pick: str) -> None:
     """One company's price with the days each rule fired on it, a draft, and the Ask
@@ -262,6 +304,9 @@ def _lookup(api_base: str, kit, companies: list, pick: str) -> None:
                   on_click=_new_read, args=(api_base, pick))
         _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
               f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
+    ev = st.session_state.get("sg_ev")
+    if isinstance(ev, int):
+        _event_card(api_base, pick, ev)
     trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
                         "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
     _marks(api_base, pick)

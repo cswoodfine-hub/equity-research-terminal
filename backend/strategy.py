@@ -132,6 +132,27 @@ def span_of(value) -> tuple | None:
 _PHASE = re.compile(r"^\s*phase\s*([1-4])(?:\s*/\s*([1-4]))?\b", re.I)
 
 
+# A study that will not make a headline: its result is adverse events, access or the
+# registry's own close. Read from the registry title where no analyst has filed it.
+_QUIET_TITLE = re.compile(
+    r"\b(open[- ]label extension|extension (study|trial|period)|long[- ]term (safety|"
+    r"extension|follow[- ]?up)|extended access|expanded access|continued access|"
+    r"roll[- ]?over)\b", re.I)
+
+
+def quiet_reason(row: dict, settled: dict) -> str | None:
+    """Why a readout will not move anything, or None. A study the settled register has
+    read (``settled_readouts``, a kind that decides nothing) says so in its own words;
+    otherwise an extension, access or long-term safety study by its registry title."""
+    import settled_readouts
+    entry = settled.get((row.get("asset_id"), row.get("study")))
+    if entry and entry.get("kind") in settled_readouts.KINDS:
+        return settled_readouts.KINDS[entry["kind"]]
+    if _QUIET_TITLE.search(" ".join(str(row.get(k) or "") for k in ("trial_title", "title"))):
+        return "an extension, access or long-term safety study, by its registry title"
+    return None
+
+
 def phase_of(title) -> int | None:
     """The phase a registry title leads with ("Phase 2/3, ..." is 3), or None."""
     m = _PHASE.match(str(title or ""))
@@ -146,6 +167,32 @@ def ahead_in(value, horizon: str, today: dt.date) -> bool:
         return False
     lo, hi = AHEAD[horizon]
     return span[1] >= today + dt.timedelta(days=lo) and span[0] <= today + dt.timedelta(days=hi)
+
+
+_EXACT = ("confirmed", "stated")
+
+
+def due_in(row: dict, horizon: str, today: dt.date) -> bool:
+    """Whether an event belongs in a horizon. By its date, as ``ahead_in`` reads it; and
+    a period the company has guided to that ends this month is also this week's, since
+    its result can come any day now (a Q4 2026 readout on 6 December)."""
+    if ahead_in(row.get("expected_date"), horizon, today):
+        return True
+    if horizon != "day" or not row.get("guided"):
+        return False
+    if str(row.get("date_confidence") or "").lower() in _EXACT:
+        return False
+    end = _day(row.get("expected_date"))
+    return bool(end) and today <= end and (end.year, end.month) == (today.year, today.month)
+
+
+def days_left(row: dict, today: dt.date) -> int | None:
+    """Days to a day the FDA or the company set, or None where the date is a period or
+    a registry estimate, whose day is not known."""
+    if str(row.get("date_confidence") or "").lower() not in _EXACT:
+        return None
+    day = _day(row.get("expected_date"))
+    return (day - today).days if day and len(str(row.get("expected_date"))) >= 10 else None
 
 
 def behind_in(value, horizon: str, today: dt.date) -> bool:
@@ -218,7 +265,7 @@ def catalyst_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
     names = inputs["companies"]
     rows = []
     for g in inputs["gates"]:
-        if not ahead_in(g["expected_date"], horizon, today) or g["ticker"] not in names:
+        if not due_in(g, horizon, today) or g["ticker"] not in names:
             continue
         now, up, down = g["per_share_now"], g["per_share_success"], g["per_share_failure"]
         price = g.get("price")
@@ -231,6 +278,8 @@ def catalyst_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
             "catalyst_id": g["catalyst_id"], "asset": g["asset_name"],
             "gate": g["gate_label"], "trial": g["trial"],
             "expected_date": g["expected_date"], "date_confidence": g["date_confidence"],
+            "guided": g.get("guided", False), "days_to": days_left(g, today),
+            "date_note": g.get("date_note"), "date_url": g.get("date_url"), "kind": g.get("kind"),
             "p_gate": g["p_gate"], "price": price,
             "per_share_now": now, "per_share_success": up, "per_share_failure": down,
             "if_passes": up - now, "if_fails": down - now,
@@ -246,10 +295,14 @@ def catalyst_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
                  "asset": c.get("asset_name"), "phase": phase_of(c["title"]),
                  "expected_date": c["expected_date"],
                  "date_confidence": c["date_confidence"],
+                 "guided": bool(c.get("guided")), "quiet": c.get("quiet"),
+                 "days_to": days_left(c, today),
+                 "date_note": c.get("date_note"), "date_url": c.get("date_url"),
+                 "trial_title": c.get("trial_title"),
                  "risk": risk_of(c["ticker"], inputs)}
                 for c in inputs["catalysts"]
                 if c["id"] not in priced and c["ticker"] in names
-                and ahead_in(c["expected_date"], horizon, today)]
+                and due_in(c, horizon, today)]
     unpriced.sort(key=lambda r: span_of(r["expected_date"])[0])
     return {"rows": rows, "unpriced": unpriced}
 
@@ -295,7 +348,8 @@ def growth_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
                 if first is None or span_of(c["expected_date"])[0] < span_of(first["expected_date"])[0]:
                     dated[c["ticker"]] = c
         rows = [row(t, next_event=dated[t]["title"], next_date=dated[t]["expected_date"],
-                    next_confidence=dated[t]["date_confidence"])
+                    next_confidence=dated[t]["date_confidence"],
+                    next_guided=bool(dated[t].get("guided")))
                 for t in with_revenue
                 if (screen[t].get("revenue_growth") or 0) >= FAST_GROWTH and t in dated]
     else:
@@ -444,12 +498,45 @@ def _stamp(db_path) -> tuple:
     import pending_acquisitions
     path = db.DB_PATH if db_path is None else db_path
     out = []
-    for f in (path, pending_acquisitions.DATA):
+    import settled_readouts
+    for f in (path, pending_acquisitions.DATA, settled_readouts.CURATED):
         try:
             out.append(__import__("os").stat(f).st_mtime_ns)
         except (OSError, TypeError):
             out.append(None)
     return (str(path), *out)
+
+
+_REGISTRY = "https://clinicaltrials.gov/study/"
+
+
+def date_source(c: dict) -> tuple:
+    """(the sentence a date rests on, its page). The company's words where it has given
+    a date; a curated row's own text where the FDA or the company set it; else the
+    registry entry, whose date is an estimate and carries no sentence."""
+    if c.get("guided_note") or c.get("guided_source_url"):
+        return c.get("guided_note"), c.get("guided_source_url")
+    if c.get("is_curated") and (c.get("date_confidence") or "estimated") != "estimated":
+        return c.get("study"), c.get("source_url")   # the curated row's own text
+    study = str(c.get("study") or "")
+    return None, (_REGISTRY + study) if re.fullmatch(r"NCT\d{8}", study) else c.get("source_url")
+
+
+def company_dates(gates: list, catalysts: list) -> list:
+    """Date each gate by the company where it has said when.
+
+    A gate call carries the date its run read, and the run is daily; a date the company
+    has given since (a curated row, or the guided date on a registry readout) is the one
+    to show and to place the gate in its horizon by. Marks every gate ``guided``."""
+    due = {c["id"]: c for c in catalysts}
+    for g in gates:
+        c = due.get(g.get("catalyst_id"))
+        g["guided"] = bool(c and c.get("guided"))
+        g["date_note"], g["date_url"] = (c.get("date_note"), c.get("date_url")) if c else (None, None)
+        g["kind"] = c.get("catalyst_type") if c else None
+        if g["guided"]:
+            g["expected_date"], g["date_confidence"] = c["expected_date"], c["date_confidence"]
+    return gates
 
 
 def inputs_for(db_path=None, today: dt.date | None = None) -> dict:
@@ -499,13 +586,36 @@ def load(conn, today: dt.date) -> dict:
             g["share"] = span / fair if fair and fair > 0 else None
         except TypeError:
             g["share"] = None
+    # A catalyst is dated by the company where it has said when (migration 110, or a
+    # curated row the company or the FDA dated: a curated row that copies a registry
+    # estimate is still an estimate), else by the register; ``guided`` says which, because a registry
+    # month is when the last data is collected and a company's month is when it reports.
     catalysts = _rows(conn, """
-        SELECT c.id, co.ticker, c.catalyst_type, c.title, c.expected_date,
-               c.date_confidence, c.asset_id,
+        SELECT c.id, co.ticker, c.catalyst_type, c.title,
+               COALESCE(c.guided_date, c.expected_date) AS expected_date,
+               CASE WHEN c.guided_date IS NOT NULL THEN c.guided_confidence
+                    ELSE c.date_confidence END AS date_confidence,
+               (c.guided_date IS NOT NULL OR (c.is_curated = 1 AND
+                    COALESCE(c.date_confidence, 'estimated') <> 'estimated')) AS guided,
+               c.asset_id, c.description AS study, c.source_url, c.is_curated,
+               c.guided_note, c.guided_source_url,
+               (SELECT t.title FROM trials t WHERE t.nct_id = c.description LIMIT 1)
+                   AS trial_title,
                COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset_name
           FROM catalysts c JOIN companies co ON co.id = c.company_id
           LEFT JOIN assets a ON a.id = c.asset_id
-         WHERE c.status = 'pending' AND c.expected_date IS NOT NULL""")
+         WHERE c.status = 'pending'
+           AND COALESCE(c.guided_date, c.expected_date) IS NOT NULL""")
+    for c in catalysts:
+        c["date_note"], c["date_url"] = date_source(c)
+    company_dates(gates, catalysts)
+    import settled_readouts
+    try:
+        settled = settled_readouts.load(conn)
+    except Exception:  # noqa: BLE001 - a book the register cannot be read against
+        settled = {}
+    for c in catalysts:
+        c["quiet"] = quiet_reason(c, settled)
     results = _rows(conn, f"""
         SELECT entity_key AS key, new_value AS headline, detected_at FROM changes
          WHERE entity_type = 'company'
