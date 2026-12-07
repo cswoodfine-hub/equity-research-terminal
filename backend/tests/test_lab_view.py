@@ -345,3 +345,28 @@ def test_a_move_s_history_draws_from_the_second_read_and_says_what_it_is():
     assert "No read of this event" in _visible(LV.history_words(None))
     assert LV.history_event({"events": [two]}, "T") is two
     assert LV.history_event({"events": [two]}, "other") is None
+
+
+def test_the_portfolio_tab_is_first_and_draws_its_holdings_largest_first():
+    assert LV.TABS[0] == "portfolio" and LV.TAB_LABELS["portfolio"] == "Portfolio"
+    p = {"run": "2026-12-07", "price_date": "2026-11-30", "eligible": 52,
+         "registered": "P1", "signal_weights": {"street": 0.3, "value": 0.25},
+         "cohort_mix": {"pharma": 0.5, "biotech": 0.43, "cellgene": 0.07},
+         "benchmark": {"XLV": 0.5, "XBI": 0.5}, "builds": 1, "first_read": "2027-12-31",
+         "medians": {"street_upside": {"held": 0.79, "eligible": 0.35}},
+         "holdings": [
+             {"ticker": "SMALL", "name": "<b>x</b>", "weight": 0.03, "rank": 9,
+              "cohort": "biotech", "street_upside": None, "value_upside": -0.2,
+              "ranks": {"street": 0.5, "value": 0.1}, "neutral": {"street": "mixed units"}},
+             {"ticker": "BIG", "name": "Big Co", "weight": 0.08, "rank": 1,
+              "cohort": "pharma", "street_upside": 0.13, "value_upside": 0.61,
+              "ranks": {"street": 0.7}, "neutral": {}}],
+         "outside": [{"ticker": "NEXT", "rank": 21}]}
+    table = LV.portfolio_html(p)
+    assert table.index("BIG") < table.index("SMALL")
+    assert "<b>x</b>" not in table and "pf-pip neutral" in table
+    assert "8.0%" in table and "none" in table
+    notes = LV.portfolio_notes_html(p)
+    assert "SMALL street target (mixed units)" in notes and "NEXT" in notes
+    assert "Holdings" in LV.portfolio_stats_html(p)
+    assert LV.portfolio_html({}) == "" and LV.portfolio_stats_html({"run": None}) == ""

@@ -1582,6 +1582,23 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 .bd-lab {{ font-size: 11.5px; margin-top: 0.1rem; }}
 .bd-note {{ font-size: 10.5px; color: var(--muted); margin-top: 0.2rem; }}
 .lb-table {{ font-size: 12px; border-collapse: collapse; width: 100%; }}
+/* The Investment Portfolio's holdings: weight as a bar, the five signal ranks as pips. */
+.pf-table td {{ vertical-align: middle; white-space: nowrap; }}
+.pf-table td .up {{ color: var(--up); }}
+.pf-table td .down {{ color: var(--down); }}
+.pf-table .pf-na, .pf-table .pf-co {{ color: var(--muted); font-family: var(--font-ui); }}
+.pf-table .pf-name {{ margin-left: 0.5rem; color: var(--muted); font-family: var(--font-ui);
+                     font-size: 11px; }}
+.pf-wcol {{ min-width: 9rem; }}
+.pf-w {{ display: inline-block; width: 3rem; }}
+.pf-bar {{ display: inline-block; width: 5rem; height: 6px; background: var(--rule);
+          vertical-align: middle; }}
+.pf-bar i {{ display: block; height: 100%; background: var(--text); }}
+.pf-pips {{ display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }}
+.pf-pip {{ display: block; width: 5px; background: var(--muted); }}
+.pf-pip.neutral {{ background: repeating-linear-gradient(45deg, var(--muted) 0 1px,
+                  transparent 1px 3px); height: 14px !important; }}
+@media (max-width: 760px) {{ .pf-table {{ display: block; overflow-x: auto; }} }}
 .lb-table th {{ color: var(--muted); font-weight: 500; text-align: left;
                border-bottom: 1px solid var(--rule); padding: 0.25rem 0.4rem; }}
 .lb-table td {{ font-family: var(--font-mono); padding: 0.25rem 0.4rem;

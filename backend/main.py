@@ -2332,6 +2332,13 @@ def lab_register(body: LabRuleIn) -> dict:
         raise HTTPException(status_code=status, detail=str(exc))
 
 
+@app.get("/lab/portfolio")
+def lab_portfolio() -> dict:
+    """The Investment Portfolio's newest build (research/edge/portfolio.py, registered as P1):
+    the holdings with their weights and signals, the names just outside, and the record."""
+    return lab_module.investment_portfolio()
+
+
 @app.get("/lab/firing")
 def lab_firing(days: int = Query(default=lab_module.FIRING_DAYS, ge=1, le=365)) -> dict:
     """Where each live rule on the register, and each forward-only block, fired in the

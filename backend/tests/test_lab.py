@@ -188,3 +188,23 @@ def test_the_lab_is_never_cached_and_a_test_or_draft_clears_nothing():
     assert any("/lab/test".startswith(p) for p in R.QUIET_WRITES)
     assert any("/lab/drafts".startswith(p) for p in R.QUIET_WRITES)
     assert not any("/lab/register".startswith(p) for p in R.QUIET_WRITES)
+
+
+def test_the_portfolio_read_is_the_newest_build_trimmed(tmp_path, monkeypatch):
+    monkeypatch.setenv("ER_TOOL_PORTFOLIO_DIR", str(tmp_path))
+    assert lab.investment_portfolio()["run"] is None
+    row = lambda t, w, r: {"ticker": t, "weight": w, "rank": r, "cohort": "pharma",
+                           "street_upside": 0.1, "value_upside": 0.2, "price_date":
+                           "2026-11-30", "secret": "dropped"}
+    for day, held in (("2026-11-30", ["OLD"]), ("2026-12-07", ["A", "B"])):
+        ranked = [row(t, 0.5, i + 1) for i, t in enumerate(held)] + [
+            row(f"X{i}", 0.0, 10 + i) for i in range(7)]
+        (tmp_path / f"portfolio_{day}.json").write_text(json.dumps(
+            {"run": day, "holdings": ranked[:len(held)], "ranked": ranked}))
+    (tmp_path / "portfolio_ledger.ndjson").write_text(
+        '{"run": "2026-11-30"}\n{"run": "2026-12-07"}\n{"run": "2026-12-07"}\n')
+    got = lab.investment_portfolio()
+    assert got["run"] == "2026-12-07" and [r["ticker"] for r in got["holdings"]] == ["A", "B"]
+    assert "secret" not in got["holdings"][0]
+    assert len(got["outside"]) == lab.PORTFOLIO_NEXT and got["builds"] == 2
+    assert got["medians"]["street_upside"]["held"] == pytest.approx(0.1)

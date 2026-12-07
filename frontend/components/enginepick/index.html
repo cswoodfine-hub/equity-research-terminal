@@ -165,7 +165,7 @@ var size = 0, dpr = 1, bw = 0, bh = 0, offX = 0, offY = 0;
 var hover = -1, chosen = -1;
 // The hub is the fourth target: the Strategy page, across all three engines. It is held
 // apart from the wedges' indices because it is not a wedge and takes no sector.
-var HUB = -2, hubLit = 0, hubText = "#4A7FD4";   // the Strategy hub is blue
+var HUB = -2, hubLit = 0, hubText = "#BCD6FF";   // the hub is a whitey-blue star
 var lit = [], take = 0, launch = 0;
 var spin = 0, life = 0, t0 = null, running = false;
 
@@ -250,7 +250,7 @@ function placeHits() {
   var h = document.createElement("button");
   h.className = "hit"; h.type = "button";
   h.setAttribute("data-engine", "strategy");
-  h.textContent = "Strategy. Growth, catalysts and buyouts across all three engines.";
+  h.textContent = "Investment Portfolio. Growth, catalysts and buyouts across all three engines.";
   h.style.left = "50%"; h.style.top = "50%";
   h.addEventListener("focus", function () { setHover(HUB); });
   h.addEventListener("blur", function () { setHover(-1); });
@@ -261,7 +261,7 @@ function placeHits() {
 function setHover(i) {
   if (hover === i) return;
   hover = i;
-  var e = i === HUB ? { label: "Strategy", accent: hubText } : ENGINES[i];
+  var e = i === HUB ? { label: "Investment Portfolio", accent: hubText } : ENGINES[i];
   canvas.classList.toggle("live", i >= 0 || i === HUB);
   if (e) {
     capName.textContent = e.label;
@@ -283,7 +283,7 @@ function choose(i) {
     // The hub opens rather than a wedge sweeping: the wedges give way and the eye
     // widens, then the page is reported.
     chosen = HUB;
-    capName.textContent = "Strategy";
+    capName.textContent = "Investment Portfolio";
     capName.style.color = hubText;
     capName.classList.add("on");
     capBar.classList.add("on");
@@ -570,30 +570,76 @@ function dial(g, ruleStrong, rule) {
 }
 
 function hubPlate(g, ground, ruleStrong) {
-  // The hub is blue at rest, so the Strategy page reads as a target before it is
-  // hovered; a hovered wedge still lends the hub its own colour.
+  // At rest the hub is a quiet plate: a pale ring and a small point. Hovered, a star
+  // comes up behind it: a soft whitey-blue aura and thin spikes that turn slowly and
+  // twinkle, all scaled by hubLit so they fade in and out. A hovered wedge still lends
+  // the ring its own colour.
   var tint = hubText, glow = 0;
   for (var i = 0; i < ENGINES.length; i++) {
     if (lit[i] > glow) { glow = lit[i]; tint = ENGINES[i].accent; }
   }
-  if (hubLit > glow) { glow = hubLit; tint = hubText; }
+  var k = Math.max(hubLit, chosen === HUB ? 1 : 0);
   var open = chosen === HUB ? ease(take) : 0;
-  ctx.save();
-  ctx.shadowColor = hexA(tint, 0.5 * glow);
-  ctx.shadowBlur = size * 0.07 * glow;
-  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
+  var twinkle = 0.5 + 0.5 * Math.sin(life * 2.7 + 1.3) * Math.sin(life * 1.9);
+  var r = g.hub * (1 + open * 1.6);
+  var core = "#F4F8FF";
+
+  // The plate: ground under the hub, so the wedges stop at its edge.
+  ctx.beginPath(); ctx.arc(g.c, g.c, r, 0, TAU);
   ctx.fillStyle = ground; ctx.fill();
-  ctx.restore();
-  ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * (1 + open * 1.6), 0, TAU);
-  ctx.fillStyle = hexA(hubText, 0.16 + hubLit * 0.16); ctx.fill();
-  [1, 0.66, 0.34].forEach(function (f, i) {
-    ctx.beginPath(); ctx.arc(g.c, g.c, g.hub * f * (1 + open * 1.6 + hubLit * 0.08 * (1 - i * 0.3)), 0, TAU);
-    ctx.strokeStyle = hexA(tint, (0.42 + glow * 0.48) * (1 - i * 0.2));
-    ctx.lineWidth = i === 0 ? 1.2 : 0.7; ctx.stroke();
-  });
+  ctx.fillStyle = hexA(hubText, 0.06 + k * 0.05); ctx.fill();
+
+  if (k > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    // The aura: a soft glow a little past the hub's edge.
+    var reach = r * (1.6 + k * 0.6 + open * 1.2);
+    var aura = ctx.createRadialGradient(g.c, g.c, 0, g.c, g.c, reach);
+    aura.addColorStop(0, hexA(hubText, 0.30 * k));
+    aura.addColorStop(0.3, hexA(hubText, 0.12 * k));
+    aura.addColorStop(0.7, hexA(hubText, 0.03 * k));
+    aura.addColorStop(1, hexA(hubText, 0));
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(g.c, g.c, reach, 0, TAU); ctx.fill();
+
+    // The spikes: four long, four short, thin and tapered.
+    var turn = spin * 2.2;
+    var ray = function (angle, len, width, alpha) {
+      ctx.save();
+      ctx.translate(g.c, g.c); ctx.rotate(angle);
+      var grd = ctx.createLinearGradient(0, 0, len, 0);
+      grd.addColorStop(0, hexA(core, alpha));
+      grd.addColorStop(0.35, hexA(hubText, alpha * 0.45));
+      grd.addColorStop(1, hexA(hubText, 0));
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(0, -width); ctx.lineTo(len, 0); ctx.lineTo(0, width); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    var long = r * (1.0 + k * 0.45 + twinkle * 0.12 + open * 1.2);
+    var short = long * 0.5;
+    var wide = Math.max(0.8, size * 0.003);
+    for (var j = 0; j < 4; j++) {
+      ray(turn + j * TAU / 4, long, wide, 0.38 * k);
+      ray(turn + TAU / 8 + j * TAU / 4, short, wide * 0.7, 0.18 * k);
+    }
+    ctx.restore();
+  }
+
+  // A pale ring at the hub's edge, so it reads as a target at rest.
+  ctx.beginPath(); ctx.arc(g.c, g.c, r, 0, TAU);
+  ctx.strokeStyle = hexA(glow > k ? tint : hubText, 0.32 + Math.max(glow, k) * 0.3);
+  ctx.lineWidth = 1; ctx.stroke();
+
+  // The core: a small point at rest, a soft bloom when hovered.
+  ctx.save();
+  ctx.shadowColor = hexA(hubText, 0.7 * k);
+  ctx.shadowBlur = size * 0.018 * k;
   ctx.beginPath();
-  ctx.arc(g.c, g.c, size * 0.007 + glow * size * 0.004, 0, TAU);
-  ctx.fillStyle = hexA(tint, 0.5 + glow * 0.5); ctx.fill();
+  ctx.arc(g.c, g.c, size * (0.006 + k * (0.002 + twinkle * 0.0008)) * (1 + open), 0, TAU);
+  ctx.fillStyle = hexA(k > 0.01 ? core : hubText, 0.55 + k * 0.4); ctx.fill();
+  ctx.restore();
 }
 
 function ease(x) { return 1 - Math.pow(1 - x, 3); }
@@ -754,7 +800,7 @@ window.addEventListener("message", function (e) {
     };
   });
   lit = ENGINES.map(function () { return 0; });
-  hubText = tok("strategy-hub", "#4A7FD4"); hubLit = 0;
+  hubText = tok("strategy-hub", "#BCD6FF"); hubLit = 0;
   chosen = -1; hover = -1; take = 0; launch = 0;
   cap.style.opacity = "";
   setHover(-1);

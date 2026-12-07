@@ -126,7 +126,7 @@ LANDING_TOKENS = {
     "engine-biotech": TK.ENGINE_BIOTECH,
     # Read softly: a server holding the tokens module from before the hub had a colour
     # of its own would otherwise fail on the front door.
-    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#4A7FD4"),
+    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#BCD6FF"),
     "font-ui": TK.FONT_UI, "font-mono": TK.FONT_MONO, "font-prose": TK.FONT_PROSE,
 }
 # The Comps valuation view is the same kind of iframe, with more of the palette: the faint

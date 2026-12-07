@@ -167,12 +167,12 @@ def _go(tab: str, **state) -> None:
 
 
 def _tab_bar() -> str:
-    start = {} if "sg_tab" in st.session_state else {"default": "hunt"}
+    start = {} if "sg_tab" in st.session_state else {"default": "portfolio"}
     chosen = st.segmented_control("Lab", list(LV.TABS), key="sg_tab", **start,
                                   format_func=lambda t: LV.TAB_LABELS[t],
                                   label_visibility="collapsed")
     if chosen not in LV.TABS:
-        chosen = st.session_state.get("_sg_tab_last", "hunt")
+        chosen = st.session_state.get("_sg_tab_last", "portfolio")
     st.session_state["_sg_tab_last"] = chosen
     return chosen
 
@@ -755,6 +755,23 @@ def _record(api_base: str, kit) -> None:
         kit.state("No test yet", "Tests run in Draft are kept here, one line each.")
 
 
+# --- Portfolio ------------------------------------------------------------------------------
+def _portfolio(api_base: str, kit) -> None:
+    st.session_state["sg_context_portfolio"] = {"tab": "portfolio"}
+    got, problem = read(api_base, "/lab/portfolio")
+    if problem:
+        kit.state("The portfolio did not load", SV.esc(problem), error=True)
+        return
+    if not (got or {}).get("run"):
+        kit.state("No portfolio built yet", SV.esc((got or {}).get("reason") or ""))
+        return
+    _html(LV.portfolio_stats_html(got))
+    kit.section("Holdings", count=len(got.get("holdings") or []),
+                basis=f"built {got.get('run')}, closes of {got.get('price_date')}")
+    _html(LV.portfolio_html(got))
+    _html(LV.portfolio_notes_html(got))
+
+
 # --- M&A lab --------------------------------------------------------------------------------
 def _ma(api_base: str, kit) -> None:
     st.session_state["sg_context_ma"] = {"tab": "ma"}
@@ -794,7 +811,7 @@ def render(api_base: str, kit) -> None:
     starters, slot) and trading, the Trading tab's kit for the price chart."""
     _apply_link()
     companies, problem = read(api_base, "/companies")
-    _html('<div class="sg-title">Strategy lab</div>')
+    _html('<div class="sg-title">Investment Portfolio</div>')
     controls = {}
     with st.container(key="sg_head", horizontal=True, vertical_alignment="center"):
         tab = _tab_bar()
@@ -819,6 +836,9 @@ def render(api_base: str, kit) -> None:
         _hunt(api_base, kit, companies or [], controls)
         return
     _html(f'<div class="byline lb-tagline">{SV.esc(LV.TAB_WORDS[tab])}</div>')
+    if tab == "portfolio":
+        _portfolio(api_base, kit)
+        return
     standing, _ = read(api_base, "/strategy?horizon=swing")
     watch, _ = read(api_base, "/watch", timeout=10)
     if standing:
