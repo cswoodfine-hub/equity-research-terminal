@@ -81,6 +81,6 @@ def test_a_row_the_book_does_not_hold_is_skipped_not_guessed(tmp_path):
     pub = _book(str(tmp_path / "pub.db"), value=0.715)
     got = L.apply_edits(pub, edits)
     assert got == {"written": 0, "same": 0, "missing": 2}
-    assert L.apply_resolutions(pub, tmp_path / "absent.csv") == {"closed": 0, "already": 0,
+    assert L.apply_resolutions(pub, tmp_path / "absent.csv") == {"closed": 0, "already": 0, "reopened": 0,
                                                                  "missing": 0}
     pub.close()

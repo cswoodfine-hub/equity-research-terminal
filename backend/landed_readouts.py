@@ -69,6 +69,7 @@ import re
 
 import announced_readouts
 import auto_resolve
+import catalyst_outcomes
 import db
 
 DATA = db.BACKEND_DIR.parent / "data"
@@ -130,6 +131,10 @@ RETOLD = re.compile(
 PART = re.compile(r"\bPart\s+(?:[A-D]|[1-4])\b")
 PART_REASON = ("it reports one part of a study registered in parts, and the readout on the "
                "calendar is the study as a whole, so it is kept on file and lands nowhere")
+# The same for one cohort of a study the source calls ongoing (catalyst_outcomes.COHORT).
+COHORT_REASON = ("it reports one cohort of a study the source says is ongoing, and the "
+                 "readout on the calendar is the study as a whole, so it is kept on file "
+                 "and lands nowhere")
 
 
 def outcome_of(text: str | None) -> tuple:
@@ -512,6 +517,11 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
         if cat["status"] == outcome:
             out["effect"] = out["effect"] or "already on file with this outcome"
             continue
+        if _held_open(db_path, cat["id"], event_date):
+            return {**out, "state": "outcome_not_read", "effect": None,
+                    "reason": ("a person reopened this readout after a result on or before "
+                               "this one was read as its own; a rule does not close it again "
+                               "on it")}
         if cat["status"] in announced_readouts.OUTCOMES:
             return {**out, "state": "outcome_not_read",
                     "effect": None,
@@ -537,6 +547,14 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
                          f"recorded against the study; no priced gate moved: {stepped}"
                          if stepped else "recorded against the study")
     return out
+
+
+def _held_open(db_path, catalyst_id: int, event_date: str | None) -> bool:
+    conn = db.get_connection(db_path)
+    try:
+        return catalyst_outcomes.held_open(conn, catalyst_id, event_date)
+    finally:
+        conn.close()
 
 
 def _step(db_path, ticker: str, cat: dict, outcome: str):
@@ -698,14 +716,16 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
             if study["catalysts"] and all(
                     c["status"] in announced_readouts.OUTCOMES for c in study["catalysts"]):
                 continue
-            if PART.search(" ".join(p or "" for p in r["parts"])):
+            part = (PART_REASON if PART.search(" ".join(p or "" for p in r["parts"])) else
+                    COHORT_REASON if catalyst_outcomes.COHORT.search(r["quote"] or "") else None)
+            if part:
                 reports.append(dict(
                     source_key=str(r["accession"]), company_id=study["company_id"],
                     source="filing" if not r["source"] else r["source"], kind="readout",
                     url=r["source_url"], published_at=str(r["event_date"])[:10],
                     sentence=r["quote"] or "", asset_id=study["asset_id"],
                     nct_id=study["nct_id"], tied_by=how, outcome=outcome,
-                    state="set_aside", reason=PART_REASON))
+                    state="set_aside", reason=part))
                 continue
             landing(study, how, outcome, None, str(r["event_date"])[:10], r["quote"] or "",
                     r["source_url"], "filing" if not r["source"] else r["source"],
@@ -740,12 +760,12 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
                                             shown)})
         elif RETOLD.search(text) and not outcome:
             continue
-        elif tied and outcome and PART.search(text):
+        elif tied and outcome and (PART.search(text) or catalyst_outcomes.COHORT.search(text)):
             for study, how in tied:
                 reports.append({**base, "kind": "readout", "asset_id": study["asset_id"],
                                 "nct_id": study["nct_id"], "tied_by": how, "outcome": outcome,
                                 "matched_words": words, "state": "set_aside",
-                                "reason": PART_REASON})
+                                "reason": PART_REASON if PART.search(text) else COHORT_REASON})
         elif tied and outcome:
             for study, how in tied:
                 landing(study, how, outcome, words, item["published"], text, url, "press",

@@ -28,10 +28,12 @@ indication or catalyst the book does not hold is skipped and counted, never gues
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import pathlib
 
 import assumption_log
 import assumptions as assumptions_module
+import catalyst_outcomes
 import db
 
 DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
@@ -184,8 +186,9 @@ def apply_edits(conn, path=None) -> dict:
 
 
 def apply_resolutions(conn, path=None) -> dict:
-    """Close each exported readout the book still holds pending. Returns counts."""
-    closed = held = missing = 0
+    """Close each exported readout the book still holds pending, and reopen each one a
+    person reopened here that the book still holds met or missed. Returns counts."""
+    closed = held = missing = reopened = 0
     for row in _read(pathlib.Path(path or RESOLUTIONS)):
         cat = conn.execute(
             """SELECT c.id, c.status FROM catalysts c JOIN companies co
@@ -195,12 +198,27 @@ def apply_resolutions(conn, path=None) -> dict:
         if cat is None:
             missing += 1
             continue
+        # A reopening is a person's finding that the resolution before it was wrong. It
+        # puts back to pending a catalyst the book holds met or missed, once.
+        if row["outcome"] == catalyst_outcomes.REOPENED:
+            day = (row.get("resolved_at") or "")[:10]
+            if (cat["status"] or "pending") in ("met", "missed") and catalyst_outcomes.reopen_row(
+                    conn, cat["id"], row.get("evidence") or "", row.get("event_date") or None,
+                    dt.date.fromisoformat(day) if day else dt.date.today()):
+                reopened += 1
+            else:
+                held += 1
+            continue
         # A resolution that left the catalyst pending here (a slip, which moves the date
         # rather than closing it) is not carried: the refresh reads its own slips.
         if (row.get("status") or "pending") == "pending":
             held += 1
             continue
         if (cat["status"] or "pending") != "pending":
+            held += 1
+            continue
+        # A person reopened it after this result was read as its own: not again.
+        if catalyst_outcomes.held_open(conn, cat["id"], row.get("event_date") or None):
             held += 1
             continue
         conn.execute(
@@ -216,7 +234,7 @@ def apply_resolutions(conn, path=None) -> dict:
                      (row.get("status") or row["outcome"],
                       row.get("event_date") or row.get("resolved_at"), cat["id"]))
         closed += 1
-    return {"closed": closed, "already": held, "missing": missing}
+    return {"closed": closed, "already": held, "missing": missing, "reopened": reopened}
 
 
 def apply(conn, edits_path=None, res_path=None) -> dict:

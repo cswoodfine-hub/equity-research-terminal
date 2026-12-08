@@ -95,9 +95,11 @@ def record(db_path=None) -> dict:
     """How this book's own tracked catalysts resolved, as counts by type and outcome."""
     conn = db.get_connection(db_path)
     try:
+        import catalyst_outcomes
         resolved = [dict(r) for r in conn.execute(
-            """SELECT cat.catalyst_type AS type, res.outcome, COUNT(DISTINCT cat.id) AS n
+            f"""SELECT cat.catalyst_type AS type, res.outcome, COUNT(DISTINCT cat.id) AS n
                  FROM catalyst_resolutions res JOIN catalysts cat ON cat.id = res.catalyst_id
+                WHERE res.outcome = 'reopened' OR {catalyst_outcomes.standing()}
                 GROUP BY cat.catalyst_type, res.outcome ORDER BY 1, 2""")]
         read = [dict(r) for r in conn.execute(
             """SELECT phase, outcome, COUNT(*) AS n FROM trial_readouts

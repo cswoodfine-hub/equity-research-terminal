@@ -148,6 +148,8 @@ def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool
 
 def _record(conn, catalyst_id: int, outcome: str, source: str, evidence: str | None,
             basis: str, event_date: str | None, today: dt.date) -> bool:
+    if outcome in ("met", "missed") and held_open(conn, catalyst_id, event_date):
+        return False
     cur = conn.execute(
         """INSERT OR IGNORE INTO catalyst_resolutions
                (catalyst_id, outcome, event_date, resolved_at, source, evidence, basis, dedupe)
@@ -158,8 +160,134 @@ def _record(conn, catalyst_id: int, outcome: str, source: str, evidence: str | N
 
 
 def _close(conn, catalyst_id: int, status: str, event_date: str | None, today: dt.date):
+    if status in ("met", "missed") and held_open(conn, catalyst_id, event_date):
+        return
     conn.execute("UPDATE catalysts SET status = ?, updated_at = ? WHERE id = ?",
                  (status, event_date or today.isoformat(), catalyst_id))
+
+
+# A result about one cohort of a study that is still running. PepGen's 8-K of 2026-11-10
+# reported "positive topline results from the 10 mg/kg multiple ascending dose cohort of
+# the ongoing Phase 2 FREEDOM2-DM1 trial"; it named the study, so it closed FREEDOM2's
+# readout as met and stepped the drug to its success odds while the trial ran on to its
+# 2027 completion. A cohort is not the study, as a part is not (landed_readouts.PART).
+COHORT = re.compile(r"\bcohorts?\b[^.;]{0,80}\bongoing\b|\bongoing\b[^.;]{0,80}\bcohorts?\b",
+                    re.I)
+
+
+# A resolution a person has read and found wrong. Met and missed are never reopened by a
+# rule (catalysts.py), and the ledger is append-only history that travels with
+# data/history, so a wrong one is not deleted or edited: a person appends a ``reopened``
+# row naming the resolution it overturns and why, and the catalyst goes back to pending.
+# The overturned row stays on the ledger, still spends its evidence (no rule takes the
+# same announcement again), and no rule closes the catalyst again on a result dated on or
+# before the one overturned (``held_open``). The reopened row's event_date is that
+# result's day, which is what the guard reads.
+REOPENED = "reopened"
+REOPEN_BASIS = ("a person read the evidence and found it was not this catalyst's result; "
+                "the resolution it overturns stays on the ledger")
+
+
+def standing(alias: str = "res") -> str:
+    """SQL: the resolution under ``alias`` has not been overturned by a later reopening."""
+    return (f"NOT EXISTS (SELECT 1 FROM catalyst_resolutions o_ WHERE o_.catalyst_id = "
+            f"{alias}.catalyst_id AND o_.outcome = '{REOPENED}' AND o_.id > {alias}.id)")
+
+
+def held_open(conn, catalyst_id: int, event_date: str | None) -> bool:
+    """True where a person reopened this catalyst and a rule now offers a result dated on
+    or before the one they overturned. A result with no day (unknown, a slip) is not held:
+    the window can still close on nothing."""
+    if not event_date:
+        return False
+    row = conn.execute(
+        "SELECT MAX(event_date) AS through FROM catalyst_resolutions"
+        " WHERE catalyst_id = ? AND outcome = ?", (catalyst_id, REOPENED)).fetchone()
+    through = row["through"] if row else None
+    return bool(through) and str(event_date)[:10] <= str(through)[:10]
+
+
+def reopen_row(conn, catalyst_id: int, evidence: str, event_date: str | None,
+               today: dt.date, by_hand: bool = True) -> bool:
+    """Append the reopening and put the catalyst back to pending. The suffix a resolve
+    wrote on the description goes, so the registry number is the description again and a
+    later result naming the study can find it. False where it was already reopened."""
+    cur = conn.execute(
+        """INSERT OR IGNORE INTO catalyst_resolutions
+               (catalyst_id, outcome, event_date, resolved_at, source, evidence, basis,
+                automated, dedupe)
+           VALUES (?, ?, ?, ?, 'hand', ?, ?, 0, ?)""",
+        (catalyst_id, REOPENED, event_date, today.isoformat(), evidence, REOPEN_BASIS,
+         evidence))
+    if cur.rowcount != 1:
+        return False
+    desc = conn.execute("SELECT description FROM catalysts WHERE id = ?",
+                        (catalyst_id,)).fetchone()["description"]
+    conn.execute("UPDATE catalysts SET status = 'pending', updated_at = ?, description = ?"
+                 " WHERE id = ?",
+                 (today.isoformat(), (desc or "").split(" | resolved ")[0] or None,
+                  catalyst_id))
+    return True
+
+
+def reopen(db_path, catalyst_id: int, why: str, changed_by: str | None = None,
+           today: dt.date | None = None) -> dict:
+    """Overturn the standing met or missed on one catalyst, by hand, and undo the step it
+    made to the asset's odds. Raises ValueError where there is nothing to reopen."""
+    import assumptions as assumptions_module
+    today = today or dt.date.today()
+    why = (why or "").strip()
+    if not why:
+        raise ValueError("say why the resolution was wrong")
+    conn = db.get_connection(db_path)
+    try:
+        cat = conn.execute("SELECT id, status, asset_id FROM catalysts WHERE id = ?",
+                           (catalyst_id,)).fetchone()
+        if cat is None:
+            raise ValueError(f"no catalyst {catalyst_id}")
+        if cat["status"] not in ("met", "missed"):
+            raise ValueError(f"catalyst {catalyst_id} is {cat['status']}; only a met or "
+                             "missed resolution is reopened")
+        res = conn.execute(
+            f"""SELECT * FROM catalyst_resolutions res WHERE catalyst_id = ?
+                  AND outcome = ? AND {standing()} ORDER BY id DESC LIMIT 1""",
+            (catalyst_id, cat["status"])).fetchone()
+        if res is None:
+            raise ValueError(f"catalyst {catalyst_id} has no standing {cat['status']} "
+                             "resolution on the ledger")
+        evidence = (f"{why} (overturns the {res['outcome']} read from "
+                    f"{(res['evidence'] or res['source'] or '')[:240]})")
+        reopen_row(conn, catalyst_id, evidence, res["event_date"], today)
+        # The step the resolution made to the odds, undone to the value it replaced.
+        restored = None
+        step = conn.execute(
+            """SELECT old_value, old_source, old_note, new_value FROM assumption_edits
+                WHERE asset_id = ? AND key = 'pos' AND scenario = 'base'
+                  AND indication_id IS NULL AND year IS NULL AND trigger_ref = ?
+                  AND reason = 'readout' ORDER BY id DESC LIMIT 1""",
+            (cat["asset_id"], f"catalyst:{catalyst_id}")).fetchone() \
+            if cat["asset_id"] is not None else None
+        held = conn.execute(
+            """SELECT value, source, region FROM assumptions WHERE asset_id = ? AND scenario = 'base'
+                  AND key = 'pos' AND indication_id IS NULL AND year IS NULL""",
+            (cat["asset_id"],)).fetchone() if step else None
+        if step and held and step["old_value"] is not None and str(held["source"] or "") \
+                .startswith(f"catalyst {catalyst_id} resolved "):
+            assumptions_module.save(
+                conn, cat["asset_id"],
+                [{"indication_id": None, "region": held["region"], "scenario": "base", "key": "pos",
+                  "year": None, "value": step["old_value"],
+                  "source": step["old_source"] or f"catalyst {catalyst_id} reopened",
+                  "note": f"restored when catalyst {catalyst_id} was reopened: {why}"}],
+                changed_by=changed_by, reason="correction",
+                trigger_ref=f"catalyst:{catalyst_id}",
+                rationale=f"catalyst {catalyst_id} reopened by hand: {why}")
+            restored = {"from": held["value"], "to": step["old_value"]}
+        conn.commit()
+    finally:
+        conn.close()
+    return {"catalyst_id": catalyst_id, "overturned": dict(res), "evidence": evidence,
+            "pos": restored}
 
 
 # A gate on whether the agency takes the filing, as distinct from whether it approves it.
@@ -487,6 +615,8 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
                 """SELECT accession, outcome, event_date, quote, source FROM trial_readouts
                     WHERE nct_id = ? AND outcome IN ('positive', 'negative')
                     ORDER BY event_date LIMIT 1""", (cat["description"],)):
+            if COHORT.search(r["quote"] or "") or held_open(conn, cat["id"], r["event_date"]):
+                break
             outcome = "met" if r["outcome"] == "positive" else "missed"
             _record(conn, cat["id"], outcome, f"trial_readouts:{r['source']}",
                     f"readout {r['accession']}: {(r['quote'] or '')[:160]}",
@@ -506,6 +636,8 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
         if phase is not None and r["phase"] is not None and int(r["phase"]) != phase:
             continue
         if not _drug_matches(r["drug"], names, cat["title"]):
+            continue
+        if COHORT.search(r["quote"] or "") or held_open(conn, cat["id"], r["event_date"]):
             continue
         # One announcement is one result. Once it has closed a catalyst, or been read
         # and found to fit none, it is spent: the sibling left pending after twins were
@@ -705,6 +837,8 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
             continue
         cat = pick[0]
         if not _drug_matches(r["drug"], _names(conn, cat["asset_id"]), cat["title"]):
+            continue
+        if COHORT.search(r["quote"] or "") or held_open(conn, cat["id"], r["event_date"]):
             continue
         phase = _phase_of(cat["title"])
         if r["phase"] is not None and phase is not None and int(r["phase"]) < phase:
