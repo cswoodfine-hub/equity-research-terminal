@@ -139,3 +139,27 @@ dated, sourced case for and against, decided by you, in the class 5 format of
     events.
 - **Adopting any lens into the headline now.** Each is registered to be decided by its
   forward test.
+
+## Phase 1 outcome (8 December 2026)
+
+| # | Fix | Outcome |
+|---|---|---|
+| 1 | PCVX VAX-31 gate | No change. The seed is deliberate: after OPUS-1's positive registrational result it reads OPUS-2 and OPUS-3 (descriptive, no hypothesis tested) as expected to pass, so the gate prices only what a miss would cost. Nil on failure is "the downside at its widest" by the seed's own note; how wide is a phase 3 judgement |
+| 2 | QURE AMT-130 legs | Fixed. The stated legs still priced the 60-day filing review, which resolved met; they now price the 1 May 2027 action date (approval 1.0, a complete response nil), as the row itself said they should once a date was set |
+| 3 | NAMS PREVAIL interim | No change. The curated row already says a recommendation to continue resolves neither leg and moves the readout to the end of 2027: a slip, not a failure |
+| 4 | STOK EMPEROR date | Fixed. A curated row puts Stoke's Q3 2027 guidance (8-K exhibit 99.1, 2026-10-29) on the registry readout as its guided date |
+| 5 | AXSM AXS-12 PDUFA | Fixed 8 December. New seed `data/assumptions/axsm_axs_12.csv`: the diagnosed narcolepsy pool Lilly's cleminorexton seed carries (Ghosh et al. 2026, 182,033), the type 1 share from the paper's Table 2 (12.6 of 53.6 per 100,000), Wakix's net price, stopping and launch shape, Wakix's capture at half (a judgement), the filed neurology approval rate 0.867, orphan exclusivity to 2034, and AXS-14's company rows. rNPV $166mm; the 1 May 2027 decision is now a priced gate worth $3.20 a share |
+| 6 | PEPG gate | Fixed 8 December. Not a scaling error: the automated reader closed the FREEDOM2 Phase 2 as met on 10 November from one dose cohort of a study still running (completion March 2027). A person can now reopen a met or missed readout (`catalyst_outcomes.reopen`): a `reopened` row is appended beside the wrong one, nothing is deleted, the catalyst goes back to pending, the odds step it made is undone (PGN-EDODM1 0.460 back to 0.123), and no rule closes it again on a result dated on or before the one overturned. The reopening travels to the published book through `data/local_resolutions.csv`. A result about one cohort of a study the source calls ongoing is now set aside like a study part (`catalyst_outcomes.COHORT`) |
+| 7 | SRPT conversion legs | No change. The failure legs are a reasoned judgement (withdrawn at the decision, cash to then kept); the alternative is a phase 3 view |
+| 8 | GSK product revenue | Fixed. 292 full-year rows, 2014 to 2025, from GSK's February results 6-Ks, in data/product_revenue.csv. GSK's own launch rate 0.011 to 0.280 on 11 launches (blended 0.309), pool 0.321 to 0.318. Bexsero and Menveo registered as acquired with the Novartis vaccines business |
+| 9 | Ionis product revenue | No change. Ionis's large drugs are sold by partners and pay royalties, so a low own-launch rate is its model, not missing data; whether the pool should stand in is a judgement |
+| 10 | Regeneron Eylea | Fixed. FY2024 and FY2025 rows for Eylea and Eylea HD on the basis the quarterly rows already use (total sales, Bayer's rest of world included); the five-year share 0% to 38.6%, which reads high against Regeneron's own revenue for that reason |
+| 11 | Sanofi street target | Fixed. data/target_mixed_units.csv and consensus.target_usable: a mixed-unit target is read as none by fair value, comps, the street view and the universe table; the rows stay on file |
+| 12 | Lilly's two values | Not a fault: $511.82 recorded by the scheduled book, $519.05 on this Mac with its hand edits, which reach the published book tonight. The earlier $621.75 was the Mac's older book |
+| 13 | Foundayo insensitive | Not a model fault: the step 10d script raised the ceiling without re-solving the launch growth rate. With forecast_view.apply_lever, a 1.65 times peak adds about $25 a share, 3% of Lilly's gap |
+| - | Verifier failures | Fixed. Rhapsido's MS pool now cites Wallin et al. 2019 directly (913,925 is the paper's 2017 upper extrapolation). The 160,000 metastatic HR-positive HER2-negative breast pool that twelve seeds shared had no source and was close to all metastatic breast cancer: now 108,519 (Mariotto et al. 2017, 154,794, times SEER's 70.1% HR+/HER2- share); it moves no company by more than 0.05% |
+| - | No fair value list | ROG, NBIX and LNTH are valued. REGN was refused on the published book for want of a debt row; the curated row (10-Q 0000872589-26-000034) reached main with #17 and values it again. WVE has no enterprise value on file |
+
+Found on the way: loading the repository's seeds into this Mac's book corrected 321 rows that came with the analyst lists merged in #17, which move Lilly about +17% and Roche about +34%; tonight's refresh carries the same into the published book.
+
+One of the twelve breast rows (Pfizer's PF-07248144) could not be corrected by reseed: its ledger sits under the asset ids it had before a fold, so the loader leaves it alone. It is corrected as a hand edit (reason correction) and carried by data/local_edits.csv.

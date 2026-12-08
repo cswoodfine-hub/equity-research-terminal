@@ -1,0 +1,281 @@
+{
+ "registered": "research/edge/PREREGISTRATION.md, step 10d",
+ "run": "2026-12-08",
+ "names": [
+  {
+   "ticker": "PCVX",
+   "asset": "VAX-31",
+   "close": 52.45000076293945,
+   "equity": 9.750790343918172,
+   "gap": -0.8140936091118618,
+   "asset_rnpv_mm": 1271.8232140640039,
+   "asset_pos": 0.929,
+   "trials": [
+    {
+     "input": "peak at the market-implied x3.71",
+     "equity": 33.994594895065866,
+     "closes": 0.5677810974309672,
+     "note": "step 9"
+    },
+    {
+     "input": "peak at the market-implied x4.86",
+     "equity": 44.31939599083341,
+     "closes": 0.8095841892082365,
+     "note": "step 9"
+    },
+    {
+     "input": "peak x1.3 (A3, mean not median)",
+     "equity": 12.285651058299763,
+     "closes": 0.059365517289574565,
+     "note": ""
+    },
+    {
+     "input": "peak x1.65 (A3, mean not median)",
+     "equity": 15.432805638185968,
+     "closes": 0.1330707345290071,
+     "note": ""
+    },
+    {
+     "input": "odds to the recalibration (0.99)",
+     "equity": 10.22380037569146,
+     "closes": 0.011077723150650483,
+     "note": ""
+    },
+    {
+     "input": "odds to 0.95",
+     "equity": 9.894931580718037,
+     "closes": 0.0033757354149025116,
+     "note": ""
+    },
+    {
+     "input": "launch a year earlier",
+     "equity": 10.45742075093824,
+     "closes": 0.016549027489868622,
+     "note": ""
+    },
+    {
+     "input": "A2: 1 unmodelled indications",
+     "equity": 14.539963335460637,
+     "closes": 0.1121606920724001,
+     "note": "Pneumococcal Infections (Phase 3, 0.59)"
+    }
+   ],
+   "breakpoints": [
+    {
+     "lever": "discount rate",
+     "key": "wacc",
+     "model": 0.09634000000000001,
+     "found": null,
+     "distance": 3.5399719476946516,
+     "grade": null
+    },
+    {
+     "lever": "probability of success",
+     "key": "pos",
+     "model": 0.929,
+     "found": null,
+     "distance": null,
+     "grade": null
+    }
+   ],
+   "verdict": "sizing error: one sourced input closes most of the gap",
+   "best_single": "peak at the market-implied x4.86"
+  },
+  {
+   "ticker": "LLY",
+   "asset": "Foundayo",
+   "close": 1424.0699462890625,
+   "equity": 517.8357303428857,
+   "gap": -0.6363691743567113,
+   "asset_rnpv_mm": 27735.30198896256,
+   "asset_pos": 1.0,
+   "trials": [
+    {
+     "input": "peak x1.3 (A3, mean not median)",
+     "equity": 529.4418641445529,
+     "closes": 0.012806991390795816,
+     "note": ""
+    },
+    {
+     "input": "peak x1.65 (A3, mean not median)",
+     "equity": 542.971361906984,
+     "closes": 0.02773635239302336,
+     "note": ""
+    },
+    {
+     "input": "odds",
+     "equity": null,
+     "note": "already 1.0: the odds cannot close a gap"
+    },
+    {
+     "input": "launch a year earlier",
+     "equity": 523.5246250214267,
+     "closes": 0.006277510359285428,
+     "note": ""
+    },
+    {
+     "input": "A2: 0 unmodelled indications",
+     "equity": 517.8357303428857,
+     "closes": 0.0,
+     "note": ""
+    }
+   ],
+   "breakpoints": [
+    {
+     "lever": "discount rate",
+     "key": "wacc",
+     "model": 0.07782705916908998,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "near-term growth",
+     "key": "revenue_growth_pct",
+     "model": 2.555466,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "growth fade",
+     "key": "growth_fade_years",
+     "model": 4,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "LOE year",
+     "key": "loe_year",
+     "model": 2037,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "year-one erosion",
+     "key": "erosion_year1_pct",
+     "model": 0.71,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "revenue ceiling",
+     "key": "revenue_ceiling_musd",
+     "model": 18000.0,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "peak uptake",
+     "key": "penetration_peak_pct",
+     "model": 1.0,
+     "found": null,
+     "distance": null,
+     "grade": null
+    }
+   ],
+   "verdict": "a view: no single sourced input closes most of the gap",
+   "best_single": "peak x1.65 (A3, mean not median)"
+  },
+  {
+   "ticker": "RVMD",
+   "asset": "Rasonque",
+   "close": 187.32000732421875,
+   "equity": 66.64740616228563,
+   "gap": -0.644205618426384,
+   "asset_rnpv_mm": 6871.777183506552,
+   "asset_pos": 1.0,
+   "trials": [
+    {
+     "input": "peak at the market-implied x1.80",
+     "equity": 109.0257472716421,
+     "closes": 0.35118445033341145,
+     "note": "step 9"
+    },
+    {
+     "input": "peak at the market-implied x2.18",
+     "equity": 119.72454041934778,
+     "closes": 0.4398441215818064,
+     "note": "step 9"
+    },
+    {
+     "input": "peak x1.3 (A3, mean not median)",
+     "equity": 82.4793051935665,
+     "closes": 0.13119713073919498,
+     "note": ""
+    },
+    {
+     "input": "peak x1.65 (A3, mean not median)",
+     "equity": 100.94986332547379,
+     "closes": 0.2842605266887134,
+     "note": ""
+    },
+    {
+     "input": "odds",
+     "equity": null,
+     "note": "already 1.0: the odds cannot close a gap"
+    },
+    {
+     "input": "launch a year earlier",
+     "equity": 72.18992813528257,
+     "closes": 0.04593024364792891,
+     "note": ""
+    },
+    {
+     "input": "A2: 0 unmodelled indications",
+     "equity": 66.64740616228563,
+     "closes": 0.0,
+     "note": ""
+    }
+   ],
+   "breakpoints": [
+    {
+     "lever": "discount rate",
+     "key": "wacc",
+     "model": 0.10148999403180001,
+     "found": null,
+     "distance": 3.193659026865416,
+     "grade": null
+    },
+    {
+     "lever": "persistence",
+     "key": "discontinuation_pct",
+     "model": 1.0,
+     "found": null,
+     "distance": 4.7743652153371,
+     "grade": null
+    },
+    {
+     "lever": "net price",
+     "key": "net_price_per_patient",
+     "model": 0.27526060965099997,
+     "found": null,
+     "distance": 25.112749977197797,
+     "grade": null
+    },
+    {
+     "lever": "probability of success",
+     "key": "pos",
+     "model": 1.0,
+     "found": null,
+     "distance": null,
+     "grade": null
+    },
+    {
+     "lever": "peak uptake",
+     "key": "penetration_peak_pct",
+     "model": 1.0,
+     "found": null,
+     "distance": null,
+     "grade": null
+    }
+   ],
+   "verdict": "a view: no single sourced input closes most of the gap",
+   "best_single": "peak at the market-implied x2.18"
+  }
+ ]
+}

@@ -133,9 +133,10 @@ share of the gap between equity and price that the single input closes.
 - **Lilly's gap is not Foundayo.**
   - Foundayo is $49.80 a share; the gap is $772.60. Even doubling the drug would close 6%.
   - Step 4a named the company's growth fade as the one plausible lever.
-  - Open question for the model: scaling Foundayo's peak and its $25bn ceiling together
-    moves its value by under $1 a share. Something else binds it, which should be found
-    before its value is read.
+  - Corrected 8 December: the first run raised Foundayo's ceiling without re-solving the
+    launch growth rate that reaches it, so the trial moved nothing. With the engine's own
+    lever (`forecast_view.apply_lever`), a peak 1.65 times higher adds about $25 a share,
+    3% of the gap. The model was right; the script was not.
 
 ## What changed in the repository
 
