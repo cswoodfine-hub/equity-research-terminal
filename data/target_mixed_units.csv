@@ -1,0 +1,8 @@
+# Consensus price targets whose figures mix units, read as no target from the date given
+# (backend/consensus.py, target_usable). Nasdaq's feed states targets "per US-listed share",
+# but for some companies it averages targets set per ordinary share with targets set per
+# ADR, so the mean is in no one unit. The rows stay on file, since the consensus history is
+# kept append-only; the readers skip them. Remove a line once the feed reads in one unit
+# again, with the evidence.
+ticker,from_as_of,reason,evidence
+SNY,2026-11-27,"one Sanofi ADR is half an ordinary share, and the four targets on file range 57.00 to 136.324375, the top a converted euro figure beside dollar figures per ADR, so their mean of 93.43 against a 53.71 close is in no one unit","consensus_estimates PriceTarget rows of 2026-11-27 (93.80, 57.00 to 137.124625) and 2026-12-01 (93.43, 57.00 to 136.324375), source nasdaq; the 2026-11-25 row is one analyst at 57.00 and reads in one unit"

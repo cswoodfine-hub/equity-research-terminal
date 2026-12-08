@@ -579,6 +579,9 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
               FROM consensus_estimates e JOIN companies c ON c.id = e.company_id
              WHERE e.metric = 'PriceTarget' AND c.ticker IN ({marks}) AND e.as_of >= ?
              ORDER BY c.ticker, e.as_of""", (*cohort, since))]
+    import consensus
+    mixed = consensus.mixed_unit_targets()
+    targets = [r for r in targets if consensus.target_usable(r["ticker"], r["as_of"], mixed)]
     week = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
     money = [dict(r) for r in conn.execute(
         f"""SELECT c.ticker, f.closed_month, f.amount_usd, f.kind, f.evidence, f.accession,

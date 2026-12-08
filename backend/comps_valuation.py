@@ -41,6 +41,7 @@ import statistics
 import beta as beta_module
 import cashflow
 import comps
+import consensus
 import db
 import engines
 import financials_view
@@ -1348,6 +1349,8 @@ def _record(u: _Universe, co: dict, stage: dict) -> tuple:
     # --- street -------------------------------------------------------------------------
     stage["name"] = "street"
     target_rows = cons.get(("PriceTarget", "12M", "nasdaq")) or []
+    if target_rows and not consensus.target_usable(t, target_rows[-1]["as_of"]):
+        target_rows = []                  # a mean of mixed units (data/target_mixed_units.csv)
     street: dict = {"price_target": None,
                     "consensus_checked_at": (u.lineage.get(t, {}).get("consensus_nasdaq")
                                              or {}).get("live")}

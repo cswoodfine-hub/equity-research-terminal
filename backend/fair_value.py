@@ -560,6 +560,9 @@ def price_targets(book: B.Book) -> dict | None:
         conn.close()
     if row is None or row["low"] is None or row["high"] is None:
         return None
+    import consensus
+    if not consensus.target_usable(book.ticker, row["as_of"]):
+        return None                       # a mean of mixed units (data/target_mixed_units.csv)
     return {"lens": "analyst price targets", "key": "targets", "low": row["low"],
             "mid": row["value"], "high": row["high"],
             "basis": f"consensus price target, lowest to highest, as of {row['as_of']} ({row['note']})"}
