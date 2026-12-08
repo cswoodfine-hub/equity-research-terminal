@@ -209,11 +209,75 @@ def test_the_market_list_is_ordered_by_the_priced_move_and_says_what_the_book_ho
     conn.commit()
     got = G.market(conn, today=dt.date(2026, 12, 2))
     conn.close()
-    assert [r["ticker"] for r in got["rows"]] == ["BBB", "AAA"]     # the larger priced move first
+    # No price series: no event move is read, and the whole move orders the rest.
+    assert [r["ticker"] for r in got["rows"]] == ["BBB", "AAA"]
     bbb, aaa = got["rows"]
     assert bbb["state"] == "not_valued" and bbb["book_up"] is None
     assert aaa["state"] == "priced" and aaa["asset_id"] == 3
-    assert aaa["book_up"] == pytest.approx(0.025) and aaa["ratio"] == pytest.approx(12.0)
+    assert aaa["event_move"] is None and "closes" in aaa["event_why"]
+    assert aaa["book_up"] == pytest.approx(0.025) and aaa["ratio"] is None
+    assert aaa["date_confidence"] is None      # no catalyst number, so no precision
+
+
+# --- the event's own move --------------------------------------------------------------------
+def _walk(n, step, start=100.0):
+    """Closes alternating up and down by ``step`` in logs: a daily spread of about ``step``."""
+    import math
+    out, c = [], start
+    for i, day in enumerate(_days(dt.date(2026, 4, 1), n)):
+        c *= math.exp(step if i % 2 else -step)
+        out.append((day, c))
+    return out
+
+
+def test_the_event_move_is_the_whole_variance_less_the_ordinary_days():
+    import math
+    series = _walk(140, 0.02)
+    day = series[-1][0]
+    expiry = (dt.date.fromisoformat(day) + dt.timedelta(days=28)).isoformat()   # 20 sessions
+    sd = IR.ordinary_spread(series, day)
+    assert sd == pytest.approx(0.02, rel=0.01)
+    whole = {"as_of": day, "iv": 0.6, "years": 28 / 365, "expiry": expiry}
+    got = IR.event_only(whole, series)
+    assert got["sessions"] == 20
+    assert got["event_move"] == pytest.approx(math.sqrt(0.36 * 28 / 365 - sd * sd * 20))
+    assert got["ordinary_vol"] == pytest.approx(sd * math.sqrt(252))
+    # An expiry priced at no more than the ordinary days leaves nothing for the event.
+    assert IR.event_only({**whole, "iv": 0.2}, series)["event_move"] == 0.0
+    # Too few closes, or a read with no volatility, is said and not guessed.
+    short = IR.event_only(whole, series[:30])
+    assert short["event_move"] is None and "closes" in short["why"]
+    assert IR.event_only({**whole, "iv": None}, series)["why"]
+
+
+def test_a_distant_event_does_not_rank_above_a_near_one_for_its_ordinary_days(tmp_path):
+    """The whole move to a far expiry is larger for the ordinary days alone; the list is
+    ordered by the event's share."""
+    path = _calendar(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (2, 'BBB', 'BBB')")
+    for cid in (1, 2):
+        for day, close in _walk(140, 0.03):
+            conn.execute("INSERT INTO prices (company_id, as_of, close, interval, source)"
+                         " VALUES (?, ?, ?, '1d', 'test')", (cid, day, close))
+    last = _walk(140, 0.03)[-1][0]
+    add = ("INSERT INTO implied_moves (as_of, ticker, symbol, title, expected_date,"
+           " options_from, expiry, iv, years, move) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    near_exp = (dt.date.fromisoformat(last) + dt.timedelta(days=9)).isoformat()
+    far_exp = (dt.date.fromisoformat(last) + dt.timedelta(days=150)).isoformat()
+    # AAA: a week off, 1.0 volatility. BBB: five months off, 0.5: the larger whole move,
+    # nearly all of it the share's ordinary days.
+    conn.execute(add, (last, "AAA", "AAA", "Near Phase 3", near_exp, near_exp, near_exp,
+                       1.0, 9 / 365, (9 / 365) ** 0.5))
+    conn.execute(add, (last, "BBB", "BBB", "Far Phase 3", far_exp, far_exp, far_exp,
+                       0.5, 150 / 365, 0.5 * (150 / 365) ** 0.5))
+    conn.commit()
+    got = G.market(conn, today=dt.date.fromisoformat(last))
+    conn.close()
+    near, far = {r["ticker"]: r for r in got["rows"]}["AAA"], {r["ticker"]: r for r in got["rows"]}["BBB"]
+    assert far["implied_move"] > near["implied_move"]
+    assert near["event_move"] > far["event_move"]
+    assert [r["ticker"] for r in got["rows"]] == ["AAA", "BBB"]
 
 
 def test_the_record_travels_with_the_history_and_keeps_the_tab_s_lag():

@@ -754,3 +754,15 @@ def test_a_recorded_options_move_says_the_day_it_was_quoted_and_where_it_came_fr
     row = dict(kept["rows"])["Options price"]
     assert "; quoted 25 Sep" in row and ", read 28 Sep" in row
     assert "MarketData.app, a day delayed" in kept["src"]
+
+
+def test_an_event_row_gives_the_event_s_own_move_or_says_why_not():
+    import universe_command as U
+    move = {"move": 0.16, "event_move": 0.09, "sessions": 20, "ordinary_vol": 0.45}
+    assert U._event_row(move) == ("±9.0%, one standard deviation, after the share's "
+                                  "ordinary moves over 20 sessions to the expiry (45% a year)")
+    assert U._event_row({**move, "event_move": 0.0}).startswith("nothing beyond the share's")
+    assert U._event_row({"move": 0.16, "event_move": None,
+                         "why": "fewer than 65 closes before the read"}) == \
+        "not read: fewer than 65 closes before the read"
+    assert U._event_row({"move": None}) == "no listed options that late"

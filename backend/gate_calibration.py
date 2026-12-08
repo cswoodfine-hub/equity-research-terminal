@@ -256,14 +256,21 @@ def market(conn, today=None) -> dict:
     so a gate the book sizes too small never appears there. This list is ordered by the
     market's figure instead, and a row says which of three things the book holds: a
     stake on the drug, a value for the company and no stake on this event, or no value
-    for the company at all. ``ratio`` is the priced move over the larger leg of the
-    book's stake; the priced move is the share's whole move to the expiry, so a ratio
-    near one is not agreement and one of twenty is not noise."""
+    for the company at all.
+
+    Ordered by the event's own move (``implied_record.event_only``): the recorded move
+    runs to the expiry and so holds the ordinary days to it, which put the distant events
+    first (60 sessions out it read 2.7 times its eve value over 202 past readouts). A row
+    whose event move cannot be read follows the rest, by its whole move. ``ratio`` is
+    the event's move over the larger leg of the book's stake."""
     import datetime as dt
     today = today or dt.date.today()
     last_call = conn.execute("SELECT MAX(as_of) FROM gate_calls").fetchone()[0]
     rows = []
-    for (ticker, title), m in implied_record.latest(conn).items():
+    latest = implied_record.latest(conn)
+    events = {(m["ticker"], m["title"]): m for m in implied_record.with_event_only(
+        conn, list(latest.values()))}
+    for (ticker, title), m in events.items():
         due = implied_record._day(m.get("expected_date"))
         if due is not None and due < today:
             continue
@@ -277,6 +284,13 @@ def market(conn, today=None) -> dict:
         row = {"ticker": ticker, "title": title, "catalyst_type": m.get("catalyst_type"),
                "expected_date": m.get("expected_date"), "as_of": m["as_of"],
                "expiry": m["expiry"], "implied_move": round(m["move"], 4),
+               # The chain's own implied volatility a year, and the book's number for the
+               # event, so a page can set the two beside a catalyst it already lists.
+               "iv": round(m["iv"], 4) if m.get("iv") is not None else None,
+               "catalyst_id": m.get("catalyst_id"),
+               "event_move": None if m["event_move"] is None else round(m["event_move"], 4),
+               "ordinary_vol": None if m["ordinary_vol"] is None else round(m["ordinary_vol"], 4),
+               "event_why": m["why"],
                "quoted_at": m.get("quoted_at"), "source": m.get("source"),
                "asset_id": None, "book_up": None, "book_down": None, "ratio": None,
                "state": "priced" if on_event else "no_gate" if valued else "not_valued"}
@@ -284,12 +298,40 @@ def market(conn, today=None) -> dict:
             call = _nearest(on_event, str(m.get("expected_date") or ""))
             up, down = stake(call, "positive")["move"], stake(call, "negative")["move"]
             largest = max(abs(up or 0), abs(down or 0))
+            event = m["event_move"]
             row.update(asset_id=call.get("asset_id"),
                        book_up=round(up, 4) if up is not None else None,
                        book_down=round(down, 4) if down is not None else None,
-                       ratio=round(m["move"] / largest, 1) if largest else None)
+                       ratio=round(event / largest, 1) if largest and event is not None
+                       else None)
         rows.append(row)
-    rows.sort(key=lambda r: -r["implied_move"])
+    # How exactly the date is known: a PDUFA date the company filed is a day, a registry
+    # estimate is not, and a page should not print the second as the first.
+    ids = [r["catalyst_id"] for r in rows if r.get("catalyst_id") is not None]
+    # Where the company has said when, its date is the one shown.
+    known = {r[0]: r for r in conn.execute(
+        f"SELECT id, date_confidence, guided_date, guided_confidence, is_curated,"
+        f"       expected_date FROM catalysts WHERE id IN ({','.join('?' * len(ids))})",
+        ids)} if ids else {}
+    for r in rows:
+        k = known.get(r.get("catalyst_id"))
+        r["date_confidence"] = k[1] if k else None
+        curated = bool(k and k[4] and (k[1] or "estimated") != "estimated")
+        r["guided"] = bool(k and (k[2] or curated))
+        if k and k[2]:
+            r["expected_date"], r["date_confidence"] = k[2], k[3]
+        elif curated and k[5]:
+            # The options were read against the date on file then; a curated row
+            # restated since (Bristol's ADEPT-2 moved to 2027) is shown at its own.
+            r["expected_date"] = k[5]
+        exact = str(r.get("date_confidence") or "").lower() in ("confirmed", "stated")
+        try:
+            due = dt.date.fromisoformat(str(r.get("expected_date") or "")[:10])
+        except ValueError:
+            due = None
+        r["days_to"] = (due - today).days if exact and due else None
+    rows.sort(key=lambda r: (r["event_move"] is None, -(r["event_move"] or 0.0),
+                             -r["implied_move"]))
     return {"rows": rows, "call_date": last_call,
             "reason": None if rows else "no implied move is on file yet: the scheduled "
                                         "refresh records them from its next run"}

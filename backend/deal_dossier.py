@@ -125,6 +125,30 @@ def _owed(held: dict | None) -> dict:
     return {(r.get("target"), r.get("trigger")): r for r in sotp.get("owed_rows") or []}
 
 
+def _with_deal(held: dict | None, target: str, status: str) -> dict | None:
+    """For a deal agreed and not completed, the company's value per share as the book
+    states it (the deal counted: its assets in, its price off) and without the deal,
+    from the warm forecast. None where the forecast is cold, the deal has closed or the
+    sum does not count it (no price on the ledger)."""
+    if status == "completed":
+        return None
+    sotp = (held or {}).get("sotp") or {}
+    pending = sotp.get("pending") or {}
+    if not any(acquisitions.same_target(d.get("target") or "", target)
+               for d in pending.get("deals") or []):
+        return None
+    if sotp.get("without_pending_per_share") is None:
+        return None
+    return {"without": sotp.get("without_pending_per_share"),
+            "with": sotp.get("equity_per_share"),
+            "assets": pending.get("value_per_share"),
+            "assets_rnpv": pending.get("assets_per_share"),
+            "price": pending.get("price_per_share"),
+            "currency": pending.get("currency") or "USD",
+            "rate_as_of": pending.get("rate_as_of"),
+            "several": len(pending.get("deals") or []) > 1}
+
+
 def _in_value(deal: dict, as_of, netted: dict) -> dict | None:
     """How a closed deal's price stands in the company's value today: taken off net cash
     by the book because the balance sheet predates it, or already in the filed balance
@@ -224,6 +248,7 @@ def for_company(db_path=None, ticker: str = "", ledger_path=None) -> dict | None
                                        if modelled else None)
             deal["stage"], deal["waiting_on"] = _stage(deal)
             deal["in_value"] = _in_value(deal, as_of, netted)
+            deal["with_deal"] = _with_deal(held, r["target"], deal["status"])
             deals.append(deal)
     finally:
         conn.close()

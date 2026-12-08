@@ -67,12 +67,28 @@ SETTINGS = {
 }
 
 
+# A label also says who the pivotal study enrolled, and that sentence names diseases the
+# product is not approved in. Tyvaso's PH-ILD indication is followed by "The study
+# establishing effectiveness predominately included patients with etiologies of
+# idiopathic interstitial pneumonia (IIP) (45%) inclusive of idiopathic pulmonary
+# fibrosis (IPF), combined pulmonary fibrosis and emphysema (CPFE)", and a test over the
+# whole text called idiopathic pulmonary fibrosis approved, so the TETON layer, a filed
+# application with a 2027-04-26 goal date, could never be priced. The studied population
+# is not the indication, so its sentences are dropped with the denials.
+_STUDIED = re.compile(
+    r"stud(?:y|ies) establishing effectiveness"
+    r"|(?:study|trial) population (?:included|consisted)"
+    r"|(?:studies|trials?) (?:predominately|predominantly) (?:included|enrolled)",
+    re.I)
+
+
 def covered_text(label: str) -> str:
-    """The label's indications with the sentences that deny coverage removed."""
+    """The label's indications with the sentences that deny coverage, or that describe
+    the population studied rather than the one approved, removed."""
     if not label:
         return ""
     return " ".join(part for part in re.split(r"(?<=[.;])\s+", label)
-                    if not _DENIES.search(part))
+                    if not _DENIES.search(part) and not _STUDIED.search(part))
 
 
 def settings_in(text: str) -> set:

@@ -355,6 +355,37 @@ def test_a_pipeline_asset_keeps_every_indication():
     assert marked[-1] == pytest.approx(unrisked[-1])
 
 
+def test_a_pipeline_layer_stated_given_the_lead_is_risked_at_those_odds():
+    """Relutrigine's broad DEE pool was summed at the filing's odds, certain the day the
+    NDA was, though EMERALD had not read out. A layer marked with pos_given_lead is
+    carried at (1 - overlap) x those odds, and the asset's own pos on top."""
+    core_only = _patient_inputs({}, marketed=False)
+    core_only["indications"] = core_only["indications"][:1]
+    base = _revenue(core_only)
+    full = _revenue(_patient_inputs({}, marketed=False))
+    risked = _revenue(_patient_inputs({"base_pool_overlap_pct": 0.25,
+                                       "pos_given_lead": 0.5}, marketed=False))
+    assert risked[-1] == pytest.approx(base[-1] + 0.375 * (full[-1] - base[-1]), rel=0.01)
+    built = forecast.build(_patient_inputs({"base_pool_overlap_pct": 0.25,
+                                            "pos_given_lead": 0.5}, marketed=False))
+    assert any("once the lead indication is approved" in n for n in built["notes"])
+
+
+def test_a_selling_product_reads_the_odds_given_the_lead_as_its_layer_odds():
+    """Once the lead is approved the odds given it are the odds, so the seed written
+    before approval carries over unchanged."""
+    by_pos = _revenue(_patient_inputs({"base_pool_overlap_pct": 0.25, "pos": 0.5}))
+    by_lead = _revenue(_patient_inputs({"base_pool_overlap_pct": 0.25,
+                                        "pos_given_lead": 0.5}))
+    assert by_lead[-1] == pytest.approx(by_pos[-1])
+
+
+def test_layer_pos_prefers_pos_on_a_selling_product_only():
+    assert forecast.layer_pos({"pos": 0.3, "pos_given_lead": 0.5}, True) == 0.3
+    assert forecast.layer_pos({"pos": 0.3, "pos_given_lead": 0.5}, False) == 0.5
+    assert forecast.layer_pos({"pos": 0.3}, False) is None
+
+
 def test_an_unmarked_indication_on_a_patient_built_product_is_its_business(tmp_path):
     """Lipfendra carries no label in the book, so its own approved indication read as
     unapproved and the gate staked the whole product on a safety extension."""

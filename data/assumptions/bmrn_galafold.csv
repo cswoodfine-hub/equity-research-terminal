@@ -1,0 +1,51 @@
+# Galafold (BMRN). Migalastat, an oral pharmacological chaperone for adults with Fabry
+# disease and an amenable GLA variant, FDA accelerated approval 2018-08-10 (NDA 208623).
+# $521.7mm in FY2025 as Amicus reported it, and not valued by the book until this file.
+#
+# BioMarin's: the Amicus acquisition closed on 2026-04-27 (BioMarin 8-K 0001193125-26-179243,
+# Items 1.01 and 2.01), and BioMarin books the product only from that date: $151.8mm in the
+# third quarter of 2026 and $257.6mm from the close to 2026-09-30 (10-Q 0001048477-26-000023,
+# Note on revenue, the 'GALAFOLD (1)' row). bmrn_pombiliti.csv models the other Amicus line
+# the same way, and this file copies its route.
+#
+# Marketed, anchored on the last reported full year, FY2025, from Amicus's 10-K, because no
+# filer reports 2026 whole. Grown at FY2025 over FY2024, +13.9%, the brief's named option and
+# the one the Pombiliti sibling took. The like-for-like third quarter across the two filers
+# is lower, +9.7%, and is written beside it.
+#
+# Loss of exclusivity: stated here at 2037, not the 2039-03-17 the book's patent map holds.
+# Amicus settled its Hatch-Waxman litigation with Teva (October 2024) and with Aurobindo and
+# Lupin (announced 2025-12-19) on licences that let each sell a generic in the US from
+# 2037-01-30, or earlier in certain circumstances (Amicus FY2025 10-K 0001178879-26-000005,
+# legal proceedings). The engine erodes the US share; 41% of FY2025 sales were US.
+#
+# Price and discontinuation: CMS Part D 2024, the dossier's figure, on the same beneficiaries.
+#
+# Company half: copied verbatim from bmrn_kuvan.csv, as the dossier directs. BioMarin's cost
+# ratios are FY2025, before Amicus; the debt weight is post-close.
+#
+# Opfolda (asset 3434) is not modelled and must not be: every filer prints it inside the one
+# 'Pombiliti + Opfolda' line, which bmrn_pombiliti.csv anchors whole.
+ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+BMRN,Galafold,,US,base,therapy_mode,,,marketed,,"approved and selling: FDA accelerated approval 2018-08-10, NDA 208623 (label setid 66dbd928-0f1c-48b1-a832-54e4abd9f1db, SPL version 18, the book's labels table)",no patient funnel is rebuilt for a product that files its own sales
+BMRN,Galafold,,US,base,base_revenue,,521.702,,mm USD,"Amicus FY2025 10-K (0001178879-26-000005), Note on revenue recognition, net product sales disaggregated by product and geographic area: 'Galafold U.S. $ 215,761 $ 176,024 $ 145,147; Galafold Ex-U.S. 305,941 282,030 242,630; Total Galafold sales $ 521,702 $ 458,054 $ 387,777' (in thousands, 2025, 2024, 2023). Amicus was the filer for the last full year; BioMarin reports the line only from the 2026-04-27 close","the anchor, worldwide; ex-US is 58.6% of it. Amicus reported in USD, as BioMarin does, so no conversion"
+BMRN,Galafold,,US,base,revenue_growth_pct,,0.138953,,"annual, near term","the last reported year over the one before: 521,702 over 458,054 thousand, the same Amicus 10-K table","cross-checked on a like-for-like quarter across the two filers, which reads lower: BioMarin 10-Q for the quarter to 2026-09-30 (0001048477-26-000023), 'GALAFOLD (1) | 151,831' against Amicus 10-Q for the quarter to 2025-09-30 (0001178879-25-000015), 'Total Galafold sales | $ 138,347', +9.7%. Amicus's own nine months to 2025-09-30 read +12.4% (371,463 against 330,557). BioMarin's 257,579 for 2026 runs from 2026-04-27 only and compares with nothing"
+BMRN,Galafold,,US,base,growth_fade_years,,5,,years,"measured from 53 drugs that grew 10% to 25% a year: the median took 4.5 years of fading growth to reach its peak revenue (quartiles 2 to 8), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 20 of them censored because they are still near their best or lost exclusivity at their peak","the bucket the +13.9% rate above falls in, the row incy_jakafi.csv carries"
+BMRN,Galafold,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year (Amicus FY2025),no filer reports 2026 whole: BioMarin books from 2026-04-27
+BMRN,Galafold,,US,base,forecast_years,,17,,years,"set to run five years past the 2037-01-30 US generic entry the settlements allow (loe_year below), as bmrn_pombiliti.csv runs five past its own date; it also runs past the 2039-03-17 the book's patent map holds (loe.for_assets, drug substance patent)",2026 to 2042
+BMRN,Galafold,,US,base,loe_year,,2037,,year,"filed: Amicus FY2025 10-K (0001178879-26-000005), legal proceedings: in October 2024 Amicus 'entered into a non-exclusive, non-transferable, royalty-free license with Teva which will allow Teva to market its generic version of Galafold in the United States beginning on January 30, 2037, or earlier in certain circumstances', and Aurobindo and Lupin settled 'on substantially similar terms as Teva' (announced 2025-12-19), which 'concluded our Galafold Hatch-Waxman litigation'","replaces the 2039-03-17 drug substance patent date the book's patent map holds for asset 3433, which the settlements overtake. 'Or earlier in certain circumstances' is an acceleration clause the filing does not detail, so 2037 is the latest a US generic can be held off, not a floor"
+BMRN,Galafold,,US,base,pos,,1.0,,,"approved and selling: FDA approval 2018-08-10, NDA 208623","stated, because no development phase applies"
+BMRN,Galafold,,US,base,list_price_per_patient,,0.314001,,mm USD per patient-year,"CMS Medicare Part D 2024 (the book's drug_demand table, as the dossier prints it): Galafold $46,472,089.87 over 148 beneficiaries = $314,000.61 per beneficiary","a price per beneficiary treated in the year, not per full year on drug, so it pairs with the discontinuation row below. A marketed build anchored on revenue does not read it; written for layer work"
+BMRN,Galafold,,US,base,gross_to_net_pct,,0.5,,share off list,"Part D gross-to-net convention, measured at a median 96% of CMS's own negotiated net annual prices across the nine cycle-one IRA drugs (backend/gross_to_net.py), because CMS Part D spending is gross of rebates",the house convention on a Part D anchor; no Galafold net figure is filed
+BMRN,Galafold,,US,base,discontinuation_pct,,0.219919,,share of the treated stock stopping per year,"CMS Medicare Part D 2024, the same row: 21,070 dosage units over 148 beneficiaries = 142.36 capsules each. The label doses one 123 mg capsule every other day (label setid 66dbd928-0f1c-48b1-a832-54e4abd9f1db, section 2), 182.5 capsules a year, so a beneficiary takes 142.36 / 182.5 = 0.7801 of a labelled year, and 1 - 0.7801 = 0.2199","dosage units per beneficiary against a labelled year, the book's convention; it reads a new starter's part year as a stop, so it is high for a chronic oral"
+BMRN,Galafold,,US,base,cogs_pct,,0.222721,,share of revenue,"BMRN FY2025, computed from the filed lines: cost of sales $717.4mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Galafold,,US,base,sga_pct,,0.357941,,share of revenue,"BMRN FY2025, computed from the filed lines: selling, general and administrative expense $1,153.0mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Galafold,,US,base,rd_pct,,0.286202,,share of revenue,"BMRN FY2025, computed from the filed lines: research and development expense $921.9mm on revenue of $3,221.3mm (10-K 0001048477-26-000006)","BioMarin's own, as every BioMarin asset carries"
+BMRN,Galafold,,US,base,other_costs_pct,,0.0,,share of revenue,"derived and found to be nil: BioMarin generated $1,274.9mm of free cash flow over 2023 to 2025 (operating cash flow of $159.3mm, $572.8mm and $828.0mm less capital spending of $96.7mm, $85.4mm and $103.0mm) on revenue of $8,494.4mm, a 15.01% margin. Restated before interest, at replacement capex, without one-off cash and without working capital build, that is a 32.65% pre-tax cash margin against the 13.31% its filed cost lines leave, so the charge solves to -19.34% and is held at nil. A charge below nil credits the book with cash its own costs do not leave, and BioMarin does not state where it books amortisation of acquired intangibles, so no floor below nil applies (charge_floor.py)","amortisation of acquired intangibles above all, then the rest"
+BMRN,Galafold,,US,base,tax_rate,,0.22213,,effective rate,"BMRN aggregate effective rate over the three years to 2025, each with positive pre-tax income: tax of $20.9mm, $114.9mm and $133.6mm on pre-tax income of $188.6mm, $541.8mm and $482.5mm","BioMarin's own, as every BioMarin asset carries"
+BMRN,Galafold,,US,base,risk_free,,0.0505,,,"10-year Treasury constant maturity (FRED DGS10), 2026-10-28: 5.05%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
+BMRN,Galafold,,US,base,erp,,0.0414,,,"Damodaran implied US equity risk premium, 2026-09-01: 4.14% on the trailing twelve month with adjusted payout basis, against his own 4.75% US Treasury. The 0.22% US default spread is not added back, since this book discounts at the raw ten-year (pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm)",
+BMRN,Galafold,,US,base,beta,,0.73,,,"computed from 261 weekly returns vs S&P 500, 2021-W43 to 2026-W44, Blume-adjusted (0.59 raw)",
+BMRN,Galafold,,US,base,cost_of_debt,,0.0566,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-10-28: 5.66%. Refreshed with the data (fetchers/rates_fred.py)",
+BMRN,Galafold,,US,base,debt_weight,,0.269201,,,"filed: $4,186.1mm of total debt at 2026-06-30, over debt plus market capitalisation: 197.7mm diluted shares at the $57.49 close of 2026-10-29",
+BMRN,Galafold,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat

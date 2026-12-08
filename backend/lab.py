@@ -36,6 +36,7 @@ import json
 import os
 import pathlib
 import re
+import statistics
 import threading
 import uuid
 
@@ -448,3 +449,47 @@ def catalogue() -> dict:
                        "min_months": signal_test.MIN_MONTHS,
                        "min_companies": signal_test.MIN_COMPANIES}
     return out
+
+
+# --- the Investment Portfolio (research/edge/portfolio.py, P1) -------------------------------
+PORTFOLIO_KEEP = ("rank", "ticker", "name", "cohort", "weight", "score", "z", "close",
+                  "price_date", "street_upside", "value_upside", "book_upside", "momentum",
+                  "vol", "funding_why", "ranks", "neutral")
+PORTFOLIO_NEXT = 5
+
+
+def portfolio_dir() -> pathlib.Path:
+    return pathlib.Path(os.getenv("ER_TOOL_PORTFOLIO_DIR") or ROOT / "research" / "edge")
+
+
+def investment_portfolio() -> dict:
+    """The newest P1 build as the page reads it: the holdings, the names just outside, the
+    rule's settings and the record so far. Read from the file the build wrote; nothing is
+    computed here, so the page shows what was logged."""
+    folder = portfolio_dir()
+    builds = sorted(folder.glob("portfolio_????-??-??.json"))
+    if not builds:
+        return {"run": None, "reason": "no build yet: research/edge/portfolio.py has not run"}
+    got = json.loads(builds[-1].read_text())
+    trim = lambda r: {k: r.get(k) for k in PORTFOLIO_KEEP}
+    held = [trim(r) for r in got.get("holdings") or []]
+    ranked = got.get("ranked") or []
+    outside = [trim(r) for r in ranked if not r.get("weight")][:PORTFOLIO_NEXT]
+    runs = set()
+    ledger = folder / "portfolio_ledger.ndjson"
+    if ledger.exists():
+        for line in ledger.read_text().splitlines():
+            if line.strip():
+                runs.add(json.loads(line).get("run"))
+    def median(rows, k):
+        xs = [v for v in (r.get(k) for r in rows) if v is not None]
+        return statistics.median(xs) if xs else None
+    return {"run": got.get("run"), "registered": got.get("registered"),
+            "eligible": got.get("eligible"), "refused": got.get("refused"),
+            "signal_weights": got.get("weights"), "cohort_mix": got.get("cohort_mix"),
+            "benchmark": got.get("benchmark"), "holdings": held, "outside": outside,
+            "price_date": max((r.get("price_date") or "" for r in held), default=None),
+            "medians": {k: {"held": median(held, k), "eligible": median(ranked, k)}
+                        for k in ("street_upside", "value_upside", "momentum", "vol")},
+            "builds": len(runs), "first_read": "2027-12-31",
+            "doc": "docs/research/2026-12-07-investment-portfolio.md"}

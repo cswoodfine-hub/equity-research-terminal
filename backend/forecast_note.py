@@ -203,7 +203,9 @@ def body(v: dict) -> list[str]:
 def _deals(v: dict) -> list[str]:
     """A pending acquisition, stated first: it decides whether the asset below is the
     company's at all, so it comes before anything the model says about its value."""
-    return list((v or {}).get("pending_acquisitions") or [])
+    bid = (v or {}).get("takeover_bid") or {}
+    return ([bid["sentence"]] if bid.get("sentence") else []) + list(
+        (v or {}).get("pending_acquisitions") or [])
 
 
 def write(v: dict) -> dict:
@@ -478,6 +480,12 @@ def _sotp_headline(v: dict) -> str | None:
         material.append((s["other_claims_per_share"], "other claims on the equity"))
     if s.get("owed_on_deals_per_share"):
         material.append((s["owed_on_deals_per_share"], "payments still owed on deals"))
+    if s.get("pending_price_per_share"):
+        material.append((s["pending_price_per_share"], "payments due on deals agreed and not closed"))
+    if s.get("burn_to_launch_per_share"):
+        material.append((s["burn_to_launch_per_share"], "cash spent before the first launch"))
+    if s.get("issue_cost_per_share"):
+        material.append((s["issue_cost_per_share"], "the cost of raising what cash does not cover"))
     for val, what in material:
         if abs(val) > 0.1 * abs(whole):
             clauses.append(f"{what} {_verb(not what.startswith(('other', 'payments')), val)} "

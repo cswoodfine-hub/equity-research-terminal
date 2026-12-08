@@ -130,7 +130,9 @@ def on_screen(showing) -> list:
 
 # The Strategy lab's tab and the idea open on it, as the model is told them. Only these
 # words reach the prompt: anything else the page sends is dropped, like an unknown panel.
-LAB_TABS = {"hunt": "Hunt (where the register's rules fired lately, the price against "
+LAB_TABS = {"portfolio": "Portfolio (the Investment Portfolio: twenty covered names "
+                         "weighted by four sourced signals, research/edge/portfolio.py)",
+            "hunt": "Hunt (where the register's rules fired lately, the price against "
                     "the book's gate odds, and leads from the book's reads)",
             "draft": "Draft (writing and testing a rule or a read)",
             "record": "Record (the register, the thesis log and the model's record)",

@@ -303,6 +303,31 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     # day's credits gone shows here and not only in a run's log line.
     out.append(_options_tile(conn))
 
+    # 6c. Whether each result the book heard of moved something (results_check.py):
+    # results that closed no study, pulse results no company source carried, and press
+    # feeds that have gone quiet. Amber while any holds anything.
+    try:
+        import results_check
+        check = results_check.build(conn)
+        out.append(_tile("results", "results that closed no study",
+                         len(check["unapplied"]), None,
+                         items=check["unapplied"], complete=not check["unapplied"],
+                         note=f"results read in the last {results_check.RESULT_DAYS} days "
+                              "that no catalyst resolution cites"))
+        out.append(_tile("leads", "pulse results no company source carried",
+                         len(check["unconfirmed"]), None,
+                         items=check["unconfirmed"], complete=not check["unconfirmed"],
+                         note=f"pulse readouts and decisions of the last "
+                              f"{results_check.LEAD_DAYS} days with nothing from the "
+                              f"company's own sources within {results_check.CONFIRM_DAYS} days"))
+        quiet = check["quiet"]
+        out.append(_tile("feeds", "companies with a live press feed",
+                         check["companies"] - len(quiet), check["companies"], items=quiet,
+                         note=f"newest release within {results_check.QUIET_DAYS} days"))
+    except Exception as exc:                                      # noqa: BLE001
+        out.append(_tile("results", "results that closed no study", None, None,
+                         complete=False, note=f"could not check: {exc}"))
+
     # 7. The book against the committed record.
     try:
         standing = history.standing(db_path, history_dir)

@@ -1,0 +1,780 @@
+{
+ "registered": "research/edge/PREREGISTRATION.md, Step 4, 4a",
+ "run": "2026-12-07",
+ "gap_threshold": 0.3,
+ "names": 33,
+ "refused": [
+  {
+   "ticker": "ADAPY",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "ALT",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "ARCT",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "ATRA",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "CAPR",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "CRBU",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "EDIT",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "IPSC",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "PRME",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "SANA",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "SGMOQ",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "TSHA",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "VYGR",
+   "reason": "no value against a price: enterprise value is not on file"
+  },
+  {
+   "ticker": "WVE",
+   "reason": "no value against a price: enterprise value is not on file"
+  }
+ ],
+ "by_direction": {
+  "model below price": 17,
+  "model above price": 16
+ },
+ "named": 9,
+ "families_explaining": {
+  "model below price": {
+   "growth fade": 1
+  },
+  "model above price": {
+   "size (peak, price, ceiling, launches)": 4,
+   "discount rate": 1,
+   "exclusivity and erosion": 1,
+   "growth rate": 1,
+   "growth fade": 1,
+   "probability": 4
+  }
+ },
+ "nearest_family": {
+  "model below price": {
+   "growth fade": 1
+  },
+  "model above price": {
+   "discount rate": 1,
+   "growth fade": 1,
+   "probability": 4,
+   "size (peak, price, ceiling, launches)": 2
+  }
+ },
+ "rows": [
+  {
+   "ticker": "MRNA",
+   "name": "Moderna, Inc.",
+   "close": 243.8000030517578,
+   "equity": 47.52699111955832,
+   "gap": -0.8050574629834253,
+   "direction": "model below price",
+   "levers_solved": 28,
+   "levers_reachable": 0,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.8343613828129438,
+   "street_stance": "both below the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "ARWR",
+   "name": "Arrowhead Pharmaceuticals, Inc.",
+   "close": 51.0099983215332,
+   "equity": 12.857015860571547,
+   "gap": -0.7479510628577275,
+   "direction": "model below price",
+   "levers_solved": 15,
+   "levers_reachable": 4,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "SMMT",
+   "name": "Summit Therapeutics Inc.",
+   "close": 20.40999984741211,
+   "equity": 5.922386451313998,
+   "gap": -0.7098291770901248,
+   "direction": "model below price",
+   "levers_solved": 7,
+   "levers_reachable": 2,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "STOK",
+   "name": "Stoke Therapeutics, Inc.",
+   "close": 37.11000061035156,
+   "equity": 11.841198676071619,
+   "gap": -0.6809162360194464,
+   "direction": "model below price",
+   "levers_solved": 7,
+   "levers_reachable": 2,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.8307010144536681,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "VOR",
+   "name": "Vor Biopharma Inc.",
+   "close": 21.34000015258789,
+   "equity": 6.947277579807322,
+   "gap": -0.6744481007435781,
+   "direction": "model below price",
+   "levers_solved": 7,
+   "levers_reachable": 3,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "KRYS",
+   "name": "Krystal Biotech, Inc.",
+   "close": 349.0299987792969,
+   "equity": 130.15089295214034,
+   "gap": -0.6271068578422136,
+   "direction": "model below price",
+   "levers_solved": 10,
+   "levers_reachable": 1,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.7040676100750803,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "RVMD",
+   "name": "Revolution Medicines, Inc.",
+   "close": 179.3800048828125,
+   "equity": 68.28122514833751,
+   "gap": -0.6193487384898608,
+   "direction": "model below price",
+   "levers_solved": 19,
+   "levers_reachable": 3,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.677481007790729,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "PCVX",
+   "name": "Vaxcyte, Inc.",
+   "close": 65.04000091552734,
+   "equity": 27.641085050894173,
+   "gap": -0.5750140734654376,
+   "direction": "model below price",
+   "levers_solved": 6,
+   "levers_reachable": 1,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.7428328265289745,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "LLY",
+   "name": "Eli Lilly and Company",
+   "close": 1394.3199462890625,
+   "equity": 621.7493632619027,
+   "gap": -0.554084150544738,
+   "direction": "model below price",
+   "levers_solved": 51,
+   "levers_reachable": 4,
+   "plausible": [
+    {
+     "scope": "company",
+     "name": "Eli Lilly and Company",
+     "lever": "uncapped growth fade",
+     "key": "fade_shift_uncapped",
+     "family": "growth fade",
+     "model": 5.339135466382654,
+     "break": 8.339135466382654,
+     "distance": 1.5,
+     "evidence": "analogue",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": -0.6662138683000829,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": -0.9999990141059468
+  },
+  {
+   "ticker": "PRAX",
+   "name": "Praxis Precision Medicines, Inc.",
+   "close": 369.4800109863281,
+   "equity": 171.18724406824546,
+   "gap": -0.5366806350057733,
+   "direction": "model below price",
+   "levers_solved": 19,
+   "levers_reachable": 1,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.8022923118934043,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "IOVA",
+   "name": "Iovance Biotherapeutics, Inc.",
+   "close": 7.190000057220459,
+   "equity": 3.456794020859281,
+   "gap": -0.5192219758902723,
+   "direction": "model below price",
+   "levers_solved": 11,
+   "levers_reachable": 4,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": -0.9999991466337349
+  },
+  {
+   "ticker": "NAMS",
+   "name": "NewAmsterdam Pharma Company N.V.",
+   "close": 24.549999237060547,
+   "equity": 11.813479898673375,
+   "gap": -0.5187991745091458,
+   "direction": "model below price",
+   "levers_solved": 7,
+   "levers_reachable": 3,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.7979152165852975,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "BMRN",
+   "name": "BioMarin Pharmaceutical Inc.",
+   "close": 65.05000305175781,
+   "equity": 34.74821094134503,
+   "gap": -0.46582306977453636,
+   "direction": "model below price",
+   "levers_solved": 33,
+   "levers_reachable": 10,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.7719284172760221,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": -0.9999989419928734
+  },
+  {
+   "ticker": "LNTH",
+   "name": "Lantheus Holdings, Inc.",
+   "close": 102.05999755859375,
+   "equity": 59.78375748383246,
+   "gap": -0.414229287537363,
+   "direction": "model below price",
+   "levers_solved": 17,
+   "levers_reachable": 2,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.46019953639001643,
+   "street_stance": "street too thin to read",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "VKTX",
+   "name": "Viking Therapeutics, Inc.",
+   "close": 32.59000015258789,
+   "equity": 19.17185087750951,
+   "gap": -0.4117259653959492,
+   "direction": "model below price",
+   "levers_solved": 7,
+   "levers_reachable": 5,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.7817463858130129,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "CRSP",
+   "name": "CRISPR Therapeutics AG",
+   "close": 43.400001525878906,
+   "equity": 26.588574054037977,
+   "gap": -0.3873600663773358,
+   "direction": "model below price",
+   "levers_solved": 11,
+   "levers_reachable": 2,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.6075076500680763,
+   "street_stance": "book below, street above",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "ROG",
+   "name": "Roche Holding AG",
+   "close": 60.40999984741211,
+   "equity": 39.11994075369469,
+   "gap": -0.3524260742839491,
+   "direction": "model below price",
+   "levers_solved": 38,
+   "levers_reachable": 7,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "NVO",
+   "name": "Novo Nordisk A/S",
+   "close": 41.13999938964844,
+   "equity": 53.96986227122188,
+   "gap": 0.31185860651231967,
+   "direction": "model above price",
+   "levers_solved": 39,
+   "levers_reachable": 4,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": 0.254301387680653,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "MRK",
+   "name": "Merck & Co Inc",
+   "close": 142.16000366210938,
+   "equity": 189.27674673564508,
+   "gap": 0.3314345938364236,
+   "direction": "model above price",
+   "levers_solved": 36,
+   "levers_reachable": 3,
+   "plausible": [
+    {
+     "scope": "company",
+     "name": "Merck & Co Inc",
+     "lever": "every discount rate",
+     "key": "wacc_shift",
+     "family": "discount rate",
+     "model": 0.06633077931631993,
+     "break": 0.08333668478841846,
+     "distance": 1.2819015280221815,
+     "evidence": "published",
+     "plausible": true
+    },
+    {
+     "scope": "company",
+     "name": "Merck & Co Inc",
+     "lever": "launch productivity",
+     "key": "launch_rate",
+     "family": "size (peak, price, ceiling, launches)",
+     "model": 0.315985896257334,
+     "break": 0.19171721803116676,
+     "distance": 1.9663643171745353,
+     "evidence": "measured",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": 0.16130335266313112,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": -0.9999989916747986
+  },
+  {
+   "ticker": "IONS",
+   "name": "Ionis Pharmaceuticals, Inc.",
+   "close": 28.93000030517578,
+   "equity": 38.824308392598894,
+   "gap": 0.3420085718302932,
+   "direction": "model above price",
+   "levers_solved": 21,
+   "levers_reachable": 11,
+   "plausible": [
+    {
+     "scope": "asset",
+     "name": "Tryngolza (Autoinjector)",
+     "lever": "growth fade",
+     "key": "growth_fade_years",
+     "family": "growth fade",
+     "model": 7,
+     "break": 4,
+     "distance": 1.5,
+     "evidence": "analogue",
+     "plausible": true
+    },
+    {
+     "scope": "company",
+     "name": "Ionis Pharmaceuticals, Inc.",
+     "lever": "every growth fade",
+     "key": "fade_shift",
+     "family": "growth fade",
+     "model": 6.038884078420757,
+     "break": 3.0388840784207574,
+     "distance": 1.5,
+     "evidence": "analogue",
+     "plausible": true
+    },
+    {
+     "scope": "company",
+     "name": "Ionis Pharmaceuticals, Inc.",
+     "lever": "uncapped growth fade",
+     "key": "fade_shift_uncapped",
+     "family": "growth fade",
+     "model": 6.038884078420757,
+     "break": 3.0388840784207574,
+     "distance": 1.5,
+     "evidence": "analogue",
+     "plausible": true
+    },
+    {
+     "scope": "asset",
+     "name": "Tryngolza (Autoinjector)",
+     "lever": "near-term growth",
+     "key": "revenue_growth_pct",
+     "family": "growth rate",
+     "model": 1.121726,
+     "break": 0.764929805048294,
+     "distance": 1.5903892525969174,
+     "evidence": "judgement",
+     "plausible": true
+    },
+    {
+     "scope": "company",
+     "name": "Ionis Pharmaceuticals, Inc.",
+     "lever": "launch productivity",
+     "key": "launch_rate",
+     "family": "size (peak, price, ceiling, launches)",
+     "model": 0.30618635642782277,
+     "break": 0.19579072846128542,
+     "distance": 1.8027522397550213,
+     "evidence": "measured",
+     "plausible": true
+    },
+    {
+     "scope": "asset",
+     "name": "Tryngolza (Autoinjector)",
+     "lever": "LOE year",
+     "key": "loe_year",
+     "family": "exclusivity and erosion",
+     "model": 2034,
+     "break": 2029,
+     "distance": 2.5,
+     "evidence": null,
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": -0.43484251592372036,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "FATE",
+   "name": "Fate Therapeutics, Inc.",
+   "close": 1.0700000524520874,
+   "equity": 1.4476106152721981,
+   "gap": 0.352907050756448,
+   "direction": "model above price",
+   "levers_solved": 6,
+   "levers_reachable": 3,
+   "plausible": [
+    {
+     "scope": "asset",
+     "name": "FT819",
+     "lever": "probability of success",
+     "key": "pos",
+     "family": "probability",
+     "model": 0.192945,
+     "break": 0.01879260146065662,
+     "distance": 4.513006259279675,
+     "evidence": "analogue",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "REGN",
+   "name": "Regeneron Pharmaceuticals Inc",
+   "close": 969.5999755859375,
+   "equity": 1317.6534133075913,
+   "gap": 0.35896601328947253,
+   "direction": "model above price",
+   "levers_solved": 42,
+   "levers_reachable": 6,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "GSK",
+   "name": "GSK plc",
+   "close": 51.029998779296875,
+   "equity": 73.97308881277692,
+   "gap": 0.4496000506037279,
+   "direction": "model above price",
+   "levers_solved": 41,
+   "levers_reachable": 3,
+   "plausible": [
+    {
+     "scope": "company",
+     "name": "GSK plc",
+     "lever": "launch productivity",
+     "key": "launch_rate",
+     "family": "size (peak, price, ceiling, launches)",
+     "model": 0.31325281446404374,
+     "break": 0.18471647035612238,
+     "distance": 2.051639094254255,
+     "evidence": "measured",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": 0.3796255470090317,
+   "street_stance": "street too thin to read",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "BMY",
+   "name": "Bristol-Myers Squibb Co",
+   "close": 62.150001525878906,
+   "equity": 101.52823403678286,
+   "gap": 0.6335998639438019,
+   "direction": "model above price",
+   "levers_solved": 33,
+   "levers_reachable": 3,
+   "plausible": [
+    {
+     "scope": "company",
+     "name": "Bristol-Myers Squibb Co",
+     "lever": "launch productivity",
+     "key": "launch_rate",
+     "family": "size (peak, price, ceiling, launches)",
+     "model": 0.29520192994440464,
+     "break": 0.1504409599718551,
+     "distance": 2.4518974181471704,
+     "evidence": "measured",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": 0.5980940106129267,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": -0.9999990435313425
+  },
+  {
+   "ticker": "RCKT",
+   "name": "Rocket Pharmaceuticals, Inc.",
+   "close": 2.5299999713897705,
+   "equity": 4.305037406504642,
+   "gap": 0.7015958320899958,
+   "direction": "model above price",
+   "levers_solved": 7,
+   "levers_reachable": 3,
+   "plausible": [
+    {
+     "scope": "asset",
+     "name": "RP-A501",
+     "lever": "probability of success",
+     "key": "pos",
+     "family": "probability",
+     "model": 0.4554,
+     "break": 0.07927991921165414,
+     "distance": 4.129557320908496,
+     "evidence": "analogue",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": -0.521390470855466,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "NTLA",
+   "name": "Intellia Therapeutics, Inc.",
+   "close": 10.5,
+   "equity": 21.956043744488603,
+   "gap": 1.0910517851893906,
+   "direction": "model above price",
+   "levers_solved": 12,
+   "levers_reachable": 0,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": 0.47895542213759845,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "CABA",
+   "name": "Cabaletta Bio, Inc.",
+   "close": 1.1200000047683716,
+   "equity": 2.3720131852823583,
+   "gap": 1.117868906413904,
+   "direction": "model above price",
+   "levers_solved": 9,
+   "levers_reachable": 1,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.8242222398090082,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "LEGN",
+   "name": "Legend Biotech Corporation",
+   "close": 17.700000762939453,
+   "equity": 49.324786856863625,
+   "gap": 1.786711001738523,
+   "direction": "model above price",
+   "levers_solved": 21,
+   "levers_reachable": 3,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": 0.18028773768694428,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "AUTL",
+   "name": "Autolus Therapeutics plc",
+   "close": 1.0099999904632568,
+   "equity": 2.8315864426055097,
+   "gap": 1.8035509597448072,
+   "direction": "model above price",
+   "levers_solved": 12,
+   "levers_reachable": 5,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": -0.9999989351724138
+  },
+  {
+   "ticker": "RGNX",
+   "name": "REGENXBIO Inc.",
+   "close": 8.079999923706055,
+   "equity": 25.577535335966893,
+   "gap": 2.1655365813710605,
+   "direction": "model above price",
+   "levers_solved": 7,
+   "levers_reachable": 4,
+   "plausible": [
+    {
+     "scope": "asset",
+     "name": "RGX-202",
+     "lever": "probability of success",
+     "key": "pos",
+     "family": "probability",
+     "model": 0.813333,
+     "break": 0.1763241919047564,
+     "distance": 3.9160393596180385,
+     "evidence": "analogue",
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "PEPG",
+   "name": "PepGen Inc.",
+   "close": 4.409999847412109,
+   "equity": 15.170729545004816,
+   "gap": 2.4400748457865262,
+   "direction": "model above price",
+   "levers_solved": 7,
+   "levers_reachable": 5,
+   "plausible": [
+    {
+     "scope": "asset",
+     "name": "PGN-EDODM1",
+     "lever": "probability of success",
+     "key": "pos",
+     "family": "probability",
+     "model": 0.460377,
+     "break": 0.0919396774933801,
+     "distance": 4.001474036568072,
+     "evidence": null,
+     "plausible": true
+    }
+   ],
+   "verdict": "named",
+   "street_target_gap": -0.45841796706041427,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "ABEO",
+   "name": "Abeona Therapeutics Inc.",
+   "close": 2.819999933242798,
+   "equity": 9.908249873230341,
+   "gap": 2.513563868009232,
+   "direction": "model above price",
+   "levers_solved": 11,
+   "levers_reachable": 3,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": null,
+   "street_stance": null,
+   "revenue_gap_vs_street": null
+  },
+  {
+   "ticker": "ALLO",
+   "name": "Allogene Therapeutics, Inc.",
+   "close": 0.7300000190734863,
+   "equity": 2.800806568367761,
+   "gap": 2.836721226285084,
+   "direction": "model above price",
+   "levers_solved": 6,
+   "levers_reachable": 0,
+   "plausible": [],
+   "verdict": "joint or mispricing",
+   "street_target_gap": -0.36249879510904204,
+   "street_stance": "both above the price",
+   "revenue_gap_vs_street": null
+  }
+ ],
+ "rescored": "price levers measured against half the model's price, as registered"
+}

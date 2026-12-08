@@ -1299,6 +1299,195 @@ details.prof-summary.long[open] > summary {{ display: none; }}
            border-radius: var(--radius-small); color: var(--muted); cursor: help; }}
 .sg-risk.high {{ color: var(--down); border-color: var(--down); }}
 .sg-risk.low {{ color: var(--up); border-color: var(--up); }}
+/* The Hunt deck (strategy_view.deck_html): the whole tab in one grid the height of the
+   window, the moves and the price against the book first, the three horizons beside them,
+   each column scrolling on its own under a sticky head. */
+.sg-deck {{ display: grid; column-gap: 22px; margin-top: 4px;
+           grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+           height: calc(100dvh - 184px); min-height: 460px; }}
+.sg-deck.sg-deck3 {{ grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; }}
+.sg-cell {{ min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+           scrollbar-width: thin; padding-right: 4px; }}
+.sg-cell > .ki-sec {{ position: sticky; top: 0; z-index: 1; background: var(--ground);
+                     margin-top: 0; }}
+@media (max-width: 1099.98px) {{
+  .sg-deck {{ grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; row-gap: 22px; }}
+  .sg-cell {{ overflow: visible; }}
+}}
+@media (max-width: 699.98px) {{ .sg-deck {{ grid-template-columns: minmax(0, 1fr); }} }}
+.sg-hblock + .sg-hblock {{ margin-top: 10px; }}
+.sg-hsub {{ display: flex; align-items: baseline; justify-content: space-between;
+           font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+           color: var(--muted); margin: 6px 0 2px; }}
+.sg-hsub .c {{ font-family: var(--font-mono); letter-spacing: 0; white-space: nowrap;
+            padding-left: 8px; }}
+.sg-hr {{ display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 8px;
+         align-items: center; height: 22px; border-bottom: 1px solid var(--rule);
+         font-size: 12px; }}
+.sg-hr .d {{ font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+            white-space: nowrap; cursor: help; }}
+.sg-hr .d.x {{ color: var(--text); font-weight: 600; }}
+.sg-hr .d.g {{ color: var(--text); }}
+.sg-hr .d .dd {{ color: var(--muted); font-weight: 400; margin-left: 2px; }}
+/* A trial's ticker and drug open its card; the rest of a company's row folds it. */
+.sg-hr a.sg-ev {{ color: inherit; text-decoration: none; }}
+.sg-hr a.sg-ev:hover, .sg-hr a.sg-tk:hover {{ text-decoration: underline;
+  text-decoration-color: var(--rule-strong); text-underline-offset: 2px; }}
+.sg-unsized > summary, .sg-quiet > summary {{ color: var(--muted); }}
+.sg-quiet .sg-hr {{ opacity: 0.75; }}
+/* The next 90 days, drawn as an instrument line under the controls: a caps key, an axis
+   with month and week ticks, FDA days in FDA blue and company days in paper white. */
+.sg-linebox {{ margin: 4px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }}
+.sg-line {{ display: block; max-height: 48px; overflow: visible; }}
+.sg-line .tl-k {{ font-family: var(--font-ui); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.055em; fill: var(--text); }}
+.sg-line .tl-m {{ font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.08em; fill: var(--muted); }}
+.sg-line .tl-ax {{ stroke: var(--rule-strong); stroke-width: 1; }}
+.sg-line .tl-wk {{ stroke: var(--rule-strong); stroke-width: 1; opacity: 0.6; }}
+.sg-line .tl-now {{ stroke: var(--text); stroke-width: 1.5; }}
+.sg-line .tl-t {{ font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+  fill: var(--text); }}
+.sg-line .tl-c {{ font-family: var(--font-mono); font-size: 9.5px; fill: var(--muted); }}
+.sg-line .tl-p rect {{ fill: color-mix(in oklab, var(--text) 45%, var(--ground)); }}
+.sg-line .tl-p:hover rect {{ fill: var(--text); }}
+.sg-line .tl-p:hover text {{ fill: var(--text); }}
+.sg-line .tl-d {{ stroke-width: 1.25; cursor: pointer; transition: fill-opacity 120ms linear; }}
+.sg-line .tl-d.fda {{ fill: var(--fda); fill-opacity: 0.6; stroke: var(--fda); }}
+.sg-line .tl-d.co {{ fill: var(--text); fill-opacity: 0.45; stroke: var(--text); }}
+.sg-line .tl-d.none {{ fill-opacity: 0; stroke: var(--muted); }}
+.sg-line a:hover .tl-d, .sg-line a:focus-visible .tl-d {{ fill-opacity: 0.95; }}
+/* Phase tags take the phase ramp, decisions FDA blue and readouts violet. The tag's own
+   word is the second signal; the ramp only makes Ph3 and Ph1 findable at a glance. */
+.sg-hr .ph.p1, .sg-card .ph.p1 {{ color: color-mix(in oklab, var(--phase-1) 60%, var(--text));
+  border-color: var(--phase-1); }}
+.sg-hr .ph.p2, .sg-card .ph.p2 {{ color: color-mix(in oklab, var(--phase-2) 70%, var(--text));
+  border-color: var(--phase-2); }}
+.sg-hr .ph.p3, .sg-card .ph.p3 {{ color: var(--phase-3);
+  border-color: color-mix(in oklab, var(--phase-3) 70%, var(--ground)); }}
+.sg-hr .ph.fda, .sg-card .ph.fda {{ color: var(--fda);
+  border-color: color-mix(in oklab, var(--fda) 70%, var(--ground)); }}
+.sg-hr .ph.rd, .sg-card .ph.rd {{ color: var(--purple-book);
+  border-color: color-mix(in oklab, var(--purple-book) 70%, var(--ground)); }}
+/* Folds open with the house chevron, drawn, not typed. */
+.sg-hmore > summary {{ display: flex; align-items: center; gap: 7px; }}
+.sg-hmore > summary::before {{ content: ""; width: 4px; height: 4px; flex: 0 0 auto;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 140ms ease-out; }}
+.sg-hmore[open] > summary::before {{ transform: rotate(45deg); }}
+.sg-cell {{ scrollbar-color: var(--rule-strong) transparent; }}
+.sg-cell::-webkit-scrollbar {{ width: 6px; }}
+.sg-cell::-webkit-scrollbar-thumb {{ background: var(--rule-strong); }}
+/* One trial's readout in the popup: a head, the verdict, a strip of four figures on
+   hairlines, then the lines. Not a card: the popup is already the overlay. */
+.sg-card {{ margin: 0 0 14px; font-family: var(--font-ui); }}
+.sg-card .sg-ch {{ display: flex; align-items: baseline; gap: 10px; }}
+.sg-card .sg-ct {{ font-family: var(--font-mono); font-weight: 600; font-size: 15px; }}
+.sg-card .sg-cn {{ font-size: 15px; font-weight: 600; }}
+.sg-card .ph {{ font-family: var(--font-mono); font-size: 10px; border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-small); padding: 0 4px; position: relative; top: -1px; }}
+.sg-card .sg-cs {{ color: var(--muted); font-size: 12px; margin: 3px 0 10px; }}
+.sg-card .sg-cv {{ font-size: 14px; font-weight: 600; margin-bottom: 10px; }}
+.sg-card .sg-kpi {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule);
+  margin-bottom: 12px; }}
+.sg-card .sg-k {{ padding: 7px 12px 8px; display: flex; flex-direction: column; gap: 2px; }}
+.sg-card .sg-k + .sg-k {{ border-left: 1px solid var(--rule); }}
+.sg-card .sg-k:first-child {{ padding-left: 0; }}
+.sg-card .sg-k .k {{ font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); }}
+.sg-card .sg-k .f {{ font-family: var(--font-mono); font-size: 17px; font-weight: 600;
+  font-variant-numeric: tabular-nums; line-height: 22px; }}
+.sg-card .sg-k .f.none {{ color: var(--muted); font-weight: 400; }}
+.sg-card .sg-k .m {{ font-size: 10.5px; color: var(--muted); }}
+.sg-card dl {{ display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 7px 12px;
+  margin: 0; font-size: 12.5px; line-height: 1.45; }}
+.sg-card dt {{ color: var(--muted); font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; padding-top: 2px; }}
+.sg-card dd {{ margin: 0; }}
+.sg-card dd a {{ color: var(--up); text-decoration: none; }}
+.sg-card dd a:hover {{ text-decoration: underline; text-underline-offset: 2px; }}
+.sg-card .sg-cq {{ font-family: var(--font-prose); font-size: 13.5px; line-height: 1.5;
+  color: var(--text); margin: 6px 0 0; padding: 0 0 0 10px; max-width: 74ch;
+  border-left: 1px solid var(--rule-strong); }}
+@media (max-width: 699.98px) {{
+  .sg-card .sg-kpi {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  .sg-card .sg-k:nth-child(3) {{ border-left: 0; padding-left: 0; }}
+}}
+.sg-hr .n {{ min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            color: var(--text); }}
+.sg-hr .n .sg-tk {{ color: var(--text); text-decoration: none; }}
+.sg-hr .n .sg-tk:hover {{ text-decoration: underline; text-underline-offset: 2px; }}
+.sg-hr .w {{ color: var(--muted); font-size: 11.5px; }}
+.sg-hr .ph {{ font-family: var(--font-mono); font-size: 9.5px; color: var(--muted);
+             border: 1px solid var(--rule-strong); border-radius: var(--radius-small);
+             padding: 0 3px; }}
+.sg-hr .sg-n {{ font-family: var(--font-mono); font-size: 10px; color: var(--text);
+               background: var(--panel); border-radius: var(--radius-small); padding: 0 4px; }}
+.sg-hr .v {{ font-family: var(--font-mono); font-size: 11px; color: var(--text);
+            text-align: right; white-space: nowrap; }}
+.sg-hr .v.none {{ color: var(--muted); }}
+.sg-hr .v.b {{ font-weight: 600; }}
+.sg-hr .v.l {{ color: var(--muted); }}
+.sg-hr:hover {{ background: var(--panel); }}
+/* An event row carries two figures: the book's stake and the options' priced move. */
+/* Event, move and gate rows name the drug in a cell of its own: beside the ticker on a
+   wide screen, on a second line under it on a narrow one. */
+.sg-hr.ev, .sg-hr.mv, .sg-hr.gp {{ column-gap: 6px; }}
+.sg-hr.ev {{ grid-template-columns: 72px auto minmax(0, 1fr) 42px 46px;
+            grid-template-areas: "d n w a1 a2"; }}
+.sg-hr.mv {{ grid-template-columns: 72px auto minmax(0, 1fr) 46px 34px 54px;
+            grid-template-areas: "d n w a1 a2 a3"; }}
+.sg-hr.gp {{ grid-template-columns: 72px auto minmax(0, 1fr) 38px 46px;
+            grid-template-areas: "d n w a1 a2"; }}
+.sg-hr:is(.ev, .mv, .gp) > .d {{ grid-area: d; }}
+.sg-hr:is(.ev, .mv, .gp) > .n {{ grid-area: n; overflow: visible; }}
+.sg-hr:is(.ev, .mv, .gp) > .w {{ grid-area: w; min-width: 0; white-space: nowrap;
+                                overflow: hidden; text-overflow: ellipsis; }}
+.sg-hr:is(.ev, .mv, .gp) > .a1 {{ grid-area: a1; }}
+.sg-hr:is(.ev, .mv, .gp) > .a2 {{ grid-area: a2; }}
+.sg-hr:is(.ev, .mv, .gp) > .a3 {{ grid-area: a3; }}
+.sg-hr .n .sg-tk + .sg-n {{ margin-left: 4px; }}
+.sg-hr.h {{ height: 16px; border-bottom-color: var(--rule-strong); }}
+.sg-hr.h .v {{ font-family: var(--font-ui); font-size: 9.5px; letter-spacing: 0.07em;
+              text-transform: uppercase; color: var(--muted); cursor: help; font-weight: 400; }}
+.sg-hr.h:hover {{ background: none; }}
+.sg-hr.sub {{ height: 20px; border-bottom-color: var(--rule-faint); }}
+.sg-hr.sub .n {{ padding-left: 10px; }}
+.sg-hr .sg-ox {{ font-size: 10px; color: var(--flag); border: 1px solid var(--flag);
+                border-radius: var(--radius-small); padding: 0 3px; cursor: help; }}
+/* A company with several trials: its key trial is the summary, the rest fold under it. */
+.sg-co > summary {{ list-style: none; cursor: pointer; display: block; }}
+.sg-co > summary::-webkit-details-marker {{ display: none; }}
+.sg-co[open] > summary .sg-hr {{ background: var(--panel); }}
+.sg-co-body {{ border-left: 2px solid var(--rule-strong); margin-left: 2px; }}
+.sg-hmore > summary {{ list-style: none; cursor: pointer; font-size: 11.5px;
+                      color: var(--muted); padding: 4px 0 0; width: max-content; }}
+.sg-hmore > summary::-webkit-details-marker {{ display: none; }}
+.sg-hmore > summary:hover {{ color: var(--text); }}
+.sg-hmore[open] > summary {{ padding-bottom: 2px; }}
+/* Under 1600px a column is too narrow for the drug beside the ticker: the drug takes a
+   second line, the figures stay on the first. */
+@media (max-width: 1599.98px) {{
+  .sg-hr.ev, .sg-hr.mv, .sg-hr.gp {{ height: auto; padding: 3px 0 2px; row-gap: 1px; }}
+  .sg-hr.ev {{ grid-template-columns: 72px minmax(0, 1fr) 42px 46px;
+              grid-template-areas: "d n a1 a2" ". w w w"; }}
+  .sg-hr.mv {{ grid-template-columns: 72px minmax(0, 1fr) 46px 34px 50px;
+              grid-template-areas: "d n a1 a2 a3" ". w w w w"; }}
+  .sg-hr.gp {{ grid-template-columns: 72px minmax(0, 1fr) 38px 46px;
+              grid-template-areas: "d n a1 a2" ". w w w"; }}
+  .sg-hr.h {{ height: 16px; padding: 0; }}
+  .sg-hr.h > .w {{ display: none; }}
+}}
+.sg-foot {{ font-size: 11px; color: var(--muted); margin-top: 6px; }}
+.sg-foot > summary {{ cursor: pointer; white-space: nowrap; overflow: hidden;
+                     text-overflow: ellipsis; }}
+.sg-foot[open] > summary {{ white-space: normal; }}
+.sg-foot .sg-standing {{ margin-top: 0.4rem; }}
+.st-key-sg_head {{ gap: 0.6rem; flex-wrap: wrap; }}
+.st-key-sg_head [data-testid="stSelectbox"] {{ max-width: 220px; min-width: 150px; }}
+.sg-pickname {{ font-size: 14px; }}
+.sg-pickname b {{ font-family: var(--font-mono); }}
 .sg-size {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
            gap: 0.6rem; margin: 0.4rem 0; }}
 .sg-tile {{ background: var(--panel); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; }}
@@ -1393,6 +1582,23 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 .bd-lab {{ font-size: 11.5px; margin-top: 0.1rem; }}
 .bd-note {{ font-size: 10.5px; color: var(--muted); margin-top: 0.2rem; }}
 .lb-table {{ font-size: 12px; border-collapse: collapse; width: 100%; }}
+/* The Investment Portfolio's holdings: weight as a bar, the five signal ranks as pips. */
+.pf-table td {{ vertical-align: middle; white-space: nowrap; }}
+.pf-table td .up {{ color: var(--up); }}
+.pf-table td .down {{ color: var(--down); }}
+.pf-table .pf-na, .pf-table .pf-co {{ color: var(--muted); font-family: var(--font-ui); }}
+.pf-table .pf-name {{ margin-left: 0.5rem; color: var(--muted); font-family: var(--font-ui);
+                     font-size: 11px; }}
+.pf-wcol {{ min-width: 9rem; }}
+.pf-w {{ display: inline-block; width: 3rem; }}
+.pf-bar {{ display: inline-block; width: 5rem; height: 6px; background: var(--rule);
+          vertical-align: middle; }}
+.pf-bar i {{ display: block; height: 100%; background: var(--text); }}
+.pf-pips {{ display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }}
+.pf-pip {{ display: block; width: 5px; background: var(--muted); }}
+.pf-pip.neutral {{ background: repeating-linear-gradient(45deg, var(--muted) 0 1px,
+                  transparent 1px 3px); height: 14px !important; }}
+@media (max-width: 760px) {{ .pf-table {{ display: block; overflow-x: auto; }} }}
 .lb-table th {{ color: var(--muted); font-weight: 500; text-align: left;
                border-bottom: 1px solid var(--rule); padding: 0.25rem 0.4rem; }}
 .lb-table td {{ font-family: var(--font-mono); padding: 0.25rem 0.4rem;

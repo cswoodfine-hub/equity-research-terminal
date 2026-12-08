@@ -1032,6 +1032,13 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
               "trial_readouts": trial_reads, "mdna_revenue": mdna_revenue,
               "quarter_revenue": quarter_revenue,
               "deals": deal_reads, "leadership": leaders, "changes": changes}
+    # Whether a pending acquisition closed, from the target's own 8-K (deal_closings.py).
+    # Before the valuations, so a deal that completed counts in today's call. Soft.
+    try:
+        import deal_closings
+        detail["deal_closings"] = deal_closings.check(db_path)
+    except Exception as exc:                                       # noqa: BLE001
+        detail["deal_closings"] = {"errors": [str(exc)[:200]]}
     # What the book now says each company is worth, kept so the call can be read back
     # against what the price did. Last, because it values the book this run just wrote,
     # and soft, because a valuation that cannot be computed must not fail a refresh that

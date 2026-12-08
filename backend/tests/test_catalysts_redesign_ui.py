@@ -1687,6 +1687,7 @@ def test_a_companys_period_prints_as_the_period_it_named():
     assert period("2026-12-31", "quarter") == "Q4 2026"
     assert period("2027-06-30", "half") == "H1 2027"
     assert period("2027-12-31", "half", year=False) == "H2"
+    assert period("2027-08-31", "mid") == "mid-2027" and period("2027-12-31", "year") == "2027"
     assert period("2027-03-10", "confirmed") == "10 Mar 2027"
     assert CV.registry_day("2026-10") == "Oct 2026" and CV.registry_day("2026-09-27") == "27 Sep 2026"
     assert CV.both_dates({"registry_date": "2026-09-27"}) == ""

@@ -1343,6 +1343,94 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
     return priced
 
 
+def _lead_layers(conn, asset_id: int) -> dict:
+    """{indication_id: pos_given_lead} for an unapproved asset's indications that the
+    research marks as layers on its lead (``forecast._risk_patient_layers``): an overlap
+    stated short of the whole pool and the odds given the lead's approval."""
+    marked: dict = {}
+    for r in conn.execute(
+            """SELECT indication_id, key, value FROM assumptions
+                WHERE asset_id = ? AND scenario = 'base' AND indication_id IS NOT NULL
+                  AND year IS NULL AND value IS NOT NULL
+                  AND key IN ('pos_given_lead', 'base_pool_overlap_pct')""", (asset_id,)):
+        marked.setdefault(r["indication_id"], {})[r["key"]] = r["value"]
+    return {iid: keys["pos_given_lead"] for iid, keys in marked.items()
+            if keys.get("pos_given_lead") is not None
+            and keys.get("base_pool_overlap_pct") is not None
+            and keys["base_pool_overlap_pct"] < 1.0}
+
+
+def _lead_layer_gate(conn, rows: list, state: dict) -> list:
+    """[(row, priced)] for readouts in a layer on an asset not yet approved.
+
+    The forecast carries such a layer at its odds given the lead's approval times the
+    asset's own odds (``forecast._risk_patient_layers``), so the readout is a gate of its
+    own: the layer's value between its legs, at the published transitions from the
+    study's phase, each leg times the asset's own probability, because the layer sells
+    only if the lead is approved. Without it the readout was the stated legs' second
+    date and staked nothing, though it decides a pool twenty times the lead's.
+
+    One readout per layer; a later one in the same layer is the same gate again.
+    """
+    asset_id, built = state["asset_id"], state["built"]
+    if built is None or built.get("pos") is None:
+        return []
+    asset = conn.execute("SELECT is_marketed FROM assets WHERE id = ?",
+                         (asset_id,)).fetchone()
+    if asset is None or asset["is_marketed"]:
+        return []
+    marked = _lead_layers(conn, asset_id)
+    if not marked:
+        return []
+    table = pos_granular.transitions()
+    lead_pos = built["pos"]
+    priced, seen = [], set()
+    for row in sorted(rows, key=lambda r: (r.get("expected_date") or "", r["id"])):
+        pair_id = row.get("asset_indication_id")
+        if not pair_id or pair_id in seen:
+            continue
+        pair = conn.execute(
+            "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
+            "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
+            " WHERE ai.id = ?", (pair_id,)).fetchone()
+        if pair is None or pair["asset_id"] != asset_id \
+                or pair["indication_id"] not in marked:
+            continue
+        gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
+        if gate is None:
+            continue
+        layer = indication_layer.build(conn, asset_id, pair["indication_id"])
+        if not layer or not layer.get("ok") or not layer.get("npv"):
+            continue
+        area = (pair["therapeutic_area"] or pos_granular.AREA_TO_REPORT.get(
+            assumptions_module.load(conn, asset_id).get("therapeutic_area") or ""))
+        odds = _published_odds(table, gate, area)
+        if odds is None:
+            continue
+        p_gate, after = odds
+        given = marked[pair["indication_id"]]
+        seen.add(pair_id)
+        priced.append((row, {
+            "npv": layer["npv"], "pos_now": given * lead_pos,
+            "pos_success": after * lead_pos, "pos_failure": 0.0,
+            "card": {
+                "legs_basis": "indication layer",
+                "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
+                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
+                "basis": (f"an indication layered on an asset not yet approved, valued "
+                          f"bottom-up over its own pool at {given:.1%} odds given the "
+                          f"lead's approval and the asset's own {lead_pos:.1%} on top; the "
+                          f"legs are the published {area or 'All indications'} "
+                          f"transitions after the gate, times the asset's own odds"),
+                "layer_peak_revenue": layer.get("peak_revenue"),
+                "layer_ceiling_binds": layer.get("ceiling_binds"),
+                "resolvable": False,
+                "resolve_note": ("The layer is derived, so there is no stated "
+                                 "probability to step."),
+            }}))
+    return priced
+
+
 def _asset_area(conn, asset_id: int):
     row = conn.execute(
         "SELECT i.therapeutic_area FROM asset_indications ai"
@@ -1523,6 +1611,26 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
             rows = [r for r in rows if r["id"] not in said]
             if not rows:
                 return priced, unpriced
+
+    # A layer on an asset not yet approved is its own gate, whatever prices the lead:
+    # the stated legs are one event's answer and the layer is another event.
+    led = _lead_layer_gate(conn, rows, state)
+    if led:
+        for row, got in led:
+            priced.append({**out(row), "priced": True, **money(
+                row, got["pos_success"], got["pos_failure"],
+                npv=got["npv"], pos_now=got["pos_now"]), **got["card"]})
+        gated = {r.get("asset_indication_id"): r["id"] for r, _ in led}
+        done = {r["id"] for r, _ in led}
+        for row in [r for r in rows if r["id"] not in done
+                    and r.get("asset_indication_id") in gated]:
+            refuse(row, "same_gate_later",
+                   "An earlier readout in the same indication carries this layer, so it "
+                   "is priced there once rather than again here.",
+                   priced_on=gated[row["asset_indication_id"]])
+        rows = [r for r in rows if r.get("asset_indication_id") not in gated]
+        if not rows:
+            return priced, unpriced
 
     if state["stated"] is not None:
         # The analyst's own legs, once, on the event they are tied to: linear in the
@@ -2781,6 +2889,64 @@ def _acquired(conn, company_id: int, ticker: str, lines: list, as_of) -> dict:
     return {k: v for k, v in first.items() if v["closed"] >= since.isoformat()}
 
 
+def _pending_deals(ticker: str, lines: list) -> dict:
+    """{asset_ids, deals}: the counted lines held for a deal agreed and not completed
+    (pending_acquisitions.py, which drops a deal the closing watcher found completed),
+    grouped by target, each with the price the acquisition ledger states."""
+    import acquisitions
+    import pending_acquisitions
+    rows = pending_acquisitions.for_company(ticker)
+    if not rows:
+        return {"asset_ids": set(), "deals": []}
+    by_name = {(l.get("name") or "").strip().lower(): l for l in lines}
+    ledger = acquisitions.rows()
+    deals: dict = {}
+    for r in rows:
+        line = by_name.get(r["asset"].strip().lower())
+        deal = deals.setdefault(r["target"], {
+            "target": r["target"], "announced": r["announced"], "terms": r["terms"],
+            "assets": [], "rnpv": 0.0, "price_musd": None})
+        if line is not None:
+            deal["assets"].append({"asset_id": line["asset_id"], "name": line.get("name"),
+                                   "rnpv_share": line["rnpv_share"]})
+            deal["rnpv"] += line["rnpv_share"]
+    for deal in deals.values():
+        agreed = next((x for x in ledger if x["ticker"].upper() == ticker.upper()
+                       and acquisitions.same_target(x["target"], deal["target"])
+                       and x["status"].lower() not in ("completed",) + acquisitions.REMOVED),
+                      None)
+        if agreed is not None:
+            for key in ("total_musd", "upfront_musd"):
+                try:
+                    deal["price_musd"] = float(agreed[key])
+                    break
+                except (TypeError, ValueError):
+                    continue
+    ids = {a["asset_id"] for d in deals.values() for a in d["assets"]}
+    return {"asset_ids": ids, "deals": list(deals.values())}
+
+
+def _pending_view(conn, db_path, pending: dict, currency: str) -> dict:
+    """{assets_rnpv, price_local, price_rate, rate_as_of}: the pending deals' assets at
+    their rNPV, and their prices in the reporting currency at the rate _paid_after uses.
+    A deal with no price on the ledger leaves the price None, and no value with the
+    deal is stated."""
+    assets = sum(d["rnpv"] for d in pending["deals"])
+    prices = [d["price_musd"] for d in pending["deals"]]
+    if not pending["deals"] or any(p is None for p in prices):
+        return {"assets_rnpv": assets, "price_local": None, "price_rate": None,
+                "rate_as_of": None, "currency": currency or "USD"}
+    rate, rate_as_of = 1.0, None
+    if currency and currency != "USD":
+        import fx as fx_module
+        rates = fx_module.latest_usd_rates(db_path or _db_of(conn))
+        rate, rate_as_of = rates.get(currency), rates.get("as_of")
+    price_local = (sum(prices) / rate) if rate else None
+    return {"assets_rnpv": assets, "price_local": price_local, "currency": currency or "USD",
+            "price_rate": None if (currency or "USD") == "USD" else rate,
+            "rate_as_of": rate_as_of}
+
+
 def _owed_on_deals(conn, db_path, ticker: str, lines: list, currency: str) -> dict:
     """{total, rows}: the risk-weighted contingent payments owed on closed deals
     (deal_owed.for_company), in the reporting currency's millions at the valuation
@@ -2837,6 +3003,102 @@ def _valuation_anchor(conn):
         "SELECT MAX(fiscal_year) y FROM financials WHERE metric = 'Revenues'"
         "  AND period_type = 'FY' AND fiscal_year < ?", (dt.date.today().year,)).fetchone()
     return f"{row['y']}-12-31" if row and row["y"] else None
+
+
+# What a raise costs the holders it dilutes, as a share of the cash it brings in: the
+# direct costs of a US seasoned equity offering, 7.1% of proceeds (Lee, Lochhead, Ritter
+# and Zhao, "The costs of raising capital", Journal of Financial Research 19(1), 1996,
+# offerings of 1990 to 1994), and the offer priced 3.2% under the prior close
+# (Altinkilic and Hansen, 1990s offerings; Corwin, Journal of Finance 2003, read 2.2%
+# for 1980 to 1998 and the discount rising). Neither is biotech's own figure and both
+# are old; later studies read both higher, so this is a floor.
+ISSUE_COST = 0.071 + 0.032
+
+
+def _signed_years(start: str | None, end: str | None) -> float | None:
+    import datetime as dt
+    try:
+        return (dt.date.fromisoformat(end[:10]) - dt.date.fromisoformat(start[:10])).days / 365.25
+    except (TypeError, ValueError):
+        return None
+
+
+def _burn_to_launch(conn, company_id: int, marketed: list, pipeline: list,
+                    balance: dict | None, ke: float | None, close_date) -> dict:
+    """The cash a clinical-stage company spends before its first modelled launch, and
+    the cost of raising what its net cash does not cover, both in the reporting
+    currency's millions at the price date.
+
+    A pipeline product's cash flows start in its launch year, and every cost they carry
+    is a ratio of its own revenue. So the money spent getting there, the research and the
+    company around it, was charged nowhere, and a company burning $962mm a year for three
+    years before its first launch was valued as if it reached market for free (Vaxcyte,
+    2026-12-07). This is that spend: the trailing twelve months of operating cash flow
+    (runway.trailing_burn), from the balance sheet date to 1 January of the first year a
+    modelled pipeline product sells, discounted at the cost of equity. Full burn to that
+    date, not risked: the spending comes before the readouts that would cut it.
+
+    Then the raise. The cash to launch less net cash is the shortfall, which has to come
+    from new shares, and a raise costs the holders it dilutes ISSUE_COST of what it
+    brings in. Discounted from the day the cash runs out at the current burn. A raise at
+    fair value is otherwise neutral, since the spend is already charged above.
+
+    Only a company the filings show selling nothing (runway.stage), with no marketed
+    product modelled, a negative trailing operating cash flow in dollars, and a modelled
+    launch to spend towards. Anything else returns nil with the reason."""
+    import runway
+    out = {"value": 0.0, "issue_cost": 0.0, "burn_annual": None, "basis": None,
+           "from": None, "launch_year": None, "cash_needed": None, "shortfall": None,
+           "reason": None}
+    if marketed:
+        out["reason"] = "a marketed product is modelled; its costs are in its own lines"
+        return out
+    if runway.stage(conn, company_id) != runway.CLINICAL:
+        out["reason"] = "the filings show product sales"
+        return out
+    if not balance or balance.get("net_cash") is None or ke is None:
+        out["reason"] = "no balance sheet or cost of equity on file"
+        return out
+    if (balance.get("currency") or "USD") != "USD":
+        out["reason"] = "not a dollar filer"
+        return out
+    burn = runway.trailing_burn(conn, company_id)
+    if burn.get("burn") is None or burn["burn"] >= 0:
+        out["reason"] = "no negative operating cash flow on file"
+        return out
+    launches = []
+    for part in pipeline:
+        for year, row in zip(part.get("dcf_years") or [], part.get("pnl_share") or []):
+            if (row.get("revenue") or 0) > 0:
+                launches.append(year)
+                break
+    if not launches:
+        out["reason"] = "no modelled launch to spend towards"
+        return out
+    rate = burn["burn"] / -1e6
+    start = balance.get("as_of")
+    launch = f"{min(launches)}-01-01"
+    span = _signed_years(start, launch)
+    to_price = _signed_years(close_date, start)
+    if span is None or to_price is None:
+        out["reason"] = "no balance sheet date"
+        return out
+    out.update(burn_annual=rate, basis=burn.get("basis"), **{"from": start},
+               launch_year=min(launches))
+    if span <= 0:
+        out["reason"] = "the first modelled launch is before the balance sheet date"
+        return out
+    g = math.log(1.0 + ke)
+    # sum of rate * (1+ke)^-(t - price) over t from start to launch, continuously
+    out["value"] = rate * math.exp(-g * to_price) * (1.0 - math.exp(-g * span)) / g
+    need = rate * span
+    short = max(0.0, need - balance["net_cash"])
+    out["cash_needed"], out["shortfall"] = need, short
+    if short > 0:
+        runs_out = to_price + max(balance["net_cash"], 0.0) / rate
+        out["issue_cost"] = (short * ISSUE_COST / (1.0 - ISSUE_COST)
+                             * math.exp(-g * max(runs_out, 0.0)))
+    return out
 
 
 def _years_between(start: str | None, end: str | None) -> float:
@@ -3194,7 +3456,8 @@ def _growth_investment(conn, ticker: str, parts: list, anchor, wacc, opening=Non
 
 
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
-          shares, close, reported_revenue: list, coverage, close_date=None):
+          shares, close, reported_revenue: list, coverage, close_date=None,
+          count_pending: bool = True):
     """The sum of the parts, and the twelve-month value it rolls to.
 
     Marketed products count at their rNPV, which for an approved product is its NPV.
@@ -3213,6 +3476,18 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     counted = [l for l in lines if l.get("counted", True)]
+    # A deal agreed and not completed counts in the headline: its assets, held in this
+    # company's name, are valued as the company's, and the price agreed comes off the
+    # equity as a claim of its own (pending_price below), so the value is the business
+    # the company will own and not the business plus a free purchase. The value without
+    # the deal is stated beside it. A deal whose price the ledger does not state is left
+    # out altogether, since its assets cannot be counted without the price.
+    pending = _pending_deals(ticker, counted)
+    out_ids = {a["asset_id"] for d in pending["deals"]
+               if not count_pending or d["price_musd"] is None for a in d["assets"]}
+    counted = [l for l in counted if l.get("asset_id") not in out_ids]
+    priced = {**pending, "deals": [d for d in pending["deals"]
+                                   if count_pending and d["price_musd"] is not None]}
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]
@@ -3275,6 +3550,11 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # The assets bought in the last two years, shown apart from the company's own in the
     # bridge. Inside the marketed and pipeline sums above, not added to them.
     bought = _acquired(conn, company_id, ticker, counted, close_date)
+    # The assets of a deal agreed and counted are bought assets too, not yet closed.
+    for d in priced["deals"]:
+        for a in d["assets"]:
+            bought.setdefault(a["asset_id"], {"target": d["target"], "closed": None,
+                                              "pending": True})
     acquired_rows = [{"asset_id": l["asset_id"], "name": l.get("name"),
                       "is_marketed": bool(l.get("is_marketed")),
                       "rnpv_share": l["rnpv_share"], **bought[l["asset_id"]]}
@@ -3299,10 +3579,39 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # reading that only asked whether the product value was nil.
     sells_unmodelled = (bool((coverage or {}).get("unmodelled"))
                         and (m_rnpv + s_rnpv) == 0)
-    equity = ((enterprise_today + net_cash + claims_total - owed_today)
+    # The price of the deals counted, in the reporting currency at the rate the netting
+    # uses, off the equity like the upfront of a deal closed after the balance sheet. A
+    # price that cannot be turned into the reporting currency (no rate on file) cannot be
+    # taken off, so the sum is the one without the deal.
+    pending_view = _pending_view(conn, db_path, priced,
+                                 balance.get("currency") if balance else "USD")
+    if priced["deals"] and pending_view["price_local"] is None:
+        return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
+                     reported_revenue, coverage, close_date=close_date, count_pending=False)
+    pending_price = pending_view["price_local"] or 0.0
+    # The spending before the first launch, and the cost of raising what net cash does
+    # not cover (_burn_to_launch): charged nowhere else.
+    to_launch = _burn_to_launch(conn, company_id, marketed, pipeline, balance, ke,
+                                close_date)
+    launch_cost = to_launch["value"] + to_launch["issue_cost"]
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+               - launch_cost)
               if net_cash is not None and not sells_unmodelled else None)
     dividends, div_year = _dividends(conn, company_id)
     equity_ps = per_share(equity)
+    # The value without the deals agreed: the whole sum again with their assets left out
+    # and no price. The whole sum, not the assets' rNPV taken off: the bought products
+    # also size the book's future pipeline and its growth charge, so on 2026-12-04
+    # Insmed's three assets are 5.21 a Sanofi share at their rNPV and 6.97 of the sum.
+    # The target's own cash and debt are not added: the book does not hold its balance
+    # sheet, and the price is the equity value the filing states.
+    without = None
+    if priced["deals"] and equity is not None:
+        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
+                        reported_revenue, coverage, close_date=close_date,
+                        count_pending=False).get("equity")
+    pending_view["value"] = ((equity + pending_price - without)
+                             if without is not None else None)
     dps = per_share(dividends)
     forward = None
     if equity_ps is not None and ke is not None:
@@ -3390,6 +3699,30 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash_filed_per_share": (per_share(net_cash + paid)
                                      if net_cash is not None else None),
         "paid_after_per_share": per_share(-paid) if paid else None,
+        # Deals agreed and not completed, counted: their assets in the value (and in the
+        # acquired bar), their price a step of its own after net cash, and the value
+        # without them beside it. A deal with no price on the ledger is listed in
+        # ``left_out`` and not counted.
+        "pending": {**pending_view, "deals": priced["deals"],
+                    "left_out": [d["target"] for d in pending["deals"]
+                                 if d not in priced["deals"]],
+                    "value_per_share": per_share(pending_view["value"])
+                    if pending_view["value"] is not None else None,
+                    "assets_per_share": per_share(pending_view["assets_rnpv"])
+                    if priced["deals"] else None,
+                    "price_per_share": per_share(pending_view["price_local"])
+                    if pending_view["price_local"] is not None else None},
+        "pending_price_per_share": per_share(-pending_price) if pending_price else None,
+        # The cash spent before the first launch and the cost of raising the shortfall,
+        # each a step of its own after net cash; the basis says what was charged and why.
+        "burn_to_launch": to_launch["value"] or None,
+        "burn_to_launch_per_share": (per_share(-to_launch["value"])
+                                     if to_launch["value"] else None),
+        "issue_cost": to_launch["issue_cost"] or None,
+        "issue_cost_per_share": (per_share(-to_launch["issue_cost"])
+                                 if to_launch["issue_cost"] else None),
+        "burn_to_launch_basis": to_launch,
+        "without_pending_per_share": per_share(without) if without is not None else None,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],
@@ -3495,4 +3828,17 @@ def company_verdict(db_path, ticker: str):
         "placeholders": rollup.get("placeholders") or [],
         "shared_lines": rollup.get("shared_lines") or [],
         "combined": rollup["combined"], "reported_revenue": rollup["reported_revenue"],
+        # An agreed cash bid for the company itself (pending_takeovers.py): the price is
+        # the bid less the chance it fails, so pct_of_price is no longer a read on the
+        # drugs. None where no bid is on file.
+        "takeover_bid": _takeover_bid(rollup["ticker"], close, company["name"]),
     }
+
+
+def _takeover_bid(ticker: str, close, name: str | None):
+    import pending_acquisitions
+    import pending_takeovers
+    try:
+        return pending_takeovers.bid(ticker, close, pending_acquisitions.short_name(name))
+    except Exception:
+        return None

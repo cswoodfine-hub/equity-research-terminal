@@ -126,7 +126,7 @@ LANDING_TOKENS = {
     "engine-biotech": TK.ENGINE_BIOTECH,
     # Read softly: a server holding the tokens module from before the hub had a colour
     # of its own would otherwise fail on the front door.
-    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#4A7FD4"),
+    "strategy-hub": getattr(TK, "STRATEGY_HUB", "#BCD6FF"),
     "font-ui": TK.FONT_UI, "font-mono": TK.FONT_MONO, "font-prose": TK.FONT_PROSE,
 }
 # The Comps valuation view is the same kind of iframe, with more of the palette: the faint
@@ -3993,6 +3993,10 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("paid_after_per_share"):
             steps.append({"label": "paid since", "value": s["paid_after_per_share"],
                           "kind": "step"})
+        # The price of deals agreed and not completed, whose assets the sum counts.
+        if s.get("pending_price_per_share"):
+            steps.append({"label": "price agreed", "value": s["pending_price_per_share"],
+                          "kind": "step"})
         # Pensions, minorities, deal instalments owed and stakes held at equity. The
         # equity figure counts them, so a bridge without them ended above the headline:
         # AstraZeneca's bars summed to 175.93 against the 175.38 printed over them.
@@ -4002,6 +4006,14 @@ def _sotp_bridge(s: dict) -> None:
         # Contingent payments still owed on closed deals, risk-weighted (deal_owed.py).
         if s.get("owed_on_deals_per_share"):
             steps.append({"label": "owed on deals", "value": s["owed_on_deals_per_share"],
+                          "kind": "step"})
+        # A clinical-stage company's spending before its first launch, and the cost of
+        # raising what its cash does not cover (forecast_view._burn_to_launch).
+        if s.get("burn_to_launch_per_share"):
+            steps.append({"label": "to launch", "value": s["burn_to_launch_per_share"],
+                          "kind": "step"})
+        if s.get("issue_cost_per_share"):
+            steps.append({"label": "raise cost", "value": s["issue_cost_per_share"],
                           "kind": "step"})
         steps.append({"label": "equity", "kind": "end"})
     else:
@@ -8456,7 +8468,8 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         run += v
     if acq.get("n"):
         v = acq.get("per_share") or 0.0
-        named = ", ".join(f"{r.get('name')} ({r.get('target')}, {r.get('closed', '')[:7]})"
+        named = ", ".join(f"{r.get('name')} ({r.get('target')}, "
+                          f"{(r.get('closed') or '')[:7] or 'agreed, not closed'})"
                           for r in acq_rows[:4])
         steps.append({"label": "acquired", "value": v, "kind": "step",
                       "tip": (f"{_ki_plural(acq['n'], 'asset')} bought in the last "
@@ -8500,6 +8513,7 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
     # and what is still owed on deals (deal_owed.py) are bars of their own.
     owed = s.get("owed_on_deals_per_share") or 0.0
     paid = s.get("paid_after_per_share") or 0.0
+    agreed = s.get("pending_price_per_share") or 0.0
     claims = s.get("other_claims_per_share") or 0.0
     net = s.get("net_cash_per_share")
     # No equity figure is the same end as no debt line: the sum stops at the enterprise
@@ -8532,6 +8546,12 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         steps.append({"label": "paid since", "value": paid, "kind": "step",
                       "tip": f"upfront on deals closed after the balance sheet: {names}"})
         run += paid
+    if agreed:
+        names = ", ".join(d.get("target") or "" for d in (s.get("pending") or {}).get("deals") or [])
+        steps.append({"label": "price agreed", "value": agreed, "kind": "step",
+                      "tip": f"price of deals agreed and not closed, whose assets are "
+                             f"counted: {names}"})
+        run += agreed
     if owed:
         valued = [r for r in s.get("owed_rows") or [] if r.get("status") == "owed"]
         names = ", ".join(r.get("target") or "" for r in valued)
@@ -8539,6 +8559,18 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": f"milestones still owed on deals, at the bought asset's odds: "
                              f"{names}"})
         run += owed
+    to_launch = s.get("burn_to_launch_per_share") or 0.0
+    raise_cost = s.get("issue_cost_per_share") or 0.0
+    basis = s.get("burn_to_launch_basis") or {}
+    if to_launch:
+        steps.append({"label": "to launch", "value": to_launch, "kind": "step",
+                      "tip": f"cash spent from the balance sheet to the first launch in "
+                             f"{basis.get('launch_year')}, at the trailing burn"})
+        run += to_launch
+    if raise_cost:
+        steps.append({"label": "raise cost", "value": raise_cost, "kind": "step",
+                      "tip": "cost of raising what cash does not cover to launch"})
+        run += raise_cost
     steps.append({"label": "today", "kind": "end"})
     eq = s.get("equity_per_share")
     if eq is None or abs(run - eq) > 0.01:
@@ -9955,6 +9987,10 @@ def _ki_readouts(items: list, today, prose=None, shown: int = _KI_READOUTS_SHOWN
             when = f"Q{(mo + 2) // 3} {iso[:4]}"
         elif prec == "half":
             when = f"H{1 if mo <= 6 else 2} {iso[:4]}"
+        elif prec == "mid":
+            when = f"mid-{iso[:4]}"
+        elif prec == "year":
+            when = iso[:4]
         elif prec == "day" and not est and len(iso) >= 10:
             when = _ki_day(iso[:10])
         else:

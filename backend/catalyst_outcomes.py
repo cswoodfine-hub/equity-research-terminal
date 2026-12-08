@@ -97,8 +97,9 @@ _PHASE = re.compile(r"\bPhase\s*(\d)", re.I)
 
 
 # A guided date is the last day of the period the company names, and the confidence
-# says how long that period is.
-_GUIDED_MONTHS = {"month": 1, "quarter": 3, "half": 6}
+# says how long that period is. "Mid-2027" is held as 2027-08-31 and read as May to
+# August; "2027" as its last day and the whole year.
+_GUIDED_MONTHS = {"month": 1, "quarter": 3, "half": 6, "mid": 4, "year": 12}
 
 
 def window_of(cat) -> tuple[str, str] | None:
@@ -588,14 +589,159 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
     return None
 
 
+# A result that names its study is read against that study whatever the registry's date
+# for it (_named_results). Looked for among the results of the last two months, and taken
+# up to a year after the study's window, never before the study started.
+NAMED_LOOKBACK_DAYS = 60
+NAMED_LATE_DAYS = 365
+_SEAMLESS = re.compile(r"\bPhase\s*2\s*/\s*3\b", re.I)
+
+
+def _acronym_found(acronym: str, text: str) -> bool:
+    """Whether the announcement names the study by its acronym. Matched whole, and only
+    where the announcement writes it in capitals or as the registry does: "Empassion" is
+    registered and "EMPASSION" announced, while a study called RECLAIM must not be
+    found in the word "reclaim"."""
+    acr = (acronym or "").strip()
+    if len(acr) < 4:
+        return False
+    for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(acr)}(?!-?[A-Za-z0-9])", text, re.I):
+        found = m.group(0)
+        letters = re.sub(r"[^A-Za-z]", "", found)
+        if found == acr or (letters and letters.isupper()):
+            return True
+    return False
+
+
+def studies_named(conn, company_id: int, text: str, drug: str | None = None,
+                  phase: int | None = None) -> list[dict]:
+    """The company's registered studies an announcement names, by NCT number or by
+    acronym, with a numbered sibling the book does not hold counted as one more: a
+    release on RECHARGE-1 and RECHARGE-2 names two studies even where only RECHARGE-2
+    is registered here. Given ``drug``, only that drug's studies: argenx's EMPASSION
+    release names ARDA+ in its background, a study of another drug, and that is not a
+    second result."""
+    named, seen = [], set()
+    ncts = set(_NCT.findall(text or ""))
+    for t in conn.execute(
+            """SELECT t.nct_id, t.acronym, t.asset_id, t.title, t.phase FROM trials t
+                WHERE t.sponsor_company_id = ?
+                   OR t.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?)""",
+            (company_id, company_id)):
+        if phase is not None and t["phase"]:
+            # A study at a lower phase than the result is background, not a second
+            # result: EMPASSION's release names ARDA+, empasiprubart's Phase 2 extension.
+            top = max((int(x) for x in re.findall(r"\d", t["phase"])), default=None)
+            if top is not None and top < phase:
+                continue
+        if drug is not None and not (t["asset_id"] is not None and _drug_matches(
+                drug, _names(conn, t["asset_id"]), t["title"])):
+            continue
+        if t["nct_id"] in ncts or _acronym_found(t["acronym"], text or ""):
+            if t["nct_id"] not in seen:
+                seen.add(t["nct_id"])
+                named.append({k: t[k] for k in ("nct_id", "acronym", "asset_id")})
+    extra = []
+    for t in named:
+        acr = (t["acronym"] or "").strip()
+        stem = re.sub(r"-?\d+$", "", acr)
+        if stem and stem != acr:
+            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(stem)}-?(\d+)\b", text or "", re.I):
+                label = f"{stem}-{m.group(1)}".upper()
+                if label != acr.upper() and label not in extra and not any(
+                        (n["acronym"] or "").upper() == label for n in named):
+                    extra.append(label)
+    return named + [{"nct_id": None, "acronym": e, "asset_id": None} for e in extra]
+
+
+def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
+    """Close the study a recent result names, whatever the registry's date for it.
+
+    The window rule waits for a study's registry date to pass and then looks for a
+    result from 120 days before it to 45 after. Registry dates are estimates, and a
+    result outside them was never read: Novartis's RECHARGE-2 read out six months before
+    its date, argenx's EMPASSION two months after, and both sat pending. So each result
+    of the last two months is also read from the other side: where it names exactly one
+    study of its own drug, by NCT number or acronym, that study is closed.
+
+    By name only. Matching the announcement's words to a study, as the window rule does
+    among a drug's siblings, was tried here first and closed four studies wrongly on
+    2026-12-04: outside the window the words of a release's background are enough to
+    pick a study, so a kidney result closed Vera's myasthenia gravis study and Summit's
+    HARMONi-3 release closed HARMONi-7 and HARMONi-GI3. The window is what made the
+    words safe, and a name is what makes a result safe without it.
+
+    Held, and left to the results check (results_check.py) to name, where the
+    announcement names several studies, since the reader records one outcome for a
+    release and Biogen's carried a win and two misses; and where a Phase 2 result comes
+    from a Phase 2/3 study, whose Phase 3 part goes on (J&J's ICONIC-CD).
+    """
+    since = (today - dt.timedelta(days=NAMED_LOOKBACK_DAYS)).isoformat()
+    out = []
+    for r in [dict(x) for x in conn.execute(
+            """SELECT accession, company_id, drug, phase, outcome, event_date, quote,
+                      source_url, source FROM trial_readouts
+                WHERE outcome IN ('positive', 'negative') AND event_date >= ?
+                ORDER BY event_date""", (since,))]:
+        if conn.execute(
+                "SELECT 1 FROM catalyst_resolutions WHERE evidence LIKE ?"
+                " AND outcome IN ('met', 'missed') LIMIT 1",
+                (f"readout {r['accession']}%",)).fetchone():
+            continue
+        text = announcement_text(conn, r, fetch, get)
+        named = studies_named(conn, r["company_id"], text, r["drug"] or "",
+                              int(r["phase"]) if r["phase"] is not None else None)
+        if len(named) != 1 or not named[0]["nct_id"]:
+            continue
+        cats = [dict(c) for c in conn.execute(
+            """SELECT id, company_id, asset_id, title, description, expected_date,
+                      guided_date, guided_confidence, status
+                 FROM catalysts WHERE company_id = ? AND catalyst_type = 'data readout'
+                  AND status IN ('pending', 'unknown')""", (r["company_id"],))]
+        pick = [c for c in cats if c["description"] == named[0]["nct_id"]]
+        how = (f"the announcement names {named[0]['acronym'] or named[0]['nct_id']} "
+               "and no other study of the drug")
+        if not pick:
+            continue
+        cat = pick[0]
+        if not _drug_matches(r["drug"], _names(conn, cat["asset_id"]), cat["title"]):
+            continue
+        phase = _phase_of(cat["title"])
+        if r["phase"] is not None and phase is not None and int(r["phase"]) < phase:
+            continue
+        if _SEAMLESS.search(cat["title"] or "") and r["phase"] is not None and int(r["phase"]) == 2:
+            continue
+        window = window_of(cat)
+        if window and r["event_date"] > _shift(window[1], NAMED_LATE_DAYS):
+            continue
+        started = conn.execute("SELECT start_date FROM trials WHERE nct_id = ?",
+                               (cat["description"],)).fetchone()
+        if started and started["start_date"] and r["event_date"] < started["start_date"]:
+            continue
+        outcome = "met" if r["outcome"] == "positive" else "missed"
+        _record(conn, cat["id"], outcome, "trial_readouts",
+                f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {r['outcome']} "
+                f"on {r['event_date']}; {how}",
+                "an announced result that names this study, read whatever the registry's "
+                "date for it, since registry dates are estimates", r["event_date"], today)
+        _close(conn, cat["id"], outcome, r["event_date"], today)
+        out.append(outcome)
+    return out
+
+
 def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=None) -> dict:
     """Resolve every pending catalyst whose window has closed. Returns counts by outcome."""
     today = today or dt.date.today()
-    counts = {"met": 0, "missed": 0, "slipped": 0, "unknown": 0, "open": 0, "overturned": 0}
+    counts = {"met": 0, "missed": 0, "slipped": 0, "unknown": 0, "open": 0, "overturned": 0,
+              "named": 0}
     # ``fetch`` lets the resolver read an announcement at its SEC URL where no body is
     # stored, once, and cache it; off in tests and anywhere a network call is unwanted.
     conn = db.get_connection(db_path)
     try:
+        # First the results that name their study, whatever its registry date.
+        for outcome in _named_results(conn, today, fetch, get):
+            counts[outcome] += 1
+            counts["named"] += 1
         rows = [dict(r) for r in conn.execute(
             """SELECT id, company_id, asset_id, catalyst_type, expected_date, title,
                       description, guided_date, guided_confidence FROM catalysts

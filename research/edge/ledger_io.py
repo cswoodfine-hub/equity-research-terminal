@@ -1,0 +1,72 @@
+"""What the edge scripts share: the committed record as the scheduled run left it, and an
+append that writes a row only when its figures have changed.
+
+The record. The scheduled run commits ``data/history`` to ``main`` each day, while this
+checkout may sit on a working branch days behind it, so ``history`` reads
+``origin/main``'s copy (as fetched; ``git fetch`` is the runner's job) and falls back to
+the working copy where git has none.
+
+The append. A ledger row stands for its key (a gate, a company) from the day it is
+written until a later row replaces it, so a gate's figures on any day are its newest row
+on or before that day. Writing every gate every day would add about 240 KB a day across
+the four ledgers and say nothing new; ``append_changed`` writes a row only for a key not
+yet on the ledger or whose compared fields differ from its newest row.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+
+
+def history_text(name: str) -> str:
+    path = f"data/history/{name}"
+    try:
+        got = subprocess.run(["git", "show", f"origin/main:{path}"], cwd=ROOT,
+                             capture_output=True, text=True, timeout=120)
+        if got.returncode == 0 and got.stdout.strip():
+            return got.stdout
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return (ROOT / path).read_text()
+
+
+def history(name: str) -> list:
+    return [json.loads(l) for l in history_text(name).splitlines() if l.strip()]
+
+
+def newest_by_key(path: pathlib.Path, key: str) -> dict:
+    out: dict = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if line.strip():
+                row = json.loads(line)
+                out[row.get(key)] = row
+    return out
+
+
+def _same(a: dict, b: dict, compare, ignore) -> bool:
+    fields = compare if compare is not None else (set(a) | set(b)) - set(ignore)
+    return all(a.get(f) == b.get(f) for f in fields)
+
+
+def append_changed(path: pathlib.Path, rows: list, key: str, compare=None,
+                   ignore=("run", "call_as_of", "call_day")) -> int:
+    """Append each row whose key is new to the ledger or whose ``compare`` fields (all but
+    ``ignore`` where ``compare`` is None) differ from that key's newest row. Rows are
+    JSON-normalised before comparing, so a float that round-trips compares equal."""
+    last = newest_by_key(path, key)
+    written = 0
+    with open(path, "a") as fh:
+        for row in rows:
+            row = json.loads(json.dumps(row, default=float))
+            old = last.get(row.get(key))
+            if old is not None and _same(row, old, compare, ignore):
+                continue
+            fh.write(json.dumps(row) + "\n")
+            last[row.get(key)] = row
+            written += 1
+    return written

@@ -18,12 +18,14 @@ from components import charts as CH
 from components import tokens as TK
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 3
+REVISION = 4
 
-TABS = ("hunt", "draft", "gates", "record", "ma")
-TAB_LABELS = {"hunt": "Hunt", "draft": "Draft", "gates": "Gate cockpit", "record": "Record",
-              "ma": "M&A lab"}
+TABS = ("portfolio", "hunt", "draft", "gates", "record", "ma")
+TAB_LABELS = {"portfolio": "Portfolio", "hunt": "Hunt", "draft": "Draft",
+              "gates": "Gate cockpit", "record": "Record", "ma": "M&A lab"}
 TAB_WORDS = {
+    "portfolio": "Twenty covered names, weighted by four sourced signals and scored forward "
+                 "against XLV and XBI. Research, not advice.",
     "hunt": "Where the register's rules fired lately, the price against the book's gate "
             "odds, and leads from the book's reads.",
     "draft": "Write an idea down, test a rule through the harness, put a read on the "
@@ -197,10 +199,23 @@ MARKET_STATES = {
 }
 
 
+def event_words(r: dict) -> str:
+    """The event's own priced move, beside the whole move to the expiry that holds it."""
+    whole = f'{pct(r.get("implied_move", r.get("move")), signed=False)} by {esc(r.get("expiry"))}'
+    event = r.get("event_move")
+    if not _num(event):
+        return f"options price {whole}; the event alone cannot be read ({esc(r.get('event_why') or r.get('why') or NO_DATA)})"
+    if event == 0:
+        return (f"options price {whole}, no more than the share's ordinary moves over "
+                "those days, so nothing for the event itself")
+    return f"options price {pct(event, signed=False)} for the event itself, {whole} in all"
+
+
 def market_html(market: dict | None, limit: int = 12) -> str:
-    """The events ahead ordered by the move the options market prices, each with the
-    book's stake beside it or the reason there is none. The priced move is the share's
-    whole move to the first expiry after the event, and the line says so."""
+    """The events ahead ordered by the move the options market prices for the event
+    itself, each with the book's stake beside it or the reason there is none. The
+    event's move is the whole move to the first expiry after it less the share's
+    ordinary days to that expiry; the line gives both."""
     rows = list((market or {}).get("rows") or [])[:limit]
     if not rows:
         return ""
@@ -210,7 +225,8 @@ def market_html(market: dict | None, limit: int = 12) -> str:
             book = (f'the book\'s stake is {pct(r.get("book_up"))} on success and '
                     f'{pct(r.get("book_down"))} on failure')
             if _num(r.get("ratio")):
-                book += f', so the options price {r["ratio"]:,.1f} times its larger leg'
+                book += (f', so the options price {r["ratio"]:,.1f} times its larger leg '
+                         'for the event')
             link = (f'; <a href="{esc(gate_href(r.get("ticker"), r.get("asset_id")))}"'
                     f' target="_self">open the asset</a>' if r.get("asset_id") else "")
         else:
@@ -218,8 +234,7 @@ def market_html(market: dict | None, limit: int = 12) -> str:
         out.append(
             f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
             f'</span>{ticker_link(r.get("ticker"))}'
-            f'<span class="lb-words">{esc(short(r.get("title"), 90))}: options price a move of '
-            f'{pct(r.get("implied_move"), signed=False)} by {esc(r.get("expiry"))}</span>'
+            f'<span class="lb-words">{esc(short(r.get("title"), 90))}: {event_words(r)}</span>'
             f'<span class="lb-meta">{esc(book)}{link}; {esc(quoted_words(r))}</span></div>')
     out.append("</div>")
     return "".join(out)
@@ -301,8 +316,11 @@ def history_svg(event: dict | None, width: int = 760) -> str:
     if len(rows) < 2:
         return ""
     return CH.line_chart(
-        [{"name": "priced move, % of the price", "colour": TK.TEXT,
-          "values": [round(r["move"] * 100, 2) for r in rows]}],
+        [{"name": "whole move to the expiry, % of the price", "colour": TK.MUTED,
+          "values": [round(r["move"] * 100, 2) for r in rows]},
+         {"name": "the event itself, % of the price", "colour": TK.TEXT,
+          "values": [round(r["event_move"] * 100, 2) if _num(r.get("event_move")) else None
+                     for r in rows]}],
         [str(r.get("as_of") or "")[5:] for r in rows], width, 200,
         y_fmt=lambda v: f"{v:,.1f}%", zero=True)
 
@@ -325,8 +343,14 @@ def history_words(event: dict | None) -> str:
                       'figures cover different spans.')
     else:
         words += " One read so far: the path draws from the second."
-    words += (" It is the share's whole move to that expiry, not the event's alone, and "
-              "it is read by turns, so the days are not evenly spaced.")
+    if _num(last.get("event_move")):
+        words += (f" Less the share's ordinary moves over the {last.get('sessions')} sessions"
+                  f" to that expiry ({pct(last.get('ordinary_vol'), signed=False, decimals=0)}"
+                  f" a year), the event itself is priced at "
+                  f"±{pct(last['event_move'], signed=False)}.")
+    words += (" The whole move falls as the event nears because fewer ordinary days are"
+              " left in it; the event's own line is the one to compare across days. Reads"
+              " come by turns, so the days are not evenly spaced.")
     return f'<div class="byline">{words}</div>'
 
 
@@ -697,3 +721,117 @@ def theses_html(payload: dict | None) -> str:
             f'{esc(t.get("due"))}; {mark}</span></div>')
     out.append("</div>")
     return "".join(out)
+
+
+# --- the Investment Portfolio (P1) -----------------------------------------------------------
+COHORT_WORDS = {"pharma": "Big pharma", "biotech": "Biotech", "cellgene": "Cell and gene"}
+SIGNAL_WORDS = (("street", "Street target"), ("value", "L5 value"), ("momentum", "Momentum"),
+                ("funding", "Funding"), ("steadiness", "Steadiness"))
+
+
+def _pips(ranks: dict, neutral: dict) -> str:
+    """The five signal ranks as five short bars, 0 to 1; a neutral input is hatched."""
+    out = ['<span class="pf-pips">']
+    for key, words in SIGNAL_WORDS:
+        v = (ranks or {}).get(key)
+        h = max(2, round(14 * v)) if _num(v) else 2
+        why = (neutral or {}).get(key)
+        title = f"{words}: {why}" if why else f"{words}: {share(v)} of the way up its cohort"
+        cls = "pf-pip neutral" if why else "pf-pip"
+        out.append(f'<i class="{cls}" style="height:{h}px" title="{esc(title)}"></i>')
+    out.append("</span>")
+    return "".join(out)
+
+
+def _gap(value) -> str:
+    if not _num(value):
+        return '<span class="pf-na">none</span>'
+    if abs(value) < 0.005:
+        return "0%"
+    cls = "up" if value > 0 else "down"
+    return f'<span class="{cls}">{pct(value, decimals=0)}</span>'
+
+
+def portfolio_stats_html(p: dict | None) -> str:
+    p = p or {}
+    if not p.get("run"):
+        return ""
+    mix = p.get("cohort_mix") or {}
+    bench = p.get("benchmark") or {}
+    med = p.get("medians") or {}
+    def tile(k, v, n):
+        return (f'<div class="lb-stat"><div class="k">{esc(k)}</div><div class="v">{v}</div>'
+                f'<div class="n">{esc(n)}</div></div>')
+    street, value = med.get("street_upside") or {}, med.get("value_upside") or {}
+    return ('<div class="lb-stats">'
+            + tile("Holdings", f'{len(p.get("holdings") or [])}',
+                   f'of {p.get("eligible")} eligible names')
+            + tile("Mix", " / ".join(share(mix.get(c)) for c in ("pharma", "biotech", "cellgene")),
+                   "pharma / biotech / cell and gene")
+            + tile("Benchmark", f'{share(bench.get("XLV"))} XLV',
+                   f'{share(bench.get("XBI"))} XBI, and a 1,000-set placebo')
+            + tile("Street target, median", pct(street.get("held"), decimals=0),
+                   f'over price; eligible {pct(street.get("eligible"), decimals=0)}')
+            + tile("L5 value, median", pct(value.get("held"), decimals=0),
+                   f'over price; eligible {pct(value.get("eligible"), decimals=0)}')
+            + tile("First read", esc(p.get("first_read") or ""),
+                   f'{p.get("builds", 0)} build{"" if p.get("builds") == 1 else "s"} logged')
+            + "</div>")
+
+
+def portfolio_html(p: dict | None) -> str:
+    """The holdings, largest first: weight as a bar, the stated gaps, and the five ranks."""
+    rows = sorted((p or {}).get("holdings") or [], key=lambda r: -(r.get("weight") or 0))
+    if not rows:
+        return ""
+    top = max(r.get("weight") or 0 for r in rows) or 1
+    out = ['<table class="lb-table pf-table"><thead><tr><th>Company</th><th>Cohort</th>'
+           '<th class="pf-wcol">Weight</th><th>Street</th><th>L5</th><th>Momentum</th>'
+           '<th>Volatility</th><th>Funding</th><th title="Street, L5 value, momentum, '
+           'funding, steadiness: each ranked 0 to 1 within its cohort">Signals</th>'
+           '<th>Rank</th></tr></thead><tbody>']
+    for r in rows:
+        w = r.get("weight") or 0
+        out.append(
+            f'<tr><td>{ticker_link(r.get("ticker"), r.get("name"))}'
+            f'<span class="pf-name">{esc(short(r.get("name"), 28))}</span></td>'
+            f'<td class="pf-co">{esc(COHORT_WORDS.get(r.get("cohort"), r.get("cohort")))}</td>'
+            f'<td class="pf-wcol"><span class="pf-w">{w * 100:.1f}%</span>'
+            f'<span class="pf-bar"><i style="width:{100 * w / top:.0f}%"></i></span></td>'
+            f'<td>{_gap(r.get("street_upside"))}</td><td>{_gap(r.get("value_upside"))}</td>'
+            f'<td>{_gap(r.get("momentum"))}</td><td>{share(r.get("vol"))}</td>'
+            f'<td class="pf-co">{esc(r.get("funding_why") or "")}</td>'
+            f'<td>{_pips(r.get("ranks"), r.get("neutral"))}</td>'
+            f'<td>{esc(r.get("rank"))}</td></tr>')
+    out.append("</tbody></table>")
+    return "".join(out)
+
+
+def portfolio_notes_html(p: dict | None) -> str:
+    p = p or {}
+    if not p.get("run"):
+        return ""
+    parts = []
+    neutral = [(r.get("ticker"), k, why) for r in (p.get("holdings") or []) + (p.get("outside") or [])
+               for k, why in (r.get("neutral") or {}).items()]
+    if neutral:
+        parts.append('<div class="lb-warn">Read neutral, not estimated: ' + "; ".join(
+            f'{esc(t)} {esc(dict(SIGNAL_WORDS).get(k, k).lower())} ({esc(why)})'
+            for t, k, why in neutral) + ".</div>")
+    outside = p.get("outside") or []
+    if outside:
+        parts.append('<div class="byline">Just outside: ' + ", ".join(
+            f'{ticker_link(r.get("ticker"), r.get("name"))} ({esc(r.get("rank"))})'
+            for r in outside) + ".</div>")
+    sw = p.get("signal_weights") or {}
+    parts.append(
+        '<div class="byline">Built ' + esc(p.get("run")) + " on closes of "
+        + esc(p.get("price_date")) + " by the rule registered before it was computed ("
+        + esc(p.get("registered")) + "): "
+        + ", ".join(f'{esc(dict(SIGNAL_WORDS).get(k, k).lower())} {share(v)}'
+                    for k, v in sw.items())
+        + ". The 20 highest scores, each weighted by its score over its volatility (Grinold), "
+        "2.5% to 8% a name, no cohort over 50%. Rebuilt each month end; none of the book's "
+        "signals has passed its own test yet, so this is a forecaster on trial. "
+        f'The case for each name is in {esc(p.get("doc"))}.</div>')
+    return "".join(parts)

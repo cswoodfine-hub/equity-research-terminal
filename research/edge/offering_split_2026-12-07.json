@@ -1,0 +1,95 @@
+{
+ "registered": "research/edge/PREREGISTRATION.md, step 10c",
+ "run": "2026-12-07",
+ "forms": [
+  "424B4",
+  "424B5"
+ ],
+ "window_days": 30,
+ "horizon": 63,
+ "events": 101,
+ "groups": {
+  "offering": {
+   "events": 14,
+   "companies": 12,
+   "with_63_sessions": 11,
+   "mean_against_xbi": -0.14049094297176315,
+   "median_against_xbi": -0.17514366392037017,
+   "t_by_company": -1.1437897458316582,
+   "harness": {
+    "measured": 11,
+    "median_against_xbi": -0.16377864856335622,
+    "over_placebo_net": {
+     "n": 11,
+     "companies": 11,
+     "months": 5,
+     "mean": 0.131364095877032,
+     "median": 0.13324844057545676,
+     "t_by_month": 1.1698257529368374,
+     "t_by_company": 1.1800074695369136,
+     "companies_ahead": 8
+    },
+    "verdict": "too few to say: 11 events over 5 months and 11 companies, against 30, 12 and 10",
+    "dropped": {
+     "window_not_over": 3
+    }
+   }
+  },
+  "no offering": {
+   "events": 80,
+   "companies": 30,
+   "with_63_sessions": 57,
+   "mean_against_xbi": -0.06662595760363384,
+   "median_against_xbi": -0.07114413578663314,
+   "t_by_company": -0.4723728743843887,
+   "harness": {
+    "measured": 56,
+    "median_against_xbi": -0.08751259149713198,
+    "over_placebo_net": {
+     "n": 56,
+     "companies": 24,
+     "months": 23,
+     "mean": 0.10396823007453403,
+     "median": 0.08767465946941419,
+     "t_by_month": 1.9939734534418383,
+     "t_by_company": 3.504984612481784,
+     "companies_ahead": 20
+    },
+    "verdict": "does not pass: t by month 1.99 is under 3",
+    "dropped": {
+     "window_not_over": 23,
+     "too_thin_to_trade": 1
+    }
+   }
+  },
+  "unknown": {
+   "events": 7,
+   "companies": 1,
+   "with_63_sessions": 5,
+   "mean_against_xbi": 0.09720865440009922,
+   "median_against_xbi": 0.12751469356776135,
+   "t_by_company": null,
+   "harness": {
+    "measured": 5,
+    "median_against_xbi": 0.12289905987942706,
+    "over_placebo_net": {
+     "n": 5,
+     "companies": 1,
+     "months": 3,
+     "mean": -0.0675437278155462,
+     "median": -0.0635257497032721,
+     "t_by_month": -0.5147165255639442,
+     "t_by_company": null,
+     "companies_ahead": 0
+    },
+    "verdict": "too few to say: 5 events over 3 months and 1 companies, against 30, 12 and 10",
+    "dropped": {
+     "window_not_over": 2
+    }
+   }
+  }
+ },
+ "missing_companies": [],
+ "difference_t": -0.7848694562722932,
+ "difference_mean": -0.07386498536812931
+}

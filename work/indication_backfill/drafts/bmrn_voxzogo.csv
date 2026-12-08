@@ -1,0 +1,35 @@
+# Voxzogo (BMRN): hypochondroplasia layer, new rows only, to append to bmrn_voxzogo.csv.
+#
+# A positive Phase 3 and a filed supplement. CANOPY-HCH-3 (NCT06455059), 80 to 81 children
+# aged 3 to under 18 with genetically confirmed hypochondroplasia, met its primary endpoint:
+# annualised growth velocity at 52 weeks, least squares mean difference 2.33 cm/year against
+# placebo, p<0.0001 (BioMarin release 2026-09-09; NEJM Evidence, doi 10.1056/EVIDoa2600257).
+# The FDA set a PDUFA date of 2027-05-30 for the sNDA, and the EMA validated the filing
+# (10-Q 0001048477-26-000023, MD&A, November 2026 events). The label covers achondroplasia
+# only (setid 228e8560-04a4-4bb1-a81f-29531a9e4d27), so the reported revenue holds none of
+# these patients.
+#
+# THIS LAYER IS STILL SHORT TWO ASSET-LEVEL KEYS, and indication_layer.build will name them:
+# net_price_per_patient and discontinuation_pct. bmrn_voxzogo.csv seeds neither, and no CMS
+# per-beneficiary figure exists for a paediatric drug. What is on file, as scale and not as a
+# row: CMS State Drug Utilization Data for 2025 (the book's medicaid_utilization table, three
+# Voxzogo NDCs, four quarters) is 80,956 vials for $86,781,928.87, $1,071.96 a vial before the
+# Medicaid rebate; at one vial a day that is $391,267 a labelled year. Writing it as the price
+# would pair a full labelled-year figure with a discontinuation measured some other way, the
+# mismatch BRIEF.md warns of, and no Voxzogo persistence or real-world stopping rate was found
+# (the 111-302 extension, Savarirayan R et al., Genet Med 2021, doi 10.1038/s41436-021-01287-7,
+# reports no discontinuation count). What would settle both: a Medicaid or commercial claims
+# study of Voxzogo persistence, or BioMarin naming its US patients on therapy.
+#
+# Competition: BioMarin licensed its CNP patents to Ascendis for Yuviwel in all indications,
+# hypochondroplasia included (8-K 0001628280-26-063981, effective 2026-08-28), so a weekly
+# rival can enter this disease without a patent fight.
+ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+BMRN,Voxzogo,Hypochondroplasia,US,base,incidence,,91,,patients a year,"published, as a range: 'The incidence of hypochondroplasia is unknown. Researchers believe that it may be about as common as achondroplasia, which occurs in 1 in 15,000 to 40,000 newborns' (MedlinePlus Genetics, Hypochondroplasia, Frequency, read 2026-12-05). On the US birth cohort the book already holds, 3,628,934 births registered in 2024 (National Vital Statistics Reports 75-02, Births: Final Data for 2024, the denominator bmrn_pombiliti.csv uses): 3,628,934 / 40,000 = 90.7","the low end of a range MedlinePlus itself calls uncertain; the high end, 1 in 15,000, is 242 a year. A lower bound by construction, taken because the source says the true figure is unknown"
+BMRN,Voxzogo,Hypochondroplasia,US,base,prevalence,,1361,,patients,"the incidence row times the fifteen birth cohorts CANOPY-HCH-3 enrols, ages 3 to under 18 (NCT06455059, ClinicalTrials.gov): 90.72 x 15 = 1,361. No cohort is reduced for deaths, since the source gives no childhood mortality for the disease","the treatable stock: children with open growth plates in the trial's age band. At the 1 in 15,000 end it is 3,629. BioMarin's own figure is 'roughly 14,000 children within its global footprint' (release 2026-09-09), which has no US split and is not used"
+BMRN,Voxzogo,Hypochondroplasia,US,base,eligible_pct,,1.0,,share of the pool,"not narrowed: CANOPY-HCH-3 enrols children 3 to under 18 with a confirmed genetic diagnosis and a height z score of -2 or less (Healio, 2026-09-21, reporting the NEJM Evidence paper), and no published US split of hypochondroplasia children by diagnosis or height was found","the real narrowing is diagnosis, which is low in a mild dysplasia: MedlinePlus states only 'More than 200 people worldwide have been diagnosed with hypochondroplasia'. It is carried in the penetration below so it is not cut twice"
+BMRN,Voxzogo,Hypochondroplasia,US,base,penetration_peak_pct,,0.15,,share of each year's eligible patients,"a judgement. The case for more: the first therapy for the disease if approved on 2027-05-30 ('there are currently no FDA-approved medications to treat hypochondroplasia', Healio 2026-09-21), a 2.33 cm/year gain with no adverse event leading to discontinuation, and BioMarin already selling the same daily injection to the same paediatric endocrinologists for achondroplasia. The case for less: diagnosis is scarce (MedlinePlus: more than 200 diagnosed worldwide), the phenotype is milder than achondroplasia so families and payers press less, and Ascendis holds a licence to sell weekly Yuviwel in this disease (8-K 0001628280-26-063981)",the row to argue with. Replace it with BioMarin's reported US hypochondroplasia patients on therapy once it reports them
+BMRN,Voxzogo,Hypochondroplasia,US,base,base_pool_overlap_pct,,0.0,,share of the pool already in the base,"none of it: VOXZOGO 'is indicated to increase linear growth in pediatric patients with achondroplasia with open epiphyses' (DailyMed setid 228e8560-04a4-4bb1-a81f-29531a9e4d27, SPL version 16, section 1, the book's labels table); hypochondroplasia is a different FGFR3 dysplasia and is not on the label","a different disease, so the reported revenue contains none of these children"
+BMRN,Voxzogo,Hypochondroplasia,US,base,pos,,0.936,,,"NDA/BLA to approval on the Rare cut, 0.936 (n=172) (BIO / Informa Pharma Intelligence / QLS Advisors, Clinical Development Success Rates 2011-2020, Figure 8b page 14; data/pos_transitions.csv), because the Phase 3 has read out positive and the sNDA is filed with a PDUFA date of 2027-05-30 (10-Q 0001048477-26-000023)",the Endocrine cut would give 0.863 (n=124). Replace with 1.0 on approval or 0 on a refusal
+BMRN,Voxzogo,Hypochondroplasia,US,base,ramp_midpoint_year,,4.15,,years from the forecast start,"Zeposia's fitted ulcerative colitis launch curve, the book's default ramp for a new indication on a marketed product, midpoint 2.15 years from launch (as lnth_pi_2620.csv and bmrn_pombiliti.csv carry it), plus two years: the PDUFA date is 2027-05-30, so 2028 is the first full year against the 2026 forecast start bmrn_voxzogo.csv holds",Voxzogo carries no ramp of its own
+BMRN,Voxzogo,Hypochondroplasia,US,base,ramp_steepness,,1.005,,,"Zeposia's fitted ulcerative colitis launch curve, the book's default, the same row as the midpoint above",

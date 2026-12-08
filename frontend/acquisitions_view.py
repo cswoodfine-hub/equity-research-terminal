@@ -292,6 +292,38 @@ def _in_value(deal: dict) -> str:
             f'({esc(sheet)}), so the filing already carries it.</div>')
 
 
+def _with_deal(deal: dict) -> str:
+    """For a deal agreed and not completed: the value as the book states it, with the
+    deal counted, and the value without it, side by side."""
+    got = deal.get("with_deal")
+    if not got or not _num(got.get("without")) or not _num(got.get("with")):
+        return ""
+    sign = SYMBOL.get(got.get("currency") or "USD") or f'{got.get("currency")} '
+
+    def ps(x):
+        return f"{sign}{x:,.2f}" if _num(x) else NO_DATA
+    parts = []
+    if _num(got.get("assets")):
+        own = (f" ({ps(got['assets_rnpv'])} at their own risk-adjusted value, the rest "
+               "through the future pipeline and growth charge they size)"
+               if _num(got.get("assets_rnpv")) and abs(got["assets"] - got["assets_rnpv"]) >= 0.01
+               else "")
+        parts.append(f"its assets add {ps(got['assets'])} a share{own}")
+    if _num(got.get("price")):
+        rate = (f", the dollar price at the rate of {when(got['rate_as_of'])}"
+                if got.get("currency") not in (None, "USD") and got.get("rate_as_of") else "")
+        parts.append(f"the price takes {ps(got['price'])}{rate}")
+    both = "; ".join(parts)
+    both = f" {both[:1].upper()}{both[1:]}." if both else ""
+    several = (" The headline counts every deal the company has agreed."
+               if got.get("several") else "")
+    return (f'<div class="dq-net"><b>{esc(ps(got["with"]))} a share with the deal, '
+            f'{esc(ps(got["without"]))} without it.</b> The headline counts the deal '
+            f'before it closes: the company\'s value is the business it will own, less '
+            f'what it has agreed to pay.{esc(both)}'
+            f'{esc(several)}</div>')
+
+
 def _terms(deal: dict) -> str:
     lines = [("Upfront", money(deal.get("upfront_musd"))),
              ("Contingent, up to", money(deal.get("contingent_musd"))
@@ -420,8 +452,8 @@ def _source(deal: dict) -> str:
     if deal.get("quote"):
         out += f'<blockquote class="dq-quote">{esc(short(deal["quote"], 640))}</blockquote>'
     for p in deal.get("pending") or []:
-        out += (f'<p class="dq-meta">Held in the acquirer\'s book while pending: '
-                f'{esc(p.get("asset"))}, on {esc(p.get("terms"))}.</p>')
+        out += (f'<p class="dq-meta">Held in the acquirer\'s name while pending, out of '
+                f'its value: {esc(p.get("asset"))}, on {esc(p.get("terms"))}.</p>')
     if deal.get("note"):
         out += f'<p class="dq-meta">{esc(deal["note"])}</p>'
     return ('<div class="dq-h" role="heading" aria-level="3">In the filing\'s words</div>' + out) if out else ""
@@ -447,6 +479,6 @@ def dossier_html(deal: dict | None) -> str:
         return ""
     return ('<div class="dq">'
             f'<p class="dq-lede">{esc(lede(deal))}</p>' + _where(deal)
-            + _payment(deal) + _in_value(deal) + _steps(deal)
+            + _payment(deal) + _in_value(deal) + _with_deal(deal) + _steps(deal)
             + f'<div class="dq-cols"><div>{_terms(deal)}</div><div>{_tranches(deal)}</div></div>'
             + _bought(deal) + _compare(deal) + _source(deal) + '</div>')

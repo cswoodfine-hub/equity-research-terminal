@@ -252,18 +252,21 @@ def latest(conn) -> dict:
 def series(conn, ticker: str) -> list:
     """Every event on file for a company, each with its reads in day order: how the
     move the options priced for it changed as it drew near. An event is its title and
-    the day its options are read from; the date shown is the one its newest row holds."""
+    the day its options are read from; the date shown is the one its newest row holds.
+    Each read carries the event's own move beside the whole one (``event_only``)."""
     if not _exists(conn):
         return []
+    prices = closes(conn, ticker)
     events: dict = {}
     for r in conn.execute("SELECT * FROM implied_moves WHERE ticker = ?"
                           " ORDER BY as_of, id", (ticker,)):
         got = events.setdefault((r["title"], r["options_from"]), {
             "title": r["title"], "options_from": r["options_from"], "rows": []})
         got.update(catalyst_type=r["catalyst_type"], expected_date=r["expected_date"])
-        got["rows"].append({"as_of": r["as_of"], "quoted_at": r["quoted_at"],
-                            "expiry": r["expiry"], "iv": r["iv"], "move": r["move"],
-                            "spot": r["spot"], "source": r["source"]})
+        read = {"as_of": r["as_of"], "quoted_at": r["quoted_at"], "expiry": r["expiry"],
+                "iv": r["iv"], "years": r["years"], "move": r["move"], "spot": r["spot"],
+                "source": r["source"]}
+        got["rows"].append({**read, **event_only(read, prices)})
     return sorted(events.values(),
                   key=lambda e: (str(e.get("expected_date") or "9999"), e["title"]))
 
@@ -307,3 +310,95 @@ def before(conn, ticker: str, day: str) -> list:
         return []
     return [dict(r) for r in conn.execute(
         "SELECT * FROM implied_moves WHERE ticker = ? AND as_of = ?", (ticker, last))]
+
+
+# --- the event's own share of the priced move ----------------------------------------------
+# The recorded move runs to the first expiry after the event, so it holds the share's
+# ordinary days as well as the event, and the further off the event the more of them.
+# Over the 202 past readouts with a daily series (research/lse_readouts, study 5), read
+# 60 sessions out it was 2.7 times its value on the eve, so a ranking by it put the
+# distant events first. The record keeps one expiry an event, so the two-expiry split
+# (event_moves.priced_variance) is not open to it. The event's own variance is the
+# expiry's total less the share's ordinary variance over the sessions to that expiry,
+# ordinary being the spread of its daily log returns over ORDINARY_SESSIONS before the
+# quote. Chosen on that history (validate_event_only.py, searched): the plain spread holds
+# the event move flat from 60 sessions out to the eve (0.82 to 0.96 of the eve's) and
+# ranks the reactions as the raw move does (0.46); trimmed spreads count part of the
+# ordinary days as event and drift back towards the raw shape. Where the options price no
+# more than the ordinary days, the event's share is nil and is said to be.
+ORDINARY_SESSIONS = 130
+ORDINARY_MIN = 65               # fewer closes than this and no ordinary spread is read
+
+
+def closes(conn, ticker: str) -> list:
+    """[(day, close)] for a company, the last close of each day, oldest first."""
+    rows = conn.execute(
+        """SELECT substr(p.as_of, 1, 10) AS day, p.close FROM prices p
+             JOIN companies c ON c.id = p.company_id
+            WHERE c.ticker = ? AND p.close > 0 ORDER BY p.as_of""", (ticker,))
+    out: dict = {}
+    for r in rows:
+        out[r["day"]] = r["close"]
+    return sorted(out.items())
+
+
+def ordinary_spread(series: list, day: str) -> float | None:
+    """The standard deviation of the share's daily log returns over the
+    ``ORDINARY_SESSIONS`` sessions to ``day``, or None with too few closes."""
+    import math
+    past = [c for d, c in series if d <= day][-(ORDINARY_SESSIONS + 1):]
+    if len(past) < ORDINARY_MIN:
+        return None
+    r = [math.log(b / a) for a, b in zip(past, past[1:])]
+    mean = sum(r) / len(r)
+    return math.sqrt(sum((x - mean) ** 2 for x in r) / (len(r) - 1))
+
+
+def sessions_to(day: str, expiry: str) -> int:
+    """Weekdays after ``day`` up to and including ``expiry``. Holidays are not taken
+    out: a session or two over a quarter is inside the spread's own error."""
+    a, b = dt.date.fromisoformat(day[:10]), dt.date.fromisoformat(expiry[:10])
+    n = 0
+    while a < b:
+        a += dt.timedelta(days=1)
+        n += a.weekday() < 5
+    return n
+
+
+def event_only(row: dict, series: list) -> dict:
+    """{"event_move", "ordinary_vol", "sessions", "why"} for one recorded move.
+
+    ``event_move`` is one standard deviation of the event alone, as a share of the price:
+    nil where the expiry prices no more than the ordinary days, None (with ``why``) where
+    it cannot be read. ``ordinary_vol`` is the ordinary spread a year (252 sessions).
+    A depositary share is measured on the book's own price series, its home line where
+    that is what the book holds; the currency adds a little to the ordinary spread."""
+    import math
+    out = {"event_move": None, "ordinary_vol": None, "sessions": None, "why": None}
+    day = str(row.get("quoted_at") or row.get("as_of") or "")[:10]
+    iv, years, expiry = row.get("iv"), row.get("years"), row.get("expiry")
+    if not day or iv is None or years is None or not expiry:
+        out["why"] = "the read carries no volatility, span or expiry"
+        return out
+    sd = ordinary_spread(series, day)
+    if sd is None:
+        out["why"] = f"fewer than {ORDINARY_MIN} closes before the read"
+        return out
+    n = sessions_to(day, expiry)
+    variance = iv * iv * years - sd * sd * n
+    out.update(ordinary_vol=sd * math.sqrt(252), sessions=n,
+               event_move=math.sqrt(variance) if variance > 0 else 0.0)
+    return out
+
+
+def with_event_only(conn, rows: list) -> list:
+    """Each recorded row with its event-only figures added (``event_only``), the price
+    series read once a company."""
+    cache: dict = {}
+    out = []
+    for r in rows:
+        t = r.get("ticker")
+        if t not in cache:
+            cache[t] = closes(conn, t) if t else []
+        out.append({**r, **event_only(r, cache[t])})
+    return out

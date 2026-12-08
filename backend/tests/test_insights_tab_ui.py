@@ -3480,6 +3480,27 @@ def test_the_bridge_reconciles_for_every_modelled_company(view):
     assert checked >= 15 and not failed, failed
 
 
+def test_a_deal_agreed_is_a_step_of_its_own_and_the_bridge_still_adds_up(view):
+    """Since 2026-12-04 a deal agreed and not completed counts in the headline: its
+    assets in the acquired bar and its price a step after net cash. Read off the book
+    in-process, so the test needs no API."""
+    import db as db_
+    import forecast_view as fv
+    v = json.loads(json.dumps(fv.company_verdict(str(db_.DB_PATH), "SNY"), default=str))
+    s = (v or {}).get("sotp") or {}
+    if not s.get("pending_price_per_share"):
+        pytest.skip("no deal agreed and counted for Sanofi on this machine's book")
+    b = view["_ki_bridge"](s)
+    assert b["ok"], b["reason"]
+    labels = [st["label"] for st in b["steps"]]
+    assert "acquired" in labels and "price agreed" in labels
+    agreed = next(st for st in b["steps"] if st["label"] == "price agreed")
+    assert agreed["value"] == pytest.approx(s["pending_price_per_share"])
+    assert "Insmed" in agreed["tip"]
+    acquired = next(st for st in b["steps"] if st["label"] == "acquired")
+    assert "agreed, not closed" in acquired["tip"]
+
+
 @live
 def test_no_company_prices_an_equity_value_its_own_business_is_missing_from():
     """A company that sells things and whose products are all unmodelled has no sum to
@@ -3500,8 +3521,10 @@ def test_no_company_prices_an_equity_value_its_own_business_is_missing_from():
             assert sotp.get("forward_12m") is None, ticker
             assert any("marketed products" in m for m in (sotp.get("missing") or [])), ticker
             refused.append(ticker)
-    # The book has such companies; a test that found none would be passing on nothing.
-    assert refused
+    # Until 2026-12-06 the book held such companies (Iovance, Abeona and Autolus), and
+    # this asserted it found one. Their products are modelled now, so the list can be
+    # empty: the checks above still hold any company that falls back into the state.
+    assert all(t for t in refused)
 
 
 @live

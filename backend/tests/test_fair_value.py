@@ -147,14 +147,15 @@ def test_the_company_view_carries_its_lenses_with_bases(tmp_path, monkeypatch):
     path = _company(tmp_path, guidance=[("Revenue", "FY2026", 3630e6, 3465e6, 3795e6)])
     got = F.company(path, "AMGN", peers=[])
     keys = [l["key"] for l in got["lenses"]]
-    assert keys == ["sotp_wacc", "sotp_fade", "sotp_guidance", "targets", "range"]
+    assert keys == ["sotp_wacc", "sotp_fade", "sotp_guidance", "sourced_corrections",
+                    "targets", "range"]
     fade = got["lenses"][1]
     assert fade["products"] == 1 and fade["low"] < got["equity_per_share"] < fade["high"]
     wacc = got["lenses"][0]
     assert wacc["mid"] == pytest.approx(got["equity_per_share"])
     assert wacc["low"] < wacc["mid"] < wacc["high"]
-    assert (got["lenses"][3]["low"], got["lenses"][3]["high"]) == (280, 400)
-    assert (got["lenses"][4]["low"], got["lenses"][4]["high"]) == (250, 300)
+    assert (got["lenses"][4]["low"], got["lenses"][4]["high"]) == (280, 400)
+    assert (got["lenses"][5]["low"], got["lenses"][5]["high"]) == (250, 300)
     assert all(l["basis"] for l in got["lenses"])
 
 
@@ -230,3 +231,26 @@ def test_no_value_or_no_price_is_a_reason_not_a_rating():
     assert F.rating(100.0, None, 0.08, 0.0, [])["reason"] == "no share price on file"
     lone = F.rating(100.0, 90.0, None, None, [])
     assert lone["rating"] is None and lone["reason"] and lone["forward_12m"] is None
+
+
+def test_the_sourced_corrections_lens_moves_only_what_it_registered():
+    """L5 (research/edge/PREREGISTRATION.md): Phase 3 odds recalibrated, products still
+    climbing at their mean peak, a takeover option only at $25bn or less. Never in the
+    rating's lenses, so it moves no call."""
+    import fair_value as F
+
+    class Stub:
+        sotp = {"enterprise": 100.0, "enterprise_today": 100.0, "price_date": "2026-11-30"}
+        shares, close, equity = 1e6, 10.0, 50.0
+        counted = [{"rnpv_share": 10.0, "pos": 0.5, "phase": "Phase 3", "is_marketed": False},
+                   {"rnpv_share": 20.0, "pos": 1.0, "is_marketed": True, "peak_year": 2024}]
+
+        def per_share(self, mm):
+            return mm * 1e6 / self.shares
+    got = F.sourced_corrections(Stub())
+    p3 = F._recalibrated(0.5) / 0.5 * 10.0          # the Phase 3 product after its odds
+    take = lambda r: 1 + (1 - (1 - r) ** 3) * 0.53
+    assert got["low"] == pytest.approx((50.0 + (p3 - 10.0) + 0.3 * p3) * take(0.02))
+    assert got["high"] == pytest.approx((50.0 + (p3 - 10.0) + 0.65 * p3) * take(0.05))
+    assert got["phase3_recalibrated"] == 1 and got["takeover_option"]
+    assert "sourced_corrections" not in F.MODEL_LENSES

@@ -141,7 +141,8 @@ def _apply_link() -> None:
     horizon = (st.query_params.get("h") or "").lower()
     pick = (st.query_params.get("pick") or "").upper()
     gate = (st.query_params.get("g") or "").upper()
-    seen = (tab, horizon, pick, gate)
+    ev = st.query_params.get("ev") or ""
+    seen = (tab, horizon, pick, gate, ev)
     if st.session_state.get("_sg_linked") == seen:
         return
     st.session_state["_sg_linked"] = seen
@@ -151,6 +152,9 @@ def _apply_link() -> None:
         st.session_state["sg_lead_h"] = horizon
     if pick:
         st.session_state["sg_pick"] = pick
+        st.session_state["_sg_open_pick"] = True
+        # A trial clicked in the deck opens on its card; a ticker alone on the chart.
+        st.session_state["sg_ev"] = int(ev) if ev.isdigit() else None
     if gate:
         st.session_state["sg_gate"] = gate
 
@@ -163,12 +167,12 @@ def _go(tab: str, **state) -> None:
 
 
 def _tab_bar() -> str:
-    start = {} if "sg_tab" in st.session_state else {"default": "hunt"}
+    start = {} if "sg_tab" in st.session_state else {"default": "portfolio"}
     chosen = st.segmented_control("Lab", list(LV.TABS), key="sg_tab", **start,
                                   format_func=lambda t: LV.TAB_LABELS[t],
                                   label_visibility="collapsed")
     if chosen not in LV.TABS:
-        chosen = st.session_state.get("_sg_tab_last", "hunt")
+        chosen = st.session_state.get("_sg_tab_last", "portfolio")
     st.session_state["_sg_tab_last"] = chosen
     return chosen
 
@@ -184,6 +188,11 @@ def _new_read(api_base: str, ticker: str, horizon_days: int = 90) -> None:
         st.session_state["_sg_flash"] = f"The draft was not saved: {problem}"
 
 
+def _open_pick() -> None:
+    st.session_state["_sg_open_pick"] = True
+    st.session_state["sg_ev"] = None
+
+
 def _picker(companies: list):
     names = {c["ticker"]: c.get("name") or "" for c in companies}
     held = st.session_state.get("sg_pick")
@@ -191,7 +200,8 @@ def _picker(companies: list):
         st.session_state["sg_pick"] = None
     start = {} if "sg_pick" in st.session_state else {"index": None}
     return st.selectbox("Stock", sorted(names), key="sg_pick", **start,
-                        placeholder="Select a stock",
+                        placeholder="Look up a stock", on_change=_open_pick,
+                        label_visibility="collapsed",
                         format_func=lambda t: f"{t}  {names.get(t, '')}")
 
 
@@ -204,76 +214,112 @@ def _marks(api_base: str, pick: str) -> None:
     _html(LV.marks_summary(marks))
 
 
-def _leads(api_base: str, kit) -> None:
-    kit.section("Leads", basis="the book's reads by theme")
-    with st.container(key="sg_lead_controls", horizontal=True):
-        start = {} if "sg_lead_h" in st.session_state else {"default": "swing"}
-        horizon = st.segmented_control(
-            "Horizon", list(SV.HORIZONS), key="sg_lead_h", **start,
-            format_func=lambda h: SV.HORIZON_LABELS[h]) or "swing"
-        risk = st.segmented_control(
-            "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
-            format_func=lambda r: r.capitalize(),
-            help="High: a gate carrying a fifth of the book's value, under 12 months of "
-                 "cash, or volatility of 60% a year or more. Low: none of those, "
-                 "cash-generating or 24 months of cash, and volatility under 30%.") or "any"
-        engine = st.selectbox(
-            "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine",
-            format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
-    _themes(api_base, kit, {"risk": risk, "engine": engine}, horizon)
+def _hunt_controls(companies: list) -> dict:
+    """The Hunt tab's filters and its stock lookup, on the tab bar's own line."""
+    risk = st.segmented_control(
+        "Risk", ["any", *SV.RISKS], default="any", key="sg_risk",
+        format_func=lambda r: "Any risk" if r == "any" else r.capitalize(),
+        label_visibility="collapsed",
+        help="High: a gate carrying a fifth of the book's value, under 12 months of "
+             "cash, or volatility of 60% a year or more. Low: none of those, "
+             "cash-generating or 24 months of cash, and volatility under 30%.") or "any"
+    engine = st.selectbox(
+        "Engine", ["all", *SV.ENGINE_LABELS], key="sg_engine", label_visibility="collapsed",
+        format_func=lambda e: "All engines" if e == "all" else SV.ENGINE_LABELS[e])
+    pick = _picker(companies)
+    return {"risk": risk, "engine": engine, "pick": pick}
 
 
-def _hunt(api_base: str, kit, companies: list) -> None:
-    st.session_state["sg_context_hunt"] = {"tab": "hunt"}
-    with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="bottom"):
-        pick = _picker(companies)
-        if pick:
-            st.button(f"Draft a read on {pick}", key="sg_draft_read",
-                      on_click=_new_read, args=(api_base, pick))
-            engine = next((c.get("engine") for c in companies if c["ticker"] == pick), None)
-            _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
-                  f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
-    left, right = st.columns([5, 2], gap="medium")
-    with left:
-        if pick:
-            trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
-                                "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
-            _marks(api_base, pick)
-        else:
-            _html(SV.empty_chart_html(
-                "swing", line="The days each registered rule fired on it are marked "
-                              "under the chart."))
-    with right:
-        kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
+@st.fragment(run_every=LOOK_EVERY)
+def _deck(api_base: str, kit, controls: dict) -> None:
+    """The whole tab in one grid the height of the window (``SV.deck_html``)."""
+    payloads, problems = {}, {}
+    for horizon in SV.HORIZONS:
+        payloads[horizon], problems[horizon] = read(api_base, "/strategy" + _query(
+            horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
+    gates, _problem = read(api_base, "/lab/gates")
+    odds, _problem = read(api_base, "/gate-odds")
+    firing, _problem = read(api_base, "/lab/firing")
+    _html(SV.deck_html(payloads, problems, (gates or {}).get("market"), odds, firing))
+    pending = ((payloads.get("growth") or {}).get("themes") or {}).get("buyouts") or {}
+    standing, _ = read(api_base, "/strategy?horizon=swing")
+    watch, _ = read(api_base, "/watch", timeout=10)
+    foot = [f'<div>{SV.esc(SV.DECK_LEGEND)}</div>']
+    if standing:
+        foot.append(SV.standing_html(standing))
+        foot.append(SV.watch_line(watch, standing.get("as_of")))
+    foot.append(SV.pending_html(pending.get("pending") or []))
+    foot.append(LV.unbuilt_line(firing))
+    _html(f'<details class="sg-foot"><summary>{SV.esc(SV.DECK_SHORT)}</summary>'
+          + "".join(foot) + "</details>")
 
-    firing, problem = read(api_base, "/lab/firing")
-    rows = (firing or {}).get("rows") or []
-    kit.section("Firing now", count=len(rows), basis="the last 30 days")
-    if problem:
-        kit.state("The firing list did not load", SV.esc(problem), error=True)
-    elif not rows:
-        kit.state("Nothing fired", "No live rule on the register fired in the last 30 "
-                                   "days. Write a rule down in Draft and it is watched here.")
-    else:
-        _html(LV.firing_html(firing))
-    _html(LV.unbuilt_line(firing))
-    kit.note("Ordered by date, never by a backtest. Registered means written down and "
-             "not yet passed; no rule has passed unless its chip says so.")
 
-    odds, problem = read(api_base, "/gate-odds")
-    gates = (odds or {}).get("rows") or []
-    kit.section("Price against the book", count=len(gates),
-                basis="gates that carry a fifth of their company")
-    if problem:
-        kit.state("The gate odds did not load", SV.esc(problem), error=True)
-    elif gates:
-        _html(LV.gate_odds_html(odds, limit=8))
-        _fold(f"All {len(gates)}", LV.gate_odds_html({"rows": gates[8:]}) if len(gates) > 8
-              else "")
-    kit.note("The odds the price pays for, with the rest of the company taken out, against "
-             "the book's. The book's Phase 3 odds have not ranked outcomes so far (AUC 0.53 "
-             "on 145 readouts), so a gap here is a question, not an edge.")
-    _leads(api_base, kit)
+def _event_card(api_base: str, pick: str, ev: int) -> None:
+    """The trial's card: its date and on whose word, the book's stake, the options' move
+    and its path, and the record on readouts like it (``SV.event_card_html``)."""
+    row = None
+    for horizon in SV.HORIZONS:
+        payload, _p = read(api_base, f"/strategy?horizon={horizon}")
+        cat = ((payload or {}).get("themes") or {}).get("catalysts") or {}
+        row = next((r for r in list(cat.get("rows") or []) + list(cat.get("unpriced") or [])
+                    if r.get("catalyst_id") == ev), None)
+        if row:
+            break
+    gates, _p = read(api_base, "/lab/gates")
+    move = next((m for m in ((gates or {}).get("market") or {}).get("rows") or []
+                 if m.get("catalyst_id") == ev), None)
+    if row is None and move is None:
+        _html('<div class="ki-empty">That trial is no longer on the calendar.</div>')
+        return
+    row = dict(row or {"ticker": pick, "catalyst_id": ev, "title": move.get("title"),
+                       "kind": move.get("catalyst_type"),
+                       "expected_date": move.get("expected_date"),
+                       "date_confidence": move.get("date_confidence"),
+                       "guided": move.get("guided")})
+    if not row.get("phase"):
+        tag = SV._phase_tag(row) or SV._phase_tag({"title": (move or {}).get("title")
+                                                   or row.get("trial")})
+        row["phase"] = int(tag[2]) if tag.startswith("Ph") else None
+    cal, _p = read(api_base, "/lab/gates/calibration")
+    _html(SV.event_card_html(row, move, cal))
+    if move:
+        implied, _p = read(api_base, f"/companies/{urllib.parse.quote(pick)}/implied")
+        event = next((e for e in (implied or {}).get("events") or []
+                      if e.get("title") == move.get("title")), None)
+        path = LV.history_svg(event) if event else ""
+        if path:
+            _html('<div class="sg-hsub"><span>The options\' move by the day it was read'
+                  '</span></div>' + path)
+
+
+@st.dialog("Look up a stock", width="large")
+def _lookup(api_base: str, kit, companies: list, pick: str) -> None:
+    """One company's price with the days each rule fired on it, a draft, and the Ask
+    box, over the deck rather than under it."""
+    engine = next((c.get("engine") for c in companies if c["ticker"] == pick), None)
+    name = next((c.get("name") for c in companies if c["ticker"] == pick), "") or ""
+    with st.container(key="sg_pickrow", horizontal=True, vertical_alignment="center"):
+        _html(f'<div class="sg-pickname"><b>{SV.esc(pick)}</b> {SV.esc(name)}</div>')
+        st.button(f"Draft a read on {pick}", key="sg_draft_read",
+                  on_click=_new_read, args=(api_base, pick))
+        _html(f'<div class="byline sg-hw"><a href="{SV.esc(SV.company_href(pick, engine))}"'
+              f' target="_self">Open {SV.esc(pick)}\'s page</a></div>')
+    ev = st.session_state.get("sg_ev")
+    if isinstance(ev, int):
+        _event_card(api_base, pick, ev)
+    trading_page._price(api_base, pick, kit.trading, ("Price chart", pick),
+                        "sg_hunt", {"h": CHART_ROWS, "width": 900}, {})
+    _marks(api_base, pick)
+    st.session_state["sg_context_hunt"] = {"tab": "hunt", "ticker": pick}
+    kit.ask(api_base, "sg_context_hunt", STARTERS["hunt"], "sg_hunt_")
+
+
+def _hunt(api_base: str, kit, companies: list, controls: dict) -> None:
+    st.session_state.setdefault("sg_context_hunt", {"tab": "hunt"})
+    _deck(api_base, kit, controls)
+    pick = controls.get("pick")
+    if pick and st.session_state.pop("_sg_open_pick", False):
+        _lookup(api_base, kit, companies, pick)
 
 
 # --- the gate cockpit ------------------------------------------------------------------------
@@ -411,75 +457,6 @@ def _gates(api_base: str, kit) -> None:
              "ranked outcomes so far (AUC 0.53 on 145 readouts), so a gap is a question, "
              "not an edge. Whether the book's odds beat the market's is what the call log "
              "measures as gates resolve.")
-
-
-# --- the leads (the book's reads by theme) ---------------------------------------------------
-def _growth(kit, payload, horizon) -> None:
-    part = payload["themes"]["growth"]
-    rows = part.get("rows") or []
-    kit.section("Growth", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
-    if not rows:
-        kit.state("Nothing at this horizon",
-                  {"day": "No results were read in the last week.",
-                   "swing": "No company growing revenue 10% or more has a dated event "
-                            "in the next twelve weeks.",
-                   "growth": "No company with revenue of $100m or more passes the "
-                             "filters."}[horizon])
-        return
-    if horizon != "day":
-        _figure(SV.growth_figure(rows))
-    _html(SV.growth_rows_html(rows[:SV.SHOWN], horizon))
-    _fold(f"All {len(rows)}", SV.growth_rows_html(rows[SV.SHOWN:], horizon))
-
-
-def _catalysts(kit, payload, horizon) -> None:
-    part = payload["themes"]["catalysts"]
-    rows, unpriced = part.get("rows") or [], part.get("unpriced") or []
-    kit.section("Catalysts and volatility", count=len(rows),
-                basis=SV.HORIZON_LABELS[horizon].lower())
-    if not rows and not unpriced:
-        kit.state("Nothing dated at this horizon",
-                  "No pending catalyst falls in the window under these filters.")
-        return
-    _figure(SV.catalyst_figure(rows))
-    _html(SV.catalyst_rows_html(rows[:SV.SHOWN], horizon))
-    _fold(f"All {len(rows)} priced", SV.catalyst_rows_html(rows[SV.SHOWN:], horizon))
-    _fold(f"{len(unpriced)} dated with no priced gate", SV.unpriced_html(unpriced, horizon))
-
-
-def _buyouts(kit, payload, horizon) -> None:
-    part = payload["themes"]["buyouts"]
-    rows = part.get("rows") or []
-    kit.section("Buyouts", count=len(rows), basis=SV.HORIZON_LABELS[horizon].lower())
-    if rows:
-        _figure(SV.buyout_figure(rows))
-        _html(SV.buyout_rows_html(rows[:SV.SHOWN], horizon))
-        _fold(f"All {len(rows)}", SV.buyout_rows_html(rows[SV.SHOWN:], horizon))
-    else:
-        kit.state("No deal in the window",
-                  "No acquisition was announced or reported for a company in the book "
-                  "in the look back.")
-    _html(SV.pending_html(part.get("pending") or []))
-
-
-@st.fragment(run_every=LOOK_EVERY)
-def _themes(api_base: str, kit, controls: dict, horizon: str) -> None:
-    payload, problem = read(api_base, "/strategy" + _query(
-        horizon=horizon, risk=controls["risk"], engine=controls["engine"]))
-    if problem:
-        kit.state("The leads did not load", SV.esc(problem), error=True)
-        return
-    cols = st.columns(3, gap="medium")
-    with cols[0]:
-        _growth(kit, payload, horizon)
-    with cols[1]:
-        _catalysts(kit, payload, horizon)
-    with cols[2]:
-        _buyouts(kit, payload, horizon)
-    kit.note("Each gate's legs are the change in the book's value per share if it passes "
-             "or fails. A ticker draws that company on the chart above. These are the "
-             "book's reads framed by theme: a lead to write a rule or a read from, not a "
-             "signal.")
 
 
 # --- Draft ----------------------------------------------------------------------------------
@@ -778,6 +755,23 @@ def _record(api_base: str, kit) -> None:
         kit.state("No test yet", "Tests run in Draft are kept here, one line each.")
 
 
+# --- Portfolio ------------------------------------------------------------------------------
+def _portfolio(api_base: str, kit) -> None:
+    st.session_state["sg_context_portfolio"] = {"tab": "portfolio"}
+    got, problem = read(api_base, "/lab/portfolio")
+    if problem:
+        kit.state("The portfolio did not load", SV.esc(problem), error=True)
+        return
+    if not (got or {}).get("run"):
+        kit.state("No portfolio built yet", SV.esc((got or {}).get("reason") or ""))
+        return
+    _html(LV.portfolio_stats_html(got))
+    kit.section("Holdings", count=len(got.get("holdings") or []),
+                basis=f"built {got.get('run')}, closes of {got.get('price_date')}")
+    _html(LV.portfolio_html(got))
+    _html(LV.portfolio_notes_html(got))
+
+
 # --- M&A lab --------------------------------------------------------------------------------
 def _ma(api_base: str, kit) -> None:
     st.session_state["sg_context_ma"] = {"tab": "ma"}
@@ -816,9 +810,13 @@ def render(api_base: str, kit) -> None:
     """The whole page. ``kit`` carries section, state, note, ask(api_base, context_key,
     starters, slot) and trading, the Trading tab's kit for the price chart."""
     _apply_link()
-    _html('<div class="sg-title">Strategy lab</div>')
+    companies, problem = read(api_base, "/companies")
+    _html('<div class="sg-title">Investment Portfolio</div>')
+    controls = {}
     with st.container(key="sg_head", horizontal=True, vertical_alignment="center"):
         tab = _tab_bar()
+        if tab == "hunt" and not problem:
+            controls = _hunt_controls(companies or [])
         if st.button("Read again", key="sg_reload"):
             clear()
             st.rerun()
@@ -827,22 +825,26 @@ def render(api_base: str, kit) -> None:
                 st.query_params.pop(key, None)
             st.session_state.pop("engine", None)
             st.rerun()
+    flash = st.session_state.pop("_sg_flash", None)
+    if flash:
+        _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
+    if problem:
+        kit.state("The company list did not load", SV.esc(problem), error=True)
+        return
+    if tab == "hunt":
+        # One screen: the standing lines and the watch move to the deck's foot.
+        _hunt(api_base, kit, companies or [], controls)
+        return
     _html(f'<div class="byline lb-tagline">{SV.esc(LV.TAB_WORDS[tab])}</div>')
+    if tab == "portfolio":
+        _portfolio(api_base, kit)
+        return
     standing, _ = read(api_base, "/strategy?horizon=swing")
     watch, _ = read(api_base, "/watch", timeout=10)
     if standing:
         _html(SV.standing_html(standing))
         _html(SV.watch_line(watch, standing.get("as_of")))
-    flash = st.session_state.pop("_sg_flash", None)
-    if flash:
-        _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
-    companies, problem = read(api_base, "/companies")
-    if problem:
-        kit.state("The company list did not load", SV.esc(problem), error=True)
-        return
-    if tab == "hunt":
-        _hunt(api_base, kit, companies or [])
-    elif tab == "draft":
+    if tab == "draft":
         _draft(api_base, kit, companies or [])
     elif tab == "gates":
         _gates(api_base, kit)

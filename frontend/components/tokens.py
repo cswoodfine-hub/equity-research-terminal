@@ -49,9 +49,9 @@ PURPLE_BOOK = "#8B7FC7"
 # already spoken for: the gold is a filed phase, the red is a negative delta. So the
 # engine gets its own burnt orange and borrows nothing that means something elsewhere.
 ENGINE_BIOTECH = "#D4883F"
-# The Strategy hub at the middle of the dial: a blue of its own, a shade deeper than the
-# FDA blue below so the two do not read as one. Big pharma keeps the green.
-STRATEGY_HUB = "#4A7FD4"
+# The Investment Portfolio hub at the middle of the dial: a star, its aura a whitey blue
+# far paler than the FDA blue below so the two do not read as one. Big pharma keeps the green.
+STRATEGY_HUB = "#BCD6FF"
 # The FDA on the Universe tab: a clear blue for approvals, PDUFA and decision dates (a
 # small molecule's NDA on the FDA row), a teal-cyan for a biologic's BLA, both clear of
 # the deals' purple.

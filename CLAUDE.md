@@ -228,6 +228,18 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   Every one of them prints the day the figure was quoted.
 - Only the scheduled run should spend the token's credits: the same account's budget is
   shared by every machine that holds it.
+- The recorded move runs to the first expiry after the event, so it carries the share's
+  ordinary days as well as the event: over 202 past readouts (research/lse_readouts,
+  study 5) it read 2.7 times its eve value 60 sessions out. Every view that compares
+  events therefore leads with the event's own move (`implied_record.event_only`): the
+  expiry's variance less the share's ordinary variance to it, ordinary being the plain
+  spread of its last 130 daily log returns in the book. Chosen on that history: it holds
+  flat from 60 sessions out to the eve and ranks reactions as the raw move does; a robust
+  or trimmed spread drifts back to the raw shape. Where the options price no more than
+  the ordinary days the event's move is nil, and is said to be (38 of 96 events on
+  2026-12-05). The cockpit's "Sized by the market" list is ordered by it, its ratio is
+  the event's move over the book's larger leg, and the move's history and the Universe
+  tab's readout items show both figures.
 
 ### LOE and patents
 
@@ -253,6 +265,36 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   also needs its application in `data/loe_link.csv`, since the Orange Book attaches
   patents by applicant, and a seed file under `data/assumptions/` to be valued. The rows
   come out when the target files its Item 2.01, or when the deal breaks.
+- A pending deal counts in the headline (`forecast_view._pending_deals`, decided by the
+  analyst on 2026-12-04): its assets are valued as the acquirer's and drawn in the
+  bridge's acquired bar, and the ledger's price, in the reporting currency, comes off the
+  equity as a step of its own after net cash (`pending_price_per_share`, "price agreed").
+  Counting the assets without the price would value a free purchase, so a deal with no
+  price on the ledger, or none that can be turned into the reporting currency, is left
+  out altogether (`pending.left_out`). The value without the deal is stated beside it
+  (`without_pending_per_share`): the whole sum run again with the assets out, because
+  the assets also size the future pipeline and the growth charge. On 2026-12-04 Sanofi
+  reads €55.72 with Insmed and €65.56 without; Insmed's assets are €5.21 a share at their
+  rNPV and €6.97 of the sum, against a €16.81 price. The target's own net cash is not
+  added. The deal page shows both.
+- A company in the book that has agreed to be bought for cash is the other side, held in
+  `data/pending_takeovers.csv` (`backend/pending_takeovers.py`), one row a target quoting
+  the Item 1.01: the cash a share, a contingent value right at its most, and the expected
+  closing. The verdict carries it as `takeover_bid`, the company note leads with it, and
+  fair value shows it as a lens ("agreed cash bid"), the right at the high end only. The
+  company's own value is still worked out: it is what a holder keeps if the deal breaks,
+  and the price is the bid less that chance, not a read on the drugs. Added 2026-12-06 for
+  Curium's bid for Lantheus. The row comes out on the target's Item 2.01 or a break.
+- The closing watcher (`deal_closings.py`) reads each pending target's EDGAR filing list
+  by `target_cik` in the register, once an hour from the watch and once from the full
+  refresh before the snapshots, and records the first 8-K with Item 2.01 filed on or
+  after the announcement in `deal_closings`. From then the register leaves the deal out
+  (its price stops being a pending step) and the ledger reads it completed on that
+  day (its upfront comes off net cash as paid since, until a later balance sheet).
+  Nothing is written on a quiet pass. The suite sets `ER_TOOL_DEAL_CLOSINGS=0`, so only a test that passes a reader asks.
+  `valuation_snapshots` keeps `acquired_per_share`, `paid_after_per_share`,
+  `owed_on_deals_per_share`, `pending_price_per_share` and
+  `without_pending_per_share` (migration 124).
 - A bought product carries the acquirer's cost ratios, like every product in that
   company's book, and the seed says what that costs. Decided on 2026-11-26 for Insmed:
   no filer publishes a margin for the combination, the target's own ratios describe a
@@ -313,6 +355,8 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that.
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.
 - The watch only runs while the API is up. A machine that is asleep or an API that is stopped looks at nothing, and the next refresh catches up.
+- A result that names its study closes it whatever the registry's date (`catalyst_outcomes._named_results`, 2026-12-04). Registry dates are estimates: RECHARGE-2 read out six months before its date and EMPASSION two months after, and the window rule (120 days before to 45 after) never looked. Each result of the last 60 days is read from the other side: naming exactly one study of its own drug at its phase or above, by NCT number or acronym (in capitals or as registered), it closes that study. Held where the release names several studies of the drug (the reader records one outcome a release; Biogen's carried a win and two misses), counting a numbered sibling the book does not register (RECHARGE-1); and where a Phase 2 result comes from a Phase 2/3 study, whose Phase 3 part goes on (ICONIC-CD). By name only: matching a release's words to a study outside the window closed four studies wrongly when tried (a kidney result closed a myasthenia gravis study). Never before the study started, never more than a year after its window.
+- The results check (`results_check.py`, three tiles on Book and data) names every result that moved nothing, the day it happens: results of the last 30 days that no resolution cites, each with why (several studies named, a Phase 2 part, a drug no asset goes by, no study on the calendar); pulse readouts and decisions led by a covered company's name that none of its own sources carried within three days (the pulse is a lead here, never evidence); and companies whose own press feed has said nothing in 45 days or has none. On 2026-12-04 the last held 22 of 75, Novartis's feed last delivered in 2021, and the pulse leads held Leqvio's ORION-4 and three FDA approvals the book had not seen. Repaired 2026-12-05: four Equisolve feeds (Abeona, Atara, Cabaletta, Capricor) dated every item with a two-digit year that `press_releases._as_date` did not read; ten companies with no feed had one on their own investor host (`/rss/news-releases.xml` on the Q4 and gcs-web sites); Johnson & Johnson's page links its own `press-releases.rss`; Novartis's feed host stopped in 2021 and its own news page (`novartis.com/news`) is read by `press_page`, daily rather than hourly; Moderna, Alnylam, Summit, Novo Nordisk, Sanofi and Bayer (as BAYRY) read StockTitan, their own feeds being stale or absent. Adaptimmune and Sangamo are quiet in fact.
 
 ### RxNav (drug codes for the payer files)
 
@@ -495,6 +539,19 @@ no single page connects and every figure it uses is one the book computed.
   `amount_musd` empty. As of 2026-12-03 the eight deals with a modelled asset and a
   contingent total ($5.26bn) are filled; Gracell, HI-Bio, Vega and TJ Bio's thresholds
   are not stated in any filing read.
+- A clinical-stage company's spending before its first launch is taken off equity as a
+  step of its own (`forecast_view._burn_to_launch`, `burn_to_launch` on the company sum).
+  A pipeline product's cash flows start in its launch year and every cost they carry is
+  a ratio of its own revenue, so until 2026-12-07 the money spent getting there was
+  charged nowhere: Vaxcyte, burning $962mm a year with its first launch in 2030, read
+  $27.64 and now reads $10.02. The trailing twelve months of operating cash flow
+  (`runway.trailing_burn`), from the balance sheet to 1 January of the first year a
+  modelled pipeline product sells, discounted at the cost of equity, in full and not
+  risked. Then the shortfall against net cash is raised at `ISSUE_COST` (7.1% direct
+  costs and a 3.2% offer discount, both published and old, so a floor), discounted from
+  the day the cash runs out (`issue_cost`). Only where the filings show no product sales,
+  no marketed product is modelled, the filer reports in dollars and a launch is modelled.
+  `breakpoints.Book` carries both, held at the base launch date.
 - What a closed deal still owes is taken off equity as a claim of its own
   (`deal_owed.py`, `forecast_view._owed_on_deals`, `owed_on_deals` on the company sum).
   Each tranche is valued on the bought asset's line: an approval or first sale at the

@@ -325,3 +325,21 @@ def test_debt_survives_a_filer_moving_to_the_lease_mixed_concept():
     facts["us-gaap"]["LongTermDebtNoncurrent"] = instant(600_000_000, "2026-09-30")
     series = companyfacts.total_debt_series(facts)
     assert series["2026-09-30"]["val"] == 600_000_000
+
+
+def test_debt_securities_held_to_maturity_count_as_runway():
+    """uniQure moved its runway into held-to-maturity debt securities in Q3 2026 and
+    tagged nothing else (10-Q 0001104659-26-122367): $570.0m current and $100.0m
+    non-current, which the cash lines must read rather than leave cash at $98m."""
+    import companyfacts
+
+    def fact(tag, val):
+        return {tag: {"units": {"USD": [{"val": val, "end": "2026-09-30", "form": "10-Q",
+                                         "fy": 2026, "fp": "Q3", "filed": "2026-11-05"}]}}}
+    facts = {"us-gaap": {
+        **fact("DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent", 570.0e6),
+        **fact("DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossNoncurrent", 100.0e6)}}
+    current = statements.LINES_BY_KEY["ShortTermInvestments"].candidates
+    noncurrent = statements.LINES_BY_KEY["MarketableSecuritiesNoncurrent"].candidates
+    assert companyfacts.select_instant(facts, current, "2026-09-30")[0] == 570.0e6
+    assert companyfacts.select_instant(facts, noncurrent, "2026-09-30")[0] == 100.0e6

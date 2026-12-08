@@ -1,0 +1,28 @@
+# Redemplo (ARWR): the one row the severe hypertriglyceridemia layer lacks, 2026-12-05.
+# Rows to append to data/assumptions/arwr_redemplo.csv, which already carries the layer's
+# pool, uptake curve, overlap (0.004778), net price (0.0225) and stopping rate (0.182).
+#
+# Why the book is small: the layer is complete except for pos, and forecast._indication_layers
+# adds an unapproved indication to a marketed line 'only once base_pool_overlap_pct and pos
+# are stated for it'. So the line carries FCS alone (peak 51mm) and the sHTG business, which
+# indication_layer.build values at 835mm unrisked, sits outside the company value. Built
+# in memory with this row (assumptions.load then forecast.build, nothing written), Redemplo's
+# NPV goes from 91mm to 780mm and its revenue path reaches 526mm by 2043.
+#
+# The filed facts behind the row. SHASTA-3 and SHASTA-4 'met their primary and all
+# prespecified secondary endpoints', median triglyceride reductions of 79% and 81% at month
+# 12 (p<0.0001 in both); 'The Company has submitted a Supplemental New Drug Application
+# (sNDA) to the U.S. FDA and is currently preparing for a potential U.S. launch in sHTG in
+# the second quarter of 2027'; 'In October 2026, the FDA granted entry into the STAR pilot
+# program for the Company's sNDA for plozasiran for the treatment of sHTG', and 'Applications
+# accepted into the STAR pilot program receive priority review' (FY2026 10-K
+# 0000879407-26-000078, filed 2026-11-12). No PDUFA date is filed: under STAR the goal
+# period starts at a second, completing submission that no filing dates. MUIR-3 and SHASTA-5
+# are named as Phase 3 studies 'either ongoing or have been completed' with no result filed;
+# the sNDA does not wait on them.
+#
+# The pool is shared with lly_solbinsiran.csv only. Tryngolza (ions_tryngolza_autoinjector.csv)
+# carries sHTG top-down, inside its marketed line, with overlap 1.0 on the indication, so it
+# draws nothing from this pool in the engine.
+ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+ARWR,Redemplo,Hypertriglyceridemia,US,base,pos,,0.825,,probability,"published: BIO/Informa/QLS, Clinical Development Success Rates 2011-2020 (February 2021), Figure 2, Cardiovascular NDA/BLA to approval 82.5% (n=80) (data/pos_transitions.csv), the step left once a filing is made. The filing is made: 'The Company has submitted a Supplemental New Drug Application (sNDA) to the U.S. FDA' on SHASTA-3 and SHASTA-4, which 'met their primary and all prespecified secondary endpoints' (ARWR FY2026 10-K 0000879407-26-000078, filed 2026-11-12). The Cardiovascular cut is the one arwr_zodasiran.csv and nams_obicetrapib.csv take for lipid lowering","replaced by 1.0 when the FDA approves the sNDA, or by 0 on a complete response letter. Case for higher: the same molecule is already approved in FCS (NDA 219947), both Phase 3 trials met every endpoint, and the FDA admitted the sNDA to STAR, which requires 'clinical evidence from adequate and well-controlled investigation(s)' of 'substantial improvement on a clinically relevant endpoint(s) over available therapies' (same 10-K); the All indications cut is 90.6% (n=1,453) and Metabolic 87.5% (n=48), and a supplement on an approved drug carries less manufacturing and safety risk than the new applications the study counts. Case for lower: none filed; the chain counts new molecules, not supplements, so it errs low"

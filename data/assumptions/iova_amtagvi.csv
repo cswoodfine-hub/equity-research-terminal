@@ -1,30 +1,57 @@
-# AMTAGVI (IOVA). $220.3mm in FY2025, and NOT YET VALUABLE: the margin cannot be struck.
+# AMTAGVI (IOVA). Lifileucel, a tumour-infiltrating lymphocyte therapy for advanced
+# melanoma, one infusion made from the patient's own tumour, approved 2024-02-16 (BLA
+# 125773). 220.0mm USD in FY2025 and 252.5mm in the nine months of 2026, all in the US.
 #
-# Lifileucel, a tumour-infiltrating lymphocyte therapy for advanced melanoma, approved
-# 2024-02-16. The growth is on file and is not the problem: Iovance guides FY2026 total
-# revenue to $410-420mm (press release of 2026-09-29), against $263.5mm reported for
-# FY2025, and Amtagvi is $220.3mm of that, so the company's own guided rate is almost
-# entirely this product's.
+# The house refused this model (NOT YET VALUABLE) on the margin, not the growth: Iovance's
+# filed cost lines came to 237.5% of revenue in FY2025, and costed on its own ratios the
+# product is worth large negative numbers. The comparator route was set aside then
+# because it would stack a second company's margins on a first full year of selling. The
+# analyst asked on 6 December 2026 for it to be valued, so it is written on the route the
+# book already takes for the two other launch-stage cell therapies: Abeona's own cost of
+# sales (abeo_zevaskyn.csv) and Gilead's other ratios (autl_aucatzyl.csv). That is a
+# comparator decision for the owner, and the number it gives is a comparator estimate,
+# not a measurement.
 #
-# The margin is the problem. Iovance's filed cost lines came to 237.5% of revenue in
-# FY2025: cost of revenue $173.2mm, selling, general and administrative $152.3mm and
-# research and development $300.3mm on revenue of $263.5mm, for a net loss of $391.0mm.
-# Costed on its own company's ratios the product is worth large negative numbers, which
-# is arithmetic rather than a valuation: the spending is development of a pipeline this
-# book values separately, not the cost of selling this product, whose gross margin is
-# positive at 34%.
+# The anchor is a run rate and not a reported year, because Iovance has not yet filed
+# FY2026: the nine months as reported, 252.5mm, and the fourth quarter at the third
+# quarter's pace, 101.6mm, which is 354.1mm. With Proleukin at its own pace it sits inside
+# Iovance's FY2026 guidance of $410mm to $420mm.
 #
-# charge_floor cannot help either. The other-costs charge is solved so a book reproduces
-# the free cash margin the company earned, and Iovance's free cash margin is -127.6% of
-# revenue in FY2025. There is no calibration window on file and there could not be one.
+# The peak is Iovance's own, filed: '$1B 2L+ Melanoma Potential U.S. Peak Revenue' (8-K
+# exhibit 99.1, 0001193125-26-450084, 2026-11-05). No broker peak with a named publisher was
+# found. The rate is solved to reach it, the nbix_crenessity.csv way.
 #
-# The alternative the house allows is a comparator estimate, as autl_aucatzyl.csv takes
-# Gilead's Yescarta ratios for a CAR-T. That would stack a second company's margins on
-# top of a first full year of selling, and the number would read as a measurement. So
-# revenue_growth_pct is left out and the engine will refuse this model until it is
-# written, which is the convention Niktimvo, Aucatzyl and PENMENVY carry.
+# Company half: own cost of sales, filed, which includes the NIH royalty, so economics_share
+# is 1.0. SG&A, R&D and tax are Gilead's as gild_yescarta.csv carries them. The other-costs
+# charge is nil, not Gilead's -8.15%, because that figure credits amortisation booked inside
+# Gilead's cost of sales and Iovance books its depreciation and amortization on a line of
+# its own. Beta and debt weight are Iovance's own; it has no borrowings.
 #
-# What would settle it: a year in which Iovance's cost of revenue and SG&A are a
-# commercial cost structure rather than a build-out, or a decision to carry a named
-# comparator's ratios and grade them as such.
+# Sold and not modelled: Proleukin (iova_proleukin.csv keeps its refusal), 39.7mm in the
+# nine months of 2026. Not sourced and left out: a price and a discontinuation rate, which
+# a marketed model does not read.
+#
+# A seed row follows this file until someone edits it in the terminal: a corrected or
+# deleted row here reaches the book on the next load (assumptions.reconcile_seeds), and
+# after an edit the terminal's number stands. Edit a number in the terminal, not here.
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
+IOVA,Amtagvi,,US,base,therapy_mode,,,marketed,,approved 2024-02-16 (BLA 125773) and selling,no patient funnel is rebuilt for a product that files its own sales
+IOVA,Amtagvi,,US,base,base_revenue,,354.147,,mm USD,"a 2026 run rate, not a reported year: the nine months of 2026 as reported, 252,545 thousand, and the fourth quarter at the third quarter's pace, 101,602 thousand, is 354,147 thousand. 10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05, the revenue table by product: Amtagvi 101,602 and 252,545 thousand for the three and nine months to 2026-09-30, against 57,482 and 155,127 thousand in 2025; Proleukin 19,867 and 39,667 thousand; total 121,469 and 292,212 thousand. Iovance has not filed FY2026","the anchor, and a conservative one for a product still climbing: Iovance guides FY2026 total product revenue to $410mm to $420mm (8-K exhibit 99.1, 0001104659-26-123030, filed 2026-11-05), and the run rate with Proleukin's at its own third-quarter pace (39,667 + 19,867 = 59,534 thousand) is 413.7mm, inside it. FY2025 was 220,024 thousand (10-K 0001104659-26-018899). Amtagvi revenue is US only: rest of world revenue is Proleukin's (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05)"
+IOVA,Amtagvi,,US,base,revenue_growth_pct,,0.392922,,"annual, near term","solved, not observed: the rate that carries the 354.147mm run rate to the 1,000mm peak at the end of a five-year fade, fading to nought as it arrives (forecast.grown_revenue, fade_to 0.0). The observed rate, +76.8% in the third quarter of 2026 (101,602 against 57,482 thousand) and +62.8% over the nine months (252,545 against 155,127), is a launch and not a forecast (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05)",re-solve when Iovance files FY2026 or a peak is published by a broker
+IOVA,Amtagvi,,US,base,revenue_ceiling_musd,,1000,,mm USD,"Iovance's own figure, filed: the corporate presentation of November 2026 (8-K exhibit 99.1, 0001193125-26-450084, filed 2026-11-05), slide 'TIL Platform Backbone for Broad Global Solid Tumor Opportunity': '$1B 2L+ Melanoma Potential U.S. Peak Revenue'. The same figure on the fourth quarter 2025 call (2026-02-24, transcript at fool.com): 'We think that is the ultimate potential for this product in the U.S. melanoma' (Frederick Vogt, interim chief executive)","a company's own peak, not a broker's, and a US melanoma peak for a US melanoma model. The case against: in the prepared remarks of the same call the 1bn-plus is 'AMTAGVI and Proleukin' together, and Proleukin is 13.6% of revenue in the nine months of 2026 (39,667 of 292,212 thousand), so the product alone may peak lower. The case for: the figure excludes lung cancer (IOV-LUN-202, sBLA planned for 2027) and sarcoma, which the book does not carry here"
+IOVA,Amtagvi,,US,base,growth_fade_years,,5,,years,"the engine's own default, stated rather than left implied, and the ramp the solved rate is struck over: Iovance gives no peak year",
+IOVA,Amtagvi,,US,base,forecast_start_year,,2027,,year,the year after the 2026 run rate the anchor is taken from,2026 is left out of the valuation rather than filled with an estimate of its fourth quarter
+IOVA,Amtagvi,,US,base,forecast_years,,12,,years,"set to run past the 2036-02-16 loss of exclusivity the book holds (loe.for_assets: reference product exclusivity, twelve years from the 2024-02-16 approval of BLA 125773), 2027 to 2038. data/disclosed_loe.csv holds no Iovance row",
+IOVA,Amtagvi,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
+IOVA,Amtagvi,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"
+IOVA,Amtagvi,,US,base,economics_share,,1.0,,share of the asset,"filed, and already charged: 'cost of sales in the Company's condensed consolidated statements of operations includes royalties payable on sales of its products', 9,649 thousand in the nine months to 2026-09-30, the segment table (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05), so the NIH licence royalty is inside cogs_pct below","all of it, stated so the royalty is not taken off twice"
+IOVA,Amtagvi,,US,base,cogs_pct,,0.458985,,share of revenue,"IOVA, computed from the filed lines for the nine months to 2026-09-30: cost of sales 134,121 thousand on total revenue of 292,212 thousand (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05), cost of goods sold excluding depreciation and amortization 120,196, stock-based compensation 4,276 and royalties 9,649. 134,121 / 292,212 = 0.458985","Iovance's own, as abeo_zevaskyn.csv takes Abeona's, and conservative: the third quarter alone is 39.5% (48,028 on 121,469) and Iovance expects gross margin to keep improving (8-K exhibit 99.1, 0001104659-26-123030). It holds Proleukin's costs and a 15.2mm reserve for excess Proleukin inventory. Depreciation and amortization, 27,536 thousand over the nine months, is on a line of its own and is not in this ratio"
+IOVA,Amtagvi,,US,base,sga_pct,,0.1961,,share of revenue,"comparator estimate: Gilead's figure as gild_yescarta.csv carries it: GILD FY2025, from the filed lines. Iovance's own lines leave no margin to read: research and development 170,675 thousand and selling, general, and administrative 116,796 thousand against total revenue of 292,212 thousand over the nine months to 2026-09-30 (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05), a loss from operations of 156,916 thousand, so a ratio of its own would value any Amtagvi revenue as a loss. Gilead sells Yescarta and Tecartus, autologous cell therapies given once through authorised treatment centres, which is Amtagvi's model; autl_aucatzyl.csv takes the same comparator","a comparator, not a measurement. Iovance's own is 40.0% (116,796 on 292,212), a launch cost base"
+IOVA,Amtagvi,,US,base,rd_pct,,0.197,,share of revenue,"comparator estimate: Gilead's figure as gild_yescarta.csv carries it: GILD FY2025, from the filed lines. Iovance's own lines leave no margin to read: research and development 170,675 thousand and selling, general, and administrative 116,796 thousand against total revenue of 292,212 thousand over the nine months to 2026-09-30 (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05), a loss from operations of 156,916 thousand, so a ratio of its own would value any Amtagvi revenue as a loss. Gilead sells Yescarta and Tecartus, autologous cell therapies given once through authorised treatment centres, which is Amtagvi's model; autl_aucatzyl.csv takes the same comparator","a comparator, not a measurement. Iovance's own is 58.4% (170,675 on 292,212), spent on lung cancer, sarcoma and the next TIL products, which the book does not value here"
+IOVA,Amtagvi,,US,base,tax_rate,,0.231,,effective rate,"comparator estimate: Gilead's figure as gild_yescarta.csv carries it: aggregate effective rate over the 6 years to 2025 with positive pre-tax income. Iovance has no profitable year to read a rate from: a net loss of 148,631 thousand in the nine months to 2026-09-30 (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05)","a comparator, not a measurement"
+IOVA,Amtagvi,,US,base,other_costs_pct,,0,,share of revenue,"comparator estimate, and nil: Gilead's charge as gild_yescarta.csv derives it is nil on the filed lines and is taken to -8.15% only by its amortisation floor, which credits back the $2,400mm of non-cash amortisation of acquired intangibles inside Gilead's cost of sales (0000882095-26-000006). Iovance's cost of sales row above excludes depreciation and amortization, which it reports on a line of its own (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05), so that credit has nothing here to offset and the charge stays at nil, the floor azn_elecoglipron.csv applies. Iovance's own cash gives nothing to read: its free cash margin was -127.6% of revenue in FY2025 (iova_amtagvi.csv as it stood)","not charged anywhere: Iovance's 27,536 thousand of depreciation and amortization over the nine months, 9.4% of revenue, of which 17.0mm is amortisation of the acquired Proleukin rights. The plant's share is a real long-run cost and argues for a small positive charge"
+IOVA,Amtagvi,,US,base,risk_free,,0.0501,,,"10-year Treasury constant maturity (FRED DGS10), 2026-09-16: 5.01%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
+IOVA,Amtagvi,,US,base,erp,,0.0414,,,"Damodaran implied US equity risk premium, 2026-09-01: 4.14% on the trailing twelve month with adjusted payout basis, against his own 4.75% US Treasury. The 0.22% US default spread is not added back, since this book discounts at the raw ten-year (pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm)",
+IOVA,Amtagvi,,US,base,beta,,1.18,,,"computed from 261 weekly returns vs S&P 500, 2021-W48 to 2026-W49, Blume-adjusted (1.26 raw)","Iovance's own, measured with backend/beta.py on the book's price history"
+IOVA,Amtagvi,,US,base,cost_of_debt,,0.056,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-09-16: 5.60%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",inert at a debt weight of nil
+IOVA,Amtagvi,,US,base,debt_weight,,0,,,"filed: the balance sheet at 2026-09-30 carries no borrowings, 'Note payable - current' nil against 1,000 thousand at 2025-12-31, and no long-term debt; its non-current liabilities are operating leases and deferred tax (10-Q 0001193125-26-448809, for the quarter to 2026-09-30, filed 2026-11-05)","a reading of the balance sheet. Operating leases are not counted as debt, as no other seed counts them"

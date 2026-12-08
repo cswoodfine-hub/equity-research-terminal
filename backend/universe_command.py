@@ -623,6 +623,18 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
                       "pos_failure": hit.get("pos_failure")} if hit else None
         n["move"] = (moves.get((symbols[n["ticker"]], n["options_from"]))
                      or stored.get((n["ticker"], n["title"])))
+    # The event's own share of each move: the whole move runs to the expiry and holds
+    # the ordinary days to it (implied_record.event_only).
+    import implied_record
+    series: dict = {}
+    for n in near:
+        m = n.get("move")
+        if not m or m.get("iv") is None:
+            continue
+        if n["ticker"] not in series:
+            series[n["ticker"]] = implied_record.closes(conn, n["ticker"])
+        n["move"] = {**m, **implied_record.event_only(
+            {**m, "as_of": m.get("recorded") or today.isoformat()}, series[n["ticker"]])}
     return {"targets": targets, "financings": money, "near": near,
             "short": market_reads.short_interest(sorted(set(symbols.values()))),
             "symbols": symbols}
@@ -1483,6 +1495,20 @@ def _quoted(move: dict) -> str | None:
     return str(move.get("quoted_at") or move["recorded"])[:10]
 
 
+def _event_row(move: dict) -> str:
+    """The event's own priced move: the whole move less the share's ordinary days."""
+    if move.get("move") is None:
+        return "no listed options that late"
+    event = move.get("event_move")
+    if event is None:
+        return f"not read: {move.get('why') or 'no price series'}"
+    ordinary = (f"the share's ordinary moves over {move.get('sessions')} sessions to the "
+                f"expiry ({move.get('ordinary_vol'):.0%} a year)")
+    if event == 0:
+        return f"nothing beyond {ordinary}"
+    return f"±{event:.1%}, one standard deviation, after {ordinary}"
+
+
 def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
     """Each FDA decision or Phase 3 readout inside BINARY_DAYS, soonest first: the model's
     odds and swing a share where it prices the event, and the one standard deviation move
@@ -1503,7 +1529,10 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
                             else ""))
         quoted = _quoted(move)
         if move.get("move") is not None:
-            parts.append(f"options price ±{move['move']:.0%} by {_dshort(move['expiry'])}"
+            event = move.get("event_move")
+            parts.append((f"options price ±{event:.0%} for the event, ±{move['move']:.0%} in all"
+                          if event else f"options price ±{move['move']:.0%}")
+                         + f" by {_dshort(move['expiry'])}"
                          + (f", quoted {_dshort(quoted)}" if quoted else ""))
         when = (f"by the end of {_dlong(n['date'])[3:]}" if n["month"]
                 else _dshort(n["date"]))
@@ -1523,6 +1552,7 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
                                    + (f"; quoted {_dlong(quoted)}, read {_dlong(move['recorded'])}"
                                       if quoted else ""))
                  if move.get("move") is not None else "no listed options that late"],
+                ["The event itself", _event_row(move)],
                 ["Close", companies[t].get("price")]]
         out.append({"kind": "binary", "tag": "FDA date" if n["regulatory"] else "readout",
                     "tickers": [t], "head": head, "verbatim": False,

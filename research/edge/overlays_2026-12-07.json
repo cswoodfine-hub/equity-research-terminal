@@ -1,0 +1,25 @@
+{
+ "registered": "research/edge/PREREGISTRATION.md, Step 4, 4b",
+ "run": "2026-12-07",
+ "readouts": 19,
+ "assets": 18,
+ "target_band": [
+  1.5,
+  2.0
+ ],
+ "median_ratio": {
+  "book as it is": 4.356910562937566,
+  "A3 mean peak x1.3": 3.3514696637981274,
+  "A3 mean peak x1.65": 2.6405518563257973,
+  "A2 indication options": 1.9683808493599018,
+  "A2 and A3 x1.3": 1.5141391148922319,
+  "A2 and A3 x1.65": 1.1929580905211528
+ },
+ "a2_factor": {
+  "median": 1.192944522,
+  "min": 1.0,
+  "max": 6.301673044,
+  "assets_with_any": 9
+ },
+ "share_within_2x_after_both_upper": 0.4444444444444444
+}

@@ -166,6 +166,11 @@ _BALANCE = (
              ("us-gaap", "AvailableForSaleSecuritiesCurrent"),
              ("us-gaap", "DebtSecuritiesAvailableForSaleCurrent"),
              ("us-gaap", "OtherShortTermInvestments"),
+             # Debt securities held to maturity, at amortised cost. uniQure moved its runway
+             # into them in Q3 2026 and tags nothing else: reading only the tags above put
+             # its cash at 98m against a filed 768m (10-Q 0001104659-26-122367).
+             ("us-gaap", "DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent"),
+             ("us-gaap", "HeldToMaturitySecuritiesCurrent"),
              ("ifrs-full", "CurrentFinancialAssetsAtFairValueThroughProfitOrLoss"),
          )),
     # Held separately because it is not working capital. A company can reach it, and its
@@ -400,6 +405,7 @@ _REFERENCE = (
              ("us-gaap", "MarketableSecuritiesNoncurrent"),
              ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent"),
              ("us-gaap", "HeldToMaturitySecuritiesNoncurrent"),
+             ("us-gaap", "DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossNoncurrent"),
          )),
     # The IFRS filer that books interest under financing instead. Its free cash flow is
     # already struck before interest, so there is nothing to add back, and this line is

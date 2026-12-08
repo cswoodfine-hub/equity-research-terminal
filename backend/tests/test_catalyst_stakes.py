@@ -1193,3 +1193,57 @@ def test_a_carcinoma_label_covers_the_neoplasm_it_is(tmp_path):
     conn = db.get_connection(path)
     assert AI.for_asset(conn, 1) == set()
     conn.close()
+
+
+# --- a layer on an asset not yet approved ------------------------------------------
+
+def _lead_layer_book(tmp_path):
+    """An asset filed in its lead (stated legs on the decision) with a second, larger
+    indication marked as a layer on it: relutrigine's EMERALD on its SCN2A filing."""
+    extra = (("pos", 0.8), ("pos_success", 1.0), ("pos_failure", 0.0))
+    path, conn = _pipeline(tmp_path, extra=extra)
+    conn.execute("UPDATE asset_indications SET phase = 'Phase 3' WHERE id = 31")
+    layer = [{"key": k, "indication_id": 4, "value": v, "source": "t"} for k, v in (
+        ("prevalence", 20000.0), ("incidence", 0.0), ("eligible_pct", 0.2),
+        ("penetration_peak_pct", 0.3), ("ramp_midpoint_year", 1.0),
+        ("ramp_steepness", 2.0), ("base_pool_overlap_pct", 0.1),
+        ("pos_given_lead", 0.5))]
+    A.save(conn, 7, layer)
+    _cat(conn, 40, "PDUFA", 20, title="The lead's decision")
+    _cat(conn, 41, "data readout", 25, "NCT00000041", indication=31)
+    _cat(conn, 42, "data readout", 300, "NCT00000042", indication=31)
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_a_layer_on_an_asset_not_yet_approved_is_its_own_gate(tmp_path):
+    path = _lead_layer_book(tmp_path)
+    got = _by_id(V.catalyst_stakes(path, "ABBV"))
+    assert got[40]["priced"] and got[40]["legs_basis"] == "stated"
+    layer = got[41]
+    assert layer["priced"] and layer["legs_basis"] == "indication layer"
+    assert layer["gate"] == "p3_to_nda"
+    conn = db.get_connection(path)
+    area = PG.AREA_TO_REPORT.get(A.load(conn, 7).get("therapeutic_area") or "")
+    conn.close()
+    p_gate, after = V._published_odds(PG.transitions(), "p3_to_nda", area)
+    assert layer["p_gate"] == pytest.approx(p_gate)
+    assert layer["pos_now"] == pytest.approx(0.5 * 0.8)
+    assert layer["pos_success"] == pytest.approx(after * 0.8)
+    assert layer["pos_failure"] == 0.0
+    assert layer["swing"] > 0
+    _house_style(layer["basis"])
+    assert got[42]["reason"] == "same_gate_later" and got[42]["priced_on"] == 41
+
+
+def test_the_lead_decision_carries_the_layer_at_its_odds(tmp_path):
+    """The forecast holds the layer at (1 - overlap) x pos_given_lead inside the asset,
+    so the decision's stake moves with it and the layer is not certain on approval."""
+    path = _lead_layer_book(tmp_path)
+    with_layer = _by_id(V.catalyst_stakes(path, "ABBV"))[40]["swing"]
+    conn = db.get_connection(path)
+    conn.execute("DELETE FROM assumptions WHERE indication_id = 4")
+    conn.commit(); conn.close()
+    without = _by_id(V.catalyst_stakes(path, "ABBV"))[40]["swing"]
+    assert with_layer > without
