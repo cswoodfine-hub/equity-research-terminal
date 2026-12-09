@@ -257,6 +257,10 @@ def test_a_partner_led_study_of_the_companys_drug_is_kept_and_nothing_else():
                                    {"N1"})
     rows = T.partner_rows("SMMT")
     assert rows and rows[0]["partner"] == "Akeso"
+    rollover = study("N5", "Akeso", "Ivonescimab")
+    rollover["protocolSection"]["identificationModule"]["briefTitle"] = \
+        "A Study to Provide Continued Access to the Study Drug"
+    assert not T._is_partner_study(rollover, akeso, names, set())
 
 
 def test_a_partner_study_completed_lately_is_kept_and_an_old_one_is_not():

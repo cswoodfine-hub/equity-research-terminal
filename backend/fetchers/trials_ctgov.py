@@ -28,6 +28,7 @@ import csv
 import datetime as dt
 import json
 import pathlib
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -333,6 +334,7 @@ def partner_rows(ticker: str, path=None) -> list[dict]:
 
 
 PARTNER_COMPLETED_DAYS = 180       # as far back as a completed study is gated
+_ROLLOVER = re.compile(r"continued access|rollover|roll-over|extension study", re.I)
 
 
 def _recent_or_running(study: dict, cutoff: str) -> bool:
@@ -349,8 +351,13 @@ def _is_partner_study(study: dict, partner_norm: str, names: list, already) -> b
     this company's drug: not in hand already, led by the partner (the query matches
     loosely), and an intervention names one of the company's assets. Pure."""
     protocol = study.get("protocolSection") or {}
-    nct = (protocol.get("identificationModule") or {}).get("nctId")
+    ident = protocol.get("identificationModule") or {}
+    nct = ident.get("nctId")
     if not nct or nct in (already or set()):
+        return False
+    # A partner's rollover study gives patients continued access and reads out nothing:
+    # Daiichi Sankyo's NCT06174987 became an Enhertu readout gate due in 2028.
+    if _ROLLOVER.search(f"{ident.get('briefTitle') or ''} {ident.get('officialTitle') or ''}"):
         return False
     lead = trial_mapping.normalise(((protocol.get("sponsorCollaboratorsModule") or {})
                                     .get("leadSponsor") or {}).get("name") or "")
