@@ -41,6 +41,10 @@ def _book(path, status="met"):
     return conn
 
 
+def _no_api(body, log):
+    return None
+
+
 def _pos(path, key="pos"):
     conn = db.get_connection(path)
     try:
@@ -71,7 +75,7 @@ def test_the_sync_carries_the_macs_edit_and_reopening_onto_the_new_book(tmp_path
     missing = S._unpublished(mac, new)
     assert [(a, k) for a, k, _t in missing] == [("PGN-EDODM1", "pos")]
     lines = []
-    got = S._carry(mac, new, missing, lines.append, python=sys.executable)
+    got = S._carry(mac, new, missing, lines.append, python=sys.executable, ask=_no_api)
     assert got["edits"]["written"] == 1 and got["resolutions"]["reopened"] == 1
     assert "1 hand edit(s) written" in lines[-1]
     # Nothing left for the guard to refuse, and the published book's own value stands.
@@ -88,8 +92,46 @@ def test_the_sync_carries_the_macs_edit_and_reopening_onto_the_new_book(tmp_path
 
 def test_with_no_interpreter_the_guard_decides_as_before(tmp_path):
     lines = []
-    assert S._carry("a", "b", [], lines.append, python=str(tmp_path / "none")) is None
+    assert S._carry("a", "b", [], lines.append, python=str(tmp_path / "none"),
+                    ask=_no_api) is None
     assert "cannot be carried" in lines[0]
+
+
+def test_the_running_api_carries_first_so_the_background_job_needs_no_icloud(tmp_path):
+    # 2026-12-09: the launchd sync could not read the backend's interpreter in iCloud
+    # Drive, so it asks the API, which runs under the app's job. No interpreter is needed.
+    asked, lines = [], []
+
+    def api(body, log):
+        asked.append(body)
+        return {"edits": {"written": 7, "same": 0}, "resolutions": {"closed": 1}}
+    got = S._carry("/b/current.db", "/b/new.db.part", [("Wilserdly", "pos", "t")],
+                   lines.append, python=str(tmp_path / "none"), ask=api)
+    assert got["edits"]["written"] == 7 and "7 hand edit(s) written" in lines[-1]
+    assert asked == [{"local": "/b/current.db", "new": "/b/new.db.part",
+                      "pairs": [("Wilserdly", "pos")]}]
+
+
+def test_the_api_carries_only_between_books_in_the_book_folder(tmp_path):
+    import pytest
+    books = tmp_path / "book"
+    books.mkdir()
+    mac, new = books / "mac.db", books / "new.db.part"
+    conn = _book(str(mac))
+    assumptions.save(conn, 7, [{"key": "pos", "value": 0.2, "source": "x"}],
+                     changed_by="analyst", reason="correction", rationale="r")
+    conn.commit()
+    conn.close()
+    _book(str(new)).close()
+    outside = tmp_path / "other.db"
+    _book(str(outside)).close()
+    with pytest.raises(ValueError):
+        L.carry_asked({"local": str(mac), "new": str(outside), "pairs": []}, books)
+    with pytest.raises(ValueError):
+        L.carry_asked({"local": str(books / "missing.db"), "new": str(new), "pairs": []}, books)
+    got = L.carry_asked({"local": str(mac), "new": str(new), "pairs": [["PGN-EDODM1", "pos"]]},
+                        books)
+    assert got["edits"]["written"] == 1 and _pos(str(new)) == 0.2
 
 
 def test_after_a_swap_every_company_is_valued_again_on_the_running_api(tmp_path):

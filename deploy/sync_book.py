@@ -184,22 +184,29 @@ def _unpublished(local, new) -> list:
     return [(a, k, t) for a, k, t in logged if here.get((a, k)) != there.get((a, k))]
 
 
-def _carry(local, part, missing: list, log, python=None) -> dict | None:
-    """Write this Mac's unpublished hand edits and its readout resolutions onto the
-    downloaded book, so the swap keeps them instead of being refused for them: on
-    2026-12-08 two edits waiting on a pull request held the terminal on the 7th's book
-    through a refresh and a pulse. The writing is ``local_edits.carry``, run under the
-    backend's own interpreter, since this script has the standard library only. None
-    where it could not run, and the guard then refuses as before."""
+def _ask_api(body: dict, log, timeout: int = 1800) -> dict | None:
+    """The carry on the running API, or None where it did not answer or refused."""
+    req = urllib.request.Request(f"{API}/book/carry", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json",
+                                          "User-Agent": "novatalis-lens-sync"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            got = json.loads(resp.read())
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        log(f"the API did not carry the Mac's edits ({exc}); trying the backend's interpreter")
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def _carry_here(local, part, pairs: list, log, python=None) -> dict | None:
     python = python or VENV_PYTHON
     if not pathlib.Path(python).exists():
         log(f"no backend interpreter at {python}; the Mac's edits cannot be carried")
         return None
-    pairs = json.dumps(sorted({(a, k) for a, k, _t in missing}))
     try:
         done = subprocess.run(
             [str(python), str(BACKEND / "local_edits.py"), "carry", str(local), str(part),
-             pairs, str(BOOK_DIR / "carry")],
+             json.dumps(pairs), str(BOOK_DIR / "carry")],
             cwd=str(BACKEND), capture_output=True, text=True, timeout=1800)
     except (OSError, subprocess.SubprocessError) as exc:
         log(f"carrying the Mac's edits failed ({exc}); the guard decides")
@@ -209,9 +216,30 @@ def _carry(local, part, missing: list, log, python=None) -> dict | None:
         log(f"carrying the Mac's edits failed ({tail[0]}); the guard decides")
         return None
     try:
-        got = json.loads(done.stdout.strip().splitlines()[-1])
+        return json.loads(done.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        got = {}
+        return {}
+
+
+def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | None:
+    """Write this Mac's unpublished hand edits and its readout resolutions onto the
+    downloaded book, so the swap keeps them instead of being refused for them: on
+    2026-12-08 two edits waiting on a pull request held the terminal on the 7th's book
+    through a refresh and a pulse. The writing is ``local_edits.carry``, run under the
+    backend's own interpreter, since this script has the standard library only. None
+    where it could not run, and the guard then refuses as before.
+
+    The running API is asked first (``ask``, POST /book/carry): the launchd job this runs
+    under may not read inside iCloud Drive, where the backend and its interpreter sit, so
+    on 2026-12-09 the interpreter route failed both syncs with "Operation not permitted"
+    and the guard refused the day's books. The API runs under the app's login job, which
+    may. The interpreter is the fallback, for a sync run by hand with the API down."""
+    pairs = sorted({(a, k) for a, k, _t in missing})
+    got = (ask or _ask_api)({"local": str(local), "new": str(part), "pairs": pairs}, log)
+    if got is None:
+        got = _carry_here(local, part, pairs, log, python)
+    if got is None:
+        return None
     edits, res = got.get("edits") or {}, got.get("resolutions") or {}
     log(f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
         f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"

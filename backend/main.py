@@ -1989,6 +1989,20 @@ def book_review(body: dict) -> dict:
     return {"ok": True}
 
 
+@app.post("/book/carry")
+def book_carry(body: dict, request: Request) -> dict:
+    """The daily sync's carry, run here because the sync's background job may not read
+    the backend inside iCloud Drive (local_edits.carry_asked). From this Mac only, and
+    only onto book files in the book folder."""
+    import local_edits
+    if (request.client.host if request.client else "") not in ("127.0.0.1", "::1"):
+        raise HTTPException(status_code=403, detail="the carry is asked from this Mac only")
+    try:
+        return local_edits.carry_asked(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/news/value")
 def news_value_feed(days: int = 14) -> dict:
     """Each event the watch read in the last ``days``: what it moved and by how much a

@@ -370,6 +370,30 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     return got
 
 
+BOOK_DIR = pathlib.Path.home() / "Library" / "Application Support" / "NovatalisLens" / "book"
+
+
+def carry_asked(body: dict, book_dir: pathlib.Path | None = None) -> dict:
+    """``carry`` as the running API does it for deploy/sync_book.py (POST /book/carry).
+
+    The 06:00 and 10:00 syncs run as a background job under the system Python, which
+    macOS does not let read inside iCloud Drive, where the backend and its interpreter
+    sit: on 2026-12-09 both syncs failed to carry for "Operation not permitted" on
+    .venv/pyvenv.cfg and the guard refused the day's books. The API runs under the app's
+    login job, which may read there, so the sync asks it. Both books must be files in the
+    book folder, so the route cannot be pointed at any other database. ValueError where
+    they are not."""
+    book_dir = (book_dir or BOOK_DIR).resolve()
+    paths = []
+    for name in ("local", "new"):
+        path = pathlib.Path(str(body.get(name) or "")).resolve()
+        if path.parent != book_dir or not path.is_file():
+            raise ValueError(f"{name} must be a book file in {book_dir}")
+        paths.append(path)
+    pairs = [(str(a), str(k)) for a, k in (body.get("pairs") or [])]
+    return carry(paths[0], paths[1], pairs, book_dir / "carry")
+
+
 if __name__ == "__main__":
     import json
     import sys
