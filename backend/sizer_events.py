@@ -1,6 +1,6 @@
 """The events that owe the sizer a decision (sizer.py), read from what the book holds.
 
-Three sources, each since ``STEP_FROM`` and never twice (a decided event carries a
+Four sources, each since ``STEP_FROM`` and never twice (a decided event carries a
 marker in ``input_changes``):
 
 1. A catalyst closed met or missed (a readout, an approval, a refusal, an acceptance)
@@ -11,6 +11,9 @@ marker in ``input_changes``):
    catalyst stays open, and the sizer decides what it is worth.
 3. A regulatory event read the same hour from the company's own release or filing
    (regulatory_events.py): an approval, a complete response letter, an acceptance.
+4. A class read-through (class_readthrough.py): a readout for one drug, owed by the other
+   modelled drugs of its mechanism and therapeutic area, at most 5 points on their odds.
+   ER_TOOL_CLASS_READTHROUGH=0 turns it off.
 
 Each comes with its document: the text kept for its event, the filing body, or the
 reader's quote and opening.
@@ -134,6 +137,13 @@ def pending(conn, since: str) -> list:
     try:
         import regulatory_events
         out.extend(regulatory_events.pending(conn, since))
+    except (ImportError, sqlite3.Error):
+        pass
+    # 4. Class read-through: each result above, sized on the other modelled drugs of
+    # its mechanism and area (class_readthrough.py; ER_TOOL_CLASS_READTHROUGH=0 is off).
+    try:
+        import class_readthrough
+        out.extend(class_readthrough.pending(conn, since))
     except (ImportError, sqlite3.Error):
         pass
     return out
