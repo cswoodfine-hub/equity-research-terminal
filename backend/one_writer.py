@@ -157,8 +157,8 @@ def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = 
 # --- the push ------------------------------------------------------------------------
 
 def switch_path() -> pathlib.Path | None:
-    import watch
-    return watch._side_file("travel_on")
+    import watch_files
+    return watch_files.side_file("travel_on")
 
 
 def travel_on() -> bool:

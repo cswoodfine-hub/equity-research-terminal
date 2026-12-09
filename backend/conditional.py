@@ -107,8 +107,8 @@ def store(db_path=None) -> Validators:
     if os.getenv("ER_TOOL_CONDITIONAL", "1") == "0":
         return Validators(None)
     import db
-    import watch
-    log = watch.log_path()
+    import watch_files
+    log = watch_files.log_path()
     return Validators(log.with_name(FILE_NAME) if log is not None else None,
                       book=db.version(db_path)[0])
 

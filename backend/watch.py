@@ -70,6 +70,7 @@ import time
 
 import db
 import events
+import watch_files
 
 DEFAULT_MINUTES = 60
 # The first look comes this long after the API starts, not at once: in development the
@@ -82,23 +83,15 @@ PAUSE_S = 0.2
 _state = {"last": None, "running": False, "thread": None}
 _lock = threading.Lock()
 
-LOG_DIR = pathlib.Path.home() / "Library" / "Logs" / "NovatalisLens"
+LOG_DIR = watch_files.LOG_DIR
 
 
 def log_path() -> pathlib.Path | None:
-    """Where each pass is appended, one JSON line a pass. ER_TOOL_WATCH_LOG names
-    another file; set empty, nothing is written (the test suite)."""
-    named = os.getenv("ER_TOOL_WATCH_LOG")
-    if named is not None:
-        return pathlib.Path(named) if named.strip() else None
-    return LOG_DIR / "watch.ndjson"
+    return watch_files.log_path()
 
 
 def _side_file(name: str) -> pathlib.Path | None:
-    """The lock and the unread mark sit beside the log, so a suite that turns the log off
-    turns them off too."""
-    log = log_path()
-    return log.with_name(name) if log is not None else None
+    return watch_files.side_file(name)
 
 
 def last_logged() -> dict | None:
