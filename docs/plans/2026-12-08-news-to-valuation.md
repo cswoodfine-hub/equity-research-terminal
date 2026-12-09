@@ -424,3 +424,52 @@ Misattributed FDA rows already in the news table keep their old company.
 - **Not built:** EMA's extensions of indication (only in the monthly page on the CHMP meeting,
   which names many medicines); conditional requests to EDGAR (none offered) and to the
   press pages read daily by the refresh.
+
+## As built (9 December): steps 4, 5 and 8
+
+**Step 4, Drugs@FDA confirmation (`drugsfda_confirm.py`).** Once a refresh, openFDA's
+drugsfda endpoint, approvals of the last 14 days (originals and efficacy supplements, each
+submission checked in code since openFDA matches clauses across submissions). Matched by
+application number, else by sponsor and product name. An approval the company announced is
+recorded as a confirming row and sized once; one it did not announce is a decision of its
+own (closes its gate, reaches the sizer). Dry run on a copy of the book: Gazyva confirmed,
+Gleevec's supplement read as unannounced, NDA213051 left unmatched (held for two assets).
+
+**Step 5, asset events by rule (`asset_rules.py`).** No model, so the rules run on both
+books and the content key decides each event once.
+- `rule:revenue_rebase`: a marketed product's `base_revenue` to its four newest
+  back-to-back filed quarters; nil where four quarters are not on file, the currency
+  differs, the base is not the product's own filed revenue, or the product's exclusivity
+  ends inside the trailing year (Pomalyst would have been cut twice). Next live trigger:
+  Q4 2026 results from late January. A dry run from 1 October writes 41 (Mounjaro 22,966 to
+  36,737; Winrevair 1,443 to 2,274); a backfill is the analyst's call
+  (`python backend/asset_rules.py 2026-10-01`). The base becomes a trailing twelve months
+  while the valuation anchors on FY2025, so near-term growth is counted slightly twice.
+- `rule:launch_delay`: an extended review or a Phase 3 primary completion slipping into a
+  later year moves `forecast_start_year` to the earliest pending late-stage gate's year,
+  later only, at most 3 years alone; the sizer no longer sizes a delay the rule decided.
+- `rule:loe`: built, with no live source. Nothing writes `generic_entry` or
+  `patent_settlement` events yet; the Paragraph IV list and `disclosed_loe.csv` already set
+  LOE directly.
+
+**Step 8, across drugs.**
+- Pools: every population two or more claimants share is now solved, not only the
+  commonest, and migration 130 adds five groups the seeds already pool by copying
+  (NSCLC, lipoprotein(a), painful diabetic neuropathy, ATTR amyloidosis, Alzheimer's).
+  Measured on a copy: 29 claims change pool-mates, ten assets move, -43.9mm in all
+  (DII235 and MK-7262 -14.2% each, now pooled; ianalumab -2.3%; obinutuzumab -0.7%).
+  Ivonescimab's adenocarcinoma pool is written as 107,168 x 0.09132 against the others'
+  figure and does not pool until the seed writes the same number.
+- Order of entry (`order_of_entry.py`, `data/order_of_entry.csv`, Urban et al. 1986 as the
+  seeds cite it): entry position reported on every pooled asset; the share split is off
+  (`ER_TOOL_ORDER_OF_ENTRY=1`) because three seeds already apply it inside their shares.
+- Class read-through (`class_readthrough.py`): a landed readout makes `class` events for
+  drugs of the same ChEMBL mechanism in the same area, sized by the sizer at 5 points at
+  most, up on a win and down on a miss; `ER_TOOL_CLASS_READTHROUGH=0` turns it off. Coverage
+  is the limit: 5 of 102 pipeline drugs with odds carry a mechanism; 0 events today.
+- Effect fields (endpoint, hazard ratio, effect quote, analysis, design) now reach the
+  clinical scorecard beside the scores, never in them.
+
+**Also (9 December).** The SEC identifier now goes to the SEC only: other services get the
+project's name alone unless `CONTACT_EMAIL` is set (`contact.py`). Tests no longer reach a
+live model or write the committed registers.
