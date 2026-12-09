@@ -511,6 +511,17 @@ def whatif(db_path, ticker: str, asset_id: int, scenario: str = "base",
         scalars["net_price_per_patient"] = price
         if mode not in ("chronic", "one_time"):
             ignored["price"] = f"a {mode} build reads no net price per patient"
+        # A layer priced on its own moves by the same proportion as the asset's price:
+        # the axis is the price of the product, and TAR-210's intravesical course on
+        # Balversa carries a price of its own, so the grid read flat once it had one.
+        centre = forecast.net_price(inputs.get("scalars") or {})
+        if centre:
+            factor = price / centre
+            for ind in varied_inputs.get("indications") or []:
+                own = ind.get("scalars") or {}
+                for key in ("net_price_per_patient", "list_price_per_patient"):
+                    if own.get(key) is not None:
+                        own[key] = own[key] * factor
     if wacc is not None:
         scalars["wacc"] = wacc
     if pos is not None:
