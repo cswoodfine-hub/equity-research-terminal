@@ -136,8 +136,8 @@ def build(ticker: str, reply: dict, document: str, source: str, day: str) -> tup
     return "deal_payments.csv", row, None
 
 
-def append(register: str, row: dict, root: pathlib.Path = ROOT) -> None:
-    path = root / register
+def append(register: str, row: dict, root: pathlib.Path | None = None) -> None:
+    path = (root or ROOT) / register
     with path.open(newline="", encoding="utf-8") as handle:
         header = next(csv.reader(line for line in handle if not line.startswith("#")))
     with path.open("a", newline="", encoding="utf-8") as handle:
@@ -145,16 +145,16 @@ def append(register: str, row: dict, root: pathlib.Path = ROOT) -> None:
             {k: ("" if row.get(k) is None else row.get(k)) for k in header})
 
 
-def register_rows(register: str, root: pathlib.Path = ROOT) -> list:
+def register_rows(register: str, root: pathlib.Path | None = None) -> list:
     """The register's rows as dicts, comment lines skipped. A missing file is empty."""
-    path = root / register
+    path = (root or ROOT) / register
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(line for line in handle if not line.startswith("#")))
 
 
-def already(register: str, row: dict, root: pathlib.Path = ROOT) -> str | None:
+def already(register: str, row: dict, root: pathlib.Path | None = None) -> str | None:
     """Why the register already holds this event, or None. On 2026-12-08 the first live
     pass wrote Sanofi's purchase of Insmed a second time, beside the row the analyst had
     entered with the asset and the target's CIK: the reader never looked."""
@@ -194,7 +194,7 @@ def candidates(conn, since: str) -> list:
 
 
 def extract(db_path=None, today=None, complete=None, ask=None, text_of=None,
-            root: pathlib.Path = ROOT, limit: int = MAX_PER_RUN) -> dict:
+            root: pathlib.Path | None = None, limit: int = MAX_PER_RUN) -> dict:
     import os
 
     import llm

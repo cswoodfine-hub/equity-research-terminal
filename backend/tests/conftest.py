@@ -30,6 +30,12 @@ os.environ.setdefault("ER_TOOL_BIOTECH_FOCUS", "0")
 # and load_dotenv never overrides a variable already set.
 os.environ["T212_API_KEY"] = ""
 os.environ["T212_API_SECRET"] = ""
+# Nor a model. env.py loads .env without overriding what is set, so blank keys here keep
+# the real ones out: on 2026-12-09 test_refresh ran the company reader with the live key,
+# read Merck's release with a paid call and wrote a licence row into data/deal_payments.csv.
+# A test that needs a key sets its own.
+for _key in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "HF_TOKEN"):
+    os.environ[_key] = ""
 
 # Nor does a test that runs git act on this repository. A pre-push hook started from a
 # linked worktree exports GIT_DIR as an absolute path, and every `git -C <tmp>` a test
@@ -43,6 +49,22 @@ for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 import pytest
 
 import db
+
+
+@pytest.fixture(autouse=True)
+def _registers_in_tmp(tmp_path_factory, monkeypatch):
+    """The company reader's registers, for every test, are copies in a temporary folder:
+    a reader run by a test never appends to the committed files in data/."""
+    import shutil
+
+    import company_events
+    folder = tmp_path_factory.mktemp("registers")
+    for name in ("issued_after_balance_sheet.csv", "pending_takeovers.csv",
+                 "pending_acquisitions.csv", "deal_payments.csv"):
+        source = company_events.ROOT / name
+        if source.exists():
+            shutil.copy(source, folder / name)
+    monkeypatch.setattr(company_events, "ROOT", folder)
 
 
 @pytest.fixture
