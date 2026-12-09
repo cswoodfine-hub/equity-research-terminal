@@ -297,7 +297,18 @@ def apply_resolutions(conn, path=None) -> dict:
 
 
 def apply(conn, edits_path=None, res_path=None, events_path=None) -> dict:
-    """Both files, resolutions first so a readout is closed before its step is written."""
+    """Both files, resolutions first so a readout is closed before its step is written.
+
+    On the scheduled run the files come from the Mac's own folder (ER_MAC_EDITS_DIR, read
+    from the mac-edits branch: one_writer.py) where it holds them, so the Mac's edits
+    reach the published book without waiting for a commit to main."""
+    import os
+    mac = os.getenv("ER_MAC_EDITS_DIR")
+    if mac and edits_path is None and res_path is None and events_path is None:
+        folder = pathlib.Path(mac)
+        if (folder / "local_edits.csv").exists():
+            edits_path, res_path = folder / "local_edits.csv", folder / "local_resolutions.csv"
+            events_path = folder / "local_events.ndjson"
     return {"resolutions": apply_resolutions(conn, res_path),
             "edits": apply_edits(conn, edits_path),
             "events": apply_events(conn, events_path or (EVENTS if edits_path is None

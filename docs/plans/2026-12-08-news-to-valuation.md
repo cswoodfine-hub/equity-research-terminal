@@ -353,3 +353,21 @@ because every built row is a layer and the risking rule stands aside. Four other
 products stand aside the same way, correctly: one approved indication the label test
 misses (Lipfendra, Fluzone, Fayuvi, Balversa). Povetacicept has no PDUFA gate.
 Misattributed FDA rows already in the news table keep their old company.
+
+## As built (9 December): one writer, and each indication's share of the value
+
+- **One writer (step 7), `backend/one_writer.py`.** The Mac exports what travels (its edits,
+  resolutions, first sightings, every automatic decision in `input_changes` with the nils,
+  and the register rows the company reader wrote) and pushes it to the `mac-edits` branch
+  as `data/mac/`, one commit built from blobs and a tree, so the working tree and the
+  current branch are never touched; unchanged content is not pushed. The refresh workflow
+  fetches that branch into `ER_MAC_EDITS_DIR`; `local_edits.apply` reads the Mac's files
+  from there, and `one_writer.apply` brings in the decisions by content key (the first
+  answer wins) and adds the register rows the run's copy lacks. The sizer and the company
+  reader then decide on the run only what the Mac has not, once it is 12 hours old
+  (`one_writer.may_decide`). The push runs from the watch at most hourly and only where
+  the analyst has switched it on: `bash deploy/install_app.sh travel on`. Off until then,
+  since it is a standing automatic push to GitHub.
+- **News to value** says, for odds on one indication, what part of the drug they apply
+  to: Gazyva's lupus is 185m of 1,087m (17%), so a step from 94.1% to 100% lifts the
+  drug 1% while lifting the lupus part 6.3%.

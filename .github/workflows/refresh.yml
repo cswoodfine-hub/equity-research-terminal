@@ -215,6 +215,25 @@ jobs:
           echo "ER_PULSE_DIR=$RUNNER_TEMP/pulse" >> "$GITHUB_ENV"
           echo "$(ls "$RUNNER_TEMP/pulse" | wc -l) pulse files; newest: $(ls "$RUNNER_TEMP/pulse" | tail -1)"
 
+      - name: Fetch the Mac's decisions
+        # One writer (backend/one_writer.py): the analyst's Mac reads the news first and
+        # decides; its edits, resolutions, sightings and automatic decisions are pushed to
+        # the mac-edits branch as data/mac/. They are read into a folder outside the
+        # working tree, applied by the refresh before the sizer runs, and this run then
+        # decides only what the Mac has not, once it is 12 hours old. No branch is no
+        # folder: the refresh reads the committed data/local_*.csv as before.
+        run: |
+          if git fetch --depth=1 origin mac-edits; then
+            mkdir -p "$RUNNER_TEMP/mac"
+            git archive FETCH_HEAD data/mac \
+              | tar -x -C "$RUNNER_TEMP/mac" --strip-components=2 \
+              && echo "ER_MAC_EDITS_DIR=$RUNNER_TEMP/mac" >> "$GITHUB_ENV" \
+              || echo "The mac-edits branch holds no data/mac yet."
+            ls -la "$RUNNER_TEMP/mac" || true
+          else
+            echo "No mac-edits branch yet."
+          fi
+
       - name: Refresh the universe
         # Prices from yfinance are often blocked from runner IPs; the fetcher fails
         # soft and the run finishes partial, which still advanced the fundamentals and

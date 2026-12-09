@@ -72,3 +72,12 @@ def test_a_correction_by_hand_is_shown_without_buttons():
                            "rnpv_without": 7472.3}}
     out = V.item_html(item)
     assert "corrected by hand" in out and "92% → 100%" in out and "+0.809 CHF a share" in out
+
+
+def test_odds_on_one_indication_say_what_part_of_the_drug_they_move():
+    item = {"type": "input", "status": "applied",
+            "effect_now": {"per_share": 0.0136, "currency": "CHF", "rnpv_now": 1087.0,
+                           "rnpv_without": 1076.0,
+                           "part": {"name": "Lupus", "value": 185.0, "share": 0.17}}}
+    out = V.worth_text(item)
+    assert "apply to Lupus only, worth 185m of the drug's 1,087m (17%)" in out

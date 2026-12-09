@@ -83,6 +83,11 @@ def worth_text(item: dict) -> str:
                 f"without it, {now['rnpv_now']:,.0f}m with it)")
     if then and then.get("per_share") is not None and abs(then["per_share"] - per) >= 0.0005:
         text += f"; when written: {then['per_share']:+.3f} {cur}"
+    part = now.get("part") or {}
+    if part.get("value") and part.get("share") is not None and now.get("rnpv_now"):
+        text += (f". These odds apply to {part.get('name') or 'this indication'} only, "
+                 f"worth {part['value']:,.0f}m of the drug's {now['rnpv_now']:,.0f}m "
+                 f"({part['share']:.0%}), so the step moves the drug by that share of it")
     return text
 
 

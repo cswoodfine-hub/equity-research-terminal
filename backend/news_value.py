@@ -131,12 +131,22 @@ def live_effect(conn, ticker, row: dict, divisors: dict, cache: dict) -> dict | 
             return None
         target[row["key"]] = row["old_value"]
         without = forecast.build(trial)["rnpv"]
+        part = None
+        if row["key"] == "pos" and row.get("indication_id") is not None:
+            # The odds of one indication multiply that indication's part of the value
+            # only, so a step from 94.1% to 100% lifts that part by 6.3% and the drug by
+            # that part's share of it: Gazyva's lupus layer is 17% of Gazyva, so the
+            # approval moved the drug 1%. The part is the value with these odds at zero.
+            target[row["key"]] = 0.0
+            nil = forecast.build(trial)["rnpv"]
+            part = {"name": row.get("indication_name"), "value": value_now - nil,
+                    "share": (value_now - nil) / value_now if value_now else None}
     except Exception:                                               # noqa: BLE001
         return None
     shares, currency = divisors.get(ticker, (None, "USD"))
     return {"rnpv_now": value_now, "rnpv_without": without,
             "per_share": (value_now - without) * 1e6 / shares if shares else None,
-            "currency": currency}
+            "currency": currency, "part": part}
 
 
 def _head(conn, event_id: str) -> dict:

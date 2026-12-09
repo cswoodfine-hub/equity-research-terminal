@@ -580,6 +580,13 @@ def loop(db_path=None, every_minutes: float | None = None, first_after: float = 
     while ticks is None or done < ticks:
         for line in tick(db_path, state):
             print(line, flush=True)
+        try:
+            import one_writer
+            sent = one_writer.maybe_push(state, time.time())
+        except Exception as exc:                                     # noqa: BLE001
+            sent = f"travel: {type(exc).__name__}: {exc}"
+        if sent:
+            print(sent, flush=True)
         done += 1
         if code_stamp() > started:
             print("watch: the backend's code changed; stopping for a fresh start",

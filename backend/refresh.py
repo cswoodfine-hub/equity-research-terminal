@@ -127,6 +127,18 @@ DEFAULT_TICKER = "LLY"
 MAX_WORKERS = int(os.getenv("ER_TOOL_REFRESH_WORKERS", "4"))
 
 
+def _apply_mac(db_path=None) -> dict:
+    """The Mac's decisions into this book, by content key (one_writer.apply)."""
+    import one_writer
+    conn = db.get_connection(db_path)
+    try:
+        got = one_writer.apply(conn)
+        conn.commit()
+        return got
+    finally:
+        conn.close()
+
+
 def _big_pharma(company, db_path) -> bool:
     """Whether the company is read on the big pharma engine, by the same rule the
     universe split uses. False where it cannot be told, so an unplaced company does not
@@ -602,6 +614,8 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     # Then the step each close owes the model, whoever closed it (stepper.py).
     mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # The Mac's decisions first (one_writer.py): what it decided is not decided again.
+    mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
     # And the model's size for what no stated legs priced (sizer.py).
     mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     # Derived readouts run after the trial fetch and before the diff, so a completion
@@ -974,6 +988,8 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     # Then the step each close owes the model, whoever closed it (stepper.py).
     mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # The Mac's decisions first (one_writer.py): what it decided is not decided again.
+    mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
     # And the model's size for what no stated legs priced (sizer.py).
     mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     readouts = catalysts.derive_readouts(db_path)

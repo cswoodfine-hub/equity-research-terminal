@@ -199,11 +199,7 @@ def extract(db_path=None, today=None, complete=None, ask=None, text_of=None,
 
     import llm
     import regulatory_events
-    if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("ER_TOOL_SIZE_ON_RUNNER") != "1":
-        # One writer, as for the sizer: the registers are written on the analyst's Mac,
-        # whose data/ is committed; rows written on the runner would not survive it.
-        return {"read": 0, "written": 0, "held": 0, "lines": [], "errors": [],
-                "skipped": "company events are written on the analyst's Mac only"}
+    import one_writer
     today = today or dt.date.today()
     complete = complete or llm.complete
     ask = ask or (lambda system, user, schema, model=None: llm.judge(system, user, schema,
@@ -211,7 +207,10 @@ def extract(db_path=None, today=None, complete=None, ask=None, text_of=None,
     since = (today - dt.timedelta(days=LOOKBACK_DAYS)).isoformat()
     conn = db.get_connection(db_path)
     try:
-        todo = [r for r in candidates(conn, since) if not conn.execute(
+        # One writer, as for the sizer: the scheduled run writes a register row only as
+        # the 12 hour backstop for news the Mac has not read (one_writer.py).
+        todo = [r for r in candidates(conn, since)
+                if one_writer.may_decide(r["published_at"]) and not conn.execute(
             "SELECT 1 FROM company_events WHERE event_key = ?",
             (events.event_id(url=r["url"]),)).fetchone()][:limit]
     finally:

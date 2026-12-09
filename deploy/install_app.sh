@@ -6,6 +6,7 @@
 #   bash deploy/install_app.sh status     is it up, and what did the watch last do
 #   bash deploy/install_app.sh restart    stop and start it (after a change to run.sh or the UI)
 #   bash deploy/install_app.sh remove     take the login job out; run ./run.sh by hand again
+#   bash deploy/install_app.sh travel on  push this Mac's decisions to the published book (off by default)
 #
 # Why an app and not a plain launchd job: the repository sits in iCloud Drive, and macOS
 # refuses a background job's own shell any file there ("Operation not permitted";
@@ -70,7 +71,19 @@ status() {
 }
 
 case "${1:-install}" in
-  status) status; exit 0 ;;
+  status) status
+    if [ -f "$LOG_DIR/travel_on" ]; then echo "Travel: on (the watch pushes the Mac's decisions to mac-edits hourly)"; else echo "Travel: off"; fi
+    exit 0 ;;
+  travel)
+    # One writer (backend/one_writer.py): the watch pushes this Mac's decisions to the
+    # mac-edits branch at most hourly, and the scheduled run applies them before it sizes
+    # anything. A standing automatic push to GitHub, so it is off until switched on here.
+    case "${2:-}" in
+      on) mkdir -p "$LOG_DIR"; touch "$LOG_DIR/travel_on"; echo "Travel on: the next watch pass pushes to mac-edits." ;;
+      off) rm -f "$LOG_DIR/travel_on"; echo "Travel off." ;;
+      *) echo "usage: bash deploy/install_app.sh travel on|off"; exit 2 ;;
+    esac
+    exit 0 ;;
   remove)
     stop
     rm -f "$PLIST"
@@ -82,7 +95,7 @@ case "${1:-install}" in
     echo "Restarted. Give it a minute, then: bash deploy/install_app.sh status"
     exit 0 ;;
   install) ;;
-  *) echo "usage: bash deploy/install_app.sh [install|status|restart|remove]"; exit 2 ;;
+  *) echo "usage: bash deploy/install_app.sh [install|status|restart|remove|travel on|off]"; exit 2 ;;
 esac
 
 # A terminal started by hand holds the same ports; the login job would fail behind it.

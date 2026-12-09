@@ -473,22 +473,32 @@ def size(db_path, event: dict, ask=None) -> dict:
     return out
 
 
+def _first_seen(conn, event: dict) -> str | None:
+    """When the news was first seen, else its date: what the backstop's age is read from."""
+    try:
+        got = conn.execute("SELECT first_seen_at FROM news_events WHERE event_id = ?",
+                           (event["event_id"],)).fetchone()
+    except sqlite3.Error:
+        got = None
+    return (got[0] if got and got[0] else None) or event.get("event_date")
+
+
 def run(db_path=None, ask=None, since: str = STEP_FROM) -> dict:
     """Size every event that owes it. Returns counts and one line a write.
 
-    One writer: the model's answer to the same event need not be the same twice, so only
-    this Mac sizes (where the watch reads first). The scheduled run on GitHub stands aside
-    unless ER_TOOL_SIZE_ON_RUNNER is set; the Mac's writes reach the published book
-    through the edit files, keyed by their event."""
-    import os
-
+    One writer: the model's answer to the same event need not be the same twice, so this
+    Mac sizes (where the watch reads first) and the scheduled run sizes only as the 12 hour
+    backstop for an event the Mac has not decided (one_writer.py)."""
+    import one_writer
     import sizer_events
-    if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("ER_TOOL_SIZE_ON_RUNNER") != "1":
-        return {"events": 0, "applied": 0, "held": 0, "nil": 0, "lines": [], "errors": [],
-                "skipped": "the sizer runs on the analyst's Mac only"}
     conn = db.get_connection(db_path)
     try:
         todo = sizer_events.pending(conn, since)
+        # The scheduled run decides only what the Mac has not, and only once the event
+        # is BACKSTOP_HOURS old (one_writer.py); the Mac's decisions, applied first,
+        # have already put their markers in, so those events are not pending here.
+        held_back = [e for e in todo if not one_writer.may_decide(_first_seen(conn, e))]
+        todo = [e for e in todo if e not in held_back]
     finally:
         conn.close()
     got = {"events": len(todo), "applied": 0, "held": 0, "nil": 0, "lines": [], "errors": []}
