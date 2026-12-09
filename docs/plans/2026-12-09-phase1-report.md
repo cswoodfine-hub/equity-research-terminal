@@ -183,3 +183,29 @@ Plan: docs/plans/2026-12-09-nothing-unaccounted.md. Backup before the write: boo
 - G1608 ROG NSABP B-59: event date was the 2026-09-01 paper; presented at SABCS, December 2024. Corrected to 2024-12-13.
 - G1543 ROG IMbrave251: "missed" looks right from secondary coverage; the cited abstract is behind a sign-in, so the quote is unconfirmed.
 Both errors are dates, not outcomes: the research took the date of the document the book read, which can be later than the first announcement. About one close in ten may carry a late date; a date-only sweep of the 92 would settle it.
+
+## Date check of the gate closes (74 not in the audit)
+
+58 confirmed; 16 first announced earlier than the book's date. 13 corrected with a dated, quoted source (backup book/backups/pre-phase1-dates-*.db); 3 held. With the audit's 2, 15 of 91 checked closes carried a late date (one in six), every one the date of a later document (earnings release, congress, paper, filing) the book happened to read.
+
+| id | catalyst | was | now |
+|---|---|---|---|
+| G1738 | 1738 | 2026-04-15 | 2025-10-20 |
+| R1581 | 1746 | 2026-08-30 | 2026-07-22 |
+| G1744 | 1744 | 2026-08-30 | 2026-07-22 |
+| G1675 | 1675 | 2026-11-02 | 2025-11-17 |
+| R1504 | 1687 | 2026-11-16 | 2025-07-24 |
+| G1332 | 1332 | 2026-04-29 | 2026-03-05 |
+| G1447 | 1447 | 2026-02-25 | 2025-11-19 |
+| G1457 | 1457 | 2025-10-30 | 2025-10-28 |
+| G1174 | 1174 | 2024-09-14 | 2024-05-09 |
+| R1514 | 1768 | 2026-11-04 | 2026-07-31 |
+| G1263 | 1263 | 2026-10-01 | 2026-03-09 |
+| G1539 | 1539 | 2025-10-19 | 2025-07-24 |
+| G1519 | 1519 | 2026-04-21 | 2026-01-29 |
+
+Held, date left as it was:
+
+- G1703: the 2026-05-01 report does not name KRYSTAL-10; the ESMO GI date (~2026-07-02) is unverified
+- G1776: the 2025-04-24 report is paywalled; the ESMO 2025 date (~2025-10-17) is approximate
+- G347: the outcome was seen only in search snippets; ESMO Asia 2023 (1-3 Dec 2023) is the likely date
