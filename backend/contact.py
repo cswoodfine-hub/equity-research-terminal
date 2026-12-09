@@ -5,11 +5,15 @@ one that does not. The address used to be written into twenty-eight fetchers as 
 literal, which put a person's email in the source of every copy of the repository. It
 lives in ``.env`` now, with the other settings that belong to whoever runs the book:
 
-  CONTACT_EMAIL     the address, if set;
-  SEC_USER_AGENT    otherwise the address inside it, the one EDGAR already requires.
+  CONTACT_EMAIL     an address for every other service, only if the person running the
+                    book sets one;
+  SEC_USER_AGENT    EDGAR's identifier, sent to the SEC's own hosts and nowhere else
+                    (``sec_agent``).
 
-With neither, requests carry the project's name alone. Every service here answers that,
-except EDGAR, whose fetchers read SEC_USER_AGENT themselves and say so when it is empty.
+Without CONTACT_EMAIL every other service gets the project's name alone, and every one
+answers that. The address inside SEC_USER_AGENT used to be taken as the contact for all
+of them, so a person's email went to fda.gov, DailyMed, CMS, the Federal Register and
+every company's IR host; the analyst's rule is that it goes to the SEC only (2026-12-09).
 """
 
 from __future__ import annotations
@@ -25,12 +29,15 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def address() -> str | None:
-    """The contact address from the environment, or None."""
+    """The contact address for services other than the SEC: CONTACT_EMAIL, or None.
+    Never the address inside SEC_USER_AGENT."""
     stated = (os.getenv("CONTACT_EMAIL") or "").strip()
-    if stated:
-        return stated
-    found = _EMAIL.search(os.getenv("SEC_USER_AGENT") or "")
-    return found.group(0) if found else None
+    return stated or None
+
+
+def sec_agent() -> str:
+    """EDGAR's identifier, for requests to the SEC's own hosts only."""
+    return (os.getenv("SEC_USER_AGENT") or "").strip() or NAME
 
 
 def user_agent() -> str:

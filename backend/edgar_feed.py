@@ -58,7 +58,7 @@ def fetch(get=None) -> list[dict]:
         import contact
 
         def get(url):
-            req = urllib.request.Request(url, headers={"User-Agent": contact.user_agent()})
+            req = urllib.request.Request(url, headers={"User-Agent": contact.sec_agent()})
             with urllib.request.urlopen(req, timeout=20) as resp:
                 return resp.read().decode("iso-8859-1")
     out = []

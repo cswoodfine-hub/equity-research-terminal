@@ -28,12 +28,13 @@ import urllib.parse
 import urllib.request
 
 import asset_identity
+import contact
 import db
 from asset_merge import canonical_brand
 
 DRUGSFDA_URL = "https://api.fda.gov/drug/drugsfda.json"
 
-_USER_AGENT = os.getenv("SEC_USER_AGENT", "Novatalis Research contact@example.com")
+_USER_AGENT = contact.user_agent()   # the SEC identifier goes to the SEC only
 _TIMEOUT_S = 20
 # openFDA allows 240 requests a minute without a key. A quarter of a second between calls
 # stays under that with room to spare, and this only ever runs on rows nothing else could

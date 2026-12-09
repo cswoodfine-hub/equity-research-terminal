@@ -38,7 +38,7 @@ TIMEOUT_S = 30
 
 def _get(url: str) -> dict:
     import contact
-    req = urllib.request.Request(url, headers={"User-Agent": contact.user_agent()})
+    req = urllib.request.Request(url, headers={"User-Agent": contact.sec_agent()})
     with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
