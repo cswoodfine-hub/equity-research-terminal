@@ -4,3 +4,5 @@
 # move its studies onto it. A row needs the filing that names the programmes separately.
 ticker,asset,basis
 LLY,AK-OTOF,"Lilly names AK-OTOF and AK-antiVEGF as separate programmes: 'AK-OTOF for hearing loss due to mutations in the otoferlin gene ... and AK-antiVEGF for vestibular schwannoma' (FY2024 10-K 0000059478-25-000067). Both carry Akouos's AAVAnc80 capsid ('a proprietary AAVAnc capsid, known as AAVAnc80', Akouos FY2021 10-K 0001558370-22-004606), which the merge read as a shared development code and folded the two"
+AZN,Gefurulimab,"AstraZeneca's release of 2026-11-16 reports the Phase 3 PREVAIL result for gefurulimab (ALXN1720, Klygefa) in generalized myasthenia gravis; its studies (NCT05556096, NCT07968220, NCT06607627) were in the book with no asset to sit on, so the result tied to nothing (2026-12-09)"
+REGN,Baloncibart,"Regeneron's release of 2026-11-12 reports the Phase 2 PINNACLE result for baloncibart (REGN7544), an NPR1 antagonist (NCT06593600); the book held the study but no asset (2026-12-09)"
