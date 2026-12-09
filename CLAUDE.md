@@ -24,7 +24,7 @@ ER Tool/
   .env.example
   streamlit_cloud_app.py    # the API and the UI in one process, for Streamlit Cloud
   githooks/pre-push         # runs make verify before anything leaves the machine
-  .github/workflows/refresh.yml   # the daily refresh and the weekday pulse pass
+  .github/workflows/refresh.yml   # the daily refresh, the weekday pulse pass and the news passes
   deploy/                   # trigger_refresh.py starts the GitHub refresh on time from the Mac;
                             # install_trigger.sh installs it. The older local-refresh plist is unused
   backend/
@@ -346,6 +346,11 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   reaches news, the change feed and the Sector news panel only: never a value, a deal
   term or a catalyst. Items outside the universe (private rounds, other biotechs) are
   kept, with no company attached.
+- It is a tripwire for the watch (`pulse_tripwire.py`, 2026-12-09): a recent pulse item
+  naming a covered company's readout, approval or rejection that none of its own sources
+  carried (`results_check.unconfirmed`) starts a full look for that company at once, and
+  the regulators' feeds for a decision. The look reads only primary documents; the pulse
+  item is never read for a value.
 
 ### Catalysts
 

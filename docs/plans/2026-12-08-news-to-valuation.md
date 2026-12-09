@@ -371,3 +371,56 @@ Misattributed FDA rows already in the news table keep their old company.
 - **News to value** says, for odds on one indication, what part of the drug they apply
   to: Gazyva's lupus is 185m of 1,087m (17%), so a step from 94.1% to 100% lifts the
   drug 1% while lifting the lupus part 6.3%.
+
+## As built (9 December): the rest of intake (step 9)
+
+- **EMA.** `fetchers/news_ema.py` reads two of EMA's RSS feeds, checked live on
+  9 December: `ema.europa.eu/en/new-human-medicine-new.xml` (new medicines and CHMP
+  opinions) and `/en/human-medicine-new.xml` (public assessment reports). An item's title
+  is the record ("...(EPAR): Baxfendy, baxdrostat, Status: Opinion"). Kept: a positive
+  opinion, a first authorisation (an EPAR with a date of authorisation and no revision), a
+  refusal, a withdrawn application. Left out: revised reports, nine items in ten, which do
+  not say what changed. Stored as news with source `ema`, keyed by the medicine's page
+  and the step (`?ema=opinion`), since one page carries both. Matched with
+  `rssfeed.match_company` on the medicine and its substance only, against each company's
+  brands and one-word generic names; a medicine named after its substance, or a
+  substance already authorised in the EU under another name, goes to no company (a
+  generic or biosimilar is not the originator's news). On the live feed: Baxfendy to
+  AstraZeneca, Povofortay to Incyte, Rasonque to Revolution; Ruxolitinib Zentiva and
+  Pebrilzo to no one. Sent with the project's name and no contact address.
+- **`ema_events.py`** turns each matched item into a regulatory event with no model: the
+  title is the quote. A positive opinion is the new kind `positive_opinion`, which the
+  release reader may also return. It closes no gate (the book holds no EU decision gate)
+  and the sizer reads it within its own bound: odds up by at most 25 points, the launch
+  earlier by at most two years, with a kind note in that kind's prompt only. A first
+  authorisation (`eu_approval`), refusal and withdrawal are recorded and sized by no one:
+  the opinion moved the odds, the Commission follows it, and a European refusal says
+  little of an American filing. The same decision read from a release within a week is
+  a duplicate.
+- **Conditional requests** (`conditional.py`). The watch sends each feed's last ETag and
+  Last-Modified; an unchanged feed answers 304. Validators sit beside the watch log
+  (`validators.json`) for one book file, so after the morning swap every feed is asked
+  in full once, and one is kept only after its source's answer reached the book.
+  Company feeds, FDA's three and EMA's two support it; EDGAR's submissions lists send no
+  validator. The watch's pause is now EDGAR's alone. Measured on 9 December against live
+  sources, on a copy of the book, the look alone: 67.0 s before (143 sources), 49.9 s
+  after with no validators yet (144 sources, EMA added), 40.6 s with them (64 feeds
+  answered 304). What is left is mostly EDGAR: 73 filing lists at five a second.
+- **News pass** (`news_pass.py`, `refresh.yml`): at 12:30, 14:30 and 21:45 UTC on
+  weekdays the workflow restores the published book, runs one watch pass (feeds, filing
+  lists, FDA, EMA, deal targets, then the readers) and publishes and commits as the
+  other passes do. No price, no benchmark, no options; `MARKETDATA_TOKEN` is blanked for
+  the step. The sizer and company writes stand aside on the runner. The gate skips a
+  scheduled news pass when a news pass or a refresh began in the last 90 minutes. It
+  shares the refresh's concurrency group, so one run writes the release at a time; GitHub
+  cancels a pending run when another queues behind it in the group, so a refresh pending
+  behind a running pass can be cancelled by a news pass queued after it.
+- **The pulse as a tripwire** (`pulse_tripwire.py`). Every five minutes the watch reads
+  `results_check.unconfirmed` (pulse readouts and decisions led by a covered company's
+  name that none of its own sources carried); a lead of the last three days not acted
+  on yet starts `run_once(only=...)` for that company, with FDA and EMA for a decision.
+  Each lead trips once (`pulse_tripwire.json` beside the watch log). The pulse writes
+  nothing: the look reads only primary documents.
+- **Not built:** EMA's extensions of indication (only in the monthly page on the CHMP meeting,
+  which names many medicines); conditional requests to EDGAR (none offered) and to the
+  press pages read daily by the refresh.

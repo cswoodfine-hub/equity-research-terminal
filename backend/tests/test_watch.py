@@ -70,7 +70,7 @@ def book(tmp_path):
 
 def _maker(answers, fail=None):
     def make(factory, ticker, db_path):
-        kind = ("fda" if ticker == "FDA" else
+        kind = ("fda" if ticker == "FDA" else "ema" if ticker == "EMA" else
                 "press" if factory.__name__ == "PressIrFetcher" else "filings")
         return Feed(answers.get((ticker, kind), []), kind, ticker, db_path,
                     fail=(fail or {}).get((ticker, kind)))
@@ -87,7 +87,7 @@ def test_only_a_company_with_a_feed_or_a_filing_list_is_asked(book):
     got = [(t, k) for t, k, _f in watch.sources(conn)]
     conn.close()
     # FDA's own feeds once for the whole book, then each company's (stage 3).
-    assert got == [("FDA", "fda"), ("AAA", "press"), ("AAA", "filings")]
+    assert got == [("FDA", "fda"), ("EMA", "ema"), ("AAA", "press"), ("AAA", "filings")]
 
 
 def test_a_quiet_hour_writes_nothing_and_reads_nothing(book, monkeypatch):
@@ -97,7 +97,7 @@ def test_a_quiet_hour_writes_nothing_and_reads_nothing(book, monkeypatch):
     answers = {("AAA", "press"): [OLD_PRESS], ("AAA", "filings"): [OLD_FILING]}
     out = watch.run(book, today=TODAY, make=_maker(answers), pause=0,
                     refresh_in_flight=lambda: False)
-    assert out["look"]["asked"] == 3 and out["look"]["new"] == {"press": 0, "filings": 0}
+    assert out["look"]["asked"] == 4 and out["look"]["new"] == {"press": 0, "filings": 0}
     assert Feed.written == [] and "read" not in out
     assert "nothing new" in watch.sentence(out)
 

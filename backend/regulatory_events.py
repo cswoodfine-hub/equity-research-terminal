@@ -36,12 +36,16 @@ REG_WORDS = re.compile(
     r"|\bclinical hold\b|\bboxed warning\b|\bauthori[sz]ation\b|\bCHMP\b|\bpositive opinion\b"
     r"|\bpriority review\b|\bBLA\b|\bNDA\b|\bsNDA\b|\bsBLA\b|\bRegulation FD\b|\bOther events\b", re.I)
 KINDS = ("approval", "crl", "filing_accepted", "refuse_to_file", "clinical_hold",
-         "boxed_warning", "label_expansion", "review_extended", "none")
+         "boxed_warning", "label_expansion", "review_extended", "positive_opinion", "none")
 # What each decision is for the sizer, and how it closes a gate on the calendar.
 SIZER_KIND = {"approval": "approval", "label_expansion": "approval", "crl": "crl",
               "refuse_to_file": "crl", "filing_accepted": "filing_accepted",
               "clinical_hold": "safety", "boxed_warning": "safety",
-              "review_extended": "delay"}
+              "review_extended": "delay",
+              # A CHMP positive opinion: a step toward approval, closing no gate (the
+              # book holds no EU decision gate). Read from releases here and from EMA's
+              # own feed by ema_events.py (step 9).
+              "positive_opinion": "positive_opinion"}
 CLOSES = {"approval": ("met", ("PDUFA", "regulatory decision")),
           "crl": ("missed", ("PDUFA", "regulatory decision")),
           "refuse_to_file": ("missed", ("regulatory submission",)),
@@ -57,6 +61,8 @@ target action or PDUFA date), refuse_to_file, clinical_hold (a regulator stopped
 boxed_warning (a new boxed warning), label_expansion (an approved label gained a population), \
 review_extended (the regulator extended its review: the target action or PDUFA date moved \
 later; give the new date as decision_date), \
+positive_opinion (the EMA's CHMP adopted a positive opinion recommending approval in the EU; \
+the European Commission has not yet decided), \
 none (anything else, including a decision expected in future or a submission made).
 drug is the product as the text writes it. indication as the text writes it, or null. \
 decision_date is the target action date for an acceptance or the new one for an extended \

@@ -126,6 +126,7 @@ def _append_log(result: dict) -> None:
             "finished_at": dt.datetime.utcnow().isoformat(timespec="seconds") + "Z",
             "seconds": result.get("seconds"), "pid": os.getpid(),
             "book": db.version()[0], "asked": look_.get("asked", 0),
+            "unchanged": look_.get("unchanged", 0),
             "new": look_.get("new") or {}, "skipped": result.get("skipped"),
             "read": bool(result.get("read")), "carried_over": result.get("carried_over"),
             "closed": result.get("closed") or [],
@@ -156,6 +157,9 @@ def sources(conn) -> list:
     # FDA's own press, drugs and safety feeds, once a pass for the whole book: the
     # regulator's announcement used to wait for the next morning's refresh (stage 3).
     out = [("FDA", "fda", lambda _ticker, path: NewsFdaFetcher(path))]
+    # EMA's CHMP opinions and first EU authorisations, likewise (step 9).
+    from fetchers.news_ema import NewsEmaFetcher
+    out.append(("EMA", "ema", lambda _ticker, path: NewsEmaFetcher(path)))
     for c in conn.execute(
             "SELECT ticker, cik, is_sec_filer, ir_rss_url FROM companies ORDER BY ticker"):
         if (c["ir_rss_url"] or "").strip():
@@ -176,7 +180,7 @@ def _unseen(conn, kind: str, rows: list) -> list:
     a pass that thinks it found something writes a snapshot and runs every reader. So a
     release is put to the same test the write path will put it to.
     """
-    column, table, key = (("url", "news", "url") if kind in ("press", "fda")
+    column, table, key = (("url", "news", "url") if kind in ("press", "fda", "ema")
                           else ("accession", "filings", "accession"))
     keys = [r.get(key) for r in rows if r.get(key)]
     if not keys:
@@ -210,8 +214,14 @@ def look(db_path=None, make=None, pause: float = PAUSE_S, only=None) -> dict:
         # The tripwire named these companies: their filing list and feed, nothing else.
         wanted = [w for w in wanted if w[0] in only]
     out = {"asked": 0, "new": {"press": 0, "filings": 0}, "by_company": {}, "errors": []}
+    # Each feed's last ETag and Last-Modified (conditional.py): an unchanged feed answers
+    # 304. A validator is kept only once its source's answer has reached the book.
+    import conditional
+    validators = conditional.store(db_path)
     for ticker, kind, factory in wanted:
         fetcher = make(factory, ticker, db_path)
+        fetcher.validators = validators
+        before = set(validators.held)
         try:
             rows = fetcher.normalise(fetcher.fetch())
             out["asked"] += 1
@@ -228,10 +238,16 @@ def look(db_path=None, make=None, pause: float = PAUSE_S, only=None) -> dict:
                 fetcher.upsert(rows)
                 out["new"][kind] = out["new"].get(kind, 0) + len(fresh)
                 out["by_company"].setdefault(ticker, {})[kind] = len(fresh)
+            validators.keep(set(validators.held) - before)
         except Exception as exc:                                # noqa: BLE001
+            validators.drop(set(validators.held) - before)
             out["errors"].append(f"{ticker} {kind}: {type(exc).__name__}: {exc}"[:200])
-        if pause:
+        # The pause is EDGAR's (fewer than ten requests a second); a company's own feed
+        # and the regulators' are each on a host of their own, asked once a pass.
+        if pause and kind == "filings":
             time.sleep(pause)
+    validators.save()
+    out["unchanged"] = validators.unchanged
     return out
 
 
@@ -241,6 +257,7 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     import applications
     import catalyst_outcomes
     import company_events
+    import ema_events
     import landed_readouts
     import pdufa
     import regulatory_events
@@ -273,6 +290,8 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
         ("applications", joined),
         # Decisions the company announced, read the hour they are published.
         ("regulatory_events", lambda: regulatory_events.extract(db_path, today=today)),
+        # And EMA's own opinions and decisions, from its feed with no model (step 9).
+        ("ema_events", lambda: ema_events.read(db_path, today=today)),
         # Offerings, acquisitions and licences, written to the registers (company_events.py).
         ("company_events", lambda: company_events.extract(db_path, today=today)),
         # Again, now the decision dates are read: an acceptance closes a filing gate.
@@ -377,7 +396,9 @@ def sentence(result: dict) -> str:
     look_ = result.get("look") or {}
     new = look_.get("new") or {}
     found = sum(new.values())
-    line = (f"watch asked {look_.get('asked', 0)} sources in {result.get('seconds')}s: "
+    unchanged = look_.get("unchanged") or 0
+    line = (f"watch asked {look_.get('asked', 0)} sources in {result.get('seconds')}s"
+            + (f" ({unchanged} feeds answered unchanged)" if unchanged else "") + ": "
             + (f"{new.get('press', 0)} new releases and {new.get('filings', 0)} new filings"
                if found else "nothing new"))
     closed = result.get("closed") or []
@@ -511,10 +532,12 @@ def _tell(result: dict) -> None:
 
 
 def tick(db_path=None, state: dict | None = None, now: dt.datetime | None = None,
-         feed=None, delta=None) -> list:
+         feed=None, delta=None, leads=None) -> list:
     """One minute of the schedule. Returns the passes run, as sentences. ``state`` keeps
-    when the full look and the delta last ran; ``feed`` and ``delta`` are for tests."""
+    when the full look and the delta last ran; ``feed``, ``delta`` and ``leads`` (the
+    pulse's, ``pulse_tripwire.leads``) are for tests."""
     import edgar_feed
+    import pulse_tripwire
     import registry_delta
     state = state if state is not None else {}
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -541,6 +564,20 @@ def tick(db_path=None, state: dict | None = None, now: dt.datetime | None = None
             result = run_once(db_path, only=tickers, deals_too=edgar_feed.DEALS in hits)
             _tell(result)
             said.append("tripwire " + ", ".join(sorted(hits)) + ": " + sentence(result))
+    # The pulse as a tripwire (pulse_tripwire.py): a covered company's event the pulse
+    # names and no primary source has carried gets a full look now. A lead, never a
+    # source: the look reads only the company's and the regulators' own documents.
+    if pulse_tripwire.due(state, now):
+        state["pulse_at"] = now
+        try:
+            fresh = pulse_tripwire.check(db_path, state, now, leads_of=leads)
+        except Exception as exc:                                # noqa: BLE001
+            fresh = []
+            said.append(f"pulse tripwire: {type(exc).__name__}: {exc}"[:200])
+        if fresh and not due:           # a full look this minute has just asked them all
+            result = run_once(db_path, only=pulse_tripwire.sources_for(fresh), deals_too=False)
+            _tell(result)
+            said.append(pulse_tripwire.sentence(fresh) + ": " + sentence(result))
     if registry_delta.due(state, now):
         try:
             said.append(registry_delta.sentence((delta or registry_delta.run)(db_path)))

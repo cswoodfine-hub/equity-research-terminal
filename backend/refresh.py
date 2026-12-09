@@ -70,6 +70,7 @@ import press_readouts
 import registry_readouts
 import catalyst_outcomes
 import company_events
+import ema_events
 import regulatory_events
 import sizer
 import stepper
@@ -106,6 +107,7 @@ from fetchers.utilization_medicaid import MedicaidSdudFetcher
 from fetchers.policy_fedreg import PolicyFedRegFetcher
 from fetchers.rates_fred import RatesFredFetcher
 from fetchers.news_fda import NewsFdaFetcher
+from fetchers.news_ema import NewsEmaFetcher
 from fetchers.paragraph_iv_fda import ParagraphIvFetcher
 from fetchers.pte_uspto import PteFetcher
 from fetchers.use_codes_ob import UseCodesFetcher
@@ -239,7 +241,8 @@ def _universe_fetchers(db_path):
             EuMedicinesFetcher(db_path), PmdaApprovalsFetcher(db_path),
             ProductRevenueFetcher(db_path), ProductRevenueHistoryFetcher(db_path),
             FxEcbFetcher(db_path),
-            NewsFdaFetcher(db_path), PulseNewsFetcher(db_path), AdCommFetcher(db_path),
+            NewsFdaFetcher(db_path), NewsEmaFetcher(db_path),
+            PulseNewsFetcher(db_path), AdCommFetcher(db_path),
             ParagraphIvFetcher(db_path), PteFetcher(db_path),
             UseCodesFetcher(db_path),
             DemandCmsFetcher(db_path),
@@ -628,6 +631,11 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
                                         db_path)
     mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
     try:
+        # EMA's opinions and decisions, from its own feed with no model (ema_events.py).
+        mapped["ema_events"] = ema_events.read(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["ema_events"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    try:
         mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
     except Exception as exc:                                    # noqa: BLE001
         mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
@@ -1001,6 +1009,11 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     mapped["regulatory_events"] = _read(calls, "regulatory_events", regulatory_events.extract,
                                         db_path)
     mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
+    try:
+        # EMA's opinions and decisions, from its own feed with no model (ema_events.py).
+        mapped["ema_events"] = ema_events.read(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["ema_events"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     try:
         mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
     except Exception as exc:                                    # noqa: BLE001

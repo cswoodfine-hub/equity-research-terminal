@@ -47,6 +47,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import conditional
 import db
 import press_releases
 from fetchers.base import BaseFetcher, RefreshResult
@@ -193,12 +194,15 @@ class PressIrFetcher(BaseFetcher):
         headers = HEADERS
         if is_sxa(feed):
             headers = {**HEADERS, "Accept": "application/json"}
-        request = urllib.request.Request(feed, headers=headers)
         try:
-            with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
-                xml_text = resp.read().decode("utf-8", "ignore")
+            # The watch hands in the feed's last validators (conditional.py): an
+            # unchanged feed answers 304 and there is nothing to read.
+            body = conditional.get(feed, headers, _TIMEOUT_S, conditional.of(self))
         except urllib.error.HTTPError as exc:
             raise _refusal(exc, feed) from exc
+        if body is None:
+            return {"company": dict(company), "xml": None, "unchanged": True}
+        xml_text = body.decode("utf-8", "ignore")
         return {"company": dict(company), "xml": xml_text, "feed": feed, "names": names}
 
     def normalise(self, raw) -> list[dict]:
