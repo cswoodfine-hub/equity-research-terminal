@@ -40,7 +40,7 @@ Since 2026-12-09 (step 8 of docs/plans/2026-12-08-news-to-valuation.md) the grou
 beyond obesity (migration 130: lung cancer, lipoprotein(a), painful diabetic neuropathy,
 transthyretin amyloidosis, Alzheimer's), every figure two or more claimants in a group
 share is a pool of its own rather than only the one most of them share, and each
-claimant's order of entry is reported, with a hook (order_of_entry.py, off by default)
+claimant's order of entry is reported, with a hook (order_of_entry.py, on unless switched off)
 that lets it split a short year.
 """
 
@@ -362,8 +362,12 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
             total = sum(wanted[i] * weights[i] for i in wanted)
             scale = min(1.0, eligible / total) if total > 0 else 1.0
             if scale < 1.0 - 1e-12 and rationed_by_entry:
+                # A claim whose seed already cut its peak by entry order is pulled as
+                # the pioneer is, so the solve does not charge it a second time.
                 kept = _split_by_entry(wanted, weights, eligible,
-                                       {i: positions[i] ** -entry_exponent for i in members})
+                                       {i: 1.0 if claims[i].get("entry_applied")
+                                        else positions[i] ** -entry_exponent
+                                        for i in members})
             else:
                 kept = {i: wanted[i] * scale for i in members}
             quitting = 0.0

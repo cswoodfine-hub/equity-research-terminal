@@ -112,8 +112,8 @@ def test_entry_positions_share_a_place_in_the_same_year():
     assert [a["entry_position"] for a in solved["assets"]] == [1, 1, 3]
 
 
-def test_without_the_switch_a_short_year_is_cut_evenly(monkeypatch):
-    monkeypatch.delenv(order_of_entry.ENV, raising=False)
+def test_switched_off_a_short_year_is_cut_evenly(monkeypatch):
+    monkeypatch.setenv(order_of_entry.ENV, "0")
     assert order_of_entry.exponent() is None
     claims = [_c("first", 0.8, 1e6, start=2027), _c("late", 0.8, 1e6, start=2029)]
     assert PC.solve(claims, years=20) == PC.solve(claims, years=20, entry_exponent=None)
@@ -198,12 +198,47 @@ def test_ratios_follow_the_switch(monkeypatch, tmp_path):
                  " AND asset_id = 3")
     conn.commit()
     PC.clear_cache()
-    monkeypatch.delenv(order_of_entry.ENV, raising=False)
+    monkeypatch.setenv(order_of_entry.ENV, "0")
     even = {**PC.ratios(conn, 367), **PC.ratios(conn, 332)}
     monkeypatch.setenv(order_of_entry.ENV, "1")
     split = {**PC.ratios(conn, 367), **PC.ratios(conn, 332)}
     assert split.get(3, 1.0) < even.get(3, 1.0), "the late entrant keeps less"
     assert split.get(1, 1.0) >= even.get(1, 1.0) - 1e-12, "the pioneers lose nothing"
-    monkeypatch.delenv(order_of_entry.ENV, raising=False)
+    monkeypatch.setenv(order_of_entry.ENV, "0")
     assert {**PC.ratios(conn, 367), **PC.ratios(conn, 332)} == even
     conn.close()
+
+
+def test_the_split_is_on_unless_switched_off(monkeypatch):
+    monkeypatch.delenv(order_of_entry.ENV, raising=False)
+    assert order_of_entry.exponent() == pytest.approx(0.49)
+
+
+def test_a_seed_that_already_cut_itself_is_not_cut_again():
+    """Felzartamab, zigakibart and velzatinib state peaks already cut by entry order: in a
+    short year each is pulled as the pioneer is, so the solve charges it nothing more."""
+    claims = [_c("pioneer", 0.8, 1e6, start=2027), _c("self_cut", 0.8, 1e6, start=2029)]
+    plain = PC.solve(claims, years=20, entry_exponent=0.49)
+    claims[1]["entry_applied"] = True
+    exempt = PC.solve(claims, years=20, entry_exponent=0.49)
+    even = PC.solve(claims, years=20)
+    year = next(i for i, r in enumerate(plain["shared"]) if r["rationed"])
+    late = lambda got: got["assets"][1]["crowded"][year]
+    assert late(plain) < late(even), "an ordinary late entrant keeps less"
+    assert late(exempt) == pytest.approx(late(even)), "the self-cut seed keeps the even cut"
+
+
+def test_the_seeds_named_in_the_register_are_the_ones_exempted(tmp_path):
+    path = str(tmp_path / "e.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'BIIB', 'B'),"
+                 " (2, 'NVS', 'N'), (3, 'AAA', 'A')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES"
+                 " (1, 1, 'Felzartamab'), (2, 2, 'Zigakibart'), (3, 3, 'Felzartamab')")
+    conn.commit()
+    try:
+        assert order_of_entry.applied_assets(conn) >= {1, 2}
+        assert 3 not in order_of_entry.applied_assets(conn)
+    finally:
+        conn.close()
