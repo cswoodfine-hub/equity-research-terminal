@@ -68,6 +68,9 @@ DIRECTION = {
     ("filing_accepted", None): {"pos": +1},
     ("delay", None): {"forecast_start_year": +1},
     ("safety", None): {"pos": -1, "penetration_peak_pct": -1},
+    # Class read-through (class_readthrough.py): a positive result for a drug of the
+    # same mechanism raises the odds, a negative one lowers them.
+    ("class", "positive"): {"pos": +1}, ("class", "negative"): {"pos": -1},
 }
 REASON = {"readout_final": "readout", "readout_partial": "readout", "phase2": "readout",
           "approval": "label_change", "crl": "regulatory", "filing_accepted": "regulatory",
@@ -291,8 +294,13 @@ def stage_rates(conn, asset_id: int) -> list:
 
 def prompt(conn, event: dict) -> str:
     allowed = BOUNDS.get(event["kind"], {})
+    read_through = ""
+    if event.get("read_through"):
+        import class_readthrough
+        read_through = class_readthrough.prompt_lines(event)
     return (f"KIND: {event['kind']}\nOUTCOME: {event.get('outcome') or 'n/a'}\n"
-            f"ALLOWED: {', '.join(allowed)}\n\nNEWS SENTENCE: {event.get('quote') or ''}\n\n"
+            f"ALLOWED: {', '.join(allowed)}\n\n{read_through}"
+            f"NEWS SENTENCE: {event.get('quote') or ''}\n\n"
             f"BOOK:\n{context(conn, event)}\n\n"
             f"DOCUMENT:\n{(event.get('document') or event.get('quote') or '')[:40000]}")
 
