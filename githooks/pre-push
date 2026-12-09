@@ -6,7 +6,31 @@
 # pipeline reports its last command, so tail's success masks pytest's failure. This
 # hook does not care what was typed.
 #
+# One exception, approved by the analyst 2026-12-09 and checked rather than trusted:
+# the watch's hourly travel push (backend/one_writer.py) to refs/heads/mac-edits, whose
+# commit holds nothing but data/mac/. It carries no code for the suite to test, and
+# running a 15 minute suite every hour from inside the watch held the watch up and
+# collided with other suites. Any other ref, or any file outside data/mac/, runs the
+# suite as before.
+#
 # Skip deliberately with `git push --no-verify` when you mean to.
+only_mac=1
+seen=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    seen=1
+    if [ "$remote_ref" != "refs/heads/mac-edits" ]; then
+        only_mac=0
+        break
+    fi
+    if git ls-tree -r --name-only "$local_sha" 2>/dev/null | grep -qv '^data/mac/'; then
+        only_mac=0
+        break
+    fi
+done
+if [ "$seen" = 1 ] && [ "$only_mac" = 1 ]; then
+    echo "pre-push: data/mac only, no code to test: suite skipped"
+    exit 0
+fi
 echo "pre-push: running the test suite"
 if ! make verify; then
     echo "pre-push: tests failed, nothing pushed. Use --no-verify to override." >&2
