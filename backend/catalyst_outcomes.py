@@ -964,10 +964,19 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
     named, seen = [], set()
     ncts = set(_NCT.findall(text or ""))
     for t in conn.execute(
+            # Completed studies too: a release follows the primary completion by weeks,
+            # often after the registry has closed the study, and SHASTA-3 or ATTAIN-OSA
+            # named in a headline matched nothing while only running studies were read.
             """SELECT t.nct_id, t.acronym, t.asset_id, t.title, t.phase FROM trials t
                 WHERE t.sponsor_company_id = ?
-                   OR t.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?)""",
-            (company_id, company_id)):
+                   OR t.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?)
+               UNION ALL
+               SELECT ct.nct_id, ct.acronym, ct.asset_id, ct.title, ct.phase
+                 FROM completed_trials ct
+                WHERE (ct.sponsor_company_id = ?
+                       OR ct.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?))
+                  AND NOT EXISTS (SELECT 1 FROM trials t2 WHERE t2.nct_id = ct.nct_id)""",
+            (company_id, company_id, company_id, company_id)):
         if phase is not None and t["phase"]:
             # A study at a lower phase than the result is background, not a second
             # result: EMPASSION's release names ARDA+, empasiprubart's Phase 2 extension.

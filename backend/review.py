@@ -43,7 +43,8 @@ def unreviewed(conn, since: str = SINCE) -> list:
                           res.resolved_at, co.ticker, c.title FROM catalyst_resolutions res
                      JOIN catalysts c ON c.id = res.catalyst_id
                      JOIN companies co ON co.id = c.company_id
-                    WHERE res.automated = 1 AND res.outcome IN ('met', 'missed')
+                    WHERE ((res.automated = 1 AND res.outcome IN ('met', 'missed'))
+                           OR (res.outcome = 'unknown' AND res.source = 'registry:stopped'))
                       AND res.resolved_at >= ?
                       AND NOT EXISTS (SELECT 1 FROM reviews v
                                        WHERE v.item_key = 'resolution:' || res.id)

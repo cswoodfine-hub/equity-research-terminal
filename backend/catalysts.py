@@ -294,6 +294,65 @@ def _lead_phase_readouts(conn, within_days: int, lookback_days: int, already: se
     return lead
 
 
+# The registry's words for a study that will not read out as planned.
+STOPPED_STATUSES = ("Terminated", "Withdrawn", "Suspended")
+# How far back a completed study is gated when the book never held it as running.
+COMPLETED_GATE_DAYS = 180
+
+
+def _completed_readouts(conn, late_phases, notable_phases, min_enrollment,
+                        already: set) -> list:
+    """Readouts for studies the book only ever saw completed.
+
+    The pipeline fetch asks for running studies, so a study first met after it completed
+    (a company added later, a study found through the completed pull) had no readout at
+    all: on 2026-12-09 Arrowhead's SHASTA-3, SHASTA-4 and MUIR-3, Lilly's ATTAIN-OSA and
+    ACHIEVE-4 and Novo's REIMAGINE studies were held only in completed_trials, so their
+    announced results had no gate to close. A study whose primary completion is within
+    COMPLETED_GATE_DAYS is gated on that date, by the same phase rule as a running one;
+    the resolver then closes it from the announcement, by its name or registry id."""
+    try:
+        late = ",".join("?" * len(late_phases))
+        notable = ",".join("?" * len(notable_phases))
+        return [dict(r) for r in conn.execute(
+            f"""SELECT ct.nct_id, ct.phase, ct.title, ct.sponsor_company_id AS company_id,
+                       ct.asset_id, a.brand_name,
+                       COALESCE(ct.primary_completion_date, ct.completion_date) AS due
+                  FROM completed_trials ct LEFT JOIN assets a ON a.id = ct.asset_id
+                 WHERE ct.sponsor_company_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM trials t WHERE t.nct_id = ct.nct_id)
+                   AND COALESCE(ct.primary_completion_date, ct.completion_date)
+                       >= substr(date('now', ?), 1, 7)
+                   AND COALESCE(ct.primary_completion_date, ct.completion_date)
+                       <= date('now')
+                   AND (ct.phase IN ({late})
+                        OR (ct.phase IN ({notable}) AND COALESCE(ct.enrollment, 0) >= ?))""",
+            (f"-{COMPLETED_GATE_DAYS} days", *late_phases, *notable_phases, min_enrollment))
+            if r["nct_id"] not in already]
+    except Exception:                                               # noqa: BLE001
+        return []                       # a book before migration 131
+
+
+def _close_stopped(conn, catalyst_id: int, trial: dict) -> None:
+    """Close a readout whose study the registry has stopped as unknown, for a person.
+
+    Unknown because a stop is not a result: a study can end for futility, for safety,
+    for a sponsor's reasons or because it was folded into another. The review list
+    (review.py) shows it, and a person who reads the reason records the outcome."""
+    import catalyst_outcomes
+    today = dt.date.today()
+    status = trial.get("overall_status")
+    catalyst_outcomes._record(
+        conn, catalyst_id, "unknown", "registry:stopped",
+        f"registry: {trial['nct_id']} {status} (last updated "
+        f"{trial.get('last_update_posted') or 'no date'})",
+        f"the registry marks the study {status}; a stop is not a result, so the readout "
+        "is closed unknown and listed for a person", trial.get("primary_completion_date")
+        or today.isoformat(), today)
+    conn.execute("UPDATE catalysts SET status = 'unknown', updated_at = datetime('now')"
+                 " WHERE id = ?", (catalyst_id,))
+
+
 def derive_readouts(db_path=None, within_days=READOUT_HORIZON_DAYS,
                     lookback_days=READOUT_LOOKBACK_DAYS,
                     late_phases=LATE_READOUT_PHASES,
@@ -353,6 +412,9 @@ def derive_readouts(db_path=None, within_days=READOUT_HORIZON_DAYS,
 
         rows = list(rows) + _lead_phase_readouts(conn, within_days, lookback_days,
                                                  {r["nct_id"] for r in rows})
+        completed = _completed_readouts(conn, late_phases, notable_phases, min_enrollment,
+                                        {r["nct_id"] for r in rows})
+        rows = rows + completed
 
         today = dt.date.today().isoformat()
         added = updated = reopened = 0
@@ -422,16 +484,29 @@ def derive_readouts(db_path=None, within_days=READOUT_HORIZON_DAYS,
         # are the record of what happened.
         live = {CTGOV_URL.format(nct_id=r["nct_id"]) for r in rows}
         stale = [
-            r["id"] for r in conn.execute(
+            r for r in conn.execute(
                 "SELECT id, source_url FROM catalysts"
                 " WHERE is_curated = 0 AND catalyst_type = 'data readout'"
                 "   AND COALESCE(status, 'pending') = 'pending'")
             if r["source_url"] not in live
         ]
-        for catalyst_id in stale:
-            conn.execute("DELETE FROM catalysts WHERE id = ?", (catalyst_id,))
+        # A study the registry has stopped is closed for a person, not withdrawn: a
+        # stop is often the news (four pelacarsen studies were terminated in October
+        # 2026 after Lp(a)HORIZON missed), and deleting the gate would make it vanish.
+        stopped = {CTGOV_URL.format(nct_id=r["nct_id"]): dict(r) for r in conn.execute(
+            f"SELECT nct_id, overall_status, primary_completion_date, last_update_posted"
+            f"  FROM trials WHERE overall_status IN ({','.join('?' * len(STOPPED_STATUSES))})",
+            STOPPED_STATUSES)}
+        closed = 0
+        for r in stale:
+            if r["source_url"] in stopped:
+                _close_stopped(conn, r["id"], stopped[r["source_url"]])
+                closed += 1
+            else:
+                conn.execute("DELETE FROM catalysts WHERE id = ?", (r["id"],))
         conn.commit()
         return {"added": added, "updated": updated, "reopened": reopened,
-                "withdrawn": len(stale), "total": len(rows)}
+                "withdrawn": len(stale) - closed, "stopped": closed,
+                "completed": len(completed), "total": len(rows)}
     finally:
         conn.close()
