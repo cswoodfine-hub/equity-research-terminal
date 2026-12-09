@@ -16,6 +16,7 @@ import json
 import urllib.request
 
 import db
+import events
 import rssfeed
 from fetchers.base import BaseFetcher, RefreshResult
 import contact
@@ -118,6 +119,10 @@ class NewsFdaFetcher(BaseFetcher):
                     (row["company_id"], row["feed"], row["title"], row["url"],
                      row["published"])).rowcount
                 written += changed
+                if changed:
+                    events.observe(conn, kind="release", source=row["feed"], url=row["url"],
+                                   title=row["title"], published_at=row["published"],
+                                   seen_by=events.seen_by())
             conn.commit()
         finally:
             conn.close()

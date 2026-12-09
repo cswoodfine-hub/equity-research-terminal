@@ -13,6 +13,11 @@ os.environ.setdefault("ER_TOOL_CALL_LOG", "0")
 # Nor does a test that starts the app start its timer: the watch asks every company's
 # press feed and EDGAR, on a thread that would outlive the test.
 os.environ.setdefault("ER_TOOL_WATCH_MINUTES", "0")
+# No pass log, lock or unread mark from the suite: they live beside the real log.
+os.environ.setdefault("ER_TOOL_WATCH_LOG", "")
+# No reader call is written to a book or served from one under the suite.
+os.environ.setdefault("ER_TOOL_MODEL_LOG", "0")
+os.environ.setdefault("ER_TOOL_NOTIFY", "0")
 # Nor does a test that runs the watch or the refresh ask EDGAR whether the real
 # register's pending deals have closed (deal_closings.py); its own tests pass a reader.
 os.environ.setdefault("ER_TOOL_DEAL_CLOSINGS", "0")

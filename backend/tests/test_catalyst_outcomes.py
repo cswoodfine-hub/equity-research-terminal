@@ -63,7 +63,10 @@ def test_a_regulatory_catalyst_with_no_approval_is_never_missed(tmp_path):
     assert got["unknown"] == 1 and got["missed"] == 0
 
 
-def test_a_readout_resolves_on_an_announced_result_matched_on_drug_and_phase(tmp_path):
+def test_a_result_matched_only_on_drug_and_phase_is_held_for_a_person(tmp_path):
+    """The window rule ties by date and drug, not by the study's name. Since 2026-12-08
+    it records what it would have closed and holds it: half its closures read against
+    their studies quoted a sentence about another study."""
     path, conn = _book(tmp_path)
     _catalyst(conn, 1, "data readout", "2026-11-03", "Phase 3, Rhapsido", "NCT05677451")
     conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome, event_date)"
@@ -73,8 +76,14 @@ def test_a_readout_resolves_on_an_announced_result_matched_on_drug_and_phase(tmp
                  " VALUES ('0001-26-2', 1, 'otherdrug', 2, 'positive', '2026-11-04')")
     conn.commit()
     got = CO.resolve(path, today=TODAY, fetch=False)
-    assert got["missed"] == 1 and got["met"] == 0
-    assert conn.execute("SELECT updated_at FROM catalysts WHERE id = 1").fetchone()[0] == "2026-11-04"
+    assert got["held"] == 1 and got["missed"] == 0 and got["met"] == 0
+    assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "pending"
+    led = CO.ledger(path)[0]
+    assert led["outcome"] == "held" and "would close missed" in led["evidence"]
+    # Held, it is not closed unknown for want of a result on a later turn either.
+    again = CO.resolve(path, today=dt.date(2027, 6, 1), fetch=False)
+    assert again["unknown"] == 0
+    assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "pending"
 
 
 def test_a_registry_slip_is_logged_and_the_row_stays_pending(tmp_path):
@@ -98,7 +107,7 @@ def test_a_window_still_open_is_left_alone(tmp_path):
     _catalyst(conn, 1, "data readout", "2026-11", "Phase 3, Rhapsido", "NCT00000001")   # the month is open
     assert CO.resolve(path, today=TODAY, fetch=False) == {"met": 0, "missed": 0, "slipped": 0,
                                                           "unknown": 0, "open": 0, "overturned": 0,
-                                                          "named": 0}
+                                                          "named": 0, "held": 0}
     assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "pending"
 
 
@@ -199,10 +208,13 @@ def test_the_registrys_own_words_single_out_a_sibling_when_no_nct_is_named(tmp_p
                  " primary objective, a sustained clinical complete response at 12 months (cCR12).')")
     conn.commit()
     got = CO.resolve(path, today=TODAY, fetch=False)
-    assert got["met"] == 1
-    assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "met"
+    # The words single the study out, and that is recorded; it is held for a person,
+    # since a tie by words is not a tie by name (2026-12-08).
+    assert got["held"] == 1 and got["met"] == 0
+    assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == "pending"
     assert conn.execute("SELECT status FROM catalysts WHERE id = 2").fetchone()[0] == "pending"
-    assert "tokens" in CO.ledger(path)[0]["basis"]
+    led = CO.ledger(path)[0]
+    assert led["catalyst_id"] == 1 and led["outcome"] == "held" and "tokens" in led["basis"]
 
 
 def test_words_that_fit_every_sibling_alike_stay_ambiguous(tmp_path):
@@ -253,8 +265,10 @@ def test_a_result_labelled_later_overturns_an_unknown(tmp_path):
     led = CO.ledger(path)[0]
     assert "were read and state no Phase 2 or 3 result: A-5" in led["evidence"]
 
+    # The result pins itself to the study by registry number, the tie that may close.
     conn.execute("UPDATE trial_readouts SET drug = 'remibrutinib', phase = 3, outcome = 'positive',"
-                 " quote = 'met its primary endpoint', reread_at = '2026-11-08' WHERE accession = 'A-5'")
+                 " quote = 'met its primary endpoint', reread_at = '2026-11-08',"
+                 " nct_id = 'NCT00000001' WHERE accession = 'A-5'")
     conn.commit()
     second = CO.resolve(path, today=TODAY, fetch=False)
     assert second["met"] == 1 and second["overturned"] == 1 and second["unknown"] == 0
@@ -473,11 +487,10 @@ def test_a_result_inside_the_companys_period_is_matched_there(tmp_path):
     assert CO.window_of({"guided_date": "2027-12-31", "guided_confidence": "year"}) == \
         ("2027-01-01", "2027-12-31")
     _guide(conn, 1, "2027-06-30", "half")
-    assert CO.resolve(path, today=dt.date(2027, 7, 10), fetch=False)["met"] == 1
-    row = conn.execute("SELECT status, updated_at, expected_date FROM catalysts WHERE id = 1"
-                       ).fetchone()
-    assert (row["status"], row["updated_at"], row["expected_date"]) == (
-        "met", "2027-02-10", "2026-10-01")
+    # Matched inside the guided window, and held for a person as every window tie is.
+    assert CO.resolve(path, today=dt.date(2027, 7, 10), fetch=False)["held"] == 1
+    led = CO.ledger(path)[0]
+    assert led["outcome"] == "held" and led["event_date"] == "2027-02-10"
 
 
 def _pdufa_from_filing(conn, cid, decision, url, filed=None, created="2026-11-23 14:07:06",

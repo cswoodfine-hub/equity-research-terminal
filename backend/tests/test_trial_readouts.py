@@ -261,7 +261,7 @@ def test_reread_relabels_a_blank_row_and_stamps_it_once(tmp_path, monkeypatch):
              'demonstrating a statistically significant reduction in the primary measure."}')
     calls = []
 
-    def complete(system, user, max_tokens, thinking_budget=None):
+    def complete(system, user, max_tokens, thinking_budget=None, **_):
         calls.append(user)
         return reply if "STELLAR" in user else '{"found": false}'
     monkeypatch.setattr(trial_readouts.llm, "complete", complete)
@@ -417,7 +417,7 @@ def _read_with(monkeypatch, pages, reply):
     monkeypatch.setattr(trial_readouts, "_get", lambda url: pages[url])
     monkeypatch.setattr(trial_readouts.llm, "provider", lambda prefer=None: "test")
     monkeypatch.setattr(trial_readouts.llm, "complete",
-                        lambda system, user, max_tokens, thinking_budget=None:
+                        lambda system, user, max_tokens, thinking_budget=None, **_:
                         reply if "ivonescimab" in user else '{"found": false}')
     monkeypatch.setattr(trial_readouts.time, "sleep", lambda s: None)
 

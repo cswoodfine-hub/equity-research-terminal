@@ -116,3 +116,26 @@ def test_the_page_reads_and_never_writes(book, tmp_path):
     before = os.stat(book).st_mtime_ns
     B.build(book, cached=_cached({}), history_dir=tmp_path)
     assert os.stat(book).st_mtime_ns == before
+
+
+def test_the_watch_tile_goes_amber_past_two_intervals():
+    import book_data as BD
+    fresh = BD._watch_tile({"every_minutes": 60, "minutes_since_last": 30,
+                            "last_sentence": "watch asked 142 sources"})
+    late = BD._watch_tile({"every_minutes": 60, "minutes_since_last": 180})
+    never = BD._watch_tile({"every_minutes": 60, "minutes_since_last": None})
+    assert fresh["state"] == "ok" and late["state"] == "warn" and never["state"] == "warn"
+    assert "overdue" in late["note"] and "run.sh" in never["note"]
+
+
+def test_the_sync_tile_reads_the_last_attempt(tmp_path):
+    import json
+    import book_data as BD
+    path = tmp_path / "sync_last.json"
+    path.write_text(json.dumps({"at": "2026-12-08T06:50:00Z", "kind": "refresh", "code": 7,
+                                "swapped": False, "line": "not swapped: 2 hand edit(s)"}))
+    assert BD._sync_tile(path)["state"] == "warn"
+    path.write_text(json.dumps({"at": "2026-12-08T13:06:53Z", "kind": "refresh", "code": 0,
+                                "swapped": True, "line": "now on the book published x"}))
+    assert BD._sync_tile(path)["state"] == "ok"
+    assert BD._sync_tile(tmp_path / "none.json")["whole"] is None

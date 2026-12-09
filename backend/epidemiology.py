@@ -86,7 +86,11 @@ def load(path=None) -> dict:
     as a disease nobody has.
     """
     source = pathlib.Path(path) if path else DATA
-    key = str(source)
+    try:
+        changed = source.stat().st_mtime_ns
+    except OSError:
+        changed = 0
+    key = (str(source), changed)           # an edit to the file is read (2026-12-08)
     if key in _CACHE:
         return _CACHE[key]
     out: dict = {}

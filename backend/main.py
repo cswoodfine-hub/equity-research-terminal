@@ -1960,6 +1960,70 @@ def book_data_view() -> dict:
     return book_data_module.build(None)
 
 
+@app.get("/book/unreviewed")
+def book_unreviewed() -> dict:
+    """Every automatic close or step no person has marked yet, and each rule's record of
+    reversals (review.py). The list a person reads after the watch has written."""
+    import review
+    conn = db.get_connection()
+    try:
+        return {"items": review.unreviewed(conn), "rules": review.record(conn)}
+    finally:
+        conn.close()
+
+
+@app.post("/book/unreviewed")
+def book_review(body: dict) -> dict:
+    """Mark one automatic write read: ``{"key", "verdict": "stands" or "reversed",
+    "note"}``. A reversal of a close is still made by reopening the catalyst."""
+    import review
+    conn = db.get_connection()
+    try:
+        review.mark(conn, str(body.get("key") or ""), str(body.get("verdict") or ""),
+                    body.get("by"), body.get("note"))
+        conn.commit()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
+@app.get("/news/value")
+def news_value_feed(days: int = 14) -> dict:
+    """Each event the watch read in the last ``days``: what it moved and by how much a
+    share, or why nothing; each automatic write with whether a person has read it
+    (news_value.py). Never cached: it is the page a person acts on."""
+    import news_value
+    conn = db.get_connection()
+    try:
+        return news_value.feed(conn, max(1, min(int(days), 90)))
+    finally:
+        conn.close()
+
+
+@app.post("/news/value")
+def news_value_act(body: dict) -> dict:
+    """One answer to one automatic write: ``{"key", "action": "stands" or "reverse",
+    "note"}``. A reversal undoes the write (news_value.act)."""
+    import news_value
+    try:
+        return news_value.act(str(body.get("key") or ""), str(body.get("action") or ""),
+                              str(body.get("by") or "analyst"), body.get("note"))
+    except news_value.Refused as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.get("/book/revision")
+def book_revision() -> dict:
+    """A short token that changes whenever any cached read would: the page caches key on
+    it, so a write by the watch reaches the page at once instead of after its hold
+    (stage 4 of docs/plans/2026-12-08-backend-for-news-pipeline.md). Never cached."""
+    import hashlib
+    import response_cache
+    return {"revision": hashlib.sha1(repr(response_cache.stamp()).encode()).hexdigest()[:12]}
+
+
 @app.get("/book/registers")
 def book_registers() -> dict:
     """The curated balance sheet rows a new quarter has overtaken: companies whose

@@ -48,7 +48,7 @@ def test_a_hand_edit_and_a_closed_readout_reach_the_other_book_once(tmp_path):
     edits, res = tmp_path / "edits.csv", tmp_path / "res.csv"
     mac.close()
     got = L.export(str(tmp_path / "mac.db"), edits, res)
-    assert got == {"edits": 1, "resolutions": 2}
+    assert got == {"edits": 1, "resolutions": 2, "events": 0}
     text = edits.read_text()
     assert "BEAM-101" in text and "readout" in text and "cogs_pct" not in text
 

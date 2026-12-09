@@ -73,6 +73,40 @@ def get_connection(db_path: str | Path | None = None, *,
     return conn
 
 
+def version(target=None) -> tuple:
+    """(file, its modification time, its write-ahead log's or 0): what a module cache of
+    values read from the book should be keyed on, so a write, a checkpoint or a swap of
+    the book under the link makes it stale. ``target`` is a connection, a path, or
+    nothing for the default book.
+
+    Resolved through links first. The book is ``backend/er_tool.db`` -> ``current.db``
+    -> a dated file, and SQLite keeps the log beside the dated file: read beside the
+    link, the log was an empty leftover and a committed write moved nothing until it
+    was checkpointed (found 2026-12-08).
+    """
+    if isinstance(target, sqlite3.Connection):
+        try:
+            path = next((row[2] for row in target.execute("PRAGMA database_list")
+                         if row[1] == "main"), "") or ""
+        except sqlite3.Error:
+            path = ""
+    else:
+        path = str(target if target is not None else DB_PATH)
+    if not path:
+        return ("", 0, 0)
+    real = os.path.realpath(path)
+    try:
+        main = os.stat(real).st_mtime_ns
+    except OSError:
+        main = 0
+    try:
+        info = os.stat(real + "-wal")
+        wal = info.st_mtime_ns if info.st_size else 0
+    except OSError:
+        wal = 0
+    return (real, main, wal)
+
+
 def init(db_path: str | Path | None = None) -> Path:
     """Create the database from ``schema.sql`` and apply migrations. Safe to re-run.
 

@@ -74,7 +74,7 @@ def evidence(row: dict) -> str:
 
 def record(conn, catalyst_id: int, outcome: str, event_date: str, evidence: str,
            basis: str = BASIS, source: str = SOURCE, automated: bool = False,
-           today: dt.date | None = None) -> None:
+           today: dt.date | None = None, event_id: str | None = None) -> None:
     """Close one readout on the day its result was announced and write the resolution to
     the ledger. The one path a result takes into the book, whether a person entered it
     (this file) or the refresh read it and tied it to the study (landed_readouts.py)."""
@@ -86,6 +86,8 @@ def record(conn, catalyst_id: int, outcome: str, event_date: str, evidence: str,
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (catalyst_id, outcome, event_date, today.isoformat(), source, evidence, basis,
          int(bool(automated)), evidence))
+    if event_id:
+        catalyst_outcomes.cite_event(conn, catalyst_id, outcome, evidence, event_id)
     catalyst_outcomes._close(conn, catalyst_id, outcome, event_date, today)
 
 

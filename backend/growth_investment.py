@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import time
 
+import db
 import fx
 import interest_addback as IA
 
@@ -101,8 +102,9 @@ def pooled(conn, refresh: bool = False) -> dict:
     carries its own capex can take the working capital share alone. In dollars, so filers
     reporting in kroner and euro pool with the rest. Cached for an hour."""
     key = _db_key(conn)
+    version = db.version(conn)
     hit = _CACHE.get(key)
-    if hit and not refresh and time.time() - hit[0] < _CACHE_SECONDS:
+    if hit and not refresh and hit[2] == version and time.time() - hit[0] < _CACHE_SECONDS:
         return hit[1]
     rates = fx.latest_usd_rates(key or None)
     filers, capex, build, added = [], 0.0, 0.0, 0.0
@@ -123,7 +125,7 @@ def pooled(conn, refresh: bool = False) -> dict:
            "working_capital": (build / added) if added else None,
            "intensity": ((capex + build) / added) if added else None,
            "counted": sum(1 for f in filers if f.get("intensity") is not None)}
-    _CACHE[key] = (time.time(), out)
+    _CACHE[key] = (time.time(), out, version)
     return out
 
 

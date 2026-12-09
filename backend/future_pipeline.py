@@ -469,10 +469,12 @@ def pooled(db_path=None, refresh: bool = False) -> dict:
     """The universe rate: fresh revenue over R&D, summed across the large filers whose
     R&D window and dated revenue are complete enough to count. Cached for an hour,
     since it walks every revenue line in the database."""
-    key = str(db_path)
+    key = (str(db_path), db.version(db_path))
     hit = _CACHE.get(key)
     if hit and not refresh and time.time() - hit[0] < _CACHE_SECONDS:
         return hit[1]
+    if not hit:
+        _CACHE.clear()                          # keyed on the book's version: one at a time
     bounds = defaults()
     min_years = int(bounds["min_rd_years"]["value"])
     min_revenue = bounds["min_revenue_musd"]["value"] * 1e6

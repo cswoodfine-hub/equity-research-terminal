@@ -15,6 +15,7 @@ adults" since January 2025.
 from __future__ import annotations
 
 import datetime as dt
+import sqlite3
 import re
 
 import indication_mapping
@@ -196,3 +197,43 @@ def indication_ids(conn, asset_id: int) -> set:
     return {r[0] for r in conn.execute(
         f"SELECT indication_id FROM asset_indications WHERE id IN ({marks})",
         tuple(sorted(approved)))}
+
+
+def approved_since(conn, asset_id: int, after: str) -> dict:
+    """{indication_id: day} for each indication the book recorded approved after ``after``
+    (regulatory_events, the reader of the company's own releases), matched the way the
+    label is: every word of the indication's name inside the approval's own words.
+
+    A marketed product is grown from the revenue it reported in its last full year, so an
+    indication approved after that year's end has none of its sales in the base. Treated
+    as approved from the label alone, its layer came out the day the label caught up and
+    the product lost the indication's value on its approval: Cosentyx in polymyalgia
+    rheumatica, approved 2026-11-17, went from 12,914m to 12,659m. Until a full year that
+    contains the approval is the base, such an indication stays a layer, at its own odds.
+    """
+    try:
+        events = conn.execute(
+            """SELECT indication, event_date FROM regulatory_events
+                WHERE asset_id = ? AND kind IN ('approval', 'label_expansion')
+                  AND event_date > ? AND indication IS NOT NULL""",
+            (asset_id, after)).fetchall()
+    except sqlite3.Error:                       # a book before migration 128
+        return {}
+    if not events:
+        return {}
+    out: dict = {}
+    for pair in conn.execute(
+            "SELECT ai.indication_id, i.name FROM asset_indications ai"
+            "  JOIN indications i ON i.id = ai.indication_id WHERE ai.asset_id = ?",
+            (asset_id,)):
+        mine = set(indication_mapping.tokens(pair["name"] or ""))
+        if not mine:
+            continue
+        for ev in events:
+            said = set(indication_mapping.tokens(ev["indication"] or ""))
+            if said & {"carcinoma", "adenocarcinoma"}:
+                said.add("neoplasm")
+            if mine <= said:
+                day = str(ev["event_date"])[:10]
+                out[pair["indication_id"]] = min(out.get(pair["indication_id"], day), day)
+    return out

@@ -39,6 +39,7 @@ the engine itself prices at 0.46. Where every claimant is certain the rule is th
 
 from __future__ import annotations
 
+import db
 import epidemiology
 import forecast
 
@@ -197,8 +198,11 @@ def claimant_pos(conn, asset_id: int, scalars: dict) -> float:
     return 1.0 if value is None else max(0.0, min(1.0, float(value)))
 
 
-# {(group, scenario): {asset_id: ratio}} for the life of a process. The solve is cheap
-# but it runs once per asset build, and a book-wide valuation builds hundreds.
+# {(book version, group, scenario): {asset_id: ratio}}. The solve is cheap but it runs
+# once per asset build, and a book-wide valuation builds hundreds. Keyed on the book's
+# version (db.version) since 2026-12-08: keyed on the group alone it lived as long as the
+# process, so a rival's odds step or a hand edit never reached its co-claimants'
+# penetration until the API restarted, and it outlived a swap of the book.
 _CACHE: dict = {}
 
 
@@ -210,9 +214,11 @@ def ratios(conn, indication_id: int, scenario: str = "base") -> dict:
     """{asset_id: the share of its own forecast this asset keeps once the pool is
     counted once}. Empty where nothing shares the population, so the common case costs
     one query and changes nothing."""
-    key = (group_of(conn, indication_id), scenario)
+    key = (db.version(conn), group_of(conn, indication_id), scenario)
     if key in _CACHE:
         return _CACHE[key]
+    if _CACHE and not any(k[0] == key[0] for k in _CACHE):
+        _CACHE.clear()                          # the book moved: older versions are dead
     claims = claimants(conn, indication_id, scenario)
     if len(claims) < 2:
         _CACHE[key] = {}

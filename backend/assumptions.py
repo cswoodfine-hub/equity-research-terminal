@@ -440,6 +440,19 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "  AND period_type = 'FY' AND fiscal_year < ?",
         (dt.date.today().year,)).fetchone()
 
+    # An indication approved after the base year's end has none of its sales in the
+    # base, so it stays a layer until a full year containing the approval is the base
+    # (approved_indications.approved_since).
+    if reported and reported["y"]:
+        try:
+            since = approved_indications.approved_since(conn, asset_id, f"{reported['y']}-12-31")
+        except Exception:                                  # noqa: BLE001
+            since = {}
+        for entry in indications.values():
+            if entry.get("approved") and entry["indication_id"] in since:
+                entry["approved"] = False
+                entry["approved_on"] = since[entry["indication_id"]]
+
     # An asset with no pool cannot be built at all, and seventy-nine diseases carrying
     # two or more unmodelled late-stage assets had no prevalence anywhere in the book.
     # The disease's own figure fills that gap. The asset's own row still wins where it
@@ -586,7 +599,8 @@ def _needs_reason(old_grade, new_grade, reason, key, verb) -> None:
 def save(conn, asset_id: int, incoming: list[dict], *, changed_by: str | None = None,
          reason: str | None = None, rationale: str | None = None,
          trigger_ref: str | None = None, batch_id: str | None = None,
-         refresh_run_id: int | None = None) -> int:
+         refresh_run_id: int | None = None, origin: str | None = None,
+         event_id: str | None = None, rule_id: str | None = None) -> int:
     """Upsert assumption rows for one asset. Returns rows written.
 
     A row is identified by (indication, region, scenario, key, year); writing one that
@@ -599,6 +613,10 @@ def save(conn, asset_id: int, incoming: list[dict], *, changed_by: str | None = 
     refused unless it says why.
     """
     reason = assumption_log.check_reason(reason)
+    if rule_id:
+        # A rule's write is checked before it is made (validate.py); a person's is not.
+        import validate
+        validate.refuse_if_bad(conn, asset_id, incoming)
     written = 0
     for row in incoming:
         key = (row.get("key") or "").strip()
@@ -618,7 +636,8 @@ def save(conn, asset_id: int, incoming: list[dict], *, changed_by: str | None = 
         logged = dict(asset_id=asset_id, indication_id=indication_id, region=region,
                       scenario=scenario, key=key, year=year, changed_by=changed_by,
                       reason=reason, rationale=rationale, trigger_ref=trigger_ref,
-                      batch_id=batch_id, refresh_run_id=refresh_run_id)
+                      batch_id=batch_id, refresh_run_id=refresh_run_id, origin=origin,
+                      event_id=event_id, rule_id=rule_id)
         if value is None and text is None:
             if prior is not None:
                 _needs_reason(prior["evidence"], None, reason, key, "removing")

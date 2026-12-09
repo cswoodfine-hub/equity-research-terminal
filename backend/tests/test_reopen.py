@@ -97,8 +97,8 @@ def test_the_resolver_does_not_close_it_again_on_the_same_result(tmp_path):
     assert conn.execute("SELECT status FROM catalysts WHERE id = 9").fetchone()["status"] != "met"
     # A result announced after the one overturned still closes it.
     conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
-                 " event_date, quote) VALUES ('0001-27-1', 1, 'PGN-EDODM1', 2, 'negative',"
-                 " '2027-04-02', 'FREEDOM2-DM1 did not meet its primary endpoint')")
+                 " event_date, quote, nct_id) VALUES ('0001-27-1', 1, 'PGN-EDODM1', 2, 'negative',"
+                 " '2027-04-02', 'FREEDOM2-DM1 did not meet its primary endpoint', 'NCT06667453')")
     conn.execute("UPDATE catalysts SET status = 'pending' WHERE id = 9")
     conn.commit()
     conn.close()

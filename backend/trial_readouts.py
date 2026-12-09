@@ -40,6 +40,7 @@ import time
 import urllib.request
 
 import db
+import events
 import llm
 import pdufa                     # reuse strip_html and the fatal-error test
 
@@ -110,7 +111,11 @@ Return JSON only, no prose:
 {"found": bool, "drug": str or null, "phase": 2 or 3 or null,
  "outcome": "positive" or "negative" or null, "quote": str or null,
  "endpoint": str or null, "comparator": str or null,
- "hazard_ratio": number or null, "effect_quote": str or null}
+ "hazard_ratio": number or null, "effect_quote": str or null,
+ "study": str or null, "analysis": "final" or "interim" or "part" or "cohort" or \
+"subgroup" or null, "endpoint_role": "primary" or "secondary" or "other" or null,
+ "design": "superiority" or "non_inferiority" or "single_arm" or null,
+ "other_results": int}
 
 Rules, in order of importance:
 1. found is true ONLY when the text reports the RESULT of a Phase 2 or Phase 3 trial: \
@@ -134,8 +139,55 @@ never take one from a secondary endpoint, a subgroup or a confidence interval.
 9. effect_quote is one sentence copied verbatim from the text that states the size of \
 the effect: a hazard ratio, a difference in medians, a difference in response rates, a \
 p-value. null when the text gives no figure.
-Rules 6 to 9 never change found, drug, phase, outcome or quote. Where the text does not \
+10. study is the trial the result is from, written exactly as the text writes it: its \
+name (for example "HARMONi-3") or its registry number (NCT followed by eight digits). \
+null when the text names neither.
+11. analysis is "final" for the trial's primary analysis, "interim" for an interim look, \
+"part" for one part of a trial run in parts (Part A, Part B), "cohort" for one cohort or \
+dose group, "subgroup" for a subgroup or subpopulation. null when the text does not say.
+12. endpoint_role is "primary" when the quoted result is the trial's primary endpoint, \
+"secondary" for a secondary endpoint, "other" for anything else. null when unclear.
+13. design is "non_inferiority" when the endpoint tests non-inferiority to another drug, \
+"single_arm" for a single-arm trial, "superiority" otherwise when the text makes it \
+clear. null when the text does not say.
+14. other_results is how many results of OTHER trials, besides the one you report, the \
+text announces. 0 when it reports one trial's result.
+Rules 6 to 14 never change found, drug, phase, outcome or quote. Where the text does not \
 state one of them, return null for it and do not infer it."""
+
+_NULLABLE = lambda kind: {"type": [kind, "null"]}                      # noqa: E731
+# The reply's shape, sent as structured output (llm.complete ``schema``): the model can
+# no longer answer in a shape the parser does not read. The validator still checks every
+# value against the document.
+REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "found": {"type": "boolean"},
+        "drug": _NULLABLE("string"), "phase": _NULLABLE("integer"),
+        "outcome": {"type": ["string", "null"], "enum": ["positive", "negative", None]},
+        "quote": _NULLABLE("string"), "endpoint": _NULLABLE("string"),
+        "comparator": _NULLABLE("string"), "hazard_ratio": _NULLABLE("number"),
+        "effect_quote": _NULLABLE("string"), "study": _NULLABLE("string"),
+        "analysis": {"type": ["string", "null"],
+                     "enum": ["final", "interim", "part", "cohort", "subgroup", None]},
+        "endpoint_role": {"type": ["string", "null"],
+                          "enum": ["primary", "secondary", "other", None]},
+        "design": {"type": ["string", "null"],
+                   "enum": ["superiority", "non_inferiority", "single_arm", None]},
+        "other_results": {"type": "integer"},
+    },
+    "required": ["found", "drug", "phase", "outcome", "quote", "endpoint", "comparator",
+                 "hazard_ratio", "effect_quote", "study", "analysis", "endpoint_role",
+                 "design", "other_results"],
+    "additionalProperties": False,
+}
+SHAPE_FIELDS = ("study_named", "analysis", "endpoint_role", "design")
+
+
+class Unreadable(ValueError):
+    """The model's reply would not parse, twice. The document is left unread, not
+    filed as a nil: until 2026-12-08 such a reply was stored as 'none' and never read
+    again (extraction-accuracy-5)."""
 
 
 def _get(url: str) -> str:
@@ -323,15 +375,48 @@ def validate(reply: dict | None, document: str) -> dict | None:
     if _RESTATED.search(quote):
         return None
     return {"drug": drug, "phase": phase, "outcome": outcome, "quote": quote,
-            **effect(reply, document)}
+            **effect(reply, document), **shape(reply, document)}
+
+
+def shape(reply: dict | None, document: str) -> dict:
+    """What kind of result it is, as the model says: the study it names (kept only where
+    the document carries the name), the analysis, the endpoint's role, the design, and
+    whether other trials' results share the document. Each value outside its list is
+    None. Never changes whether the readout stands; the tie (ties.py) reads them."""
+    reply = reply or {}
+    study = (reply.get("study") or "").strip() or None
+    if study and _normalise(study) not in _normalise(document):
+        study = None
+    def pick(key, allowed):
+        v = (reply.get(key) or "").strip().lower() if isinstance(reply.get(key), str) else None
+        return v if v in allowed else None
+    try:
+        others = max(0, int(reply.get("other_results") or 0))
+    except (TypeError, ValueError):
+        others = 0
+    return {"study_named": study,
+            "analysis": pick("analysis", ("final", "interim", "part", "cohort", "subgroup")),
+            "endpoint_role": pick("endpoint_role", ("primary", "secondary", "other")),
+            "design": pick("design", ("superiority", "non_inferiority", "single_arm")),
+            "other_results": others}
 
 
 def _classify(document: str, filing: dict, complete) -> dict | None:
     user = (f"Company: {filing['ticker']}\nFiled: {filing['filed_date']}\n\n"
             f"Filing text:\n{document[:pdufa._MAX_CHARS]}\n\n"
             "Does this announce a Phase 2 or Phase 3 trial result?")
-    reply = complete(SYSTEM_PROMPT, user, MAX_TOKENS, thinking_budget=THINKING_BUDGET)
-    return validate(parse_reply(reply), document)
+    import read_log
+    reply = parse_reply(complete(SYSTEM_PROMPT, user, MAX_TOKENS,
+                                 thinking_budget=THINKING_BUDGET, schema=REPLY_SCHEMA))
+    if reply is None:
+        # Once more, past the reply cache; then the document waits for the next pass.
+        with read_log.fresh():
+            reply = parse_reply(complete(SYSTEM_PROMPT, user, MAX_TOKENS,
+                                         thinking_budget=THINKING_BUDGET,
+                                         schema=REPLY_SCHEMA))
+        if reply is None:
+            raise Unreadable(f"{filing['accession']}: the reply would not parse twice")
+    return validate(reply, document)
 
 
 def _store(conn, filing: dict, result: dict | None, read_from: str | None = None) -> None:
@@ -348,6 +433,26 @@ def _store(conn, filing: dict, result: dict | None, read_from: str | None = None
          result["outcome"] if result else "none", filing["filed_date"],
          result["quote"] if result else None, filing["url"], read_from,
          *effect_values(result)))
+    store_shape(conn, filing["accession"], filing["company_id"], result)
+
+
+def store_shape(conn, accession: str, company_id, result: dict | None) -> None:
+    """The result's kind and its asset, resolved once here (applications.match_asset:
+    own names, then aliases, ambiguity refused) instead of by substring in each
+    consumer. Soft on a book before migration 126."""
+    if not result:
+        return
+    import applications
+    asset_id, how = applications.match_asset(conn, company_id, result.get("drug") or "")
+    if result.get("other_results"):
+        how = f"{how}; the document reports {result['other_results']} other result(s)"
+    try:
+        conn.execute(
+            """UPDATE trial_readouts SET study_named = ?, analysis = ?, endpoint_role = ?,
+                      design = ?, asset_id = ?, asset_match = ? WHERE accession = ?""",
+            (*[result.get(f) for f in SHAPE_FIELDS], asset_id, how, accession))
+    except Exception:                                            # noqa: BLE001
+        pass
 
 
 def _relabel(conn, accession: str, result: dict | None, read_from: str, today) -> None:
@@ -362,6 +467,9 @@ def _relabel(conn, accession: str, result: dict | None, read_from: str, today) -
                 WHERE accession = ? AND outcome = 'none'""",
             (result["drug"], result["phase"], result["outcome"], result["quote"],
              *effect_values(result), read_from, today.isoformat(), accession))
+        company = conn.execute("SELECT company_id FROM trial_readouts WHERE accession = ?",
+                               (accession,)).fetchone()
+        store_shape(conn, accession, company[0] if company else None, result)
     else:
         conn.execute("UPDATE trial_readouts SET read_from = ?, reread_at = ?"
                      " WHERE accession = ? AND outcome = 'none'",
@@ -387,6 +495,9 @@ def extract(db_path=None, limit: int = MAX_PER_RUN, today=None) -> dict:
         if HINT.search(document):
             try:
                 result = _classify(document, filing, llm.complete)
+            except Unreadable as exc:
+                errors.append(str(exc))
+                continue
             except Exception as exc:
                 if pdufa.is_fatal(exc):
                     errors.append(f"model: {exc}")
@@ -395,6 +506,12 @@ def extract(db_path=None, limit: int = MAX_PER_RUN, today=None) -> dict:
         conn = db.get_connection(db_path)
         try:
             _store(conn, filing, result, read_from)
+            if HINT.search(document):
+                # The exact text the model read, so the reading can be checked and
+                # replayed after the page changes (events.store_document).
+                events.store_document(conn, document,
+                                      key=events.event_id(accession=filing["accession"]),
+                                      url=filing.get("url"))
             conn.commit()
         finally:
             conn.close()

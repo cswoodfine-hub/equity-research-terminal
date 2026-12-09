@@ -1,0 +1,138 @@
+"""The daily sync keeps the Mac's work instead of refusing the published book for it
+(deploy/sync_book.py ``_carry``, backend/local_edits.py ``carry``).
+
+On 2026-12-08 two hand edits waiting on a pull request (PepGen's odds after a wrong
+readout was reopened, and a Pfizer prevalence) made the sync refuse both of the day's
+books, so the terminal stayed on the 7th through a refresh and a pulse. What can go
+wrong: the edit lost in the swap; the published book's other values overwritten by the
+Mac's; a carried edit that the next sync no longer guards or the export no longer sees;
+a reopened readout closed again by the swap.
+"""
+
+import importlib.util
+import pathlib
+import sys
+
+import assumptions
+import db
+import local_edits as L
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("sync_book", ROOT / "deploy" / "sync_book.py")
+S = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(S)
+
+
+def _book(path, status="met"):
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'PEPG', 'PepGen')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES (7, 1, 'PGN-EDODM1')")
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                 " title, status) VALUES (9, 1, 7, 'data readout', '2027-03', 'Phase 2, FREEDOM2', ?)",
+                 (status,))
+    assumptions.save(conn, 7, [{"key": "pos", "value": 0.460377, "source": "catalyst 9 resolved met"},
+                               {"key": "cogs_pct", "value": 0.2, "source": "seed"}],
+                     reason="initial_seed")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, basis, dedupe) VALUES (9, 'met', '2026-11-10', '2026-11-24',"
+                 " 'posted:filing', 'one dose cohort', 'b', 'one dose cohort')")
+    conn.commit()
+    return conn
+
+
+def _pos(path, key="pos"):
+    conn = db.get_connection(path)
+    try:
+        return conn.execute("SELECT value FROM assumptions WHERE asset_id = 7 AND key = ?",
+                            (key,)).fetchone()["value"]
+    finally:
+        conn.close()
+
+
+def test_the_sync_carries_the_macs_edit_and_reopening_onto_the_new_book(tmp_path):
+    mac, new = str(tmp_path / "mac.db"), str(tmp_path / "new.db.part")
+    conn = _book(mac)
+    assumptions.save(conn, 7, [{"key": "pos", "value": 0.123381, "source": "seed chain"}],
+                     changed_by="analyst", reason="correction", rationale="reopened")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, basis, dedupe) VALUES (9, 'reopened', '2026-11-10',"
+                 " '2026-12-08', 'hand', 'a cohort, not the study', 'b', 'a cohort, not the study')")
+    conn.execute("UPDATE catalysts SET status = 'pending' WHERE id = 9")
+    conn.commit()
+    conn.close()
+    pub = _book(new)
+    # The published book moved a value of its own that the Mac never touched.
+    assumptions.save(pub, 7, [{"key": "cogs_pct", "value": 0.25, "source": "seed"}],
+                     reason="seed_correction")
+    pub.commit()
+    pub.close()
+
+    missing = S._unpublished(mac, new)
+    assert [(a, k) for a, k, _t in missing] == [("PGN-EDODM1", "pos")]
+    lines = []
+    got = S._carry(mac, new, missing, lines.append, python=sys.executable)
+    assert got["edits"]["written"] == 1 and got["resolutions"]["reopened"] == 1
+    assert "1 hand edit(s) written" in lines[-1]
+    # Nothing left for the guard to refuse, and the published book's own value stands.
+    assert S._unpublished(mac, new) == []
+    assert _pos(new) == 0.123381 and _pos(new, "cogs_pct") == 0.25
+    conn = db.get_connection(new)
+    assert conn.execute("SELECT status FROM catalysts WHERE id = 9").fetchone()["status"] == "pending"
+    # Still a hand edit there, so a later sync guards it and the export carries it up.
+    assert [r["key"] for r in L.hand_edits(conn)] == ["pos"]
+    conn.close()
+    # The write-ahead log is folded in, so the rename moves the whole book.
+    assert not pathlib.Path(new + "-wal").exists() or pathlib.Path(new + "-wal").stat().st_size == 0
+
+
+def test_with_no_interpreter_the_guard_decides_as_before(tmp_path):
+    lines = []
+    assert S._carry("a", "b", [], lines.append, python=str(tmp_path / "none")) is None
+    assert "cannot be carried" in lines[0]
+
+
+def test_after_a_swap_every_company_is_valued_again_on_the_running_api(tmp_path):
+    book = str(tmp_path / "new.db")
+    _book(book).close()
+    asked, lines = [], []
+
+    def fetch(url, timeout=900):
+        asked.append(url)
+        return b"{}"
+
+    assert S._rewarm(book, lines.append, fetch=fetch) == 1
+    assert asked[0].endswith("/health")
+    assert asked[1].endswith("/companies/PEPG/fair-value")
+    assert "recomputed 1 of 1" in lines[-1]
+
+
+def test_with_the_api_down_nothing_is_asked_after_the_health_check(tmp_path):
+    def down(url, timeout=900):
+        raise OSError("connection refused")
+
+    assert S._rewarm(str(tmp_path / "x.db"), print, fetch=down) is None
+
+
+def test_the_swap_waits_for_a_watch_pass_and_gives_up_in_time(tmp_path):
+    import fcntl
+    lock = tmp_path / "watch.lock"
+    said = []
+    held = S._watch_lock(said.append, lock, wait_s=1)
+    assert held is not None                      # free: taken at once
+    other = S._watch_lock(said.append, lock, wait_s=0)
+    assert other is None and "without it" in said[-1]
+    held.close()
+    with open(lock, "a") as again:
+        fcntl.flock(again, fcntl.LOCK_EX | fcntl.LOCK_NB)   # released when held closed
+
+
+def test_each_sync_leaves_its_outcome_for_book_and_data(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(S, "BOOK_DIR", tmp_path)
+    monkeypatch.setattr(S, "LAST", tmp_path / "sync_last.json")
+    monkeypatch.setattr(S, "main", lambda argv, out=print: (out("x sync: not swapped: 1 hand edit"), 7)[1])
+    assert S.record(["--kind", "pulse"], out=lambda m: None) == 7
+    got = json.loads((tmp_path / "sync_last.json").read_text())
+    assert got["kind"] == "pulse" and got["code"] == 7 and got["swapped"] is False
+    assert "not swapped" in got["line"]

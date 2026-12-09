@@ -70,7 +70,8 @@ def book(tmp_path):
 
 def _maker(answers, fail=None):
     def make(factory, ticker, db_path):
-        kind = "press" if factory.__name__ == "PressIrFetcher" else "filings"
+        kind = ("fda" if ticker == "FDA" else
+                "press" if factory.__name__ == "PressIrFetcher" else "filings")
         return Feed(answers.get((ticker, kind), []), kind, ticker, db_path,
                     fail=(fail or {}).get((ticker, kind)))
     return make
@@ -85,7 +86,8 @@ def test_only_a_company_with_a_feed_or_a_filing_list_is_asked(book):
     conn = db.get_connection(book)
     got = [(t, k) for t, k, _f in watch.sources(conn)]
     conn.close()
-    assert got == [("AAA", "press"), ("AAA", "filings")]
+    # FDA's own feeds once for the whole book, then each company's (stage 3).
+    assert got == [("FDA", "fda"), ("AAA", "press"), ("AAA", "filings")]
 
 
 def test_a_quiet_hour_writes_nothing_and_reads_nothing(book, monkeypatch):
@@ -95,7 +97,7 @@ def test_a_quiet_hour_writes_nothing_and_reads_nothing(book, monkeypatch):
     answers = {("AAA", "press"): [OLD_PRESS], ("AAA", "filings"): [OLD_FILING]}
     out = watch.run(book, today=TODAY, make=_maker(answers), pause=0,
                     refresh_in_flight=lambda: False)
-    assert out["look"]["asked"] == 2 and out["look"]["new"] == {"press": 0, "filings": 0}
+    assert out["look"]["asked"] == 3 and out["look"]["new"] == {"press": 0, "filings": 0}
     assert Feed.written == [] and "read" not in out
     assert "nothing new" in watch.sentence(out)
 
@@ -217,3 +219,82 @@ def test_the_timer_is_off_at_nought_and_under_the_suite(monkeypatch):
     monkeypatch.setenv("ER_TOOL_WATCH_MINUTES", "soon")
     assert watch.minutes() == watch.DEFAULT_MINUTES
     assert watch.status()["last"] is None or isinstance(watch.status()["last"], dict)
+
+
+# --- the watch as a process of its own (2026-12-08) ---------------------------------
+def test_each_pass_is_logged_outside_the_book_and_status_reads_it(book, monkeypatch, tmp_path):
+    log = tmp_path / "logs" / "watch.ndjson"
+    monkeypatch.setenv("ER_TOOL_WATCH_LOG", str(log))
+    monkeypatch.setattr(watch, "run", lambda db_path=None: {
+        "started_at": "2026-12-08T14:00:00Z", "skipped": None, "seconds": 1.0,
+        "look": {"asked": 2, "new": {"press": 0, "filings": 0}, "errors": []}})
+    watch._state["last"] = None
+    watch.run_once(book)
+    watch._state["last"] = None              # as another process sees it: memory empty
+    got = watch.status()
+    assert got["last_logged"]["asked"] == 2 and "nothing new" in got["last_sentence"]
+    assert got["minutes_since_last"] is not None and got["minutes_since_last"] < 5
+    assert len(log.read_text().splitlines()) == 1
+
+
+def test_a_second_process_stands_aside_while_a_pass_holds_the_lock(book, monkeypatch, tmp_path):
+    import fcntl
+    log = tmp_path / "watch.ndjson"
+    monkeypatch.setenv("ER_TOOL_WATCH_LOG", str(log))
+    monkeypatch.setattr(watch, "run", lambda db_path=None: pytest.fail("ran under the lock"))
+    with open(tmp_path / "watch.lock", "a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        out = watch.run_once(book)
+    assert "another process" in out["skipped"]
+
+
+def test_a_pass_that_died_before_reading_is_read_by_the_next(book, monkeypatch, tmp_path):
+    monkeypatch.setenv("ER_TOOL_WATCH_LOG", str(tmp_path / "watch.ndjson"))
+    (tmp_path / "watch.unread").write_text("2026-12-08T13:12:09Z")
+    seen = {}
+    monkeypatch.setattr(watch, "read", lambda db_path, today=None: seen.setdefault(
+        "read", {"errors": []}))
+    answers = {("AAA", "press"): [OLD_PRESS], ("AAA", "filings"): [OLD_FILING]}
+    out = watch.run(book, today=TODAY, make=_maker(answers), pause=0,
+                    refresh_in_flight=lambda: False)
+    assert "read" in seen and out["carried_over"] is True
+    assert not (tmp_path / "watch.unread").exists()
+
+
+def test_the_api_timer_stays_off_when_the_watch_runs_apart(monkeypatch):
+    monkeypatch.setenv("ER_TOOL_WATCH_MINUTES", "30")
+    monkeypatch.setenv("ER_TOOL_WATCH_EXTERNAL", "1")
+    assert watch.start() is False
+
+
+def test_loop_stops_between_passes_when_the_code_changes(monkeypatch):
+    import watch
+    passes = []
+    monkeypatch.setattr(watch, "tick", lambda db_path, state: passes.append(1) or [])
+    monkeypatch.setattr(watch, "TICK_S", 0)
+    stamps = iter([1.0, 1.0, 2.0])
+    monkeypatch.setattr(watch, "code_stamp", lambda root=None: next(stamps))
+    assert watch.loop(ticks=5) == watch.CODE_CHANGED
+    assert len(passes) == 2          # the pass under way finished first
+
+
+def test_loop_runs_on_while_the_code_stands(monkeypatch):
+    import watch
+    monkeypatch.setattr(watch, "tick", lambda db_path, state: [])
+    monkeypatch.setattr(watch, "TICK_S", 0)
+    monkeypatch.setattr(watch, "code_stamp", lambda root=None: 1.0)
+    assert watch.loop(ticks=3) == 0
+
+
+def test_code_stamp_reads_the_newest_module(tmp_path):
+    import os
+    import watch
+    (tmp_path / "fetchers").mkdir()
+    old, new = tmp_path / "a.py", tmp_path / "fetchers" / "b.py"
+    old.write_text("")
+    new.write_text("")
+    os.utime(old, (100, 100))
+    os.utime(new, (200, 200))
+    (tmp_path / "notes.txt").write_text("")
+    os.utime(tmp_path / "notes.txt", (900, 900))
+    assert watch.code_stamp(tmp_path) == 200

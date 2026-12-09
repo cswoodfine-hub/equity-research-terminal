@@ -69,6 +69,10 @@ import trial_readouts
 import press_readouts
 import registry_readouts
 import catalyst_outcomes
+import company_events
+import regulatory_events
+import sizer
+import stepper
 from fetchers import brand_lookup_openfda
 from fetchers import product_revenue_sec
 from fetchers.adcomm_fedreg import AdCommFetcher
@@ -596,10 +600,23 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
+    # Then the step each close owes the model, whoever closed it (stepper.py).
+    mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # And the model's size for what no stated legs priced (sizer.py).
+    mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     # Derived readouts run after the trial fetch and before the diff, so a completion
     # date that moved this run is already a catalyst by the time changes are computed.
     readouts = catalysts.derive_readouts(db_path)
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
+    # The company's own regulatory decisions, and FDA's published refusal letters
+    # (regulatory_events.py).
+    mapped["regulatory_events"] = _read(calls, "regulatory_events", regulatory_events.extract,
+                                        db_path)
+    mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
+    try:
+        mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because
@@ -955,10 +972,23 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
+    # Then the step each close owes the model, whoever closed it (stepper.py).
+    mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # And the model's size for what no stated legs priced (sizer.py).
+    mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     readouts = catalysts.derive_readouts(db_path)
     # PDUFA dates have no free calendar, so they are read out of the 8-K that announces
     # the acceptance. Without an Anthropic key this reports that it did nothing.
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
+    # The company's own regulatory decisions, and FDA's published refusal letters
+    # (regulatory_events.py).
+    mapped["regulatory_events"] = _read(calls, "regulatory_events", regulatory_events.extract,
+                                        db_path)
+    mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
+    try:
+        mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because
