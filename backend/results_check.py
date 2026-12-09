@@ -65,10 +65,9 @@ def _drug_words(drug: str | None) -> list[str]:
 
 
 def _held(conn, company_id) -> list:
-    return [(a["id"], [n.lower() for n in (a["brand_name"], a["generic_name"]) if n])
-            for a in conn.execute(
-                "SELECT id, brand_name, generic_name FROM assets WHERE owner_company_id = ?",
-                (company_id,))]
+    """(asset id, every name it goes by), the resolver's names (aliases included)."""
+    return [(a["id"], C._names(conn, a["id"])) for a in conn.execute(
+        "SELECT id FROM assets WHERE owner_company_id = ?", (company_id,))]
 
 
 def _applied(conn, r) -> bool:

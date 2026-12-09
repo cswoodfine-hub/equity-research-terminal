@@ -585,3 +585,40 @@ def test_a_study_name_with_a_spaced_hyphen_is_still_its_name():
     assert CO._acronym_found("SHASTA-3", "SHASTA -3 and SHASTA -4 met")
     assert not CO._acronym_found("SHASTA-3", "SHASTA-30 met")
     assert not CO._acronym_found("RECLAIM", "to reclaim the market")
+
+
+def test_an_alias_on_file_is_a_name_the_resolver_matches(tmp_path):
+    # 2026-12-09: argenx's "efgartigimod SC" results tied to nothing while the alias
+    # joining the name to Vyvgart Hytrulo sat in asset_aliases.
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO asset_aliases (internal_code, asset_id) VALUES ('LOU064 SC', 10)")
+    conn.execute("INSERT INTO asset_aliases (internal_code, asset_id) VALUES ('PH20', 10)")
+    conn.commit()
+    names = CO._names(conn, 10)
+    assert "lou064 sc" in names and "ph20" not in names      # short codes stay out
+    assert CO._drug_matches("LOU064 SC", names, None)
+
+
+def test_a_finished_study_waits_longer_for_its_result_than_an_estimate(tmp_path):
+    # Amgen's dazodalibep study completed 2026-07-23; the result came 111 days later.
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO trials (nct_id, sponsor_company_id, phase, overall_status,"
+                 " primary_completion_type) VALUES ('NCT9', 1, 'Phase 3', 'Completed', 'actual')")
+    conn.execute("INSERT INTO trials (nct_id, sponsor_company_id, phase, overall_status,"
+                 " primary_completion_type) VALUES ('NCT8', 1, 'Phase 3', 'Recruiting', 'estimated')")
+    conn.commit()
+    assert CO.late_days(conn, {"description": "NCT9"}) == CO.LATE_ACTUAL_DAYS
+    assert CO.late_days(conn, {"description": "NCT8"}) == CO.LATE_DAYS
+    assert CO.late_days(conn, {"description": None}) == CO.LATE_DAYS
+
+
+def test_a_name_the_registry_does_not_carry_is_read_from_the_study_names_file(tmp_path, monkeypatch):
+    # GSK's B-Well 1 and 2 carry no acronym in the registry.
+    import landed_readouts
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO completed_trials (nct_id, sponsor_company_id, asset_id, phase)"
+                 " VALUES ('NCT05630807', 1, 10, 'Phase 3')")
+    conn.commit()
+    monkeypatch.setattr(landed_readouts, "curated_names", lambda path=None: {"NCT05630807": ["B-Well 1"]})
+    named = CO.studies_named(conn, 1, "B-Well 1 met its primary endpoint")
+    assert [(n["nct_id"], n["acronym"]) for n in named] == [("NCT05630807", "B-Well 1")]

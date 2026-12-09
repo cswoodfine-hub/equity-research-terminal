@@ -94,6 +94,33 @@ READOUT = ("data readout",)
 EARLY_DAYS = 120     # the FDA acts early; a Phase 3 can read out ahead of completion
 LATE_DAYS = 45       # an announcement follows the data by weeks, not months
 GRACE_DAYS = 45      # a window closed this long ago with nothing found is unknown
+# After a primary completion that has happened. The 45 days above are for a registry
+# estimate, which slips both ways; an actual date is the data lock, and the topline follows
+# it by weeks to months: Amgen's dazodalibep study completed on 2026-07-23 and its result
+# came on 2026-11-11, 111 days on, and was read against nothing.
+LATE_ACTUAL_DAYS = 120
+
+
+def late_days(conn, cat) -> int:
+    """How long after its date a readout's result can come: LATE_ACTUAL_DAYS where its
+    study's primary completion has happened (the registry says actual, or the study is
+    completed), LATE_DAYS otherwise."""
+    nct = str(cat.get("description") or "").split(" | ")[0]
+    if not nct.startswith("NCT"):
+        return LATE_DAYS
+    try:
+        row = conn.execute(
+            "SELECT primary_completion_type, overall_status FROM trials WHERE nct_id = ?",
+            (nct,)).fetchone()
+        if row is not None:
+            done = ((row["primary_completion_type"] or "").lower() == "actual"
+                    or (row["overall_status"] or "") == "Completed")
+            return LATE_ACTUAL_DAYS if done else LATE_DAYS
+        if conn.execute("SELECT 1 FROM completed_trials WHERE nct_id = ?", (nct,)).fetchone():
+            return LATE_ACTUAL_DAYS
+    except sqlite3.Error:
+        pass
+    return LATE_DAYS
 
 _PHASE = re.compile(r"\bPhase\s*(\d)", re.I)
 
@@ -133,11 +160,22 @@ def _phase_of(title: str | None) -> int | None:
 
 
 def _names(conn, asset_id) -> list[str]:
+    """Every name an asset goes by: brand, generic and the aliases on file of six
+    characters or more. Without the aliases argenx's results on "efgartigimod SC" tied
+    to nothing, while the alias joining it to Vyvgart Hytrulo sat in asset_aliases.
+    Shorter aliases are left out: a code like "PH20" would be found inside other words."""
     if asset_id is None:
         return []
     row = conn.execute("SELECT brand_name, generic_name FROM assets WHERE id = ?",
                        (asset_id,)).fetchone()
-    return [n.lower() for n in (row["brand_name"], row["generic_name"]) if row and n] if row else []
+    names = [n.lower() for n in (row["brand_name"], row["generic_name"]) if row and n] if row else []
+    try:
+        names += [r[0].lower() for r in conn.execute(
+            "SELECT internal_code FROM asset_aliases WHERE asset_id = ?", (asset_id,))
+            if r[0] and len(r[0].strip()) >= 6 and r[0].lower() not in names]
+    except sqlite3.Error:
+        pass
+    return names
 
 
 def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool:
@@ -778,7 +816,8 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
     both at once, and each is a scored call. ``announced_only`` is the second pass over
     rows already closed unknown: only an announced result can overturn one, so the
     registry and grace tiers are skipped."""
-    lo, hi = _shift(window[0], -EARLY_DAYS), _shift(window[1], LATE_DAYS)
+    late = late_days(conn, cat)
+    lo, hi = _shift(window[0], -EARLY_DAYS), _shift(window[1], late)
     # A result the source pins to this trial by its NCT id, the registry's own record
     # of a stop for futility, needs no matching on drug or phase and no window: it is
     # about this study and nothing else.
@@ -910,7 +949,7 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
                        "the trial's completion date now sits past the catalyst's window", None, today):
                 return ["slipped"]
             return None
-    if _shift(window[1], GRACE_DAYS) < today.isoformat():
+    if _shift(window[1], max(GRACE_DAYS, late)) < today.isoformat():
         n_blank, first = _read_blank(conn, cat, lo, hi)
         if n_blank:
             more = f" and {n_blank - len(first)} more" if n_blank > len(first) else ""
@@ -954,7 +993,7 @@ def _acronym_found(acronym: str, text: str) -> bool:
     for m in re.finditer(rf"(?<![A-Za-z0-9-]){pattern}(?!-?[A-Za-z0-9])", text, re.I):
         found = m.group(0)
         letters = re.sub(r"[^A-Za-z]", "", found)
-        if re.sub(r"\s+", "", found) == acr or (letters and letters.isupper()):
+        if re.sub(r"\s+", "", found) == re.sub(r"\s+", "", acr) or (letters and letters.isupper()):
             return True
     return False
 
@@ -969,6 +1008,8 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
     second result."""
     named, seen = [], set()
     ncts = set(_NCT.findall(text or ""))
+    import landed_readouts
+    curated = landed_readouts.curated_names()
     for t in conn.execute(
             # Completed studies too: a release follows the primary completion by weeks,
             # often after the registry has closed the study, and SHASTA-3 or ATTAIN-OSA
@@ -992,21 +1033,34 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
         if drug is not None and not (t["asset_id"] is not None and _drug_matches(
                 drug, _names(conn, t["asset_id"]), t["title"])):
             continue
-        if t["nct_id"] in ncts or _acronym_found(t["acronym"], text or ""):
+        # The registry's acronym, or a name the company uses that the registry does not
+        # carry (data/study_names.csv): GSK's B-Well 1 and 2 have no acronym registered.
+        called = [t["acronym"]] + curated.get(t["nct_id"], [])
+        hit = next((c for c in called if c and _acronym_found(c, text or "")), None)
+        if t["nct_id"] in ncts or hit:
             if t["nct_id"] not in seen:
                 seen.add(t["nct_id"])
-                named.append({k: t[k] for k in ("nct_id", "acronym", "asset_id")})
+                named.append({"nct_id": t["nct_id"], "acronym": t["acronym"] or hit,
+                              "asset_id": t["asset_id"]})
     extra = []
     for t in named:
         acr = (t["acronym"] or "").strip()
-        stem = re.sub(r"-?\d+$", "", acr)
+        # The stem before the number, whether joined by a hyphen or a space ("B-Well 1"):
+        # left with its space, "B-Well 1" read as a second study called "B-WELL -1".
+        stem = re.sub(r"[-\s]*\d+$", "", acr).strip()
         if stem and stem != acr:
-            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(stem)}-?(\d+)\b", text or "", re.I):
+            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(stem)}[-\s]?(\d+)\b",
+                                 text or "", re.I):
                 label = f"{stem}-{m.group(1)}".upper()
-                if label != acr.upper() and label not in extra and not any(
-                        (n["acronym"] or "").upper() == label for n in named):
+                if _bare(label) != _bare(acr) and label not in extra and not any(
+                        _bare(n["acronym"] or "") == _bare(label) for n in named):
                     extra.append(label)
     return named + [{"nct_id": None, "acronym": e, "asset_id": None} for e in extra]
+
+
+def _bare(name: str) -> str:
+    """A study name without case, spaces or hyphens: "B-Well 1" and "B-WELL-1" are one."""
+    return re.sub(r"[\s-]", "", name or "").upper()
 
 
 def _hold_several(conn, r: dict, named: list, today: dt.date) -> list:
