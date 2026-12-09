@@ -91,6 +91,59 @@ def registers(conn) -> list:
         return []
 
 
+PRESS_DAYS = 30
+FRESH_DAYS = 1
+
+
+def press(conn, days: int = PRESS_DAYS) -> list:
+    """The press releases the Mac's watch read in the last ``days``, for the scheduled
+    run, whose own requests most investor sites refuse (fetchers/press_ir.py)."""
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT c.ticker, n.title, n.url, n.published_at AS published, n.published_ts"
+            "  FROM news n JOIN companies c ON c.id = n.company_id"
+            " WHERE n.source = 'press_ir' AND n.url IS NOT NULL"
+            "   AND n.published_at >= date('now', ?) ORDER BY n.url", (f"-{days} days",))]
+    except Exception:                                               # noqa: BLE001
+        return []
+
+
+def fresh(folder: pathlib.Path | None = None, today: dt.date | None = None) -> bool:
+    """Whether the Mac exported within FRESH_DAYS, by the stamp it writes each export."""
+    folder = folder or mac_dir()
+    if folder is None:
+        return False
+    try:
+        on = dt.date.fromisoformat(json.loads((folder / "local_meta.json").read_text())
+                                   ["exported_on"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    return (today - on).days <= FRESH_DAYS
+
+
+_PRESS: dict = {}
+
+
+def press_for(ticker: str, folder: pathlib.Path | None = None,
+              today: dt.date | None = None) -> list | None:
+    """One company's releases from the Mac's folder, as the feed parser returns items,
+    or None where there is no fresh folder to read."""
+    folder = folder or mac_dir()
+    if folder is None or not fresh(folder, today):
+        return None
+    key = str(folder)
+    if key not in _PRESS:
+        by: dict = {}
+        for row in _lines(folder / "local_press.ndjson"):
+            by.setdefault(row.get("ticker"), []).append(
+                {"title": row.get("title") or "", "url": row.get("url"),
+                 "published": row.get("published"), "published_ts": row.get("published_ts")})
+        _PRESS.clear()
+        _PRESS[key] = by
+    return list(_PRESS[key].get(ticker.upper(), []))
+
+
 def export(folder: pathlib.Path, db_path=None) -> dict:
     """Write everything that travels into ``folder``."""
     import local_edits
@@ -103,11 +156,19 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
         moved, rows = changes(conn), registers(conn)
     finally:
         conn.close()
-    for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows)):
+    conn = db.get_connection(db_path)
+    try:
+        releases = press(conn)
+    finally:
+        conn.close()
+    (folder / "local_meta.json").write_text(json.dumps(
+        {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
+    for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
+                        ("local_press.ndjson", releases)):
         with (folder / name).open("w", encoding="utf-8") as handle:
             for item in items:
                 handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
-    return {**got, "changes": len(moved), "registers": len(rows)}
+    return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases)}
 
 
 def _lines(path: pathlib.Path) -> list:

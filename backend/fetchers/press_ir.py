@@ -161,6 +161,23 @@ def _refusal(exc, feed: str) -> Exception:
     return exc
 
 
+def _from_the_mac(ticker: str):
+    """This company's releases as the Mac's watch read them, on the scheduled run only,
+    or None where the run should read the feed itself.
+
+    From GitHub's servers 44 of 56 investor sites answered 403 on every run checked from
+    2026-11-29, and 51 of 69 on 2026-12-09, while the Mac's watch read every one of them
+    each hour. Bot protection is not worked around here; the published book takes the
+    releases from the reader that can see them, which travels them on the mac-edits
+    branch (one_writer.py, local_press.ndjson). Only while that copy is fresh: if the
+    Mac has not exported for more than a day, the run asks the sites itself and a refusal
+    is an error again, so a Mac that has stopped does not hide a gap."""
+    import one_writer
+    if not one_writer.on_runner():
+        return None
+    return one_writer.press_for(ticker)
+
+
 class PressIrFetcher(BaseFetcher):
     """One IR feed per company, headlines in, news and changes out."""
 
@@ -187,6 +204,9 @@ class PressIrFetcher(BaseFetcher):
             conn.close()
         if not company:
             raise ValueError(f"no company {self.ticker}")
+        mac = _from_the_mac(company["ticker"])
+        if feed and mac is not None:
+            return {"company": dict(company), "xml": "", "mac": mac}
         if not feed:
             # Not an error. Most of the universe has no feed seeded yet, and a company
             # without one has nothing to report rather than something to fix.
@@ -212,8 +232,11 @@ class PressIrFetcher(BaseFetcher):
         if self.no_feed:
             return []
         feed = raw.get("feed") or ""
-        items = (press_releases.parse_sxa(raw["xml"], feed) if is_sxa(feed)
-                 else press_releases.parse_feed(raw["xml"]))
+        if raw.get("mac") is not None:
+            items = raw["mac"]
+        else:
+            items = (press_releases.parse_sxa(raw["xml"], feed) if is_sxa(feed)
+                     else press_releases.parse_feed(raw["xml"]))
         if raw.get("names"):
             own = names_pattern(raw["names"])
             kept = [i for i in items if own.search(i["title"])]

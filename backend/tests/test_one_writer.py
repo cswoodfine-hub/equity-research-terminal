@@ -80,3 +80,45 @@ def test_the_push_writes_one_commit_on_its_own_branch_and_touches_nothing_else(t
     assert status == ""
     # Nothing new: nothing pushed.
     assert OW.push(repo, db_path)["pushed"] is False
+
+
+def test_the_macs_press_releases_travel_and_the_run_reads_them_only_while_fresh(tmp_path, monkeypatch):
+    # 2026-12-09: 51 of 69 investor sites answered 403 to GitHub's servers while the
+    # Mac's watch read them all. The run reads the Mac's copy, never a stale one.
+    mac_path, mac = _book(tmp_path / "mac")
+    cid = mac.execute("SELECT id, ticker FROM companies LIMIT 1").fetchone()
+    today = dt.datetime.now(dt.timezone.utc).date()
+    mac.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                " (?, 'press_ir', 'Phase 3 met its primary endpoint', 'https://x.test/1', ?)",
+                (cid[0], today.isoformat()))
+    mac.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                " (?, 'press_ir', 'old', 'https://x.test/0', '2020-01-01')", (cid[0],))
+    mac.commit()
+    folder = tmp_path / "travel"
+    got = OW.export(folder, mac_path)
+    assert got["press"] == 1
+    items = OW.press_for(cid[1], folder, today)
+    assert [i["url"] for i in items] == ["https://x.test/1"]
+    assert OW.press_for("NOPE", folder, today) == []
+    # Three days without an export: the run asks the sites itself.
+    assert OW.press_for(cid[1], folder, today + dt.timedelta(days=3)) is None
+    assert OW.press_for(cid[1], tmp_path / "none", today) is None
+
+
+def test_the_press_fetcher_reads_the_macs_copy_on_the_runner_and_the_feed_on_the_mac(tmp_path, monkeypatch):
+    from fetchers import press_ir as P
+    run_path, run = _book(tmp_path / "run")
+    t, cid = run.execute("SELECT ticker, id FROM companies LIMIT 1").fetchone()
+    run.execute("UPDATE companies SET ir_rss_url = 'https://ir.test/feed' WHERE id = ?", (cid,))
+    run.commit()
+    mac_items = [{"title": "Phase 3 met", "url": "https://x.test/1", "published": "2026-12-09",
+                  "published_ts": None}]
+    monkeypatch.setattr(OW, "press_for", lambda ticker, *a, **k: mac_items)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    f = P.PressIrFetcher(t, run_path)
+    raw = f.fetch()
+    assert raw["mac"] == mac_items
+    rows = f.normalise(raw)
+    assert [r["url"] for r in rows] == ["https://x.test/1"] and rows[0]["company_id"] == cid
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert P._from_the_mac(t) is None
