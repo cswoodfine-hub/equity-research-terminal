@@ -524,6 +524,11 @@ def run(db_path=None, ask=None, since: str = STEP_FROM) -> dict:
         # have already put their markers in, so those events are not pending here.
         held_back = [e for e in todo if not one_writer.may_decide(_first_seen(conn, e))]
         todo = [e for e in todo if e not in held_back]
+        # A delay is sized by rule (asset_rules.launch_delay), not by the model: an event
+        # the rule has decided is not sized a second time.
+        import asset_rules
+        todo = [e for e in todo if e.get("kind") != "delay"
+                or not asset_rules.decided(conn, e["event_id"], asset_rules.DELAY)]
     finally:
         conn.close()
     got = {"events": len(todo), "applied": 0, "held": 0, "nil": 0, "lines": [], "errors": []}

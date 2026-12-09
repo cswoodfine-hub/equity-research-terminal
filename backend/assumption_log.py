@@ -48,6 +48,8 @@ REASONS = (
     "trial_delay",           # a study's readout or completion moved, and the launch with it
     "revenue_rebase",        # a new quarter of filed product revenue re-struck the base
     "financing",             # an offering, a deal or a licence changed the company's claims
+    # From 2026-12-09, for the asset rules (asset_rules.py):
+    "loss_of_exclusivity",   # a generic launch or a patent settlement dated the loss
 )
 
 # Grades the book reads as an assumption rather than as evidence, in evidence.CLASS terms.

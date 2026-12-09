@@ -255,6 +255,7 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     """Run the readers and the resolver over what is on file, in the refresh's order.
     Each step is reported, and one that fails costs only itself."""
     import applications
+    import asset_rules
     import catalyst_outcomes
     import company_events
     import ema_events
@@ -299,6 +300,8 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
         ("submissions", lambda: submissions.derive(db_path)),
         # Last: the step each close owes the model, whoever made the close (stepper.py).
         ("stepper", lambda: stepper.run(db_path)),
+        # The asset events sized by rule, before the model (asset_rules.py).
+        ("asset_rules", lambda: asset_rules.run(db_path)),
         # Then the model sizes what no stated legs priced (sizer.py).
         ("sizer", lambda: sizer.run(db_path)),
     )
@@ -524,6 +527,7 @@ def _tell(result: dict) -> None:
     read_ = result.get("read") or {}
     steps = (((read_.get("stepper") or {}).get("lines") or [])
              + ((read_.get("sizer") or {}).get("lines") or [])
+             + ((read_.get("asset_rules") or {}).get("lines") or [])
              + ((read_.get("company_events") or {}).get("lines") or []))
     if closed or steps:
         text = "; ".join([f"{c['ticker']} {c['kind']} {c['outcome']}" for c in closed[:4]]

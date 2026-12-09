@@ -69,7 +69,9 @@ import trial_readouts
 import press_readouts
 import registry_readouts
 import catalyst_outcomes
+import asset_rules
 import company_events
+import drugsfda_confirm
 import ema_events
 import regulatory_events
 import sizer
@@ -619,6 +621,8 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
     # The Mac's decisions first (one_writer.py): what it decided is not decided again.
     mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
+    # The asset events sized by rule, before the model (asset_rules.py).
+    mapped["asset_rules"] = _read(calls, "asset_rules", asset_rules.run, db_path)
     # And the model's size for what no stated legs priced (sizer.py).
     mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     # Derived readouts run after the trial fetch and before the diff, so a completion
@@ -639,6 +643,11 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
     except Exception as exc:                                    # noqa: BLE001
         mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    # And FDA's own record of approvals, the next morning (drugsfda_confirm.py).
+    try:
+        mapped["drugsfda"] = drugsfda_confirm.confirm_approvals(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["drugsfda"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because
@@ -998,6 +1007,8 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
     # The Mac's decisions first (one_writer.py): what it decided is not decided again.
     mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
+    # The asset events sized by rule, before the model (asset_rules.py).
+    mapped["asset_rules"] = _read(calls, "asset_rules", asset_rules.run, db_path)
     # And the model's size for what no stated legs priced (sizer.py).
     mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     readouts = catalysts.derive_readouts(db_path)
@@ -1018,6 +1029,11 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
     except Exception as exc:                                    # noqa: BLE001
         mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    # And FDA's own record of approvals, the next morning (drugsfda_confirm.py).
+    try:
+        mapped["drugsfda"] = drugsfda_confirm.confirm_approvals(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["drugsfda"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because

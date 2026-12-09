@@ -213,10 +213,11 @@ def close_gate(conn, ev: dict) -> int | None:
         return None                  # none, or several: a person decides which
     cid = gates[0][0]
     evidence = f"regulatory {ev['event_key']}: {ev['quote'][:240]}"
-    if catalyst_outcomes._record(conn, cid, outcome, "regulatory_events", evidence,
-                                 f"the company announced the decision ({ev['kind']}); "
-                                 "read the hour it was published", ev["event_date"],
-                                 dt.date.today()):
+    basis = (f"FDA's own record shows the decision ({ev['kind']}, Drugs@FDA); the company "
+             "did not announce it" if ev.get("source") == "drugsfda" else
+             f"the company announced the decision ({ev['kind']}); read the hour it was published")
+    if catalyst_outcomes._record(conn, cid, outcome, "regulatory_events", evidence, basis,
+                                 ev["event_date"], dt.date.today()):
         catalyst_outcomes.cite_event(conn, cid, outcome, evidence, ev["event_key"])
         catalyst_outcomes._close(conn, cid, outcome, ev["event_date"], dt.date.today())
         return cid
