@@ -932,7 +932,11 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
 # A result that names its study is read against that study whatever the registry's date
 # for it (_named_results). Looked for among the results of the last two months, and taken
 # up to a year after the study's window, never before the study started.
-NAMED_LOOKBACK_DAYS = 60
+# As far back as a completed study is gated (catalysts.COMPLETED_GATE_DAYS): a study
+# first gated after it completed must still find the result announced before its gate
+# existed. At 60 days SHASTA-3, SHASTA-4 and Lp(a)HORIZON, gated on 2026-12-09, were
+# closed unknown with their August and September results unread.
+NAMED_LOOKBACK_DAYS = 180
 NAMED_LATE_DAYS = 365
 _SEAMLESS = re.compile(r"\bPhase\s*2\s*/\s*3\b", re.I)
 
@@ -945,10 +949,12 @@ def _acronym_found(acronym: str, text: str) -> bool:
     acr = (acronym or "").strip()
     if len(acr) < 4:
         return False
-    for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(acr)}(?!-?[A-Za-z0-9])", text, re.I):
+    # A hyphen may be spaced: Arrowhead's page reads "SHASTA -3 and SHASTA -4".
+    pattern = re.escape(acr).replace(r"\-", r"\s*-\s*")
+    for m in re.finditer(rf"(?<![A-Za-z0-9-]){pattern}(?!-?[A-Za-z0-9])", text, re.I):
         found = m.group(0)
         letters = re.sub(r"[^A-Za-z]", "", found)
-        if found == acr or (letters and letters.isupper()):
+        if re.sub(r"\s+", "", found) == acr or (letters and letters.isupper()):
             return True
     return False
 
@@ -1003,6 +1009,42 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
     return named + [{"nct_id": None, "acronym": e, "asset_id": None} for e in extra]
 
 
+def _hold_several(conn, r: dict, named: list, today: dt.date) -> list:
+    """Hold for a person each study a release names, where it names several.
+
+    The reader records one outcome a release, so a release on several studies cannot
+    close them: Arrowhead's of 2026-08-30 reported SHASTA-3 and SHASTA-4 and named MUIR-3,
+    and Biogen's carried a win and two misses. Skipped silently, as they were, the three
+    Arrowhead readouts were closed unknown by the window rule once they were gated.
+    Held, each is on the review list (review.py) with the release that names it, and a
+    person records which it settled. Only the drug's own studies with a gate open."""
+    labels = ", ".join(n["acronym"] or n["nct_id"] for n in named if n.get("nct_id")
+                       or n.get("acronym"))
+    outcome = "met" if r["outcome"] == "positive" else "missed"
+    held = []
+    for n in named:
+        if not n.get("nct_id"):
+            continue
+        cat = conn.execute(
+            "SELECT id, asset_id, title FROM catalysts WHERE company_id = ?"
+            " AND catalyst_type = 'data readout' AND description = ?"
+            " AND status IN ('pending', 'unknown')",
+            (r["company_id"], n["nct_id"])).fetchone()
+        if cat is None or not _drug_matches(r["drug"], _names(conn, cat["asset_id"]),
+                                            cat["title"]):
+            continue
+        if held_open(conn, cat["id"], r["event_date"]):
+            continue
+        if _record(conn, cat["id"], HELD, "trial_readouts",
+                   f"readout {r['accession']}: {outcome}, held: the release names "
+                   f"{len(named)} studies ({labels})",
+                   "an announcement that names several studies of the drug; the reader "
+                   "records one outcome a release, so a person says which it settles",
+                   r["event_date"], today):
+            held.append(HELD)
+    return held
+
+
 def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
     """Close the study a recent result names, whatever the registry's date for it.
 
@@ -1039,7 +1081,10 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
         text = announcement_text(conn, r, fetch, get)
         named = studies_named(conn, r["company_id"], text, r["drug"] or "",
                               int(r["phase"]) if r["phase"] is not None else None)
-        if len(named) != 1 or not named[0]["nct_id"]:
+        if len(named) > 1:
+            out += _hold_several(conn, r, named, today)
+            continue
+        if not named or not named[0]["nct_id"]:
             continue
         cats = [dict(c) for c in conn.execute(
             """SELECT id, company_id, asset_id, title, description, expected_date,

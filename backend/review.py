@@ -43,7 +43,7 @@ def unreviewed(conn, since: str = SINCE) -> list:
                           res.resolved_at, co.ticker, c.title FROM catalyst_resolutions res
                      JOIN catalysts c ON c.id = res.catalyst_id
                      JOIN companies co ON co.id = c.company_id
-                    WHERE ((res.automated = 1 AND res.outcome IN ('met', 'missed'))
+                    WHERE ((res.automated = 1 AND res.outcome IN ('met', 'missed', 'held'))
                            OR (res.outcome = 'unknown' AND res.source = 'registry:stopped'))
                       AND res.resolved_at >= ?
                       AND NOT EXISTS (SELECT 1 FROM reviews v
@@ -51,7 +51,10 @@ def unreviewed(conn, since: str = SINCE) -> list:
                     ORDER BY res.id DESC""", (since,)):
             out.append({"key": f"resolution:{r['id']}", "kind": "close",
                         "ticker": r["ticker"], "catalyst_id": r["catalyst_id"],
-                        "rule": r["source"], "what": f"{r['title']} closed {r['outcome']}",
+                        "rule": r["source"],
+                        "what": (f"{r['title']} waits for a person: {r['basis']}"
+                                 if r["outcome"] == "held"
+                                 else f"{r['title']} closed {r['outcome']}"),
                         "at": r["resolved_at"]})
     except sqlite3.Error:
         return []

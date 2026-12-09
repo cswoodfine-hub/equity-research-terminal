@@ -555,3 +555,33 @@ def test_a_decision_date_set_long_before_the_filing_gate_does_not_close_it(tmp_p
     assert CO.resolve(path, today=dt.date(2026, 11, 23), fetch=False)["met"] == 1
     led = [r for r in CO.ledger(path) if r["catalyst_id"] == 1][0]
     assert led["event_date"] == "2026-11-23" and "the day the row was read" in led["basis"]
+
+
+def test_a_release_naming_several_studies_holds_each_for_a_person(tmp_path):
+    # 2026-12-09: Arrowhead's release of 2026-08-30 ("SHASTA -3 and SHASTA -4 met...")
+    # named three studies; skipped silently, the window rule closed all three unknown.
+    # Older than the old 60 day lookback, and written with a spaced hyphen.
+    path, conn = _book(tmp_path)
+    for nct, acr in (("NCT1", "SHASTA-3"), ("NCT2", "SHASTA-4")):
+        conn.execute("INSERT INTO completed_trials (nct_id, sponsor_company_id, asset_id, phase,"
+                     " acronym) VALUES (?, 1, 10, 'Phase 3', ?)", (nct, acr))
+    _catalyst(conn, 1, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT1")
+    _catalyst(conn, 2, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT2")
+    conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                 " event_date, quote) VALUES ('news:1', 1, 'remibrutinib', 3, 'positive',"
+                 " '2026-08-30', 'SHASTA -3 and SHASTA -4 met their primary endpoints')")
+    conn.commit()
+    got = CO.resolve(path, today=TODAY, fetch=False)
+    assert got["held"] == 2 and got["met"] == 0
+    rows = conn.execute("SELECT c.status, r.outcome FROM catalysts c JOIN catalyst_resolutions r"
+                        " ON r.catalyst_id = c.id ORDER BY c.id").fetchall()
+    assert [tuple(r) for r in rows] == [("pending", "held"), ("pending", "held")]
+    import review
+    listed = review.unreviewed(conn, since="2000-01-01")
+    assert sum("waits for a person" in i["what"] for i in listed) == 2
+
+
+def test_a_study_name_with_a_spaced_hyphen_is_still_its_name():
+    assert CO._acronym_found("SHASTA-3", "SHASTA -3 and SHASTA -4 met")
+    assert not CO._acronym_found("SHASTA-3", "SHASTA-30 met")
+    assert not CO._acronym_found("RECLAIM", "to reclaim the market")
