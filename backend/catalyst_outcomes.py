@@ -1145,7 +1145,8 @@ def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=
         # First the results that name their study, whatever its registry date.
         for outcome in _named_results(conn, today, fetch, get):
             counts[outcome] += 1
-            counts["named"] += 1
+            # A close by name; a study held for a person is counted as held alone.
+            counts["named"] += outcome != HELD
         rows = [dict(r) for r in conn.execute(
             """SELECT id, company_id, asset_id, catalyst_type, expected_date, title,
                       description, guided_date, guided_confidence FROM catalysts
