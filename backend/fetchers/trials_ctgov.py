@@ -85,6 +85,7 @@ PAGE_SIZE = 1000
 _USER_AGENT = contact.product_agent()
 _TIMEOUT_S = 60
 _PAGE_SLEEP_S = 0.2
+REREAD_BATCH = 50
 
 # The sponsor terms and phase mapping are shared with the completed-studies fetch and
 # live in ctgov.py, since fetchers do not import each other.
@@ -372,8 +373,55 @@ class TrialsFetcher(BaseFetcher):
             # ones. The lead-sponsor query above is the contract.
             errors.append(f"collaborator pass: {exc}")
         studies.extend(collaborated)
+        # Last, the studies this book holds as running that neither query returned.
+        reread = []
+        try:
+            reread = self._left_the_pull({st.get("protocolSection", {})
+                                          .get("identificationModule", {}).get("nctId")
+                                          for st in studies})
+        except Exception as exc:                                   # noqa: BLE001
+            errors.append(f"re-read of studies that left the pull: {exc}")
+        studies.extend(reread)
         return {"studies": studies, "sponsor_errors": errors,
-                "collaborated": len(collaborated)}
+                "collaborated": len(collaborated), "reread": len(reread)}
+
+    def _left_the_pull(self, already: set) -> list:
+        """The studies this book holds as running that the active queries no longer
+        return, read again by their registry id.
+
+        Both queries ask for running studies only, so a study that completes or stops
+        drops out of them and its row kept its last live status and date for good. On
+        2026-12-09 four pelacarsen studies the registry marked Terminated in October
+        still read Active not recruiting here, two of them with readout gates pending in
+        2028, and studies that completed waited with the dates they had while running.
+        Asking for them by id brings in what the registry now says: a completion with
+        its actual date, which keeps its readout to be scored, or a stop, which closes
+        the readout for a person (catalysts.derive_readouts)."""
+        conn = db.get_connection(self.db_path)
+        try:
+            company_id = self._company_id(conn)
+            if company_id is None:
+                return []
+            marks = ",".join("?" * len(ACTIVE_STATUSES))
+            held = [r[0] for r in conn.execute(
+                f"SELECT nct_id FROM trials WHERE sponsor_company_id = ?"
+                f"   AND overall_status IN ({marks})",
+                (company_id, *[_humanize_status(s) for s in ACTIVE_STATUSES]))]
+        finally:
+            conn.close()
+        excluded = not_our_trials(self.ticker)
+        wanted = sorted({n for n in held if n and n not in already and n not in excluded})
+        found = []
+        for start in range(0, len(wanted), REREAD_BATCH):
+            ids = wanted[start:start + REREAD_BATCH]
+            params = {"filter.ids": ",".join(ids), "fields": ",".join(FIELDS),
+                      "pageSize": REREAD_BATCH}
+            url = f"{STUDIES_URL}?{urllib.parse.urlencode(params)}"
+            request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+            with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
+                found.extend(json.loads(resp.read().decode("utf-8")).get("studies", []))
+            time.sleep(_PAGE_SLEEP_S)
+        return found
 
     def _collaborator_studies(self, term: str, already: set) -> list:
         """Active studies another organisation leads that test this company's molecule.

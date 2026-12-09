@@ -198,3 +198,38 @@ def test_a_studys_own_name_is_kept_and_a_study_without_one_holds_none():
     rows = {r["nct_id"]: r for r in parse_studies(payload)}
     assert rows["NCT06972472"]["acronym"] == "ATTAIN-2"
     assert rows["NCT07545590"]["acronym"] is None
+
+
+def test_a_study_that_left_the_active_pull_is_read_again_by_its_id(tmp_path, monkeypatch):
+    # 2026-12-09: four pelacarsen studies terminated in October still read "Active not
+    # recruiting" here, because the pull asks for running studies only.
+    import io
+    import urllib.parse
+    import db
+    from fetchers import trials_ctgov as T
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'NVS', 'Novartis')")
+    for nct, status in (("NCT1", "Active not recruiting"), ("NCT2", "Recruiting"),
+                        ("NCT3", "Completed")):
+        conn.execute("INSERT INTO trials (nct_id, sponsor_company_id, phase, overall_status)"
+                     " VALUES (?, 1, 'Phase 3', ?)", (nct, status))
+    conn.commit()
+    conn.close()
+    asked = []
+
+    def fake(request, timeout=None):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query)
+        asked.append(q["filter.ids"][0])
+        body = {"studies": [{"protocolSection": {"identificationModule": {"nctId": "NCT1"},
+                                                 "statusModule": {"overallStatus": "TERMINATED"}}}]}
+        return io.BytesIO(json.dumps(body).encode())
+    monkeypatch.setattr(T.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    f = T.TrialsFetcher("NVS", path)
+    got = f._left_the_pull({"NCT2"})        # NCT2 came back in the active pull
+    assert asked == ["NCT1"]                # the running one that did not; never NCT3
+    assert [s["protocolSection"]["identificationModule"]["nctId"] for s in got] == ["NCT1"]
+    assert T._humanize_status(got[0]["protocolSection"]["statusModule"]["overallStatus"]) \
+        == "Terminated"
