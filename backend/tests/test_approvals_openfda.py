@@ -559,3 +559,15 @@ def test_jaypirca_is_reached_through_loxo():
     """NDA216059 is filed under Loxo Oncology, which holds no other application, and the
     book held no Jaypirca asset while lly_jaypirca.csv loaded nowhere."""
     assert "LOXO ONCOL" in A.AFFILIATE_SPONSORS["LLY"]
+
+
+def test_a_query_is_plain_ascii_because_openfda_answers_400_to_anything_else():
+    # 2026-12-09: "TCR² Therapeutics" and "mCombriax® (mRNA-1083)" each cost a company
+    # its whole approvals pass to a 400.
+    from fetchers.approvals_openfda import ascii_query
+    assert ascii_query('openfda.manufacturer_name:("TCR² Therapeutics")') == \
+        'openfda.manufacturer_name:("TCR2 Therapeutics")'
+    assert ascii_query('openfda.generic_name:"mCombriax® (mRNA-1083)"') == \
+        'openfda.generic_name:"mCombriax (mRNA-1083)"'
+    assert ascii_query('sponsor_name:"Société™"') == 'sponsor_name:"Societe"'
+    assert ascii_query("products.brand_name:\"KEYTRUDA\"") == "products.brand_name:\"KEYTRUDA\""
