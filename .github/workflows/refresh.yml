@@ -1,7 +1,7 @@
 name: Daily refresh
 # The title each run is listed under, by kind. deploy/trigger_refresh.py and the gate
 # job below both tell a refresh from a pulse pass by it.
-run-name: ${{ (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || 'Daily refresh' }}
+run-name: ${{ (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || (github.event.schedule == '30 12 * * 1-5' || github.event.schedule == '30 14 * * 1-5' || github.event.schedule == '45 21 * * 1-5' || inputs.news_only) && 'News pass' || 'Daily refresh' }}
 
 # The differentiator is accumulated snapshot history, and a missed day is a hole no
 # source can backfill. This runs the whole-universe refresh on a schedule and commits
@@ -27,6 +27,14 @@ on:
     # pulse pass costs a day, not a file.
     - cron: '17 4 * * *'
     - cron: '17 9 * * 1-5'
+    # The news pass (backend/news_pass.py): the watch's look and its readers alone, no
+    # price and no MarketData credit, as the backstop for a day the Mac's watch is off.
+    # At 12:30 and 14:30 UTC, inside the morning window when most filings and releases
+    # arrive, and at 21:45 after the US close. Weekdays only. Not dispatched by the Mac:
+    # its own watch reads the same sources every few minutes.
+    - cron: '30 12 * * 1-5'
+    - cron: '30 14 * * 1-5'
+    - cron: '45 21 * * 1-5'
   workflow_dispatch:
     inputs:
       force_all:
@@ -35,6 +43,10 @@ on:
         default: false
       pulse_only:
         description: "Read the daily pulse and publish, without fetching any source"
+        type: boolean
+        default: false
+      news_only:
+        description: "Read the news (press feeds, filings, FDA and EMA, the readers) and publish, with no prices"
         type: boolean
         default: false
 
@@ -49,7 +61,9 @@ permissions:
 jobs:
   # A scheduled run whose kind has already succeeded today, or is queued or running, is
   # skipped: it is GitHub's late copy of a run the Mac already started. A run asked for
-  # by hand or by the Mac always goes ahead.
+  # by hand or by the Mac always goes ahead. The news pass runs three times a day, so it
+  # is skipped only where a news pass or a refresh (which reads the same sources) began
+  # in the last 90 minutes: GitHub creates scheduled runs hours late and can bunch them.
   gate:
     runs-on: ubuntu-latest
     permissions:
@@ -60,10 +74,26 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: ${{ (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || 'Daily refresh' }}
+          TITLE: ${{ (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || (github.event.schedule == '30 12 * * 1-5' || github.event.schedule == '30 14 * * 1-5' || github.event.schedule == '45 21 * * 1-5' || inputs.news_only) && 'News pass' || 'Daily refresh' }}
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$TITLE" = "News pass" ]; then
+            since="$(date -u -d '90 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"
+            recent="$(gh run list -R "$GITHUB_REPOSITORY" --workflow refresh.yml --limit 30 \
+              --json databaseId,displayTitle,conclusion,status,createdAt \
+              --jq "[.[] | select(.databaseId != ${{ github.run_id }})
+                         | select(.displayTitle == \"News pass\" or .displayTitle == \"Daily refresh\")
+                         | select(.createdAt >= \"$since\")
+                         | select(.conclusion == \"success\" or .status != \"completed\")] | length")"
+            if [ "${recent:-0}" -gt 0 ]; then
+              echo "A news pass or a refresh began in the last 90 minutes; this one is skipped."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
           today="$(date -u +%F)"
@@ -90,6 +120,9 @@ jobs:
       # merges the committed history, reads the pulse folder, exports, publishes and
       # commits exactly as the full run does. Only the fetching is skipped.
       PULSE_ONLY: ${{ github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only }}
+      # The news pass (12:30, 14:30 and 21:45 UTC): the same restore, merge, export,
+      # publish and commit, with the watch's pass in place of the refresh.
+      NEWS_ONLY: ${{ github.event.schedule == '30 12 * * 1-5' || github.event.schedule == '30 14 * * 1-5' || github.event.schedule == '45 21 * * 1-5' || inputs.news_only }}
       # EDGAR blocks requests without a real identifier. Set this repo secret.
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       # The key the readers run on: Anthropic, on its Haiku model, and on nothing else
@@ -219,7 +252,7 @@ jobs:
         # Prices from yfinance are often blocked from runner IPs; the fetcher fails
         # soft and the run finishes partial, which still advanced the fundamentals and
         # wrote the day's snapshots. A partial run exits 0 on purpose.
-        if: env.PULSE_ONLY != 'true'
+        if: env.PULSE_ONLY != 'true' && env.NEWS_ONLY != 'true'
         run: python backend/scheduled_refresh.py
 
       - name: Read the daily pulse
@@ -229,6 +262,18 @@ jobs:
         # actually fetched (backend/pulse_refresh.py).
         if: env.PULSE_ONLY == 'true'
         run: python backend/pulse_refresh.py
+
+      - name: Read the news
+        # The news pass in place of the refresh: one watch pass over the restored book
+        # (backend/news_pass.py). Each company's press feed and filing list, FDA's and
+        # EMA's feeds and the pending deals' targets, then the readers over whatever was
+        # new. No price, no benchmark, no options: MARKETDATA_TOKEN is never read here.
+        # The sizer and the company writes stand aside on the runner, as in every run.
+        if: env.NEWS_ONLY == 'true'
+        env:
+          ER_TOOL_WATCH_LOG: ${{ runner.temp }}/watch.ndjson
+          MARKETDATA_TOKEN: ''
+        run: python backend/news_pass.py
 
       - name: Export the refreshed history
         run: python backend/history.py export
@@ -281,7 +326,9 @@ jobs:
             if git diff --cached --quiet; then
               return 1
             fi
-            git commit -m "chore(history): daily refresh $(date -u +%Y-%m-%d)"
+            kind="daily refresh"
+            [ "$NEWS_ONLY" = "true" ] && kind="news pass"
+            git commit -m "chore(history): $kind $(date -u +%Y-%m-%d)"
           }
           if ! commit_history; then
             echo "No history changes to commit."
@@ -314,8 +361,9 @@ jobs:
         # serves the saved reads at once while it recomputes behind them
         # (backend/warm_cache.py). Last, after the history is safe, and never fatal: a
         # failure here costs the app its head start, not the day's data. The pulse pass
-        # skips it, since the reads the morning's briefing changes are few and recompute fast.
-        if: env.PULSE_ONLY != 'true'
+        # skips it, since the reads the morning's briefing changes are few and recompute fast,
+        # and the news pass for the same reason.
+        if: env.PULSE_ONLY != 'true' && env.NEWS_ONLY != 'true'
         timeout-minutes: 60
         env:
           GH_TOKEN: ${{ github.token }}

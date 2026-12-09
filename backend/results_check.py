@@ -44,9 +44,10 @@ QUIET_DAYS = 45
 LEAD_KINDS = ("readout", "approval", "rejection")
 PRESS = ("press_ir", "press_page")
 COMPANY_SOURCES = ("press_ir", "press_page", "edgar_8k", "fda_drugs", "fda_press",
-                   "fda_safety")
-REGULATORY_WORDS = ("approv", "fda", "complete response", "crl", "authoriz", "chmp",
-                    "rejects", "refus")
+                   "fda_safety", "ema")
+# EMA's titles say "Status: Opinion" and "Status: Authorised" (fetchers/news_ema.py).
+REGULATORY_WORDS = ("approv", "fda", "complete response", "crl", "authoriz", "authoris",
+                    "chmp", "opinion", "rejects", "refus")
 
 
 def _shift(day: str, days: int) -> str:

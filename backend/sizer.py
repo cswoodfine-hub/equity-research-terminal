@@ -57,6 +57,9 @@ BOUNDS = {
     "delay": {"forecast_start_year": ("years", 3)},
     "safety": {"pos": ("abs", 0.20), "penetration_peak_pct": ("rel", 1 / 3)},
     "class": {"pos": ("abs", 0.05)},
+    # A CHMP positive opinion (step 9): an approval-stage move with a bound of its own,
+    # since the European Commission still decides and the book's odds may be the FDA's.
+    "positive_opinion": {"pos": ("abs", 0.25), "forecast_start_year": ("years", 2)},
 }
 # Which way each kind may move an input: +1 up only, -1 down only.
 DIRECTION = {
@@ -68,10 +71,22 @@ DIRECTION = {
     ("filing_accepted", None): {"pos": +1},
     ("delay", None): {"forecast_start_year": +1},
     ("safety", None): {"pos": -1, "penetration_peak_pct": -1},
+    # Odds up only; a launch earlier only, where Europe would now be the first market.
+    ("positive_opinion", None): {"pos": +1, "forecast_start_year": -1},
 }
 REASON = {"readout_final": "readout", "readout_partial": "readout", "phase2": "readout",
           "approval": "label_change", "crl": "regulatory", "filing_accepted": "regulatory",
-          "delay": "trial_delay", "safety": "regulatory", "class": "readout"}
+          "delay": "trial_delay", "safety": "regulatory", "class": "readout",
+          "positive_opinion": "regulatory"}
+# What a kind is, where its name alone does not say. Put in that kind's prompt only, so
+# every other kind's prompt, and the reply stored against it, is unchanged.
+KIND_NOTES = {
+    "positive_opinion": "a positive opinion of the EMA's committee (CHMP) recommending "
+                        "approval in the EU. The European Commission's decision is still to "
+                        "come. Move the odds toward approval only as far as the document and "
+                        "the BOOK support, and the launch year only where Europe would be the "
+                        "drug's first market.",
+}
 CONTEXT_KEYS = ("pos", "pos_success", "pos_failure", "penetration_peak_pct",
                 "forecast_start_year", "eligible_pct", "list_price_per_patient",
                 "base_revenue", "prevalence")
@@ -291,7 +306,9 @@ def stage_rates(conn, asset_id: int) -> list:
 
 def prompt(conn, event: dict) -> str:
     allowed = BOUNDS.get(event["kind"], {})
-    return (f"KIND: {event['kind']}\nOUTCOME: {event.get('outcome') or 'n/a'}\n"
+    note = KIND_NOTES.get(event["kind"])
+    return (f"KIND: {event['kind']}\n" + (f"KIND NOTE: {note}\n" if note else "")
+            + f"OUTCOME: {event.get('outcome') or 'n/a'}\n"
             f"ALLOWED: {', '.join(allowed)}\n\nNEWS SENTENCE: {event.get('quote') or ''}\n\n"
             f"BOOK:\n{context(conn, event)}\n\n"
             f"DOCUMENT:\n{(event.get('document') or event.get('quote') or '')[:40000]}")
