@@ -178,4 +178,8 @@ class EarningsNasdaqFetcher(BaseFetcher):
         finally:
             conn.close()
         notes = [f"{self.ticker}: {written} quarters read or restated"] if written else []
-        return RefreshResult(SOURCE, written, notes=notes)
+        # The count is what Nasdaq answered with, not what was new, as press_ir counts.
+        # Between earnings seasons nothing is new, and counting writes read a table that
+        # answered four quarters for every company as a source gone quiet: 18 runs to
+        # 2026-12-09 were marked so while every snapshot said "quarters": 4, "live".
+        return RefreshResult(SOURCE, len(rows), notes=notes)
