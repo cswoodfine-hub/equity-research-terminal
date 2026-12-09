@@ -195,12 +195,15 @@ def _company_fetchers(company, db_path):
     # How each of the last four quarters landed against the street, from the page beside
     # that one. Also keyless, and also for every listed company.
     fetchers.append(EarningsNasdaqFetcher(company["ticker"], db_path))
-    # What each drug is and what its trials posted, for the indication landscape. Big
-    # pharma only for now, which is where the landscape is read: the results fetch alone
-    # is some 4,800 studies there. Both run after the trial fetchers above, whose asset
-    # mapping they read.
+    # What each drug is, for every company: class read-through (class_readthrough.py)
+    # pairs drugs by the ChEMBL mechanism this holds, and read for big pharma only it
+    # reached 5 of the 102 modelled pipeline drugs on 2026-12-09, 65 of them at other
+    # companies. It reads only marketed and Phase 2 and later assets, a few calls each.
+    # What their trials posted stays big pharma only, which is where the landscape is
+    # read: the results fetch alone is some 4,800 studies there. Both run after the
+    # trial fetchers above, whose asset mapping they read.
+    fetchers.append(PharmacologyFetcher(company["ticker"], db_path))
     if _big_pharma(company, db_path):
-        fetchers.append(PharmacologyFetcher(company["ticker"], db_path))
         fetchers.append(TrialResultsFetcher(company["ticker"], db_path))
     if company["is_sec_filer"] and company["cik"]:
         fetchers.append(FinancialsEdgarFetcher(company["ticker"], db_path))
