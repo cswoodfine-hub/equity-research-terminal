@@ -209,3 +209,82 @@ Held, date left as it was:
 - G1703: the 2026-05-01 report does not name KRYSTAL-10; the ESMO GI date (~2026-07-02) is unverified
 - G1776: the 2025-04-24 report is paywalled; the ESMO 2025 date (~2025-10-17) is approximate
 - G347: the outcome was seen only in search snippets; ESMO Asia 2023 (1-3 Dec 2023) is the likely date
+
+## Batch 2 (2026-12-10): the held items, the conference leads, the new layers
+
+The 57 held items were each decided by research with a second read on every write (no hold allowed), and the 56 open gates with conference abstracts (claude/readouts-gosset-leads) were re-read. 139 decisions written after a dry run with no mismatch (backup book/backups/pre-phase1-held-20261210T003110.db); then 312 ledger records for the batch 1 nils and checked gates, so the book itself holds every decision.
+
+### Odds and gates written
+
+| id | ticker | action | target | value | rule or why | per share |
+|---|---|---|---|---|---|---|
+| G1364 | BMRN | close_gate | 1364 Phase 3, Palynziq | met |  | 34.13 to 34.13 |
+| G1399 | INCY | close_gate | 1399 Phase 3, Monjuvi | met |  | 126.75 to 126.75 |
+| G1418 | JNJ | redate | 1418 Phase 2, Tremfya | 2026-05-05 |  |  |
+| G1422 | JNJ | redate | 1422 Phase 2, Tremfya | 2026-05-05 |  |  |
+| G1427 | JNJ | layer_odds | Inlexzo Urinary Bladder Neoplasms | 0.108 | Oncology,Phase 2,0.108,"n(LOA)=2,551","" | 214.50 to 214.12 |
+| G1427 | JNJ | close_gate | 987 Phase 3, Inlexzo | missed |  | 214.12 to 214.12 |
+| G1452 | MRK | close_gate | 1452 Phase 3, Keytruda | met | PFS in PD-L1 CPS 1 or more is the sole primary endpoint (OS is key sec | 201.35 to 201.35 |
+| G1492 | PFE | close_gate | 1492 Phase 3, A Study to Learn About a New Me | met | split primary populations: ESR1m met, ITT missed. The companies filed  | 26.60 to 26.60 |
+| G1492 | PFE | step_odds | vepdegestrant asset | 1.0 | approved: FDA 2026-05-01 NDA 219835 | 26.60 to 26.60 |
+| G1540 | ROG | close_gate | 1540 Phase 2, A Study to Assess Efficacy, Saf | missed |  | 37.99 to 37.99 |
+| G1540 | ROG | layer_odds | RO7204239 Obesity | 0.0 | stop: Chugai Pharmaceutical Co., Ltd. (TOKYO: 4519) announced today th | 37.99 to 37.99 |
+| G1540 | ROG | layer_odds | RO7204239 Overweight | 0.0 | stop: Chugai Pharmaceutical Co., Ltd. (TOKYO: 4519) announced today th | 37.99 to 37.99 |
+| G1540 | ROG | layer_odds | RO7204239 Diabetes Mellitus, Type 2 | 0.0 | stop: Chugai Pharmaceutical Co., Ltd. (TOKYO: 4519) announced today th | 37.99 to 37.99 |
+| G1549 | SMMT | close_gate | 1549 Phase 3, Phase III Study of AK112 for NS | met | split dual primary: PFS met (HR 0.52, p<0.00001), OS not significant ( | 4.18 to 4.18 |
+| G1558 | SNY | close_unknown | 1558 Phase 3, A Study to Evaluate the Treatme | 2026-07-24 | Sanofi stopped amlitelimab in atopic dermatitis on 2026-07-24 and will |  |
+| G1558 | SNY | layer_odds | Amlitelimab Dermatitis, Atopic | 0.0 | stop: Sanofi today announced the discontinuation of clinical developme | 53.44 to 53.44 |
+| G1560 | SRPT | close_gate | 1560 Phase 3, A Trial to Learn More About an  | met |  | 17.80 to 17.80 |
+| G1568 | CRBU | step_odds | CB-010 asset | 0.0 | stop: today announced that it is exploring strategic alternatives to m |  |
+| G1568 | CRBU | step_odds | CB-011 asset | 0.0 | stop: today announced that it is exploring strategic alternatives to m |  |
+| G1624 | LLY | close_gate | 1624 Phase 2, Safety and Immunogenicity of CR | met |  | 637.68 to 637.68 |
+| G1703 | BMY | redate | 1703 Phase 3, Krazati | 2026-07-02 |  |  |
+| G1776 | ROG | redate | 1776 Phase 3, Tecentriq | 2025-04-24 |  |  |
+| G1799 | MRK | layer_odds | Ifinatamab Deruxtecan Small Cell Lung Carcinoma | 0.439 | transitions: area,Oncology,p3_to_nda,0.477,495,Figure 2 p7 x area,Onco | 201.35 to 201.35 |
+| R1124 | AZN | layer_odds | Volrustomig Carcinoma, Non-Small-Cell Lung | 0.108 | Oncology,Phase 2,0.108,"n(LOA)=2,551","" | 176.04 to 176.04 |
+| R131 | SNY | layer_odds | Lunsekimig Asthma | 0.135 | Respiratory,Phase 2,0.135,n(LOA)=322,"" | 53.44 to 53.44 |
+| R1545 | ROG | redate | 1201 Phase 3, A Study to Evaluate the Efficac | 2026-09-23 |  |  |
+| R1632 | JNJ | layer_odds | Icotyde Crohn Disease | 0.519039 | transitions: area,Gastroenterology,p3_to_nda,0.571,35,Figure 2 p7 x ar | 214.12 to 214.18 |
+| R1634 | ARGX | redate | 1320 Phase 3, A Study to Assess the Efficacy  | 2026-12-02 |  |  |
+| R1642 | NVS | layer_odds | VHB937 Amyotrophic Lateral Sclerosis | 0.0 | stop: Project discontinued following PhII readout | 181.72 to 181.72 |
+| R1642 | NVS | step_odds | VHB937 asset | 0.0 | stop: Project discontinued based on preplanned DMC assessment of bioma | 181.72 to 181.72 |
+| R1642 | NVS | redate | 1481 Phase 2, A Clinical Trial to Learn About | 2026-10-27 |  |  |
+| R1647 | BIIB | redate | 1359 Phase 3, A Study to Learn About the Safe | 2026-12-03 | gate 1359 (TOPAZ-1, NCT04895241) is closed missed with resolved_event_ |  |
+| R188 | SNY | step_odds | Venglustat asset | 1.0 | approved: FDA 2026-11-18 NDA221144 | 53.44 to 53.44 |
+| R206 | SNY | close_unknown | 914 Phase 3, A Study to Evaluate the Efficac | 2026-07-24 | AQUA (NCT06241118), an atopic dermatitis Phase 3, is being wound down  |  |
+| R206 | SNY | close_unknown | 1646 Phase 2, Open Label, Long-term Study Eva | 2026-07-24 | ATLANTIS (NCT05769777), the single-arm open-label AD safety study, is  |  |
+| R206 | SNY | close_unknown | 1618 Phase 2/3, Long-Term Safety and Efficacy | 2026-07-24 | RIVER-AD (NCT05492578), the AD long-term extension, is in the same win |  |
+| R639 | IONS | layer_odds | Dawnzera (Autoinjector) Angioedemas, Hereditary | 1.0 | approved: FDA 2025-08-21 NDA219407 | 38.54 to 38.54 |
+| R991 | IONS | layer_odds | Tryngolza (Autoinjector) Familial hyperchylomicronemia syndrome | 1.0 | approved: FDA 2024-12-19 NDA218614 | 38.54 to 38.54 |
+| L1378 | BNTX | close_gate | 1378 Phase 2, A Phase II Clinical Trial Compa | missed |  | 103.45 to 103.45 |
+| L1526 | ROG | close_unknown | 1526 Phase 3, Ocrevus | 2026-10-27 | CONSONANCE is a single-arm, open-label Phase IIIb study of Ocrevus in  |  |
+| L1544 | ROG | close_gate | 1544 Phase 3, Piasky | met |  | 37.99 to 37.99 |
+
+### New indication layers (seeds, additions and one override)
+
+- INCY: tafasitamab first-line DLBCL, +1.15%
+- AXSM: solriamfetol adult ADHD, +0.86%
+- BMY: deucravacitinib SLE, +0.28% (with an override: NCT06875960 is a lupus continuation study BMS filed as Phase 4, which made SLE read as approved)
+- ARGX: empasiprubart MMN, +0.11%
+- BAYN: finerenone non-diabetic CKD, +0.09%
+- GSK: Exdensur EGPA, +0.04%
+- MRK: sac-TMT gastric, +0.02%
+- LLY: orforglipron OSA, 0%: the pool sits inside the obesity label
+
+No layer, with the reason recorded: Summit's China-only biliary study (no US filing), Sangamo AFFINE (rights returned), Sarepta SRP-9003 (single-arm), Sanofi lunsekimig asthma (Phase 2 only).
+
+### Corrections found on the way
+
+- BMS gate 1377 (POETYK SLE-2) stood met; it missed. Reopened and recorded missed, 2026-11-25.
+- BMS gate 337 (Sjogren's) was closed met on the SLE release; it reads out in 2027. Reopened to pending.
+- argenx gate 1320 and Biogen gate 1359 stood met and missed with no resolution of that outcome on the ledger; recorded with the first public date.
+- Veppanu (vepdegestrant, NDA 219835) and Infilbray (NDA 221144) approvals confirmed at openFDA; the book's approvals table lacks both.
+
+### Audit (one in five of the batch 2 writes, two layers)
+
+All nine sampled writes correct. The Sunosi adult ADHD odds note claimed the 300 mg arm was significant (it was not) and the empasiprubart notes overstated the secondary endpoints and left out the lower MMN prevalence; the three texts are corrected (values unchanged). Noted, not changed: catalysts.resolved_event_date keeps old dates on 1201 and 1481 (no code reads it), and three closed gates keep an older unknown row beside the new met or missed one.
+
+### Accounted
+
+Every one of the 482 phase 1 items is in the live book as written (134), a recorded nil with its reason (330), closed as unknown (10) or a new layer (8); every one of the 210 leads gates is accounted (147 by phase 1, 54 by their own nil, 9 met or missed before). Unaccounted: 0 and 0 (phase1/account.py).
+
