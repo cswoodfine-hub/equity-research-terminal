@@ -1,0 +1,11 @@
+# Indication approvals, one row an approval, read from the FDA's own letters or the label
+# (approved_indications.approved_since). An indication approved after a product's base
+# year has none of its sales in the reported revenue the product is grown from, so it
+# stays a layer until a year containing the approval is the base. The release reader's
+# regulatory_events began on 2026-11-18 and live in one book; this file is the record that
+# survives the daily swap. Rows checked 2026-12-10 by two independent reads (phase 1 step 7).
+ticker,brand,indication,approval_date,application,quote,source_url
+ABBV,Rinvoq,Vitiligo,2026-11-23,NDA211675/S-032 (with NDA218347/S-006),RINVOQ is indicated for the treatment of adults and pediatric patients 12 years of age and older with nonsegmental vitiligo.,https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/2966aec7-2ef0-923c-d8ff-fe1a957bf095.xml
+GSK,Jemperli,Rectal Neoplasms,2026-10-19,BLA761174/S-015,"This Prior Approval supplemental biologics license application provides a new indication for Jemperli: for the treatment of adults with Stage II/III locally advanced rectal cancer that is microsatellite-instability-high (MSI-H) or deficient mismatch repair (dMMR), as determined by an FDA authorized test for solid tumors.",https://www.accessdata.fda.gov/drugsatfda_docs/appletter/2026/761174Orig1s015ltr.pdf
+NVS,Cosentyx,Polymyalgia Rheumatica,2026-11-16,BLA 125504/S-101 (with BLA 761349/S-016 labeling),BLA 125504/S-101: The addition of a new indication for the treatment of adult patients with Polymyalgia Rheumatica (PMR),"https://www.accessdata.fda.gov/drugsatfda_docs/appletter/2026/125504Orig1s101,761349Orig1s016ltr.pdf"
+ROG,Wilserdly,Breast Neoplasms,2026-11-16,NDA220791 (original),"This NDA provides for the use of Wilserdly, in combination with everolimus, for the treatment of adults with estrogen receptor-positive (ER+), human epidermal growth factor receptor 2-negative (HER2-), ESR1-mutated locally advanced or metastatic breast cancer, as detected by an FDA-authorized test, whose disease has recurred during or after completion of endocrine-based adjuvant therapy, or has progressed on at least one endocrine-based regimen in the metastatic setting.",https://www.accessdata.fda.gov/drugsatfda_docs/appletter/2026/220791Orig1s000ltr.pdf
