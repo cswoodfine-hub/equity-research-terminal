@@ -50,11 +50,51 @@ def test_the_macs_decisions_and_register_rows_travel_by_content(tmp_path):
     root.mkdir()
     shutil.copy(CE.ROOT / "pending_acquisitions.csv", root)
     applied = OW.apply(run, folder, root)
-    assert applied == {"changes": 1, "registers": 1}
+    assert applied == {"changes": 1, "registers": 1, "reviews": 0}
     assert run.execute("SELECT status FROM input_changes").fetchone()[0] == "nil"
     assert "Beta Bio" in (root / "pending_acquisitions.csv").read_text()
     # Applied twice, nothing doubles: the first answer wins.
-    assert OW.apply(run, folder, root) == {"changes": 0, "registers": 0}
+    assert OW.apply(run, folder, root) == {"changes": 0, "registers": 0, "reviews": 0}
+
+
+def test_a_verdict_on_the_review_list_survives_the_swap(tmp_path):
+    """Each book numbers its own resolutions, so a mark on one travels as the item it names:
+    found 2026-12-10, when every verdict given on the Mac would have gone at 06:00."""
+    import review
+    from test_catalyst_outcomes import _catalyst
+    mac_path, mac = _book(tmp_path / "mac")
+    _catalyst(mac, 5, "data readout", "2026-11-30", "Phase 3 ALPHA readout")
+    for conn in (mac,):
+        conn.execute("INSERT INTO input_changes (change_key, event_id, rule_id, ticker, key, status,"
+                     " reason, created_at) VALUES ('k1', 'e1', 'rule:revenue_rebase', 'AAA', 'revenue',"
+                     " 'applied', 'x', '2026-12-09')")
+        conn.execute("INSERT INTO catalyst_resolutions (id, catalyst_id, outcome, event_date,"
+                     " resolved_at, source, automated) VALUES (77, 5, 'met', '2026-11-28',"
+                     " '2026-11-29', 'trial_readouts', 1)")
+    review.mark(mac, "change:k1", "stands", "analyst", "checked the 10-Q")
+    review.mark(mac, "resolution:77", "stands", "analyst", "release names ALPHA")
+    mac.commit()
+    folder = tmp_path / "travel"
+    assert OW.export(folder, mac_path)["reviews"] == 2
+    run_path, run = _book(tmp_path / "run")
+    _catalyst(run, 9, "data readout", "2026-11-30", "Phase 3 ALPHA readout")
+    run.execute("INSERT INTO input_changes (change_key, event_id, rule_id, ticker, key, status,"
+                " reason, created_at) VALUES ('k1', 'e1', 'rule:revenue_rebase', 'AAA', 'revenue', 'applied',"
+                " 'x', '2026-12-09')")
+    run.execute("INSERT INTO catalyst_resolutions (id, catalyst_id, outcome, event_date,"
+                " resolved_at, source, automated) VALUES (3, 9, 'met', '2026-11-28',"
+                " '2026-11-30', 'trial_readouts', 1)")
+    run.commit()
+    assert len(review.unreviewed(run, "2026-01-01")) == 2
+    root = tmp_path / "data"
+    root.mkdir()
+    shutil.copy(CE.ROOT / "pending_acquisitions.csv", root)
+    assert OW.apply(run, folder, root)["reviews"] == 2
+    assert review.unreviewed(run, "2026-01-01") == []
+    got = run.execute("SELECT reviewed_by, note FROM reviews WHERE item_key = 'resolution:3'").fetchone()
+    assert tuple(got) == ("analyst", "release names ALPHA")
+    # A verdict the published book already holds is its own, and stands.
+    assert OW.apply(run, folder, root)["reviews"] == 0
 
 
 def test_the_push_writes_one_commit_on_its_own_branch_and_touches_nothing_else(tmp_path):

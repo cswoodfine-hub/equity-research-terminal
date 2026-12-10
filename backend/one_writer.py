@@ -13,7 +13,9 @@ What travels, in one folder (``ER_MAC_EDITS_DIR`` on the runner, read from the
 - ``local_changes.ndjson``: every automatic decision (input_changes), the nils included,
   so the run knows an event was decided and does not ask again;
 - ``local_registers.ndjson``: each row the company reader wrote to a register, so the run
-  can add it to its copy of the register file.
+  can add it to its copy of the register file;
+- ``local_reviews.ndjson``: each verdict a person gave on the review list (review.py), so
+  the published book does not ask again for what was answered here.
 
 ``push`` writes that folder to the ``mac-edits`` branch as one commit made without
 touching the working tree, and pushes it. It runs from the watch at most hourly, and only
@@ -147,13 +149,14 @@ def press_for(ticker: str, folder: pathlib.Path | None = None,
 def export(folder: pathlib.Path, db_path=None) -> dict:
     """Write everything that travels into ``folder``."""
     import local_edits
+    import review
     folder.mkdir(parents=True, exist_ok=True)
     got = local_edits.export(db_path, edits_path=folder / "local_edits.csv",
                              res_path=folder / "local_resolutions.csv",
                              events_path=folder / "local_events.ndjson")
     conn = db.get_connection(db_path)
     try:
-        moved, rows = changes(conn), registers(conn)
+        moved, rows, marks = changes(conn), registers(conn), review.travelling(conn)
     finally:
         conn.close()
     conn = db.get_connection(db_path)
@@ -164,11 +167,12 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
     (folder / "local_meta.json").write_text(json.dumps(
         {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
     for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
-                        ("local_press.ndjson", releases)):
+                        ("local_press.ndjson", releases), ("local_reviews.ndjson", marks)):
         with (folder / name).open("w", encoding="utf-8") as handle:
             for item in items:
                 handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
-    return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases)}
+    return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases),
+            "reviews": len(marks)}
 
 
 def _lines(path: pathlib.Path) -> list:
@@ -181,8 +185,10 @@ def _lines(path: pathlib.Path) -> list:
 def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = None) -> dict:
     """Bring the Mac's decisions into this book: its decisions by content key (first one
     wins, nothing is decided twice) and its register rows, added where the register does
-    not hold them. The edits, resolutions and sightings go through local_edits.apply."""
+    not hold them, and the verdicts a person gave there. The edits, resolutions and
+    sightings go through local_edits.apply."""
     import company_events
+    import review
     folder = folder or mac_dir()
     if folder is None or not folder.exists():
         return {"changes": 0, "registers": 0, "skipped": "no folder of the Mac's decisions"}
@@ -212,7 +218,8 @@ def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = 
                           row["row_json"], "written", events.now()))
         except Exception:                                           # noqa: BLE001
             pass
-    return {"changes": added, "registers": written}
+    marked = review.apply_travelled(conn, _lines(folder / "local_reviews.ndjson"))
+    return {"changes": added, "registers": written, "reviews": marked}
 
 
 # --- the push ------------------------------------------------------------------------
