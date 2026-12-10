@@ -88,7 +88,8 @@ def record(conn, catalyst_id: int, outcome: str, event_date: str, evidence: str,
          int(bool(automated)), evidence))
     if event_id:
         catalyst_outcomes.cite_event(conn, catalyst_id, outcome, evidence, event_id)
-    catalyst_outcomes._close(conn, catalyst_id, outcome, event_date, today)
+    catalyst_outcomes._close(conn, catalyst_id, outcome, event_date, today,
+                             by_hand=not automated)
 
 
 def load(conn, path: Path | None = None, today: dt.date | None = None) -> dict:
