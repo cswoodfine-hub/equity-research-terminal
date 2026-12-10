@@ -60,7 +60,6 @@ amgn_be_one.csv
 biib_salanersen.csv
 bmy_pumitamig.csv
 gild_symtuza_revenue_share.csv
-jnj_iti_1284.csv
 mrk_efinopegdutide.csv
 nvs_tour006_20_mg.csv
 pfe_pfizer_centre_one.csv
