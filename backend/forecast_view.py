@@ -3516,8 +3516,12 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     out_ids = {a["asset_id"] for d in pending["deals"]
                if not count_pending or d["price_musd"] is None for a in d["assets"]}
     counted = [l for l in counted if l.get("asset_id") not in out_ids]
+    # And a deal none of whose assets the book models is left out too: its price would
+    # come off the equity with nothing beside it (Halia, 2026-12-10, before ofirnoflast
+    # had a seed). It is listed in ``left_out`` until an asset is modelled.
     priced = {**pending, "deals": [d for d in pending["deals"]
-                                   if count_pending and d["price_musd"] is not None]}
+                                   if count_pending and d["price_musd"] is not None
+                                   and d["assets"]]}
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]

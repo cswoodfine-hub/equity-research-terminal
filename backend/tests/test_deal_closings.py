@@ -210,6 +210,21 @@ def test_a_deal_with_no_price_is_left_out_not_counted_free(monkeypatch):
     assert s["pending"]["left_out"] == ["X"]
 
 
+def test_a_priced_deal_with_no_modelled_asset_is_left_out_not_taken_off(monkeypatch):
+    """Halia, 2026-12-10: $1.8bn on the ledger and ofirnoflast not modelled. The price
+    alone would come off the equity with nothing beside it."""
+    import forecast_view as fv
+    pending = {"asset_ids": set(), "deals": [{"target": "Halia", "assets": [],
+                                              "rnpv": 0.0, "price_musd": 1800.0}]}
+    monkeypatch.setattr(fv, "_pending_deals", lambda t, l: pending)
+    import db as db_
+    s = ((fv.company_verdict(str(db_.DB_PATH), "SNY") or {}).get("sotp")) or {}
+    if s.get("equity_per_share") is None:
+        pytest.skip("the book on this machine holds no Sanofi sum")
+    assert s["pending_price_per_share"] is None
+    assert s["pending"]["left_out"] == ["Halia"]
+
+
 def test_a_deal_with_no_price_states_no_value_with_it(monkeypatch):
     monkeypatch.setattr(acquisitions, "rows", lambda path=None: [])
     pending = {"asset_ids": {1}, "deals": [{"target": "X", "rnpv": 10.0, "price_musd": None}]}
