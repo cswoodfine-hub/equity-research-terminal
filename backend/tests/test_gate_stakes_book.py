@@ -80,8 +80,11 @@ def test_a_second_readout_on_a_priced_layer_is_the_same_gate(stakes):
     """Cobenfy's five Alzheimer's readouts carry one layer, priced on the earliest. The
     other four read as having no gate at all, which counted them as work still to do."""
     for ticker, got in stakes.items():
+        # A catalyst tied to no indication shares a gate with nothing: two such rows
+        # (Saphnelo's priced layer and ALXN2220's study, 2026-12-10) are not one gate.
         layered = {row["asset_indication_id"] for row in got["priced"]
-                   if row["legs_basis"] == "indication layer"}
+                   if row["legs_basis"] == "indication layer"
+                   and row.get("asset_indication_id") is not None}
         stray = [row["id"] for row in got["unpriced"]
                  if row["reason"] == "no_gate" and row.get("asset_indication_id") in layered]
         assert stray == [], (ticker, stray)
