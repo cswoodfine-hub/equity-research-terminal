@@ -1,5 +1,6 @@
 """An indication approved after the base year stays a layer (approved_indications)."""
 import approved_indications as AI
+import pytest
 from test_catalyst_outcomes import _book
 
 
@@ -118,3 +119,26 @@ def test_a_trailing_base_ends_with_its_last_quarter():
     conn.execute("INSERT INTO assumptions (asset_id, key, scenario, source) VALUES (1, 'base_revenue', 'base', 'FY2025 10-K')")
     assert A.base_period_end(conn, 277, "2025-12-31") == "2026-09-30"
     assert A.base_period_end(conn, 1, "2025-12-31") == "2025-12-31"
+
+
+@pytest.mark.parametrize("day, approved", [("2020-03-01", True), ("2099-03-01", False)])
+def test_a_registered_approval_the_label_cannot_read_retires_its_layer_once_in_the_base(
+        tmp_path, monkeypatch, day, approved):
+    """Keytruda's cystectomy bladder cancer is a sub-population the label test never reads
+    as approved: once the base holds the approval, the register must retire the layer."""
+    import assumptions
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO financials (company_id, period_end, period_type, metric, value, fiscal_year)"
+                 " VALUES (1, '2025-12-31', 'FY', 'Revenues', 1.0, 2025)")
+    conn.execute("INSERT INTO indications (id, name) VALUES (461, 'Muscle-invasive bladder cancer treated with radical cystectomy')")
+    conn.execute("INSERT INTO asset_indications (asset_id, indication_id, phase) VALUES (10, 461, 'Phase 3')")
+    conn.execute("INSERT INTO assumptions (asset_id, indication_id, region, scenario, key, value,"
+                 " source) VALUES (10, 461, 'US', 'base', 'base_pool_overlap_pct', 0.0, 's')")
+    conn.commit()
+    reg = tmp_path / "indication_approvals.csv"
+    reg.write_text("ticker,brand,indication,approval_date,application,quote,source_url\n"
+                   f"AAA,Rhapsido,Muscle-invasive bladder cancer treated with radical cystectomy,{day},BLA1/S-1,x,y\n")
+    monkeypatch.setattr(AI, "REGISTER", reg)
+    inds = assumptions.load(conn, 10)["indications"]
+    entry = next(e for e in (inds.values() if isinstance(inds, dict) else inds) if e["indication_id"] == 461)
+    assert bool(entry["approved"]) is approved

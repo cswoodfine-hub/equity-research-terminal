@@ -504,6 +504,18 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 and entry["indication_id"] not in recorded):
             entry["approved"] = False
             entry["outside_label"] = True
+    # The other direction. An approval the register dates on or before the end of the
+    # base is inside the revenue the product is grown from, whether or not the label test
+    # can read it: a sub-population such as Keytruda's cystectomy bladder cancer never
+    # reads as on the label, so its layer would have stayed on top of the base that took
+    # it in and the launch would have been counted twice (2026-12-10).
+    if reported and reported["y"] and recorded:
+        base_end = base_period_end(conn, asset_id, f"{reported['y']}-12-31")
+        for entry in indications.values():
+            day = recorded.get(entry["indication_id"])
+            if day and day <= base_end and not entry.get("approved"):
+                entry["approved"] = True
+                entry["in_base_since"] = day
 
     # An asset with no pool cannot be built at all, and seventy-nine diseases carrying
     # two or more unmodelled late-stage assets had no prevalence anywhere in the book.
