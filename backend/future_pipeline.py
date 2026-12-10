@@ -375,13 +375,14 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
                 ORDER BY period_end, metric""",
             (company_id, year - COHORT_YEARS, year - 1)):
         by_period[row["period_end"]] = row    # the net figure sorts after the filed one
-    rd, rd_years, years_seen = 0.0, 0, []
+    rd, rd_years, years_seen, rd_by_year = 0.0, 0, [], {}
     for row in by_period.values():
         value = productivity._usd(row["value"], row["unit"], rates)
         if value:
             rd += value
             rd_years += 1
             years_seen.append(statements.fiscal_year_of(row["period_end"]))
+            rd_by_year[years_seen[-1]] = rd_by_year.get(years_seen[-1], 0.0) + value
     # Where the filer reports R&D for its medicines segment in every year of the window,
     # that is the denominator: R&D on devices or consumer products buys no drug approvals.
     # Only for a whole window, since a decade part medicines and part company is a rate on
@@ -392,8 +393,9 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
         missing = sorted({y for y in years_seen if y not in reported})
         if years_seen and not missing and len(set(years_seen)) == len(years_seen):
             company_rd, rd_segment = rd, True
-            rd = sum(productivity._usd(reported[y][0], reported[y][1], rates) or 0.0
-                     for y in years_seen)
+            rd_by_year = {y: productivity._usd(reported[y][0], reported[y][1], rates) or 0.0
+                          for y in years_seen}
+            rd = sum(rd_by_year.values())
             rd_basis = (f"the medicines segment's R&D for all {len(years_seen)} years of the "
                         f"window, {rd / 1e9:,.1f}bn against {company_rd / 1e9:,.1f}bn for the "
                         "company")
@@ -424,6 +426,9 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
             "rd_basis": rd_basis, "rd_segment": rd_segment, "switch_forms": switched,
             "partner_funded": partnered, "acquired": purchased,
             "launches": launches[:8], "launch_count": len(launches),
+            # Every counted launch and each year's R&D as read, for a caller measuring a
+            # part of the window (the launch productivity test).
+            "launch_detail": launches, "rd_by_year": rd_by_year,
             "launch_revenues": [r["revenue"] for r in launches],
             "reason": None if rate is not None else "no R&D on file for the window"}
 

@@ -105,4 +105,90 @@ sales, Eylea revenue) merges, and both are reported.
 
 ## Part 2. Results
 
-Not yet run.
+Run on 10 December 2026 by `research/launch_productivity/study.py`, which reads every rate
+through `future_pipeline.py` itself. Two books, as registered: the book published at
+06:01 UTC that day, and the same book with `data/product_revenue.csv` loaded, which
+carries GSK's product sales and Eylea's revenue (merged in PR #18 at 10:43 UTC, after
+that book was built). The numbers below are the published book's; the second book gives
+the same R2 and R3 results, because GSK's 2019 lines cover 0.49 of its reported revenue
+and stay out of the 2019 panel. Full output: `research/launch_productivity/results_*.json`.
+
+### R1. The pool gate
+
+Applied. Two defects found, both data, neither a model claim:
+
+- Regeneron: product lines cover 0.41 of reported revenue in 2025 and it leaves the pool.
+- BioMarin: a subtotal row, "Products Excluding ALDURAZYME", was read as a product and
+  doubled its product revenue past the $5bn floor. `approval_dates.is_product_line` now
+  treats a line naming what it excludes as a subtotal, and BioMarin's $3.2bn leaves the
+  pool on size.
+
+The pool moves from 0.321 on 16 filers (k 38.2) to 0.330 on 14 (k 31.9). With the PR #18
+rows loaded it is 0.319 on 16 (k 30.9): GSK enters at 0.280 on 11 launches, and
+Regeneron enters again at 0.000. Its lines now cover 0.96 of its revenue, but they are
+Dupixent (partner funded), Eylea (2011) and Eylea HD (dated from Eylea as a switch form).
+Libtayo, its one counted launch, has no line on file. Its rate under the module's rules
+would be about 0.05.
+
+### R2. Which rate predicts the next launches
+
+**Sample.** 6 filers counted at both anchors: Amgen, Biogen, Bristol Myers, Gilead,
+Lilly and Merck. Product revenue by line before 2020 is on file for few filers.
+AstraZeneca, Novo Nordisk, Pfizer, AbbVie and Regeneron have no 2019 lines. Johnson &
+Johnson (0.43), Sanofi (0.28), Novartis (0.11) and GSK (0.49) fall below the R1 gate.
+Six filers is the sample the rule allowed. It gives the test little power, and the
+intervals below show how little.
+
+**At the 2019 anchor** the pool is 0.226 and credibility finds no difference between
+filers beyond their noise (tau2 below zero), so the blend as built gives every filer the
+pool. E2 equals E0.
+
+**Realised, 2020 to 2025 launches** (ramp-corrected, over R&D 2019 to 2024): Lilly 1.355
+(Mounjaro and Zepbound), Amgen 0.137, Bristol Myers 0.087, Merck 0.045, Gilead 0.041,
+Biogen 0.040. Median 0.066; pooled across the six, 0.299, all of it Lilly.
+
+| Candidate | Error | Gain on E2 | 95% interval | Passes |
+|---|---|---|---|---|
+| E0 pool | 1.380 | 0 | 0 to 0 | no |
+| E1 own | 1.538 | -0.157 | -0.472 to 0.176 | no |
+| E2 blend (incumbent) | 1.380 | | | |
+| E3 k out of sample | 1.380 | 0 | 0 to 0 | no |
+| F1 R&D intensity | 1.407 | -0.026 | -0.564 to 0.408 | no |
+| F2 free cash flow margin | 1.041 | 0.339 | -0.214 to 0.892 | no |
+| F3 net debt to cash flow | 1.686 | -0.306 | -1.275 to 0.288 | no |
+| F4 bought launches | not testable | | | |
+
+- E3 picked k = infinity for every held-out filer, which is the pool.
+- The filer's own record predicted worse than the pool. Bristol Myers, Gilead and Biogen
+  ran well above the pool in 2019 and well below it after.
+- F2 came closest. Its fitted sign is negative: a higher free cash flow margin in 2019
+  went with lower later productivity, set by Lilly (lowest margin, highest realised) and
+  Biogen (highest margin, near the lowest). Its interval spans zero on six filers.
+- F4 could not be run. No launch in the six filers' 2008 to 2019 windows is logged as
+  bought, so the factor is zero for all six.
+
+**Decision.** Nothing passes. E2 stays, and the blend is unchanged. No financial factor
+enters, so the funding diagnostic (R4) moves no value.
+
+### R3. Does productivity fall for later cohorts
+
+Across the R2 sample: launches approved 2014 to 2019 earn 0.376 a dollar of the R&D
+before them, and those approved 2020 to 2025 earn 0.299. d = 3.7% a year, 95% interval
+-16.4% to 31.0%. **It fails, and the constant rate stays.**
+
+Shown and not decided on: across the 14 filers counted today, which is not the
+registered sample, 0.442 against 0.219, d = 11.1% a year, interval -1.0% to 23.4%. With
+the PR #18 rows, 16 filers, d = 11.6%, interval -0.5% to 23.7%. This misses the rule
+narrowly. It is the test to register again once more years of product lines are on
+file. The ramp correction carries most of the 2020 to 2025 cohort's weight, since a
+launch one year old is scaled up about tenfold, so a wrong curve moves d either way.
+
+### What this says about the line
+
+- The test cannot tell the blend from the pool: at 2019 the method itself chose the
+  pool. It says the own record is no better a guide, which supports leaning on the pool
+  as today's weights do (Bristol Myers 18% own).
+- It does not say the pool's level is right. Five of the six filers realised well below
+  the 2019 pool and one realised six times it. The line is a mean over a skewed outcome,
+  and a company's value from it is an estimate resting on that mean. The bridge says so
+  (R4).
