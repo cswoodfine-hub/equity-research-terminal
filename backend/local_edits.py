@@ -29,12 +29,15 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import json
 import pathlib
+import sqlite3
 
 import assumption_log
 import assumptions as assumptions_module
 import catalyst_outcomes
 import db
+import events
 
 DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
 EDITS = DATA / "local_edits.csv"
@@ -43,9 +46,13 @@ RESOLUTIONS = DATA / "local_resolutions.csv"
 SEEDED = ("initial_seed", "seed_correction", "seed_retraction")
 EDIT_FIELDS = ("ticker", "asset", "indication", "region", "scenario", "key", "year",
                "value", "text_value", "unit", "source", "note", "reason", "changed_by",
-               "changed_at", "rationale")
+               "changed_at", "rationale",
+               # Since 2026-12-08 an edit travels with what it acted on, so a rule's step
+               # can still be found, and undone, by its event on the other book.
+               "trigger_ref", "origin", "event_id", "rule_id")
 RES_FIELDS = ("ticker", "title", "expected_date", "outcome", "status", "event_date",
-              "resolved_at", "source", "evidence", "basis")
+              "resolved_at", "source", "evidence", "basis", "event_id")
+EVENTS = DATA / "local_events.ndjson"
 _HEADER = {
     EDITS: ("# Hand edits made on the analyst's Mac, exported by backend/local_edits.py "
             "(make export-edits) and applied by the\n# refresh after the seeds load, where "
@@ -78,7 +85,7 @@ def hand_edits(conn) -> list:
     """Each assumption row whose latest ledger entry here is not a seed load, at its
     current value."""
     marks = ",".join("?" * len(SEEDED))
-    rows = conn.execute(
+    query = (
         f"""WITH latest AS (
                 SELECT e.*, ROW_NUMBER() OVER (
                     PARTITION BY e.asset_id, IFNULL(e.indication_id, 0), e.region,
@@ -88,7 +95,7 @@ def hand_edits(conn) -> list:
             SELECT c.ticker, COALESCE(x.brand_name, x.generic_name) AS asset,
                    i.name AS indication, a.region, a.scenario, a.key, a.year, a.value,
                    a.text_value, a.unit, a.source, a.note, l.reason, l.changed_by,
-                   l.changed_at, l.rationale
+                   l.changed_at, l.rationale, l.trigger_ref, {{provenance}}
               FROM latest l
               JOIN assumptions a ON a.asset_id = l.asset_id
                AND IFNULL(a.indication_id, 0) = IFNULL(l.indication_id, 0)
@@ -99,32 +106,65 @@ def hand_edits(conn) -> list:
               LEFT JOIN indications i ON i.id = a.indication_id
              WHERE l.n = 1 AND l.op != 'delete'
                AND COALESCE(l.reason, '') NOT IN ({marks})
-             ORDER BY c.ticker, asset, a.key, indication""", SEEDED).fetchall()
+             ORDER BY c.ticker, asset, a.key, indication""")
+    try:
+        rows = conn.execute(query.format(provenance="l.origin, l.event_id, l.rule_id"),
+                            SEEDED).fetchall()
+    except sqlite3.OperationalError:                    # a book before migration 125
+        rows = conn.execute(query.format(provenance="NULL AS origin, NULL AS event_id,"
+                                                    " NULL AS rule_id"), SEEDED).fetchall()
     return [dict(r) for r in rows]
 
 
 def resolutions(conn) -> list:
     """Each readout resolution here, by company, catalyst title and expected date."""
-    rows = conn.execute(
-        """SELECT co.ticker, c.title, c.expected_date, r.outcome, c.status, r.event_date,
-                  r.resolved_at, r.source, r.evidence, r.basis
-             FROM catalyst_resolutions r
-             JOIN catalysts c ON c.id = r.catalyst_id
-             JOIN companies co ON co.id = c.company_id
-            ORDER BY co.ticker, c.expected_date, c.title, r.id""").fetchall()
+    query = """SELECT co.ticker, c.title, c.expected_date, r.outcome, c.status, r.event_date,
+                      r.resolved_at, r.source, r.evidence, r.basis, {event}
+                 FROM catalyst_resolutions r
+                 JOIN catalysts c ON c.id = r.catalyst_id
+                 JOIN companies co ON co.id = c.company_id
+                ORDER BY co.ticker, c.expected_date, c.title, r.id"""
+    try:
+        rows = conn.execute(query.format(event="r.event_id")).fetchall()
+    except sqlite3.OperationalError:                    # a book before migration 125
+        rows = conn.execute(query.format(event="NULL AS event_id")).fetchall()
     return [dict(r) for r in rows]
 
 
-def export(db_path=None, edits_path=None, res_path=None) -> dict:
-    """Write both files from this book. Returns the row counts."""
+def export(db_path=None, edits_path=None, res_path=None, events_path=None) -> dict:
+    """Write the three files from this book. Returns the row counts.
+
+    The third is the news this Mac saw first (``data/local_events.ndjson``), one event a
+    line keyed by its content: the watch reads the feeds hours before the published book
+    does, and its first sight is the record of how fast the book reads news."""
     conn = db.get_connection(db_path)
     try:
         edits, resolved = hand_edits(conn), resolutions(conn)
+        seen = events.rows(conn, seen_on="mac")
     finally:
         conn.close()
     _write(pathlib.Path(edits_path or EDITS), EDIT_FIELDS, edits)
     _write(pathlib.Path(res_path or RESOLUTIONS), RES_FIELDS, resolved)
-    return {"edits": len(edits), "resolutions": len(resolved)}
+    # The committed file only when the committed edit files are written, so a call that
+    # names its own edit files (a test, the carry) never touches data/.
+    events_path = events_path or (EVENTS if edits_path is None else None)
+    if events_path is not None:
+        with pathlib.Path(events_path).open("w", encoding="utf-8") as handle:
+            for row in seen:
+                handle.write(json.dumps(row, sort_keys=True) + "\n")
+    return {"edits": len(edits), "resolutions": len(resolved), "events": len(seen)}
+
+
+def apply_events(conn, path=None) -> dict:
+    """Merge the Mac's first sightings into this book by key; earlier sight wins."""
+    if path is None:
+        return {"merged": 0}
+    path = pathlib.Path(path)
+    if not path.exists():
+        return {"merged": 0}
+    with path.open(encoding="utf-8") as handle:
+        got = [json.loads(line) for line in handle if line.strip()]
+    return {"merged": events.merge_rows(got, conn)}
 
 
 def _num(text):
@@ -180,7 +220,10 @@ def apply_edits(conn, path=None) -> dict:
               "source": row.get("source") or None, "note": row.get("note") or None}],
             changed_by=row.get("changed_by") or None, reason=reason,
             rationale=(f"from data/local_edits.csv, made {row.get('changed_at')}: "
-                       f"{row.get('rationale') or ''}").strip())
+                       f"{row.get('rationale') or ''}").strip(),
+            trigger_ref=row.get("trigger_ref") or None,
+            origin=row.get("origin") or None, event_id=row.get("event_id") or None,
+            rule_id=row.get("rule_id") or None)
         written += 1
     return {"written": written, "same": same, "missing": missing}
 
@@ -205,16 +248,29 @@ def apply_resolutions(conn, path=None) -> dict:
             if (cat["status"] or "pending") in ("met", "missed") and catalyst_outcomes.reopen_row(
                     conn, cat["id"], row.get("evidence") or "", row.get("event_date") or None,
                     dt.date.fromisoformat(day) if day else dt.date.today()):
+                # And the step it made, where this book took one: reopen_row alone left a
+                # carried reopening with its odds still stepped (found 2026-12-08).
+                asset = conn.execute("SELECT asset_id FROM catalysts WHERE id = ?",
+                                     (cat["id"],)).fetchone()
+                catalyst_outcomes.undo_step(
+                    conn, cat["id"], asset["asset_id"] if asset else None,
+                    row.get("evidence") or "reopened on the analyst's Mac", None,
+                    row.get("event_id") or None)
                 reopened += 1
             else:
                 held += 1
             continue
-        # A resolution that left the catalyst pending here (a slip, which moves the date
-        # rather than closing it) is not carried: the refresh reads its own slips.
-        if (row.get("status") or "pending") == "pending":
+        # Only a closing outcome closes, and it closes with its own outcome. Until
+        # 2026-12-08 the catalyst's status on the Mac was written instead, so an unknown
+        # row for a catalyst later met there closed it met with no met resolution behind
+        # it. A slip, a held or an ambiguous result leaves the catalyst pending here and
+        # is not carried: the refresh reads its own.
+        if row["outcome"] not in ("met", "missed", "unknown"):
             held += 1
             continue
-        if (cat["status"] or "pending") != "pending":
+        # An unknown is the one close an observation overturns (catalyst_outcomes).
+        if (cat["status"] or "pending") != "pending" and not (
+                cat["status"] == "unknown" and row["outcome"] in ("met", "missed")):
             held += 1
             continue
         # A person reopened it after this result was read as its own: not again.
@@ -230,18 +286,120 @@ def apply_resolutions(conn, path=None) -> dict:
              row.get("resolved_at") or None, row.get("source") or None,
              row.get("evidence") or None, row.get("basis") or None,
              row.get("evidence") or ""))
+        if row.get("event_id"):
+            catalyst_outcomes.cite_event(conn, cat["id"], row["outcome"],
+                                         row.get("evidence"), row["event_id"])
         conn.execute("UPDATE catalysts SET status = ?, updated_at = ? WHERE id = ?",
-                     (row.get("status") or row["outcome"],
-                      row.get("event_date") or row.get("resolved_at"), cat["id"]))
+                     (row["outcome"], row.get("event_date") or row.get("resolved_at"),
+                      cat["id"]))
         closed += 1
     return {"closed": closed, "already": held, "missing": missing, "reopened": reopened}
 
 
-def apply(conn, edits_path=None, res_path=None) -> dict:
-    """Both files, resolutions first so a readout is closed before its step is written."""
+def apply(conn, edits_path=None, res_path=None, events_path=None) -> dict:
+    """Both files, resolutions first so a readout is closed before its step is written.
+
+    On the scheduled run the files come from the Mac's own folder (ER_MAC_EDITS_DIR, read
+    from the mac-edits branch: one_writer.py) where it holds them, so the Mac's edits
+    reach the published book without waiting for a commit to main."""
+    import os
+    mac = os.getenv("ER_MAC_EDITS_DIR")
+    if mac and edits_path is None and res_path is None and events_path is None:
+        folder = pathlib.Path(mac)
+        if (folder / "local_edits.csv").exists():
+            edits_path, res_path = folder / "local_edits.csv", folder / "local_resolutions.csv"
+            events_path = folder / "local_events.ndjson"
     return {"resolutions": apply_resolutions(conn, res_path),
-            "edits": apply_edits(conn, edits_path)}
+            "edits": apply_edits(conn, edits_path),
+            "events": apply_events(conn, events_path or (EVENTS if edits_path is None
+                                                          else None))}
+
+
+def _names(conn, asset) -> set:
+    """Every name an asset goes by in ``conn``: brand, generic and id, as the sync's guard
+    keys a hand edit by whichever the ledger row carried."""
+    rows = conn.execute(
+        "SELECT id, brand_name, generic_name FROM assets WHERE brand_name = ?"
+        " OR generic_name = ? OR CAST(id AS TEXT) = ?",
+        (str(asset), str(asset), str(asset))).fetchall()
+    return {str(v) for r in rows for v in (r["id"], r["brand_name"], r["generic_name"]) if v}
+
+
+def carry(local_path, new_path, pairs, work_dir) -> dict:
+    """Carry this Mac's work onto a newly published book before it is swapped in.
+
+    The daily sync used to refuse the whole book while one hand edit on this Mac was not
+    in it, so on 2026-12-08 the terminal stayed on the 7th, with no refresh and no pulse,
+    for two edits waiting on a pull request. Instead, the edits the guard names
+    (``pairs``, (asset, key) as the sync keys them) are written onto the new book through
+    ``apply_edits``, which logs each as the hand edit it is, so the guard still finds it
+    on the next sync and ``make export-edits`` still exports it. Every readout resolution
+    on this Mac goes with them through ``apply_resolutions``, which closes only what the
+    new book holds pending and reopens only what a person reopened here. Only the named
+    edits travel: the published book's own values stand everywhere else."""
+    work = pathlib.Path(work_dir)
+    work.mkdir(parents=True, exist_ok=True)
+    edits_path, res_path = work / "carry_edits.csv", work / "carry_resolutions.csv"
+    local = db.get_connection(local_path)
+    try:
+        wanted = {}
+        for asset, key in pairs:
+            wanted.setdefault(key, set()).update(_names(local, asset) | {str(asset)})
+        edits = [r for r in hand_edits(local) if str(r["asset"]) in wanted.get(r["key"], ())]
+        resolved = resolutions(local)
+    finally:
+        local.close()
+    _write(edits_path, EDIT_FIELDS, edits)
+    _write(res_path, RES_FIELDS, resolved)
+    db.init(new_path)                  # the new book may predate this code's migrations
+    new = db.get_connection(new_path)
+    try:
+        got = apply(new, edits_path, res_path)
+        # Every event this book holds, whoever saw it: first sight survives the swap.
+        local = db.get_connection(local_path)
+        try:
+            got["events"] = {"merged": events.merge(local, new)}
+        finally:
+            local.close()
+        new.commit()
+        new.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        new.close()
+    edits_path.unlink()
+    res_path.unlink()
+    return got
+
+
+BOOK_DIR = pathlib.Path.home() / "Library" / "Application Support" / "NovatalisLens" / "book"
+
+
+def carry_asked(body: dict, book_dir: pathlib.Path | None = None) -> dict:
+    """``carry`` as the running API does it for deploy/sync_book.py (POST /book/carry).
+
+    The 06:00 and 10:00 syncs run as a background job under the system Python, which
+    macOS does not let read inside iCloud Drive, where the backend and its interpreter
+    sit: on 2026-12-09 both syncs failed to carry for "Operation not permitted" on
+    .venv/pyvenv.cfg and the guard refused the day's books. The API runs under the app's
+    login job, which may read there, so the sync asks it. Both books must be files in the
+    book folder, so the route cannot be pointed at any other database. ValueError where
+    they are not."""
+    book_dir = (book_dir or BOOK_DIR).resolve()
+    paths = []
+    for name in ("local", "new"):
+        path = pathlib.Path(str(body.get(name) or "")).resolve()
+        if path.parent != book_dir or not path.is_file():
+            raise ValueError(f"{name} must be a book file in {book_dir}")
+        paths.append(path)
+    pairs = [(str(a), str(k)) for a, k in (body.get("pairs") or [])]
+    return carry(paths[0], paths[1], pairs, book_dir / "carry")
 
 
 if __name__ == "__main__":
-    print(export())
+    import json
+    import sys
+    if sys.argv[1:2] == ["carry"]:
+        # local_edits.py carry LOCAL_DB NEW_DB PAIRS_JSON WORK_DIR, for deploy/sync_book.py
+        print(json.dumps(carry(sys.argv[2], sys.argv[3], json.loads(sys.argv[4]),
+                               sys.argv[5])))
+    else:
+        print(export())

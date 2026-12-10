@@ -363,7 +363,94 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_tile("calls", "call tables current with the record", synced, len(calls),
                      items=calls, note=f"book through {calls[0]['book']}"
                      if calls[0]["book"] else None))
+
+    # 9. The fast path and the swap, which until 2026-12-08 failed without a word.
+    out.append(_watch_tile())
+    out.append(_sync_tile())
+    out.append(_latency_tile(conn))
+    out.append(_review_tile(conn))
     return out
+
+
+def _review_tile(conn) -> dict:
+    """Automatic closes and steps no person has read yet (review.py)."""
+    import review
+    items = review.unreviewed(conn)
+    rules = review.record(conn)
+    demoted = [r for r, v in rules.items() if v.get("demoted")]
+    note = (f"{len(items)} automatic write(s) since {review.SINCE} wait for a person"
+            if items else "every automatic write has been read")
+    if demoted:
+        note += "; demoted for reversals: " + ", ".join(demoted)
+    return _tile("review", "automatic writes read by a person", 0 if items else 1, 1,
+                 items=[{"name": f"{i['ticker']} {i['kind']}", "why": i["what"]}
+                        for i in items[:40]], note=note, complete=not items and not demoted)
+
+
+LATENCY_DAYS = 14
+LATENCY_TARGET_H = 1.0          # a filing in the book within the hour of its acceptance
+
+
+def _latency_tile(conn) -> dict:
+    """How long news took to reach the book: the median and 90th percentile of
+    acceptance to first sight for filings, over the last two weeks (events.latency).
+    Measured from migration 125 on, so it starts empty."""
+    import datetime as dt
+
+    import events
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=LATENCY_DAYS)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    got = events.latency(conn, since)
+    filing = (got.get("filing") or {}).get("published_to_seen") or {}
+    if not filing.get("n"):
+        return _tile("latency", "filings in the book within the hour", None, None,
+                     note="no filing timed yet: first sight is recorded from 8 December 2026")
+    parts = [f"filings: median {filing['median_h']:.1f} h, 90th percentile "
+             f"{filing['p90_h']:.1f} h from acceptance to first sight (n={filing['n']})"]
+    for kind, stage in (("filing", "seen_to_read"), ("release", "seen_to_read")):
+        sp = (got.get(kind) or {}).get(stage) or {}
+        if sp.get("n"):
+            parts.append(f"{kind}s read a median {sp['median_h']:.1f} h after first sight")
+    ok = filing["median_h"] <= LATENCY_TARGET_H
+    return _tile("latency", "filings in the book within the hour", int(ok), 1,
+                 note="; ".join(parts) + f"; last {LATENCY_DAYS} days", complete=ok)
+
+
+SYNC_LAST = Path.home() / "Library" / "Application Support" / "NovatalisLens" / "book" / \
+    "sync_last.json"
+
+
+def _watch_tile(status=None) -> dict:
+    """Minutes since the watch last finished a pass, from its log. Amber past two
+    intervals: a watch that is down looks like a quiet day otherwise, since a quiet pass
+    writes nothing to the book."""
+    import watch
+    got = status if status is not None else watch.status()
+    every = got.get("every_minutes") or watch.DEFAULT_MINUTES
+    since = got.get("minutes_since_last")
+    if since is None:
+        return _tile("watch", "watch passes on time", 0, 1, complete=False,
+                     note="no pass on record: start it with run.sh, or "
+                          "backend/watch.py --loop")
+    fresh = since <= 2 * every
+    note = (f"last pass {since:.0f} minutes ago, every {every} minutes"
+            + ("" if fresh else "; overdue")
+            + (f": {got['last_sentence']}" if got.get("last_sentence") else ""))
+    return _tile("watch", "watch passes on time", int(fresh), 1, note=note, complete=fresh)
+
+
+def _sync_tile(path: Path | None = None) -> dict:
+    """Whether the Mac's book followed the published one on the last sync, and why not."""
+    import json
+    try:
+        last = json.loads(Path(path or SYNC_LAST).read_text())
+    except (OSError, ValueError):
+        return _tile("sync", "book synced to the published one", None, None,
+                     note="no sync recorded on this machine yet")
+    ok = bool(last.get("swapped")) or "already on the book published" in str(last.get("line"))
+    note = f"{last.get('kind')} sync at {last.get('at')}: {last.get('line') or 'no line'}"
+    return _tile("sync", "book synced to the published one", int(ok), 1, note=note,
+                 complete=ok)
 
 
 def build(db_path=None, cached=None, history_dir: Path | None = None) -> dict:

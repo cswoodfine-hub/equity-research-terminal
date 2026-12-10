@@ -28,6 +28,7 @@ import time
 import urllib.request
 
 import db
+import events
 import llm
 import pdufa
 import trial_readouts
@@ -188,6 +189,9 @@ def extract(db_path=None, limit: int = MAX_PER_RUN, today=None, get=None) -> dic
                 if pdufa.is_fatal(exc):
                     errors.append(f"model: {exc}")
                     break
+                # Said, not swallowed: a reader whose calls fail must not read as quiet
+                # (observability-replay-6, 2026-12-08).
+                errors.append(f"{key(row['id'])}: {type(exc).__name__}: {exc}"[:300])
                 continue
         conn = db.get_connection(db_path)
         try:
@@ -195,6 +199,10 @@ def extract(db_path=None, limit: int = MAX_PER_RUN, today=None, get=None) -> dic
             _store(conn, row, result, duplicate,
                    lead_of(document, (row.get("title"), (result or {}).get("drug")),
                            (result or {}).get("quote")))
+            trial_readouts.store_shape(conn, key(row["id"]), row["company_id"], result)
+            if result is not None or trial_readouts.HINT.search(document):
+                events.store_document(conn, document, key=events.event_id(url=row["url"]),
+                                      url=row["url"])
             conn.commit()
         finally:
             conn.close()

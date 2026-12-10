@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import urllib.request
 
 import db
 import edgar_items
+import events
 from fetchers.base import BaseFetcher, RefreshResult
 
 SOURCE = "filings"
@@ -163,6 +165,8 @@ class FilingsEdgarFetcher(BaseFetcher):
                 return RefreshResult(self.source, 0, [f"unknown ticker {self.ticker}"], False, 0)
             company_id = company["id"]
             for row in rows:
+                new = conn.execute("SELECT 1 FROM filings WHERE accession = ?",
+                                   (row["accession"],)).fetchone() is None
                 conn.execute(
                     """
                     INSERT INTO filings
@@ -178,6 +182,22 @@ class FilingsEdgarFetcher(BaseFetcher):
                     (company_id, row["form_type"], row["filed_date"], row["accession"],
                      row["title"], row["url"], EDGAR_SOURCE, row.get("accepted_at")),
                 )
+                if new:
+                    # First sight, kept apart from fetched_at, which this upsert
+                    # rewrites on every pass (migration 125, events.py).
+                    try:
+                        conn.execute("UPDATE filings SET first_seen_at = datetime('now')"
+                                     " WHERE accession = ? AND first_seen_at IS NULL",
+                                     (row["accession"],))
+                    except sqlite3.OperationalError:
+                        pass
+                    if row["form_type"] in NEWS_FORMS:
+                        events.observe(conn, kind="filing", source="edgar",
+                                       ticker=self.ticker, accession=row["accession"],
+                                       url=row["url"], title=row["title"],
+                                       form_type=row["form_type"],
+                                       published_at=row.get("accepted_at"),
+                                       seen_by=events.seen_by())
                 if row["form_type"] in NEWS_FORMS:
                     conn.execute(
                         """

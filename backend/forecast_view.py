@@ -269,7 +269,8 @@ def _template():
 def save_assumptions(db_path, ticker: str, asset_id: int, rows: list[dict],
                      scenario: str = "base", *, reason: str | None = None,
                      rationale: str | None = None, trigger_ref: str | None = None,
-                     changed_by: str | None = None):
+                     changed_by: str | None = None, event_id: str | None = None,
+                     rule_id: str | None = None):
     """Write the editor's rows, snapshot the resulting forecast, return the new state.
 
     Scoped to the ticker first, the save_product_notes idiom: a row cannot be written
@@ -293,7 +294,8 @@ def save_assumptions(db_path, ticker: str, asset_id: int, rows: list[dict],
             return None
         written = assumptions_module.save(
             conn, asset_id, rows, reason=reason, rationale=rationale,
-            trigger_ref=trigger_ref, changed_by=changed_by, batch_id=batch)
+            trigger_ref=trigger_ref, changed_by=changed_by, batch_id=batch,
+            event_id=event_id, rule_id=rule_id)
         conn.commit()
     finally:
         conn.close()
@@ -509,6 +511,17 @@ def whatif(db_path, ticker: str, asset_id: int, scenario: str = "base",
         scalars["net_price_per_patient"] = price
         if mode not in ("chronic", "one_time"):
             ignored["price"] = f"a {mode} build reads no net price per patient"
+        # A layer priced on its own moves by the same proportion as the asset's price:
+        # the axis is the price of the product, and TAR-210's intravesical course on
+        # Balversa carries a price of its own, so the grid read flat once it had one.
+        centre = forecast.net_price(inputs.get("scalars") or {})
+        if centre:
+            factor = price / centre
+            for ind in varied_inputs.get("indications") or []:
+                own = ind.get("scalars") or {}
+                for key in ("net_price_per_patient", "list_price_per_patient"):
+                    if own.get(key) is not None:
+                        own[key] = own[key] * factor
     if wacc is not None:
         scalars["wacc"] = wacc
     if pos is not None:
@@ -1891,7 +1904,9 @@ def catalyst_stakes(db_path, ticker: str):
 OUTCOMES = {"met": "pos_success", "missed": "pos_failure"}
 
 
-def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str):
+def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str, *,
+                     event_id: str | None = None, rule_id: str | None = None,
+                     already_closed: bool = False):
     """One click after the readout: the model steps to the leg that happened.
 
     Stated legs: only the catalyst the stakes price them on; a readout that reaches
@@ -1922,7 +1937,12 @@ def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str):
             return None
         if _accessible(conn, company["id"], catalyst["asset_id"], ticker) is None:
             return None
-        if catalyst["status"] != "pending":
+        # The stepper (stepper.py) steps a catalyst something else has closed: the
+        # resolver, a regulatory decision, a carried resolution. It must already stand
+        # at the outcome being stepped to.
+        if already_closed and catalyst["status"] != outcome:
+            raise ValueError(f"catalyst {catalyst_id} is {catalyst['status']}, not {outcome}")
+        if not already_closed and catalyst["status"] != "pending":
             raise ValueError(f"catalyst {catalyst_id} is already {catalyst['status']}")
         asset_id = catalyst["asset_id"]
         state = _legs_state(conn, asset_id)
@@ -1946,12 +1966,17 @@ def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str):
             raise ValueError(elsewhere.get(catalyst_id) or
                              "this catalyst is not the event the stated legs price")
         return _resolve_stated(db_path, ticker, catalyst_id, outcome, asset_id,
-                               state["stated"][OUTCOMES[outcome]])
+                               state["stated"][OUTCOMES[outcome]], event_id=event_id,
+                               rule_id=rule_id, already_closed=already_closed)
     if mine is None or not mine.get("priced"):
         raise ValueError((mine or {}).get("why") or
                          "this catalyst is not the gate the model prices")
     if not mine.get("resolvable"):
         raise ValueError(mine.get("resolve_note") or "this gate does not resolve by hand")
+    if already_closed:
+        # Derived odds are never stored: the closed catalyst is itself the evidence
+        # pos_granular reads, so there is nothing to step.
+        raise ValueError("derived odds read the closed catalyst themselves; no step to write")
     return _resolve_derived(db_path, ticker, catalyst_id, outcome, asset_id, mine)
 
 
@@ -1969,9 +1994,11 @@ def _snapshot(db_path, ticker: str, asset_id: int):
     return state["result"]
 
 
-def _note_outcome(db_path, catalyst_id: int, outcome: str, note: str) -> None:
+def _note_outcome(db_path, catalyst_id: int, outcome: str, note: str,
+                  set_status: bool = True) -> None:
     import catalysts as catalysts_module
-    catalysts_module.set_status(db_path, catalyst_id, outcome)
+    if set_status:
+        catalysts_module.set_status(db_path, catalyst_id, outcome)
     conn = db.get_connection(db_path)
     try:
         conn.execute(
@@ -1982,7 +2009,8 @@ def _note_outcome(db_path, catalyst_id: int, outcome: str, note: str) -> None:
         conn.close()
 
 
-def _resolve_stated(db_path, ticker, catalyst_id, outcome, asset_id, applied):
+def _resolve_stated(db_path, ticker, catalyst_id, outcome, asset_id, applied, *,
+                    event_id=None, rule_id=None, already_closed=False):
     # The pre-event record first, then the write (which snapshots post-event itself).
     before = _snapshot(db_path, ticker, asset_id)
     saved = save_assumptions(db_path, ticker, asset_id, [{
@@ -1990,8 +2018,10 @@ def _resolve_stated(db_path, ticker, catalyst_id, outcome, asset_id, applied):
         "source": f"catalyst {catalyst_id} resolved {outcome}",
         "note": f"stepped to {OUTCOMES[outcome]} on resolution",
     }], reason="readout", trigger_ref=f"catalyst:{catalyst_id}",
-        rationale=f"stepped to {OUTCOMES[outcome]} on resolution")
-    _note_outcome(db_path, catalyst_id, outcome, f"pos -> {applied:g}")
+        rationale=f"stepped to {OUTCOMES[outcome]} on resolution",
+        event_id=event_id, rule_id=rule_id)
+    _note_outcome(db_path, catalyst_id, outcome, f"pos -> {applied:g}",
+                  set_status=not already_closed)
     # What the resolve did to the valuation, not only to the odds. The page that records
     # an outcome is the page that should say what recording it was worth.
     return {"catalyst_id": catalyst_id, "outcome": outcome, "route": "stated legs",

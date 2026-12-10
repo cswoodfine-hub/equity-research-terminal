@@ -12,6 +12,7 @@ of the Nuvalent or Kite studies, and a local run stuck as "running" since the 1s
                             hours, for the launchd job that starts the run at 06:00)
     sync_book.py --kind pulse --wait    the same after the 10:00 pulse pass
     add --dry-run to check the token, the release and the guard, and change nothing
+    add --no-rewarm to skip recomputing each company's value on the running API
     add --accept-published to take the published values over local hand edits the
     guard found, once the analyst has decided they should go (the log names them)
 
@@ -28,8 +29,12 @@ What it will not overwrite. An assumption edited by hand in the terminal is writ
 the local book and reaches the published one only once it is in a seed file or the
 history the workflow commits. Before a swap the local book's hand edits (any reason but
 a seed load) are looked for in the downloaded one by asset, key and time; if any is
-missing the swap is refused and the log names them, so nothing typed on this Mac is
-lost. Seed loads are not guarded: they come back from the files on the next load.
+missing, those edits and every readout resolution on this Mac are first written onto the
+downloaded book (``_carry``, through ``backend/local_edits.py carry``), still logged as
+hand edits, so the Mac takes the day's refresh and pulse and keeps its own work until
+the published book carries it. Only if that cannot run, or leaves an edit missing, is
+the swap refused, with the log naming them, so nothing typed on this Mac is lost. Seed
+loads are not guarded: they come back from the files on the next load.
 
 Standard library only, the system Python, and the token trigger_refresh.py reads from
 the login keychain (it needs read access to the repository's contents for the
@@ -45,9 +50,11 @@ import os
 import pathlib
 import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -61,6 +68,22 @@ TAG, ASSET = "data-latest", "er_tool.db.gz"
 KEEP = 2
 WAIT_S, POLL_S = 6 * 3600, 600
 SEEDED = ("initial_seed", "seed_correction", "seed_retraction")
+
+
+def _backend() -> pathlib.Path:
+    """The repository's backend. Beside this file when run from deploy/; the copy launchd
+    runs from APP_DIR reads the path install_trigger.sh wrote there."""
+    here = pathlib.Path(__file__).resolve().parent.parent / "backend"
+    if here.is_dir():
+        return here
+    try:
+        return pathlib.Path((APP_DIR / "repo_path").read_text().strip()) / "backend"
+    except OSError:
+        return here
+
+
+BACKEND = _backend()
+VENV_PYTHON = BACKEND / ".venv" / "bin" / "python"
 
 
 class _NoAuthRedirect(urllib.request.HTTPRedirectHandler):
@@ -161,6 +184,113 @@ def _unpublished(local, new) -> list:
     return [(a, k, t) for a, k, t in logged if here.get((a, k)) != there.get((a, k))]
 
 
+def _ask_api(body: dict, log, timeout: int = 1800) -> dict | None:
+    """The carry on the running API, or None where it did not answer or refused."""
+    req = urllib.request.Request(f"{API}/book/carry", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json",
+                                          "User-Agent": "novatalis-lens-sync"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            got = json.loads(resp.read())
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        log(f"the API did not carry the Mac's edits ({exc}); trying the backend's interpreter")
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def _carry_here(local, part, pairs: list, log, python=None) -> dict | None:
+    python = python or VENV_PYTHON
+    if not pathlib.Path(python).exists():
+        log(f"no backend interpreter at {python}; the Mac's edits cannot be carried")
+        return None
+    try:
+        done = subprocess.run(
+            [str(python), str(BACKEND / "local_edits.py"), "carry", str(local), str(part),
+             json.dumps(pairs), str(BOOK_DIR / "carry")],
+            cwd=str(BACKEND), capture_output=True, text=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"carrying the Mac's edits failed ({exc}); the guard decides")
+        return None
+    if done.returncode != 0:
+        tail = (done.stderr or "").strip().splitlines()[-1:] or ["no message"]
+        log(f"carrying the Mac's edits failed ({tail[0]}); the guard decides")
+        return None
+    try:
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {}
+
+
+def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | None:
+    """Write this Mac's unpublished hand edits and its readout resolutions onto the
+    downloaded book, so the swap keeps them instead of being refused for them: on
+    2026-12-08 two edits waiting on a pull request held the terminal on the 7th's book
+    through a refresh and a pulse. The writing is ``local_edits.carry``, run under the
+    backend's own interpreter, since this script has the standard library only. None
+    where it could not run, and the guard then refuses as before.
+
+    The running API is asked first (``ask``, POST /book/carry): the launchd job this runs
+    under may not read inside iCloud Drive, where the backend and its interpreter sit, so
+    on 2026-12-09 the interpreter route failed both syncs with "Operation not permitted"
+    and the guard refused the day's books. The API runs under the app's login job, which
+    may. The interpreter is the fallback, for a sync run by hand with the API down."""
+    pairs = sorted({(a, k) for a, k, _t in missing})
+    got = (ask or _ask_api)({"local": str(local), "new": str(part), "pairs": pairs}, log)
+    if got is None:
+        got = _carry_here(local, part, pairs, log, python)
+    if got is None:
+        return None
+    edits, res = got.get("edits") or {}, got.get("resolutions") or {}
+    log(f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
+        f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"
+        f" {res.get('reopened', 0)} reopened; "
+        f"{(got.get('events') or {}).get('merged', 0)} news event(s) kept by first sight")
+    return got
+
+
+API = "http://127.0.0.1:8000"
+
+
+def _get(url: str, timeout: int = 900) -> bytes:
+    req = urllib.request.Request(url, headers={"x-cache-bypass": "1",
+                                               "User-Agent": "novatalis-lens-sync"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _rewarm(book: pathlib.Path, log, fetch=None) -> int | None:
+    """Recompute each company's fair value on the running API after a swap.
+
+    The Universe tab assembles its rankings from each company's last stored fair value,
+    stale or not, so as not to value the whole book on a click. After a swap that is the
+    old book's: on 2026-12-08 the terminal read "last refresh 2026-12-08" over a board
+    and ranking still closing on the 4th until every company had been opened. Asking each
+    read past the cache stores the new book's answer. Nothing where the API is not up: it
+    computes afresh on its first reads anyway. Returns how many were recomputed."""
+    fetch = fetch or _get
+    try:
+        fetch(f"{API}/health", timeout=5)
+    except (urllib.error.URLError, OSError, ValueError):
+        log("the API did not answer, so no value was recomputed; each company recomputes "
+            "on its first read, and the Universe shows the old book's values until then")
+        return None
+    conn = sqlite3.connect(str(pathlib.Path(book).resolve()))
+    try:
+        tickers = [r[0] for r in conn.execute("SELECT ticker FROM companies ORDER BY ticker")]
+    finally:
+        conn.close()
+    done, failed = 0, []
+    for ticker in tickers:
+        try:
+            fetch(f"{API}/companies/{urllib.parse.quote(ticker)}/fair-value")
+            done += 1
+        except (urllib.error.URLError, OSError, ValueError):
+            failed.append(ticker)
+    log(f"recomputed {done} of {len(tickers)} companies' values on the running API"
+        + (f"; failed: {', '.join(failed[:8])}" if failed else ""))
+    return done
+
+
 def _point(target: pathlib.Path) -> None:
     """current.db -> target, in one rename."""
     tmp = BOOK_DIR / "current.db.next"
@@ -241,6 +371,61 @@ def adopt(repo_db: pathlib.Path, log) -> int:
     return 0
 
 
+WATCH_LOCK = pathlib.Path.home() / "Library" / "Logs" / "NovatalisLens" / "watch.lock"
+WATCH_WAIT_S = 600
+LAST = BOOK_DIR / "sync_last.json"
+
+
+def _watch_lock(log, path: pathlib.Path = WATCH_LOCK, wait_s: float = WATCH_WAIT_S):
+    """Hold the watch's lock while the carry reads the Mac's book and the link moves,
+    so no watch pass writes into the old book between the two (backend/watch.py takes
+    the same lock). Waits for a pass in flight; None where it cannot be had, and the
+    swap then goes ahead as before, saying so."""
+    import fcntl
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = path.open("a")
+    except OSError:
+        return None
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return handle
+        except OSError:
+            if time.monotonic() > deadline:
+                handle.close()
+                log(f"a watch pass held its lock for {wait_s // 60:.0f} minutes; swapping "
+                    "without it")
+                return None
+            time.sleep(2)
+
+
+def record(argv: list, out=print) -> int:
+    """main(), with its outcome kept in sync_last.json for Book and data: when the sync
+    last ran, what it was asked to do, and the line it ended on. A sync that does not
+    swap was one line in a log nobody read; on 5 to 8 December it did not swap on 6 of
+    6 scheduled attempts."""
+    lines: list = []
+
+    def keep(msg):
+        lines.append(msg)
+        out(msg)
+    code = main(argv, out=keep)
+    if "--dry-run" not in argv and "--adopt" not in argv:
+        try:
+            BOOK_DIR.mkdir(parents=True, exist_ok=True)
+            LAST.write_text(json.dumps({
+                "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "kind": argv[argv.index("--kind") + 1] if "--kind" in argv else "refresh",
+                "code": code, "swapped": any(" now on the book published " in f" {x}"
+                                             for x in lines),
+                "line": lines[-1] if lines else None}))
+        except OSError:
+            pass
+    return code
+
+
 def main(argv: list, *, now=None, out=print) -> int:
     now = now or (lambda: dt.datetime.now(dt.timezone.utc))
     log = lambda msg: out(f"{now():%Y-%m-%d %H:%M:%S} UTC sync: {msg}")
@@ -287,7 +472,20 @@ def main(argv: list, *, now=None, out=print) -> int:
         part.unlink()
         log(f"the published book was not used: {why}")
         return 5
+    quiet = _watch_lock(log)
+    try:
+        return _swap(argv, asset, part, target, log, now)
+    finally:
+        if quiet is not None:
+            quiet.close()
+
+
+def _swap(argv, asset, part, target, log, now) -> int:
     missing = _unpublished(CURRENT.resolve(), part)
+    if "--accept-published" not in argv:
+        carried = _carry(CURRENT.resolve(), part, missing, log)
+        if carried is not None:
+            missing = _unpublished(CURRENT.resolve(), part)
     if missing and "--accept-published" in argv:
         shown = "; ".join(f"{a} {k} at {t}" for a, k, t in missing)
         log(f"--accept-published: the published values replace {len(missing)} local hand "
@@ -308,8 +506,10 @@ def main(argv: list, *, now=None, out=print) -> int:
     gone = _prune()
     log(f"now on the book published {asset.get('updated_at')} ({target.name})"
         + (f"; removed {', '.join(gone)}" if gone else ""))
+    if "--no-rewarm" not in argv:
+        _rewarm(target, log)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(record(sys.argv[1:]))

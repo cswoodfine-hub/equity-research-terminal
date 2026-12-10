@@ -113,17 +113,23 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "refresh.yml").read_text()
 
 
 def test_the_workflow_names_its_runs_as_the_trigger_expects():
-    assert "'Daily pulse' || 'Daily refresh'" in WORKFLOW
+    """The trigger finds the day's refresh and pulse by their exact titles, so the news
+    pass (2026-12-09) carries a third title the trigger never mistakes for either."""
+    assert "'Daily pulse' ||" in WORKFLOW and "'News pass' || 'Daily refresh'" in WORKFLOW
     assert set(T.TITLES.values()) == {"Daily refresh", "Daily pulse"}
-    assert "pulse_only:" in WORKFLOW and "workflow_dispatch:" in WORKFLOW
+    assert "pulse_only:" in WORKFLOW and "news_only:" in WORKFLOW
+    assert "workflow_dispatch:" in WORKFLOW
 
 
-def test_every_test_of_which_schedule_fired_names_the_pulse_cron_exactly():
+NEWS_CRONS = {"30 12 * * 1-5", "30 14 * * 1-5", "45 21 * * 1-5"}
+
+
+def test_every_test_of_which_schedule_fired_names_its_cron_exactly():
     crons = re.findall(r"- cron: '([^']+)'", WORKFLOW)
-    assert len(crons) == 2
-    pulse = next(c for c in crons if c.endswith("1-5"))
+    assert len(crons) == 5 and NEWS_CRONS <= set(crons)
+    pulse = next(c for c in crons if c.endswith("1-5") and c not in NEWS_CRONS)
     named = re.findall(r"github\.event\.schedule == '([^']+)'", WORKFLOW)
-    assert named and set(named) == {pulse}, (named, pulse)
+    assert named and set(named) == {pulse} | NEWS_CRONS, (named, pulse)
     assert not any(c.startswith("0 ") for c in crons), "the top of the hour is GitHub's busiest"
 
 

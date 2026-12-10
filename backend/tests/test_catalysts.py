@@ -275,8 +275,20 @@ def test_derived_rows_are_withdrawn_when_the_trial_stops(tmp_path):
     conn.commit()
     conn.close()
 
-    assert catalysts.derive_readouts(db_file)["withdrawn"] == 1
+    # A stopped study's readout is closed unknown for a person, not deleted: a stop is
+    # often the news (2026-12-09, pelacarsen), and a deleted gate leaves no trace.
+    got = catalysts.derive_readouts(db_file)
+    assert got["withdrawn"] == 0 and got["stopped"] == 1
     assert {r["ticker"] for r in catalysts.list_catalysts(db_file, within_days=365)} == {"MRK"}
+    conn = db.get_connection(db_file)
+    closed = conn.execute(
+        "SELECT c.status, r.outcome, r.source FROM catalysts c JOIN catalyst_resolutions r"
+        " ON r.catalyst_id = c.id WHERE c.source_url LIKE '%NCT_P3'").fetchone()
+    import review
+    listed = review.unreviewed(conn, since="2000-01-01")
+    conn.close()
+    assert tuple(closed) == ("unknown", "unknown", "registry:stopped")
+    assert any(i["rule"] == "registry:stopped" for i in listed)
 
 
 def test_a_resolved_readout_is_history_the_derivation_never_touches(tmp_path):
@@ -313,9 +325,10 @@ def test_a_resolved_readout_is_history_the_derivation_never_touches(tmp_path):
     rows = [dict(r) for r in conn.execute(
         "SELECT id, status, expected_date, title, source_url FROM catalysts")]
     conn.close()
-    assert gone["withdrawn"] == 2                     # MRK's and the past pending rows
-    assert len(rows) == 1
-    kept = rows[0]
+    # MRK's and the past pending rows are closed for a person; the resolved one is kept.
+    assert gone["withdrawn"] == 0 and gone["stopped"] == 2
+    assert sorted(r["status"] for r in rows) == ["missed", "unknown", "unknown"]
+    kept = next(r for r in rows if r["id"] == resolved["id"])
     assert kept["id"] == resolved["id"] and kept["status"] == "missed"
     assert (kept["expected_date"], kept["title"]) == (resolved["expected_date"],
                                                       resolved["title"])
@@ -575,3 +588,35 @@ def test_a_mapped_trial_still_overrides_the_asset_on_the_row(tmp_path):
     conn = db.get_connection(db_file)
     assert conn.execute("SELECT asset_id FROM catalysts").fetchone()[0] == 2
     conn.close()
+
+
+def test_a_study_the_book_only_saw_completed_is_gated_on_its_primary_completion(tmp_path):
+    # 2026-12-09: SHASTA-3, MUIR-3, ATTAIN-OSA and REIMAGINE were held only as completed
+    # studies, so their announced results had no gate to close.
+    db_file = tmp_path / "test.db"
+    _seed_trials(db_file)
+    recent = (dt.date.today() - dt.timedelta(days=60)).isoformat()
+    old = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+    conn = db.get_connection(db_file)
+    lly = conn.execute("SELECT id FROM companies WHERE ticker = 'LLY'").fetchone()[0]
+    for nct, phase, pcd, n in (("NCT_DONE", "Phase 3", recent, 300),
+                               ("NCT_OLD", "Phase 3", old, 300),
+                               ("NCT_SMALL", "Phase 2", recent, 40),
+                               ("NCT_P3", "Phase 3", recent, 300)):     # also running: skip
+        conn.execute("INSERT INTO completed_trials (nct_id, sponsor_company_id, title, phase,"
+                     " completion_date, primary_completion_date, enrollment, acronym)"
+                     " VALUES (?, ?, 'x', ?, ?, ?, ?, ?)", (nct, lly, phase, pcd, pcd, n,
+                                                            nct.replace("NCT_", "")))
+    conn.commit()
+    conn.close()
+    got = catalysts.derive_readouts(db_file)
+    assert got["completed"] == 1
+    conn = db.get_connection(db_file)
+    row = conn.execute("SELECT expected_date, status, description FROM catalysts"
+                       " WHERE source_url LIKE '%NCT_DONE'").fetchone()
+    # And a release naming the study finds it (catalyst_outcomes.studies_named).
+    import catalyst_outcomes
+    named = catalyst_outcomes.studies_named(conn, lly, "Topline results from DONE today")
+    conn.close()
+    assert tuple(row) == (recent, "pending", "NCT_DONE")
+    assert [n["nct_id"] for n in named] == ["NCT_DONE"]

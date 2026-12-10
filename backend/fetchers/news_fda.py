@@ -6,16 +6,18 @@ table. It catches the announcement an approval or a supplement corroborates, and
 reaches the CBER products drugsfda cannot: a gene-therapy approval shows up here as a
 press release even though it never appears in drugsfda.
 
-EMA's general news RSS was retired; only per-medicine feeds remain, so the EU
-indication-extension signal is left to the EPAR data rather than fetched here.
+EMA's CHMP opinions and first EU authorisations are read from its own feeds by
+``news_ema.py`` (2026-12-09); an EU extension of indication is still left to the EPAR
+data.
 """
 
 from __future__ import annotations
 
 import json
-import urllib.request
 
+import conditional
 import db
+import events
 import rssfeed
 from fetchers.base import BaseFetcher, RefreshResult
 import contact
@@ -60,10 +62,13 @@ class NewsFdaFetcher(BaseFetcher):
         out = []
         for source, url in FEEDS.items():
             try:
-                request = urllib.request.Request(
-                    url, headers={"User-Agent": _USER_AGENT})
-                with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
-                    xml_text = resp.read().decode("utf-8", "replace")
+                # Handed validators by the watch, an unchanged feed answers 304
+                # (conditional.py) and adds nothing.
+                body = conditional.get(url, {"User-Agent": _USER_AGENT}, _TIMEOUT_S,
+                                       conditional.of(self))
+                if body is None:
+                    continue
+                xml_text = body.decode("utf-8", "replace")
                 for item in rssfeed.parse_feed(xml_text):
                     out.append({**item, "feed": source})
             except Exception:
@@ -118,6 +123,10 @@ class NewsFdaFetcher(BaseFetcher):
                     (row["company_id"], row["feed"], row["title"], row["url"],
                      row["published"])).rowcount
                 written += changed
+                if changed:
+                    events.observe(conn, kind="release", source=row["feed"], url=row["url"],
+                                   title=row["title"], published_at=row["published"],
+                                   seen_by=events.seen_by())
             conn.commit()
         finally:
             conn.close()

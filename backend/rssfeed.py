@@ -54,7 +54,19 @@ def _to_iso(pub_date) -> str | None:
 # Name words too generic to match on alone. A company is still matched on its ticker,
 # a distinctive name token, or a brand.
 _STOP = {"the", "and", "company", "inc", "corp", "co", "plc", "ag", "sa", "group",
-         "pharmaceuticals", "pharma", "holdings", "laboratories", "limited", "ltd"}
+         "pharmaceuticals", "pharma", "holdings", "laboratories", "limited", "ltd",
+         # The trade's own words, which FDA pages use about everyone. Matched as a
+         # company's token they credited a page on rare disease policy to Alnylam, a
+         # cell and gene therapy guidance to Taysha, "solid tumors" to Solid
+         # Biosciences and a 2018 list of generic approvals to United Therapeutics
+         # (2026-12-08: 25 of 94 FDA items in a month went to the wrong company).
+         "pharmaceutical", "therapeutics", "therapeutic", "therapies", "therapy",
+         "biosciences", "bioscience", "biotechnology", "biotech", "biologics", "biopharma",
+         "biotherapeutics", "medicines", "medicine", "sciences", "science", "genetics",
+         "gene", "genomics", "oncology", "health", "healthcare", "corporation", "rare",
+         "collaborations", "collaboration", "structure", "life", "solid", "united",
+         "technologies", "technology", "international", "global", "products", "royalty",
+         "royalties", "partners", "research"}
 
 # Single words that turn up in the brand_name field but never single out one drug: a
 # business segment, a dosage word, or a generic ingredient the product-revenue parser
@@ -78,7 +90,7 @@ def _brand_token(brand: str) -> str | None:
     b = (brand or "").strip()
     if not re.fullmatch(r"[A-Za-z][A-Za-z-]{3,}", b):   # one word, four+ letters
         return None
-    if b.lower() in _GENERIC_BRAND:
+    if b.lower() in _GENERIC_BRAND or b.lower() in _STOP:
         return None
     return b
 
@@ -99,14 +111,23 @@ def company_tokens(name: str, ticker: str, brands: list[str]) -> list[str]:
 
 
 def match_company(text: str, token_map: dict) -> int | None:
-    """The company id whose token appears in ``text`` at a word boundary, or None.
+    """The one company whose token appears in ``text`` at a word boundary, or None.
 
-    ``token_map`` is {company_id: [tokens]}. The first match wins; tokens are
-    distinctive enough that overlap is rare, and a brand is unique to its owner.
-    """
-    haystack = (text or "").upper()
+    ``token_map`` is {company_id: [tokens]}. A ticker-shaped token (capitals, five
+    characters at most) is matched in capitals only, so the ticker RARE is not the word
+    "rare" and NAMS is not "NAMs"; other tokens ignore case. Two companies matched is
+    None: the first match used to win, and a page that named two companies went to
+    whichever came first."""
+    raw = text or ""
+    haystack = raw.upper()
+    hits = set()
     for company_id, tokens in token_map.items():
         for token in tokens:
-            if re.search(rf"\b{re.escape(token.upper())}\b", haystack):
-                return company_id
-    return None
+            if re.fullmatch(r"[A-Z0-9]{2,5}", token):
+                found = re.search(rf"\b{re.escape(token)}\b", raw)
+            else:
+                found = re.search(rf"\b{re.escape(token.upper())}\b", haystack)
+            if found:
+                hits.add(company_id)
+                break
+    return hits.pop() if len(hits) == 1 else None

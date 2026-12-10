@@ -548,10 +548,12 @@ def _pool(conn, members: list[dict]) -> dict:
                 # A pool of a year's diagnoses is a figure a year, not a standing count.
                 "per_year": bool(got.get("pool_per_year")),
                 "claimants": len(claims), "pooled": got.get("pooled"),
+                # One asset can hold two claims in a group (two names for two of its
+                # populations); the one in the reported pool is the one shown.
                 "assets": {a["asset_id"]: {"peak_uncrowded": max(a["uncrowded"] or [0]),
                                            "peak_crowded": max(a["crowded"] or [0]),
                                            "ratio": a["ratio"], "pooled": a["pooled"]}
-                           for a in got["assets"]},
+                           for a in sorted(got["assets"], key=lambda x: bool(x["pooled"]))},
                 "peak_year": summary.get("peak_year"),
                 "uncrowded_share": summary.get("uncrowded_share"),
                 "crowded_share": summary.get("crowded_share")}
@@ -901,25 +903,47 @@ def safety(cands: dict, safety_rows: dict, events: dict, pharm: dict) -> list[di
     return out
 
 
+# What the readout reader states about a result's size and shape (trial_readouts.py,
+# EFFECT_FIELDS and SHAPE_FIELDS): carried with each announced result so the clinical
+# scorecard shows the stated effect beside the registry's. Display only: the scores are
+# built from posted registry results and from nothing a release said.
+READOUT_EFFECT_FIELDS = ("endpoint", "comparator", "hazard_ratio", "effect_quote",
+                         "analysis", "endpoint_role", "design", "study_named", "nct_id")
+
+
 def _readout_quotes(conn, cands: dict) -> dict:
-    """Press-release readouts that name the drug, newest first, three per drug."""
+    """Press-release readouts for the drug, newest first, three per drug, each with the
+    effect the reader stated. A row the reader tied to the asset is the drug's by that
+    tie; any other is the drug's where it names the drug."""
     out: dict = defaultdict(list)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(trial_readouts)")}
+    extra = [f for f in READOUT_EFFECT_FIELDS if f in have]
+    tied = "r.asset_id" if "asset_id" in have else "NULL"
     rows = conn.execute(
         "SELECT r.company_id, r.drug, r.phase, r.outcome, r.event_date, r.quote, r.source_url,"
-        " c.ticker FROM trial_readouts r JOIN companies c ON c.id = r.company_id"
+        f" {tied} AS tied_asset, c.ticker"
+        + "".join(f", r.{f}" for f in extra)
+        + " FROM trial_readouts r JOIN companies c ON c.id = r.company_id"
         " WHERE r.quote IS NOT NULL ORDER BY r.event_date DESC").fetchall()
     for aid, cand in cands.items():
         names = [n.lower() for n in cand["_names"] if len(n) >= 4]
         for r in rows:
-            if r["ticker"] != cand["ticker"]:
+            if r["tied_asset"] is not None:
+                if r["tied_asset"] != aid:
+                    continue
+            elif r["ticker"] != cand["ticker"]:
                 continue
-            text = f"{r['drug'] or ''} {r['quote'] or ''}".lower()
-            if any(n in text for n in names):
-                out[aid].append({"date": r["event_date"], "outcome": r["outcome"],
-                                 "phase": r["phase"], "quote": r["quote"],
-                                 "url": r["source_url"]})
-                if len(out[aid]) >= 3:
-                    break
+            else:
+                text = f"{r['drug'] or ''} {r['quote'] or ''}".lower()
+                if not any(n in text for n in names):
+                    continue
+            out[aid].append({"date": r["event_date"], "outcome": r["outcome"],
+                             "phase": r["phase"], "quote": r["quote"],
+                             "url": r["source_url"],
+                             **{f: (r[f] if f in extra else None)
+                                for f in READOUT_EFFECT_FIELDS}})
+            if len(out[aid]) >= 3:
+                break
     return out
 
 

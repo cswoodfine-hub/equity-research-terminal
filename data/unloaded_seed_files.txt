@@ -56,7 +56,6 @@
 # bepirovirsen to the FDA's own name, Bepirovirsen Sodium with the brand Hibsago, and
 # gsk_bepirovirsen.csv still named the row as it had been. Its 27 rows were already in
 # the book and stayed there; the file now names the brand.
-abbv_bretisilocin.csv
 amgn_be_one.csv
 biib_salanersen.csv
 bmy_pumitamig.csv

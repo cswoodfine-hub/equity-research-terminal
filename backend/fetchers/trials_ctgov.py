@@ -24,7 +24,11 @@ trial_mapping uses to place a study on an asset in the first place.
 
 from __future__ import annotations
 
+import csv
+import datetime as dt
 import json
+import pathlib
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -85,6 +89,7 @@ PAGE_SIZE = 1000
 _USER_AGENT = contact.product_agent()
 _TIMEOUT_S = 60
 _PAGE_SLEEP_S = 0.2
+REREAD_BATCH = 50
 
 # The sponsor terms and phase mapping are shared with the completed-studies fetch and
 # live in ctgov.py, since fetchers do not import each other.
@@ -313,6 +318,59 @@ def _is_our_collaboration(study: dict, sponsor_norm: str, names: list, already) 
     return False
 
 
+PARTNERS = pathlib.Path(__file__).resolve().parents[2] / "data" / "partner_led_studies.csv"
+
+
+def partner_rows(ticker: str, path=None) -> list[dict]:
+    """This ticker's rows of data/partner_led_studies.csv."""
+    source = pathlib.Path(path) if path else PARTNERS
+    if not source.exists():
+        return []
+    with source.open(newline="", encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("#")]
+    return [r for r in csv.DictReader(lines)
+            if (r.get("ticker") or "").strip().upper() == ticker.upper()
+            and (r.get("partner") or "").strip() and (r.get("query") or "").strip()]
+
+
+PARTNER_COMPLETED_DAYS = 180       # as far back as a completed study is gated
+_ROLLOVER = re.compile(r"continued access|rollover|roll-over|extension study", re.I)
+
+
+def _recent_or_running(study: dict, cutoff: str) -> bool:
+    """A running study, or one completed with its primary completion on or after cutoff."""
+    status = (study.get("protocolSection") or {}).get("statusModule") or {}
+    if status.get("overallStatus") != "COMPLETED":
+        return True
+    done = str(_date(status.get("primaryCompletionDateStruct")) or "")
+    return bool(done) and done >= cutoff[:len(done)]
+
+
+def _is_partner_study(study: dict, partner_norm: str, names: list, already) -> bool:
+    """Whether a study the registry returned for a partner row is the partner's study of
+    this company's drug: not in hand already, led by the partner (the query matches
+    loosely), and an intervention names one of the company's assets. Pure."""
+    protocol = study.get("protocolSection") or {}
+    ident = protocol.get("identificationModule") or {}
+    nct = ident.get("nctId")
+    if not nct or nct in (already or set()):
+        return False
+    # A partner's rollover study gives patients continued access and reads out nothing:
+    # Daiichi Sankyo's NCT06174987 became an Enhertu readout gate due in 2028.
+    if _ROLLOVER.search(f"{ident.get('briefTitle') or ''} {ident.get('officialTitle') or ''}"):
+        return False
+    lead = trial_mapping.normalise(((protocol.get("sponsorCollaboratorsModule") or {})
+                                    .get("leadSponsor") or {}).get("name") or "")
+    if not lead.startswith(partner_norm):
+        return False
+    for intervention in ((protocol.get("armsInterventionsModule") or {})
+                         .get("interventions") or []):
+        got = trial_mapping.normalise(intervention.get("name") or "")
+        if trial_mapping.match_intervention(got, names) is not None:
+            return True
+    return False
+
+
 class TrialsFetcher(BaseFetcher):
     source = SOURCE
     ttl_seconds = TTL_SECONDS
@@ -372,8 +430,115 @@ class TrialsFetcher(BaseFetcher):
             # ones. The lead-sponsor query above is the contract.
             errors.append(f"collaborator pass: {exc}")
         studies.extend(collaborated)
+        # Then the studies a licensing partner leads of this company's drug.
+        partnered = []
+        try:
+            partnered = self._partner_studies({st.get("protocolSection", {})
+                                               .get("identificationModule", {}).get("nctId")
+                                               for st in studies})
+        except Exception as exc:                                   # noqa: BLE001
+            errors.append(f"partner pass: {exc}")
+        studies.extend(partnered)
+        # Last, the studies this book holds as running that neither query returned.
+        reread = []
+        try:
+            reread = self._left_the_pull({st.get("protocolSection", {})
+                                          .get("identificationModule", {}).get("nctId")
+                                          for st in studies})
+        except Exception as exc:                                   # noqa: BLE001
+            errors.append(f"re-read of studies that left the pull: {exc}")
+        studies.extend(reread)
         return {"studies": studies, "sponsor_errors": errors,
-                "collaborated": len(collaborated)}
+                "collaborated": len(collaborated), "partnered": len(partnered),
+                "reread": len(reread)}
+
+    def _partner_studies(self, already: set) -> list:
+        """Running studies a licensing partner leads that test this company's drug
+        (data/partner_led_studies.csv). Kept only where the registry's lead sponsor is
+        the partner named and an intervention names one of the company's own assets, by
+        the rule that places any study on an asset."""
+        rows = partner_rows(self.ticker)
+        if not rows:
+            return []
+        conn = db.get_connection(self.db_path)
+        try:
+            company_id = self._company_id(conn)
+            names = (trial_mapping._asset_names(conn, company_id)
+                     if company_id is not None else [])
+        finally:
+            conn.close()
+        if not names:
+            return []
+        excluded = not_our_trials(self.ticker)
+        seen = set(already or ()) | excluded
+        cutoff = (dt.date.today() - dt.timedelta(days=PARTNER_COMPLETED_DAYS)).isoformat()
+        kept = []
+        for row in rows:
+            partner = trial_mapping.normalise(row["partner"])
+            page_token = None
+            while True:
+                # Completed too, where the primary completion is recent: a partner's
+                # result is announced after its study completes, and Akeso's HARMONi-2
+                # had completed by the time Summit reported it.
+                params = {"query.lead": row["partner"], "query.intr": row["query"],
+                          "filter.overallStatus": "|".join(ACTIVE_STATUSES + ["COMPLETED"]),
+                          "fields": ",".join(FIELDS), "pageSize": PAGE_SIZE}
+                if page_token:
+                    params["pageToken"] = page_token
+                url = f"{STUDIES_URL}?{urllib.parse.urlencode(params)}"
+                request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+                with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                for study in data.get("studies", []):
+                    if not _recent_or_running(study, cutoff):
+                        continue
+                    if _is_partner_study(study, partner, names, seen):
+                        seen.add(study["protocolSection"]["identificationModule"]["nctId"])
+                        kept.append(study)
+                page_token = data.get("nextPageToken")
+                if not page_token:
+                    break
+                time.sleep(_PAGE_SLEEP_S)
+            time.sleep(_PAGE_SLEEP_S)
+        return kept
+
+    def _left_the_pull(self, already: set) -> list:
+        """The studies this book holds as running that the active queries no longer
+        return, read again by their registry id.
+
+        Both queries ask for running studies only, so a study that completes or stops
+        drops out of them and its row kept its last live status and date for good. On
+        2026-12-09 four pelacarsen studies the registry marked Terminated in October
+        still read Active not recruiting here, two of them with readout gates pending in
+        2028, and studies that completed waited with the dates they had while running.
+        Asking for them by id brings in what the registry now says: a completion with
+        its actual date, which keeps its readout to be scored, or a stop, which closes
+        the readout for a person (catalysts.derive_readouts)."""
+        conn = db.get_connection(self.db_path)
+        try:
+            company_id = self._company_id(conn)
+            if company_id is None:
+                return []
+            marks = ",".join("?" * len(ACTIVE_STATUSES))
+            held = [r[0] for r in conn.execute(
+                f"SELECT nct_id FROM trials WHERE sponsor_company_id = ?"
+                f"   AND overall_status IN ({marks})",
+                (company_id, *[_humanize_status(s) for s in ACTIVE_STATUSES]))]
+        finally:
+            conn.close()
+        excluded = not_our_trials(self.ticker)
+        wanted = sorted({n for n in held if n and n not in already and n not in excluded})
+        found = []
+        for start in range(0, len(wanted), REREAD_BATCH):
+            ids = wanted[start:start + REREAD_BATCH]
+            params = {"filter.ids": ",".join(ids), "fields": ",".join(FIELDS),
+                      "pageSize": REREAD_BATCH}
+            url = f"{STUDIES_URL}?{urllib.parse.urlencode(params)}"
+            request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+            with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
+                found.extend(json.loads(resp.read().decode("utf-8")).get("studies", []))
+            time.sleep(_PAGE_SLEEP_S)
+        return found
 
     def _collaborator_studies(self, term: str, already: set) -> list:
         """Active studies another organisation leads that test this company's molecule.

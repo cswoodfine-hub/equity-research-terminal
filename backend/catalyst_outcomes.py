@@ -80,8 +80,10 @@ import datetime as dt
 import re
 
 import json
+import sqlite3
 
 import db
+import events
 import pdufa
 import trial_readouts
 from runway import date_window
@@ -92,6 +94,33 @@ READOUT = ("data readout",)
 EARLY_DAYS = 120     # the FDA acts early; a Phase 3 can read out ahead of completion
 LATE_DAYS = 45       # an announcement follows the data by weeks, not months
 GRACE_DAYS = 45      # a window closed this long ago with nothing found is unknown
+# After a primary completion that has happened. The 45 days above are for a registry
+# estimate, which slips both ways; an actual date is the data lock, and the topline follows
+# it by weeks to months: Amgen's dazodalibep study completed on 2026-07-23 and its result
+# came on 2026-11-11, 111 days on, and was read against nothing.
+LATE_ACTUAL_DAYS = 120
+
+
+def late_days(conn, cat) -> int:
+    """How long after its date a readout's result can come: LATE_ACTUAL_DAYS where its
+    study's primary completion has happened (the registry says actual, or the study is
+    completed), LATE_DAYS otherwise."""
+    nct = str(cat.get("description") or "").split(" | ")[0]
+    if not nct.startswith("NCT"):
+        return LATE_DAYS
+    try:
+        row = conn.execute(
+            "SELECT primary_completion_type, overall_status FROM trials WHERE nct_id = ?",
+            (nct,)).fetchone()
+        if row is not None:
+            done = ((row["primary_completion_type"] or "").lower() == "actual"
+                    or (row["overall_status"] or "") == "Completed")
+            return LATE_ACTUAL_DAYS if done else LATE_DAYS
+        if conn.execute("SELECT 1 FROM completed_trials WHERE nct_id = ?", (nct,)).fetchone():
+            return LATE_ACTUAL_DAYS
+    except sqlite3.Error:
+        pass
+    return LATE_DAYS
 
 _PHASE = re.compile(r"\bPhase\s*(\d)", re.I)
 
@@ -131,11 +160,22 @@ def _phase_of(title: str | None) -> int | None:
 
 
 def _names(conn, asset_id) -> list[str]:
+    """Every name an asset goes by: brand, generic and the aliases on file of six
+    characters or more. Without the aliases argenx's results on "efgartigimod SC" tied
+    to nothing, while the alias joining it to Vyvgart Hytrulo sat in asset_aliases.
+    Shorter aliases are left out: a code like "PH20" would be found inside other words."""
     if asset_id is None:
         return []
     row = conn.execute("SELECT brand_name, generic_name FROM assets WHERE id = ?",
                        (asset_id,)).fetchone()
-    return [n.lower() for n in (row["brand_name"], row["generic_name"]) if row and n] if row else []
+    names = [n.lower() for n in (row["brand_name"], row["generic_name"]) if row and n] if row else []
+    try:
+        names += [r[0].lower() for r in conn.execute(
+            "SELECT internal_code FROM asset_aliases WHERE asset_id = ?", (asset_id,))
+            if r[0] and len(r[0].strip()) >= 6 and r[0].lower() not in names]
+    except sqlite3.Error:
+        pass
+    return names
 
 
 def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool:
@@ -144,6 +184,25 @@ def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool
         return False
     hay = (title or "").lower()
     return any(d in n or n in d for n in names) or d in hay
+
+
+_READOUT_REF = re.compile(r"^readout (\S+?):")
+
+
+def cite_event(conn, catalyst_id: int, outcome: str, evidence: str | None,
+               key: str | None) -> None:
+    """Put the event's content key on the resolution just written (migration 125), and
+    stamp the event applied when the resolution closes the catalyst."""
+    if not key:
+        return
+    try:
+        conn.execute("UPDATE catalyst_resolutions SET event_id = ? WHERE catalyst_id = ?"
+                     " AND outcome = ? AND dedupe = ?",
+                     (key, catalyst_id, outcome, evidence or ""))
+    except sqlite3.OperationalError:
+        return                                   # a book before migration 125
+    if outcome in ("met", "missed"):
+        events.mark_applied(conn, key)
 
 
 def _record(conn, catalyst_id: int, outcome: str, source: str, evidence: str | None,
@@ -156,6 +215,10 @@ def _record(conn, catalyst_id: int, outcome: str, source: str, evidence: str | N
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
         (catalyst_id, outcome, event_date, today.isoformat(), source, evidence, basis,
          evidence or ""))
+    if cur.rowcount == 1:
+        ref = _READOUT_REF.match(evidence or "")
+        if ref:
+            cite_event(conn, catalyst_id, outcome, evidence, events.for_readout(conn, ref.group(1)))
     return cur.rowcount == 1
 
 
@@ -175,6 +238,117 @@ COHORT = re.compile(r"\bcohorts?\b[^.;]{0,80}\bongoing\b|\bongoing\b[^.;]{0,80}\
                     re.I)
 
 
+# A result about part of a study, read from the sentence that states it. COHORT above is
+# the narrow case PepGen taught; on 2026-12-08 a read of 28 automated closures against
+# their studies found five more of this class among the landed reports (an interim look,
+# a subgroup, a dose cohort), so any one of these words holds the close for a person.
+# Holding a final result that happens to use one of them costs a click; closing on part
+# of a study cost PepGen a stated step that stood 14 days.
+PARTIAL = re.compile(
+    r"\binterim\b|\bsub-?groups?\b|\bsub-?populations?\b|\bcohorts?\b|\bongoing\b"
+    r"|\bdose[- ]escalation\b|\bpost[- ]hoc\b|\bexploratory analys[ie]s\b", re.I)
+_PART_CASED = re.compile(r"\bPart\s+(?:[A-D]|[1-4])\b")
+HELD = "held"
+WINDOW_BASIS = ("an announced result for the same company, phase and drug inside the "
+                "window, held for a person: the window rule ties by date and drug, not by "
+                "the study's name")
+_OPENING_CHARS = 1500
+
+
+def _words(text: str | None) -> set:
+    """Lower-case words, hyphenated ones kept whole: "non-squamous" is not "squamous"."""
+    return set(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", (text or "").lower()))
+
+
+def gate_names_part(cat_title: str | None, part_words) -> bool:
+    """Whether the gate is itself the part a result reports: every partial word the
+    result carries ("cohort", "interim") is in the gate's own title. HARMONi-3's squamous
+    cohort analysis is a gate of its own in the book (2026-12-08), and a cohort result
+    is that gate's whole answer, not a part of it."""
+    title = _words(cat_title)
+    words = {w.lower() for w in part_words if w}
+    return bool(title and words) and all(
+        any(t == w or t.startswith(w.rstrip("s")) for t in title) for w in words)
+
+
+def hold_reason(conn, company_id: int, quote: str | None, opening: str | None = None,
+                own_nct=None, phase: int | None = None,
+                cat_title: str | None = None) -> str | None:
+    """Why an automatic close must wait for a person, or None where it may stand.
+
+    The one guard every path that closes a readout calls (stage 0 of
+    docs/plans/2026-12-08-backend-for-news-pipeline.md):
+
+    - the sentence reports part of a study (PARTIAL, or a "Part A" the way
+      landed_readouts.PART reads it);
+    - the sentence or the release's opening names a registered study of the company
+      other than the catalyst's own. Five of ten window and word-match closures read on
+      2026-12-08 quoted a sentence about a different study.
+
+    Read from the sentence and the first part of the opening only: a release's
+    background routinely lists the rest of a programme, and the opening is where the
+    result is put.
+    """
+    q = quote or ""
+    m = PARTIAL.search(q) or _PART_CASED.search(q)
+    if m and not gate_names_part(cat_title, [x.group(0) for x in PARTIAL.finditer(q)]
+                                 + [x.group(0) for x in _PART_CASED.finditer(q)]):
+        return f"the result is stated for part of a study ('{m.group(0)}')"
+    text = " ".join(filter(None, (q, (opening or "")[:_OPENING_CHARS])))
+    if company_id is None or not text.strip():
+        return None
+    own = {own_nct} if isinstance(own_nct, str) or own_nct is None else set(own_nct)
+    others = [s for s in studies_named(conn, company_id, text, None, phase)
+              if s["nct_id"] not in own]
+    if others:
+        names = ", ".join(s["acronym"] or s["nct_id"] for s in others[:3])
+        return f"the announcement names another study of the company ({names})"
+    return None
+
+
+_PARTS_OF = {"interim": "an interim analysis", "part": "one part of a study run in parts",
+             "cohort": "one cohort or dose group", "subgroup": "a subgroup"}
+
+
+def tie_hold(conn, company_id: int, row: dict, own_nct=None, phase: int | None = None,
+             cat_title: str | None = None) -> str | None:
+    """The one test a result passes before it may close a study (stage 2 of
+    docs/plans/2026-12-08-backend-for-news-pipeline.md). None where it may close; else
+    why it is held for a person. ``row`` is a trial_readouts row: its quote and opening,
+    and what the reader said the result is (migration 126).
+
+    Only a final, primary, whole-study result that names no other study may close:
+    - the reader says it is an interim look, a part, a cohort or a subgroup;
+    - the quoted endpoint is not the primary one;
+    - a non-inferiority endpoint missed (that says the drug is not as good as another
+      drug, not that it fails: CagriSema's REDEFINE 4);
+    - the document reports other trials' results as well (Biogen's release carried a
+      win and two misses, and the reader records one outcome a document);
+    - a Phase 2 result from a Phase 2/3 study, whose Phase 3 part goes on (ICONIC-CD);
+    - the study the reader names is not this catalyst's;
+    - and everything hold_reason reads from the words.
+    """
+    analysis = row.get("analysis")
+    if analysis in _PARTS_OF and not gate_names_part(cat_title, [analysis]):
+        return f"the reader reports {_PARTS_OF[analysis]}, not the study's final result"
+    if row.get("endpoint_role") in ("secondary", "other"):
+        return f"the quoted result is a {row['endpoint_role']} endpoint, not the primary"
+    if row.get("design") == "non_inferiority" and row.get("outcome") == "negative":
+        return "a non-inferiority endpoint missed, which is not a failure of the drug"
+    if "other result" in str(row.get("asset_match") or ""):
+        return "the document reports other trials' results as well"
+    if cat_title and _SEAMLESS.search(cat_title) and str(row.get("phase") or "") == "2":
+        return "a Phase 2 result from a Phase 2/3 study whose Phase 3 part goes on"
+    named = (row.get("study_named") or "").strip()
+    if named:
+        own = {own_nct} if isinstance(own_nct, str) or own_nct is None else set(own_nct)
+        mine = [s for s in studies_named(conn, company_id, named, None, None)]
+        if mine and not any(s["nct_id"] in own for s in mine):
+            return f"the reader names {named}, which is not this catalyst's study"
+    return hold_reason(conn, company_id, row.get("quote"), row.get("lead"), own_nct, phase,
+                       cat_title)
+
+
 # A resolution a person has read and found wrong. Met and missed are never reopened by a
 # rule (catalysts.py), and the ledger is append-only history that travels with
 # data/history, so a wrong one is not deleted or edited: a person appends a ``reopened``
@@ -186,6 +360,19 @@ COHORT = re.compile(r"\bcohorts?\b[^.;]{0,80}\bongoing\b|\bongoing\b[^.;]{0,80}\
 REOPENED = "reopened"
 REOPEN_BASIS = ("a person read the evidence and found it was not this catalyst's result; "
                 "the resolution it overturns stays on the ledger")
+
+
+def tied_by_window(cat_alias: str = "cat") -> str:
+    """SQL: the catalyst under ``cat_alias`` stands met or missed on the window rule or a
+    tie by words alone, the two ties that are held for a person since 2026-12-08. Such a
+    close made before then is not evidence for derived odds (pos_granular) until a
+    person has read it: the newest standing met or missed resolution decides."""
+    return (f"EXISTS (SELECT 1 FROM catalyst_resolutions w_ WHERE w_.catalyst_id = "
+            f"{cat_alias}.id AND w_.outcome IN ('met', 'missed') AND w_.source = "
+            f"'trial_readouts' AND (w_.basis LIKE 'an announced result for the same "
+            f"company%' OR w_.basis LIKE '%singled out by tokens%') AND w_.id = (SELECT "
+            f"MAX(x_.id) FROM catalyst_resolutions x_ WHERE x_.catalyst_id = {cat_alias}.id"
+            f" AND x_.outcome IN ('met', 'missed')))")
 
 
 def standing(alias: str = "res") -> str:
@@ -234,7 +421,6 @@ def reopen(db_path, catalyst_id: int, why: str, changed_by: str | None = None,
            today: dt.date | None = None) -> dict:
     """Overturn the standing met or missed on one catalyst, by hand, and undo the step it
     made to the asset's odds. Raises ValueError where there is nothing to reopen."""
-    import assumptions as assumptions_module
     today = today or dt.date.today()
     why = (why or "").strip()
     if not why:
@@ -258,36 +444,60 @@ def reopen(db_path, catalyst_id: int, why: str, changed_by: str | None = None,
         evidence = (f"{why} (overturns the {res['outcome']} read from "
                     f"{(res['evidence'] or res['source'] or '')[:240]})")
         reopen_row(conn, catalyst_id, evidence, res["event_date"], today)
-        # The step the resolution made to the odds, undone to the value it replaced.
-        restored = None
-        step = conn.execute(
-            """SELECT old_value, old_source, old_note, new_value FROM assumption_edits
-                WHERE asset_id = ? AND key = 'pos' AND scenario = 'base'
-                  AND indication_id IS NULL AND year IS NULL AND trigger_ref = ?
-                  AND reason = 'readout' ORDER BY id DESC LIMIT 1""",
-            (cat["asset_id"], f"catalyst:{catalyst_id}")).fetchone() \
-            if cat["asset_id"] is not None else None
-        held = conn.execute(
-            """SELECT value, source, region FROM assumptions WHERE asset_id = ? AND scenario = 'base'
-                  AND key = 'pos' AND indication_id IS NULL AND year IS NULL""",
-            (cat["asset_id"],)).fetchone() if step else None
-        if step and held and step["old_value"] is not None and str(held["source"] or "") \
-                .startswith(f"catalyst {catalyst_id} resolved "):
-            assumptions_module.save(
-                conn, cat["asset_id"],
-                [{"indication_id": None, "region": held["region"], "scenario": "base", "key": "pos",
-                  "year": None, "value": step["old_value"],
-                  "source": step["old_source"] or f"catalyst {catalyst_id} reopened",
-                  "note": f"restored when catalyst {catalyst_id} was reopened: {why}"}],
-                changed_by=changed_by, reason="correction",
-                trigger_ref=f"catalyst:{catalyst_id}",
-                rationale=f"catalyst {catalyst_id} reopened by hand: {why}")
-            restored = {"from": held["value"], "to": step["old_value"]}
+        restored = undo_step(conn, catalyst_id, cat["asset_id"], why, changed_by,
+                             res["event_id"] if "event_id" in res.keys() else None)
         conn.commit()
     finally:
         conn.close()
     return {"catalyst_id": catalyst_id, "overturned": dict(res), "evidence": evidence,
             "pos": restored}
+
+
+def undo_step(conn, catalyst_id: int, asset_id, why: str, changed_by: str | None = None,
+              event_key: str | None = None) -> dict | None:
+    """Put back the odds a resolution's step replaced, where the asset still holds the
+    stepped value. The step is found by the event it acted on (migration 125) or by the
+    catalyst it resolved, so a step carried from the other book, which keeps both since
+    2026-12-08, is undone as well as one made here. None where there is nothing to undo."""
+    import assumptions as assumptions_module
+    if asset_id is None:
+        return None
+    step = None
+    if event_key:
+        try:
+            step = conn.execute(
+                """SELECT old_value, old_source, old_note, new_value FROM assumption_edits
+                    WHERE asset_id = ? AND key = 'pos' AND scenario = 'base'
+                      AND indication_id IS NULL AND year IS NULL AND event_id = ?
+                      AND reason = 'readout' ORDER BY id DESC LIMIT 1""",
+                (asset_id, event_key)).fetchone()
+        except sqlite3.OperationalError:
+            step = None
+    if step is None:
+        step = conn.execute(
+            """SELECT old_value, old_source, old_note, new_value FROM assumption_edits
+                WHERE asset_id = ? AND key = 'pos' AND scenario = 'base'
+                  AND indication_id IS NULL AND year IS NULL AND trigger_ref = ?
+                  AND reason = 'readout' ORDER BY id DESC LIMIT 1""",
+            (asset_id, f"catalyst:{catalyst_id}")).fetchone()
+    if step is None or step["old_value"] is None:
+        return None
+    held = conn.execute(
+        """SELECT value, source, region FROM assumptions WHERE asset_id = ? AND scenario = 'base'
+              AND key = 'pos' AND indication_id IS NULL AND year IS NULL""",
+        (asset_id,)).fetchone()
+    if not held or not str(held["source"] or "").startswith(f"catalyst {catalyst_id} resolved "):
+        return None
+    assumptions_module.save(
+        conn, asset_id,
+        [{"indication_id": None, "region": held["region"], "scenario": "base", "key": "pos",
+          "year": None, "value": step["old_value"],
+          "source": step["old_source"] or f"catalyst {catalyst_id} reopened",
+          "note": f"restored when catalyst {catalyst_id} was reopened: {why}"}],
+        changed_by=changed_by, reason="correction",
+        trigger_ref=f"catalyst:{catalyst_id}", event_id=event_key,
+        rationale=f"catalyst {catalyst_id} reopened by hand: {why}")
+    return {"from": held["value"], "to": step["old_value"]}
 
 
 # A gate on whether the agency takes the filing, as distinct from whether it approves it.
@@ -606,18 +816,31 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
     both at once, and each is a scored call. ``announced_only`` is the second pass over
     rows already closed unknown: only an announced result can overturn one, so the
     registry and grace tiers are skipped."""
-    lo, hi = _shift(window[0], -EARLY_DAYS), _shift(window[1], LATE_DAYS)
+    late = late_days(conn, cat)
+    lo, hi = _shift(window[0], -EARLY_DAYS), _shift(window[1], late)
     # A result the source pins to this trial by its NCT id, the registry's own record
     # of a stop for futility, needs no matching on drug or phase and no window: it is
     # about this study and nothing else.
     if cat["description"] and str(cat["description"]).startswith("NCT"):
         for r in conn.execute(
-                """SELECT accession, outcome, event_date, quote, source FROM trial_readouts
+                """SELECT * FROM trial_readouts
                     WHERE nct_id = ? AND outcome IN ('positive', 'negative')
                     ORDER BY event_date LIMIT 1""", (cat["description"],)):
             if COHORT.search(r["quote"] or "") or held_open(conn, cat["id"], r["event_date"]):
                 break
             outcome = "met" if r["outcome"] == "positive" else "missed"
+            # The registry's own record of a stop is the trial's end, an interim stop for
+            # futility included: it is not part of a study, and it names no other.
+            why = None if r["source"] == "registry" else tie_hold(
+                conn, cat["company_id"], dict(r), cat["description"].split(" | ")[0],
+                _phase_of(cat["title"]), cat["title"])
+            if why:
+                if _record(conn, cat["id"], HELD, f"trial_readouts:{r['source']}",
+                           f"readout {r['accession']}: {outcome}, held: {why}",
+                           "a result the source pins to this trial, held for a person: "
+                           + why, r["event_date"], today):
+                    return [HELD]
+                return None
             _record(conn, cat["id"], outcome, f"trial_readouts:{r['source']}",
                     f"readout {r['accession']}: {(r['quote'] or '')[:160]}",
                     "a result the source pins to this trial by its registry id; dated by "
@@ -628,8 +851,7 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
     names = _names(conn, cat["asset_id"])
     ambiguous = cat["asset_id"] is not None and _siblings(conn, cat, phase) > 1
     for r in conn.execute(
-            """SELECT accession, drug, phase, outcome, event_date, quote, source_url, source
-                 FROM trial_readouts
+            """SELECT * FROM trial_readouts
                 WHERE company_id = ? AND outcome IN ('positive', 'negative')
                   AND event_date BETWEEN ? AND ? ORDER BY event_date""",
             (cat["company_id"], lo, hi)):
@@ -673,6 +895,20 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
                      if len(winners) == 1 else
                      "several pending catalysts named together in one announcement, "
                      "which carries one result for all of them")
+            # Singled out by the registry's words, not by a name: the weakest tie, so it
+            # is recorded and held for a person (2026-12-08). By number, it still closes
+            # unless the guard holds it.
+            hold = ("the announcement was matched to this study by its words, not by "
+                    "its name or registry number" if how == "tokens" else
+                    tie_hold(conn, cat["company_id"], {**dict(r), "lead": text},
+                             {s["nct"] for s in siblings if s["id"] in winners},
+                             phase, cat["title"]))
+            if hold:
+                for winner in winners:
+                    _record(conn, winner, HELD, "trial_readouts",
+                            f"readout {r['accession']}: {outcome}, held: {hold}",
+                            basis + "; held for a person: " + hold, r["event_date"], today)
+                return [HELD] * len(winners)
             for winner in winners:
                 _record(conn, winner, outcome, "trial_readouts",
                         f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {r['outcome']} "
@@ -681,14 +917,25 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
             # The outcomes are the winners' whichever sibling's turn found them: the loop
             # skips a row closed earlier in the run, so each is counted exactly once here.
             return [outcome] * len(winners)
+        # The window rule: the same company, phase and drug inside the study's window,
+        # with no name tying the result to this study. Until 2026-12-08 it closed the
+        # catalyst; a read of its closures against their studies found half quoted a
+        # sentence about a different study, so it now records what it would have done
+        # and holds it for a person. A result that names its study is closed by the
+        # named path (_named_results), whatever the window.
         outcome = "met" if r["outcome"] == "positive" else "missed"
-        ev = f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {r['outcome']} on {r['event_date']}"
-        _record(conn, cat["id"], outcome, "trial_readouts", ev,
-                "an announced result for the same company, phase and drug inside the window",
-                r["event_date"], today)
-        _close(conn, cat["id"], outcome, r["event_date"], today)
-        return [outcome]
+        ev = (f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {r['outcome']} "
+              f"on {r['event_date']}; would close {outcome}, held")
+        if _record(conn, cat["id"], HELD, "trial_readouts", ev, WINDOW_BASIS,
+                   r["event_date"], today):
+            return [HELD]
+        return None
     if announced_only:
+        return None
+    # A result held for a person is waiting on a ruling: the window has an announcement
+    # in it, so it is not closed unknown for want of one.
+    if conn.execute("SELECT 1 FROM catalyst_resolutions WHERE catalyst_id = ? AND outcome = ?"
+                    " LIMIT 1", (cat["id"], HELD)).fetchone():
         return None
     # The registry moved the date: an event on a row that stays pending.
     if cat["description"] and str(cat["description"]).startswith("NCT"):
@@ -702,7 +949,7 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
                        "the trial's completion date now sits past the catalyst's window", None, today):
                 return ["slipped"]
             return None
-    if _shift(window[1], GRACE_DAYS) < today.isoformat():
+    if _shift(window[1], max(GRACE_DAYS, late)) < today.isoformat():
         n_blank, first = _read_blank(conn, cat, lo, hi)
         if n_blank:
             more = f" and {n_blank - len(first)} more" if n_blank > len(first) else ""
@@ -724,7 +971,11 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
 # A result that names its study is read against that study whatever the registry's date
 # for it (_named_results). Looked for among the results of the last two months, and taken
 # up to a year after the study's window, never before the study started.
-NAMED_LOOKBACK_DAYS = 60
+# As far back as a completed study is gated (catalysts.COMPLETED_GATE_DAYS): a study
+# first gated after it completed must still find the result announced before its gate
+# existed. At 60 days SHASTA-3, SHASTA-4 and Lp(a)HORIZON, gated on 2026-12-09, were
+# closed unknown with their August and September results unread.
+NAMED_LOOKBACK_DAYS = 180
 NAMED_LATE_DAYS = 365
 _SEAMLESS = re.compile(r"\bPhase\s*2\s*/\s*3\b", re.I)
 
@@ -737,10 +988,12 @@ def _acronym_found(acronym: str, text: str) -> bool:
     acr = (acronym or "").strip()
     if len(acr) < 4:
         return False
-    for m in re.finditer(rf"(?<![A-Za-z0-9-]){re.escape(acr)}(?!-?[A-Za-z0-9])", text, re.I):
+    # A hyphen may be spaced: Arrowhead's page reads "SHASTA -3 and SHASTA -4".
+    pattern = re.escape(acr).replace(r"\-", r"\s*-\s*")
+    for m in re.finditer(rf"(?<![A-Za-z0-9-]){pattern}(?!-?[A-Za-z0-9])", text, re.I):
         found = m.group(0)
         letters = re.sub(r"[^A-Za-z]", "", found)
-        if found == acr or (letters and letters.isupper()):
+        if re.sub(r"\s+", "", found) == re.sub(r"\s+", "", acr) or (letters and letters.isupper()):
             return True
     return False
 
@@ -755,11 +1008,22 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
     second result."""
     named, seen = [], set()
     ncts = set(_NCT.findall(text or ""))
+    import landed_readouts
+    curated = landed_readouts.curated_names()
     for t in conn.execute(
+            # Completed studies too: a release follows the primary completion by weeks,
+            # often after the registry has closed the study, and SHASTA-3 or ATTAIN-OSA
+            # named in a headline matched nothing while only running studies were read.
             """SELECT t.nct_id, t.acronym, t.asset_id, t.title, t.phase FROM trials t
                 WHERE t.sponsor_company_id = ?
-                   OR t.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?)""",
-            (company_id, company_id)):
+                   OR t.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?)
+               UNION ALL
+               SELECT ct.nct_id, ct.acronym, ct.asset_id, ct.title, ct.phase
+                 FROM completed_trials ct
+                WHERE (ct.sponsor_company_id = ?
+                       OR ct.asset_id IN (SELECT id FROM assets WHERE owner_company_id = ?))
+                  AND NOT EXISTS (SELECT 1 FROM trials t2 WHERE t2.nct_id = ct.nct_id)""",
+            (company_id, company_id, company_id, company_id)):
         if phase is not None and t["phase"]:
             # A study at a lower phase than the result is background, not a second
             # result: EMPASSION's release names ARDA+, empasiprubart's Phase 2 extension.
@@ -769,21 +1033,70 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
         if drug is not None and not (t["asset_id"] is not None and _drug_matches(
                 drug, _names(conn, t["asset_id"]), t["title"])):
             continue
-        if t["nct_id"] in ncts or _acronym_found(t["acronym"], text or ""):
+        # The registry's acronym, or a name the company uses that the registry does not
+        # carry (data/study_names.csv): GSK's B-Well 1 and 2 have no acronym registered.
+        called = [t["acronym"]] + curated.get(t["nct_id"], [])
+        hit = next((c for c in called if c and _acronym_found(c, text or "")), None)
+        if t["nct_id"] in ncts or hit:
             if t["nct_id"] not in seen:
                 seen.add(t["nct_id"])
-                named.append({k: t[k] for k in ("nct_id", "acronym", "asset_id")})
+                named.append({"nct_id": t["nct_id"], "acronym": t["acronym"] or hit,
+                              "asset_id": t["asset_id"]})
     extra = []
     for t in named:
         acr = (t["acronym"] or "").strip()
-        stem = re.sub(r"-?\d+$", "", acr)
+        # The stem before the number, whether joined by a hyphen or a space ("B-Well 1"):
+        # left with its space, "B-Well 1" read as a second study called "B-WELL -1".
+        stem = re.sub(r"[-\s]*\d+$", "", acr).strip()
         if stem and stem != acr:
-            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(stem)}-?(\d+)\b", text or "", re.I):
+            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(stem)}[-\s]?(\d+)\b",
+                                 text or "", re.I):
                 label = f"{stem}-{m.group(1)}".upper()
-                if label != acr.upper() and label not in extra and not any(
-                        (n["acronym"] or "").upper() == label for n in named):
+                if _bare(label) != _bare(acr) and label not in extra and not any(
+                        _bare(n["acronym"] or "") == _bare(label) for n in named):
                     extra.append(label)
     return named + [{"nct_id": None, "acronym": e, "asset_id": None} for e in extra]
+
+
+def _bare(name: str) -> str:
+    """A study name without case, spaces or hyphens: "B-Well 1" and "B-WELL-1" are one."""
+    return re.sub(r"[\s-]", "", name or "").upper()
+
+
+def _hold_several(conn, r: dict, named: list, today: dt.date) -> list:
+    """Hold for a person each study a release names, where it names several.
+
+    The reader records one outcome a release, so a release on several studies cannot
+    close them: Arrowhead's of 2026-08-30 reported SHASTA-3 and SHASTA-4 and named MUIR-3,
+    and Biogen's carried a win and two misses. Skipped silently, as they were, the three
+    Arrowhead readouts were closed unknown by the window rule once they were gated.
+    Held, each is on the review list (review.py) with the release that names it, and a
+    person records which it settled. Only the drug's own studies with a gate open."""
+    labels = ", ".join(n["acronym"] or n["nct_id"] for n in named if n.get("nct_id")
+                       or n.get("acronym"))
+    outcome = "met" if r["outcome"] == "positive" else "missed"
+    held = []
+    for n in named:
+        if not n.get("nct_id"):
+            continue
+        cat = conn.execute(
+            "SELECT id, asset_id, title FROM catalysts WHERE company_id = ?"
+            " AND catalyst_type = 'data readout' AND description = ?"
+            " AND status IN ('pending', 'unknown')",
+            (r["company_id"], n["nct_id"])).fetchone()
+        if cat is None or not _drug_matches(r["drug"], _names(conn, cat["asset_id"]),
+                                            cat["title"]):
+            continue
+        if held_open(conn, cat["id"], r["event_date"]):
+            continue
+        if _record(conn, cat["id"], HELD, "trial_readouts",
+                   f"readout {r['accession']}: {outcome}, held: the release names "
+                   f"{len(named)} studies ({labels})",
+                   "an announcement that names several studies of the drug; the reader "
+                   "records one outcome a release, so a person says which it settles",
+                   r["event_date"], today):
+            held.append(HELD)
+    return held
 
 
 def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
@@ -811,8 +1124,7 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
     since = (today - dt.timedelta(days=NAMED_LOOKBACK_DAYS)).isoformat()
     out = []
     for r in [dict(x) for x in conn.execute(
-            """SELECT accession, company_id, drug, phase, outcome, event_date, quote,
-                      source_url, source FROM trial_readouts
+            """SELECT * FROM trial_readouts
                 WHERE outcome IN ('positive', 'negative') AND event_date >= ?
                 ORDER BY event_date""", (since,))]:
         if conn.execute(
@@ -823,7 +1135,10 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
         text = announcement_text(conn, r, fetch, get)
         named = studies_named(conn, r["company_id"], text, r["drug"] or "",
                               int(r["phase"]) if r["phase"] is not None else None)
-        if len(named) != 1 or not named[0]["nct_id"]:
+        if len(named) > 1:
+            out += _hold_several(conn, r, named, today)
+            continue
+        if not named or not named[0]["nct_id"]:
             continue
         cats = [dict(c) for c in conn.execute(
             """SELECT id, company_id, asset_id, title, description, expected_date,
@@ -853,6 +1168,15 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
         if started and started["start_date"] and r["event_date"] < started["start_date"]:
             continue
         outcome = "met" if r["outcome"] == "positive" else "missed"
+        why = tie_hold(conn, r["company_id"], {**r, "lead": r["lead"] or text},
+                       cat["description"].split(" | ")[0], phase, cat["title"])
+        if why:
+            if _record(conn, cat["id"], HELD, "trial_readouts",
+                       f"readout {r['accession']}: {outcome}, held: {why}",
+                       "an announced result that names this study, held for a person: "
+                       + why, r["event_date"], today):
+                out.append(HELD)
+            continue
         _record(conn, cat["id"], outcome, "trial_readouts",
                 f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {r['outcome']} "
                 f"on {r['event_date']}; {how}",
@@ -867,7 +1191,7 @@ def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=
     """Resolve every pending catalyst whose window has closed. Returns counts by outcome."""
     today = today or dt.date.today()
     counts = {"met": 0, "missed": 0, "slipped": 0, "unknown": 0, "open": 0, "overturned": 0,
-              "named": 0}
+              "named": 0, HELD: 0}
     # ``fetch`` lets the resolver read an announcement at its SEC URL where no body is
     # stored, once, and cache it; off in tests and anywhere a network call is unwanted.
     conn = db.get_connection(db_path)
@@ -875,7 +1199,8 @@ def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=
         # First the results that name their study, whatever its registry date.
         for outcome in _named_results(conn, today, fetch, get):
             counts[outcome] += 1
-            counts["named"] += 1
+            # A close by name; a study held for a person is counted as held alone.
+            counts["named"] += outcome != HELD
         rows = [dict(r) for r in conn.execute(
             """SELECT id, company_id, asset_id, catalyst_type, expected_date, title,
                       description, guided_date, guided_confidence FROM catalysts
@@ -917,7 +1242,7 @@ def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=
             got = _readout(conn, cat, window, today, fetch, get, announced_only=True)
             for outcome in got or []:
                 counts[outcome] += 1
-                counts["overturned"] += 1
+                counts["overturned"] += outcome in ("met", "missed")
         conn.commit()
     finally:
         conn.close()

@@ -35,10 +35,18 @@ its success case, which rNPV then risks by its own probability; in that case its
 are still uncertain, so each takes patients at its own probability rather than in full.
 Crowding on unrisked curves charged Vertex's VX-670 the whole of Dyne's DYNE-101, a launch
 the engine itself prices at 0.46. Where every claimant is certain the rule is the old one.
+
+Since 2026-12-09 (step 8 of docs/plans/2026-12-08-news-to-valuation.md) the groups reach
+beyond obesity (migration 130: lung cancer, lipoprotein(a), painful diabetic neuropathy,
+transthyretin amyloidosis, Alzheimer's), every figure two or more claimants in a group
+share is a pool of its own rather than only the one most of them share, and each
+claimant's order of entry is reported, with a hook (order_of_entry.py, on unless switched off)
+that lets it split a short year.
 """
 
 from __future__ import annotations
 
+import db
 import epidemiology
 import forecast
 
@@ -197,8 +205,11 @@ def claimant_pos(conn, asset_id: int, scalars: dict) -> float:
     return 1.0 if value is None else max(0.0, min(1.0, float(value)))
 
 
-# {(group, scenario): {asset_id: ratio}} for the life of a process. The solve is cheap
-# but it runs once per asset build, and a book-wide valuation builds hundreds.
+# {(book version, group, scenario): {asset_id: ratio}}. The solve is cheap but it runs
+# once per asset build, and a book-wide valuation builds hundreds. Keyed on the book's
+# version (db.version) since 2026-12-08: keyed on the group alone it lived as long as the
+# process, so a rival's odds step or a hand edit never reached its co-claimants'
+# penetration until the API restarted, and it outlived a swap of the book.
 _CACHE: dict = {}
 
 
@@ -208,27 +219,39 @@ def clear_cache() -> None:
 
 def ratios(conn, indication_id: int, scenario: str = "base") -> dict:
     """{asset_id: the share of its own forecast this asset keeps once the pool is
-    counted once}. Empty where nothing shares the population, so the common case costs
-    one query and changes nothing."""
-    key = (group_of(conn, indication_id), scenario)
-    if key in _CACHE:
-        return _CACHE[key]
-    claims = claimants(conn, indication_id, scenario)
-    if len(claims) < 2:
-        _CACHE[key] = {}
-        return _CACHE[key]
-    starts = [c["start"] for c in claims if c["start"]]
-    first = int(min(starts)) if starts else 0
-    last = int(max(starts)) if starts else 0
-    got = solve(claims, years=(last - first) + 22, first_year=first)
-    out = {a["asset_id"]: a["ratio"] for a in got["assets"]
-           if a["pooled"] and a["ratio"] < 1.0 - 1e-9}
-    _CACHE[key] = out
-    return out
+    counted once}, for the claims on this indication. Empty where nothing shares the
+    population, so the common case costs one query and changes nothing.
+
+    Solved once a group and kept by (asset, indication): since 2026-12-09 a group can
+    hold one asset under two names (ivonescimab on lung cancer and on lung
+    adenocarcinoma), each its own claim on its own population, and keyed by the asset
+    alone the second claim's ratio overwrote the first's."""
+    import order_of_entry
+    exponent = order_of_entry.exponent()
+    key = (db.version(conn), group_of(conn, indication_id), scenario, exponent)
+    if key not in _CACHE:
+        if _CACHE and not any(k[0] == key[0] for k in _CACHE):
+            _CACHE.clear()                      # the book moved: older versions are dead
+        claims = claimants(conn, indication_id, scenario)
+        got_ratios: dict = {}
+        if len(claims) >= 2:
+            if exponent is not None:
+                order_of_entry.annotate(conn, claims)
+            starts = [c["start"] for c in claims if c["start"]]
+            first = int(min(starts)) if starts else 0
+            last = int(max(starts)) if starts else 0
+            got = solve(claims, years=(last - first) + 22, first_year=first,
+                        entry_exponent=exponent)
+            got_ratios = {(a["asset_id"], a.get("indication_id")): a["ratio"]
+                          for a in got["assets"]
+                          if a.get("shares_pool", a["pooled"]) and a["ratio"] < 1.0 - 1e-9}
+        _CACHE[key] = got_ratios
+    return {asset: ratio for (asset, ind), ratio in _CACHE[key].items()
+            if ind == indication_id}
 
 
 def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
-          recycle: bool = True) -> dict:
+          recycle: bool = True, entry_exponent: float | None = None) -> dict:
     """One pool, depleted once, against the same pool depleted once per asset.
 
     Returns {"years": [...], "assets": [{name, crowded, uncrowded, ratio, ...}],
@@ -244,12 +267,23 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
     leaving it off charges the whole of a depletion that does not happen to whichever
     asset launches last. Both runs use the same rule, so the comparison is fair either
     way; the default is on because it is the more defensible reading of these assets.
+
+    ``entry_exponent`` is the order-of-entry hook (order_of_entry.py). None, the
+    default, keeps the neutral rule: where a pool runs short every claimant is cut by the
+    same factor. Given, a short year is split by what each claimant wants times its
+    entry position to the power of minus the exponent, so an earlier entrant keeps more.
+    A pool where any claimant has no entry year keeps the neutral rule.
+
+    Claims are keyed by their place in ``claims``, not by asset: one asset can hold two
+    claims in a group (two names for two of its populations), and keyed by asset the
+    second overwrote the first.
     """
     if not claims:
         return {"years": [], "assets": [], "shared": {}}
     starts = [c["start"] for c in claims if c["start"]]
     first = first_year or (min(starts) if starts else 0)
     calendar = [first + i for i in range(years)]
+    idx = list(range(len(claims)))
 
     def curve(claim, year):
         """This asset's penetration in a calendar year, nil before it launches."""
@@ -263,7 +297,7 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
 
     # Uncrowded: the engine's own answer, one private pool each.
     uncrowded = {}
-    for claim in claims:
+    for i, claim in enumerate(claims):
         carry, opening = _pool_rule(claim)
         pool = opening * claim["eligible_pct"]
         inc = claim["incidence"] * claim["eligible_pct"]
@@ -276,7 +310,7 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
             quitting = treated * stop
             treated = treated + new - quitting
             remaining = max(0.0, remaining + inc - new + quitting) * carry
-        uncrowded[claim["asset_id"]] = series
+        uncrowded[i] = series
 
     # Crowded: one pool for all of them. Where the claims exceed what is left, every
     # claimant is scaled by the same factor, which says the pool ran out without saying
@@ -292,43 +326,61 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
     # correction exactly when an ex-US figure was added: storing a multiple on the seven
     # would have quietly handed back most of what counting the population once took away.
     # Crowding is solved on the US pool; the engine applies the ex-US uplift afterwards.
-    sizes = {}
-    for claim in claims:
+    #
+    # Every population two or more claimants share is a pool (2026-12-09). Until then only
+    # the one most claimants shared was solved and every other claimant was left alone,
+    # which worked for obesity, where all eight share one figure, and nowhere else: in
+    # lung cancer 28 claimants wrote 20 figures, and the pairs that copied one line's
+    # figure from each other's seeds (PF-08634404 and ivonescimab, imzokitug and BNT327)
+    # each kept a private copy of the same patients because a third line had three.
+    sizes: dict = {}
+    for i, claim in enumerate(claims):
         size = round(claim["prevalence"] * claim["eligible_pct"], 2)
-        sizes.setdefault(size, []).append(claim)
+        sizes.setdefault(size, []).append(i)
     shared_size = max(sizes, key=lambda k: (len(sizes[k]), -k))
-    pooled = sizes[shared_size]
-    unpooled = [c for c in claims if c not in pooled]
-    lead = pooled[0]
-    carry, opening = _pool_rule(lead)
-    pool = opening * lead["eligible_pct"]
-    inc = lead["incidence"] * lead["eligible_pct"]
-    claims_in = pooled
-    stops = {c["asset_id"]: ((c["stop"] or 0.0) if recycle else 0.0) for c in claims}
+    lead_members = sizes[shared_size]
+    clusters = [lead_members] + [sizes[k] for k in sorted(sizes)
+                                 if k != shared_size and len(sizes[k]) > 1]
+    stops = {i: ((claims[i]["stop"] or 0.0) if recycle else 0.0) for i in idx}
+    positions = entry_positions(claims)
 
-    def run(weights):
-        """The shared pool over the calendar with each claimant present at its weight:
-        what it would start is scaled by its weight before the pool is rationed, and
-        only the weighted starts deplete the pool. (crowded series, shared rows)."""
-        crowded = {c["asset_id"]: [] for c in claims}
-        held = {c["asset_id"]: 0.0 for c in claims}
-        remaining, shared = pool, []
+    def run(members, weights, rationed_by_entry):
+        """The shared pool of ``members`` over the calendar with each claimant present at
+        its weight: what it would start is scaled by its weight before the pool is
+        rationed, and only the weighted starts deplete the pool. (crowded series, shared
+        rows)."""
+        lead = claims[members[0]]
+        carry, opening = _pool_rule(lead)
+        remaining = opening * lead["eligible_pct"]
+        inc = lead["incidence"] * lead["eligible_pct"]
+        crowded = {i: [] for i in members}
+        held = {i: 0.0 for i in members}
+        shared = []
         for year in calendar:
             eligible = max(0.0, remaining + inc)
-            wanted = {c["asset_id"]: curve(c, year) * eligible for c in claims_in}
-            total = sum(wanted[a] * weights[a] for a in wanted)
+            wanted = {i: curve(claims[i], year) * eligible for i in members}
+            total = sum(wanted[i] * weights[i] for i in wanted)
             scale = min(1.0, eligible / total) if total > 0 else 1.0
+            if scale < 1.0 - 1e-12 and rationed_by_entry:
+                # A claim whose seed already cut its peak by entry order is pulled as
+                # the pioneer is, so the solve does not charge it a second time.
+                kept = _split_by_entry(wanted, weights, eligible,
+                                       {i: 1.0 if claims[i].get("entry_applied")
+                                        else positions[i] ** -entry_exponent
+                                        for i in members})
+            else:
+                kept = {i: wanted[i] * scale for i in members}
             quitting = 0.0
-            for asset_id, value in wanted.items():
-                new = value * scale
-                crowded[asset_id].append(new)
-                leaving = held[asset_id] * stops[asset_id]
-                held[asset_id] = held[asset_id] + new - leaving
-                quitting += leaving * weights[asset_id]
-            taken = total * scale
+            for i in members:
+                new = kept[i]
+                crowded[i].append(new)
+                leaving = held[i] * stops[i]
+                held[i] = held[i] + new - leaving
+                quitting += leaving * weights[i]
+            taken = sum(kept[i] * weights[i] for i in members)
             shared.append({"year": year, "started": taken, "pool": eligible,
                            "share": taken / eligible if eligible else 0.0,
-                           "treated": sum(held[a] * weights[a] for a in held),
+                           "treated": sum(held[i] * weights[i] for i in held),
                            "rationed": scale < 1.0 - 1e-9})
             remaining = max(0.0, remaining + inc - taken + quitting) * carry
         return crowded, shared
@@ -336,35 +388,112 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
     # The pool as the book draws it, every claimant in full: what the landscape views
     # report. Each asset's own crowding is then its success case, its rivals at their
     # odds; with every claimant certain that is this same run.
-    crowded, shared = run({c["asset_id"]: 1.0 for c in claims})
-    odds = {c["asset_id"]: c.get("pos", 1.0) for c in claims}
-    if any(odds[c["asset_id"]] < 1.0 - 1e-9 for c in claims_in):
-        for claim in claims_in:
-            me = claim["asset_id"]
-            own, _rows = run({a: (1.0 if a == me else p) for a, p in odds.items()})
-            crowded[me] = own[me]
+    crowded: dict = {}
+    cluster_rows = []
+    lead_shared: list = []
+    for members in clusters:
+        by_entry = (entry_exponent is not None
+                    and all(positions.get(i) is not None for i in members))
+        got, shared = run(members, {i: 1.0 for i in members}, by_entry)
+        crowded.update(got)
+        if members is lead_members:
+            lead_shared = shared
+        odds = {i: claims[i].get("pos", 1.0) for i in members}
+        if any(odds[i] < 1.0 - 1e-9 for i in members):
+            for i in members:
+                me = claims[i]["asset_id"]
+                own, _rows = run(members, {j: (1.0 if claims[j]["asset_id"] == me else p)
+                                           for j, p in odds.items()}, by_entry)
+                crowded[i] = own[i]
+        cluster_rows.append({"pool": round(claims[members[0]]["prevalence"]
+                                           * claims[members[0]]["eligible_pct"], 2),
+                             "assets": [claims[i]["name"] for i in members],
+                             "rationed_years": sum(1 for s in shared if s["rationed"]),
+                             "by_entry": by_entry})
 
+    in_lead = set(lead_members)
+    sharing = {i for members in clusters if len(members) > 1 for i in members} | in_lead
     assets = []
-    for claim in claims:
-        up = uncrowded[claim["asset_id"]]
-        cp = crowded[claim["asset_id"]]
-        in_pool = claim in claims_in
+    for i, claim in enumerate(claims):
+        up = uncrowded[i]
+        shares = i in sharing
+        cp = crowded[i] if shares else up
         assets.append({**{k: claim[k] for k in ("asset_id", "name", "ticker",
                                                 "indication", "peak", "start")},
-                       "uncrowded": up, "crowded": cp if in_pool else up,
-                       "pooled": in_pool,
-                       "ratio": (max(cp) / max(up)) if (in_pool and max(up)) else 1.0})
+                       "indication_id": claim.get("indication_id"),
+                       "uncrowded": up, "crowded": cp,
+                       # In the population the views report (the one most claimants
+                       # share); shares_pool is true in any shared population.
+                       "pooled": i in in_lead, "shares_pool": shares,
+                       "entry_position": positions.get(i),
+                       "ratio": (max(cp) / max(up)) if (shares and max(up)) else 1.0})
+    lead = claims[lead_members[0]]
+    carry, opening = _pool_rule(lead)
+    pool = opening * lead["eligible_pct"]
+    inc = lead["incidence"] * lead["eligible_pct"]
     # The population the pooled claimants draw on: the standing pool where there is one,
     # else, for a pool of the year's own diagnoses (every cancer line), a year's eligible
     # diagnoses. That pool has no opening stock, and reporting the stock gave every
     # oncology landscape a pool of nil and every share of it nil with it.
     size, per_year = (pool, False) if pool > 0 else (inc, True)
-    return {"years": calendar, "assets": assets, "shared": shared, "pool": size,
-            "pool_per_year": per_year, "pooled": len(claims_in),
-            "unpooled": [{"name": c["name"], "ticker": c["ticker"],
-                          "pool": round(c["prevalence"] * c["eligible_pct"], 2)}
-                         for c in unpooled],
-            "rationed_years": sum(1 for s in shared if s["rationed"])}
+    return {"years": calendar, "assets": assets, "shared": lead_shared, "pool": size,
+            "pool_per_year": per_year, "pooled": len(lead_members),
+            "unpooled": [{"name": claims[i]["name"], "ticker": claims[i]["ticker"],
+                          "pool": round(claims[i]["prevalence"] * claims[i]["eligible_pct"], 2)}
+                         for i in idx if i not in in_lead],
+            "pools": cluster_rows,
+            "rationed_years": sum(1 for s in lead_shared if s["rationed"])}
+
+
+def entry_positions(claims: list[dict]) -> dict:
+    """{claim index: its order of entry among the claims sharing its population}, 1 the
+    first. The entry year is ``entry_year`` where order_of_entry.annotate set one (the
+    first US approval for a claim on its label), else the launch year the forecast uses.
+    Entrants in the same year share a place, and the next takes the place after all of
+    them (1, 1, 3). A claim with no year has no place."""
+    out: dict = {}
+    by_size: dict = {}
+    for i, claim in enumerate(claims):
+        size = round(claim["prevalence"] * claim["eligible_pct"], 2)
+        by_size.setdefault(size, []).append(i)
+    for members in by_size.values():
+        years = {i: claims[i].get("entry_year") or claims[i].get("start") for i in members}
+        for i in members:
+            if years[i] is None:
+                out[i] = None
+                continue
+            out[i] = 1 + sum(1 for j in members
+                             if years[j] is not None and years[j] < years[i])
+    return out
+
+
+def _split_by_entry(wanted: dict, weights: dict, eligible: float, pull: dict) -> dict:
+    """A short year's pool split by what each claimant wants times its entry pull, no
+    claimant given more than it wants, what a capped claimant leaves going to the rest
+    in the same proportions. ``weights`` are the claimants' odds in the success case of
+    one of them: a rival present at a share of itself draws at that share."""
+    kept = {i: 0.0 for i in wanted}
+    open_ = {i for i in wanted if wanted[i] * weights[i] > 0}
+    left = eligible
+    while open_ and left > 1e-12:
+        mass = sum(wanted[i] * pull[i] * weights[i] for i in open_)
+        if mass <= 0:
+            break
+        capped = set()
+        for i in open_:
+            offer = left * wanted[i] * pull[i] / mass
+            if kept[i] + offer >= wanted[i] - 1e-12:
+                capped.add(i)
+        if not capped:
+            for i in open_:
+                kept[i] += left * wanted[i] * pull[i] / mass
+            left = 0.0
+            break
+        for i in capped:
+            left -= (wanted[i] - kept[i]) * weights[i]
+            kept[i] = wanted[i]
+        open_ -= capped
+    return kept
 
 
 def summary(got: dict) -> dict:

@@ -55,7 +55,7 @@ BYPASS = "x-cache-bypass"
 # were warm), so the body is served once and never stored as a hit.
 SKIP = "x-cache-skip"
 # Reads that must be live, or that write. Matched as prefixes or substrings of the path.
-NEVER_PATHS = ("/health", "/runs/latest", "/as-of",
+NEVER_PATHS = ("/health", "/runs/latest", "/as-of", "/book/revision", "/news/value",
                # Assembled from other cached reads as they warm; caching it would
                # freeze the tiles at whatever was computed first.
                "/book/data",
@@ -170,10 +170,11 @@ def _wal_mtime(path) -> int:
 
 
 def stamp() -> tuple:
-    """What every cached read was computed from, as cheaply comparable values."""
-    database = str(db.DB_PATH)
-    return (database, _mtime(database), _wal_mtime(database + "-wal"), _newest_data_file(),
-            dt.date.today().isoformat())
+    """What every cached read was computed from, as cheaply comparable values. The book
+    is read through its links (db.version), so the log is the one SQLite writes and a
+    swap of the book under the link is a new stamp."""
+    database, main, wal = db.version(db.DB_PATH)
+    return (database, main, wal, _newest_data_file(), dt.date.today().isoformat())
 
 
 # --- saved for another machine ---------------------------------------------------------
@@ -511,6 +512,28 @@ def _tickers() -> list[str]:
         conn.close()
 
 
+_warm_mark = {"since": None}
+
+
+def _first(tickers: list) -> list:
+    """The tickers touched since the last warm began, and their reach, in the book."""
+    since = _warm_mark.get("since")
+    if not since:
+        return []
+    import affected
+    try:
+        conn = db.get_connection()
+    except Exception:                                            # noqa: BLE001
+        return []
+    try:
+        got = affected.reach(conn, affected.touched(conn, since.replace("T", " ").rstrip("Z"))
+                             | affected.touched(conn, since))
+    finally:
+        conn.close()
+    known = set(tickers)
+    return [t for t in got if t in known]
+
+
 def warm_once(base: str) -> dict:
     """One pass over the slow reads, in the order their embeddings need. Returns
     {"reads", "failed"}. Used by the loop below and by ``warm_cache.py``, which saves the
@@ -525,9 +548,15 @@ def warm_once(base: str) -> dict:
             done["failed"] += 1
         time.sleep(0.05)          # let a reader's request in between
 
-    urls = [base + p for p in GLOBAL_READS]
     tickers = _tickers()
-    for ticker in tickers:
+    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    first = _first(tickers)
+    _warm_mark["since"] = started
+    # The companies the last change touched, and those it moves through the model,
+    # before anything else (affected.py), so a landed readout reaches the board first.
+    urls = [base + p.format(t=t) for t in first for p in COMPANY_READS]
+    urls += [base + p for p in GLOBAL_READS]
+    for ticker in [t for t in tickers if t not in first]:
         urls += [base + p.format(t=ticker) for p in COMPANY_READS]
     urls += [base + p for p in LATE_GLOBAL_READS]
     urls += [base + p for p in _area_reads()]

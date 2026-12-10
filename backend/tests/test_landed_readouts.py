@@ -419,9 +419,10 @@ def test_a_filings_title_names_the_study_its_result_sentence_is_about(tmp_path):
 def test_the_priced_gate_is_stepped_by_the_resolve_and_the_feed_says_what_it_did(tmp_path, monkeypatch):
     import forecast_view
     path, conn = _book(tmp_path)
-    seen = []
+    seen, carried = [], []
 
-    def resolve(db_path, ticker, catalyst_id, outcome):
+    def resolve(db_path, ticker, catalyst_id, outcome, event_id=None, rule_id=None):
+        carried.append((event_id, rule_id))
         seen.append((ticker, catalyst_id, outcome,
                      db.get_connection(db_path).execute(
                          "SELECT status FROM catalysts WHERE id = ?", (catalyst_id,)).fetchone()[0]))
@@ -429,6 +430,10 @@ def test_the_priced_gate_is_stepped_by_the_resolve_and_the_feed_says_what_it_did
     monkeypatch.setattr(forecast_view, "resolve_catalyst", resolve)
     L.run(path, today=TODAY, set_aside_path=NONE)
     assert seen == [("MRK", 1462, "met", "pending")]            # stepped before it was closed
+    # The step names the story it acted on, by its content key, and the rule (stage 1).
+    assert carried[0][1] == "readout_step" and carried[0][0]
+    assert conn.execute("SELECT event_id FROM catalyst_resolutions WHERE catalyst_id = 1462"
+                        " AND outcome = 'met'").fetchone()[0] == carried[0][0]
     rep = _reports(conn)["MRK"]
     assert rep["effect"] == "the gate's odds moved from 46% to 91%"
     assert _status(conn)[1462] == "met"
@@ -441,7 +446,7 @@ def test_a_readout_that_is_not_the_priced_gate_is_recorded_and_the_reason_kept(t
     import forecast_view
     path, conn = _book(tmp_path)
 
-    def refuse(db_path, ticker, catalyst_id, outcome):
+    def refuse(db_path, ticker, catalyst_id, outcome, **_):
         raise ValueError("this catalyst is not the gate the model prices")
     monkeypatch.setattr(forecast_view, "resolve_catalyst", refuse)
     L.run(path, today=TODAY, set_aside_path=NONE)
@@ -457,7 +462,7 @@ def test_a_readout_closed_unknown_is_reopened_for_the_step(tmp_path, monkeypatch
     f["catalysts"][0][4] = "unknown"
     path, conn = _book(tmp_path, f)
     states = []
-    monkeypatch.setattr(forecast_view, "resolve_catalyst", lambda p, t, c, o: states.append(
+    monkeypatch.setattr(forecast_view, "resolve_catalyst", lambda p, t, c, o, **_: states.append(
         db.get_connection(p).execute("SELECT status FROM catalysts WHERE id = ?", (c,)).fetchone()[0])
         or {"route": "stated legs", "pos_before": 0.5, "pos_applied": 0.9})
     L.run(path, today=TODAY, set_aside_path=NONE)

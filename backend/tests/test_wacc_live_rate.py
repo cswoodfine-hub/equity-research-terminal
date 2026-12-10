@@ -242,7 +242,7 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                 assert assumptions.dated(row[isrc]) == "2026-09-01", path.name
                 # The variant is named, so the choice among his five is visible.
                 assert "trailing twelve month" in row[isrc], path.name
-    assert seen == 810        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
+    assert seen == 814        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
                               # then nineteen big pharma late-stage seeds less amlitelimab, retired, 2026-09-25,
                               # then eleven Phase 3 seeds and nineteen verified from a parallel branch, 2026-09-26
                               # then 87 big pharma Phase 2 and 3 seeds, 2026-09-28
@@ -250,6 +250,7 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                               # that had none, 2026-11-07, then BioMarin's seven and Neurocrine's
                               # Ingrezza, the same, 2026-11-07
                               # then GSK's Jideytro and Nelkarmi, from Nuvalent, 2026-12-04
+                              # then gefurulimab, ulefnersen, GTX-102 and baloncibart, 2026-12-09
                               # then Ayvakit, MK-1406 (replacing CD388 Injection), del-desiran,
                               # Syfovre, Empaveli and anito-cel, bought assets, 2026-12-04
                               # then Bayer's fifteen products and three lines, 2026-10-07

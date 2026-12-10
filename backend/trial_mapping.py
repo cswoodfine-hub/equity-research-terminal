@@ -542,8 +542,11 @@ def create_split_programmes(conn, path=None, pins=None) -> int:
             continue
         # Only where a study pinned to it is in the book: a programme with nothing to
         # carry would be an empty row, and in a book without the study there is nothing
-        # to split.
-        if not any(conn.execute("SELECT 1 FROM trials WHERE nct_id = ?", (nct,)).fetchone()
+        # to split. A completed study counts: baloncibart's only study, PINNACLE, had
+        # completed when its result was announced.
+        if not any(conn.execute("SELECT 1 FROM trials WHERE nct_id = ? UNION ALL"
+                                " SELECT 1 FROM completed_trials WHERE nct_id = ?",
+                                (nct, nct)).fetchone()
                    for nct in _pinned_to(ticker, name, pins)):
             continue
         conn.execute("INSERT INTO assets (owner_company_id, generic_name, is_marketed)"

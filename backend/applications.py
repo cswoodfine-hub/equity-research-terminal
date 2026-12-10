@@ -103,6 +103,22 @@ def parse_title(title: str) -> tuple:
     return product, indication
 
 
+# Words a product's name carries that no release repeats: the salt, the device, the form.
+# Ionis's EU approval named "TRYNGOLZA (olezarsen)" and the book holds "Tryngolza
+# (Autoinjector)" and "Olezarsen Sodium", so the decision matched nothing (2026-12-08).
+_FORM_WORDS = re.compile(
+    r"\b(?:sodium|potassium|calcium|magnesium|hydrochloride|dihydrochloride|hcl|mesylate|"
+    r"dimesylate|maleate|tartrate|bitartrate|citrate|succinate|fumarate|phosphate|sulfate|"
+    r"acetate|bromide|besylate|tosylate|monohydrate|hemihydrate|free base|autoinjector|"
+    r"auto-injector|injection|injectable|tablets?|capsules?|oral solution|prefilled syringe|"
+    r"pre-filled syringe|pen|kit|for injection|subcutaneous|intravenous)\b", re.I)
+
+
+def _core(name: str | None) -> str:
+    """A product's name without what is in brackets and without salt or form words."""
+    return _norm(_FORM_WORDS.sub(" ", re.sub(r"\([^)]*\)", " ", name or "")))
+
+
 def match_asset(conn, company_id: int, product: str) -> tuple:
     """(asset_id, why) for the one asset a product name names, or (None, why not).
 
@@ -117,11 +133,24 @@ def match_asset(conn, company_id: int, product: str) -> tuple:
     for row in conn.execute(
             "SELECT id, generic_name, brand_name, internal_code, is_marketed"
             "  FROM assets WHERE owner_company_id = ?", (company_id,)):
+        found = False
         for field in ("generic_name", "brand_name", "internal_code"):
-            name = _norm(row[field])
-            if name and len(name) >= 5 and (name in needle or needle in name):
+            for name in {_norm(row[field]), _core(row[field])}:
+                if name and len(name) >= 5 and (name in needle or needle in name):
+                    found = True
+                    break
+            if found:
                 hits.append(dict(row))
                 break
+    if hits and len({h["id"] for h in hits}) > 1:
+        # One named by its brand, the rest only by a generic name they share: the brand
+        # decides. "KEYTRUDA (pembrolizumab)" is Keytruda, not Keytruda Qlex, though
+        # both are pembrolizumab; a release naming both brands stays ambiguous.
+        branded = {h["id"]: h for h in hits
+                   if any(n and len(n) >= 5 and n in needle
+                          for n in {_norm(h["brand_name"]), _core(h["brand_name"])})}
+        if len(branded) == 1:
+            hits = list(branded.values())
     if hits:
         if len({h["id"] for h in hits}) > 1:
             names = ", ".join(sorted(str(h["generic_name"] or h["brand_name"])

@@ -99,6 +99,42 @@ def parse(payload: dict) -> list[dict]:
     return out
 
 
+def record(conn, studies: list, by_nct: dict, today) -> dict:
+    """Write what the registry says about each study: its status and dates on the trial
+    row, a stop for futility as a negative pinned to the trial. Shared by the due-readout
+    pass (``extract``) and the daily delta (registry_delta.py). The caller commits."""
+    asked = negative = stopped = moved = 0
+    for s in studies:
+        cat = by_nct.get(s["nct_id"])
+        if cat is None:
+            continue
+        asked += 1
+        status_text = trials_ctgov._humanize_status(s["status"])
+        cur = conn.execute(
+            """UPDATE trials SET overall_status = ?, primary_completion_date = ?,
+                      last_update_posted = ?, fetched_at = datetime('now')
+                WHERE nct_id = ? AND (COALESCE(overall_status, '') <> ?
+                       OR COALESCE(primary_completion_date, '') <> ?)""",
+            (status_text, s["primary_completion_date"], s["last_update"], s["nct_id"],
+             status_text or "", s["primary_completion_date"] or ""))
+        moved += cur.rowcount
+        verdict = classify_stop(s["status"], s["why"])
+        if verdict == "negative":
+            day = s["last_update"] or today.isoformat()
+            cur = conn.execute(
+                """INSERT INTO trial_readouts
+                       (accession, company_id, drug, phase, outcome, event_date, quote,
+                        source_url, source, nct_id, read_from)
+                   VALUES (?, ?, NULL, NULL, 'negative', ?, ?, ?, ?, ?, 'registry')
+                   ON CONFLICT(accession) DO NOTHING""",
+                (key(s["nct_id"], day), cat["company_id"], day,
+                 f"{status_text}: {s['why']}", ctgov_url(s["nct_id"]), SOURCE, s["nct_id"]))
+            negative += cur.rowcount
+        elif verdict == "stopped":
+            stopped += 1
+    return {"asked": asked, "negative": negative, "stopped": stopped, "trials_updated": moved}
+
+
 def extract(db_path=None, today=None, get=get_json) -> dict:
     """Ask the registry about every due readout and record what it says. Idempotent: a
     termination is keyed on the trial and the registry's update date."""
@@ -122,37 +158,14 @@ def extract(db_path=None, today=None, get=get_json) -> dict:
             continue
         conn = db.get_connection(db_path)
         try:
-            for s in studies:
-                cat = by_nct.get(s["nct_id"])
-                if cat is None:
-                    continue
-                asked += 1
-                status_text = trials_ctgov._humanize_status(s["status"])
-                cur = conn.execute(
-                    """UPDATE trials SET overall_status = ?, primary_completion_date = ?,
-                              last_update_posted = ?, fetched_at = datetime('now')
-                        WHERE nct_id = ? AND (COALESCE(overall_status, '') <> ?
-                               OR COALESCE(primary_completion_date, '') <> ?)""",
-                    (status_text, s["primary_completion_date"], s["last_update"], s["nct_id"],
-                     status_text or "", s["primary_completion_date"] or ""))
-                moved += cur.rowcount
-                verdict = classify_stop(s["status"], s["why"])
-                if verdict == "negative":
-                    day = s["last_update"] or today.isoformat()
-                    cur = conn.execute(
-                        """INSERT INTO trial_readouts
-                               (accession, company_id, drug, phase, outcome, event_date, quote,
-                                source_url, source, nct_id, read_from)
-                           VALUES (?, ?, NULL, NULL, 'negative', ?, ?, ?, ?, ?, 'registry')
-                           ON CONFLICT(accession) DO NOTHING""",
-                        (key(s["nct_id"], day), cat["company_id"], day,
-                         f"{status_text}: {s['why']}", ctgov_url(s["nct_id"]), SOURCE, s["nct_id"]))
-                    negative += cur.rowcount
-                elif verdict == "stopped":
-                    stopped += 1
+            got = record(conn, studies, by_nct, today)
             conn.commit()
         finally:
             conn.close()
+        asked += got["asked"]
+        negative += got["negative"]
+        stopped += got["stopped"]
+        moved += got["trials_updated"]
         time.sleep(_PAUSE_S)
     return {"status": "ok", "due": len(ids), "asked": asked, "negative": negative,
             "stopped": stopped, "trials_updated": moved, "errors": errors}

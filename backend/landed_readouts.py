@@ -71,6 +71,7 @@ import announced_readouts
 import auto_resolve
 import catalyst_outcomes
 import db
+import events
 
 DATA = db.BACKEND_DIR.parent / "data"
 NAMES_CSV = DATA / "study_names.csv"
@@ -83,7 +84,7 @@ COMPLETED_DAYS = 1095     # a completed study this recent is one a release can b
 APPROVAL_DAYS = 60        # an approval row this close to an approval headline is the same event
 STEP_THE_MODEL = True     # step the priced gate as the one-click resolve does
 
-SHOWN = ("outcome_not_read", "not_tied", "awaiting_register")
+SHOWN = ("outcome_not_read", "not_tied", "awaiting_register", "held")
 RULINGS = {
     "other_study": "it reports a study that is not the one any gate on the book rests on",
     "label_expansion": "it is an approval that widens a marketed product's label, and no "
@@ -268,7 +269,7 @@ def studies(conn, curated: dict | None = None) -> list:
     for r in conn.execute(
             f"""SELECT t.nct_id, t.title, t.acronym, t.phase, t.asset_id,
                        cat.company_id, co.ticker, cat.id AS catalyst_id,
-                       COALESCE(cat.status, 'pending') AS status,
+                       COALESCE(cat.status, 'pending') AS status, cat.title AS cat_title,
                        COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset
                   FROM catalysts cat
                   JOIN trials t ON cat.source_url = '{_CTGOV}' || t.nct_id
@@ -280,7 +281,8 @@ def studies(conn, curated: dict | None = None) -> list:
             "nct_id": r["nct_id"], "title": r["title"], "acronym": r["acronym"],
             "phase": r["phase"], "asset_id": r["asset_id"], "asset": r["asset"],
             "company_id": r["company_id"], "ticker": r["ticker"], "catalysts": []})
-        s["catalysts"].append({"id": r["catalyst_id"], "status": r["status"]})
+        s["catalysts"].append({"id": r["catalyst_id"], "status": r["status"],
+                               "title": r["cat_title"]})
     # Completed studies too, the ones a release in the window can be about: a study that
     # finished has left the pipeline fetch, and where it had no readout on the calendar it
     # was not in this index at all, so its result tied to nothing. It carries no
@@ -295,9 +297,86 @@ def studies(conn, curated: dict | None = None) -> list:
                  WHERE ct.completion_date >= date('now', '-{COMPLETED_DAYS} days')
                  ORDER BY ct.nct_id"""):
         out.setdefault(r["nct_id"], {**dict(r), "catalysts": []})
+    learned = _hand_gates(conn, out)
+    merged = {k: list(v) for k, v in curated.items()}
+    for nct, names in learned.items():
+        merged.setdefault(nct, []).extend(names)
     for s in out.values():
-        s["names"] = names_of(s, curated)
+        s["names"] = names_of(s, merged)
     return list(out.values())
+
+
+# A study's name as a hand-written gate gives it: "HARMONi-3 (NCT05899608)".
+_NAMED_NCT = re.compile(r"([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z][A-Z0-9]{2,})"
+                        r"\s*\(\s*(NCT\d{8})")
+
+
+def _hand_gates(conn, out: dict) -> dict:
+    """Readout gates written by hand that cite one registry number, joined to that study
+    in the index; returns {nct_id: [names]} the gates' own words give the study.
+
+    The index was built from the gates the registry derives, so a study the analyst
+    split into gates of its own was not in it at all: Summit's HARMONi-3 squamous cohort
+    read out positive on 2026-11-30 (the shares rose 92%), the reader recorded it, and it
+    tied to "no study the book holds" because the study's three gates were written by
+    hand with NCT05899608 in their descriptions. Only a study the registry gave no gate
+    is joined this way, so a study already tied the old way ties exactly as before."""
+    learned: dict = {}
+    for r in conn.execute(
+            f"""SELECT cat.id, cat.title, cat.description, cat.nct_id, cat.company_id,
+                       COALESCE(cat.status, 'pending') AS status, co.ticker, cat.asset_id,
+                       COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset
+                  FROM catalysts cat JOIN companies co ON co.id = cat.company_id
+                  LEFT JOIN assets a ON a.id = cat.asset_id
+                 WHERE cat.catalyst_type = 'data readout'
+                   AND COALESCE(cat.source_url, '') NOT LIKE '{_CTGOV}%'
+                   AND (cat.nct_id IS NOT NULL OR cat.description LIKE '%NCT%'
+                        OR cat.title LIKE '%NCT%')
+                 ORDER BY cat.id"""):
+        text = f"{r['title'] or ''} {r['description'] or ''}"
+        ncts = {r["nct_id"]} if r["nct_id"] else set(_NCT.findall(text))
+        if len(ncts) != 1:
+            continue
+        nct = ncts.pop()
+        have = out.get(nct)
+        if have is not None and not have.get("_hand"):
+            continue                 # the registry gave this study a gate: tie as before
+        trial = conn.execute("SELECT title, acronym, phase, asset_id FROM trials"
+                             " WHERE nct_id = ?", (nct,)).fetchone()
+        s = out.setdefault(nct, {
+            "nct_id": nct, "title": trial["title"] if trial else r["title"],
+            "acronym": trial["acronym"] if trial else None,
+            "phase": trial["phase"] if trial else None,
+            "asset_id": (trial["asset_id"] if trial and trial["asset_id"] else r["asset_id"]),
+            "asset": r["asset"], "company_id": r["company_id"], "ticker": r["ticker"],
+            "catalysts": [], "_hand": True})
+        if r["company_id"] != s["company_id"]:
+            continue
+        s["catalysts"].append({"id": r["id"], "status": r["status"], "title": r["title"]})
+        for m in _NAMED_NCT.finditer(r["description"] or ""):
+            if m.group(2) == nct and usable(m.group(1)):
+                learned.setdefault(nct, []).append(m.group(1))
+    return learned
+
+
+def pick_gate(catalysts: list, text: str | None) -> list | None:
+    """The gates of one study a result answers. One open gate: that one. Several: the one
+    whose own words, the ones no other of the study's gates uses, are all in the result
+    ("squamous" against "non-squamous" and "interim overall survival"); None where no
+    single gate is singled out, which holds the result for a person rather than closing
+    every gate the study has."""
+    open_ = [c for c in catalysts if c["status"] not in announced_readouts.OUTCOMES]
+    if len(open_) <= 1:
+        return open_
+    said = catalyst_outcomes._words(text)
+    words = {c["id"]: catalyst_outcomes._words(c.get("title")) for c in open_}
+    hits = []
+    for c in open_:
+        others = set().union(*(w for k, w in words.items() if k != c["id"]))
+        own = words[c["id"]] - others
+        if own and own <= said:
+            hits.append(c)
+    return hits if len(hits) == 1 else None
 
 
 def named(text: str | None, company_id, index: list) -> list:
@@ -421,9 +500,7 @@ def labelled_rows(conn, since: str) -> list:
     only that the study exists."""
     out = []
     for r in conn.execute(
-            """SELECT accession, company_id, outcome, event_date, quote, source_url, source,
-                      drug, lead
-                 FROM trial_readouts
+            """SELECT * FROM trial_readouts
                 WHERE outcome IN ('positive', 'negative') AND event_date >= ?
                   AND COALESCE(source, '') <> 'registry' ORDER BY event_date""", (since,)):
         if str(r["accession"]).startswith("news:"):
@@ -432,7 +509,8 @@ def labelled_rows(conn, since: str) -> list:
         else:
             head = conn.execute("SELECT title FROM filings WHERE accession = ?",
                                 (r["accession"],)).fetchone()
-        out.append({**dict(r), "parts": [r["quote"] or "", (head["title"] if head else "") or ""]})
+        out.append({**dict(r), "parts": [r["quote"] or "", (head["title"] if head else "") or ""],
+                    "event_key": events.for_readout(conn, r["accession"])})
     return out
 
 
@@ -493,7 +571,8 @@ def _effect(result: dict) -> str:
 
 
 def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url: str | None,
-         source: str, today: dt.date, step: bool | None = None, automated: bool = True) -> dict:
+         source: str, today: dt.date, step: bool | None = None, automated: bool = True,
+         event_key: str | None = None) -> dict:
     """Record one study's outcome. {"state", "catalyst_id", "effect", "new"}.
 
     The study's readout is closed on the announcement day and the ledger says where the
@@ -512,7 +591,17 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
         return {**out, "state": "no_gate",
                 "reason": (f"it reports {label(study)}, which has no readout on the "
                            "calendar to close; the result is kept against the study")}
-    for cat in study["catalysts"]:
+    gates = study["catalysts"]
+    if len([c for c in gates if c["status"] not in announced_readouts.OUTCOMES]) > 1:
+        picked = pick_gate(gates, sentence)
+        if picked is None:
+            return {**out, "state": "held",
+                    "reason": (f"{label(study)} has "
+                               f"{len([c for c in gates if c['status'] not in announced_readouts.OUTCOMES])}"
+                               " open readouts and the result's words single out none of "
+                               "them, so it closes none")}
+        gates = picked
+    for cat in gates:
         out["catalyst_id"] = cat["id"]
         if cat["status"] == outcome:
             out["effect"] = out["effect"] or "already on file with this outcome"
@@ -530,14 +619,15 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
                               f"resolution on file"}
         stepped = None
         if step:
-            stepped = _step(db_path, study["ticker"], cat, outcome)
+            stepped = _step(db_path, study["ticker"], cat, outcome,
+                            event_key if automated else None)
         conn = db.get_connection(db_path)
         try:
             announced_readouts.record(
                 conn, cat["id"], outcome, event_date, evidence,
                 basis if automated else announced_readouts.BASIS,
                 f"posted:{source}" if automated else announced_readouts.SOURCE,
-                automated=automated, today=today)
+                automated=automated, today=today, event_id=event_key)
             conn.commit()
         finally:
             conn.close()
@@ -557,7 +647,10 @@ def _held_open(db_path, catalyst_id: int, event_date: str | None) -> bool:
         conn.close()
 
 
-def _step(db_path, ticker: str, cat: dict, outcome: str):
+RULE_ID = "readout_step"
+
+
+def _step(db_path, ticker: str, cat: dict, outcome: str, event_key: str | None = None):
     """Step the model if this readout is the gate it prices: the resolve's own result, or
     the reason it would not take this catalyst, in its words."""
     import forecast_view
@@ -570,8 +663,9 @@ def _step(db_path, ticker: str, cat: dict, outcome: str):
         finally:
             conn.close()
     try:
-        return forecast_view.resolve_catalyst(db_path, ticker, cat["id"], outcome) \
-            or "the catalyst is on no modelled line"
+        return forecast_view.resolve_catalyst(
+            db_path, ticker, cat["id"], outcome, event_id=event_key,
+            rule_id=RULE_ID if event_key else None) or "the catalyst is on no modelled line"
     except ValueError as exc:
         return str(exc)
     except Exception as exc:                                        # noqa: BLE001
@@ -657,6 +751,9 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
     since = (today - dt.timedelta(days=days)).isoformat()
     conn = db.get_connection(db_path)
     try:
+        # The readers ran before this; their rows say which events have been read.
+        if events.sweep_read(conn):
+            conn.commit()
         index = studies(conn, curated_names(names_path))
         assets = _assets(conn)
         press = press_items(conn, since)
@@ -682,8 +779,10 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
     counts = {"read": len(press) + len(rows), "landed": 0, "held": 0, "set_aside": 0,
               "on_file": 0}
 
-    def landing(study, how, outcome, words, when, sentence, url, source, key, kind="readout"):
-        got = land(db_path, study, outcome, when, sentence, url, source, today, step)
+    def landing(study, how, outcome, words, when, sentence, url, source, key, kind="readout",
+                event_key=None):
+        got = land(db_path, study, outcome, when, sentence, url, source, today, step,
+                   event_key=event_key or events.event_id(url=url))
         if got["new"]:
             counts["landed"] += 1
         reports.append(dict(
@@ -692,6 +791,31 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
             nct_id=study["nct_id"], tied_by=how, outcome=outcome, matched_words=words,
             state=got["state"], reason=got.get("reason"), catalyst_id=got["catalyst_id"],
             effect=got["effect"], _new=got["new"], _study=study))
+
+    def held(base: dict, study: dict, how, outcome, reason: str) -> None:
+        """A tie the guard holds for a person (catalyst_outcomes.hold_reason): reported
+        with the reason, landed nowhere."""
+        reports.append({**base, "kind": "readout", "asset_id": study["asset_id"],
+                        "company_id": study["company_id"], "nct_id": study["nct_id"],
+                        "tied_by": how, "outcome": outcome, "state": "held",
+                        "reason": reason})
+
+    def guard(company_id, sentence, opening, tied, row=None) -> str | None:
+        """Several studies tied by one result, or the shared guard's reason."""
+        if len(tied) > 1:
+            return (f"one result names {len(tied)} studies ("
+                    + ", ".join(label(s) for s, _ in tied[:3])
+                    + "), and the reader records one outcome a document")
+        gconn = db.get_connection(db_path)
+        try:
+            picked = pick_gate(tied[0][0]["catalysts"], sentence) or []
+            return catalyst_outcomes.tie_hold(gconn, company_id,
+                                              {**(row or {}), "quote": sentence,
+                                               "lead": opening}, tied[0][0]["nct_id"],
+                                              cat_title=(picked[0].get("title")
+                                                         if len(picked) == 1 else None))
+        finally:
+            gconn.close()
 
     # 1. Results the extractors labelled from a filing or a release body.
     tied_urls: dict = {}       # a release tied to a study, and the study
@@ -712,6 +836,20 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
         if tied and r["source_url"]:
             tied_urls[r["source_url"]] = label(tied[0][0])
             step_one.add(r["source_url"])
+        if tied:
+            live = [(s, h) for s, h in tied if not (s["catalysts"] and all(
+                c["status"] in announced_readouts.OUTCOMES for c in s["catalysts"]))]
+            why = guard(r["company_id"], r["quote"], r.get("lead"), live, r) if live else None
+            # A part or an ongoing cohort keeps its own set-aside below.
+            if why and not PART.search(" ".join(p or "" for p in r["parts"])) \
+                    and not catalyst_outcomes.COHORT.search(r["quote"] or ""):
+                base = dict(source_key=str(r["accession"]),
+                            source="filing" if not r["source"] else r["source"],
+                            url=r["source_url"], published_at=str(r["event_date"])[:10],
+                            sentence=r["quote"] or "")
+                for study, how in live:
+                    held(base, study, how, outcome, why)
+                continue
         for study, how in tied:
             if study["catalysts"] and all(
                     c["status"] in announced_readouts.OUTCOMES for c in study["catalysts"]):
@@ -729,7 +867,7 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
                 continue
             landing(study, how, outcome, None, str(r["event_date"])[:10], r["quote"] or "",
                     r["source_url"], "filing" if not r["source"] else r["source"],
-                    str(r["accession"]))
+                    str(r["accession"]), event_key=r.get("event_key"))
 
     # 2. Press headlines. A release the step above tied through its body is reported
     #    there; its headline is not reported a second time as naming no study.
@@ -767,6 +905,11 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
                                 "matched_words": words, "state": "set_aside",
                                 "reason": PART_REASON if PART.search(text) else COHORT_REASON})
         elif tied and outcome:
+            why = guard(cid, text, (leads.get(url) or {}).get("lead"), tied)
+            if why:
+                for study, how in tied:
+                    held(base, study, how, outcome, why)
+                continue
             for study, how in tied:
                 landing(study, how, outcome, words, item["published"], text, url, "press",
                         url or text)

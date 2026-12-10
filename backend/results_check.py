@@ -44,9 +44,10 @@ QUIET_DAYS = 45
 LEAD_KINDS = ("readout", "approval", "rejection")
 PRESS = ("press_ir", "press_page")
 COMPANY_SOURCES = ("press_ir", "press_page", "edgar_8k", "fda_drugs", "fda_press",
-                   "fda_safety")
-REGULATORY_WORDS = ("approv", "fda", "complete response", "crl", "authoriz", "chmp",
-                    "rejects", "refus")
+                   "fda_safety", "ema")
+# EMA's titles say "Status: Opinion" and "Status: Authorised" (fetchers/news_ema.py).
+REGULATORY_WORDS = ("approv", "fda", "complete response", "crl", "authoriz", "authoris",
+                    "chmp", "opinion", "rejects", "refus")
 
 
 def _shift(day: str, days: int) -> str:
@@ -64,10 +65,9 @@ def _drug_words(drug: str | None) -> list[str]:
 
 
 def _held(conn, company_id) -> list:
-    return [(a["id"], [n.lower() for n in (a["brand_name"], a["generic_name"]) if n])
-            for a in conn.execute(
-                "SELECT id, brand_name, generic_name FROM assets WHERE owner_company_id = ?",
-                (company_id,))]
+    """(asset id, every name it goes by), the resolver's names (aliases included)."""
+    return [(a["id"], C._names(conn, a["id"])) for a in conn.execute(
+        "SELECT id FROM assets WHERE owner_company_id = ?", (company_id,))]
 
 
 def _applied(conn, r) -> bool:

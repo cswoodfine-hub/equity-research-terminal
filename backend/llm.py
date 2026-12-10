@@ -28,6 +28,8 @@ import time
 import urllib.error
 import urllib.request
 
+import read_log
+
 # Groq shut down llama-3.3-70b-versatile on 2026-08-16 and its deprecations page names
 # this model as the replacement. Read on 2026-11-23: the page, the key's own model list
 # (https://api.groq.com/openai/v1/models, which no longer carries the old id) and one
@@ -235,20 +237,46 @@ def _counted(error: BaseException | None) -> None:
 
 
 def complete(system: str, user: str, max_tokens: int = 1024,
-             prefer: str | None = None, thinking_budget: int | None = None) -> str:
+             prefer: str | None = None, thinking_budget: int | None = None,
+             schema: dict | None = None) -> str:
     """One completion, counted. See ``_complete`` for what it does; this is the same
-    call with its outcome reported to whoever is counting."""
+    call with its outcome reported to whoever is counting.
+
+    A reader's call (``prefer`` unset) is also put on record in ``model_reads``
+    (migration 126, ``read_log``): what was asked, what came back, the model the
+    response named and the tokens. The same model, prompt and document return the
+    stored reply rather than asking again, so a replay reads to the same answer for
+    nothing. ``schema`` asks Anthropic for JSON in that shape (structured output);
+    the other providers ignore it and the caller's parse and validation stand."""
+    reader = prefer is None
+    asked = _MODEL.get(provider(prefer)) if not reader else (
+        ANTHROPIC_READER_MODEL if reader_provider_name() == "anthropic" else model_name())
+    keys = read_log.keys(system, user, schema) if reader else None
+    if keys and read_log.on():
+        hit = read_log.cached(asked, *keys)
+        if hit is not None:
+            return hit
+    started = time.monotonic()
+    _LAST.meta = {}
     try:
-        text = _complete(system, user, max_tokens, prefer, thinking_budget)
+        text = _complete(system, user, max_tokens, prefer, thinking_budget, schema)
     except Exception as exc:
         _counted(exc)
+        if keys:
+            read_log.record(asked, *keys, reply=None, meta=getattr(_LAST, "meta", {}),
+                            started=started, error=f"{type(exc).__name__}: {exc}"[:500],
+                            provider=provider(prefer))
         raise
     _counted(None)
+    if keys:
+        read_log.record(asked, *keys, reply=text, meta=getattr(_LAST, "meta", {}),
+                        started=started, provider=provider(prefer))
     return text
 
 
 def _complete(system: str, user: str, max_tokens: int = 1024,
-             prefer: str | None = None, thinking_budget: int | None = None) -> str:
+             prefer: str | None = None, thinking_budget: int | None = None,
+             schema: dict | None = None) -> str:
     """One completion. Raises when no provider is configured or the call fails, which is
     what the callers already expect: the note degrades to its rules layer and the PDUFA
     run stops on a failure that will repeat. ``prefer`` pins one provider for this call;
@@ -266,7 +294,8 @@ def _complete(system: str, user: str, max_tokens: int = 1024,
             if active == "gemini":
                 return _gemini(system, user, max_tokens, thinking_budget)
             # No provider named is a reader, and a reader on Anthropic is on Haiku.
-            return _anthropic(system, user, max_tokens, reader=not prefer)
+            extra = {"schema": schema} if schema is not None else {}
+            return _anthropic(system, user, max_tokens, reader=not prefer, **extra)
         except Exception as exc:
             if not _is_transient(exc):
                 raise
@@ -413,14 +442,19 @@ def _gemini(system: str, user: str, max_tokens: int,
 
 
 # --- Anthropic, over the SDK ---------------------------------------------
-def anthropic_request(system: str, user: str, max_tokens: int, reader: bool) -> dict:
-    """What is sent to the Messages API. Pure, so the shape can be tested with no key."""
+def anthropic_request(system: str, user: str, max_tokens: int, reader: bool,
+                      schema: dict | None = None) -> dict:
+    """What is sent to the Messages API. Pure, so the shape can be tested with no key.
+    ``schema`` constrains the reply to JSON of that shape (``output_config.format``)."""
     request = {"model": ANTHROPIC_MODEL, "max_tokens": max_tokens, "system": system,
                "messages": [{"role": "user", "content": user}]}
     if reader:
         request["model"] = ANTHROPIC_READER_MODEL
         request["max_tokens"] = max_tokens + ANTHROPIC_THINKING_ROOM
         request["output_config"] = {"effort": ANTHROPIC_READER_EFFORT}
+    if schema is not None:
+        request.setdefault("output_config", {})["format"] = {"type": "json_schema",
+                                                             "schema": schema}
     return request
 
 
@@ -443,12 +477,69 @@ def anthropic_text(message) -> str:
     return text
 
 
-def _anthropic(system: str, user: str, max_tokens: int, reader: bool = False) -> str:
+# The last Anthropic response's own model id and token counts, for the read log.
+_LAST = threading.local()
+
+
+def _anthropic(system: str, user: str, max_tokens: int, reader: bool = False,
+               schema: dict | None = None) -> str:
     import anthropic  # lazy, so the app runs without the SDK
 
     client = anthropic.Anthropic()
-    return anthropic_text(client.messages.create(
-        **anthropic_request(system, user, max_tokens, reader)))
+    message = client.messages.create(
+        **anthropic_request(system, user, max_tokens, reader, schema))
+    usage = getattr(message, "usage", None)
+    _LAST.meta = {"model": getattr(message, "model", None),
+                  "input_tokens": getattr(usage, "input_tokens", None),
+                  "output_tokens": getattr(usage, "output_tokens", None)}
+    return anthropic_text(message)
+
+
+# --- the sizer's two reads ------------------------------------------------
+# The model that sizes a move (sizer.py), and the one that checks it. Decided by the
+# analyst on 2026-12-08: the model sets the size of a move. Opus at high effort for the
+# judgement, a few calls a day; a different model for the second read, so the check is
+# not the same reasoning twice. Both are recorded and replayed through read_log.
+SIZER_MODEL = os.getenv("SIZER_MODEL", "claude-opus-5-5")
+SIZER_CHECK_MODEL = os.getenv("SIZER_CHECK_MODEL", "claude-sonnet-5-5")
+SIZER_EFFORT = os.getenv("SIZER_EFFORT", "high")
+
+
+def judge(system: str, user: str, schema: dict, model: str | None = None,
+          max_tokens: int = 4000) -> str:
+    """One structured answer from a named Anthropic model, on record and cached
+    (read_log): the sizer's call and its check. Raises where there is no key or the
+    call fails; the sizer then decides nothing and asks again on the next pass."""
+    import anthropic  # lazy, so the app runs without the SDK
+
+    model = model or SIZER_MODEL
+    keys = read_log.keys(system, user, schema)
+    if read_log.on():
+        hit = read_log.cached(model, *keys)
+        if hit is not None:
+            return hit
+    started = time.monotonic()
+    request = {"model": model, "max_tokens": max_tokens, "system": system,
+               "messages": [{"role": "user", "content": user}],
+               "output_config": {"effort": SIZER_EFFORT,
+                                 "format": {"type": "json_schema", "schema": schema}}}
+    meta = {}
+    try:
+        message = _retrying(lambda: anthropic.Anthropic().messages.create(**request))
+        usage = getattr(message, "usage", None)
+        meta = {"model": getattr(message, "model", None),
+                "input_tokens": getattr(usage, "input_tokens", None),
+                "output_tokens": getattr(usage, "output_tokens", None)}
+        text = anthropic_text(message)
+    except Exception as exc:
+        _counted(exc)
+        read_log.record(model, *keys, reply=None, meta=meta, started=started,
+                        error=f"{type(exc).__name__}: {exc}"[:500], provider="anthropic")
+        raise
+    _counted(None)
+    read_log.record(model, *keys, reply=text, meta=meta, started=started,
+                    provider="anthropic")
+    return text
 
 
 # --- a conversation that can call tools ----------------------------------

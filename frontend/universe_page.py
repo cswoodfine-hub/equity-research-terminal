@@ -27,6 +27,8 @@ import urllib.request
 
 import streamlit as st
 
+import revision
+
 import universe_cc as UC
 from components import tokens as TK
 
@@ -82,7 +84,7 @@ class _Incomplete(Exception):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _fetch_complete(api_base: str, ticker: str, part: str) -> dict:
+def _fetch_complete(api_base: str, ticker: str, part: str, revision=None) -> dict:
     payload = _read(api_base, ticker, part)
     if not payload.get("complete", True):
         raise _Incomplete(payload)
@@ -95,7 +97,7 @@ def fetch(api_base: str, ticker: str, part: str = "all") -> dict:
     false: most model values missing) is drawn as it is but never held, so the page does
     not show a partial map for five minutes after the API restarts."""
     try:
-        return _fetch_complete(api_base, ticker, part)
+        return _fetch_complete(api_base, ticker, part, revision.current(api_base))
     except _Incomplete as exc:
         return exc.payload
 

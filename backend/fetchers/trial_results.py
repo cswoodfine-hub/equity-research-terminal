@@ -289,7 +289,8 @@ class TrialResultsFetcher(BaseFetcher):
         # again every night; it is retried after REFETCH_DAYS like everything else.
         for nct in raw.get("asked") or []:
             if nct not in seen:
-                parsed.append({"nct_id": nct, "has_results": False, "results_date": None,
+                parsed.append({"nct_id": nct, "missing": True,
+                               "has_results": False, "results_date": None,
                                "outcomes": [], "analyses": [], "safety": [], "events": []})
         return parsed
 
@@ -379,4 +380,12 @@ class TrialResultsFetcher(BaseFetcher):
         with_results = sum(1 for r in rows if r["has_results"])
         notes = ([f"{len(rows) - with_results} of {len(rows)} studies asked have no posted "
                   "results"] if len(rows) > with_results else [])
-        return RefreshResult(self.source, with_results, [], False, 0, notes=notes)
+        # The count is the studies the registry answered for, and a night with nothing
+        # due is a skip, not a quiet source. Counting only studies with posted results,
+        # the source read as gone quiet from 2026-12-07 once its backlog was worked
+        # through and each night asked about one or two studies that had posted nothing.
+        if not rows:
+            return RefreshResult(self.source, 0, [], True, 0,
+                                 notes=[f"{self.ticker}: no study due to be asked"])
+        answered = sum(1 for r in rows if not r.get("missing"))
+        return RefreshResult(self.source, answered, [], False, 0, notes=notes)
