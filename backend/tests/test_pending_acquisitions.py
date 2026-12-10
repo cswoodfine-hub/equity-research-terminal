@@ -60,7 +60,12 @@ def test_the_shipped_register_cites_the_filing_that_proves_the_deal_is_open():
     """Every row says the target has filed no Item 2.01, because the target's closing 8-K
     is the one that settles it. Empty is allowed: it is the normal state."""
     for e in P.rows():
-        assert "1.01" in e["basis"] and "Item 2.01" in e["basis"], e["asset"]
+        if e.get("target_cik"):
+            assert "1.01" in e["basis"] and "Item 2.01" in e["basis"], e["asset"]
+        else:
+            # A private target files no 8-K at all (Halia, 2026-12-10): the row must say
+            # so, since the closing watcher can only read a filer's list.
+            assert "private" in e["basis"] and "acquirer" in e["basis"], e["asset"]
         assert e["target"] in e["basis"], e["asset"]
         assert e["terms"] and e["announced"], e["asset"]
 

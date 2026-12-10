@@ -1,6 +1,7 @@
 """Offerings, acquisitions and licences written to the registers (company_events.py)."""
 import datetime as dt
 import json
+import pathlib
 import shutil
 
 import company_events as CE
@@ -59,3 +60,56 @@ def test_licence_money_received_writes_nothing(tmp_path):
     got, conn, text = _run(tmp_path, _reply(kind="none"))
     assert got["written"] == 0 and got["held"] == 0
     assert conn.execute("SELECT status FROM company_events").fetchone()[0] == "nil"
+
+
+ACQ = ("Big Pharma and Halo Bio today announced a definitive agreement under which Big Pharma "
+       "will acquire Halo Bio for $1.8 billion in cash at closing, plus a contingent payment of "
+       "up to $400 million upon a commercial milestone. Halo Bio's lead asset is HB-1.")
+
+
+def _acquire(tmp_path, reply):
+    path, conn = _book(tmp_path)
+    conn.execute("UPDATE companies SET name = 'Big Pharma'")
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                 " (1, 'press_ir', 'Big Pharma to acquire Halo Bio', 'https://ir.big.test/9',"
+                 " '2026-12-10')")
+    conn.commit()
+    root = tmp_path / "data"
+    root.mkdir()
+    repo = pathlib.Path(__file__).resolve().parents[2] / "data"
+    for name in ("pending_acquisitions.csv", "acquisitions.csv"):
+        shutil.copy(repo / name, root)
+    got = CE.extract(path, today=dt.date(2026, 12, 10), root=root, text_of=lambda r: ACQ,
+                     complete=lambda s, u, m, schema=None: reply,
+                     ask=lambda s, u, schema, model=None: json.dumps({"agree": True, "why": "x"}))
+    return got, conn, root
+
+
+def test_an_agreed_acquisition_writes_its_price_and_its_deal_the_same_hour(tmp_path):
+    """Halia, 2026-12-10: the register row came from the watch, the price and the deals
+    row only from the next refresh's headlines."""
+    reply = _reply(kind="acquisition", counterparty="Halo Bio", product="HB-1",
+                   total_value_text="$1.8 billion in cash at closing", quote=ACQ.split(". ")[0] + ".",
+                   upfront_usd=1.8e9, upfront_text="$1.8 billion in cash at closing",
+                   contingent_usd=4e8, contingent_text="up to $400 million")
+    got, conn, root = _acquire(tmp_path, reply)
+    assert got["written"] == 1
+    ledger = (root / "acquisitions.csv").read_text()
+    assert "AAA,Halo Bio,HB-1,2026-12-10,agreed,,1800.0,400.0,2200.0" in ledger
+    deal = conn.execute("SELECT deal_type, counterparty, upfront_usd, total_usd FROM deals"
+                        " WHERE counterparty = 'Halo Bio'").fetchone()
+    assert tuple(deal) == ("acquisition", "Halo Bio", 1.8e9, 2.2e9)
+    assert conn.execute("SELECT status FROM company_events WHERE register = 'acquisitions.csv'"
+                        ).fetchone()[0] == "written"
+    # The same deal read again writes neither row a second time.
+    assert CE.already("acquisitions.csv", {"ticker": "AAA", "target": "Halo Bio"}, root)
+
+
+def test_an_amount_not_in_the_release_writes_no_price(tmp_path):
+    reply = _reply(kind="acquisition", counterparty="Halo Bio", product="HB-1",
+                   total_value_text="$1.8 billion in cash at closing", quote=ACQ.split(". ")[0] + ".",
+                   upfront_usd=2.1e9, upfront_text="$2.1 billion", contingent_usd=None,
+                   contingent_text=None)
+    got, conn, root = _acquire(tmp_path, reply)
+    assert got["written"] == 1                              # the register row stands
+    assert "Halo Bio" not in (root / "acquisitions.csv").read_text()

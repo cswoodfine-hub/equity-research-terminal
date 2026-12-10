@@ -50,6 +50,10 @@ Copy every figure exactly as the text writes it, in the *_text fields, and give 
 in the numeric field. Use null where the text does not state it. Never compute a figure \
 the text does not state, except common_shares, which is the common shares sold plus the \
 shares under pre-funded warrants when both are stated.
+For an acquisition, upfront_usd is what is paid at closing (cash and stock together, as \
+the text states it) and contingent_usd the most that milestone payments or contingent \
+value rights can add, each only where the text states an amount, with its words in \
+upfront_text and contingent_text.
 quote is one sentence copied verbatim from the text that states the event."""
 
 SCHEMA = {"type": "object", "properties": {
@@ -66,12 +70,15 @@ SCHEMA = {"type": "object", "properties": {
     "expected_close": {"type": ["string", "null"]},
     "milestones_musd": {"type": ["number", "null"]}, "milestones_text": {"type": ["string", "null"]},
     "product": {"type": ["string", "null"]},
+    "upfront_usd": {"type": ["number", "null"]}, "upfront_text": {"type": ["string", "null"]},
+    "contingent_usd": {"type": ["number", "null"]}, "contingent_text": {"type": ["string", "null"]},
     "quote": {"type": ["string", "null"]}},
     "required": ["kind", "counterparty", "security", "gross_proceeds_usd", "gross_proceeds_text",
                  "common_shares", "common_shares_text", "closing_date", "closed",
                  "cash_per_share", "cash_per_share_text", "cvr_max_per_share",
                  "total_value_text", "expected_close", "milestones_musd", "milestones_text",
-                 "product", "quote"],
+                 "product", "upfront_usd", "upfront_text", "contingent_usd",
+                 "contingent_text", "quote"],
     "additionalProperties": False}
 
 CHECK = """You check a row about to be written to an equity research register against the \
@@ -136,6 +143,35 @@ def build(ticker: str, reply: dict, document: str, source: str, day: str) -> tup
     return "deal_payments.csv", row, None
 
 
+LEDGER = "acquisitions.csv"
+
+
+def ledger_row(ticker: str, reply: dict, document: str, source: str, day: str) -> dict | None:
+    """The acquisition's row for the price ledger (acquisitions.py), or None where the text
+    states no amount paid at closing.
+
+    The deal reached the deals table and the price ledger only at the next full refresh,
+    from a headline, so for a day an agreed acquisition the watch had read was a register
+    row with no price beside it (Bristol Myers Squibb and Halia, 2026-12-10). The price
+    comes from the same release and the same second read as the register row."""
+    upfront = reply.get("upfront_usd")
+    if not upfront or not _in(reply.get("upfront_text"), document):
+        return None
+    contingent = reply.get("contingent_usd")
+    if contingent and not _in(reply.get("contingent_text"), document):
+        contingent = None
+    musd = lambda v: round(float(v) / 1e6, 3) if v else ""         # noqa: E731
+    return {"ticker": ticker, "target": reply.get("counterparty") or "",
+            "asset": reply.get("product") or "", "event_date": day, "status": "agreed",
+            "accounting": "", "upfront_musd": musd(upfront), "contingent_musd": musd(contingent),
+            "total_musd": musd(float(upfront) + float(contingent)) if contingent else "",
+            "announced_value": reply.get("total_value_text") or reply.get("upfront_text") or "",
+            "phase": "", "sponsor_names": reply.get("counterparty") or "", "source": source,
+            "quote": reply.get("quote") or "",
+            "note": f"written automatically on {day} from {source} (company_events.py); on the review list",
+            "purchase": ""}
+
+
 def append(register: str, row: dict, root: pathlib.Path | None = None) -> None:
     path = (root or ROOT) / register
     with path.open(newline="", encoding="utf-8") as handle:
@@ -176,6 +212,11 @@ def already(register: str, row: dict, root: pathlib.Path | None = None) -> str |
                 (r.get("ticker") or "").upper() == (row.get("ticker") or "").upper()
                 and (r.get("closed") or "") == str(row.get("closed") or "")):
             return f"the register already holds an issue closing {r.get('closed')}"
+        if register == LEDGER and (
+                (r.get("ticker") or "").upper() == (row.get("ticker") or "").upper()
+                and same(r.get("target"), row.get("target"))
+                and (r.get("status") or "").lower() not in acquisitions.REMOVED):
+            return f"the ledger already holds this deal ({r.get('status')}, {r.get('event_date')})"
         if register == "deal_payments.csv" and (
                 (r.get("ticker") or "").upper() == (row.get("ticker") or "").upper()
                 and same(r.get("target"), row.get("target"))
@@ -236,15 +277,33 @@ def extract(db_path=None, today=None, complete=None, ask=None, text_of=None,
                 held_by = already(register, out, root)
                 if held_by:
                     status, why = "nil", held_by
+            ledger = None
+            if register == "pending_acquisitions.csv" and status == "written":
+                ledger = ledger_row(row["ticker"], reply, document or "", source,
+                                    str(row["published_at"])[:10])
+                if ledger and already(LEDGER, ledger, root):
+                    ledger = None
             if status == "written":
+                checked = {"register_row": out, "price_ledger_row": ledger} if ledger else out
                 agree = json.loads(ask(CHECK, f"FILING:\n{document[:30000]}\n\nROW:\n"
-                                       f"{json.dumps(out)}", CHECK_SCHEMA, None))
+                                       f"{json.dumps(checked)}", CHECK_SCHEMA, None))
                 if not agree.get("agree"):
                     status, why = "held", f"the second read disagreed: {agree.get('why')}"
             if status == "written":
                 append(register, out, root)
                 got["written"] += 1
                 got["lines"].append(f"{row['ticker']}: {reply.get('kind')} written to {register}")
+                if ledger:
+                    # The price beside the register row, and the deals table the same hour.
+                    import acquisitions
+                    append(LEDGER, ledger, root)
+                    conn.execute(
+                        "INSERT OR IGNORE INTO company_events (event_key, ticker, kind, register,"
+                        " row_json, status, reason, url, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (f"{key}|ledger", row["ticker"], "acquisition", LEDGER, json.dumps(ledger),
+                         "written", None, row["url"], events.now()))
+                    acquisitions.load(conn, (root / LEDGER) if root else None)
+                    got["lines"].append(f"{row['ticker']}: price written to {LEDGER}")
             elif status == "held":
                 got["held"] += 1
             conn.execute(
