@@ -31,6 +31,7 @@ def _draft(**kw):
             _row("pos", 0.108, indication="Myelodysplastic Syndromes",
                  source="data/pos_by_area.csv, the row 'Oncology,Phase 2,0.108'"),
             _row("prevalence", 60000, indication="Myelodysplastic Syndromes"),
+            _row("incidence", 15000, indication="Myelodysplastic Syndromes"),
             _row("eligible_pct", 0.5, indication="Myelodysplastic Syndromes"),
             _row("penetration_peak_pct", 0.1, indication="Myelodysplastic Syndromes"),
             _row("ramp_midpoint_year", 2.15, indication="Myelodysplastic Syndromes",

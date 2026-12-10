@@ -52,8 +52,10 @@ COMPANY_KEYS = ("beta", "cogs_pct", "cost_of_debt", "debt_weight", "erp", "other
                 "rd_pct", "risk_free", "sga_pct", "tax_rate")
 PRODUCT_KEYS = ("therapy_mode", "forecast_start_year", "list_price_per_patient",
                 "gross_to_net_pct")
-INDICATION_KEYS = ("eligible_pct", "penetration_peak_pct", "ramp_midpoint_year",
-                   "ramp_steepness")
+# The engine builds a patient series from the pool identity only with all of these
+# (forecast.patients_for_indication): prevalence and incidence both, not either.
+INDICATION_KEYS = ("prevalence", "incidence", "eligible_pct", "penetration_peak_pct",
+                   "ramp_midpoint_year", "ramp_steepness")
 SHARES = ("eligible_pct", "penetration_peak_pct", "gross_to_net_pct", "discontinuation_pct",
           "base_pool_overlap_pct", "untreated_carryover_pct", "pos", "pos_given_lead")
 MODES = ("one_time", "chronic")
@@ -193,8 +195,6 @@ def check(conn, draft: dict) -> list:
         problems.append("no indication")
     for ind in sorted(indications):
         mine = {r["key"] for r in rows if r.get("indication") == ind}
-        if not mine & {"prevalence", "incidence"}:
-            problems.append(f"{ind}: no prevalence or incidence")
         for key in INDICATION_KEYS:
             if key not in mine:
                 problems.append(f"{ind}: no {key}")
@@ -315,9 +315,11 @@ def write(draft: dict, db_path=None, dry: bool = False, today: dt.date | None = 
     if not (asset["brand_name"] or asset["generic_name"]):
         problems.append("the asset has no brand or generic name, which is what a seed is loaded by")
     text = seed_text(draft, brand, today)
-    if not problems and len(company_block(ticker)) != len(COMPANY_KEYS):
+    if len(company_block(ticker)) != len(COMPANY_KEYS):
         problems.append(f"no seed of {ticker} holds the whole company block to copy")
-    if not problems:
+    # Valued on a copy whatever the checks found, so a held draft shows the person what
+    # it would have been worth.
+    elif asset["brand_name"] or asset["generic_name"]:
         with tempfile.TemporaryDirectory() as tmp:
             scratch, seeds = pathlib.Path(tmp) / "book.db", pathlib.Path(tmp) / "seeds"
             seeds.mkdir()
@@ -343,7 +345,11 @@ def write(draft: dict, db_path=None, dry: bool = False, today: dt.date | None = 
         rate = after["pending"].get("price_rate") or 1.0
         ratio = (modelled_rnpv * rate / price) if price else None
         out["ratio"] = ratio
-        if not counted:
+        if out.get("loaded") == 0:
+            problems.append("the seed loaded no rows")
+        elif not modelled_rnpv:
+            problems.append("the model loads but values at nothing: the engine could not build it")
+        elif not counted:
             problems.append("valued, but the deal does not count it: the register's asset does not match")
         elif ratio is None or not BAND[0] <= ratio <= BAND[1]:
             problems.append(f"the model values the asset at {modelled_rnpv:,.0f}mm against a price "
@@ -357,8 +363,12 @@ def write(draft: dict, db_path=None, dry: bool = False, today: dt.date | None = 
         if problems:
             (directory / "held").mkdir(parents=True, exist_ok=True)
             (directory / "held" / _file_name(ticker, brand)).write_text(text, encoding="utf-8")
+            worth = (f" (on the draft as it stands: rNPV {out['modelled_rnpv']:,.0f}mm against a price of "
+                     f"{out['price_musd']:,.0f}mm, equity a share {out['before']:.2f} to {out['after']:.2f})"
+                     if out.get("modelled_rnpv") and out.get("price_musd") and out.get("before") is not None
+                     and out.get("after") is not None else "")
             out["change_key"] = _record(conn, ticker, asset["id"], "held",
-                                        f"acquired model held for a person: {'; '.join(problems)}")
+                                        f"acquired model held for a person: {'; '.join(problems)}{worth}")
             out["status"] = "held"
         else:
             directory.mkdir(parents=True, exist_ok=True)

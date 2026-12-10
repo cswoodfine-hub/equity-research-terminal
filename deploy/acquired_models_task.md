@@ -32,18 +32,21 @@ copied by the code from the acquirer's seeds and must not be drafted.
 
 - `therapy_mode`: `chronic` (taken continuously) or `one_time` (a single course or
   administration), as `text_value`, sourced from the dosing in the study protocol.
-- `forecast_start_year`: the book's convention for a pipeline asset: the earliest
-  pivotal study's primary completion plus two calendar years, or where no pivotal study is
-  registered, the last registered study's primary completion plus the time a Phase 3 takes
-  in the area (say which). Cite the registry record.
+- `forecast_start_year`: the first full year after approval, by the book's convention for a
+  pipeline asset: the earliest pivotal study's primary completion plus two calendar years
+  (filing and review), or where no pivotal study is registered, the last registered study's
+  primary completion plus the time a Phase 3 takes in the area (`data/development_costs.csv`)
+  plus filing and review (`data/fda_review_clock.csv`), as `development.py` counts it. Say
+  which, and cite the registry record.
 - `list_price_per_patient` in mm USD per patient-year (or per course for one_time): the
   published US list price of the nearest approved comparator in the same indication, with
   its source; `gross_to_net_pct`: the published gross-to-net for that comparator or class
   (a 10-K or a cited study), as a share; `discontinuation_pct` for a chronic therapy: a
   published annual discontinuation for the class.
 - Per indication (use the book's indication name, `SELECT name FROM indications`):
-  `prevalence` or `incidence` (a cited epidemiology source; where the book already holds
-  a figure for the disease in another seed, use the same one and cite it),
+  `prevalence` and `incidence`, both, since the engine builds the patient series from the
+  two together (a cited epidemiology source; where the book already holds a figure for the
+  disease in another seed, use the same one and cite it),
   `eligible_pct` (the share of that pool the asset's study admits, from its criteria),
   `penetration_peak_pct` (a judgement anchored on a named comparator's measured share,
   saying so), and `ramp_midpoint_year` 2.15 and `ramp_steepness` 1.005, the book's
