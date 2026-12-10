@@ -164,6 +164,8 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
         releases = press(conn)
     finally:
         conn.close()
+    import acquired_models
+    models = acquired_models.export_into(folder)
     (folder / "local_meta.json").write_text(json.dumps(
         {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
     for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
@@ -172,7 +174,7 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
             for item in items:
                 handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
     return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases),
-            "reviews": len(marks)}
+            "reviews": len(marks), "models": models}
 
 
 def _lines(path: pathlib.Path) -> list:
@@ -219,7 +221,12 @@ def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = 
         except Exception:                                           # noqa: BLE001
             pass
     marked = review.apply_travelled(conn, _lines(folder / "local_reviews.ndjson"))
-    return {"changes": added, "registers": written, "reviews": marked}
+    got = {"changes": added, "registers": written, "reviews": marked}
+    # The acquired models the Mac wrote, as seeds, and the ones it withdrew.
+    import acquired_models
+    if (folder / "assumptions").exists() or (folder / "withdrawn_models.json").exists():
+        got["models"] = acquired_models.apply_folder(conn, folder)
+    return got
 
 
 # --- the push ------------------------------------------------------------------------
