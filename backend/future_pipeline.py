@@ -86,6 +86,30 @@ record, as Keytruda's 2014 approval does for Merck. Moving the edge for one drug
 be choosing the answer; any window drops a launch just outside it, and one just inside
 counts in full. The credibility weight is what absorbs it: a record resting on few
 launches leans on the pool.
+
+The blend was tested against what came next on 10 December 2026, with the rules written
+down first (``docs/research/2026-12-10-launch-productivity-test.md``,
+``research/launch_productivity/study.py``). Rates as this module would have read them at
+2019 were set against each filer's ramp-corrected productivity on its 2020 to 2025
+launches. Only six filers had product lines on file at both dates. At 2019 the filers
+did not differ beyond their noise, so the blend gave each the pool. The own record
+predicted worse than the pool (mean absolute log error 1.54 against 1.38). An
+out-of-sample k chose the pool every time. No financial factor (R&D intensity, free cash
+flow margin, leverage) cleared the bootstrap. Five of the six realised well under the
+2019 pool and Lilly six times it, so the line is a mean over a skewed outcome: an
+estimate, not a floor. The fair value range shows it at the own record and at the pool
+(``fair_value.launch_record_range``). A later cohort earning less was measured at 3.7% a
+year on the six (interval -16% to 31%) and 11.1% on the fourteen pooled today (interval
+-1.0% to 23.4%, not the registered sample). Neither interval excludes nil, so the rate is
+held constant across cohorts. ``funding`` says, without charging it, whether the
+company's cash after dividends and interest covers the R&D the line assumes.
+
+The same test found two defects in the pool, both data, and the pool now refuses them.
+Product lines must cover ``productivity.MIN_REVENUE_COVERAGE`` of the revenue the filer
+reports (``covers_company``). Regeneron's only 2025 line had been its Dupixent
+collaboration share, which put it in the pool with no launches against $30bn of R&D. And
+a subtotal is not a product: BioMarin's "Products Excluding ALDURAZYME" had doubled its
+product revenue past the pool's floor.
 """
 
 from __future__ import annotations
