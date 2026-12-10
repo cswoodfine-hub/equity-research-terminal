@@ -222,8 +222,11 @@ def _record(conn, catalyst_id: int, outcome: str, source: str, evidence: str | N
     return cur.rowcount == 1
 
 
-def _close(conn, catalyst_id: int, status: str, event_date: str | None, today: dt.date):
-    if status in ("met", "missed") and held_open(conn, catalyst_id, event_date):
+def _close(conn, catalyst_id: int, status: str, event_date: str | None, today: dt.date,
+           by_hand: bool = False):
+    # held_open guards a rule against the result a person overturned. A person entering
+    # the outcome themselves is the ruling it waits for, so a hand close is not held.
+    if status in ("met", "missed") and not by_hand and held_open(conn, catalyst_id, event_date):
         return
     conn.execute("UPDATE catalysts SET status = ?, updated_at = ? WHERE id = ?",
                  (status, event_date or today.isoformat(), catalyst_id))
