@@ -37,6 +37,10 @@ What the columns mean, because a single "value" would be wrong whichever it pick
                     Psytech Limited" and Ventyx's under "Zomagen Biosciences Ltd.", and
                     the trial fetch keeps an acquired sponsor's study only where the
                     registry's lead sponsor begins with a name it was given
+  purchase          "product" where the company bought a product, a compound's rights
+                    or a programme's holding entity and the seller carried on as a
+                    company; empty where it bought the target outright. A seller is not
+                    an acquired sponsor (``targets``, ``product_sellers``)
 
 A figure the filer has not stated is left empty, never estimated.
 
@@ -62,7 +66,7 @@ import deal_terms
 DATA = db.BACKEND_DIR.parent / "data" / "acquisitions.csv"
 FIELDS = ("ticker", "target", "asset", "event_date", "status", "accounting",
           "upfront_musd", "contingent_musd", "total_musd", "announced_value",
-          "phase", "sponsor_names", "source", "quote", "note")
+          "phase", "sponsor_names", "source", "quote", "note", "purchase")
 # How far from the ledger's date a headline or filing row for the same target may sit
 # and still be the same deal, where the ledger holds more than one deal with that
 # target. Lilly's Centessa deal was agreed on 2026-03-31, recapped in the Q1 release on
@@ -71,6 +75,8 @@ FIELDS = ("ticker", "target", "asset", "event_date", "status", "accounting",
 # and closed on 2023-10-06, and a wire re-ran Incyte's 2022 Villaris deal in 2024.
 FOLD_DAYS = 200
 NOT_AN_ACQUISITION = "not an acquisition"
+# A row whose company bought a product from the target, not the target itself.
+PRODUCT = "product"
 # The same removal for a headline whose party is not a company at all: "St. Louis",
 # "Boston-area", "Vega To Add Late Stage". The deal is real and has its own row; this
 # row names the stray spelling so it goes.
@@ -268,13 +274,29 @@ def sponsor_names(ticker: str, path=None) -> list[str]:
 def targets(ticker: str, path=None, since: str = "") -> list[str]:
     """The companies the ledger says this one bought on or after ``since``, by the name
     the ledger gives them: every row ``load`` would write into ``deals`` as a curated
-    acquisition, read from the file itself. ``acquired_sponsors.for_company`` asks, so
+    acquisition of a company, read from the file itself. A product purchase names the
+    seller, which was not bought (``product_purchases``). ``acquired_sponsors.for_company`` asks, so
     a row added to the ledger is searched on the first refresh after it and not the
     second: a refresh fetches a company's studies before it loads the ledger, and on
     2026-12-01 Novartis's were read at 13:21 and Excellergy's row written at 13:34."""
     return [r["target"] for r in rows(path)
             if r["ticker"].upper() == (ticker or "").upper()
-            and r["status"].lower() not in REMOVED and r["event_date"] >= since]
+            and r["status"].lower() not in REMOVED and r["event_date"] >= since
+            and r["purchase"].lower() != PRODUCT]
+
+
+def product_purchases(ticker: str, path=None) -> list[dict]:
+    """The rows where this company bought a product and the seller carried on: each with
+    the seller (``target``) and the product bought (``asset``).
+
+    Axsome bought Sunosi from Jazz in 2022. Jazz was not bought, so its registry studies
+    and its FDA applications are not Axsome's; read as an acquired sponsor, Jazz put
+    Rylaze, Xywav, Xyrem, Epidiolex, Ziihera, Zepzelca and Jazz's pipeline under Axsome
+    (2026-12-08). ``acquired_sponsors`` asks for these to keep the sellers out."""
+    return [r for r in rows(path)
+            if r["ticker"].upper() == (ticker or "").upper()
+            and r["status"].lower() not in REMOVED
+            and r["purchase"].lower() == PRODUCT]
 
 
 def without_terms(conn, ticker: str | None = None, within_days: int = 1825,

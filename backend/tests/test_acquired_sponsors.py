@@ -164,7 +164,8 @@ def test_the_buyer_must_lead_the_headline():
 def test_a_misfiled_study_goes_to_its_buyer_or_to_no_one(tmp_path):
     path = _universe(tmp_path)
     today = __import__("datetime").date(2026, 10, 12)
-    assert acquired_sponsors.release(path, today=today) == {"moved": 1, "released": 2}
+    assert acquired_sponsors.release(path, today=today) == {"moved": 1, "released": 2,
+                                                            "retired": 0}
     conn = db.get_connection(path)
     held = dict(conn.execute(
         "SELECT t.nct_id, c.ticker FROM trials t"
@@ -180,7 +181,8 @@ def test_a_misfiled_study_goes_to_its_buyer_or_to_no_one(tmp_path):
                     "NCT09999999": "JNJ"}           # a deal J&J did make
     assert [r["entity_key"] for r in snaps] == ["GPCR", "JNJ"]
     # Idempotent.
-    assert acquired_sponsors.release(path, today=today) == {"moved": 0, "released": 0}
+    assert acquired_sponsors.release(path, today=today) == {"moved": 0, "released": 0,
+                                                            "retired": 0}
 
 
 
@@ -249,3 +251,116 @@ def test_a_ledger_row_is_searched_before_the_refresh_has_loaded_it(tmp_path):
                                           ledger_path=ledger)
     assert "Newco, Inc." in names
     assert not {"Rumoured Bio", "Ancient Pharma", "Someone Else Bio"} & set(names)
+
+
+SUNOSI_LEDGER = (
+    "ticker,target,asset,event_date,status,accounting,upfront_musd,contingent_musd,"
+    "total_musd,announced_value,phase,sponsor_names,source,quote,note,purchase\n"
+    "AXSM,Jazz Pharmaceuticals plc,Sunosi (solriamfetol),2022-05-09,completed,"
+    "business combination,53,,,,,,s,q,Acquisition of Assets of Jazz,product\n")
+
+
+def _axsome(tmp_path):
+    """Axsome bought Sunosi from Jazz in 2022 (FY2022 10-K, Note 3). The ledger writes
+    the deal into the deals table as a curated acquisition of "Jazz Pharmaceuticals plc",
+    and from 2026-11-30 that put Jazz's studies, its approvals and its pipeline on
+    Axsome's book: Xywav, Ziihera, JZP3507 and the rest."""
+    path = str(tmp_path / "axsm.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    axsm = _company(conn, "AXSM", "Axsome Therapeutics, Inc.", "Axsome Therapeutics")
+    conn.execute(
+        "INSERT INTO deals (company_id, deal_type, counterparty, event_date, quote,"
+        " is_curated) VALUES (?, 'acquisition', 'Jazz Pharmaceuticals plc', '2022-05-09',"
+        " 'Jazz received from the Company a total upfront payment of $ 53 million', 1)",
+        (axsm,))
+    assets = {}
+    for name, generic, marketed in (("Sunosi", "Solriamfetol Hydrochloride", 1),
+                                    ("Auvelity", "Bupropion; Dextromethorphan", 1),
+                                    ("Xywav", "Calcium Oxybate", 1),
+                                    (None, "JZP3507", 0)):
+        cur = conn.execute(
+            "INSERT INTO assets (owner_company_id, brand_name, generic_name, is_marketed)"
+            " VALUES (?, ?, ?, ?)", (axsm, name, generic, marketed))
+        assets[name or generic] = cur.lastrowid
+    for nct, table, lead, asset in (
+            # Jazz's own studies of its own drugs.
+            ("NCT07625280", "trials", "Jazz Pharmaceuticals", assets["Xywav"]),
+            ("NCT06000001", "trials", "Jazz Pharmaceuticals", assets["JZP3507"]),
+            ("NCT03000001", "completed_trials", "Jazz Pharmaceuticals", assets["Xywav"]),
+            # Jazz ran solriamfetol before the sale; the product is Axsome's.
+            ("NCT02000001", "completed_trials", "Jazz Pharmaceuticals", assets["Sunosi"]),
+            # Axsome's own.
+            ("NCT07484217", "trials", "Axsome Therapeutics, Inc.", assets["Sunosi"]),
+            ("NCT07766655", "trials", "Axsome Therapeutics, Inc.", assets["Auvelity"])):
+        conn.execute(f"INSERT INTO {table} (nct_id, sponsor_company_id, lead_sponsor,"
+                     " asset_id) VALUES (?, ?, ?, ?)", (nct, axsm, lead, asset))
+    conn.execute("INSERT INTO approvals (asset_id, application_number, source)"
+                 " VALUES (?, 'NDA212690', 'openfda')", (assets["Xywav"],))
+    indication = conn.execute("INSERT INTO indications (name) VALUES ('narcolepsy')"
+                              ).lastrowid
+    pair = conn.execute("INSERT INTO asset_indications (asset_id, indication_id)"
+                        " VALUES (?, ?)", (assets["Xywav"], indication)).lastrowid
+    for nct, asset, pair_id in (("NCT07625280", assets["Xywav"], pair),
+                                ("NCT07484217", assets["Sunosi"], None)):
+        catalyst = conn.execute(
+            "INSERT INTO catalysts (company_id, asset_id, asset_indication_id,"
+            " description, title, status, is_curated)"
+            " VALUES (?, ?, ?, ?, 'Phase 3', 'pending', 0)",
+            (axsm, asset, pair_id, f"{nct} primary completion")).lastrowid
+        if nct == "NCT07625280":
+            # Axsome's filings read for a result of Jazz's study, by the reader.
+            conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, source)"
+                         " VALUES (?, 'unknown', 'calendar')", (catalyst,))
+    conn.commit()
+    conn.close()
+    return path, axsm, assets
+
+
+def test_a_product_purchase_does_not_make_the_seller_a_bought_sponsor(tmp_path):
+    path, _, _ = _axsome(tmp_path)
+    ledger = tmp_path / "acquisitions.csv"
+    ledger.write_text(SUNOSI_LEDGER)
+    today = __import__("datetime").date(2026, 12, 8)
+    # Neither the ledger row nor the curated deals row it writes makes Jazz a search name.
+    assert acquired_sponsors.for_company(path, "AXSM", today=today,
+                                         ledger_path=ledger) == []
+    # The same row read as a company purchase is what filed Jazz's portfolio here.
+    company = tmp_path / "company.csv"
+    company.write_text(SUNOSI_LEDGER.replace(",product\n", ",\n"))
+    assert acquired_sponsors.for_company(path, "AXSM", today=today, ledger_path=company) \
+        == ["Jazz Pharmaceuticals plc"]
+
+
+def test_a_sellers_studies_and_the_assets_they_brought_are_taken_back(tmp_path):
+    path, axsm, assets = _axsome(tmp_path)
+    ledger = tmp_path / "acquisitions.csv"
+    ledger.write_text(SUNOSI_LEDGER)
+    today = __import__("datetime").date(2026, 12, 8)
+    assert acquired_sponsors.release(path, today=today, ledger_path=ledger) == {
+        "moved": 0, "released": 4, "retired": 2}
+    conn = db.get_connection(path)
+    held = {r["nct_id"]: r["sponsor_company_id"] for table in ("trials", "completed_trials")
+            for r in conn.execute(f"SELECT nct_id, sponsor_company_id FROM {table}")}
+    left = {r["id"] for r in conn.execute("SELECT id FROM assets WHERE owner_company_id = ?",
+                                          (axsm,))}
+    catalysts = [r["study"] for r in conn.execute(
+        "SELECT substr(description, 1, 11) AS study FROM catalysts")]
+    approvals = conn.execute("SELECT COUNT(*) FROM approvals").fetchone()[0]
+    pairs = conn.execute("SELECT COUNT(*) FROM asset_indications").fetchone()[0]
+    snapshots = conn.execute("SELECT COUNT(*) FROM snapshots WHERE source ="
+                             " 'acquired_sponsors' AND entity_type = 'asset'").fetchone()[0]
+    conn.close()
+    # Every Jazz study goes, Sunosi's old one too: Jazz led it, and the fetch no longer
+    # searches Jazz. Axsome's own stay.
+    assert held == {"NCT07625280": None, "NCT06000001": None, "NCT03000001": None,
+                    "NCT02000001": None, "NCT07484217": axsm, "NCT07766655": axsm}
+    # Xywav and JZP3507 go with their properties and the catalyst on Jazz's study;
+    # Sunosi, the product bought, and Auvelity stay.
+    assert left == {assets["Sunosi"], assets["Auvelity"]}
+    assert catalysts == ["NCT07484217"]
+    assert (approvals, pairs, snapshots) == (0, 0, 2)
+    # Idempotent.
+    assert acquired_sponsors.release(path, today=today, ledger_path=ledger) == {
+        "moved": 0, "released": 0, "retired": 0}
+

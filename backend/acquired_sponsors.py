@@ -23,6 +23,14 @@ company registers its studies in its own name and a name found inside another sp
 studies already filed through a name these guards now refuse are moved to the company
 that did buy the sponsor, or released when no company in the universe did
 (``release``).
+
+A product purchase is not an acquisition of the seller. Axsome bought Sunosi from Jazz in
+2022, and the ledger row naming Jazz as the counterparty made Jazz read as a company
+Axsome bought: from 2026-11-30 the fetches filed Jazz's studies and FDA applications as
+Axsome's, and Rylaze, Xywav, Xyrem, Epidiolex, Ziihera, Zepzelca and Jazz's pipeline
+appeared on Axsome's book. A ledger row marked ``purchase = product`` keeps its seller
+out of every search, and ``release`` takes back what the seller's name brought: its
+studies, and the asset rows that came only with them (``_retire_sellers_assets``).
 """
 
 from __future__ import annotations
@@ -31,11 +39,13 @@ import datetime as dt
 import json
 import re
 
+import assets_util
 import company_names
 import ctgov
 import db
 import pending_acquisitions
 import acquisitions
+import trial_mapping
 
 # How far back to look. An old acquisition has had its registry records moved across, so
 # asking for it costs a request and returns the acquirer's own studies twice.
@@ -181,6 +191,19 @@ def _trusted(row, names) -> bool:
     return names_acquirer(row["quote"], names, row["counterparty"])
 
 
+def sellers_of(ticker: str, ledger_path=None) -> list:
+    """The companies this one bought a product from and did not buy (the ledger's rows
+    marked ``purchase = product``), less any it also bought outright, which a company
+    row of the ledger says."""
+    bought = acquisitions.targets(ticker, ledger_path)
+    return [r["target"] for r in acquisitions.product_purchases(ticker, ledger_path)
+            if not any(acquisitions.same_target(r["target"], b) for b in bought)]
+
+
+def _is_seller(name: str, sellers) -> bool:
+    return any(acquisitions.same_target(name or "", s) for s in sellers)
+
+
 def _held_pending(ticker: str, pending_path=None) -> list:
     """The companies whose products the book holds in this one's name before the deal
     has closed (``data/pending_acquisitions.csv``).
@@ -211,8 +234,13 @@ def for_company(db_path=None, ticker: str = "", today=None, pending_path=None,
         rows = _acquisitions(conn, ticker, today)
     finally:
         conn.close()
+    # A seller of a product is not a company this one bought, however the deals table
+    # files the deal: the ledger writes the Sunosi purchase into it as a curated
+    # acquisition of "Jazz Pharmaceuticals plc", and a wire may carry it as one too.
+    sellers = sellers_of(ticker, ledger_path)
     found = [r["counterparty"].strip() for r in rows
-             if _plausible(r["counterparty"]) and _trusted(r, names)]
+             if _plausible(r["counterparty"]) and _trusted(r, names)
+             and not _is_seller(r["counterparty"], sellers)]
     # The names a bought company registers its studies under where they are not its own
     # (data/acquisitions.csv): Beckley Psytech's for AtaiBeckley, Zomagen's for Ventyx.
     registered = [n for n in acquisitions.sponsor_names(ticker, ledger_path)
@@ -226,11 +254,20 @@ def for_company(db_path=None, ticker: str = "", today=None, pending_path=None,
                                 + _held_pending(ticker, pending_path)))
 
 
-def _searched_before(conn, ticker: str, today=None) -> list:
+def _searched_before(conn, ticker: str, today=None, ledger_path=None) -> list:
     """Every name a fetch may have searched for this company under the older rules: any
-    acquisition counterparty, believed or not, that was not an industry word alone."""
-    return sorted({r["counterparty"].strip() for r in _acquisitions(conn, ticker, today)
-                   if _plausible(r["counterparty"], _INDUSTRY_WORDS)})
+    acquisition counterparty, believed or not, that was not an industry word alone, and
+    every seller of a product it bought, which the ledger made a search name."""
+    names = {r["counterparty"].strip() for r in _acquisitions(conn, ticker, today)
+             if _plausible(r["counterparty"], _INDUSTRY_WORDS)}
+    # A seller is matched by its name without the suffix as well: the ledger says
+    # "Jazz Pharmaceuticals plc" and the registry "Jazz Pharmaceuticals".
+    for seller in sellers_of(ticker, ledger_path):
+        bare = company_names.bare(seller)
+        names |= {n.strip() for n in (seller, bare)
+                  if len(n.strip()) >= 4
+                  and not all(w.lower().strip(",.") in _GENERIC_ALONE for w in n.split())}
+    return sorted(names)
 
 
 def _lead_starts(lead: str, name: str) -> bool:
@@ -268,7 +305,7 @@ def _own_terms(conn, ticker: str) -> list:
     return terms
 
 
-def misfiled(db_path=None, today=None) -> list:
+def misfiled(db_path=None, today=None, ledger_path=None) -> list:
     """The studies a company holds through an acquired name the guards now refuse.
 
     A study is misfiled when its lead sponsor contains a name this company's fetch may
@@ -280,10 +317,11 @@ def misfiled(db_path=None, today=None) -> list:
     try:
         companies = [dict(r) for r in conn.execute(
             "SELECT id, ticker FROM companies ORDER BY ticker")]
-        accepted = {c["id"]: for_company(db_path, c["ticker"], today) for c in companies}
+        accepted = {c["id"]: for_company(db_path, c["ticker"], today,
+                                         ledger_path=ledger_path) for c in companies}
         out = []
         for company in companies:
-            before = _searched_before(conn, company["ticker"], today)
+            before = _searched_before(conn, company["ticker"], today, ledger_path)
             if not before:
                 continue
             terms = [t.lower() for t in _own_terms(conn, company["ticker"])]
@@ -312,17 +350,19 @@ def misfiled(db_path=None, today=None) -> list:
         conn.close()
 
 
-def release(db_path=None, today=None) -> dict:
+def release(db_path=None, today=None, ledger_path=None) -> dict:
     """Move each misfiled study to the company that bought its sponsor, or release it.
 
     Run after the trials are fetched and before the pipeline is derived, like the
     seller-kept programmes. A moved or released study loses its asset too, so the mapping
-    that follows binds it under its rightful sponsor or not at all. Snapshotted first.
+    that follows binds it under its rightful sponsor or not at all. Where the sponsor is
+    the seller of a product this company bought, the asset rows that came with the
+    seller's studies go as well (``_retire_sellers_assets``). Snapshotted first.
     Idempotent: a moved study is no longer under a name its holder refuses.
     """
-    moves = misfiled(db_path, today)
+    moves = misfiled(db_path, today, ledger_path)
     if not moves:
-        return {"moved": 0, "released": 0}
+        return {"moved": 0, "released": 0, "retired": 0}
     conn = db.get_connection(db_path)
     try:
         by_company: dict[str, list] = {}
@@ -338,8 +378,167 @@ def release(db_path=None, today=None) -> dict:
             conn.execute(
                 f"UPDATE {move['table']} SET sponsor_company_id = ?, asset_id = NULL"
                 "  WHERE nct_id = ?", (move["to_id"], move["nct_id"]))
+        retired = _retire_sellers_assets(conn, moves, ledger_path)
         conn.commit()
     finally:
         conn.close()
     moved = sum(1 for m in moves if m["to_id"])
-    return {"moved": moved, "released": len(moves) - moved}
+    return {"moved": moved, "released": len(moves) - moved, "retired": retired}
+
+
+def _bought(asset: dict, purchases: list) -> bool:
+    """Whether an asset row is a product the ledger says this company bought: any of its
+    names answers to a name in a product row's ``asset`` ("Sunosi (solriamfetol)",
+    "balipodect (TAK-063, AXS-20)")."""
+    wanted: set = set()
+    for row in purchases:
+        for part in re.split(r"[;,()]", row.get("asset") or ""):
+            wanted |= trial_mapping.aliases(part)
+    names: set = set()
+    for spelling in (asset["brand_name"], asset["generic_name"], asset["internal_code"]):
+        names |= trial_mapping.aliases(spelling or "")
+    return bool(wanted & names)
+
+
+def _nullable(conn, table: str, column: str) -> bool:
+    """Whether a column takes a null: not NOT NULL and not the rowid."""
+    return not any(c[1] == column and (c[3] or c[5])
+                   for c in conn.execute(f'PRAGMA table_info("{table}")'))
+
+
+def _referrers(conn, target: str) -> list:
+    """(table, column) for every foreign key in the schema that points at ``target``."""
+    out = []
+    for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'"):
+        for fk in conn.execute(f'PRAGMA foreign_key_list("{name}")'):
+            if fk[2] == target and (fk[4] or "id") == "id":
+                out.append((name, fk[3]))
+    return sorted(set(out))
+
+
+def _retire_sellers_assets(conn, moves: list, ledger_path=None) -> int:
+    """Remove the asset rows a product seller's studies brought onto the buyer's book.
+
+    The studies are released above; an asset row cannot be, since every asset has an
+    owner. An asset goes when one of its studies was led by the seller, no study the
+    company still holds is bound to it, it is not the product the company bought, and
+    nothing an analyst wrote rests on it (an assumption, a revenue line, a pinned
+    study, a note, an override, a curated catalyst or a hand resolution). Its own
+    properties go with it (approvals, labels, exclusivities, codes, indications) and the
+    derived catalysts on it or on the released studies; a study that points at it keeps
+    its registry record and loses the link. Every removed row is snapshotted first.
+
+    Axsome's 17 Jazz rows (Rylaze to JZP898, 2026-12-08) are the case. A seller's
+    product the company does not hold through a study (an approval found by the old
+    manufacturer search alone) is not reached here and stays to be read by hand.
+    """
+    by_company: dict = {}
+    for move in moves:
+        by_company.setdefault((move["from_id"], move["from"]), []).append(move)
+    retired = 0
+    for (company_id, ticker), rows in by_company.items():
+        purchases = acquisitions.product_purchases(ticker, ledger_path)
+        sellers = sellers_of(ticker, ledger_path)
+        if not sellers:
+            continue
+        from_seller = [m for m in rows
+                       if any(_lead_starts(m["lead_sponsor"], n) for n in sellers)]
+        candidates = sorted({m["asset_id"] for m in from_seller if m["asset_id"]})
+        released = [m["nct_id"] for m in from_seller]
+        for asset_id in candidates:
+            asset = conn.execute("SELECT * FROM assets WHERE id = ? AND owner_company_id = ?",
+                                 (asset_id, company_id)).fetchone()
+            if asset is None or _bought(dict(asset), purchases):
+                continue
+            held = any(conn.execute(
+                f"SELECT 1 FROM {table} WHERE asset_id = ? AND sponsor_company_id = ?",
+                (asset_id, company_id)).fetchone()
+                for table in ("trials", "completed_trials"))
+            analysed = any(conn.execute(sql, (asset_id,)).fetchone() for sql in (
+                "SELECT 1 FROM assumptions WHERE asset_id = ?",
+                "SELECT 1 FROM asset_revenue WHERE asset_id = ?",
+                "SELECT 1 FROM trial_asset_map WHERE asset_id = ?",
+                "SELECT 1 FROM product_notes WHERE asset_id = ?",
+                "SELECT 1 FROM asset_indication_overrides WHERE asset_id = ?",
+                "SELECT 1 FROM catalysts WHERE asset_id = ? AND is_curated = 1",
+                "SELECT 1 FROM catalysts c JOIN catalyst_resolutions r"
+                "    ON r.catalyst_id = c.id"
+                " WHERE c.asset_id = ? AND COALESCE(r.automated, 0) = 0"))
+            if held or analysed:
+                continue
+            _retire(conn, dict(asset), ticker)
+            retired += 1
+        # The derived catalysts on a released study, whatever asset they named, unless
+        # someone resolved one by hand.
+        study = _catalyst_study(conn)
+        derived = [r["id"] for nct in released for r in conn.execute(
+            f"SELECT id FROM catalysts c WHERE {study} = ? AND company_id = ?"
+            "   AND is_curated = 0 AND NOT EXISTS (SELECT 1 FROM catalyst_resolutions r"
+            "        WHERE r.catalyst_id = c.id AND COALESCE(r.automated, 0) = 0)",
+            (nct, company_id))]
+        if derived:
+            kept: dict = {}
+            _take(conn, "catalysts", "id", derived, kept)
+            conn.execute(
+                "INSERT INTO snapshots (source, entity_type, entity_key, payload)"
+                " VALUES ('acquired_sponsors', 'company', ?, ?)",
+                (ticker, json.dumps({"catalysts": kept}, default=str)))
+    return retired
+
+
+def _catalyst_study(conn) -> str:
+    """The expression for the study a catalyst reads out. A derived catalyst's
+    description opens with its NCT number; a book that has the ``nct_id`` column
+    (migration 126) keeps it there as well."""
+    columns = {c[1] for c in conn.execute("PRAGMA table_info(catalysts)")}
+    lead = "substr(c.description, 1, 11)"
+    return f"COALESCE(c.nct_id, {lead})" if "nct_id" in columns else lead
+
+
+def _retire(conn, asset: dict, ticker: str) -> None:
+    """Snapshot an asset and every row that points at it, then take it out."""
+    payload: dict = {"asset": asset, "rows": {}}
+    for table, column in assets_util.referring_columns(conn):
+        if table == "assets":
+            # Another row naming this one as the head of its molecule keeps its record.
+            found = [dict(r) for r in conn.execute(
+                "SELECT * FROM assets WHERE molecule_id = ? AND id <> ?",
+                (asset["id"], asset["id"]))]
+            if found:
+                payload["rows"]["assets.molecule_id"] = found
+                conn.execute("UPDATE assets SET molecule_id = NULL"
+                             " WHERE molecule_id = ? AND id <> ?", (asset["id"], asset["id"]))
+            continue
+        _take(conn, table, column, [asset["id"]], payload["rows"])
+    conn.execute(
+        "INSERT INTO snapshots (source, entity_type, entity_key, payload)"
+        " VALUES ('acquired_sponsors', 'asset', ?, ?)",
+        (f"{ticker}:{asset['id']}", json.dumps(payload, default=str)))
+    conn.execute("DELETE FROM assets WHERE id = ?", (asset["id"],))
+
+
+_STUDIES = ("trials", "completed_trials")
+
+
+def _take(conn, table: str, column: str, values: list, kept: dict) -> None:
+    """Take the rows of ``table`` whose ``column`` is one of ``values`` off what they
+    point at, keeping a copy of each in ``kept``. A study is a registry record mapped
+    to the wrong row, so it stays and loses the link. Every other row is a property of
+    what it points at (an approval, a label, a catalyst on the seller's study) and goes,
+    and what points at it is taken first, so no foreign key is left dangling."""
+    if not values:
+        return
+    marks = ", ".join("?" for _ in values)
+    found = [dict(r) for r in conn.execute(
+        f'SELECT * FROM "{table}" WHERE {column} IN ({marks})', values)]
+    if not found:
+        return
+    kept.setdefault(f"{table}.{column}", []).extend(found)
+    if table in _STUDIES and _nullable(conn, table, column):
+        conn.execute(f'UPDATE "{table}" SET {column} = NULL WHERE {column} IN ({marks})',
+                     values)
+        return
+    ids = [r["id"] for r in found if r.get("id") is not None]
+    for child, child_column in _referrers(conn, table):
+        _take(conn, child, child_column, ids, kept)
+    conn.execute(f'DELETE FROM "{table}" WHERE {column} IN ({marks})', values)
