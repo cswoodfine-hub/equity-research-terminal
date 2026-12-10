@@ -27,6 +27,8 @@ import urllib.request
 
 import streamlit as st
 
+import revision
+
 import catalysts_readouts as CR
 import catalysts_view as CV
 from components import tokens as TK
@@ -59,7 +61,7 @@ class _Incomplete(Exception):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _fetch_complete(api_base: str, ticker: str) -> dict:
+def _fetch_complete(api_base: str, ticker: str, revision=None) -> dict:
     payload = _read(api_base, ticker)
     if not payload.get("complete", True):
         raise _Incomplete(payload)
@@ -70,7 +72,7 @@ def fetch(api_base: str, ticker: str) -> dict:
     """The tab's payload, held five minutes once it is complete. A read taken before the
     scorecard it embeds was warm is drawn as it is but never held."""
     try:
-        return _fetch_complete(api_base, ticker)
+        return _fetch_complete(api_base, ticker, revision.current(api_base))
     except _Incomplete as exc:
         return exc.payload
 
@@ -356,7 +358,8 @@ def reported_html(x: dict) -> str:
     esc = html.escape
     kind = {"outcome_not_read": "study certain, outcome not read",
             "not_tied": "tied to no study",
-            "awaiting_register": "approval reported, register not yet updated"}.get(
+            "awaiting_register": "approval reported, register not yet updated",
+            "held": "held for a person"}.get(
                 x.get("state"), "held")
     study = _study_words(x)
     who = esc(str(x.get("asset") or "")) + (f" {esc(study)}" if study else "")

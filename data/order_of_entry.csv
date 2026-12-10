@@ -1,0 +1,10 @@
+# The figure order_of_entry.py turns an entry position into a share with: a later
+# entrant's share is about entry order to the power of -exponent of the pioneer's.
+#
+# One row, the book's only basis for it: three seeds already cite this figure in their own
+# peak shares, and it is copied here as they give it. The paper was not re-read for this
+# row. It is read unless ER_TOOL_ORDER_OF_ENTRY=0. Those three seeds have already applied
+# it to themselves, so the solve reads cited_in and does not cut them again
+# (order_of_entry.applied_assets).
+rule,exponent,source,cited_in,note
+urban_1986,0.49,"Urban GL, Carter T, Gaskin S, Mucha Z. Market share rewards to pioneering brands: an empirical analysis and strategic implications. Management Science 1986;32(6):645-659","data/assumptions/biib_felzartamab.csv (share of about entry order^-0.49); data/assumptions/nvs_zigakibart.csv (share ratio of about entry order^-0.49); data/assumptions/gsk_velzatinib.csv (2^-0.49 = 0.712)","measured on consumer brands, not drugs; each seed that uses it calls its use a judgement"

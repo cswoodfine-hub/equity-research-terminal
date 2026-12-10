@@ -317,11 +317,13 @@ def _gate_outcomes(conn) -> dict:
     # A resolution read from the registry is dated by the registry's update, which can
     # follow the stop by months. A call made in between was made after the fact, so for
     # those the latest day a call counts as a prediction is the trial's own due date.
+    import catalyst_outcomes
     late = {}
     for r in conn.execute(
             """SELECT r.catalyst_id, c.expected_date FROM catalyst_resolutions r
                  JOIN catalysts c ON c.id = r.catalyst_id
-                WHERE r.source LIKE 'trial_readouts:registry%' AND r.outcome IN ('met', 'missed')"""):
+                WHERE r.source LIKE 'trial_readouts:registry%' AND r.outcome IN ('met', 'missed')
+                  AND """ + catalyst_outcomes.standing("r")):
         late[r["catalyst_id"]] = str(r["expected_date"] or "")[:10]
     return {"catalyst": by_catalyst, "announced": announced, "late": late}
 

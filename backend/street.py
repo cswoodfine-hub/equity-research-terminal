@@ -49,6 +49,8 @@ def build(db_path=None) -> dict:
                     WHERE ticker = ? ORDER BY as_of DESC LIMIT 1""", (co["ticker"],)).fetchone()
             latest = consensus.latest(conn, co["id"])
             target = next((e for e in latest if e["metric"] == "PriceTarget"), None)
+            if target and not consensus.target_usable(co["ticker"], target["as_of"]):
+                target = None             # a mean of mixed units (data/target_mixed_units.csv)
             revenue = next((e for e in latest if e["metric"] == "Revenue"
                             and e["period"] == "FY2026"), None)
             if not call and not target:

@@ -51,6 +51,9 @@ mkdir -p "$APP_DIR" "$LOG_DIR" "$AGENTS"
 cp "$SRC" "$APP_DIR/trigger_refresh.py"
 cp "$SYNC" "$APP_DIR/sync_book.py"
 chmod 700 "$APP_DIR/trigger_refresh.py" "$APP_DIR/sync_book.py"
+# The copied sync carries the Mac's edits with the repository's backend, so it is told
+# where the repository is.
+dirname "$HERE" > "$APP_DIR/repo_path"
 
 plist() {   # label, kind, calendar entries
   # Start the run, then wait for it and bring this Mac's book up to the one it publishes

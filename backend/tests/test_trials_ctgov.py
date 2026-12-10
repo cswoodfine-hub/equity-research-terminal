@@ -198,3 +198,78 @@ def test_a_studys_own_name_is_kept_and_a_study_without_one_holds_none():
     rows = {r["nct_id"]: r for r in parse_studies(payload)}
     assert rows["NCT06972472"]["acronym"] == "ATTAIN-2"
     assert rows["NCT07545590"]["acronym"] is None
+
+
+def test_a_study_that_left_the_active_pull_is_read_again_by_its_id(tmp_path, monkeypatch):
+    # 2026-12-09: four pelacarsen studies terminated in October still read "Active not
+    # recruiting" here, because the pull asks for running studies only.
+    import io
+    import urllib.parse
+    import db
+    from fetchers import trials_ctgov as T
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'NVS', 'Novartis')")
+    for nct, status in (("NCT1", "Active not recruiting"), ("NCT2", "Recruiting"),
+                        ("NCT3", "Completed")):
+        conn.execute("INSERT INTO trials (nct_id, sponsor_company_id, phase, overall_status)"
+                     " VALUES (?, 1, 'Phase 3', ?)", (nct, status))
+    conn.commit()
+    conn.close()
+    asked = []
+
+    def fake(request, timeout=None):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query)
+        asked.append(q["filter.ids"][0])
+        body = {"studies": [{"protocolSection": {"identificationModule": {"nctId": "NCT1"},
+                                                 "statusModule": {"overallStatus": "TERMINATED"}}}]}
+        return io.BytesIO(json.dumps(body).encode())
+    monkeypatch.setattr(T.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    f = T.TrialsFetcher("NVS", path)
+    got = f._left_the_pull({"NCT2"})        # NCT2 came back in the active pull
+    assert asked == ["NCT1"]                # the running one that did not; never NCT3
+    assert [s["protocolSection"]["identificationModule"]["nctId"] for s in got] == ["NCT1"]
+    assert T._humanize_status(got[0]["protocolSection"]["statusModule"]["overallStatus"]) \
+        == "Terminated"
+
+
+def test_a_partner_led_study_of_the_companys_drug_is_kept_and_nothing_else():
+    # 2026-12-09: Akeso, RemeGen, Hansoh, Daiichi Sankyo and Kelun lead the pivotal
+    # studies of drugs licensed to Summit, Vor, GSK, AstraZeneca and Merck.
+    from fetchers import trials_ctgov as T
+    names = [("ivonescimab", 1), ("ak112 injection", 1)]
+
+    def study(nct, lead, drug):
+        return {"protocolSection": {
+            "identificationModule": {"nctId": nct},
+            "sponsorCollaboratorsModule": {"leadSponsor": {"name": lead}},
+            "armsInterventionsModule": {"interventions": [{"name": drug}]}}}
+    akeso = T.trial_mapping.normalise("Akeso")
+    assert T._is_partner_study(study("N1", "Akeso", "AK112 Injection"), akeso, names, set())
+    assert T._is_partner_study(study("N2", "Akeso", "Ivonescimab"), akeso, names, set())
+    # The partner's own other drug, another sponsor, or a study already in hand: no.
+    assert not T._is_partner_study(study("N3", "Akeso", "Cadonilimab"), akeso, names, set())
+    assert not T._is_partner_study(study("N4", "Fudan University", "Ivonescimab"), akeso,
+                                   names, set())
+    assert not T._is_partner_study(study("N1", "Akeso", "AK112 Injection"), akeso, names,
+                                   {"N1"})
+    rows = T.partner_rows("SMMT")
+    assert rows and rows[0]["partner"] == "Akeso"
+    rollover = study("N5", "Akeso", "Ivonescimab")
+    rollover["protocolSection"]["identificationModule"]["briefTitle"] = \
+        "A Study to Provide Continued Access to the Study Drug"
+    assert not T._is_partner_study(rollover, akeso, names, set())
+
+
+def test_a_partner_study_completed_lately_is_kept_and_an_old_one_is_not():
+    from fetchers import trials_ctgov as T
+
+    def study(status, done):
+        return {"protocolSection": {"statusModule": {
+            "overallStatus": status, "primaryCompletionDateStruct": {"date": done}}}}
+    assert T._recent_or_running(study("RECRUITING", None), "2026-06-12")
+    assert T._recent_or_running(study("COMPLETED", "2026-08"), "2026-06-12")
+    assert not T._recent_or_running(study("COMPLETED", "2025-11-03"), "2026-06-12")
+    assert not T._recent_or_running(study("COMPLETED", None), "2026-06-12")

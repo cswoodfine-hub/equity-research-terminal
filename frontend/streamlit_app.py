@@ -41,6 +41,7 @@ import strategy_page
 import strategy_view
 import lab_view
 import book_data_view as BDV
+import news_value_view as NVV
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -12414,7 +12415,7 @@ with main:
         # they are views here rather than tabs of their own.
         _view = st.segmented_control(
             "Universe view", ["Overview", "Markets", "Policy", "Coverage",
-                              "Book and data"],
+                              "News to value", "Book and data"],
             default="Overview",
             key="universe_view", label_visibility="collapsed") or "Overview"
 
@@ -12430,6 +12431,11 @@ with main:
             _policy_view(api_base)
         elif _view == "Coverage":
             _coverage_view(api_base)
+        elif _view == "News to value":
+            # What each piece of news the watch read did to the book, and the two answers
+            # to an automatic write (frontend/news_value_view.py, backend/news_value.py).
+            NVV.render(api_base, api_get, api_post_json, section, note, state,
+                       after=api_get.clear)
         elif _view == "Book and data":
             _book_data_view(api_base)
         elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))

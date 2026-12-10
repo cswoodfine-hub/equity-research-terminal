@@ -50,7 +50,10 @@ def peak_scaled(inputs: dict, factor: float) -> dict:
     built bottom up, else its top-down peak revenue."""
     ceiling = (inputs.get("scalars") or {}).get("revenue_ceiling_musd")
     if ceiling is not None:            # the registration counts the ceiling as the peak
-        inputs = with_scalar(inputs, "revenue_ceiling_musd", ceiling * factor)
+        # The engine's own lever: a launch product's growth rate is solved to reach its
+        # ceiling, so a higher ceiling moves nothing unless the rate is re-solved with it.
+        import forecast_view
+        inputs = forecast_view.apply_lever(inputs, "revenue_ceiling_musd", ceiling * factor)
     if B._peaks(inputs):
         return B._peak_scaled(inputs, factor)
     scalars = dict(inputs.get("scalars") or {})

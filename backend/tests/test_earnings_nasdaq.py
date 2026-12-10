@@ -76,10 +76,14 @@ def test_a_quarter_is_one_row_and_only_a_changed_one_is_written(tmp_path):
     conn.close()
     fetcher = EN.EarningsNasdaqFetcher("LLY", path)
     rows = EN.parse(7, _load("nasdaq_earnings_surprise_lly.json"))
-    assert fetcher.upsert(rows).rows_fetched == 4
-    assert fetcher.upsert(rows).rows_fetched == 0
+    first = fetcher.upsert(rows)
+    assert first.rows_fetched == 4 and first.notes == ["LLY: 4 quarters read or restated"]
+    # Nothing new between seasons: the count is still what Nasdaq answered, so the run
+    # does not read the source as gone quiet, and the note says nothing was written.
+    again = fetcher.upsert(rows)
+    assert again.rows_fetched == 4 and again.notes == []
     restated = [dict(rows[0], eps=7.50, surprise_pct=39.41)] + rows[1:]
-    assert fetcher.upsert(restated).rows_fetched == 1
+    assert fetcher.upsert(restated).notes == ["LLY: 1 quarters read or restated"]
     conn = db.get_connection(path)
     stored = conn.execute(
         "SELECT COUNT(*) n, MAX(eps) top FROM earnings_surprises").fetchone()

@@ -25,8 +25,11 @@ import email.utils
 import html
 import json
 import re
+import sqlite3
 import urllib.parse
 import xml.etree.ElementTree as ET
+
+import events
 
 # What kind of announcement a headline is. Ordered, because a headline can match more
 # than one and the first is the one that matters: "FDA approves X following Priority
@@ -193,7 +196,8 @@ def parse_feed(xml_text: str) -> list[dict]:
                 published = published or (child.text or "").strip()
         title = _AGGREGATOR_LABEL.sub("", title)
         if title:
-            out.append({"title": title, "url": link, "published": _as_date(published)})
+            out.append({"title": title, "url": link, "published": _as_date(published),
+                        "published_ts": as_timestamp(published)})
     return out
 
 
@@ -242,6 +246,29 @@ def _long_date(raw: str) -> str | None:
 
 
 _RSS_DATE = "%a, %d %b %Y %H:%M:%S"
+
+
+def as_timestamp(raw: str) -> str | None:
+    """The item's moment as ISO 8601 with its zone, where the feed states a time of day,
+    or None. Kept beside the day (news.published_ts, migration 125) so how long a
+    release took to reach the book can be measured; the day alone made every press
+    latency an upper bound from midnight."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", raw):
+        try:
+            got = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return got.isoformat() if got.tzinfo else None
+    try:
+        got = email.utils.parsedate_to_datetime(raw)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if got is None or got.tzinfo is None:
+        return None
+    return got.isoformat()
 
 
 def _as_date(raw: str) -> str | None:
@@ -425,6 +452,16 @@ def record(conn, rows, source: str, refresh_run_id=None, today=None) -> tuple:
         if not cursor.rowcount:
             continue
         written += 1
+        if row.get("published_ts"):
+            try:
+                conn.execute("UPDATE news SET published_ts = ? WHERE url = ?",
+                             (row["published_ts"], row["url"]))
+            except sqlite3.OperationalError:
+                pass                    # a book before migration 125
+        events.observe(conn, kind="release", source=source, ticker=row.get("ticker"),
+                       url=row["url"], title=row["title"],
+                       published_at=row.get("published_ts") or row["published"],
+                       seen_by=events.seen_by())
         if not row["kind"]:
             continue
         if (row["published"] and row["published"] >= cutoff

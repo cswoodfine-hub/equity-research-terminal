@@ -25,10 +25,14 @@ def test_the_address_comes_from_the_environment(monkeypatch):
     assert contact.product_agent() == "NovatalisResearch/0.1 (contact someone@example.org)"
 
 
-def test_the_sec_identifier_supplies_it_when_nothing_else_does(monkeypatch):
+def test_the_sec_identifier_goes_to_the_sec_only(monkeypatch):
+    """The analyst's rule (2026-12-09): the address in SEC_USER_AGENT is never another
+    service's contact; it went to fda.gov and every IR host until then."""
     monkeypatch.delenv("CONTACT_EMAIL", raising=False)
     monkeypatch.setenv("SEC_USER_AGENT", "A Person someone@example.org")
-    assert contact.address() == "someone@example.org"
+    assert contact.address() is None
+    assert contact.user_agent() == "Novatalis Research"
+    assert contact.sec_agent() == "A Person someone@example.org"
 
 
 def test_with_no_address_the_name_stands_alone(monkeypatch):

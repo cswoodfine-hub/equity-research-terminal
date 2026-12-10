@@ -231,6 +231,9 @@ def _resolved_readouts(conn, asset_id: int, modelled_mesh) -> list:
     mesh = set(modelled_mesh or ())
     if not mesh:
         return []
+    # A close made by the window rule or by words alone counts only once a person has
+    # read it (stage 0, 2026-12-08): those ties are held for a person from now on.
+    import catalyst_outcomes                         # noqa: PLC0415 (it imports readers)
     out = []
     for r in conn.execute(
             f"""SELECT cat.id, cat.status, date(cat.updated_at) AS on_day, t.nct_id,
@@ -238,7 +241,8 @@ def _resolved_readouts(conn, asset_id: int, modelled_mesh) -> list:
                        t.mesh_terms FROM catalysts cat {_READOUT_JOIN}
                  WHERE t.asset_id = ? AND t.phase LIKE '%3%'
                    AND cat.catalyst_type = 'data readout'
-                   AND cat.status IN ('met', 'missed')""", (asset_id,)):
+                   AND cat.status IN ('met', 'missed')
+                   AND NOT {catalyst_outcomes.tied_by_window()}""", (asset_id,)):
         found = study_indications(conn, r["nct_id"], r["conditions"], r["mesh_terms"])
         if not {t["id"] for t in found} & mesh:
             continue
@@ -278,6 +282,10 @@ def still_asking(title: str | None, primary_outcome: str | None) -> bool:
     which fields were tried and why each falls short. A study it does not recognise
     counts as asking, as every open Phase 3 did before."""
     return not extension_studies.cannot_carry(title, primary_outcome)
+
+
+_NOT_THE_ANSWER = re.compile(r"\bsub-?groups?\b|\bsub-?populations?\b|\bpost[- ]hoc\b",
+                             re.I)
 
 
 def stage_of(conn, asset_id: int, company_id: int, names: list, today=None,
@@ -321,6 +329,12 @@ def stage_of(conn, asset_id: int, company_id: int, names: list, today=None,
             " WHERE company_id = ? ORDER BY event_date DESC", (company_id,)):
         drug = norm(r["drug"])
         if drug in mine or any(len(n) > 4 and n in drug for n in mine):
+            # A subgroup, subpopulation or post hoc analysis is not the study's answer.
+            # Tied by drug name only, a row here has no study to hold it against, so it
+            # is left out (2026-12-08; the study tie comes with stage 2 of
+            # docs/plans/2026-12-08-backend-for-news-pipeline.md).
+            if _NOT_THE_ANSWER.search(r["quote"] or ""):
+                continue
             # A non-inferiority endpoint is set against another drug, so missing it says
             # the asset is not as good as that drug, not that it fails: CagriSema's
             # REDEFINE 4 missed non-inferiority to tirzepatide on 2026-02-23, its

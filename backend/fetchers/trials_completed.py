@@ -56,6 +56,7 @@ FIELDS = "|".join((
     "protocolSection.identificationModule.acronym",
     "protocolSection.designModule.phases",
     "protocolSection.statusModule.completionDateStruct",
+    "protocolSection.statusModule.primaryCompletionDateStruct",
     "protocolSection.designModule.enrollmentInfo",
     "protocolSection.conditionsModule.conditions",
     "protocolSection.armsInterventionsModule.interventions",
@@ -88,6 +89,8 @@ def parse_studies(payload: dict) -> list[dict]:
                 (section.get("conditionsModule") or {}).get("conditions") or []),
             "completion_date": ((section.get("statusModule") or {})
                                 .get("completionDateStruct") or {}).get("date"),
+            "primary_completion_date": ((section.get("statusModule") or {})
+                                        .get("primaryCompletionDateStruct") or {}).get("date"),
             "enrollment": (design.get("enrollmentInfo") or {}).get("count"),
             # The measure as the registry words it. The result itself is a separate,
             # much larger document; the endpoint is what says whether a readout is
@@ -281,8 +284,8 @@ class TrialsCompletedFetcher(BaseFetcher):
                     INSERT INTO completed_trials
                         (nct_id, sponsor_company_id, asset_id, title, phase, conditions,
                          completion_date, enrollment, primary_outcome, lead_sponsor,
-                         acronym, fetched_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                         acronym, primary_completion_date, fetched_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
                     ON CONFLICT(nct_id) DO UPDATE SET
                         sponsor_company_id = excluded.sponsor_company_id,
                         asset_id = excluded.asset_id, title = excluded.title,
@@ -292,12 +295,15 @@ class TrialsCompletedFetcher(BaseFetcher):
                         primary_outcome = excluded.primary_outcome,
                         lead_sponsor = excluded.lead_sponsor,
                         acronym = COALESCE(excluded.acronym, completed_trials.acronym),
+                        primary_completion_date = COALESCE(excluded.primary_completion_date,
+                                                           completed_trials.primary_completion_date),
                         fetched_at = datetime('now')
                     """,
                     (row["nct_id"], row["sponsor_company_id"], row["asset_id"],
                      row["title"], row["phase"], row["conditions"],
                      row["completion_date"], row["enrollment"],
-                     row["primary_outcome"], row.get("lead_sponsor"), row.get("acronym")))
+                     row["primary_outcome"], row.get("lead_sponsor"), row.get("acronym"),
+                     row.get("primary_completion_date")))
                 # The drugs are stored, not just matched and thrown away. A name that
                 # matches nothing today matches once the cleaner improves, and without
                 # the names on file the only way to try again is to fetch it all again.

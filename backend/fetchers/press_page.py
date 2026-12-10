@@ -143,7 +143,8 @@ class PressPageFetcher(BaseFetcher):
             rows.append({
                 "company_id": company["id"], "ticker": company["ticker"],
                 "title": item["title"], "url": item["url"],
-                "published": item["published"], "kind": kind, "ahead": ahead,
+                "published": item["published"], "published_ts": item.get("published_ts"),
+                "kind": kind, "ahead": ahead,
                 "stated_date": press_releases.stated_date(item["title"]) if ahead
                 else None,
             })

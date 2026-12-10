@@ -18,6 +18,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -170,6 +171,24 @@ def _molecule(generic: str) -> str:
 # so the exact-phrase query answered 404 while the BLA sat there under "EFGARTIGIMOD
 # ALFA", and argenx showed two marketed products and no approval record for either.
 _BIOLOGIC_SUFFIX = re.compile(r"-[a-z]{4}$", re.I)
+
+
+_MARKS = re.compile(r"[\u00ae\u2122\u00a9\u2120]")
+
+
+def ascii_query(query: str) -> str:
+    """The query as openFDA's parser takes it: plain ASCII.
+
+    It answers 400 Bad Request to any character outside ASCII, and a 400 is raised, so
+    one name cost the company its whole pass: on 2026-12-09 Adaptimmune lost its
+    approvals to the deal target "TCR\u00b2 Therapeutics" and Moderna to the generic
+    "mCombriax\u00ae (mRNA-1083)". Trademark signs go; compatibility forms fold to their
+    plain letters (a superscript 2 to 2, a ligature to its letters); anything still
+    outside ASCII is dropped. openFDA stores names in capitals without those signs, so
+    nothing that could have matched is lost."""
+    text = unicodedata.normalize("NFKC", _MARKS.sub("", query or ""))
+    text = unicodedata.normalize("NFKD", text)
+    return text.encode("ascii", "ignore").decode("ascii")
 
 
 def _query_forms(molecule: str) -> list[str]:
@@ -433,7 +452,7 @@ class ApprovalsOpenFdaFetcher(BaseFetcher):
         return row[0] if row else None
 
     def _run(self, query: str) -> list[dict]:
-        params = {"search": query, "limit": _LIMIT}
+        params = {"search": ascii_query(query), "limit": _LIMIT}
         api_key = (os.getenv("OPENFDA_API_KEY") or "").strip()
         if api_key:
             params["api_key"] = api_key

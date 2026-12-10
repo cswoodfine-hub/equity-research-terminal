@@ -1,0 +1,24 @@
+# Studies of a company's licensed drug that the licensing partner leads.
+#
+# ClinicalTrials.gov files a study under whoever registered it. A drug licensed in is
+# often still developed by its originator, so its pivotal studies carry the partner's
+# name and neither of the trial fetch's queries finds them: the lead-sponsor query asks
+# for the company's own names, and the collaborator query needs the company listed. On
+# 2026-12-09, 35 announced results since August had moved nothing, and nine of them were
+# partner-led studies of this kind (Akeso's ivonescimab, RemeGen's telitacicept, Hansoh's
+# risvutatug rezetecan, Daiichi Sankyo's Enhertu). The partner relationship is not in any
+# table the book holds, so it is kept here, by hand.
+#
+# Each row asks the registry for studies the partner leads (``partner``, matched as the
+# registry's lead sponsor) that test ``query`` (an intervention name), and keeps a study
+# only where an intervention names one of the company's assets (trial_mapping's rule).
+# Every row was checked against the registry on the date in its note.
+ticker,asset,partner,query,note
+SMMT,ivonescimab,Akeso,ivonescimab,"Akeso leads 9 Phase 2/3 ivonescimab studies (4 Phase 3, e.g. the HARMONi-A family); Summit holds the rights outside China; none was in the book (2026-12-09)"
+VOR,Telitacicept,RemeGen,telitacicept,"RemeGen leads 9 Phase 2/3 telitacicept studies (6 Phase 3); Vor licensed the rights outside China; none was in the book (2026-12-09)"
+GSK,Risvutatug Rezetecan,Hansoh,HS-20093,"Hansoh BioMedical R&D leads 11 Phase 2/3 HS-20093 studies (5 Phase 3); none was in the book (2026-12-09)"
+AZN,Enhertu,Daiichi Sankyo,trastuzumab deruxtecan,"Daiichi Sankyo leads 20 Phase 2/3 Enhertu studies (12 Phase 3), co-developed with AstraZeneca; none was in the book (2026-12-09)"
+AZN,Datroway,Daiichi Sankyo,datopotamab deruxtecan,"Daiichi Sankyo leads 6 Phase 2/3 Datroway studies (4 Phase 3), 3 not in the book (2026-12-09)"
+MRK,Sacituzumab Tirumotecan,Kelun,SKB264,"Sichuan Kelun-Biotech leads 17 Phase 2/3 SKB264 studies (8 Phase 3) in China; none was in the book (2026-12-09)"
+MRK,Patritumab Deruxtecan,Daiichi Sankyo,patritumab deruxtecan,"Daiichi Sankyo leads 6 Phase 2/3 studies, co-developed with Merck; 1 Phase 3 not in the book (2026-12-09)"
+MRK,Ifinatamab Deruxtecan,Daiichi Sankyo,ifinatamab deruxtecan,"Daiichi Sankyo leads 6 Phase 2/3 studies, co-developed with Merck; 2 Phase 3 not in the book (2026-12-09)"

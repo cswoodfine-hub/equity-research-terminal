@@ -69,6 +69,13 @@ import trial_readouts
 import press_readouts
 import registry_readouts
 import catalyst_outcomes
+import asset_rules
+import company_events
+import drugsfda_confirm
+import ema_events
+import regulatory_events
+import sizer
+import stepper
 from fetchers import brand_lookup_openfda
 from fetchers import product_revenue_sec
 from fetchers.adcomm_fedreg import AdCommFetcher
@@ -102,6 +109,7 @@ from fetchers.utilization_medicaid import MedicaidSdudFetcher
 from fetchers.policy_fedreg import PolicyFedRegFetcher
 from fetchers.rates_fred import RatesFredFetcher
 from fetchers.news_fda import NewsFdaFetcher
+from fetchers.news_ema import NewsEmaFetcher
 from fetchers.paragraph_iv_fda import ParagraphIvFetcher
 from fetchers.pte_uspto import PteFetcher
 from fetchers.use_codes_ob import UseCodesFetcher
@@ -121,6 +129,18 @@ DEFAULT_TICKER = "LLY"
 # company, so this also caps concurrent requests per host: 4 workers keeps EDGAR well
 # under its 10 requests/second limit.
 MAX_WORKERS = int(os.getenv("ER_TOOL_REFRESH_WORKERS", "4"))
+
+
+def _apply_mac(db_path=None) -> dict:
+    """The Mac's decisions into this book, by content key (one_writer.apply)."""
+    import one_writer
+    conn = db.get_connection(db_path)
+    try:
+        got = one_writer.apply(conn)
+        conn.commit()
+        return got
+    finally:
+        conn.close()
 
 
 def _big_pharma(company, db_path) -> bool:
@@ -175,12 +195,15 @@ def _company_fetchers(company, db_path):
     # How each of the last four quarters landed against the street, from the page beside
     # that one. Also keyless, and also for every listed company.
     fetchers.append(EarningsNasdaqFetcher(company["ticker"], db_path))
-    # What each drug is and what its trials posted, for the indication landscape. Big
-    # pharma only for now, which is where the landscape is read: the results fetch alone
-    # is some 4,800 studies there. Both run after the trial fetchers above, whose asset
-    # mapping they read.
+    # What each drug is, for every company: class read-through (class_readthrough.py)
+    # pairs drugs by the ChEMBL mechanism this holds, and read for big pharma only it
+    # reached 5 of the 102 modelled pipeline drugs on 2026-12-09, 65 of them at other
+    # companies. It reads only marketed and Phase 2 and later assets, a few calls each.
+    # What their trials posted stays big pharma only, which is where the landscape is
+    # read: the results fetch alone is some 4,800 studies there. Both run after the
+    # trial fetchers above, whose asset mapping they read.
+    fetchers.append(PharmacologyFetcher(company["ticker"], db_path))
     if _big_pharma(company, db_path):
-        fetchers.append(PharmacologyFetcher(company["ticker"], db_path))
         fetchers.append(TrialResultsFetcher(company["ticker"], db_path))
     if company["is_sec_filer"] and company["cik"]:
         fetchers.append(FinancialsEdgarFetcher(company["ticker"], db_path))
@@ -223,7 +246,8 @@ def _universe_fetchers(db_path):
             EuMedicinesFetcher(db_path), PmdaApprovalsFetcher(db_path),
             ProductRevenueFetcher(db_path), ProductRevenueHistoryFetcher(db_path),
             FxEcbFetcher(db_path),
-            NewsFdaFetcher(db_path), PulseNewsFetcher(db_path), AdCommFetcher(db_path),
+            NewsFdaFetcher(db_path), NewsEmaFetcher(db_path),
+            PulseNewsFetcher(db_path), AdCommFetcher(db_path),
             ParagraphIvFetcher(db_path), PteFetcher(db_path),
             UseCodesFetcher(db_path),
             DemandCmsFetcher(db_path),
@@ -596,10 +620,37 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
+    # Then the step each close owes the model, whoever closed it (stepper.py).
+    mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # The Mac's decisions first (one_writer.py): what it decided is not decided again.
+    mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
+    # The asset events sized by rule, before the model (asset_rules.py).
+    mapped["asset_rules"] = _read(calls, "asset_rules", asset_rules.run, db_path)
+    # And the model's size for what no stated legs priced (sizer.py).
+    mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     # Derived readouts run after the trial fetch and before the diff, so a completion
     # date that moved this run is already a catalyst by the time changes are computed.
     readouts = catalysts.derive_readouts(db_path)
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
+    # The company's own regulatory decisions, and FDA's published refusal letters
+    # (regulatory_events.py).
+    mapped["regulatory_events"] = _read(calls, "regulatory_events", regulatory_events.extract,
+                                        db_path)
+    mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
+    try:
+        # EMA's opinions and decisions, from its own feed with no model (ema_events.py).
+        mapped["ema_events"] = ema_events.read(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["ema_events"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    try:
+        mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    # And FDA's own record of approvals, the next morning (drugsfda_confirm.py).
+    try:
+        mapped["drugsfda"] = drugsfda_confirm.confirm_approvals(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["drugsfda"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because
@@ -955,10 +1006,37 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         trial_reads["release_leads"] = {"errors": [str(exc)]}
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
+    # Then the step each close owes the model, whoever closed it (stepper.py).
+    mapped["stepper"] = _read(calls, "stepper", stepper.run, db_path)
+    # The Mac's decisions first (one_writer.py): what it decided is not decided again.
+    mapped["one_writer"] = _read(calls, "one_writer", _apply_mac, db_path)
+    # The asset events sized by rule, before the model (asset_rules.py).
+    mapped["asset_rules"] = _read(calls, "asset_rules", asset_rules.run, db_path)
+    # And the model's size for what no stated legs priced (sizer.py).
+    mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     readouts = catalysts.derive_readouts(db_path)
     # PDUFA dates have no free calendar, so they are read out of the 8-K that announces
     # the acceptance. Without an Anthropic key this reports that it did nothing.
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
+    # The company's own regulatory decisions, and FDA's published refusal letters
+    # (regulatory_events.py).
+    mapped["regulatory_events"] = _read(calls, "regulatory_events", regulatory_events.extract,
+                                        db_path)
+    mapped["company_events"] = _read(calls, "company_events", company_events.extract, db_path)
+    try:
+        # EMA's opinions and decisions, from its own feed with no model (ema_events.py).
+        mapped["ema_events"] = ema_events.read(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["ema_events"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    try:
+        mapped["crl_letters"] = regulatory_events.confirm_letters(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["crl_letters"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    # And FDA's own record of approvals, the next morning (drugsfda_confirm.py).
+    try:
+        mapped["drugsfda"] = drugsfda_confirm.confirm_approvals(db_path)
+    except Exception as exc:                                    # noqa: BLE001
+        mapped["drugsfda"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     # Join what the extractor wrote to an asset and an indication. It writes a ticker and
     # a title and never an asset id, so without this the probability model cannot see a
     # filing at all. Runs after every extract, including one that found nothing, because

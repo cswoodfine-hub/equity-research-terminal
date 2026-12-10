@@ -48,7 +48,7 @@ def test_a_release_is_read_stored_and_read_once(tmp_path, monkeypatch):
     azn, recent = _seed(db_file)
     monkeypatch.setattr(PR.llm, "provider", lambda prefer=None: "test")
     monkeypatch.setattr(trial_readouts.llm, "complete",
-                        lambda system, user, max_tokens, thinking_budget=None:
+                        lambda system, user, max_tokens, thinking_budget=None, **_:
                         _REPLY if "BALTIC" in user else '{"found": false}')
     monkeypatch.setattr(PR.time, "sleep", lambda s: None)
     pages = {"https://x/1": _DOC, "https://x/4": "Roche presents Phase III data. " * 60}
@@ -77,7 +77,7 @@ def test_a_release_that_restates_a_filing_is_a_duplicate_not_a_second_event(tmp_
     conn.close()
     monkeypatch.setattr(PR.llm, "provider", lambda prefer=None: "test")
     monkeypatch.setattr(trial_readouts.llm, "complete",
-                        lambda system, user, max_tokens, thinking_budget=None: _REPLY)
+                        lambda system, user, max_tokens, thinking_budget=None, **_: _REPLY)
     monkeypatch.setattr(PR.time, "sleep", lambda s: None)
     got = PR.extract(db_file, get=lambda url: _DOC)
     assert got["duplicate"] >= 1
@@ -102,7 +102,7 @@ def test_a_release_keeps_the_size_of_its_result(tmp_path, monkeypatch):
                         "effect_quote": sized})
     monkeypatch.setattr(PR.llm, "provider", lambda prefer=None: "test")
     monkeypatch.setattr(trial_readouts.llm, "complete",
-                        lambda system, user, max_tokens, thinking_budget=None:
+                        lambda system, user, max_tokens, thinking_budget=None, **_:
                         reply if "BALTIC" in user else '{"found": false}')
     monkeypatch.setattr(PR.time, "sleep", lambda s: None)
     pages = {"https://x/1": doc, "https://x/4": "Roche presents Phase III data. " * 60}

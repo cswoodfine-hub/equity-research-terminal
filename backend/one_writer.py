@@ -1,0 +1,280 @@
+"""One writer, so the two books agree (step 7 of docs/plans/2026-12-08-news-to-valuation.md).
+
+The model need not give the same answer to the same event twice, so two books sizing it
+could disagree. The Mac reads the news first and decides; its decisions travel to the
+published book keyed by their content, and the scheduled run applies them rather than
+deciding again. The run decides an event itself only as a backstop: when the event is more
+than ``BACKSTOP_HOURS`` old and the Mac has not decided it (a day the Mac is off).
+
+What travels, in one folder (``ER_MAC_EDITS_DIR`` on the runner, read from the
+``mac-edits`` branch; this repository's data/ otherwise):
+- ``local_edits.csv``, ``local_resolutions.csv``, ``local_events.ndjson``: as before
+  (local_edits.py): the Mac's edits, resolutions and first sightings;
+- ``local_changes.ndjson``: every automatic decision (input_changes), the nils included,
+  so the run knows an event was decided and does not ask again;
+- ``local_registers.ndjson``: each row the company reader wrote to a register, so the run
+  can add it to its copy of the register file.
+
+``push`` writes that folder to the ``mac-edits`` branch as one commit made without
+touching the working tree, and pushes it. It runs from the watch at most hourly, and only
+where the analyst has switched travel on (``travel_on`` beside the watch log); it is off
+until then, because it is a standing automatic push to GitHub.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+
+import db
+import events
+
+BACKSTOP_HOURS = 12
+BRANCH = "mac-edits"
+PUSH_EVERY_S = 3600
+CHANGE_FIELDS = ("change_key", "event_id", "rule_id", "rule_version", "ticker",
+                 "asset_name", "catalyst_id", "key", "old_value", "new_value",
+                 "effect_per_share", "status", "reason", "reverses", "created_at",
+                 "decided_at", "decided_by")
+
+
+def on_runner() -> bool:
+    return os.getenv("GITHUB_ACTIONS") == "true"
+
+
+def mac_dir() -> pathlib.Path | None:
+    got = os.getenv("ER_MAC_EDITS_DIR")
+    return pathlib.Path(got) if got else None
+
+
+def may_decide(when: str | None, now: dt.datetime | None = None) -> bool:
+    """Whether this book may decide an event first seen or published at ``when``.
+
+    The Mac always. The scheduled run only where ER_TOOL_SIZE_ON_RUNNER is set, or as the
+    backstop: the event is more than BACKSTOP_HOURS old (the Mac's decisions, applied
+    before this is asked, have already marked what it decided)."""
+    if not on_runner() or os.getenv("ER_TOOL_SIZE_ON_RUNNER") == "1":
+        return True
+    if not when:
+        return False
+    now = now or dt.datetime.now(dt.timezone.utc)
+    text = str(when).strip().replace("Z", "+00:00")
+    try:
+        seen = dt.datetime.fromisoformat(text if "T" in text or " " in text
+                                         else f"{text}T00:00:00+00:00")
+    except ValueError:
+        return False
+    if seen.tzinfo is None:
+        seen = seen.replace(tzinfo=dt.timezone.utc)
+    return (now - seen).total_seconds() > BACKSTOP_HOURS * 3600
+
+
+# --- what travels --------------------------------------------------------------------
+
+def changes(conn) -> list:
+    try:
+        return [{k: r[k] for k in CHANGE_FIELDS if k in r.keys()}
+                for r in conn.execute("SELECT * FROM input_changes ORDER BY created_at")]
+    except Exception:                                               # noqa: BLE001
+        return []
+
+
+def registers(conn) -> list:
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT event_key, ticker, kind, register, row_json, status FROM company_events"
+            " WHERE status IN ('written', 'reversed') AND row_json IS NOT NULL")]
+    except Exception:                                               # noqa: BLE001
+        return []
+
+
+PRESS_DAYS = 30
+FRESH_DAYS = 1
+
+
+def press(conn, days: int = PRESS_DAYS) -> list:
+    """The press releases the Mac's watch read in the last ``days``, for the scheduled
+    run, whose own requests most investor sites refuse (fetchers/press_ir.py)."""
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT c.ticker, n.title, n.url, n.published_at AS published, n.published_ts"
+            "  FROM news n JOIN companies c ON c.id = n.company_id"
+            " WHERE n.source = 'press_ir' AND n.url IS NOT NULL"
+            "   AND n.published_at >= date('now', ?) ORDER BY n.url", (f"-{days} days",))]
+    except Exception:                                               # noqa: BLE001
+        return []
+
+
+def fresh(folder: pathlib.Path | None = None, today: dt.date | None = None) -> bool:
+    """Whether the Mac exported within FRESH_DAYS, by the stamp it writes each export."""
+    folder = folder or mac_dir()
+    if folder is None:
+        return False
+    try:
+        on = dt.date.fromisoformat(json.loads((folder / "local_meta.json").read_text())
+                                   ["exported_on"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    return (today - on).days <= FRESH_DAYS
+
+
+_PRESS: dict = {}
+
+
+def press_for(ticker: str, folder: pathlib.Path | None = None,
+              today: dt.date | None = None) -> list | None:
+    """One company's releases from the Mac's folder, as the feed parser returns items,
+    or None where there is no fresh folder to read."""
+    folder = folder or mac_dir()
+    if folder is None or not fresh(folder, today):
+        return None
+    key = str(folder)
+    if key not in _PRESS:
+        by: dict = {}
+        for row in _lines(folder / "local_press.ndjson"):
+            by.setdefault(row.get("ticker"), []).append(
+                {"title": row.get("title") or "", "url": row.get("url"),
+                 "published": row.get("published"), "published_ts": row.get("published_ts")})
+        _PRESS.clear()
+        _PRESS[key] = by
+    return list(_PRESS[key].get(ticker.upper(), []))
+
+
+def export(folder: pathlib.Path, db_path=None) -> dict:
+    """Write everything that travels into ``folder``."""
+    import local_edits
+    folder.mkdir(parents=True, exist_ok=True)
+    got = local_edits.export(db_path, edits_path=folder / "local_edits.csv",
+                             res_path=folder / "local_resolutions.csv",
+                             events_path=folder / "local_events.ndjson")
+    conn = db.get_connection(db_path)
+    try:
+        moved, rows = changes(conn), registers(conn)
+    finally:
+        conn.close()
+    conn = db.get_connection(db_path)
+    try:
+        releases = press(conn)
+    finally:
+        conn.close()
+    (folder / "local_meta.json").write_text(json.dumps(
+        {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
+    for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
+                        ("local_press.ndjson", releases)):
+        with (folder / name).open("w", encoding="utf-8") as handle:
+            for item in items:
+                handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
+    return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases)}
+
+
+def _lines(path: pathlib.Path) -> list:
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = None) -> dict:
+    """Bring the Mac's decisions into this book: its decisions by content key (first one
+    wins, nothing is decided twice) and its register rows, added where the register does
+    not hold them. The edits, resolutions and sightings go through local_edits.apply."""
+    import company_events
+    folder = folder or mac_dir()
+    if folder is None or not folder.exists():
+        return {"changes": 0, "registers": 0, "skipped": "no folder of the Mac's decisions"}
+    added = 0
+    for row in _lines(folder / "local_changes.ndjson"):
+        keys = [k for k in CHANGE_FIELDS if k in row]
+        try:
+            added += conn.execute(
+                f"INSERT OR IGNORE INTO input_changes ({', '.join(keys)}) VALUES"
+                f" ({', '.join('?' * len(keys))})", [row[k] for k in keys]).rowcount
+        except Exception:                                           # noqa: BLE001
+            continue
+    written = 0
+    root = root or company_events.ROOT
+    for row in _lines(folder / "local_registers.ndjson"):
+        if row.get("status") != "written" or not row.get("register"):
+            continue
+        entry = json.loads(row["row_json"])
+        if company_events.already(row["register"], entry, root):
+            continue
+        company_events.append(row["register"], entry, root)
+        written += 1
+        try:
+            conn.execute("INSERT OR IGNORE INTO company_events (event_key, ticker, kind,"
+                         " register, row_json, status, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (row["event_key"], row["ticker"], row["kind"], row["register"],
+                          row["row_json"], "written", events.now()))
+        except Exception:                                           # noqa: BLE001
+            pass
+    return {"changes": added, "registers": written}
+
+
+# --- the push ------------------------------------------------------------------------
+
+def switch_path() -> pathlib.Path | None:
+    import watch_files
+    return watch_files.side_file("travel_on")
+
+
+def travel_on() -> bool:
+    path = switch_path()
+    return bool(path and path.exists())
+
+
+def _git(repo: pathlib.Path, *args, data: bytes | None = None) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], input=data, capture_output=True,
+                          check=True).stdout.decode().strip()
+
+
+def push(repo: pathlib.Path | None = None, db_path=None, remote: str = "origin",
+         branch: str = BRANCH) -> dict:
+    """Write the folder that travels as one commit on ``branch`` (data/mac/...), made
+    from blobs and a tree rather than a checkout, so the working tree and the current
+    branch are never touched, and push it. Unchanged content is not pushed."""
+    repo = repo or pathlib.Path(__file__).resolve().parent.parent
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = pathlib.Path(tmp)
+        counts = export(folder, db_path)
+        entries = []
+        for path in sorted(folder.iterdir()):
+            sha = _git(repo, "hash-object", "-w", str(path))
+            entries.append(f"100644 blob {sha}\t{path.name}")
+    mac = _git(repo, "mktree", data=("\n".join(entries) + "\n").encode())
+    data_tree = _git(repo, "mktree", data=f"040000 tree {mac}\tmac\n".encode())
+    root = _git(repo, "mktree", data=f"040000 tree {data_tree}\tdata\n".encode())
+    try:
+        _git(repo, "fetch", "--quiet", remote, branch)
+        parent = _git(repo, "rev-parse", "FETCH_HEAD")
+        if _git(repo, "rev-parse", f"{parent}^{{tree}}") == root:
+            return {**counts, "pushed": False, "why": "unchanged"}
+        parents = ["-p", parent]
+    except subprocess.CalledProcessError:
+        parents = []                     # the branch does not exist yet
+    commit = _git(repo, "commit-tree", root, *parents, "-m",
+                  f"data(mac): the Mac's decisions as of {events.now()}")
+    _git(repo, "push", "--quiet", remote, f"{commit}:refs/heads/{branch}")
+    return {**counts, "pushed": True, "commit": commit}
+
+
+def maybe_push(state: dict, now: float, repo: pathlib.Path | None = None) -> str | None:
+    """From the watch: push when travel is on, at most once in PUSH_EVERY_S. A line for
+    the watch's log, or None where nothing was due."""
+    if on_runner() or not travel_on():
+        return None
+    if now - state.get("pushed_at", 0.0) < PUSH_EVERY_S:
+        return None
+    state["pushed_at"] = now
+    try:
+        got = push(repo)
+    except Exception as exc:                                        # noqa: BLE001
+        return f"travel: not pushed: {type(exc).__name__}: {str(exc)[:160]}"
+    if not got.get("pushed"):
+        return None
+    return (f"travel: pushed {got['changes']} decisions, {got['edits']} edits and "
+            f"{got['registers']} register rows to {BRANCH}")

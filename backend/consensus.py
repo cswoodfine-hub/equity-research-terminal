@@ -32,6 +32,30 @@ SEED_DIR = pathlib.Path(__file__).resolve().parent.parent / "data" / "consensus"
 METRICS = ("Revenue", "EPS", "RevenueGrowth", "PriceTarget", "ProductSales")
 
 
+MIXED_UNITS = pathlib.Path(__file__).resolve().parent.parent / "data" / "target_mixed_units.csv"
+
+
+def mixed_unit_targets(path=None) -> dict:
+    """{ticker: first as_of} of price targets known to mix units (data/target_mixed_units.csv)."""
+    import csv
+    out = {}
+    try:
+        with open(path or MIXED_UNITS, newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(l for l in handle if not l.startswith("#")):
+                if (row.get("ticker") or "").strip() and (row.get("from_as_of") or "").strip():
+                    out[row["ticker"].strip().upper()] = row["from_as_of"].strip()[:10]
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def target_usable(ticker: str | None, as_of: str | None, register: dict | None = None) -> bool:
+    """False for a price target row the register says mixes units: such a mean is in no
+    one unit, so a reader shows no target rather than a wrong one."""
+    start = (mixed_unit_targets() if register is None else register).get((ticker or "").upper())
+    return not (start and str(as_of or "")[:10] >= start)
+
+
 def latest(conn, company_id: int) -> list[dict]:
     """The newest row per (metric, period, source). Revisions stay in the table."""
     return [dict(r) for r in conn.execute(

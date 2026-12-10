@@ -170,3 +170,20 @@ def test_a_posted_study_is_asked_again_once_a_year_and_an_unposted_one_every_90_
     due = TR.TrialResultsFetcher("LLY", path).due(conn)
     conn.close()
     assert sorted(due) == ["NCT00000022", "NCT00000023"]
+
+
+def test_a_night_with_nothing_due_is_a_skip_and_the_count_is_what_the_registry_answered(tmp_path):
+    # 2026-12-09: with the backlog worked through, a night asked one or two studies that
+    # had posted nothing and the source read as gone quiet. Nothing due is a skip; a
+    # study the registry did not return is not counted as answered.
+    import db as _db
+    from fetchers import trial_results as TR
+    path = str(tmp_path / "t.db")
+    _db.init(path)
+    f = TR.TrialResultsFetcher("LLY", path)
+    idle = f.upsert([])
+    assert idle.skipped_ttl is True and idle.rows_fetched == 0
+    rows = f.normalise({"asked": ["NCT00000001", "NCT00000002"], "studies": []})
+    got = f.upsert(rows)
+    assert got.rows_fetched == 0 and got.skipped_ttl is False
+    assert "2 of 2 studies asked have no posted results" in got.notes[0]

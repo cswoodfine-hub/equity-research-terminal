@@ -1127,6 +1127,21 @@ def regimen(rows: list[dict], cand: dict, weeks=None, participants=None) -> dict
     }
 
 
+ANNOUNCED_FIELDS = ("date", "outcome", "phase", "quote", "url", "endpoint", "comparator",
+                    "hazard_ratio", "effect_quote", "analysis", "endpoint_role", "design",
+                    "study_named", "nct_id")
+
+
+def announced(cand: dict) -> list:
+    """The drug's announced results (landscape._readout_quotes), each with the effect the
+    readout reader stated: the endpoint, the hazard ratio, the sentence that states the
+    size, and whether it was a final or partial analysis of a primary or secondary
+    endpoint. Shown beside the scores and never part of them: a score is built only from
+    results the registry posted, and a release's figure has no interval or control arm
+    the method can test. A field the reader did not state is None."""
+    return [{k: r.get(k) for k in ANNOUNCED_FIELDS} for r in cand.get("readouts") or []]
+
+
 def scorecard(land: dict, draws: int = DRAWS, seed: int = SEED) -> dict:
     """One record per candidate: its efficacy, safety and evidence scores with what each
     rests on, its overall rank and the range of it, or the reason it has none."""
@@ -1367,7 +1382,8 @@ def _build(land: dict, draws: int = DRAWS, seed: int = SEED) -> dict:
                "mechanism": O.mechanism_label(c), "boxed": bool(c.get("boxed_warning")),
                "pos": (c.get("model") or {}).get("pos"),
                "per_share": (c.get("model") or {}).get("per_share"),
-               "trials_with_results": c.get("with_results") or 0}
+               "trials_with_results": c.get("with_results") or 0,
+               "announced": announced(c)}
         rec["efficacy"] = efficacy[aid]
         rec["safety"] = _safety(c, s_, fits.get(aid, {}), other.get(aid, {}),
                                 set_aside.get(aid, []))

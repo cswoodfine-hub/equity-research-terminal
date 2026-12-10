@@ -133,3 +133,20 @@ def test_a_missing_seed_directory_is_not_an_error(tmp_path):
     assert consensus.load_seeds(conn, tmp_path / "nothing") == {"written": 0,
                                                                 "skipped": 0}
     conn.close()
+
+
+def test_a_target_known_to_mix_units_is_not_used(tmp_path):
+    import consensus
+    reg = tmp_path / "mixed.csv"
+    reg.write_text("# note\nticker,from_as_of,reason,evidence\nSNY,2026-11-27,mixed,rows\n")
+    got = consensus.mixed_unit_targets(reg)
+    assert got == {"SNY": "2026-11-27"}
+    assert consensus.target_usable("SNY", "2026-11-25", got)
+    assert not consensus.target_usable("SNY", "2026-12-01", got)
+    assert not consensus.target_usable("sny", "2026-11-27T00:00:00", got)
+    assert consensus.target_usable("AZN", "2026-12-01", got)
+
+
+def test_the_register_on_file_names_sanofi():
+    import consensus
+    assert consensus.mixed_unit_targets().get("SNY") == "2026-11-27"

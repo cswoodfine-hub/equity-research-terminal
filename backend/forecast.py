@@ -1776,6 +1776,30 @@ def build(inputs: dict) -> dict:
     }
 
 
+def _layer_prices_scaled(inputs: dict, price) -> list:
+    """The indications with any price of their own moved in proportion to a new product
+    price. The axis is the price of the product: TAR-210's intravesical course on
+    Balversa states a price of its own, and once it did the grid read flat."""
+    centre = net_price(inputs.get("scalars") or {})
+    indications = inputs.get("indications") or []
+    if not centre or price is None:
+        return indications
+    factor = price / centre
+    out = []
+    for ind in indications:
+        own = ind.get("scalars") or {}
+        if not any(own.get(k) is not None for k in ("net_price_per_patient",
+                                                    "list_price_per_patient")):
+            out.append(ind)
+            continue
+        own = dict(own)
+        for key in ("net_price_per_patient", "list_price_per_patient"):
+            if own.get(key) is not None:
+                own[key] = own[key] * factor
+        out.append({**ind, "scalars": own})
+    return out
+
+
 def sensitivity(inputs: dict, x_key: str, x_values, y_key: str, y_values) -> dict:
     """rNPV over a two-axis grid of scalar assumptions.
 
@@ -1790,6 +1814,9 @@ def sensitivity(inputs: dict, x_key: str, x_values, y_key: str, y_values) -> dic
             variant["scalars"] = dict(inputs.get("scalars") or {})
             variant["scalars"][x_key] = x
             variant["scalars"][y_key] = y
+            if "net_price_per_patient" in (x_key, y_key):
+                variant["indications"] = _layer_prices_scaled(
+                    inputs, x if x_key == "net_price_per_patient" else y)
             try:
                 row.append(build(variant)["rnpv"])
             except ForecastError:

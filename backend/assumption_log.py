@@ -24,6 +24,7 @@ inverts the present, which is what makes a reconstruction defensible.
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 
 import evidence
@@ -42,6 +43,13 @@ REASONS = (
     "seed_correction",       # the seed file that wrote the row was corrected, and nobody
                              # had touched the row since, so the correction reaches it
     "review",                # an analyst confirmed the grade a rule read off the row
+    # From 2026-12-08, for the sizer and the regulatory readers (sizer.py):
+    "regulatory",            # an approval, a refusal, an acceptance or a safety action
+    "trial_delay",           # a study's readout or completion moved, and the launch with it
+    "revenue_rebase",        # a new quarter of filed product revenue re-struck the base
+    "financing",             # an offering, a deal or a licence changed the company's claims
+    # From 2026-12-09, for the asset rules (asset_rules.py):
+    "loss_of_exclusivity",   # a generic launch or a patent settlement dated the loss
 )
 
 # Grades the book reads as an assumption rather than as evidence, in evidence.CLASS terms.
@@ -135,17 +143,25 @@ def record(conn, *, asset_id: int, indication_id, region: str, scenario: str, ke
            year, op: str, before: dict | None, after: dict | None,
            changed_by: str | None = None, reason: str | None = None,
            rationale: str | None = None, trigger_ref: str | None = None,
-           batch_id: str | None = None, refresh_run_id: int | None = None) -> None:
+           batch_id: str | None = None, refresh_run_id: int | None = None,
+           origin: str | None = None, event_id: str | None = None,
+           rule_id: str | None = None) -> None:
     """Write one change. Called inside the same transaction as the write it records, so a
-    number cannot move without the ledger moving with it."""
+    number cannot move without the ledger moving with it.
+
+    ``origin`` says who moved it (migration 125): ``seed`` for a seed load, ``rule`` for
+    an automatic write (with its ``rule_id`` and the ``event_id`` it acted on), ``person``
+    for anything else. Worked out here where the caller does not say."""
     before = before or {}
     after = after or {}
     ticker, asset_name, indication_name = names_for(conn, asset_id, indication_id)
+    if origin is None:
+        origin = ("seed" if reason in ("initial_seed", "seed_correction", "seed_retraction")
+                  else "rule" if rule_id else "person")
     # OR IGNORE so a reseed cannot log a row's first write twice. The unique index it
     # defers to covers seed rows only (090), so an analyst creating, deleting and
     # recreating a row still records three events.
-    conn.execute(
-        """INSERT OR IGNORE INTO assumption_edits
+    sql = """INSERT OR IGNORE INTO assumption_edits
                (asset_id, indication_id, region, scenario, key, year, op,
                 old_value, old_text, old_unit, old_source, old_note,
                 old_evidence, old_evidence_reviewed,
@@ -153,20 +169,27 @@ def record(conn, *, asset_id: int, indication_id, region: str, scenario: str, ke
                 new_evidence, new_evidence_reviewed,
                 changed_by, reason, rationale, trigger_ref, batch_id,
                 code_version, refresh_run_id,
-                ticker, asset_name, indication_name)
+                ticker, asset_name, indication_name{extra})
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                   ?, ?, ?)""",
-        (asset_id, indication_id, region, scenario, key, year, op,
-         before.get("value"), before.get("text_value"), before.get("unit"),
-         before.get("source"), before.get("note"),
-         before.get("evidence"), before.get("evidence_reviewed"),
-         after.get("value"), after.get("text_value"), after.get("unit"),
-         after.get("source"), after.get("note"),
-         after.get("evidence"), after.get("evidence_reviewed"),
-         analyst(changed_by), reason, rationale, trigger_ref, batch_id,
-         code_version(), refresh_run_id,
-         ticker, asset_name, indication_name))
+                   ?, ?, ?{marks})"""
+    params = (asset_id, indication_id, region, scenario, key, year, op,
+              before.get("value"), before.get("text_value"), before.get("unit"),
+              before.get("source"), before.get("note"),
+              before.get("evidence"), before.get("evidence_reviewed"),
+              after.get("value"), after.get("text_value"), after.get("unit"),
+              after.get("source"), after.get("note"),
+              after.get("evidence"), after.get("evidence_reviewed"),
+              analyst(changed_by), reason, rationale, trigger_ref, batch_id,
+              code_version(), refresh_run_id,
+              ticker, asset_name, indication_name)
+    try:
+        conn.execute(sql.format(extra=", origin, event_id, rule_id", marks=", ?, ?, ?"),
+                     params + (origin, event_id, rule_id))
+    except sqlite3.OperationalError as exc:
+        if "origin" not in str(exc) and "no column" not in str(exc):
+            raise
+        conn.execute(sql.format(extra="", marks=""), params)     # a book before 125
 
 
 def price_batch(conn, batch_id: str, rnpv_before, rnpv_after) -> None:

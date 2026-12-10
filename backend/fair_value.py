@@ -428,12 +428,39 @@ def translation_range(book) -> dict | None:
 def cached_universe(db_path=None) -> list[dict]:
     """The peer multiples, rebuilt at most every fifteen minutes: every company's book
     is valued to read them, and one page asks for all of them."""
+    # Keyed on what the multiples are read from as well as the clock (2026-12-08): the
+    # prices, the filed financials, the consensus, the rates and the registers under
+    # data/, in this book file. A swap or a new close is a new key. An odds step or any
+    # other assumption write is not: no multiple reads a probability, so a readout landed
+    # by the watch no longer costs every company a 37 second rebuild of its peers.
+    version = peer_inputs_version(db_path)
     hit = _peer_cache.get(db_path)
-    if hit and time.monotonic() - hit[0] < PEER_TTL_S:
+    if hit and hit[2] == version and time.monotonic() - hit[0] < PEER_TTL_S:
         return hit[1]
     peers = universe(db_path)
-    _peer_cache[db_path] = (time.monotonic(), peers)
+    _peer_cache[db_path] = (time.monotonic(), peers, version)
     return peers
+
+
+PEER_TABLES = ("prices", "financials", "consensus_estimates", "fx_rates")
+
+
+def peer_inputs_version(db_path=None) -> tuple:
+    """The book file, the newest row of each table a peer multiple reads, the newest
+    file under data/, and the day."""
+    import response_cache
+    conn = db.get_connection(db_path)
+    try:
+        newest = []
+        for table in PEER_TABLES:
+            try:
+                newest.append(conn.execute(f"SELECT MAX(rowid) FROM {table}").fetchone()[0])
+            except Exception:                                     # noqa: BLE001
+                newest.append(None)
+    finally:
+        conn.close()
+    return (db.version(db_path)[0], tuple(newest), response_cache._newest_data_file(),
+            dt.date.today().isoformat())
 
 
 def comps(book: B.Book, peers: list[dict]) -> list[dict]:
@@ -560,6 +587,9 @@ def price_targets(book: B.Book) -> dict | None:
         conn.close()
     if row is None or row["low"] is None or row["high"] is None:
         return None
+    import consensus
+    if not consensus.target_usable(book.ticker, row["as_of"]):
+        return None                       # a mean of mixed units (data/target_mixed_units.csv)
     return {"lens": "analyst price targets", "key": "targets", "low": row["low"],
             "mid": row["value"], "high": row["high"],
             "basis": f"consensus price target, lowest to highest, as of {row['as_of']} ({row['note']})"}

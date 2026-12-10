@@ -1543,6 +1543,51 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 .lb-stat .n {{ font-size: 10.5px; color: var(--muted); margin-top: 0.1rem; }}
 .sg-sub {{ font-size: 11px; color: var(--muted); text-transform: uppercase;
           letter-spacing: 0.06em; margin: 0.2rem 0 0.3rem; }}
+/* News to value: each event, what it moved and by how much a share, or why nothing. */
+.nv-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+             gap: 0; border: 1px solid var(--rule); background: var(--panel);
+             margin: 0.3rem 0 0.15rem; }}
+.nv-count {{ padding: 0.5rem 0.7rem; border-left: 1px solid var(--rule); min-width: 0; }}
+.nv-count:first-child {{ border-left: none; }}
+.nv-n {{ font-family: var(--font-mono); font-size: 1.3rem; color: var(--text); }}
+.nv-count.ok .nv-n {{ color: var(--up); }}
+.nv-count.warn .nv-n {{ color: var(--flag); }}
+.nv-count.bad .nv-n {{ color: var(--down); }}
+.nv-count.m .nv-n {{ color: var(--muted); }}
+.nv-k {{ font-size: 11px; color: var(--muted); }}
+.nv-sub {{ font-size: 11px; color: var(--muted); margin: 0.1rem 0 0.4rem; }}
+.nv-head {{ display: flex; align-items: baseline; gap: 0.6rem; margin: 0.7rem 0 0.15rem;
+           padding-left: 0.55rem; border-left: 3px solid var(--rule-strong); }}
+.nv-head.nv-moved {{ border-left-color: var(--up); }}
+.nv-head.nv-waiting {{ border-left-color: var(--flag); }}
+.nv-head.nv-reversed {{ border-left-color: var(--down); }}
+.nv-tk {{ font-family: var(--font-mono); font-weight: 700; font-size: 12px; flex: 0 0 auto; }}
+.nv-when {{ font-family: var(--font-mono); font-size: 11px; color: var(--muted); flex: 0 0 auto; }}
+.nv-title {{ font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }}
+.nv-title a, .nv-nothing a {{ color: var(--text); text-decoration: none;
+                              border-bottom: 1px solid var(--rule-strong); }}
+.nv-item {{ padding: 0.15rem 0 0.15rem 0.9rem; }}
+.nv-lead {{ font-size: 12.5px; }}
+.nv-v {{ font-family: var(--font-mono); }}
+.nv-fx {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text); margin-top: 0.1rem; }}
+.nv-why {{ font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 0.1rem;
+          max-width: 92ch; }}
+.nv-also {{ padding-left: 0.9rem; }}
+.nv-rule {{ font-family: var(--font-mono); font-size: 10px; color: var(--muted); }}
+.nv-chip {{ display: inline-block; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em;
+           text-transform: uppercase; padding: 0 0.35rem; margin-left: 0.3rem;
+           border: 1px solid currentColor; border-radius: var(--radius); vertical-align: 1px; }}
+.nv-chip.ok {{ color: var(--up); }}
+.nv-chip.warn {{ color: var(--flag); }}
+.nv-chip.bad {{ color: var(--down); }}
+.nv-chip.m {{ color: var(--muted); }}
+.nv-nothing {{ margin: 0; padding-left: 1rem; font-size: 12px; max-height: 26rem; overflow-y: auto; }}
+.nv-nothing li {{ margin: 0.25rem 0 !important; }}
+.nv-rules {{ border-collapse: collapse; font-size: 11.5px; margin: 0.3rem 0; }}
+.nv-rules th {{ text-align: left; font-weight: 600; color: var(--muted); font-size: 10.5px;
+               padding: 0.15rem 0.8rem 0.15rem 0; border-bottom: 1px solid var(--rule); }}
+.nv-rules td {{ padding: 0.15rem 0.8rem 0.15rem 0; font-family: var(--font-mono);
+               border-bottom: 1px solid var(--rule); }}
 /* Book and data: sources in lineage order, then the checks as tiles. */
 .bd-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
             gap: 0; border: 1px solid var(--rule); background: var(--panel);
