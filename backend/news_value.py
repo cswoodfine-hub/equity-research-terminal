@@ -373,6 +373,9 @@ def act(key: str, action: str, by: str = "analyst", note: str | None = None,
                           "mark it read to leave the book as it is")
         if (change.get("rule_id") or "").startswith("company:"):
             done = _reverse_register(change, by, db_path, root)
+        elif change.get("rule_id") == "acquired:model":
+            import acquired_models
+            done = acquired_models.withdraw(change, by, note, db_path)
         else:
             done = _reverse_input(change, by, note, db_path)
     conn = db.get_connection(db_path)

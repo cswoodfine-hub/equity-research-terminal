@@ -31,6 +31,7 @@ import csv
 import datetime as dt
 import json
 import pathlib
+import tempfile
 import sqlite3
 
 import assumption_log
@@ -363,6 +364,11 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
         try:
             got["events"] = {"merged": events.merge(local, new)}
             got["reviews"] = review.apply_travelled(new, review.travelling(local))
+            # And the acquired models written here, with any withdrawn since.
+            import acquired_models
+            with tempfile.TemporaryDirectory() as tmp:
+                acquired_models.export_into(pathlib.Path(tmp))
+                got["models"] = acquired_models.apply_folder(new, pathlib.Path(tmp))
         finally:
             local.close()
         new.commit()

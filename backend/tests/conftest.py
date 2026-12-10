@@ -21,6 +21,10 @@ os.environ.setdefault("ER_TOOL_NOTIFY", "0")
 # Nor does a test that runs the watch or the refresh ask EDGAR whether the real
 # register's pending deals have closed (deal_closings.py); its own tests pass a reader.
 os.environ.setdefault("ER_TOOL_DEAL_CLOSINGS", "0")
+# The Mac's acquired models (acquired_models.py) live outside the repository; the suite
+# reads an empty folder of its own, never the analyst's.
+import tempfile as _tempfile
+os.environ.setdefault("ER_TOOL_MODELS_DIR", _tempfile.mkdtemp(prefix="er_models_"))
 # Nor does a test that runs the pulse fetcher without a folder fetch the pulse branch.
 os.environ.setdefault("ER_PULSE_FROM_BRANCH", "0")
 # A fixture universe is placed by the engine rule alone; the catalyst focus list names

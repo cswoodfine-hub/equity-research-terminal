@@ -2931,8 +2931,15 @@ def _pending_deals(ticker: str, lines: list) -> dict:
     by_name = {(l.get("name") or "").strip().lower(): l for l in lines}
     ledger = acquisitions.rows()
     deals: dict = {}
+    import acquired_models
     for r in rows:
         line = by_name.get(r["asset"].strip().lower())
+        if line is None:
+            # The register names the asset as the release does, 'ofirnoflast (HT-6184)',
+            # and the book as its studies do: either name finds it.
+            wanted = {acquired_models._norm(n) for n in acquired_models.names_in(r["asset"])}
+            line = next((l for name, l in by_name.items()
+                         if acquired_models._norm(name) in wanted - {""}), None)
         deal = deals.setdefault(r["target"], {
             "target": r["target"], "announced": r["announced"], "terms": r["terms"],
             "assets": [], "rnpv": 0.0, "price_musd": None})
