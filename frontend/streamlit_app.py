@@ -4051,6 +4051,24 @@ def _sotp_bridge(s: dict) -> None:
                     f"the pool across {future.get('pooled_filers')} filers")
         bits.append(f"{future.get('lag_years')}y lag, first in "
                     f"{future.get('first_launch_year')}")
+        # An estimate, not a floor: it is as good as the rate, and the test of the rate
+        # against later launches (docs/research/2026-12-10-launch-productivity-test.md)
+        # found the own record and the pool each wide of what came next.
+        bits.append("the launches are an estimate resting on that rate, not a floor; the "
+                    "fair value range shows them at the company's own record and at the "
+                    "pool's")
+        funding = future.get("funding") or {}
+        if funding.get("years"):
+            span = f"{funding['years'][0]['year']}-{funding['years'][-1]['year']}"
+            short = funding.get("short_years") or []
+            bits.append(
+                f"R&D the line assumes exceeds the cash the book makes after dividends and "
+                f"interest in {len(short)} of the years {span}, from "
+                f"{funding['first_short_year']}, by up to "
+                f"{funding['largest_shortfall']:,.0f}mm; not charged"
+                if short else
+                f"R&D the line assumes is covered by the cash the book makes after "
+                f"dividends and interest in every year {span}")
     if (s.get("growth_investment") or {}).get("share"):
         g = s["growth_investment"]
         bits.append(f"growth capital at {g['share']:.2f} of every dollar of revenue the "
