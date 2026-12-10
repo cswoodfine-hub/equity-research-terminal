@@ -105,3 +105,69 @@ def record(conn) -> dict:
 
 def demoted(conn, rule_id: str) -> bool:
     return bool(record(conn).get(rule_id, {}).get("demoted"))
+
+
+# --- review marks travel with the Mac's other decisions ------------------------------
+#
+# A mark is a row in this book only, and the daily swap replaces the book, so until
+# 2026-12-10 every verdict given on the Mac was lost at 06:00 and the list came back
+# whole. A change is the same row in both books (its content key). A resolution is not:
+# each book numbers its own, so it travels as what it is, the company, the catalyst's
+# title and expected date, the outcome, the source and the event date, the same identity
+# local_edits gives a resolution.
+
+def travelling(conn) -> list:
+    """Every mark in this book, keyed so another book can find the same item."""
+    out = []
+    try:
+        for r in conn.execute("SELECT * FROM reviews ORDER BY item_key"):
+            mark = {"verdict": r["verdict"], "reviewed_at": r["reviewed_at"],
+                    "reviewed_by": r["reviewed_by"], "note": r["note"]}
+            kind, _, ref = (r["item_key"] or "").partition(":")
+            if kind == "change":
+                out.append({**mark, "kind": "change", "change_key": ref})
+            elif kind == "resolution":
+                row = conn.execute(
+                    """SELECT co.ticker, c.title, c.expected_date, res.outcome, res.source,
+                              res.event_date FROM catalyst_resolutions res
+                         JOIN catalysts c ON c.id = res.catalyst_id
+                         JOIN companies co ON co.id = c.company_id WHERE res.id = ?""",
+                    (ref,)).fetchone()
+                if row is not None:
+                    out.append({**mark, "kind": "resolution", **dict(row)})
+    except sqlite3.Error:
+        return []
+    return out
+
+
+def apply_travelled(conn, marks: list) -> int:
+    """Each mark onto the item this book holds, where it has one and no mark of its own:
+    a verdict given here first stands."""
+    added = 0
+    for m in marks:
+        keys = []
+        try:
+            if m.get("kind") == "change" and m.get("change_key"):
+                if conn.execute("SELECT 1 FROM input_changes WHERE change_key = ?",
+                                (m["change_key"],)).fetchone():
+                    keys = ["change:" + m["change_key"]]
+            elif m.get("kind") == "resolution":
+                keys = ["resolution:%d" % r[0] for r in conn.execute(
+                    """SELECT res.id FROM catalyst_resolutions res
+                         JOIN catalysts c ON c.id = res.catalyst_id
+                         JOIN companies co ON co.id = c.company_id
+                        WHERE co.ticker = ? AND c.title = ?
+                          AND IFNULL(c.expected_date, '') = IFNULL(?, '')
+                          AND res.outcome = ? AND IFNULL(res.source, '') = IFNULL(?, '')
+                          AND IFNULL(res.event_date, '') = IFNULL(?, '')""",
+                    (m.get("ticker"), m.get("title"), m.get("expected_date"),
+                     m.get("outcome"), m.get("source"), m.get("event_date")))]
+            for key in keys:
+                added += conn.execute(
+                    "INSERT OR IGNORE INTO reviews (item_key, verdict, reviewed_at,"
+                    " reviewed_by, note) VALUES (?, ?, ?, ?, ?)",
+                    (key, m.get("verdict"), m.get("reviewed_at") or events.now(),
+                     m.get("reviewed_by"), m.get("note"))).rowcount
+        except sqlite3.Error:
+            continue
+    return added

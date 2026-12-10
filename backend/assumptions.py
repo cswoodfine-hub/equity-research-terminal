@@ -453,6 +453,32 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 entry["approved"] = False
                 entry["approved_on"] = since[entry["indication_id"]]
 
+    # The label test reads a disease's words and not its stage, age or genotype, so an
+    # indication the research built as a layer for a population outside the label read
+    # as approved and its layer left the value: Trodelvy's early triple negative breast
+    # cancer (the label is metastatic), Datroway's and Inluriyo's early breast cancer,
+    # Qulipta's adolescents, Reblozyl's genotype. Where the seed states the share of the
+    # pool already in the base and it is below one, the analyst has said the label does
+    # not reach the rest, and the overlap takes off the part it does (found 2026-12-10).
+    # Not where an approval of that indication is on record: its date decides, above, so
+    # that once a year containing it is the base the indication is in the base, whatever
+    # the seed said when it was written.
+    try:
+        recorded = approved_indications.approved_since(conn, asset_id, "0000-00-00")
+    except Exception:                                      # noqa: BLE001
+        recorded = {}
+    # And only a layer the research built, which states its odds as well: an approved
+    # indication on a product modelled from patients may state an overlap with no pos
+    # (Piqray's breast cancer), and as a layer with no odds it would be risked to nothing.
+    for entry in indications.values():
+        own = entry.get("scalars") or {}
+        overlap = own.get("base_pool_overlap_pct")
+        if (entry.get("approved") and overlap is not None and overlap < 1.0
+                and (own.get("pos") is not None or own.get("pos_given_lead") is not None)
+                and entry["indication_id"] not in recorded):
+            entry["approved"] = False
+            entry["outside_label"] = True
+
     # An asset with no pool cannot be built at all, and seventy-nine diseases carrying
     # two or more unmodelled late-stage assets had no prevalence anywhere in the book.
     # The disease's own figure fills that gap. The asset's own row still wins where it

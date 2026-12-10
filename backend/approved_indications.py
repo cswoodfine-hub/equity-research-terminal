@@ -14,11 +14,37 @@ adults" since January 2025.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import pathlib
 import sqlite3
 import re
 
 import indication_mapping
+
+# Indication approvals read from the regulator's own letters, one row an approval: the
+# reader of the company's releases (regulatory_events) only began on 2026-11-18 and its
+# rows live in one book, so an approval it never saw, or one the daily swap dropped, read
+# as on the label since before the base year (approved_since).
+REGISTER = pathlib.Path(__file__).resolve().parent.parent / "data" / "indication_approvals.csv"
+
+
+def _register(conn, asset_id: int, path: pathlib.Path | None = None) -> list:
+    """The register's approvals of one asset, as (indication, day) pairs."""
+    path = path or REGISTER
+    if not path.exists():
+        return []
+    row = conn.execute("SELECT a.brand_name, a.generic_name, co.ticker FROM assets a"
+                       "  JOIN companies co ON co.id = a.owner_company_id WHERE a.id = ?",
+                       (asset_id,)).fetchone()
+    if row is None:
+        return []
+    names = {(n or "").strip().lower() for n in (row["brand_name"], row["generic_name"]) if n}
+    with path.open(encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.startswith("#")]
+    return [(r["indication"], r["approval_date"]) for r in csv.DictReader(lines)
+            if (r.get("ticker") or "").strip() == row["ticker"]
+            and (r.get("brand") or "").strip().lower() in names and r.get("approval_date")]
 
 _LABEL_DAY = "%b %d, %Y"       # the labels table writes "Oct 22, 2026"
 
@@ -212,13 +238,14 @@ def approved_since(conn, asset_id: int, after: str) -> dict:
     contains the approval is the base, such an indication stays a layer, at its own odds.
     """
     try:
-        events = conn.execute(
+        events = [(r["indication"], r["event_date"]) for r in conn.execute(
             """SELECT indication, event_date FROM regulatory_events
                 WHERE asset_id = ? AND kind IN ('approval', 'label_expansion')
                   AND event_date > ? AND indication IS NOT NULL""",
-            (asset_id, after)).fetchall()
+            (asset_id, after))]
     except sqlite3.Error:                       # a book before migration 128
-        return {}
+        events = []
+    events += [(ind, day) for ind, day in _register(conn, asset_id) if str(day)[:10] > after]
     if not events:
         return {}
     out: dict = {}
@@ -229,11 +256,11 @@ def approved_since(conn, asset_id: int, after: str) -> dict:
         mine = set(indication_mapping.tokens(pair["name"] or ""))
         if not mine:
             continue
-        for ev in events:
-            said = set(indication_mapping.tokens(ev["indication"] or ""))
+        for indication, event_date in events:
+            said = set(indication_mapping.tokens(indication or ""))
             if said & {"carcinoma", "adenocarcinoma"}:
                 said.add("neoplasm")
             if mine <= said:
-                day = str(ev["event_date"])[:10]
+                day = str(event_date)[:10]
                 out[pair["indication_id"]] = min(out.get(pair["indication_id"], day), day)
     return out

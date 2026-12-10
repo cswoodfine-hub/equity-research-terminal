@@ -356,9 +356,13 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     try:
         got = apply(new, edits_path, res_path)
         # Every event this book holds, whoever saw it: first sight survives the swap.
+        # And every verdict given on the review list here, after the resolutions it may
+        # name are carried (review.travelling).
+        import review
         local = db.get_connection(local_path)
         try:
             got["events"] = {"merged": events.merge(local, new)}
+            got["reviews"] = review.apply_travelled(new, review.travelling(local))
         finally:
             local.close()
         new.commit()
