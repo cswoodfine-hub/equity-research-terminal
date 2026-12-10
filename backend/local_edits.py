@@ -34,6 +34,7 @@ import pathlib
 import tempfile
 import sqlite3
 
+import announced_readouts
 import assumption_log
 import assumptions as assumptions_module
 import catalyst_outcomes
@@ -52,7 +53,13 @@ EDIT_FIELDS = ("ticker", "asset", "indication", "region", "scenario", "key", "ye
                # can still be found, and undone, by its event on the other book.
                "trigger_ref", "origin", "event_id", "rule_id")
 RES_FIELDS = ("ticker", "title", "expected_date", "outcome", "status", "event_date",
-              "resolved_at", "source", "evidence", "basis", "event_id")
+              "resolved_at", "source", "evidence", "basis", "event_id",
+              # The study's registry number, from the catalyst's page. Title and date do
+              # not single out a readout: Bristol's POETYK SLE-1 and SLE-2 are both
+              # "Phase 3, Sotyktu" due 2026-10-19, and 15 keys in the book on 2026-12-10
+              # were shared, so a reopening carried by them reached the wrong study.
+              "nct_id")
+CTGOV = "https://clinicaltrials.gov/study/"
 EVENTS = DATA / "local_events.ndjson"
 _HEADER = {
     EDITS: ("# Hand edits made on the analyst's Mac, exported by backend/local_edits.py "
@@ -120,7 +127,9 @@ def hand_edits(conn) -> list:
 def resolutions(conn) -> list:
     """Each readout resolution here, by company, catalyst title and expected date."""
     query = """SELECT co.ticker, c.title, c.expected_date, r.outcome, c.status, r.event_date,
-                      r.resolved_at, r.source, r.evidence, r.basis, {event}
+                      r.resolved_at, r.source, r.evidence, r.basis, {event},
+                      CASE WHEN c.source_url LIKE 'https://clinicaltrials.gov/study/NCT%'
+                           THEN substr(c.source_url, 34) END AS nct_id
                  FROM catalyst_resolutions r
                  JOIN catalysts c ON c.id = r.catalyst_id
                  JOIN companies co ON co.id = c.company_id
@@ -234,11 +243,16 @@ def apply_resolutions(conn, path=None) -> dict:
     person reopened here that the book still holds met or missed. Returns counts."""
     closed = held = missing = reopened = 0
     for row in _read(pathlib.Path(path or RESOLUTIONS)):
+        # By the study's registry page where the row carries it; a row exported before
+        # 2026-12-10 has none and is found by title and date alone, as it always was.
+        nct = (row.get("nct_id") or "").strip()
         cat = conn.execute(
             """SELECT c.id, c.status FROM catalysts c JOIN companies co
                  ON co.id = c.company_id
-                WHERE co.ticker = ? AND c.title = ? AND IFNULL(c.expected_date, '') = ?""",
-            (row["ticker"], row["title"], row.get("expected_date") or "")).fetchone()
+                WHERE co.ticker = ? AND c.title = ? AND IFNULL(c.expected_date, '') = ?
+                  AND (? = '' OR c.source_url = ?)""",
+            (row["ticker"], row["title"], row.get("expected_date") or "", nct,
+             CTGOV + nct)).fetchone()
         if cat is None:
             missing += 1
             continue
@@ -274,8 +288,12 @@ def apply_resolutions(conn, path=None) -> dict:
                 cat["status"] == "unknown" and row["outcome"] in ("met", "missed")):
             held += 1
             continue
-        # A person reopened it after this result was read as its own: not again.
-        if catalyst_outcomes.held_open(conn, cat["id"], row.get("event_date") or None):
+        # A person reopened it after this result was read as its own: not again by a
+        # rule. A result a person entered by hand is the ruling the reopening waits for
+        # (readout_corrections.py records the outcome right after its reopening), so it
+        # is carried.
+        if row.get("source") != announced_readouts.SOURCE and catalyst_outcomes.held_open(
+                conn, cat["id"], row.get("event_date") or None):
             held += 1
             continue
         conn.execute(
