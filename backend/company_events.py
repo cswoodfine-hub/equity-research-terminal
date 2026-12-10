@@ -162,7 +162,7 @@ def ledger_row(ticker: str, reply: dict, document: str, source: str, day: str) -
         contingent = None
     musd = lambda v: round(float(v) / 1e6, 3) if v else ""         # noqa: E731
     return {"ticker": ticker, "target": reply.get("counterparty") or "",
-            "asset": reply.get("product") or "", "event_date": day, "status": "pending",
+            "asset": reply.get("product") or "", "event_date": day, "status": "agreed",
             "accounting": "", "upfront_musd": musd(upfront), "contingent_musd": musd(contingent),
             "total_musd": musd(float(upfront) + float(contingent)) if contingent else "",
             "announced_value": reply.get("total_value_text") or reply.get("upfront_text") or "",

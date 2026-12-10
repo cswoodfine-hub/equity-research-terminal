@@ -95,7 +95,7 @@ def test_an_agreed_acquisition_writes_its_price_and_its_deal_the_same_hour(tmp_p
     got, conn, root = _acquire(tmp_path, reply)
     assert got["written"] == 1
     ledger = (root / "acquisitions.csv").read_text()
-    assert "AAA,Halo Bio,HB-1,2026-12-10,pending,,1800.0,400.0,2200.0" in ledger
+    assert "AAA,Halo Bio,HB-1,2026-12-10,agreed,,1800.0,400.0,2200.0" in ledger
     deal = conn.execute("SELECT deal_type, counterparty, upfront_usd, total_usd FROM deals"
                         " WHERE counterparty = 'Halo Bio'").fetchone()
     assert tuple(deal) == ("acquisition", "Halo Bio", 1.8e9, 2.2e9)
