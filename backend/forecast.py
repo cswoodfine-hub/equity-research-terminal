@@ -335,8 +335,9 @@ def grown_revenue(base: float, growth: float, years: int,
         else:
             rate = growth + (fade_to - growth) * (i / fade_years)
         level *= (1.0 + rate)
-        if ceiling is not None:
-            level = min(level, ceiling)
+        cap = ceiling[i] if isinstance(ceiling, (list, tuple)) else ceiling
+        if cap is not None:
+            level = min(level, cap)
         out.append(level)
     return out
 
@@ -1224,6 +1225,7 @@ def build(inputs: dict) -> dict:
         # Unless the ceiling was sized on the approved business alone: Jemperli's is
         # endometrial cancer and nothing else, so taking its rectal, colon and head and
         # neck layers out of it valued every one of them at nothing (2026-12-10).
+        stated_cap = ceiling
         scope = (scalars.get("revenue_ceiling_scope") or "franchise").strip().lower()
         if scope not in CEILING_SCOPES:
             raise ForecastError([f"revenue_ceiling_scope must be one of {CEILING_SCOPES}, "
@@ -1233,12 +1235,17 @@ def build(inputs: dict) -> dict:
                 f"the ceiling of {ceiling:,.0f}mm is sized on the approved business only, "
                 f"so the {layer_peak:,.0f}mm of indications valued below sits on top of it")
         elif ceiling is not None and layer_peak:
-            ceiling = max(0.0, ceiling - layer_peak)
+            # Year by year: the layers take the room they fill in that year. Their peak
+            # taken off every year cut the approved business for revenue that did not
+            # exist yet: Jaypirca's first-line layer, peaking in 2036, held its relapsed
+            # line at 1,291mm from 2026 and took 24% off its value (2026-12-10).
+            layer_years = [sum(c) for c in zip(*layers.values())]
+            ceiling = [max(0.0, ceiling - l) for l in layer_years]
             notes.append(
                 f"the {layer_peak:,.0f}mm of unapproved indications valued below is "
-                f"taken out of the franchise ceiling before the approved business is "
-                f"grown into it, so the two together reach the published peak rather "
-                f"than passing it")
+                f"taken out of the franchise ceiling year by year before the approved "
+                f"business is grown into it, so the two together reach the published "
+                f"peak rather than passing it")
 
         fade_years = int(scalars.get("growth_fade_years") or 5)
         settled = past_cliff_fade(inputs, start) if growth and growth > 0 else None
@@ -1250,6 +1257,12 @@ def build(inputs: dict) -> dict:
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling)
+        # The first year the approved business sits at what the ceiling leaves it, read
+        # before the layers are added, so the note says when the cap binds on the base.
+        caps = (ceiling if isinstance(ceiling, list)
+                else [ceiling] * len(revenue) if ceiling is not None else None)
+        bind_year = next((years[i] for i, r in enumerate(revenue)
+                          if caps and caps[i] is not None and r >= caps[i] - 1e-9), None)
         for series in layers.values():
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
@@ -1262,10 +1275,9 @@ def build(inputs: dict) -> dict:
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
-        if ceiling is not None and revenue and max(revenue) >= ceiling - 1e-9:
+        if bind_year is not None:
             notes.append(
-                f"revenue is held at a ceiling of {ceiling:,.0f}mm from "
-                f"{years[revenue.index(ceiling)] if ceiling in revenue else years[-1]} "
+                f"revenue is held at a ceiling of {stated_cap:,.0f}mm from {bind_year} "
                 "onward, so the growth rate above describes the years before it only")
     elif mode == "launch":
         peak = scalars["peak_revenue_musd"]

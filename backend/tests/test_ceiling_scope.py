@@ -48,3 +48,15 @@ def test_a_franchise_member_carries_its_own_unapproved_indications(monkeypatch):
                "forecast_start_year": 2026, "forecast_years": 5}
     out = forecast.build({"scalars": scalars})
     assert out["revenue"][0] == pytest.approx(540.0)
+
+
+def test_a_franchise_ceiling_gives_way_to_a_layer_only_as_the_layer_grows(monkeypatch):
+    """Jaypirca: a first-line layer peaking a decade out took its whole peak off the
+    ceiling from year one, cutting the relapsed line for revenue that did not exist yet."""
+    ramp = [0.0, 0.0, 100.0, 200.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0]
+    monkeypatch.setattr(forecast, "_indication_layers",
+                        lambda inputs, years, scalars, price: ({"x": ramp[:len(years)]}, []))
+    out = forecast.build({"scalars": _marketed("franchise")})
+    assert out["revenue"][0] == pytest.approx(1000.0)          # base at the full ceiling
+    assert max(out["revenue"]) == pytest.approx(1000.0)        # never past it together
+    assert out["revenue"][-1] == pytest.approx(1000.0)
