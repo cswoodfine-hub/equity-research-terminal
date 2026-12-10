@@ -553,6 +553,40 @@ def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict
     return out
 
 
+def funding(book_cash: dict, book_rd: dict, flows: list, ratios: dict,
+            dividends: float | None, interest: float | None) -> dict:
+    """Whether the cash the book and its launches make covers the R&D the line assumes.
+
+    Each year of the book's forecast: R&D is the book's plus the launches' (their revenue
+    at the book's R&D ratio); cash is what the book and the launches earn before R&D and
+    after tax, less the last year's dividends and interest held flat. A year whose R&D
+    exceeds that cash is a year the research would be paid for by borrowing, an issue or
+    a cut in the dividend, none of which the value charges. A diagnostic: registered as
+    R4 of docs/research/2026-12-10-launch-productivity-test.md, it moves no value,
+    because no financing factor predicted later launches (R2). Pure."""
+    by_year = {f["year"]: f["revenue"] for f in flows or []}
+    margin = 1.0 - ratios["cogs"] - ratios["sga"] - ratios["other"]
+    held = (dividends or 0.0) + (interest or 0.0)
+    years, short = [], []
+    for year in sorted(book_cash):
+        launch = by_year.get(year, 0.0)
+        ebit = launch * (margin - ratios["rd"])
+        launch_cash = launch * margin - max(0.0, ebit * ratios["tax"])
+        rd = (book_rd.get(year) or 0.0) + launch * ratios["rd"]
+        cash = book_cash[year] + launch_cash - held
+        years.append({"year": year, "rd": rd, "cash": cash, "covered": cash >= rd})
+        if cash < rd:
+            short.append({"year": year, "shortfall": rd - cash})
+    return {"years": years, "short_years": short,
+            "first_short_year": short[0]["year"] if short else None,
+            "largest_shortfall": max((y["shortfall"] for y in short), default=0.0),
+            "dividends": dividends, "interest": interest,
+            "basis": "cash before R&D and after tax from the modelled book and the "
+                     "launches, less the last full year's dividends and interest held "
+                     "flat, against the R&D both are charged; the book's forecast years "
+                     "only. Shown, not charged"}
+
+
 def renewal(rate: float, rd_ratio: float, life: int, erosion_year1: float,
             erosion_decay: float) -> float:
     """What one generation of launches buys of the next, per dollar of its revenue.

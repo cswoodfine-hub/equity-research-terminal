@@ -617,3 +617,24 @@ def test_the_pool_takes_a_filer_whose_lines_cover_its_revenue(tmp_path, monkeypa
     monkeypatch.setattr(FP.fx, "latest_usd_rates", lambda *_: {})
     out = FP.pooled(str(tmp_path / "fp.db"), refresh=True)
     assert out["n"] == 1 and out["filers"][0]["counted"] is True
+
+
+FUNDING_RATIOS = {"cogs": 0.2, "sga": 0.3, "rd": 0.2, "other": 0.0, "tax": 0.2}
+
+
+def test_funding_flags_a_year_whose_rd_outruns_the_cash_after_payouts():
+    got = FP.funding({2026: 100.0, 2027: 100.0}, {2026: 60.0, 2027: 90.0},
+                     [{"year": 2027, "revenue": 50.0}], FUNDING_RATIOS,
+                     dividends=30.0, interest=5.0)
+    first, second = got["years"]
+    assert first == {"year": 2026, "rd": 60.0, "cash": 65.0, "covered": True}
+    # Launch cash: 50 x 0.5 before R&D, less tax on 50 x 0.3 of EBIT.
+    assert second["rd"] == pytest.approx(90.0 + 10.0)
+    assert second["cash"] == pytest.approx(100.0 + 25.0 - 3.0 - 35.0)
+    assert got["first_short_year"] == 2027
+    assert got["largest_shortfall"] == pytest.approx(100.0 - 87.0)
+
+
+def test_funding_with_no_payouts_on_file_holds_nothing_back():
+    got = FP.funding({2026: 50.0}, {2026: 40.0}, [], FUNDING_RATIOS, None, None)
+    assert got["short_years"] == [] and got["years"][0]["cash"] == 50.0
