@@ -245,14 +245,22 @@ def approved_since(conn, asset_id: int, after: str) -> dict:
             (asset_id, after))]
     except sqlite3.Error:                       # a book before migration 128
         events = []
-    events += [(ind, day) for ind, day in _register(conn, asset_id) if str(day)[:10] > after]
-    if not events:
+    # The register names the book's own indication, so it matches that one exactly. By
+    # words, a row for triple-negative breast cancer also dated the plain Breast
+    # Neoplasms layer (Datroway's TROPION-Breast03) as approved (2026-12-10).
+    registered = [(ind, day) for ind, day in _register(conn, asset_id)
+                  if str(day)[:10] > after]
+    if not events and not registered:
         return {}
     out: dict = {}
     for pair in conn.execute(
             "SELECT ai.indication_id, i.name FROM asset_indications ai"
             "  JOIN indications i ON i.id = ai.indication_id WHERE ai.asset_id = ?",
             (asset_id,)):
+        for indication, event_date in registered:
+            if (indication or "").strip().lower() == (pair["name"] or "").strip().lower():
+                day = str(event_date)[:10]
+                out[pair["indication_id"]] = min(out.get(pair["indication_id"], day), day)
         mine = set(indication_mapping.tokens(pair["name"] or ""))
         if not mine:
             continue

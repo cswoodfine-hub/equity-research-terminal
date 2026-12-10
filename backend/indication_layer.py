@@ -182,6 +182,10 @@ def build(conn, asset_id: int, indication_id: int, scenario: str = "base") -> di
         return {"ok": False, "missing": gaps, "why": str(exc)}
 
     ceiling = (loaded.get("scalars") or {}).get("revenue_ceiling_musd")
+    # A ceiling sized on the approved business alone does not hold the layers, so there
+    # is no franchise peak for them to pass (forecast.CEILING_SCOPES).
+    if ((loaded.get("scalars") or {}).get("revenue_ceiling_scope") or "").strip().lower() == "approved":
+        ceiling = None
     peak = _peak(out)
     base_peak = _base_peak(loaded)
     together = (base_peak or 0.0) + (peak or 0.0)
