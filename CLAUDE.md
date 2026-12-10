@@ -618,7 +618,7 @@ no single page connects and every figure it uses is one the book computed.
 
 - `future_pipeline.py` values the next generation of launches from what each company's
   R&D has bought: its own rate blended with a pool of large filers by credibility. It is
-  the largest single line for several companies (Bristol Myers: $59 of a $100 value on
+  the largest single line for several companies (Bristol Myers: $60 of a $102 value on
   2026-12-10).
 - It was tested on 2026-12-10 against what came next
   (`docs/research/2026-12-10-launch-productivity-test.md`), with the rules registered
