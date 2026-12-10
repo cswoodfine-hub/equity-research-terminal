@@ -550,3 +550,70 @@ def test_the_launches_and_the_book_are_charged_growth_capital_once_on_their_sum(
     # The years the launches refill the fall are charged only the company's own growth.
     assert flows[2031]["growth_investment"] == pytest.approx(
         0.5 * max(0.0, combined[2031] - combined[2030]))
+
+
+def _revenues(conn, *rows):
+    for fy, value in rows:
+        conn.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year, period_end, value, unit)"
+                     " VALUES (1, 'Revenues', 'FY', ?, ?, ?, 'USD')", (fy, f"{fy}-12-31", value))
+    conn.commit()
+
+
+def test_product_lines_are_set_against_the_revenue_the_filer_reports(tmp_path):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 20000e6))
+    got = FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={}, funded={}, bought={})
+    assert got["reported_revenue"] == pytest.approx(20000e6)
+    assert got["reported_coverage"] == pytest.approx(5155e6 / 20000e6)
+    # A quarter of what the filer sells is not its launch record.
+    assert not FP.covers_company(got)
+
+
+def test_lines_that_cover_most_of_the_filers_revenue_stand_for_it(tmp_path):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 6000e6))
+    assert FP.covers_company(FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={},
+                                                   funded={}, bought={}))
+
+
+def test_no_reported_revenue_on_file_is_not_coverage(tmp_path):
+    conn = _filer(tmp_path, range(2013, 2025))
+    got = FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={}, funded={}, bought={})
+    assert got["reported_revenue"] is None and not FP.covers_company(got)
+
+
+def test_a_past_anchor_reads_that_years_lines_and_the_window_before_it(tmp_path):
+    conn = _filer(tmp_path, range(2005, 2025))
+    conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source)"
+                 " VALUES (1, 2019, 'FY', 1000e6, 'USD', 't')")
+    conn.commit()
+    _revenues(conn, (2019, 1500e6), (2025, 6000e6))
+    then = FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={}, funded={}, bought={},
+                                 year=2019)
+    assert then["year"] == 2019 and then["fresh_revenue"] == pytest.approx(1000e6)
+    # R&D 2007 to 2018, twelve years at 15bn.
+    assert then["rd_filed"] == pytest.approx(12 * 15000e6) and then["rd_years"] == 12
+    assert then["reported_coverage"] == pytest.approx(1000 / 1500)
+    assert FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={}, funded={},
+                                 bought={})["year"] == 2025
+
+
+def test_the_pool_leaves_out_a_filer_whose_lines_are_a_corner_of_its_revenue(tmp_path,
+                                                                            monkeypatch):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 30000e6))
+    conn.close()
+    monkeypatch.setattr(FP.fx, "latest_usd_rates", lambda *_: {})
+    out = FP.pooled(str(tmp_path / "fp.db"), refresh=True)
+    (jnj,) = out["filers"]
+    assert jnj["counted"] is False and out["n"] == 0
+    assert jnj["reported_coverage"] == pytest.approx(5155e6 / 30000e6)
+
+
+def test_the_pool_takes_a_filer_whose_lines_cover_its_revenue(tmp_path, monkeypatch):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 6000e6))
+    conn.close()
+    monkeypatch.setattr(FP.fx, "latest_usd_rates", lambda *_: {})
+    out = FP.pooled(str(tmp_path / "fp.db"), refresh=True)
+    assert out["n"] == 1 and out["filers"][0]["counted"] is True

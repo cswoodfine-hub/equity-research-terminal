@@ -191,6 +191,9 @@ _NON_PRODUCT = (
     "reimbursement", "license and", "licensing", "contract", "service",
     "alliance", "other revenue", "and service other", "product other",
     "upfront", "deferred", "interest",
+    # A subtotal is not a product: BioMarin files "Products Excluding ALDURAZYME" beside
+    # each brand, which read as a line doubled its product revenue past the pool's $5bn.
+    "excluding",
 )
 
 

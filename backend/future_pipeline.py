@@ -285,7 +285,7 @@ def funded_share(approved: str, rd_first_year: int, rd_last_year: int, lag: int)
 
 
 def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
-                        switches=None, funded=None, bought=None) -> dict:
+                        switches=None, funded=None, bought=None, year=None) -> dict:
     """One filer's launch productivity, and what it was built from.
 
     Revenue is the latest full year's, over product lines only, in dollars; a line is
@@ -298,11 +298,18 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
     by the R&D in the denominator. R&D is
     the ten full years before it. Both are converted at the same latest rates, so the
     ratio carries no currency.
+
+    ``year`` anchors the read on a past fiscal year instead of the latest one with product
+    revenue, so the rate can be computed as it would have stood then (the launch
+    productivity test, ``docs/research/2026-12-10-launch-productivity-test.md``). The
+    reported revenue of that year is carried beside the product lines, so a caller can
+    tell lines that cover the company from lines that cover a corner of it.
     """
-    year = conn.execute(
-        "SELECT MAX(ar.fiscal_year) FROM asset_revenue ar JOIN assets a"
-        "  ON a.id = ar.asset_id WHERE a.owner_company_id = ? AND ar.period = 'FY'",
-        (company_id,)).fetchone()[0]
+    if year is None:
+        year = conn.execute(
+            "SELECT MAX(ar.fiscal_year) FROM asset_revenue ar JOIN assets a"
+            "  ON a.id = ar.asset_id WHERE a.owner_company_id = ? AND ar.period = 'FY'",
+            (company_id,)).fetchone()[0]
     if year is None:
         return {"rate": None, "reason": "no product revenue on file"}
     cutoff = f"{year - COHORT_YEARS + 1}-01-01"
@@ -408,7 +415,10 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
         rd_scaled = True
     rate = fresh / scaled_rd if scaled_rd else None
     launches.sort(key=lambda r: -r["revenue"])
+    reported = reported_revenue(conn, company_id, year, rates)
     return {"rate": rate, "year": year, "revenue": total, "dated_share": coverage,
+            "reported_revenue": reported,
+            "reported_coverage": total / reported if reported else None,
             "fresh_revenue": fresh, "rd": scaled_rd, "rd_filed": rd,
             "rd_scaled": rd_scaled, "rd_years": rd_years,
             "rd_basis": rd_basis, "rd_segment": rd_segment, "switch_forms": switched,
@@ -465,11 +475,33 @@ def blend(own: float | None, launches: int, pool_rate: float, k: float | None) -
     return weight * own + (1.0 - weight) * pool_rate, weight
 
 
-def pooled(db_path=None, refresh: bool = False) -> dict:
+def reported_revenue(conn, company_id: int, year: int, rates) -> float | None:
+    """The filer's reported revenue for the fiscal year, in dollars, or None where none
+    is on file. The last period ending under that label, for a 52-week filer."""
+    row = conn.execute(
+        """SELECT value, unit FROM financials WHERE company_id = ? AND metric = 'Revenues'
+            AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL
+            ORDER BY period_end DESC LIMIT 1""", (company_id, year)).fetchone()
+    return productivity._usd(row["value"], row["unit"], rates) if row else None
+
+
+def covers_company(got: dict) -> bool:
+    """Whether the product lines on file cover enough of what the filer reports selling
+    to stand for its launches. A filer whose lines are a corner of its revenue reads
+    every missing product as research that bought nothing: on the 2026-12-09 book
+    Regeneron's only line was the Dupixent collaboration, so it entered the pool with no
+    launches against $30bn of R&D. No reported revenue on file is not coverage either.
+    Registered as R1 before the test ran."""
+    share = got.get("reported_coverage")
+    return share is not None and share >= productivity.MIN_REVENUE_COVERAGE
+
+
+def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict:
     """The universe rate: fresh revenue over R&D, summed across the large filers whose
-    R&D window and dated revenue are complete enough to count. Cached for an hour,
-    since it walks every revenue line in the database."""
-    key = (str(db_path), db.version(db_path))
+    R&D window, dated revenue and coverage of reported revenue are complete enough to
+    count. ``year`` anchors every filer's read on that fiscal year (None: each filer's
+    latest). Cached for an hour, since it walks every revenue line in the database."""
+    key = (str(db_path), db.version(db_path), year)
     hit = _CACHE.get(key)
     if hit and not refresh and time.time() - hit[0] < _CACHE_SECONDS:
         return hit[1]
@@ -484,14 +516,16 @@ def pooled(db_path=None, refresh: bool = False) -> dict:
         index = approval_dates.build_name_index(conn)
         filers, fresh, rd = [], 0.0, 0.0
         for company in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker"):
-            got = filer_productivity(conn, company["id"], rates, index)
+            got = filer_productivity(conn, company["id"], rates, index, year=year)
             if got.get("rate") is None:
                 continue
             counted = (got["rd_years"] >= min_years and got["revenue"] >= min_revenue
-                       and got["dated_share"] >= productivity.MIN_REVENUE_COVERAGE)
+                       and got["dated_share"] >= productivity.MIN_REVENUE_COVERAGE
+                       and covers_company(got))
             filers.append({"ticker": company["ticker"], "rate": got["rate"],
                            "counted": counted, "rd_years": got["rd_years"],
                            "revenue": got["revenue"], "rd": got["rd"],
+                           "reported_coverage": got["reported_coverage"],
                            "launch_count": got["launch_count"],
                            "launch_revenues": got["launch_revenues"],
                            # The rate divides by a medicines segment's R&D, not the
