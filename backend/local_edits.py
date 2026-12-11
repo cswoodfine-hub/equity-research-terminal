@@ -242,6 +242,7 @@ def apply_resolutions(conn, path=None) -> dict:
     """Close each exported readout the book still holds pending, and reopen each one a
     person reopened here that the book still holds met or missed. Returns counts."""
     closed = held = missing = reopened = 0
+    repaired = unbacked(conn)
     for row in _read(pathlib.Path(path or RESOLUTIONS)):
         # By the study's registry page where the row carries it; a row exported before
         # 2026-12-10 has none and is found by title and date alone, as it always was.
@@ -312,7 +313,39 @@ def apply_resolutions(conn, path=None) -> dict:
                      (row["outcome"], row.get("event_date") or row.get("resolved_at"),
                       cat["id"]))
         closed += 1
-    return {"closed": closed, "already": held, "missing": missing, "reopened": reopened}
+    return {"closed": closed, "already": held, "missing": missing, "reopened": reopened,
+            "unbacked": repaired}
+
+
+def unbacked(conn) -> int:
+    """Put back a readout whose status says met or missed with no resolution behind it.
+
+    Until 2026-12-08 a carried resolution wrote the catalyst's status on the Mac in place
+    of its own outcome, so an unknown row for a catalyst later met there set it met with
+    nothing on the ledger to say so. The flaw was fixed; what it wrote was not. On
+    2026-12-11 three readouts still stood so, carried on 2026-11-16: argenx's EMPASSION
+    (met, its only resolutions unknown) and Biogen's TOPAZ-1 and TOPAZ-2 (missed). A
+    status no resolution backs blocked every closer: the resolver and the carry close a
+    readout only while it is pending or unknown, so EMPASSION's result of 2026-12-02 was
+    never recorded and its release was listed as a result that closed nothing.
+
+    Such a readout goes back to what its own resolutions say: unknown where its newest
+    is unknown, pending where it has none or was reopened. A status a person set in the
+    terminal carries its note on the description ("| resolved met") and is left alone.
+    Returns the readouts put back."""
+    rows = conn.execute(
+        """SELECT c.id, (SELECT r.outcome FROM catalyst_resolutions r
+                          WHERE r.catalyst_id = c.id ORDER BY r.id DESC LIMIT 1) AS newest
+             FROM catalysts c
+            WHERE c.catalyst_type = 'data readout' AND c.status IN ('met', 'missed')
+              AND IFNULL(c.description, '') NOT LIKE '%| resolved %'
+              AND EXISTS (SELECT 1 FROM catalyst_resolutions r WHERE r.catalyst_id = c.id)
+              AND NOT EXISTS (SELECT 1 FROM catalyst_resolutions r
+                               WHERE r.catalyst_id = c.id AND r.outcome = c.status)""").fetchall()
+    for row in rows:
+        conn.execute("UPDATE catalysts SET status = ? WHERE id = ?",
+                     ("unknown" if row["newest"] == "unknown" else "pending", row["id"]))
+    return len(rows)
 
 
 def apply(conn, edits_path=None, res_path=None, events_path=None) -> dict:
