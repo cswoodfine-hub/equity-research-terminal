@@ -65,3 +65,8 @@ def test_the_derived_series_starts_in_the_launch_year():
     now = forecast.patients_for_indication(dict(ind), years, [])["used"]
     later = forecast.patients_for_indication(dict(ind, launch_year=2029), years, [])["used"]
     assert later[:3] == [0.0, 0.0, 0.0] and later[3:] == pytest.approx(now[:7])
+
+
+def test_a_layer_at_filing_odds_with_nothing_pending_is_a_review_away(conn):
+    assert L.for_layer(conn, 10, 300, "Oncology", TODAY, odds=0.92)[0] == 2027
+    assert L.for_layer(conn, 10, 300, "Oncology", TODAY, odds=0.4)[0] >= 2031

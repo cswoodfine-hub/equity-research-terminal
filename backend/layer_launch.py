@@ -59,9 +59,12 @@ def phase3_months(area: str | None, table: dict | None = None) -> float:
     return float(development._figure(table, source_area, "3", "duration_months")["value"])
 
 
+FILED_ODDS = 0.85     # only the last step of the book's chain, filing to approval, reaches it
+
+
 def for_layer(conn, asset_id: int, indication_id: int, area: str | None,
               today: dt.date | None = None, *, clock_months: int | None = None,
-              table: dict | None = None) -> tuple:
+              table: dict | None = None, odds: float | None = None) -> tuple:
     """(launch year, basis) for one unapproved layer, or (None, why)."""
     today = today or dt.date.today()
     rows = conn.execute(
@@ -72,6 +75,14 @@ def for_layer(conn, asset_id: int, indication_id: int, area: str | None,
             ORDER BY c.expected_date""", (asset_id, indication_id)).fetchall()
     months = clock_months if clock_months is not None else review_months()
     if not rows:
+        if odds is not None and odds >= FILED_ODDS:
+            # The research placed it at filing: only data/pos_by_area.csv's filing-to-
+            # approval rates reach these odds. Jideytro's ROS1 TKI-naive layer, 92% on a
+            # registrational Phase 1/2, was dated as needing a Phase 2 and a Phase 3 (2035).
+            approval = development.add_months(today, months)
+            return approval.year, (f"no catalyst on the pairing and odds of {odds:.0%}, which "
+                                   f"only filing to approval reaches: a decision within the "
+                                   f"standard {months}-month review")
         return _without_pending(conn, asset_id, indication_id, area, today, months, table)
     decisions = [r for r in rows if r[0] in DECISIONS]
     if decisions:

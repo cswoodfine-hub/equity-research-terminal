@@ -571,7 +571,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 continue
             try:
                 year, basis = layer_launch.for_layer(conn, asset_id, entry["indication_id"],
-                                                     therapeutic_area)
+                                                     therapeutic_area, odds=odds)
             except Exception as exc:                       # noqa: BLE001
                 year, basis = None, f"no launch year: {type(exc).__name__}"
             entry["launch_basis"] = basis
