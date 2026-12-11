@@ -539,6 +539,15 @@ def test_a_quarter_label_after_a_half_year_label_does_not_head_the_rows():
     assert all("Strensiq" not in body for _p, _e, _y, body in RE.tables(above))
 
 
+def test_a_quarter_label_after_a_nine_month_label_does_not_head_the_rows():
+    """AstraZeneca's third-quarter table: "9M 2026 ... Q3 2026", and Tezspire's 1,123
+    for nine months was filed as the quarter (429 is the quarter, four places along)."""
+    text = ("Table 3: Product Revenue (PR) by medicine\n9M 2026\n% Change\nQ3 2026\n%\n"
+            "Change\n$m\n% Total\nActual\nCER\n$m\n% Total\nActual\nCER\n"
+            "Tezspire\n1,123\n2\n46\n44\n429\n3\n50\n51\n")
+    assert RE.tables(text) == []
+
+
 def test_a_bare_year_before_a_quarter_label_is_the_same_grid():
     """GSK's narrative table is headed "2025 / Q4 2025" and Nucala's row reads 2,008
     for the year and then 567 for the quarter."""
@@ -552,3 +561,9 @@ def test_the_quarter_first_and_the_year_to_date_after_it_still_heads():
             "Nucala\n610\n22\n23\n1,094\n16\n18\n")
     found = _by_period(text, ["Nucala"])
     assert found == {"Q2": {"Nucala": pytest.approx(610e6)}}
+
+
+def test_narrow_space_thousands_are_one_number():
+    """Novartis prints "Pluvicto 674 564 20 20 1 967": 1,967 is nine months, 674 the quarter."""
+    assert RE._THIN_THOUSANDS.sub(",", "Pluvicto 674 564 20 20 1 967 1 389 42 41") == \
+        "Pluvicto 674 564 20 20 1,967 1,389 42 41"

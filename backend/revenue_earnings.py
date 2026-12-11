@@ -113,8 +113,12 @@ _PERIOD_PHRASE = re.compile(
 # A half-year or a bare year on a line of its own: a period label this module has no
 # reader for, whose presence just before a quarter label says the quarter is not the
 # first column.
+# AstraZeneca's third-quarter table heads its first block "9M 2026": nine months, which
+# the half-year pattern alone let through, so every Q3 2026 product row was its nine-month
+# sum (Tezspire 1,123 for a quarter of 429) and the run-rate floor annualised it threefold
+# (2026-12-11). Any cumulative abbreviation counts: 3M, 6M, 9M, 12M, H1, H2, FY.
 _LONGER_PERIOD_BEFORE = re.compile(
-    r"(?im)^[ \t\u200b]*(?:H[12]\s+(?:FY)?\s*(?:19|20)\d\d|(?:FY\s*)?(?:19|20)\d\d)[ \t\u200b]*$")
+    r"(?im)^[ \t\u200b]*(?:(?:H[12]|[369]M|12M|YTD)\s+(?:FY)?\s*(?:19|20)\d\d|(?:FY\s*)?(?:19|20)\d\d)[ \t\u200b]*$")
 
 # A column header sits on a short line. A sentence that happens to name a period does not,
 # and Pfizer's exhibit carries several: a 418 character footnote explaining that its
@@ -506,6 +510,13 @@ def read_table(body: str, brands, company_revenue=None) -> dict:
     return {}
 
 
+# Novartis groups thousands with a narrow space (U+2005): "Pluvicto 674 564 20 20 1 967".
+# Read as two numbers, 1 and 967, the row's arithmetic settled on the nine-month column
+# for every product whose quarter is under a thousand, and Pluvicto's 1,967 for nine
+# months was filed as its third quarter (674) (2026-12-11).
+_THIN_THOUSANDS = re.compile(r"(?<=\d)[\u2005\u2006\u2009\u202f\u00a0](?=\d{3}(?!\d))")
+
+
 def parse(text: str, brands, company_revenue=None) -> dict:
     """{brand: {value, period, period_end, fiscal_year}} for the periods stated.
 
@@ -516,6 +527,7 @@ def parse(text: str, brands, company_revenue=None) -> dict:
     """
     rank = {"FY": 3, "H1": 2}
     found = {}
+    text = _THIN_THOUSANDS.sub(",", text or "")
     for period, period_end, year, body in tables(text):
         for brand, value in read_table(body, brands, company_revenue).items():
             prior = found.get(brand)
@@ -598,10 +610,33 @@ def extract(db_path=None) -> dict:
             if not brands:
                 continue
             for section in sections:
-                if not tables(section["text"]):
+                if not tables(_THIN_THOUSANDS.sub(",", section["text"])):
                     skipped_no_period += 1
                     continue
-                for period, period_end, year, body in tables(section["text"]):
+                # A figure this reader wrote from this same document and now reads
+                # differently was a misreading: AstraZeneca's
+                # nine-month column and Novartis's narrow-space thousands were both filed
+                # as third quarters (2026-12-11). The re-read replaces its own earlier
+                # read; a hand entry or a data-set figure still outranks both.
+                read_now = {}
+                for period, period_end, year, body in tables(_THIN_THOUSANDS.sub(",", section["text"])):
+                    total, _unit = _quarter_revenue(conn, company["id"], period_end)
+                    for brand, value in read_table(body, list(brands), total).items():
+                        read_now.setdefault((brands[brand], year, period), value)
+                for old_row in conn.execute(
+                        "SELECT id, asset_id, fiscal_year, period, value FROM asset_revenue"
+                        "  WHERE source = ? AND note LIKE ?",
+                        (SOURCE, f"%{section['accession']}%")).fetchall():
+                    key = (old_row["asset_id"], old_row["fiscal_year"], old_row["period"])
+                    # Only a figure read again and read differently is replaced. One the
+                    # reader no longer reaches is left: Bristol Myers' and Merck's quarters
+                    # were written by earlier reads of tables this reader now fences, and
+                    # are right.
+                    if key in read_now and abs(read_now[key] - (old_row["value"] or 0)) > 0.5:
+                        conn.execute("UPDATE asset_revenue SET value = ? WHERE id = ?",
+                                     (read_now[key], old_row["id"]))
+                        written += 1
+                for period, period_end, year, body in tables(_THIN_THOUSANDS.sub(",", section["text"])):
                     total, unit = _quarter_revenue(conn, company["id"], period_end)
                     for brand, value in read_table(
                             body, list(brands), total).items():

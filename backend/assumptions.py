@@ -71,6 +71,9 @@ TEMPLATE = {
         ("revenue_ceiling_musd", "the most this product can earn in a year, mm; a "
                                  "bounded market a growth rate would otherwise grow "
                                  "through. Optional", "value"),
+        ("price_basis", "per_beneficiary (spend over the patients treated in a year; the "
+                        "default) or labelled_year (a full year at the label's dose, so the "
+                        "stopping rate is read as a hazard, forecast.billed_stopping)", "text"),
         ("revenue_ceiling_scope", "what the ceiling covers: franchise (a published peak "
                                   "of the whole product, expansions included; the "
                                   "default) or approved (sized on the approved business "
@@ -399,6 +402,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # indication the product does not yet sell, and must not add one for the business
     # already inside the revenue it is grown from.
     import approved_indications
+    import layer_launch
     try:
         already = approved_indications.indication_ids(conn, asset_id)
     except Exception:                                      # noqa: BLE001
@@ -557,6 +561,22 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                          "stated": peak, "applied": peak * factor})
 
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
+    # An unapproved layer on a selling product launches after its readout and review, not
+    # in the forecast's first year (layer_launch.py, 2026-12-11).
+    if asset and asset["is_marketed"]:
+        for entry in indications.values():
+            own = entry.get("scalars") or {}
+            odds = own.get("pos") if own.get("pos") is not None else own.get("pos_given_lead")
+            if entry.get("approved") is not False or odds is None or odds >= 1.0:
+                continue
+            try:
+                year, basis = layer_launch.for_layer(conn, asset_id, entry["indication_id"],
+                                                     therapeutic_area, odds=odds)
+            except Exception as exc:                       # noqa: BLE001
+                year, basis = None, f"no launch year: {type(exc).__name__}"
+            entry["launch_basis"] = basis
+            if year is not None:
+                entry["launch_year"] = year
     return {
         "scalars": scalars,
         "indications": list(indications.values()),
@@ -1025,7 +1045,10 @@ ADOPTIONS = db.BACKEND_DIR.parent / "data" / "seed_row_adoptions.csv"
 
 
 def seed_row_adoptions(conn, path=None) -> dict:
-    """{(asset_id, region, key): the value the book holds} from data/seed_row_adoptions.csv.
+    """{(asset_id, indication_id or None, region, key): the value the book holds} from
+    data/seed_row_adoptions.csv. The indication column is optional: empty is the product's
+    own row, a name is that indication's row (Imaavy's myasthenia gravis uptake, held at
+    0.11162 with no ledger entry, could not take its re-solve on 2026-12-11 without it).
 
     reconcile_seeds corrects a row only when the ledger says the seed wrote what the row
     holds. Some rows were written by an earlier loader with no ledger entry for the value
@@ -1046,12 +1069,21 @@ def seed_row_adoptions(conn, path=None) -> dict:
                 held = float(r.get("held_value"))
             except (TypeError, ValueError):
                 continue
+            disease = (r.get("indication") or "").strip()
+            indication_id = None
+            if disease:
+                found = conn.execute("SELECT id FROM indications WHERE LOWER(name) = LOWER(?)",
+                                     (disease,)).fetchone()
+                if found is None:
+                    continue
+                indication_id = found[0]
             for a in conn.execute(
                     """SELECT a.id FROM assets a JOIN companies c ON c.id = a.owner_company_id
                         WHERE c.ticker = ? AND (LOWER(TRIM(COALESCE(a.brand_name, ''))) = LOWER(?)
                                OR LOWER(TRIM(COALESCE(a.generic_name, ''))) = LOWER(?))""",
                     (ticker, brand, brand)):
-                out[(a["id"], (r.get("region") or "").strip(), (r.get("key") or "").strip())] = held
+                out[(a["id"], indication_id, (r.get("region") or "").strip(),
+                     (r.get("key") or "").strip())] = held
     return out
 
 
@@ -1116,9 +1148,8 @@ def reconcile_seeds(conn, directory=None, *, batch_id=None, dry_run=False) -> di
                 # Nobody's by the ledger. A row named in data/seed_row_adoptions.csv
                 # that still holds exactly the value the register says it holds is the
                 # file's all the same: it was written before the ledger kept seeds.
-                held = adoptions.get((asset_id, row["region"], row["key"]))
-                if (held is None or row["indication_id"] is not None
-                        or row["scenario"] != "base" or not _same(row["value"], held)):
+                held = adoptions.get((asset_id, row["indication_id"], row["region"], row["key"]))
+                if (held is None or row["scenario"] != "base" or not _same(row["value"], held)):
                     continue                       # the analyst's, or nobody's
             seed = wanted.get(ident)
             if seed is None:

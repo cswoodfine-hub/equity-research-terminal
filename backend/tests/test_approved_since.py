@@ -142,3 +142,36 @@ def test_a_registered_approval_the_label_cannot_read_retires_its_layer_once_in_t
     inds = assumptions.load(conn, 10)["indications"]
     entry = next(e for e in (inds.values() if isinstance(inds, dict) else inds) if e["indication_id"] == 461)
     assert bool(entry["approved"]) is approved
+
+
+@pytest.mark.parametrize("label, youngest, reaches", [
+    ("Leqvio is indicated in adults and pediatric patients 12 years of age and older with heterozygous familial hypercholesterolemia.", 6, False),
+    ("Leqvio is indicated in adults and pediatric patients 12 years of age and older with heterozygous familial hypercholesterolemia.", 12, True),
+    ("Rinvoq is indicated for ulcerative colitis in adults. Rinvoq is indicated for pediatric patients 2 years and older with polyarticular juvenile idiopathic arthritis.", 2, False),
+    ("Dojolvi is indicated as a source of calories for pediatric and adult patients with long-chain fatty acid oxidation disorders.", 0, True),
+])
+def test_a_paediatric_pairing_needs_the_disease_and_the_age_in_one_sentence(label, youngest, reaches):
+    import indication_mapping as M
+    disease = {"Leqvio": "heterozygous familial hypercholesterolemia", "Rinvoq": "ulcerative colitis",
+               "Dojolvi": "long-chain fatty acid oxidation disorders"}[label.split()[0]]
+    assert AI._label_reaches(label, set(M.tokens(disease)), youngest) is reaches
+
+
+def test_two_products_sharing_a_paediatric_term_keep_their_own_ages():
+    ages = AI.paediatric_ages()
+    term = "pediatric homozygous familial hypercholesterolemia"
+    assert ages[("nvs", "leqvio", term)] == 2 and ages[("arwr", "zodasiran", term)] == 12
+
+
+@pytest.mark.parametrize("label", [
+    "VRAYLAR is indicated for: • Treatment of schizophrenia in adult and pediatric patients 13 years of age and older "
+    "• Treatment of depressive episodes associated with bipolar I disorder (bipolar depression) in adult patients",
+    "Treatment of schizophrenia in adults and pediatric patients 10 years of age and older (1) Treatment of depressive "
+    "episodes associated with bipolar I disorder (bipolar depression) in adults (1)",
+    "Moderately to severely active ulcerative colitis (UC), XELJANZ (tablets and oral solution) are indicated for the "
+    "treatment of pediatric patients 2 years of age and older with: active polyarticular course juvenile idiopathic arthritis",
+])
+def test_a_claim_ends_at_a_bullet_a_section_marker_or_a_new_indicated(label):
+    import indication_mapping as M
+    disease = "ulcerative colitis" if "colitis" in label else "bipolar depression"
+    assert AI._label_reaches(label, set(M.tokens(disease)), 10) is False

@@ -48,3 +48,11 @@ def test_a_franchise_member_carries_its_own_unapproved_indications(monkeypatch):
                "forecast_start_year": 2026, "forecast_years": 5}
     out = forecast.build({"scalars": scalars})
     assert out["revenue"][0] == pytest.approx(540.0)
+
+
+def test_what_the_layers_leave_of_a_franchise_ceiling_never_drops_below_the_run_rate(monkeypatch):
+    monkeypatch.setattr(forecast, "_indication_layers",
+                        lambda inputs, years, scalars, price: ({"x": [600.0] * len(years)}, []))
+    monkeypatch.setattr(forecast, "latest_run_rate", lambda actuals: (900.0, "Q3 2026"))
+    out = forecast.build({"scalars": _marketed("franchise"), "actuals": [{}]})
+    assert out["revenue"][0] >= 900.0 + 600.0 - 1e-6     # base at its run rate, layer on top

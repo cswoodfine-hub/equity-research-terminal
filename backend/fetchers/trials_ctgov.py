@@ -319,6 +319,19 @@ def _is_our_collaboration(study: dict, sponsor_norm: str, names: list, already) 
 
 
 PARTNERS = pathlib.Path(__file__).resolve().parents[2] / "data" / "partner_led_studies.csv"
+PINS = pathlib.Path(__file__).resolve().parents[2] / "data" / "trial_asset_map.csv"
+
+
+def pinned_studies(ticker: str, path=None) -> list[str]:
+    """The registry ids data/trial_asset_map.csv pins to this ticker's assets."""
+    source = pathlib.Path(path) if path else PINS
+    if not source.exists():
+        return []
+    with source.open(newline="", encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("#")]
+    return [(r.get("nct_id") or "").strip() for r in csv.DictReader(lines)
+            if (r.get("ticker") or "").strip().upper() == ticker.upper()
+            and (r.get("nct_id") or "").strip()]
 
 
 def partner_rows(ticker: str, path=None) -> list[dict]:
@@ -527,6 +540,11 @@ class TrialsFetcher(BaseFetcher):
         finally:
             conn.close()
         excluded = not_our_trials(self.ticker)
+        # And every study data/trial_asset_map.csv pins to this company, whoever leads it
+        # and whatever its status: a pin names a study the book needs, and neither query can
+        # reach an NCI-led study (Tecentriq's ATOMIC) or a partner's study completed more
+        # than PARTNER_COMPLETED_DAYS ago (Enhertu's DESTINY-Breast05) (2026-12-11).
+        held = list(held) + pinned_studies(self.ticker)
         wanted = sorted({n for n in held if n and n not in already and n not in excluded})
         found = []
         for start in range(0, len(wanted), REREAD_BATCH):

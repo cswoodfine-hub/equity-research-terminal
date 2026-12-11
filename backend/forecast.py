@@ -260,6 +260,15 @@ def patients_for_indication(ind: dict, years: list[int], notes: list,
         basis = "derived from pool identity"
     else:
         basis = "none"
+    # An unapproved layer on a selling product launches in the year its approval can land
+    # (layer_launch.py), so its derived series starts then rather than in the first year.
+    # A hand series is already dated and is left as it is.
+    launch = ind.get("launch_year")
+    if launch and years and explicit is None and derived is not None and int(launch) > years[0]:
+        shift = min(int(launch) - years[0], len(derived))
+        derived = [0.0] * shift + list(derived[:len(derived) - shift])
+        notes.append(f"{ind.get('name', 'indication')}: launches in {int(launch)}, "
+                     f"{ind.get('launch_basis') or 'after its readout'}")
     return {"used": explicit if explicit is not None else derived,
             "explicit": explicit, "derived": derived, "basis": basis,
             "curve_basis": curve_basis}
@@ -382,15 +391,44 @@ LAYER_PRICE_KEYS = ("net_price_per_patient", "list_price_per_patient",
                     "gross_to_net_pct", "discontinuation_pct")
 
 
+PRICE_BASES = ("per_beneficiary", "labelled_year")
+
+
+def billed_stopping(discontinuation, basis) -> float | None:
+    """The stopping rate the stock is carried at, for the price it meets.
+
+    The stock bills every patient treated in a year for the whole year, so a patient is
+    billed 1/d years in all. Against a price per beneficiary (Medicare spend over the
+    patients treated in the year, the book's usual anchor) that is right: the price already
+    holds the time off drug. Against a full labelled year it is not. A stopping rate read as
+    the share still on drug a year later, d = 1 - 0.5^(12/median) or 1 - persistence, bills
+    about half a year too long per patient: Trodelvy's first-line layer 1.61 years against a
+    mean of 1.03, Icotyde 1.44x (2026-12-11). On a labelled-year price the cited annual share
+    is read as the hazard, -ln(1 - d), so 1/d is the mean time on drug; capped at 1, since a
+    start is billed a year at least (a shorter therapy wants a course price)."""
+    # The key also names a unit for the implied-patients note ("course", "scan"), so any
+    # other value is left alone: only a labelled year is read as a hazard.
+    if discontinuation is None or (basis or "").strip().lower() != "labelled_year":
+        return discontinuation
+    if discontinuation >= 1.0:
+        return discontinuation
+    return min(1.0, -math.log(1.0 - discontinuation))
+
+
 def layer_terms(scalars: dict, own: dict) -> tuple:
-    """(net price, discontinuation) for one layer: its own where it states them."""
+    """(net price, discontinuation) for one layer: its own where it states them, the
+    stopping rate read for the basis of the price it meets (billed_stopping)."""
     stated = {k: own[k] for k in LAYER_PRICE_KEYS if own.get(k) is not None}
     if not stated:
-        return net_price(scalars), scalars.get("discontinuation_pct")
+        return net_price(scalars), billed_stopping(scalars.get("discontinuation_pct"),
+                                                   scalars.get("price_basis"))
     merged = {**scalars, **stated}
     if "net_price_per_patient" not in stated and "list_price_per_patient" in stated:
         merged.pop("net_price_per_patient", None)
-    return net_price(merged), merged.get("discontinuation_pct")
+    # The basis goes with the price: a layer that states its own price says its own basis.
+    own_price = any(own.get(k) is not None for k in ("net_price_per_patient", "list_price_per_patient"))
+    basis = own.get("price_basis") if own_price else (own.get("price_basis") or scalars.get("price_basis"))
+    return net_price(merged), billed_stopping(merged.get("discontinuation_pct"), basis)
 
 
 def _indication_layers(inputs: dict, years, scalars: dict, price) -> tuple:
@@ -1233,7 +1271,11 @@ def build(inputs: dict) -> dict:
                 f"the ceiling of {ceiling:,.0f}mm is sized on the approved business only, "
                 f"so the {layer_peak:,.0f}mm of indications valued below sits on top of it")
         elif ceiling is not None and layer_peak:
-            ceiling = max(0.0, ceiling - layer_peak)
+            # What the layers leave is still no lower than what the product already sells:
+            # Kisunla's base was held at 169mm against a 677mm run rate, and every change
+            # to a layer then moved the approved business instead (2026-12-11).
+            ceiling = max(0.0, ceiling - layer_peak,
+                          run_rate if run_rate is not None else 0.0)
             notes.append(
                 f"the {layer_peak:,.0f}mm of unapproved indications valued below is "
                 f"taken out of the franchise ceiling before the approved business is "
@@ -1250,6 +1292,12 @@ def build(inputs: dict) -> dict:
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling)
+        # The first year the approved business sits at what the ceiling leaves it, read
+        # before the layers are added: read after, the note named the year the base and
+        # the layers together first touched the stated figure (Datroway's "from 2043"
+        # where its base binds from 2028).
+        bind_year = next((years[i] for i, r in enumerate(revenue)
+                          if ceiling is not None and r >= ceiling - 1e-9), None)
         for series in layers.values():
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
@@ -1262,11 +1310,11 @@ def build(inputs: dict) -> dict:
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
-        if ceiling is not None and revenue and max(revenue) >= ceiling - 1e-9:
+        if bind_year is not None:
             notes.append(
-                f"revenue is held at a ceiling of {ceiling:,.0f}mm from "
-                f"{years[revenue.index(ceiling)] if ceiling in revenue else years[-1]} "
-                "onward, so the growth rate above describes the years before it only")
+                f"the approved business is held at {ceiling:,.0f}mm, what the ceiling leaves "
+                f"it, from {bind_year} onward, so the growth rate above describes the years "
+                "before it only")
     elif mode == "launch":
         peak = scalars["peak_revenue_musd"]
         ramp = inputs.get("launch_ramp") or {}
@@ -1374,6 +1422,7 @@ def build(inputs: dict) -> dict:
                 "chronic revenue is the stock still on therapy, not the year's new "
                 "starts, and without this the two cannot be told apart)"])
         opening = scalars.get("opening_treated_patients") or 0.0
+        discontinuation = billed_stopping(discontinuation, scalars.get("price_basis"))
         stock = treated_stock(pooled, discontinuation, opening)
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(stock)]
