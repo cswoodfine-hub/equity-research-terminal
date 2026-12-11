@@ -266,6 +266,7 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     import sizer
     import stepper
     import submissions
+    import study_outcomes
     import trial_readouts
 
     def resolved():
@@ -284,6 +285,8 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     steps = (
         ("trial_readouts", lambda: trial_readouts.extract(db_path)),
         ("press_readouts", lambda: press_readouts.extract(db_path)),
+        # A release naming several studies, read study by study (study_outcomes.py).
+        ("study_outcomes", lambda: study_outcomes.extract(db_path, today=today)),
         ("landed_readouts", lambda: {k: v for k, v in landed_readouts.run(
             db_path, today=today).items() if isinstance(v, int)}),
         ("catalyst_outcomes", resolved),

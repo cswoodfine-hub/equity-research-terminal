@@ -70,6 +70,7 @@ import trial_mapping
 import trial_readouts
 import press_readouts
 import registry_readouts
+import study_outcomes
 import catalyst_outcomes
 import asset_rules
 import company_events
@@ -624,6 +625,10 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         trial_reads["release_leads"] = press_readouts.fill_leads(db_path)
     except Exception as exc:  # noqa: BLE001
         trial_reads["release_leads"] = {"errors": [str(exc)]}
+    # A release that names several studies of its drug, read study by study, so the
+    # resolver can close each on its own sentence (study_outcomes.py).
+    trial_reads["per_study"] = _read(calls, "study_outcomes", study_outcomes.extract,
+                                     db_path)
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     # Then the step each close owes the model, whoever closed it (stepper.py).
@@ -1019,6 +1024,10 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         trial_reads["release_leads"] = press_readouts.fill_leads(db_path)
     except Exception as exc:  # noqa: BLE001
         trial_reads["release_leads"] = {"errors": [str(exc)]}
+    # A release that names several studies of its drug, read study by study, so the
+    # resolver can close each on its own sentence (study_outcomes.py).
+    trial_reads["per_study"] = _read(calls, "study_outcomes", study_outcomes.extract,
+                                     db_path)
     mapped["landed_readouts"] = landed_readouts.run(db_path, refresh_run_id=run_id)
     mapped["catalyst_outcomes"] = catalyst_outcomes.resolve(db_path)
     # Then the step each close owes the model, whoever closed it (stepper.py).
