@@ -260,6 +260,19 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      note=", ".join(f"{n} {r.replace('_', ' ')}" for r, n in
                                     sorted(reasons.items(), key=lambda x: -x[1])[:4])))
 
+    # Phase 3 readouts due inside a year on a valued drug, by what dates them: an agency's
+    # day, the company's period, or "no timing given" with the day it was checked. One
+    # left on the registry's estimate unchecked is the gap (readout_timing.coverage).
+    try:
+        import readout_timing
+        cov = readout_timing.coverage(conn)
+        out.append(_tile("readout_dates", "Phase 3 readouts within a year dated or checked",
+                         cov["whole"] - len(cov["neither"]), cov["whole"], items=cov["neither"],
+                         note=(f"{cov['company']} company period, {cov['agency']} agency day, "
+                               f"{cov['checked']} no timing given")))
+    except Exception:                                                # noqa: BLE001
+        pass                                    # a book before migration 132
+
     # 4. Revenue on the books and worth nothing in them.
     lines, total, r_missing = [], 0.0, 0
     for t in tickers:

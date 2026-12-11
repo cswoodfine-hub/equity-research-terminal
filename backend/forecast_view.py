@@ -830,6 +830,7 @@ def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -
                             ELSE cat.date_confidence END AS date_confidence,
                        cat.expected_date AS registry_date, cat.guided_date,
                        cat.guided_confidence, cat.guided_source_url, cat.guided_note,
+                       cat.guided_basis, cat.timing_checked_on, cat.result_due_by,
                        cat.title, cat.description, cat.source_url,
                        cat.is_curated, {_ASSET_OF} AS asset_id, cat.asset_indication_id,
                        cat.asset_id AS own_asset_id,

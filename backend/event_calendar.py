@@ -31,6 +31,7 @@ from __future__ import annotations
 import datetime as dt
 
 import db
+import readout_dates
 
 DEFAULT_DAYS = 365
 MAX_DAYS = 365 * 5
@@ -59,6 +60,8 @@ def _catalysts(conn, company_id: int, today: str, until: str) -> list:
             """SELECT cat.id, cat.catalyst_type, cat.expected_date, cat.date_confidence,
                       cat.title, cat.source_url, cat.is_curated, cat.asset_id,
                       cat.guided_date, cat.guided_confidence, cat.guided_source_url,
+                      cat.guided_note, cat.guided_basis, cat.timing_checked_on,
+                      cat.result_due_by,
                       COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset
                  FROM catalysts cat LEFT JOIN assets a ON a.id = cat.asset_id
                 WHERE cat.company_id = ? AND cat.status = 'pending'
@@ -79,6 +82,9 @@ def _catalysts(conn, company_id: int, today: str, until: str) -> list:
             "guided_date": r["guided_date"], "guided_firmness": r["guided_confidence"],
             "guided_source_url": r["guided_source_url"],
             "curated": bool(r["is_curated"]), "source_url": r["source_url"],
+            # What the date is: an agency's day, the company's period, or the registry's
+            # window, never shown as a day (readout_dates.basis).
+            "when": readout_dates.basis(dict(r)),
         })
     return rows
 

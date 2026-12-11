@@ -4,12 +4,16 @@ and no deals: an enum on a type list, and 20 nullable fields in one schema."""
 import pytest
 
 import company_events
+import readout_timing
 import regulatory_events
 import trial_readouts
 
 SCHEMAS = {"trial_readouts": trial_readouts.REPLY_SCHEMA, "company_events": company_events.SCHEMA,
            "company_events check": company_events.CHECK_SCHEMA,
-           "regulatory_events": regulatory_events.SCHEMA}
+           "regulatory_events": regulatory_events.SCHEMA,
+           "readout_timing": readout_timing.SCHEMA,
+           "readout_timing item": readout_timing.SCHEMA["properties"]["items"]["items"],
+           "readout_timing check": readout_timing.CHECK_SCHEMA}
 ACCEPTED_UNIONS = 12      # the most the API was seen to accept, in trial_readouts
 
 

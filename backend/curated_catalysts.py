@@ -256,5 +256,12 @@ def load(conn, path: Path | None = None, today: dt.date | None = None) -> dict:
             conn.execute(f"UPDATE catalysts SET {sets}, updated_at = datetime('now')"
                          " WHERE id = ?", (*moved.values(), existing["id"]))
             out["updated"] += 1
+    # The company's timing the reader has put in the register (readout_timing.py) is a
+    # guide too: written here, and kept when the file's own guides are released.
+    try:
+        import readout_timing
+        guided |= readout_timing.apply_register(conn, today=today)["ncts"]
+    except Exception:                                               # noqa: BLE001
+        pass                    # a book before migration 132: the file's guides alone
     _release_unguided(conn, guided)
     return out

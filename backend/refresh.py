@@ -62,6 +62,7 @@ import pdufa
 import relink
 import run_health
 import submissions
+import readout_timing
 import revenue_earnings
 import revenue_mdna
 import themes
@@ -636,6 +637,11 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     # Derived readouts run after the trial fetch and before the diff, so a completion
     # date that moved this run is already a catalyst by the time changes are computed.
     readouts = catalysts.derive_readouts(db_path)
+    # The company's own timing for each late-stage readout, read from the new results
+    # releases and quarterly reports and put on the readouts just derived, with the
+    # result window of each study that has completed (readout_timing.py). The Mac reads;
+    # the scheduled run applies the register.
+    mapped["readout_timing"] = _read(calls, "readout_timing", readout_timing.extract, db_path)
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
     # The company's own regulatory decisions, and FDA's published refusal letters
     # (regulatory_events.py).
@@ -1024,6 +1030,11 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     # And the model's size for what no stated legs priced (sizer.py).
     mapped["sizer"] = _read(calls, "sizer", sizer.run, db_path)
     readouts = catalysts.derive_readouts(db_path)
+    # The company's own timing for each late-stage readout, read from the new results
+    # releases and quarterly reports and put on the readouts just derived, with the
+    # result window of each study that has completed (readout_timing.py). The Mac reads;
+    # the scheduled run applies the register.
+    mapped["readout_timing"] = _read(calls, "readout_timing", readout_timing.extract, db_path)
     # PDUFA dates have no free calendar, so they are read out of the 8-K that announces
     # the acceptance. Without an Anthropic key this reports that it did nothing.
     goals = _read(calls, "pdufa", pdufa.extract, db_path)
