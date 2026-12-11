@@ -155,7 +155,7 @@ agency date, or reads "no timing given, checked on" a date.
    three studies as one result, so 20 gates are held for you. Change the reader to
    return an outcome per named study, behind the existing evaluation and replay.
    *As built 11 December 2026 (branch claude/outcome-per-study, `study_outcomes.py`,
-   migration 133):* each named study gets positive, negative, mixed or not stated and
+   migration 134):* each named study gets positive, negative, mixed or not stated and
    its sentence; a second model reads the release for that study alone; the code closes
    a study only on a sentence in the release word for word that names it, states a
    result, is not a restatement, with both reads agreeing and the usual tie passed.

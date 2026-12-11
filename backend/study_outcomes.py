@@ -1,5 +1,5 @@
 """One outcome per study, not per release (Phase 3 item 4 of
-docs/plans/2026-12-09-nothing-unaccounted.md; migration 133).
+docs/plans/2026-12-09-nothing-unaccounted.md; migration 134).
 
 The readers (``trial_readouts``, ``press_readouts``) record one outcome a release. A
 release that names several studies of its drug could therefore close none of them: the
@@ -339,7 +339,7 @@ def store(conn, accession: str, company_id, rows: list, today: dt.date) -> None:
 
 def rows_for(conn, accession: str) -> dict:
     """{nct_id or study name: row} of a release read study by study; {} where it was not,
-    or on a book before migration 133."""
+    or on a book before migration 134."""
     try:
         got = conn.execute("SELECT * FROM readout_study_outcomes WHERE accession = ?",
                            (accession,)).fetchall()

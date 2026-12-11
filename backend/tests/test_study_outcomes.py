@@ -1,4 +1,4 @@
-"""One outcome per study, not per release (study_outcomes.py, migration 133), with stand-in
+"""One outcome per study, not per release (study_outcomes.py, migration 134), with stand-in
 models: the reader and the second read are handed canned replies, and the code decides."""
 import datetime as dt
 import json
