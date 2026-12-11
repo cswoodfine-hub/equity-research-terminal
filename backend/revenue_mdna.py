@@ -907,10 +907,17 @@ def _asset_for(conn, company_id: int, label: str):
         if other & tokens:
             return None
 
+    # Nor a name the product axis rules already call something other than a product:
+    # a grouping, a line item, or a counterparty written into data/not_a_product.csv.
+    # Arrowhead's table heads a row "Madrigal", its licensee, which is outside this
+    # universe, so the check above could not see it and it became a 25mm product.
+    from fetchers.product_revenue_sec import MDNA_CREATED_NOTE, is_aggregate
+    if is_aggregate(words[0]):
+        return None
+
     conn.execute(
         "INSERT INTO assets (owner_company_id, brand_name, is_marketed, notes)"
-        " VALUES (?, ?, 1, 'named in the revenue by product table of a 10-K')",
-        (company_id, label.strip()))
+        " VALUES (?, ?, 1, ?)", (company_id, label.strip(), MDNA_CREATED_NOTE))
     return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
 

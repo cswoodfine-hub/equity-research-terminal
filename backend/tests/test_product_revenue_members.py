@@ -194,6 +194,10 @@ def test_a_trial_keeps_its_record_and_loses_the_mapping(tmp_path):
     "ProductGross", "SymtuzaRevenueShare",
     # Curated: a division and an acquired business. No word in either says so.
     "PfizerCentreOne", "PfizerIgnite", "Abiomed", "BeOne",
+    # Found on the revenue-at-nothing list of 2026-12-11. BioMarin's remainder, which
+    # is its seven own products summed; Alnylam's collaboration line and its "Rare"
+    # franchise, Givlaari and Oxlumo to the thousand; and Arrowhead's licensee, curated.
+    "ProductsExcludingALDURAZYME", "Collaborations", "Rare", "Madrigal",
 ])
 def test_more_members_that_are_not_products(member):
     assert is_aggregate(member), member
@@ -213,6 +217,8 @@ def test_more_members_that_are_not_products(member):
     # test_a_therapy_area_named_disorders_is_a_grouping, which fixes them as the
     # attributable split and drops the RareBloodDisorders grouping above them instead.
     "HaemophiliaA", "HaemophiliaB", "HumanInsulin",
+    # The members of the groupings added on 2026-12-11 stay products.
+    "Givlaari", "Oxlumo", "Aldurazyme", "Voxzogo", "Vimizim",
 ])
 def test_more_members_that_are_products(member):
     assert not is_aggregate(member), member
@@ -252,6 +258,25 @@ def test_an_approval_another_asset_also_holds_does_not_save_a_row(tmp_path):
     assert conn.execute(
         "SELECT COUNT(*) FROM approvals"
         " WHERE application_number = 'NDA210455' AND asset_id = 11").fetchone()[0] == 1
+    conn.close()
+
+
+def test_a_row_the_mdna_reader_created_is_retired_by_the_same_rules(tmp_path):
+    """Arrowhead's 10-K revenue table heads a row "Madrigal", its licensee, and
+    revenue_mdna.py made it a 25mm product. Its rows are retired by the same rules, and
+    never renamed, since no prefix rule was written for a table heading."""
+    from fetchers.product_revenue_sec import MDNA_CREATED_NOTE
+    path, conn = _seed(tmp_path)
+    for asset_id, brand in ((10, "Madrigal"), (11, "HIVProducts Biktarvy"), (12, "Redemplo")):
+        conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed,"
+                     " notes) VALUES (?, 1, ?, 1, ?)", (asset_id, brand, MDNA_CREATED_NOTE))
+    conn.commit()
+    conn.close()
+
+    assert prune(path) == {"retired": 1, "renamed": 0, "kept": 0}
+    conn = db.get_connection(path)
+    assert [r[0] for r in conn.execute("SELECT brand_name FROM assets ORDER BY id")] == [
+        "HIVProducts Biktarvy", "Redemplo"]
     conn.close()
 
 

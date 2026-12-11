@@ -400,3 +400,23 @@ def test_a_nil_year_then_its_change_reads_as_no_sales_when_each_cell_is_piped():
     run = row[len("Remicade"):]
     assert M.read_row(run, spaced=False) == 0.0
     assert M.read_row(run, spaced=True) == 0.0
+
+
+def test_a_licensee_outside_the_universe_does_not_become_a_product(tmp_path):
+    """Arrowhead's FY2026 10-K (0000879407-26-000078) heads a row of its collaboration
+    and license revenue "Madrigal 25,000". Madrigal is not in the universe, so the
+    counterparty check could not see it; data/not_a_product.csv names it, and a single
+    word the product axis rules call a grouping is refused the same way."""
+    import db
+    from fetchers.product_revenue_sec import MDNA_CREATED_NOTE
+    path = tmp_path / "t.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'ARWR', 'Arrowhead')")
+    assert revenue_mdna._asset_for(conn, 1, "Madrigal") is None
+    assert revenue_mdna._asset_for(conn, 1, "Collaborations") is None
+    created = revenue_mdna._asset_for(conn, 1, "Redemplo")
+    assert created is not None
+    assert conn.execute("SELECT notes FROM assets WHERE id = ?",
+                        (created,)).fetchone()[0] == MDNA_CREATED_NOTE
+    conn.close()
