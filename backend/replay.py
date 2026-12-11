@@ -29,6 +29,7 @@ import sys
 
 import catalyst_outcomes
 import db
+import study_outcomes
 
 
 def _ro(db_path=None):
@@ -66,10 +67,23 @@ def replay(start: str, end: str, conn=None) -> dict:
                 window = (c["source"] == "trial_readouts" and (
                     str(c["basis"]).startswith("an announced result for the same company")
                     or "singled out by tokens" in str(c["basis"])))
-                why = ("held: the window rule or a tie by words" if window else
-                       catalyst_outcomes.tie_hold(conn, c["company_id"], r, nct,
-                                                  catalyst_outcomes._phase_of(c["title"]),
-                                                  c["title"]))
+                phase = catalyst_outcomes._phase_of(c["title"])
+                if window:
+                    why = "held: the window rule or a tie by words"
+                elif c["basis"] == catalyst_outcomes.PER_STUDY_BASIS:
+                    # A close made study by study is replayed on the study's own read:
+                    # its sentence and its outcome, not the release's (study_outcomes.py).
+                    per = study_outcomes.rows_for(conn, r["accession"])
+                    mine = per.get(nct)
+                    why = ("held: the per-study read is not on file" if mine is None else
+                           f"held: {mine.get('reason')}" if mine["status"] != "stated" else
+                           catalyst_outcomes.study_tie(
+                               conn, r, mine,
+                               catalyst_outcomes.stated_alike(per, mine["outcome"]) | {nct},
+                               phase, c["title"]))
+                else:
+                    why = catalyst_outcomes.tie_hold(conn, c["company_id"], r, nct, phase,
+                                                     c["title"])
                 rows.append({"accession": r["accession"], "event_date": r["event_date"],
                              "catalyst_id": c["catalyst_id"], "study": nct,
                              "closed": c["outcome"], "by": c["source"],
