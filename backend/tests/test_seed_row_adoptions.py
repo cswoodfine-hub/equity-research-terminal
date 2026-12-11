@@ -7,7 +7,7 @@ import assumptions as A
 
 
 def test_an_adoption_names_the_indication_row_or_the_products(tmp_path):
-    conn = sqlite3.connect(":memory:")
+    conn = sqlite3.connect(":memory:"); conn.row_factory = sqlite3.Row
     conn.executescript("""
         CREATE TABLE companies (id INTEGER PRIMARY KEY, ticker TEXT);
         CREATE TABLE assets (id INTEGER PRIMARY KEY, owner_company_id INT, brand_name TEXT, generic_name TEXT);
