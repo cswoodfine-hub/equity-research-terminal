@@ -98,6 +98,47 @@ only to the month, and that estimate runs a median 46 days early.
 Done when every Phase 3 gate due inside 12 months on a valued drug has a company or
 agency date, or reads "no timing given, checked on" a date.
 
+### Phase 2 as built (11 December 2026, branch claude/readout-timing)
+
+- **The reader** (`backend/readout_timing.py`, migration 132). The model quotes the
+  sentence and the words for when; the date is made by rule (`readout_dates.parse_period`,
+  the period's last day and its width). Written only where the sentence is in the document
+  word for word, the period is one period not yet ended (">2027", "late 2026 or early
+  2027" and "in the next year" are refused), the study is named in the sentence or heads
+  the block or bullet the line sits in, the event is the result (an interim, a dose cohort,
+  an "update" or a clause about another phase is held), and a second read by a different
+  model (Sonnet) states the same period. Rows go to `data/readout_timing.csv`, which every
+  book applies; the curated file's dates win; the newest statement wins, then the narrower.
+- **Agency and congress days.** FDA action dates and advisory committees were already on
+  the calendar; each now says it is an agency day. A congress day counts only inside the
+  meeting's dates in `data/congress_dates.csv` (ASH 2026, AAN, ASCO and ESMO 2027).
+- **Result windows.** A study whose primary completion is actual carries `result_due_by`,
+  120 days on; the watch asks those companies first.
+- **Basis shown.** `readout_dates.basis` on every gate and calendar event; a registry
+  estimate prints as a window ("est. Mar to Jul 2027"), never a day.
+- **Evaluation** on the 32 hand-dated studies of `data/curated_catalysts.csv`: 18 right,
+  0 wrong, 3 held, 11 missed (precision 1.0, recall 0.56; most misses are decks not on
+  file). **Replay** over the 75 Phase 2 and 3 results of 15 July to 10 December: the
+  reader would have dated 11 on their eve; 8 of the 9 genuine results came inside the
+  company's window (the 2 others were wrong closes since reopened, where the company's
+  date was right; Biogen's AMETHYST came three weeks before its stated H1 2027).
+- **The pass for all 75 companies**, plus 15 company decks and appendices found by
+  search (AstraZeneca's trials appendix dated 33 studies): 143 dated statements on 83
+  studies and 569 "no timing given" rows, after an audit of every row tied by the
+  reader's choice and one in five of the rest, which removed 16 rows (dose cohorts, an
+  update, clauses about another study). Dry run on a copy: 630 catalyst rows moved, 45
+  companies valued before and after, none moved. Written to the live book with a backup
+  (`book/backups/pre-readout-timing-20261211T130150.db`), every date read back, every
+  value matching the dry run to the cent.
+- **Measured on the live book after the write:** 268 Phase 3 readouts due inside a year
+  on a valued drug; 32 carry the company's period, the rest "no timing given, checked on
+  2026-12-11" (17 more moved past the year on the company's later date).
+- **Not done:** decks on investor hosts that refuse automated reads (Regeneron, Biogen,
+  Neurocrine, Vertex's and Incyte's slides); "next 12 months" lists (Pfizer, Merck) name
+  no period; columnar tables where the reader cannot tell the column (GSK, Sanofi, AbbVie,
+  Amgen) gave nothing. Held statements wait in `readout_timing` (status held) and are not
+  yet on the review list.
+
 ## Phase 3. Make sure nothing new slips
 
 1. **Merge PR #18 and PR #20.** Until then the published book runs none of today's
