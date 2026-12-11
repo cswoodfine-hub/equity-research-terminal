@@ -61,3 +61,5 @@ AZN,NCT05556096,Gefurulimab,"'Safety and Efficacy of ALXN1720 in Adults With Gen
 AZN,NCT07968220,Gefurulimab,"FOCUS-MG, 'A Study to Investigate Safety and Efficacy of Gefurulimab SC'"
 AZN,NCT06607627,Gefurulimab,"'PK, PD, Safety, and Efficacy Study of Gefurulimab in Pediatric' participants"
 REGN,NCT06593600,Baloncibart,"PINNACLE, 'Study of Natriuretic Peptide Receptor 1 (NPR1) Antagonist': the arm is REGN7544, baloncibart"
+JNJ,NCT05083169,Tecvayli,"MajesTEC-3, 'A Study of Teclistamab in Combination With Daratumumab Subcutaneously (SC) (Tec-Dara) Versus Daratumumab SC, Pomalidomide, and Dexamethasone (DPd) or Daratumumab SC, Bortezomib, and Dexamethasone (DVd)': teclistamab is the drug under test and daratumumab is in both arms, so the name match put it on Darzalex; its readout is Tecvayli's (BLA761291/S-018, 2026-03-05)"
+PFE,NCT04821622,Talzenna,"TALAPRO-3, 'Study of Talazoparib With Enzalutamide in Men With DDR Gene Mutated mCSPC': the registry files the combination as one intervention, talazoparib plus enzalutamide, which the name match made its own programme (asset 2895); its readout is Talzenna's (NDA211651/S-014 and NDA217439/S-004, 2026-10-26)"

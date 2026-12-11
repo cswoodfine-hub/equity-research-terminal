@@ -33,6 +33,7 @@ import math
 # Keys the engine cannot compute without. Everything else is optional and its absence is
 # either a coarser model (funnel factors) or a reported unavailability (derived mode).
 REQUIRED = ("therapy_mode", "net_price_per_patient")
+CEILING_SCOPES = ("franchise", "approved")
 
 # One-time therapies bill the patient once, so COGS rides per patient; chronic therapies
 # bill per year and carry COGS as a share of revenue.
@@ -395,9 +396,9 @@ def layer_terms(scalars: dict, own: dict) -> tuple:
 def _indication_layers(inputs: dict, years, scalars: dict, price) -> tuple:
     """{name: revenue series} for the indications a marketed product does not yet sell.
 
-    Only in marketed mode, and only where ``approved`` is false on the entry, which
-    ``assumptions.load`` sets from the label. The other modes already build every
-    indication bottom-up, so a layer there would count the same patients twice.
+    Only in marketed and franchise mode, and only where ``approved`` is false on the
+    entry, which ``assumptions.load`` sets from the label. The other modes already build
+    every indication bottom-up, so a layer there would count the same patients twice.
 
     Two things are applied that the bottom-up modes do not need.
 
@@ -1151,7 +1152,7 @@ def build(inputs: dict) -> dict:
     if mode not in MODES:
         raise ForecastError([f"therapy_mode must be one of {MODES}, got '{mode}'"])
 
-    # Only the marketed branch builds layers, so every other mode reports none.
+    # Only the marketed and franchise branches build layers; every other mode reports none.
     out_layer_peak = 0.0
     start = int(scalars.get("forecast_start_year") or 0)
     horizon = int(scalars.get("forecast_years") or 10)
@@ -1220,7 +1221,18 @@ def build(inputs: dict) -> dict:
         # The ceiling is the franchise at peak, so it already contains the expansions.
         # The base is grown to what is left of it once they are taken out, which is what
         # makes the layer an addition rather than a second count of the same sales.
-        if ceiling is not None and layer_peak:
+        # Unless the ceiling was sized on the approved business alone: Jemperli's is
+        # endometrial cancer and nothing else, so taking its rectal, colon and head and
+        # neck layers out of it valued every one of them at nothing (2026-12-10).
+        scope = (scalars.get("revenue_ceiling_scope") or "franchise").strip().lower()
+        if scope not in CEILING_SCOPES:
+            raise ForecastError([f"revenue_ceiling_scope must be one of {CEILING_SCOPES}, "
+                                 f"got '{scope}'"])
+        if ceiling is not None and layer_peak and scope == "approved":
+            notes.append(
+                f"the ceiling of {ceiling:,.0f}mm is sized on the approved business only, "
+                f"so the {layer_peak:,.0f}mm of indications valued below sits on top of it")
+        elif ceiling is not None and layer_peak:
             ceiling = max(0.0, ceiling - layer_peak)
             notes.append(
                 f"the {layer_peak:,.0f}mm of unapproved indications valued below is "
@@ -1278,6 +1290,16 @@ def build(inputs: dict) -> dict:
                             scalars["share_ramp_pct"], len(years))
         revenue = [p * s for p, s in zip(pool, shares)]
         franchise = {"revenue": pool, "share": shares}
+        # A franchise's pool is a reported total, not a patient count, so an indication
+        # the label does not yet cover is no more inside it than in a marketed line. It is
+        # built and added the same way, on the member that carries it. Before this,
+        # Keytruda's bladder and ovarian layers were worth nothing (2026-12-10).
+        layers, layer_notes = _indication_layers(inputs, years, scalars, price)
+        if layers:
+            out_layer_peak = max((sum(c) for c in zip(*layers.values())), default=0.0)
+            for series in layers.values():
+                revenue = [r + l for r, l in zip(revenue, series)]
+            notes += layer_notes
         per_indication = {}
         treated = total_patients = [None] * len(years)
         notes.append(
