@@ -157,7 +157,8 @@ def test_a_release_held_whole_and_then_read_study_by_study_leaves_the_list(tmp_p
         _catalyst(conn, cid, "data readout", "2027-06-01", "Phase 3, Rhapsido", nct)
     quote = ("AAA today announced that the Phase 3 SHASTA-3 study of remibrutinib met its "
              "primary endpoint with a statistically significant reduction versus placebo.")
-    _release(conn, "A-3", THREE, quote=quote)
+    # A release's accession carries a colon of its own ("news:396").
+    _release(conn, "news:3", THREE, quote=quote)
     assert CO.resolve(path, today=TODAY, fetch=False)["held"] == 3
     assert len(review.unreviewed(conn, since="2000-01-01")) == 3
     reads = {"SHASTA-3": ("positive", quote)}

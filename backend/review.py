@@ -40,7 +40,8 @@ def _read_per_study(conn, res) -> bool:
     import study_outcomes
     if not str(res["basis"] or "").startswith(SEVERAL_BASIS):
         return False
-    ref = re.match(r"^readout (\S+?):", res["evidence"] or "")
+    # The accession runs to the colon before a space: a release's is "news:396".
+    ref = re.match(r"^readout (\S+):\s", res["evidence"] or "")
     nct = (res["description"] or "").split(" | ")[0]
     row = study_outcomes.rows_for(conn, ref.group(1)).get(nct) if ref and nct else None
     if row is None:
