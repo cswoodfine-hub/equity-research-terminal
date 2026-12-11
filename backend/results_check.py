@@ -32,7 +32,9 @@ resolver has already cached it.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import pathlib
 
 import catalyst_outcomes as C
 import company_names
@@ -226,8 +228,44 @@ def unconfirmed(conn, today: dt.date) -> list[dict]:
     return out
 
 
-def quiet_feeds(conn, today: dt.date) -> tuple[list[dict], int]:
-    """(companies whose own press feed has said nothing in QUIET_DAYS, companies)."""
+QUIET_REGISTER = pathlib.Path(__file__).resolve().parent.parent / "data" / "quiet_feeds.csv"
+
+
+def quiet_in_fact(path: pathlib.Path | None = None) -> dict:
+    """The companies a person has found quiet in fact, by ticker (data/quiet_feeds.csv).
+
+    A feed that answers and says nothing is not always a feed to fix: Sangamo has been in
+    Chapter 11 since June 2026 and has sold its programmes, and Adaptimmune sold its
+    products and left the SEC in 2025. Each row names the newest release read, why the
+    company issues no more, the filing that says so, and a day to look again."""
+    path = path or QUIET_REGISTER
+    if not path.exists():
+        return {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = csv.DictReader(line for line in handle if not line.startswith("#"))
+        return {r["ticker"]: {k: (v or "").strip() for k, v in r.items()} for r in rows}
+
+
+def _settled_quiet(row: dict | None, newest: str | None, today: dt.date) -> bool:
+    """Whether a register row answers for a quiet feed: the feed has said nothing newer
+    than the release the row read, and the row's day to look again has not come."""
+    if not row:
+        return False
+    try:
+        if today > dt.date.fromisoformat(row.get("review_by") or ""):
+            return False
+    except ValueError:
+        return False
+    return newest is not None and newest <= (row.get("newest_release") or "")
+
+
+def quiet_feeds(conn, today: dt.date, register: dict | None = None,
+                settled: list | None = None) -> tuple[list[dict], int]:
+    """(companies whose own press feed has said nothing in QUIET_DAYS, companies).
+
+    A company on the quiet register (``quiet_in_fact``) is left out while its row holds,
+    and is appended to ``settled`` where one is given."""
+    register = quiet_in_fact() if register is None else register
     cutoff = (today - dt.timedelta(days=QUIET_DAYS)).isoformat()
     marks = ",".join("?" * len(PRESS))
     rows = conn.execute(
@@ -241,6 +279,14 @@ def quiet_feeds(conn, today: dt.date) -> tuple[list[dict], int]:
             out.append({"ticker": r["ticker"], "name": "no feed",
                         "why": ("its feed address returns nothing" if r["ir_rss_url"]
                                 else "no press feed or page on file")})
+        elif r["newest"] < cutoff and _settled_quiet(register.get(r["ticker"]),
+                                                     r["newest"], today):
+            if settled is not None:
+                row = register[r["ticker"]]
+                settled.append({"ticker": r["ticker"], "name": "quiet in fact",
+                                "why": (f"{row.get('reason')} (newest release {r['newest']};"
+                                        f" look again by {row.get('review_by')})"),
+                                "url": row.get("source_url")})
         elif r["newest"] < cutoff:
             out.append({"ticker": r["ticker"], "name": "quiet",
                         "why": f"newest release {r['newest']}"})
@@ -249,6 +295,7 @@ def quiet_feeds(conn, today: dt.date) -> tuple[list[dict], int]:
 
 def build(conn, today: dt.date | None = None) -> dict:
     today = today or dt.date.today()
-    quiet, companies = quiet_feeds(conn, today)
+    in_fact: list = []
+    quiet, companies = quiet_feeds(conn, today, settled=in_fact)
     return {"unapplied": unapplied(conn, today), "unconfirmed": unconfirmed(conn, today),
-            "quiet": quiet, "companies": companies}
+            "quiet": quiet, "quiet_in_fact": in_fact, "companies": companies}

@@ -185,11 +185,16 @@ def _unseen(conn, kind: str, rows: list) -> list:
     if not keys:
         return []
     held = set()
+    # A release the book holds undated, which the feed now dates, is not held: it goes
+    # to the write path, which dates it (press_releases.record).
+    dated = {r[key] for r in rows if kind == "press" and r.get(key) and r.get("published")}
     for start in range(0, len(keys), 400):
         chunk = keys[start:start + 400]
-        held.update(r[0] for r in conn.execute(
-            f"SELECT {column} FROM {table} WHERE {column} IN ({','.join('?' * len(chunk))})",
-            chunk))
+        for r in conn.execute(
+                f"SELECT {column}, {'published_at' if kind == 'press' else 'NULL'}"
+                f" FROM {table} WHERE {column} IN ({','.join('?' * len(chunk))})", chunk):
+            if not (r[1] is None and r[0] in dated):
+                held.add(r[0])
     fresh = [r for r in rows if r.get(key) and r[key] not in held]
     if kind == "press" and fresh:
         import press_releases

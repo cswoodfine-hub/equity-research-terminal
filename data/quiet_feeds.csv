@@ -1,0 +1,5 @@
+# Companies whose own press feed answers and has gone quiet because the company has stopped issuing releases (read by
+# backend/results_check.py). A row holds while the feed says nothing newer than newest_release and until review_by.
+ticker,newest_release,reason,source_url,checked_on,review_by
+ADAPY,2025-11-17,"sold TECELRA, lete-cel, afami-cel and uza-cel to US WorldMeds (release of 2025-07-28), delisted from Nasdaq (Form 25, 2025-10-28) and deregistered with the SEC (Form 15, 2025-11-13); its feed answers and its newest release is of 2025-11-17",https://www.sec.gov/Archives/edgar/data/1621227/000110465925110847/tm2530966d1_1512g.htm,2026-12-11,2027-03-11
+SGMOQ,2026-10-13,"in Chapter 11 since 2026-06-23 (case 26-10989, District of Delaware), its assets sold under court orders and its common stock on the OTC Expert Market; it files monthly operating reports on Form 8-K and its feed answers, newest release 2026-10-13",https://www.sec.gov/Archives/edgar/data/1001233/000119312526482010/d63887d8k.htm,2026-12-11,2027-03-11
