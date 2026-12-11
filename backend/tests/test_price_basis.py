@@ -24,9 +24,8 @@ def test_a_rate_at_or_past_one_year_on_drug_caps_at_one_and_a_course_is_left_alo
     assert F.billed_stopping(1.0, "labelled_year") == 1.0
 
 
-def test_an_unknown_basis_is_refused():
-    with pytest.raises(F.ForecastError, match="price_basis"):
-        F.billed_stopping(0.3, "monthly")
+def test_a_unit_word_is_left_alone():
+    assert F.billed_stopping(0.3, "course") == 0.3 == F.billed_stopping(0.3, "scan")
 
 
 def test_a_layer_with_its_own_price_takes_its_own_basis_not_the_products():

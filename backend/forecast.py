@@ -406,10 +406,10 @@ def billed_stopping(discontinuation, basis) -> float | None:
     mean of 1.03, Icotyde 1.44x (2026-12-11). On a labelled-year price the cited annual share
     is read as the hazard, -ln(1 - d), so 1/d is the mean time on drug; capped at 1, since a
     start is billed a year at least (a shorter therapy wants a course price)."""
-    if discontinuation is None or (basis or "per_beneficiary") == "per_beneficiary":
+    # The key also names a unit for the implied-patients note ("course", "scan"), so any
+    # other value is left alone: only a labelled year is read as a hazard.
+    if discontinuation is None or (basis or "").strip().lower() != "labelled_year":
         return discontinuation
-    if basis not in PRICE_BASES:
-        raise ForecastError([f"price_basis must be one of {PRICE_BASES}, got '{basis}'"])
     if discontinuation >= 1.0:
         return discontinuation
     return min(1.0, -math.log(1.0 - discontinuation))
@@ -1271,7 +1271,11 @@ def build(inputs: dict) -> dict:
                 f"the ceiling of {ceiling:,.0f}mm is sized on the approved business only, "
                 f"so the {layer_peak:,.0f}mm of indications valued below sits on top of it")
         elif ceiling is not None and layer_peak:
-            ceiling = max(0.0, ceiling - layer_peak)
+            # What the layers leave is still no lower than what the product already sells:
+            # Kisunla's base was held at 169mm against a 677mm run rate, and every change
+            # to a layer then moved the approved business instead (2026-12-11).
+            ceiling = max(0.0, ceiling - layer_peak,
+                          run_rate if run_rate is not None else 0.0)
             notes.append(
                 f"the {layer_peak:,.0f}mm of unapproved indications valued below is "
                 f"taken out of the franchise ceiling before the approved business is "

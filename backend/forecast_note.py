@@ -120,6 +120,8 @@ def body(v: dict) -> list[str]:
         # and a diagnostic billed per scan was reported as patients, which is the one
         # reading that is certainly wrong. Anything stated is pluralised as it stands.
         basis = (v.get("price_basis") or "").strip().lower()
+        if basis in ("labelled_year", "per_beneficiary"):
+            basis = ""                       # a billing basis, not a unit: patients
         unit = (basis if basis.endswith("s") else f"{basis}s") if basis else "patients"
         out.append(
             f"At the net price on file the first forecast year implies "
