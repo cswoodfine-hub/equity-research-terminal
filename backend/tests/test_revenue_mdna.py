@@ -389,3 +389,14 @@ def test_a_presentation_name_finds_the_stem_row():
 def test_a_nil_year_then_its_change_is_no_sales_and_a_percentage_is_never_a_part():
     import revenue_mdna as M
     assert M.read_row(" — (100) % (100) % 114 (39) % (36) % 187") == 0.0
+
+
+def test_a_nil_year_then_its_change_reads_as_no_sales_when_each_cell_is_piped():
+    # Merck's FY2025 10-K (0000310158-26-000063) as the docs extraction prints it, the
+    # percent sign a cell of its own: nil in 2025, 114 in 2024, 187 in 2023. It read 100.
+    import revenue_mdna as M
+    row = "Remicade | — | (100) | % | (100) | % | 114 | (39) | % | (36) | % | 187 |"
+    assert M.read_row(row) == 0.0
+    run = row[len("Remicade"):]
+    assert M.read_row(run, spaced=False) == 0.0
+    assert M.read_row(run, spaced=True) == 0.0

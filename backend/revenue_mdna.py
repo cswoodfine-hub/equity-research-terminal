@@ -83,6 +83,9 @@ _COMMA_THOUSANDS = re.compile(r"\d,\d{3}")
 # sign, "Lucentis 643 1 044 - 38", and that hyphen is the minus on thirty-eight, not
 # a nil. Every filer here prints a nil with a proper dash.
 _NIL_CELL = re.compile(r"(?:(?<=\s)|^)(?:[\u2013\u2014]|-(?!\s*[\d(]))(?=\s|$)")
+# A percent sign printed as a cell of its own after a figure, "(100) | %", the way the
+# docs extraction writes a table a cell to a column.
+_PERCENT_CELL = re.compile(r"\s*\|\s*(?=%)")
 
 # How far past the anchor a table runs. Long enough for thirty products, short enough
 # that the next section's numbers are not swept in.
@@ -326,9 +329,13 @@ def read_row(run: str, spaced: bool = None) -> float | None:
     numbers = [v for v, _raw, _pct in values]
     # A nil current year, then its change: Merck's "Remicade — (100) % (100) % 114 (39) %
     # (36) % 187" sold nothing in 2025, and without this the sum below read 114 + 39 + 36 as
-    # the 187 of 2023 (2026-12-11).
-    if (len(values) >= 2 and values[0][1] == "0" and _NIL_CELL.search(run or "")
-            and values[1][2]):
+    # the 187 of 2023 (2026-12-11). The docs extraction prints the same row a cell to a
+    # column, "Remicade | — | (100) | % | (100) | % | 114 | ...", where the percent sign
+    # is a cell of its own that _numbers cannot see beside its figure, and the row read
+    # 100; so the rule reads the row with each percent cell joined to the figure before it.
+    cells = _numbers(_PERCENT_CELL.sub(" %", run or ""), spaced)
+    if (len(cells) >= 2 and cells[0][1] == "0" and _NIL_CELL.search(run or "")
+            and cells[1][2]):
         return 0.0
 
     # A total is whatever the columns before it add up to, however many there are.
