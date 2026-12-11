@@ -121,6 +121,7 @@ import time
 import approval_dates
 import db
 import fx
+import loe_link
 import productivity
 import statements
 
@@ -345,12 +346,19 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
     forms = switch_forms() if switches is None else switches
     partners = partner_funded() if funded is None else funded
     acquired = acquired_launches() if bought is None else bought
-    for row in conn.execute(
-            """SELECT ar.asset_id, ar.value, ar.unit,
-                      COALESCE(a.brand_name, a.generic_name) AS name
-                 FROM asset_revenue ar JOIN assets a ON a.id = ar.asset_id
-                WHERE a.owner_company_id = ? AND ar.fiscal_year = ? AND ar.period = 'FY'
-                  AND ar.value IS NOT NULL""", (company_id, year)):
+    rows = conn.execute(
+        """SELECT ar.asset_id, ar.value, ar.unit,
+                  COALESCE(a.brand_name, a.generic_name) AS name
+             FROM asset_revenue ar JOIN assets a ON a.id = ar.asset_id
+            WHERE a.owner_company_id = ? AND ar.fiscal_year = ? AND ar.period = 'FY'
+              AND ar.value IS NOT NULL""", (company_id, year)).fetchall()
+    # One product's revenue read from two filings under two assets counts once, by the
+    # rule coverage uses (loe_link.read_twice): Novo's Fiasp Penfill beside Fiasp and
+    # Pfizer's Inflectra beside Inflectra / Remsima each counted as a second launch.
+    twice = loe_link.read_twice(conn, {r["asset_id"]: r["value"] for r in rows})
+    for row in rows:
+        if row["asset_id"] in twice:
+            continue
         value = productivity._usd(row["value"], row["unit"], rates)
         if value is None or not approval_dates.is_product_line(row["name"]):
             continue
