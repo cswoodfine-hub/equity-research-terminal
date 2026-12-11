@@ -147,8 +147,9 @@ def claimants(conn, indication_id: int, scenario: str = "base") -> list[dict]:
              ORDER BY c.ticker, a.generic_name""", (scenario, *members)).fetchall()
     out = []
     for row in rows:
-        per_ind = {r["key"]: r["value"] for r in conn.execute(
-            "SELECT key, value FROM assumptions WHERE asset_id = ? AND indication_id = ?"
+        per_ind = {r["key"]: (r["value"] if r["value"] is not None else r["text_value"])
+                   for r in conn.execute(
+            "SELECT key, value, text_value FROM assumptions WHERE asset_id = ? AND indication_id = ?"
             "   AND scenario = ? AND year IS NULL",
             (row["asset_id"], row["indication_id"], scenario))}
         # The pool from the disease file where the asset states none, per figure, which is
@@ -160,8 +161,9 @@ def claimants(conn, indication_id: int, scenario: str = "base") -> list[dict]:
         for field in ("prevalence", "incidence"):
             if per_ind.get(field) is None and filled and filled.get(field) is not None:
                 per_ind[field] = filled[field]
-        per_asset = {r["key"]: r["value"] for r in conn.execute(
-            "SELECT key, value FROM assumptions WHERE asset_id = ? AND indication_id IS"
+        per_asset = {r["key"]: (r["value"] if r["value"] is not None else r["text_value"])
+                     for r in conn.execute(
+            "SELECT key, value, text_value FROM assumptions WHERE asset_id = ? AND indication_id IS"
             "  NULL AND scenario = ? AND year IS NULL", (row["asset_id"], scenario))}
         got = _inputs(per_ind)
         if not got:
@@ -172,9 +174,28 @@ def claimants(conn, indication_id: int, scenario: str = "base") -> list[dict]:
                     "ticker": row["ticker"], "indication": name["name"] if name else None,
                     "indication_id": row["indication_id"],
                     "start": per_asset.get("forecast_start_year"),
-                    "stop": per_asset.get("discontinuation_pct"),
+                    "stop": claimant_stop(per_asset, per_ind),
                     "pos": claimant_pos(conn, row["asset_id"], per_asset), **got})
     return out
+
+
+def claimant_stop(per_asset: dict, per_ind: dict):
+    """The stopping rate the forecast carries this claimant's stock at: the layer's own
+    where it states one, read for the basis of the price it meets (forecast.layer_terms).
+    Read off the product alone, Inluriyo's adjuvant layer, a five-year course, was crowded
+    at the metastatic rate (2026-12-11)."""
+    import forecast
+    def num(d, k):
+        v = d.get(k)
+        return v if isinstance(v, (int, float)) else None
+    own_price = any(num(per_ind, k) is not None for k in ("net_price_per_patient",
+                                                          "list_price_per_patient"))
+    stop = num(per_ind, "discontinuation_pct")
+    if stop is None:
+        stop = num(per_asset, "discontinuation_pct")
+    basis = per_ind.get("price_basis") if own_price else (per_ind.get("price_basis")
+                                                          or per_asset.get("price_basis"))
+    return forecast.billed_stopping(stop, basis)
 
 
 def claimant_pos(conn, asset_id: int, scalars: dict) -> float:
