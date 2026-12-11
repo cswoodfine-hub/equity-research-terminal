@@ -155,3 +155,23 @@ def test_a_paediatric_pairing_needs_the_disease_and_the_age_in_one_sentence(labe
     disease = {"Leqvio": "heterozygous familial hypercholesterolemia", "Rinvoq": "ulcerative colitis",
                "Dojolvi": "long-chain fatty acid oxidation disorders"}[label.split()[0]]
     assert AI._label_reaches(label, set(M.tokens(disease)), youngest) is reaches
+
+
+def test_two_products_sharing_a_paediatric_term_keep_their_own_ages():
+    ages = AI.paediatric_ages()
+    term = "pediatric homozygous familial hypercholesterolemia"
+    assert ages[("nvs", "leqvio", term)] == 2 and ages[("arwr", "zodasiran", term)] == 12
+
+
+@pytest.mark.parametrize("label", [
+    "VRAYLAR is indicated for: • Treatment of schizophrenia in adult and pediatric patients 13 years of age and older "
+    "• Treatment of depressive episodes associated with bipolar I disorder (bipolar depression) in adult patients",
+    "Treatment of schizophrenia in adults and pediatric patients 10 years of age and older (1) Treatment of depressive "
+    "episodes associated with bipolar I disorder (bipolar depression) in adults (1)",
+    "Moderately to severely active ulcerative colitis (UC), XELJANZ (tablets and oral solution) are indicated for the "
+    "treatment of pediatric patients 2 years of age and older with: active polyarticular course juvenile idiopathic arthritis",
+])
+def test_a_claim_ends_at_a_bullet_a_section_marker_or_a_new_indicated(label):
+    import indication_mapping as M
+    disease = "ulcerative colitis" if "colitis" in label else "bipolar depression"
+    assert AI._label_reaches(label, set(M.tokens(disease)), 10) is False

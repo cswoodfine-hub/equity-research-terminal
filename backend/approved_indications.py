@@ -205,6 +205,11 @@ def for_asset(conn, asset_id: int) -> set:
     out = set()
     covered = covered_text(current_label(conn, asset_id) or "")
     ages = paediatric_ages()
+    who = conn.execute("SELECT co.ticker, a.brand_name, a.generic_name FROM assets a"
+                       "  JOIN companies co ON co.id = a.owner_company_id WHERE a.id = ?",
+                       (asset_id,)).fetchone()
+    names = [(who[1] or "").strip().lower(), (who[2] or "").strip().lower()] if who else []
+    ticker = (who[0] or "").strip().lower() if who else ""
     for pair in pairs:
         if (pair["phase"] or "") == "Phase 4":
             out.add(pair["id"])
@@ -218,7 +223,8 @@ def for_asset(conn, asset_id: int) -> set:
             # whole label, "pediatric" anywhere (a juvenile arthritis claim) and the disease
             # anywhere (the adult claim) called Rinvoq's paediatric ulcerative colitis, and
             # Leqvio's under-12 FH studies on a label from 12, decided (2026-12-11).
-            youngest = ages.get((pair["name"] or "").strip().lower(), 17)
+            term = (pair["name"] or "").strip().lower()
+            youngest = next((ages[(ticker, n, term)] for n in names if (ticker, n, term) in ages), 17)
             if not _label_reaches(covered, mine - _PAEDIATRIC_PAIR, youngest):
                 continue
         out.add(pair["id"])
@@ -237,7 +243,10 @@ _ENROLS = re.compile(r"enrols\s+(?:ages?\s+)?(\d{1,2})\s*(?:years?\s*)?(?:to|-)"
 
 
 def paediatric_ages(path=None) -> dict:
-    """{term (lower case): the youngest age its study enrols}, from the register's basis."""
+    """{(ticker, asset, term), all lower case: the youngest age its study enrols}, from the
+    register's basis. Keyed on the product as well as the term, because two products can
+    share one: Zodasiran's paediatric HoFH study enrols from 12 and Leqvio's from 2, and on
+    the term alone whichever row came last decided both."""
     source = pathlib.Path(path) if path else PAEDIATRIC
     if not source.exists():
         return {}
@@ -246,13 +255,22 @@ def paediatric_ages(path=None) -> dict:
         for row in csv.DictReader(line for line in handle if not line.startswith("#")):
             found = _ENROLS.search(row.get("basis") or "")
             if found and (row.get("term") or "").strip():
-                out[row["term"].strip().lower()] = int(found.group(1))
+                key = tuple((row.get(k) or "").strip().lower() for k in ("ticker", "asset", "term"))
+                out[key] = int(found.group(1))
     return out
 
 
 def _label_reaches(text: str, disease: set, youngest: int) -> bool:
     """Whether a sentence of the label names the disease with an age at or below youngest."""
-    for sentence in re.split(r"(?<=[.;])\s+", text or ""):
+    # A label lists its indications as bullets with no full stop between them, so a bullet
+    # is a sentence too: Vraylar's schizophrenia bullet carried "13 years of age and
+    # older" into the bipolar bullets beside it.
+    # The highlights run the claims together with section markers, "... 13 years of age and
+    # older (1) Acute treatment of manic ...", so a marker ends one too.
+    # And a new "is/are indicated" starts a claim of its own: Xeljanz's adult UC bullet runs
+    # into "XELJANZ ... are indicated for the treatment of pediatric patients 2 years ...".
+    for sentence in re.split(r"(?<=[.;])\s+|\s*[\u2022\u25aa\u25cf\u00b7]\s*|\s*\(\d+(?:\.\d+)*\)\s*"
+                             r"|\s+(?=(?:is|are)\s+indicated\b)", text or ""):
         words = set(indication_mapping.tokens(sentence))
         if disease and disease <= words:
             found = [next(int(g) for g in m.groups() if g) for m in _AGE.finditer(sentence)]
