@@ -638,3 +638,43 @@ def test_funding_flags_a_year_whose_rd_outruns_the_cash_after_payouts():
 def test_funding_with_no_payouts_on_file_holds_nothing_back():
     got = FP.funding({2026: 50.0}, {2026: 40.0}, [], FUNDING_RATIOS, None, None)
     assert got["short_years"] == [] and got["years"][0]["cash"] == 50.0
+
+
+def _read_twice_filer(tmp_path, monkeypatch, second):
+    """Pfizer's Inflectra / Remsima, the line data/loe_link.csv joins to BLA125544, and
+    Inflectra, the asset holding that BLA, each with a full-year row: the same 646mm read
+    from two filings, or a different figure."""
+    import db
+    import loe_link
+    links = tmp_path / "loe_link.csv"
+    links.write_text("ticker,asset,application_number,note,reference_product\n"
+                     "PFE,Inflectra / Remsima,BLA125544,the line's application,0\n")
+    monkeypatch.setattr(loe_link, "LINK_FILE", links)
+    path = str(tmp_path / "twice.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'PFE', 'Pfizer')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, internal_code, is_marketed)"
+                 " VALUES (1, 1, 'Inflectra / Remsima', NULL, 1), (2, 1, 'Inflectra', 'BLA125544', 1)")
+    conn.execute("INSERT INTO approvals (asset_id, region, agency, approval_date, application_number) VALUES"
+                 " (1, 'US', 'FDA', '2016-04-05', 'BLA125544'), (2, 'US', 'FDA', '2016-04-05', 'BLA125544')")
+    for aid, value in ((1, 646.0e6), (2, second)):
+        conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source)"
+                     " VALUES (?, 2025, 'FY', ?, 'USD', 't')", (aid, value))
+    conn.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year, period_end, value, unit)"
+                 " VALUES (1, 'ResearchAndDevelopmentExpense', 'FY', 2024, '2024-12-31', 5000e6, 'USD')")
+    conn.commit()
+    return FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={}, funded={}, bought={})
+
+
+def test_one_launch_read_from_two_filings_is_counted_once(tmp_path, monkeypatch):
+    got = _read_twice_filer(tmp_path, monkeypatch, 646.0e6)
+    assert got["launch_count"] == 1
+    assert got["fresh_revenue"] == pytest.approx(646.0e6)
+    assert got["revenue"] == pytest.approx(646.0e6)
+
+
+def test_a_different_figure_on_the_same_application_is_still_two_launches(tmp_path, monkeypatch):
+    got = _read_twice_filer(tmp_path, monkeypatch, 120.0e6)
+    assert got["launch_count"] == 2
+    assert got["fresh_revenue"] == pytest.approx(766.0e6)

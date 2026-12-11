@@ -2594,18 +2594,10 @@ def _read_twice(conn, company_id: int, rows: list) -> set:
     remainder read $646mm short. ``data/loe_link.csv`` already says the application is the
     revenue line's, so another asset of the company holding that application and reporting
     the same figure is the same revenue. A different figure is left alone: that is two
-    products sharing an application, not one product read twice.
+    products sharing an application, not one product read twice. The rule lives in
+    loe_link.read_twice, which the launch record and the cost-of-sales mix apply too.
     """
-    by_asset = {r["id"]: r["value"] for r in rows}
-    out = set()
-    for line_id, link in loe_link.load(conn).items():
-        if line_id not in by_asset:
-            continue
-        for holder in loe_link.holders(conn, link["code"], exclude=(line_id,)):
-            if (holder in by_asset and holder not in out
-                    and abs(by_asset[holder] - by_asset[line_id]) < 0.5e6):
-                out.add(holder)
-    return out
+    return loe_link.read_twice(conn, {r["id"]: r["value"] for r in rows})
 
 
 def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):

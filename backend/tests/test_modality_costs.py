@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import db
 import modality_costs as MC
 
@@ -87,3 +89,20 @@ def test_a_book_of_one_kind_is_not_reshuffled(tmp_path):
     moved, _ = MC.for_asset(conn, 1, "small molecule", 0.25, "anynib")
     assert round(moved, 9) == 0.25
     conn.close()
+
+
+def test_one_product_read_from_two_filings_is_in_the_mix_once(tmp_path, monkeypatch):
+    # Pfizer's Inflectra / Remsima, the line data/loe_link.csv joins to BLA125544, and
+    # Inflectra, the asset holding it, both at 646mm: the biologic share counts it once.
+    import loe_link
+    links = tmp_path / "loe_link.csv"
+    links.write_text("ticker,asset,application_number,note,reference_product\n"
+                     "TST,Inflectra / Remsima,BLA125544,the line's application,0\n")
+    monkeypatch.setattr(loe_link, "LINK_FILE", links)
+    conn = _db(tmp_path, [("Inflectra / Remsima", "biologic", "infliximab-dyyb", 646.0e6),
+                          ("Inflectra", "biologic", "infliximab-dyyb", 646.0e6),
+                          ("Eliquis", "small molecule", "apixaban", 1354.0e6)])
+    conn.execute("UPDATE assets SET internal_code = 'BLA125544' WHERE brand_name = 'Inflectra'")
+    assert MC.mix(conn, 1)["biologic"] == pytest.approx(646.0 / 2000.0)
+    conn.execute("UPDATE asset_revenue SET value = 120.0e6 WHERE asset_id = 11")
+    assert MC.mix(conn, 1)["biologic"] == pytest.approx(766.0 / 2120.0)

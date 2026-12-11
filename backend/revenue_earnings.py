@@ -515,6 +515,24 @@ def read_table(body: str, brands, company_revenue=None) -> dict:
 # for every product whose quarter is under a thousand, and Pluvicto's 1,967 for nine
 # months was filed as its third quarter (674) (2026-12-11).
 _THIN_THOUSANDS = re.compile(r"(?<=\d)[\u2005\u2006\u2009\u202f\u00a0](?=\d{3}(?!\d))")
+# And it prints a negative change with a narrow space after the minus, "\u2013\u200525", which read
+# as 25: Xolair's -25% change was filed as its quarter.
+_MINUS_SPACE = re.compile(r"([\u2013\u2212-])[\u2005\u2006\u2009\u202f\u00a0]")
+# A footnote marker printed after the name, "Fabhalta 2 237 149 ...", read as the quarter (2 for
+# 237). Dropped only where the next figure is at least ten times it, which a marker always is and
+# a real small quarter beside its prior year almost never is.
+_FOOTNOTE = re.compile(r"(?m)^([A-Za-z][^\d\n]*?[A-Za-z)])\s([1-9])\s(\d[\d,]*)")
+
+
+def _clean(text: str) -> str:
+    """Novartis's typography made readable: narrow-space thousands, minus signs and
+    footnote markers (2026-12-11)."""
+    text = _THIN_THOUSANDS.sub(",", text or "")
+    text = _MINUS_SPACE.sub(r"\1", text)
+    def drop(m):
+        nxt = float(m.group(3).replace(",", ""))
+        return f"{m.group(1)} {m.group(3)}" if nxt >= 10 * int(m.group(2)) else m.group(0)
+    return _FOOTNOTE.sub(drop, text)
 
 
 def parse(text: str, brands, company_revenue=None) -> dict:
@@ -527,7 +545,7 @@ def parse(text: str, brands, company_revenue=None) -> dict:
     """
     rank = {"FY": 3, "H1": 2}
     found = {}
-    text = _THIN_THOUSANDS.sub(",", text or "")
+    text = _clean(text)
     for period, period_end, year, body in tables(text):
         for brand, value in read_table(body, brands, company_revenue).items():
             prior = found.get(brand)
@@ -610,33 +628,14 @@ def extract(db_path=None) -> dict:
             if not brands:
                 continue
             for section in sections:
-                if not tables(_THIN_THOUSANDS.sub(",", section["text"])):
+                if not tables(_clean(section["text"])):
                     skipped_no_period += 1
                     continue
-                # A figure this reader wrote from this same document and now reads
-                # differently was a misreading: AstraZeneca's
-                # nine-month column and Novartis's narrow-space thousands were both filed
-                # as third quarters (2026-12-11). The re-read replaces its own earlier
-                # read; a hand entry or a data-set figure still outranks both.
-                read_now = {}
-                for period, period_end, year, body in tables(_THIN_THOUSANDS.sub(",", section["text"])):
-                    total, _unit = _quarter_revenue(conn, company["id"], period_end)
-                    for brand, value in read_table(body, list(brands), total).items():
-                        read_now.setdefault((brands[brand], year, period), value)
-                for old_row in conn.execute(
-                        "SELECT id, asset_id, fiscal_year, period, value FROM asset_revenue"
-                        "  WHERE source = ? AND note LIKE ?",
-                        (SOURCE, f"%{section['accession']}%")).fetchall():
-                    key = (old_row["asset_id"], old_row["fiscal_year"], old_row["period"])
-                    # Only a figure read again and read differently is replaced. One the
-                    # reader no longer reaches is left: Bristol Myers' and Merck's quarters
-                    # were written by earlier reads of tables this reader now fences, and
-                    # are right.
-                    if key in read_now and abs(read_now[key] - (old_row["value"] or 0)) > 0.5:
-                        conn.execute("UPDATE asset_revenue SET value = ? WHERE id = ?",
-                                     (read_now[key], old_row["id"]))
-                        written += 1
-                for period, period_end, year, body in tables(_THIN_THOUSANDS.sub(",", section["text"])):
+                # A figure already on file is never replaced by a re-read: the reader itself
+                # can misread (Novartis's footnote marker "Fabhalta 2 237" was read as a
+                # quarter of 2 on 2026-12-11), so a correction goes in data/product_revenue.csv
+                # with its quote, which outranks every read.
+                for period, period_end, year, body in tables(_clean(section["text"])):
                     total, unit = _quarter_revenue(conn, company["id"], period_end)
                     for brand, value in read_table(
                             body, list(brands), total).items():

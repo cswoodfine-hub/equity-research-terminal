@@ -70,3 +70,16 @@ def test_the_derived_series_starts_in_the_launch_year():
 def test_a_layer_at_filing_odds_with_nothing_pending_is_a_review_away(conn):
     assert L.for_layer(conn, 10, 300, "Oncology", TODAY, odds=0.92)[0] == 2027
     assert L.for_layer(conn, 10, 300, "Oncology", TODAY, odds=0.4)[0] >= 2031
+
+
+def test_a_month_only_readout_is_read_as_mid_month(conn):
+    conn.execute("INSERT INTO catalysts VALUES (9, 1, 'data readout', '2027-10', 'Phase 3, X', 'NCT9', 'pending', NULL)")
+    assert L._day("2027-10") == dt.date(2027, 10, 15)
+    assert L.for_layer(conn, 10, 100, "Oncology", TODAY)[0] == 2028     # 2027-10 + 10 months
+
+
+def test_a_crowding_claimant_is_carried_at_its_layers_own_rate():
+    import pool_crowding as P
+    asset = {"discontinuation_pct": 0.77, "price_basis": "labelled_year"}
+    assert P.claimant_stop(asset, {"discontinuation_pct": 0.218}) == pytest.approx(min(1.0, -__import__("math").log(1 - 0.218)))
+    assert P.claimant_stop({"discontinuation_pct": 0.3}, {}) == 0.3
