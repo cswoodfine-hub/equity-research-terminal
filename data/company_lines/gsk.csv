@@ -8,6 +8,11 @@
 # blocked until GSK splits them. It is running off as the inhaled respiratory portfolio
 # gives way to Trelegy.
 #
+# Since 2026-12-08 data/product_revenue.csv writes the whole row, every form, to the
+# Advair Diskus 500/50 asset each year from 2014, for GSK's launch record. The line still
+# values it, and carries_product names that asset so coverage counts the 858 once, as
+# this line, rather than again as a product valued at nothing (2026-12-11).
+#
 # Margins and the discount rate are the company's, from the same filed lines every GSK
 # asset carries, so the assets and this line together are the company's own P&L.
 ticker,line,scenario,key,value,text_value,unit,source,note
@@ -27,6 +32,7 @@ GSK,Seretide/Advair,base,erp,0.0414,,,"Damodaran implied US equity risk premium,
 GSK,Seretide/Advair,base,beta,0.55,,,"computed from weekly returns vs S&P 500, Blume-adjusted","the company's, as every GSK asset carries"
 GSK,Seretide/Advair,base,cost_of_debt,0.056,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-09-16: 5.60%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
 GSK,Seretide/Advair,base,debt_weight,0.194899,,,filed TotalDebt over debt plus market capitalisation,"the company's, as every GSK asset carries"
+GSK,Seretide/Advair,base,carries_product,,Advair Diskus 500/50,,"data/product_revenue.csv writes GSK's combined row to the Advair Diskus 500/50 asset, quoting the FY2025 results (6-K 0001654954-26-000892): 'Seretide/Advair | 858 | (19) | (17)', the same 858 GBP mm this line's base_revenue states","the asset's revenue is this line's; coverage counts it once, as the line, and the asset is not listed as revenue valued at nothing. No value moves"
 #
 # The rest of GSK's product table, GBP 5,404mm in FY2025, which no product on file carries.
 #
