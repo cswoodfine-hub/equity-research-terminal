@@ -179,11 +179,31 @@ def _one(t: str, doc_date: dt.date | None) -> tuple[str, str] | None:
     return None
 
 
+def _end_of(text) -> dt.date | None:
+    """A stored date as its last day: "2027-03-15", "2027-03" (the month's last day),
+    "2027" (the year's). None where it is none of these."""
+    t = str(text or "")[:10]
+    try:
+        if len(t) == 10:
+            return dt.date.fromisoformat(t)
+        if len(t) == 7:
+            return _last_day(int(t[:4]), int(t[5:7]))
+        if len(t) == 4:
+            return dt.date(int(t), 12, 31)
+    except ValueError:
+        return None
+    return None
+
+
 def window(guided_date: str | None, width: str | None) -> tuple[str, str] | None:
     """The first and last day of a company's period, from its last day and its width."""
-    if not guided_date:
+    end = _end_of(guided_date)
+    if end is None:
         return None
-    end = dt.date.fromisoformat(str(guided_date)[:10])
+    if len(str(guided_date)[:10]) == 7 and not width:
+        width = "month"
+    if len(str(guided_date)[:10]) == 4 and not width:
+        width = "year"
     months = WIDTH_MONTHS.get(width or "")
     if not months:
         return end.isoformat(), end.isoformat()
@@ -197,11 +217,10 @@ def registry_window(expected_date: str | None) -> tuple[str, str] | None:
     if not expected_date:
         return None
     text = str(expected_date)[:10]
-    if len(text) == 7:
-        start = dt.date(int(text[:4]), int(text[5:7]), 1)
-        last = _last_day(start.year, start.month)
-    else:
-        start = last = dt.date.fromisoformat(text)
+    last = _end_of(text)
+    if last is None:
+        return None
+    start = {7: last.replace(day=1), 4: dt.date(last.year, 1, 1)}.get(len(text), last)
     return start.isoformat(), (last + dt.timedelta(days=RESULT_DAYS)).isoformat()
 
 
@@ -219,12 +238,16 @@ def result_due_by(primary_completion: str | None) -> str | None:
 
 
 def _month_label(day: str) -> str:
-    d = dt.date.fromisoformat(day[:10])
+    d = _end_of(day)
     return f"{calendar.month_abbr[d.month]} {d.year}"
 
 
 def _period_label(guided_date: str, width: str | None) -> str:
-    d = dt.date.fromisoformat(str(guided_date)[:10])
+    d = _end_of(guided_date)
+    if d is None:
+        return str(guided_date)
+    if not width or width not in WIDTH_MONTHS:
+        width = {7: "month", 4: "year"}.get(len(str(guided_date)[:10]), width)
     if width == "quarter":
         return f"Q{(d.month - 1) // 3 + 1} {d.year}"
     if width == "half":
@@ -260,7 +283,8 @@ def basis(row: dict) -> dict:
            "source_url": None, "note": None, "checked_on": row.get("timing_checked_on"),
            "result_due_by": row.get("result_due_by"), "set_by": None}
     if guided:
-        day_level = (width == "confirmed" or len(str(guided)) >= 10 and width in (None, "", "day"))
+        day_level = (width == "confirmed" or len(str(guided)) >= 10 and width in (None, "", "day")) \
+            and len(str(guided)) >= 10
         agency = g_basis in ("agency", "congress") or (
             g_basis is None and ctype in AGENCY_TYPES and width == "confirmed")
         out.update(source_url=row.get("guided_source_url"), note=row.get("guided_note"))

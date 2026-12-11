@@ -293,3 +293,11 @@ def test_a_cohort_an_update_or_another_clause_does_not_date_the_study():
                         "mid-2027; longer-term follow-up Phase 2 topline data expected in "
                         "Q3 2026", "Q3 2026", kysa)
     assert D.parse_period("in November, 2026") == ("2026-11-30", "month")
+
+
+def test_a_date_held_to_the_month_or_the_year_is_read_as_its_period():
+    got = D.basis({"catalyst_type": "data readout", "expected_date": "2026-10-15",
+                   "guided_date": "2027-03", "guided_confidence": "company guidance"})
+    assert got["basis"] == "company" and got["window"] == ["2027-03-01", "2027-03-31"]
+    assert D.basis({"catalyst_type": "data readout", "expected_date": "2027"})["window"][0] \
+        == "2027-01-01"
