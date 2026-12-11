@@ -71,6 +71,10 @@ TEMPLATE = {
         ("revenue_ceiling_musd", "the most this product can earn in a year, mm; a "
                                  "bounded market a growth rate would otherwise grow "
                                  "through. Optional", "value"),
+        ("revenue_ceiling_scope", "what the ceiling covers: franchise (a published peak "
+                                  "of the whole product, expansions included; the "
+                                  "default) or approved (sized on the approved business "
+                                  "only, so indication layers sit on top of it)", "text"),
         ("cogs_pct", "cost of goods as a share of revenue", "value"),
         ("sga_pct", "SG&A as a share of revenue", "value"),
         ("rd_pct", "R&D as a share of revenue", "value"),
@@ -335,6 +339,27 @@ def live_rates(conn, scalars: dict) -> dict:
     return out
 
 
+_TRAILING = re.compile(r"trailing four quarters as filed, Q([1-4]) (\d{4}) to Q([1-4]) (\d{4})")
+_QUARTER_END = {1: "03-31", 2: "06-30", 3: "09-30", 4: "12-31"}
+
+
+def base_period_end(conn, asset_id: int, year_end: str) -> str:
+    """The last day of the revenue the product is grown from.
+
+    The year end by default. A base the quarterly re-base wrote ("trailing four quarters
+    as filed, Q4 2025 to Q3 2026") ends with its last quarter, and an approval inside it
+    is in the base: cut at the year end, Sotyktu's psoriatic arthritis (2026-03-06) would
+    have been a layer on top of the sales the base already holds (2026-12-10)."""
+    row = conn.execute(
+        "SELECT source FROM assumptions WHERE asset_id = ? AND key = 'base_revenue'"
+        "  AND indication_id IS NULL AND COALESCE(scenario, 'base') = 'base'"
+        " ORDER BY id DESC LIMIT 1", (asset_id,)).fetchone()
+    found = _TRAILING.search((row[0] if row else "") or "")
+    if not found:
+        return year_end
+    return f"{found.group(4)}-{_QUARTER_END[int(found.group(3))]}"
+
+
 def load(conn, asset_id: int, scenario: str = "base") -> dict:
     """The engine's input dict for one asset: scalars, indications, LOE, actuals, phase.
 
@@ -445,7 +470,8 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # (approved_indications.approved_since).
     if reported and reported["y"]:
         try:
-            since = approved_indications.approved_since(conn, asset_id, f"{reported['y']}-12-31")
+            since = approved_indications.approved_since(
+                conn, asset_id, base_period_end(conn, asset_id, f"{reported['y']}-12-31"))
         except Exception:                                  # noqa: BLE001
             since = {}
         for entry in indications.values():
@@ -478,6 +504,18 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 and entry["indication_id"] not in recorded):
             entry["approved"] = False
             entry["outside_label"] = True
+    # The other direction. An approval the register dates on or before the end of the
+    # base is inside the revenue the product is grown from, whether or not the label test
+    # can read it: a sub-population such as Keytruda's cystectomy bladder cancer never
+    # reads as on the label, so its layer would have stayed on top of the base that took
+    # it in and the launch would have been counted twice (2026-12-10).
+    if reported and reported["y"] and recorded:
+        base_end = base_period_end(conn, asset_id, f"{reported['y']}-12-31")
+        for entry in indications.values():
+            day = recorded.get(entry["indication_id"])
+            if day and day <= base_end and not entry.get("approved"):
+                entry["approved"] = True
+                entry["in_base_since"] = day
 
     # An asset with no pool cannot be built at all, and seventy-nine diseases carrying
     # two or more unmodelled late-stage assets had no prevalence anywhere in the book.

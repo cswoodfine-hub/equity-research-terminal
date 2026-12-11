@@ -279,3 +279,6 @@ JNJ,erda-iDRS,Balversa,"J&J's name for TAR-210, the erdafitinib intravesical rel
 AZN,Klygefa,Gefurulimab,"the brand AstraZeneca uses for gefurulimab in its release of 2026-11-16 (2026-12-09)"
 AZN,ALXN1720,Gefurulimab,"Alexion's code for gefurulimab, as the PREVAIL registry record names it (2026-12-09)"
 REGN,REGN7544,Baloncibart,"Regeneron's code for baloncibart, the arm name in PINNACLE (NCT06593600) (2026-12-09)"
+ROG,OCR SC,Ocrevus,"line extension: NCT07609719 lists OCR SC with other names Ocrevus Zunovo USPI and RO4964913, the subcutaneous form sold as Ocrevus Zunovo"
+ROG,Phase I Arm A,GDC-7035,"the first dose escalation and expansion arm of NCT06619587, a study of GDC-7035 as a single agent and in combination, not a programme of its own"
+BAYN,BAY2927088,Hyrnuo,"sevabertinib's development code: asset 1894 'BAY2927088' (Bayer AG, no indications, catalysts or economics) holds SOHO-01 (NCT05099172, interventions 'BAY2927088_formulation A' and B_1 to B_3), the study behind both Hyrnuo approvals (NDA219972, 2025-11-19, and S-001, 2026-09-09), and NCT06760819, whose registry title reads 'Treatment With Sevabertinib (BAY 2927088) Tablets'"

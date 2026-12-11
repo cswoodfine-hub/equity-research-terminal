@@ -1,5 +1,6 @@
 """An indication approved after the base year stays a layer (approved_indications)."""
 import approved_indications as AI
+import pytest
 from test_catalyst_outcomes import _book
 
 
@@ -84,3 +85,60 @@ def test_a_recorded_approval_outranks_the_seeds_overlap_once_it_is_in_the_base(t
     inds = assumptions.load(conn, 10)["indications"]
     entry = next(e for e in (inds.values() if isinstance(inds, dict) else inds) if e["indication_id"] == 460)
     assert entry["approved"] is True and not entry.get("outside_label")
+
+
+def test_a_register_row_dates_only_the_indication_it_names(tmp_path, monkeypatch):
+    """A row for triple-negative breast cancer must not date the plain Breast Neoplasms
+    layer: by words it did, and TROPION-Breast03 would have dropped out of Datroway."""
+    import sqlite3
+    import approved_indications as AI
+    conn = sqlite3.connect(":memory:"); conn.row_factory = sqlite3.Row
+    conn.executescript("""
+        CREATE TABLE companies (id INTEGER PRIMARY KEY, ticker TEXT);
+        CREATE TABLE assets (id INTEGER PRIMARY KEY, owner_company_id INT, brand_name TEXT, generic_name TEXT);
+        CREATE TABLE indications (id INTEGER PRIMARY KEY, name TEXT);
+        CREATE TABLE asset_indications (asset_id INT, indication_id INT);
+        INSERT INTO companies VALUES (1, 'AZN');
+        INSERT INTO assets VALUES (781, 1, 'Datroway', 'datopotamab deruxtecan');
+        INSERT INTO indications VALUES (61, 'Triple Negative Breast Neoplasms'), (140, 'Breast Neoplasms');
+        INSERT INTO asset_indications VALUES (781, 61), (781, 140);""")
+    register = tmp_path / "indication_approvals.csv"
+    register.write_text("ticker,brand,indication,approval_date,application,quote,source_url\n"
+                        "AZN,Datroway,Triple Negative Breast Neoplasms,2026-05-22,BLA,q,u\n")
+    monkeypatch.setattr(AI, "REGISTER", register)
+    assert AI.approved_since(conn, 781, "2025-12-31") == {61: "2026-05-22"}
+
+
+def test_a_trailing_base_ends_with_its_last_quarter():
+    import sqlite3
+    import assumptions as A
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE assumptions (id INTEGER PRIMARY KEY, asset_id INT, key TEXT, indication_id INT, scenario TEXT, source TEXT)")
+    conn.execute("INSERT INTO assumptions (asset_id, key, scenario, source) VALUES (277, 'base_revenue', 'base', "
+                 "'trailing four quarters as filed, Q4 2025 to Q3 2026, 1 + 2 + 3 + 4 = 10mm USD')")
+    conn.execute("INSERT INTO assumptions (asset_id, key, scenario, source) VALUES (1, 'base_revenue', 'base', 'FY2025 10-K')")
+    assert A.base_period_end(conn, 277, "2025-12-31") == "2026-09-30"
+    assert A.base_period_end(conn, 1, "2025-12-31") == "2025-12-31"
+
+
+@pytest.mark.parametrize("day, approved", [("2020-03-01", True), ("2099-03-01", False)])
+def test_a_registered_approval_the_label_cannot_read_retires_its_layer_once_in_the_base(
+        tmp_path, monkeypatch, day, approved):
+    """Keytruda's cystectomy bladder cancer is a sub-population the label test never reads
+    as approved: once the base holds the approval, the register must retire the layer."""
+    import assumptions
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO financials (company_id, period_end, period_type, metric, value, fiscal_year)"
+                 " VALUES (1, '2025-12-31', 'FY', 'Revenues', 1.0, 2025)")
+    conn.execute("INSERT INTO indications (id, name) VALUES (461, 'Muscle-invasive bladder cancer treated with radical cystectomy')")
+    conn.execute("INSERT INTO asset_indications (asset_id, indication_id, phase) VALUES (10, 461, 'Phase 3')")
+    conn.execute("INSERT INTO assumptions (asset_id, indication_id, region, scenario, key, value,"
+                 " source) VALUES (10, 461, 'US', 'base', 'base_pool_overlap_pct', 0.0, 's')")
+    conn.commit()
+    reg = tmp_path / "indication_approvals.csv"
+    reg.write_text("ticker,brand,indication,approval_date,application,quote,source_url\n"
+                   f"AAA,Rhapsido,Muscle-invasive bladder cancer treated with radical cystectomy,{day},BLA1/S-1,x,y\n")
+    monkeypatch.setattr(AI, "REGISTER", reg)
+    inds = assumptions.load(conn, 10)["indications"]
+    entry = next(e for e in (inds.values() if isinstance(inds, dict) else inds) if e["indication_id"] == 461)
+    assert bool(entry["approved"]) is approved

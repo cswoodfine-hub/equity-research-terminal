@@ -47,7 +47,8 @@ licensed in a product and owes upfront or milestone payments), none (anything el
 including the covered company receiving licence money, an offering only proposed and not \
 priced, or a deal still rumoured).
 Copy every figure exactly as the text writes it, in the *_text fields, and give the number \
-in the numeric field. Use null where the text does not state it. Never compute a figure \
+in the numeric field. Where the text does not state it, use null for a number and an empty \
+string for words. Never compute a figure \
 the text does not state, except common_shares, which is the common shares sold plus the \
 shares under pre-funded warrants when both are stated.
 For an acquisition, upfront_usd is what is paid at closing (cash and stock together, as \
@@ -56,23 +57,26 @@ value rights can add, each only where the text states an amount, with its words 
 upfront_text and contingent_text.
 quote is one sentence copied verbatim from the text that states the event."""
 
+# Words are plain strings, empty where the text states nothing (_reply turns that back
+# into None): the Messages API refuses a schema with too many nullable fields, and the
+# deal terms added on 2026-12-10 made it 20, which failed every call. Twelve is accepted.
 SCHEMA = {"type": "object", "properties": {
     "kind": {"type": "string", "enum": list(KINDS)},
-    "counterparty": {"type": ["string", "null"]},
-    "security": {"type": ["string", "null"]},
-    "gross_proceeds_usd": {"type": ["number", "null"]}, "gross_proceeds_text": {"type": ["string", "null"]},
-    "common_shares": {"type": ["number", "null"]}, "common_shares_text": {"type": ["string", "null"]},
-    "closing_date": {"type": ["string", "null"]},
+    "counterparty": {"type": "string"},
+    "security": {"type": "string"},
+    "gross_proceeds_usd": {"type": ["number", "null"]}, "gross_proceeds_text": {"type": "string"},
+    "common_shares": {"type": ["number", "null"]}, "common_shares_text": {"type": "string"},
+    "closing_date": {"type": "string"},
     "closed": {"type": "boolean"},
-    "cash_per_share": {"type": ["number", "null"]}, "cash_per_share_text": {"type": ["string", "null"]},
+    "cash_per_share": {"type": ["number", "null"]}, "cash_per_share_text": {"type": "string"},
     "cvr_max_per_share": {"type": ["number", "null"]},
-    "total_value_text": {"type": ["string", "null"]},
-    "expected_close": {"type": ["string", "null"]},
-    "milestones_musd": {"type": ["number", "null"]}, "milestones_text": {"type": ["string", "null"]},
-    "product": {"type": ["string", "null"]},
-    "upfront_usd": {"type": ["number", "null"]}, "upfront_text": {"type": ["string", "null"]},
-    "contingent_usd": {"type": ["number", "null"]}, "contingent_text": {"type": ["string", "null"]},
-    "quote": {"type": ["string", "null"]}},
+    "total_value_text": {"type": "string"},
+    "expected_close": {"type": "string"},
+    "milestones_musd": {"type": ["number", "null"]}, "milestones_text": {"type": "string"},
+    "product": {"type": "string"},
+    "upfront_usd": {"type": ["number", "null"]}, "upfront_text": {"type": "string"},
+    "contingent_usd": {"type": ["number", "null"]}, "contingent_text": {"type": "string"},
+    "quote": {"type": "string"}},
     "required": ["kind", "counterparty", "security", "gross_proceeds_usd", "gross_proceeds_text",
                  "common_shares", "common_shares_text", "closing_date", "closed",
                  "cash_per_share", "cash_per_share_text", "cvr_max_per_share",
@@ -87,6 +91,12 @@ filing states for this event. Return JSON in the schema."""
 CHECK_SCHEMA = {"type": "object", "properties": {"agree": {"type": "boolean"},
                                                  "why": {"type": "string"}},
                 "required": ["agree", "why"], "additionalProperties": False}
+
+
+def _reply(text: str) -> dict:
+    """The model's JSON with an empty string read as not stated, as the parser expects."""
+    return {k: (None if isinstance(v, str) and not v.strip() else v)
+            for k, v in json.loads(text).items()}
 
 
 def _norm(t: str) -> str:
@@ -263,7 +273,7 @@ def extract(db_path=None, today=None, complete=None, ask=None, text_of=None,
         try:
             try:
                 document = (text_of or (lambda r: regulatory_events._text(conn, r)))(row)
-                reply = json.loads(complete(
+                reply = _reply(complete(
                     SYSTEM, f"Covered company: {row['name']} ({row['ticker']})\n"
                     f"Headline: {row['title']}\n\nText:\n{document}", 1200, schema=SCHEMA))
             except Exception as exc:                                 # noqa: BLE001

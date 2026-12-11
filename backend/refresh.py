@@ -43,6 +43,7 @@ import biologic_loe
 import catalysts
 import consensus as consensus_module
 import announced_readouts
+import readout_corrections
 import landed_readouts
 import curated_catalysts
 import curated_register
@@ -536,6 +537,10 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
         # Results a company announced that no reader placed, entered by hand with their
         # source. Before the resolver, so it finds those readouts closed.
         mapped["announced_readouts"] = announced_readouts.load(conn)["resolved"]
+        # Resolutions a person found wrong, overturned from the repo: appended, never
+        # edited. After the hand results, before the resolver reads the calendar.
+        got = readout_corrections.apply(conn)
+        mapped["readout_corrections"] = got["corrected"] + got["reopened"]
         # A balance sheet the filer has published that companyfacts does not carry yet.
         # Insert-only, so the day EDGAR tags the period its own figure takes over.
         mapped["balance_updates"] = balance_updates.load(conn)["written"]
@@ -929,6 +934,10 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         # Results a company announced that no reader placed, entered by hand with their
         # source. Before the resolver, so it finds those readouts closed.
         mapped["announced_readouts"] = announced_readouts.load(conn)["resolved"]
+        # Resolutions a person found wrong, overturned from the repo: appended, never
+        # edited. After the hand results, before the resolver reads the calendar.
+        got = readout_corrections.apply(conn)
+        mapped["readout_corrections"] = got["corrected"] + got["reopened"]
         # A balance sheet the filer has published that companyfacts does not carry yet.
         # Insert-only, so the day EDGAR tags the period its own figure takes over.
         mapped["balance_updates"] = balance_updates.load(conn)["written"]

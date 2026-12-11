@@ -1,0 +1,187 @@
+{
+ "_note": "Rows of the published book (release data-latest, 2026-12-10) for Bristol's POETYK release of 2026-11-25: the three Sotyktu readouts it closed met on 2026-11-26, the release and the reader's row for it.",
+ "company": {
+  "id": 12,
+  "ticker": "BMY",
+  "name": "Bristol-Myers Squibb"
+ },
+ "asset": {
+  "id": 277,
+  "owner_company_id": 12,
+  "generic_name": "Deucravacitinib",
+  "brand_name": "Sotyktu",
+  "internal_code": "NDA214958",
+  "is_marketed": 1
+ },
+ "trials": [
+  {
+   "nct_id": "NCT05617677",
+   "acronym": "POETYK SLE-1",
+   "asset_id": 277,
+   "sponsor_company_id": 12,
+   "phase": "Phase 3",
+   "overall_status": "Active not recruiting",
+   "primary_completion_date": "2026-10-21",
+   "start_date": "2023-01-12",
+   "title": "A Study to Assess Effectiveness and Safety of Deucravacitinib Compared With Placebo in Participants With Active Systemic Lupus Erythematosus (SLE)"
+  },
+  {
+   "nct_id": "NCT05620407",
+   "acronym": "POETYK SLE-2",
+   "asset_id": 277,
+   "sponsor_company_id": 12,
+   "phase": "Phase 3",
+   "overall_status": "Active not recruiting",
+   "primary_completion_date": "2026-10-21",
+   "start_date": "2023-01-12",
+   "title": "A Study to Evaluate Effectiveness and Safety of Deucravacitinib (BMS-986165) Compared With Placebo in Participants With Active Systemic Lupus Erythematosus"
+  },
+  {
+   "nct_id": "NCT05946941",
+   "acronym": "POETYK SjS-1",
+   "asset_id": 277,
+   "sponsor_company_id": 12,
+   "phase": "Phase 3",
+   "overall_status": "Active not recruiting",
+   "primary_completion_date": "2026-10-27",
+   "start_date": "2023-09-11",
+   "title": "A Study to Evaluate the Efficacy and Safety of Deucravacitinib in Adults With Active Sjögren's Syndrome"
+  }
+ ],
+ "catalysts": [
+  {
+   "id": 337,
+   "company_id": 12,
+   "asset_id": 277,
+   "catalyst_type": "data readout",
+   "expected_date": "2026-11-18",
+   "date_confidence": "estimated",
+   "title": "Phase 3, Sotyktu",
+   "description": "NCT05946941",
+   "is_curated": 0,
+   "source_url": "https://clinicaltrials.gov/study/NCT05946941"
+  },
+  {
+   "id": 1374,
+   "company_id": 12,
+   "asset_id": 277,
+   "catalyst_type": "data readout",
+   "expected_date": "2026-10-19",
+   "date_confidence": "estimated",
+   "title": "Phase 3, Sotyktu",
+   "description": "NCT05617677",
+   "is_curated": 0,
+   "source_url": "https://clinicaltrials.gov/study/NCT05617677"
+  },
+  {
+   "id": 1377,
+   "company_id": 12,
+   "asset_id": 277,
+   "catalyst_type": "data readout",
+   "expected_date": "2026-10-19",
+   "date_confidence": "estimated",
+   "title": "Phase 3, Sotyktu",
+   "description": "NCT05620407",
+   "is_curated": 0,
+   "source_url": "https://clinicaltrials.gov/study/NCT05620407"
+  }
+ ],
+ "resolutions": [
+  {
+   "catalyst_id": 1374,
+   "outcome": "met",
+   "event_date": "2026-11-25",
+   "resolved_at": "2026-11-26",
+   "source": "posted:press",
+   "evidence": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html: The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo.",
+   "basis": "a result the company posted, tied to this study by its name or registry number, with the outcome stated in the source's own words",
+   "automated": 1,
+   "dedupe": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html: The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo."
+  },
+  {
+   "catalyst_id": 1377,
+   "outcome": "met",
+   "event_date": "2026-11-25",
+   "resolved_at": "2026-11-26",
+   "source": "posted:press",
+   "evidence": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html: The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo.",
+   "basis": "a result the company posted, tied to this study by its name or registry number, with the outcome stated in the source's own words",
+   "automated": 1,
+   "dedupe": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html: The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo."
+  },
+  {
+   "catalyst_id": 337,
+   "outcome": "met",
+   "event_date": "2026-11-25",
+   "resolved_at": "2026-11-26",
+   "source": "trial_readouts",
+   "evidence": "readout news:6756: Sotyktu (deucravacitinib) Phase 3 positive on 2026-11-25",
+   "basis": "an announced result for the same company, phase and drug inside the window",
+   "automated": 1,
+   "dedupe": "readout news:6756: Sotyktu (deucravacitinib) Phase 3 positive on 2026-11-25"
+  }
+ ],
+ "news": {
+  "id": 6756,
+  "company_id": 12,
+  "source": "press_ir",
+  "title": "Bristol Myers Squibb Announces Results from Phase 3 POETYK SLE-1 and POETYK SLE-2 Trials Evaluating Sotyktu (deucravacitinib) in Systemic Lupus Erythematosus",
+  "url": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html",
+  "published_at": "2026-11-25"
+ },
+ "readout": {
+  "accession": "news:6756",
+  "company_id": 12,
+  "drug": "Sotyktu (deucravacitinib)",
+  "phase": 3,
+  "outcome": "positive",
+  "event_date": "2026-11-25",
+  "quote": "The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo.",
+  "source": "press",
+  "source_url": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html",
+  "nct_id": null,
+  "lead": "bb Announces Results from Phase 3 POETYK SLE-1 and POETYK SLE-2 Trials Evaluating Sotyktu (deucravacitinib) in Systemic Lupus Erythematosus Rhea-AI Impact (Neutral) Rhea-AI Sentiment (Positive) How Sentiment works Sentiment and the balance of points Rhea-AI Sentiment reads the wording of the document, how positive or negative its language is on a 1 to 5 scale. The balance of points shown with the takes weighs what the document actually discloses, so the two can disagree, for example when a trial that missed its main goal is described in upbeat language. How Sentiment works How the balance works Tags clinical trial See more from StockTitan in Google Search and AI answers. Adds StockTitan as a preferred source &middot; opens Google Add on Google Not now 11/25/2026 - 06:59 AM EST POETYK SLE-1 trial met the SRI-4 primary endpoint and several key secondary endpoints, including a statistically significant reduction in disease activity as measured by BICLA In the POETYK SLE-2 trial, Sotyktu demonstrated a level of response consistent with POETYK SLE-1; however, the SRI-4 primary endpoint was not met Sotyktu was well-tolerated and demonstrated safety consistent with its established profile PRINCETON, N.J. --(BUSINESS WIRE)-- Bristol Myers Squibb (NYSE: BMY ) today announced topline results from POETYK SLE-1 and POETYK SLE-2, two pivotal Phase 3 trials evaluating the efficacy and safety of Sotyktu (deucravacitinib) in adults with moderate-to-severe systemic lupus erythematosus (SLE). The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo . Additionally, Sotyktu demonstrated clinically meaningful improvements across multiple measures of SLE disease activity, with statistically significant effects on the British Isles Lupus Assessment Group-based Composite Lupus Assessment (BICLA), SRI-4 with steroid taper and patient-reported fatigue. Responses for all other key secondary endpoints were numerically greater for Sotyktu but were not statistically significant. In the POETYK SLE-2 trial, Sotyktu demonstrated a level of response consistent with POETYK SLE-1; however, the primary endpoint was not met due to a higher placebo response than was seen in POETYK SLE-1. Notably, numerical improvements were observed for Sotyktu compared with placebo across all key secondary endpoints in POETYK SLE-2. Sotyktu demonstrated a well-tolerated safety profile across both the POETYK SLE-1 and POETYK SLE-2 trials, consistent with the established safety profile in psoriasis and psoriatic arthritis. In both trials, discontinuations due to adverse events were low. \"Many people living with SLE, a chronic autoimmune disease affecting an estimated 3.4 million people worldwide, experience symptoms such as fatigue, pain and flares that can substantially affect their quality of life and daily functioning,\" said Cristian Massacesi, MD , executive vice president, chief medical officer and head of development, Bristol Myers Squibb. “Building on the established profile of Sotyktu across multiple indications, these results add to our understanding of the potential of this differentiated mechanism to address disease activity in SLE. These findings, coupled with our Phase 2 SLE results, reinforce our confidence in the POETYK SLE program and the potential to offer people living with this disease a new treatment option.” The company will complete a comprehensive evaluation of the SLE clinical trial data, including data from both the Phase 2 and Phase 3 studies, and engage with health authorities. Detailed results will be presented at a future medical meeting. “SLE remains a challenging disease to manage, and despite advances in care, physicians still have limited options to help patients achieve durable disease control,” said Eric F. Morand, MD, PhD, Sir John Mon"
+ },
+ "reports": [
+  {
+   "source_key": "news:6756",
+   "company_id": 12,
+   "source": "press",
+   "kind": "readout",
+   "url": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html",
+   "published_at": "2026-11-25",
+   "sentence": "The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo.",
+   "asset_id": 277,
+   "nct_id": "NCT05617677",
+   "tied_by": "study name",
+   "outcome": "met",
+   "state": "landed",
+   "reason": null,
+   "catalyst_id": 1374,
+   "effect": "recorded against the study; no priced gate moved: The label already covers this indication, so the approval is in the reported revenue the forecast is grown from and the readout decides nothing further.",
+   "first_seen": "2026-11-26",
+   "updated_at": "2026-11-26",
+   "dedupe": "news:6756|NCT05617677"
+  },
+  {
+   "source_key": "news:6756",
+   "company_id": 12,
+   "source": "press",
+   "kind": "readout",
+   "url": "https://www.stocktitan.net/news/BMY/bristol-myers-squibb-announces-results-from-phase-3-poetyk-sle-1-and-6k7992hvr1ir.html",
+   "published_at": "2026-11-25",
+   "sentence": "The POETYK SLE-1 trial met the primary endpoint, with a significantly greater proportion of patients treated with Sotyktu achieving a Systemic Lupus Erythematosus Responder Index-4 (SRI-4) response, a composite measure of disease activity, at Week 52 compared with placebo.",
+   "asset_id": 277,
+   "nct_id": "NCT05620407",
+   "tied_by": "study name",
+   "outcome": "met",
+   "state": "landed",
+   "reason": null,
+   "catalyst_id": 1377,
+   "effect": "recorded against the study; no priced gate moved: The label already covers this indication, so the approval is in the reported revenue the forecast is grown from and the readout decides nothing further.",
+   "first_seen": "2026-11-26",
+   "updated_at": "2026-11-26",
+   "dedupe": "news:6756|NCT05620407"
+  }
+ ]
+}

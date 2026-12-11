@@ -156,6 +156,11 @@ Rules 6 to 14 never change found, drug, phase, outcome or quote. Where the text 
 state one of them, return null for it and do not infer it."""
 
 _NULLABLE = lambda kind: {"type": [kind, "null"]}                      # noqa: E731
+# A nullable choice is written as anyOf: the Messages API refuses an enum on a type list
+# ("Enum value 'positive' does not match declared type"), which failed every call on
+# 2026-12-10.
+_NULLABLE_ENUM = lambda kind, values: {"anyOf": [{"type": kind, "enum": values},   # noqa: E731
+                                                 {"type": "null"}]}
 # The reply's shape, sent as structured output (llm.complete ``schema``): the model can
 # no longer answer in a shape the parser does not read. The validator still checks every
 # value against the document.
@@ -164,16 +169,13 @@ REPLY_SCHEMA = {
     "properties": {
         "found": {"type": "boolean"},
         "drug": _NULLABLE("string"), "phase": _NULLABLE("integer"),
-        "outcome": {"type": ["string", "null"], "enum": ["positive", "negative", None]},
+        "outcome": _NULLABLE_ENUM("string", ["positive", "negative"]),
         "quote": _NULLABLE("string"), "endpoint": _NULLABLE("string"),
         "comparator": _NULLABLE("string"), "hazard_ratio": _NULLABLE("number"),
         "effect_quote": _NULLABLE("string"), "study": _NULLABLE("string"),
-        "analysis": {"type": ["string", "null"],
-                     "enum": ["final", "interim", "part", "cohort", "subgroup", None]},
-        "endpoint_role": {"type": ["string", "null"],
-                          "enum": ["primary", "secondary", "other", None]},
-        "design": {"type": ["string", "null"],
-                   "enum": ["superiority", "non_inferiority", "single_arm", None]},
+        "analysis": _NULLABLE_ENUM("string", ["final", "interim", "part", "cohort", "subgroup"]),
+        "endpoint_role": _NULLABLE_ENUM("string", ["primary", "secondary", "other"]),
+        "design": _NULLABLE_ENUM("string", ["superiority", "non_inferiority", "single_arm"]),
         "other_results": {"type": "integer"},
     },
     "required": ["found", "drug", "phase", "outcome", "quote", "endpoint", "comparator",
