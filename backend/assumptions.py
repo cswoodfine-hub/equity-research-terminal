@@ -399,6 +399,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # indication the product does not yet sell, and must not add one for the business
     # already inside the revenue it is grown from.
     import approved_indications
+    import layer_launch
     try:
         already = approved_indications.indication_ids(conn, asset_id)
     except Exception:                                      # noqa: BLE001
@@ -557,6 +558,22 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                          "stated": peak, "applied": peak * factor})
 
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
+    # An unapproved layer on a selling product launches after its readout and review, not
+    # in the forecast's first year (layer_launch.py, 2026-12-11).
+    if asset and asset["is_marketed"]:
+        for entry in indications.values():
+            own = entry.get("scalars") or {}
+            odds = own.get("pos") if own.get("pos") is not None else own.get("pos_given_lead")
+            if entry.get("approved") is not False or odds is None or odds >= 1.0:
+                continue
+            try:
+                year, basis = layer_launch.for_layer(conn, asset_id, entry["indication_id"],
+                                                     therapeutic_area)
+            except Exception as exc:                       # noqa: BLE001
+                year, basis = None, f"no launch year: {type(exc).__name__}"
+            entry["launch_basis"] = basis
+            if year is not None:
+                entry["launch_year"] = year
     return {
         "scalars": scalars,
         "indications": list(indications.values()),

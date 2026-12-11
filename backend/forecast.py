@@ -260,6 +260,15 @@ def patients_for_indication(ind: dict, years: list[int], notes: list,
         basis = "derived from pool identity"
     else:
         basis = "none"
+    # An unapproved layer on a selling product launches in the year its approval can land
+    # (layer_launch.py), so its derived series starts then rather than in the first year.
+    # A hand series is already dated and is left as it is.
+    launch = ind.get("launch_year")
+    if launch and years and explicit is None and derived is not None and int(launch) > years[0]:
+        shift = min(int(launch) - years[0], len(derived))
+        derived = [0.0] * shift + list(derived[:len(derived) - shift])
+        notes.append(f"{ind.get('name', 'indication')}: launches in {int(launch)}, "
+                     f"{ind.get('launch_basis') or 'after its readout'}")
     return {"used": explicit if explicit is not None else derived,
             "explicit": explicit, "derived": derived, "basis": basis,
             "curve_basis": curve_basis}
