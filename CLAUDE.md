@@ -615,6 +615,26 @@ no single page connects and every figure it uses is one the book computed.
   `restore-check` turns the database away. A table added to `HISTORY_TABLES` needs its
   entry there. `python backend/history.py parted` says where a book and the record differ.
 
+### The launches beyond the named pipeline are an estimate
+
+- `future_pipeline.py` values the next generation of launches from what each company's
+  R&D has bought: its own rate blended with a pool of large filers by credibility. It is
+  the largest single line for several companies (Bristol Myers: $60 of a $102 value on
+  2026-12-10).
+- It was tested on 2026-12-10 against what came next
+  (`docs/research/2026-12-10-launch-productivity-test.md`), with the rules registered
+  first. Neither the own record, nor an out-of-sample weight, nor a financial factor
+  predicted later launches better than the blend, and no decline across cohorts cleared
+  the rule. So the method stands. The fair value range carries the sum at the company's
+  own record and at the pool's (`sotp_launch_record`, outside `MODEL_LENSES`). The line
+  says whether cash after dividends and interest covers the R&D it assumes
+  (`future.funding`), and charges nothing for it.
+- A filer is pooled only where its product lines cover half its reported revenue, and a
+  subtotal row is not a product (`approval_dates.is_product_line`).
+- Rerun `research/launch_productivity/study.py --db <copy>` when more years of product
+  lines are on file. Only six filers had lines in 2019. Register any change of rule in a
+  new note before running it.
+
 ### Form 4 (insider transactions)
 
 - An issuer's `submissions` list on EDGAR carries its Form 4s beside the ones it filed as

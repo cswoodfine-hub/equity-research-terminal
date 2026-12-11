@@ -254,3 +254,33 @@ def test_the_sourced_corrections_lens_moves_only_what_it_registered():
     assert got["high"] == pytest.approx((50.0 + (p3 - 10.0) + 0.65 * p3) * take(0.05))
     assert got["phase3_recalibrated"] == 1 and got["takeover_option"]
     assert "sourced_corrections" not in F.MODEL_LENSES
+
+
+def _launch_book(future):
+    from types import SimpleNamespace
+    calls = []
+
+    def price_gap(book, parts, rate=None):
+        calls.append(rate)
+        return 100.0 * (rate if rate is not None else 0.3) - 50.0
+    return SimpleNamespace(sotp={"future": future}, price_gap=price_gap, book=1.0,
+                           parts=[], close=50.0, equity=30.0), calls
+
+
+def test_the_launch_record_lens_reruns_the_sum_at_the_own_rate_and_the_pools():
+    import fair_value as FVL
+    book, calls = _launch_book({"own_rate": 0.15, "rate": 0.33, "rate_used": 0.30,
+                                "own_launches": 7, "credibility": 0.18, "value": 1.0,
+                                "own_counted": True})
+    got = FVL.launch_record_range(book)
+    assert calls == [0.15, 0.33]
+    assert got["own_equity"] == pytest.approx(15.0) and got["pool_equity"] == pytest.approx(33.0)
+    assert (got["low"], got["mid"], got["high"]) == (pytest.approx(15.0), 30.0, pytest.approx(33.0))
+    # Shown, never rated on.
+    assert "sotp_launch_record" not in FVL.MODEL_LENSES
+
+
+def test_no_launch_record_is_no_lens():
+    import fair_value as FVL
+    book, _ = _launch_book({"own_rate": None, "rate": 0.33, "own_launches": 0, "value": 1.0})
+    assert FVL.launch_record_range(book) is None

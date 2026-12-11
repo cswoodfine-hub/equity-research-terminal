@@ -86,6 +86,30 @@ record, as Keytruda's 2014 approval does for Merck. Moving the edge for one drug
 be choosing the answer; any window drops a launch just outside it, and one just inside
 counts in full. The credibility weight is what absorbs it: a record resting on few
 launches leans on the pool.
+
+The blend was tested against what came next on 10 December 2026, with the rules written
+down first (``docs/research/2026-12-10-launch-productivity-test.md``,
+``research/launch_productivity/study.py``). Rates as this module would have read them at
+2019 were set against each filer's ramp-corrected productivity on its 2020 to 2025
+launches. Only six filers had product lines on file at both dates. At 2019 the filers
+did not differ beyond their noise, so the blend gave each the pool. The own record
+predicted worse than the pool (mean absolute log error 1.54 against 1.38). An
+out-of-sample k chose the pool every time. No financial factor (R&D intensity, free cash
+flow margin, leverage) cleared the bootstrap. Five of the six realised well under the
+2019 pool and Lilly six times it, so the line is a mean over a skewed outcome: an
+estimate, not a floor. The fair value range shows it at the own record and at the pool
+(``fair_value.launch_record_range``). A later cohort earning less was measured at 3.7% a
+year on the six (interval -16% to 31%) and 11.1% on the fourteen pooled today (interval
+-1.0% to 23.4%, not the registered sample). Neither interval excludes nil, so the rate is
+held constant across cohorts. ``funding`` says, without charging it, whether the
+company's cash after dividends and interest covers the R&D the line assumes.
+
+The same test found two defects in the pool, both data, and the pool now refuses them.
+Product lines must cover ``productivity.MIN_REVENUE_COVERAGE`` of the revenue the filer
+reports (``covers_company``). Regeneron's only 2025 line had been its Dupixent
+collaboration share, which put it in the pool with no launches against $30bn of R&D. And
+a subtotal is not a product: BioMarin's "Products Excluding ALDURAZYME" had doubled its
+product revenue past the pool's floor.
 """
 
 from __future__ import annotations
@@ -285,7 +309,7 @@ def funded_share(approved: str, rd_first_year: int, rd_last_year: int, lag: int)
 
 
 def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
-                        switches=None, funded=None, bought=None) -> dict:
+                        switches=None, funded=None, bought=None, year=None) -> dict:
     """One filer's launch productivity, and what it was built from.
 
     Revenue is the latest full year's, over product lines only, in dollars; a line is
@@ -298,11 +322,18 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
     by the R&D in the denominator. R&D is
     the ten full years before it. Both are converted at the same latest rates, so the
     ratio carries no currency.
+
+    ``year`` anchors the read on a past fiscal year instead of the latest one with product
+    revenue, so the rate can be computed as it would have stood then (the launch
+    productivity test, ``docs/research/2026-12-10-launch-productivity-test.md``). The
+    reported revenue of that year is carried beside the product lines, so a caller can
+    tell lines that cover the company from lines that cover a corner of it.
     """
-    year = conn.execute(
-        "SELECT MAX(ar.fiscal_year) FROM asset_revenue ar JOIN assets a"
-        "  ON a.id = ar.asset_id WHERE a.owner_company_id = ? AND ar.period = 'FY'",
-        (company_id,)).fetchone()[0]
+    if year is None:
+        year = conn.execute(
+            "SELECT MAX(ar.fiscal_year) FROM asset_revenue ar JOIN assets a"
+            "  ON a.id = ar.asset_id WHERE a.owner_company_id = ? AND ar.period = 'FY'",
+            (company_id,)).fetchone()[0]
     if year is None:
         return {"rate": None, "reason": "no product revenue on file"}
     cutoff = f"{year - COHORT_YEARS + 1}-01-01"
@@ -368,13 +399,14 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
                 ORDER BY period_end, metric""",
             (company_id, year - COHORT_YEARS, year - 1)):
         by_period[row["period_end"]] = row    # the net figure sorts after the filed one
-    rd, rd_years, years_seen = 0.0, 0, []
+    rd, rd_years, years_seen, rd_by_year = 0.0, 0, [], {}
     for row in by_period.values():
         value = productivity._usd(row["value"], row["unit"], rates)
         if value:
             rd += value
             rd_years += 1
             years_seen.append(statements.fiscal_year_of(row["period_end"]))
+            rd_by_year[years_seen[-1]] = rd_by_year.get(years_seen[-1], 0.0) + value
     # Where the filer reports R&D for its medicines segment in every year of the window,
     # that is the denominator: R&D on devices or consumer products buys no drug approvals.
     # Only for a whole window, since a decade part medicines and part company is a rate on
@@ -385,8 +417,9 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
         missing = sorted({y for y in years_seen if y not in reported})
         if years_seen and not missing and len(set(years_seen)) == len(years_seen):
             company_rd, rd_segment = rd, True
-            rd = sum(productivity._usd(reported[y][0], reported[y][1], rates) or 0.0
-                     for y in years_seen)
+            rd_by_year = {y: productivity._usd(reported[y][0], reported[y][1], rates) or 0.0
+                          for y in years_seen}
+            rd = sum(rd_by_year.values())
             rd_basis = (f"the medicines segment's R&D for all {len(years_seen)} years of the "
                         f"window, {rd / 1e9:,.1f}bn against {company_rd / 1e9:,.1f}bn for the "
                         "company")
@@ -408,12 +441,18 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
         rd_scaled = True
     rate = fresh / scaled_rd if scaled_rd else None
     launches.sort(key=lambda r: -r["revenue"])
+    reported = reported_revenue(conn, company_id, year, rates)
     return {"rate": rate, "year": year, "revenue": total, "dated_share": coverage,
+            "reported_revenue": reported,
+            "reported_coverage": total / reported if reported else None,
             "fresh_revenue": fresh, "rd": scaled_rd, "rd_filed": rd,
             "rd_scaled": rd_scaled, "rd_years": rd_years,
             "rd_basis": rd_basis, "rd_segment": rd_segment, "switch_forms": switched,
             "partner_funded": partnered, "acquired": purchased,
             "launches": launches[:8], "launch_count": len(launches),
+            # Every counted launch and each year's R&D as read, for a caller measuring a
+            # part of the window (the launch productivity test).
+            "launch_detail": launches, "rd_by_year": rd_by_year,
             "launch_revenues": [r["revenue"] for r in launches],
             "reason": None if rate is not None else "no R&D on file for the window"}
 
@@ -465,11 +504,33 @@ def blend(own: float | None, launches: int, pool_rate: float, k: float | None) -
     return weight * own + (1.0 - weight) * pool_rate, weight
 
 
-def pooled(db_path=None, refresh: bool = False) -> dict:
+def reported_revenue(conn, company_id: int, year: int, rates) -> float | None:
+    """The filer's reported revenue for the fiscal year, in dollars, or None where none
+    is on file. The last period ending under that label, for a 52-week filer."""
+    row = conn.execute(
+        """SELECT value, unit FROM financials WHERE company_id = ? AND metric = 'Revenues'
+            AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL
+            ORDER BY period_end DESC LIMIT 1""", (company_id, year)).fetchone()
+    return productivity._usd(row["value"], row["unit"], rates) if row else None
+
+
+def covers_company(got: dict) -> bool:
+    """Whether the product lines on file cover enough of what the filer reports selling
+    to stand for its launches. A filer whose lines are a corner of its revenue reads
+    every missing product as research that bought nothing: on the 2026-12-09 book
+    Regeneron's only line was the Dupixent collaboration, so it entered the pool with no
+    launches against $30bn of R&D. No reported revenue on file is not coverage either.
+    Registered as R1 before the test ran."""
+    share = got.get("reported_coverage")
+    return share is not None and share >= productivity.MIN_REVENUE_COVERAGE
+
+
+def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict:
     """The universe rate: fresh revenue over R&D, summed across the large filers whose
-    R&D window and dated revenue are complete enough to count. Cached for an hour,
-    since it walks every revenue line in the database."""
-    key = (str(db_path), db.version(db_path))
+    R&D window, dated revenue and coverage of reported revenue are complete enough to
+    count. ``year`` anchors every filer's read on that fiscal year (None: each filer's
+    latest). Cached for an hour, since it walks every revenue line in the database."""
+    key = (str(db_path), db.version(db_path), year)
     hit = _CACHE.get(key)
     if hit and not refresh and time.time() - hit[0] < _CACHE_SECONDS:
         return hit[1]
@@ -484,14 +545,16 @@ def pooled(db_path=None, refresh: bool = False) -> dict:
         index = approval_dates.build_name_index(conn)
         filers, fresh, rd = [], 0.0, 0.0
         for company in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker"):
-            got = filer_productivity(conn, company["id"], rates, index)
+            got = filer_productivity(conn, company["id"], rates, index, year=year)
             if got.get("rate") is None:
                 continue
             counted = (got["rd_years"] >= min_years and got["revenue"] >= min_revenue
-                       and got["dated_share"] >= productivity.MIN_REVENUE_COVERAGE)
+                       and got["dated_share"] >= productivity.MIN_REVENUE_COVERAGE
+                       and covers_company(got))
             filers.append({"ticker": company["ticker"], "rate": got["rate"],
                            "counted": counted, "rd_years": got["rd_years"],
                            "revenue": got["revenue"], "rd": got["rd"],
+                           "reported_coverage": got["reported_coverage"],
                            "launch_count": got["launch_count"],
                            "launch_revenues": got["launch_revenues"],
                            # The rate divides by a medicines segment's R&D, not the
@@ -512,6 +575,40 @@ def pooled(db_path=None, refresh: bool = False) -> dict:
            "n": sum(1 for f in filers if f["counted"])}
     _CACHE[key] = (time.time(), out)
     return out
+
+
+def funding(book_cash: dict, book_rd: dict, flows: list, ratios: dict,
+            dividends: float | None, interest: float | None) -> dict:
+    """Whether the cash the book and its launches make covers the R&D the line assumes.
+
+    Each year of the book's forecast: R&D is the book's plus the launches' (their revenue
+    at the book's R&D ratio); cash is what the book and the launches earn before R&D and
+    after tax, less the last year's dividends and interest held flat. A year whose R&D
+    exceeds that cash is a year the research would be paid for by borrowing, an issue or
+    a cut in the dividend, none of which the value charges. A diagnostic: registered as
+    R4 of docs/research/2026-12-10-launch-productivity-test.md, it moves no value,
+    because no financing factor predicted later launches (R2). Pure."""
+    by_year = {f["year"]: f["revenue"] for f in flows or []}
+    margin = 1.0 - ratios["cogs"] - ratios["sga"] - ratios["other"]
+    held = (dividends or 0.0) + (interest or 0.0)
+    years, short = [], []
+    for year in sorted(book_cash):
+        launch = by_year.get(year, 0.0)
+        ebit = launch * (margin - ratios["rd"])
+        launch_cash = launch * margin - max(0.0, ebit * ratios["tax"])
+        rd = (book_rd.get(year) or 0.0) + launch * ratios["rd"]
+        cash = book_cash[year] + launch_cash - held
+        years.append({"year": year, "rd": rd, "cash": cash, "covered": cash >= rd})
+        if cash < rd:
+            short.append({"year": year, "shortfall": rd - cash})
+    return {"years": years, "short_years": short,
+            "first_short_year": short[0]["year"] if short else None,
+            "largest_shortfall": max((y["shortfall"] for y in short), default=0.0),
+            "dividends": dividends, "interest": interest,
+            "basis": "cash before R&D and after tax from the modelled book and the "
+                     "launches, less the last full year's dividends and interest held "
+                     "flat, against the R&D both are charged; the book's forecast years "
+                     "only. Shown, not charged"}
 
 
 def renewal(rate: float, rd_ratio: float, life: int, erosion_year1: float,

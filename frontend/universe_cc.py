@@ -1402,6 +1402,7 @@ LENS_NAMES = {"sotp_wacc": "Sum of the parts, rate ±1 pt",
               "sotp_fade": "Sum of the parts, growth fade",
               "sotp_guidance": "Sum of the parts, guidance",
               "sourced_corrections": "Sum of the parts, sourced corrections (under test)",
+              "sotp_launch_record": "Sum of the parts, launches at own record",
               "pe_ntm": "P/E, next 12 months", "ev_sales": "EV / revenue",
               "precedents": "Takeover precedents", "targets": "Analyst targets",
               "range": "52-week closes"}

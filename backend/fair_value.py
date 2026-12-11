@@ -262,6 +262,42 @@ def fade_range(book: B.Book, measured: dict | None = None) -> dict | None:
                       "every other assumption held")}
 
 
+# --- the launches at the company's own record ----------------------------------------
+def launch_record_range(book: B.Book) -> dict | None:
+    """The sum re-run with the launches beyond the named pipeline at the company's own
+    launch productivity, and at the pool's, beside the blend the headline uses.
+
+    Registered as R4 of docs/research/2026-12-10-launch-productivity-test.md, to be shown
+    whatever the test found. The test found the own record no better a guide to the
+    next launches than the pool (R2), so the headline keeps the blend and this lens is
+    not in MODEL_LENSES: it moves no rating."""
+    future = (book.sotp or {}).get("future") or {}
+    own, pool = future.get("own_rate"), future.get("rate")
+    if own is None or pool is None or not future.get("own_launches") or not future.get("value"):
+        return None
+
+    def at(rate):
+        value = book.price_gap(book.book, book.parts, rate=rate) + book.close
+        return None if math.isnan(value) else value
+    own_equity, pool_equity = at(own), at(pool)
+    if own_equity is None or pool_equity is None:
+        return None
+    weight = future.get("credibility") or 0.0
+    return {"lens": "sum of the parts, launches at the company's own record",
+            "key": "sotp_launch_record", "low": min(own_equity, pool_equity),
+            "mid": book.equity, "high": max(own_equity, pool_equity),
+            "own_equity": own_equity, "pool_equity": pool_equity,
+            "own_rate": own, "pool_rate": pool, "rate_used": future.get("rate_used"),
+            "own_launches": future.get("own_launches"), "own_weight": weight,
+            "own_counted": future.get("own_counted"),
+            "basis": (f"the launches beyond the named pipeline at the company's own record, "
+                      f"{own:.3f} of revenue a dollar of R&D on "
+                      f"{future.get('own_launches')} launches, and at the pool's {pool:.3f}; "
+                      f"the headline blends them, {weight:.0%} own. Tested on 2019 rates "
+                      "against the launches since, the own record predicted no better than "
+                      "the pool, so this lens moves no rating")}
+
+
 # --- the sourced corrections (L5) ----------------------------------------------------
 # Registered in research/edge/PREREGISTRATION.md ("L5") before it was computed. Each is
 # already a forecaster under test (S0 in step 5, A3 in step 4, the takeover option in
@@ -721,6 +757,9 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
     corrected = sourced_corrections(book)
     if corrected:
         lenses.append(corrected)
+    record = launch_record_range(book)
+    if record:
+        lenses.append(record)
     lenses += comps(book, peers)
     for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
         if extra:

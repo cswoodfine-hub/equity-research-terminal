@@ -3204,6 +3204,10 @@ def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
               "ebit": 0.0, "tax": 0.0}
     waccs, growths, book_parts, named_parts, tails = [], [], [], [], []
     not_medicines = []
+    # Every line's cash before R&D and its R&D, each year of its forecast, for the
+    # funding diagnostic: the company's cash pays for research whatever line earns it.
+    company_cash: dict = {}
+    company_rd: dict = {}
     for part in parts:
         # Expected values: a pipeline product's P&L is unrisked, so its whole row is taken
         # at its probability, once. A book that counted the revenue in full would leave
@@ -3225,6 +3229,12 @@ def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
                  # products and company lines alike.
                  **({"tail": part["terminal_tail"]} if "terminal_tail" in part else {})}
         # The R&D ratio its terminal value charges past the forecast: the final year's.
+        for year, row in zip(part.get("dcf_years") or [], rows):
+            company_cash[year] = company_cash.get(year, 0.0) + (
+                (row.get("revenue") or 0.0) - (row.get("cogs") or 0.0)
+                - (row.get("sga") or 0.0) - (row.get("other") or 0.0)
+                - (row.get("tax") or 0.0))
+            company_rd[year] = company_rd.get(year, 0.0) + (row.get("rd") or 0.0)
         last_row = rows[-1] if rows else {}
         rd_ratio = ((last_row.get("rd") or 0.0) / last_row["revenue"]
                     if last_row.get("revenue") else None)
@@ -3370,8 +3380,11 @@ def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
                       history_rd=record["history_rd"], named=named,
                       growth_investment=invest, book=book,
                       book_charged=_charged_growth(book_parts))
+    dividends, interest = _payouts(db_path, ticker)
     return {"value": got["value"], "reason": None, "rate": pool["rate"],
             "rate_used": rate_used,
+            "funding": FP.funding(company_cash, company_rd, got["flows"], ratios,
+                                  dividends, interest),
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
             "credibility": own["credibility"] if own else 0.0,
@@ -3413,6 +3426,37 @@ def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
             "named_overlap": got.get("named_overlap"),
             "capped_from": got.get("capped_from"), "capped_share": got.get("capped_share"),
             "flows": [f for f in got["flows"] if f["revenue"]][:40]}
+
+
+def _payouts(db_path, ticker: str) -> tuple:
+    """(dividends, interest) of the last full year, in millions, each None where not on
+    file: what the company pays out before any research is paid for."""
+    if not ticker:
+        return None, None
+    conn = db.get_connection(db_path)
+    try:
+        company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
+                               (ticker.upper(),)).fetchone()
+        if company is None:
+            return None, None
+        dividends, _ = _dividends(conn, company["id"])
+        latest = conn.execute(
+            """SELECT MAX(fiscal_year) FROM financials WHERE company_id = ?
+                AND metric = 'Revenues' AND period_type = 'FY'""",
+            (company["id"],)).fetchone()[0]
+        interest = None
+        if latest:
+            for metric in ("InterestPaidOperating", "InterestPaidFinancing"):
+                row = conn.execute(
+                    """SELECT value FROM financials WHERE company_id = ? AND metric = ?
+                        AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL
+                        ORDER BY period_end DESC LIMIT 1""",
+                    (company["id"], metric, latest)).fetchone()
+                if row and row["value"]:
+                    interest = (interest or 0.0) + abs(row["value"]) / 1e6
+        return dividends, interest
+    finally:
+        conn.close()
 
 
 def _charged_growth(book_parts: list) -> dict:

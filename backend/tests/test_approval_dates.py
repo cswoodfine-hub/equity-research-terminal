@@ -148,3 +148,9 @@ def test_a_way_of_earning_is_not_a_product(name):
 ])
 def test_a_product_or_franchise_line_is_kept(name):
     assert ad.is_product_line(name) is True
+
+
+def test_a_subtotal_is_not_a_product_line():
+    from approval_dates import is_product_line
+    assert not is_product_line("Products Excluding ALDURAZYME")
+    assert is_product_line("Aldurazyme")
