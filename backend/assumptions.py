@@ -71,6 +71,9 @@ TEMPLATE = {
         ("revenue_ceiling_musd", "the most this product can earn in a year, mm; a "
                                  "bounded market a growth rate would otherwise grow "
                                  "through. Optional", "value"),
+        ("price_basis", "per_beneficiary (spend over the patients treated in a year; the "
+                        "default) or labelled_year (a full year at the label's dose, so the "
+                        "stopping rate is read as a hazard, forecast.billed_stopping)", "text"),
         ("revenue_ceiling_scope", "what the ceiling covers: franchise (a published peak "
                                   "of the whole product, expansions included; the "
                                   "default) or approved (sized on the approved business "

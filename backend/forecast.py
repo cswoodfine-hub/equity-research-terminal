@@ -391,15 +391,44 @@ LAYER_PRICE_KEYS = ("net_price_per_patient", "list_price_per_patient",
                     "gross_to_net_pct", "discontinuation_pct")
 
 
+PRICE_BASES = ("per_beneficiary", "labelled_year")
+
+
+def billed_stopping(discontinuation, basis) -> float | None:
+    """The stopping rate the stock is carried at, for the price it meets.
+
+    The stock bills every patient treated in a year for the whole year, so a patient is
+    billed 1/d years in all. Against a price per beneficiary (Medicare spend over the
+    patients treated in the year, the book's usual anchor) that is right: the price already
+    holds the time off drug. Against a full labelled year it is not. A stopping rate read as
+    the share still on drug a year later, d = 1 - 0.5^(12/median) or 1 - persistence, bills
+    about half a year too long per patient: Trodelvy's first-line layer 1.61 years against a
+    mean of 1.03, Icotyde 1.44x (2026-12-11). On a labelled-year price the cited annual share
+    is read as the hazard, -ln(1 - d), so 1/d is the mean time on drug; capped at 1, since a
+    start is billed a year at least (a shorter therapy wants a course price)."""
+    if discontinuation is None or (basis or "per_beneficiary") == "per_beneficiary":
+        return discontinuation
+    if basis not in PRICE_BASES:
+        raise ForecastError([f"price_basis must be one of {PRICE_BASES}, got '{basis}'"])
+    if discontinuation >= 1.0:
+        return discontinuation
+    return min(1.0, -math.log(1.0 - discontinuation))
+
+
 def layer_terms(scalars: dict, own: dict) -> tuple:
-    """(net price, discontinuation) for one layer: its own where it states them."""
+    """(net price, discontinuation) for one layer: its own where it states them, the
+    stopping rate read for the basis of the price it meets (billed_stopping)."""
     stated = {k: own[k] for k in LAYER_PRICE_KEYS if own.get(k) is not None}
     if not stated:
-        return net_price(scalars), scalars.get("discontinuation_pct")
+        return net_price(scalars), billed_stopping(scalars.get("discontinuation_pct"),
+                                                   scalars.get("price_basis"))
     merged = {**scalars, **stated}
     if "net_price_per_patient" not in stated and "list_price_per_patient" in stated:
         merged.pop("net_price_per_patient", None)
-    return net_price(merged), merged.get("discontinuation_pct")
+    # The basis goes with the price: a layer that states its own price says its own basis.
+    own_price = any(own.get(k) is not None for k in ("net_price_per_patient", "list_price_per_patient"))
+    basis = own.get("price_basis") if own_price else (own.get("price_basis") or scalars.get("price_basis"))
+    return net_price(merged), billed_stopping(merged.get("discontinuation_pct"), basis)
 
 
 def _indication_layers(inputs: dict, years, scalars: dict, price) -> tuple:
@@ -1389,6 +1418,7 @@ def build(inputs: dict) -> dict:
                 "chronic revenue is the stock still on therapy, not the year's new "
                 "starts, and without this the two cannot be told apart)"])
         opening = scalars.get("opening_treated_patients") or 0.0
+        discontinuation = billed_stopping(discontinuation, scalars.get("price_basis"))
         stock = treated_stock(pooled, discontinuation, opening)
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(stock)]
