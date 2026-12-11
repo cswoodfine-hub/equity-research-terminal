@@ -30,7 +30,9 @@ import events
 # about which study it is, and stays with a person.
 KIND_HOLDS = ("the reader reports", "the quoted result is a", "non-inferiority endpoint missed",
               "the result is stated for part of a study", "a Phase 2 result from a Phase 2/3")
-_REF = re.compile(r"^readout (\S+?):")
+# The resolver's own pattern: a release's accession ("news:396") carries a colon, and
+# read to the first one it was "news", so the sizer found no document for it.
+_REF = catalyst_outcomes._READOUT_REF
 _PHASE = re.compile(r"\bPhase\s*(\d)", re.I)
 
 

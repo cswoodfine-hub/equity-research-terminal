@@ -49,7 +49,9 @@ def replay(start: str, end: str, conn=None) -> dict:
             """SELECT * FROM trial_readouts WHERE outcome IN ('positive', 'negative')
                 AND event_date BETWEEN ? AND ? ORDER BY event_date""", (start, end))]
         for r in results:
-            ref = f"readout {r['accession']}%"
+            # Exactly this result: "readout news:3%" also took news:396's closes, and a
+            # release's address with "%" after it took a longer address's.
+            ref = catalyst_outcomes.readout_like(r["accession"])
             closes = [dict(x) for x in conn.execute(
                 """SELECT res.id, res.catalyst_id, res.outcome, res.source, res.basis,
                           c.description, c.title, c.company_id,
@@ -59,7 +61,7 @@ def replay(start: str, end: str, conn=None) -> dict:
                      FROM catalyst_resolutions res JOIN catalysts c ON c.id = res.catalyst_id
                     WHERE res.outcome IN ('met', 'missed')
                       AND (res.evidence LIKE ? OR (? IS NOT NULL AND res.evidence LIKE ?))""",
-                (ref, r.get("source_url"), f"{r.get('source_url')}%"))]
+                (ref, r.get("source_url"), f"{r.get('source_url')}: %"))]
             if not closes:
                 continue
             for c in closes:

@@ -186,7 +186,17 @@ def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool
     return any(d in n or n in d for n in names) or d in hay
 
 
-_READOUT_REF = re.compile(r"^readout (\S+?):")
+# The result an evidence line cites: "readout <accession>: ...". The accession runs to
+# the colon before a space, because a release's carries a colon of its own
+# ("news:396"); read to the first colon it was "news", which events.for_readout took
+# for a filing's accession and keyed a resolution to an event that is no event.
+_READOUT_REF = re.compile(r"^readout (\S+):\s")
+
+
+def readout_like(accession: str) -> str:
+    """The LIKE pattern for evidence citing exactly this result. The colon ends the
+    accession: "readout news:3%" also matched the evidence of news:396."""
+    return f"readout {accession}:%"
 
 
 def cite_event(conn, catalyst_id: int, outcome: str, evidence: str | None,
@@ -870,7 +880,7 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
         # named must not take it as its own on a later turn.
         already = conn.execute(
             "SELECT 1 FROM catalyst_resolutions WHERE evidence LIKE ? LIMIT 1",
-            (f"readout {r['accession']}%",)).fetchone()
+            (readout_like(r['accession']),)).fetchone()
         if already:
             continue
         if ambiguous:
@@ -1257,7 +1267,7 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
         if not per_study and conn.execute(
                 "SELECT 1 FROM catalyst_resolutions WHERE evidence LIKE ?"
                 " AND outcome IN ('met', 'missed') LIMIT 1",
-                (f"readout {r['accession']}%",)).fetchone():
+                (readout_like(r['accession']),)).fetchone():
             continue
         text = announcement_text(conn, r, fetch, get)
         named = studies_named(conn, r["company_id"], text, r["drug"] or "",

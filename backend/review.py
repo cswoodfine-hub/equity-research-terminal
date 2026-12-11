@@ -35,13 +35,12 @@ def _read_per_study(conn, res) -> bool:
     to a person is answered study by study: stated (the resolver closes it, and the
     close is listed), not stated or restated (nothing to settle), or held again with its
     own reason (that newer hold is listed instead)."""
-    import re
-
+    import catalyst_outcomes
     import study_outcomes
     if not str(res["basis"] or "").startswith(SEVERAL_BASIS):
         return False
     # The accession runs to the colon before a space: a release's is "news:396".
-    ref = re.match(r"^readout (\S+):\s", res["evidence"] or "")
+    ref = catalyst_outcomes._READOUT_REF.match(res["evidence"] or "")
     nct = (res["description"] or "").split(" | ")[0]
     row = study_outcomes.rows_for(conn, ref.group(1)).get(nct) if ref and nct else None
     if row is None:

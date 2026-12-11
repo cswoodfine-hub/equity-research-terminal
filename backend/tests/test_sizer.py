@@ -159,3 +159,24 @@ def test_reads_keeps_every_row_when_the_build_cannot_run(monkeypatch):
     monkeypatch.setattr(A, "load", lambda conn, asset_id: (_ for _ in ()).throw(ValueError("x")))
     rows = [{"key": "pos", "indication_id": 1, "value": 0.5, "year": None}]
     assert sizer.reads(None, 1, rows) == rows
+
+
+def test_a_held_release_is_sized_from_its_own_quote_whatever_its_colon(tmp_path, monkeypatch):
+    """A release's accession carries a colon ("news:7"). Read to the first colon it was
+    "news", so the sizer found no stored result and sized the evidence line instead of
+    the release's quote."""
+    import sizer_events
+    path, conn = _setup(tmp_path, monkeypatch)
+    _catalyst(conn, 2, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT00000002")
+    conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                 " event_date, quote) VALUES ('news:7', 1, 'remibrutinib', 3, 'positive',"
+                 " '2026-12-08', ?)", (QUOTE,))
+    why = "the reader reports an interim analysis, not the study's final result"
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date,"
+                 " resolved_at, source, evidence, basis, dedupe) VALUES (2, 'held',"
+                 " '2026-12-08', '2026-12-08', 'trial_readouts', ?, 'b', ?)",
+                 (f"readout news:7: met, held: {why}", why))
+    conn.commit()
+    assert sizer_events._REF.match("readout news:7: met").group(1) == "news:7"
+    [got] = [e for e in sizer_events.pending(conn, "2026-12-08") if e["kind"] == "readout_partial"]
+    assert got["quote"] == QUOTE and got["outcome"] == "positive"
