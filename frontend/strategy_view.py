@@ -494,9 +494,17 @@ def when(value, confidence, guided: bool = False) -> tuple:
     if guided:
         return out, False, said + out
     if conf in ("estimated", "month"):
+        # A window, never a day: the result follows the registry's date within about 120
+        # days (backend readout_dates.RESULT_DAYS), four months on.
+        end = month + 4
+        last = f"{_MONTHS[(end - 1) % 12]} {int(year) + (end - 1) // 12}"
+        same = (end - 1) // 12 == 0
+        out = (f"{_MONTHS[month - 1]} to {last}" if same
+               else f"{_MONTHS[month - 1]} {year} to {last}")
         return (out, False,
                 "the registry's estimate of when the study's last data is collected; "
-                "results follow, on a day companies do not announce in advance")
+                "the result follows within about 120 days, on a day companies do not "
+                "announce in advance")
     return out, False, "the day is not confirmed"
 
 

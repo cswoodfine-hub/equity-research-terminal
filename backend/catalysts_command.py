@@ -252,6 +252,10 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
         for p in src["programmes"]:
             ncts += [s.get("nct_id") for s in p.get("studies") or []]
         src["trials"] = _trials(conn, [n for n in ncts if str(n or "").startswith("NCT")])
+        # What each date is: an agency's day, the company's period or the registry's
+        # window (readout_dates.basis), keyed by catalyst and by study.
+        import readout_dates
+        src["when"] = readout_dates.for_company(conn, company["id"]) if company else {}
         ids = {r.get("asset_id") for r in rows}
         ids |= {m.get("asset_id") for m in (verdict or {}).get("modelled") or []}
         ids |= {a.get("asset_id") for a in src["exclusivities"]}
@@ -337,6 +341,7 @@ def _gate_rows(src: dict, priced_by_asset: dict, by_nct: dict, areas: dict,
             "gate": g.get("gate"), "label": g.get("label"), "date": g.get("date"),
             "date_basis": g.get("date_basis"), "due": bool(g.get("due")), "why": g.get("why"),
             "registry_date": g.get("registry_date"),
+            "when": ((src.get("when") or {}).get("by_nct") or {}).get(nct) if nct else None,
             "guided": _guided(**{k: (g.get("guided") or {}).get(k)
                                  for k in ("date", "confidence", "url", "note")}),
             "floor": floor,
@@ -379,6 +384,7 @@ def _gate_rows(src: dict, priced_by_asset: dict, by_nct: dict, areas: dict,
                           launch.get(aid) or (modelled.get(aid) or {}).get("launch") or {},
                           dev.get(aid))
         if row:
+            row["when"] = ((src.get("when") or {}).get("by_id") or {}).get(str(stake.get("id")))
             rows.append(row)
     return rows
 
@@ -492,6 +498,7 @@ def _events(src: dict, lines: dict, gated: set, by_nct: dict, areas: dict, trial
             # given one, else the registry's. Both are carried, never one over the other.
             "id": r.get("id"), "date": r.get("expected_date"),
             "registry_date": r.get("registry_date") or r.get("expected_date"),
+            "when": ((src.get("when") or {}).get("by_id") or {}).get(str(r.get("id"))),
             "guided": _guided(r.get("guided_date"), r.get("guided_confidence"),
                               r.get("guided_source_url"), r.get("guided_note")),
             "confidence": r.get("date_confidence"), "curated": bool(r.get("is_curated")),

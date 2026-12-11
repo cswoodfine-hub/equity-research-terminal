@@ -337,9 +337,34 @@ def selected_gate(p, wanted):
     return wanted if wanted in ids else default_gate(p)
 
 
+def window_text(window) -> str:
+    """A registry window as months: "Mar to Jul 2027", "Dec 2026 to Apr 2027"."""
+    a, b = (_d(x) for x in (window or [None, None])[:2])
+    if a is None or b is None:
+        return NO_DATA
+    if a.year == b.year:
+        return (f"{MON[a.month - 1]} to {MON[b.month - 1]} {b.year}" if a.month != b.month
+                else mon(a))
+    return f"{mon(a)} to {mon(b)}"
+
+
+def when_of(r) -> dict:
+    """The date's basis from the payload (readout_dates.basis), or {} on an older one."""
+    w = r.get("when")
+    return w if isinstance(w, dict) else {}
+
+
 def date_text(r) -> tuple:
-    """The date cell and its flag: an estimated registry date, an FDA floor, a due
-    readout, or none on file."""
+    """The date cell and its flag: an agency's day, the company's period, the registry's
+    window (never a day: it dates the last patient's primary measure, not the result), a
+    result window opened by a completed study, an FDA floor, or none on file."""
+    w = when_of(r)
+    if w.get("basis") == "agency" and w.get("day"):
+        return f"{dmy(w['day'])} {w.get('set_by') or 'agency'}", "due" if r.get("due") else ""
+    if w.get("basis") == "registry" and w.get("result_due_by") and not r.get("guided"):
+        return f"due by {dm(_d(w['result_due_by']))}", "due" if r.get("due") else ""
+    if w.get("basis") == "registry" and w.get("window") and not r.get("guided"):
+        return f"est. {window_text(w['window'])}", "due" if r.get("due") else ""
     if r.get("guided") and r.get("d"):
         # The company's date, marked as such; the registry's stands beside it wherever
         # the cell has the room (both_dates is the sentence).
@@ -366,6 +391,17 @@ def miss_move(r) -> tuple:
 
 
 def _when_long(r) -> str:
+    w = when_of(r)
+    if w.get("basis") == "agency" and w.get("day"):
+        return f"{dmy(w['day'])}, set by the {w.get('set_by') or 'agency'}"
+    if w.get("basis") == "registry" and not r.get("guided") and w.get("window"):
+        if w.get("result_due_by"):
+            text = f"primary completion reached; result due by {dmy(w['result_due_by'])}"
+        else:
+            text = f"registry estimate, result {window_text(w['window'])}"
+        if w.get("checked_on"):
+            text += f"; no timing given, checked on {dmy(w['checked_on'])}"
+        return text + (", passed with no result on file" if r.get("due") else "")
     if r.get("guided") and r.get("d"):
         reg = f", registry {registry_day(r.get('registry_date'))}" if r.get("reg") else ""
         tail = ", passed with no result on file" if r.get("due") else ""
@@ -452,7 +488,7 @@ def lead_sentence(p) -> str:
                        f"was due {mon(top12['d'])} with no result on file.")
         elif top12:
             second += (f"; the largest is {esc(top12['name'])}'s {esc(top12['glabel'])}, "
-                       f"est. {mon(top12['d'])}.")
+                       f"{esc(date_text(top12)[0])}.")
         else:
             second += "."
     else:
@@ -637,8 +673,13 @@ DUE_R = 5.6
 
 def _event_tip(e) -> str:
     t = e.get("trial") or {}
-    parts = [f"{e.get('asset') or 'Unmatched'} · {e.get('phase') or 'study'} readout · "
-             f"est. {dmy(e.get('date'))}"]
+    w = when_of(e)
+    when = (w.get("label") if w.get("label") and w.get("basis") != "registry"
+            else f"est. {window_text(w['window'])}" if w.get("window")
+            else f"est. {dmy(e.get('date'))}")
+    parts = [f"{e.get('asset') or 'Unmatched'} · {e.get('phase') or 'study'} readout · {when}"]
+    if w.get("checked_on") and w.get("basis") == "registry":
+        parts.append(f"No timing given by the company, checked on {dmy(w['checked_on'])}")
     if t.get("title") or e.get("title"):
         parts.append(re.sub(r"\s+", " ", str(t.get("title") or e.get("title"))))
     meta = []
@@ -2350,6 +2391,13 @@ def dialog_parts(p, gid, cost_html="", ladder_html="", studies_html="", can_reco
         dates.append(_kv("Registry date", f'{esc(registry_day(r.get("registry_date")))} · primary '
                                           f'completion{" · passed" if passed else ""}'))
         dates.append(_kv("Overdue", f'<span class="wrap">{esc(OVERDUE_RULE)}</span>'))
+    elif r.get("d") and when_of(r).get("label"):
+        w = when_of(r)
+        dates.append(_kv("Gate date", esc(_when_long(r))))
+        dates.append(_kv("Date basis", esc({"agency": "an agency or congress set the day",
+                                            "company": "the company's stated period",
+                                            "registry": "registry estimate, shown as a window"}
+                                           .get(w.get("basis"), w.get("basis") or ""))))
     elif r.get("d"):
         dates.append(_kv("Gate date", f'{day_text(r)} · {esc(r.get("date_basis") or "registry")}'
                                       + (" · due, no result on file" if r.get("due") else "")))

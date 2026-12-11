@@ -302,12 +302,12 @@ def test_a_date_is_a_day_only_where_the_fda_or_the_company_set_one():
     assert SV.day_text(None) == SV.NO_DATA
     assert SV.when("2026-12-27", "confirmed")[:2] == ("27 Dec 2026", True)
     assert SV.when("2027-02-01", "stated")[:2] == ("1 Feb 2027", True)
-    # A registry's day is when the study's last data is due, not when results are shared.
+    # A registry date is when the last data is due, not when results are shared: a window.
     text, exact, why = SV.when("2026-12-08", "estimated")
-    assert (text, exact) == ("Dec 2026", False) and "registry" in why
+    assert (text, exact) == ("Dec 2026 to Apr 2027", False) and "registry" in why
     assert SV.when("2026-12-31", "quarter")[0] == "Q4 2026"
     assert SV.when("2027-06-30", "half")[0] == "H1 2027"
-    assert SV.when("2027-03", "month")[0] == "Mar 2027"
+    assert SV.when("2027-03", "month")[0] == "Mar to Jul 2027"
 
 
 
