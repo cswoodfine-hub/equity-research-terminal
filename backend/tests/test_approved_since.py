@@ -142,3 +142,16 @@ def test_a_registered_approval_the_label_cannot_read_retires_its_layer_once_in_t
     inds = assumptions.load(conn, 10)["indications"]
     entry = next(e for e in (inds.values() if isinstance(inds, dict) else inds) if e["indication_id"] == 461)
     assert bool(entry["approved"]) is approved
+
+
+@pytest.mark.parametrize("label, youngest, reaches", [
+    ("Leqvio is indicated in adults and pediatric patients 12 years of age and older with heterozygous familial hypercholesterolemia.", 6, False),
+    ("Leqvio is indicated in adults and pediatric patients 12 years of age and older with heterozygous familial hypercholesterolemia.", 12, True),
+    ("Rinvoq is indicated for ulcerative colitis in adults. Rinvoq is indicated for pediatric patients 2 years and older with polyarticular juvenile idiopathic arthritis.", 2, False),
+    ("Dojolvi is indicated as a source of calories for pediatric and adult patients with long-chain fatty acid oxidation disorders.", 0, True),
+])
+def test_a_paediatric_pairing_needs_the_disease_and_the_age_in_one_sentence(label, youngest, reaches):
+    import indication_mapping as M
+    disease = {"Leqvio": "heterozygous familial hypercholesterolemia", "Rinvoq": "ulcerative colitis",
+               "Dojolvi": "long-chain fatty acid oxidation disorders"}[label.split()[0]]
+    assert AI._label_reaches(label, set(M.tokens(disease)), youngest) is reaches

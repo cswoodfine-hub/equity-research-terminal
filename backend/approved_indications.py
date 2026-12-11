@@ -203,14 +203,66 @@ def for_asset(conn, asset_id: int) -> set:
     if said & {"carcinoma", "adenocarcinoma"}:
         said.add("neoplasm")
     out = set()
+    covered = covered_text(current_label(conn, asset_id) or "")
+    ages = paediatric_ages()
     for pair in pairs:
         if (pair["phase"] or "") == "Phase 4":
             out.add(pair["id"])
             continue
         mine = set(indication_mapping.tokens(pair["name"] or ""))
-        if mine and said and mine <= said:
-            out.add(pair["id"])
+        if not (mine and said and mine <= said):
+            continue
+        if mine & _PAEDIATRIC_PAIR:
+            # A paediatric pairing is approved only where one sentence names its disease
+            # with an age at or below the youngest the study enrols. Read as words over the
+            # whole label, "pediatric" anywhere (a juvenile arthritis claim) and the disease
+            # anywhere (the adult claim) called Rinvoq's paediatric ulcerative colitis, and
+            # Leqvio's under-12 FH studies on a label from 12, decided (2026-12-11).
+            youngest = ages.get((pair["name"] or "").strip().lower(), 17)
+            if not _label_reaches(covered, mine - _PAEDIATRIC_PAIR, youngest):
+                continue
+        out.add(pair["id"])
     return out
+
+
+# The register's word for a paediatric pairing. "Juvenile" is not one: juvenile arthritis
+# is a disease's own name, and Kevzara's label approves it by weight, not age.
+_PAEDIATRIC_PAIR = {"pediatric", "paediatric"}
+_CHILD_WORDS = {"pediatric", "paediatric", "children", "child", "adolescents", "infants"}
+_AGE = re.compile(r"(\d{1,2})\s*(?:years?|yrs?)(?:\s+of\s+age)?\s*(?:and|or)\s+(?:older|above)"
+                  r"|aged\s+(\d{1,2})\s*(?:years?)?\s*(?:and|or)\s+(?:older|above)"
+                  r"|(\d{1,2})\s*(?:years?|yrs?)\s+(?:of\s+age\s+)?to\s+(?:less\s+than\s+)?\d", re.I)
+PAEDIATRIC = pathlib.Path(__file__).resolve().parent.parent / "data" / "paediatric_indications.csv"
+_ENROLS = re.compile(r"enrols\s+(?:ages?\s+)?(\d{1,2})\s*(?:years?\s*)?(?:to|-)", re.I)
+
+
+def paediatric_ages(path=None) -> dict:
+    """{term (lower case): the youngest age its study enrols}, from the register's basis."""
+    source = pathlib.Path(path) if path else PAEDIATRIC
+    if not source.exists():
+        return {}
+    out = {}
+    with source.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(line for line in handle if not line.startswith("#")):
+            found = _ENROLS.search(row.get("basis") or "")
+            if found and (row.get("term") or "").strip():
+                out[row["term"].strip().lower()] = int(found.group(1))
+    return out
+
+
+def _label_reaches(text: str, disease: set, youngest: int) -> bool:
+    """Whether a sentence of the label names the disease with an age at or below youngest."""
+    for sentence in re.split(r"(?<=[.;])\s+", text or ""):
+        words = set(indication_mapping.tokens(sentence))
+        if disease and disease <= words:
+            found = [next(int(g) for g in m.groups() if g) for m in _AGE.finditer(sentence)]
+            if any(age <= youngest for age in found):
+                return True
+            # Children named with no age at all ("pediatric and adult patients", Dojolvi)
+            # are every child.
+            if not found and (words | {w.lower() for w in sentence.split()}) & _CHILD_WORDS:
+                return True
+    return False
 
 
 def indication_ids(conn, asset_id: int) -> set:
