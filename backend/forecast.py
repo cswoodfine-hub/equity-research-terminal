@@ -1259,6 +1259,12 @@ def build(inputs: dict) -> dict:
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling)
+        # The first year the approved business sits at what the ceiling leaves it, read
+        # before the layers are added: read after, the note named the year the base and
+        # the layers together first touched the stated figure (Datroway's "from 2043"
+        # where its base binds from 2028).
+        bind_year = next((years[i] for i, r in enumerate(revenue)
+                          if ceiling is not None and r >= ceiling - 1e-9), None)
         for series in layers.values():
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
@@ -1271,11 +1277,11 @@ def build(inputs: dict) -> dict:
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
-        if ceiling is not None and revenue and max(revenue) >= ceiling - 1e-9:
+        if bind_year is not None:
             notes.append(
-                f"revenue is held at a ceiling of {ceiling:,.0f}mm from "
-                f"{years[revenue.index(ceiling)] if ceiling in revenue else years[-1]} "
-                "onward, so the growth rate above describes the years before it only")
+                f"the approved business is held at {ceiling:,.0f}mm, what the ceiling leaves "
+                f"it, from {bind_year} onward, so the growth rate above describes the years "
+                "before it only")
     elif mode == "launch":
         peak = scalars["peak_revenue_musd"]
         ramp = inputs.get("launch_ramp") or {}
