@@ -4,6 +4,7 @@
 # held_value is what the book of 2026-11-27 holds; the file's value replaces it only
 # while the row still holds exactly that. Written when the universe's revenue anchors were
 # re-struck on the third quarter of 2026 and these rows did not take the correction.
+# Rows added 2026-12-11 hold what that day's book holds (er_tool-20261211T103608.db), checked on a rebuilt copy.
 ticker,brand,region,key,held_value,reason,indication
 ABBV,Creon,US,revenue_growth_pct,-0.07672,the row predates the seed ledger for the value it carries; re-struck on Q3 2026 in the seed file
 AMGN,Enbrel,US,revenue_growth_pct,-0.074573,the row predates the seed ledger for the value it carries; re-struck on Q3 2026 in the seed file
@@ -37,3 +38,21 @@ REGN,Livsayis,US,list_price_per_patient,0.354417,"arrived on Livsayis by the sam
 REGN,Livsayis,US,economics_share,0.712409,"arrived on Livsayis by the same fold; the seed file's note now records the Alnylam approval milestone"
 JNJ,Imaavy,US,penetration_peak_pct,0.11162,the row predates the seed ledger for the value it carries; re-solved on 2026-12-11 to Imaavy's US run rate in the seed file,Myasthenia Gravis
 JNJ,Imaavy,US,ramp_midpoint_year,2.0,the row predates the seed ledger for the value it carries; re-solved on 2026-12-11 to Imaavy's US run rate in the seed file,Myasthenia Gravis
+AZN,AZD2389,US,penetration_peak_pct,0.00257,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Non-alcoholic Fatty Liver Disease
+AZN,Saphnelo,US,penetration_peak_pct,0.019902,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Scleroderma, Diffuse"
+AZN,Saphnelo,US,penetration_peak_pct,0.007034,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Lupus Erythematosus, Cutaneous"
+GSK,Efimosfermin Alfa,US,discontinuation_pct,0.25,"no seed ledger entry for the value it carries; the seed file marks the 0.25 a judgement on 2026-12-11, value unchanged (fix1211 billing)",
+GSK,Efimosfermin Alfa,US,penetration_peak_pct,0.0041,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Non-alcoholic Fatty Liver Disease
+GSK,Exdensur,US,penetration_peak_pct,0.07,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Hypereosinophilic Syndrome
+GSK,GSK4532990,US,discontinuation_pct,0.25,"no seed ledger entry for the value it carries; the seed file marks the 0.25 a judgement on 2026-12-11, value unchanged (fix1211 billing)",
+GSK,GSK4532990,US,penetration_peak_pct,0.004099,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Liver Diseases, Alcoholic"
+JNJ,Icotyde,US,penetration_peak_pct,0.037672,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Psoriasis
+JNJ,Icotyde,US,penetration_peak_pct,0.0329526,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Arthritis, Psoriatic"
+JNJ,Icotyde,US,penetration_peak_pct,0.0386892,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Colitis, Ulcerative"
+JNJ,Icotyde,US,penetration_peak_pct,0.0500401,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Crohn Disease
+LLY,Ebglyss,US,penetration_peak_pct,0.004233,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Rhinosinusitis
+NVS,Rhapsido,US,penetration_peak_pct,0.0127,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Hidradenitis Suppurativa
+NVS,zigakibart,US,penetration_peak_pct,0.00853856,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Glomerulonephritis, IGA"
+ROG,Pegozafermin,US,penetration_peak_pct,0.00257,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)",Non-alcoholic Fatty Liver Disease
+ROG,Sefaxersen (RO7434656),US,penetration_peak_pct,0.00853856,"no seed ledger entry for the value it carries; re-solved on 2026-12-11 in the seed file to the target it states, at the labelled-year stopping hazard (fix1211 billing)","Glomerulonephritis, IGA"
+VRTX,VX-993,US,discontinuation_pct,0.745,"no seed ledger entry for the value it carries; set to 1.0 on 2026-12-11 in the seed file, beside a course price (fix1211 billing)",
