@@ -4,7 +4,7 @@
 # held_value is what the book of 2026-11-27 holds; the file's value replaces it only
 # while the row still holds exactly that. Written when the universe's revenue anchors were
 # re-struck on the third quarter of 2026 and these rows did not take the correction.
-ticker,brand,region,key,held_value,reason
+ticker,brand,region,key,held_value,reason,indication
 ABBV,Creon,US,revenue_growth_pct,-0.07672,the row predates the seed ledger for the value it carries; re-struck on Q3 2026 in the seed file
 AMGN,Enbrel,US,revenue_growth_pct,-0.074573,the row predates the seed ledger for the value it carries; re-struck on Q3 2026 in the seed file
 AMGN,Krystexxa,US,revenue_growth_pct,0.085821,the row predates the seed ledger for the value it carries; re-struck on Q3 2026 in the seed file
@@ -35,3 +35,5 @@ REGN,Livsayis,US,pos,0.9385,"arrived on Livsayis by the fold of the trial-derive
 REGN,Livsayis,US,forecast_start_year,2027,"arrived on Livsayis by the same fold; the seed file now cites the approval rather than the expected action date"
 REGN,Livsayis,US,list_price_per_patient,0.354417,"arrived on Livsayis by the same fold; the seed file's note now records that no Livsayis price was published by 2026-12-07"
 REGN,Livsayis,US,economics_share,0.712409,"arrived on Livsayis by the same fold; the seed file's note now records the Alnylam approval milestone"
+JNJ,Imaavy,US,penetration_peak_pct,0.11162,the row predates the seed ledger for the value it carries; re-solved on 2026-12-11 to Imaavy's US run rate in the seed file,Myasthenia Gravis
+JNJ,Imaavy,US,ramp_midpoint_year,2.0,the row predates the seed ledger for the value it carries; re-solved on 2026-12-11 to Imaavy's US run rate in the seed file,Myasthenia Gravis

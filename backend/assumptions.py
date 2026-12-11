@@ -1045,7 +1045,10 @@ ADOPTIONS = db.BACKEND_DIR.parent / "data" / "seed_row_adoptions.csv"
 
 
 def seed_row_adoptions(conn, path=None) -> dict:
-    """{(asset_id, region, key): the value the book holds} from data/seed_row_adoptions.csv.
+    """{(asset_id, indication_id or None, region, key): the value the book holds} from
+    data/seed_row_adoptions.csv. The indication column is optional: empty is the product's
+    own row, a name is that indication's row (Imaavy's myasthenia gravis uptake, held at
+    0.11162 with no ledger entry, could not take its re-solve on 2026-12-11 without it).
 
     reconcile_seeds corrects a row only when the ledger says the seed wrote what the row
     holds. Some rows were written by an earlier loader with no ledger entry for the value
@@ -1066,12 +1069,21 @@ def seed_row_adoptions(conn, path=None) -> dict:
                 held = float(r.get("held_value"))
             except (TypeError, ValueError):
                 continue
+            disease = (r.get("indication") or "").strip()
+            indication_id = None
+            if disease:
+                found = conn.execute("SELECT id FROM indications WHERE LOWER(name) = LOWER(?)",
+                                     (disease,)).fetchone()
+                if found is None:
+                    continue
+                indication_id = found[0]
             for a in conn.execute(
                     """SELECT a.id FROM assets a JOIN companies c ON c.id = a.owner_company_id
                         WHERE c.ticker = ? AND (LOWER(TRIM(COALESCE(a.brand_name, ''))) = LOWER(?)
                                OR LOWER(TRIM(COALESCE(a.generic_name, ''))) = LOWER(?))""",
                     (ticker, brand, brand)):
-                out[(a["id"], (r.get("region") or "").strip(), (r.get("key") or "").strip())] = held
+                out[(a["id"], indication_id, (r.get("region") or "").strip(),
+                     (r.get("key") or "").strip())] = held
     return out
 
 
@@ -1136,9 +1148,8 @@ def reconcile_seeds(conn, directory=None, *, batch_id=None, dry_run=False) -> di
                 # Nobody's by the ledger. A row named in data/seed_row_adoptions.csv
                 # that still holds exactly the value the register says it holds is the
                 # file's all the same: it was written before the ledger kept seeds.
-                held = adoptions.get((asset_id, row["region"], row["key"]))
-                if (held is None or row["indication_id"] is not None
-                        or row["scenario"] != "base" or not _same(row["value"], held)):
+                held = adoptions.get((asset_id, row["indication_id"], row["region"], row["key"]))
+                if (held is None or row["scenario"] != "base" or not _same(row["value"], held)):
                     continue                       # the analyst's, or nobody's
             seed = wanted.get(ident)
             if seed is None:
