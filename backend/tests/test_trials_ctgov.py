@@ -227,6 +227,7 @@ def test_a_study_that_left_the_active_pull_is_read_again_by_its_id(tmp_path, mon
         return io.BytesIO(json.dumps(body).encode())
     monkeypatch.setattr(T.urllib.request, "urlopen", fake)
     monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    monkeypatch.setattr(T, "pinned_studies", lambda ticker, path=None: [])
     f = T.TrialsFetcher("NVS", path)
     got = f._left_the_pull({"NCT2"})        # NCT2 came back in the active pull
     assert asked == ["NCT1"]                # the running one that did not; never NCT3
@@ -273,3 +274,30 @@ def test_a_partner_study_completed_lately_is_kept_and_an_old_one_is_not():
     assert T._recent_or_running(study("COMPLETED", "2026-08"), "2026-06-12")
     assert not T._recent_or_running(study("COMPLETED", "2025-11-03"), "2026-06-12")
     assert not T._recent_or_running(study("COMPLETED", None), "2026-06-12")
+
+
+
+def test_a_pinned_study_is_read_by_id_whoever_leads_it(tmp_path, monkeypatch):
+    """ATOMIC is NCI-led and DESTINY-Breast05 a partner's study completed long ago: neither
+    query reaches them, and the pin in data/trial_asset_map.csv has them read by id."""
+    import io
+    import urllib.parse
+    import db
+    from fetchers import trials_ctgov as T
+    assert "NCT02912559" in T.pinned_studies("ROG") and "NCT04622319" in T.pinned_studies("AZN")
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'ROG', 'Roche')")
+    conn.commit()
+    conn.close()
+    asked = []
+
+    def fake(request, timeout=None):
+        asked.append(urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query)["filter.ids"][0])
+        return io.BytesIO(json.dumps({"studies": []}).encode())
+    monkeypatch.setattr(T.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    monkeypatch.setattr(T, "pinned_studies", lambda ticker, path=None: ["NCT02912559"])
+    T.TrialsFetcher("ROG", path)._left_the_pull(set())
+    assert asked == ["NCT02912559"]
