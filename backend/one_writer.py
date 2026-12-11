@@ -86,11 +86,20 @@ def changes(conn) -> list:
 
 def registers(conn) -> list:
     try:
-        return [dict(r) for r in conn.execute(
+        out = [dict(r) for r in conn.execute(
             "SELECT event_key, ticker, kind, register, row_json, status FROM company_events"
             " WHERE status IN ('written', 'reversed') AND row_json IS NOT NULL")]
     except Exception:                                               # noqa: BLE001
-        return []
+        out = []
+    # The company's readout timing (readout_timing.py), dated or checked and none found.
+    try:
+        out += [dict(r) for r in conn.execute(
+            "SELECT read_key AS event_key, ticker, 'readout_timing' AS kind,"
+            " 'readout_timing.csv' AS register, row_json, status FROM readout_timing"
+            " WHERE status = 'written' AND row_json IS NOT NULL")]
+    except Exception:                                               # noqa: BLE001
+        pass
+    return out
 
 
 PRESS_DAYS = 30
@@ -209,6 +218,10 @@ def apply(conn, folder: pathlib.Path | None = None, root: pathlib.Path | None = 
         if row.get("status") != "written" or not row.get("register"):
             continue
         entry = json.loads(row["row_json"])
+        if row["register"] == "readout_timing.csv":
+            import readout_timing
+            written += readout_timing.append(entry, root)
+            continue
         if company_events.already(row["register"], entry, root):
             continue
         company_events.append(row["register"], entry, root)

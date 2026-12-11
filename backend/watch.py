@@ -153,8 +153,14 @@ def sources(conn) -> list:
     # EMA's CHMP opinions and first EU authorisations, likewise (step 9).
     from fetchers.news_ema import NewsEmaFetcher
     out.append(("EMA", "ema", lambda _ticker, path: NewsEmaFetcher(path)))
-    for c in conn.execute(
-            "SELECT ticker, cik, is_sec_filer, ir_rss_url FROM companies ORDER BY ticker"):
+    # A company with a result window open (a study past its primary completion, the
+    # result owed within 120 days: readout_timing.open_windows) is asked first.
+    import readout_timing
+    first = {t: i for i, t in enumerate(readout_timing.window_companies(conn))}
+    companies = sorted(conn.execute(
+        "SELECT ticker, cik, is_sec_filer, ir_rss_url FROM companies ORDER BY ticker"),
+        key=lambda c: (first.get(c["ticker"], len(first)), c["ticker"]))
+    for c in companies:
         if (c["ir_rss_url"] or "").strip():
             out.append((c["ticker"], "press", PressIrFetcher))
         if c["is_sec_filer"] and c["cik"]:
@@ -254,6 +260,7 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     import ema_events
     import landed_readouts
     import pdufa
+    import readout_timing
     import regulatory_events
     import press_readouts
     import sizer
@@ -288,6 +295,8 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
         ("ema_events", lambda: ema_events.read(db_path, today=today)),
         # Offerings, acquisitions and licences, written to the registers (company_events.py).
         ("company_events", lambda: company_events.extract(db_path, today=today)),
+        # The company's stated timing for its readouts, from what arrived (readout_timing.py).
+        ("readout_timing", lambda: readout_timing.extract(db_path, today=today)),
         # Again, now the decision dates are read: an acceptance closes a filing gate.
         ("catalyst_outcomes_after_pdufa", resolved),
         ("submissions", lambda: submissions.derive(db_path)),

@@ -1,0 +1,10 @@
+# The four congresses whose late-breaking sessions set a day for a readout
+# (readout_timing.py, phase 2 step 2 of docs/plans/2026-12-09-nothing-unaccounted.md).
+# A company's "presented at ASH on December 13" is taken as the readout's day only when the
+# day falls inside that meeting's dates here. One row a meeting, with the page read and the
+# day it was read. A row whose source is not the society's own page says so in its note.
+congress,year,start,end,city,source_url,read_on,note
+ASH,2026,2026-12-12,2026-12-15,New Orleans,https://www.hematology.org/meetings/annual-meeting,2026-12-11,"68th ASH Annual Meeting and Exposition: ""December 12-15, 2026"""
+AAN,2027,2027-05-01,2027-05-05,"Washington, DC",https://www.aan.com/conferences-community/upcoming-conference-dates/,2026-12-11,"2027 Annual Meeting: ""May 1-5, 2027"""
+ASCO,2027,2027-06-04,2027-06-08,Chicago,https://www.choosechicago.com/meetings/meetings-asco27/,2026-12-11,"June 4-8, 2027 at McCormick Place; ASCO's own dates page (conferences.asco.org) did not answer on 2026-12-11, so read from the city's convention listing"
+ESMO,2027,2027-09-17,2027-09-21,Barcelona,https://www.urotoday.com/calendar-events/european-society-for-medical-oncology-esmo-congress-2027.html,2026-12-11,"17 to 21 September 2027; ESMO's own calendar renders no listing without a browser, so read from a conference calendar"
