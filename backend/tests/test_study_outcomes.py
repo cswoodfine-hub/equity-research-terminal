@@ -271,6 +271,18 @@ def test_an_acronym_that_spells_the_disease_does_not_name_the_study():
     assert SO.names_study("In NCT06928389 the primary endpoint was met.", study)
 
 
+def test_a_stem_written_once_names_each_numbered_study():
+    # Novartis: "REMODEL-1/-2 trials met their primary endpoint"; Arrowhead: "SHASTA -3 and -4".
+    two = {"nct_id": "NCT05156281", "study": "REMODEL-2", "names": ["REMODEL-2"], "title": "x"}
+    assert SO.names_study("REMODEL-1/-2 trials met their primary endpoint", two)
+    assert SO.names_study("REMODEL-1/2 met", two)
+    four = {"nct_id": "NCT2", "study": "SHASTA-4", "names": ["SHASTA-4"], "title": "x"}
+    assert SO.names_study("SHASTA -3 and -4 met their primary endpoints", four)
+    assert not SO.names_study("SHASTA-3 and 4 patients met the endpoint", four)
+    assert not SO.names_study("SHASTA-3 met its primary endpoint", four)
+    assert not SO.names_study("Remodel-1/-2 met", two)          # a word, not the name
+
+
 def test_a_reply_that_will_not_parse_leaves_the_release_unread(tmp_path):
     path, conn = _book(tmp_path)
     _studies(conn, ("NCT1", "SHASTA-3"), ("NCT2", "SHASTA-4"))

@@ -136,6 +136,27 @@ def descriptive(name: str, title: str | None) -> bool:
     return letters in initials
 
 
+def _numbered_together(name: str, quote: str) -> bool:
+    """Whether a numbered study name is in a run of its siblings' numbers that writes the
+    stem once: "REMODEL-1/-2 trials met" names REMODEL-2, "SHASTA-3 and -4" SHASTA-4.
+    The stem is matched as written or in capitals, as ``_acronym_found`` matches a name."""
+    m = re.match(r"^(.*?[A-Za-z])[\s-]*(\d+)$", (name or "").strip())
+    if not m or len(m.group(1)) < 3:
+        return False
+    stem, number = m.group(1), m.group(2)
+    run = re.compile(rf"(?<![A-Za-z0-9-])({re.escape(stem)})\s*-?\s*(\d+)"
+                     # A later number is a sibling only behind a hyphen or a slash:
+                     # "-3 and -4", "-1/-2", "-1/2"; "-3 and 4 patients" is not.
+                     rf"((?:\s*(?:/\s*-?|(?:,|and|&)\s*-)\s*\d+(?![\d.%]))*)", re.I)
+    for hit in run.finditer(quote or ""):
+        written = hit.group(1)
+        if written != stem and not re.sub(r"[^A-Za-z]", "", written).isupper():
+            continue
+        if number in [hit.group(2), *re.findall(r"\d+", hit.group(3))]:
+            return True
+    return False
+
+
 def names_study(quote: str, study: dict) -> bool:
     """Whether the sentence names this study, by its NCT number or by a name the release
     uses for it that is not a description of the disease."""
@@ -143,8 +164,10 @@ def names_study(quote: str, study: dict) -> bool:
     if study.get("nct_id") and study["nct_id"] in set(_NCT.findall(quote or "")):
         return True
     for name in study.get("names") or [study.get("study")]:
-        if name and not descriptive(name, study.get("title")) \
-                and catalyst_outcomes._acronym_found(name, quote or ""):
+        if not name or descriptive(name, study.get("title")):
+            continue
+        if catalyst_outcomes._acronym_found(name, quote or "") \
+                or _numbered_together(name, quote or ""):
             return True
     return False
 
