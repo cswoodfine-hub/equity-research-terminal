@@ -324,6 +324,12 @@ def read_row(run: str, spaced: bool = None) -> float | None:
     if spaced and any(" " in raw for _v, raw, _p in values):
         return _read_spaced(values)
     numbers = [v for v, _raw, _pct in values]
+    # A nil current year, then its change: Merck's "Remicade — (100) % (100) % 114 (39) %
+    # (36) % 187" sold nothing in 2025, and without this the sum below read 114 + 39 + 36 as
+    # the 187 of 2023 (2026-12-11).
+    if (len(values) >= 2 and values[0][1] == "0" and _NIL_CELL.search(run or "")
+            and values[1][2]):
+        return 0.0
 
     # A total is whatever the columns before it add up to, however many there are.
     # Lilly splits US and outside-US; Gilead splits US, Europe and other, so a rule
@@ -335,6 +341,8 @@ def read_row(run: str, spaced: bool = None) -> float | None:
     for start in range(len(numbers) - 1):
         running = 0.0
         for end in range(start, min(start + 4, len(numbers) - 1)):
+            if values[end][2]:
+                break                       # a percentage is never a part of a total
             running += numbers[end]
             total = numbers[end + 1]
             # Tight: a filer's rounding is a unit or two, and a loose tolerance lets

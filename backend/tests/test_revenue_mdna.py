@@ -384,3 +384,8 @@ def test_a_presentation_name_finds_the_stem_row():
     table = SANOFI_TABLE + " Lantus 1,733 +6.4% +9.7% 402 +21.9% 297 -2.0%"
     got = revenue_mdna.parse_stated_growth(table, ["Lantus Solostar"])
     assert got["Lantus Solostar"] == pytest.approx(0.064)
+
+
+def test_a_nil_year_then_its_change_is_no_sales_and_a_percentage_is_never_a_part():
+    import revenue_mdna as M
+    assert M.read_row(" — (100) % (100) % 114 (39) % (36) % 187") == 0.0
