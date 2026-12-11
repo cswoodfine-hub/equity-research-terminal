@@ -124,14 +124,14 @@ agency date, or reads "no timing given, checked on" a date.
   date was right; Biogen's AMETHYST came three weeks before its stated H1 2027).
 - **The pass for all 75 companies**, plus 15 company decks and appendices found by
   search (AstraZeneca's trials appendix dated 33 studies): 143 dated statements on 83
-  studies and 569 "no timing given" rows, after an audit of every row tied by the
+  studies and 571 "no timing given" rows (two added after a second backup at 14:24), after an audit of every row tied by the
   reader's choice and one in five of the rest, which removed 16 rows (dose cohorts, an
   update, clauses about another study). Dry run on a copy: 630 catalyst rows moved, 45
   companies valued before and after, none moved. Written to the live book with a backup
   (`book/backups/pre-readout-timing-20261211T130150.db`), every date read back, every
   value matching the dry run to the cent.
 - **Measured on the live book after the write:** 268 Phase 3 readouts due inside a year
-  on a valued drug; 32 carry the company's period, the rest "no timing given, checked on
+  on a valued drug; 32 carry the company's period, 236 "no timing given, checked on
   2026-12-11" (17 more moved past the year on the company's later date).
 - **Not done:** decks on investor hosts that refuse automated reads (Regeneron, Biogen,
   Neurocrine, Vertex's and Incyte's slides); "next 12 months" lists (Pfizer, Merck) name
