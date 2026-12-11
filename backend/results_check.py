@@ -93,9 +93,113 @@ def _applied(conn, r) -> bool:
                     " AND evidence LIKE ? LIMIT 1", (f"%readout {r['accession']}:%",)).fetchone():
         return True
     url = r["source_url"] or ""
-    return bool(url) and bool(conn.execute(
-        "SELECT 1 FROM catalyst_resolutions WHERE outcome IN ('met', 'missed')"
-        " AND evidence LIKE ? LIMIT 1", (f"%{url}%",)).fetchone())
+    if url and conn.execute(
+            "SELECT 1 FROM catalyst_resolutions WHERE outcome IN ('met', 'missed')"
+            " AND evidence LIKE ? LIMIT 1", (f"%{url}%",)).fetchone():
+        return True
+    return _on_record(conn, r)
+
+
+# --- a later telling of results already on the record (2026-12-11) ------------------
+#
+# A release that approves a drug, or presents a result at a congress, restates results
+# announced months before: GSK's approval of Hibsago in China (2026-11-26) restated B-Well
+# 1 and 2 of January, AstraZeneca's CHMP opinion for Baxfendy (2026-11-16) restated BaxHTN
+# and Bax24 of 2025 and named three studies still running, and Ionis's full FUSION data
+# (2026-12-09) restated the topline of September, which the book had closed by hand. Each
+# was listed as a result that closed nothing. The study's own resolution, dated by its first
+# announcement, is what cites such a release; the results below are what a person read
+# where the calendar holds no readout to close.
+
+SETTLED = pathlib.Path(__file__).resolve().parent.parent / "data" / "settled_results.csv"
+SETTLES = ("no_result", "told_before", "not_gated")
+
+
+def settled_rows(path: pathlib.Path | None = None) -> list[dict]:
+    """data/settled_results.csv: what a person read a result's release to settle for each
+    study it names, where no resolution can say it. ``study`` is the registry number or
+    the name the check lists, blank for the release as a whole; ``settles`` is
+    ``no_result`` (named without a result of it), ``told_before`` (a result announced
+    first on ``event_date``, quoted from that announcement) or ``not_gated`` (a result of
+    a study the calendar's rules do not gate, quoted from the release)."""
+    path = path or SETTLED
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return [{k: (v or "").strip() for k, v in row.items()} for row in
+                csv.DictReader(line for line in handle if not line.startswith("#"))]
+
+
+def _hand_results(path=None) -> dict:
+    """{nct_id: (event_date, outcome)} of the results entered by hand
+    (data/announced_readouts.csv), whether or not the calendar holds a readout for the
+    study."""
+    import announced_readouts
+    try:
+        return {row["nct_id"]: (row["event_date"], row["outcome"])
+                for row in announced_readouts.rows(path)
+                if not announced_readouts.problem(row)}
+    except FileNotFoundError:
+        return {}
+
+
+def _closed_by(conn, nct: str) -> list:
+    """[(outcome, event_date)] of the standing met or missed resolutions of a study's
+    readouts."""
+    return [(row["outcome"], row["event_date"]) for row in conn.execute(
+        f"""SELECT res.outcome, res.event_date FROM catalyst_resolutions res
+              JOIN catalysts k ON k.id = res.catalyst_id
+             WHERE k.catalyst_type = 'data readout'
+               AND (k.description = ? OR k.source_url = ?)
+               AND res.outcome IN ('met', 'missed') AND {C.standing('res')}""",
+        (nct, "https://clinicaltrials.gov/study/" + nct))]
+
+
+def study_on_record(conn, nct: str | None, by: str, outcome: str | None = None,
+                    hand: dict | None = None) -> bool:
+    """Whether a study's result was on the record by the day ``by``: a standing met or
+    missed resolution of its readout, or a result entered by hand, dated no later.
+    ``outcome`` (met or missed), where given, must be the one on record."""
+    if not nct:
+        return False
+    latest = _shift(by, APPLIED_DAYS)
+    for got, day in _closed_by(conn, nct):
+        if day and day <= latest and (outcome is None or got == outcome):
+            return True
+    hand = _hand_results() if hand is None else hand
+    day, got = hand.get(nct) or (None, None)
+    return bool(day) and day <= latest and (outcome is None or got == outcome)
+
+
+def _on_record(conn, r, settled: list | None = None, hand: dict | None = None) -> bool:
+    """Whether every study the result's release names is accounted for: its result on
+    the record by the release's day, or a person's reading of the release on the
+    settled register. A release a person settled as a whole counts too."""
+    settled = settled_rows() if settled is None else settled
+    url = r["source_url"] or ""
+    mine = [s for s in settled if url and s["release_url"] == url
+            and s["settles"] in SETTLES]
+    if any(not s["study"] for s in mine):
+        return True
+    text = C.announcement_text(conn, dict(r), fetch=False)
+    phase = int(r["phase"]) if r["phase"] is not None else None
+    named = C.studies_named(conn, r["company_id"], text, r["drug"] or "", phase)
+    if not named:
+        return False
+    hand = _hand_results() if hand is None else hand
+    read = {s["study"].upper() for s in mine}
+    # One study named: its outcome must be the result's, or the release is about
+    # something else.
+    outcome = (({"positive": "met", "negative": "missed"}.get(r["outcome"]))
+               if len(named) == 1 else None)
+    for n in named:
+        labels = {(n.get("nct_id") or "").upper(), (n.get("acronym") or "").upper()} - {""}
+        if labels & read:
+            continue
+        if study_on_record(conn, n.get("nct_id"), r["event_date"], outcome, hand):
+            continue
+        return False
+    return True
 
 
 def _why(conn, r) -> str:
@@ -163,11 +267,61 @@ def _led_by(headline: str, ticker: str, name: str) -> bool:
                company_names.press_names(ticker, name) if n)
 
 
+LEADS_SETTLED = pathlib.Path(__file__).resolve().parent.parent / "data" / "pulse_leads_settled.csv"
+
+
+def dismissed_leads(path: pathlib.Path | None = None) -> list[dict]:
+    """data/pulse_leads_settled.csv: pulse items a person read and found not to be a
+    result (a share move, a commentary), each with why. Keyed by the item's link."""
+    path = path or LEADS_SETTLED
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return [{k: (v or "").strip() for k, v in row.items()} for row in
+                csv.DictReader(line for line in handle if not line.startswith("#"))]
+
+
+def _named_in(name: str, text: str) -> bool:
+    import re
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", text))
+
+
+def _carried(conn, r, held, lo: str, hi: str, hand: dict) -> bool:
+    """Whether the company's own sources carried the lead after all (2026-12-11):
+
+    - a release or filing of its own within CONFIRM_DAYS whose headline names a drug the
+      lead's headline names. The check asked only for a result the reader labelled, and
+      a release read as no result (Voyager's VY7523 stop, a Phase 1 and so outside the
+      reader; Incyte's povorcitinib, read as none) or not read at all (Arrowhead's
+      ARO-ALK7) left the lead standing though the company had said it;
+    - or the headline names a study whose result was on the record already: a congress
+      abstract of a topline announced months before (ASH's late-breaking abstracts of
+      MagnetisMM-32, CELESTIMO and HIBISCUS on 2026-12-07) is a lead the company's own
+      release answered first."""
+    head = (r["headline"] or "").lower()
+    names = {n for _i, ns in held for n in ns if len(n) >= 5 and _named_in(n, head)}
+    if names:
+        marks = ",".join("?" * len(COMPANY_SOURCES))
+        for n in conn.execute(
+                f"""SELECT title FROM news WHERE company_id = ? AND source IN ({marks})
+                      AND substr(published_at, 1, 10) BETWEEN ? AND ?""",
+                (r["company_id"], *COMPANY_SOURCES, lo, hi)):
+            title = (n["title"] or "").lower()
+            if any(_named_in(name, title) for name in names):
+                return True
+    for s in C.studies_named(conn, r["company_id"], r["headline"] or ""):
+        if study_on_record(conn, s.get("nct_id"), hi, None, hand):
+            return True
+    return False
+
+
 def unconfirmed(conn, today: dt.date) -> list[dict]:
     """Pulse results about a covered company that none of its own sources carried."""
     since = (today - dt.timedelta(days=LEAD_DAYS)).isoformat()
     marks = ",".join("?" * len(LEAD_KINDS))
     out = []
+    hand = _hand_results()
+    dismissed = {row["url"] for row in dismissed_leads() if row.get("url")}
     for r in conn.execute(
             f"""SELECT p.id, p.kind, p.headline, p.url,
                        COALESCE(p.published_at, p.pulse_date) AS day,
@@ -221,7 +375,9 @@ def unconfirmed(conn, today: dt.date) -> list[dict]:
                     """SELECT drug FROM trial_readouts WHERE company_id = ?
                           AND outcome IN ('positive', 'negative') AND event_date BETWEEN ? AND ?""",
                     (r["company_id"], lo, hi)))
-        if found:
+        if not found:
+            found = _carried(conn, r, held, lo, hi, hand)
+        if found or (r["url"] or "") in dismissed:
             continue
         out.append({"ticker": r["ticker"], "name": r["kind"],
                     "why": f"{r['day'][:10]}: {r['headline']}", "url": r["url"]})
