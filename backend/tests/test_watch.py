@@ -298,3 +298,16 @@ def test_code_stamp_reads_the_newest_module(tmp_path):
     (tmp_path / "notes.txt").write_text("")
     os.utime(tmp_path / "notes.txt", (900, 900))
     assert watch.code_stamp(tmp_path) == 200
+
+
+def test_a_release_held_undated_is_handed_back_to_be_dated(book):
+    """A release the book holds with no date, which the feed now dates, goes to the write
+    path, which dates it (press_releases.record); dated, it is old news again."""
+    conn = db.get_connection(book)
+    conn.execute("UPDATE news SET published_at = NULL WHERE url = 'https://example.test/old'")
+    assert watch._unseen(conn, "press", [OLD_PRESS]) == [OLD_PRESS]
+    assert watch._unseen(conn, "press", [{**OLD_PRESS, "published": None}]) == []
+    conn.execute("UPDATE news SET published_at = '2026-11-01'"
+                 " WHERE url = 'https://example.test/old'")
+    assert watch._unseen(conn, "press", [OLD_PRESS]) == []
+    conn.close()

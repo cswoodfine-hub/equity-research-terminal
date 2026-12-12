@@ -82,5 +82,31 @@ def test_a_row_the_book_does_not_hold_is_skipped_not_guessed(tmp_path):
     got = L.apply_edits(pub, edits)
     assert got == {"written": 0, "same": 0, "missing": 2}
     assert L.apply_resolutions(pub, tmp_path / "absent.csv") == {"closed": 0, "already": 0, "reopened": 0,
-                                                                 "missing": 0}
+                                                                 "missing": 0, "unbacked": 0}
+    pub.close()
+
+
+def test_a_status_no_resolution_backs_is_put_back_so_the_result_can_close_it(tmp_path):
+    """argenx's EMPASSION stood met from 2026-11-16 with only unknown resolutions behind
+    it (a carry before 2026-12-08 wrote the Mac's status), so its result of 2026-12-02
+    could close nothing. Put back to unknown, the carried met lands with its resolution.
+    A status a person set in the terminal carries its note and is left alone."""
+    pub = _book(str(tmp_path / "pub.db"), status="met")
+    pub.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, resolved_at, source,"
+                " dedupe) VALUES (9, 'unknown', '2026-11-16', 'calendar', 'u')")
+    pub.execute("UPDATE catalysts SET status = 'missed', description = 'NCT1 | resolved missed,"
+                " pos -> 0' WHERE id = 10")
+    pub.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, resolved_at, source,"
+                " dedupe) VALUES (10, 'unknown', '2026-11-16', 'calendar', 'v')")
+    pub.commit()
+    res = tmp_path / "res.csv"
+    res.write_text("ticker,title,expected_date,outcome,status,event_date,resolved_at,source,"
+                   "evidence,basis\nBEAM,\"Phase 1/2, BEACON\",2028-02,met,met,2026-12-02,"
+                   "2026-12-04,trial_readouts,readout r1: met,named\n")
+    got = L.apply_resolutions(pub, res)
+    assert got["unbacked"] == 1 and got["closed"] == 1
+    assert [r[0] for r in pub.execute("SELECT outcome FROM catalyst_resolutions WHERE"
+                                      " catalyst_id = 9 ORDER BY id")] == ["unknown", "met"]
+    assert pub.execute("SELECT status FROM catalysts WHERE id = 10").fetchone()[0] == "missed"
+    assert L.apply_resolutions(pub, res)["unbacked"] == 0
     pub.close()

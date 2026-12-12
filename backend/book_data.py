@@ -333,10 +333,13 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                          note=f"pulse readouts and decisions of the last "
                               f"{results_check.LEAD_DAYS} days with nothing from the "
                               f"company's own sources within {results_check.CONFIRM_DAYS} days"))
-        quiet = check["quiet"]
+        quiet, in_fact = check["quiet"], check.get("quiet_in_fact") or []
         out.append(_tile("feeds", "companies with a live press feed",
-                         check["companies"] - len(quiet), check["companies"], items=quiet,
-                         note=f"newest release within {results_check.QUIET_DAYS} days"))
+                         check["companies"] - len(quiet), check["companies"],
+                         items=quiet + in_fact,
+                         note=f"newest release within {results_check.QUIET_DAYS} days"
+                              + (f", or quiet in fact on data/quiet_feeds.csv ({len(in_fact)})"
+                                 if in_fact else "")))
     except Exception as exc:                                      # noqa: BLE001
         out.append(_tile("results", "results that closed no study", None, None,
                          complete=False, note=f"could not check: {exc}"))
