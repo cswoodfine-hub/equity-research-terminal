@@ -242,7 +242,7 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                 assert assumptions.dated(row[isrc]) == "2026-09-01", path.name
                 # The variant is named, so the choice among his five is visible.
                 assert "trailing twelve month" in row[isrc], path.name
-    assert seen == 821        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
+    assert seen == 822        # 473, then the seven Roche Phase 3 seeds, then Elahere and Moderna's intismeran, all 2026-09-24,
                               # then nineteen big pharma late-stage seeds less amlitelimab, retired, 2026-09-25,
                               # then eleven Phase 3 seeds and nineteen verified from a parallel branch, 2026-09-26
                               # then 87 big pharma Phase 2 and 3 seeds, 2026-09-28
@@ -296,3 +296,4 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                               # then Myfortic and Apidra, revenue Novartis and Sanofi began printing in 2026, 2026-12-11
                               # then Opdivo Qvantig, Blenrep, Enflonsia and Lynozyfic, products with revenue and no model, 2026-12-11
                               # then Cometriq, the same day
+                              # then Altimmune's pemvidutide, a company with no modelled asset, 2026-12-11
