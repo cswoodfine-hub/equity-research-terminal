@@ -671,3 +671,27 @@ def test_a_release_whose_id_begins_another_s_is_not_spent_by_it(tmp_path):
     conn.commit()
     assert CO.resolve(path, today=TODAY, fetch=False)["missed"] == 1
     assert conn.execute("SELECT status FROM catalysts WHERE id = 2").fetchone()[0] == "missed"
+
+
+def test_a_resolution_keyed_on_news_is_put_on_its_release_s_event(tmp_path):
+    """The 24 resolutions of 2026-12-11: cited to a release, keyed on "news" or nothing."""
+    import events
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO news (id, company_id, source, title, url, published_at) VALUES"
+                 " (396, 1, 'press_ir', 't', 'https://example.com/r396', '2026-11-01')")
+    _catalyst(conn, 1, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT1")
+    _catalyst(conn, 2, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT2")
+    _catalyst(conn, 3, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT3")
+    bogus = events.event_id(accession="news")
+    for cid, ev, evidence in ((1, bogus, "readout news:396: met"), (2, None, "readout news:396: held"),
+                              (3, None, "readout news:999: a release this book does not hold")):
+        conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date,"
+                     " resolved_at, source, evidence, basis, dedupe, event_id) VALUES"
+                     " (?, 'met', '2026-11-01', '2026-11-02', 'trial_readouts', ?, 'b', ?, ?)",
+                     (cid, evidence, f"d{cid}", ev))
+    conn.commit()
+    assert CO.rekey_release_events(conn) == 2
+    right = events.event_id(url="https://example.com/r396")
+    got = dict(conn.execute("SELECT catalyst_id, event_id FROM catalyst_resolutions").fetchall())
+    assert got == {1: right, 2: right, 3: None}
+    assert CO.rekey_release_events(conn) == 0            # once, and nothing else moves

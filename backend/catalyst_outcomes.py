@@ -1312,6 +1312,31 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
     return out
 
 
+def rekey_release_events(conn) -> int:
+    """Give a resolution that cites a press release the release's own event.
+
+    Until 2026-12-11 the reference pattern stopped at the first colon, so a close or hold
+    cited to ``readout news:396:`` was keyed on "news": 13 resolutions carried the event
+    ``filing:news`` and 11 none at all, so none of the 24 led back to the release it was
+    read from. The pattern is fixed; this puts the rows already written on the right event,
+    once, wherever the event is blank or that bogus key. It changes no outcome, date or
+    value, and a reference no release in this book answers to is left as it is.
+    """
+    import events
+    bogus = events.event_id(accession="news")
+    fixed = 0
+    for row in conn.execute(
+            "SELECT id, evidence FROM catalyst_resolutions WHERE evidence LIKE 'readout news:%'"
+            " AND (event_id IS NULL OR event_id = ?)", (bogus,)).fetchall():
+        ref = _READOUT_REF.match(row["evidence"] or "")
+        key = events.for_readout(conn, ref.group(1)) if ref else None
+        if key:
+            conn.execute("UPDATE catalyst_resolutions SET event_id = ? WHERE id = ?",
+                         (key, row["id"]))
+            fixed += 1
+    return fixed
+
+
 def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=None) -> dict:
     """Resolve every pending catalyst whose window has closed. Returns counts by outcome."""
     today = today or dt.date.today()
@@ -1321,6 +1346,7 @@ def resolve(db_path=None, today: dt.date | None = None, fetch: bool = True, get=
     # stored, once, and cache it; off in tests and anywhere a network call is unwanted.
     conn = db.get_connection(db_path)
     try:
+        rekey_release_events(conn)            # once; changes no outcome (see its note)
         # First the results that name their study, whatever its registry date.
         for outcome in _named_results(conn, today, fetch, get):
             counts[outcome] += 1
