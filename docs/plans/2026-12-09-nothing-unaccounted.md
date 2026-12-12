@@ -154,6 +154,18 @@ agency date, or reads "no timing given, checked on" a date.
 4. **One outcome per study, not per release.** The reader records a release naming
    three studies as one result, so 20 gates are held for you. Change the reader to
    return an outcome per named study, behind the existing evaluation and replay.
+   *As built 11 December 2026 (branch claude/outcome-per-study, `study_outcomes.py`,
+   migration 134):* each named study gets positive, negative, mixed or not stated and
+   its sentence; a second model reads the release for that study alone; the code closes
+   a study only on a sentence in the release word for word that names it, states a
+   result, is not a restatement, with both reads agreeing and the usual tie passed.
+   Measured on a copy of the book: 24 releases, 75 studies, 20 stated, 38 not stated,
+   1 restated, 16 held. No gate closed: every gate still open on those releases was
+   named without a result (AstraZeneca's CKD and aldosteronism studies, Summit's three,
+   MUIR-3), except Bristol's two lupus studies, read right (SLE-1 met, SLE-2 missed)
+   and left to a person because a person reopened them. The whole-release holds left
+   the review list. Evaluation: close precision 1.0 before and after, recall 0.138 to
+   0.169 (ISLEND-1 and ISLEND-2).
 5. **Model what has a gate.** 194 drugs have a pending readout and no model, so their
    results can move nothing. Model the Phase 3s due inside 12 months first.
 6. **Stub what is not modelled.** A result naming a drug the book does not hold creates

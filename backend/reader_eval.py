@@ -126,8 +126,47 @@ def score(results: list) -> dict:
                                   for r in should if r["decision"] != "close"]}
 
 
-def run(complete, conn=None, fetch: bool = False, only: list | None = None) -> dict:
-    """Read every case with ``complete`` (llm.complete's signature) and score it."""
+def per_study(conn, case: dict, company_id: int, got: dict, text: str, complete,
+              ask) -> dict | None:
+    """The case read as production reads a release that names several studies of its
+    drug: study by study (study_outcomes.py), the case's own study closing only on its
+    own sentence with the second read agreeing and the per-study tie passed. None where
+    the release names one study or none, or no second reader is given."""
+    import catalyst_outcomes
+    import study_outcomes
+    if ask is None:
+        return None
+    listed = study_outcomes.studies(conn, company_id, text, got.get("drug") or "",
+                                    got.get("phase"))
+    if len(listed) < 2:
+        return None
+    rows = study_outcomes.read(text, listed, complete, ask,
+                               f"Drug: {got.get('drug')}\nPhase: {got.get('phase')}\n\n")
+    per = {(x.get("nct_id") or x["study"]): x for x in rows}
+    mine = per.get(case.get("nct_id"))
+    out = {"per_study": [{k: x.get(k) for k in ("study", "outcome", "status", "reason")}
+                         for x in rows]}
+    if mine is None:
+        return {**out, "decision": "hold", "got_outcome": None,
+                "held": "the case's study is not among the studies the release names"}
+    if mine["status"] in ("not_stated", "restated"):
+        return {**out, "decision": "nil", "got_outcome": None}
+    if mine["status"] != "stated":
+        return {**out, "decision": "hold", "got_outcome": mine.get("outcome"),
+                "held": mine.get("reason")}
+    held = catalyst_outcomes.study_tie(
+        conn, {**got, "company_id": company_id}, mine,
+        catalyst_outcomes.stated_alike(per, mine["outcome"]) | {case.get("nct_id")},
+        None, None)
+    return {**out, "decision": "hold" if held else "close", "held": held,
+            "got_outcome": mine["outcome"]}
+
+
+def run(complete, conn=None, fetch: bool = False, only: list | None = None,
+        ask=None) -> dict:
+    """Read every case with ``complete`` (llm.complete's signature) and score it. With
+    ``ask`` (llm.judge's shape, the second reader) a release that names several studies
+    is read study by study, as the resolver now reads it; without, it is held whole."""
     import catalyst_outcomes
     import trial_readouts
     own = conn is None
@@ -152,6 +191,16 @@ def run(complete, conn=None, fetch: bool = False, only: list | None = None) -> d
             res.update(ran=True, got_outcome=(got or {}).get("outcome"))
             if not got:
                 res["decision"] = "nil"
+                results.append(res)
+                continue
+            try:
+                several = per_study(conn, case, company[0], got, text, complete, ask)
+            except Exception as exc:                             # noqa: BLE001
+                results.append({**res, "ran": False,
+                                "error": f"per study: {type(exc).__name__}: {exc}"[:200]})
+                continue
+            if several is not None:
+                res.update(several)
             else:
                 held = catalyst_outcomes.tie_hold(conn, company[0], {**got, "lead": text},
                                                   case.get("nct_id"))
@@ -176,9 +225,29 @@ def _cached_only():
     return complete
 
 
+def _cached_judge():
+    """The second reader's stored replies only, as ``_cached_only`` is the first's."""
+    import read_log
+
+    def ask(system, user, schema, model=None):
+        import llm
+        keys = read_log.keys(system, user, schema)
+        hit = read_log.cached(model or llm.SIZER_CHECK_MODEL, *keys)
+        if hit is None:
+            raise LookupError("no stored second read for this document")
+        return hit
+    return ask
+
+
 if __name__ == "__main__":
     import env  # noqa: F401  the model key, from .env
     import llm
     live = "--live" in sys.argv[1:]
-    got = run(llm.complete if live else _cached_only(), fetch="--fetch" in sys.argv[1:])
+    # --whole: the release held whole where it names several studies, as before the
+    # per-study read (study_outcomes.py), to set the two side by side.
+    second = None if "--whole" in sys.argv[1:] else (
+        (lambda s, u, sc: llm.judge(s, u, sc, llm.SIZER_CHECK_MODEL)) if live
+        else _cached_judge())
+    got = run(llm.complete if live else _cached_only(), fetch="--fetch" in sys.argv[1:],
+              ask=second)
     print(json.dumps(got["score"], indent=1))

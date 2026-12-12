@@ -622,3 +622,52 @@ def test_a_name_the_registry_does_not_carry_is_read_from_the_study_names_file(tm
     monkeypatch.setattr(landed_readouts, "curated_names", lambda path=None: {"NCT05630807": ["B-Well 1"]})
     named = CO.studies_named(conn, 1, "B-Well 1 met its primary endpoint")
     assert [(n["nct_id"], n["acronym"]) for n in named] == [("NCT05630807", "B-Well 1")]
+
+
+def test_a_release_id_is_read_whole_and_matched_exactly():
+    """A release's accession carries a colon of its own ("news:396"). Read to the first
+    colon it was "news", which events.for_readout took for a filing's accession; and
+    "readout news:3%" also matched the evidence of news:396."""
+    assert CO._READOUT_REF.match("readout news:396: met, held: x").group(1) == "news:396"
+    assert CO._READOUT_REF.match(
+        "readout 0001654954-26-009815: Baxfendy Phase 3").group(1) == "0001654954-26-009815"
+    assert CO.readout_like("news:3") == "readout news:3:%"
+
+
+def test_a_close_cites_a_release_by_its_own_event(tmp_path):
+    import events
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO news (id, company_id, source, title, url, published_at) VALUES"
+                 " (396, 1, 'press_ir', 't', 'https://example.com/r396', '2026-11-01')")
+    conn.execute("INSERT INTO completed_trials (nct_id, sponsor_company_id, asset_id, phase,"
+                 " acronym) VALUES ('NCT1', 1, 10, 'Phase 3', 'SHASTA-3')")
+    _catalyst(conn, 1, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT1")
+    conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                 " event_date, quote) VALUES ('news:396', 1, 'remibrutinib', 3, 'positive',"
+                 " '2026-11-01', 'SHASTA-3 met its primary endpoint versus placebo')")
+    conn.commit()
+    assert CO.resolve(path, today=TODAY, fetch=False)["met"] == 1
+    got = conn.execute("SELECT event_id FROM catalyst_resolutions WHERE catalyst_id = 1"
+                       " AND outcome = 'met'").fetchone()[0]
+    assert got == events.event_id(url="https://example.com/r396")
+    assert got != events.event_id(accession="news")
+
+
+def test_a_release_whose_id_begins_another_s_is_not_spent_by_it(tmp_path):
+    """news:3 and news:396: a close citing news:396 must not count as news:3 spent."""
+    path, conn = _book(tmp_path)
+    for nct, acr in (("NCT1", "SHASTA-3"), ("NCT2", "SHASTA-4")):
+        conn.execute("INSERT INTO completed_trials (nct_id, sponsor_company_id, asset_id, phase,"
+                     " acronym) VALUES (?, 1, 10, 'Phase 3', ?)", (nct, acr))
+    _catalyst(conn, 1, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT1")
+    _catalyst(conn, 2, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT2")
+    conn.execute("UPDATE catalysts SET status = 'met' WHERE id = 1")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, basis, dedupe) VALUES (1, 'met', '2026-11-01', '2026-11-02',"
+                 " 'trial_readouts', 'readout news:396: SHASTA-3 met', 'b', 'readout news:396: x')")
+    conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                 " event_date, quote) VALUES ('news:3', 1, 'remibrutinib', 3, 'negative',"
+                 " '2026-11-03', 'SHASTA-4 did not meet its primary endpoint versus placebo')")
+    conn.commit()
+    assert CO.resolve(path, today=TODAY, fetch=False)["missed"] == 1
+    assert conn.execute("SELECT status FROM catalysts WHERE id = 2").fetchone()[0] == "missed"

@@ -103,8 +103,20 @@ def _why(conn, r) -> str:
     named = C.studies_named(conn, r["company_id"], text, r["drug"] or "", phase)
     labels = [n["acronym"] or n["nct_id"] for n in named]
     if len(named) > 1:
+        import study_outcomes
+        per = study_outcomes.rows_for(conn, r["accession"])
+        if per:
+            # Read study by study: say what each came to, so the reason a gate stayed
+            # open is the study's own, not the release's.
+            each = [f"{p['study']} " + (p["outcome"] if p["status"] == "stated" else
+                                        p["status"].replace("_", " "))
+                    + (f" ({p['reason']})" if p["status"] == "held" and p.get("reason")
+                       else "")
+                    for p in per.values()]
+            return (f"names {len(named)} studies of the drug, read study by study: "
+                    + "; ".join(each[:6]))
         return (f"names {len(named)} studies of the drug ({', '.join(labels[:5])}), and the "
-                "reader records one outcome for a release; read it and close each by hand")
+                "per-study read has not run on it; read it and close each by hand")
     if not any(C._drug_matches(r["drug"], names, None)
                for _i, names in _held(conn, r["company_id"])):
         return (f"no asset of the company goes by \"{r['drug']}\": it is not modelled, or "

@@ -23,6 +23,35 @@ DEMOTE_AT = 2
 DEMOTE_RATE = 0.2
 
 
+# The basis of a gate held because its release named several studies and the reader
+# recorded one outcome a release (catalyst_outcomes._hold_several).
+SEVERAL_BASIS = "an announcement that names several studies of the drug"
+PER_STUDY_HELD = "an announced result read study by study, held for a person"
+
+
+def _read_per_study(conn, res) -> bool:
+    """Whether a gate held whole for a release that named several studies has since had
+    that release read study by study (study_outcomes.py), so the question the hold put
+    to a person is answered study by study: stated (the resolver closes it, and the
+    close is listed), not stated or restated (nothing to settle), or held again with its
+    own reason (that newer hold is listed instead)."""
+    import catalyst_outcomes
+    import study_outcomes
+    if not str(res["basis"] or "").startswith(SEVERAL_BASIS):
+        return False
+    # The accession runs to the colon before a space: a release's is "news:396".
+    ref = catalyst_outcomes._READOUT_REF.match(res["evidence"] or "")
+    nct = (res["description"] or "").split(" | ")[0]
+    row = study_outcomes.rows_for(conn, ref.group(1)).get(nct) if ref and nct else None
+    if row is None:
+        return False
+    if row["status"] != "held":
+        return True
+    return conn.execute("SELECT 1 FROM catalyst_resolutions WHERE catalyst_id = ?"
+                        " AND outcome = 'held' AND basis LIKE ? LIMIT 1",
+                        (res["catalyst_id"], PER_STUDY_HELD + "%")).fetchone() is not None
+
+
 def unreviewed(conn, since: str = SINCE) -> list:
     out = []
     try:
@@ -40,7 +69,8 @@ def unreviewed(conn, since: str = SINCE) -> list:
                         "rule": r["rule_id"], "what": r["reason"], "at": r["decided_at"]})
         for r in conn.execute(
                 """SELECT res.id, res.catalyst_id, res.outcome, res.source, res.basis,
-                          res.resolved_at, co.ticker, c.title FROM catalyst_resolutions res
+                          res.resolved_at, res.evidence, co.ticker, c.title,
+                          c.description FROM catalyst_resolutions res
                      JOIN catalysts c ON c.id = res.catalyst_id
                      JOIN companies co ON co.id = c.company_id
                     WHERE ((res.automated = 1 AND res.outcome IN ('met', 'missed', 'held'))
@@ -49,6 +79,8 @@ def unreviewed(conn, since: str = SINCE) -> list:
                       AND NOT EXISTS (SELECT 1 FROM reviews v
                                        WHERE v.item_key = 'resolution:' || res.id)
                     ORDER BY res.id DESC""", (since,)):
+            if r["outcome"] == "held" and _read_per_study(conn, r):
+                continue
             out.append({"key": f"resolution:{r['id']}", "kind": "close",
                         "ticker": r["ticker"], "catalyst_id": r["catalyst_id"],
                         "rule": r["source"],

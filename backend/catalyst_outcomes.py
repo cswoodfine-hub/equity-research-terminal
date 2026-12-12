@@ -186,7 +186,17 @@ def _drug_matches(drug: str | None, names: list[str], title: str | None) -> bool
     return any(d in n or n in d for n in names) or d in hay
 
 
-_READOUT_REF = re.compile(r"^readout (\S+?):")
+# The result an evidence line cites: "readout <accession>: ...". The accession runs to
+# the colon before a space, because a release's carries a colon of its own
+# ("news:396"); read to the first colon it was "news", which events.for_readout took
+# for a filing's accession and keyed a resolution to an event that is no event.
+_READOUT_REF = re.compile(r"^readout (\S+):\s")
+
+
+def readout_like(accession: str) -> str:
+    """The LIKE pattern for evidence citing exactly this result. The colon ends the
+    accession: "readout news:3%" also matched the evidence of news:396."""
+    return f"readout {accession}:%"
 
 
 def cite_event(conn, catalyst_id: int, outcome: str, evidence: str | None,
@@ -326,7 +336,8 @@ def tie_hold(conn, company_id: int, row: dict, own_nct=None, phase: int | None =
     - a non-inferiority endpoint missed (that says the drug is not as good as another
       drug, not that it fails: CagriSema's REDEFINE 4);
     - the document reports other trials' results as well (Biogen's release carried a
-      win and two misses, and the reader records one outcome a document);
+      win and two misses, and the reader records one outcome a document; a release
+      read study by study is put to this test one study at a time, ``study_tie``);
     - a Phase 2 result from a Phase 2/3 study, whose Phase 3 part goes on (ICONIC-CD);
     - the study the reader names is not this catalyst's;
     - and everything hold_reason reads from the words.
@@ -869,7 +880,7 @@ def _readout(conn, cat, window, today, fetch=True, get=None, announced_only=Fals
         # named must not take it as its own on a later turn.
         already = conn.execute(
             "SELECT 1 FROM catalyst_resolutions WHERE evidence LIKE ? LIMIT 1",
-            (f"readout {r['accession']}%",)).fetchone()
+            (readout_like(r['accession']),)).fetchone()
         if already:
             continue
         if ambiguous:
@@ -1102,6 +1113,120 @@ def _hold_several(conn, r: dict, named: list, today: dt.date) -> list:
     return held
 
 
+def _named_gate(conn, r: dict, cat: dict, quote: str | None) -> bool:
+    """Whether a result that names this gate's study may be put to the tie at all: its
+    drug, not an ongoing cohort, not a result a person overturned, not a lower phase,
+    not the Phase 2 part of a Phase 2/3 study, inside a year of the window and not
+    before the study started. The same tests for one study named or for each of several."""
+    if not _drug_matches(r["drug"], _names(conn, cat["asset_id"]), cat["title"]):
+        return False
+    if COHORT.search(quote or "") or held_open(conn, cat["id"], r["event_date"]):
+        return False
+    phase = _phase_of(cat["title"])
+    if r["phase"] is not None and phase is not None and int(r["phase"]) < phase:
+        return False
+    if _SEAMLESS.search(cat["title"] or "") and r["phase"] is not None and int(r["phase"]) == 2:
+        return False
+    window = window_of(cat)
+    if window and r["event_date"] > _shift(window[1], NAMED_LATE_DAYS):
+        return False
+    started = conn.execute("SELECT start_date FROM trials WHERE nct_id = ?",
+                           (cat["description"],)).fetchone()
+    if started and started["start_date"] and r["event_date"] < started["start_date"]:
+        return False
+    return True
+
+
+def study_tie(conn, r: dict, row: dict, own: set, phase: int | None,
+              cat_title: str | None) -> str | None:
+    """``tie_hold`` for one study of a release read study by study: the study's own
+    sentence is the quote, its own read the analysis, endpoint and design, and the
+    studies stated with the same outcome are its own. The release's opening and its
+    count of other results are left out, since they are about the release, not the
+    study. None where it may close."""
+    return tie_hold(conn, r["company_id"],
+                    {**r, "quote": row.get("quote"), "lead": None, "asset_match": None,
+                     "outcome": row.get("outcome"), "study_named": row.get("study"),
+                     "analysis": row.get("analysis"),
+                     "endpoint_role": row.get("endpoint_role"), "design": row.get("design")},
+                    own, phase, cat_title)
+
+
+def stated_alike(per_study: dict, outcome: str | None) -> set:
+    """The registered studies a release states with this outcome."""
+    return {p["nct_id"] for p in per_study.values()
+            if p["status"] == "stated" and p.get("nct_id") and p["outcome"] == outcome}
+
+
+PER_STUDY_BASIS = ("an announced result read study by study: the release names several "
+                   "studies of the drug and states this one's result in a sentence that "
+                   "names it, and a second read by a different model agrees")
+
+
+def _settle_several(conn, r: dict, named: list, per_study: dict, today: dt.date) -> list:
+    """Each study a release names, settled on its own read (study_outcomes.py).
+
+    A study whose result the release states, in a sentence that names it, with the
+    second read agreeing, is put to the same tie a single result passes (``tie_hold``,
+    with the sentence that names it as the quote) and closes. A study the release names
+    without a result, or only in a restatement, closes nothing and is held for no one.
+    Anything else is held for a person, study by study, with the reason. The studies
+    another sentence of the release names with the same outcome are this one's company
+    in the tie, so "A and B met" does not hold A for naming B."""
+    label_of = {n.get("nct_id") or n.get("acronym"): (n.get("acronym") or n.get("nct_id"))
+                for n in named}
+    out = []
+    for n in named:
+        if not n.get("nct_id"):
+            continue
+        cat = conn.execute(
+            """SELECT id, company_id, asset_id, title, description, expected_date,
+                      guided_date, guided_confidence, status
+                 FROM catalysts WHERE company_id = ? AND catalyst_type = 'data readout'
+                  AND description = ? AND status IN ('pending', 'unknown')""",
+            (r["company_id"], n["nct_id"])).fetchone()
+        if cat is None:
+            continue
+        cat = dict(cat)
+        row = per_study.get(n["nct_id"])
+        label = label_of.get(n["nct_id"]) or n["nct_id"]
+        if row is None:
+            why = f"the release was read study by study and {label} was not among them"
+        elif row["status"] in ("not_stated", "restated"):
+            continue
+        elif row["status"] != "stated":
+            why = row.get("reason") or "the per-study read is held"
+        else:
+            why = None
+        sentence = (row or {}).get("quote") or r["quote"]
+        if not _named_gate(conn, r, cat, sentence):
+            continue
+        phase = _phase_of(cat["title"])
+        outcome = ("met" if row and row.get("outcome") == "positive" else
+                   "missed" if row and row.get("outcome") == "negative" else
+                   (row or {}).get("outcome") or "unread")
+        if why is None:
+            why = study_tie(conn, r, row,
+                            stated_alike(per_study, row["outcome"]) | {n["nct_id"]}, phase,
+                            cat["title"])
+        if why:
+            if _record(conn, cat["id"], HELD, "trial_readouts",
+                       # The outcome first, as every held readout writes it: the sizer
+                       # reads ": met" and ": missed" there (sizer_events.py).
+                       f"readout {r['accession']}: {outcome}, held: {label}: {why}",
+                       "an announced result read study by study, held for a person: " + why,
+                       r["event_date"], today):
+                out.append(HELD)
+            continue
+        _record(conn, cat["id"], outcome, "trial_readouts",
+                f"readout {r['accession']}: {r['drug']} Phase {r['phase']} {row['outcome']} "
+                f"for {label} on {r['event_date']}; per study: {sentence[:160]}",
+                PER_STUDY_BASIS, r["event_date"], today)
+        _close(conn, cat["id"], outcome, r["event_date"], today)
+        out.append(outcome)
+    return out
+
+
 def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
     """Close the study a recent result names, whatever the registry's date for it.
 
@@ -1119,27 +1244,37 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
     HARMONi-3 release closed HARMONi-7 and HARMONi-GI3. The window is what made the
     words safe, and a name is what makes a result safe without it.
 
-    Held, and left to the results check (results_check.py) to name, where the
-    announcement names several studies, since the reader records one outcome for a
-    release and Biogen's carried a win and two misses; and where a Phase 2 result comes
-    from a Phase 2/3 study, whose Phase 3 part goes on (J&J's ICONIC-CD).
+    Where the announcement names several studies, each is settled on its own read
+    (study_outcomes.py, ``_settle_several``): the reader records one outcome a release,
+    Biogen's carried a win and two misses, so the release is read again study by study
+    and a study closes only on a sentence that names it and states its result, with a
+    second read agreeing. A release not yet read that way is held whole, as before
+    (``_hold_several``). Held, and left to the results check (results_check.py) to name,
+    where a Phase 2 result comes from a Phase 2/3 study, whose Phase 3 part goes on
+    (J&J's ICONIC-CD).
     """
+    import study_outcomes
     since = (today - dt.timedelta(days=NAMED_LOOKBACK_DAYS)).isoformat()
     out = []
     for r in [dict(x) for x in conn.execute(
             """SELECT * FROM trial_readouts
                 WHERE outcome IN ('positive', 'negative') AND event_date >= ?
                 ORDER BY event_date""", (since,))]:
-        if conn.execute(
+        per_study = study_outcomes.rows_for(conn, r["accession"])
+        # A release read study by study can close several studies, each on its own
+        # sentence, so one closed is not the release spent: its siblings still open are
+        # read on this turn too, and a closed one is passed by its own status.
+        if not per_study and conn.execute(
                 "SELECT 1 FROM catalyst_resolutions WHERE evidence LIKE ?"
                 " AND outcome IN ('met', 'missed') LIMIT 1",
-                (f"readout {r['accession']}%",)).fetchone():
+                (readout_like(r['accession']),)).fetchone():
             continue
         text = announcement_text(conn, r, fetch, get)
         named = studies_named(conn, r["company_id"], text, r["drug"] or "",
                               int(r["phase"]) if r["phase"] is not None else None)
         if len(named) > 1:
-            out += _hold_several(conn, r, named, today)
+            out += (_settle_several(conn, r, named, per_study, today) if per_study
+                    else _hold_several(conn, r, named, today))
             continue
         if not named or not named[0]["nct_id"]:
             continue
@@ -1154,22 +1289,9 @@ def _named_results(conn, today: dt.date, fetch: bool = True, get=None) -> list:
         if not pick:
             continue
         cat = pick[0]
-        if not _drug_matches(r["drug"], _names(conn, cat["asset_id"]), cat["title"]):
-            continue
-        if COHORT.search(r["quote"] or "") or held_open(conn, cat["id"], r["event_date"]):
+        if not _named_gate(conn, r, cat, r["quote"]):
             continue
         phase = _phase_of(cat["title"])
-        if r["phase"] is not None and phase is not None and int(r["phase"]) < phase:
-            continue
-        if _SEAMLESS.search(cat["title"] or "") and r["phase"] is not None and int(r["phase"]) == 2:
-            continue
-        window = window_of(cat)
-        if window and r["event_date"] > _shift(window[1], NAMED_LATE_DAYS):
-            continue
-        started = conn.execute("SELECT start_date FROM trials WHERE nct_id = ?",
-                               (cat["description"],)).fetchone()
-        if started and started["start_date"] and r["event_date"] < started["start_date"]:
-            continue
         outcome = "met" if r["outcome"] == "positive" else "missed"
         why = tie_hold(conn, r["company_id"], {**r, "lead": r["lead"] or text},
                        cat["description"].split(" | ")[0], phase, cat["title"])
