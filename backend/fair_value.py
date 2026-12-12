@@ -38,6 +38,7 @@ import db
 import forecast
 import forecast_view as V
 import growth_analogues as GA
+import no_programme_left as NP
 
 GUIDED_YEAR = 2026
 WACC_STEP = 0.01
@@ -730,6 +731,56 @@ def rating(equity: float | None, close: float | None, ke: float | None,
     }
 
 
+def no_programme(book: B.Book) -> dict:
+    """The value of a company with no programme left (no_programme_left.py): its net cash
+    as the sum of the parts works it out, and a liquidation figure where the register
+    states one. No lens that revalues a pipeline is run, since there is none, and no
+    rating is given: the range has no model band to place the price in. The register's
+    ``value_on`` says which figure is the value; ``none`` gives the lenses and no value."""
+    row = book.no_programme
+    sotp = book.sotp or {}
+    why = NP.reason(row)
+    as_of = sotp.get("balance_sheet_as_of")
+    lenses = [{"lens": "net cash, no programme left", "key": "net_cash_only",
+               "low": book.equity, "mid": book.equity, "high": book.equity,
+               "basis": (f"the sum of the parts with nothing in the enterprise: net cash "
+                         f"at the balance sheet of {as_of} and the filed claims, over the "
+                         f"book's share count; {why}")}]
+    liquid = NP.liquidation(row, book.shares)
+    if liquid is not None:
+        costs = ("less the stated cost of stopping, "
+                 f"${row['costs_low']:,.1f}mm to ${row['costs_high']:,.1f}mm"
+                 if row.get("costs_low") is not None else
+                 "with no cost of stopping deducted, since no filing states one")
+        lenses.append({
+            "lens": "liquidation, as filed", "key": "liquidation",
+            "low": liquid["low"], "mid": liquid["mid"], "high": liquid["high"],
+            "basis": (f"cash of ${row['cash']:,.1f}mm less every liability stated, "
+                      f"${row['liabilities']:,.1f}mm, at {row['liq_as_of']}, {costs}, "
+                      "over the book's share count and floored at nil. No receivable, "
+                      "sale still to come or contingent payment is counted"
+                      + (" (the figure is below nil before the floor)"
+                         if liquid["floored"] else ""))})
+    chosen = {"net_cash": book.equity,
+              "liquidation": liquid["mid"] if liquid is not None else None,
+              "none": None}[row["value_on"]]
+    out = {"ok": chosen is not None, "ticker": book.ticker, "name": book.name,
+           "close": book.close, "price_date": sotp.get("price_date"),
+           "equity_per_share": chosen, "lenses": lenses,
+           "revenue_split": {"ok": False, "reason": "no programme left"},
+           "no_programme": {"state": row["state"], "stated_on": row["stated_on"],
+                            "accession": row["accession"], "quote": row["quote"],
+                            "value_on": row["value_on"], "note": row["note"],
+                            "liq_source": row["liq_source"]},
+           "rating": rating(chosen, book.close, None, None, lenses)}
+    if chosen is None:
+        out["reason"] = (f"{why}; no value is stated: "
+                         + (row.get("note") or "the register gives no figure")
+                         if row["value_on"] == "none" else
+                         f"{why}; the register's liquidation figure is incomplete")
+    return out
+
+
 def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | None:
     """Every lens for one company. None for an unknown ticker."""
     book = B.Book(db_path, ticker)
@@ -737,6 +788,8 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
         return None
     if not book.ok:
         return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason}
+    if book.no_programme is not None and not book.sotp.get("enterprise"):
+        return no_programme(book)
     peers = cached_universe(db_path) if peers is None else peers
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
                **discount_range(book)}]

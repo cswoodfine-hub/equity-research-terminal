@@ -44,6 +44,7 @@ import db
 import evidence
 import forecast
 import forecast_view as V
+import no_programme_left
 import risk_groups
 
 TOP_ASSETS = 6          # products and lines by value, beyond which a lever cannot matter
@@ -217,6 +218,7 @@ class Book:
         self.verdict = verdict
         self.ok = False
         self.reason = None
+        self.no_programme = None
         if verdict is None:
             return
         sotp = verdict.get("sotp") or {}
@@ -225,7 +227,14 @@ class Book:
         self.name = verdict["name"]
         self.close, self.shares = sotp.get("close"), verdict.get("diluted_shares")
         self.equity, ev = sotp.get("equity_per_share"), sotp.get("enterprise")
-        if None in (self.close, self.shares, self.equity, ev, sotp.get("net_cash")) or not ev:
+        # A company whose own filings say no programme is left (no_programme_left.py)
+        # is worth what its balance sheet holds, so a nil enterprise value is its value
+        # rather than a gap. Anywhere else a nil one is refused: it is a pipeline the
+        # book has not modelled yet, and net cash alone would call it worthless.
+        self.no_programme = no_programme_left.for_company(self.ticker)
+        nil_allowed = self.no_programme is not None and ev == 0
+        if (None in (self.close, self.shares, self.equity, ev, sotp.get("net_cash"))
+                or (not ev and not nil_allowed)):
             # Named, so the page that shows the close and a market value never reads as
             # contradicting it: what is missing is usually the balance sheet.
             missing = [what for what, v in (
@@ -241,7 +250,7 @@ class Book:
                            f"{'is' if len(missing) == 1 else 'are'} not on file")
             return
         self.ok = True
-        self.carry = sotp["enterprise_today"] / ev
+        self.carry = sotp["enterprise_today"] / ev if ev else 1.0
         self.net_cash = sotp["net_cash"]
         # Filed claims outside cash and debt, already in the equity above. A trial that
         # rebuilds equity has to carry them too or every break-point moves by their size.

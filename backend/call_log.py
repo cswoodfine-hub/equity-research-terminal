@@ -74,12 +74,16 @@ def code_version() -> str | None:
 
 
 def modelled_tickers(conn) -> list[str]:
-    """Every company the model values: one with at least one asset carrying assumptions."""
-    return [r[0] for r in conn.execute(
+    """Every company the model values: one with at least one asset carrying assumptions,
+    and one whose filings say no programme is left (no_programme_left.py), valued on its
+    balance sheet with no asset to carry assumptions."""
+    import no_programme_left
+    modelled = {r[0] for r in conn.execute(
         """SELECT DISTINCT c.ticker FROM companies c
              JOIN assets a ON a.owner_company_id = c.id
-             JOIN assumptions s ON s.asset_id = a.id
-            ORDER BY c.ticker""")]
+             JOIN assumptions s ON s.asset_id = a.id""")}
+    listed = {r[0] for r in conn.execute("SELECT ticker FROM companies")}
+    return sorted(modelled | (set(no_programme_left.load()) & listed))
 
 
 def _cohort(conn, ticker: str, db_path) -> str | None:
