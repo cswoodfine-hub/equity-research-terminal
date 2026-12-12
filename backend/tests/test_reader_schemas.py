@@ -6,6 +6,7 @@ import pytest
 import company_events
 import readout_timing
 import regulatory_events
+import study_outcomes
 import trial_readouts
 
 SCHEMAS = {"trial_readouts": trial_readouts.REPLY_SCHEMA, "company_events": company_events.SCHEMA,
@@ -13,7 +14,11 @@ SCHEMAS = {"trial_readouts": trial_readouts.REPLY_SCHEMA, "company_events": comp
            "regulatory_events": regulatory_events.SCHEMA,
            "readout_timing": readout_timing.SCHEMA,
            "readout_timing item": readout_timing.SCHEMA["properties"]["items"]["items"],
-           "readout_timing check": readout_timing.CHECK_SCHEMA}
+           "readout_timing check": readout_timing.CHECK_SCHEMA,
+           # Probed against the API on 2026-12-11 (Haiku and Sonnet), both accepted.
+           "study_outcomes": study_outcomes.SCHEMA,
+           "study_outcomes item": study_outcomes.SCHEMA["properties"]["items"]["items"],
+           "study_outcomes check": study_outcomes.CHECK_SCHEMA}
 ACCEPTED_UNIONS = 12      # the most the API was seen to accept, in trial_readouts
 
 

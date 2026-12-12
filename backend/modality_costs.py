@@ -49,6 +49,8 @@ import csv
 import pathlib
 import re
 
+import loe_link
+
 # Measured 2026-09-19, revenue weighted, over the fifteen filers with a solved cost of
 # sales, a modality mix on file and no material peptide revenue. Only the ratio between
 # the two is used; the level is each company's own filed figure.
@@ -173,10 +175,15 @@ def mix(conn, company_id: int, year: int | None = None) -> dict:
     if not year:
         return {}
     rows = conn.execute(
-        """SELECT a.modality, a.generic_name, SUM(r.value) v
+        """SELECT a.id, a.modality, a.generic_name, SUM(r.value) v
             FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
             WHERE a.owner_company_id = ? AND r.fiscal_year = ? AND r.period = 'FY'
               AND r.value IS NOT NULL GROUP BY a.id""", (company_id, year)).fetchall()
+    # One product's revenue read from two filings under two assets counts once, by the
+    # rule coverage uses (loe_link.read_twice): Pfizer's Inflectra beside Inflectra /
+    # Remsima put its 646mm in the biologic share twice.
+    twice = loe_link.read_twice(conn, {r["id"]: r["v"] for r in rows})
+    rows = [r for r in rows if r["id"] not in twice]
     total = sum(r["v"] for r in rows) or 0.0
     if not total:
         return {}

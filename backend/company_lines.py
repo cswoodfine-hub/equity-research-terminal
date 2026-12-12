@@ -52,7 +52,13 @@ KEYS = ("therapy_mode", "base_revenue", "revenue_growth_pct", "terminal_growth_p
         # 0 for a line the filer earns outside the revenue total it reports as its top
         # line: Sanofi's and Novartis's other revenues sit beside net sales, not in
         # them, so counting them in coverage would read past 100%. Absent means 1.
-        "in_reported_revenue")
+        "in_reported_revenue",
+        # Text: the brand name of the asset whose reported revenue is this line's. GSK's
+        # Seretide/Advair row is written to its Advair Diskus 500/50 asset for the launch
+        # record (data/product_revenue.csv) and valued here, so coverage counted it once
+        # as a stream and again as a product valued at nothing. Coverage leaves that
+        # asset's row to the line (forecast_view._revenue_coverage); nothing else reads it.
+        "carries_product")
 
 
 def rows(conn, company_id: int, scenario: str = "base") -> list[dict]:

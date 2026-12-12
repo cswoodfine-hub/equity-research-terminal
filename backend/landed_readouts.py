@@ -72,6 +72,7 @@ import auto_resolve
 import catalyst_outcomes
 import db
 import events
+import study_outcomes
 
 DATA = db.BACKEND_DIR.parent / "data"
 NAMES_CSV = DATA / "study_names.csv"
@@ -136,6 +137,14 @@ PART_REASON = ("it reports one part of a study registered in parts, and the read
 COHORT_REASON = ("it reports one cohort of a study the source says is ongoing, and the "
                  "readout on the calendar is the study as a whole, so it is kept on file "
                  "and lands nowhere")
+# A study of a release read study by study (study_outcomes.py) that the resolver settles
+# or that the release settles nothing for: kept on file, not shown.
+PER_STUDY_REASON = {
+    "stated": ("read study by study: the release states this study's result in a sentence "
+               "that names it, and the resolver closes it on that sentence"),
+    "not_stated": "read study by study: the release names this study and states no result for it",
+    "restated": "read study by study: the release reports this study's result as already "
+                "announced, so it is not the event"}
 
 
 def outcome_of(text: str | None) -> tuple:
@@ -771,6 +780,9 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
         leads = {r["source_url"]: dict(r) for r in conn.execute(
             "SELECT source_url, company_id, drug, lead FROM trial_readouts"
             " WHERE lead IS NOT NULL AND source_url IS NOT NULL")}
+        # The releases read study by study (study_outcomes.py), each study's own read.
+        per_study = {str(r["accession"]): study_outcomes.rows_for(conn, str(r["accession"]))
+                     for r in rows}
     finally:
         conn.close()
     ruled = set_aside(set_aside_path)
@@ -839,6 +851,31 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
         if tied:
             live = [(s, h) for s, h in tied if not (s["catalysts"] and all(
                 c["status"] in announced_readouts.OUTCOMES for c in s["catalysts"]))]
+            per = per_study.get(str(r["accession"])) or {}
+            if len(live) > 1 and per:
+                # Read study by study: the resolver closes each study on its own
+                # sentence (catalyst_outcomes._settle_several). A study held there is
+                # reported held here with its own reason; one stated, not stated or
+                # restated is the resolver's, and its report is kept, not shown, so a
+                # report held whole on an earlier run does not stay on the tab.
+                for study, how in live:
+                    p = per.get(study["nct_id"])
+                    base = dict(source_key=str(r["accession"]),
+                                source="filing" if not r["source"] else r["source"],
+                                url=r["source_url"], published_at=str(r["event_date"])[:10],
+                                sentence=(p or {}).get("quote") or r["quote"] or "")
+                    said = {"positive": "met", "negative": "missed"}.get((p or {}).get("outcome"))
+                    if p is None or p["status"] == "held":
+                        held(base, study, how, said,
+                             (p or {}).get("reason") or "the release was read study by study "
+                             "and this study was not among them")
+                        continue
+                    reports.append({**base, "kind": "readout", "asset_id": study["asset_id"],
+                                    "company_id": study["company_id"],
+                                    "nct_id": study["nct_id"], "tied_by": how,
+                                    "outcome": said, "state": "on_file",
+                                    "reason": PER_STUDY_REASON[p["status"]]})
+                continue
             why = guard(r["company_id"], r["quote"], r.get("lead"), live, r) if live else None
             # A part or an ongoing cohort keeps its own set-aside below.
             if why and not PART.search(" ".join(p or "" for p in r["parts"])) \

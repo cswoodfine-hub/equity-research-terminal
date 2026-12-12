@@ -443,6 +443,15 @@ def record(conn, rows, source: str, refresh_run_id=None, today=None) -> tuple:
               - dt.timedelta(days=CHANGE_WINDOW_DAYS)).isoformat()
     written = changed = catalysts = 0
     for row in rows:
+        # A release stored with no date, because the feed's date could not be read when
+        # it was first seen, takes the date the feed now gives. Until 2026-12-05 every
+        # item of the Equisolve feeds (Abeona, Atara, Cabaletta) was stored undated, and
+        # the url being the key, a later read that could date them wrote nothing: on
+        # 2026-12-11 the three still read as feeds that return nothing. Dating a row is
+        # not a new release, so nothing else is written for it.
+        if row.get("published"):
+            conn.execute("UPDATE news SET published_at = ? WHERE url = ?"
+                         " AND published_at IS NULL", (row["published"], row["url"]))
         if _held_under_another_url(conn, row):
             continue
         cursor = conn.execute(

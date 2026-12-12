@@ -396,3 +396,57 @@ def test_a_line_held_flat_for_ever_is_one_whose_filings_show_no_decline():
             and float(v.get("terminal_growth_pct") or 0) >= 0}
     assert held == _HELD_WITHOUT_A_DECLINE, (sorted(held - _HELD_WITHOUT_A_DECLINE),
                                              sorted(_HELD_WITHOUT_A_DECLINE - held))
+
+
+def test_a_product_row_a_line_carries_is_counted_once_and_not_listed(tmp_path):
+    """GSK's Seretide/Advair row is written to its Advair Diskus 500/50 asset for the
+    launch record and valued as a company line. Coverage counted the 858 as the line and
+    again as a product valued at nothing, and untagged revenue read 850 below nil. The
+    line names the asset it carries, so the row is the line's."""
+    path = _seed(tmp_path, reported=12_000)
+    conn = db.get_connection(path)
+    streams = [{"line": "Kalydeco/Orkambi/Symdeko", "base_revenue": 1_000,
+                "in_reported_revenue": True, "carries_product": "Kalydeco"}]
+    got = forecast_view._revenue_coverage(conn, 1, [1], streams)
+    assert got["unmodelled"] == []
+    assert got["tagged_revenue"] == pytest.approx(10_000 * MM)
+    assert got["untagged_revenue"] == pytest.approx(1_000 * MM)
+    # Without the name the same row is listed and the line counted on top of it.
+    got = forecast_view._revenue_coverage(
+        conn, 1, [1], [{**streams[0], "carries_product": None}])
+    assert [u["name"] for u in got["unmodelled"]] == ["Kalydeco"]
+    assert got["untagged_revenue"] == pytest.approx(0)
+    conn.close()
+
+
+def test_the_carried_product_reaches_coverage_from_the_seeded_line(tmp_path):
+    path = _seed(tmp_path, reported=12_000, stream=False)
+    conn = db.get_connection(path)
+    company_lines.save(conn, 1, "Kalydeco/Orkambi/Symdeko", [
+        {"key": "base_revenue", "value": 1_000, "source": "test"},
+        {"key": "revenue_growth_pct", "value": 0.0, "source": "test"},
+        {"key": "wacc", "value": 0.08, "source": "test"},
+        {"key": "forecast_start_year", "value": 2026, "source": "test"},
+        {"key": "forecast_years", "value": 5, "source": "test"},
+        {"key": "cogs_pct", "value": 0.0, "source": "test"},
+        {"key": "sga_pct", "value": 0.0, "source": "test"},
+        {"key": "rd_pct", "value": 0.0, "source": "test"},
+        {"key": "tax_rate", "value": 0.2, "source": "test"},
+        {"key": "carries_product", "text_value": "Kalydeco", "source": "test"}])
+    conn.commit()
+    conn.close()
+    v = forecast_view.company_verdict(path, "VRTX")
+    assert v["sotp"]["not_valued"] == []
+    assert v["coverage"]["untagged_revenue"] == pytest.approx(1_000 * MM)
+
+
+def test_a_nil_year_is_not_revenue_carried_at_nothing(tmp_path):
+    """Merck files Remicade's 2025 as a dash: the rights went back to Johnson & Johnson
+    in 2024. A nil row is no revenue, so it is not listed as revenue valued at nothing."""
+    path = _seed(tmp_path, reported=12_000, stream=False)
+    conn = db.get_connection(path)
+    conn.execute("UPDATE asset_revenue SET value = 0 WHERE asset_id = 2")
+    conn.commit()
+    got = forecast_view._revenue_coverage(conn, 1, [1], [])
+    assert got["unmodelled"] == []
+    conn.close()

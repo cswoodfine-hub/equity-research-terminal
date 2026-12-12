@@ -149,3 +149,105 @@ def test_a_feed_that_has_gone_quiet_is_named(tmp_path):
     conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
                  " VALUES (1, 'press_ir', 'y', 'https://x.test/2', '2026-11-30')")
     assert R.quiet_feeds(conn, TODAY)[0] == []
+
+
+def test_a_company_quiet_in_fact_is_set_aside_until_its_day_to_look_again(tmp_path):
+    """Sangamo, in Chapter 11 with its programmes sold, issues nothing: a person records
+    why, and the row holds while the feed says nothing newer and until review_by."""
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (1, 'press_ir', 'x', 'https://x.test/1', '2026-10-13')")
+    row = {"NVS": {"ticker": "NVS", "newest_release": "2026-10-13", "reason": "Chapter 11",
+                   "review_by": "2027-03-11"}}
+    settled = []
+    assert R.quiet_feeds(conn, TODAY, row, settled) == ([], 1)
+    assert settled[0]["name"] == "quiet in fact" and "Chapter 11" in settled[0]["why"]
+    # Past its day, or once the feed has said something newer and gone quiet again.
+    assert len(R.quiet_feeds(conn, dt.date(2027, 3, 12), row)[0]) == 1
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (1, 'press_ir', 'y', 'https://x.test/2', '2026-10-15')")
+    assert len(R.quiet_feeds(conn, TODAY, row)[0]) == 1
+    assert R.quiet_in_fact(tmp_path / "absent.csv") == {}
+
+
+def _registers(tmp_path, monkeypatch, settled="", hand=""):
+    import announced_readouts
+    s, h = tmp_path / "settled.csv", tmp_path / "hand.csv"
+    s.write_text("ticker,release_url,study,settles,event_date,quote,source_url,note\n" + settled)
+    h.write_text("ticker,asset,nct_id,outcome,event_date,quote,source_url\n" + hand)
+    monkeypatch.setattr(R, "SETTLED", s)
+    monkeypatch.setattr(announced_readouts, "CSV_PATH", h)
+
+
+def test_a_later_telling_of_a_result_on_the_record_is_cited_by_its_resolution(tmp_path,
+                                                                             monkeypatch):
+    """Ionis's full FUSION data (2026-12-09) and AstraZeneca's Klygefa approval restated
+    toplines the book had closed months before; each was listed as closing nothing."""
+    _registers(tmp_path, monkeypatch)
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, dedupe) VALUES (2, 'met', '2026-09-22', '2026-11-23', 'hand',"
+                 " 'topline', 'topline')")
+    conn.execute("UPDATE catalysts SET status = 'met' WHERE id = 2")
+    _result(conn, "f1", "remibrutinib", 3, "positive", "2026-11-20",
+            "Full results of the Phase 3 EMPASSION study were presented today.")
+    assert R.unapplied(conn, TODAY) == []
+    # A negative result naming a study on record as met is about something else.
+    _result(conn, "f2", "remibrutinib", 3, "negative", "2026-11-21",
+            "A secondary analysis of EMPASSION missed.")
+    assert [i["accession"] for i in R.unapplied(conn, TODAY)] == ["f2"]
+
+
+def test_a_release_naming_several_studies_is_settled_study_by_study(tmp_path, monkeypatch):
+    """AstraZeneca's CHMP opinion for Baxfendy restated two results of 2025 and named
+    three studies still running. Each study is accounted for: a result entered by hand,
+    dated by its first announcement, or a person's reading that the release names it
+    without a result. One study left unread keeps the release on the list."""
+    hand = "NVS,Rhapsido,NCT06840392,met,2026-06-01,RECHARGE-2 met.,https://x.test/first\n"
+    _registers(tmp_path, monkeypatch, hand=hand)
+    path, conn = _book(tmp_path)
+    _result(conn, "g1", "remibrutinib", 3, "positive", "2026-11-25",
+            "Approved on RECHARGE-2. RECHARGE-1 is running.")
+    conn.execute("UPDATE trial_readouts SET source_url = 'https://x.test/eu' WHERE accession = 'g1'")
+    assert [i["accession"] for i in R.unapplied(conn, TODAY)] == ["g1"]
+    _registers(tmp_path, monkeypatch, hand=hand,
+               settled="NVS,https://x.test/eu,RECHARGE-1,no_result,,RECHARGE-1 is running.,"
+                       "https://x.test/eu,named as running\n")
+    assert R.unapplied(conn, TODAY) == []
+    # A release settled as a whole: studies no registry holds (Lantheus's reader studies).
+    _result(conn, "g2", "icotrokinra", 3, "positive", "2026-11-26", "Two pivotal studies met.")
+    conn.execute("UPDATE trial_readouts SET source_url = 'https://x.test/l' WHERE accession = 'g2'")
+    assert [i["accession"] for i in R.unapplied(conn, TODAY)] == ["g2"]
+    _registers(tmp_path, monkeypatch, hand=hand,
+               settled="NVS,https://x.test/eu,RECHARGE-1,no_result,,q,https://x.test/eu,n\n"
+                       "NVS,https://x.test/l,,told_before,2025-04-30,q,https://x.test/first,n\n")
+    assert R.unapplied(conn, TODAY) == []
+
+
+def test_a_lead_the_company_carried_or_answered_before_is_not_a_miss(tmp_path, monkeypatch):
+    """Voyager's VY7523 stop was in its own release, read as no result; ASH's abstract
+    of MagnetisMM-32 restated a topline the book had closed in October; a share move is
+    not a result and a person dismisses it."""
+    _registers(tmp_path, monkeypatch)
+    path, conn = _book(tmp_path)
+    leads = ((1, "Novartis (NVS): Icotyde stopped after Phase 1", "u1"),
+             (2, "Novartis (NVS): Rhapsido beats placebo in RECHARGE-2 at a congress", "u2"),
+             (3, "Novartis (NVS): shares up 5%", "u3"))
+    for i, head, url in leads:
+        conn.execute("INSERT INTO pulse_items (id, pulse_date, kind, headline, url, published_at)"
+                     " VALUES (?, '2026-12-01', 'readout', ?, ?, '2026-12-01')", (i, head, url))
+        conn.execute("INSERT INTO pulse_item_companies (item_id, company_id) VALUES (?, 1)", (i,))
+    conn.commit()
+    assert len(R.unconfirmed(conn, TODAY)) == 3
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                 " (1, 'press_ir', 'Novartis reports Phase 1 data for Icotyde', 'https://x.test/n',"
+                 " '2026-11-30')")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, dedupe) VALUES (1, 'met', '2026-10-27', '2026-11-23', 'hand',"
+                 " 'topline', 'topline')")
+    conn.execute("UPDATE catalysts SET status = 'met' WHERE id = 1")
+    assert [g["url"] for g in R.unconfirmed(conn, TODAY)] == ["u3"]
+    s = tmp_path / "leads.csv"
+    s.write_text("url,ticker,verdict,reason,checked_on\nu3,NVS,not_a_result,a share move,2026-12-11\n")
+    monkeypatch.setattr(R, "LEADS_SETTLED", s)
+    assert R.unconfirmed(conn, TODAY) == []

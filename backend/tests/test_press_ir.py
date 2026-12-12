@@ -794,3 +794,18 @@ def test_an_equisolve_feed_s_two_digit_years_are_read():
     assert items[0]["published"] == "2026-12-02"
     assert press_releases._as_date("Thu, 03 Dec 2026 13:33:11 GMT") == "2026-12-03"
     assert press_releases._as_date("not a date") is None
+
+
+def test_a_release_stored_undated_takes_the_date_the_feed_now_gives(tmp_path):
+    """Abeona's, Atara's and Cabaletta's items were stored undated before the two-digit
+    year was read (2026-12-05); the url being the key, no later read dated them, and the
+    results check read the three feeds as returning nothing until 2026-12-11."""
+    path = _company(tmp_path, "BMY", "Bristol-Myers Squibb Co", "")
+    assert _record(path, "Atara reports third quarter results", "https://q4.example/r", None) == 1
+    assert _record(path, "Atara reports third quarter results", "https://q4.example/r",
+                   "2026-11-10") == 0
+    assert _rows(path, "SELECT published_at FROM news") == [{"published_at": "2026-11-10"}]
+    # A dated row is never moved by a later read.
+    assert _record(path, "Atara reports third quarter results", "https://q4.example/r",
+                   "2026-11-12") == 0
+    assert _rows(path, "SELECT published_at FROM news") == [{"published_at": "2026-11-10"}]

@@ -66,3 +66,23 @@ def test_the_replay_sets_today_s_tie_beside_what_happened(tmp_path):
     conn.commit()
     got = replay.replay("2026-11-01", "2026-11-30", conn=conn)
     assert got["closes"] == 1 and got["errors_on_record"] == 1 and got["errors_now_caught"] == 1
+
+
+def test_the_replay_takes_only_the_closes_of_the_result_it_replays(tmp_path):
+    """news:3 is not news:396: "readout news:3%" took the other release's close."""
+    import replay
+    path, conn = _book(tmp_path)
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                 " title, description, status) VALUES (9, 1, 10, 'data readout', '2026-11-01',"
+                 " 'Phase 3, X', 'NCT1', 'met')")
+    for acc in ("news:3", "news:396"):
+        conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                     " event_date, quote, source_url) VALUES (?, 1, 'x', 3, 'positive',"
+                     " '2026-11-10', 'met its primary endpoint', ?)",
+                     (acc, f"https://example.com/{acc[5:]}"))
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, evidence, basis, dedupe) VALUES (9, 'met', '2026-11-10', '2026-11-24',"
+                 " 'trial_readouts', 'readout news:396: x', 'b', 'readout news:396: x')")
+    conn.commit()
+    got = replay.replay("2026-11-01", "2026-11-30", conn=conn)
+    assert got["closes"] == 1 and got["rows"][0]["accession"] == "news:396"

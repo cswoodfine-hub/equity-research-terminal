@@ -96,6 +96,9 @@ KINDS = {
     "suspended":
         "a study suspended with no sponsor to complete it, so the date on file will not "
         "happen",
+    "licensor_territory":
+        "a study the licensor runs for the territory it kept, where the company holds no "
+        "rights and earns nothing from the claim",
 }
 
 # Read, and found to move the value by an amount no free source states. Each takes the
