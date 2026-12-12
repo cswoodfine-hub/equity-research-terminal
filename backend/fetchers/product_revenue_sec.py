@@ -75,12 +75,22 @@ NOT_A_PRODUCT = {
     "respiratory", "inflammation", "hematology", "haematology", "virology", "neurology",
     "rarediseases", "raredisease", "specialtycare", "primarycare", "generalmedicines",
     "vaccines", "biopharmaceuticals", "infectiousdiseases", "obesity",
+    # Alnylam's 2025 product axis files "Rare" beside Givlaari and Oxlumo, and it is
+    # their sum to the thousand: 308,487 and 191,437 against 499,924 (FY2025 10-K
+    # 0001628280-26-007497). The whole member only, since "rare" inside a name is
+    # already caught by the disease words.
+    "rare",
 }
 
 # The note every row this fetcher creates carries, which is how the cleanup below knows
 # which rows are its own to retire.
 CREATED_NOTE = ("created from product revenue reported in the filing; no Orange Book or "
                 "openFDA entry, which is normal for a vaccine or a partnered product")
+# The note revenue_mdna.py writes on a row it creates from a 10-K's revenue table. The
+# same names arrive there: Arrowhead's table heads a row "Madrigal", its licensee, and
+# that became a 25mm product. The cleanup below retires such a row by the same rules,
+# and never renames one, since no prefix rule was written for a table heading.
+MDNA_CREATED_NOTE = "named in the revenue by product table of a 10-K"
 
 # Prefixes filers put in front of a brand on the product axis. Merck reports partnered
 # products as AllianceRevenueLynparza, which is Lynparza with a revenue type glued on,
@@ -113,6 +123,11 @@ AGGREGATE_WORDS = {
     # Indications a filer reports a franchise under. GSK files by disease rather than by
     # brand for its vaccines, so Shingles is Shingrix and everything else for shingles,
     # and Moderna's COVID19 line is the whole respiratory franchise.
+    # A remainder: everything but the named product. BioMarin files "Products Excluding
+    # ALDURAZYME", 2,959mm in FY2025, which is the seven products it markets itself,
+    # each on file under its own name, so the sum arrived beside its members. The
+    # pattern below catches the word only at the front ("ExcludingComirnatyAndPaxlovid").
+    "excluding",
     "influenza", "meningitis", "shingles", "covid", "covid19", "rsv", "hepatitis",
     "polio", "malaria", "biosimilars", "biosimilar", "dermatology", "ophthalmology",
     # More of the same, found by reading what the fetcher had actually created. GSK
@@ -151,7 +166,8 @@ AGGREGATE_WORDS = {
 # reimbursed expenses arrive looking exactly like drugs.
 LINE_ITEM_WORDS = {
     "licence", "license", "licences", "licenses", "licensing", "royalty", "royalties",
-    "grant", "grants", "service", "services", "collaboration", "collaborative",
+    "grant", "grants", "service", "services", "collaboration", "collaborations",
+    "collaborative",
     "collaborativeand", "contract", "contracts", "milestone", "milestones",
     "reimbursement", "partnership", "partnerships", "technology", "options",
     "commercial", "manufacturing", "manufactured", "launches", "antibodies",
@@ -1023,16 +1039,18 @@ def prune(db_path=None) -> dict:
     be a brand behind a category prefix is renamed to the brand, and the merge pass then
     folds it into the row that was already there.
 
-    Only rows this fetcher created, and only rows nothing else has attached to. A row
-    with a trial, an approval or a label against it has been identified by something
-    since, and this has no business deleting it.
+    Only rows this fetcher created, and the rows revenue_mdna.py creates from a 10-K's
+    revenue table, which arrive the same way and are retired the same way but never
+    renamed. A row with an approval of its own against it has been identified by
+    something since, and this has no business deleting it.
     """
     conn = db.get_connection(db_path)
     retired = renamed = kept = 0
     try:
         rows = conn.execute(
-            "SELECT id, brand_name FROM assets WHERE notes = ?"
-            "  AND brand_name IS NOT NULL AND brand_name <> ''", (CREATED_NOTE,)).fetchall()
+            "SELECT id, brand_name, notes FROM assets WHERE notes IN (?, ?)"
+            "  AND brand_name IS NOT NULL AND brand_name <> ''",
+            (CREATED_NOTE, MDNA_CREATED_NOTE)).fetchall()
         for row in rows:
             member = (row["brand_name"] or "").replace(" ", "")
             if is_aggregate(member):
@@ -1070,7 +1088,7 @@ def prune(db_path=None) -> dict:
                 retired += 1
                 continue
             name = display_name(member)
-            if name and name != row["brand_name"]:
+            if row["notes"] == CREATED_NOTE and name and name != row["brand_name"]:
                 conn.execute(
                     "UPDATE assets SET brand_name = ?, updated_at = datetime('now')"
                     "  WHERE id = ?", (name, row["id"]))

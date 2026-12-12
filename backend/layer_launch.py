@@ -46,8 +46,17 @@ def review_months(path=None) -> int:
 
 
 def _day(text) -> dt.date | None:
+    """A date, or a month read as its middle day: the registry gives many completions to the
+    month ("2027-10"), and unread they counted from today, pulling the launch forward a year
+    (EMBER-4, 2026-12-11)."""
+    text = str(text or "").strip()
     try:
-        return dt.date.fromisoformat(str(text)[:10])
+        return dt.date.fromisoformat(text[:10])
+    except ValueError:
+        pass
+    try:
+        year, month = text[:7].split("-")
+        return dt.date(int(year), int(month), 15)
     except (TypeError, ValueError):
         return None
 

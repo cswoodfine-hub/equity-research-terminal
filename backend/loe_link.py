@@ -99,6 +99,55 @@ def holders(conn, code: str, exclude=()) -> list[int]:
     return out
 
 
+def read_twice(conn, values: dict, links=None) -> set:
+    """Assets whose full-year figure is another asset's, read from a second filing.
+
+    ``values`` is {asset_id: one fiscal year's revenue} for one company. Pfizer's Inflectra
+    arrives twice: the 10-K product axis files it as "Inflectra / Remsima" and the results
+    exhibit as "Inflectra", the name the FDA holds the BLA under, both at $646mm for FY2025.
+    A line this file joins to an application, and another asset in ``values`` holding that
+    application with the same figure (to half a million), are one product's revenue, and
+    the holder is returned. A different figure is left alone: that is two products sharing
+    an application, not one product read twice.
+
+    The rule coverage first used (forecast_view._read_twice), shared since 2026-12-11 with
+    the launch record (future_pipeline.filer_productivity) and the cost-of-sales mix
+    (modality_costs.mix), where Fiasp Penfill and Inflectra had counted twice. It asks
+    holders' three questions of the assets in ``values`` only, since a holder outside them
+    cannot be a duplicate, which keeps it cheap enough to run on every asset's load.
+    """
+    links = load(conn) if links is None else links
+    lines = [line_id for line_id in links if line_id in values]
+    if not lines:
+        return set()
+    ids = list(values)
+    marks = ", ".join("?" for _ in ids)
+    raw: dict = {}
+    for row in conn.execute(f"SELECT id, internal_code FROM assets WHERE id IN ({marks})", ids):
+        raw.setdefault(row["id"], set()).add(row["internal_code"])
+    for row in conn.execute(
+            f"SELECT asset_id, internal_code FROM asset_aliases WHERE asset_id IN ({marks})",
+            ids):
+        raw.setdefault(row["asset_id"], set()).add(row["internal_code"])
+    approved: dict = {}
+    for row in conn.execute(
+            f"SELECT DISTINCT asset_id, application_number FROM approvals"
+            f" WHERE application_number IS NOT NULL AND asset_id IN ({marks})", ids):
+        approved.setdefault(row["asset_id"], set()).add(_code(row["application_number"]))
+    out = set()
+    for line_id in lines:
+        code = links[line_id]["code"]
+        forms = {code, _padded(code)}
+        for holder in ids:
+            if holder == line_id or holder in out:
+                continue
+            if not (raw.get(holder, set()) & forms or code in approved.get(holder, set())):
+                continue
+            if abs(values[holder] - values[line_id]) < 0.5e6:
+                out.add(holder)
+    return out
+
+
 def attach_targets(conn, links=None) -> dict:
     """{application code: [asset ids]} the book fetchers should attach rows to directly.
 

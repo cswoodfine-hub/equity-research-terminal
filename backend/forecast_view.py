@@ -2205,6 +2205,7 @@ def company_rollup(db_path, ticker: str):
                         "buys_launches": entry["scalars"].get("buys_launches", 1) != 0,
                         "in_reported_revenue":
                             entry["scalars"].get("in_reported_revenue", 1) != 0,
+                        "carries_product": entry["scalars"].get("carries_product"),
                         "loe_year": entry["scalars"].get("loe_year"),
                         "terminal_tail": result.get("terminal_tail"),
                         "years": result["years"], "revenue": result["revenue_after_loe"],
@@ -2594,18 +2595,10 @@ def _read_twice(conn, company_id: int, rows: list) -> set:
     remainder read $646mm short. ``data/loe_link.csv`` already says the application is the
     revenue line's, so another asset of the company holding that application and reporting
     the same figure is the same revenue. A different figure is left alone: that is two
-    products sharing an application, not one product read twice.
+    products sharing an application, not one product read twice. The rule lives in
+    loe_link.read_twice, which the launch record and the cost-of-sales mix apply too.
     """
-    by_asset = {r["id"]: r["value"] for r in rows}
-    out = set()
-    for line_id, link in loe_link.load(conn).items():
-        if line_id not in by_asset:
-            continue
-        for holder in loe_link.holders(conn, link["code"], exclude=(line_id,)):
-            if (holder in by_asset and holder not in out
-                    and abs(by_asset[holder] - by_asset[line_id]) < 0.5e6):
-                out.add(holder)
-    return out
+    return loe_link.read_twice(conn, {r["id"]: r["value"] for r in rows})
 
 
 def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
@@ -2637,7 +2630,13 @@ def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
               AND ar.fiscal_year = ? AND ar.value IS NOT NULL
             ORDER BY ar.value DESC""", (company_id, year))]
     twice = _read_twice(conn, company_id, rows)
-    rows = [r for r in rows if r["id"] not in twice]
+    # A product row whose revenue a company line carries is the line's, named on the
+    # line (company_lines "carries_product"): counted once, as the stream, and not listed
+    # as revenue valued at nothing beside the line that values it.
+    carried = {s["carries_product"].strip().lower() for s in (streams or [])
+               if isinstance(s.get("carries_product"), str)} - {""}
+    rows = [r for r in rows if r["id"] not in twice
+            and (r["brand_name"] or "").strip().lower() not in carried]
     tagged = sum(r["value"] for r in rows)
     reported = conn.execute(
         """SELECT value FROM financials WHERE company_id = ? AND metric = 'Revenues'
@@ -2670,9 +2669,12 @@ def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
         "outside_lines": outside,
         "share": (covered + from_streams) / denominator,
         "streams": stream_rows,
+        # A nil year is no revenue, so none is carried at nothing: Merck files Remicade's
+        # 2025 as a dash, its rights having gone back to Johnson & Johnson in 2024.
         "unmodelled": [{"name": r["brand_name"], "revenue": r["value"],
                         "share": r["value"] / denominator}
-                       for r in rows if r["id"] not in set(modelled_ids)][:6],
+                       for r in rows if r["id"] not in set(modelled_ids)
+                       and r["value"]][:6],
     }
 
 
