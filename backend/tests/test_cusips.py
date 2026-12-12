@@ -16,8 +16,11 @@ import cusips
 
 # What the SEC's official list calls a share or a depositary share. A row whose class
 # is anything else (a note, a warrant, a right, a unit) is not what a holder holds.
-_EQUITY_CLASSES = {"COM", "COM NEW", "COM SHS", "SHS", "ORD", "ORDINARY SHARES",
-                   "NAMEN AKT", "ADR", "SPONSORED ADR", "SPONSORED ADS", "SPON ADS"}
+# "COMMON STOCK" is how the official list describes a company it has only just taken
+# on: Veradermics, listed in February 2026, is the first here spelled out in full.
+_EQUITY_CLASSES = {"COM", "COM NEW", "COM SHS", "COMMON STOCK", "SHS", "ORD",
+                   "ORDINARY SHARES", "NAMEN AKT", "ADR", "SPONSORED ADR", "SPONSORED ADS",
+                   "SPON ADS"}
 
 
 def _universe() -> set:
