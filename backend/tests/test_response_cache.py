@@ -269,3 +269,21 @@ def test_hosted_warming_is_opt_in(monkeypatch):
     monkeypatch.setattr(RC, "_warm_started", RC.threading.Event())
     RC.start_warming("http://localhost")
     assert not RC._warm_started.is_set()
+
+
+def test_embedded_company_read_obeys_revision_and_policy(monkeypatch):
+    path = "/companies/AZN/forecast"
+    entry = {"body": b'{"ok":true}', "stamp": (1,)}
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setattr(RC, "stamp", lambda: (1,))
+    monkeypatch.setattr(RC, "_entries", RC.OrderedDict({
+        path + "?": entry, "/companies/AZN/prices/live?": entry, "/portfolio/mine?": entry}))
+    assert RC.current_company_body(path) == entry["body"]
+    assert RC.current_company_body(path + "?basis=other") is None
+    assert RC.current_company_body("/companies/AZN/prices/live") is None
+    assert RC.current_company_body("/portfolio/mine") is None
+    monkeypatch.setattr(RC, "stamp", lambda: (2,))
+    assert RC.current_company_body(path) is None
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "0")
+    monkeypatch.setattr(RC, "stamp", lambda: (1,))
+    assert RC.current_company_body(path) is None
