@@ -311,7 +311,11 @@ def test_a_horizon_risk_or_engine_it_does_not_know_is_refused(stood_in):
             S.build(today=TODAY, **kwargs)
 
 
-def test_the_route_answers_and_turns_a_bad_horizon_into_a_400(stood_in):
+def test_the_route_answers_and_turns_a_bad_horizon_into_a_400(stood_in, monkeypatch):
+    # The route reads at the real date; the gates above are fixed ones, and from
+    # 2026-12-12 BBB's fell inside a week and out of the swing window. Read at TODAY.
+    real_build = S.build
+    monkeypatch.setattr(S, "build", lambda **kw: real_build(today=TODAY, **kw))
     import main
     client = TestClient(main.app)
     ok = client.get("/strategy", params={"horizon": "swing", "ticker": "bbb"})
