@@ -282,7 +282,9 @@ os.environ["ER_API_BASE"] = start_api()
 # The app itself, run unchanged and as the main module, so its own relative paths and
 # its ``__main__`` guard behave exactly as they do locally.
 sys.argv = [str(FRONTEND / "streamlit_app.py")]
-runpy.run_path(str(FRONTEND / "streamlit_app.py"), run_name="__main__")
+import response_cache
+runpy.run_path(str(FRONTEND / "streamlit_app.py"), run_name="__main__",
+               init_globals={"_terminal_cache": (API_BASE, response_cache)})
 
 st.sidebar.caption(f"Data: {provenance}")
 # Always said, never implied. A missing key is a fact about the deployment and the
