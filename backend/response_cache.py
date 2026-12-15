@@ -342,6 +342,22 @@ def flush() -> None:
         _disk_queue.join()
 
 
+def current_company_body(target: str) -> bytes | None:
+    """Embedded UI only. Reuse immutable current JSON without a loopback request.
+
+    Misses, writes, live endpoints and stale entries stay on the HTTP path.
+    """
+    path, _, query = target.partition("?")
+    if not enabled() or not path.startswith("/companies/") or not cacheable(path, query):
+        return None
+    current = stamp()
+    with _lock:
+        entry = _entries.get(f"{path}?{query}")
+        if entry is not None and entry["stamp"] == current:
+            return entry["body"]
+    return None
+
+
 def cached_json(path: str, query: str = ""):
     """The last response stored for a read, parsed, or None. Stale entries count: this is
     for a view that assembles many companies' reads at once (the indication landscape)
