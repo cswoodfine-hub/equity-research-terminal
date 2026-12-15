@@ -29,6 +29,7 @@ import datetime as dt
 import math
 import statistics
 import time
+import threading
 
 import csv
 import pathlib
@@ -44,6 +45,7 @@ GUIDED_YEAR = 2026
 WACC_STEP = 0.01
 PEER_TTL_S = 15 * 60     # the prices it reads refresh on the same cadence
 _peer_cache: dict = {}
+_peer_build = threading.Lock()
 
 
 def _quartiles(values: list) -> tuple | None:
@@ -474,9 +476,15 @@ def cached_universe(db_path=None) -> list[dict]:
     hit = _peer_cache.get(db_path)
     if hit and hit[2] == version and time.monotonic() - hit[0] < PEER_TTL_S:
         return hit[1]
-    peers = universe(db_path)
-    _peer_cache[db_path] = (time.monotonic(), peers, version)
-    return peers
+    with _peer_build:
+        # Other tickers and a retry can all arrive during the first build.
+        version = peer_inputs_version(db_path)
+        hit = _peer_cache.get(db_path)
+        if hit and hit[2] == version and time.monotonic() - hit[0] < PEER_TTL_S:
+            return hit[1]
+        peers = universe(db_path)
+        _peer_cache[db_path] = (time.monotonic(), peers, version)
+        return peers
 
 
 PEER_TABLES = ("prices", "financials", "consensus_estimates", "fx_rates")
