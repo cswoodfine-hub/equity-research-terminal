@@ -34,6 +34,8 @@ that names the directory the SEC revenue fetcher downloads into.
 
 from __future__ import annotations
 
+import asyncio
+import weakref
 import hashlib
 import os
 import queue
@@ -406,6 +408,11 @@ def _revalidate_worker() -> None:
             _revalidate_queue.task_done()
 
 
+# Concurrent misses for a company must not independently rebuild the same model.
+# Weak values disappear once the last waiter leaves. Each event loop owns its locks.
+_pending = weakref.WeakValueDictionary()
+
+
 async def handle(request, call_next):
     """The middleware body: serve, store, or clear, then hand on."""
     if not enabled():
@@ -420,8 +427,17 @@ async def handle(request, call_next):
         return await call_next(request)
     load_from_disk()
     key = f"{path}?{query}"
-    current = stamp()
     bypass = request.headers.get(BYPASS) == "1"
+    if requires_current(path):
+        lock_key = (asyncio.get_running_loop(), key)
+        lock = _pending.setdefault(lock_key, asyncio.Lock())
+        async with lock:
+            return await _read(request, call_next, key, path, bypass)
+    return await _read(request, call_next, key, path, bypass)
+
+
+async def _read(request, call_next, key, path, bypass):
+    current = stamp()
     if not bypass:
         with _lock:
             entry = _entries.get(key)
@@ -587,6 +603,9 @@ def warm_forever(base: str) -> None:
 def start_warming(base: str) -> None:
     """Once per process, from the first request, which is the first moment the API knows
     its own address."""
+    if os.getenv("RAILWAY_SERVICE_ID") and os.getenv("ER_TOOL_WARM_ALL") != "1":
+        # On small hosted instances reserve the CPU for the selected company.
+        return
     if not enabled() or _warm_started.is_set():
         return
     _warm_started.set()
