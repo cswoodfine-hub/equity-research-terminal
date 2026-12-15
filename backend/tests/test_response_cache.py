@@ -223,3 +223,49 @@ def test_stale_reads_are_recomputed_one_at_a_time(monkeypatch):
         RC._revalidate(f"http://api/r{i}", f"/r{i}?")
     RC._revalidate_queue.join()
     assert sorted(done) == [f"http://api/r{i}" for i in range(5)] and peak[0] == 1
+
+
+def test_company_misses_share_work_and_refresh_after_change(monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import FastAPI
+
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE_DISK", "0")
+    revision = [1]
+    monkeypatch.setattr(RC, "stamp", lambda: (revision[0],))
+    monkeypatch.setattr(RC, "_entries", RC.OrderedDict())
+    app = FastAPI()
+    calls = []
+
+    @app.middleware("http")
+    async def cache(request, call_next):
+        return await RC.handle(request, call_next)
+
+    @app.get("/companies/{ticker}/forecast")
+    async def forecast(ticker: str):
+        calls.append(ticker)
+        await asyncio.sleep(0.02)
+        return {"revision": revision[0]}
+
+    async def run():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as api:
+            path = "/companies/AZN/forecast"
+            results = await asyncio.gather(*(api.get(path) for _ in range(5)))
+            assert [r.json()["revision"] for r in results] == [1] * 5
+            assert calls == ["AZN"]
+            revision[0] += 1
+            assert (await api.get(path)).json()["revision"] == 2
+            assert calls == ["AZN", "AZN"]
+
+    asyncio.run(run())
+
+
+def test_hosted_warming_is_opt_in(monkeypatch):
+    monkeypatch.setenv("RAILWAY_SERVICE_ID", "test")
+    monkeypatch.delenv("ER_TOOL_WARM_ALL", raising=False)
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setattr(RC, "_warm_started", RC.threading.Event())
+    RC.start_warming("http://localhost")
+    assert not RC._warm_started.is_set()
