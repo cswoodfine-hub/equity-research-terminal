@@ -240,7 +240,14 @@ CALENDAR_MONTHS = 24
 
 # --- Transport ----------------------------------------------------------
 # The API caches by data revision; a second timed cache can mix revisions on one page.
+_embedded = globals().get("_terminal_cache")
+
+
 def api_get(base: str, path: str, timeout: int = 30):
+    if _embedded and base == _embedded[0] and path.startswith("/companies/"):
+        body = _embedded[1].current_company_body(path)
+        if body is not None:
+            return json.loads(body)
     with urllib.request.urlopen(base.rstrip("/") + path, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -11867,6 +11874,8 @@ if st.sidebar.button("Change engine", key="engine_reset"):
     st.rerun()
 
 # --- Per-company data ---------------------------------------------------
+_local_book = _embedded[1] if _embedded and api_base == _embedded[0] else None
+_header_version = _local_book.stamp() if _local_book else None
 feed = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
 prices = api_get(api_base, f"/companies/{ticker}/prices")
 exclusivities = api_get(api_base, f"/companies/{ticker}/exclusivities")["assets"]
@@ -12312,7 +12321,19 @@ if asof_state:
         f'{(asof_state.get("history_begins") or "—")[:10]} · clear the sidebar date '
         'to return to live</div>', unsafe_allow_html=True)
 
-with main:
+def _company_tabs():
+    # The company picker and the header live outside the fragment. Escalate
+    # navigation events and book changes to the full app before reading the panel.
+    if _local_book:
+        cov = st.session_state.get("cov_nav")
+        appr = st.session_state.get("appr_nav")
+        if ((isinstance(cov, dict) and cov.get("ticker") in tickers
+             and cov.get("nonce") != st.session_state.get("_cov_nonce"))
+                or (isinstance(appr, dict) and appr.get("key")
+                    and appr.get("nonce") != st.session_state.get("_appr_nonce"))
+                or _compsval_focus() is not None
+                or _header_version != _local_book.stamp()):
+            st.rerun()
     # Which tabs a company has depends on the engine it is read on, and then on whether it
     # sells anything. Portfolio is revenue mix and loss of exclusivity: a major always has
     # both, a mid-cap has them once it markets something, and a platform developer with no
@@ -14036,3 +14057,10 @@ with main:
                         + html_escape(", ".join(
                             f"{r['ticker']} ({r['runway_months']:.0f}mo)" for r in silent))
                         + '</div></div>', unsafe_allow_html=True)
+
+
+with main:
+    if _local_book:
+        st.fragment(_company_tabs)()
+    else:
+        _company_tabs()
