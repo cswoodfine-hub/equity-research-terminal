@@ -3923,7 +3923,7 @@ def _rating_tile(api_base: str, ticker: str, up) -> tuple:
     thing, from the same cached fair value.
     """
     try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value") or {}).get("rating") or {}
+        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
     except (urllib.error.URLError, OSError):
         rated = {}
     call = rated.get("rating") if rated.get("ok") else None
@@ -6781,7 +6781,7 @@ def _fc_company(api_base: str, ticker: str, board: dict, this_year: int) -> None
     strip); where is it going and when does it fall (the chart, which takes most of the
     width); what is the value made of and what does it depend on (beside it)."""
     try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value") or {}).get("rating") or {}
+        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
     except (urllib.error.URLError, OSError):
         rated = {}
     with st.container(key=f"fcb_strip_{ticker}"):
@@ -10430,7 +10430,7 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     for _attempt in range(2):
         try:
             # The rating is the page's lead, and under a refresh it takes over a minute.
-            fv = api_get(api_base, f"/companies/{ticker}/fair-value", timeout=120) or {}
+            fv = api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}
             fv_failed = None
             break
         except Exception as exc:  # noqa: BLE001
