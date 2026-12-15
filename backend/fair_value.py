@@ -789,7 +789,7 @@ def no_programme(book: B.Book) -> dict:
     return out
 
 
-def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | None:
+def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_only: bool = False) -> dict | None:
     """Every lens for one company. None for an unknown ticker."""
     book = B.Book(db_path, ticker)
     if book.verdict is None:
@@ -798,7 +798,6 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
         return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason}
     if book.no_programme is not None and not book.sotp.get("enterprise"):
         return no_programme(book)
-    peers = cached_universe(db_path) if peers is None else peers
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
                **discount_range(book)}]
     measured = GA.measure()
@@ -815,16 +814,19 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
     currency = translation_range(book)
     if currency:
         lenses.append(currency)
-    corrected = sourced_corrections(book)
-    if corrected:
-        lenses.append(corrected)
-    record = launch_record_range(book)
-    if record:
-        lenses.append(record)
-    lenses += comps(book, peers)
-    for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
-        if extra:
-            lenses.append(extra)
+    # rating() uses MODEL_LENSES only. A company card needs no peer book.
+    if not rating_only:
+        peers = cached_universe(db_path) if peers is None else peers
+        corrected = sourced_corrections(book)
+        if corrected:
+            lenses.append(corrected)
+        record = launch_record_range(book)
+        if record:
+            lenses.append(record)
+        lenses += comps(book, peers)
+        for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
+            if extra:
+                lenses.append(extra)
     sotp = book.sotp or {}
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
             "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
