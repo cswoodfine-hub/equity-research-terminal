@@ -231,6 +231,26 @@ def within(amount: float, start: dt.date, end: dt.date, frm: dt.date, to: dt.dat
 
 # --- the studies ---------------------------------------------------------------------
 
+def subpopulation_parent_mesh(conn, asset_id: int) -> list:
+    """The parent descriptors of the sub-population rows the forecast values, for this
+    view only. A row of data/subpopulation_indications.csv has no MeSH concept of its own,
+    and its studies carry the parent's, so a line valued only on one matched no study and
+    was refused: bivamelagon's hypothalamic obesity, 2026-12-16. pos_granular.modelled_mesh
+    is left as it is, because the gates and the odds read it too and taking the parent
+    there moved 28 companies' values when tried."""
+    names = {r[0].strip().lower() for r in conn.execute(
+        "SELECT DISTINCT i.name FROM assumptions a JOIN indications i ON i.id = a.indication_id"
+        "  WHERE a.asset_id = ? AND a.scenario = 'base' AND i.mesh_id IS NULL", (asset_id,))}
+    path = pathlib.Path(indication_mapping.SUBPOPULATION_CSV)
+    if not names or not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = csv.DictReader(l for l in handle if not l.lstrip().startswith("#"))
+        return sorted({(r.get("parent_mesh_id") or "").strip() for r in rows
+                       if (r.get("term") or "").strip().lower() in names
+                       and (r.get("parent_mesh_id") or "").strip()})
+
+
 def indication_fit(conditions, mesh_terms, modelled_mesh, conn=None, nct_id=None) -> tuple:
     """('modelled' | 'other' | 'unmapped', indications, why). A study counts only in an
     indication the forecast values, the indication guard every gate view carries.
@@ -752,7 +772,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
     wacc = built["wacc"]
     anchor, anchor_basis = anchor_of(inputs.get("valuation_year"), today)
     area_src, area_basis = cost_area(inputs.get("therapeutic_area"))
-    mesh = gathered.get("modelled_mesh") or []
+    mesh = gathered.get("modelled_mesh") or [] or subpopulation_parent_mesh(conn, asset_id)
     if not mesh:
         return _refuse(base, "no_indication",
                        "No indication the forecast values carries a MeSH descriptor, so no "
