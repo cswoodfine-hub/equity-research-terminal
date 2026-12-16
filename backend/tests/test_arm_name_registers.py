@@ -23,6 +23,7 @@ NAMED = (
     ("AZN", "AZD8965 low dose", "AZD8965"),
     ("AZN", "[14C]AZD4954 Oral Solution", "AZD4954"),
     ("AZN", "AZD1613 - Part A", "AZD1613"),
+    ("AZN", "Part C: RM-718", "RM-718"),
     ("BEAM", "BEAM-301: Single dose of BEAM-301 administered by IV", "BEAM-301"),
     ("BMRN", "Dose 1 of BMN 331", "BMN 331"),
     ("BNTX", "RO7198457 intravenous (IV)", "autogene cevumeran"),

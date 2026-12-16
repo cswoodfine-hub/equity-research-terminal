@@ -105,6 +105,21 @@ def test_an_agreed_acquisition_writes_its_price_and_its_deal_the_same_hour(tmp_p
     assert CE.already("acquisitions.csv", {"ticker": "AAA", "target": "Halo Bio"}, root)
 
 
+def test_a_whole_company_bought_with_no_drug_named_is_held_not_written_blank(tmp_path):
+    """AstraZeneca's Rhythm, 2026-12-15: the release named no product, the row went in with
+    the asset empty, and every reader of the register skipped it without a word."""
+    reply = _reply(kind="acquisition", counterparty="Halo Bio", product="",
+                   total_value_text="$1.8 billion in cash at closing", quote=ACQ.split(". ")[0] + ".",
+                   upfront_usd=1.8e9, upfront_text="$1.8 billion in cash at closing",
+                   contingent_usd=None, contingent_text=None)
+    got, conn, root = _acquire(tmp_path, reply)
+    assert got["written"] == 0 and got["held"] == 1
+    assert "Halo Bio" not in (root / "pending_acquisitions.csv").read_text()
+    held = conn.execute("SELECT status, reason FROM company_events"
+                        " WHERE register = 'pending_acquisitions.csv'").fetchone()
+    assert held[0] == "held" and "no drug is named" in held[1]
+
+
 def test_an_amount_not_in_the_release_writes_no_price(tmp_path):
     reply = _reply(kind="acquisition", counterparty="Halo Bio", product="HB-1",
                    total_value_text="$1.8 billion in cash at closing", quote=ACQ.split(". ")[0] + ".",

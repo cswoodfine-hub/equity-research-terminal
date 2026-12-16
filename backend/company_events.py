@@ -143,6 +143,14 @@ def build(ticker: str, reply: dict, document: str, source: str, day: str) -> tup
                "basis": f"{source}: {reply.get('quote')} ({note})", "target_cik": ""}
         if not (row["terms"] and _in(row["terms"], document)):
             return "pending_acquisitions.csv", row, "the price is not stated in the document"
+        # A whole company bought names no one product. Written with the asset empty, the
+        # row was skipped by every reader of the register (pending_acquisitions.rows keeps
+        # only rows with an asset), so the deal reached neither the value nor the acquired
+        # models' list: AstraZeneca's Rhythm, 2026-12-15. The register is one row a drug,
+        # and which of the target's drugs it buys is for a person to enter.
+        if not row["asset"].strip():
+            return ("pending_acquisitions.csv", row,
+                    "no drug is named: the register holds one row a drug bought, which a person enters")
         return "pending_acquisitions.csv", row, None
     row = {"ticker": ticker, "target": reply.get("counterparty"), "kind": "licence",
            "amount_musd": reply.get("milestones_musd"), "amount_text": reply.get("milestones_text"),
