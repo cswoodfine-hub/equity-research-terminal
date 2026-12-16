@@ -12384,7 +12384,9 @@ def _company_tabs():
     # Streamlit mounts inactive tab panels in the browser. Keep the last two
     # research views available for immediate switching within this book.
     pair = ("insights", "forecast")
-    keep = _local_book and active in pair and not asof_state
+    keep = _local_book and active and not asof_state
+    if keep:
+        _local_book.prefer_report(ticker)
     revision = (ticker, _local_book.stamp()) if keep else None
     if st.session_state.get("_research_revision") != revision:
         st.session_state["_research_revision"] = revision
@@ -14061,12 +14063,17 @@ def _company_tabs():
     # Populate the visible report first. Never open a hidden asset dialog.
     if keep and revision == (ticker, _local_book.stamp()):
         seen = st.session_state["_research_seen"]
-        seen.add(active)
-        if active == "forecast" and "insights" in seen and not st.session_state.get(_fc_open_key(ticker)):
+        if active in pair:
+            seen.add(active)
+        # Once precomputed, mount both reports even on the Universe page.
+        # Streamlit can then switch tabs without waiting for the next rerun.
+        if _local_book.report_ready(ticker):
+            seen.update(pair)
+        if active != "insights" and "insights" in seen and not st.session_state.get(_fc_open_key(ticker)):
             with insights_tab:
                 changes = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
                 _key_insights_tab(api_base, ticker, changes, prices, fit=True)
-        elif active == "insights" and "forecast" in seen and not st.session_state.get(_fc_open_key(ticker)):
+        if active != "forecast" and "forecast" in seen and not st.session_state.get(_fc_open_key(ticker)):
             with forecast_tab:
                 _render_forecast_tab(api_base, ticker)
 
