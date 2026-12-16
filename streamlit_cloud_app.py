@@ -290,6 +290,30 @@ def _render(catalogue=None):
     exec(_frontend_code(path, path.stat().st_mtime_ns), namespace)
 
 
+def _hosted_start():
+    """Run once in the service process, before Streamlit creates any sessions."""
+    import response_cache
+    from streamlit.web import cli
+    response_cache.hosted_provenance = prepare_database()
+    print("Hosted database: " + response_cache.hosted_provenance, flush=True)
+    os.environ["ER_API_BASE"] = start_api()
+    if response_cache.enabled() and os.getenv("ER_TOOL_WARM_ALL") != "1":
+        ready = threading.Event()
+        threading.Thread(target=response_cache.warm_reports, args=(API_BASE, ready),
+                         name="hosted-reports", daemon=True).start()
+        # A slow model should never prevent the rest of the app coming online.
+        ready.wait(100)
+    sys.argv = ["streamlit", "run", str(ROOT / "streamlit_cloud_app.py"),
+                "--server.address=0.0.0.0", "--server.port=" + os.getenv("PORT", "8501"),
+                "--server.headless=true"]
+    cli.main()
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--hosted"]:
+    _hosted_start()
+    raise SystemExit
+
+
 # The picker uses constants and needs neither a downloaded book nor a live API.
 if (not st.query_params.get("ticker") and not st.query_params.get("engine")
         and not st.session_state.get("engine")):
@@ -297,8 +321,11 @@ if (not st.query_params.get("ticker") and not st.query_params.get("engine")
     _render(engines.catalogue())
     st.stop()
 
-provenance = prepare_database()
-os.environ["ER_API_BASE"] = start_api()
+import response_cache
+provenance = getattr(response_cache, "hosted_provenance", None)
+if provenance is None:
+    provenance = prepare_database()
+    os.environ["ER_API_BASE"] = start_api()
 _render()
 st.sidebar.caption(f"Data: {provenance}")
 # Always said, never implied. A missing key is a fact about the deployment and the
