@@ -659,6 +659,15 @@ def warm_reports(base, ready):
     Repeat on book changes, including day rollover. No browser session required.
     """
     import urllib.parse
+    def prime(paths):
+        for path in paths:
+            if stamp() != version:
+                return
+            try:
+                _fetch(base + path)
+            except Exception as exc:
+                print(f"Could not prepare {path}: {type(exc).__name__}", flush=True)
+
     warmed = None
     while True:
         try:
@@ -669,6 +678,7 @@ def warm_reports(base, ready):
                     if name in pending:
                         pending.remove(name)
                         pending.insert(0, name)
+                companies = pending.copy()
                 while pending and stamp() == version:
                     focus = _focus
                     ticker = focus if focus in pending else pending[0]
@@ -691,8 +701,20 @@ def warm_reports(base, ready):
                         break
                     print(f"Reports {ticker}: ready={report_ready(ticker)} "
                           f"in {time.monotonic()-start:.1f}s failures={failed}", flush=True)
+                    if ticker == "LLY":
+                        # The first page needs the picker, the cohort and the
+                        # Universe overview. Incomplete reads still honour SKIP.
+                        prime(("/companies", "/changes?ticker=LLY", "/comps/valuation",
+                               UNIVERSE_READ.format(t="LLY")))
+                        if stamp() == version:
+                            print("Default overview requests finished", flush=True)
                     ready.set()
                 if stamp() == version:
+                    # Full peer lenses are used by Comps, not the two report
+                    # panels. Defer their cross-company work to the end.
+                    prime(f"/companies/{urllib.parse.quote(t, safe='')}/fair-value"
+                          for t in companies)
+                    prime(("/comps/valuation", UNIVERSE_READ.format(t="LLY")))
                     warmed = version
                 ready.set()
         except Exception as exc:
