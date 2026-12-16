@@ -1,0 +1,4 @@
+[deploy]
+startCommand = "/app/.venv/bin/python streamlit_cloud_app.py --hosted"
+healthcheckPath = "/_stcore/health"
+healthcheckTimeout = 300

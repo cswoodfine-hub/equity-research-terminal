@@ -70,6 +70,10 @@ def get_connection(db_path: str | Path | None = None, *,
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 30000")
+    if os.getenv("RAILWAY_SERVICE_ID"):
+        # Map read pages on demand instead of copying them on each short-lived
+        # connection. SQLite keeps its normal WAL and transaction semantics.
+        conn.execute("PRAGMA mmap_size = 2147483648")
     return conn
 
 

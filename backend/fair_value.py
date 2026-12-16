@@ -29,6 +29,7 @@ import datetime as dt
 import math
 import statistics
 import time
+import threading
 
 import csv
 import pathlib
@@ -44,6 +45,7 @@ GUIDED_YEAR = 2026
 WACC_STEP = 0.01
 PEER_TTL_S = 15 * 60     # the prices it reads refresh on the same cadence
 _peer_cache: dict = {}
+_peer_build = threading.Lock()
 
 
 def _quartiles(values: list) -> tuple | None:
@@ -474,9 +476,15 @@ def cached_universe(db_path=None) -> list[dict]:
     hit = _peer_cache.get(db_path)
     if hit and hit[2] == version and time.monotonic() - hit[0] < PEER_TTL_S:
         return hit[1]
-    peers = universe(db_path)
-    _peer_cache[db_path] = (time.monotonic(), peers, version)
-    return peers
+    with _peer_build:
+        # Other tickers and a retry can all arrive during the first build.
+        version = peer_inputs_version(db_path)
+        hit = _peer_cache.get(db_path)
+        if hit and hit[2] == version and time.monotonic() - hit[0] < PEER_TTL_S:
+            return hit[1]
+        peers = universe(db_path)
+        _peer_cache[db_path] = (time.monotonic(), peers, version)
+        return peers
 
 
 PEER_TABLES = ("prices", "financials", "consensus_estimates", "fx_rates")
@@ -781,7 +789,7 @@ def no_programme(book: B.Book) -> dict:
     return out
 
 
-def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | None:
+def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_only: bool = False) -> dict | None:
     """Every lens for one company. None for an unknown ticker."""
     book = B.Book(db_path, ticker)
     if book.verdict is None:
@@ -790,7 +798,6 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
         return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason}
     if book.no_programme is not None and not book.sotp.get("enterprise"):
         return no_programme(book)
-    peers = cached_universe(db_path) if peers is None else peers
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
                **discount_range(book)}]
     measured = GA.measure()
@@ -807,16 +814,19 @@ def company(db_path, ticker: str, peers: list[dict] | None = None) -> dict | Non
     currency = translation_range(book)
     if currency:
         lenses.append(currency)
-    corrected = sourced_corrections(book)
-    if corrected:
-        lenses.append(corrected)
-    record = launch_record_range(book)
-    if record:
-        lenses.append(record)
-    lenses += comps(book, peers)
-    for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
-        if extra:
-            lenses.append(extra)
+    # rating() uses MODEL_LENSES only. A company card needs no peer book.
+    if not rating_only:
+        peers = cached_universe(db_path) if peers is None else peers
+        corrected = sourced_corrections(book)
+        if corrected:
+            lenses.append(corrected)
+        record = launch_record_range(book)
+        if record:
+            lenses.append(record)
+        lenses += comps(book, peers)
+        for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
+            if extra:
+                lenses.append(extra)
     sotp = book.sotp or {}
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
             "price_date": sotp.get("price_date"), "equity_per_share": book.equity,

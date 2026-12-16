@@ -1054,10 +1054,10 @@ def area_detail(area_slug: str) -> dict:
 
 
 @app.get("/companies/{ticker}/fair-value")
-def company_fair_value(ticker: str) -> dict:
+def company_fair_value(ticker: str, rating_only: bool = False) -> dict:
     """The company's value across lenses, each a range with its basis, against the
     price, and the modelled revenue against guidance with the value it explains."""
-    out = fair_value.company(None, ticker)
+    out = fair_value.company(None, ticker, rating_only=rating_only)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker}")
     return out

@@ -34,6 +34,8 @@ that names the directory the SEC revenue fetcher downloads into.
 
 from __future__ import annotations
 
+import asyncio
+import weakref
 import hashlib
 import os
 import queue
@@ -340,6 +342,22 @@ def flush() -> None:
         _disk_queue.join()
 
 
+def current_company_body(target: str) -> bytes | None:
+    """Embedded UI only. Reuse immutable current JSON without a loopback request.
+
+    Misses, writes, live endpoints and stale entries stay on the HTTP path.
+    """
+    path, _, query = target.partition("?")
+    if not enabled() or not path.startswith("/companies/") or not cacheable(path, query):
+        return None
+    current = stamp()
+    with _lock:
+        entry = _entries.get(f"{path}?{query}")
+        if entry is not None and entry["stamp"] == current:
+            return entry["body"]
+    return None
+
+
 def cached_json(path: str, query: str = ""):
     """The last response stored for a read, parsed, or None. Stale entries count: this is
     for a view that assembles many companies' reads at once (the indication landscape)
@@ -406,6 +424,11 @@ def _revalidate_worker() -> None:
             _revalidate_queue.task_done()
 
 
+# Concurrent misses for a company must not independently rebuild the same model.
+# Weak values disappear once the last waiter leaves. Each event loop owns its locks.
+_pending = weakref.WeakValueDictionary()
+
+
 async def handle(request, call_next):
     """The middleware body: serve, store, or clear, then hand on."""
     if not enabled():
@@ -420,8 +443,17 @@ async def handle(request, call_next):
         return await call_next(request)
     load_from_disk()
     key = f"{path}?{query}"
-    current = stamp()
     bypass = request.headers.get(BYPASS) == "1"
+    if requires_current(path):
+        lock_key = (asyncio.get_running_loop(), key)
+        lock = _pending.setdefault(lock_key, asyncio.Lock())
+        async with lock:
+            return await _read(request, call_next, key, path, bypass)
+    return await _read(request, call_next, key, path, bypass)
+
+
+async def _read(request, call_next, key, path, bypass):
+    current = stamp()
     if not bypass:
         with _lock:
             entry = _entries.get(key)
@@ -459,6 +491,7 @@ GLOBAL_READS = ("/screen", "/productivity/scorecard", "/pipeline", "/price-grid?
 # The last one embeds the company's verdict through ``cached_json`` (comps_context), so it
 # stays last: each company's verdict is warm before its context is built.
 COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",
+                 "/companies/{t}/fair-value?rating_only=true", "/companies/{t}/forecast-board",
                  "/companies/{t}/breakpoints", "/companies/{t}/forecast",
                  # Before the context, which reads the stakes from here rather than
                  # pricing every big pharma gate again.
@@ -587,8 +620,104 @@ def warm_forever(base: str) -> None:
 def start_warming(base: str) -> None:
     """Once per process, from the first request, which is the first moment the API knows
     its own address."""
+    if os.getenv("RAILWAY_SERVICE_ID") and os.getenv("ER_TOOL_WARM_ALL") != "1":
+        # On small hosted instances reserve the CPU for the selected company.
+        return
     if not enabled() or _warm_started.is_set():
         return
     _warm_started.set()
     threading.Thread(target=warm_forever, args=(base.rstrip("/"),),
                      name="response-cache warm", daemon=True).start()
+
+
+# On Railway, use the same loopback requests and per-key locks as the UI.
+# No bypass header: a foreground reader can join a calculation already in flight.
+REPORT_PATHS = ("forecast-verdict", "fair-value?rating_only=true", "forecast",
+                "forecast-board", "breakpoints", "prices", "exclusivities",
+                "programmes", "development", "comps-context", "acquisitions", "news")
+_focus = None
+
+
+def prefer_report(ticker):
+    global _focus
+    _focus = ticker
+
+
+def report_ready(ticker, paths=REPORT_PATHS):
+    version = stamp()
+    with _lock:
+        for suffix in paths:
+            path, _, query = suffix.partition("?")
+            key = f"/companies/{ticker}/{path}?{query}"
+            if _entries.get(key, {}).get("stamp") != version:
+                return False
+    return True
+
+
+def warm_reports(base, ready):
+    """Prime the default page before traffic, then one company at a time.
+    Repeat on book changes, including day rollover. No browser session required.
+    """
+    import urllib.parse
+    def prime(paths):
+        for path in paths:
+            if stamp() != version:
+                return
+            try:
+                _fetch(base + path)
+            except Exception as exc:
+                print(f"Could not prepare {path}: {type(exc).__name__}", flush=True)
+
+    warmed = None
+    while True:
+        try:
+            version = stamp()
+            if version != warmed:
+                pending = _tickers()
+                for name in ("AZN", "LLY"):
+                    if name in pending:
+                        pending.remove(name)
+                        pending.insert(0, name)
+                companies = pending.copy()
+                while pending and stamp() == version:
+                    focus = _focus
+                    ticker = focus if focus in pending else pending[0]
+                    pending.remove(ticker)
+                    start = time.monotonic()
+                    failed = []
+                    for suffix in REPORT_PATHS:
+                        if stamp() != version:
+                            break
+                        if report_ready(ticker, (suffix,)):
+                            continue
+                        try:
+                            url = base + "/companies/" + urllib.parse.quote(ticker, safe="") + "/" + suffix
+                            with urllib.request.urlopen(url, timeout=180) as response:
+                                response.read()
+                        except Exception as exc:
+                            failed.append((suffix, type(exc).__name__))
+                        time.sleep(0.05)
+                    if stamp() != version:
+                        break
+                    print(f"Reports {ticker}: ready={report_ready(ticker)} "
+                          f"in {time.monotonic()-start:.1f}s failures={failed}", flush=True)
+                    if ticker == "LLY":
+                        # The first page needs the picker, the cohort and the
+                        # Universe overview. Incomplete reads still honour SKIP.
+                        prime(("/companies", "/changes?ticker=LLY", "/comps/valuation",
+                               UNIVERSE_READ.format(t="LLY")))
+                        if stamp() == version:
+                            print("Default overview requests finished", flush=True)
+                    ready.set()
+                if stamp() == version:
+                    # Full peer lenses are used by Comps, not the two report
+                    # panels. Defer their cross-company work to the end.
+                    prime(f"/companies/{urllib.parse.quote(t, safe='')}/fair-value"
+                          for t in companies)
+                    prime(("/comps/valuation", UNIVERSE_READ.format(t="LLY")))
+                    warmed = version
+                ready.set()
+        except Exception as exc:
+            print(f"Report precompute: {type(exc).__name__}", flush=True)
+            ready.set()
+        time.sleep(WARM_EVERY_S)

@@ -223,3 +223,86 @@ def test_stale_reads_are_recomputed_one_at_a_time(monkeypatch):
         RC._revalidate(f"http://api/r{i}", f"/r{i}?")
     RC._revalidate_queue.join()
     assert sorted(done) == [f"http://api/r{i}" for i in range(5)] and peak[0] == 1
+
+
+def test_company_misses_share_work_and_refresh_after_change(monkeypatch):
+    import asyncio
+    import httpx
+    from fastapi import FastAPI
+
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE_DISK", "0")
+    revision = [1]
+    monkeypatch.setattr(RC, "stamp", lambda: (revision[0],))
+    monkeypatch.setattr(RC, "_entries", RC.OrderedDict())
+    app = FastAPI()
+    calls = []
+
+    @app.middleware("http")
+    async def cache(request, call_next):
+        return await RC.handle(request, call_next)
+
+    @app.get("/companies/{ticker}/forecast")
+    async def forecast(ticker: str):
+        calls.append(ticker)
+        await asyncio.sleep(0.02)
+        return {"revision": revision[0]}
+
+    async def run():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as api:
+            path = "/companies/AZN/forecast"
+            results = await asyncio.gather(*(api.get(path) for _ in range(5)))
+            assert [r.json()["revision"] for r in results] == [1] * 5
+            assert calls == ["AZN"]
+            revision[0] += 1
+            assert (await api.get(path)).json()["revision"] == 2
+            assert calls == ["AZN", "AZN"]
+
+    asyncio.run(run())
+
+
+def test_hosted_warming_is_opt_in(monkeypatch):
+    monkeypatch.setenv("RAILWAY_SERVICE_ID", "test")
+    monkeypatch.delenv("ER_TOOL_WARM_ALL", raising=False)
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setattr(RC, "_warm_started", RC.threading.Event())
+    RC.start_warming("http://localhost")
+    assert not RC._warm_started.is_set()
+
+
+def test_embedded_company_read_obeys_revision_and_policy(monkeypatch):
+    path = "/companies/AZN/forecast"
+    entry = {"body": b'{"ok":true}', "stamp": (1,)}
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "1")
+    monkeypatch.setattr(RC, "stamp", lambda: (1,))
+    monkeypatch.setattr(RC, "_entries", RC.OrderedDict({
+        path + "?": entry, "/companies/AZN/prices/live?": entry, "/portfolio/mine?": entry}))
+    assert RC.current_company_body(path) == entry["body"]
+    assert RC.current_company_body(path + "?basis=other") is None
+    assert RC.current_company_body("/companies/AZN/prices/live") is None
+    assert RC.current_company_body("/portfolio/mine") is None
+    monkeypatch.setattr(RC, "stamp", lambda: (2,))
+    assert RC.current_company_body(path) is None
+    monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "0")
+    monkeypatch.setattr(RC, "stamp", lambda: (1,))
+    assert RC.current_company_body(path) is None
+
+
+def test_report_ready_requires_exact_company_query_and_revision(client):
+    _, _, _, database, _ = client
+    def save(key):
+        RC._store(key, {"body": b"{}", "media_type": "application/json",
+                        "stamp": RC.stamp(), "checked": 0.0})
+
+    for suffix in RC.REPORT_PATHS:
+        if suffix != "fair-value?rating_only=true":
+            save("/companies/LLY/" + suffix + "?")
+    save("/companies/LLY/fair-value?")
+    assert not RC.report_ready("LLY")
+    save("/companies/LLY/fair-value?rating_only=true")
+    assert RC.report_ready("LLY")
+    assert not RC.report_ready("AZN")
+    database.touch()
+    os.utime(database, (100, 100))
+    assert not RC.report_ready("LLY")

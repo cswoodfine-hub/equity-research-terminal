@@ -240,7 +240,14 @@ CALENDAR_MONTHS = 24
 
 # --- Transport ----------------------------------------------------------
 # The API caches by data revision; a second timed cache can mix revisions on one page.
+_embedded = globals().get("_terminal_cache")
+
+
 def api_get(base: str, path: str, timeout: int = 30):
+    if _embedded and base == _embedded[0] and path.startswith("/companies/"):
+        body = _embedded[1].current_company_body(path)
+        if body is not None:
+            return json.loads(body)
     with urllib.request.urlopen(base.rstrip("/") + path, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -3923,7 +3930,7 @@ def _rating_tile(api_base: str, ticker: str, up) -> tuple:
     thing, from the same cached fair value.
     """
     try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value") or {}).get("rating") or {}
+        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
     except (urllib.error.URLError, OSError):
         rated = {}
     call = rated.get("rating") if rated.get("ok") else None
@@ -6781,7 +6788,7 @@ def _fc_company(api_base: str, ticker: str, board: dict, this_year: int) -> None
     strip); where is it going and when does it fall (the chart, which takes most of the
     width); what is the value made of and what does it depend on (beside it)."""
     try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value") or {}).get("rating") or {}
+        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
     except (urllib.error.URLError, OSError):
         rated = {}
     with st.container(key=f"fcb_strip_{ticker}"):
@@ -7104,7 +7111,7 @@ def _render_forecast_tab(api_base: str, ticker: str):
     """
     st.markdown('<span class="no-rail fc-anchor"></span>', unsafe_allow_html=True)
     try:
-        overview = api_get(api_base, f"/companies/{ticker}/forecast")
+        overview = api_get(api_base, f"/companies/{ticker}/forecast", timeout=120)
     except (urllib.error.URLError, OSError) as exc:
         state("Forecast unavailable", f"the API did not answer: {exc}", error=True)
         return
@@ -10430,7 +10437,7 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     for _attempt in range(2):
         try:
             # The rating is the page's lead, and under a refresh it takes over a minute.
-            fv = api_get(api_base, f"/companies/{ticker}/fair-value", timeout=120) or {}
+            fv = api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}
             fv_failed = None
             break
         except Exception as exc:  # noqa: BLE001
@@ -10486,8 +10493,7 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
                   f'<div class="ki-empty" title="no price on file; Refresh on Prices">'
                   f'{_KI_EMPTY}</div>')
 
-    # The reads below the call, before anything is drawn: the business row, the note and
-    # the three columns are written from them.
+    # Show the rating and chart before computing breakpoints and trial costs.
     verdict, verdict_error = None, None
     try:
         verdict = api_get(api_base, f"/companies/{ticker}/forecast-verdict")
@@ -10496,6 +10502,18 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     fstate = _ki_forecast_state(verdict, verdict_error)
     modelled = fstate == "modelled"
     sotp = (verdict or {}).get("sotp") or {} if modelled else {}
+    exclusivities, read_errors = [], {}
+    try:
+        exclusivities = (api_get(api_base, f"/companies/{ticker}/exclusivities") or {}).get(
+            "assets") or []
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        read_errors["exclusivities"] = str(exc).rstrip(".")
+    business = _ki_business_figures(record, verdict, company, modelled, exclusivities,
+                                    failed=problem or "")
+    st.markdown(_ki_band_html([_ki_call_html(call, figures, business), chart_cell],
+                              "c2 ki-fit-top" if fit else "c2"),
+                unsafe_allow_html=True)
+
     bp = None
     if modelled:
         try:
@@ -10512,17 +10530,12 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
         today = dt.date.fromisoformat(str(board.get("today"))[:10])
     except (TypeError, ValueError):
         pass
-    programmes, exclusivities, read_errors = [], [], {}
+    programmes = []
     try:
         programmes = (api_get(api_base, f"/companies/{ticker}/programmes") or {}).get(
             "programmes") or []
     except (urllib.error.URLError, OSError, ValueError) as exc:
         read_errors["programmes"] = str(exc).rstrip(".")
-    try:
-        exclusivities = (api_get(api_base, f"/companies/{ticker}/exclusivities") or {}).get(
-            "assets") or []
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        read_errors["exclusivities"] = str(exc).rstrip(".")
     # The next gates' costs, for the one fact Key assets puts in a row's tooltip: a gate
     # that costs more to reach than it is worth. Its own try, like the two reads above.
     development = None
@@ -10542,12 +10555,6 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     readouts = _ki_readouts(readout_items, today, prose=DRV.indication_prose,
                             min_pct=DRV.DRIVER_MIN_PCT,
                             programmes=programmes if events_ok else None)
-    business = _ki_business_figures(record, verdict, company, modelled, exclusivities,
-                                    failed=problem or "")
-    st.markdown(_ki_band_html([_ki_call_html(call, figures, business), chart_cell],
-                              "c2 ki-fit-top" if fit else "c2"),
-                unsafe_allow_html=True)
-
     month_news = _ki_changes(feed, ticker, today, levels=("high", "medium", "low"))
     rel_1m = (((record.get("detail") or {}).get("relative") or {}).get("1m")
               or {}).get("relative_pct")
@@ -11662,7 +11669,8 @@ api_base = st.sidebar.text_input("API base URL", DEFAULT_API)
 
 # --- Connection: the first designed error state -------------------------
 try:
-    companies = api_get(api_base, "/companies")
+    _landing = globals().get("_landing_catalogue")
+    companies = [] if _landing else api_get(api_base, "/companies")
 except (urllib.error.URLError, OSError) as exc:
     st.markdown('<div class="ident"><span class="tk">Pharma research</span></div>',
                 unsafe_allow_html=True)
@@ -11672,7 +11680,7 @@ except (urllib.error.URLError, OSError) as exc:
           "base URL in the sidebar if the API runs elsewhere.", error=True)
     st.stop()
 
-if not companies:
+if not companies and not _landing:
     state("No companies loaded",
           "The database has no universe yet. Run <code>python seed.py</code> from the "
           "backend directory to load the 18 companies and resolve their CIKs.")
@@ -11702,7 +11710,7 @@ if not engine and st.session_state.get("engine") in ENGINES:
 if not engine and not (st.query_params.get("ticker") or ""):
     # Names only. The front door selects an engine and shows no figures, so it has no
     # reason to compute three cohorts to render a poster.
-    catalogue = api_get(api_base, "/engines/catalogue")["engines"]
+    catalogue = _landing or api_get(api_base, "/engines/catalogue")["engines"]
     picked = enginepick.engine_pick(
         [{"engine": entry["key"], "label": entry["label"],
           "tagline": entry["tagline"]} for entry in catalogue],
@@ -11867,9 +11875,8 @@ if st.sidebar.button("Change engine", key="engine_reset"):
     st.rerun()
 
 # --- Per-company data ---------------------------------------------------
-feed = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
+_local_book = _embedded[1] if _embedded and api_base == _embedded[0] else None
 prices = api_get(api_base, f"/companies/{ticker}/prices")
-exclusivities = api_get(api_base, f"/companies/{ticker}/exclusivities")["assets"]
 
 # --- Identity ------------------------------------------------------------
 # The form is named rather than the nationality. GSK files with the SEC as a foreign
@@ -12312,7 +12319,7 @@ if asof_state:
         f'{(asof_state.get("history_begins") or "—")[:10]} · clear the sidebar date '
         'to return to live</div>', unsafe_allow_html=True)
 
-with main:
+def _company_tabs():
     # Which tabs a company has depends on the engine it is read on, and then on whether it
     # sells anything. Portfolio is revenue mix and loss of exclusivity: a major always has
     # both, a mid-cap has them once it markets something, and a platform developer with no
@@ -12348,8 +12355,18 @@ with main:
     # Last, because it is not a view of anything: it is where a question goes that no tab
     # above was built to answer.
     _wanted.append(("ask", "Ask"))
-    _panels = dict(zip([name for name, _label in _wanted],
-                       st.tabs([label for _name, label in _wanted])))
+    # Keep the original tab labels and DOM targets used by cross-links. Only the
+    # open panel may issue requests. Older local clients keep their eager tabs.
+    import inspect
+    _labels = [label for _, label in _wanted]
+    _lazy = "on_change" in inspect.signature(st.tabs).parameters
+    if _lazy:
+        if st.session_state.get("company_panel", _labels[0]) not in _labels:
+            st.session_state.pop("company_panel", None)
+        _tabs = st.tabs(_labels, key="company_panel", on_change="rerun")
+    else:
+        _tabs = st.tabs(_labels)
+    _panels = dict(zip([name for name, _ in _wanted], _tabs))
     universe_tab = _panels["universe"]
     insights_tab = _panels["insights"]
     prices_tab = _panels["prices"]
@@ -12363,756 +12380,778 @@ with main:
     runway_tab = _panels.get("runway")
     universe_page.click_pending_tab()
 
-    with _panels["ask"]:
-        _ask_tab(api_base, ticker, (company or {}).get("name") or "")
+    active = next((k for k, tab in _panels.items() if _lazy and tab.open), None)
+    # Streamlit mounts inactive tab panels in the browser. Keep the last two
+    # research views available for immediate switching within this book.
+    pair = ("insights", "forecast")
+    keep = _local_book and active and not asof_state
+    if keep:
+        _local_book.prefer_report(ticker)
+    revision = (ticker, _local_book.stamp()) if keep else None
+    if st.session_state.get("_research_revision") != revision:
+        st.session_state["_research_revision"] = revision
+        st.session_state["_research_seen"] = set()
 
-    with _panels["trading"]:
-        trading_page.render(api_base, ticker, (company or {}).get("name") or "",
-                            _TRADING_KIT, feed=feed, prices=prices, tickers=tickers,
-                            historical=bool(asof_state))
+    feed = (api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
+            if not _lazy or active in ("insights", "catalysts", "trading", "portfolio") else [])
+
+    if not _lazy or _panels["ask"].open:
+        with _panels["ask"]:
+            _ask_tab(api_base, ticker, (company or {}).get("name") or "")
+
+    if not _lazy or _panels["trading"].open:
+        with _panels["trading"]:
+            trading_page.render(api_base, ticker, (company or {}).get("name") or "",
+                                _TRADING_KIT, feed=feed, prices=prices, tickers=tickers,
+                                historical=bool(asof_state))
 
     # --- Universe: what moved across coverage since you last looked -------
-    with universe_tab:
-        if asof_state:
-            section(f"Universe as of {asof_state['as_of']}", "reconstructed")
-            by_ticker = asof_state.get("by_ticker") or {}
-            if not by_ticker:
-                state("Nothing tracked at that date",
-                      "The snapshot history begins "
-                      f"{(asof_state.get('history_begins') or 'later')[:10]}; pick a "
-                      "date on or after it to see reconstructed state.")
-            else:
-                fin = asof_state.get("financials") or {}
-                st.dataframe(pd.DataFrame([
-                    {"Ticker": tk,
-                     "Trials tracked": entry.get("trials", 0),
-                     "Approvals known": entry.get("approvals_known", 0),
-                     "Revenue then, bn": (fin[tk]["revenue"] / 1e9
-                                          if fin.get(tk) and fin[tk].get("revenue")
-                                          is not None else None),
-                     "FY": (str(fin[tk]["fiscal_year"])
-                            if fin.get(tk) and fin[tk].get("fiscal_year") else "—"),
-                     "Statuses": ", ".join(f"{status} {count}" for status, count
-                                           in sorted((entry.get("statuses") or {}).items()))}
-                    for tk, entry in sorted(by_ticker.items())]),
-                    width="stretch", hide_index=True,
-                    column_config={"Revenue then, bn": st.column_config.NumberColumn(
-                        format="%.1f")})
-                note('Reconstructed from the append-only snapshot table at field '
-                     'grain: trial status, phase and completion date as they stood; the '
-                     'financial report in force at the date; and the approvals whose '
-                     'first sighting was on or before it. Everything else in the app '
-                     'stays live.')
-                approvals_then = asof_state.get("approvals") or []
-                if approvals_then:
-                    section("Approvals known by then", len(approvals_then))
+    if not _lazy or universe_tab.open:
+        with universe_tab:
+            if asof_state:
+                section(f"Universe as of {asof_state['as_of']}", "reconstructed")
+                by_ticker = asof_state.get("by_ticker") or {}
+                if not by_ticker:
+                    state("Nothing tracked at that date",
+                          "The snapshot history begins "
+                          f"{(asof_state.get('history_begins') or 'later')[:10]}; pick a "
+                          "date on or after it to see reconstructed state.")
+                else:
+                    fin = asof_state.get("financials") or {}
                     st.dataframe(pd.DataFrame([
-                        {"Ticker": a["ticker"], "Application": a["application_number"],
-                         "Brand": a.get("brand_name") or "—",
-                         "Approved": a.get("approval_date") or "—",
-                         "First seen": (a.get("first_seen") or "")[:10]}
-                        for a in approvals_then]),
-                        width="stretch", hide_index=True)
+                        {"Ticker": tk,
+                         "Trials tracked": entry.get("trials", 0),
+                         "Approvals known": entry.get("approvals_known", 0),
+                         "Revenue then, bn": (fin[tk]["revenue"] / 1e9
+                                              if fin.get(tk) and fin[tk].get("revenue")
+                                              is not None else None),
+                         "FY": (str(fin[tk]["fiscal_year"])
+                                if fin.get(tk) and fin[tk].get("fiscal_year") else "—"),
+                         "Statuses": ", ".join(f"{status} {count}" for status, count
+                                               in sorted((entry.get("statuses") or {}).items()))}
+                        for tk, entry in sorted(by_ticker.items())]),
+                        width="stretch", hide_index=True,
+                        column_config={"Revenue then, bn": st.column_config.NumberColumn(
+                            format="%.1f")})
+                    note('Reconstructed from the append-only snapshot table at field '
+                         'grain: trial status, phase and completion date as they stood; the '
+                         'financial report in force at the date; and the approvals whose '
+                         'first sighting was on or before it. Everything else in the app '
+                         'stays live.')
+                    approvals_then = asof_state.get("approvals") or []
+                    if approvals_then:
+                        section("Approvals known by then", len(approvals_then))
+                        st.dataframe(pd.DataFrame([
+                            {"Ticker": a["ticker"], "Application": a["application_number"],
+                             "Brand": a.get("brand_name") or "—",
+                             "Approved": a.get("approval_date") or "—",
+                             "First seen": (a.get("first_seen") or "")[:10]}
+                            for a in approvals_then]),
+                            width="stretch", hide_index=True)
 
-        # Coverage means this engine's coverage. A grid of seventy panels is a wall
-        # rather than a view, and two thirds of it answers a different question from the
-        # one the open engine is asking: an approval at Merck is not a signal a reader on
-        # the cell and gene engine came for. The API returns the universe, so the engine's
-        # own ticker set narrows it here.
-        _covered = set(tickers)
-        _engine_name = _ENGINE_LABELS.get(engine, "coverage").lower()
+            # Coverage means this engine's coverage. A grid of seventy panels is a wall
+            # rather than a view, and two thirds of it answers a different question from the
+            # one the open engine is asking: an approval at Merck is not a signal a reader on
+            # the cell and gene engine came for. The API returns the universe, so the engine's
+            # own ticker set narrows it here.
+            _covered = set(tickers)
+            _engine_name = _ENGINE_LABELS.get(engine, "coverage").lower()
 
-        # The front page of the engine: the few things ranked by how much they matter
-        # rather than by when they happened. The feed below answers "what moved" and
-        # answers it four hundred times; this answers "what would you be embarrassed not
-        # to know", which is a different question and has to be asked first.
-        # Three views under one tab. Markets and policy used to sit above the
-        # headlines, which put the two slowest-moving things on the page first and
-        # pushed what actually moved this week below them. They are still one click
-        # away and they still belong to the universe rather than to a company, so
-        # they are views here rather than tabs of their own.
-        _view = st.segmented_control(
-            "Universe view", ["Overview", "Markets", "Policy", "Coverage",
-                              "News to value", "Book and data"],
-            default="Overview",
-            key="universe_view", label_visibility="collapsed") or "Overview"
+            # The front page of the engine: the few things ranked by how much they matter
+            # rather than by when they happened. The feed below answers "what moved" and
+            # answers it four hundred times; this answers "what would you be embarrassed not
+            # to know", which is a different question and has to be asked first.
+            # Three views under one tab. Markets and policy used to sit above the
+            # headlines, which put the two slowest-moving things on the page first and
+            # pushed what actually moved this week below them. They are still one click
+            # away and they still belong to the universe rather than to a company, so
+            # they are views here rather than tabs of their own.
+            _view = st.segmented_control(
+                "Universe view", ["Overview", "Markets", "Policy", "Coverage",
+                                  "News to value", "Book and data"],
+                default="Overview",
+                key="universe_view", label_visibility="collapsed") or "Overview"
 
-        _all_changes = api_get(api_base, "/changes")
-        universe_feed = [it for it in _all_changes
-                         if (it.get("ticker") or "") in _covered
-                         or it.get("kind") == "market"]
+            _all_changes = api_get(api_base, "/changes")
+            universe_feed = [it for it in _all_changes
+                             if (it.get("ticker") or "") in _covered
+                             or it.get("kind") == "market"]
 
-        _ranked_above = False
-        if _view == "Markets":
-            _markets_view(api_base, universe_feed)
-        elif _view == "Policy":
-            _policy_view(api_base)
-        elif _view == "Coverage":
-            _coverage_view(api_base)
-        elif _view == "News to value":
-            # What each piece of news the watch read did to the book, and the two answers
-            # to an automatic write (frontend/news_value_view.py, backend/news_value.py).
-            NVV.render(api_base, api_get, api_post_json, section, note, state,
-                       after=api_get.clear)
-        elif _view == "Book and data":
-            _book_data_view(api_base)
-        elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
-              and universe_page.render(api_base, ticker)):
-            _ranked_above = True
-        else:
-            _universe_overview(api_base, engine, _engine_name, _covered,
-                               _all_changes, universe_feed)
-        # The sector's news, wider than the universe, under the overview it belongs to.
-        # Under the ranked feed it holds what the feed leaves out: the week's counted
-        # record and the pulse's lesser items.
-        # Where the command centre drew, the sector news is a view inside its news block
-        # and is not drawn again here.
-        if _view == "Overview" and not _ranked_above:
-            _pulse_panel(api_base)
-        # Book-wide, so it sits at the foot of the book-wide tab rather than on a
-        # company page, and it draws nothing when the queue is empty.
+            _ranked_above = False
+            if _view == "Markets":
+                _markets_view(api_base, universe_feed)
+            elif _view == "Policy":
+                _policy_view(api_base)
+            elif _view == "Coverage":
+                _coverage_view(api_base)
+            elif _view == "News to value":
+                # What each piece of news the watch read did to the book, and the two answers
+                # to an automatic write (frontend/news_value_view.py, backend/news_value.py).
+                NVV.render(api_base, api_get, api_post_json, section, note, state,
+                           after=api_get.clear)
+            elif _view == "Book and data":
+                _book_data_view(api_base)
+            elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
+                  and universe_page.render(api_base, ticker)):
+                _ranked_above = True
+            else:
+                _universe_overview(api_base, engine, _engine_name, _covered,
+                                   _all_changes, universe_feed)
+            # The sector's news, wider than the universe, under the overview it belongs to.
+            # Under the ranked feed it holds what the feed leaves out: the week's counted
+            # record and the pulse's lesser items.
+            # Where the command centre drew, the sector news is a view inside its news block
+            # and is not drawn again here.
+            if _view == "Overview" and not _ranked_above:
+                _pulse_panel(api_base)
+            # Book-wide, so it sits at the foot of the book-wide tab rather than on a
+            # company page, and it draws nothing when the queue is empty.
 
-    with insights_tab:
-        # The company on one page (company-scorecard.md 1.3): where it stands against its
-        # cohort and what changed. The sparkline, What happened and Dated ahead are gone:
-        # Prices owns the price, deals and readouts reach What changed through the feed,
-        # and Next is the head of the Catalysts list.
-        # Drawn to fit the window (_key_insights_tab, fit): the lists fill their columns
-        # and News stays on screen. The unfitted layout is the same function without it.
-        _key_insights_tab(api_base, ticker, feed, prices, fit=True)
+    if not _lazy or insights_tab.open:
+        with insights_tab:
+            # The company on one page (company-scorecard.md 1.3): where it stands against its
+            # cohort and what changed. The sparkline, What happened and Dated ahead are gone:
+            # Prices owns the price, deals and readouts reach What changed through the feed,
+            # and Next is the head of the Catalysts list.
+            # Drawn to fit the window (_key_insights_tab, fit): the lists fill their columns
+            # and News stays on screen. The unfitted layout is the same function without it.
+            _key_insights_tab(api_base, ticker, feed, prices, fit=True)
 
     # --- Prices ----------------------------------------------------------
-    with prices_tab:
-        # The tab keeps itself current. The stored series is the book's, as the last full
-        # refresh left it; over it goes Yahoo's live read (/companies/{t}/prices/live),
-        # which fetches the recent bars in a second or two and writes nothing, so reading
-        # it during a session cannot file an intraday price as a close.
-        def _live_prices(fresh: bool = False) -> dict:
-            """The live read, or the reason there is none. Never raises: an API that
-            does not answer leaves the stored chart standing with the reason said."""
-            path = (f"/companies/{urllib.parse.quote(ticker)}/prices/live"
-                    + ("?fresh=1" if fresh else ""))
-            try:
-                return api_get(api_base, path, timeout=12)
-            except (urllib.error.URLError, OSError, ValueError) as exc:
-                return {"ok": False, "reason": f"the API did not answer: {exc}",
-                        "bars": {}, "live_daily": None, "market": None,
-                        "fetched_at": None}
+    if not _lazy or prices_tab.open:
+        with prices_tab:
+            # The tab keeps itself current. The stored series is the book's, as the last full
+            # refresh left it; over it goes Yahoo's live read (/companies/{t}/prices/live),
+            # which fetches the recent bars in a second or two and writes nothing, so reading
+            # it during a session cannot file an intraday price as a close.
+            def _live_prices(fresh: bool = False) -> dict:
+                """The live read, or the reason there is none. Never raises: an API that
+                does not answer leaves the stored chart standing with the reason said."""
+                path = (f"/companies/{urllib.parse.quote(ticker)}/prices/live"
+                        + ("?fresh=1" if fresh else ""))
+                try:
+                    return api_get(api_base, path, timeout=12)
+                except (urllib.error.URLError, OSError, ValueError) as exc:
+                    return {"ok": False, "reason": f"the API did not answer: {exc}",
+                            "bars": {}, "live_daily": None, "market": None,
+                            "fetched_at": None}
 
-        # A fragment's timer is fixed where the fragment is declared, so the market is
-        # asked once here for what the timer should be: a minute while the regular
-        # session is open, the time to the bell when it opens later today, and no timer
-        # at all when it is closed. The API holds the answer, so the read inside the
-        # fragment a moment later costs nothing.
-        _live_timer = price_chart.poll_seconds(_live_prices())
+            # A fragment's timer is fixed where the fragment is declared, so the market is
+            # asked once here for what the timer should be: a minute while the regular
+            # session is open, the time to the bell when it opens later today, and no timer
+            # at all when it is closed. The API holds the answer, so the read inside the
+            # fragment a moment later costs nothing.
+            _live_timer = price_chart.poll_seconds(_live_prices())
 
-        # A fragment: the timer, the Refresh button and every control here rerun this
-        # tab alone. The page renders every tab on every rerun, and a chart that reads
-        # again each minute must not take the other eleven with it. It reads `prices`,
-        # the stored daily series, from the page above it, which is right: that series
-        # moves only with a full refresh, and a full refresh reruns the page.
-        @st.fragment(run_every=_live_timer)
-        def _prices_tab():
-            # Everything above the chart on one line. The tab used to stack a heading, a
-            # refresh button, an interval row, a window row, a stats strip and a row of
-            # toggles before the chart began, which put the chart itself below the fold on
-            # the tab whose whole subject is the chart.
-            #
-            # The section rule is drawn last and placed first: it says when Yahoo was
-            # read, and the read waits on the button in the row beneath it.
-            head = st.container()
-            ctrl_int, ctrl_view, ctrl_events, ctrl_grid, ctrl_refresh = st.columns(
-                [3.2, 1.3, 0.8, 0.7, 1.0], vertical_alignment="center")
-            with ctrl_events:
-                show_events = st.toggle("Events", value=True, key=f"events_{ticker}")
-            with ctrl_grid:
-                # Off by default: the price line is the subject and the gridlines sat on top
-                # of it. The toggle stays, so a reader measuring a level can put them back.
-                show_grid = st.toggle("Grid", value=False, key=f"grid_{ticker}")
-            with ctrl_refresh:
-                # Reads Yahoo again now, past the minute the API holds an answer for.
-                # It was the whole company refresh, seventeen sources to move one
-                # series, and during a session that refresh filed the last trade as
-                # the day's close. This writes nothing.
-                reread = st.button(
-                    "Refresh", key="refresh_prices", width="stretch",
-                    help="Read Yahoo's prices again now. Nothing is written to the "
-                         "book; the stored history moves with Refresh all.")
+            # A fragment: the timer, the Refresh button and every control here rerun this
+            # tab alone. The page renders every tab on every rerun, and a chart that reads
+            # again each minute must not take the other eleven with it. It reads `prices`,
+            # the stored daily series, from the page above it, which is right: that series
+            # moves only with a full refresh, and a full refresh reruns the page.
+            @st.fragment(run_every=_live_timer)
+            def _prices_tab():
+                # Everything above the chart on one line. The tab used to stack a heading, a
+                # refresh button, an interval row, a window row, a stats strip and a row of
+                # toggles before the chart began, which put the chart itself below the fold on
+                # the tab whose whole subject is the chart.
+                #
+                # The section rule is drawn last and placed first: it says when Yahoo was
+                # read, and the read waits on the button in the row beneath it.
+                head = st.container()
+                ctrl_int, ctrl_view, ctrl_events, ctrl_grid, ctrl_refresh = st.columns(
+                    [3.2, 1.3, 0.8, 0.7, 1.0], vertical_alignment="center")
+                with ctrl_events:
+                    show_events = st.toggle("Events", value=True, key=f"events_{ticker}")
+                with ctrl_grid:
+                    # Off by default: the price line is the subject and the gridlines sat on top
+                    # of it. The toggle stays, so a reader measuring a level can put them back.
+                    show_grid = st.toggle("Grid", value=False, key=f"grid_{ticker}")
+                with ctrl_refresh:
+                    # Reads Yahoo again now, past the minute the API holds an answer for.
+                    # It was the whole company refresh, seventeen sources to move one
+                    # series, and during a session that refresh filed the last trade as
+                    # the day's close. This writes nothing.
+                    reread = st.button(
+                        "Refresh", key="refresh_prices", width="stretch",
+                        help="Read Yahoo's prices again now. Nothing is written to the "
+                             "book; the stored history moves with Refresh all.")
 
-            # The bar interval and the line/candle view. The window radio comes after the base
-            # series loads, since which windows can be filled depends on how far it reaches.
-            with ctrl_int:
-                interval = st.segmented_control(
-                    "Interval", PRICE_INTERVALS, default="1D", key="price_interval_v2",
-                    label_visibility="collapsed") or "1D"
-            with ctrl_view:
-                view = st.segmented_control(
-                    "View", [price_chart.LINE, price_chart.CANDLE],
-                    default=price_chart.CANDLE, key="price_view",
-                    label_visibility="collapsed") or price_chart.CANDLE
+                # The bar interval and the line/candle view. The window radio comes after the base
+                # series loads, since which windows can be filled depends on how far it reaches.
+                with ctrl_int:
+                    interval = st.segmented_control(
+                        "Interval", PRICE_INTERVALS, default="1D", key="price_interval_v2",
+                        label_visibility="collapsed") or "1D"
+                with ctrl_view:
+                    view = st.segmented_control(
+                        "View", [price_chart.LINE, price_chart.CANDLE],
+                        default=price_chart.CANDLE, key="price_view",
+                        label_visibility="collapsed") or price_chart.CANDLE
 
-            live = _live_prices(fresh=reread)
-            # The timer was set when the fragment was declared and a run of the fragment
-            # alone cannot change it. So when this read finds the market in a different
-            # state from the one the timer was set for, at the bell or at the close, the
-            # page is rerun once to set it again. Not more than once in half a minute:
-            # a read that flickered between answers would otherwise rerun the page for
-            # as long as it did.
-            if (price_chart.poll_kind(price_chart.poll_seconds(live))
-                    != price_chart.poll_kind(_live_timer)
-                    and (dt.datetime.now().timestamp()
-                         - st.session_state.get("_live_timer_set", 0)) > 30):
-                st.session_state["_live_timer_set"] = dt.datetime.now().timestamp()
-                st.rerun()
-            with head:
-                section("Price", html_escape(" · ".join(
-                    part for part in (prices.get("currency") or live.get("currency"),
-                                      price_chart.live_status(live)) if part)))
+                live = _live_prices(fresh=reread)
+                # The timer was set when the fragment was declared and a run of the fragment
+                # alone cannot change it. So when this read finds the market in a different
+                # state from the one the timer was set for, at the bell or at the close, the
+                # page is rerun once to set it again. Not more than once in half a minute:
+                # a read that flickered between answers would otherwise rerun the page for
+                # as long as it did.
+                if (price_chart.poll_kind(price_chart.poll_seconds(live))
+                        != price_chart.poll_kind(_live_timer)
+                        and (dt.datetime.now().timestamp()
+                             - st.session_state.get("_live_timer_set", 0)) > 30):
+                    st.session_state["_live_timer_set"] = dt.datetime.now().timestamp()
+                    st.rerun()
+                with head:
+                    section("Price", html_escape(" · ".join(
+                        part for part in (prices.get("currency") or live.get("currency"),
+                                          price_chart.live_status(live)) if part)))
 
-            # 1D/1W/1M read the 5y daily already fetched; sub-daily reads the intraday base.
-            base, rule, intraday = _INTERVAL_BASE[interval]
-            base_resp = (prices if base == "1d" else
-                         api_get(api_base, f"/companies/{ticker}/prices?interval={base}"))
-            stored_points = base_resp.get("points") or []
-            # The live bars for this view. On the daily, weekly and monthly views that
-            # is the current session as one bar, unless the stored series already holds
-            # that day's finished close; on the intraday ones it is Yahoo's recent bars
-            # at the size the view is built from.
-            if base == "1d":
-                live_points = ([live["live_daily"]] if price_chart.live_daily_applies(
-                    stored_points, live.get("live_daily"), base_resp.get("last_fetch_at"))
-                    else [])
-            else:
-                live_points = (live.get("bars") or {}).get(base) or []
-            # Laid over the stored series by timestamp, the live bar winning, so the
-            # chart runs unbroken from the last full refresh to now. Where it cannot,
-            # because the refresh is older than the live read reaches, that is said in
-            # words under the chart.
-            base_points = price_chart.merge_live(stored_points, live_points)
-            live_warning = price_chart.live_gap_words(
-                price_chart.live_gap(stored_points, live_points))
-            if live_points and not stored_points:
-                live_warning = (f"No stored {interval} bars are on file, so only the "
-                                "sessions Yahoo's live read reaches are drawn. Refresh "
-                                "all, in the top bar, files the history.")
-            if not base_points:
-                state(f"No {interval} history yet",
-                      "Refresh all, in the top bar, files the price history from Yahoo. "
-                      "The live read returned no bars to draw in the meantime: "
-                      f"{html_escape(str(live.get('reason') or 'no free data'))}."
-                      if base == "1d" else
-                      f"No {interval} bars on file yet. Intraday is a rolling window the free "
-                      "feed caps at about two months for minutes and two years for hours; "
-                      "Refresh all, in the top bar, fills it. The live read returned no "
-                      f"bars either: {html_escape(str(live.get('reason') or 'no free data'))}.")
-            else:
-                frame = pd.DataFrame(base_points)
-                frame["as_of"] = pd.to_datetime(frame["as_of"])
-                # Resample the base into the asked bar: open first, high max, low min, close
-                # last, volume sum. 5m, 1H and 1D pass through as their own base.
-                if rule:
-                    agg = (frame.set_index("as_of").resample(rule)
-                           .agg({"open": "first", "high": "max", "low": "min",
-                                 "close": "last", "volume": "sum"})
-                           .dropna(subset=["close"]).reset_index())
-                    bar_frame = agg
-                    out = agg.copy()
-                    out["as_of"] = agg["as_of"].dt.strftime(
-                        "%Y-%m-%d %H:%M" if intraday else "%Y-%m-%d")
-                    chart_rows = out.to_dict("records")
+                # 1D/1W/1M read the 5y daily already fetched; sub-daily reads the intraday base.
+                base, rule, intraday = _INTERVAL_BASE[interval]
+                base_resp = (prices if base == "1d" else
+                             api_get(api_base, f"/companies/{ticker}/prices?interval={base}"))
+                stored_points = base_resp.get("points") or []
+                # The live bars for this view. On the daily, weekly and monthly views that
+                # is the current session as one bar, unless the stored series already holds
+                # that day's finished close; on the intraday ones it is Yahoo's recent bars
+                # at the size the view is built from.
+                if base == "1d":
+                    live_points = ([live["live_daily"]] if price_chart.live_daily_applies(
+                        stored_points, live.get("live_daily"), base_resp.get("last_fetch_at"))
+                        else [])
                 else:
-                    bar_frame = frame
-                    chart_rows = base_points
-                held = (bar_frame["as_of"].max() - bar_frame["as_of"].min()).days
+                    live_points = (live.get("bars") or {}).get(base) or []
+                # Laid over the stored series by timestamp, the live bar winning, so the
+                # chart runs unbroken from the last full refresh to now. Where it cannot,
+                # because the refresh is older than the live read reaches, that is said in
+                # words under the chart.
+                base_points = price_chart.merge_live(stored_points, live_points)
+                live_warning = price_chart.live_gap_words(
+                    price_chart.live_gap(stored_points, live_points))
+                if live_points and not stored_points:
+                    live_warning = (f"No stored {interval} bars are on file, so only the "
+                                    "sessions Yahoo's live read reaches are drawn. Refresh "
+                                    "all, in the top bar, files the history.")
+                if not base_points:
+                    state(f"No {interval} history yet",
+                          "Refresh all, in the top bar, files the price history from Yahoo. "
+                          "The live read returned no bars to draw in the meantime: "
+                          f"{html_escape(str(live.get('reason') or 'no free data'))}."
+                          if base == "1d" else
+                          f"No {interval} bars on file yet. Intraday is a rolling window the free "
+                          "feed caps at about two months for minutes and two years for hours; "
+                          "Refresh all, in the top bar, fills it. The live read returned no "
+                          f"bars either: {html_escape(str(live.get('reason') or 'no free data'))}.")
+                else:
+                    frame = pd.DataFrame(base_points)
+                    frame["as_of"] = pd.to_datetime(frame["as_of"])
+                    # Resample the base into the asked bar: open first, high max, low min, close
+                    # last, volume sum. 5m, 1H and 1D pass through as their own base.
+                    if rule:
+                        agg = (frame.set_index("as_of").resample(rule)
+                               .agg({"open": "first", "high": "max", "low": "min",
+                                     "close": "last", "volume": "sum"})
+                               .dropna(subset=["close"]).reset_index())
+                        bar_frame = agg
+                        out = agg.copy()
+                        out["as_of"] = agg["as_of"].dt.strftime(
+                            "%Y-%m-%d %H:%M" if intraday else "%Y-%m-%d")
+                        chart_rows = out.to_dict("records")
+                    else:
+                        bar_frame = frame
+                        chart_rows = base_points
+                    held = (bar_frame["as_of"].max() - bar_frame["as_of"].min()).days
 
-                # Only offer windows the loaded base can fill. The window sets the chart's
-                # opening view; pan and zoom (two-finger scroll) refine it from there.
-                choices = [(label, days) for label, days in PRICE_WINDOWS
-                           if days is None or days <= held + 45]
-                labels = [label for label, _ in choices]
-                # Open on 5Y rather than Max, so the daily chart does not start fully zoomed
-                # out over ten years; Max and pan reach the older bars.
-                default_win = labels.index("5Y") if "5Y" in labels else len(labels) - 1
-                # The window picker and the figures it describes share a row. Stacked they
-                # were two bands of chrome between the controls and the chart, and the
-                # figures are a reading of the window rather than a separate subject.
-                win_col, stat_col = st.columns([2.1, 3.4], vertical_alignment="center")
-                with win_col:
-                    span = st.radio("Window", labels, index=default_win, horizontal=True,
-                                    key="price_window", label_visibility="collapsed")
-                days = dict(choices)[span]
+                    # Only offer windows the loaded base can fill. The window sets the chart's
+                    # opening view; pan and zoom (two-finger scroll) refine it from there.
+                    choices = [(label, days) for label, days in PRICE_WINDOWS
+                               if days is None or days <= held + 45]
+                    labels = [label for label, _ in choices]
+                    # Open on 5Y rather than Max, so the daily chart does not start fully zoomed
+                    # out over ten years; Max and pan reach the older bars.
+                    default_win = labels.index("5Y") if "5Y" in labels else len(labels) - 1
+                    # The window picker and the figures it describes share a row. Stacked they
+                    # were two bands of chrome between the controls and the chart, and the
+                    # figures are a reading of the window rather than a separate subject.
+                    win_col, stat_col = st.columns([2.1, 3.4], vertical_alignment="center")
+                    with win_col:
+                        span = st.radio("Window", labels, index=default_win, horizontal=True,
+                                        key="price_window", label_visibility="collapsed")
+                    days = dict(choices)[span]
 
-                windowed = (bar_frame if days is None else
-                            bar_frame[bar_frame["as_of"]
-                                      >= bar_frame["as_of"].max() - pd.Timedelta(days=days)])
-                opened, latest_close = windowed["close"].iloc[0], windowed["close"].iloc[-1]
-                change = (latest_close - opened) / opened * 100 if opened else None
-                low, high = windowed["low"].min(), windowed["high"].max()
-                low = windowed["close"].min() if pd.isna(low) else low
-                high = windowed["close"].max() if pd.isna(high) else high
-                with stat_col:
-                    st.markdown(
-                        '<div class="stats stats-tight">'
-                        f'<span class="stat"><span class="k">last</span>'
-                        f'<span class="v">{T.num(latest_close, 2)}</span></span>'
-                        f'<span class="stat"><span class="k">as of</span>'
-                        f'<span class="v">{str(chart_rows[-1]["as_of"])}</span></span>'
-                        f'<span class="stat"><span class="k">{span} change</span>'
-                        f'<span class="v {"risk" if (change or 0) < 0 else ""}">'
-                        f'{T.pct(change)}</span>{_vs_sector(api_base, ticker, span)}</span>'
-                        f'<span class="stat"><span class="k">{span} range</span>'
-                        f'<span class="v">{T.num(low, 2)} to {T.num(high, 2)}</span></span>'
-                        f'<span class="stat"><span class="k">bars</span>'
-                        f'<span class="v">{len(windowed)}</span></span></div>',
-                        unsafe_allow_html=True)
-
-                # Major events on the chart, from the data rather than typed in: FDA approvals
-                # (up arrow, below the bar) and any loss-of-exclusivity date inside the window
-                # (down arrow, above it). Both come from the approvals endpoint. Future LOE
-                # dates sit years past the price history, so they fall outside the window and
-                # are left to the LOE tab.
-                approvals = api_get(
-                    api_base, f"/companies/{ticker}/approvals").get("approvals") or []
-                events = []
-                for appr in approvals:
-                    name = appr.get("brand_name") or appr.get("generic_name")
-                    if appr.get("approval_date") and name:
-                        events.append({"date": appr["approval_date"], "label": name,
-                                       "kind": "approval"})
-                    if appr.get("loe") and name:
-                        events.append({"date": appr["loe"], "label": f"{name} LOE",
-                                       "kind": "loe"})
-
-                # The fair value this book stated, day by day, against the close it was stated
-                # against. A day the refresh did not run carries the last stated view flat and
-                # is drawn muted, because the model did not change its mind on a day nobody
-                # asked it. Nothing is carried backwards and nothing is recomputed: the line
-                # is the record, and a company the book has never valued simply has no line.
-                # Asked for the window on screen rather than the whole record: the price
-                # history runs ten years and the fair value line is clipped to the bars
-                # anyway, so fetching all of it moves thousands of points to draw dozens.
-                _since = str(chart_rows[0]["as_of"])[:10] if chart_rows else None
-                history = api_get(
-                    api_base, f"/companies/{ticker}/forecast-history"
-                              + (f"?since={_since}" if _since else ""))
-                fair = price_chart.forecast_series(
-                    history.get("points") or [], intraday,
-                    bars=chart_rows) if history.get("ok") else []
-
-                # Why the line last moved, from the two most recent days the book stated a
-                # view: what the market did, what the analyst changed and why, what the data
-                # underneath did, and whether the engine itself changed. Fetched before the
-                # chart draws, because the chart takes the height the tab has and would
-                # otherwise push this under the fold, where the first version of it lived.
-                _said = [pt["as_of"] for pt in (history.get("points") or [])
-                         if pt.get("stated")]
-                _why = {}
-                if len(_said) >= 2 and not intraday:
-                    try:
-                        _why = api_get(
-                            api_base, f"/companies/{ticker}/why-moved"
-                                      f"?start={_said[-2]}&end={_said[-1]}")
-                    except Exception:                                   # noqa: BLE001
-                        _why = {}
-                _why_lines = _why.get("reading") or [] if _why.get("ok") else []
-                # The analyst's own changes go on the chart beside the world's. The rest of
-                # the feed stays on the change feed, where it already reads in full: a trial
-                # slipping a month is not what a price chart is for.
-                for moved in (history.get("events") or []):
-                    if moved.get("kind") == "model" and moved.get("headline"):
-                        events.append({"date": moved["date"], "kind": "model",
-                                       "label": moved["headline"]})
-
-                # A lightweight-charts component with native two-finger zoom that stretches
-                # the sticks and auto-fits the y-axis. Drawing trendlines on it is gone: it
-                # did not work, and the toggle, its Clear button and the annotation
-                # round-trip cost a control row on a tab that has to fit one screen.
-                data = price_chart.series_data(chart_rows, view, intraday)
-                # "rule" draws the chart's gridlines only, so it takes the faint token: a
-                # price chart draws far more lines than a table draws borders, and at the
-                # hairline weight the mesh competes with the series it is there to measure.
-                theme = {"ground": TK.GROUND, "muted": TK.MUTED, "rule": TK.RULE_FAINT,
-                         "rule_strong": TK.RULE_STRONG, "up": TK.UP, "down": TK.DOWN,
-                         "flag": TK.FLAG}
-
-                # Gridlines off is the background colour rather than a transparent value,
-                # which the chart library would fall back to its own default for.
-                theme = dict(theme, rule=TK.RULE_FAINT if show_grid else TK.GROUND)
-
-                # Approval and LOE markers only when the toggle is on, so the price can be read
-                # clean.
-                markers = price_chart.event_markers(
-                    chart_rows, events if show_events else [], intraday)
-                drawchart.draw_chart(
-                    data=data, markers=markers, fair=fair, mode=view, intraday=intraday,
-                    lines=[], draw_mode=False, theme=theme,
-                    gutter=56 + (46 if _why_lines else 0) + (20 if live_warning else 0),
-                    view_key=f"{ticker}|{interval}|{view}", height=PRICE_CHART_HEIGHT,
-                    key=f"drawchart_{ticker}")
-
-                legend = ('<span style="color:var(--up)">▲</span> FDA approval'
-                          '&nbsp;&nbsp;<span style="color:var(--down)">▼</span> loss of '
-                          f'exclusivity &nbsp;·&nbsp; {len(markers)} on this view')
-                # Which bars are live, in words. A forming bar and a finished one are
-                # drawn alike, so the legend is the only place the difference can sit.
-                _live_words = price_chart.live_bar_words(
-                    live, base, live_points, stored_points)
-                if _live_words:
-                    legend += f' &nbsp;·&nbsp; {html_escape(_live_words)}'
-                if fair:
-                    _said = history.get("stated_days", 0)
-                    _held = history.get("carried_days", 0)
-                    legend += ('&nbsp;&nbsp;<span style="color:var(--flag)">—</span> '
-                               f'fair value, stated on {_said} of {_said + _held} days')
-                detail = html_escape(price_chart.live_note(live))
-                detail += ("Markers are read from the approvals and exclusivity data; a date "
-                           "outside the loaded window is not drawn. A day carrying several "
-                           "events shows the one that leads and counts the rest. ")
-                if fair:
-                    detail += (
-                        "The fair value line is what this book stated on the day, from the "
-                        f"daily record that begins {history.get('begins')}; it was last "
-                        f"stated {history.get('last_stated')}. A day the refresh did not run "
-                        "holds the last stated figure flat and is drawn muted, rather than "
-                        "recomputing a past date with everything learnt since. ")
-                elif intraday:
-                    detail += ("The fair value line is a daily figure and is left off an "
-                               "intraday view. ")
-                if intraday:
-                    detail += ("Intraday is a rolling window from the free feed: minutes "
-                               "reach back about two months, hours about two years. Older "
-                               "bars are unavailable, not missing.")
-                # Legend visible, the caveats folded. Two stacked bylines under the chart were
-                # sixty pixels of the height the chart wanted.
-                st.markdown(f'<div class="byline chart-legend">{legend}</div>',
+                    windowed = (bar_frame if days is None else
+                                bar_frame[bar_frame["as_of"]
+                                          >= bar_frame["as_of"].max() - pd.Timedelta(days=days)])
+                    opened, latest_close = windowed["close"].iloc[0], windowed["close"].iloc[-1]
+                    change = (latest_close - opened) / opened * 100 if opened else None
+                    low, high = windowed["low"].min(), windowed["high"].max()
+                    low = windowed["close"].min() if pd.isna(low) else low
+                    high = windowed["close"].max() if pd.isna(high) else high
+                    with stat_col:
+                        st.markdown(
+                            '<div class="stats stats-tight">'
+                            f'<span class="stat"><span class="k">last</span>'
+                            f'<span class="v">{T.num(latest_close, 2)}</span></span>'
+                            f'<span class="stat"><span class="k">as of</span>'
+                            f'<span class="v">{str(chart_rows[-1]["as_of"])}</span></span>'
+                            f'<span class="stat"><span class="k">{span} change</span>'
+                            f'<span class="v {"risk" if (change or 0) < 0 else ""}">'
+                            f'{T.pct(change)}</span>{_vs_sector(api_base, ticker, span)}</span>'
+                            f'<span class="stat"><span class="k">{span} range</span>'
+                            f'<span class="v">{T.num(low, 2)} to {T.num(high, 2)}</span></span>'
+                            f'<span class="stat"><span class="k">bars</span>'
+                            f'<span class="v">{len(windowed)}</span></span></div>',
                             unsafe_allow_html=True)
-                if live_warning:
-                    st.markdown(f'<div class="byline">{html_escape(live_warning)}</div>',
+
+                    # Major events on the chart, from the data rather than typed in: FDA approvals
+                    # (up arrow, below the bar) and any loss-of-exclusivity date inside the window
+                    # (down arrow, above it). Both come from the approvals endpoint. Future LOE
+                    # dates sit years past the price history, so they fall outside the window and
+                    # are left to the LOE tab.
+                    approvals = api_get(
+                        api_base, f"/companies/{ticker}/approvals").get("approvals") or []
+                    events = []
+                    for appr in approvals:
+                        name = appr.get("brand_name") or appr.get("generic_name")
+                        if appr.get("approval_date") and name:
+                            events.append({"date": appr["approval_date"], "label": name,
+                                           "kind": "approval"})
+                        if appr.get("loe") and name:
+                            events.append({"date": appr["loe"], "label": f"{name} LOE",
+                                           "kind": "loe"})
+
+                    # The fair value this book stated, day by day, against the close it was stated
+                    # against. A day the refresh did not run carries the last stated view flat and
+                    # is drawn muted, because the model did not change its mind on a day nobody
+                    # asked it. Nothing is carried backwards and nothing is recomputed: the line
+                    # is the record, and a company the book has never valued simply has no line.
+                    # Asked for the window on screen rather than the whole record: the price
+                    # history runs ten years and the fair value line is clipped to the bars
+                    # anyway, so fetching all of it moves thousands of points to draw dozens.
+                    _since = str(chart_rows[0]["as_of"])[:10] if chart_rows else None
+                    history = api_get(
+                        api_base, f"/companies/{ticker}/forecast-history"
+                                  + (f"?since={_since}" if _since else ""))
+                    fair = price_chart.forecast_series(
+                        history.get("points") or [], intraday,
+                        bars=chart_rows) if history.get("ok") else []
+
+                    # Why the line last moved, from the two most recent days the book stated a
+                    # view: what the market did, what the analyst changed and why, what the data
+                    # underneath did, and whether the engine itself changed. Fetched before the
+                    # chart draws, because the chart takes the height the tab has and would
+                    # otherwise push this under the fold, where the first version of it lived.
+                    _said = [pt["as_of"] for pt in (history.get("points") or [])
+                             if pt.get("stated")]
+                    _why = {}
+                    if len(_said) >= 2 and not intraday:
+                        try:
+                            _why = api_get(
+                                api_base, f"/companies/{ticker}/why-moved"
+                                          f"?start={_said[-2]}&end={_said[-1]}")
+                        except Exception:                                   # noqa: BLE001
+                            _why = {}
+                    _why_lines = _why.get("reading") or [] if _why.get("ok") else []
+                    # The analyst's own changes go on the chart beside the world's. The rest of
+                    # the feed stays on the change feed, where it already reads in full: a trial
+                    # slipping a month is not what a price chart is for.
+                    for moved in (history.get("events") or []):
+                        if moved.get("kind") == "model" and moved.get("headline"):
+                            events.append({"date": moved["date"], "kind": "model",
+                                           "label": moved["headline"]})
+
+                    # A lightweight-charts component with native two-finger zoom that stretches
+                    # the sticks and auto-fits the y-axis. Drawing trendlines on it is gone: it
+                    # did not work, and the toggle, its Clear button and the annotation
+                    # round-trip cost a control row on a tab that has to fit one screen.
+                    data = price_chart.series_data(chart_rows, view, intraday)
+                    # "rule" draws the chart's gridlines only, so it takes the faint token: a
+                    # price chart draws far more lines than a table draws borders, and at the
+                    # hairline weight the mesh competes with the series it is there to measure.
+                    theme = {"ground": TK.GROUND, "muted": TK.MUTED, "rule": TK.RULE_FAINT,
+                             "rule_strong": TK.RULE_STRONG, "up": TK.UP, "down": TK.DOWN,
+                             "flag": TK.FLAG}
+
+                    # Gridlines off is the background colour rather than a transparent value,
+                    # which the chart library would fall back to its own default for.
+                    theme = dict(theme, rule=TK.RULE_FAINT if show_grid else TK.GROUND)
+
+                    # Approval and LOE markers only when the toggle is on, so the price can be read
+                    # clean.
+                    markers = price_chart.event_markers(
+                        chart_rows, events if show_events else [], intraday)
+                    drawchart.draw_chart(
+                        data=data, markers=markers, fair=fair, mode=view, intraday=intraday,
+                        lines=[], draw_mode=False, theme=theme,
+                        gutter=56 + (46 if _why_lines else 0) + (20 if live_warning else 0),
+                        view_key=f"{ticker}|{interval}|{view}", height=PRICE_CHART_HEIGHT,
+                        key=f"drawchart_{ticker}")
+
+                    legend = ('<span style="color:var(--up)">▲</span> FDA approval'
+                              '&nbsp;&nbsp;<span style="color:var(--down)">▼</span> loss of '
+                              f'exclusivity &nbsp;·&nbsp; {len(markers)} on this view')
+                    # Which bars are live, in words. A forming bar and a finished one are
+                    # drawn alike, so the legend is the only place the difference can sit.
+                    _live_words = price_chart.live_bar_words(
+                        live, base, live_points, stored_points)
+                    if _live_words:
+                        legend += f' &nbsp;·&nbsp; {html_escape(_live_words)}'
+                    if fair:
+                        _said = history.get("stated_days", 0)
+                        _held = history.get("carried_days", 0)
+                        legend += ('&nbsp;&nbsp;<span style="color:var(--flag)">—</span> '
+                                   f'fair value, stated on {_said} of {_said + _held} days')
+                    detail = html_escape(price_chart.live_note(live))
+                    detail += ("Markers are read from the approvals and exclusivity data; a date "
+                               "outside the loaded window is not drawn. A day carrying several "
+                               "events shows the one that leads and counts the rest. ")
+                    if fair:
+                        detail += (
+                            "The fair value line is what this book stated on the day, from the "
+                            f"daily record that begins {history.get('begins')}; it was last "
+                            f"stated {history.get('last_stated')}. A day the refresh did not run "
+                            "holds the last stated figure flat and is drawn muted, rather than "
+                            "recomputing a past date with everything learnt since. ")
+                    elif intraday:
+                        detail += ("The fair value line is a daily figure and is left off an "
+                                   "intraday view. ")
+                    if intraday:
+                        detail += ("Intraday is a rolling window from the free feed: minutes "
+                                   "reach back about two months, hours about two years. Older "
+                                   "bars are unavailable, not missing.")
+                    # Legend visible, the caveats folded. Two stacked bylines under the chart were
+                    # sixty pixels of the height the chart wanted.
+                    st.markdown(f'<div class="byline chart-legend">{legend}</div>',
                                 unsafe_allow_html=True)
-                note(detail)
+                    if live_warning:
+                        st.markdown(f'<div class="byline">{html_escape(live_warning)}</div>',
+                                    unsafe_allow_html=True)
+                    note(detail)
 
-                # The move itself on one line, the reasoning folded under it. The tab has to
-                # fit a screen and the chart takes most of it, so this reads at a glance and
-                # opens where a reader wants it, the same bargain the Universe bylines make.
-                if _why_lines:
-                    _rest = "".join(
-                        f'<li class="warn">{html_escape(line)}</li>'
-                        if ("cannot be attributed" in line or "different books" in line)
-                        else f'<li>{html_escape(line)}</li>'
-                        for line in _why_lines[1:])
-                    st.markdown(
-                        f'<div class="whym-lead">{html_escape(_why_lines[0])}</div>'
-                        f'<details class="note-d"><summary>what moved it</summary>'
-                        f'<ul class="whym">{_rest}</ul></details>',
-                        unsafe_allow_html=True)
+                    # The move itself on one line, the reasoning folded under it. The tab has to
+                    # fit a screen and the chart takes most of it, so this reads at a glance and
+                    # opens where a reader wants it, the same bargain the Universe bylines make.
+                    if _why_lines:
+                        _rest = "".join(
+                            f'<li class="warn">{html_escape(line)}</li>'
+                            if ("cannot be attributed" in line or "different books" in line)
+                            else f'<li>{html_escape(line)}</li>'
+                            for line in _why_lines[1:])
+                        st.markdown(
+                            f'<div class="whym-lead">{html_escape(_why_lines[0])}</div>'
+                            f'<details class="note-d"><summary>what moved it</summary>'
+                            f'<ul class="whym">{_rest}</ul></details>',
+                            unsafe_allow_html=True)
 
-        _prices_tab()
+            _prices_tab()
 
     # --- Financials ------------------------------------------------------
-    with financials_tab:
-        # The widget key is the source of truth, read before the widget renders. Keeping
-        # a second copy of the choice would fetch on the previous basis for one rerun,
-        # so the grid would lag a click behind the control.
-        basis_key = f"fin_basis_{ticker}"
-        wanted = st.session_state.get(basis_key, "Quarterly")
+    if not _lazy or financials_tab.open:
+        with financials_tab:
+            # The widget key is the source of truth, read before the widget renders. Keeping
+            # a second copy of the choice would fetch on the previous basis for one rerun,
+            # so the grid would lag a click behind the control.
+            basis_key = f"fin_basis_{ticker}"
+            wanted = st.session_state.get(basis_key, "Quarterly")
 
-        def fetch(basis):
-            # Twelve columns, not six. A pharma quarter carries stocking and launch
-            # timing, so a year and a half of them cannot show what is seasonal and what
-            # is the trend, and the growth lens needs a year of history behind the oldest
-            # column it prints.
-            return api_get(api_base, f"/companies/{ticker}/statements"
-                                     f"?basis={basis}&periods={STATEMENT_PERIODS}")
+            def fetch(basis):
+                # Twelve columns, not six. A pharma quarter carries stocking and launch
+                # timing, so a year and a half of them cannot show what is seasonal and what
+                # is the trend, and the growth lens needs a year of history behind the oldest
+                # column it prints.
+                return api_get(api_base, f"/companies/{ticker}/statements"
+                                         f"?basis={basis}&periods={STATEMENT_PERIODS}")
 
-        built = fetch("annual" if wanted == "Annual" else "quarterly")
-        if built["basis"] == "quarterly" and not built["has_interim"]:
-            built = fetch("annual")     # a 20-F filer has no quarters to show
-        snapshot = built.get("snapshot")
+            built = fetch("annual" if wanted == "Annual" else "quarterly")
+            if built["basis"] == "quarterly" and not built["has_interim"]:
+                built = fetch("annual")     # a 20-F filer has no quarters to show
+            snapshot = built.get("snapshot")
 
-        # --- The two readings, side by side -------------------------------
-        # A quarter's income statement and a year's cash flow are different bases, and
-        # each half says which it is on its own rule. They share one band, four figures
-        # a half, over the two histories below, which split the page at the same line.
-        # They were two full-width rows, since at half a page a five-figure strip
-        # wrapped its last figure; at four a half they fit, and the row they give back
-        # is a hundred pixels the statements start higher by.
-        #
-        # This tab is what the company filed. Guidance, the street and the book's own
-        # figures are the forward view and sit on the forecast tab, behind More.
-        #
-        # Keyed so the stylesheet can tell the tab's first sections from the rest.
-        if snapshot:
-            # The latest report leads the tab where there is one: a word and a sentence
-            # for what it was, then the filed figures beside how they landed. Under it,
-            # what made the quarter beside the year's cash. With no report on file the
-            # tab is as it was, the filed period beside the year.
-            report = _earnings_report(api_base, ticker)
-            with st.container(key=f"fin_lead_{ticker}"):
-                if report:
-                    _report_lead(report)
-                left, right = st.columns(2, gap="medium")
-            # Named from the period the figures are for, never from the statements'
-            # basis below. Keyed on that, choosing Annual retitled this "The year" over
-            # the same quarter's figures.
-            lead_is_year = snapshot.get("period_type") == "FY"
-            with left:
-                section("The year" if lead_is_year else "The quarter",
-                        snapshot_meta(snapshot), basis=snapshot.get("label") or "")
-                st.markdown(snapshot_strip(snapshot), unsafe_allow_html=True)
-            if report:
-                with right:
-                    _report_landed(report)
-                lower_left, lower_right = st.columns(2, gap="medium")
-                with lower_left:
-                    _report_context(report)
-                with lower_right:
-                    _cash_block(api_base, ticker, lead_is_year=lead_is_year)
-            else:
-                with right:
-                    _cash_block(api_base, ticker, lead_is_year=lead_is_year)
-        elif built["is_sec_filer"]:
-            left, right = st.container(key=f"fin_lead_{ticker}"), st.container()
-            # A company with no revenue is not a company with no financials. Dyne has
-            # thirty-one quarters of equity and twenty-three of net loss on file, and
-            # this tab told it there were none, because the snapshot leads on revenue
-            # and returns nothing without it. Seven companies in the universe read that
-            # way, all of them in the two engines built for companies that have no
-            # product yet.
-            _pre_revenue_blocks(api_base, ticker, left, right)
-        else:
-            state(f"{ticker} does not file with the SEC",
-                  "EDGAR holds no company facts for a company the SEC does not "
-                  "register. Roche and Bayer each publish a workbook of their own, "
-                  f"which the refresh reads, and {ticker}'s has not loaded yet.")
-
-        if snapshot or built["is_sec_filer"]:
-            # One figure from all three statements, showing one thing at a time: the
-            # reader picks it. It takes the place of two charts that answered half a
-            # question each, growth against margin and where the money went, and of the
-            # statements grid as the thing the eye lands on. The grid is still here,
-            # one press away.
+            # --- The two readings, side by side -------------------------------
+            # A quarter's income statement and a year's cash flow are different bases, and
+            # each half says which it is on its own rule. They share one band, four figures
+            # a half, over the two histories below, which split the page at the same line.
+            # They were two full-width rows, since at half a page a five-figure strip
+            # wrapped its last figure; at four a half they fit, and the row they give back
+            # is a hundred pixels the statements start higher by.
             #
-            # Built as SVG, like every chart: one made inside a hidden tab is measured at
-            # a few pixels and draws about 160px wide for good.
-            statements_on_file = built.get("statements") or {}
-            currency = built.get("currency") or ""
-            business = business_figure.prepare(statements_on_file, built.get("trend"))
-            # Whether there is a figure at all is whether the first view draws: revenue
-            # in two periods. Without it the tab falls back to the panels below.
-            figure = business_figure.render(business, currency, "income")
-            if figure:
-                # One figure, and a selector for what it shows. The three views of the
-                # chain come first, then every line of the three statements on its own.
-                # They were drawn stacked, all at once, and read as three charts' worth
-                # of marks; one at a time, each has the height to be read.
-                views = dict(list(business_figure.VIEWS)
-                             + business_figure.line_options(statements_on_file))
-                view_key = f"fin_view_{ticker}"
-                # A line chosen on one basis may not exist on the other. Back to the
-                # first view then, before the widget is built on a value it cannot hold.
-                if st.session_state.get(view_key) not in views:
-                    st.session_state[view_key] = "income"
-                chosen = st.session_state[view_key]
-                # How to read it, on the rule and not under the figure: the tab is one
-                # screen, and a line of text below the figure was a line the fold beneath
-                # it was pushed off by. A quarter's cash is derived, and says so here.
-                reading = ("the line is what came in · the stack is where it went · "
-                           "the gap is what was kept" if chosen in ("income", "cash")
-                           else None)
-                if chosen == "cash" and built["basis"] == "quarterly":
-                    reading = ("each quarter worked out of the year-to-date figures a "
-                               "10-Q prints · " + reading)
-                section("The business, period by period", reading)
-                with st.container(horizontal=True, key=f"fin_ctl_{ticker}"):
-                    _fc_label("Show")
-                    chosen = st.selectbox("Show", list(views), format_func=views.get,
-                                          key=view_key, width=300,
-                                          label_visibility="collapsed")
-                    # The basis is the figure's and the statements' both, so it sits
-                    # here, over the first of them, and not in the fold with the second.
-                    if built["has_interim"]:
-                        _fc_label("Basis")
-                        st.segmented_control(
-                            "Basis", ["Quarterly", "Annual"], default="Quarterly",
-                            label_visibility="collapsed", key=basis_key)
-                drawn = (business_figure.render(business, currency, chosen)
-                         if chosen in dict(business_figure.VIEWS)
-                         else business_figure.render_line(statements_on_file, chosen,
-                                                          currency))
-                if drawn:
-                    st.markdown(f'<div class="trend biz">{drawn}</div>',
-                                unsafe_allow_html=True)
+            # This tab is what the company filed. Guidance, the street and the book's own
+            # figures are the forward view and sit on the forecast tab, behind More.
+            #
+            # Keyed so the stylesheet can tell the tab's first sections from the rest.
+            if snapshot:
+                # The latest report leads the tab where there is one: a word and a sentence
+                # for what it was, then the filed figures beside how they landed. Under it,
+                # what made the quarter beside the year's cash. With no report on file the
+                # tab is as it was, the filed period beside the year.
+                report = _earnings_report(api_base, ticker)
+                with st.container(key=f"fin_lead_{ticker}"):
+                    if report:
+                        _report_lead(report)
+                    left, right = st.columns(2, gap="medium")
+                # Named from the period the figures are for, never from the statements'
+                # basis below. Keyed on that, choosing Annual retitled this "The year" over
+                # the same quarter's figures.
+                lead_is_year = snapshot.get("period_type") == "FY"
+                with left:
+                    section("The year" if lead_is_year else "The quarter",
+                            snapshot_meta(snapshot), basis=snapshot.get("label") or "")
+                    st.markdown(snapshot_strip(snapshot), unsafe_allow_html=True)
+                if report:
+                    with right:
+                        _report_landed(report)
+                    lower_left, lower_right = st.columns(2, gap="medium")
+                    with lower_left:
+                        _report_context(report)
+                    with lower_right:
+                        _cash_block(api_base, ticker, lead_is_year=lead_is_year)
                 else:
-                    state(f"Nothing to draw for {html_escape(views[chosen].lower())}",
-                          "The filer tags too little of it over these periods.")
+                    with right:
+                        _cash_block(api_base, ticker, lead_is_year=lead_is_year)
+            elif built["is_sec_filer"]:
+                left, right = st.container(key=f"fin_lead_{ticker}"), st.container()
+                # A company with no revenue is not a company with no financials. Dyne has
+                # thirty-one quarters of equity and twenty-three of net loss on file, and
+                # this tab told it there were none, because the snapshot leads on revenue
+                # and returns nothing without it. Seven companies in the universe read that
+                # way, all of them in the two engines built for companies that have no
+                # product yet.
+                _pre_revenue_blocks(api_base, ticker, left, right)
             else:
-                # Too little revenue on file to draw the figure: a developer with no
-                # sales, or a filer with one period. What it is judged on instead is
-                # whether the cash lasts, which the Runway tab answers at length and
-                # this says in one panel.
-                _trend_col, _alloc_col = st.columns(2, gap="medium")
-                with _trend_col:
-                    panel = trend_module.render(built.get("trend") or [], built["basis"])
-                    if panel:
-                        section("Growth against margin",
-                                f'{len(built["trend"])} periods on file')
-                        st.markdown(f'<div class="trend">{panel}</div>',
+                state(f"{ticker} does not file with the SEC",
+                      "EDGAR holds no company facts for a company the SEC does not "
+                      "register. Roche and Bayer each publish a workbook of their own, "
+                      f"which the refresh reads, and {ticker}'s has not loaded yet.")
+
+            if snapshot or built["is_sec_filer"]:
+                # One figure from all three statements, showing one thing at a time: the
+                # reader picks it. It takes the place of two charts that answered half a
+                # question each, growth against margin and where the money went, and of the
+                # statements grid as the thing the eye lands on. The grid is still here,
+                # one press away.
+                #
+                # Built as SVG, like every chart: one made inside a hidden tab is measured at
+                # a few pixels and draws about 160px wide for good.
+                statements_on_file = built.get("statements") or {}
+                currency = built.get("currency") or ""
+                business = business_figure.prepare(statements_on_file, built.get("trend"))
+                # Whether there is a figure at all is whether the first view draws: revenue
+                # in two periods. Without it the tab falls back to the panels below.
+                figure = business_figure.render(business, currency, "income")
+                if figure:
+                    # One figure, and a selector for what it shows. The three views of the
+                    # chain come first, then every line of the three statements on its own.
+                    # They were drawn stacked, all at once, and read as three charts' worth
+                    # of marks; one at a time, each has the height to be read.
+                    views = dict(list(business_figure.VIEWS)
+                                 + business_figure.line_options(statements_on_file))
+                    view_key = f"fin_view_{ticker}"
+                    # A line chosen on one basis may not exist on the other. Back to the
+                    # first view then, before the widget is built on a value it cannot hold.
+                    if st.session_state.get(view_key) not in views:
+                        st.session_state[view_key] = "income"
+                    chosen = st.session_state[view_key]
+                    # How to read it, on the rule and not under the figure: the tab is one
+                    # screen, and a line of text below the figure was a line the fold beneath
+                    # it was pushed off by. A quarter's cash is derived, and says so here.
+                    reading = ("the line is what came in · the stack is where it went · "
+                               "the gap is what was kept" if chosen in ("income", "cash")
+                               else None)
+                    if chosen == "cash" and built["basis"] == "quarterly":
+                        reading = ("each quarter worked out of the year-to-date figures a "
+                                   "10-Q prints · " + reading)
+                    section("The business, period by period", reading)
+                    with st.container(horizontal=True, key=f"fin_ctl_{ticker}"):
+                        _fc_label("Show")
+                        chosen = st.selectbox("Show", list(views), format_func=views.get,
+                                              key=view_key, width=300,
+                                              label_visibility="collapsed")
+                        # The basis is the figure's and the statements' both, so it sits
+                        # here, over the first of them, and not in the fold with the second.
+                        if built["has_interim"]:
+                            _fc_label("Basis")
+                            st.segmented_control(
+                                "Basis", ["Quarterly", "Annual"], default="Quarterly",
+                                label_visibility="collapsed", key=basis_key)
+                    drawn = (business_figure.render(business, currency, chosen)
+                             if chosen in dict(business_figure.VIEWS)
+                             else business_figure.render_line(statements_on_file, chosen,
+                                                              currency))
+                    if drawn:
+                        st.markdown(f'<div class="trend biz">{drawn}</div>',
                                     unsafe_allow_html=True)
                     else:
-                        _cash_panel(built)
-                with _alloc_col:
-                    if snapshot:
-                        _allocation_band(api_base, ticker)
-
-        if snapshot or built["is_sec_filer"]:
-            # The statements, line by line, behind a fold that starts closed. The figure
-            # above is how the three of them are read; the grid is where one cell is
-            # looked up, and a grid of a hundred and fifty figures open on arrival was
-            # what the page showed first and what was read last.
-            with st.container(key=f"fin_stmt_{ticker}"):
-                fold = st.expander("The statements, line by line", expanded=False)
-            with fold:
-                # One row, each choice named by a key beside it, the way the forecast
-                # tab sets a chart's choices.
-                with st.container(horizontal=True, key=f"fin_ctl_s_{ticker}"):
-                    # Where the figure could not be drawn its basis control is not on
-                    # the page, so it is offered here. An annual-only filer gets no
-                    # toggle at all: a control that can only produce an empty grid is
-                    # worse than none.
-                    if built["has_interim"] and not figure:
-                        _fc_label("Basis")
-                        st.segmented_control(
-                            "Basis", ["Quarterly", "Annual"], default="Quarterly",
-                            label_visibility="collapsed", key=basis_key)
-                    _labels = [label for _, label in STATEMENT_ORDER]
-                    _fc_label("Statement")
-                    which = st.segmented_control(
-                        "Statement", _labels, default=_labels[0],
-                        label_visibility="collapsed",
-                        key=f"stmt_{ticker}") or _labels[0]
-                    _fc_label("Lens")
-                    lens = st.segmented_control(
-                        "Lens", LENSES, default=ABSOLUTE, label_visibility="collapsed",
-                        key=f"lens_{ticker}") or ABSOLUTE
-
-                key = next(k for k, label in STATEMENT_ORDER if label == which)
-                block = built["statements"][key]
-                if not block["periods"]:
-                    state(f"No {which.lower()} for this basis",
-                          "The filer tags nothing here for the periods selected.")
+                        state(f"Nothing to draw for {html_escape(views[chosen].lower())}",
+                              "The filer tags too little of it over these periods.")
                 else:
-                    st.markdown(
-                        statement_table(block, built["currency"], lens),
-                        unsafe_allow_html=True)
-                    footnotes = []
-                    if not built["has_interim"]:
-                        footnotes.append(
-                            f"{ticker} files a 20-F and tags no interim periods, so this "
-                            "is annual only.")
-                    if key == "cashflow" and built["basis"] == "quarterly":
-                        footnotes.append(
-                            "Cash flow columns are cumulative from the year start, which "
-                            "is how a 10-Q reports them.")
-                    if footnotes:
-                        st.markdown(f'<div class="fin-note">{" ".join(footnotes)}</div>',
-                                    unsafe_allow_html=True)
+                    # Too little revenue on file to draw the figure: a developer with no
+                    # sales, or a filer with one period. What it is judged on instead is
+                    # whether the cash lasts, which the Runway tab answers at length and
+                    # this says in one panel.
+                    _trend_col, _alloc_col = st.columns(2, gap="medium")
+                    with _trend_col:
+                        panel = trend_module.render(built.get("trend") or [], built["basis"])
+                        if panel:
+                            section("Growth against margin",
+                                    f'{len(built["trend"])} periods on file')
+                            st.markdown(f'<div class="trend">{panel}</div>',
+                                        unsafe_allow_html=True)
+                        else:
+                            _cash_panel(built)
+                    with _alloc_col:
+                        if snapshot:
+                            _allocation_band(api_base, ticker)
+
+            if snapshot or built["is_sec_filer"]:
+                # The statements, line by line, behind a fold that starts closed. The figure
+                # above is how the three of them are read; the grid is where one cell is
+                # looked up, and a grid of a hundred and fifty figures open on arrival was
+                # what the page showed first and what was read last.
+                with st.container(key=f"fin_stmt_{ticker}"):
+                    fold = st.expander("The statements, line by line", expanded=False)
+                with fold:
+                    # One row, each choice named by a key beside it, the way the forecast
+                    # tab sets a chart's choices.
+                    with st.container(horizontal=True, key=f"fin_ctl_s_{ticker}"):
+                        # Where the figure could not be drawn its basis control is not on
+                        # the page, so it is offered here. An annual-only filer gets no
+                        # toggle at all: a control that can only produce an empty grid is
+                        # worse than none.
+                        if built["has_interim"] and not figure:
+                            _fc_label("Basis")
+                            st.segmented_control(
+                                "Basis", ["Quarterly", "Annual"], default="Quarterly",
+                                label_visibility="collapsed", key=basis_key)
+                        _labels = [label for _, label in STATEMENT_ORDER]
+                        _fc_label("Statement")
+                        which = st.segmented_control(
+                            "Statement", _labels, default=_labels[0],
+                            label_visibility="collapsed",
+                            key=f"stmt_{ticker}") or _labels[0]
+                        _fc_label("Lens")
+                        lens = st.segmented_control(
+                            "Lens", LENSES, default=ABSOLUTE, label_visibility="collapsed",
+                            key=f"lens_{ticker}") or ABSOLUTE
+
+                    key = next(k for k, label in STATEMENT_ORDER if label == which)
+                    block = built["statements"][key]
+                    if not block["periods"]:
+                        state(f"No {which.lower()} for this basis",
+                              "The filer tags nothing here for the periods selected.")
+                    else:
+                        st.markdown(
+                            statement_table(block, built["currency"], lens),
+                            unsafe_allow_html=True)
+                        footnotes = []
+                        if not built["has_interim"]:
+                            footnotes.append(
+                                f"{ticker} files a 20-F and tags no interim periods, so this "
+                                "is annual only.")
+                        if key == "cashflow" and built["basis"] == "quarterly":
+                            footnotes.append(
+                                "Cash flow columns are cumulative from the year start, which "
+                                "is how a 10-Q reports them.")
+                        if footnotes:
+                            st.markdown(f'<div class="fin-note">{" ".join(footnotes)}</div>',
+                                        unsafe_allow_html=True)
 
     # --- Comps -----------------------------------------------------------
-    with comps_tab:
-        # Two markers: one lets the theme size this tab's charts against the screen, the
-        # other sets the spacing of a tab laid out at the page's full width. It is named
-        # for the horizon rail such a tab used to drop, which is no longer drawn.
-        st.markdown('<span class="comps-anchor"></span><span class="no-rail"></span>',
-                    unsafe_allow_html=True)
-        # The Indications and Pipelines views stay cut to the open engine's own cohort:
-        # ranking Lilly's pipeline against a clinical-stage biotech with no revenue is not
-        # a comparison. The engine's ticker list is already resolved above for the picker,
-        # so this needs no second request. The Companies view takes the whole universe:
-        # its scorecard ranks each fixed cohort, and its Table view chooses its own peers,
-        # so a peer from another engine can be added in it.
-        _peers = set(tickers)
-        _peer_rows = lambda rows: [r for r in rows if r.get("ticker") in _peers]
+    if not _lazy or comps_tab.open:
+        with comps_tab:
+            # Two markers: one lets the theme size this tab's charts against the screen, the
+            # other sets the spacing of a tab laid out at the page's full width. It is named
+            # for the horizon rail such a tab used to drop, which is no longer drawn.
+            st.markdown('<span class="comps-anchor"></span><span class="no-rail"></span>',
+                        unsafe_allow_html=True)
+            # The Indications and Pipelines views stay cut to the open engine's own cohort:
+            # ranking Lilly's pipeline against a clinical-stage biotech with no revenue is not
+            # a comparison. The engine's ticker list is already resolved above for the picker,
+            # so this needs no second request. The Companies view takes the whole universe:
+            # its scorecard ranks each fixed cohort, and its Table view chooses its own peers,
+            # so a peer from another engine can be added in it.
+            _peers = set(tickers)
+            _peer_rows = lambda rows: [r for r in rows if r.get("ticker") in _peers]
 
-        # Three questions, three views. Companies opens first because it is the one an
-        # analyst comes to the tab for: how the company compares with its peers, as one
-        # chart of its cohort with the ranked table beside it, and the comparables table
-        # one click away. The two cohort views keep their own tabs.
-        _views = ["Companies"] + (["Indications", "Disease areas"]
-                                  if _engine == "pharma" else []) + ["Pipelines"]
-        _vt = dict(zip(_views, st.tabs(_views, default="Companies")))
-        with _vt["Companies"]:
-            _comps_valuation_view(api_base, ticker, engine, not asof_state)
-        if "Indications" in _vt:
-            with _vt["Indications"]:
-                _indication_landscape(api_base, ticker)
-        if "Disease areas" in _vt:
-            with _vt["Disease areas"]:
-                _disease_areas(api_base, ticker)
+            # Three questions, three views. Companies opens first because it is the one an
+            # analyst comes to the tab for: how the company compares with its peers, as one
+            # chart of its cohort with the ranked table beside it, and the comparables table
+            # one click away. The two cohort views keep their own tabs.
+            _views = ["Companies"] + (["Indications", "Disease areas"]
+                                      if _engine == "pharma" else []) + ["Pipelines"]
+            _vt = dict(zip(_views, st.tabs(_views, default="Companies")))
+            with _vt["Companies"]:
+                _comps_valuation_view(api_base, ticker, engine, not asof_state)
+            if "Indications" in _vt:
+                with _vt["Indications"]:
+                    _indication_landscape(api_base, ticker)
+            if "Disease areas" in _vt:
+                with _vt["Disease areas"]:
+                    _disease_areas(api_base, ticker)
 
-        # --- R&D productivity and the phase matrix ----------------------------
-        # Every frame the Pipelines view draws is fetched first, in one place, and the
-        # charts below then sit wherever the layout wants them.
-        board = api_get(api_base, "/productivity/scorecard")
-        placed = _peer_rows(board["placed"])
-        rows = _peer_rows(api_get(api_base, "/pipeline"))
-        unattributed = sum(r.get("unattributed", 0) for r in rows)
+            # --- R&D productivity and the phase matrix ----------------------------
+            # Every frame the Pipelines view draws is fetched first, in one place, and the
+            # charts below then sit wherever the layout wants them.
+            board = api_get(api_base, "/productivity/scorecard")
+            placed = _peer_rows(board["placed"])
+            rows = _peer_rows(api_get(api_base, "/pipeline"))
+            unattributed = sum(r.get("unattributed", 0) for r in rows)
 
-        with _vt["Pipelines"]:
-            _intro("Every company at once: where each sits on research productivity "
-                   "against commercial performance, and how many compounds each has "
-                   "in each phase of development.")
-            # Everyone at once: where each company sits on research against commercial, and
-            # the shape of every pipeline in one matrix.
-            _score_col, _phase_col = st.columns(2, gap="medium")
-            with _score_col:
-                if placed:
-                    section("R&D against commercial performance", f"{len(placed)} placed")
-                    st.markdown(scorecard_chart.build(placed, highlight=ticker), unsafe_allow_html=True)
-                    note(f"Right of the dashed line, R&D output above the cohort's; above "
-                         f"it, commercial performance above the cohort's. Green is ahead on "
-                         f"both, {ticker} is ringed, and a triangle on the edge sits beyond "
-                         f"the plotted range. Hover a point for its scores.")
+            with _vt["Pipelines"]:
+                _intro("Every company at once: where each sits on research productivity "
+                       "against commercial performance, and how many compounds each has "
+                       "in each phase of development.")
+                # Everyone at once: where each company sits on research against commercial, and
+                # the shape of every pipeline in one matrix.
+                _score_col, _phase_col = st.columns(2, gap="medium")
+                with _score_col:
+                    if placed:
+                        section("R&D against commercial performance", f"{len(placed)} placed")
+                        st.markdown(scorecard_chart.build(placed, highlight=ticker), unsafe_allow_html=True)
+                        note(f"Right of the dashed line, R&D output above the cohort's; above "
+                             f"it, commercial performance above the cohort's. Green is ahead on "
+                             f"both, {ticker} is ringed, and a triangle on the edge sits beyond "
+                             f"the plotted range. Hover a point for its scores.")
 
 
-                # The R&D productivity table is gone and its captions with it: a fourteen
-                # column grid and two hundred words of caveat were the tallest thing on a
-                # tab whose subject is comparison, and every figure in it is a ratio the
+                    # The R&D productivity table is gone and its captions with it: a fourteen
+                    # column grid and two hundred words of caveat were the tallest thing on a
+                    # tab whose subject is comparison, and every figure in it is a ratio the
 
-            with _phase_col:
-                # charts below already draw. This tab is read as charts.
-                section("Compounds in development by phase",
-                        "lead sponsored" + (f" · {unattributed} trials unattributed"
-                                            if unattributed else ""))
-                # No total column: it counts every phase, and carrying an all-phases figure
-                # beside development-only columns is the disagreement this view just lost.
-                grid = pd.DataFrame([{"Ticker": r["ticker"], **r["compounds"]} for r in rows])
-                if grid[DISPLAY_PHASES].to_numpy().sum() == 0:
-                    state("No compounds mapped",
-                          "Press Refresh all in the top bar to pull trials from "
-                          "ClinicalTrials.gov and bind each to the compound it studies.")
-                else:
-                    charted = [p for p in PIPELINE_PHASES if p not in POST_APPROVAL]
-                    long = grid.melt(id_vars="Ticker", value_vars=charted,
-                                     var_name="Phase", value_name="Compounds")
-                    long["Phase"] = long["Phase"].replace(PHASE_MERGE)
-                    long = long.groupby(["Ticker", "Phase"], as_index=False)["Compounds"].sum()
-                    # The count is printed in the cell, so colour is a second reading of the
-                    # same number, never the only one. Sqrt weight keeps the largest pipeline
-                    # from flattening everyone else into one tone.
-                    peak = max(int(long["Compounds"].max()), 1)
-                    cells = {(row.Ticker, row.Phase): {
-                                "count": int(row.Compounds),
-                                "weight": (row.Compounds / peak) ** 0.5}
-                             for row in long.itertuples() if row.Compounds}
-                    # Eighteen rows of three: the matrix wants height, and its width was
-                    # making it render short in a half-page column.
-                    R.show(CH.heatmap_grid(list(grid["Ticker"]), DISPLAY_PHASES, cells,
-                                           700, 600, highlight=ticker))
+                with _phase_col:
+                    # charts below already draw. This tab is read as charts.
+                    section("Compounds in development by phase",
+                            "lead sponsored" + (f" · {unattributed} trials unattributed"
+                                                if unattributed else ""))
+                    # No total column: it counts every phase, and carrying an all-phases figure
+                    # beside development-only columns is the disagreement this view just lost.
+                    grid = pd.DataFrame([{"Ticker": r["ticker"], **r["compounds"]} for r in rows])
+                    if grid[DISPLAY_PHASES].to_numpy().sum() == 0:
+                        state("No compounds mapped",
+                              "Press Refresh all in the top bar to pull trials from "
+                              "ClinicalTrials.gov and bind each to the compound it studies.")
+                    else:
+                        charted = [p for p in PIPELINE_PHASES if p not in POST_APPROVAL]
+                        long = grid.melt(id_vars="Ticker", value_vars=charted,
+                                         var_name="Phase", value_name="Compounds")
+                        long["Phase"] = long["Phase"].replace(PHASE_MERGE)
+                        long = long.groupby(["Ticker", "Phase"], as_index=False)["Compounds"].sum()
+                        # The count is printed in the cell, so colour is a second reading of the
+                        # same number, never the only one. Sqrt weight keeps the largest pipeline
+                        # from flattening everyone else into one tone.
+                        peak = max(int(long["Compounds"].max()), 1)
+                        cells = {(row.Ticker, row.Phase): {
+                                    "count": int(row.Compounds),
+                                    "weight": (row.Compounds / peak) ** 0.5}
+                                 for row in long.itertuples() if row.Compounds}
+                        # Eighteen rows of three: the matrix wants height, and its width was
+                        # making it render short in a half-page column.
+                        R.show(CH.heatmap_grid(list(grid["Ticker"]), DISPLAY_PHASES, cells,
+                                               700, 600, highlight=ticker))
 
 
 
     # --- Portfolio -------------------------------------------------------
-    if portfolio_tab is not None:
+    if portfolio_tab is not None and (not _lazy or portfolio_tab.open):
         with portfolio_tab:
             # A fragment: a product card, an area pill or the profile's close button
             # reruns this tab alone rather than the whole page, which renders every
@@ -13734,84 +13773,87 @@ with main:
             _portfolio_tab()
 
         # --- Catalysts -------------------------------------------------------
-    with catalysts_tab:
-        # A company in the redesign set opens on what can move the share, on one screen:
-        # every readout in the next 24 months, soonest first, each priced gate's odds and
-        # value at risk and to gain on its row, each row's full card a click away, the
-        # gate's drawn with the Next gate block's own builders. Every other company keeps the tab below exactly, and so does this one
-        # when the view's read fails.
-        # The readouts that have landed, each tied to its study and recorded with its
-        # source, and beside them, as a different thing, what was reported and is held
-        # with why. Above whichever catalyst view draws, because it is the one thing on
-        # the tab that may be hours old, and it renders nothing at all on the weeks
-        # there is nothing, which is most of them.
-        catalysts_page.landed_block(api_base, ticker)
-        drawn = (_catalysts_redesigned(ticker)
-                 and catalysts_page.render(api_base, ticker, _CATALYSTS_KIT))
-        if not drawn:
-            _catalysts_today(api_base, ticker, feed)
+    if not _lazy or catalysts_tab.open:
+        with catalysts_tab:
+            # A company in the redesign set opens on what can move the share, on one screen:
+            # every readout in the next 24 months, soonest first, each priced gate's odds and
+            # value at risk and to gain on its row, each row's full card a click away, the
+            # gate's drawn with the Next gate block's own builders. Every other company keeps the tab below exactly, and so does this one
+            # when the view's read fails.
+            # The readouts that have landed, each tied to its study and recorded with its
+            # source, and beside them, as a different thing, what was reported and is held
+            # with why. Above whichever catalyst view draws, because it is the one thing on
+            # the tab that may be hours old, and it renders nothing at all on the weeks
+            # there is nothing, which is most of them.
+            catalysts_page.landed_block(api_base, ticker)
+            drawn = (_catalysts_redesigned(ticker)
+                     and catalysts_page.render(api_base, ticker, _CATALYSTS_KIT))
+            if not drawn:
+                _catalysts_today(api_base, ticker, feed)
 
-        # The readout list carries its own calendar, a click on its index, so the fold is
-        # drawn for every company it does not draw.
-        if not drawn:
-            # Derived only, and for the selected company alone, rebuilt on every refresh
-            # rather than maintained. Folded: open, it shows the Drivers' events a second
-            # time by month, and a grid of registry titles was most of the tab's words. The
-            # rows sit under the grid in the same fold, since a fold cannot hold another.
-            # One window, so no control. Two years is the span a readout calendar is read
-            # over, and a shorter one hid the far half of what is already known.
-            if getattr(calendar_view, "REVISION", 0) < 2:
-                importlib.reload(calendar_view)
-            window = CALENDAR_MONTHS
-            try:
-                calendar = api_get(
-                    api_base,
-                    f"/catalysts?within_days={window * 31}"
-                    f"&ticker={urllib.parse.quote(ticker)}") or []
-                calendar_problem = None
-            except (urllib.error.URLError, OSError, ValueError) as exc:
-                calendar, calendar_problem = [], str(exc)
-            in_grid = calendar_view.within(calendar, window)
-            with st.expander(calendar_view.expander_label(calendar, window), expanded=False):
-                if calendar_problem:
-                    state("The calendar did not load", html_escape(calendar_problem),
-                          error=True)
-                elif not in_grid:
-                    state(f"Nothing dated for {ticker} in the next {window} months",
-                          calendar_view.SOURCES)
-                else:
-                    st.markdown(calendar_view.render(calendar, months=window),
-                                unsafe_allow_html=True)
-                    # Padded by the rem Streamlit's markdown pulls back, or the rows under
-                    # the caption sit on its last line.
-                    st.markdown(f'<div class="byline" style="padding-bottom: 1rem">'
-                                f'{calendar_view.caption(calendar, window)}</div>',
-                                unsafe_allow_html=True)
-                    # The link shows the trial's id: the pattern needs a group, or the cell
-                    # prints the pattern itself.
-                    st.dataframe(pd.DataFrame([{
-                        "Date": c["expected_date"], "Type": c["catalyst_type"],
-                        "Precision": c["date_confidence"], "Title": c["title"],
-                        "Evidence": c["source_url"] or None} for c in in_grid]),
-                        width="stretch", hide_index=True,
-                        column_config={"Evidence": st.column_config.LinkColumn(
-                            "Evidence", display_text=r"(NCT\d{8})")})
+            # The readout list carries its own calendar, a click on its index, so the fold is
+            # drawn for every company it does not draw.
+            if not drawn:
+                # Derived only, and for the selected company alone, rebuilt on every refresh
+                # rather than maintained. Folded: open, it shows the Drivers' events a second
+                # time by month, and a grid of registry titles was most of the tab's words. The
+                # rows sit under the grid in the same fold, since a fold cannot hold another.
+                # One window, so no control. Two years is the span a readout calendar is read
+                # over, and a shorter one hid the far half of what is already known.
+                if getattr(calendar_view, "REVISION", 0) < 2:
+                    importlib.reload(calendar_view)
+                window = CALENDAR_MONTHS
+                try:
+                    calendar = api_get(
+                        api_base,
+                        f"/catalysts?within_days={window * 31}"
+                        f"&ticker={urllib.parse.quote(ticker)}") or []
+                    calendar_problem = None
+                except (urllib.error.URLError, OSError, ValueError) as exc:
+                    calendar, calendar_problem = [], str(exc)
+                in_grid = calendar_view.within(calendar, window)
+                with st.expander(calendar_view.expander_label(calendar, window), expanded=False):
+                    if calendar_problem:
+                        state("The calendar did not load", html_escape(calendar_problem),
+                              error=True)
+                    elif not in_grid:
+                        state(f"Nothing dated for {ticker} in the next {window} months",
+                              calendar_view.SOURCES)
+                    else:
+                        st.markdown(calendar_view.render(calendar, months=window),
+                                    unsafe_allow_html=True)
+                        # Padded by the rem Streamlit's markdown pulls back, or the rows under
+                        # the caption sit on its last line.
+                        st.markdown(f'<div class="byline" style="padding-bottom: 1rem">'
+                                    f'{calendar_view.caption(calendar, window)}</div>',
+                                    unsafe_allow_html=True)
+                        # The link shows the trial's id: the pattern needs a group, or the cell
+                        # prints the pattern itself.
+                        st.dataframe(pd.DataFrame([{
+                            "Date": c["expected_date"], "Type": c["catalyst_type"],
+                            "Precision": c["date_confidence"], "Title": c["title"],
+                            "Evidence": c["source_url"] or None} for c in in_grid]),
+                            width="stretch", hide_index=True,
+                            column_config={"Evidence": st.column_config.LinkColumn(
+                                "Evidence", display_text=r"(NCT\d{8})")})
 
     # --- Labels ----------------------------------------------------------
-    with forecast_tab:
-        _render_forecast_tab(api_base, ticker)
+    if not _lazy or forecast_tab.open:
+        with forecast_tab:
+            _render_forecast_tab(api_base, ticker)
 
-    with holdings_tab:
-        # The user's own Trading 212 account beside the model (holdings_view.py). The same
-        # whichever company is picked: it is the account, not the company in focus.
-        import holdings_view
-        if getattr(holdings_view, "REVISION", 0) < 2:
-            holdings_view = importlib.reload(holdings_view)
-        holdings_view.render(api_base)
+    if not _lazy or holdings_tab.open:
+        with holdings_tab:
+            # The user's own Trading 212 account beside the model (holdings_view.py). The same
+            # whichever company is picked: it is the account, not the company in focus.
+            import holdings_view
+            if getattr(holdings_view, "REVISION", 0) < 2:
+                holdings_view = importlib.reload(holdings_view)
+            holdings_view.render(api_base)
 
     # --- Themes: the universe read by modality rather than by ticker ------
     # Absent on big pharma: see the tab list above.
-    if themes_tab is not None:
+    if themes_tab is not None and (not _lazy or themes_tab.open):
         with themes_tab:
             payload = api_get(api_base, "/themes")
             rows, cover = payload["themes"], payload["coverage"]
@@ -13913,7 +13955,7 @@ with main:
 
 
     # --- Runway: the clinical-stage cohort, where revenue analysis says nothing ---
-    if runway_tab is not None:
+    if runway_tab is not None and (not _lazy or runway_tab.open):
         with runway_tab:
             rows = api_get(api_base, "/runway")
             section("Cash runway, clinical-stage companies", len(rows))
@@ -14016,3 +14058,25 @@ with main:
                         + html_escape(", ".join(
                             f"{r['ticker']} ({r['runway_months']:.0f}mo)" for r in silent))
                         + '</div></div>', unsafe_allow_html=True)
+
+
+    # Populate the visible report first. Never open a hidden asset dialog.
+    if keep and revision == (ticker, _local_book.stamp()):
+        seen = st.session_state["_research_seen"]
+        if active in pair:
+            seen.add(active)
+        # Once precomputed, mount both reports even on the Universe page.
+        # Streamlit can then switch tabs without waiting for the next rerun.
+        if _local_book.report_ready(ticker):
+            seen.update(pair)
+        if active != "insights" and "insights" in seen and not st.session_state.get(_fc_open_key(ticker)):
+            with insights_tab:
+                changes = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
+                _key_insights_tab(api_base, ticker, changes, prices, fit=True)
+        if active != "forecast" and "forecast" in seen and not st.session_state.get(_fc_open_key(ticker)):
+            with forecast_tab:
+                _render_forecast_tab(api_base, ticker)
+
+
+with main:
+    _company_tabs()

@@ -2063,6 +2063,42 @@ def _line_gate(legs, state: dict, shares, share):
     return _gate(legs, state["result"], shares, share, state.get("scalars") or {})
 
 
+def _shared_company_read(build):
+    """Share a rollup between the hosted forecast, verdict and valuation routes.
+
+    Only cache the default book. Return private copies because callers annotate
+    nested values. Keep the last result per ticker and retire on a revision change.
+    """
+    import functools
+    import os
+    import threading
+    import response_cache
+
+    saved = {}
+    locks = [threading.RLock() for _ in range(32)]
+
+    @functools.wraps(build)
+    def read(db_path, ticker):
+        if db_path is not None or not os.getenv("RAILWAY_SERVICE_ID") or not response_cache.enabled():
+            return build(db_path, ticker)
+        with locks[hash(ticker) % len(locks)]:
+            version = response_cache.stamp()
+            hit = saved.get(ticker)
+            if hit and hit[0] == version:
+                return copy.deepcopy(hit[1])
+            import time
+            started = time.monotonic()
+            result = build(db_path, ticker)
+            elapsed = time.monotonic() - started
+            if elapsed > 1:
+                logging.getLogger(__name__).warning("%s took %.1fs", build.__name__, elapsed)
+            if result is not None and response_cache.stamp() == version:
+                saved[ticker] = (version, copy.deepcopy(result))
+            return result
+    return read
+
+
+@_shared_company_read
 def company_rollup(db_path, ticker: str):
     """Every forecast this company has economics in, summed against reported revenue.
 
@@ -3847,6 +3883,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     }
 
 
+@_shared_company_read
 def company_verdict(db_path, ticker: str):
     """Every modelled asset in one name, per share, against what the share costs.
 
