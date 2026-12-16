@@ -236,8 +236,10 @@ def subpopulation_parent_mesh(conn, asset_id: int) -> list:
     view only. A row of data/subpopulation_indications.csv has no MeSH concept of its own,
     and its studies carry the parent's, so a line valued only on one matched no study and
     was refused: bivamelagon's hypothalamic obesity, 2026-12-16. pos_granular.modelled_mesh
-    is left as it is, because the gates and the odds read it too and taking the parent
-    there moved 28 companies' values when tried."""
+    is left as it is because the gates and the odds read it too. Taking the parent there
+    was tried on the 2026-12-16 book and moved no company's value; the 28 moves first
+    reported were a flawed baseline (a copied module read its data files from the wrong
+    folder), so the wider change is open, not refused."""
     names = {r[0].strip().lower() for r in conn.execute(
         "SELECT DISTINCT i.name FROM assumptions a JOIN indications i ON i.id = a.indication_id"
         "  WHERE a.asset_id = ? AND a.scenario = 'base' AND i.mesh_id IS NULL", (asset_id,))}

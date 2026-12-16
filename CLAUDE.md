@@ -244,6 +244,7 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 ### LOE and patents
 
 - FDA Orange Book (small molecules) and Purple Book (biologics) publish downloadable data files with exclusivity and expiry dates. Download and refresh weekly. These power the LOE cliff chart.
+- From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
 ### Deals
 

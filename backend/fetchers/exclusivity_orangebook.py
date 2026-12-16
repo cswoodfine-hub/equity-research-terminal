@@ -4,6 +4,12 @@ One ZIP download holds tilde-delimited products/patent/exclusivity files. We kee
 products whose applicant maps to a universe company and that still have listed patents
 or exclusivity, turn each into a marketed asset, and store every expiry in the
 `exclusivities` table. LOE per product is the latest of those expiries.
+
+From 2026-12-13 fda.gov answered the scheduled run's request with HTTP 404 while the same
+address, asked with the same header, gave the Mac and Anthropic's servers the file: the
+runner's address is what differs. The Mac carries the file in its folder on the mac-edits
+branch (one_writer.carry_orange_book), and where FDA refuses the run, the run reads that
+copy and says so in the run's notes, with the file's own date.
 """
 
 from __future__ import annotations
@@ -12,6 +18,7 @@ import collections
 import datetime as dt
 import io
 import json
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -321,21 +328,59 @@ def attach_direct(conn, product: dict, source: str, with_kind: bool) -> int:
     return written
 
 
+MEMBERS = ("products.txt", "patent.txt", "exclusivity.txt")
+
+
+def download() -> bytes:
+    """The Orange Book data file from fda.gov, as bytes."""
+    request = urllib.request.Request(ORANGE_BOOK_URL, headers={"User-Agent": _USER_AGENT})
+    with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
+        return resp.read()
+
+
+def archive_of(data: bytes) -> zipfile.ZipFile:
+    """The ZIP, refused (BadZipFile or KeyError) unless it holds all three files."""
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    for name in MEMBERS:
+        archive.getinfo(name)
+    return archive
+
+
+def file_date(archive: zipfile.ZipFile) -> str:
+    """The day FDA wrote the file, from its members' own stamps."""
+    return dt.date(*max(archive.getinfo(n).date_time for n in MEMBERS)[:3]).isoformat()
+
+
 class OrangeBookFetcher(BaseFetcher):
     source = SOURCE
     ttl_seconds = TTL_SECONDS
 
     def __init__(self, db_path=None):
         super().__init__(db_path)
+        self._notes: list[str] = []
 
     @property
     def entity_key(self) -> str:
         return ENTITY_KEY
 
+    def _macs_copy(self, refused: Exception) -> zipfile.ZipFile:
+        """The Mac's copy of the file where FDA refused this run, or the refusal raised
+        as before where there is none."""
+        import one_writer
+        folder = one_writer.mac_dir()
+        path = folder / one_writer.ORANGE_BOOK if folder is not None else None
+        if path is None or not path.exists():
+            raise refused
+        archive = archive_of(path.read_bytes())
+        self._notes.append(f"orange_book: fda.gov answered '{refused}', so the Mac's copy of "
+                           f"the Orange Book data file, dated {file_date(archive)}, was read")
+        return archive
+
     def fetch(self) -> dict:
-        request = urllib.request.Request(ORANGE_BOOK_URL, headers={"User-Agent": _USER_AGENT})
-        with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
-            archive = zipfile.ZipFile(io.BytesIO(resp.read()))
+        try:
+            archive = archive_of(download())
+        except (urllib.error.URLError, OSError, zipfile.BadZipFile, KeyError) as exc:
+            archive = self._macs_copy(exc)
         return {
             "products": archive.read("products.txt").decode("latin-1"),
             "patents": archive.read("patent.txt").decode("latin-1"),
@@ -445,4 +490,4 @@ class OrangeBookFetcher(BaseFetcher):
             conn.commit()
         finally:
             conn.close()
-        return RefreshResult(self.source, written, [], False, 0)
+        return RefreshResult(self.source, written, [], False, 0, notes=list(self._notes))

@@ -162,3 +162,70 @@ def test_the_press_fetcher_reads_the_macs_copy_on_the_runner_and_the_feed_on_the
     assert [r["url"] for r in rows] == ["https://x.test/1"] and rows[0]["company_id"] == cid
     monkeypatch.delenv("GITHUB_ACTIONS")
     assert P._from_the_mac(t) is None
+
+
+def _orange_zip(stamp=(2026, 12, 11, 7, 41, 8)) -> bytes:
+    import io
+    import pathlib
+    import zipfile
+    fixtures = pathlib.Path(__file__).parent / "fixtures"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for member, name in (("products.txt", "orange_book_products.txt"),
+                             ("patent.txt", "orange_book_patent.txt"),
+                             ("exclusivity.txt", "orange_book_exclusivity.txt")):
+            z.writestr(zipfile.ZipInfo(member, stamp), (fixtures / name).read_bytes())
+    return buf.getvalue()
+
+
+def test_the_run_reads_the_macs_orange_book_where_fda_refuses_it(tmp_path, monkeypatch):
+    # 2026-12-13 to 2026-12-16: fda.gov answered the scheduled run 404 four days running
+    # while the Mac read the same file, and the book's patents stopped at 2026-12-06.
+    import urllib.error
+    import pytest
+    from fetchers import exclusivity_orangebook as OB
+    refused = urllib.error.HTTPError(OB.ORANGE_BOOK_URL, 404, "Not Found", None, None)
+
+    def no(*a, **k):
+        raise refused
+    monkeypatch.setattr(OB, "download", no)
+    folder = tmp_path / "mac"
+    folder.mkdir()
+    monkeypatch.setenv("ER_MAC_EDITS_DIR", str(folder))
+    f = OB.OrangeBookFetcher(str(tmp_path / "unused.db"))
+    with pytest.raises(urllib.error.HTTPError):          # no copy: the refusal stands
+        f.fetch()
+    (folder / OW.ORANGE_BOOK).write_bytes(_orange_zip())
+    raw = f.fetch()
+    assert raw["patents"] and raw["products"] and raw["exclusivity"]
+    assert f._notes == ["orange_book: fda.gov answered 'HTTP Error 404: Not Found', so the "
+                        "Mac's copy of the Orange Book data file, dated 2026-12-11, was read"]
+    # FDA answering again, the copy is not read.
+    monkeypatch.setattr(OB, "download", lambda: _orange_zip((2026, 12, 18, 7, 0, 0)))
+    g = OB.OrangeBookFetcher(str(tmp_path / "unused.db"))
+    assert g.fetch()["patents"] and g._notes == []
+
+
+def test_the_mac_carries_the_orange_book_reading_fda_at_most_daily(tmp_path):
+    cache, folder = tmp_path / "orange_book.zip", tmp_path / "travel"
+    folder.mkdir()
+    asked = []
+
+    def get():
+        asked.append(1)
+        return _orange_zip()
+    assert OW.carry_orange_book(folder, cache, now=1e9, get=get) is True
+    assert len(asked) == 1 and (folder / OW.ORANGE_BOOK).read_bytes() == cache.read_bytes()
+    # Within the day the copy on hand travels and fda.gov is not asked.
+    import os
+    os.utime(cache, (1e9, 1e9))
+    assert OW.carry_orange_book(folder, cache, now=1e9 + 3600, get=get) and len(asked) == 1
+
+    # A day on, a failed read keeps the last good file; a broken answer is not kept.
+    def refused():
+        raise OSError("refused")
+    assert OW.carry_orange_book(folder, cache, now=1e9 + 2 * 86400, get=refused)
+    assert OW.carry_orange_book(folder, cache, now=1e9 + 2 * 86400, get=lambda: b"not a zip")
+    assert cache.read_bytes() == _orange_zip()
+    # No copy and no answer: nothing travels.
+    assert OW.carry_orange_book(tmp_path / "none", tmp_path / "missing.zip", get=refused) is False

@@ -105,6 +105,40 @@ def registers(conn) -> list:
 PRESS_DAYS = 30
 FRESH_DAYS = 1
 
+# fda.gov refuses the scheduled run's Orange Book request (HTTP 404 from 2026-12-13) and
+# serves the Mac, so the Mac carries the file. It is read at most once a day into a copy
+# beside the watch's log, and the travelling folder takes whatever copy is on hand: a
+# failed read keeps the last good file rather than sending none.
+ORANGE_BOOK = "orange_book.zip"
+ORANGE_BOOK_EVERY_S = 24 * 60 * 60
+
+
+def carry_orange_book(folder: pathlib.Path, cache: pathlib.Path | None = None,
+                      now: float | None = None, get=None) -> bool:
+    """Copy FDA's Orange Book data file into ``folder`` from the Mac's cache, reading
+    fda.gov first where the cache is a day old or missing. Whether a file was carried."""
+    import time
+    from fetchers import exclusivity_orangebook as ob
+    if cache is None:
+        import watch_files
+        cache = watch_files.side_file(ORANGE_BOOK)
+    if cache is None:
+        return False
+    now = time.time() if now is None else now
+    if not cache.exists() or now - cache.stat().st_mtime > ORANGE_BOOK_EVERY_S:
+        try:
+            data = (get or ob.download)()
+            ob.archive_of(data)
+            part = cache.with_name(cache.name + ".part")
+            part.write_bytes(data)
+            part.replace(cache)
+        except Exception:                                           # noqa: BLE001
+            pass
+    if not cache.exists():
+        return False
+    (folder / ORANGE_BOOK).write_bytes(cache.read_bytes())
+    return True
+
 
 def press(conn, days: int = PRESS_DAYS) -> list:
     """The press releases the Mac's watch read in the last ``days``, for the scheduled
@@ -175,6 +209,7 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
         conn.close()
     import acquired_models
     models = acquired_models.export_into(folder)
+    carried = False if on_runner() else carry_orange_book(folder)
     (folder / "local_meta.json").write_text(json.dumps(
         {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
     for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
@@ -183,7 +218,7 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
             for item in items:
                 handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
     return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases),
-            "reviews": len(marks), "models": models}
+            "reviews": len(marks), "models": models, "orange_book": carried}
 
 
 def _lines(path: pathlib.Path) -> list:
