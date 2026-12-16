@@ -48,14 +48,18 @@ Everything else is held, never guessed, in ``readout_reports`` with its reason:
   ``awaiting_register``  an approval is reported in the use a decision on file waits on,
                          which resolves when openFDA lists it;
   ``on_file``            an approval the approvals table already carries;
+  ``unpriced``           a result tied to a study of a drug the book models, with no
+                         readout on the calendar to close, so no odds moved: a person
+                         says whether it changes the model (PINNACLE, 2026-11-12, met,
+                         and baloncibart's odds stayed where the Phase 2 left them);
   ``no_gate``            an approval in a use no decision on the book is waiting on: a
                          label widened for a marketed product, which decides no gate; or
-                         a result tied to a completed study with no readout on the
-                         calendar, kept against the study and closing nothing;
+                         a result tied to a completed study of a drug the book does not
+                         model, kept against the study and closing nothing;
   ``set_aside``          a person has read it and ruled it decides no gate
                          (``data/set_aside_reports.csv``, with the reason and source).
 
-The first three are shown on the Catalysts tab as reported; the last three are kept and
+The first four are shown on the Catalysts tab as reported; the last three are kept and
 not shown, so a report settled today is not offered again tomorrow. A headline that
 names no asset with a readout still open is not a report about this book and is not
 kept at all, and neither is a result told again at a congress or in a journal.
@@ -85,7 +89,10 @@ COMPLETED_DAYS = 1095     # a completed study this recent is one a release can b
 APPROVAL_DAYS = 60        # an approval row this close to an approval headline is the same event
 STEP_THE_MODEL = True     # step the priced gate as the one-click resolve does
 
-SHOWN = ("outcome_not_read", "not_tied", "awaiting_register", "held")
+SHOWN = ("outcome_not_read", "not_tied", "awaiting_register", "held", "unpriced")
+# How near a resolution of the study must be to a report for the report to be telling
+# that result: the 8-K and the release of one announcement are days apart at most.
+SAME_RESULT_DAYS = 14
 RULINGS = {
     "other_study": "it reports a study that is not the one any gate on the book rests on",
     "label_expansion": "it is an approval that widens a marketed product's label, and no "
@@ -202,11 +209,17 @@ def curated_names(path=None) -> dict:
 
 
 def names_of(trial: dict, curated: dict | None = None) -> list:
-    """The names a release could use for one study, usable ones only, longest first."""
+    """The names a release could use for one study, usable ones only, longest first.
+    The registry's acronym and the name in brackets on its title are not names where they
+    spell the disease from the title's initials (``study_outcomes.descriptive``): Summit's
+    NCT06928389 is registered as "NSCLC", and every ivonescimab lung release tied to it.
+    A name in data/study_names.csv is a person's and is taken as written."""
+    title = trial.get("title") or ""
     found = [trial.get("acronym") or ""]
-    hit = _TRAILING.search(trial.get("title") or "")
+    hit = _TRAILING.search(title)
     if hit:
         found.append(hit.group(1))
+    found = [n for n in found if not study_outcomes.descriptive(n.strip(), title)]
     found += (curated or {}).get(trial.get("nct_id"), [])
     seen, out = set(), []
     for name in found:
@@ -597,6 +610,13 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
     if not study["catalysts"]:
         # A completed study with no readout on the calendar: the result is tied to it
         # and kept, and closes nothing, since nothing on the book was waiting on it.
+        # Where the book models the drug, that silence is a value left where it was,
+        # so it is put to a person rather than kept out of sight.
+        if _modelled(db_path, study.get("asset_id")):
+            return {**out, "state": "unpriced",
+                    "reason": (f"it reports {label(study)}, a study of a drug the book "
+                               "models, and no readout on the calendar waits on it, so no "
+                               "odds moved; record it against the model or set it aside")}
         return {**out, "state": "no_gate",
                 "reason": (f"it reports {label(study)}, which has no readout on the "
                            "calendar to close; the result is kept against the study")}
@@ -646,6 +666,18 @@ def land(db_path, study: dict, outcome: str, event_date: str, sentence: str, url
                          f"recorded against the study; no priced gate moved: {stepped}"
                          if stepped else "recorded against the study")
     return out
+
+
+def _modelled(db_path, asset_id) -> bool:
+    """Whether the book forecasts the asset: any assumption row on file for it."""
+    if asset_id is None:
+        return False
+    conn = db.get_connection(db_path)
+    try:
+        return conn.execute("SELECT 1 FROM assumptions WHERE asset_id = ? LIMIT 1",
+                            (asset_id,)).fetchone() is not None
+    finally:
+        conn.close()
 
 
 def _held_open(db_path, catalyst_id: int, event_date: str | None) -> bool:
@@ -1007,12 +1039,159 @@ def run(db_path=None, today: dt.date | None = None, days: int = DAYS, step: bool
                 " WHERE source_key = ? AND nct_id IS NULL AND state = 'not_tied'",
                 (f"the release was tied to {study}", today.isoformat(),
                  url))
-        counts["settled"] = _settle_closed(conn, today)
+        counts["settled"] = (_settle_closed(conn, today) + _settle_on_record(conn, today)
+                             + _withdraw_disease_ties(conn, today)
+                             + _settle_untied_siblings(conn, today))
         counts["held"] = max(0, counts["held"] - counts["settled"])
         conn.commit()
     finally:
         conn.close()
     return counts
+
+
+def _study_gates(conn, nct_id: str) -> list:
+    """Every readout gate of one study: those the registry derives and those written by
+    hand that cite its number alone (``_hand_gates``), with each one's met or missed
+    resolution standing."""
+    out = []
+    for r in conn.execute(
+            f"""SELECT cat.id, COALESCE(cat.status, 'pending') AS status, cat.title,
+                       cat.description, cat.nct_id, cat.source_url
+                  FROM catalysts cat
+                 WHERE cat.catalyst_type = 'data readout'
+                   AND (cat.source_url = '{_CTGOV}' || ? OR cat.nct_id = ?
+                        OR cat.description LIKE '%' || ? || '%'
+                        OR cat.title LIKE '%' || ? || '%')""",
+            (nct_id, nct_id, nct_id, nct_id)):
+        if not (r["source_url"] or "").startswith(_CTGOV + nct_id) and not r["nct_id"]:
+            if set(_NCT.findall(f"{r['title'] or ''} {r['description'] or ''}")) != {nct_id}:
+                continue                     # a hand gate that cites other studies too
+        out.append(dict(r))
+    return out
+
+
+def _settle_on_record(conn, today: dt.date) -> int:
+    """A report shown as held whose study's result is on the record already.
+
+    Summit's HARMONi-3 squamous result of 2026-11-30 closed its hand-written gate met,
+    and three reports of the same announcement stayed on the Catalysts tab as "reported,
+    not recorded": the 8-K held because it names one cohort, and the release twice with
+    no outcome read. ``_settle_closed`` looks only at gates the registry derives and only
+    where every one is closed, and HARMONi-3's gates are hand-written, two still open.
+
+    A report is settled here where a gate of its study carries a met or missed resolution
+    dated within ``SAME_RESULT_DAYS`` of the report, and the report read the same outcome
+    or none: it is telling the result the book holds. One that read the other outcome is
+    left for a person, as is any report with no resolution near it."""
+    settled = 0
+    held = conn.execute(
+        f"""SELECT id, nct_id, outcome, COALESCE(published_at, first_seen) AS day
+              FROM readout_reports
+             WHERE state IN ('held', 'outcome_not_read') AND nct_id IS NOT NULL
+               AND nct_id <> ''""").fetchall()
+    for rep in held:
+        try:
+            day = dt.date.fromisoformat(str(rep["day"])[:10])
+        except ValueError:
+            continue
+        gates = {g["id"]: g for g in _study_gates(conn, rep["nct_id"])}
+        if not gates:
+            continue
+        marks = ", ".join("?" * len(gates))
+        for res in conn.execute(
+                f"""SELECT res.catalyst_id, res.outcome, res.event_date
+                      FROM catalyst_resolutions res
+                      JOIN catalysts cat ON cat.id = res.catalyst_id
+                     WHERE res.catalyst_id IN ({marks}) AND res.outcome IN ('met', 'missed')
+                       AND cat.status = res.outcome
+                     ORDER BY res.id DESC""", list(gates)):
+            try:
+                when = dt.date.fromisoformat(str(res["event_date"])[:10])
+            except ValueError:
+                continue
+            if abs((when - day).days) > SAME_RESULT_DAYS:
+                continue
+            if rep["outcome"] not in (None, res["outcome"]):
+                continue
+            title = gates[res["catalyst_id"]]["title"] or rep["nct_id"]
+            conn.execute(
+                "UPDATE readout_reports SET state = 'on_file', reason = ?, updated_at = ?"
+                " WHERE id = ?",
+                (f"the result is on the record: {title} closed {res['outcome']} on "
+                 f"{res['event_date']}", today.isoformat(), rep["id"]))
+            settled += 1
+            break
+    return settled
+
+
+def _settle_untied_siblings(conn, today: dt.date) -> int:
+    """A source shown as tied to no study, where another report of the same source is
+    tied to one. A release is read twice, headline and opening: StockTitan's HARMONi-3
+    release names only the drug in its headline and the study in its opening, and the
+    headline's row stayed as "tied to no study" beside the row that tied it."""
+    rows = conn.execute(
+        """SELECT rep.id, MIN(other.nct_id) AS nct_id FROM readout_reports rep
+             JOIN readout_reports other
+               ON other.source_key = rep.source_key AND other.id <> rep.id
+              AND other.nct_id IS NOT NULL AND other.nct_id <> ''
+              AND other.state NOT IN ('not_tied')
+            WHERE rep.state = 'not_tied' AND (rep.nct_id IS NULL OR rep.nct_id = '')
+              AND COALESCE(rep.reason, '') NOT LIKE 'it was tied to % only because %'
+            GROUP BY rep.id""").fetchall()
+    for r in rows:
+        conn.execute("UPDATE readout_reports SET state = 'on_file', reason = ?, updated_at = ?"
+                     " WHERE id = ?", (f"the release was tied to {r['nct_id']}",
+                                       today.isoformat(), r["id"]))
+    return len(rows)
+
+
+def _withdraw_disease_ties(conn, today: dt.date) -> int:
+    """Reports tied to a study only by a registry acronym that spells the disease
+    (``study_outcomes.descriptive``), from before ``names_of`` refused such names. Where
+    the same source is tied to a study by a real name, the disease tie is dropped from
+    view; otherwise the report is shown as tied to no study, for a person."""
+    changed = 0
+    for rep in conn.execute(
+            """SELECT rep.id, rep.source_key, rep.sentence, rep.nct_id, t.acronym, t.title
+                 FROM readout_reports rep
+                 JOIN (SELECT nct_id, acronym, title FROM trials
+                       UNION ALL SELECT nct_id, acronym, title FROM completed_trials) t
+                   ON t.nct_id = rep.nct_id
+                WHERE rep.state IN ('held', 'outcome_not_read')
+                  AND rep.tied_by LIKE '%study name%'""").fetchall():
+        acronym = (rep["acronym"] or "").strip()
+        if not acronym or not study_outcomes.descriptive(acronym, rep["title"]):
+            continue
+        if rep["nct_id"] in (rep["sentence"] or ""):
+            continue                          # named by number too: the tie stands
+        other = conn.execute(
+            "SELECT nct_id FROM readout_reports WHERE source_key = ? AND id <> ?"
+            " AND nct_id IS NOT NULL AND nct_id <> ? LIMIT 1",
+            (rep["source_key"], rep["id"], rep["nct_id"])).fetchone()
+        why = (f'"{acronym}" is the disease, not a study name')
+        if other is not None:
+            conn.execute("UPDATE readout_reports SET state = 'on_file', reason = ?,"
+                         " updated_at = ? WHERE id = ?",
+                         (f"{why}; the release is tied to {other['nct_id']}",
+                          today.isoformat(), rep["id"]))
+        else:
+            # Under the key a run gives a report tied to no study, so the next read of
+            # the source moves this row rather than adding a second one beside it.
+            key = f"{rep['source_key']}|"
+            if conn.execute("SELECT 1 FROM readout_reports WHERE dedupe = ?",
+                            (key,)).fetchone():
+                conn.execute("UPDATE readout_reports SET state = 'on_file', reason = ?,"
+                             " updated_at = ? WHERE id = ?",
+                             (f"{why}; the source is listed as tied to no study",
+                              today.isoformat(), rep["id"]))
+            else:
+                conn.execute("UPDATE readout_reports SET state = 'not_tied', nct_id = NULL,"
+                             " dedupe = ?, reason = ?, updated_at = ? WHERE id = ?",
+                             (key, f"it was tied to {rep['nct_id']} only because {why}, and"
+                              " it names no other study the book holds", today.isoformat(),
+                              rep["id"]))
+        changed += 1
+    return changed
 
 
 def _settle_closed(conn, today: dt.date) -> int:

@@ -359,7 +359,8 @@ def reported_html(x: dict) -> str:
     kind = {"outcome_not_read": "study certain, outcome not read",
             "not_tied": "tied to no study",
             "awaiting_register": "approval reported, register not yet updated",
-            "held": "held for a person"}.get(
+            "held": "held for a person",
+            "unpriced": "result on a modelled drug, no odds moved"}.get(
                 x.get("state"), "held")
     study = _study_words(x)
     who = esc(str(x.get("asset") or "")) + (f" {esc(study)}" if study else "")

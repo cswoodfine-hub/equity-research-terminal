@@ -1049,12 +1049,19 @@ def studies_named(conn, company_id: int, text: str, drug: str | None = None,
             continue
         # The registry's acronym, or a name the company uses that the registry does not
         # carry (data/study_names.csv): GSK's B-Well 1 and 2 have no acronym registered.
-        called = [t["acronym"]] + curated.get(t["nct_id"], [])
+        # Not an acronym that spells the disease from the study's own title: Summit's
+        # NCT06928389 is registered as "NSCLC", so every ivonescimab lung release named it
+        # and the release of 2026-09-22 was held as naming six studies.
+        import study_outcomes
+        registered = t["acronym"]
+        if registered and study_outcomes.descriptive(registered, t["title"]):
+            registered = None
+        called = [registered] + curated.get(t["nct_id"], [])
         hit = next((c for c in called if c and _acronym_found(c, text or "")), None)
         if t["nct_id"] in ncts or hit:
             if t["nct_id"] not in seen:
                 seen.add(t["nct_id"])
-                named.append({"nct_id": t["nct_id"], "acronym": t["acronym"] or hit,
+                named.append({"nct_id": t["nct_id"], "acronym": registered or hit,
                               "asset_id": t["asset_id"]})
     extra = []
     for t in named:
