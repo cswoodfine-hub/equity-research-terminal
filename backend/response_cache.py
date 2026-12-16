@@ -491,6 +491,7 @@ GLOBAL_READS = ("/screen", "/productivity/scorecard", "/pipeline", "/price-grid?
 # The last one embeds the company's verdict through ``cached_json`` (comps_context), so it
 # stays last: each company's verdict is warm before its context is built.
 COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",
+                 "/companies/{t}/fair-value?rating_only=true", "/companies/{t}/forecast-board",
                  "/companies/{t}/breakpoints", "/companies/{t}/forecast",
                  # Before the context, which reads the stakes from here rather than
                  # pricing every big pharma gate again.
@@ -627,3 +628,74 @@ def start_warming(base: str) -> None:
     _warm_started.set()
     threading.Thread(target=warm_forever, args=(base.rstrip("/"),),
                      name="response-cache warm", daemon=True).start()
+
+
+# On Railway, use the same loopback requests and per-key locks as the UI.
+# No bypass header: a foreground reader can join a calculation already in flight.
+REPORT_PATHS = ("forecast-verdict", "fair-value?rating_only=true", "forecast",
+                "forecast-board", "breakpoints", "prices", "exclusivities",
+                "programmes", "development", "comps-context", "acquisitions", "news")
+_focus = None
+
+
+def prefer_report(ticker):
+    global _focus
+    _focus = ticker
+
+
+def report_ready(ticker, paths=REPORT_PATHS):
+    version = stamp()
+    with _lock:
+        for suffix in paths:
+            path, _, query = suffix.partition("?")
+            key = f"/companies/{ticker}/{path}?{query}"
+            if _entries.get(key, {}).get("stamp") != version:
+                return False
+    return True
+
+
+def warm_reports(base, ready):
+    """Prime the default page before traffic, then one company at a time.
+    Repeat on book changes, including day rollover. No browser session required.
+    """
+    import urllib.parse
+    warmed = None
+    while True:
+        try:
+            version = stamp()
+            if version != warmed:
+                pending = _tickers()
+                for name in ("AZN", "LLY"):
+                    if name in pending:
+                        pending.remove(name)
+                        pending.insert(0, name)
+                while pending and stamp() == version:
+                    focus = _focus
+                    ticker = focus if focus in pending else pending[0]
+                    pending.remove(ticker)
+                    start = time.monotonic()
+                    failed = []
+                    for suffix in REPORT_PATHS:
+                        if stamp() != version:
+                            break
+                        if report_ready(ticker, (suffix,)):
+                            continue
+                        try:
+                            url = base + "/companies/" + urllib.parse.quote(ticker, safe="") + "/" + suffix
+                            with urllib.request.urlopen(url, timeout=180) as response:
+                                response.read()
+                        except Exception as exc:
+                            failed.append((suffix, type(exc).__name__))
+                        time.sleep(0.05)
+                    if stamp() != version:
+                        break
+                    print(f"Reports {ticker}: ready={report_ready(ticker)} "
+                          f"in {time.monotonic()-start:.1f}s failures={failed}", flush=True)
+                    ready.set()
+                if stamp() == version:
+                    warmed = version
+                ready.set()
+        except Exception as exc:
+            print(f"Report precompute: {type(exc).__name__}", flush=True)
+            ready.set()
+        time.sleep(WARM_EVERY_S)
