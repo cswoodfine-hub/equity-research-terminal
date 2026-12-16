@@ -11669,7 +11669,8 @@ api_base = st.sidebar.text_input("API base URL", DEFAULT_API)
 
 # --- Connection: the first designed error state -------------------------
 try:
-    companies = api_get(api_base, "/companies")
+    _landing = globals().get("_landing_catalogue")
+    companies = [] if _landing else api_get(api_base, "/companies")
 except (urllib.error.URLError, OSError) as exc:
     st.markdown('<div class="ident"><span class="tk">Pharma research</span></div>',
                 unsafe_allow_html=True)
@@ -11679,7 +11680,7 @@ except (urllib.error.URLError, OSError) as exc:
           "base URL in the sidebar if the API runs elsewhere.", error=True)
     st.stop()
 
-if not companies:
+if not companies and not _landing:
     state("No companies loaded",
           "The database has no universe yet. Run <code>python seed.py</code> from the "
           "backend directory to load the 18 companies and resolve their CIKs.")
@@ -11709,7 +11710,7 @@ if not engine and st.session_state.get("engine") in ENGINES:
 if not engine and not (st.query_params.get("ticker") or ""):
     # Names only. The front door selects an engine and shows no figures, so it has no
     # reason to compute three cohorts to render a poster.
-    catalogue = api_get(api_base, "/engines/catalogue")["engines"]
+    catalogue = _landing or api_get(api_base, "/engines/catalogue")["engines"]
     picked = enginepick.engine_pick(
         [{"engine": entry["key"], "label": entry["label"],
           "tagline": entry["tagline"]} for entry in catalogue],
@@ -11875,10 +11876,7 @@ if st.sidebar.button("Change engine", key="engine_reset"):
 
 # --- Per-company data ---------------------------------------------------
 _local_book = _embedded[1] if _embedded and api_base == _embedded[0] else None
-_header_version = _local_book.stamp() if _local_book else None
-feed = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
 prices = api_get(api_base, f"/companies/{ticker}/prices")
-exclusivities = api_get(api_base, f"/companies/{ticker}/exclusivities")["assets"]
 
 # --- Identity ------------------------------------------------------------
 # The form is named rather than the nationality. GSK files with the SEC as a foreign
@@ -12322,18 +12320,6 @@ if asof_state:
         'to return to live</div>', unsafe_allow_html=True)
 
 def _company_tabs():
-    # The company picker and the header live outside the fragment. Escalate
-    # navigation events and book changes to the full app before reading the panel.
-    if _local_book:
-        cov = st.session_state.get("cov_nav")
-        appr = st.session_state.get("appr_nav")
-        if ((isinstance(cov, dict) and cov.get("ticker") in tickers
-             and cov.get("nonce") != st.session_state.get("_cov_nonce"))
-                or (isinstance(appr, dict) and appr.get("key")
-                    and appr.get("nonce") != st.session_state.get("_appr_nonce"))
-                or _compsval_focus() is not None
-                or _header_version != _local_book.stamp()):
-            st.rerun()
     # Which tabs a company has depends on the engine it is read on, and then on whether it
     # sells anything. Portfolio is revenue mix and loss of exclusivity: a major always has
     # both, a mid-cap has them once it markets something, and a platform developer with no
@@ -12393,6 +12379,32 @@ def _company_tabs():
     portfolio_tab = _panels.get("portfolio")
     runway_tab = _panels.get("runway")
     universe_page.click_pending_tab()
+
+    # Put actual dated data in the selected panel before any heavy model reads.
+    # Never render a saved valuation from another revision, or live data as historical.
+    active = next((k for k, tab in _panels.items() if _lazy and tab.open), None)
+    preview = None
+    if _local_book and active and not asof_state and active not in ("ask", "holdings"):
+        preview = _panels[active].empty()
+        series = _ki_year_series(prices.get("points") or [])
+        label = dict(_wanted)[active]
+        close = series.get("close")
+        detail = ""
+        if close is not None:
+            unit = html_escape(str(prices.get("currency") or ""))
+            pct = series["day_move"]
+            move = f" · {pct:+.1%}" if pct is not None else ""
+            detail = (f'<div style="font-size:1.25rem;margin:12px 0">{unit} {close:,.2f}{move}</div>'
+                      f'<div>Close {series["as_of"]} · Last 60 sessions</div>'
+                      + CH.sparkline(series["closes"][-60:], width=300, height=60, label_last=False))
+        preview.markdown(
+            f'<div role="status" style="padding:18px;border:1px solid {TK.RULE};background:{TK.PANEL}">'
+            f'<strong>{html_escape(ticker)} · {html_escape(label)}</strong>{detail}'
+            f'<div style="color:{TK.MUTED}">Loading {html_escape(label)}…</div></div>',
+            unsafe_allow_html=True)
+
+    feed = (api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
+            if not _lazy or active in ("insights", "catalysts", "trading", "portfolio") else [])
 
     if not _lazy or _panels["ask"].open:
         with _panels["ask"]:
@@ -14059,8 +14071,9 @@ def _company_tabs():
                         + '</div></div>', unsafe_allow_html=True)
 
 
+    if preview is not None:
+        preview.empty()
+
+
 with main:
-    if _local_book:
-        st.fragment(_company_tabs)()
-    else:
-        _company_tabs()
+    _company_tabs()
