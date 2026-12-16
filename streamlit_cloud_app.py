@@ -303,6 +303,14 @@ def _hosted_start():
                          name="hosted-reports", daemon=True).start()
         # A slow model should never prevent the rest of the app coming online.
         ready.wait(100)
+    if (ROOT / "desk" / "out" / "index.html").is_file():
+        import uvicorn
+        from desk_routes import routes
+        sys.argv = [str(ROOT / "streamlit_cloud_app.py")]
+        application = st.App(str(ROOT / "streamlit_cloud_app.py"), routes=routes(ROOT, API_BASE))
+        uvicorn.run(application, host="0.0.0.0", port=int(os.getenv("PORT", "8501")),
+                    log_level="warning")
+        return
     sys.argv = ["streamlit", "run", str(ROOT / "streamlit_cloud_app.py"),
                 "--server.address=0.0.0.0", "--server.port=" + os.getenv("PORT", "8501"),
                 "--server.headless=true"]
