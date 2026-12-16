@@ -287,3 +287,22 @@ def test_embedded_company_read_obeys_revision_and_policy(monkeypatch):
     monkeypatch.setenv("ER_TOOL_RESPONSE_CACHE", "0")
     monkeypatch.setattr(RC, "stamp", lambda: (1,))
     assert RC.current_company_body(path) is None
+
+
+def test_report_ready_requires_exact_company_query_and_revision(client):
+    _, _, _, database, _ = client
+    def save(key):
+        RC._store(key, {"body": b"{}", "media_type": "application/json",
+                        "stamp": RC.stamp(), "checked": 0.0})
+
+    for suffix in RC.REPORT_PATHS:
+        if suffix != "fair-value?rating_only=true":
+            save("/companies/LLY/" + suffix + "?")
+    save("/companies/LLY/fair-value?")
+    assert not RC.report_ready("LLY")
+    save("/companies/LLY/fair-value?rating_only=true")
+    assert RC.report_ready("LLY")
+    assert not RC.report_ready("AZN")
+    database.touch()
+    os.utime(database, (100, 100))
+    assert not RC.report_ready("LLY")
