@@ -10493,8 +10493,7 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
                   f'<div class="ki-empty" title="no price on file; Refresh on Prices">'
                   f'{_KI_EMPTY}</div>')
 
-    # The reads below the call, before anything is drawn: the business row, the note and
-    # the three columns are written from them.
+    # Show the rating and chart before computing breakpoints and trial costs.
     verdict, verdict_error = None, None
     try:
         verdict = api_get(api_base, f"/companies/{ticker}/forecast-verdict")
@@ -10503,6 +10502,18 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     fstate = _ki_forecast_state(verdict, verdict_error)
     modelled = fstate == "modelled"
     sotp = (verdict or {}).get("sotp") or {} if modelled else {}
+    exclusivities, read_errors = [], {}
+    try:
+        exclusivities = (api_get(api_base, f"/companies/{ticker}/exclusivities") or {}).get(
+            "assets") or []
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        read_errors["exclusivities"] = str(exc).rstrip(".")
+    business = _ki_business_figures(record, verdict, company, modelled, exclusivities,
+                                    failed=problem or "")
+    st.markdown(_ki_band_html([_ki_call_html(call, figures, business), chart_cell],
+                              "c2 ki-fit-top" if fit else "c2"),
+                unsafe_allow_html=True)
+
     bp = None
     if modelled:
         try:
@@ -10519,17 +10530,12 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
         today = dt.date.fromisoformat(str(board.get("today"))[:10])
     except (TypeError, ValueError):
         pass
-    programmes, exclusivities, read_errors = [], [], {}
+    programmes = []
     try:
         programmes = (api_get(api_base, f"/companies/{ticker}/programmes") or {}).get(
             "programmes") or []
     except (urllib.error.URLError, OSError, ValueError) as exc:
         read_errors["programmes"] = str(exc).rstrip(".")
-    try:
-        exclusivities = (api_get(api_base, f"/companies/{ticker}/exclusivities") or {}).get(
-            "assets") or []
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        read_errors["exclusivities"] = str(exc).rstrip(".")
     # The next gates' costs, for the one fact Key assets puts in a row's tooltip: a gate
     # that costs more to reach than it is worth. Its own try, like the two reads above.
     development = None
@@ -10549,12 +10555,6 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     readouts = _ki_readouts(readout_items, today, prose=DRV.indication_prose,
                             min_pct=DRV.DRIVER_MIN_PCT,
                             programmes=programmes if events_ok else None)
-    business = _ki_business_figures(record, verdict, company, modelled, exclusivities,
-                                    failed=problem or "")
-    st.markdown(_ki_band_html([_ki_call_html(call, figures, business), chart_cell],
-                              "c2 ki-fit-top" if fit else "c2"),
-                unsafe_allow_html=True)
-
     month_news = _ki_changes(feed, ticker, today, levels=("high", "medium", "low"))
     rel_1m = (((record.get("detail") or {}).get("relative") or {}).get("1m")
               or {}).get("relative_pct")
@@ -12380,28 +12380,15 @@ def _company_tabs():
     runway_tab = _panels.get("runway")
     universe_page.click_pending_tab()
 
-    # Put actual dated data in the selected panel before any heavy model reads.
-    # Never render a saved valuation from another revision, or live data as historical.
     active = next((k for k, tab in _panels.items() if _lazy and tab.open), None)
-    preview = None
-    if _local_book and active and not asof_state and active not in ("ask", "holdings"):
-        preview = _panels[active].empty()
-        series = _ki_year_series(prices.get("points") or [])
-        label = dict(_wanted)[active]
-        close = series.get("close")
-        detail = ""
-        if close is not None:
-            unit = html_escape(str(prices.get("currency") or ""))
-            pct = series["day_move"]
-            move = f" · {pct:+.1%}" if pct is not None else ""
-            detail = (f'<div style="font-size:1.25rem;margin:12px 0">{unit} {close:,.2f}{move}</div>'
-                      f'<div>Close {series["as_of"]} · Last 60 sessions</div>'
-                      + CH.sparkline(series["closes"][-60:], width=300, height=60, label_last=False))
-        preview.markdown(
-            f'<div role="status" style="padding:18px;border:1px solid {TK.RULE};background:{TK.PANEL}">'
-            f'<strong>{html_escape(ticker)} · {html_escape(label)}</strong>{detail}'
-            f'<div style="color:{TK.MUTED}">Loading {html_escape(label)}…</div></div>',
-            unsafe_allow_html=True)
+    # Streamlit mounts inactive tab panels in the browser. Keep the last two
+    # research views available for immediate switching within this book.
+    pair = ("insights", "forecast")
+    keep = _local_book and active in pair and not asof_state
+    revision = (ticker, _local_book.stamp()) if keep else None
+    if st.session_state.get("_research_revision") != revision:
+        st.session_state["_research_revision"] = revision
+        st.session_state["_research_seen"] = set()
 
     feed = (api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
             if not _lazy or active in ("insights", "catalysts", "trading", "portfolio") else [])
@@ -14071,8 +14058,17 @@ def _company_tabs():
                         + '</div></div>', unsafe_allow_html=True)
 
 
-    if preview is not None:
-        preview.empty()
+    # Populate the visible report first. Never open a hidden asset dialog.
+    if keep and revision == (ticker, _local_book.stamp()):
+        seen = st.session_state["_research_seen"]
+        seen.add(active)
+        if active == "forecast" and "insights" in seen and not st.session_state.get(_fc_open_key(ticker)):
+            with insights_tab:
+                changes = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
+                _key_insights_tab(api_base, ticker, changes, prices, fit=True)
+        elif active == "insights" and "forecast" in seen and not st.session_state.get(_fc_open_key(ticker)):
+            with forecast_tab:
+                _render_forecast_tab(api_base, ticker)
 
 
 with main:
