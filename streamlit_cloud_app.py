@@ -22,7 +22,6 @@ import gzip
 import json
 import os
 import pathlib
-import runpy
 import shutil
 import sys
 import threading
@@ -276,16 +275,31 @@ def start_api() -> str:
                        f"{STARTUP_TIMEOUT_S} seconds")
 
 
+@st.cache_resource(show_spinner=False)
+def _frontend_code(path, modified):
+    # Cache only code. Every run gets a fresh namespace for this session.
+    return compile(path.read_bytes(), str(path), "exec")
+
+
+def _render(catalogue=None):
+    import response_cache
+    path = FRONTEND / "streamlit_app.py"
+    namespace = {"__name__": "__main__", "__file__": str(path),
+                 "_terminal_cache": (API_BASE, response_cache),
+                 "_landing_catalogue": catalogue}
+    exec(_frontend_code(path, path.stat().st_mtime_ns), namespace)
+
+
+# The picker uses constants and needs neither a downloaded book nor a live API.
+if (not st.query_params.get("ticker") and not st.query_params.get("engine")
+        and not st.session_state.get("engine")):
+    import engines
+    _render(engines.catalogue())
+    st.stop()
+
 provenance = prepare_database()
 os.environ["ER_API_BASE"] = start_api()
-
-# The app itself, run unchanged and as the main module, so its own relative paths and
-# its ``__main__`` guard behave exactly as they do locally.
-sys.argv = [str(FRONTEND / "streamlit_app.py")]
-import response_cache
-runpy.run_path(str(FRONTEND / "streamlit_app.py"), run_name="__main__",
-               init_globals={"_terminal_cache": (API_BASE, response_cache)})
-
+_render()
 st.sidebar.caption(f"Data: {provenance}")
 # Always said, never implied. A missing key is a fact about the deployment and the
 # only place it can be seen is here.
