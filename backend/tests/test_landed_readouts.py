@@ -486,3 +486,113 @@ def test_every_committed_name_and_ruling_carries_its_source():
         assert row["ruling"] in L.RULINGS and row["url"].startswith("https://"), row
         assert row["source_url"].startswith("https://") and len(row["reason"]) > 40, row
         assert "—" not in row["reason"], row
+
+
+# ------------------------------------------------- 2026-12-16: Summit, and results unpriced
+# Summit's NCT06928389 is registered under the acronym "NSCLC", the disease. Every
+# ivonescimab lung release was tied to it, and the 2026-11-30 HARMONi-3 result stayed on
+# the Catalysts tab three times as "reported, not recorded" after its gate closed met.
+LUNG_TITLE = "Ivonescimab in Combination With Docetaxel in Advanced Non-Small Cell Lung Cancer"
+
+
+def _small_book(tmp_path):
+    path = str(tmp_path / "small.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'SMMT', 'Summit')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name, is_marketed)"
+                 " VALUES (10, 1, 'ivonescimab', 0)")
+    conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, phase, title,"
+                 " acronym) VALUES ('NCT06928389', 10, 1, 'Phase 3', ?, 'NSCLC')", (LUNG_TITLE,))
+    conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, phase, title,"
+                 " acronym) VALUES ('NCT05899608', 10, 1, 'Phase 3', 'HARMONi-3', '')")
+    # HARMONi-3's gates are written by hand, the registry number in the description.
+    for cid, title, status in ((1592, "HARMONi-3 squamous cohort primary PFS", "met"),
+                               (1593, "HARMONi-3 non-squamous cohort primary PFS", "pending")):
+        conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
+                     " expected_date, title, description, is_curated, status) VALUES"
+                     " (?, 1, 10, 'data readout', '2027-06-30', ?, ?, 1, ?)",
+                     (cid, title, "HARMONi-3 (NCT05899608)", status))
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date,"
+                 " resolved_at, source, evidence, basis, automated) VALUES"
+                 " (1592, 'met', '2026-11-30', '2026-12-08', 'posted:filing', 'e', 'b', 1)")
+    conn.commit()
+    return path, conn
+
+
+def _rep(conn, key, nct, state, outcome=None, published="2026-11-30", tied_by="study name",
+         sentence="Ivonescimab plus chemo in 1L squamous NSCLC"):
+    conn.execute(
+        "INSERT INTO readout_reports (source_key, company_id, source, kind, published_at,"
+        " sentence, nct_id, tied_by, outcome, state, first_seen, updated_at, dedupe)"
+        " VALUES (?, 1, 'press', 'readout', ?, ?, ?, ?, ?, ?, '2026-12-01', '2026-12-01', ?)",
+        (key, published, sentence, nct, tied_by, outcome, state, f"{key}|{nct or ''}"))
+    return conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def _state(conn, rid):
+    return tuple(conn.execute("SELECT state, nct_id FROM readout_reports WHERE id = ?",
+                              (rid,)).fetchone())
+
+
+def test_an_acronym_that_spells_the_disease_is_not_a_study_name(tmp_path):
+    assert L.names_of({"nct_id": "N", "acronym": "NSCLC", "title": LUNG_TITLE}) == []
+    # A name a person put in study_names.csv is taken as written.
+    assert L.names_of({"nct_id": "N", "acronym": "NSCLC", "title": LUNG_TITLE},
+                      {"N": ["NSCLC"]}) == ["NSCLC"]
+    _path, conn = _small_book(tmp_path)
+    said = "Ivonescimab plus chemotherapy met its primary endpoint in squamous NSCLC"
+    assert CO.studies_named(conn, 1, said, "ivonescimab") == []
+    assert [n["nct_id"] for n in CO.studies_named(conn, 1, said + " (NCT06928389)",
+                                                    "ivonescimab")] == ["NCT06928389"]
+
+
+def test_a_held_report_of_a_result_on_the_record_is_settled(tmp_path):
+    _path, conn = _small_book(tmp_path)
+    cohort = _rep(conn, "8-K", "NCT05899608", "held", "met", "2026-12-01")
+    unread = _rep(conn, "release", "NCT05899608", "outcome_not_read")
+    other_way = _rep(conn, "rumour", "NCT05899608", "held", "missed")
+    later = _rep(conn, "2027", "NCT05899608", "outcome_not_read", published="2027-06-30")
+    assert L._settle_on_record(conn, TODAY) == 2
+    assert _state(conn, cohort)[0] == "on_file" and _state(conn, unread)[0] == "on_file"
+    # The other outcome, or a result months away from the one on file, is a person's.
+    assert _state(conn, other_way)[0] == "held" and _state(conn, later)[0] == "outcome_not_read"
+
+
+def test_a_tie_by_the_disease_is_withdrawn(tmp_path):
+    _path, conn = _small_book(tmp_path)
+    beside = _rep(conn, "release", "NCT06928389", "outcome_not_read")
+    _rep(conn, "release", "NCT05899608", "on_file", tied_by="study name in the release's opening")
+    alone = _rep(conn, "september", "NCT06928389", "held", "met", "2026-09-22",
+                 tied_by="study name in the release's opening")
+    by_number = _rep(conn, "numbered", "NCT06928389", "outcome_not_read",
+                     sentence="NSCLC (NCT06928389) enrolled")
+    assert L._withdraw_disease_ties(conn, TODAY) == 2
+    assert _state(conn, beside) == ("on_file", "NCT06928389")
+    assert _state(conn, alone) == ("not_tied", None)
+    assert _state(conn, by_number) == ("outcome_not_read", "NCT06928389")
+
+
+def test_a_headline_tied_to_nothing_is_settled_by_its_releases_tie(tmp_path):
+    _path, conn = _small_book(tmp_path)
+    headline = _rep(conn, "release", None, "not_tied", tied_by=None)
+    _rep(conn, "release", "NCT05899608", "on_file")
+    lone = _rep(conn, "elsewhere", None, "not_tied", tied_by=None)
+    assert L._settle_untied_siblings(conn, TODAY) == 1
+    assert _state(conn, headline)[0] == "on_file" and _state(conn, lone)[0] == "not_tied"
+
+
+def test_a_result_on_a_modelled_drug_that_closes_no_gate_is_put_to_a_person(tmp_path):
+    path, conn = _small_book(tmp_path)
+    study = {"nct_id": "NCT06593600", "names": ["PINNACLE"], "asset_id": 10,
+             "catalysts": [], "ticker": "SMMT"}
+    got = L.land(path, study, "met", "2026-11-12", "met its primary endpoint", None,
+                 "press", TODAY, step=False)
+    assert got["state"] == "no_gate"                     # nothing modelled yet
+    conn.execute("INSERT INTO assumptions (asset_id, region, scenario, key, value)"
+                 " VALUES (10, 'US', 'base', 'pos', 0.123)")
+    conn.commit()
+    got = L.land(path, study, "met", "2026-11-12", "met its primary endpoint", None,
+                 "press", TODAY, step=False)
+    assert got["state"] == "unpriced" and "no odds moved" in got["reason"]
+    assert "unpriced" in L.SHOWN
