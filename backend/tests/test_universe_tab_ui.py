@@ -875,12 +875,14 @@ def test_cell_and_gene_reads_its_own_week_like_the_focus_list():
 
 def test_every_other_company_keeps_todays_overview_called_as_before():
     source = APP.read_text()
-    block = source[source.index('        if _view == "Markets":'):]
-    block = block[:block.index("    with insights_tab:")]
+    # Found and compared without regard to indentation: the Universe and Key insights
+    # bodies sit inside the lazy tab guards since 2026-12, four spaces further in.
+    block = source[source.index('if _view == "Markets":'):]
+    block = " ".join(block[:block.index("with insights_tab:")].split())
     assert ('_universe_redesigned(ticker, _view, (company or {}).get("engine"))' in block
             and "universe_page.render(api_base, ticker)" in block)
-    assert ("_universe_overview(api_base, engine, _engine_name, _covered,\n"
-            "                               _all_changes, universe_feed)") in block
+    assert ("_universe_overview(api_base, engine, _engine_name, _covered, "
+            "_all_changes, universe_feed)") in block
     # The evidence queue panel was removed on 2026-10-30. Every assumption already
     # carries its source and its grade, and a second flag saying somebody pressed
     # Confirm on a CMS dataset id added ceremony rather than information. The evidence

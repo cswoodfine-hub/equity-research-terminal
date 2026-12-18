@@ -241,9 +241,11 @@ def test_the_builders_touch_no_streamlit_network_or_clock():
 # --- the wiring ------------------------------------------------------------------------
 def test_disease_areas_sits_between_indications_and_pipelines_on_pharma_only():
     src = APP.read_text()
-    assert ('_views = ["Companies"] + (["Indications", "Disease areas"]\n'
-            '                                  if _engine == "pharma" else []) + ["Pipelines"]'
-            in src)
+    # Compared without regard to indentation: the tab bodies move in and out of
+    # blocks (the lazy tab guards of 2026-12) without the line changing.
+    flat = " ".join(src.split())
+    assert ('_views = ["Companies"] + (["Indications", "Disease areas"] '
+            'if _engine == "pharma" else []) + ["Pipelines"]') in flat
     assert "_disease_areas(api_base, ticker)" in src
     tree = ast.parse(src, feature_version=(3, 9))
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
