@@ -906,15 +906,27 @@ _DANGLING = re.compile(r"[\s,;:]+(at|of|by|to|from|in|on|through|over|up to|for|
                        r"with|the)$", re.I)
 _CLAUSE = re.compile(r":|;|\s+consisting of\b|\s+defined as\b|\s+including\b", re.I)
 MEASURE_MAX = 100
+# A label naming a cohort's part in the trial, not who was in it or what they took, comes
+# off as an analysis set does: "Pivotal Cohort: Mean Percent Change ...", "... After 1 Year
+# (Pivotal Cohort)" and "...: Pivotal Cohort" all name the measure without it. A label
+# that carries a population or a regimen ("China Cohort:", "D-VRd Cohort:", "in Cohort D")
+# stays.
+_ROLE = (r"(?:pivotal|main|primary|core|supplement(?:al|ary)|registrational|confirmatory|"
+         r"exploratory|(?:dose[- ])?(?:escalation|expansion))")
+_COHORT_LEAD = re.compile(rf"^\s*{_ROLE}\s+cohort\s*:\s*", re.I)
+_COHORT_TAIL = re.compile(rf"\s*(?:[(\[]\s*{_ROLE}\s+cohort\s*[)\]]|[:,;]\s*{_ROLE}\s+cohort)"
+                          r"\s*$", re.I)
 
 
 def clean_measure(title) -> str:
     """The measure as a sentence names it: the time point and baseline out, the analysis
-    set off, no spaced hyphen standing in for a comma, no word left dangling where a
+    set and a cohort's role ("Pivotal Cohort:") off, no spaced hyphen standing in for a
+    comma (a range such as "46 - 55" keeps its hyphen), no word left dangling where a
     time point was cut ("rate at"), and a long composite cut to its first clause."""
     t = _ANALYSIS_SET.sub("", title or "")
+    t = _COHORT_LEAD.sub("", _COHORT_TAIL.sub("", t))
     t = O._endpoint_title(t).rstrip(" .;:,")
-    t = re.sub(r"\s+[-–]\s+", ", ", t)
+    t = re.sub(r"(?<!\d)\s+[-–]\s+|\s+[-–]\s+(?!\d)", ", ", t)   # "46 - 55" is a range
     for _ in range(3):
         t = _DANGLING.sub("", t).rstrip(" .;:,")
     if len(t) > MEASURE_MAX:
