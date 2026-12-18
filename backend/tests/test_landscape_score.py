@@ -6,6 +6,7 @@ section 7.2 and the book guard its section 7.3."""
 import json
 import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -885,6 +886,37 @@ def test_30_an_analysis_set_is_not_a_subgroup():
         "LS mean percent change in body weight")
     assert S.clean_measure("Progression-free Survival (PFS) Rate at Week 13") == (
         "progression-free survival (PFS) rate")
+
+
+def test_a_registry_title_reads_whole_once_its_time_point_and_cohort_role_are_out():
+    """NCT05774756 (setmelanotide), as posted. Before the fix the time point went and the
+    word introducing it stayed, and the cohort's role stayed: "pivotal cohort: mean percent
+    change in body mass index (BMI) after on a therapeutic regimen". Every word in the
+    measure is the registry's own."""
+    title = ("Pivotal Cohort: Mean Percent Change From Baseline in Body Mass Index (BMI) "
+             "After 52 Weeks on a Therapeutic Regimen")
+    measure = S.clean_measure(title)
+    assert measure == "mean percent change in body mass index (BMI) on a therapeutic regimen"
+    source = set(re.findall(r"[a-z]+", title.lower()))
+    assert set(re.findall(r"[a-z]+", measure.lower())) <= source
+    assert "pivotal" not in measure and "after on" not in measure
+    # The same role written after the measure, and an age that is not a time point.
+    assert S.clean_measure("Mean Percent Change From Baseline in Body Weight (≥12 Years of "
+                           "Age) at Week 52 (Period 2): Pivotal Cohort") == (
+        "mean percent change in body weight (≥12 years of age) (period 2)")
+    assert S.clean_measure("Percentage of Participants Who Reached ≥10% Weight Loss Threshold "
+                           "After 1 Year (Pivotal Cohort)") == (
+        "percentage of participants who reached ≥10% weight loss threshold")
+    assert S.clean_measure("Total Cholesterol Level After 3 Months of Rosuvastatin "
+                           "Treatment") == "total cholesterol level"
+    # A label naming who was in the cohort, or what they took, is kept.
+    assert S.clean_measure("China Cohort: Objective Response Rate (ORR)") == (
+        "china cohort: objective response rate (ORR)")
+    assert S.clean_measure("Treatment Discontinuation Rate in Cohort D") == (
+        "treatment discontinuation rate in cohort d")
+    # A "to" that joins two time points stays where the second is cut.
+    assert "from before to" in S.clean_measure(
+        "OPA GMFRs From Before to 1 Month After Vaccination")
 
 
 def test_31_a_non_inferiority_result_is_left_out_unless_it_shows_the_drug_better():

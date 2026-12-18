@@ -27,15 +27,32 @@ from __future__ import annotations
 import re
 import statistics
 
-import landscape as L
 
 MIN_PARTICIPANTS = 100      # a tolerability call on fewer people is noise
 SMALL_ARM = 50              # an arm this small is flagged, not dropped
 
 
+# A time point to take out of a title, with the word that introduces it: "at Week 52",
+# "After 52 Weeks", "up to approximately 60 weeks". The word goes with the time point, or
+# a title such as "BMI After 52 Weeks on a Therapeutic Regimen" reads "BMI after on a
+# therapeutic regimen". An age ("12 Years of Age", "6 years old") is not a time point. A
+# "to" before "1 Month After Vaccination" stays, or "from before to 1 month after" loses it.
+# endpoint_key keeps landscape._TIME_WORDS, so which trials share a measure is unchanged.
+_LEAD = r"(?:(?:at|by|through|to|from|over|up to|up|after|for|within|during)\s+)?"
+_LEAD_N = r"(?:(?:at|by|through|over|up to|after|for|within|during)\s+)?"
+_ABOUT = r"(?:(?:approximately|approx\.?|about|~)\s*)?"
+# "After 96 Weeks of Treatment", "After 12 Weeks of Ambrisentan Therapy": the course of
+# treatment belongs to the time point and goes with it.
+_COURSE = r"(?:\s+of\s+(?!the\b)(?:[\w-]+\s+){0,2}?(?:treatment|therapy|dosing)\b(?!\s+period))?"
+_TIME_POINT = re.compile(
+    rf"\b{_LEAD}{_ABOUT}(?:week|month|day|year)s?\s*\d+"
+    rf"|\b{_LEAD_N}{_ABOUT}\d+\s*(?:week|month|day|year)s?\b"
+    rf"(?!\s+(?:of\s+age|old)\b){_COURSE}", re.I)
+
+
 def _endpoint_title(title: str) -> str:
     """The measure in running text: the time point out, lower case, acronyms kept."""
-    core = L._TIME_WORDS.sub(" ", title or "")
+    core = _TIME_POINT.sub(" ", title or "")
     core = re.sub(r"\b(from baseline|baseline)\b", " ", core, flags=re.I)
     core = re.sub(r"\s+", " ", core).strip(" ,;:-")
     words = [w if (sum(ch.isupper() for ch in w) > 1 or re.search(r"\d", w)) else w.lower()
