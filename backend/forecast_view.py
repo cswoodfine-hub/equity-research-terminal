@@ -3070,15 +3070,12 @@ def _dividends(conn, company_id: int):
 
 
 def _valuation_anchor(conn):
-    """The date every rNPV stands at: the end of the last completed fiscal year, the
-    same year assumptions.load hands the engine as its valuation base. Cash flows are
-    discounted to it, so a figure read against today's price has to be carried forward
-    from it first."""
-    import datetime as dt
-    row = conn.execute(
-        "SELECT MAX(fiscal_year) y FROM financials WHERE metric = 'Revenues'"
-        "  AND period_type = 'FY' AND fiscal_year < ?", (dt.date.today().year,)).fetchone()
-    return f"{row['y']}-12-31" if row and row["y"] else None
+    """The date every rNPV stands at: 31 December of the valuation year, the same year
+    assumptions.load hands the engine as its valuation base (assumptions.valuation_year,
+    pinned by ANCHOR_YEAR and never read from the calendar). Cash flows are discounted to
+    it, so a figure read against today's price has to be carried forward from it first."""
+    year = assumptions_module.valuation_year(conn)
+    return f"{year}-12-31" if year else None
 
 
 # What a raise costs the holders it dilutes, as a share of the cash it brings in: the
