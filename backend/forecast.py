@@ -307,7 +307,7 @@ def treated_stock(new_patients, discontinuation, opening=0.0):
 
 def grown_revenue(base: float, growth: float, years: int,
                   fade_to: float | None = None, fade_years: int = 5,
-                  ceiling: float | None = None) -> list:
+                  ceiling: float | None = None, first_step: float = 1.0) -> list:
     """A launched product's revenue, carried forward from what it actually did.
 
     Nobody rebuilds the patient funnel for a drug already selling ten billion a year. The
@@ -332,8 +332,9 @@ def grown_revenue(base: float, growth: float, years: int,
     knows the pool is finite. ``ceiling`` is that bound, and it binds the level rather
     than the rate, so a product that reaches it stays there instead of growing through it.
 
-    Year one is the base grown once, because the base is last year's reported figure and
-    the forecast starts after it.
+    Year one is the base grown by ``first_step`` of a year (``first_growth_step``): once
+    for last year's reported figure, which the forecast starts after, and less for a
+    trailing base that ends inside the first forecast year.
     """
     out, level = [], base
     for i in range(years):
@@ -343,11 +344,38 @@ def grown_revenue(base: float, growth: float, years: int,
             rate = fade_to
         else:
             rate = growth + (fade_to - growth) * (i / fade_years)
-        level *= (1.0 + rate)
+        if i == 0 and first_step != 1.0 and 1.0 + rate > 0:
+            level *= (1.0 + rate) ** first_step
+        else:
+            level *= (1.0 + rate)
         if ceiling is not None:
             level = min(level, ceiling)
         out.append(level)
     return out
+
+
+def first_growth_step(base_end, first_year) -> float:
+    """How much of a year the base is grown by into the first forecast year.
+
+    A base is a year of revenue, so it stands at the middle of the twelve months it
+    covers, and the first forecast year stands at its own middle. For last fiscal year's
+    figure that is a year apart, the old rule. A base the quarterly re-base wrote, the
+    four quarters to 30 September 2026, stands at the end of March 2026, a quarter of a
+    year before the middle of 2026. Grown a whole year, it put Eliquis at 20,293 for 2026
+    against a pace of about 18,000, and Bristol Myers' marketed products 13.6bn too high
+    (audit W1-03, W6-02). Never more than a year: an older base is grown once, as before.
+    """
+    if not base_end or first_year is None:
+        return 1.0
+    import datetime as dt
+    try:
+        end = dt.date.fromisoformat(str(base_end)[:10])
+    except ValueError:
+        return 1.0
+    days = 366 if (end.year % 4 == 0 and (end.year % 100 != 0 or end.year % 400 == 0)) \
+        else 365
+    at_end = end.year + end.timetuple().tm_yday / days
+    return max(0.0, min(1.0, (first_year + 1.0) - at_end))
 
 
 
@@ -1291,7 +1319,9 @@ def build(inputs: dict) -> dict:
             base_rev, growth, len(years),
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
-            ceiling=ceiling)
+            ceiling=ceiling,
+            first_step=first_growth_step(inputs.get("base_period_end"),
+                                         years[0] if years else None))
         # The first year the approved business sits at what the ceiling leaves it, read
         # before the layers are added: read after, the note named the year the base and
         # the layers together first touched the stated figure (Datroway's "from 2043"

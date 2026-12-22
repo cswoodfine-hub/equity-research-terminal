@@ -95,9 +95,26 @@ def value_tranche(t: dict, lines: dict, anchor_year: int) -> dict:
     if t.get("kind") == "deferred":
         if t.get("amount_musd") is None or not t.get("deadline"):
             return listed("a deferred payment with no amount or date in dollars")
-        # Owed whatever happens, so at face: no asset's odds or rate apply to it.
-        out.update(status="owed", year=int(str(t["deadline"])[:4]), probability=1.0,
-                   pv_musd=t["amount_musd"])
+        # Owed whatever happens, so no asset's odds apply to it. One that falls due in or
+        # before the year the book stands at is past, and whether it was paid is the
+        # acquirer's filing to say. The rest is discounted from its year like every other
+        # tranche, at the bought asset's rate where the book models it, and at face where
+        # it does not. Until 2026-12-22 every deferred payment was at face at the anchor
+        # and then compounded to the close (audit W1-11). A payment certain to be made
+        # merits a lower rate than a drug's, so the asset's rate understates it slightly.
+        year = int(str(t["deadline"])[:4])
+        if year <= anchor_year:
+            out.update(status="paid or due", year=year)
+            out["reason"] = ("it fell due before the year the book stands at; whether it "
+                             "was paid is the acquirer's filing to say")
+            return out
+        line = lines.get(t.get("asset_id")) if t.get("asset_id") is not None else None
+        rate = line.get("wacc") if line else None
+        if rate is None:
+            out.update(status="owed", year=year, probability=1.0, pv_musd=t["amount_musd"])
+            return out
+        out.update(status="owed", year=year, probability=1.0, rate=rate,
+                   pv_musd=t["amount_musd"] / (1.0 + rate) ** ((year - anchor_year) - 0.5))
         return out
     if t.get("asset_id") is None:
         return listed("rides on a programme the book does not hold")

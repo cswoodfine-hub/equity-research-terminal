@@ -250,7 +250,11 @@ class Book:
                            f"{'is' if len(missing) == 1 else 'are'} not on file")
             return
         self.ok = True
-        self.carry = sotp["enterprise_today"] / ev if ev else 1.0
+        # The roll to the close, each part at its own rate, as a factor a trial's book is
+        # scaled by. The cash flow the balance sheet already holds is a fixed amount,
+        # taken off with the claims below rather than scaled with the book.
+        self.carry = ((sotp.get("enterprise_rolled") or sotp["enterprise_today"]) / ev
+                      if ev else 1.0)
         self.net_cash = sotp["net_cash"]
         # Filed claims outside cash and debt, already in the equity above. A trial that
         # rebuilds equity has to carry them too or every break-point moves by their size.
@@ -264,11 +268,16 @@ class Book:
         # raising its shortfall (forecast_view._burn_to_launch) come off the same way.
         # Held at the base book's launch date: a trial that moves the launch does not
         # move the spend to it.
+        # And the model's own cash flow between the valuation anchor and the balance
+        # sheet, which net cash already holds, and the dividends paid since that sheet:
+        # both off the headline's equity, so both off every trial's.
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
                              - (sotp.get("owed_on_deals") or 0.0)
                              - ((sotp.get("pending") or {}).get("price_local") or 0.0)
                              - (sotp.get("burn_to_launch") or 0.0)
-                             - (sotp.get("issue_cost") or 0.0))
+                             - (sotp.get("issue_cost") or 0.0)
+                             - (sotp.get("realised_since_anchor") or 0.0)
+                             - (sotp.get("paid_out_since_balance_sheet") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]
         self.streams = list(verdict.get("streams") or [])
         self.parts = self.counted + self.streams
@@ -376,7 +385,11 @@ class Book:
         shift = self.rate_shift(new_parts)
         if not shift:
             return self.carry
-        return (1.0 + self.base_ke + shift) ** self.years_to_price
+        # The base roll is each part at its own rate; the shift moves it by the ratio of
+        # the shifted cost of equity to the base one, so a shift of nil changes nothing
+        # and a small one moves the roll a little rather than to a different basis.
+        return (self.carry * ((1.0 + self.base_ke + shift) / (1.0 + self.base_ke))
+                ** self.years_to_price)
 
     @staticmethod
     def rebuilt(part: dict, result: dict, share: float, scalars: dict) -> dict:

@@ -3041,7 +3041,10 @@ def _owed_on_deals(conn, db_path, ticker: str, lines: list, currency: str) -> di
     rows = []
     for r in got["rows"]:
         local = (r["pv_musd"] / rate) if (r.get("pv_musd") is not None and rate) else None
+        # ``rate`` on a row is the exchange rate from here on; the tranche's own discount
+        # rate is kept apart, since the carry to the price date rolls at it.
         rows.append({**r, "pv": local, "currency": currency or "USD",
+                     "discount_rate": r.get("rate"),
                      "rate": None if (currency or "USD") == "USD" else rate,
                      "rate_as_of": rate_as_of})
     total = sum(r["pv"] for r in rows if r["status"] == "owed" and r.get("pv"))
@@ -3183,6 +3186,41 @@ def _years_between(start: str | None, end: str | None) -> float:
     except ValueError:
         return 0.0
     return max(days, 0) / 365.25
+
+
+def _redated(value: float, rate, flows: list, anchor, sheet_date, to_price: float):
+    """(rolled, realised) for one part of the sum: its value carried from the valuation
+    anchor to the price date at its own rate, and the share of it the balance sheet
+    already holds.
+
+    ``value`` stands at the anchor, 31 December of the valuation year, and counts every
+    cash flow of the years after it; ``flows`` is [(year, risked cash flow)], each spread
+    evenly over its calendar year. A flow that fell between the anchor and the balance
+    sheet is in the cash that balance sheet reports, or was paid out before it, so it is
+    in net cash already and is taken off the enterprise value here: ``realised`` is what
+    those flows are worth at the price date, rolled from the middle of the stretch each
+    fell in. Until 2026-12-22 nothing was taken off, and a company valued on a September
+    balance sheet counted nine months of its own 2026 cash twice (audit W1-01, W4-06,
+    W6-04, W7-06: Bristol Myers 4.4% of its value, Pfizer 6.8%).
+
+    Each part rolls at the rate it was discounted at, not the cost of equity (W1-05).
+    """
+    r = rate or 0.0
+    rolled = value * (1.0 + r) ** to_price
+    to_sheet = _years_between(anchor, sheet_date)
+    realised = 0.0
+    if to_sheet > 0:
+        for year, flow in flows:
+            if not flow:
+                continue
+            low = _years_between(anchor, f"{year - 1}-12-31")
+            high = _years_between(anchor, f"{year}-12-31")
+            top = min(high, to_sheet)
+            if high <= low or top <= low:
+                continue
+            realised += (flow * (top - low) / (high - low)
+                         * (1.0 + r) ** (to_price - (low + top) / 2.0))
+    return rolled, realised
 
 
 _LAUNCH_RECORD: dict = {}
@@ -3552,16 +3590,20 @@ def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
                 "opening": opening}
     # The first forecast year's growth is measured against what the company already
     # sells, so the step from the reported year into the book is charged like any other.
-    base_year, pv, previous = int(anchor[:4]), 0.0, opening
+    base_year, pv, previous, charges = int(anchor[:4]), 0.0, opening, []
     for year in sorted(revenue):
         if previous is not None and revenue[year] > previous:
-            pv += (share * (revenue[year] - previous)
-                   / (1.0 + wacc) ** ((year - base_year) - 0.5))
+            charge = share * (revenue[year] - previous)
+            pv += charge / (1.0 + wacc) ** ((year - base_year) - 0.5)
+            charges.append((year, charge))
         previous = revenue[year]
     # The opening rides back out so a caller rebuilding this book charges its growth
-    # from the same starting point rather than from the first modelled year.
+    # from the same starting point rather than from the first modelled year. The charge
+    # of each year rides out too, so the part of it spent before the balance sheet can
+    # come off with the rest of the cash that sheet already reflects (_redated).
     return {"value": pv, "share": share, "basis": got.get("basis"),
-            "peak_revenue": max(revenue.values()), "opening": opening}
+            "peak_revenue": max(revenue.values()), "opening": opening,
+            "charges": charges}
 
 
 def _growth_investment(conn, ticker: str, parts: list, anchor, wacc, opening=None):
@@ -3646,15 +3688,41 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     net_cash = balance["net_cash"] if balance else None
     cash = balance["cash"] if balance else None
     ke, ke_basis = _cost_of_equity(conn, [l["asset_id"] for l in counted])
-    # The rNPV stands at the last fiscal year end and the price at the last close. The
-    # enterprise value is carried across that gap at the cost of equity before it is
-    # read against the price: Amgen's gap is eight months, about 5.6% of the value, and
-    # labelling the year-end figure "today" left it uncredited. Net cash is added after
-    # the carry, since the balance sheet is already the latest one filed.
+    # The rNPV stands at the last fiscal year end and the price at the last close. Each
+    # part is carried across that gap at its own discount rate before it is read against
+    # the price: Amgen's gap is eight months, about 5.6% of the value, and labelling the
+    # year-end figure "today" left it uncredited. The balance sheet is the latest one
+    # filed, usually later than the anchor, so the cash flow the model puts between the
+    # two is in its net cash already and comes off here (_redated). Net cash is added
+    # after the carry, uncarried.
     anchor = _valuation_anchor(conn)
+    # A filer with no dated balance sheet is read at its fiscal year, a bare number: the
+    # year's end, which is where its annual sheet stands.
+    sheet = balance.get("as_of") if balance else None
+    sheet_date = (f"{sheet}-12-31" if isinstance(sheet, int)
+                  else str(sheet)[:10] if sheet else None)
     years_to_price = _years_between(anchor, close_date) if ke is not None else 0.0
-    carry = ev * ((1.0 + ke) ** years_to_price - 1.0) if ke is not None else 0.0
-    enterprise_today = ev + carry
+
+    def risked(part, odds=1.0):
+        return [(year, (row.get("fcff") or 0.0) * odds)
+                for year, row in zip(part.get("dcf_years") or [],
+                                     part.get("pnl_share") or [])]
+    parts = ([(l["rnpv_share"], l.get("wacc"),
+               risked(l, l.get("pos") if l.get("pos") is not None else 1.0))
+              for l in marketed + pipeline]
+             + [(s["rnpv"], s.get("wacc"), risked(s)) for s in streams]
+             + [(f_value, future.get("wacc"),
+                 [(f["year"], f.get("fcff") or 0.0) for f in future.get("flows") or []]),
+                (-g_value, future.get("wacc"),
+                 [(year, -charge) for year, charge in growth.get("charges") or []])])
+    rolled = realised = 0.0
+    for value, rate, flows in parts:
+        part_rolled, part_realised = _redated(value, rate if rate is not None else ke,
+                                              flows, anchor, sheet_date, years_to_price)
+        rolled += part_rolled
+        realised += part_realised
+    carry = rolled - ev
+    enterprise_today = ev + carry - realised
     # Cash and debt are not the only claims between the enterprise and the shareholders.
     # A pension deficit, a deal instalment still owed, a minority's slice of a
     # consolidated subsidiary and a business held at equity are all filed, and all sit
@@ -3663,11 +3731,14 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     claims_total = claims["total"] if not claims.get("reason") else 0.0
     # What the company still owes on its closed deals, each tranche risk-weighted on the
     # bought asset's own line (deal_owed.py). It stands at the valuation anchor like an
-    # rNPV, so it is carried to the price date as the enterprise value is.
+    # rNPV, so it is carried to the price date as the parts are, each tranche at the
+    # rate it was discounted at (a deferred payment, at face, at the cost of equity).
     owed = _owed_on_deals(conn, db_path, ticker, counted,
                           balance.get("currency") if balance else "USD")
-    owed_today = ((owed["total"] or 0.0) * ((1.0 + ke) ** years_to_price)
-                  if ke is not None else (owed["total"] or 0.0))
+    owed_today = sum(
+        r["pv"] * (1.0 + (r["discount_rate"] if r.get("discount_rate") is not None
+                          else (ke or 0.0))) ** years_to_price
+        for r in owed["rows"] if r.get("status") == "owed" and r.get("pv"))
     # The assets bought in the last two years, shown apart from the company's own in the
     # bridge. Inside the marketed and pipeline sums above, not added to them.
     bought = _acquired(conn, company_id, ticker, counted, close_date)
@@ -3715,10 +3786,15 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     to_launch = _burn_to_launch(conn, company_id, marketed, pipeline, balance, ke,
                                 close_date)
     launch_cost = to_launch["value"] + to_launch["issue_cost"]
-    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
-               - launch_cost)
-              if net_cash is not None and not sells_unmodelled else None)
+    # The dividends paid between the balance sheet and the close have left the company
+    # and the price no longer holds them, at the last full year's rate. A 20-F filer
+    # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
     dividends, div_year = _dividends(conn, company_id)
+    paid_out = ((dividends or 0.0) * _years_between(sheet_date, close_date)
+                if dividends else 0.0)
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+               - launch_cost - paid_out)
+              if net_cash is not None and not sells_unmodelled else None)
     equity_ps = per_share(equity)
     # The value without the deals agreed: the whole sum again with their assets left out
     # and no price. The whole sum, not the assets' rNPV taken off: the bought products
@@ -3793,6 +3869,16 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "valuation_anchor": anchor, "price_date": close_date,
         "years_to_price": years_to_price, "carry": carry,
         "carry_per_share": per_share(carry),
+        # The roll before anything is taken off, which the break-points engine scales.
+        "enterprise_rolled": ev + carry,
+        # The model's own cash flow between the anchor and the balance sheet, already in
+        # net cash, at the price date: off the enterprise value.
+        "years_to_balance_sheet": _years_between(anchor, sheet_date),
+        "realised_since_anchor": realised,
+        "realised_per_share": per_share(-realised) if realised else None,
+        # Dividends paid since the balance sheet, off the equity.
+        "paid_out_since_balance_sheet": paid_out,
+        "paid_out_per_share": per_share(-paid_out) if paid_out else None,
         "enterprise_today": enterprise_today,
         "enterprise_today_per_share": per_share(enterprise_today),
         "net_cash": net_cash, "net_cash_per_share": per_share(net_cash),

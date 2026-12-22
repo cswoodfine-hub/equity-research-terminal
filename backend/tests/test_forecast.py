@@ -1219,13 +1219,19 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     assert s["net_cash"] == pytest.approx(200.0)
     assert s["net_cash_per_share"] == pytest.approx(2.0)
     # The rNPV stands at 2025-12-31 and the close is 2026-09-10: the enterprise value
-    # is carried across those 0.69 years at the 9% cost of equity before net cash.
+    # is carried across those 0.69 years at the parts' 9% rate (all equity, beta 1)
+    # before net cash. The balance sheet is the anchor's own, so none of the model's
+    # cash flow is in it yet and nothing is taken off for it.
     assert s["valuation_anchor"] == "2025-12-31" and s["price_date"] == "2026-09-10"
     assert s["years_to_price"] == pytest.approx(253 / 365.25)
+    assert s["realised_since_anchor"] == 0.0 and s["years_to_balance_sheet"] == 0.0
     assert s["enterprise_today"] == pytest.approx(
         s["enterprise"] * 1.09 ** (253 / 365.25))
     assert s["carry"] == pytest.approx(s["enterprise_today"] - s["enterprise"])
-    assert s["equity"] == pytest.approx(s["enterprise_today"] + 200.0)
+    # The 50mm a year of dividends paid since that balance sheet has left the company.
+    assert s["paid_out_since_balance_sheet"] == pytest.approx(50.0 * 253 / 365.25)
+    assert s["equity"] == pytest.approx(s["enterprise_today"] + 200.0
+                                        - 50.0 * 253 / 365.25)
     assert s["equity_per_share"] == pytest.approx(s["equity"] * 1e6 / 100e6)
     assert s["cost_of_equity"] == pytest.approx(0.09)     # 4% + 1.0 x 5%
     assert s["dps"] == pytest.approx(0.5)                 # the outflow's magnitude
@@ -1249,8 +1255,9 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     assert note["headline"].startswith("On the model, TST's equity is worth $")
     # The candidate is a one-time course with no cost per patient, so it is costed at the
     # company's 20% cost of sales: a 30% margin rather than the 50% it had when the
-    # missing cost read as nil, and $0.49 rather than $0.81.
-    assert ("The single product already on the market supplies 85% of that value and "
+    # missing cost read as nil, and $0.49 rather than $0.81. 86% since 2026-12-22, when
+    # the dividends paid after the balance sheet came off the equity it is a share of.
+    assert ("The single product already on the market supplies 86% of that value and "
             "net cash 8%.") in note["headline"]
     assert ("The single candidate in development adds $0.49 once weighted by its chance "
             "of approval.") in note["headline"]
