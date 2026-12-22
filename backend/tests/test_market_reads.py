@@ -49,3 +49,85 @@ def test_reads_are_cached_and_a_failure_is_soft(tmp_path, monkeypatch):
     again = mr.short_interest(["CAPR"], get=get)
     assert first["CAPR"][0]["shares"] == 18825352.0 and first["XXXX"] == []
     assert again["CAPR"] == first["CAPR"] and len(calls) == 2      # CAPR read once
+
+
+# --- a host that stops answering, and reads that come back with nothing ----------------
+import socket                                   # noqa: E402
+import time                                     # noqa: E402
+import urllib.error                             # noqa: E402
+import urllib.request                           # noqa: E402
+
+import host_breaker                             # noqa: E402
+
+
+@pytest.fixture
+def quiet(tmp_path, monkeypatch):
+    """A scratch cache, no pauses and no host marked down; the pauses taken are listed."""
+    monkeypatch.setattr(mr, "CACHE_PATH", tmp_path / "reads.json")
+    pauses = []
+    monkeypatch.setattr(mr.time, "sleep", pauses.append)
+    host_breaker.clear()
+    yield pauses
+    host_breaker.clear()
+
+
+def _stalls(calls):
+    """urlopen as Nasdaq answered this machine from about 2026-12-16: nothing, then the
+    timeout."""
+    def urlopen(request, timeout=None):
+        calls.append(request.full_url)
+        raise urllib.error.URLError(socket.timeout("timed out"))
+    return urlopen
+
+
+def test_a_host_that_stops_answering_is_waited_on_once_not_once_a_company(quiet,
+                                                                          monkeypatch):
+    calls = []
+    monkeypatch.setattr(urllib.request, "urlopen", _stalls(calls))
+    cohort = ["ARGX", "PRAX", "SRPT", "VKTX"]
+    first = mr.short_interest(cohort)
+    again = mr.short_interest(cohort)
+    assert first == again == {s: [] for s in cohort}
+    assert len(calls) == 1 and "/ARGX/" in calls[0]
+    assert quiet == [mr.PAUSE_S]                    # a pause after the one request only
+
+
+def test_a_read_that_came_back_with_nothing_is_not_asked_again_for_a_while(quiet,
+                                                                          monkeypatch):
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        return None
+    assert mr.short_interest(["XXXX"], get=get) == {"XXXX": []}
+    assert mr.short_interest(["XXXX"], get=get) == {"XXXX": []}
+    assert len(calls) == 1
+    later = time.time() + mr.MISS_HOURS * 3600 + 1
+    monkeypatch.setattr(mr.time, "time", lambda: later)
+    mr.short_interest(["XXXX"], get=get)
+    assert len(calls) == 2
+    kept = json.loads(mr.CACHE_PATH.read_text())
+    assert list(kept) == ["miss:short:XXXX"] and kept["miss:short:XXXX"]["at"] == later
+
+
+def test_an_event_with_no_move_is_not_asked_again_for_a_while(quiet):
+    calls = []
+
+    def fetch(symbol):
+        calls.append(symbol)
+        return None                                 # Cboe's 403: no chain
+    events = [("ARGX", "2027-01-15"), ("ARGX", "2027-02-19")]
+    first = mr.implied_moves(events, fetch=fetch)
+    again = mr.implied_moves(events, fetch=fetch)
+    assert first == again == {e: None for e in events}
+    assert calls == ["ARGX"]                        # one chain for both events, then none
+
+
+def test_no_chain_is_asked_while_cboe_is_down(quiet, monkeypatch):
+    calls = []
+    monkeypatch.setattr(urllib.request, "urlopen", _stalls(calls))
+    events = [("ARGX", "2027-01-15"), ("PRAX", "2027-01-15"), ("SRPT", "2027-03-01")]
+    assert mr.implied_moves(events) == {e: None for e in events}
+    assert len(calls) == 1 and "/ARGX.json" in calls[0]
+    kept = json.loads(mr.CACHE_PATH.read_text())
+    assert list(kept) == ["miss:move:ARGX:2027-01-15"]  # the two never asked keep nothing

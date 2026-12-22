@@ -222,3 +222,40 @@ def test_rows_without_a_date_or_legs_are_kept_and_said_unread():
 def test_no_listed_options_says_so():
     got = E.compare(None, None, [])
     assert not got["ok"] and "no listed options" in got["reason"]
+
+
+# --- a host that stops answering --------------------------------------------------------
+import socket                                   # noqa: E402
+import urllib.error                             # noqa: E402
+import urllib.request                           # noqa: E402
+
+import host_breaker                             # noqa: E402
+
+
+def test_a_results_date_that_cannot_be_read_is_left_out():
+    def stalls(url):
+        raise urllib.error.URLError(socket.timeout("timed out"))
+
+    def stalls_mid_reply(url):
+        raise socket.timeout("timed out")
+    assert E.fetch_earnings("ARGX", get=stalls) is None
+    assert E.fetch_earnings("ARGX", get=stalls_mid_reply) is None
+
+
+def test_a_host_that_stopped_answering_is_not_waited_on_again(monkeypatch):
+    calls = []
+
+    def urlopen(request, timeout=None):
+        calls.append(request.full_url)
+        raise urllib.error.URLError(socket.timeout("timed out"))
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    host_breaker.clear()
+    try:
+        with pytest.raises(urllib.error.URLError):
+            E._get(E.EARNINGS_URL.format(symbol="ARGX"))
+        with pytest.raises(urllib.error.URLError, match="stopped answering"):
+            E._get(E.EARNINGS_URL.format(symbol="PRAX"))
+        assert E.fetch_earnings("SRPT") is None
+        assert len(calls) == 1
+    finally:
+        host_breaker.clear()

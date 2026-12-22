@@ -193,6 +193,16 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   was the source until 2026-11-30, when it began answering 403 with Cloudflare's "you have
   been blocked" page to every symbol. It is behind bot protection: do not vary headers to
   get past it. The Universe tab still asks it and falls back to the recorded figure.
+- Nasdaq's quote endpoints (`api.nasdaq.com`: short interest in `market_reads.py`, the
+  next results date in `event_moves.py`) stopped answering this machine around
+  2026-12-16: a request connects and nothing comes back until the timeout. Until
+  2026-12-22 the biotech and cell and gene overviews asked each company of the cohort in
+  turn on every load and waited out the timeout each time: argenx's overview took 230
+  seconds, 221 of them on 14 short interest reads. A read that comes back with nothing is
+  now kept for two hours (`market_reads.MISS_HOURS`), and a host that times out or drops
+  the connection is left alone for as long (`host_breaker.py`, the API's own memory), so
+  the same overview takes 25 seconds cold and 4 after. A 403 is an answer and marks no
+  host: Cboe refuses an over-the-counter ADR that way.
 - MarketData.app is the source the daily record reads (`options_marketdata.py`):
   `https://api.marketdata.app/v1/options/expirations/{symbol}/` and
   `.../options/chain/{symbol}/?expiration=&strikeLimit=2`, token as
