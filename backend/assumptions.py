@@ -622,6 +622,11 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
         "valuation_year": base_year,
+        # The last day of the revenue the product is grown from, so the first forecast
+        # year is grown from where the base stands and not a whole year past it
+        # (forecast.first_growth_step).
+        "base_period_end": (base_period_end(conn, asset_id, f"{base_year}-12-31")
+                            if base_year and asset else None),
         "phase": phase["phase"] if phase else None,
         # What each shared-pool indication kept, so the forecast can say so.
         "crowding": crowding,

@@ -593,6 +593,22 @@ no single page connects and every figure it uses is one the book computed.
   the cent. On 2026-12-04: Novartis acquired $1.43 (Avidity) against $8.12 paid since,
   Lilly acquired $1.92 across six bought pipeline assets, GSK paid $5.33 since and
   shows no acquired bar because none of Nuvalent's assets is modelled.
+- The sum of the parts is dated at the balance sheet (`forecast_view._redated`, R1 of
+  the 2026-12-18 audit, 2026-12-22). Every rNPV stands at the valuation anchor and
+  counts every year's cash flow after it, while net cash is the latest balance sheet's,
+  usually a later one. So each part rolls to the close at its own rate, and the model's
+  own risked cash flow between the anchor and that balance sheet, which its net cash
+  already holds, comes off ("in the balance sheet", `realised_since_anchor`). The
+  dividends paid between the balance sheet and the close come off the equity at the last
+  full year's rate (`paid_out_since_balance_sheet`). A trailing four-quarter base is
+  grown into the first forecast year only from where it stands
+  (`forecast.first_growth_step`), a company line is discounted from the anchor like an
+  asset, and a deferred deal payment from its year. On the 2026-12-18 book 59 of 76
+  values moved, 27 by more than 2% (Bristol Myers -14.4%, Pfizer -11.1%, Merck -10.8%),
+  and the cash counted twice matched the audit's own estimates (Neurocrine 3.47 a
+  share, AbbVie 8.79, AstraZeneca's 2026 dividends 3.04). Asset pages and gate swings
+  still stand at the anchor. `breakpoints.Book` scales the roll and takes the realised
+  cash off as a fixed claim, so a what-if with nothing changed lands on the headline.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.

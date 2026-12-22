@@ -94,10 +94,17 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     # asset: all 58 line rows carry the same CAPM legs, and a line discounting at the
     # rate somebody typed while the product beside it discounts at the market's would
     # put two rates inside one sum of the parts.
+    #
+    # And a line is discounted from the year the book stands at, like every asset. Built
+    # without one, its periods ran 0.5, 1.5... from its own first year, so the six lines
+    # that open in 2027 were valued as if they opened in 2026 (audit W1-04: Lilly's five
+    # and AbbVie's one, about 7% each).
+    valuation_year = assumptions_module.valuation_year(conn)
     for entry in lines.values():
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
+        entry["valuation_year"] = valuation_year
     return list(lines.values())
 
 
@@ -139,7 +146,8 @@ def build(entry: dict) -> dict:
         result = forecast.build({"scalars": entry["scalars"], "indications": [],
                                  "loe": None, "actuals": [], "phase": None,
                                  "erosion_defaults": assumptions_module.erosion_defaults(),
-                                 "growth_investment": entry.get("growth_investment")})
+                                 "growth_investment": entry.get("growth_investment"),
+                                 "valuation_year": entry.get("valuation_year")})
 
     except forecast.ForecastError as err:
         return {"ok": False, "line": entry["line"], "missing": err.missing}

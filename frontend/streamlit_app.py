@@ -3986,10 +3986,15 @@ def _sotp_bridge(s: dict) -> None:
     steps.append({"label": f"FY{anchor_year[2:]} EV" if anchor_year else "EV",
                   "kind": "end"})
     # The rNPV stands at the fiscal year end; carry it to the price date before the
-    # price rule means anything.
-    if s.get("carry_per_share"):
-        steps.append({"label": "to close", "value": s["carry_per_share"],
-                      "kind": "step"})
+    # price rule means anything, less the cash flow since then that the balance sheet
+    # already holds (forecast_view._redated).
+    if s.get("carry_per_share") or s.get("realised_per_share"):
+        if s.get("carry_per_share"):
+            steps.append({"label": "to close", "value": s["carry_per_share"],
+                          "kind": "step"})
+        if s.get("realised_per_share"):
+            steps.append({"label": "in the balance sheet",
+                          "value": s["realised_per_share"], "kind": "step"})
         steps.append({"label": "EV today", "kind": "end"})
     if s.get("net_cash_per_share") is not None:
         # Net cash as filed, then the price of deals closed since that balance sheet.
@@ -4022,6 +4027,10 @@ def _sotp_bridge(s: dict) -> None:
                           "kind": "step"})
         if s.get("issue_cost_per_share"):
             steps.append({"label": "raise cost", "value": s["issue_cost_per_share"],
+                          "kind": "step"})
+        # Dividends paid between the balance sheet and the close.
+        if s.get("paid_out_per_share"):
+            steps.append({"label": "dividends since", "value": s["paid_out_per_share"],
                           "kind": "step"})
         steps.append({"label": "equity", "kind": "end"})
     else:
@@ -8530,6 +8539,13 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                    f"to the {s.get('price_date') or ''} close").replace("  ", " ")
         steps.append({"label": "to today", "value": carry, "kind": "step", "tip": tip})
         run += carry
+    realised = s.get("realised_per_share")
+    if realised:
+        steps.append({"label": "in cash", "value": realised, "kind": "step",
+                      "tip": (f"the model's own cash flow from {s.get('valuation_anchor')} to "
+                              f"the {str(s.get('balance_sheet_as_of') or '')[:10]} balance "
+                              "sheet, which net cash already holds")})
+        run += realised
     growth = (s.get("growth_investment") or {}).get("per_share")
     if growth:
         steps.append({"label": "growth capital", "value": -abs(growth), "kind": "step",
@@ -8597,6 +8613,12 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         steps.append({"label": "raise cost", "value": raise_cost, "kind": "step",
                       "tip": "cost of raising what cash does not cover to launch"})
         run += raise_cost
+    paid_out = s.get("paid_out_per_share") or 0.0
+    if paid_out:
+        steps.append({"label": "dividends", "value": paid_out, "kind": "step",
+                      "tip": "dividends paid between the balance sheet and the close, at "
+                             "the last full year's rate"})
+        run += paid_out
     steps.append({"label": "today", "kind": "end"})
     eq = s.get("equity_per_share")
     if eq is None or abs(run - eq) > 0.01:
