@@ -573,7 +573,15 @@ no single page connects and every figure it uses is one the book computed.
   `deadline` where the filing names them. A CVR stated by the share keeps
   `amount_musd` empty. As of 2026-12-03 the eight deals with a modelled asset and a
   contingent total ($5.26bn) are filled; Gracell, HI-Bio, Vega and TJ Bio's thresholds
-  are not stated in any filing read.
+  are not stated in any filing read. Since 2026-12-22 every completed deal since 2022
+  whose ledger holds contingent money has its tranches (35 more, $22.2bn at face; audit
+  W7-15, `tests/test_contingent_register.py`). Most filings state only a total with no
+  event, and most of the programmes are not in the book, so all 48 of those tranches are
+  listed and none is valued. `kind` `milestone` is a payment whose kind the filing does
+  not state. A ceiling "inclusive of an upfront payment" (four Lilly deals) keeps its
+  words and no amount: the ledger's contingent figure for those is the ceiling less the
+  charge, a subtraction no filing states. Paid, lapsed and expired tranches stay, their
+  notes leading with PAID, LAPSED or EXPIRED.
 - A clinical-stage company's spending before its first launch is taken off equity as a
   step of its own (`forecast_view._burn_to_launch`, `burn_to_launch` on the company sum).
   A pipeline product's cash flows start in its launch year and every cost they carry is
