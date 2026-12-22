@@ -1,5 +1,10 @@
 """A cliff behind a product goes on falling where a competitor is on the market, and holds
-where nothing copies it. The engine treated both as flat for ever."""
+where nothing copies it. The engine treated both as flat for ever.
+
+From 2026-12-22 (roadmap R6a, audit W3-10) a line with a copy selling goes on down the same
+erosion curve a cliff ahead of it runs on, from where the months since the copy's launch
+leave it, rather than falling at the tail rate alone: a cliff a day either side of the base
+is then worth about the same. The tail is the least it falls a year."""
 
 import pytest
 
@@ -14,16 +19,30 @@ DEFAULTS = {"small molecule": {"year1_pct": 0.71, "decay_pct": 0.31, "late_decay
             "biologic": {"year1_pct": 0.25, "decay_pct": 0.25, "late_decay_pct": None,
                          "late_from_year": None, "tail_decay_pct": 0.08, "source": "s"}}
 SELLING = {"kind": "generic", "since": "2023-07-31", "basis": "FDA Paragraph IV list"}
+LAUNCH = F.cliff_instant("2023-07-31")
 
 
-def _past(modality="small molecule", growth=0.0, competitor=None, share_abroad=0.5, **over):
-    """A marketed product whose loss of exclusivity is three years behind the forecast."""
+def _step(year, shape, cliff=LAUNCH):
+    """The curve's own step into ``year``, from where the line stands in the year before."""
+    return F.kept(year, cliff, *shape) / F.kept(year - 1, cliff, *shape)
+
+
+SMALL = (0.71, 0.31, 0.23, 4)
+BIOLOGIC = (0.25, 0.25, None, None)
+
+
+def _past(modality="small molecule", growth=0.0, competitor=None, share_abroad=0.5,
+          observed=True, **over):
+    """A marketed product whose loss of exclusivity is three years behind the forecast.
+    ``observed``: the record is a launch someone recorded, which is a copy on the market
+    whether or not the competitor record carries it."""
     scalars = {"therapy_mode": "marketed", "base_revenue": 1000.0, "revenue_growth_pct": growth,
                "wacc": 0.08, "forecast_start_year": 2026, "forecast_years": 10,
                "cogs_pct": 0.2, "sga_pct": 0.2, "rd_pct": 0.1, "tax_rate": 0.2, "pos": 1.0}
     scalars.update(over)
     return {"scalars": scalars, "indications": [], "is_marketed": True, "modality": modality,
-            "loe": {"year": 2023, "basis": "generic marketed", "observed": True},
+            "loe": ({"year": 2023, "basis": "generic marketed", "observed": True}
+                    if observed else {"year": 2023, "basis": "compound patent"}),
             "erosion_defaults": DEFAULTS, "competitor": competitor,
             # the rule is for the US share, so the product has to report one
             "regions": [{"region": "INTL", "label": "Outside the US", "share": share_abroad,
@@ -56,47 +75,60 @@ def test_the_terminal_value_of_a_falling_line_is_the_falling_stream():
 
 
 def test_nothing_copying_it_and_the_product_holds_as_it_always_did():
-    got = F.build(_past())
+    got = F.build(_past(observed=False))
     assert got["loe_in_base"] is True and got["competitor_tail"] is None
     assert got["revenue_after_loe"] == pytest.approx([1000.0] * 10)
     assert all(len(part) == 3 for part in got["terminal_tail"]["parts"])
 
 
-def test_a_competitor_on_the_market_and_the_us_line_goes_on_falling():
-    held, falling = F.build(_past()), F.build(_past(competitor=SELLING))
+def test_a_competitor_on_the_market_and_the_us_line_goes_on_down_the_curve():
+    held, falling = F.build(_past(observed=False)), F.build(_past(competitor=SELLING))
     assert falling["competitor_tail"]["rate"] == pytest.approx(0.23)     # the late rate
-    assert falling["revenue_after_loe"][0] == pytest.approx(500.0 + 500.0 * 0.77)
-    assert falling["revenue_after_loe"][1] == pytest.approx(500.0 + 500.0 * 0.77 ** 2)
+    assert falling["competitor_tail"]["cliff"] == pytest.approx(LAUNCH)
+    # 2.4 years past the generic's launch the curve still falls at its early rate, 31% a
+    # year, where the tail alone took 23%: the line is where the curve has it, not where
+    # a tail that ignored the curve did.
+    first = _step(2026, SMALL)
+    assert first == pytest.approx(1.0 - 0.31)
+    assert falling["revenue_after_loe"][0] == pytest.approx(500.0 + 500.0 * first)
+    assert falling["revenue_after_loe"][1] == pytest.approx(
+        500.0 + 500.0 * first * _step(2027, SMALL))
     us, abroad = falling["terminal_tail"]["parts"]
-    assert us[3] == pytest.approx(0.23) and len(abroad) == 3
+    assert us[2] is False and us[4] == {"cliff": pytest.approx(LAUNCH), "floor": 0.23}
+    assert len(abroad) == 3
     assert falling["rnpv"] < held["rnpv"]
-    assert any("goes on falling, never slower than 23% a year" in n
-               for n in falling["notes"])
+    assert any("goes on down the erosion curve from where it stands" in n
+               and "never slower than 23% a year" in n for n in falling["notes"])
     # the terminal value of the US share is the falling stream, not a flat one
     assert falling["terminal_pv"] < held["terminal_pv"]
 
 
-def test_a_biologic_takes_the_tail_rate_the_file_gives_it():
+def test_a_biologic_goes_on_down_its_own_curve_and_the_tail_is_a_floor():
+    """The biologic row's 8% was measured on worldwide revenue three or more years on and
+    applied to the US share; the filers' own US lines fall 16% to 57% a year through year
+    eight (data/erosion_defaults.csv), and a biologic cliff ahead runs at 25%. Behind the
+    base it runs on the same 25%, so the date no longer decides which rate applies."""
     got = F.build(_past(modality="biologic", competitor={**SELLING, "kind": "biosimilar"}))
     assert got["competitor_tail"]["rate"] == pytest.approx(0.08)
-    assert got["revenue_after_loe"][:2] == pytest.approx([500.0 + 460.0, 500.0 + 423.2])
-    # and a seed may state its own
-    own = F.build(_past(modality="biologic", competitor=SELLING, erosion_tail_decay_pct=0.15))
-    assert own["revenue_after_loe"][0] == pytest.approx(500.0 + 425.0)
+    assert got["revenue_after_loe"][:2] == pytest.approx([500.0 + 375.0, 500.0 + 281.25])
+    # a seed's own tail is still the least the line falls, where it is the steeper
+    own = F.build(_past(modality="biologic", competitor=SELLING, erosion_tail_decay_pct=0.30))
+    assert own["revenue_after_loe"][0] == pytest.approx(500.0 + 350.0)
 
 
-def test_a_steeper_reported_fall_runs_first_and_the_tail_takes_over_from_it():
+def test_a_steeper_reported_fall_runs_first_and_the_curve_takes_over_from_it():
     """Stelara fell 41% in its first year of biosimilars. The model fades that to nil in
-    five years; the line now fades to the tail rate and keeps it."""
+    five years; the line takes the steeper of the reported fall and the curve each year,
+    never both, so the fall runs first and the curve's own rate takes over and stays."""
     got = F.build(_past(modality="biologic", growth=-0.40, terminal_growth_pct=0.0,
                         growth_fade_years=5, competitor={**SELLING, "kind": "biosimilar"}))
     abroad = got["regions"][0]["revenue_after_loe"]
     revenue = [total - other for total, other in zip(got["revenue_after_loe"], abroad)]
     revenue = [v * 2 for v in revenue]                         # the US half, as a whole
     changes = [b / a - 1 for a, b in zip([1000.0] + revenue, revenue)]
-    assert changes[0] == pytest.approx(-0.40)
-    assert all(c <= -0.08 + 1e-9 for c in changes)
-    assert changes[-1] == pytest.approx(-0.08)
+    assert changes[:3] == pytest.approx([-0.40, -0.32, -0.25])
+    assert all(c <= -0.25 + 1e-9 for c in changes)
+    assert changes[-1] == pytest.approx(-0.25)
 
 
 def test_only_the_us_share_falls():
@@ -105,9 +137,9 @@ def test_only_the_us_share_falls():
     got = F.build(_past(competitor=SELLING, share_abroad=0.6))
     europe = got["regions"][0]["revenue_after_loe"]
     assert europe == pytest.approx([600.0] * 10)
-    assert got["revenue_after_loe"][0] == pytest.approx(600.0 + 400.0 * 0.77)
+    assert got["revenue_after_loe"][0] == pytest.approx(600.0 + 400.0 * _step(2026, SMALL))
     parts = got["terminal_tail"]["parts"]
-    assert parts[0][3] == pytest.approx(0.23) and len(parts[1]) == 3
+    assert parts[0][4]["floor"] == pytest.approx(0.23) and len(parts[1]) == 3
 
 
 def test_a_line_with_no_split_on_file_is_not_made_to_fall():
@@ -118,7 +150,31 @@ def test_a_line_with_no_split_on_file_is_not_made_to_fall():
     assert got["competitor_unsplit"] == {"kind": "generic", "since": "2023-07-31"}
     assert got["revenue_after_loe"] == pytest.approx([1000.0] * 10)
     assert any("US share of revenue is not on file" in n for n in got["notes"])
-    assert F.build(_past(share_abroad=None))["competitor_unsplit"] is None
+    assert F.build(_past(share_abroad=None, observed=False))["competitor_unsplit"] is None
+    # a launch on the record is a copy as much as the competitor record's, and is held
+    # for want of a split the same way
+    recorded = F.build(_past(share_abroad=None))
+    assert recorded["competitor_unsplit"] == {"kind": "generic or biosimilar", "since": None}
+    assert recorded["revenue_after_loe"] == pytest.approx([1000.0] * 10)
+
+
+def test_a_launch_on_the_record_is_a_copy_without_a_competitor_row():
+    """J&J's Xarelto: a generic marketed in October 2025 on the record and no competitor
+    row. Dated a year earlier it held its base for ever (audit W3-10); a launch someone
+    recorded is a copy on the market, so the line goes on down the curve."""
+    got = F.build(_past())
+    assert got["competitor_tail"]["kind"] == "generic or biosimilar"
+    assert got["competitor_tail"]["cliff"] == 2023.5
+    assert got["revenue_after_loe"][0] == pytest.approx(
+        500.0 + 500.0 * F.kept(2026, 2023.5, *SMALL) / F.kept(2025, 2023.5, *SMALL))
+    # with the region all American the line is split, and falls whole
+    alone = _past(share_abroad=None)
+    alone["regions"] = [{"region": "INTL", "label": "Outside the US", "share": 0.0,
+                         "year": None, "in_base": True, "basis": "none sold"}]
+    whole = F.build(alone)
+    assert whole["competitor_unsplit"] is None
+    assert whole["revenue_after_loe"][0] == pytest.approx(
+        1000.0 * F.kept(2026, 2023.5, *SMALL) / F.kept(2025, 2023.5, *SMALL))
 
 
 def test_a_cliff_still_ahead_is_untouched_by_a_competitor_record():

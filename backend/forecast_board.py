@@ -260,7 +260,8 @@ def carry(part: dict, through: int) -> None:
                 tail.get("growth") or 0.0, last, loe, in_base, tail.get("year1_pct"),
                 tail.get("decay_pct"), tail.get("late_decay_pct"),
                 tail.get("late_from_year"), later,
-                tail=falling[0] if falling else None).items():
+                tail=falling[0] if falling else None,
+                **(falling[1] if len(falling) > 1 else {})).items():
             path[y] += share * factor
     del years[len(rows):]
     for y in later:

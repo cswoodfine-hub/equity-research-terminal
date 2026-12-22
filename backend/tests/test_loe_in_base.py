@@ -70,10 +70,12 @@ def _carried(built, years=range(2036, 2121)):
     tail = built["terminal_tail"]
     final = built["revenue_after_loe"][built["years"].index(tail["end"])]
     out = {y: 0.0 for y in years}
-    for weight, loe, in_base in tail["parts"]:
+    for weight, loe, in_base, *rest in tail["parts"]:
         path = F.terminal_path(tail["growth"], tail["end"], loe, in_base,
                                tail["year1_pct"], tail["decay_pct"],
-                               tail["late_decay_pct"], tail["late_from_year"], list(years))
+                               tail["late_decay_pct"], tail["late_from_year"], list(years),
+                               tail=rest[0] if rest else None,
+                               **(rest[1] if len(rest) > 1 else {}))
         for y in years:
             out[y] += weight * final * path[y]
     return out
@@ -295,12 +297,18 @@ def test_a_recorded_launch_with_no_fall_since_stays_in_the_base():
     assert got["revenue_after_loe"] == got["revenue"]
 
 
-def test_a_recent_cliff_the_revenue_shows_stays_in_the_base():
-    """Victoza's 2024 date shows: 8,664mm, 5,482mm, 3,020mm."""
+def test_a_recent_cliff_the_revenue_shows_stays_in_the_base_and_goes_on_falling():
+    """Victoza's 2024 date shows: 8,664mm, 5,482mm, 3,020mm. The loss is in the base, and
+    the line goes on down the curve from where it stands rather than holding the base
+    for ever, which is what a cliff a year later would have done (audit W3-10, W3-11)."""
     got = F.build(_on_file(2024, {2023: 8664.0, 2024: 5482.0, 2025: 3020.0},
                            modality="small molecule"))
     assert got["loe_in_base"] and got["loe_year"] == 2024
-    assert got["revenue_after_loe"] == got["revenue"]
+    shape = (got["erosion_year1_pct"], got["erosion_decay_pct"], 0.23, 4)
+    step = F.kept(2026, 2024.5, *shape) / F.kept(2025, 2024.5, *shape)
+    # the curve's step from where it stands, the product growing 5% on top of it
+    assert got["revenue_after_loe"][0] == pytest.approx(1000.0 * 1.05 * step)
+    assert all(a < b for a, b in zip(got["revenue_after_loe"], got["revenue"]))
 
 
 def test_an_old_date_stays_in_the_base_whatever_the_revenue_did():

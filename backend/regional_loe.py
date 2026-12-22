@@ -358,6 +358,14 @@ def first_jp_approval(conn, asset_id: int) -> dict | None:
     return {"date": hits[0]["approved_on"], "orphan": hits[0]["orphan"]}
 
 
+def _years_on(day, years: int) -> str:
+    """The same day ``years`` later, 28 February for a 29th that the later year lacks."""
+    try:
+        return day.replace(year=day.year + years).isoformat()
+    except ValueError:
+        return day.replace(year=day.year + years, day=28).isoformat()
+
+
 def for_asset(conn, asset_id: int, disclosed_path=None) -> list[dict]:
     """The engine's ``regions`` input for one asset. Empty where no split is on file."""
     found = split(conn, asset_id)
@@ -382,6 +390,8 @@ def for_asset(conn, asset_id: int, disclosed_path=None) -> list[dict]:
             which = next(key for key in DATE_FOR.get(code, ()) if key in dates)
             region["year"] = stated["year"]
             region["in_base"] = stated["expired"]
+            # The stated month or day, where the filer gives one, so the cliff falls on it.
+            region["date"] = None if stated["expired"] else stated["stated"]
             region["basis"] = (f"{stated['basis'] or 'stated'}, {LABELS.get(which, which)} "
                                f"{stated['stated']}, {stated['accession']}")
             if code == "INTL":
@@ -396,13 +406,16 @@ def for_asset(conn, asset_id: int, disclosed_path=None) -> list[dict]:
                                f"first authorisation of {authorised['name']} on "
                                f"{authorised['date']} (Directive 2001/83/EC, Art. 10(1); EMA)")
                 region["floor_year"], region["floor_basis"] = floor, floor_basis
+                region["floor_date"] = _years_on(first, PROTECTION_YEARS)
                 region["cap_year"] = first.year + SPC_CAP_YEARS
+                region["cap_date"] = _years_on(first, SPC_CAP_YEARS)
                 region["cap_basis"] = (f"EU SPC limit, {SPC_CAP_YEARS} years from first "
                                        f"authorisation of {authorised['name']} on "
                                        f"{authorised['date']} (Regulation (EC) No 469/2009, "
                                        "Art. 13; EMA)")
                 if region["year"] is not None and not region["in_base"] and floor > region["year"]:
                     region["year"], region["basis"] = floor, floor_basis
+                    region["date"] = region["floor_date"]
         elif code == "JP":
             approved = first_jp_approval(conn, asset_id)
             if approved:
@@ -415,7 +428,10 @@ def for_asset(conn, asset_id: int, disclosed_path=None) -> list[dict]:
                                + " (Act on Pharmaceuticals and Medical Devices, Art. 14-4;"
                                  " PMDA)")
                 region["floor_year"], region["floor_basis"] = floor, floor_basis
+                region["floor_date"] = _years_on(dt.date.fromisoformat(approved["date"][:10]),
+                                                 years)
                 if region["year"] is not None and not region["in_base"] and floor > region["year"]:
                     region["year"], region["basis"] = floor, floor_basis
+                    region["date"] = region["floor_date"]
         out.append(region)
     return out

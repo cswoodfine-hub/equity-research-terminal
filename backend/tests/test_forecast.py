@@ -1154,7 +1154,9 @@ def test_the_engine_reads_the_valuation_loe_rule(tmp_path, monkeypatch):
                  " floor_year) VALUES (2, 2032, '2032-06-30', 'statutory floor', 2032)")
     conn.commit()
     assert A.load(conn, 1)["loe"] is None
-    assert A.load(conn, 2)["loe"] == {"year": 2032, "basis": "statutory floor (12y)"}
+    # The date goes with the year, so the cliff falls on its day (forecast.cliff_instant).
+    assert A.load(conn, 2)["loe"] == {"year": 2032, "date": "2032-12-31",
+                                      "basis": "statutory floor (12y)"}
     conn.close()
 
 
@@ -1425,7 +1427,10 @@ def test_each_region_loses_exclusivity_on_its_own_date():
     at = years.index(2027)
     assert split["revenue_after_loe"][at] == pytest.approx(
         split["revenue"][at] * 0.9 + split["revenue"][at] * 0.1 * 0.5)
-    assert split["revenue_after_loe"][years.index(2026)] == pytest.approx(split["revenue"][0])
+    # China's LOE year itself takes half the year-one drop: a bare year falls at its middle
+    # (forecast.cliff_instant), where the year used to be kept whole (audit W3-14).
+    assert split["revenue_after_loe"][years.index(2026)] == pytest.approx(
+        split["revenue"][0] * 0.9 + split["revenue"][0] * 0.1 * (0.5 + 0.5 * 0.5))
     # From the US cliff on, both parts are eroded and the difference is China's head start.
     assert split["npv"] < whole["npv"]
     assert split["regions"][0]["loe_year"] == 2026 and not split["regions"][0]["in_base"]
@@ -1538,7 +1543,7 @@ def test_a_build_exposes_the_revenue_its_terminal_value_carries():
     got = F.build(_marketed(loe_year=2038, erosion_year1_pct=0.6, erosion_decay_pct=0.3))
     tail = got["terminal_tail"]
     assert tail and tail["end"] == got["dcf_years"][-1]
-    assert sum(share for share, _, _ in tail["parts"]) == pytest.approx(1.0)
+    assert sum(share for share, *_ in tail["parts"]) == pytest.approx(1.0)
     assert F.build(_marketed(terminal_mode="none"))["terminal_tail"] is None
 
 

@@ -210,6 +210,20 @@ def _loses_money_at_its_stated_costs(built: dict) -> bool:
     return bool(rows) and all(r["ebit"] < 0 for r in rows)
 
 
+def _falls_at_its_floor_whatever_its_growth(built: dict, axis: dict) -> bool:
+    """A line a copy is selling against falls at least its tail rate a year, and where
+    its curve is no gentler than that rate, as on the small-molecule rows, every growth
+    on the axis gentler than the tail's fall leaves it on the floor. Growth cannot move
+    it, as it could not under the tail rule before 2026-12-22 (UTHR's Adcirca, generic
+    since 2018, a US line on the 23% floor)."""
+    copy, tail = built.get("competitor_tail"), built.get("terminal_tail")
+    if not copy or not tail or axis["key"] != "revenue_growth_pct":
+        return False
+    rate = float(copy["rate"])
+    return (forecast.late_rate(tail["decay_pct"], tail["late_decay_pct"]) <= rate + 1e-12
+            and min(axis["values"]) > -rate)
+
+
 def _at_its_ceiling_from_year_one(built: dict, inputs: dict, axis: dict) -> bool:
     """A marketed product whose ceiling binds in the first forecast year at every step
     of the growth axis: growth cannot move it, its ceiling does (Jemperli).
@@ -264,6 +278,9 @@ def test_every_modelled_assets_grid_moves_on_its_second_axis(book):
             continue
         if _loses_money_at_its_stated_costs(built):
             exempt.append(f"{label}: loses money at its stated costs")
+            continue
+        if _falls_at_its_floor_whatever_its_growth(built, axis):
+            exempt.append(f"{label}: a copy is selling and it falls at its floor")
             continue
         column = [r[0] for r in forecast.sensitivity(
             inputs, "wacc", [built["wacc"]], axis["key"], axis["values"])["grid"]]
