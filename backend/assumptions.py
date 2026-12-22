@@ -607,7 +607,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # A loss known to be past with no date is carried as that, not as a year.
         # "observed" only where a launch was recorded, so every other record keeps its
         # shape (forecast.build reads it as a cliff that happened).
-        "loe": ({"year": loe_year, "basis": loe.get("basis"),
+        # The date itself goes with the year, so the cliff falls on its day
+        # (forecast.cliff_instant) rather than at the end of its year.
+        "loe": ({"year": loe_year, "date": loe.get("loe"), "basis": loe.get("basis"),
                  **({"observed": True} if loe.get("observed") else {})} if loe_year
                 else {"year": None, "basis": loe.get("basis"), "in_base": True}
                 if loe.get("past") else None),

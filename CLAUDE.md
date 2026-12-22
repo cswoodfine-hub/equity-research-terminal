@@ -254,6 +254,24 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 ### LOE and patents
 
 - FDA Orange Book (small molecules) and Purple Book (biologics) publish downloadable data files with exclusivity and expiry dates. Download and refresh weekly. These power the LOE cliff chart.
+- A cliff is placed on its day and a value moves with its date rather than jumping
+  (`forecast.cliff_instant`, `kept`, `follow`; roadmap R6a, 2026-12-22). The LOE year
+  takes the year-one level from the date on; a bare year, and a filer's year alone stored
+  as 31 December, fall at the middle. The erosion shapes are measured by year after the
+  launch year, so every later year keeps the level the shape gives it. A line whose loss
+  is behind its base goes on down the same curve a cliff ahead runs on, from where the
+  months since leave it (the base read as carrying that much of the fall), where a
+  generic or biosimilar is selling (the competitor record or a recorded launch, dated by
+  the later of the launch and the record), or where nothing is on file as copying it but
+  the reported revenue has fallen since. Such a line takes the
+  steeper of the reported fall and the curve each year, never both. Without a copy it
+  hands over to holding across the year either side of the end of the curve's steep
+  years (`_still_falling`); so does a region past its own date. A line nothing copies,
+  with no fall on file or too little on file to show one, holds as before (52 of 75
+  products past exclusivity are found to), and a recent date of that
+  kind still lands its cliff on the base by convention: whether such a product is ever
+  copied is R6b's question, and until then its value still jumps when its date ages past
+  the steep years (Yervoy, whose 2023 floor does so when the forecast opens in 2027).
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
 ### Deals

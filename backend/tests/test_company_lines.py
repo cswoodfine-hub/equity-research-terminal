@@ -298,7 +298,9 @@ def test_a_line_that_is_one_molecule_loses_exclusivity_like_a_product():
         **scalars, "loe_year": 2029, "erosion_year1_pct": 0.625, "erosion_decay_pct": 0.2}})
     assert held["ok"] and lost["ok"]
     revenue = dict(zip(lost["result"]["years"], lost["result"]["revenue_after_loe"]))
-    assert revenue[2029] == pytest.approx(1000.0)
+    # The LOE year takes half the year-one drop, the loss falling at its middle, and the
+    # year after it the whole drop, as before (audit W3-14).
+    assert revenue[2029] == pytest.approx(1000.0 * (0.5 + 0.5 * 0.375))
     assert revenue[2030] == pytest.approx(375.0)
     assert lost["result"]["rnpv"] < held["result"]["rnpv"]
     defaulted = company_lines.build({"line": "Royalty", "scalars": {**scalars, "loe_year": 2029}})
