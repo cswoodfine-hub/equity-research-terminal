@@ -243,6 +243,26 @@ def test_how_a_biologic_is_copied_is_read_from_its_name():
     assert assumptions._copied_as(unstated, "biologic", "PFE") == "vaccine"
     assert assumptions._copied_as({**unstated, "brand_name": "Ocrevus"}, "biologic",
                                   "ROG") == "protein"
+    # and the other names on file: Iovance's Amtagvi carries no INN on the register
+    amtagvi = {"modality": "biologic", "generic_name": None, "brand_name": "Amtagvi"}
+    assert assumptions._copied_as(amtagvi) == "protein"
+    assert assumptions._copied_as(amtagvi, aliases=["LN-145", "lifileucel"]) == \
+        "cell or gene therapy"
+
+
+def test_a_regimen_is_not_one_of_a_products_own_names(tmp_path):
+    path = tmp_path / "names.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'IOVA', 'Iovance')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, modality, is_marketed)"
+                 " VALUES (1, 1, 'Amtagvi', 'biologic', 1)")
+    conn.execute("INSERT INTO asset_aliases (internal_code, asset_id, note) VALUES "
+                 "('lifileucel', 1, 'development name'), "
+                 "('Lifileucel plus Pembrolizumab', 1, 'regimen'), ('LN-145', 1, 'code')")
+    conn.commit()
+    assert sorted(assumptions._own_names(conn, 1)) == ["LN-145", "lifileucel"]
+    conn.close()
 
 
 # --- the long-run fall of a line nothing copies (R6b part 2) ---------------------------

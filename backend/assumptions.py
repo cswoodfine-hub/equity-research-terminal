@@ -362,7 +362,18 @@ def held_decline() -> float | None:
     return None
 
 
-def _copied_as(asset, modality=None, ticker=None) -> str | None:
+def _own_names(conn, asset_id) -> list:
+    """The asset's other names on file (asset_aliases): a development name or code, the
+    INN where the register carries a brand alone. A regimen or a combination ("X plus
+    Y") names another product as well, so it is left out."""
+    import re
+    return [row[0] for row in conn.execute(
+                "SELECT internal_code FROM asset_aliases WHERE asset_id = ?", (asset_id,))
+            if row[0] and not re.search(r"\bplus\b|\+|/|\band\b|\bwith\b", row[0],
+                                        re.IGNORECASE)]
+
+
+def _copied_as(asset, modality=None, ticker=None, aliases=()) -> str | None:
     """How a biologic is copied, read from its names and, where its modality was curated,
     the filing that settles it: "vaccine", "cell or gene therapy", or "protein" (an
     antibody, enzyme, hormone or other protein a biosimilar copies). No biosimilar of a
@@ -372,11 +383,13 @@ def _copied_as(asset, modality=None, ticker=None) -> str | None:
     own alone took Pfizer's TicoVac, a biologic by the curated file only, for a protein,
     and the label quoted there is all that says Gardasil and Prevnar are vaccines. A
     vaccine is read from the label as well as the names; a cell or gene therapy from its
-    names alone, whose stems say so. None for anything not a biologic."""
+    names alone, whose stems say so, the other names on file among them (Iovance's
+    Amtagvi carries no INN on the register, and lifileucel is its development name). None
+    for anything not a biologic."""
     if asset is None or (modality or asset["modality"] or "") != "biologic":
         return None
     names = [asset[k] or "" for k in ("generic_name", "brand_name") if k in asset.keys()]
-    name = " ".join(names).lower()
+    name = " ".join(names + list(aliases)).lower()
     label = name
     if ticker:
         curated = modality_costs_sources()
@@ -757,7 +770,8 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "copied_as": _copied_as(
             asset, _modality(asset, asset["ticker"] if asset is not None
                              and "ticker" in asset.keys() else None),
-            asset["ticker"] if asset is not None and "ticker" in asset.keys() else None),
+            asset["ticker"] if asset is not None and "ticker" in asset.keys() else None,
+            _own_names(conn, asset_id) if asset is not None else ()),
         "held_decline": held_decline(),
         # Dollars per unit of the owner's reporting currency, for a size the engine puts
         # against a threshold measured in dollars (forecast._peak). None where no rate is
