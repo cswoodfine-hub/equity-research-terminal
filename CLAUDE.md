@@ -268,10 +268,16 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   hands over to holding across the year either side of the end of the curve's steep
   years (`_still_falling`); so does a region past its own date. A line nothing copies,
   with no fall on file or too little on file to show one, holds as before (52 of 75
-  products past exclusivity are found to), and a recent date of that
-  kind still lands its cliff on the base by convention: whether such a product is ever
-  copied is R6b's question, and until then its value still jumps when its date ages past
-  the steep years (Yervoy, whose 2023 floor does so when the forecast opens in 2027).
+  products past exclusivity are found to). A biologic of that kind waits on a copy
+  (R6b, 2026-12-22): a biosimilar licensed and not yet selling (`competitors.licensed`)
+  lands the cliff the year after the licence, on the US share where one is on file and
+  not at all where none is; with none licensed, a biosimilar comes with the chance a year
+  the book's own biologics show (`data/copy_entry.csv`: 2.75% from two years on to ten
+  years past the date, none after), and the line is the expectation over the year it
+  comes (`forecast._awaiting`). A small molecule keeps the convention that its cliff
+  lands on the base, generics launching at the patent date. A biologic dated by a
+  12-year floor still ahead keeps a certain cliff at the floor, though the book's own
+  record has biosimilars coming years later or not at all: R6b's next part.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
 ### Deals
