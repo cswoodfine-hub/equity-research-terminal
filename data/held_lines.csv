@@ -1,0 +1,27 @@
+# What a line past its loss of exclusivity does in the long run while nothing copies it,
+# or while the book holds it for want of a US share: the rate its growth fades to, in
+# place of nil, and the rate its terminal value falls at, in place of a flat perpetuity
+# (audit W3-11, roadmap R6b part 2). Read by forecast.build for every part of a line it
+# holds: a product nothing copies, a line awaiting a copy until one comes and the share
+# of it that never gets copied, a region past its date, the share of a line that stays once
+# the erosion curve's steep years are over, and a copied line with no US share on file (so
+# a copy on file never raises a value). It phases in as the line's growth fades, and a
+# lower terminal growth stated stands (forecast.held_step).
+#
+# Measured 2026-12-22 on the book's own product revenue (AUDIT-2026-12-18/scripts/
+# 09_uncopied_decline.py, outputs/r6b/part2/uncopied_decline_usd.json): every full-year
+# change at least three years past the nominal date and before any copy's launch, 123
+# changes across 31 products, each converted to dollars at the book's stored ECB rate:
+# revenue-weighted -1.3% a year (value is linear in revenue), median -1.4%, 54% falling.
+# Leaving out any one of the eight largest products moves it between -0.8% and -2.2%.
+# By time past the date: +1.2% at three to five years, +0.3% at six to ten, -6.0% after,
+# where three products being superseded fall (Humalog -8.6%, Pneumovax 23 -11.1%, Avonex
+# -15.3%) and the rest hold. So one rate, the risk of being superseded spread over the
+# line's life, not a schedule by age that twelve old products cannot carry. A first
+# reading weighted the stored figures in their own currencies, which counted Novo's
+# kroner seven times over, and read -3.0%. The research of 2026-11-17 found -3.9%
+# revenue-weighted and -0.3% median on FY2023-2025 alone, weighted the same way in each
+# filer's own currency (docs/research/off_patent_tail, observations.csv). No small molecule is in the sample; the rate is applied
+# to one held past its date as the only measure there is.
+decline_pct,source,note
+0.013,"measured 2026-12-22: 123 full-year changes in dollars, 31 products past their nominal date with nothing copying them, revenue-weighted -1.3% a year, median -1.4%","thin: 31 products; between -0.8% and -2.2% leaving out any one of the eight largest"

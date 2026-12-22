@@ -1,24 +1,38 @@
-# When a copy comes to a product whose nominal loss of exclusivity has passed with nothing
-# yet selling against it in the United States and no fall in its reported revenue. Read by
-# forecast.build only for a modality with a row here; a small molecule has none, because
-# generics launch at, or within months of, the molecule patent date, so the engine's own
-# convention (the cliff lands on the base) stands for it.
+# When a copy comes to a biologic whose 12-year floor is the only date on file, or whose
+# date has passed with nothing yet selling against it in the United States and no fall in
+# its reported revenue. Read by forecast.build for a modality with a row here, and only for
+# a protein or antibody: no vaccine or cell or gene therapy has been copied, and their
+# floor stands for obsolescence the book does not model (assumptions._copied_as). A small
+# molecule has no row, because generics launch at, or within months of, the molecule
+# patent date, so the engine's convention (the cliff lands on its date) stands for it.
 #
 # Measured 2026-12-22 on the book's own records (AUDIT-2026-12-18/scripts/08_entry_survival.py,
-# outputs/r6b/): 188 biologics past their 12-year reference exclusivity; a US biosimilar on
-# the market for 15, 13 of them dated. Of the 62 with a revenue history, the sizable ones,
-# 11 launched, every one 1 to 10 years after the floor (median 4.4): 11 launches in about
-# 400 product-years at risk over those ten years, and none in about 100 past them. Pooled
-# across all 188 the rate is 0.5% a year; the sizable ones are the products the book values.
+# outputs/r6b/): 188 biologics past their 12-year reference exclusivity, 15 with a US
+# biosimilar on the market; of the 59 with a revenue history, 11 launched, every one 1 to 10
+# years after the floor and after a Purple Book licence, none later. The makers chose the
+# largest brands: by the largest year of revenue on file in dollars, 8 launches in 104
+# product-years over 2bn, 3 in 200 between 0.5 and 2bn, none in 65 below 0.5bn, the
+# smallest copied 1.1bn (scripts/08b_entry_by_size.py). A filer's own currency is
+# converted at the book's stored ECB rate, here and in the engine (forecast._peak): the
+# first fit read Novo's kroner and Roche's francs as dollars.
+#
+# So the chance a year rises in a straight line with the product's largest year, reported
+# or stated (a ceiling or a published peak, never the forecast's own path, so no growth
+# rate moves it), from nil at from_peak_musd to hazard at full_peak_musd and above, fitted to
+# the eleven launches by likelihood: log-likelihood -42.3 against -49.7 for one rate for
+# all (2.97%). The surface is flat: the best ramp tried, 0.5bn to 8bn at 18.8%, scores
+# -41.7, which eleven launches cannot tell from this one, so the form first fitted stands.
+# A straight line and not bands, so a product that grows is never worth less for it. Part
+# 1 (2026-12-22) used one pooled rate, 2.75%; part 2 replaced it with this.
+# pooled_hazard: the one rate for all sizes, for a product whose size cannot be put in
+# dollars (no stored rate for its currency). Until a copy comes, and for ever
+# where none does, the line falls as any line past its date with nothing copying it does
+# (data/held_lines.csv).
 #
 # first_year: the first year after the base year a biosimilar can launch where none is
-# licensed. Every launch on record followed a Purple Book licence, and a licence takes an
-# FDA review of about a year from a filing the record does not see, so not the first
-# forecast year. hazard: the chance a year of a launch from then on. until_years: the
-# last year a launch is counted, in years after the nominal date; none came later.
-#
-# A biosimilar already licensed and not selling is not read here: the engine lands the
-# cliff the year after the first licence (competitors.licensed), since that is what every
-# licence on record was followed by, settlements aside.
-modality,first_year,hazard,until_years,sample_n,source,note
-biologic,2,0.0275,10,62,"measured 2026-12-22: 62 biologics with a revenue history past the 12-year floor, 11 US biosimilar launches 1 to 10 years after it, none later (book records: competitors.selling, biosimilar_licences)","thin: eleven events. The launches were all large brands (Humira, Remicade, Rituxan, Herceptin, Avastin, Neulasta, Lantus, Lucentis, Actemra, Prolia, Xgeva); a smaller or harder product may wait longer, which this reads as the same rate"
+# licensed, since a licence takes an FDA review of about a year from a filing the record
+# does not see. until_years: the last year a launch is counted, in years after the floor;
+# none came later. A biosimilar already licensed and not selling is not read here: the
+# engine lands the cliff the year after the first licence (competitors.licensed).
+modality,first_year,from_peak_musd,full_peak_musd,hazard,pooled_hazard,until_years,sample_n,source,note
+biologic,2,500,4000,0.0983,0.0297,10,59,"measured 2026-12-22: 59 biologics with a revenue history past the 12-year floor, 11 US biosimilar launches 1 to 10 years after it (Actemra, Avastin, Eylea, Herceptin, Humira, Lantus, Neulasta, Prolia, Remicade, Rituxan, Xgeva), none later; rate rising with the largest year in dollars, fitted by likelihood","thin: eleven events. A product with a largest year under 0.5bn is taken never to be copied, as none in the record was"
