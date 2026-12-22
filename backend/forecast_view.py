@@ -2992,12 +2992,27 @@ def _pending_deals(ticker: str, lines: list) -> dict:
                        and x["status"].lower() not in ("completed",) + acquisitions.REMOVED),
                       None)
         if agreed is not None:
-            for key in ("total_musd", "upfront_musd"):
+            # The upfront is the price. A contingent part pays on an event, and like a
+            # closed deal's tranches (deal_owed.py) it belongs off the equity only where
+            # the book values that event, which a ledger row cannot say. So it is listed
+            # with the deal and not taken off: AstraZeneca's $1.1bn Rhythm CVR pays on an
+            # approval in Prader-Willi syndrome the book does not model, and taken at face
+            # it charged AstraZeneca for an upside it was never credited with (audit W6-10,
+            # W4-14). A contingent the book can place is a tranche in deal_payments.csv.
+            def amount(key):
                 try:
-                    deal["price_musd"] = float(agreed[key])
-                    break
+                    return float(agreed.get(key))
                 except (TypeError, ValueError):
-                    continue
+                    return None
+            upfront, total = amount("upfront_musd"), amount("total_musd")
+            contingent = amount("contingent_musd")
+            if upfront is not None:
+                deal["price_musd"] = upfront
+                if contingent is None and total is not None and total > upfront:
+                    contingent = total - upfront
+                deal["contingent_musd"] = contingent or None
+            elif total is not None:
+                deal["price_musd"] = total
     ids = {a["asset_id"] for d in deals.values() for a in d["assets"]}
     return {"asset_ids": ids, "deals": list(deals.values())}
 
@@ -4021,6 +4036,25 @@ def company_verdict(db_path, ticker: str):
         sotp = _sotp(conn, db_path, rollup["ticker"], company["id"], lines, streams,
                      shares, close, rollup["reported_revenue"], coverage,
                      close_date=close_date)
+        # A product the company bought in the last two years, on sale and refused by the
+        # engine, is the one gap that is not neutral: the price paid has left net cash and
+        # nothing it bought is in the value. Vertex paid $9.0bn net for Crinetics on
+        # 2026-09-01 and Palsonify, refused for want of a published peak, counted nil, so
+        # Vertex read low by whatever Palsonify is worth (audit W6-08). Named, not filled.
+        refused = rollup.get("refused") or []
+        bought = _acquired(conn, company["id"], rollup["ticker"],
+                           [{"asset_id": r.get("asset_id")} for r in refused], close_date)
+        unvalued = [{"asset_id": r["asset_id"], "name": r.get("name"),
+                     **bought[r["asset_id"]], "missing": r.get("missing") or []}
+                    for r in refused
+                    if r.get("asset_id") in bought and _is_marketed(db_path, r["asset_id"])]
+        if unvalued and isinstance(sotp, dict):
+            sotp["bought_not_valued"] = unvalued
+            sotp.setdefault("missing", []).extend(
+                f"{u['name']}: bought with {u['target']} (closed {u['closed']}) and on "
+                f"sale, but not valued ({'; '.join(u['missing']) or 'refused'}). The price "
+                "paid is out of net cash and the product is not in the value, so the value "
+                "is low by what it is worth" for u in unvalued)
     finally:
         conn.close()
     return {

@@ -288,6 +288,23 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   reads €55.72 with Insmed and €65.56 without; Insmed's assets are €5.21 a share at their
   rNPV and €6.97 of the sum, against a €16.81 price. The target's own net cash is not
   added. The deal page shows both.
+- The price a pending deal deducts is its upfront. A contingent part (a CVR, a milestone)
+  is listed with the deal as `contingent_musd` and not taken off, as a closed deal's
+  tranche on an event the model does not place is listed in `deal_owed.py`: the ledger
+  cannot say whether the book values the event it pays on. Decided 2026-12-22 for
+  AstraZeneca's $1.1bn Rhythm CVR, which pays on an approval in Prader-Willi syndrome the
+  book does not model (audit W6-10). A contingent the book can place belongs in
+  `data/deal_payments.csv` as a tranche.
+- A product bought in the last two years that is on sale and refused by the engine is
+  named in the company's `missing` list and in `bought_not_valued`: its price is out of net
+  cash and nothing it bought is in the value (Vertex's Palsonify, audit W6-08).
+- `assumptions.reconcile_seeds` returns, as `withheld`, every row a seed file now states
+  differently that the book keeps although nobody owns it: no ledger entry, or a seed
+  entry the row no longer matches. Rows a named writer owns (an analyst's edit, the
+  revenue re-base, a readout's correction) are that writer's and are not listed. Praxis's
+  relutrigine price waited a month that way (audit W5-11); a row the file should have is
+  handed back with a line in `data/seed_row_adoptions.csv`. On 2026-12-22 seven such rows
+  remained, on two assets, for the analyst to settle.
 - A company in the book that has agreed to be bought for cash is the other side, held in
   `data/pending_takeovers.csv` (`backend/pending_takeovers.py`), one row a target quoting
   the Item 1.01: the cash a share, a contingent value right at its most, and the expected
