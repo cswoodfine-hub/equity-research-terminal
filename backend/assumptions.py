@@ -10,7 +10,6 @@ number and every number carries its source; the terminal computes and never inve
 
 from __future__ import annotations
 
-import datetime as dt
 import csv
 import json
 import pathlib
@@ -35,6 +34,39 @@ LAUNCH_RAMP = DATA_DIR / "launch_ramp.csv"
 EROSION_DEFAULTS = DATA_DIR / "erosion_defaults.csv"
 CURVE_DEFAULTS = DATA_DIR / "curve_defaults.csv"
 LOE_DEFAULTS = DATA_DIR / "loe_defaults.csv"
+
+# The last completed fiscal year the book is valued from. Every rNPV is discounted to
+# 31 December of this year and carried from there to the price date
+# (forecast_view._valuation_anchor), and the seeds' forecasts open the year after it.
+#
+# Pinned, not read from the calendar. The year used to be the latest full year of revenue
+# on file before the current calendar year, so on 1 January it moved by itself: Arrowhead
+# files its September year in November, so FY2026 was already on file, the anchor jumped
+# to 2026-12-31 with no new data, and every forecast opening in 2026 was discounted from
+# minus a half. Measured on the 2026-12-18 book, that would have moved 67 companies and
+# 18 by more than 5% overnight (Sarepta -11.9%, Pfizer -9.3%, Bristol -8.0%, AstraZeneca
+# -5.0%).
+#
+# Roll it forward on purpose, in the same change that re-bases the seeds (each
+# forecast_start_year to the year after, each base to the new full year's revenue), once
+# the new year's annual reports are in the book. Moving it alone revalues every company.
+ANCHOR_YEAR = 2025
+
+
+def valuation_year(conn) -> int | None:
+    """The year every valuation stands in: the latest full fiscal year of revenue on file,
+    up to ``ANCHOR_YEAR``.
+
+    The latest COMPLETED year, which is not the same as the latest one any filer has
+    tagged: a company on a broken fiscal year has already reported the year still running,
+    and taking that made the current year the anchor, which gave the first forecast year a
+    period of minus a half and discounted it backwards (Casgevy gained 10% of its value
+    from the sign). None where no full year at or before it is on file."""
+    row = conn.execute(
+        "SELECT MAX(fiscal_year) y FROM financials WHERE metric = 'Revenues'"
+        "  AND period_type = 'FY' AND fiscal_year <= ?", (ANCHOR_YEAR,)).fetchone()
+    return int(row[0]) if row and row[0] else None
+
 
 # What the empty state asks for, per mode. Everything else refines rather than gates.
 TEMPLATE = {
@@ -457,25 +489,17 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             LIMIT 1""", (asset_id,)).fetchone()
 
     # The year the valuation stands in, so a forecast that opens later is discounted for
-    # the wait rather than treated as though it opened next year.
-    #
-    # The last COMPLETED year, which is not the same as the latest one any filer has
-    # tagged: a company on a broken fiscal year has already reported an FY2026, and
-    # taking that made the current year the anchor, which gave the first forecast year a
-    # period of minus a half and discounted it backwards. Casgevy gained 10% of its
-    # value from a sign.
-    reported = conn.execute(
-        "SELECT MAX(fiscal_year) y FROM financials WHERE metric = 'Revenues'"
-        "  AND period_type = 'FY' AND fiscal_year < ?",
-        (dt.date.today().year,)).fetchone()
+    # the wait rather than treated as though it opened next year (valuation_year: pinned,
+    # never the calendar).
+    base_year = valuation_year(conn)
 
     # An indication approved after the base year's end has none of its sales in the
     # base, so it stays a layer until a full year containing the approval is the base
     # (approved_indications.approved_since).
-    if reported and reported["y"]:
+    if base_year:
         try:
             since = approved_indications.approved_since(
-                conn, asset_id, base_period_end(conn, asset_id, f"{reported['y']}-12-31"))
+                conn, asset_id, base_period_end(conn, asset_id, f"{base_year}-12-31"))
         except Exception:                                  # noqa: BLE001
             since = {}
         for entry in indications.values():
@@ -513,8 +537,8 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # can read it: a sub-population such as Keytruda's cystectomy bladder cancer never
     # reads as on the label, so its layer would have stayed on top of the base that took
     # it in and the launch would have been counted twice (2026-12-10).
-    if reported and reported["y"] and recorded:
-        base_end = base_period_end(conn, asset_id, f"{reported['y']}-12-31")
+    if base_year and recorded:
+        base_end = base_period_end(conn, asset_id, f"{base_year}-12-31")
         for entry in indications.values():
             day = recorded.get(entry["indication_id"])
             if day and day <= base_end and not entry.get("approved"):
@@ -597,7 +621,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "regions": regional_loe.for_asset(conn, asset_id) if asset else [],
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
-        "valuation_year": reported["y"] if reported and reported["y"] else None,
+        "valuation_year": base_year,
         "phase": phase["phase"] if phase else None,
         # What each shared-pool indication kept, so the forecast can say so.
         "crowding": crowding,
