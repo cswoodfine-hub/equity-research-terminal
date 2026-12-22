@@ -998,6 +998,8 @@ def load_seeds(conn, directory=None) -> dict:
     orphans = unresolved_seed_files(conn, directory)
     return {"written": written, "skipped": skipped, "refused": refused,
             "corrected": corrected["corrected"], "retracted": corrected["retracted"],
+            # Rows a file now states differently that the book keeps, each named.
+            "withheld": corrected.get("withheld") or [],
             "unresolved_files": sorted(orphans), "unresolved_rows": sum(orphans.values())}
 
 
@@ -1154,9 +1156,9 @@ def reconcile_seeds(conn, directory=None, *, batch_id=None, dry_run=False) -> di
     """
     source_dir = pathlib.Path(directory) if directory else SEED_DIR
     if not source_dir.exists():
-        return {"corrected": 0, "retracted": 0, "changes": []}
+        return {"corrected": 0, "retracted": 0, "changes": [], "withheld": []}
     wanted, covered, partial = _wanted_from_files(conn, source_dir)
-    changes, corrected, retracted = [], 0, 0
+    changes, corrected, retracted, withheld = [], 0, 0, []
     adoptions = seed_row_adoptions(conn)
     for asset_id in sorted(covered):
         rows = conn.execute(
@@ -1179,7 +1181,33 @@ def reconcile_seeds(conn, directory=None, *, batch_id=None, dry_run=False) -> di
                 # file's all the same: it was written before the ledger kept seeds.
                 held = adoptions.get((asset_id, row["indication_id"], row["region"], row["key"]))
                 if (held is None or row["scenario"] != "base" or not _same(row["value"], held)):
-                    continue                       # the analyst's, or nobody's
+                    # The analyst's, or nobody's, so the file does not overwrite it. Where
+                    # the file now says something else, that is said rather than passed
+                    # over: Praxis's relutrigine price went to $400K in a committed seed
+                    # (728af4cd, from the company's investor day) and the book kept $370K
+                    # without a word, because the row's last ledger entry was an older
+                    # seed value (audit W5-11). An adoption row in
+                    # data/seed_row_adoptions.csv is how such a row is handed back.
+                    # Only a row nobody owns: one a writer the ledger names (an analyst's
+                    # edit, the revenue re-base, a readout's correction) is that writer's
+                    # on purpose, and listing the fifty-odd of those every load would
+                    # bury the few that are nobody's.
+                    seed = wanted.get(ident)
+                    unowned = last is None or last["reason"] in _SEED_OWNED
+                    if (unowned and seed is not None
+                            and not all(_same(row[f], seed[f])
+                                        for f in ("value", "text_value"))):
+                        withheld.append({
+                            "asset_id": asset_id, "indication_id": row["indication_id"],
+                            "region": row["region"], "scenario": row["scenario"],
+                            "key": row["key"], "year": row["year"],
+                            "book": row["value"] if row["value"] is not None
+                            else row["text_value"],
+                            "file": seed["value"] if seed["value"] is not None
+                            else seed["text_value"],
+                            "why": ("no ledger entry" if last is None
+                                    else "changed since the seed wrote it")})
+                    continue
             seed = wanted.get(ident)
             if seed is None:
                 if asset_id in partial:
@@ -1206,7 +1234,8 @@ def reconcile_seeds(conn, directory=None, *, batch_id=None, dry_run=False) -> di
             corrected += 1
     if not dry_run:
         conn.commit()
-    return {"corrected": corrected, "retracted": retracted, "changes": changes}
+    return {"corrected": corrected, "retracted": retracted, "changes": changes,
+            "withheld": withheld}
 
 
 # --- the Excel handoff -------------------------------------------------------
