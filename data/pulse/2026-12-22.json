@@ -1,0 +1,856 @@
+{
+ "schema": 2,
+ "pulse_date": "2026-12-22",
+ "read": "This covers Friday 18 December to Tuesday morning. The last saved run was Friday's, so the weekend and Monday are included. Monday brought a cluster of pharma licensing deals that were large on milestones and modest on upfront. AbbVie entered obesity by licensing China's Raynovent GLP-1/GIP rather than buying Viking (VKTX -21%). Amgen paid $500m upfront for Soufflé's extrahepatic siRNA platform. J&J and Ipsen added T-cell engager and ADC options. The tape did not reward it. XBI slipped 1.3% on Friday and 0.2% on Monday to $158.12, and the main negatives were safety and CMC: GSK paused all mocertatug rezetecan enrolment over fatal sepsis cases, while Hansa and Camurus both got manufacturing CRLs. Overall the picture is selective risk-on. Capital is still flowing to China-sourced assets, obesity and next-generation RNA delivery, but year-end positioning and the Treasury outbound-investment overhang are capping the multiple.",
+ "items": [
+  {
+   "event_key": "abbv:ray1225:licensing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 1,
+   "kind": "deal",
+   "phase": null,
+   "headline": "AbbVie (ABBV) licenses Raynovent's Phase 3 GLP-1/GIP agonist RAY1225 for $150m upfront, up to $2.2bn total; Viking (VKTX) -21%",
+   "detail": "AbbVie gets ex-Greater China rights with up to $2.05bn in milestones. RAY1225 is dosed every two weeks and cut weight by 22.2% at 52 weeks on 9mg versus 1.8% on placebo in China's Phase 3 Rebuilding-2. AbbVie chose to license rather than buy, which deflated Viking's takeover premium and leaves Viking dependent on its own 2027 data.",
+   "url": "https://www.fiercebiotech.com/biotech/abbvie-pay-150m-upfront-phase-3-biweekly-zepbound-rival",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "ABBV",
+     "name": "AbbVie",
+     "role": "subject"
+    },
+    {
+     "ticker": "VKTX",
+     "name": "Viking Therapeutics",
+     "role": "read_across"
+    },
+    {
+     "ticker": "LLY",
+     "name": "Eli Lilly",
+     "role": "read_across"
+    }
+   ],
+   "assets": [
+    "RAY1225",
+    "Zepbound"
+   ],
+   "others": [
+    "Raynovent Biotech"
+   ],
+   "companies": [
+    "AbbVie",
+    "Viking Therapeutics",
+    "Eli Lilly",
+    "Raynovent Biotech"
+   ],
+   "tickers": [
+    "ABBV",
+    "VKTX",
+    "LLY"
+   ]
+  },
+  {
+   "event_key": "amgn:souffle:licensing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 1,
+   "kind": "deal",
+   "phase": null,
+   "headline": "Amgen (AMGN) expands Soufflé Therapeutics siRNA pact: $500m upfront, up to ~$7bn",
+   "detail": "The deal includes $6.35bn in milestones and a planned $150-200m equity investment. It covers cell-specific receptor ligands and siRNA conjugates outside the liver, excluding cardiac and skeletal muscle. A $500m upfront for a platform deal is unusually large and validates extrahepatic RNAi delivery as a pharma priority.",
+   "url": "https://www.fiercebiotech.com/biotech/amgen-bakes-deeper-7b-collab-langer-familys-rna-biotech-souffle",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "AMGN",
+     "name": "Amgen",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [
+    "Soufflé Therapeutics"
+   ],
+   "companies": [
+    "Amgen",
+    "Soufflé Therapeutics"
+   ],
+   "tickers": [
+    "AMGN"
+   ]
+  },
+  {
+   "event_key": "gsk:mo-rez:enrollment-pause",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 1,
+   "kind": "regulatory",
+   "phase": null,
+   "headline": "GSK (GSK) pauses enrolment across all mocertatug rezetecan (B7-H4 ADC) studies, including five Phase 3s, to probe fatal sepsis cases",
+   "detail": "GSK says it is re-evaluating dosing using cumulative safety data and health-authority feedback. It is in talks with regulators to resume, and patients already on the drug may continue. Most of the deaths reportedly involved patients with prior infection risk. Ris-rez (B7-H3) is unaffected. This hits GSK's main gynaecologic oncology growth bet, licensed from Hansoh.",
+   "url": "https://www.fiercebiotech.com/biotech/gsk-pauses-enrollment-much-hyped-adc-investigate-cases-fatal-sepsis",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "GSK",
+     "name": "GSK",
+     "role": "subject"
+    }
+   ],
+   "assets": [
+    "mocertatug rezetecan",
+    "risvutatug rezetecan"
+   ],
+   "others": [
+    "Hansoh Pharma"
+   ],
+   "companies": [
+    "GSK",
+    "Hansoh Pharma"
+   ],
+   "tickers": [
+    "GSK"
+   ]
+  },
+  {
+   "event_key": "mineralys:lorundrostat:fda-approval",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 1,
+   "kind": "approval",
+   "phase": null,
+   "headline": "Mineralys (MLYS): FDA approves Lohypto (lorundrostat), the second aldosterone synthase inhibitor for uncontrolled hypertension",
+   "detail": "Approved as add-on therapy a day ahead of the 22 Dec PDUFA date, with US launch in early January. On 50mg, systolic BP fell 11.6 mmHg placebo-adjusted at week 12 in Launch-HTN, and the label allows use down to eGFR 30. The approval sets up a head-to-head commercial fight with AstraZeneca's Baxfendy (baxdrostat), for which AZ projects more than $5bn in peak sales.",
+   "url": "https://www.fiercepharma.com/pharma/mineralys-baxfendy-challenger-lohypto-passes-fda-bar-bringing-2nd-asi-blood-pressure",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "AZN",
+     "name": "AstraZeneca",
+     "role": "read_across"
+    }
+   ],
+   "assets": [
+    "lorundrostat",
+    "Lohypto",
+    "Baxfendy",
+    "baxdrostat"
+   ],
+   "others": [
+    "Mineralys Therapeutics"
+   ],
+   "companies": [
+    "AstraZeneca",
+    "Mineralys Therapeutics"
+   ],
+   "tickers": [
+    "AZN",
+    "MLYS"
+   ]
+  },
+  {
+   "event_key": "jnj:veraxa:licensing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 1,
+   "kind": "deal",
+   "phase": null,
+   "headline": "J&J (JNJ) signs T-cell engager collaboration with Veraxa Biotech worth up to ~$1.1bn",
+   "detail": "The upfront is only $35m, including R&D funding, with about $1.11bn in milestones for multiple BiTAC-TCE programmes. It meets the $1bn headline bar, but this is an option-style platform bet, not a major capital commitment.",
+   "url": "https://www.fiercebiotech.com/biotech/jj-taps-antibody-biotech-veraxa-11b-deal-develop-differentiated-tces",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "JNJ",
+     "name": "Johnson & Johnson",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [
+    "Veraxa Biotech"
+   ],
+   "companies": [
+    "Johnson & Johnson",
+    "Veraxa Biotech"
+   ],
+   "tickers": [
+    "JNJ",
+    "VRXA"
+   ]
+  },
+  {
+   "event_key": "nvs:ianalumab:phase3-readout",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "readout",
+   "phase": "3",
+   "headline": "Novartis (NVS): ianalumab misses primary endpoint in Phase 3 VAYHIT1 in first-line ITP",
+   "detail": "Adding four monthly doses to corticosteroids numerically favoured ianalumab on 12-month stable response off treatment, but the result was not significant in 226 patients. The 2027 ITP filing now rests mainly on the positive second-line VAYHIT2 data, which narrows the BAFF-R franchise.",
+   "url": "https://www.novartis.com/news/media-releases/novartis-provides-update-phase-iii-vayhit1-study-ianalumab-first-line-immune-thrombocytopenia",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "NVS",
+     "name": "Novartis",
+     "role": "subject"
+    }
+   ],
+   "assets": [
+    "ianalumab"
+   ],
+   "others": [],
+   "companies": [
+    "Novartis"
+   ],
+   "tickers": [
+    "NVS"
+   ]
+  },
+  {
+   "event_key": "vrtx:vx-670:phase1-2-readout",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "readout",
+   "phase": "1/2",
+   "headline": "Vertex (VRTX): VX-670 in DM1 shows splicing correction only at a newly added 12 mg/kg dose",
+   "detail": "Doses up to 8 mg/kg showed no correction. At 12 mg/kg, mean correction was 24.5% at Day 15 (n=4) and 38.6% at Day 120 (n=3), with no related SAEs. The numbers are small, and the first look at partner Entrada's peptide-conjugated oligo is a dose-finding story. It is relevant read-across for Dyne and PepGen's DM1 programmes.",
+   "url": "https://investors.vrtx.com/news-releases/news-release-details/vertex-provides-update-phase-12-galileo-study-vx-670-myotonic",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "VRTX",
+     "name": "Vertex",
+     "role": "subject"
+    },
+    {
+     "ticker": "DYN",
+     "name": "Dyne",
+     "role": "read_across"
+    },
+    {
+     "ticker": "PEPG",
+     "name": "PepGen",
+     "role": "read_across"
+    }
+   ],
+   "assets": [
+    "VX-670"
+   ],
+   "others": [
+    "Entrada Therapeutics"
+   ],
+   "companies": [
+    "Vertex",
+    "Dyne",
+    "PepGen",
+    "Entrada Therapeutics"
+   ],
+   "tickers": [
+    "VRTX",
+    "DYN",
+    "PEPG",
+    "TRDA"
+   ]
+  },
+  {
+   "event_key": "hansa:imlifidase:crl",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "rejection",
+   "phase": null,
+   "headline": "Hansa Biopharma: FDA issues CRL for imlifidase in highly sensitised kidney transplant patients over a third-party manufacturing site",
+   "detail": "The CRL cites cGMP deficiencies at a contract facility, not the clinical data. It came the night before the 19 Dec PDUFA date. Banks had flagged a warning letter to a German fill-finish plant earlier in December. The drug is already conditionally approved in the EU as Idefirix.",
+   "url": "https://www.fiercepharma.com/pharma/hansas-us-kidney-transplant-drug-approval-knocked-back-fda-over-cdmo-issues",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [
+    "imlifidase",
+    "Idefirix"
+   ],
+   "others": [
+    "Hansa Biopharma"
+   ],
+   "companies": [
+    "Hansa Biopharma"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "bioage:bge-102:phase2-readout",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "readout",
+   "phase": "2",
+   "headline": "BioAge Labs (BIOA): oral NLRP3 inhibitor BGE-102 hits primary endpoint at all doses in Phase 2 QUELL-CV",
+   "detail": "In 156 patients with obesity, inflammation and CV risk, median hsCRP fell 71-78% at week 12 versus about 10% on placebo, and IL-6 fell 58-63%, with tolerability similar to placebo. This adds to evidence for oral NLRP3 as a cardiometabolic inflammation layer on top of incretins. QUELL-DME reads out in 2H27.",
+   "url": "https://www.fiercebiotech.com/biotech/bioage-answers-key-question-mid-stage-nlrp3-inhibitor-trial-win",
+   "published": "2026-12-22",
+   "entities": [],
+   "assets": [
+    "BGE-102"
+   ],
+   "others": [
+    "BioAge Labs"
+   ],
+   "companies": [
+    "BioAge Labs"
+   ],
+   "tickers": [
+    "BIOA"
+   ]
+  },
+  {
+   "event_key": "prax:relutrigine:crl",
+   "first_reported": "2026-12-17",
+   "update": true,
+   "tier": 2,
+   "kind": "rejection",
+   "phase": null,
+   "headline": "Update: Praxis (PRAX) falls about 10% on Friday after the FDA publishes the full relutrigine CRL",
+   "detail": "The new information is the letter itself. It says EMBOLD was not an adequate, well-controlled study, that pooling the exposed arms against a 4-week placebo segment violated randomisation principles, and that the early-stop committee lacked independent clinicians. The FDA points to EMERALD (unblinding 1Q27) as the path forward. RBC flags the risk this poses to January's ulixacaltamide decision.",
+   "url": "https://stocktwits.com/news-articles/markets/equity/prax-stock-set-for-worst-day-in-six-months-as-fda-details-epilepsy-drug-rejection-one-analyst-says-emerald-was-always-the-bigger-prize/cNddUaCRa5q",
+   "published": "2026-12-18",
+   "entities": [
+    {
+     "ticker": "PRAX",
+     "name": "Praxis Precision Medicines",
+     "role": "subject"
+    }
+   ],
+   "assets": [
+    "relutrigine",
+    "ulixacaltamide"
+   ],
+   "others": [],
+   "companies": [
+    "Praxis Precision Medicines"
+   ],
+   "tickers": [
+    "PRAX"
+   ]
+  },
+  {
+   "event_key": "nbtx:jnj-1900:trial-delay",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "other",
+   "phase": null,
+   "headline": "Nanobiotix (NBTX) -39% on Friday after pushing back the pivotal Phase 3 of J&J-partnered JNJ-1900 (NBTXR3)",
+   "detail": "Primary completion has moved to late 2028. No adverse efficacy or safety findings were disclosed, but the delay pushes out the main value catalyst and the partner milestones that come with it.",
+   "url": "https://www.zacks.com/stock/news/3048449/nbtx-stock-sinks-on-revised-timeline-for-jj-partnered-cancer-drug",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "JNJ",
+     "name": "Johnson & Johnson",
+     "role": "party"
+    }
+   ],
+   "assets": [
+    "JNJ-1900",
+    "NBTXR3"
+   ],
+   "others": [
+    "Nanobiotix"
+   ],
+   "companies": [
+    "Johnson & Johnson",
+    "Nanobiotix"
+   ],
+   "tickers": [
+    "JNJ",
+    "NBTX"
+   ]
+  },
+  {
+   "event_key": "policy:year-end-health-bill:passage",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "policy",
+   "phase": null,
+   "headline": "US policy: Senate passes the year-end healthcare package, easing biosimilar requirements and banning Medicaid spread pricing",
+   "detail": "The bill cuts clinical-assessment requirements for biosimilars, strengthens generic-approval protections and goes to the president. It is a modest negative for originator biologics facing biosimilar entry, and a positive for biosimilar developers and generics.",
+   "url": "https://endpoints.news/congress-passes-year-end-healthcare-bill-benefitting-biosimilars-and-generics/",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [],
+   "others": [],
+   "companies": [],
+   "tickers": []
+  },
+  {
+   "event_key": "ipsen:corellia:licensing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "deal",
+   "phase": null,
+   "headline": "Ipsen licenses a preclinical haematologic-cancer ADC from Corellia for up to $880m",
+   "detail": "The upfront and target are undisclosed. This is Ipsen's second blood-cancer deal of the year after buying Kartos in June.",
+   "url": "https://www.fiercebiotech.com/biotech/ipsen-strengthens-adc-pipeline-880m-deal-preclinical-blood-cancer-asset",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [],
+   "others": [
+    "Ipsen",
+    "Corellia"
+   ],
+   "companies": [
+    "Ipsen",
+    "Corellia"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "artios-diagonal:ipo-filings:ipo",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "ipo",
+   "phase": null,
+   "headline": "Artios Pharma and Diagonal Therapeutics file for US IPOs for the new year",
+   "detail": "Artios is UK-based and Pfizer Ventures-backed, with alnodesertib Phase 2 data in ATM-biomarker CRC due 2027; it had about $55m cash at end-September. Diagonal is Sanofi Ventures-backed, with ALK1-clustering antibody DIAG723 in HHT, and had $167m entering October. Their filings are a read on how open the January IPO window is.",
+   "url": "https://www.fiercebiotech.com/biotech/big-pharma-backed-artios-diagonal-round-year-unveiling-ipo-ambitions",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [
+    "alnodesertib",
+    "ART6043",
+    "DIAG723"
+   ],
+   "others": [
+    "Artios Pharma",
+    "Diagonal Therapeutics"
+   ],
+   "companies": [
+    "Artios Pharma",
+    "Diagonal Therapeutics"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "campfield:salubris:licensing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 2,
+   "kind": "deal",
+   "phase": null,
+   "headline": "cAMPfield Therapeutics licenses oral α4β7 integrin inhibitor CAMP002 from China's Salubris for $45m near-term, up to $825m",
+   "detail": "The asset is preclinical, with Phase 1 planned for 2027. Backers include Mountainfield, Frazier and Novo Holdings. It is another China-sourced NewCo structure of the kind the Treasury proposal could restrict.",
+   "url": "https://www.fiercebiotech.com/biotech/campfield-pens-oral-ibd-license-deal-chinas-salubris-worth-825m",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [
+    "CAMP002",
+    "SAL0117"
+   ],
+   "others": [
+    "cAMPfield Therapeutics",
+    "Salubris Pharmaceuticals",
+    "Novo Holdings"
+   ],
+   "companies": [
+    "cAMPfield Therapeutics",
+    "Salubris Pharmaceuticals",
+    "Novo Holdings"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "gild:tentarix:option-exercise",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "deal",
+   "phase": null,
+   "headline": "Gilead (GILD) pays $80m to exercise its option on a Tentarix immuno-oncology subsidiary",
+   "detail": "This is the first of up to three programmes under a 2023 pact ($66m paid then). The asset is a development-candidate conditional protein therapeutic.",
+   "url": "https://www.fiercebiotech.com/biotech/gilead-pays-80m-one-tentarixs-immune-oncology-tentacles",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "GILD",
+     "name": "Gilead",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [
+    "Tentarix Biotherapeutics"
+   ],
+   "companies": [
+    "Gilead",
+    "Tentarix Biotherapeutics"
+   ],
+   "tickers": [
+    "GILD"
+   ]
+  },
+  {
+   "event_key": "camurus:cam2029:crl",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "rejection",
+   "phase": null,
+   "headline": "Camurus: third FDA CRL for CAM2029 (Oclaiz) in acromegaly, again over third-party manufacturing",
+   "detail": "The CRL raises no efficacy or safety concerns. Amendments that swap in a US manufacturer were not reviewed in this cycle, so the resubmission path is already set.",
+   "url": "https://www.fiercepharma.com/pharma/camurus-taps-new-us-manufacturing-partner-after-3rd-production-tinged-fda-rejection",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [
+    "CAM2029",
+    "Oclaiz"
+   ],
+   "others": [
+    "Camurus"
+   ],
+   "companies": [
+    "Camurus"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "azn:silence:termination",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "deal",
+   "phase": null,
+   "headline": "AstraZeneca (AZN) ends its siRNA partnership with Silence Therapeutics",
+   "detail": "This lands on the same day Amgen doubled down on next-generation RNAi delivery. Pharma is consolidating around the delivery platforms it rates.",
+   "url": "https://endpoints.news/astrazeneca-ends-silence-partnership-cure-ventures-second-fund/",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "AZN",
+     "name": "AstraZeneca",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [
+    "Silence Therapeutics"
+   ],
+   "companies": [
+    "AstraZeneca",
+    "Silence Therapeutics"
+   ],
+   "tickers": [
+    "AZN"
+   ]
+  },
+  {
+   "event_key": "gsk:zhifei:termination",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "deal",
+   "phase": null,
+   "headline": "GSK (GSK) and Zhifei end their Shingrix China co-promotion pact and scrap RSV vaccine plans",
+   "detail": "This further reduces GSK's China vaccine exposure after weak Shingrix uptake there.",
+   "url": "https://www.fiercepharma.com/pharma/gsk-and-zhifei-end-shingrix-china-pact-scrap-rsv-vaccine-plans",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "GSK",
+     "name": "GSK",
+     "role": "subject"
+    }
+   ],
+   "assets": [
+    "Shingrix"
+   ],
+   "others": [
+    "Zhifei"
+   ],
+   "companies": [
+    "GSK",
+    "Zhifei"
+   ],
+   "tickers": [
+    "GSK"
+   ]
+  },
+  {
+   "event_key": "innovent:puhe:acquisition",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "deal",
+   "phase": null,
+   "headline": "Innovent buys Bayer-partnered small-molecule biotech Puhe Biopharma for ¥1.5bn ($224m)",
+   "detail": "The deal brings in the PRMT5 inhibitor PH020, which Puhe out-licensed to Bayer, plus the MAT2A inhibitor PH050. It is consolidation inside China's innovative sector.",
+   "url": "https://fiercebiotech.com/biotech/innovent-buying-bayer-partnered-puhe-224m-add-small-molecule-capabilities",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "BAYN",
+     "name": "Bayer",
+     "role": "party"
+    }
+   ],
+   "assets": [
+    "PH020",
+    "PH050"
+   ],
+   "others": [
+    "Innovent Biologics",
+    "Puhe Biopharma"
+   ],
+   "companies": [
+    "Bayer",
+    "Innovent Biologics",
+    "Puhe Biopharma"
+   ],
+   "tickers": [
+    "BAYN"
+   ]
+  },
+  {
+   "event_key": "srpt:coo-role:leadership",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "leadership",
+   "phase": null,
+   "headline": "Sarepta (SRPT) eliminates its president/COO role; Ian Estepan departs",
+   "detail": "Functions now report directly to CEO Mike Severino. The stock is near its 52-week low.",
+   "url": "https://www.businesswire.com/news/home/20261221247770/en/Sarepta-Therapeutics-Announces-Leadership-Update",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "SRPT",
+     "name": "Sarepta",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [],
+   "companies": [
+    "Sarepta"
+   ],
+   "tickers": [
+    "SRPT"
+   ]
+  },
+  {
+   "event_key": "rog:germany:investment",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "policy",
+   "phase": null,
+   "headline": "Roche (ROG) pledges €200m for a Bavarian plant as German pricing reform moves forward",
+   "detail": "This is an early sign that Germany's sweetened rebate plan is unlocking pharma capex, though Endpoints reports that drugmakers are split on it.",
+   "url": "https://www.fiercepharma.com/pharma/roche-restarts-german-investment-eur200m-bavaria-plant-healthcare-reform-inches-positive",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "ROG",
+     "name": "Roche",
+     "role": "subject"
+    }
+   ],
+   "assets": [],
+   "others": [],
+   "companies": [
+    "Roche"
+   ],
+   "tickers": [
+    "ROG"
+   ]
+  },
+  {
+   "event_key": "nvo:glemway:fda-approval",
+   "first_reported": "2026-12-18",
+   "update": true,
+   "tier": 3,
+   "kind": "approval",
+   "phase": null,
+   "headline": "Update: Novo Nordisk (NVO) fell 4.3% to $38.49 on Friday, the day after Glemway (CagriSema) was approved",
+   "detail": "The approval was sold off. The market is focused on Glemway's lower price versus Zepbound and on Novo's US price cut on 1 January.",
+   "url": "https://247wallst.com/investing/2026/12/21/novo-nordisk-stock-at-11-times-earnings-vs-eli-lilly-at-43-which-is-the-better-buy/",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "NVO",
+     "name": "Novo Nordisk",
+     "role": "subject"
+    },
+    {
+     "ticker": "LLY",
+     "name": "Eli Lilly",
+     "role": "read_across"
+    }
+   ],
+   "assets": [
+    "Glemway",
+    "CagriSema",
+    "Zepbound"
+   ],
+   "others": [],
+   "companies": [
+    "Novo Nordisk",
+    "Eli Lilly"
+   ],
+   "tickers": [
+    "NVO",
+    "LLY"
+   ]
+  },
+  {
+   "event_key": "policy:fda-ind-pilot:trial-rule",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "regulatory",
+   "phase": null,
+   "headline": "FDA names nine sponsor-site pairs for its expedited IND pilot and proposes rewriting sponsor/investigator trial rules",
+   "detail": "This is part of HHS's Operation TrialBlazer and aims to bring Phase 1 work back onshore from China and Australia. Acting Commissioner Brenner notes the rules date from 1987.",
+   "url": "https://www.fiercebiotech.com/cro/fda-eyes-clinical-trial-overhaul-names-9-ind-pilot-program-picks",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [],
+   "others": [
+    "Vyriad",
+    "Avacta Therapeutics",
+    "InterAct Therapeutics",
+    "HoneyBear Biosciences"
+   ],
+   "companies": [
+    "Vyriad",
+    "Avacta Therapeutics",
+    "InterAct Therapeutics",
+    "HoneyBear Biosciences"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "market:xbi:daily",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "market",
+   "phase": null,
+   "headline": "Market: XBI -1.30% to $158.43 on Friday and -0.20% to $158.12 on Monday",
+   "detail": "The index is about 7% below its $169.89 52-week high, and year-end drift is outweighing Monday's deal flow.",
+   "url": "https://www.moomoo.com/etfs/XBI-US",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [],
+   "others": [],
+   "companies": [],
+   "tickers": []
+  },
+  {
+   "event_key": "quralis:series-c:financing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "financing",
+   "phase": null,
+   "headline": "QurAlis raises $86m Series C to start a pivotal trial of STMN2 ASO QRL-201 in ALS in 1H27",
+   "detail": "QurAlis is a Lilly-partnered biotech in Cambridge, MA.",
+   "url": "https://endpoints.news/quralis-raises-86m-as-lilly-partnered-biotech-prepares-for-pivotal-test-in-als/",
+   "published": "2026-12-21",
+   "entities": [
+    {
+     "ticker": "LLY",
+     "name": "Eli Lilly",
+     "role": "party"
+    }
+   ],
+   "assets": [
+    "QRL-201"
+   ],
+   "others": [
+    "QurAlis"
+   ],
+   "companies": [
+    "Eli Lilly",
+    "QurAlis"
+   ],
+   "tickers": [
+    "LLY"
+   ]
+  },
+  {
+   "event_key": "cure-ventures:fund-ii:financing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "financing",
+   "phase": null,
+   "headline": "Cure Ventures closes a $345m second fund",
+   "detail": null,
+   "url": "https://endpoints.news/astrazeneca-ends-silence-partnership-cure-ventures-second-fund/",
+   "published": "2026-12-21",
+   "entities": [],
+   "assets": [],
+   "others": [
+    "Cure Ventures"
+   ],
+   "companies": [
+    "Cure Ventures"
+   ],
+   "tickers": []
+  },
+  {
+   "event_key": "kodiak:follow-on:financing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "financing",
+   "phase": null,
+   "headline": "Kodiak Sciences (KOD) closes a $504m follow-on at $126/share",
+   "detail": "The offering was upsized after the KSI-501 DAYBREAK Phase 3 win in wet AMD.",
+   "url": "https://finviz.com/news/435321/kodiak-sciences-announces-closing-of-504-million-public-offering-of-common-stock-and-full-exercise-of-underwriters-option-to-purchase-additional-shares",
+   "published": "2026-12-18",
+   "entities": [],
+   "assets": [
+    "KSI-501"
+   ],
+   "others": [
+    "Kodiak Sciences"
+   ],
+   "companies": [
+    "Kodiak Sciences"
+   ],
+   "tickers": [
+    "KOD"
+   ]
+  },
+  {
+   "event_key": "protara:offering:financing",
+   "first_reported": "2026-12-22",
+   "update": false,
+   "tier": 3,
+   "kind": "financing",
+   "phase": null,
+   "headline": "Protara Therapeutics (TARA) prices a ~$75m public offering at $2.05/share with warrants",
+   "detail": null,
+   "url": "https://www.rttnews.com/3723897/protara-therapeutics-prices-75-million-public-offering-to-fund-clinical-programs-stock-down.aspx",
+   "published": null,
+   "entities": [],
+   "assets": [],
+   "others": [
+    "Protara Therapeutics"
+   ],
+   "companies": [
+    "Protara Therapeutics"
+   ],
+   "tickers": [
+    "TARA"
+   ]
+  }
+ ]
+}
