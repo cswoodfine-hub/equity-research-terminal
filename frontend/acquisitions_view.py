@@ -16,7 +16,7 @@ NO_DATA = "no free data"
 STATUS = {"announced": "announced", "agreed": "agreed, not closed", "completed": "closed"}
 KINDS = {"development": "development milestone", "regulatory": "regulatory milestone",
          "commercial": "sales milestone", "cvr": "contingent value right",
-         "deferred": "deferred payment"}
+         "deferred": "deferred payment", "milestone": "milestone, kind not stated"}
 
 
 def esc(text) -> str:

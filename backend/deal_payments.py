@@ -21,7 +21,10 @@ DATA = pathlib.Path(__file__).resolve().parent.parent / "data" / "deal_payments.
 FIELDS = ("ticker", "target", "kind", "amount_musd", "amount_text", "trigger", "deadline",
           "asset_id", "event", "phase", "region", "sales_musd", "source", "quote", "note")
 # What a tranche is paid on. A deferred payment is owed whatever happens.
-KINDS = ("development", "regulatory", "commercial", "cvr", "deferred")
+# ``milestone`` is a payment the filing does not say the kind of ("contingent milestone
+# payments"; Gilead's Tubulis, Lilly's Curevo): named as the filing names it rather than
+# filed under a kind it does not state.
+KINDS = ("development", "regulatory", "commercial", "cvr", "deferred", "milestone")
 # The event a tranche waits on, in a form a forecast can place: a trial phase starting
 # (``phase`` names it; dosing the first or fifth participant is a start), an approval
 # (``region`` names where), annual net sales passing ``sales_musd``, a first commercial
