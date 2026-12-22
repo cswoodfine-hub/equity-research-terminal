@@ -1,0 +1,24 @@
+# When a copy comes to a product whose nominal loss of exclusivity has passed with nothing
+# yet selling against it in the United States and no fall in its reported revenue. Read by
+# forecast.build only for a modality with a row here; a small molecule has none, because
+# generics launch at, or within months of, the molecule patent date, so the engine's own
+# convention (the cliff lands on the base) stands for it.
+#
+# Measured 2026-12-22 on the book's own records (AUDIT-2026-12-18/scripts/08_entry_survival.py,
+# outputs/r6b/): 188 biologics past their 12-year reference exclusivity; a US biosimilar on
+# the market for 15, 13 of them dated. Of the 62 with a revenue history, the sizable ones,
+# 11 launched, every one 1 to 10 years after the floor (median 4.4): 11 launches in about
+# 400 product-years at risk over those ten years, and none in about 100 past them. Pooled
+# across all 188 the rate is 0.5% a year; the sizable ones are the products the book values.
+#
+# first_year: the first year after the base year a biosimilar can launch where none is
+# licensed. Every launch on record followed a Purple Book licence, and a licence takes an
+# FDA review of about a year from a filing the record does not see, so not the first
+# forecast year. hazard: the chance a year of a launch from then on. until_years: the
+# last year a launch is counted, in years after the nominal date; none came later.
+#
+# A biosimilar already licensed and not selling is not read here: the engine lands the
+# cliff the year after the first licence (competitors.licensed), since that is what every
+# licence on record was followed by, settlements aside.
+modality,first_year,hazard,until_years,sample_n,source,note
+biologic,2,0.0275,10,62,"measured 2026-12-22: 62 biologics with a revenue history past the 12-year floor, 11 US biosimilar launches 1 to 10 years after it, none later (book records: competitors.selling, biosimilar_licences)","thin: eleven events. The launches were all large brands (Humira, Remicade, Rituxan, Herceptin, Avastin, Neulasta, Lantus, Lucentis, Actemra, Prolia, Xgeva); a smaller or harder product may wait longer, which this reads as the same rate"

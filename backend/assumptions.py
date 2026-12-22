@@ -34,6 +34,7 @@ LAUNCH_RAMP = DATA_DIR / "launch_ramp.csv"
 EROSION_DEFAULTS = DATA_DIR / "erosion_defaults.csv"
 CURVE_DEFAULTS = DATA_DIR / "curve_defaults.csv"
 LOE_DEFAULTS = DATA_DIR / "loe_defaults.csv"
+COPY_ENTRY = DATA_DIR / "copy_entry.csv"
 
 # The last completed fiscal year the book is valued from. Every rNPV is discounted to
 # 31 December of this year and carried from there to the price date
@@ -299,6 +300,18 @@ def curve_defaults() -> dict:
 def erosion_defaults() -> dict:
     """The curated erosion shapes, keyed by modality, each row carrying its source."""
     return _defaults(EROSION_DEFAULTS, "modality")
+
+
+def copy_entry() -> dict:
+    """{modality: {first_year, hazard, until_years, source, note}}: when a copy comes to a
+    product past its nominal loss of exclusivity with nothing selling against it, where
+    the book has measured it (data/copy_entry.csv)."""
+    out = _defaults(COPY_ENTRY, "modality")
+    for entry in out.values():
+        for key, cast in (("first_year", int), ("hazard", float), ("until_years", int)):
+            if entry.get(key) not in (None, ""):
+                entry[key] = cast(float(entry[key]))
+    return out
 
 
 # --- reading an asset's assumptions -----------------------------------------
@@ -618,6 +631,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # and since when: a cliff behind a product with a competitor on the market goes
         # on falling, where one with nothing copying it holds (competitors.selling).
         "competitor": _competitor(conn, asset_id) if asset else None,
+        # A biosimilar licensed against it with none yet on the US market: the evidence a
+        # copy is coming (competitors.licensed).
+        "licensed": _licensed(conn, asset_id) if asset else None,
         # Each region the product reports sales in, with its own exclusivity date, so a
         # market that opens early or late is eroded when it does (regional_loe).
         "regions": regional_loe.for_asset(conn, asset_id) if asset else [],
@@ -660,6 +676,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "approval_year": _approval_year(conn, asset_id),
         "launch_ramp": launch_ramp(),
         "erosion_defaults": erosion_defaults(),
+        "copy_entry": copy_entry(),
         "curve_defaults": curve_defaults(),
         # How long growth lasts on a product years past its cliff, measured
         # (growth_analogues.past_cliff), and whether the asset's own fade is the analyst's.
@@ -692,6 +709,11 @@ def _fade_stated(merged: dict) -> bool:
 def _competitor(conn, asset_id: int):
     import competitors
     return competitors.selling(conn, asset_id)
+
+
+def _licensed(conn, asset_id: int):
+    import competitors
+    return competitors.licensed(conn, asset_id)
 
 
 # --- writing -----------------------------------------------------------------

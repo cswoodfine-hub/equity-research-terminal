@@ -254,26 +254,54 @@ def record(conn, ticker: str | None = None, launches=None, disclosed=None,
     return out
 
 
-def selling(conn, asset_id: int, launches=None, disclosed=None,
-            today: dt.date | None = None) -> dict | None:
-    """{kind, since, basis} where a generic or biosimilar is on the US market against
-    this product, else None. What the valuation reads. ``basis`` is the register that
-    says so, in words a note can print."""
+def _record_of(conn, asset_id: int, launches=None, disclosed=None,
+               today: dt.date | None = None):
+    """(the product's record from the three registers, its biosimilar licences), or
+    (None, []) where the book has no such product or no such tables."""
     try:
         asset = conn.execute(
             "SELECT a.id, a.brand_name, a.generic_name, a.modality, a.internal_code,"
             "       c.ticker FROM assets a JOIN companies c ON c.id = a.owner_company_id"
             " WHERE a.id = ?", (asset_id,)).fetchone()
     except Exception:                       # noqa: BLE001 - a book with no such tables
-        return None
+        return None, []
     if asset is None:
-        return None
+        return None, []
     asset = dict(asset)
     said = stated(launches, disclosed, today)
     mine = [s for (t, brand), group in said.items() if t == asset["ticker"]
             and is_reference(asset["brand_name"], " ".join(brand)) for s in group]
-    row = for_asset(asset, loe.generic_launches(conn).get(asset_id), biosimilars(conn), mine)
-    if row["status"] != ON_MARKET:
+    licences = biosimilars(conn)
+    row = for_asset(asset, loe.generic_launches(conn).get(asset_id), licences, mine)
+    return row, [lic for ref, group in licences.items() for lic in group
+                 if is_reference(asset.get("brand_name"), ref)]
+
+
+def selling(conn, asset_id: int, launches=None, disclosed=None,
+            today: dt.date | None = None) -> dict | None:
+    """{kind, since, basis} where a generic or biosimilar is on the US market against
+    this product, else None. What the valuation reads. ``basis`` is the register that
+    says so, in words a note can print."""
+    row, _ = _record_of(conn, asset_id, launches, disclosed, today)
+    if row is None or row["status"] != ON_MARKET:
         return None
     return {"kind": row["kind"], "since": row["since"],
+            "basis": "; ".join(f"{e['register']}: {e['says']}" for e in row["evidence"])[:400]}
+
+
+def licensed(conn, asset_id: int, launches=None, disclosed=None,
+             today: dt.date | None = None) -> dict | None:
+    """{first, count, status, basis} where a biosimilar is licensed against this product
+    and none is on the US market (LICENSED, or NOT_LAUNCHED where the filer says so), else
+    None. Every US biosimilar launch on record followed a Purple Book licence, so a licence
+    is the evidence that one is coming (``forecast.build`` lands the cliff the year after
+    it); a licence since withdrawn from the list (SHELVED) is not."""
+    row, mine = _record_of(conn, asset_id, launches, disclosed, today)
+    if row is None or row["status"] not in (LICENSED, NOT_LAUNCHED):
+        return None
+    first = min((lic["approval_date"] for lic in mine if lic.get("approval_date")),
+                default=None)
+    if not first:
+        return None
+    return {"first": first, "count": len(mine), "status": row["status"],
             "basis": "; ".join(f"{e['register']}: {e['says']}" for e in row["evidence"])[:400]}

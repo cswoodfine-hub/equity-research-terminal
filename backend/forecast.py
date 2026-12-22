@@ -1120,6 +1120,28 @@ def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, flo
     return out
 
 
+def _awaiting(path: list, years: list, chances: list, none: float, shape: tuple,
+              step_keep, loe_year) -> tuple:
+    """(expected series, terminal parts) for a line that may lose its market in any of a
+    run of years: each year's chance times the line with its cliff in that year, plus the
+    chance none comes times the line held. The parts carry each cliff past the horizon,
+    so the terminal value is the same expectation (R6b)."""
+    total, parts = [0.0] * len(path), []
+    for chance, cliff in chances:
+        series = follow(path, years, cliff, shape)
+        if step_keep:
+            series = [value * k for value, k in zip(series, step_keep)]
+        series = [chance * value for value in series]
+        total = [a + b for a, b in zip(total, series)]
+        parts.append((series, loe_year, False, None, {"cliff": cliff}))
+    held = [none * value for value in path]
+    if step_keep:
+        held = [value * k for value, k in zip(held, step_keep)]
+    total = [a + b for a, b in zip(total, held)]
+    parts.append((held, loe_year, True, None, {}))
+    return total, parts
+
+
 def _dated(date, year: int) -> float:
     """The cliff for a region: its own day where the date given is in its year, else the
     middle of the year (cliff_instant)."""
@@ -1815,7 +1837,20 @@ def build(inputs: dict) -> dict:
     # AstraZeneca's US Symbicort, generic since July 2023 and carrying its own authorised
     # generic, reported 1,193mm in 2025; landing a fresh cliff on it in 2026 cut the
     # product by 8,300mm.
-    if record_in_base and record_year is not None and not loe.get("observed"):
+    # A biologic waits differently (R6b, 2026-12-22). Of 188 in the book past their
+    # 12-year floor, 15 have a biosimilar on the US market; the sizable ones that got one
+    # got it a few years after the floor, and every launch followed a Purple Book
+    # licence. So one with nothing selling against it is not taken to lose its market in
+    # the first forecast year: a licence on file lands the cliff the year after it, and
+    # with none the line waits on the measured chance of one (data/copy_entry.csv). The
+    # convention stands for a small molecule, whose generics launch at the patent date.
+    entry_row = (inputs.get("copy_entry") or {}).get(inputs.get("modality") or "")
+    licence = inputs.get("licensed")
+    awaiting = (mode == "marketed" and bool(scalars.get("base_revenue"))
+                and not loe.get("observed") and not inputs.get("competitor")
+                and bool(entry_row or licence))
+    if (record_in_base and record_year is not None and not loe.get("observed")
+            and not awaiting):
         window_length = cliff_window(inputs, late_from)
         if (window_length is not None and years[0] - record_year < window_length
                 and fell_since(inputs.get("actuals"), record_year) is False):
@@ -1988,6 +2023,28 @@ def build(inputs: dict) -> dict:
     if (in_base and not copied and not unsplit and marketed and record_cliff is not None
             and fell_since(inputs.get("actuals"), record_year) is True):
         record_falling = _still_falling(base_end - record_cliff, window_length)
+    # When a copy may come to a line awaiting one (see the convention above): the year
+    # after its biosimilar's licence, or the chance a year of a launch from the year a
+    # licence could first come to the last year one ever has, on the book's own record.
+    licence_cliff, entry_chances, entry_none = None, [], 1.0
+    licence_unsplit = False
+    if awaiting and in_base and not copied and not record_falling:
+        first_licence = year_fraction((licence or {}).get("first"))
+        if first_licence is not None and not regions and not all_us:
+            # A US licence and no US share on file: held, as a line with a competitor
+            # and no split is (the licence is of the US market alone).
+            licence_unsplit = True
+            notes.append(f"a biosimilar was licensed against it in the US on "
+                         f"{licence['first']}, but the product's US share of revenue is not "
+                         "on file, so the line is not made to fall: it is held as the "
+                         "reported trend has it")
+        elif first_licence is not None:
+            licence_cliff = max(math.floor(first_licence) + 1.5, base_end)
+        elif entry_row and record_year is not None:
+            for k in range(years[0] + int(entry_row["first_year"]),
+                           record_year + int(entry_row["until_years"]) + 1):
+                entry_chances.append((entry_none * float(entry_row["hazard"]), k + 0.5))
+                entry_none *= 1.0 - float(entry_row["hazard"])
     us_cliff = None if in_base else cliff
     us_rebase, us_floor = record_rebase, None
     if copied:
@@ -2025,6 +2082,29 @@ def build(inputs: dict) -> dict:
                f"{record_falling:.0%} of the line goes on down the erosion curve from "
                f"where it stands and {1.0 - record_falling:.0%} holds, being near the end "
                f"of the curve's steep {window_length} years"))
+    elif in_base and not copied and awaiting and licence and licence_cliff is not None:
+        eroded = follow(us_path, years, licence_cliff, shape)
+        if step_keep:
+            eroded = [value * k for value, k in zip(eroded, step_keep)]
+        us_parts = [(eroded, loe_year, False, None, {"cliff": licence_cliff})]
+        notes.append(
+            f"LOE {loe_year or 'already past'} ({loe_basis}) is behind the base and no copy "
+            f"is selling, but a biosimilar was licensed against it on {licence['first']} "
+            f"and none is on the US market yet: every licence on record was followed by a "
+            f"launch, so the cliff is taken to come in {math.ceil(licence_cliff) - 1}, the "
+            "year after the licence")
+    elif in_base and not copied and awaiting and entry_chances:
+        eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
+                                     step_keep, loe_year)
+        first_k = math.ceil(entry_chances[0][1]) - 1
+        last_k = math.ceil(entry_chances[-1][1]) - 1
+        notes.append(
+            f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling against "
+            f"it, no biosimilar is licensed and the reported revenue has not fallen: a "
+            f"biosimilar comes with a {entry_row['hazard']:.2%} chance a year from "
+            f"{first_k} to {last_k}, {entry_row['until_years']} years past the date, as on "
+            f"the book's own biologics ({entry_row.get('source') or 'data/copy_entry.csv'}),"
+            f" and with {entry_none:.0%} chance none comes and the line holds")
     elif in_base and not copied:
         eroded = list(us_revenue)
         us_parts = [(eroded, loe_year, True, None, {})]
@@ -2128,6 +2208,10 @@ def build(inputs: dict) -> dict:
             r_year, r_basis, r_in_base = loe_year, "no date for the region, so the US date", in_base
             if in_base and record_falling:
                 r_kind, r_cliff = "follow", record_cliff
+            elif in_base and licence_cliff is not None:
+                r_kind, r_cliff = "curve", licence_cliff
+            elif in_base and entry_chances:
+                r_kind = "awaiting"
             elif in_base:
                 r_kind = "hold"
             else:
@@ -2145,6 +2229,12 @@ def build(inputs: dict) -> dict:
         if r_kind == "hold":
             r_eroded, weight = list(part), 0.0
             region_parts.append((part, r_year, True, None))
+        elif r_kind == "awaiting":
+            r_eroded, waits = _awaiting(part, years, entry_chances, entry_none, shape,
+                                        None, r_year)
+            weight = 1.0 - entry_none
+            region_parts += [(series, r_year, held, (extra or {}).get("cliff"))
+                             for series, _y, held, _t, extra in waits]
         elif r_kind in ("ramp", "follow"):
             weight = (record_falling if r_kind == "follow"
                       else _still_falling(base_end - r_cliff, window_length))
@@ -2181,6 +2271,9 @@ def build(inputs: dict) -> dict:
         elif r_kind == "follow":
             notes.append(lead + f"exclusivity {r_year} ({r_basis}) is in the base and "
                          "the region follows the line's own fall since, as the US part does")
+        elif r_kind == "awaiting":
+            notes.append(lead + f"exclusivity {r_year} ({r_basis}) is in the base and the "
+                         "region waits on a copy as the US part does")
         elif r_kind in ("hold", "ramp"):
             notes.append(lead + f"exclusivity {r_year or 'already lost'} ({r_basis}) is in "
                          "the base")
@@ -2197,8 +2290,8 @@ def build(inputs: dict) -> dict:
         notes.append(f"US: {us_share:.0%} of revenue, on the US date "
                      f"{loe_year or ('already past' if known_past else 'not on file')}")
     # Erosion is described wherever any part of the line still erodes.
-    if in_base and not copied and not record_falling \
-            and not any(r["eroding"] for r in regional):
+    if in_base and not copied and not record_falling and licence_cliff is None \
+            and not entry_chances and not any(r["eroding"] for r in regional):
         erosion_basis = None
 
     # P&L and valuation over the DCF window only.
@@ -2338,7 +2431,16 @@ def build(inputs: dict) -> dict:
         "loe_in_base": in_base,
         # When the US line's cliff falls, as a year and its fraction (cliff_instant): the
         # copy's launch where one is selling. None where the line is held.
-        "loe_cliff": None if (in_base and not copied) else us_cliff,
+        "loe_cliff": (licence_cliff if licence_cliff is not None
+                      else None if (in_base and not copied) else us_cliff),
+        # Where the line waits on a copy: the biosimilar's licence and the cliff it lands,
+        # or the chance a year of one and the chance none comes (R6b).
+        "copy_entry": ({"licensed": licence["first"], "cliff": licence_cliff}
+                       if licence_cliff is not None else
+                       {"hazard": float(entry_row["hazard"]),
+                        "from": math.ceil(entry_chances[0][1]) - 1,
+                        "to": math.ceil(entry_chances[-1][1]) - 1, "none": entry_none}
+                       if entry_chances else None),
         # Set where the US line goes on falling to a competitor already on the market.
         "competitor_tail": ({"rate": tail, "kind": copy_kind, "since": copy_since,
                              "basis": copy_basis,
