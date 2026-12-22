@@ -55,6 +55,7 @@ import urllib.error
 import urllib.request
 
 import db
+import host_breaker
 
 CHAIN_URL = "https://cdn-api.cboe.com/api/global/delayed_quotes/options/{symbol}.json"
 EARNINGS_URL = "https://api.nasdaq.com/api/analyst/{symbol}/earnings-date"
@@ -76,9 +77,19 @@ _ANNOUNCED = re.compile(r"([A-Z][a-z]{2}) (\d{1,2}), (\d{4})")
 
 # --- reading the sources ---------------------------------------------------------------
 def _get(url: str) -> str:
+    """The body at ``url``. A host that timed out or dropped the connection is not asked
+    again for a while (``host_breaker``): the read raises at once instead of waiting."""
+    if host_breaker.is_down(url):
+        raise urllib.error.URLError(f"{host_breaker.host(url)} stopped answering; not asked "
+                                    f"again for up to {host_breaker.DOWN_MINUTES} minutes")
     request = urllib.request.Request(url, headers=_HEADERS)
-    with urllib.request.urlopen(request, timeout=TIMEOUT_S) as resp:
-        return resp.read().decode("utf-8", "replace")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as resp:
+            return resp.read().decode("utf-8", "replace")
+    except OSError as exc:
+        if host_breaker.stopped_answering(exc):
+            host_breaker.mark_down(url)
+        raise
 
 
 def fetch_chain(symbol: str, get=None) -> dict | None:
@@ -94,10 +105,13 @@ def fetch_chain(symbol: str, get=None) -> dict | None:
 
 
 def fetch_earnings(symbol: str, get=None) -> dict | None:
+    """Nasdaq's next results date for a US symbol, or None where it gives none: refused,
+    timed out or not JSON. A results date is context for the comparison, so a read that
+    fails leaves it out rather than failing the comparison."""
     get = get or _get
     try:
         return json.loads(get(EARNINGS_URL.format(symbol=symbol)))
-    except (urllib.error.HTTPError, ValueError):
+    except (OSError, ValueError):           # URLError and HTTPError are OSErrors
         return None
 
 
