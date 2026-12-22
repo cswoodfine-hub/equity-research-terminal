@@ -1096,12 +1096,14 @@ def continue_decline(path: list[float], opening, tail: float) -> list[float]:
 
 
 def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, floor,
-                  upto: int) -> list:
+                  upto: int, held=None) -> list:
     """[the line in each of the ``upto`` years after ``last_year``, against the final
     year] for a cliff at ``cliff`` (``cliff_instant``): growth up to the year the cliff
     falls in, then the curve from where the final year stands on it (``kept``), never
     falling slower than ``floor`` past the cliff where a copy is selling. The year-by-
-    year form of ``terminal_multiple``'s closed forms, for a cliff placed to the day."""
+    year form of ``terminal_multiple``'s closed forms, for a cliff placed to the day.
+    ``held``: a line past its date with nothing copying it yet, which falls as a held
+    line does until the cliff (held_step)."""
     year1_pct, decay_pct, late_decay_pct, late_from_year = shape
     cliff_year = math.ceil(cliff) - 1
     level, out = 1.0, []
@@ -1111,7 +1113,7 @@ def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, flo
         share = kept(year, cliff, year1_pct, decay_pct, late_decay_pct, late_from_year)
         step = share / before if before else 0.0
         if year <= cliff_year:
-            step *= 1.0 + (growth or 0.0)
+            step *= (1.0 + (growth or 0.0)) * held_step(year, held, cliff)
         if floor and year - cliff >= 1.5:
             step = min(step, 1.0 - floor)
         level *= step
@@ -1120,25 +1122,104 @@ def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, flo
     return out
 
 
+def _peak(inputs: dict) -> float | None:
+    """The product's size for the chance of a copy, in millions of dollars: the largest of
+    its reported full years, its reported base, and a stated ceiling or published peak.
+    What it has sold or is said to reach, never the forecast's own path, so neither a
+    growth rate nor a price moves the chance and a product the levers make larger is
+    never worth less for it. The measurement read the largest reported year in dollars,
+    so a filer's own currency is converted at ``usd_per_unit`` (Novo's kroner made its
+    products seven times their size before 2026-12-22); None where no rate is stored for
+    it. Inputs with no rate given are in dollars."""
+    scalars = inputs.get("scalars") or {}
+    sizes = [a.get("value") or 0.0 for a in inputs.get("actuals") or []
+             if a.get("period") == "FY"]
+    sizes += [float(scalars[key]) for key in ("base_revenue", "revenue_ceiling_musd",
+                                              "peak_revenue_musd")
+              if scalars.get(key) is not None]
+    per_unit = inputs.get("usd_per_unit", 1.0)
+    if per_unit is None:
+        return None
+    return max(sizes + [0.0]) * float(per_unit)
+
+
+def _entry_rate(row, peak) -> float:
+    """The chance a year of a copy for a product of this size: rising in a straight line
+    from nil at the row's ``from_peak_musd`` to its ``hazard`` at ``full_peak_musd``, so a
+    product that grows is never worth less for it. A row without the two sizes (as part 1
+    wrote one) is the same for all, and a product whose size cannot be put in dollars
+    takes the rate for all sizes together (``pooled_hazard``)."""
+    if not row:
+        return 0.0
+    hazard = float(row.get("hazard") or 0.0)
+    if peak is None:
+        return float(row.get("pooled_hazard") or hazard)
+    low, high = row.get("from_peak_musd"), row.get("full_peak_musd")
+    if low is None or high is None or float(high) <= float(low):
+        return hazard
+    return hazard * min(1.0, max(0.0, (peak - float(low)) / (float(high) - float(low))))
+
+
+def held_step(year: int, held, cliff=None) -> float:
+    """What a line past its loss of exclusivity with nothing copying it keeps of its own
+    path from the year before ``year`` to ``year`` (data/held_lines.csv, R6b part 2).
+
+    ``held`` is {"from": its date (cliff_instant), "start": the forecast's first year,
+    "fade": the years its growth fades over, "rate": the fall a year on top of the path}.
+    The fall is charged on the share of the year after the date and, where a copy comes
+    at ``cliff``, before it, from where the erosion curve takes the line. It phases in as
+    the growth fades, from nil in the first forecast year, so a line long past its date
+    keeps its reported trend near term and its growth fades to the measured fall rather
+    than to nil (audit W3-11); a date ahead lets the fall in from the date, wholly once
+    the growth has faded. One where nothing is held."""
+    if not held or not held.get("rate"):
+        return 1.0
+    fade = float(held.get("fade") or 0.0)
+    phase = 1.0 if fade <= 0.0 else min(1.0, max(0.0, (year - float(held["start"])) / fade))
+    after = min(1.0, max(0.0, year + 1.0 - float(held["from"])))
+    before = 1.0 if cliff is None else min(1.0, max(0.0, cliff - year))
+    return 1.0 - float(held["rate"]) * phase * after * before
+
+
+def held_levels(years: list, held, cliff=None) -> list:
+    """The share of its own path a held line keeps in each of ``years``, from the first
+    (``held_step`` run on): every one where nothing is held."""
+    out, level = [], 1.0
+    for year in years:
+        level *= held_step(year, held, cliff)
+        out.append(level)
+    return out
+
+
+def _held(path: list, years: list, held, cliff=None) -> list:
+    """``path`` as a held line keeps it (``held_levels``)."""
+    if not held:
+        return list(path)
+    return [value * k for value, k in zip(path, held_levels(years, held, cliff))]
+
+
 def _awaiting(path: list, years: list, chances: list, none: float, shape: tuple,
-              step_keep, loe_year) -> tuple:
+              step_keep, loe_year, held=None) -> tuple:
     """(expected series, terminal parts) for a line that may lose its market in any of a
     run of years: each year's chance times the line with its cliff in that year, plus the
     chance none comes times the line held. The parts carry each cliff past the horizon,
-    so the terminal value is the same expectation (R6b)."""
+    so the terminal value is the same expectation (R6b). Until a copy comes, if one ever
+    does, the line falls as a held line does (``held``, held_step), and the curve takes it
+    from there."""
     total, parts = [0.0] * len(path), []
+    keep = {"held": held} if held else {}
     for chance, cliff in chances:
-        series = follow(path, years, cliff, shape)
+        series = follow(_held(path, years, held, cliff), years, cliff, shape)
         if step_keep:
             series = [value * k for value, k in zip(series, step_keep)]
         series = [chance * value for value in series]
         total = [a + b for a, b in zip(total, series)]
-        parts.append((series, loe_year, False, None, {"cliff": cliff}))
-    held = [none * value for value in path]
+        parts.append((series, loe_year, False, None, {"cliff": cliff, **keep}))
+    kept_on = [none * value for value in _held(path, years, held)]
     if step_keep:
-        held = [value * k for value, k in zip(held, step_keep)]
-    total = [a + b for a, b in zip(total, held)]
-    parts.append((held, loe_year, True, None, {}))
+        kept_on = [value * k for value, k in zip(kept_on, step_keep)]
+    total = [a + b for a, b in zip(total, kept_on)]
+    parts.append((kept_on, loe_year, True, None, keep))
     return total, parts
 
 
@@ -1188,10 +1269,17 @@ def _cliff_extra(cliff, floor=None) -> dict:
     return {"cliff": cliff, **({"floor": floor} if floor else {})}
 
 
+def _held_horizon(held, last_year: int) -> int:
+    """How many years past ``last_year`` a held line's fall is still phasing in."""
+    settled = max(float(held["from"]),
+                  float(held["start"]) + float(held.get("fade") or 0.0))
+    return max(1, math.ceil(settled - int(last_year)) + 1)
+
+
 def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
                       in_base: bool = True, year1_pct=None, decay_pct=None,
                       late_decay_pct=None, late_from_year=None, tail=None,
-                      cliff=None, floor=None) -> float:
+                      cliff=None, floor=None, held=None) -> float:
     """What one unit of the final year's cash flow is worth at the end of that year, once
     the product's own loss of exclusivity is carried past the horizon.
 
@@ -1210,6 +1298,11 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     selling. The stream is then carried year by year until the curve is on its last
     rate, and that rate for ever after. Without ``cliff`` the LOE year is whole, as it
     was.
+
+    ``held``: a line past its date with nothing copying it (held_step). Without a cliff
+    it grows and falls as it does in the forecast until its fall has phased in, and then
+    changes at that fall for ever, never the flat perpetuity (R6b part 2); with one it
+    falls so until the cliff.
     """
     if tail:
         # A cliff behind the product with a competitor selling: the stream falls at the
@@ -1218,12 +1311,20 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     if rate - growth <= 0:
         return 0.0
     flat = (1.0 + growth) / (rate - growth)
+    if held and held.get("rate") and cliff is None:
+        upto = _held_horizon(held, last_year)
+        level, total = 1.0, 0.0
+        for j in range(1, upto + 1):
+            level *= (1.0 + growth) * held_step(int(last_year) + j, held)
+            total += level / (1.0 + rate) ** j
+        last = (1.0 + growth) * (1.0 - float(held["rate"]))
+        return total + level / (1.0 + rate) ** upto * last / (1.0 + rate - last)
     if (loe_year is None and cliff is None) or in_base or year1_pct is None:
         return flat
     if cliff is not None:
         shape = (year1_pct, decay_pct, late_decay_pct, late_from_year)
         upto = max(1, math.ceil(cliff) - int(last_year)) + int(late_from_year or 1) + 2
-        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto)
+        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto, held)
         total = sum(level / (1.0 + rate) ** j for j, level in enumerate(stream, 1))
         last = 1.0 - late_rate(decay_pct, late_decay_pct)
         if floor:
@@ -1255,20 +1356,27 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
 def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = True,
                   year1_pct=None, decay_pct=None, late_decay_pct=None,
                   late_from_year=None, years=None, tail=None, cliff=None,
-                  floor=None) -> dict:
+                  floor=None, held=None) -> dict:
     """{year: revenue as a share of the final year's} for each year after ``last_year``:
     the stream ``terminal_multiple`` discounts, year by year. A product with no cliff
     ahead runs on at its growth; one the horizon ends inside keeps decaying, on the early
     rate and then the late one; one whose LOE falls later runs flat to it at its growth,
     takes the year-one drop, then decays the same two stages. Discounted at the rate,
     the path sums to the multiple, which is what lets the future pipeline's room carry a
-    product past its forecast exactly as the product's own value does. ``cliff`` and
-    ``floor`` are ``terminal_multiple``'s."""
+    product past its forecast exactly as the product's own value does. ``cliff``,
+    ``floor`` and ``held`` are ``terminal_multiple``'s."""
     out = {}
     years = [y for y in (years or []) if y > int(last_year)]
     g = growth or 0.0
     if tail:
         return {y: (1.0 - tail) ** (y - int(last_year)) for y in years}
+    if held and held.get("rate") and cliff is None:
+        level = 1.0
+        for y in range(int(last_year) + 1, max(years, default=int(last_year)) + 1):
+            level *= (1.0 + g) * held_step(y, held)
+            if y in years:
+                out[y] = level
+        return out
     if (loe_year is None and cliff is None) or in_base or year1_pct is None:
         return {y: (1.0 + g) ** (y - int(last_year)) for y in years}
     if cliff is not None:
@@ -1276,7 +1384,7 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
             return {}
         stream = _past_horizon(g, int(last_year), cliff,
                                (year1_pct, decay_pct, late_decay_pct, late_from_year),
-                               floor, max(years) - int(last_year))
+                               floor, max(years) - int(last_year), held)
         return {y: stream[y - int(last_year) - 1] for y in years}
     decay = decay_pct or 0.0
     late = late_rate(decay_pct, late_decay_pct)
@@ -1489,6 +1597,8 @@ def build(inputs: dict) -> dict:
 
     # Only the marketed and franchise branches build layers; every other mode reports none.
     out_layer_peak = 0.0
+    # The years a held line's fall phases in over (held_step): the growth fade's.
+    hold_fade = int(scalars.get("growth_fade_years") or 5)
     start = int(scalars.get("forecast_start_year") or 0)
     horizon = int(scalars.get("forecast_years") or 10)
     # An unlaunched product's window runs through its loss of exclusivity and the
@@ -1584,6 +1694,7 @@ def build(inputs: dict) -> dict:
         if settled and settled[0] < fade_years:
             fade_years = settled[0]
             notes.append(settled[1])
+        hold_fade = fade_years
         revenue = grown_revenue(
             base_rev, growth, len(years),
             fade_to=scalars.get("terminal_growth_pct"),
@@ -1844,10 +1955,15 @@ def build(inputs: dict) -> dict:
     # the first forecast year: a licence on file lands the cliff the year after it, and
     # with none the line waits on the measured chance of one (data/copy_entry.csv). The
     # convention stands for a small molecule, whose generics launch at the patent date.
-    entry_row = (inputs.get("copy_entry") or {}).get(inputs.get("modality") or "")
+    # The chance is measured by the size of the product (R6b part 2): biosimilar makers
+    # chose the largest brands first, so it rises with the largest year (_entry_rate). A
+    # vaccine or a cell or gene therapy has never been copied, and its floor stands for
+    # obsolescence the book does not model, so it keeps the cliff on its date.
+    entry_row, entry_peak = None, _peak(inputs)
+    if inputs.get("copied_as") not in ("vaccine", "cell or gene therapy"):
+        entry_row = (inputs.get("copy_entry") or {}).get(inputs.get("modality") or "")
     licence = inputs.get("licensed")
-    awaiting = (mode == "marketed" and bool(scalars.get("base_revenue"))
-                and not loe.get("observed") and not inputs.get("competitor")
+    awaiting = (not loe.get("observed") and not inputs.get("competitor")
                 and bool(entry_row or licence))
     if (record_in_base and record_year is not None and not loe.get("observed")
             and not awaiting):
@@ -2027,8 +2143,18 @@ def build(inputs: dict) -> dict:
     # after its biosimilar's licence, or the chance a year of a launch from the year a
     # licence could first come to the last year one ever has, on the book's own record.
     licence_cliff, entry_chances, entry_none = None, [], 1.0
-    licence_unsplit = False
-    if awaiting and in_base and not copied and not record_falling:
+    licence_unsplit, entry_hold = False, False
+    # The floor's day: the record's, or where a stated year moves it, that year's middle.
+    floor_cliff = cliff if lever else record_cliff
+    # A 12-year floor is not a date a copy is known to come on, ahead of the base or
+    # behind it: the record's floor, or the statute's where nothing else is on file.
+    # An unlaunched product's statutory default is left as it is: measuring the
+    # defaults is a part of its own (audit W3-13).
+    floor_dated = ((default_note is not None and inputs.get("is_marketed") is not False)
+                   or any(word in (loe.get("basis") or "").lower()
+                          for word in ("reference product exclusivity", "statutory floor")))
+    if (awaiting and not copied and not record_falling
+            and (in_base or floor_dated) and (not lever or floor_dated)):
         first_licence = year_fraction((licence or {}).get("first"))
         if first_licence is not None and not regions and not all_us:
             # A US licence and no US share on file: held, as a line with a competitor
@@ -2040,11 +2166,44 @@ def build(inputs: dict) -> dict:
                          "reported trend has it")
         elif first_licence is not None:
             licence_cliff = max(math.floor(first_licence) + 1.5, base_end)
-        elif entry_row and record_year is not None:
-            for k in range(years[0] + int(entry_row["first_year"]),
-                           record_year + int(entry_row["until_years"]) + 1):
-                entry_chances.append((entry_none * float(entry_row["hazard"]), k + 0.5))
-                entry_none *= 1.0 - float(entry_row["hazard"])
+        elif entry_row and (loe_year if lever else record_year) is not None:
+            # From the later of the year a licence could first come and the floor's own
+            # year, never before the floor's day, to the last year a launch came. A stated
+            # year on a floor-dated line moves the floor, and a copy may come from it on,
+            # so the slider at the record's own year is the base and a later year is never
+            # worth less.
+            floor_year = loe_year if lever else record_year
+            first = (floor_year if lever
+                     else max(floor_year, years[0] + int(entry_row["first_year"])))
+            # Not ``rate``: that is the discount rate, read again below.
+            chance = _entry_rate(entry_row, entry_peak)
+            for k in range(first, floor_year + int(entry_row["until_years"]) + 1):
+                if chance <= 0.0:
+                    break
+                entry_chances.append((entry_none * chance,
+                                      max(k + 0.5, floor_cliff or k + 0.5)))
+                entry_none *= 1.0 - chance
+            if not entry_chances and not in_base:
+                # Too small to have drawn a copy in the record: nothing ends the line.
+                entry_hold = True
+    # A line past its loss of exclusivity with nothing copying it is not flat for ever:
+    # on the book's own revenue, in dollars, such lines fell a revenue-weighted 1.3% a
+    # year, the median 1.4% (data/held_lines.csv). So every part of a line the engine holds, and a line awaiting
+    # a copy until one comes, falls at that rate in the long run, from its date, its
+    # growth fading to it in place of the terminal growth; never slower than a lower
+    # terminal growth stated (R6b part 2, audit W3-11).
+    long_run = (scalars.get("terminal_growth_pct")
+                if scalars.get("terminal_growth_pct") is not None
+                else scalars.get("terminal_growth")) or 0.0
+    held_decline = inputs.get("held_decline")
+    held_rate = (max(0.0, 1.0 - (1.0 - float(held_decline)) / (1.0 + long_run))
+                 if held_decline else 0.0)
+    hold_from = floor_cliff if floor_cliff is not None else float(years[0])
+
+    def holding(since):
+        return ({"from": since, "start": float(years[0]), "fade": hold_fade,
+                 "rate": held_rate} if held_rate else None)
+
     us_cliff = None if in_base else cliff
     us_rebase, us_floor = record_rebase, None
     if copied:
@@ -2070,10 +2229,12 @@ def build(inputs: dict) -> dict:
         if step_keep:
             down = [value * k for value, k in zip(down, step_keep)]
         down = [record_falling * value for value in down]
-        held = [(1.0 - record_falling) * value for value in us_revenue]
-        eroded = [a + b for a, b in zip(down, held)]
+        held = holding(record_cliff)
+        stays = [(1.0 - record_falling) * value
+                 for value in _held(us_revenue, years, held)]
+        eroded = [a + b for a, b in zip(down, stays)]
         us_parts = [(down, loe_year, False, None, {"cliff": record_cliff}),
-                    (held, loe_year, True, None, {})]
+                    (stays, loe_year, True, None, {"held": held} if held else {})]
         notes.append(
             f"LOE {loe_year} ({loe_basis}) is in the base, {base_end - record_cliff:.1f} "
             f"years before it ends, and the reported revenue has fallen since: "
@@ -2082,32 +2243,52 @@ def build(inputs: dict) -> dict:
                f"{record_falling:.0%} of the line goes on down the erosion curve from "
                f"where it stands and {1.0 - record_falling:.0%} holds, being near the end "
                f"of the curve's steep {window_length} years"))
-    elif in_base and not copied and awaiting and licence and licence_cliff is not None:
-        eroded = follow(us_path, years, licence_cliff, shape)
+    elif licence_cliff is not None:
+        held = holding(hold_from)
+        eroded = follow(_held(us_path, years, held, licence_cliff), years, licence_cliff,
+                        shape)
         if step_keep:
             eroded = [value * k for value, k in zip(eroded, step_keep)]
-        us_parts = [(eroded, loe_year, False, None, {"cliff": licence_cliff})]
+        us_parts = [(eroded, loe_year, False, None,
+                     {"cliff": licence_cliff, **({"held": held} if held else {})})]
         notes.append(
             f"LOE {loe_year or 'already past'} ({loe_basis}) is behind the base and no copy "
             f"is selling, but a biosimilar was licensed against it on {licence['first']} "
             f"and none is on the US market yet: every licence on record was followed by a "
             f"launch, so the cliff is taken to come in {math.ceil(licence_cliff) - 1}, the "
             "year after the licence")
-    elif in_base and not copied and awaiting and entry_chances:
+    elif entry_hold:
+        held = holding(hold_from)
+        eroded = _held(us_revenue, years, held)
+        us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
+        notes.append(
+            f"LOE {loe_year} ({loe_basis}) is the 12-year floor, not a date a copy is known "
+            f"to come on, and no biologic as small as this one (a largest year of "
+            f"{entry_peak or 0.0:,.0f}mm in dollars) has been copied in the record: "
+            "nothing ends the line")
+    elif entry_chances:
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year)
+                                     step_keep, loe_year, holding(hold_from))
         first_k = math.ceil(entry_chances[0][1]) - 1
         last_k = math.ceil(entry_chances[-1][1]) - 1
+        lead = (f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling "
+                "against it, no biosimilar is licensed and the reported revenue has not "
+                "fallen" if in_base else
+                f"LOE {loe_year} ({loe_basis}) is the 12-year floor, not a date a copy is "
+                "known to come on")
         notes.append(
-            f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling against "
-            f"it, no biosimilar is licensed and the reported revenue has not fallen: a "
-            f"biosimilar comes with a {entry_row['hazard']:.2%} chance a year from "
-            f"{first_k} to {last_k}, {entry_row['until_years']} years past the date, as on "
-            f"the book's own biologics ({entry_row.get('source') or 'data/copy_entry.csv'}),"
-            f" and with {entry_none:.0%} chance none comes and the line holds")
+            lead + f": a biosimilar comes with a {_entry_rate(entry_row, entry_peak):.2%} "
+            f"chance a year from {first_k} to {last_k}, {entry_row['until_years']} years "
+            f"past the date, as on the book's own biologics "
+            + (f"of its size (a largest year of {entry_peak:,.0f}mm in dollars; "
+               if entry_peak is not None else
+               "of every size, its own not being convertible to dollars (")
+            + f"{entry_row.get('source') or 'data/copy_entry.csv'}), "
+            f"and with {entry_none:.0%} chance none comes and the line holds")
     elif in_base and not copied:
-        eroded = list(us_revenue)
-        us_parts = [(eroded, loe_year, True, None, {})]
+        held = holding(hold_from)
+        eroded = _held(us_revenue, years, held)
+        us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
         notes.append(f"LOE {loe_year or 'already past'} ({loe_basis}) is in the base: the reported "
                      "revenue already reflects it and the growth rate carries the "
                      "trend, so no erosion is applied again")
@@ -2173,7 +2354,7 @@ def build(inputs: dict) -> dict:
         r_year = int(r_year) if r_year is not None else None
         r_known_past = bool(region.get("in_base")) and r_year is None
         floor = region.get("floor_year")
-        r_cliff, r_rebase, r_kind = None, False, "curve"
+        r_cliff, r_rebase, r_kind, r_held = None, False, "curve", None
         if (r_year is None and not r_known_past and floor is not None
                 and (known_past or (loe_year is not None and loe_year < int(floor)))):
             # No date disclosed, and the region's statutory protection outlasts the US
@@ -2208,9 +2389,9 @@ def build(inputs: dict) -> dict:
             r_year, r_basis, r_in_base = loe_year, "no date for the region, so the US date", in_base
             if in_base and record_falling:
                 r_kind, r_cliff = "follow", record_cliff
-            elif in_base and licence_cliff is not None:
-                r_kind, r_cliff = "curve", licence_cliff
-            elif in_base and entry_chances:
+            elif licence_cliff is not None:
+                r_kind, r_cliff, r_held = "curve", licence_cliff, holding(hold_from)
+            elif entry_chances:
                 r_kind = "awaiting"
             elif in_base:
                 r_kind = "hold"
@@ -2227,14 +2408,15 @@ def build(inputs: dict) -> dict:
         opening = base_revenue * share if marketed else None
         weight = 1.0
         if r_kind == "hold":
-            r_eroded, weight = list(part), 0.0
-            region_parts.append((part, r_year, True, None))
+            held = holding(r_cliff if r_cliff is not None else hold_from)
+            r_eroded, weight = _held(part, years, held), 0.0
+            region_parts.append((r_eroded, r_year, True, {"held": held} if held else {}))
         elif r_kind == "awaiting":
             r_eroded, waits = _awaiting(part, years, entry_chances, entry_none, shape,
-                                        None, r_year)
+                                        None, r_year, holding(hold_from))
             weight = 1.0 - entry_none
-            region_parts += [(series, r_year, held, (extra or {}).get("cliff"))
-                             for series, _y, held, _t, extra in waits]
+            region_parts += [(series, r_year, waited, extra)
+                             for series, _y, waited, _t, extra in waits]
         elif r_kind in ("ramp", "follow"):
             weight = (record_falling if r_kind == "follow"
                       else _still_falling(base_end - r_cliff, window_length))
@@ -2243,16 +2425,20 @@ def build(inputs: dict) -> dict:
                               steeper=_after_share(base_end, r_cliff) if marketed else 0.0)
                        if weight else [0.0] * len(part))
             down = [weight * value for value in falling]
-            held = [(1.0 - weight) * value for value in part]
-            r_eroded = [a + b for a, b in zip(down, held)]
-            region_parts.append((down, r_year, False, r_cliff))
-            region_parts.append((held, r_year, True, None))
+            held = holding(r_cliff)
+            stays = [(1.0 - weight) * value for value in _held(part, years, held)]
+            r_eroded = [a + b for a, b in zip(down, stays)]
+            region_parts.append((down, r_year, False, _cliff_extra(r_cliff)))
+            region_parts.append((stays, r_year, True, {"held": held} if held else {}))
         else:
-            r_eroded = follow(part, years, r_cliff, shape, opening,
+            r_eroded = follow(_held(part, years, r_held, r_cliff), years, r_cliff, shape,
+                              opening,
                               kept(base_end - 1.0, r_cliff, *shape) if r_rebase else 1.0,
                               steeper=_after_share(base_end, r_cliff)
                               if (marketed and r_rebase) else 0.0)
-            region_parts.append((r_eroded, r_year, False, r_cliff))
+            region_parts.append((r_eroded, r_year, False,
+                                 {**_cliff_extra(r_cliff),
+                                  **({"held": r_held} if r_held else {})}))
         eroded = [a + b for a, b in zip(eroded, r_eroded)]
         label = region.get("label") or region.get("region")
         lead = (f"{label}: {share:.0%} of revenue "
@@ -2289,6 +2475,15 @@ def build(inputs: dict) -> dict:
     if regions:
         notes.append(f"US: {us_share:.0%} of revenue, on the US date "
                      f"{loe_year or ('already past' if known_past else 'not on file')}")
+    held_used = any("held" in (part[-1] or {}) for part in us_parts + region_parts)
+    if held_used:
+        notes.append(
+            f"past its loss of exclusivity with nothing copying it, the line is not held "
+            f"flat for ever: from its date, and until a copy comes if one does, its growth "
+            f"fades to {-float(held_decline):+.1%} a year in place of {long_run:+.1%}, the "
+            f"long-run change of such lines on the book's own revenue (data/held_lines.csv), "
+            f"over the {hold_fade} years growth fades over, and its terminal value goes on "
+            "at that rate")
     # Erosion is described wherever any part of the line still erodes.
     if in_base and not copied and not record_falling and licence_cliff is None \
             and not entry_chances and not any(r["eroding"] for r in regional):
@@ -2335,8 +2530,8 @@ def build(inputs: dict) -> dict:
         # (audit W3-11). Each region's parts carry on as they end the forecast.
         parts = [(series[window[-1]], y, held, legacy, extra)
                  for series, y, held, legacy, extra in us_parts]
-        parts += [(series[window[-1]], y, held, None, _cliff_extra(at))
-                  for series, y, held, at in region_parts]
+        parts += [(series[window[-1]], y, held, None, extra)
+                  for series, y, held, extra in region_parts]
         if end is not None and final > 0 and rate - growth > 0:
             terminal_tail = {"end": end, "growth": growth, "year1_pct": year1,
                              "decay_pct": decay, "late_decay_pct": late_decay,
@@ -2437,10 +2632,14 @@ def build(inputs: dict) -> dict:
         # or the chance a year of one and the chance none comes (R6b).
         "copy_entry": ({"licensed": licence["first"], "cliff": licence_cliff}
                        if licence_cliff is not None else
-                       {"hazard": float(entry_row["hazard"]),
+                       {"hazard": _entry_rate(entry_row, entry_peak),
                         "from": math.ceil(entry_chances[0][1]) - 1,
-                        "to": math.ceil(entry_chances[-1][1]) - 1, "none": entry_none}
+                        "to": math.ceil(entry_chances[-1][1]) - 1, "none": entry_none,
+                        "peak_musd": entry_peak}
                        if entry_chances else None),
+        # The long-run fall a year of a line held past its date with nothing copying it,
+        # where any part of this one is (R6b part 2). None where none is.
+        "held_decline": float(held_decline) if held_used else None,
         # Set where the US line goes on falling to a competitor already on the market.
         "competitor_tail": ({"rate": tail, "kind": copy_kind, "since": copy_since,
                              "basis": copy_basis,

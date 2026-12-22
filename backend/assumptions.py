@@ -35,6 +35,7 @@ EROSION_DEFAULTS = DATA_DIR / "erosion_defaults.csv"
 CURVE_DEFAULTS = DATA_DIR / "curve_defaults.csv"
 LOE_DEFAULTS = DATA_DIR / "loe_defaults.csv"
 COPY_ENTRY = DATA_DIR / "copy_entry.csv"
+HELD_LINES = DATA_DIR / "held_lines.csv"
 
 # The last completed fiscal year the book is valued from. Every rNPV is discounted to
 # 31 December of this year and carried from there to the price date
@@ -303,15 +304,104 @@ def erosion_defaults() -> dict:
 
 
 def copy_entry() -> dict:
-    """{modality: {first_year, hazard, until_years, source, note}}: when a copy comes to a
-    product past its nominal loss of exclusivity with nothing selling against it, where
-    the book has measured it (data/copy_entry.csv)."""
+    """{modality: {first_year, from_peak_musd, full_peak_musd, hazard, until_years, ...}}:
+    when a copy comes to a biologic dated by its 12-year floor, or past its date with
+    nothing selling against it, where the book has measured it (data/copy_entry.csv). The
+    chance a year rises with the product's size from nil to ``hazard``."""
     out = _defaults(COPY_ENTRY, "modality")
     for entry in out.values():
-        for key, cast in (("first_year", int), ("hazard", float), ("until_years", int)):
+        for key, cast in (("first_year", int), ("from_peak_musd", float),
+                          ("full_peak_musd", float), ("hazard", float),
+                          ("pooled_hazard", float), ("until_years", int)):
             if entry.get(key) not in (None, ""):
                 entry[key] = cast(float(entry[key]))
     return out
+
+
+_CURATED_SOURCES: dict = {}
+
+
+def modality_costs_sources() -> dict:
+    """The curated modality file's sources, read once (modality_costs.curated_sources)."""
+    global _CURATED_SOURCES
+    if not _CURATED_SOURCES:
+        import modality_costs
+        _CURATED_SOURCES = modality_costs.curated_sources() or {("", ""): ""}
+    return _CURATED_SOURCES
+
+
+def _usd_per_unit(conn, asset) -> float | None:
+    """Dollars per unit of the currency an asset's figures are in: its owner's reporting
+    currency (Novo's in kroner, Roche's in francs), at the book's latest stored ECB
+    reference rate (fx.latest_usd_rates). One for a dollar filer, and None where no rate
+    is stored for the currency: never a guess. The engine reads it only to put a
+    product's size against a threshold measured in dollars (forecast._peak)."""
+    if asset is None or asset["owner_company_id"] is None:
+        return 1.0
+    company = conn.execute("SELECT reporting_currency FROM companies WHERE id = ?",
+                           (asset["owner_company_id"],)).fetchone()
+    currency = ((company["reporting_currency"] if company is not None else None)
+                or "USD").strip().upper()
+    if currency == "USD":
+        return 1.0
+    import fx
+    path = conn.execute("PRAGMA database_list").fetchone()["file"] or None
+    return fx.latest_usd_rates(path).get(currency)
+
+
+def held_decline() -> float | None:
+    """The rate a held line past its loss of exclusivity falls at in the long run
+    (data/held_lines.csv), or None where the file is absent."""
+    if not HELD_LINES.exists():
+        return None
+    with HELD_LINES.open(newline="", encoding="utf-8") as handle:
+        rows = [line for line in handle if not line.lstrip().startswith("#")]
+    for row in csv.DictReader(rows):
+        if row.get("decline_pct") not in (None, ""):
+            return float(row["decline_pct"])
+    return None
+
+
+def _own_names(conn, asset_id) -> list:
+    """The asset's other names on file (asset_aliases): a development name or code, the
+    INN where the register carries a brand alone. A regimen or a combination ("X plus
+    Y") names another product as well, so it is left out."""
+    import re
+    return [row[0] for row in conn.execute(
+                "SELECT internal_code FROM asset_aliases WHERE asset_id = ?", (asset_id,))
+            if row[0] and not re.search(r"\bplus\b|\+|/|\band\b|\bwith\b", row[0],
+                                        re.IGNORECASE)]
+
+
+def _copied_as(asset, modality=None, ticker=None, aliases=()) -> str | None:
+    """How a biologic is copied, read from its names and, where its modality was curated,
+    the filing that settles it: "vaccine", "cell or gene therapy", or "protein" (an
+    antibody, enzyme, hormone or other protein a biosimilar copies). No biosimilar of a
+    vaccine or of a cell or gene therapy has reached the US market; their 12-year floor
+    stands for obsolescence, not a copy (data/copy_entry.csv). ``modality`` is the one the
+    engine reads (``_modality``), which fills the register's gaps; reading the register's
+    own alone took Pfizer's TicoVac, a biologic by the curated file only, for a protein,
+    and the label quoted there is all that says Gardasil and Prevnar are vaccines. A
+    vaccine is read from the label as well as the names; a cell or gene therapy from its
+    names alone, whose stems say so, the other names on file among them (Iovance's
+    Amtagvi carries no INN on the register, and lifileucel is its development name). None
+    for anything not a biologic."""
+    if asset is None or (modality or asset["modality"] or "") != "biologic":
+        return None
+    names = [asset[k] or "" for k in ("generic_name", "brand_name") if k in asset.keys()]
+    name = " ".join(names + list(aliases)).lower()
+    label = name
+    if ticker:
+        curated = modality_costs_sources()
+        label += " " + " ".join(curated.get((ticker.upper(), n.strip().lower()), "")
+                                for n in names if n).lower()
+    if "vaccin" in label or "toxoid" in label:
+        return "vaccine"
+    words = name.replace("-", " ").split()
+    if any(w.endswith(("leucel", "temcel", "parvovec", "vec", "gene")) for w in words) \
+            or "cell therapy" in name:
+        return "cell or gene therapy"
+    return "protein"
 
 
 # --- reading an asset's assumptions -----------------------------------------
@@ -677,6 +767,16 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "launch_ramp": launch_ramp(),
         "erosion_defaults": erosion_defaults(),
         "copy_entry": copy_entry(),
+        "copied_as": _copied_as(
+            asset, _modality(asset, asset["ticker"] if asset is not None
+                             and "ticker" in asset.keys() else None),
+            asset["ticker"] if asset is not None and "ticker" in asset.keys() else None,
+            _own_names(conn, asset_id) if asset is not None else ()),
+        "held_decline": held_decline(),
+        # Dollars per unit of the owner's reporting currency, for a size the engine puts
+        # against a threshold measured in dollars (forecast._peak). None where no rate is
+        # stored.
+        "usd_per_unit": _usd_per_unit(conn, asset),
         "curve_defaults": curve_defaults(),
         # How long growth lasts on a product years past its cliff, measured
         # (growth_analogues.past_cliff), and whether the asset's own fade is the analyst's.

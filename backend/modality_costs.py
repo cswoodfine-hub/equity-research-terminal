@@ -128,6 +128,24 @@ def curated_modalities(path=None) -> dict:
     return out
 
 
+def curated_sources(path=None) -> dict:
+    """{(ticker, lowercased asset name): the filing the curated modality rests on}, from
+    data/asset_modalities.csv: what the label says the product is, where its name does
+    not (Pfizer's FSME-IMMUN / TicoVac is a vaccine by its label alone)."""
+    source = pathlib.Path(path) if path else CURATED
+    if not source.exists():
+        return {}
+    out = {}
+    with source.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(line for line in handle
+                                  if not line.lstrip().startswith("#")):
+            ticker = (row.get("ticker") or "").strip().upper()
+            name = (row.get("asset") or "").strip().lower()
+            if ticker and name and (row.get("source") or "").strip():
+                out[(ticker, name)] = row["source"].strip()
+    return out
+
+
 def infer_modality(name: str | None) -> tuple:
     """(modality, the stem that said so), or (None, None) where no stem fits.
 

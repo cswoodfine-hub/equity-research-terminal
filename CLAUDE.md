@@ -267,17 +267,32 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   steeper of the reported fall and the curve each year, never both. Without a copy it
   hands over to holding across the year either side of the end of the curve's steep
   years (`_still_falling`); so does a region past its own date. A line nothing copies,
-  with no fall on file or too little on file to show one, holds as before (52 of 75
-  products past exclusivity are found to). A biologic of that kind waits on a copy
-  (R6b, 2026-12-22): a biosimilar licensed and not yet selling (`competitors.licensed`)
-  lands the cliff the year after the licence, on the US share where one is on file and
-  not at all where none is; with none licensed, a biosimilar comes with the chance a year
-  the book's own biologics show (`data/copy_entry.csv`: 2.75% from two years on to ten
-  years past the date, none after), and the line is the expectation over the year it
-  comes (`forecast._awaiting`). A small molecule keeps the convention that its cliff
-  lands on the base, generics launching at the patent date. A biologic dated by a
-  12-year floor still ahead keeps a certain cliff at the floor, though the book's own
-  record has biosimilars coming years later or not at all: R6b's next part.
+  with no fall on file or too little on file to show one, is held: it is not cut, and it
+  is not flat for ever either. From its date its growth fades to the long-run change such
+  lines show on the book's own revenue in dollars, -1.3% a year revenue-weighted and
+  -1.4% the median (`data/held_lines.csv`), in place of the terminal growth, over the
+  years growth fades over, and its terminal value goes on at that rate
+  (`forecast.held_step`; R6b part 2, audit W3-11). The same holds for a region past its date, the share of a line that
+  stays once the curve's steep years are over, and a copied line held for want of a US
+  share, so a copy on file never raises a value. A lower terminal growth stated stands.
+  A biologic of that kind waits on a copy (R6b, 2026-12-22): a biosimilar licensed and
+  not yet selling (`competitors.licensed`) lands the cliff the year after the licence, on
+  the US share where one is on file and not at all where none is; with none licensed, a
+  biosimilar comes with the chance a year the book's own biologics of its size show
+  (`data/copy_entry.csv`: from two years on to ten years past the date, none after,
+  rising from nil at a largest year of 0.5bn to 9.8% a year at 4bn and over, the size in
+  dollars at the book's stored ECB rate, `forecast._peak`), and the
+  line is the expectation over the year it comes (`forecast._awaiting`), falling as a
+  held line does until a copy comes and down the curve from there. A floor still ahead
+  is waited on the same way from the floor (R6b part 2): a 12-year floor is not a date a
+  copy is known to come on. A vaccine or a cell or gene therapy has never been copied,
+  and its floor stands for obsolescence the book does not model, so it keeps the cliff
+  at its floor (`assumptions._copied_as`, which reads the modality the engine reads and
+  the label the curated modality file quotes: Gardasil and Prevnar are vaccines by it).
+  The book keeps a filer's figures in its own currency, so anything set against a
+  threshold measured in dollars converts first: Novo's kroner read as dollars made its
+  products seven times their size. A small molecule keeps the convention that
+  its cliff lands on the base, generics launching at the patent date.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
 ### Deals
