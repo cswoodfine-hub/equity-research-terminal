@@ -226,6 +226,12 @@ class Book:
         self.ticker = verdict["ticker"]
         self.name = verdict["name"]
         self.close, self.shares = sotp.get("close"), verdict.get("diluted_shares")
+        # A trial's equity is read a share the way the headline is: from the filed count,
+        # with the awards a loss kept out of it counted at the trial's own value
+        # (forecast_view.value_per_share), so a trial that lifts the value past the
+        # options' strike brings them in as the headline would.
+        self.shares_filed = sotp.get("diluted_shares_filed") or self.shares
+        self.awards = sotp.get("award_overhang")
         self.equity, ev = sotp.get("equity_per_share"), sotp.get("enterprise")
         # A company whose own filings say no programme is left (no_programme_left.py)
         # is worth what its balance sheet holds, so a nil enterprise value is its value
@@ -340,8 +346,9 @@ class Book:
         g_value = V.growth_charge(new_parts, self.anchor, future.get("wacc"),
                                   self.growth_share,
                                   opening=self.growth_opening).get("value") or 0.0
-        equity_ps = ((new_book + f_value - g_value) * self.carry_for(new_parts)
-                     + self.net_cash + self.other_claims) * 1e6 / self.shares
+        equity_ps = V.value_per_share(
+            (new_book + f_value - g_value) * self.carry_for(new_parts)
+            + self.net_cash + self.other_claims, self.shares_filed, self.awards)
         return equity_ps - self.close
 
     def rate_shift(self, new_parts: list) -> float:

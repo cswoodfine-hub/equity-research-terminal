@@ -755,6 +755,93 @@ def _diluted_shares(conn, company_id: int):
     return _to_price_units(conn, company_id, ordinary) if ordinary > 0 else None
 
 
+AWARDS_MAX_LAG_DAYS = 400      # award counts older than this before the share count are not read
+
+
+def award_overhang(conn, company_id: int):
+    """{options, strike, units, as_of, options_as_of}: the share awards the divisor leaves
+    out, or None where it leaves none out or the book holds no count of them.
+
+    A diluted average counts options and units by the treasury method, but only in a
+    period with a profit: in a loss every award is anti-dilutive, and the filer leaves it
+    out. So a loss-maker's divisor is its basic count, and a value read against it gives
+    the holders of its options and units a share of the company for nothing (audit W1-15,
+    W5-14: Praxis's 1.87mm options at $103.06 and 0.66mm units, all outside its 29.18mm).
+    The cover count holds no awards either. Dollar filers whose price is a share, not a
+    depositary receipt, only: a strike per ordinary share in the reporting currency is
+    compared with a value in the price's units, and those are the same only there.
+    """
+    import datetime as dt
+    metric, row, _scaled = share_count_pick(conn, company_id)
+    if row is None:
+        return None
+    company = conn.execute("SELECT reporting_currency FROM companies WHERE id = ?",
+                           (company_id,)).fetchone()
+    if (company is None or (company["reporting_currency"] or "USD") != "USD"
+            or abs(_to_price_units(conn, company_id, 1e6) / 1e6 - 1.0) > 1e-9):
+        return None
+    if metric == "WeightedAverageDilutedShares":
+        income = conn.execute(
+            """SELECT value FROM financials WHERE company_id = ? AND metric = 'NetIncomeLoss'
+                AND period_type = ? AND period_end = ?""",
+            (company_id, row["period_type"], row["period_end"])).fetchone()
+        if income is None or income["value"] is None or income["value"] >= 0:
+            return None                      # a profit: the awards are in the count already
+
+    def newest(name):
+        return conn.execute(
+            """SELECT value, period_end FROM financials WHERE company_id = ? AND metric = ?
+                AND period_type = 'instant' AND value IS NOT NULL
+                ORDER BY period_end DESC LIMIT 1""", (company_id, name)).fetchone()
+
+    def fresh(found):
+        try:
+            gap = (dt.date.fromisoformat(str(row["period_end"])[:10])
+                   - dt.date.fromisoformat(str(found["period_end"])[:10])).days
+        except (TypeError, ValueError):
+            return False
+        return gap <= AWARDS_MAX_LAG_DAYS
+    options, units = newest("OptionsOutstanding"), newest("UnvestedShareUnits")
+    out = {"options": None, "strike": None, "units": None, "as_of": None,
+           "options_as_of": None}
+    if options and options["value"] > 0 and fresh(options):
+        # The strike of the same population: the average price on the options' own date.
+        strike = conn.execute(
+            """SELECT value FROM financials WHERE company_id = ? AND period_type = 'instant'
+                AND metric = 'OptionsExercisePrice' AND period_end = ?""",
+            (company_id, options["period_end"])).fetchone()
+        if strike and strike["value"] is not None and strike["value"] >= 0:
+            out.update(options=options["value"], strike=strike["value"],
+                       options_as_of=options["period_end"])
+    if units and units["value"] > 0 and fresh(units):
+        out.update(units=units["value"], as_of=units["period_end"])
+    if out["options"] is None and out["units"] is None:
+        return None
+    out["as_of"] = out["as_of"] or out["options_as_of"]
+    return out
+
+
+def value_per_share(equity_mm, shares, awards=None):
+    """Equity a share with the awards the divisor leaves out counted, by the treasury
+    method at the model's own value. Units are shares. Options are exercised where the
+    value a share is above their average strike, and their proceeds join the equity.
+
+    With E equity, S shares, U units and N options at strike K, that is (E + N K) /
+    (S + U + N) where E / (S + U) is above K, and E / (S + U) otherwise. Closed form, so
+    the value is never iterated against itself.
+    """
+    if equity_mm is None or not shares:
+        return None
+    equity = equity_mm * 1e6
+    units = (awards or {}).get("units") or 0.0
+    options = (awards or {}).get("options") or 0.0
+    strike = (awards or {}).get("strike")
+    base = equity / (shares + units)
+    if options and strike is not None and base > strike:
+        return (equity + options * strike) / (shares + units + options)
+    return base
+
+
 def _issued_since(conn, company_id: int, count) -> float:
     """Common shares, as converted, the register holds for this company beyond its filed
     count. Nought for a company with no row, which is nearly all of them."""
@@ -3795,6 +3882,20 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)
+    # The share awards a loss-maker's own count leaves out (award_overhang), counted by
+    # the treasury method at the model's own value. Every figure a share below is read
+    # against the divisor that puts the headline there, so the bridge still ends on it.
+    shares_filed = shares
+    awards = award_overhang(conn, company_id) if (shares and equity) else None
+    if awards:
+        value = value_per_share(equity, shares_filed, awards)
+        base = equity * 1e6 / (shares_filed + (awards.get("units") or 0.0))
+        if value:
+            shares = equity * 1e6 / value
+            awards = {**awards, "shares_added": shares - shares_filed,
+                      "exercised": bool(awards.get("options")
+                                        and awards.get("strike") is not None
+                                        and base > awards["strike"])}
     equity_ps = per_share(equity)
     # The value without the deals agreed: the whole sum again with their assets left out
     # and no price. The whole sum, not the assets' rNPV taken off: the bought products
@@ -3804,8 +3905,8 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # sheet, and the price is the equity value the filing states.
     without = None
     if priced["deals"] and equity is not None:
-        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
-                        reported_revenue, coverage, close_date=close_date,
+        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
+                        close, reported_revenue, coverage, close_date=close_date,
                         count_pending=False).get("equity")
     pending_view["value"] = ((equity + pending_price - without)
                              if without is not None else None)
@@ -3936,6 +4037,10 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "equity": equity, "equity_per_share": equity_ps,
         "cost_of_equity": ke, "cost_of_equity_basis": ke_basis,
         "dividends": dividends, "dividends_year": div_year, "dps": dps,
+        # The divisor every figure a share is read against: the filed count, and the
+        # awards it leaves out where a loss kept them out of it (award_overhang).
+        "diluted_shares": shares, "diluted_shares_filed": shares_filed,
+        "award_overhang": awards,
         "forward_12m": forward, "close": close,
         "upside": (forward / close - 1.0) if (forward is not None and close) else None,
         "upside_today": (equity_ps / close - 1.0)
@@ -4028,7 +4133,11 @@ def company_verdict(db_path, ticker: str):
         "sotp": sotp,
         "modelled": lines, "refused": rollup.get("refused") or [],
         "rnpv_total": rollup["rnpv_total"], "per_share": per_share,
-        "diluted_shares": shares, "close": close, "close_date": close_date,
+        # The divisor the headline is read against, the awards a loss kept out of the
+        # filed count included (award_overhang); the filed count beside it.
+        "diluted_shares": ((sotp or {}).get("diluted_shares") or shares),
+        "diluted_shares_filed": shares,
+        "close": close, "close_date": close_date,
         "pct_of_price": (per_share / close) if (per_share and close) else None,
         "market_cap": (shares * close) if (shares and close) else None,
         "coverage": coverage, "next_catalyst": catalyst, "franchises": franchises,

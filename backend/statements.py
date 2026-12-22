@@ -246,6 +246,29 @@ _BALANCE = (
          )),
     Line("NetDebt", "Net debt", "balance", "instant", role="memo",
          derived=("TotalDebt", "-", "CashAndEquivalents")),
+    # The share awards a loss-maker's diluted count leaves out as anti-dilutive, read by
+    # forecast_view.award_overhang (audit W1-15, W5-14). Counts and a price per share, so
+    # memo lines that never sum. The SEC's company facts carry only facts with no
+    # dimension: a filer that tags its restricted and performance units by award type
+    # alone files no total here, and its units are not counted.
+    Line("OptionsOutstanding", "Options outstanding", "balance", "instant", role="memo",
+         additive=False, candidates=(
+             ("us-gaap",
+              "ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingNumber"),
+             ("ifrs-full", "NumberOfShareOptionsOutstandingInSharebasedPaymentArrangement"),
+         )),
+    Line("OptionsExercisePrice", "Options' average exercise price", "balance", "instant",
+         role="memo", additive=False, candidates=(
+             ("us-gaap",
+              "ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingWeightedAverageExercisePrice"),
+             ("ifrs-full",
+              "WeightedAverageExercisePriceOfShareOptionsOutstandingInSharebasedPaymentArrangement"),
+         )),
+    Line("UnvestedShareUnits", "Unvested share units", "balance", "instant", role="memo",
+         additive=False, candidates=(
+             ("us-gaap",
+              "ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber"),
+         )),
 )
 
 _CASHFLOW = (

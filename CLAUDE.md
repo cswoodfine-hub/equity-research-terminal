@@ -612,6 +612,16 @@ no single page connects and every figure it uses is one the book computed.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
+- A loss-maker's diluted count is its basic count: in a loss every option and unit is
+  anti-dilutive and the filer leaves it out. So where the count's own period is a loss,
+  the awards are counted from the filed options, their average strike and the unvested
+  units (`forecast_view.award_overhang`, three memo lines in `statements.py`, read from
+  XBRL since 2026-12-22): by the treasury method at the model's own value, in closed
+  form (`value_per_share`), the divisor reported being the one that puts the headline
+  there (`diluted_shares`, with `diluted_shares_filed` beside it). Dollar filers whose
+  price is a share only, and awards dated within 400 days of the count. The company facts
+  API carries no fact with a dimension, so a filer that tags its restricted and
+  performance units by award type alone has its units uncounted (audit W1-15, W5-14).
 - A claim does not lapse, so the same list names every curated claim dated before its
   company's balance sheet: read it again, because the newer sheet may have moved the
   amount or taken it in (cash from a sale that has since closed is counted twice).
