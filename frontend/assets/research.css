@@ -1130,3 +1130,42 @@ select.u-input { padding-right: 20px; cursor: pointer; }
 .st-key-ki_fit_notebtn [data-testid="stButton"] button p { font-size: 10.5px; line-height: 1; }
 .st-key-ki_band3_fit [data-testid="stColumn"]:first-child .ki-cell > div.ki-sec:first-of-type {
   padding-right: 172px; }
+
+/* What to watch (watch_view.py): dated rows on Catalysts and Universe. One line a row, the
+   date first and linked to its source, what is at stake last. */
+.wb { margin: 0 0 14px; }
+.wb-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 28px; }
+.wb-cols.near { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.wb-g { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  height: 20px; line-height: 20px; }
+.wb-g:not(:first-child) { margin-top: 6px; }
+.wb-r { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 0 10px;
+  align-items: center; min-height: 23px; border-bottom: 1px solid var(--rule); font-size: 12.5px;
+  color: var(--text); }
+.wb-r.wt { grid-template-columns: 84px 74px minmax(0, 1fr) auto; }
+.wb-r .d { font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
+.wb-r .d i { font-style: normal; color: var(--muted); font-size: 9px; margin-right: 6px; }
+.wb-r .d a { color: var(--text); text-decoration: none; border-bottom: 1px dotted var(--rule-strong); }
+.wb-r .d a:hover, .wb-r .d a:focus-visible { border-bottom-color: var(--text); }
+.wb-r .t, .wb-b .t { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-r .w { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-r .w em { font-style: normal; font-weight: 600; color: var(--text); }
+.wb-r .w b { font-weight: 600; margin-right: 8px; }
+.wb-r .w b.up { color: var(--up); }
+.wb-r .w b.down { color: var(--down); }
+.wb-r .w b.flag, .wb-flag { color: var(--flag); }
+.wb-r .w b.flat { color: var(--text); }
+.wb-flag { font-size: 11px; margin-left: 8px; }
+.wb-r .k { font-family: var(--font-mono); font-size: 11.5px; text-align: right; }
+.wb-none, .wb-note { color: var(--muted); font-size: 12px; padding: 3px 0; }
+.wb-more > summary { cursor: pointer; color: var(--muted); font-size: 11.5px; padding: 4px 0; }
+.wb-b { display: grid; grid-template-columns: 52px minmax(0, 1fr) 22px; gap: 0 10px;
+  align-items: center; height: 21px; }
+.wb-b .n { height: 8px; display: block; }
+.wb-b .n i { display: block; height: 8px; background: var(--up); border-radius: 1px; }
+.wb-b .v { font-family: var(--font-mono); font-size: 11.5px; text-align: right; }
+@media (max-width: 860px) {
+  .wb-cols, .wb-cols.near { grid-template-columns: minmax(0, 1fr); }
+  .wb-r .w { white-space: normal; line-height: 1.35; padding: 3px 0; }
+}

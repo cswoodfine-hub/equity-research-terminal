@@ -31,6 +31,8 @@ import revision
 
 import catalysts_readouts as CR
 import catalysts_view as CV
+import watch_page
+import watch_view as WV
 from components import tokens as TK
 
 try:                                    # the click component; the page draws without it
@@ -268,6 +270,16 @@ def _post_json(api_base: str, path: str, body: dict, timeout: int = 300) -> dict
         headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def watch_block(api_base: str, ticker: str) -> None:
+    """What to watch, at the head of the tab: what has just happened, then the next twelve
+    months in four signals (watch_view.company_html). Drawn only where its read answers."""
+    try:
+        got = watch_page.fetch(api_base, f"/companies/{urllib.parse.quote(ticker)}/calendar")
+    except (urllib.error.URLError, OSError, ValueError):
+        return
+    _show(WV.company_html(got, watch_page.day(got)))
 
 
 def landed_block(api_base: str, ticker: str) -> None:

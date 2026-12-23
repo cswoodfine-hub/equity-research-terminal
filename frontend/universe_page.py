@@ -30,6 +30,8 @@ import streamlit as st
 import revision
 
 import universe_cc as UC
+import watch_page
+import watch_view as WV
 from components import tokens as TK
 
 try:                                    # the click component; the page draws without it
@@ -173,6 +175,29 @@ def _open_dialog(api_base: str, ticker: str, opened_from: str) -> None:
 
 
 # ----------------------------------------------------------------------- the fragment
+NEAR = {"30 days": 30, "90 days": 90}
+
+
+@st.fragment
+def _watch(api_base: str) -> None:
+    """The nearest events across every covered company, thirty days or ninety."""
+    head, pick = st.columns([0.84, 0.16], vertical_alignment="center", gap="small")
+    with pick:
+        chosen = st.segmented_control("Watch over", list(NEAR), default="30 days",
+                                      key="uv_near", label_visibility="collapsed")
+    days = NEAR.get(chosen, 30)
+    try:
+        got = watch_page.fetch(api_base, f"/calendar?days={days}")
+    except (urllib.error.URLError, OSError, ValueError):
+        with head:
+            _show(UC.section_html("What to watch", "did not load; reload in a minute"))
+        return
+    with head:
+        _show(UC.section_html("What to watch", f"next {days} days, every company covered · "
+                              "○ registry estimate · % is what a result moves, of the price"))
+    _show(WV.universe_html(got, watch_page.day(got)))
+
+
 def _window_label() -> str:
     label = st.session_state.get("uv_window")
     if label in WINDOW_KEYS:
@@ -202,6 +227,7 @@ def _command(api_base: str, p: dict) -> None:
     # The group's index heads the tab, outside the frame so its height can follow the
     # screen's (universe.css, .uw-idx).
     _show(UC.index_html(p, w))
+    _watch(api_base)
     band = UC.front_html(p)
     clicked = None
     if _uvboard is not None:

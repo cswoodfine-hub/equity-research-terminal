@@ -10637,6 +10637,16 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
     readouts_all = _ki_readouts(readout_items, today, prose=DRV.indication_prose,
                                 min_pct=DRV.DRIVER_MIN_PCT, shown=10_000,
                                 programmes=programmes if events_ok else None)["rows"]
+    # The dated events this list cannot hold (a partner's study, results day, an officer,
+    # a deal, a result just in) are merged into it, so the column gains no height. With
+    # the calendar away the list is the readouts alone, as it was.
+    import watch_page
+    import watch_view as WV
+    try:
+        readouts_all = WV.merge(readouts_all, watch_page.fetch(
+            api_base, f"/companies/{ticker}/calendar"), today)
+    except (urllib.error.URLError, OSError, ValueError):
+        pass
     # The readouts and the expiries share one click list under their two heads: two
     # frames with a head between them made the column 45px taller than the block they
     # replaced, and the column decides where the tab ends.
@@ -10652,13 +10662,15 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
                     + "<style>.st-key-ki_band3_fit [data-testid=\"stElementContainer\"]"
                       ":has(> div .ki-band){margin-top:0}</style>")
     col_a = [page_css + note_cell]
-    a_rows = [KL.plain(_ki_section_html("Readouts and decisions",
+    a_rows = [KL.plain(_ki_section_html("What to watch",
                                         "soonest first · ○ estimated date"))]
     a_items = {}
     if readouts_all:
         a_rows += lst(readouts_all, _KI_READOUTS_LISTED, _ki_readout_row, group="ro")
         ro_title = lambda r: f"{r.get('asset')} · {r.get('date_text') or r.get('when')}"
-        a_items.update({i: (r, KC.readout_card, ro_title) for i, r in enumerate(readouts_all)})
+        a_items.update({i: ((r, lambda x: WV.card(x, today), ro_title) if r.get("watch")
+                            else (r, KC.readout_card, ro_title))
+                        for i, r in enumerate(readouts_all)})
     else:
         a_rows.append(KL.plain(_ki_readouts_html({})))
     ctx_problem = DRV.context_error(context)
@@ -13807,6 +13819,7 @@ def _company_tabs():
             # with why. Above whichever catalyst view draws, because it is the one thing on
             # the tab that may be hours old, and it renders nothing at all on the weeks
             # there is nothing, which is most of them.
+            catalysts_page.watch_block(api_base, ticker)
             catalysts_page.landed_block(api_base, ticker)
             drawn = (_catalysts_redesigned(ticker)
                      and catalysts_page.render(api_base, ticker, _CATALYSTS_KIT))
