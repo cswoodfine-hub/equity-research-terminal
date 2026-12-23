@@ -954,9 +954,15 @@ def real_engine(monkeypatch):
     landscape._big.clear()
 
 
-def _obesity(payload):
+def _indication(payload, member="Obesity"):
     return next(r for r in payload["competition"]["indications"]
-                if "Obesity" in r["indication"]["members"])
+                if member in r["indication"]["members"])
+
+
+# A pool both companies carry in their top five. Obesity was AstraZeneca's fifth until its
+# products on sale stopped paying an R&D ratio (2026-12-23) and rose past it; breast
+# cancer is in both.
+SHARED = "Breast Neoplasms"
 
 
 def test_book_the_pharma_engine_is_covered_and_the_rest_is_not(book, real_engine):
@@ -976,16 +982,20 @@ def test_book_the_pharma_engine_is_covered_and_the_rest_is_not(book, real_engine
             assert row["own"]["n"] >= 1, (ticker, row["indication"]["name"])
             assert sum(row["own"]["by_stage"].values()) == row["own"]["n"]
             assert sum(row["rivals"]["by_stage"].values()) == row["rivals"]["n"]
-        row = _obesity(got)
+        row = _indication(got, SHARED)
         assert 0 < row["crowding"]["crowded_share"] <= row["crowding"]["uncrowded_share"] <= 1
-        assert 0 < row["company_pool"]["keeps"] <= 1, ticker
-        assert 0 < row["company_pool"]["share_of_claims"] <= 1, ticker
+        for pooled in (r for r in comp["indications"] if r.get("company_pool")):
+            assert 0 < pooled["company_pool"]["keeps"] <= 1, ticker
+            assert 0 < pooled["company_pool"]["share_of_claims"] <= 1, ticker
         assert got["catalysts"]["total"] >= got["catalysts"]["sent"] == len(
             got["catalysts"]["items"])
         assert len(json.dumps(got, separators=(",", ":")).encode("utf-8")) < 60 * 1024
     # One pool, read the same from either side.
-    assert _obesity(built["AZN"])["pool"] == _obesity(built["LLY"])["pool"]
-    assert _obesity(built["AZN"])["crowding"] == _obesity(built["LLY"])["crowding"]
+    # Obesity's claimants are on file, so Lilly's row carries its share of the claims.
+    assert _indication(built["LLY"])["company_pool"] is not None
+    assert _indication(built["AZN"], SHARED)["pool"] == _indication(built["LLY"], SHARED)["pool"]
+    assert (_indication(built["AZN"], SHARED)["crowding"]
+            == _indication(built["LLY"], SHARED)["crowding"])
 
     # Warm means the verdict and the stakes are both in the response cache, which warms
     # the stakes read ahead of this one (response_cache.COMPANY_READS).

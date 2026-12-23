@@ -1,0 +1,373 @@
+"""What a product carries in costs, and what its company carries above it (roadmap R2 and R3
+of the 2026-12-18 audit, built 2026-12-23).
+
+Until then every cost, R&D included, was a fixed share of each product's own revenue for
+its whole life, and 41 companies carried another company's whole stack: Praxis was a slice
+of Biogen, R&D intensity, other-costs charge and tax rate included (audit W4-02, W4-03,
+W4-04). Two layers replace it.
+
+**The product** (``for_asset``, at load, so every trial a break-point runs inherits it):
+
+- no R&D ratio. Research is the company's budget (company_costs below and
+  future_pipeline.programme), and a pipeline product carries its own development
+  (dev_costs). A line that sells no medicine keeps its own stack, R&D included;
+- selling, split into a variable share of revenue (``sga_pct`` from here on) and a fixed
+  share (``selling_fixed_pct``) that forecast.build turns into dollars: on a product on sale
+  sized on its anchor-year revenue, on a launch on its own peak, held in real terms to its
+  loss of exclusivity and halving each year after. The selling ratio is the company's own
+  less its general and administrative share, which the company carries in dollars; a
+  launch by a company whose filings show no profitable selling business takes the launch
+  analogue instead of a ratio read off its launch years;
+- for a comparator stack (data/cost_stacks.csv), nothing of the donor's but what it
+  genuinely represents: cost of sales by modality (data/cogs_by_modality.csv) unless the
+  company's own or a built cost of sales is on file, no other-costs charge, and the
+  domicile's statutory tax rate;
+- for the company's own stack, its own cost of sales, charge and tax, with stock pay
+  charged where a positive charge, solved on operating cash flow that adds it back, had
+  credited it (audit W4-12).
+
+**The company** (``company``): its filed lines, read once and cached, from which the
+general and administrative line and the R&D budget are struck (forecast_view).
+"""
+
+from __future__ import annotations
+
+import csv
+import functools
+import pathlib
+import re
+import time
+
+DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
+PARAMS = DATA_DIR / "cost_structure.csv"
+STACKS = DATA_DIR / "cost_stacks.csv"
+COGS = DATA_DIR / "cogs_by_modality.csv"
+TAX = DATA_DIR / "statutory_tax.csv"
+SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
+PEPTIDE = re.compile(r"tide\b", re.I)
+_PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
+_CACHE_SECONDS = 3600
+
+
+def _rows(path: pathlib.Path) -> list:
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return [{k: (v or "").strip() for k, v in row.items()}
+                for row in csv.DictReader(line for line in handle
+                                          if not line.lstrip().startswith("#"))]
+
+
+@functools.lru_cache(maxsize=1)
+def params() -> dict:
+    """{key: {"value": float, "source": str}} from data/cost_structure.csv."""
+    out = {}
+    for row in _rows(PARAMS):
+        try:
+            out[row["key"]] = {"value": float(row["value"]), "source": row.get("source", ""),
+                               "note": row.get("note", "")}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def value(key: str, default: float | None = None) -> float | None:
+    got = params().get(key)
+    return got["value"] if got else default
+
+
+@functools.lru_cache(maxsize=1)
+def stacks() -> dict:
+    """{ticker: {stack, donor, cogs, domicile, note}} from data/cost_stacks.csv."""
+    return {row["ticker"].upper(): row for row in _rows(STACKS) if row.get("ticker")}
+
+
+def stack(ticker: str | None) -> dict:
+    return stacks().get((ticker or "").upper()) or {"stack": "own", "cogs": "seed"}
+
+
+@functools.lru_cache(maxsize=1)
+def cogs_rates() -> dict:
+    out = {}
+    for row in _rows(COGS):
+        try:
+            out[row["modality"]] = {"value": float(row["cogs_pct"]),
+                                    "source": row.get("source", ""),
+                                    "filers": row.get("filers", "")}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def modality_class(modality: str | None, name: str | None) -> str:
+    """The cost class: a peptide by its INN stem unless it is tagged a biologic, else the
+    register's modality, small molecule where nothing is on file (the commonest class,
+    and an NDA's)."""
+    mod = (modality or "").strip().lower()
+    if mod != "biologic" and name and PEPTIDE.search(name):
+        return "peptide"
+    if mod.startswith("small molecule") or not mod:
+        return "small molecule"
+    return mod
+
+
+def cogs_rate(modality: str | None, name: str | None) -> tuple:
+    """(rate, basis) for a product whose company's own cost of sales says nothing about it."""
+    cls = modality_class(modality, name)
+    rates = cogs_rates()
+    row = rates.get(cls) or rates.get("small molecule")
+    if row is None:
+        return None, None
+    return row["value"], f"{cls} cost of sales, {row['value']:.1%}: {row['source']}"
+
+
+@functools.lru_cache(maxsize=1)
+def statutory() -> dict:
+    out = {}
+    for row in _rows(TAX):
+        try:
+            out[row["country"].upper()] = {"value": float(row["rate"]),
+                                           "source": row.get("source", ""),
+                                           "year": row.get("year", "")}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def statutory_rate(domicile: str | None) -> tuple:
+    got = statutory().get((domicile or "US").upper()) or statutory().get("US")
+    if got is None:
+        return None, None
+    return got["value"], (f"the {(domicile or 'US').upper()} combined statutory rate, "
+                          f"{got['value']:.1%} ({got['year']}): {got['source']}")
+
+
+def _db_path(conn) -> str:
+    try:
+        row = conn.execute("PRAGMA database_list").fetchone()
+        return str(row[2]) if row else ""
+    except Exception:                                       # noqa: BLE001
+        return ""
+
+
+def trailing(conn, company_id: int, metric: str) -> dict:
+    """{value (millions), basis, as_of}: twelve months to the latest filing, rebuilt as
+    runway.trailing_burn does (the last full year plus the current partial less the same
+    partial a year earlier), else the last full year. None values where nothing is on
+    file."""
+    latest = conn.execute(
+        "SELECT period_end, period_type, fiscal_year, fiscal_period, value"
+        "  FROM financials WHERE company_id = ? AND metric = ?"
+        "   AND value IS NOT NULL AND period_type IN ('YTD', 'FY')"
+        " ORDER BY period_end DESC, CASE period_type WHEN 'FY' THEN 0 ELSE 1 END LIMIT 1",
+        (company_id, metric)).fetchone()
+    if latest is None:
+        return {"value": None, "basis": None, "as_of": None}
+    if latest["period_type"] == "FY" or latest["fiscal_period"] in ("12M", "FY"):
+        return {"value": latest["value"] / 1e6, "basis": f"FY{latest['fiscal_year']}",
+                "as_of": latest["period_end"]}
+    prior_fy = conn.execute(
+        "SELECT value FROM financials WHERE company_id = ? AND metric = ?"
+        "  AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL LIMIT 1",
+        (company_id, metric, (latest["fiscal_year"] or 0) - 1)).fetchone()
+    prior_partial = conn.execute(
+        "SELECT value FROM financials WHERE company_id = ? AND metric = ?"
+        "  AND period_type = 'YTD' AND fiscal_year = ? AND fiscal_period = ?"
+        "  AND value IS NOT NULL LIMIT 1",
+        (company_id, metric, (latest["fiscal_year"] or 0) - 1,
+         latest["fiscal_period"])).fetchone()
+    if prior_fy and prior_partial:
+        return {"value": (prior_fy["value"] - prior_partial["value"] + latest["value"]) / 1e6,
+                "basis": f"twelve months to {latest['period_end']}",
+                "as_of": latest["period_end"]}
+    if prior_fy:
+        return {"value": prior_fy["value"] / 1e6,
+                "basis": f"FY{(latest['fiscal_year'] or 0) - 1}",
+                "as_of": latest["period_end"]}
+    return {"value": None, "basis": None, "as_of": latest["period_end"]}
+
+
+def _fy(conn, company_id: int, metric: str, year: int | None) -> float | None:
+    if year is None:
+        return None
+    row = conn.execute(
+        "SELECT value FROM financials WHERE company_id = ? AND metric = ?"
+        "  AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL"
+        " ORDER BY period_end DESC LIMIT 1", (company_id, metric, year)).fetchone()
+    return row["value"] / 1e6 if row else None
+
+
+def _latest_fy_year(conn, company_id: int, metric: str, up_to: int | None) -> int | None:
+    row = conn.execute(
+        "SELECT MAX(fiscal_year) FROM financials WHERE company_id = ? AND metric = ?"
+        "  AND period_type = 'FY' AND value IS NOT NULL"
+        + (" AND fiscal_year <= ?" if up_to else ""),
+        (company_id, metric, up_to) if up_to else (company_id, metric)).fetchone()
+    return row[0] if row and row[0] else None
+
+
+_COMPANY: dict = {}
+
+
+def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict:
+    """What the company's own filings say about its cost structure, read once an hour.
+
+    - ``rd``: R&D run-rate in millions: the trailing twelve months where the anchor year
+      carried no expensed acquired IPR&D, else the anchor year's R&D less it (quarterly R&D
+      cannot be cleaned of a deal's upfront);
+    - ``sga``: SG&A over the trailing twelve months, and ``admin_only`` where the filed
+      line is administration alone because the filer tags selling apart (Novo: the seed's
+      SG&A carries the selling line, selling_costs.py);
+    - ``revenue``, ``cogs``; ``mature`` where revenue covers cost of sales, R&D and SG&A,
+      so that a selling ratio read off the filings describes a business at scale;
+    - ``sbc_share``: stock pay over revenue across the three years to the anchor."""
+    key = (_db_path(conn), (ticker or "").upper(), anchor_year)
+    hit = _COMPANY.get(key)
+    if hit and time.time() - hit[0] < _CACHE_SECONDS:
+        return hit[1]
+    reg = stack(ticker)
+    revenue = trailing(conn, company_id, "Revenues")
+    sga = trailing(conn, company_id, "SellingGeneralAndAdministrative")
+    rd_total = trailing(conn, company_id, "ResearchAndDevelopmentExpense")
+    cogs = trailing(conn, company_id, "CostOfRevenue")
+    operating = trailing(conn, company_id, "OperatingIncomeLoss")
+    fy = _latest_fy_year(conn, company_id, "ResearchAndDevelopmentExpense", anchor_year)
+    rd_fy = _fy(conn, company_id, "ResearchAndDevelopmentExpense", fy)
+    rd_clean = _fy(conn, company_id, "ResearchLessExpensedIprd", fy)
+    if rd_fy and rd_clean is not None and rd_clean < rd_fy - 1e-6:
+        rd = {"value": rd_clean, "basis": f"FY{fy} R&D less ${rd_fy - rd_clean:,.0f}mm of "
+                                          "expensed acquired IPR&D"}
+    elif rd_total["value"] is not None:
+        rd = {"value": rd_total["value"], "basis": f"R&D, {rd_total['basis']}"}
+    else:
+        rd = {"value": rd_fy, "basis": f"R&D, FY{fy}" if fy else None}
+    rev = revenue["value"] or 0.0
+    lines = (cogs["value"] or 0.0) + (rd["value"] or 0.0) + (sga["value"] or 0.0)
+    mature = bool(rev > 0 and rev >= lines)
+    # Stock pay over revenue, three years to the anchor.
+    sbc_share = None
+    if anchor_year:
+        paid = [_fy(conn, company_id, "ShareBasedCompensation", y)
+                for y in range(anchor_year - 2, anchor_year + 1)]
+        sold = [_fy(conn, company_id, "Revenues", y)
+                for y in range(anchor_year - 2, anchor_year + 1)]
+        pairs = [(p, s) for p, s in zip(paid, sold) if p is not None and s]
+        if pairs:
+            sbc_share = sum(abs(p) for p, _ in pairs) / sum(s for _, s in pairs)
+    admin_only = False
+    seed_selling = conn.execute(
+        """SELECT s.value FROM assumptions s JOIN assets a ON a.id = s.asset_id
+            WHERE a.owner_company_id = ? AND s.key = 'sga_pct' AND s.scenario = 'base'
+              AND s.source LIKE ? LIMIT 1""", (company_id, f"%{SELLING_MARKER}%")).fetchone()
+    if seed_selling and seed_selling["value"] and rev and sga["value"] is not None:
+        admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
+    out = {"ticker": (ticker or "").upper(), "stack": reg.get("stack") or "own",
+           "donor": reg.get("donor") or None, "cogs_rule": reg.get("cogs") or "seed",
+           "domicile": reg.get("domicile") or None,
+           "revenue": revenue["value"], "revenue_basis": revenue["basis"],
+           "sga": sga["value"], "sga_basis": sga["basis"], "admin_only": admin_only,
+           "rd": rd["value"], "rd_basis": rd["basis"],
+           "cogs": cogs["value"], "operating": operating["value"],
+           "operating_basis": operating["basis"], "rd_trailing": rd_total["value"],
+           "mature": mature, "sbc_share": sbc_share,
+           "selling_own": ((1.0 - value("ga_share", 0.3)) * sga["value"] / rev
+                           if (rev and sga["value"] is not None and not admin_only)
+                           else None)}
+    _COMPANY[key] = (time.time(), out)
+    return out
+
+
+def clear_cache() -> None:
+    _COMPANY.clear()
+
+
+COST_KEYS = ("cogs_pct", "sga_pct", "rd_pct", "other_costs_pct", "tax_rate")
+
+
+def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *,
+              modality: str | None, name: str | None, is_marketed: bool | None,
+              anchor_year: int | None) -> dict:
+    """The scalars the engine costs the product on, with ``cost_basis`` saying what was
+    done. The seed's own figures are kept under ``<key>_seed`` for the record."""
+    if company_id is None or not any(scalars.get(k) is not None for k in COST_KEYS):
+        return scalars
+    out = dict(scalars)
+    for key in COST_KEYS:
+        if scalars.get(key) is not None:
+            out[f"{key}_seed"] = scalars[key]
+    basis: dict = {}
+    # A line that is not a medicine (a device a drug company sells, a crop or consumer
+    # business) is a business of its own with its own stack, R&D included.
+    if scalars.get("buys_launches", 1) == 0:
+        out["cost_basis"] = {"rule": "not a medicine: its own stack, R&D included"}
+        return out
+    co = company(conn, company_id, ticker or "", anchor_year)
+    g = value("ga_share", 0.3)
+    v = value("variable_selling_pct", 0.08)
+    launch = value("launch_selling_pct", 0.18)
+    out["rd_pct"] = 0.0
+    basis["rd"] = ("none on the product: research is the company's budget, and a "
+                   "pipeline product carries its own development")
+    mode = (scalars.get("therapy_mode") or "").strip()
+    if co["stack"] == "comparator":
+        if co["cogs_rule"] == "modality" and not (
+                mode == "one_time" and scalars.get("cogs_per_patient") is not None):
+            rate, why = cogs_rate(modality, name)
+            if rate is not None:
+                out["cogs_pct"] = rate
+                basis["cogs"] = why
+        else:
+            basis["cogs"] = "the company's own or a built cost of sales, as seeded"
+        out["other_costs_pct"] = 0.0
+        basis["other"] = (f"none: {co['donor'] or 'the donor'}'s charge reconciles "
+                          f"{co['donor'] or 'its'} own lines to its own cash")
+        rate, why = statutory_rate(co["domicile"])
+        if rate is not None:
+            out["tax_rate"] = rate
+            basis["tax"] = why
+        # The company's own ratio only where its filings show a business at scale. A
+        # company still launching spends far ahead of its sales (Revolution Medicines'
+        # selling was 130% of its first year's revenue), so its products, on sale or not,
+        # take the launch analogue struck on their own peak, as a launch does.
+        if co["mature"] and co["selling_own"] is not None:
+            selling, how = co["selling_own"], "the company's own filed selling ratio"
+        else:
+            selling, how = launch, "the launch analogue (data/cost_structure.csv)"
+            if is_marketed:
+                out["selling_base"] = "peak"
+                how += (", struck on the product's own peak: the company is still "
+                        "launching, so its filed ratio is a launch's")
+    else:
+        charge = scalars.get("other_costs_pct")
+        if (charge is not None and not scalars.get("other_costs_floored")
+                and co["sbc_share"]):
+            out["other_costs_pct"] = charge + co["sbc_share"]
+            basis["other"] = (f"the company's own charge plus stock pay, "
+                              f"{co['sbc_share']:.2%} of revenue over the three years to "
+                              f"the anchor: the charge was solved on operating cash flow, "
+                              "which adds stock pay back, and was not floored (audit "
+                              "W4-12)")
+        seeded = scalars.get("sga_pct")
+        if seeded is None:
+            selling, how = None, None
+        elif not (is_marketed or co["mature"]):
+            selling, how = launch, "the launch analogue (data/cost_structure.csv)"
+        elif co["admin_only"] and co["revenue"]:
+            selling = max(0.0, seeded - (co["sga"] or 0.0) / co["revenue"])
+            how = "the company's own SG&A less its own administration line"
+        else:
+            selling, how = (1.0 - g) * seeded, (f"the company's own SG&A less the "
+                                                f"{g:.0%} that is general and "
+                                                "administrative, carried by the company")
+    if selling is not None:
+        variable = min(v, selling)
+        out["sga_pct"] = variable
+        out["selling_pct"] = selling
+        out["selling_fixed_pct"] = selling - variable
+        basis["selling"] = (f"{selling:.1%} of revenue at its base, {how}: {variable:.1%} "
+                            f"variable and {selling - variable:.1%} fixed in dollars, held "
+                            "in real terms to the loss of exclusivity and halving each "
+                            "year after")
+    out["cost_basis"] = basis
+    out["cost_stack"] = co["stack"]
+    return out

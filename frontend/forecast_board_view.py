@@ -42,7 +42,7 @@ USES_YEARS = 10
 TOP_LINES = 5
 
 GROUP_NAME = {"marketed": "Products on sale", "lines": "Other revenue lines",
-              "pipeline": "Named pipeline", "assumed": "Launches the model assumes"}
+              "pipeline": "Named pipeline", "assumed": "Launches the research buys"}
 GROUP_ORDER = ("marketed", "lines", "pipeline", "assumed")
 # Value by phase over time: the board's stages, bottom to top as the money is earned.
 NEW_PLANT = "New plant for added revenue"
@@ -79,8 +79,8 @@ STAGE_COLOUR = {"On sale": TK.UP, "Approved, not on sale": _mix(TK.UP, TK.TEXT, 
                 "Phase 3": TK.PURPLE_BOOK, "Phase 2": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.35),
                 "Phase 1": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.62),
                 "Phase not on file": TK.RULE_STRONG, "Other revenue lines": GREY,
-                "Launches the model assumes": TK.ORANGE_BOOK}
-STAGE_HATCHED = ("Phase not on file", "Launches the model assumes")
+                "Launches the research buys": TK.ORANGE_BOOK}
+STAGE_HATCHED = ("Phase not on file", "Launches the research buys")
 USE_COLOUR = {"capex": TK.ORANGE_BOOK, "acquisitions": TK.PURPLE_BOOK,
               "intangibles": TK.FDA_BIO, "dividends": TK.UP, "buybacks": TK.FLAG}
 _BASE = [TK.UP, TK.PURPLE_BOOK, TK.FLAG, TK.FDA, TK.DOWN, TK.FDA_BIO,
@@ -885,7 +885,7 @@ def company_chart(board: dict, measure: str = "revenue", split: str = "group",
 
 
 # ------------------------------------------------------------- 2 what the value is made of
-_SHORT_SOURCE = {"Launches the model assumes": "Launches the model assumes",
+_SHORT_SOURCE = {"Research programme": "Research programme",
                  "Plant for growth": "Plant and working capital"}
 
 
@@ -903,13 +903,13 @@ def value_rows(board: dict, view: str = "source") -> list:
         for s in source:
             v = s["per_share"]
             colour = (TK.DOWN if v < 0 else TK.ORANGE_BOOK
-                      if s["label"] == "Launches the model assumes"
+                      if s["label"] == "Research programme"
                       else TK.PURPLE_BOOK if s["label"] == "Named pipeline"
                       else GREY if s["label"] in ("Other revenue lines",
                                                   "Rolled forward to today") else TK.UP)
             rows.append({"label": _SHORT_SOURCE.get(s["label"], s["label"]), "value": v,
                          "start": run, "colour": colour,
-                         "hatched": s["label"] == "Launches the model assumes",
+                         "hatched": s["label"] == "Research programme",
                          "note": (f"{v / value['equity_per_share']:.0%}"
                                   if value.get("equity_per_share") else "")})
             run += v
@@ -940,11 +940,11 @@ def value_rows(board: dict, view: str = "source") -> list:
                  "note": f"{split[k] / named:.0%}" if named else ""} for k in EVIDENCE_NAME]
         if ungraded:
             rows.append({"label": "Not graded", "value": ungraded, "colour": TK.MUTED})
-    for label in ("Other revenue lines", "Launches the model assumes"):
+    for label in ("Other revenue lines", "Research programme"):
         if by.get(label):
             rows.append({"label": _SHORT_SOURCE.get(label, label), "value": by[label],
                          "colour": GREY if label.startswith("Other") else TK.ORANGE_BOOK,
-                         "hatched": label.startswith("Launches"),
+                         "hatched": label == "Research programme",
                          "label_colour": TK.MUTED})
     return rows
 

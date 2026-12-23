@@ -1627,8 +1627,13 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         # layer's value and not the marketed line's. The marketed line does not move on
         # this readout at all, which is the whole point of valuing the layer apart.
         own = npv is not None
-        npv = built["npv"] if npv is None else npv
-        up, down = npv * pos_success, npv * pos_failure
+        # A layer's stake is its own value and carries no development of its own; the
+        # asset's legs carry what it still has to spend (forecast.leg_value).
+        if own:
+            up, down = npv * pos_success, npv * pos_failure
+        else:
+            up = forecast.leg_value(built, pos_success)
+            down = forecast.leg_value(built, pos_failure)
         cut = portion(row)
         share_swing = (up - down) * cut
         now = pos_now if own else built["pos"]
@@ -2185,6 +2190,29 @@ def _shared_company_read(build):
     return read
 
 
+COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct",
+                  "other_costs_pct", "tax_rate", "rd_pct")
+
+
+def cost_rates(scalars: dict) -> dict:
+    """The rates a part is costed on, as the loader left them (cost_structure)."""
+    return {key: scalars.get(key) for key in COST_RATE_KEYS}
+
+
+def shared_development(dev: dict | None, share: float) -> dict | None:
+    """A development tree (forecast.development_cost) at a company's share of the
+    economics: every amount scaled, the chances left as they are."""
+    if not dev:
+        return None
+    out = dict(dev)
+    for key in ("schedule", "pre_gate", "post_gate", "rd_schedule"):
+        out[key] = {int(y): v * share for y, v in (dev.get(key) or {}).items()}
+    for key in ("pv", "pv_pre", "pv_post", "prep"):
+        if dev.get(key) is not None:
+            out[key] = dev[key] * share
+    return out
+
+
 @_shared_company_read
 def company_rollup(db_path, ticker: str):
     """Every forecast this company has economics in, summed against reported revenue.
@@ -2298,6 +2326,15 @@ def company_rollup(db_path, ticker: str):
                                      for k, v in row.items()}
                                     for row in result.get("pnl") or []],
                       "wacc": result.get("wacc"),
+                      # Its development still to spend (dev_costs) at this company's
+                      # share, and the rates it is costed on (cost_structure), for the
+                      # company's research budget, tax and cash path (company_bridge).
+                      "development": shared_development(result.get("development"), share),
+                      "cost_rates": cost_rates(state.get("scalars") or {}),
+                      # What it sold in the anchor year at this company's share, for the
+                      # share of the company's costs the book carries (company_bridge).
+                      "base_revenue": (((state.get("scalars") or {}).get("base_revenue")
+                                        or 0.0) * share if marketed else None),
                       "revenue_share": [v * share for v in revenue]})
     # Streams: lines the company reports that no asset carries, run through the same
     # engine as a marketed product. They count in full; a stream is the company's own.
@@ -2337,6 +2374,7 @@ def company_rollup(db_path, ticker: str):
                                      for k, v in row.items()}
                                     for row in result.get("pnl") or []],
                       "wacc": result.get("wacc"),
+                      "cost_rates": cost_rates(entry["scalars"]),
                         "unsourced": built.get("unsourced") or [],
                         "notes": result.get("notes") or []})
     per_share = (rnpv_total * 1e6 / shares) if shares else None
@@ -2551,10 +2589,14 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
     if not legs:
         return None
     cut = share if share is not None else 1.0
-    npv = built["npv"]
+
+    def value(pos):
+        # NPV at the odds less the development (forecast.leg_value), so the legs average
+        # back to today's rNPV exactly.
+        return forecast.leg_value(built, pos)
 
     def per_share(pos):
-        return (npv * pos * cut * 1e6 / shares) if (shares and pos is not None) else None
+        return (value(pos) * cut * 1e6 / shares) if (shares and pos is not None) else None
 
     scalars = scalars or {}
     stated = all(scalars.get(key) is not None for key in LEGS)
@@ -2594,8 +2636,8 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "evidence": None if stated else legs.get("evidence"),
         "stated_pos": legs.get("stated"),
         "share": cut,
-        "rnpv_now": built["rnpv"] * cut, "rnpv_success": npv * pos_success * cut,
-        "rnpv_failure": npv * pos_failure * cut,
+        "rnpv_now": built["rnpv"] * cut, "rnpv_success": value(pos_success) * cut,
+        "rnpv_failure": value(pos_failure) * cut,
         "per_share_now": per_share(built["pos"]),
         "per_share_success": per_share(pos_success),
         "per_share_failure": per_share(pos_failure),
@@ -3201,84 +3243,6 @@ def _signed_years(start: str | None, end: str | None) -> float | None:
         return None
 
 
-def _burn_to_launch(conn, company_id: int, marketed: list, pipeline: list,
-                    balance: dict | None, ke: float | None, close_date) -> dict:
-    """The cash a clinical-stage company spends before its first modelled launch, and
-    the cost of raising what its net cash does not cover, both in the reporting
-    currency's millions at the price date.
-
-    A pipeline product's cash flows start in its launch year, and every cost they carry
-    is a ratio of its own revenue. So the money spent getting there, the research and the
-    company around it, was charged nowhere, and a company burning $962mm a year for three
-    years before its first launch was valued as if it reached market for free (Vaxcyte,
-    2026-12-07). This is that spend: the trailing twelve months of operating cash flow
-    (runway.trailing_burn), from the balance sheet date to 1 January of the first year a
-    modelled pipeline product sells, discounted at the cost of equity. Full burn to that
-    date, not risked: the spending comes before the readouts that would cut it.
-
-    Then the raise. The cash to launch less net cash is the shortfall, which has to come
-    from new shares, and a raise costs the holders it dilutes ISSUE_COST of what it
-    brings in. Discounted from the day the cash runs out at the current burn. A raise at
-    fair value is otherwise neutral, since the spend is already charged above.
-
-    Only a company the filings show selling nothing (runway.stage), with no marketed
-    product modelled, a negative trailing operating cash flow in dollars, and a modelled
-    launch to spend towards. Anything else returns nil with the reason."""
-    import runway
-    out = {"value": 0.0, "issue_cost": 0.0, "burn_annual": None, "basis": None,
-           "from": None, "launch_year": None, "cash_needed": None, "shortfall": None,
-           "reason": None}
-    if marketed:
-        out["reason"] = "a marketed product is modelled; its costs are in its own lines"
-        return out
-    if runway.stage(conn, company_id) != runway.CLINICAL:
-        out["reason"] = "the filings show product sales"
-        return out
-    if not balance or balance.get("net_cash") is None or ke is None:
-        out["reason"] = "no balance sheet or cost of equity on file"
-        return out
-    if (balance.get("currency") or "USD") != "USD":
-        out["reason"] = "not a dollar filer"
-        return out
-    burn = runway.trailing_burn(conn, company_id)
-    if burn.get("burn") is None or burn["burn"] >= 0:
-        out["reason"] = "no negative operating cash flow on file"
-        return out
-    launches = []
-    for part in pipeline:
-        for year, row in zip(part.get("dcf_years") or [], part.get("pnl_share") or []):
-            if (row.get("revenue") or 0) > 0:
-                launches.append(year)
-                break
-    if not launches:
-        out["reason"] = "no modelled launch to spend towards"
-        return out
-    rate = burn["burn"] / -1e6
-    start = balance.get("as_of")
-    launch = f"{min(launches)}-01-01"
-    span = _signed_years(start, launch)
-    to_price = _signed_years(close_date, start)
-    if span is None or to_price is None:
-        out["reason"] = "no balance sheet date"
-        return out
-    out.update(burn_annual=rate, basis=burn.get("basis"), **{"from": start},
-               launch_year=min(launches))
-    if span <= 0:
-        out["reason"] = "the first modelled launch is before the balance sheet date"
-        return out
-    g = math.log(1.0 + ke)
-    # sum of rate * (1+ke)^-(t - price) over t from start to launch, continuously
-    out["value"] = rate * math.exp(-g * to_price) * (1.0 - math.exp(-g * span)) / g
-    need = rate * span
-    short = max(0.0, need - balance["net_cash"])
-    out["cash_needed"], out["shortfall"] = need, short
-    if short > 0:
-        runs_out = to_price + max(balance["net_cash"], 0.0) / rate
-        out["issue_cost"] = (short * ISSUE_COST / (1.0 - ISSUE_COST)
-                             * math.exp(-g * max(runs_out, 0.0)))
-    return out
-
-
 def _years_between(start: str | None, end: str | None) -> float:
     import datetime as dt
     if not (start and end):
@@ -3325,168 +3289,60 @@ def _redated(value: float, rate, flows: list, anchor, sheet_date, to_price: floa
     return rolled, realised
 
 
-_LAUNCH_RECORD: dict = {}
+# --- what the company carries above its parts ---------------------------------------
+# Roadmap R2 to R4 of the 2026-12-18 audit, built 2026-12-23. A product carries its own
+# costs and a pipeline product its own development (forecast.build). The company carries
+# its general and administrative cost and its research budget in dollars, the launches
+# that budget buys, the capital its growth takes, the tax it pays on its whole profit with
+# its losses carried forward, and the cost of raising the cash it runs short of. One
+# function prices all of it, and the headline and every break-point trial call the same
+# one (company_bridge), so a trial that delays or fails a programme moves the spend and
+# the financing with it (audit W2-02, W7-08).
 
 
-def _launch_record(db_path, ticker: str, anchor: str, lag: int) -> dict:
-    """{history_rd, launched}: the R&D the company spent in the ``lag`` years to the
-    valuation year, and the ids of its products already selling or approved by then.
-    Cached for an hour, since a break-point revalues the book many times."""
-    import time
-    import approval_dates
-    import future_pipeline as FP
-    key = (str(db_path), ticker.upper(), anchor, lag)
-    hit = _LAUNCH_RECORD.get(key)
-    if hit and time.time() - hit[0] < 3600:
-        return hit[1]
-    base_year = int(anchor[:4])
-    conn = db.get_connection(db_path)
-    try:
-        company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
-                               (ticker.upper(),)).fetchone()
-        out = {"history_rd": {}, "launched": set()}
-        if company is not None:
-            out["history_rd"] = FP.rd_history(conn, company["id"], base_year - lag + 1,
-                                              base_year)
-            for row in conn.execute(
-                    """SELECT a.id, COALESCE(a.brand_name, a.generic_name) AS name,
-                              EXISTS (SELECT 1 FROM asset_revenue r WHERE r.asset_id = a.id
-                                        AND r.fiscal_year <= ? AND r.value > 0) AS sold
-                         FROM assets a WHERE a.owner_company_id = ?""",
-                    (base_year, company["id"])):
-                if row["sold"]:
-                    out["launched"].add(row["id"])
-                    continue
-                approved, _route = approval_dates.first_approval(conn, row["id"], row["name"])
-                if approved and approved[:10] <= anchor[:10]:
-                    out["launched"].add(row["id"])
-    finally:
-        conn.close()
-    _LAUNCH_RECORD[key] = (time.time(), out)
-    return out
-
-
-def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
-                     rate_override: float | None = None) -> dict:
-    """The launches the book's R&D buys, valued. {value, reason, ...}; value is None
-    with a reason wherever an input is not on file. ``rate_override`` replaces the blended
-    launch productivity, for a break-point asking what rate the price assumes."""
-    import future_pipeline as FP
-    if not anchor:
-        return {"value": None, "reason": "no valuation year on file"}
-    base_year = int(anchor[:4])
-    book_rd: dict = {}
-    totals = {"revenue": 0.0, "cogs": 0.0, "sga": 0.0, "rd": 0.0, "other": 0.0,
-              "ebit": 0.0, "tax": 0.0}
-    waccs, growths, book_parts, named_parts, tails = [], [], [], [], []
-    not_medicines = []
-    # Every line's cash before R&D and its R&D, each year of its forecast, for the
-    # funding diagnostic: the company's cash pays for research whatever line earns it.
-    company_cash: dict = {}
-    company_rd: dict = {}
+def _book_rate(parts: list, fallback=None):
+    """The book's discount rate: each part's own, weighted by its first year's revenue at
+    its probability, as the launches have always been discounted. ``fallback`` where no
+    part has revenue in its first year."""
+    weighted = total = 0.0
     for part in parts:
-        # Expected values: a pipeline product's P&L is unrisked, so its whole row is taken
-        # at its probability, once. A book that counted the revenue in full would leave
-        # its launches too little room, and R&D that is only spent if the asset reaches
-        # market buys launches only in that case. Nothing is counted twice: the launch
-        # rate prices attrition per dollar spent, and the probability prices whether the
-        # dollar is spent at all. Every row is risked together, revenue with it, so the
-        # cost ratios the launches are charged are a ratio of expected values: risking
-        # the R&D alone would lower the R&D ratio and raise the launches' margin.
+        rows = part.get("pnl_share") or []
         odds = part.get("pos") if part.get("pos") is not None else 1.0
-        rows = [{k: (v * odds if isinstance(v, (int, float)) else v)
-                 for k, v in row.items()} for row in part.get("pnl_share") or []]
-        entry = {"revenue": {year: (row.get("revenue") or 0.0)
-                             for year, row in zip(part.get("dcf_years") or [], rows)},
-                 "loe_year": part.get("loe_year"),
-                 "loe_in_base": part.get("loe_in_base"),
-                 "growth": part.get("long_run_growth"),
-                 # Carried past its forecast as its own terminal value carries it,
-                 # products and company lines alike.
-                 **({"tail": part["terminal_tail"]} if "terminal_tail" in part else {})}
-        # The R&D ratio its terminal value charges past the forecast: the final year's.
-        for year, row in zip(part.get("dcf_years") or [], rows):
-            company_cash[year] = company_cash.get(year, 0.0) + (
-                (row.get("revenue") or 0.0) - (row.get("cogs") or 0.0)
-                - (row.get("sga") or 0.0) - (row.get("other") or 0.0)
-                - (row.get("tax") or 0.0))
-            company_rd[year] = company_rd.get(year, 0.0) + (row.get("rd") or 0.0)
-        last_row = rows[-1] if rows else {}
-        rd_ratio = ((last_row.get("rd") or 0.0) / last_row["revenue"]
-                    if last_row.get("revenue") else None)
-        # Revenue that is not a medicine the filer sells (company_lines.KEYS): it is not
-        # part of the book the launches refill, and its margins are not the ones a future
-        # drug would earn. The R&D it is charged is settled below, by what the launch rate
-        # divides by.
-        if part.get("buys_launches") is False:
-            not_medicines.append((part, rows, entry, rd_ratio))
+        first = next((r for r in rows if (r.get("revenue") or 0) > 0), None)
+        if first is None or part.get("wacc") is None:
             continue
-        book_parts.append(entry)
-        if part.get("asset_id") is not None:
-            named_parts.append((part["asset_id"], book_parts[-1]))
-        for year, row in zip(part.get("dcf_years") or [], rows):
-            book_rd[year] = book_rd.get(year, 0.0) + (row.get("rd") or 0.0)
-        if rd_ratio:
-            tails.append((book_parts[-1], rd_ratio))
-        if rows:
-            first = rows[0]
-            for k in totals:
-                totals[k] += first.get(k) or 0.0
-            if part.get("wacc") is not None and first.get("revenue"):
-                waccs.append((first["revenue"], part["wacc"]))
-            if part.get("long_run_growth") is not None and first.get("revenue"):
-                growths.append((first["revenue"], part["long_run_growth"]))
-    if not book_rd or not totals["revenue"]:
-        return {"value": None, "reason": "no R&D in the modelled book's P&L"}
-    pool = FP.pooled(db_path)
-    if pool.get("rate") is None:
-        return {"value": None, "reason": "no pooled launch productivity on file"}
-    bounds = FP.defaults()
-    loe_default = (assumptions_module.loe_defaults().get("unknown") or {})
-    erosion = (assumptions_module.erosion_defaults().get("unknown") or {})
-    if not (loe_default.get("years_from_launch") and erosion.get("year1_pct") is not None):
-        return {"value": None, "reason": "no exclusivity or erosion default on file"}
-    revenue = totals["revenue"]
-    ratios = {"cogs": totals["cogs"] / revenue, "sga": totals["sga"] / revenue,
-              "rd": totals["rd"] / revenue, "other": totals["other"] / revenue,
-              "tax": (totals["tax"] / totals["ebit"]) if totals["ebit"] > 0 else 0.0}
-    wacc = sum(r * w for r, w in waccs) / sum(r for r, _ in waccs) if waccs else None
-    if wacc is None:
-        return {"value": None, "reason": "no discount rate in the modelled book"}
-    lag = int(bounds["lag_years"]["value"])
-    own = next((f for f in pool.get("filers") or [] if f["ticker"] == ticker.upper()), None)
-    # A line that sells no medicine is still charged the company's R&D ratio, and the
-    # launch rate divides launch revenue by the company's whole R&D, that line's share
-    # included. So its R&D buys launches as every other dollar the rate counts does:
-    # charging it and crediting nothing took Biogen's Ocrevus royalty, charged 18% of
-    # its revenue in R&D like every Biogen line, out of the launches the rate says that
-    # R&D buys, the asymmetry the future pipeline exists to remove. Only where the rate
-    # divides by a medicines segment's R&D (Johnson & Johnson, whose MedTech R&D is
-    # outside it) does such a line's R&D buy nothing.
-    # Nor where the filer's own record is too short to count in the pool. Its rate is
-    # then the pool's in all but a sliver of credibility, and the pool divides other
-    # filers' launches by their R&D, which holds no seed or consumer research: crediting
-    # Bayer's Crop Science R&D, EUR 2.0bn a year, with drug launches at the pooled rate
-    # would buy medicines with money spent on corn traits.
-    if own and own.get("counted") and not own.get("rd_segment"):
-        for part, rows, entry, rd_ratio in not_medicines:
-            for year, row in zip(part.get("dcf_years") or [], rows):
-                book_rd[year] = book_rd.get(year, 0.0) + (row.get("rd") or 0.0)
-            if rd_ratio:
-                tails.append((entry, rd_ratio))
-    # The filer's own record at its credibility, the pool for the rest. A filer with no
-    # launch record on file takes the pool outright.
-    rate_used = own["blended"] if own and own.get("blended") is not None else pool["rate"]
-    if rate_override is not None:
-        rate_used = rate_override
-    # The franchise holds its real size: its room and its renewal grow at expected
-    # inflation (future_pipeline_defaults.csv says why). Without that row it grows no
-    # faster than the book says its own products do in the long run.
-    # Expected inflation as the market last quoted it, so the franchise's long-run
-    # growth moves with the same rates its discount rate does. The defaults file carries
-    # the reasoning and the fallback where the series has not been fetched.
+        weighted += first["revenue"] * odds * part["wacc"]
+        total += first["revenue"] * odds
+    return (weighted / total) if total else fallback
+
+
+def _opening_nol(conn, company_id: int) -> dict:
+    """{value, as_of}: federal net operating loss carryforwards the filer reports, in
+    millions, the latest on file (statements: OperatingLossCarryforwards). Nil where none
+    is filed: a loss is never estimated from the accumulated deficit."""
+    row = conn.execute(
+        """SELECT value, period_end FROM financials WHERE company_id = ?
+             AND metric = 'OperatingLossCarryforwards' AND value IS NOT NULL
+           ORDER BY period_end DESC LIMIT 1""", (company_id,)).fetchone()
+    if row is None:
+        return {"value": 0.0, "as_of": None}
+    return {"value": abs(row["value"]) / 1e6, "as_of": row["period_end"]}
+
+
+def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
+                     balance: dict | None, ke, close_date, opening=None) -> dict:
+    """What the company carries that no trial changes, read once: its filed cost lines,
+    the share of its revenue the book models, the growth rule, the launch productivity,
+    expected inflation, its opening tax losses, and the balance sheet the financing
+    starts from."""
+    import cost_structure as CS
+    import future_pipeline as FP
     from fetchers import rates_fred
+    anchor = _valuation_anchor(conn)
+    base_year = int(anchor[:4]) if anchor else None
+    co = CS.company(conn, company_id, ticker, base_year)
     breakeven = rates_fred.latest(db_path, "T10YIE")
+    bounds = FP.defaults()
     if breakeven:
         long_run = breakeven["value"]
         long_run_basis = (f"{breakeven['description']} (FRED T10YIE), {breakeven['as_of']}: "
@@ -3495,193 +3351,525 @@ def _future_pipeline(db_path, parts: list, anchor: str | None, ticker: str = "",
         long_run = bounds["franchise_growth"]["value"]
         long_run_basis = bounds["franchise_growth"]["source"]
     else:
-        long_run = (sum(r * g for r, g in growths) / sum(r for r, _ in growths)
-                    if growths else 0.0)
-        long_run_basis = ("the book's revenue-weighted long-run growth" if growths
-                          else "no long-run growth on file, so replacement only")
+        long_run, long_run_basis = 0.0, "no long-run growth on file"
+    pool = FP.pooled(db_path)
+    own = next((f for f in pool.get("filers") or [] if f["ticker"] == ticker.upper()), None)
+    share = (coverage or {}).get("share")
+    return {
+        "ticker": ticker.upper(), "anchor": anchor, "base_year": base_year,
+        "company": co, "coverage": min(1.0, share) if share else 1.0,
+        "coverage_reported": share,
+        "growth": growth_share(conn, ticker), "opening": opening,
+        "long_run": long_run, "long_run_basis": long_run_basis,
+        "pool": pool, "own": own, "bounds": bounds,
+        "loe_default": (assumptions_module.loe_defaults().get("unknown") or {}),
+        "erosion": (assumptions_module.erosion_defaults().get("unknown") or {}),
+        "nol": _opening_nol(conn, company_id),
+        "net_cash": (balance or {}).get("net_cash"),
+        "sheet_date": (balance or {}).get("as_of"),
+        "ke": ke, "close_date": close_date,
+        "ga_share": CS.value("ga_share", 0.407),
+        "hold_years": int(CS.value("envelope_hold_years", 5)),
+        "blend_years": int(CS.value("envelope_blend_years", 5)),
+        "rd_intensity_median": CS.value("rd_intensity_median", 0.2012),
+        "nol_limit": CS.value("nol_limit", 0.8),
+    }
+
+
+def _going(parts: list, years: list) -> dict:
+    """{year: the chance the company is still spending}: one where anything it sells is
+    modelled (a product on sale or a reported line), else the chance at least one of its
+    pipeline programmes is alive or approved that year, taken independently: each
+    programme's chance from its development tree up to its launch and its probability
+    after (dev_costs). A company whose pipeline fails winds down instead of spending at
+    its run-rate for ever, and a company with nothing modelled spends nothing (audit
+    W2-03, W2-04, W7-09)."""
+    if any(p.get("is_marketed") or "line" in p for p in parts):
+        return {y: 1.0 for y in years}
+    alive = []
+    for part in parts:
+        dev = part.get("development") or {}
+        curve = dev.get("alive") or {}
+        odds = part.get("pos") if part.get("pos") is not None else 0.0
+        launch = dev.get("launch_year")
+        alive.append({y: (curve.get(y, odds) if (launch is None or y <= launch) else odds)
+                      for y in years})
+    out = {}
+    for y in years:
+        none = 1.0
+        for curve in alive:
+            none *= 1.0 - min(1.0, max(0.0, curve[y]))
+        out[y] = 1.0 - none
+    return out
+
+
+def _cost_ratios(parts: list) -> dict:
+    """What a dollar of the book's revenue costs a product, weighted by each part's revenue
+    at its probability over its forecast: cost of sales, royalties and the other-costs
+    charge as the rows carry them, selling at its rate at the base (fixed and variable
+    together, as a launch carries it at peak), and the tax rate. The launches the research
+    buys are costed on these."""
+    totals = {"revenue": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
+              "tax_w": 0.0, "tax": 0.0}
+    for part in parts:
+        odds = part.get("pos") if part.get("pos") is not None else 1.0
+        rates = part.get("cost_rates") or {}
+        revenue = sum((r.get("revenue") or 0.0) for r in part.get("pnl_share") or []) * odds
+        if revenue <= 0:
+            continue
+        totals["revenue"] += revenue
+        for key in ("cogs", "royalty", "other"):
+            totals[key] += sum((r.get(key) or 0.0) for r in part.get("pnl_share") or []) * odds
+        selling = rates.get("selling_pct")
+        if selling is None:
+            selling = rates.get("sga_pct") or 0.0
+        totals["sga"] += selling * revenue
+        if rates.get("tax_rate") is not None:
+            totals["tax"] += rates["tax_rate"] * revenue
+            totals["tax_w"] += revenue
+    revenue = totals["revenue"]
+    if not revenue:
+        return {"cogs": 0.0, "sga": 0.0, "royalty": 0.0, "other": 0.0, "tax": 0.0,
+                "rd": 0.0}
+    return {"cogs": totals["cogs"] / revenue, "sga": totals["sga"] / revenue,
+            "royalty": max(0.0, totals["royalty"] / revenue),
+            "other": totals["other"] / revenue,
+            "tax": (totals["tax"] / totals["tax_w"]) if totals["tax_w"] else 0.0, "rd": 0.0}
+
+
+def _by_year(parts: list, key: str, risked: bool = True) -> dict:
+    out: dict = {}
+    for part in parts:
+        odds = (part.get("pos") if part.get("pos") is not None else 1.0) if risked else 1.0
+        for year, row in zip(part.get("dcf_years") or [], part.get("pnl_share") or []):
+            out[year] = out.get(year, 0.0) + (row.get(key) or 0.0) * odds
+    return out
+
+
+def _development(parts: list, key: str = "schedule") -> dict:
+    """{year: the named pipeline's development that year}, at each programme's chance of
+    being alive and the company's share, before tax: everything it spends before it
+    sells (``schedule``), or its trials and review alone (``rd_schedule``), which is what
+    comes out of the company's R&D budget."""
+    out: dict = {}
+    for part in parts:
+        dev = part.get("development") or {}
+        for year, value in (dev.get(key) if key in dev else dev.get("schedule") or {}).items():
+            out[int(year)] = out.get(int(year), 0.0) + value
+    return out
+
+
+def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None = None,
+                   decay: float = 0.0) -> dict:
+    """Everything the company carries above its parts' own values, at the valuation
+    anchor in the reporting currency's millions, and the cost of financing at the price
+    date. Pure given ``ctx`` (_company_context); ``parts`` are the counted lines and the
+    streams as company_rollup builds them, or a trial's rebuild of them.
+
+    - **General and administrative**: the filed SG&A less selling, the share
+      ``ga_share`` (all of it where nothing sells; the filer's own administration line
+      where it files one), at the share of revenue the book models, held in real terms and
+      at the chance the company is still spending. After tax as deducted.
+    - **The research programme**: the filed R&D run-rate, the named pipeline's development
+      taken out of it, buys the launches beyond the named pipeline (future_pipeline.
+      programme). Reported net, launches less spend, with both beside it.
+    - **Growth**: the capital the book's growth takes (growth_charge).
+    - **Tax adjustment**: the tax the parts carry, each on its own profit, against the tax
+      the company pays on its whole profit with losses carried forward.
+    - **Financing**: the cost of raising the cash the company's expected path runs short
+      of, at ``ISSUE_COST``. Replaces the spend to the first launch (audit W2-01)."""
+    import future_pipeline as FP
+    anchor = ctx.get("anchor")
+    out = {"ev_lines": 0.0, "research": {"value": None, "reason": None},
+           "g_and_a": {"value": 0.0, "flows": []}, "growth": {"value": 0.0, "charges": []},
+           "tax": {"value": 0.0, "flows": []},
+           "financing": {"cost": 0.0, "raises": [], "basis": None},
+           "development": {"by_year": {}, "first": 0.0}, "going": {}, "wacc": None,
+           "has_sales": False, "year_one": None, "coverage": None,
+           "flows": {"research": [], "g_and_a": [], "growth": [], "tax": []}}
+    if not anchor:
+        out["research"]["reason"] = "no valuation year on file"
+        return out
+    base_year = int(anchor[:4])
+    bounds = ctx["bounds"]
     horizon = int(bounds["horizon_years"]["value"])
+    lag = int(bounds["lag_years"]["value"])
     span = list(range(base_year + 1, base_year + 1 + horizon))
-    book = FP.book_revenue(book_parts, span, erosion["year1_pct"],
-                           erosion.get("decay_pct") or 0.0)
-    # The R&D a product's terminal value charges past its forecast buys launches, as the
-    # R&D inside the forecast does: its terminal value counts the cost, so the line that
-    # counts the return has to count it too. Without it a product whose exclusivity moved
-    # past its forecast took R&D the launches would have spent and bought nothing with
-    # it, and equity fell as the exclusivity lengthened (Vertex's Alyftrek, LOE 2043 to
-    # 2050: the launches ran short from 2056 for want of the cohorts it had displaced).
-    for entry, ratio in tails:
-        last = max((y for y, v in entry["revenue"].items() if v), default=None)
-        if last is None:
-            continue
-        later = [y for y in span if y > last]
-        for year, value in FP.book_revenue([entry], later, erosion["year1_pct"],
-                                           erosion.get("decay_pct") or 0.0).items():
-            book_rd[year] = book_rd.get(year, 0.0) + value * ratio
-    space, peak, peak_year = FP.room(book, long_run)
-    # Launches the R&D already spent will buy, less the ones the book names: a product
-    # neither selling nor approved by the valuation date is one of those launches.
-    record = (_launch_record(db_path, ticker, anchor, lag) if ticker
-              else {"history_rd": {}, "launched": set()})
-    # Its whole revenue as the book carries it, the tail past its forecast included: the
-    # launch is one of those cohorts' products for as long as it sells. Counted over its
-    # forecast years alone, the tail sat in the book and in the cohorts both, and a later
-    # LOE, which stretches an unlaunched product's forecast, moved revenue from the tail
-    # into the years that come off, so the launches lost more than the product gained:
-    # Amgen's Maridebart Cafraglutide from 2031 to 2034 added 6.50 a share and took 7.38
-    # off the launches.
-    named: dict = {}
-    for asset_id, entry in named_parts:
-        if asset_id in record["launched"]:
-            continue
-        for year, value in FP.book_revenue([entry], span, erosion["year1_pct"],
-                                           erosion.get("decay_pct") or 0.0).items():
-            named[year] = named.get(year, 0.0) + value
-    # The launches are charged the capital their growth takes, as the book's own
-    # products are: a franchise that grows builds the plant to make what it sells.
-    import growth_investment as GI
-    conn_gi = db.get_connection(db_path)
-    try:
-        charge = conn_gi.execute(
-            """SELECT a.source FROM assumptions a JOIN assets s ON s.id = a.asset_id
-                 JOIN companies c ON c.id = s.owner_company_id
-                WHERE c.ticker = ? AND a.key = 'other_costs_pct' LIMIT 1""",
-            (ticker.upper(),)).fetchone() if ticker else None
-        invest = ((GI.for_company(conn_gi, ticker, charge["source"] if charge else None)
-                   .get("value") or 0.0) if ticker else 0.0)
-    finally:
-        conn_gi.close()
-    got = FP.simulate(book_rd, rate_used, lag, int(loe_default["years_from_launch"]),
-                      erosion["year1_pct"], erosion.get("decay_pct") or 0.0, ratios,
-                      wacc, base_year, horizon, long_run_growth=long_run, room=space,
-                      history_rd=record["history_rd"], named=named,
-                      growth_investment=invest, book=book,
-                      book_charged=_charged_growth(book_parts))
-    dividends, interest = _payouts(db_path, ticker)
-    return {"value": got["value"], "reason": None, "rate": pool["rate"],
-            "rate_used": rate_used,
-            "funding": FP.funding(company_cash, company_rd, got["flows"], ratios,
-                                  dividends, interest),
+    first = span[0]
+    co = ctx["company"]
+    wacc = _book_rate(parts, ctx.get("ke"))
+    if wacc is None:
+        out["research"]["reason"] = "no discount rate in the modelled book or on file"
+        return out
+    medicines = [p for p in parts if p.get("buys_launches") is not False]
+    other_lines = [p for p in parts if p.get("buys_launches") is False]
+    has_sales = any(p.get("is_marketed") or "line" in p for p in parts)
+    going = _going(parts, span)
+    development = _development(parts)
+    development_rd = _development(parts, "rd_schedule")
+    ratios = _cost_ratios(medicines)
+    tax_rate = ratios["tax"] or _cost_ratios(parts)["tax"]
+    inflation = ctx["long_run"] or 0.0
+    # The share of the company's costs the book carries: the share of its revenue the
+    # book models. The tagged product rows undercount it where a product is modelled from
+    # a seed's base the data sets do not tag (AbbVie's rows held 78% of its revenue while
+    # its book sold 101% of it), so the book's own anchor-year revenue is read beside them
+    # and the larger taken, never above the whole.
+    book_base = (sum((p.get("base_revenue") or 0.0) for p in parts if p.get("is_marketed"))
+                 + sum((p.get("base_revenue") or 0.0) for p in parts
+                       if "line" in p and p.get("in_reported_revenue", True)))
+    book_share = (book_base / co["revenue"]) if co.get("revenue") else None
+    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0)) if has_sales else 1.0)
+    out["coverage"] = {"share": coverage, "tagged": ctx["coverage"], "book": book_share,
+                       "basis": ("the larger of the tagged product rows' share of the "
+                                 "reported revenue and the book's own anchor-year revenue "
+                                 "against the filed twelve months, at most the whole")}
+
+    # General and administrative, in real terms, while the company is going. A line that
+    # is not a medicine (a device or crop business) keeps its own stack, its SG&A included
+    # (cost_structure.for_asset), so its first year's SG&A comes out of the filed total
+    # before the share is taken, as its R&D comes out of the envelope below.
+    sga = co.get("sga") or 0.0
+    other_sga = sum((rows[0].get("sga") or 0.0) for rows in
+                    ((p.get("pnl_share") or []) for p in other_lines) if rows)
+    other_how = (f", less the {other_sga:,.0f}mm the lines that are not medicines carry "
+                 "in their own stack" if other_sga else "")
+    if not has_sales:
+        ga_base, ga_how = sga, "all of the filed SG&A: nothing it sells is modelled"
+    elif co.get("admin_only"):
+        ga_base = max(0.0, sga * coverage - ctx["ga_share"] * other_sga)
+        ga_how = "the filer's own administration line" + (
+            f", less {ctx['ga_share']:.1%} of the {other_sga:,.0f}mm of SG&A the lines that "
+            "are not medicines carry in their own stack" if other_sga else "")
+    else:
+        ga_base = ctx["ga_share"] * max(0.0, sga * coverage - other_sga)
+        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, the general and "
+                  "administrative share measured on the filers that report it apart")
+    ga_flows, ga_pv = [], 0.0
+    for y in span:
+        cost = ga_base * (1.0 + inflation) ** (y - first) * going[y]
+        after = cost * (1.0 - tax_rate)
+        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
+        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
+    out["g_and_a"] = {
+        "value": ga_pv, "base": ga_base, "basis": (
+            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
+            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
+               and coverage < 1.0 else "")
+            + ", held in real terms at expected inflation"
+            + ("" if has_sales else ", at the chance a programme is still alive")),
+        "flows": ga_flows}
+
+    # The research budget: the filed R&D run-rate, real to the end of the visible
+    # pipeline, then the company's own share of revenue; less the named development.
+    other_rd = sum((rows[0].get("rd") or 0.0) for rows in
+                   ((p.get("pnl_share") or []) for p in other_lines) if rows)
+    other_revenue = sum((rows[0].get("revenue") or 0.0) for rows in
+                        ((p.get("pnl_share") or []) for p in other_lines) if rows)
+    rd_base = max(0.0, (co.get("rd") or 0.0) * coverage - other_rd)
+    # The medicines' own R&D share: the group's less what its other lines carry, on the
+    # group's revenue less theirs (Johnson & Johnson's MedTech spends 9% of its sales on
+    # R&D, its medicines about a quarter).
+    medicine_revenue = (co.get("revenue") or 0.0) * coverage - other_revenue
+    if co.get("mature") and co.get("revenue") and medicine_revenue > 0:
+        intensity = rd_base / medicine_revenue
+        intensity_how = ("its own filed R&D share of revenue" + (
+            ", its lines that are not medicines taken out" if other_lines else ""))
+    else:
+        intensity = ctx["rd_intensity_median"]
+        intensity_how = ("the pooled large filers' median R&D share of revenue: its own "
+                         "filings show no business at scale to read one from")
+    own = ctx.get("own")
+    pool = ctx["pool"]
+    rate_used = (own["blended"] if own and own.get("blended") is not None
+                 else pool.get("rate"))
+    if rate_override is not None:
+        rate_used = rate_override
+    loe_default, erosion = ctx["loe_default"], ctx["erosion"]
+    book_parts = []
+    for p in medicines:
+        odds = p.get("pos") if p.get("pos") is not None else 1.0
+        entry = {"revenue": {y: (r.get("revenue") or 0.0) * odds
+                             for y, r in zip(p.get("dcf_years") or [], p.get("pnl_share") or [])},
+                 "loe_year": p.get("loe_year"), "loe_in_base": p.get("loe_in_base"),
+                 "growth": p.get("long_run_growth")}
+        if "terminal_tail" in p:
+            entry["tail"] = p["terminal_tail"]
+        book_parts.append(entry)
+    book = (FP.book_revenue(book_parts, span, erosion.get("year1_pct") or 0.0,
+                            erosion.get("decay_pct") or 0.0) if book_parts else {})
+    space, peak, peak_year = FP.room(book, ctx["long_run"]) if book else ({}, 0.0, None)
+    growth = ctx.get("growth") or {}
+    research = {"value": None, "reason": None}
+    if rate_used is None:
+        research["reason"] = "no pooled launch productivity on file"
+    elif not (loe_default.get("years_from_launch") and erosion.get("year1_pct") is not None):
+        research["reason"] = "no exclusivity or erosion default on file"
+    else:
+        got = FP.programme(
+            budget={"base": rd_base, "inflation": inflation,
+                    "hold_until": base_year + ctx["hold_years"],
+                    "blend_years": ctx["blend_years"], "intensity": intensity,
+                    "going": going, "development": development_rd},
+            rate=rate_used, lag=lag, life=int(loe_default["years_from_launch"]),
+            erosion_year1=erosion["year1_pct"], erosion_decay=erosion.get("decay_pct") or 0.0,
+            ratios={**ratios, "royalty": 0.0, "tax": tax_rate}, discount=wacc,
+            base_year=base_year,
+            horizon=horizon, long_run_growth=ctx["long_run"], room=space,
+            growth={"share": growth.get("value") or 0.0, "wc": growth.get("wc") or 0.0},
+            book=book, decay=decay)
+        research = {
+            "value": got["value"], "reason": None,
+            "launches_value": got["launches_value"], "spend_value": got["spend_value"],
+            "rate": pool.get("rate"), "rate_used": rate_used,
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
             "credibility": own["credibility"] if own else 0.0,
             "credibility_k": (pool.get("credibility") or {}).get("k"),
             "own_counted": bool(own and own["counted"]),
-            "pooled_filers": pool["n"], "lag_years": lag,
+            "pooled_filers": pool.get("n"), "lag_years": lag,
             "lag_source": bounds["lag_years"]["source"],
             "life_years": int(loe_default["years_from_launch"]),
             "first_launch_year": got["first_launch_year"], "cohorts": got["cohorts"],
-            "replacement": got["replacement"], "wacc": wacc, "ratios": ratios,
+            "wacc": wacc, "ratios": {**ratios, "tax": tax_rate},
             "renewal": got["renewal"], "credited_share": got["credited_share"],
-            "long_run_growth": long_run, "long_run_basis": long_run_basis,
-            "book_rd_first": book_rd.get(base_year + 1),
+            "long_run_growth": ctx["long_run"], "long_run_basis": ctx["long_run_basis"],
+            "budget": {"base": rd_base, "basis": co.get("rd_basis"),
+                       "coverage": coverage if has_sales else None,
+                       "other_lines_rd": other_rd,
+                       "hold_until": base_year + ctx["hold_years"],
+                       "blend_years": ctx["blend_years"], "intensity": intensity,
+                       "intensity_basis": intensity_how,
+                       "development_first": development_rd.get(first, 0.0),
+                       "first": next((f["spend"] for f in got["flows"]), None)},
+            "decay": decay or None,
             "book_peak": peak, "book_peak_year": peak_year,
-            # The ceiling the launches are held to, named rather than left implicit.
-            # It is the single strongest claim in the sum: the company's revenue never
-            # exceeds its own best modelled year in real terms, so the launches refill
-            # erosion and never make the business bigger. It is also the binding
-            # constraint on the gap to any price above the book. For Lilly the future
-            # pipeline asymptotes near $315bn however productive its research is, where
-            # closing the gap to the market would take $764bn, so no launch rate reaches
-            # it and the break-point on that lever correctly reports no answer.
-            "cap": {
-                "peak": peak, "peak_year": peak_year, "growth": long_run,
-                "basis": "the book's own best year in real terms, grown at the long-run "
-                         "rate from it: the launches refill what erodes and do not make "
-                         "the company larger than it has ever modelled being. Measured, "
-                         "not assumed: ten-year real revenue growth for US large-cap "
-                         "pharma from 2007 to 2025 is nil once purchases are held out, "
-                         "and the one prior organic breakout of this shape, Gilead on "
-                         "hepatitis C, gave back a third of its peak within a decade "
-                         "(docs/perpetuity.md)",
-                "capped_share": got.get("capped_share"),
-                "binds": bool((got.get("capped_share") or 0) > 0.01),
-            },
-            "growth_investment": invest,
-            "history_rd": record["history_rd"], "history_cohorts": got.get("history_cohorts"),
-            "named_launch_revenue": sum(named.values()),
-            "named_overlap": got.get("named_overlap"),
+            "cap": {"peak": peak, "peak_year": peak_year, "growth": ctx["long_run"],
+                    "basis": "the book's own best year in real terms, grown at the long-run "
+                             "rate from it: the launches refill what erodes and do not make "
+                             "the company larger than it has ever modelled being "
+                             "(docs/perpetuity.md)",
+                    "capped_share": got.get("capped_share"),
+                    "binds": bool((got.get("capped_share") or 0) > 0.01)},
             "capped_from": got.get("capped_from"), "capped_share": got.get("capped_share"),
-            "flows": [f for f in got["flows"] if f["revenue"]][:40]}
+            "growth_investment": growth.get("value"),
+            "flows": [f for f in got["flows"] if f["revenue"] or f["spend"]][:60]}
+    out["research"] = research
+    flows_by_year = {f["year"]: f for f in research.get("flows") or []}
+
+    # The capital the book's own growth takes.
+    charged = growth_charge(parts, anchor, wacc, growth, ctx.get("opening"))
+    out["growth"] = charged
+
+    # Tax: each part pays on its own profit and every company cost is deducted at the
+    # company's rate; the company pays on the whole, with its losses carried forward.
+    ebit_parts = _by_year(parts, "ebit")
+    tax_parts = _by_year(parts, "tax")
+    last = max([y for p in parts for y in (p.get("dcf_years") or [])], default=first)
+    nol = (ctx.get("nol") or {}).get("value") or 0.0
+    limit = ctx.get("nol_limit") or 0.8
+    ga_by_year = {f["year"]: f["cost"] for f in ga_flows}
+    adjustment_flows, adjustment_pv, cash = [], 0.0, {}
+    growth_by_year = dict(charged.get("charges") or [])
+    for y in range(first, max(first, last) + 1):
+        launch = flows_by_year.get(y) or {}
+        costs = (development.get(y, 0.0) + ga_by_year.get(y, 0.0)
+                 + (launch.get("spend") or 0.0))
+        ebit = ebit_parts.get(y, 0.0) + (launch.get("ebit") or 0.0) - costs
+        carried = (tax_parts.get(y, 0.0) + (launch.get("tax") or 0.0) - tax_rate * costs)
+        if ebit <= 0:
+            nol += -ebit
+            paid = 0.0
+        else:
+            used = min(nol, limit * ebit)
+            nol -= used
+            paid = tax_rate * (ebit - used)
+        adjustment = carried - paid
+        adjustment_pv += adjustment / (1.0 + wacc) ** ((y - base_year) - 0.5)
+        adjustment_flows.append({"year": y, "ebit": ebit, "carried": carried,
+                                 "paid": paid, "adjustment": adjustment, "nol": nol})
+        cash[y] = (ebit - paid - growth_by_year.get(y, 0.0)
+                   - (launch.get("growth_investment") or 0.0))
+    out["tax"] = {"value": adjustment_pv, "rate": tax_rate, "flows": adjustment_flows,
+                  "nol_opening": (ctx.get("nol") or {}).get("value") or 0.0,
+                  "nol_as_of": (ctx.get("nol") or {}).get("as_of"),
+                  "basis": (f"the parts' own taxes and a {tax_rate:.1%} deduction on every "
+                            "company cost, against the tax on the company's whole expected "
+                            f"profit with losses carried forward ({limit:.0%} of a year's "
+                            "profit at most, 26 U.S.C. 172), from the opening losses the "
+                            "filer reports" + ("" if (ctx.get("nol") or {}).get("as_of")
+                                               else " (none on file, so nil)"))}
+
+    # Financing: the expected cash path from the balance sheet, and the cost of raising
+    # what it runs short of.
+    out["financing"] = _financing(cash, ctx)
+    out["going"] = going
+    out["development"] = {"by_year": development,
+                          "first": development.get(first, 0.0)}
+    out["year_one"] = _year_one(parts, {**ctx, "coverage": coverage}, research, ga_flows,
+                                development, development_rd, other_lines, adjustment_flows)
+    out["has_sales"] = has_sales
+    out["wacc"] = wacc
+    research_value = research.get("value") or 0.0
+    out["ev_lines"] = (research_value - out["g_and_a"]["value"]
+                       - (charged.get("value") or 0.0) + adjustment_pv)
+    out["flows"] = {
+        "research": [(f["year"], f["net"]) for f in research.get("flows") or []],
+        "g_and_a": [(f["year"], -f["after_tax"]) for f in ga_flows],
+        "growth": [(y, -c) for y, c in charged.get("charges") or []],
+        "tax": [(f["year"], f["adjustment"]) for f in adjustment_flows]}
+    return out
 
 
-def _payouts(db_path, ticker: str) -> tuple:
-    """(dividends, interest) of the last full year, in millions, each None where not on
-    file: what the company pays out before any research is paid for."""
-    if not ticker:
-        return None, None
-    conn = db.get_connection(db_path)
-    try:
-        company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
-                               (ticker.upper(),)).fetchone()
-        if company is None:
-            return None, None
-        dividends, _ = _dividends(conn, company["id"])
-        latest = conn.execute(
-            """SELECT MAX(fiscal_year) FROM financials WHERE company_id = ?
-                AND metric = 'Revenues' AND period_type = 'FY'""",
-            (company["id"],)).fetchone()[0]
-        interest = None
-        if latest:
-            for metric in ("InterestPaidOperating", "InterestPaidFinancing"):
-                row = conn.execute(
-                    """SELECT value FROM financials WHERE company_id = ? AND metric = ?
-                        AND period_type = 'FY' AND fiscal_year = ? AND value IS NOT NULL
-                        ORDER BY period_end DESC LIMIT 1""",
-                    (company["id"], metric, latest)).fetchone()
-                if row and row["value"]:
-                    interest = (interest or 0.0) + abs(row["value"]) / 1e6
-        return dividends, interest
-    finally:
-        conn.close()
+YEAR_ONE_REVENUE_TOLERANCE = 0.05     # W6-11: within 5% of what the company reports
+YEAR_ONE_RESULT_TOLERANCE = 0.25      # W4-05: an operating result within 25% of revenue
 
 
-def _charged_growth(book_parts: list) -> dict:
-    """{year: the book's rise that year}, on the forecast years alone, as growth_charge
-    charges it: what the launches' charge must not charge again. A part's tail past its
-    forecast is not charged there, so it is not taken off here."""
-    revenue: dict = {}
-    for part in book_parts:
-        for year, value in (part.get("revenue") or {}).items():
-            revenue[year] = revenue.get(year, 0.0) + (value or 0.0)
-    years = sorted(revenue)
-    return {y: max(0.0, revenue[y] - revenue[p]) for p, y in zip(years, years[1:])}
+def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, development: dict,
+              development_rd: dict, other_lines: list, tax_flows: list) -> dict | None:
+    """The first full forecast year as the model costs it, beside the company's filed
+    trailing twelve months (audit W6-11 and the opinion's second test: a cost model whose
+    implied P&L reconciles to the filed one). Shown, never charged. The modelled figures
+    are the book's, so where the book models part of the company the filed ones are
+    scaled to the share it models before the gap is read."""
+    co = ctx["company"]
+    selling_parts = [p for p in parts
+                     if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
+    pool = selling_parts or [p for p in parts if p.get("dcf_years")]
+    if not pool:
+        return None
+    year = min(min(p["dcf_years"]) for p in pool)
+    # A product on sale whose forecast opens later than that (Alnylam's Amvuttra opens in
+    # 2027) has no row in the year read. What it sold in the anchor year comes out of the
+    # filed revenue it is set against, and it is named, rather than the year moving on to
+    # one the filings do not reach and reading growth as a gap.
+    later = [p for p in selling_parts if min(p["dcf_years"]) > year]
+    later_base = sum((p.get("base_revenue") or 0.0) for p in later)
+    revenue = _by_year(parts, "revenue").get(year, 0.0)
+    cogs = _by_year(parts, "cogs").get(year, 0.0) + _by_year(parts, "royalty").get(year, 0.0)
+    selling = _by_year(parts, "sga").get(year, 0.0)
+    ga = next((f["cost"] for f in ga_flows if f["year"] == year), 0.0)
+    spend = next((f["spend"] for f in research.get("flows") or [] if f["year"] == year), 0.0)
+    rd = (development_rd.get(year, 0.0) + (spend or 0.0)
+          + _by_year(other_lines, "rd").get(year, 0.0))
+    result = next((f["ebit"] for f in tax_flows if f["year"] == year), None)
+    share = ctx.get("coverage") or 1.0
+    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
+             "rd": co.get("rd_trailing"), "operating": co.get("operating")}
+    scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
+    against = (scaled["revenue"] - later_base) if scaled["revenue"] else None
+    flags = []
+    if against and against > 0:
+        gap = revenue / against - 1.0
+        if abs(gap) > YEAR_ONE_REVENUE_TOLERANCE:
+            flags.append(f"revenue {gap:+.0%} against the filed twelve months")
+    # The operating result is read only where every product on sale is in the year.
+    if (against and against > 0 and not later and scaled["operating"] is not None
+            and result is not None):
+        gap = (result - scaled["operating"]) / against
+        if abs(gap) > YEAR_ONE_RESULT_TOLERANCE:
+            flags.append(f"operating result {gap:+.0%} of revenue against the filed one")
+    return {"year": year, "coverage": share, "filed_revenue_compared": against,
+            "opens_later": [{"name": p.get("name") or p.get("line"),
+                             "first_year": min(p["dcf_years"]),
+                             "base_revenue": p.get("base_revenue")} for p in later],
+            "modelled": {"revenue": revenue, "cogs": cogs, "sga": selling + ga,
+                         "selling": selling, "g_and_a": ga, "rd": rd,
+                         "development": development.get(year, 0.0), "operating": result},
+            "filed": filed, "filed_scaled": scaled,
+            "filed_basis": co.get("revenue_basis"), "flags": flags,
+            "basis": ("the first year the book models, against the filed trailing twelve "
+                      "months at the share of revenue the book models; shown, not charged")}
+
+
+def _financing(cash: dict, ctx: dict) -> dict:
+    """The cost of raising the cash the company's expected path runs short of.
+
+    The path starts from net cash at the balance sheet and adds the company's expected
+    free cash flow each year (its products at their probabilities, their development, its
+    general and administrative cost, its research, the launches, growth and the tax it
+    pays). Where it would fall below nil (below what it starts with, for a borrower) the
+    shortfall is raised from new shares, and a raise costs the holders it dilutes
+    ISSUE_COST of what it brings in, discounted at the cost of equity from the year it is
+    raised. A raise at fair value is otherwise neutral, since the spend is already charged.
+    It is the expected path, not each outcome's: a company whose lead fails winds down
+    its spend with it (_going), but no outcome is financed on its own (audit R11b)."""
+    out = {"cost": 0.0, "raises": [], "first_raise_year": None, "basis": None}
+    net_cash, sheet, ke = ctx.get("net_cash"), ctx.get("sheet_date"), ctx.get("ke")
+    if net_cash is None or ke is None or not cash:
+        out["basis"] = "no balance sheet or cost of equity on file"
+        return out
+    sheet_text = (f"{sheet}-12-31" if isinstance(sheet, int) else str(sheet or "")[:10])
+    if not sheet_text:
+        out["basis"] = "no balance sheet date"
+        return out
+    sheet_year = int(sheet_text[:4])
+    to_year_end = _years_between(sheet_text, f"{sheet_year}-12-31")
+    to_price = _years_between(sheet_text, ctx.get("close_date")) if ctx.get("close_date") else 0.0
+    level = max(net_cash, 0.0)
+    cost, raised = 0.0, []
+    g = 1.0 + ke
+    for year in sorted(cash):
+        if year < sheet_year:
+            continue
+        if year == sheet_year:
+            share, start = to_year_end, 0.0
+        else:
+            share, start = 1.0, to_year_end + (year - sheet_year - 1)
+        if share <= 0:
+            continue
+        level += cash[year] * share
+        if level < 0:
+            need = -level
+            level = 0.0
+            when = start + share / 2.0
+            charge = need * ISSUE_COST / (1.0 - ISSUE_COST)
+            cost += charge * g ** -(when - to_price)
+            raised.append({"year": year, "raised": need, "cost": charge})
+    out.update(cost=cost, raises=raised,
+               first_raise_year=raised[0]["year"] if raised else None,
+               raised_total=sum(r["raised"] for r in raised),
+               basis=(f"the expected cash path from net cash of {net_cash:,.0f}mm at "
+                      f"{sheet_text}: " + (f"{len(raised)} raise(s), "
+                                           f"{sum(r['raised'] for r in raised):,.0f}mm in "
+                                           f"all, the first in {raised[0]['year']}, at "
+                                           f"{ISSUE_COST:.1%} of proceeds"
+                                           if raised else "no raise needed")))
+    return out
 
 
 def growth_share(conn, ticker: str) -> dict:
-    """What a dollar of revenue added has cost the filers, and where that came from.
+    """What a dollar of revenue added costs this company in capital, and a dollar of
+    revenue lost gives back, by the stated rule (growth_investment.rule, 2026-12-23).
 
-    A company constant measured from the filers' own history, so it does not move with
-    a forecast. Split out from the charge itself because a break-point trial rebuilds
-    the revenue path hundreds of times and must not re-read this for each one.
-    """
+    A company constant, so a break-point trial that rebuilds the revenue path hundreds of
+    times reads it once."""
     import growth_investment as GI
-    charge = conn.execute(
-        """SELECT a.source FROM assumptions a JOIN assets s ON s.id = a.asset_id
-             JOIN companies c ON c.id = s.owner_company_id
-            WHERE c.ticker = ? AND a.key = 'other_costs_pct' LIMIT 1""",
-        (ticker.upper(),)).fetchone() if ticker else None
-    return GI.for_company(conn, ticker, charge["source"] if charge else None)
+    return GI.rule(conn, ticker) if ticker else {"value": None, "wc": None}
 
 
 def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
     """The present value of the capital the book's net revenue growth takes.
 
     Charged on the book's own net growth, year by year, discounted at the rate its
-    products carry. A year that adds nothing is charged nothing, and a year that
-    shrinks is not credited.
+    products carry: ``got["value"]`` of every dollar added, and ``got["wc"]`` of every
+    dollar lost given back, since the receivables and stock a sale needs run down with it.
+    Until 2026-12-23 a shrinking year was credited nothing.
 
     Pure, given ``got`` from ``growth_share``. It has to be, because the break-points
     engine rebuilds the book on every trial and has to charge the trial's own revenue
     path: freezing this at the base book made a trial that halves a product still pay
     for the plant that product no longer needs.
     """
+    import future_pipeline as FP
     if not anchor or wacc is None:
         return {"value": None, "opening": opening,
                 "reason": "no valuation year or discount rate on file"}
     share = got.get("value")
-    if not share:
+    wc = got.get("wc") or 0.0
+    if not share and not wc:
         return {"value": 0.0, "share": share, "basis": got.get("basis"),
-                "reason": got.get("reason"), "opening": opening}
+                "reason": got.get("reason"), "opening": opening, "charges": []}
     revenue: dict = {}
     for part in parts:
         odds = part.get("pos") if part.get("pos") is not None else 1.0
@@ -3689,31 +3877,24 @@ def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
             revenue[year] = revenue.get(year, 0.0) + (row.get("revenue") or 0.0) * odds
     if not revenue:
         return {"value": 0.0, "share": share, "basis": got.get("basis"),
-                "opening": opening}
+                "opening": opening, "charges": []}
     # The first forecast year's growth is measured against what the company already
     # sells, so the step from the reported year into the book is charged like any other.
     base_year, pv, previous, charges = int(anchor[:4]), 0.0, opening, []
     for year in sorted(revenue):
-        if previous is not None and revenue[year] > previous:
-            charge = share * (revenue[year] - previous)
-            pv += charge / (1.0 + wacc) ** ((year - base_year) - 0.5)
-            charges.append((year, charge))
+        if previous is not None:
+            charge = FP.growth_step(revenue[year] - previous, share or 0.0, wc)
+            if charge:
+                pv += charge / (1.0 + wacc) ** ((year - base_year) - 0.5)
+                charges.append((year, charge))
         previous = revenue[year]
     # The opening rides back out so a caller rebuilding this book charges its growth
     # from the same starting point rather than from the first modelled year. The charge
     # of each year rides out too, so the part of it spent before the balance sheet can
     # come off with the rest of the cash that sheet already reflects (_redated).
-    return {"value": pv, "share": share, "basis": got.get("basis"),
+    return {"value": pv, "share": share, "wc": wc, "basis": got.get("basis"),
             "peak_revenue": max(revenue.values()), "opening": opening,
             "charges": charges}
-
-
-def _growth_investment(conn, ticker: str, parts: list, anchor, wacc, opening=None):
-    """Read the share, then charge it. The two steps kept together for one caller."""
-    if not anchor or wacc is None:
-        return {"value": None, "opening": opening,
-                "reason": "no valuation year or discount rate on file"}
-    return growth_charge(parts, anchor, wacc, growth_share(conn, ticker), opening)
 
 
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
@@ -3761,17 +3942,11 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     p_rnpv = sum(l["rnpv_share"] for l in pipeline)
     p_npv = sum(l.get("npv_share") or 0.0 for l in pipeline)
     s_rnpv = sum(s["rnpv"] for s in streams)
-    # The research the book is charged buys launches beyond the modelled pipeline, and
-    # this is what that has historically been worth. Built over the counted assets and
-    # the lines, which are what pays the R&D.
-    future = _future_pipeline(db_path, counted + list(streams), _valuation_anchor(conn),
-                              ticker)
-    f_value = future.get("value") or 0.0
-    # The capital the book's own growth takes. Charged once over the book rather than
-    # inside each product, because the share was measured against each filer's net
-    # revenue growth: a franchise moving from one product to the next builds capacity
-    # for the difference, not for the whole of the new one. The launch line charges its
-    # own growth inside the simulation.
+    # Where the book's growth starts: what the company reported last year, nil included.
+    # Until 2026-12-23 a reported nil read as nothing on file, and the first year's step
+    # from nil to a launch was charged nowhere but in the old launch line (audit W5-07,
+    # W7-10); that line no longer buys launches from R&D already spent, so the step is
+    # charged here as any other.
     reported_now = next((r["value"] for r in sorted(reported_revenue,
                                                     key=lambda r: -r["fiscal_year"])
                          if r.get("value") is not None), None)
@@ -3781,15 +3956,25 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     outside = sum(s["base_revenue"] for s in streams
                   if s.get("base_revenue") is not None
                   and not s.get("in_reported_revenue", True))
-    growth = _growth_investment(conn, ticker, counted + list(streams),
-                                _valuation_anchor(conn), future.get("wacc"),
-                                opening=(reported_now + outside) if reported_now else None)
-    g_value = growth.get("value") or 0.0
-    ev = m_rnpv + p_rnpv + s_rnpv + f_value - g_value
+    opening = (reported_now + outside) if reported_now is not None else None
     balance = _balance_sheet(conn, db_path, ticker, company_id)
     net_cash = balance["net_cash"] if balance else None
     cash = balance["cash"] if balance else None
     ke, ke_basis = _cost_of_equity(conn, [l["asset_id"] for l in counted])
+    # Everything the company carries above its parts, priced by the one function every
+    # break-point trial calls too (company_bridge): its general and administrative cost
+    # and its research budget in dollars, the launches that budget buys, the capital its
+    # growth takes, the tax on its whole profit and the cost of financing its shortfall.
+    context = _company_context(conn, db_path, ticker, company_id, coverage, balance, ke,
+                               close_date, opening=opening)
+    bridge = company_bridge(db_path, counted + list(streams), context)
+    research = bridge["research"]
+    f_value = research.get("value") or 0.0
+    growth = bridge["growth"]
+    g_value = growth.get("value") or 0.0
+    ga_value = bridge["g_and_a"]["value"] or 0.0
+    tax_value = bridge["tax"]["value"] or 0.0
+    ev = m_rnpv + p_rnpv + s_rnpv + bridge["ev_lines"]
     # The rNPV stands at the last fiscal year end and the price at the last close. Each
     # part is carried across that gap at its own discount rate before it is read against
     # the price: Amgen's gap is eight months, about 5.6% of the value, and labelling the
@@ -3806,20 +3991,29 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     years_to_price = _years_between(anchor, close_date) if ke is not None else 0.0
 
     def risked(part, odds=1.0):
-        return [(year, (row.get("fcff") or 0.0) * odds)
-                for year, row in zip(part.get("dcf_years") or [],
-                                     part.get("pnl_share") or [])]
+        # Its development, spent before it sells, is cash the balance sheet holds or
+        # has paid out like any other.
+        spent = {int(y): v for y, v in
+                 ((part.get("development") or {}).get("schedule") or {}).items()}
+        keep = 1.0 - ((part.get("development") or {}).get("tax_rate") or 0.0)
+        years = set(part.get("dcf_years") or []) | set(spent)
+        by_year = {year: (row.get("fcff") or 0.0) * odds
+                   for year, row in zip(part.get("dcf_years") or [],
+                                        part.get("pnl_share") or [])}
+        return [(year, by_year.get(year, 0.0) - spent.get(year, 0.0) * keep)
+                for year in sorted(years)]
+    rate = bridge.get("wacc")
     parts = ([(l["rnpv_share"], l.get("wacc"),
                risked(l, l.get("pos") if l.get("pos") is not None else 1.0))
               for l in marketed + pipeline]
              + [(s["rnpv"], s.get("wacc"), risked(s)) for s in streams]
-             + [(f_value, future.get("wacc"),
-                 [(f["year"], f.get("fcff") or 0.0) for f in future.get("flows") or []]),
-                (-g_value, future.get("wacc"),
-                 [(year, -charge) for year, charge in growth.get("charges") or []])])
+             + [(f_value, rate, bridge["flows"]["research"]),
+                (-ga_value, rate, bridge["flows"]["g_and_a"]),
+                (-g_value, rate, bridge["flows"]["growth"]),
+                (tax_value, rate, bridge["flows"]["tax"])])
     rolled = realised = 0.0
-    for value, rate, flows in parts:
-        part_rolled, part_realised = _redated(value, rate if rate is not None else ke,
+    for value, rate_of, flows in parts:
+        part_rolled, part_realised = _redated(value, rate_of if rate_of is not None else ke,
                                               flows, anchor, sheet_date, years_to_price)
         rolled += part_rolled
         realised += part_realised
@@ -3883,11 +4077,12 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
                      reported_revenue, coverage, close_date=close_date, count_pending=False)
     pending_price = pending_view["price_local"] or 0.0
-    # The spending before the first launch, and the cost of raising what net cash does
-    # not cover (_burn_to_launch): charged nowhere else.
-    to_launch = _burn_to_launch(conn, company_id, marketed, pipeline, balance, ke,
-                                close_date)
-    launch_cost = to_launch["value"] + to_launch["issue_cost"]
+    # The cost of raising what the expected cash path runs short of (_financing). The
+    # spend itself is in the parts' development, G&A and research above; until
+    # 2026-12-23 a clinical-stage company's spend was one trailing burn to its first
+    # unrisked launch (audit W2-01, W2-03, W2-04, W4-15).
+    financing = bridge["financing"]
+    launch_cost = financing.get("cost") or 0.0
     # The dividends paid between the balance sheet and the close have left the company
     # and the price no longer holds them, at the last full year's rate. A 20-F filer
     # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
@@ -3967,13 +4162,43 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                      "per_share": per_share(p_rnpv),
                      "per_share_unrisked": per_share(p_npv)},
         "lines": {"n": len(streams), "rnpv": s_rnpv, "per_share": per_share(s_rnpv)},
-        "future": {**{k: v for k, v in future.items() if k != "flows"},
-                   "per_share": per_share(future.get("value")),
-                   "flows": future.get("flows") or []},
+        # The research programme, net: the launches the research budget buys less the
+        # budget, after tax (company_bridge). Positive where research earns more than its
+        # cost at the company's own discount rate, negative where it does not (decided
+        # with the analyst on 2026-12-23: reported as measured). ``future`` carries the
+        # same figure under the name readers of the old launch line know.
+        "research": {**{k: v for k, v in research.items() if k != "flows"},
+                     "per_share": per_share(research.get("value")),
+                     "launches_per_share": per_share(research.get("launches_value")),
+                     "spend_per_share": per_share(-(research.get("spend_value") or 0.0))
+                     if research.get("spend_value") is not None else None,
+                     "flows": research.get("flows") or []},
+        "future": {**{k: v for k, v in research.items() if k != "flows"},
+                   "per_share": per_share(research.get("value")),
+                   "flows": research.get("flows") or []},
+        # General and administrative cost in dollars, while the company is going.
+        "g_and_a": {**bridge["g_and_a"], "per_share": per_share(-ga_value)},
+        # The tax the parts carry against the tax on the company's whole profit.
+        "tax_adjustment": {**{k: v for k, v in bridge["tax"].items() if k != "flows"},
+                           "per_share": per_share(tax_value)},
         # What the book's own growth costs in plant and working capital, charged once
-        # over the book: a cost, so the per-share figure is negative.
+        # over the book: negative a share where it grows, positive where falling revenue
+        # gives back more working capital than growth takes.
         "growth_investment": {**growth, "per_share": per_share(-g_value)},
-        # The sum without the future pipeline, so the run-off value stays readable.
+        # The first forecast year against the filed twelve months (W6-11).
+        "year_one": bridge.get("year_one"),
+        # The share of the company's G&A and R&D the book carries, and why.
+        "cost_coverage": bridge.get("coverage"),
+        # The development the named pipeline still has to spend, inside the parts above.
+        "development": {"pv": sum(((l.get("development") or {}).get("pv") or 0.0)
+                                  for l in pipeline),
+                        "first_year": bridge["development"]["first"],
+                        "by_year": bridge["development"]["by_year"],
+                        "per_share": per_share(-sum(((l.get("development") or {})
+                                                     .get("pv") or 0.0)
+                                                    for l in pipeline))},
+        # The sum without the research programme: the company stopping its research,
+        # its named pipeline still developed. Beside the headline, never in it.
         "enterprise_book_only": ev - f_value,
         "enterprise": ev, "enterprise_per_share": per_share(ev),
         # The translation the per-share figures used, so a reader of a Novo figure in
@@ -4036,15 +4261,10 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                     "price_per_share": per_share(pending_view["price_local"])
                     if pending_view["price_local"] is not None else None},
         "pending_price_per_share": per_share(-pending_price) if pending_price else None,
-        # The cash spent before the first launch and the cost of raising the shortfall,
-        # each a step of its own after net cash; the basis says what was charged and why.
-        "burn_to_launch": to_launch["value"] or None,
-        "burn_to_launch_per_share": (per_share(-to_launch["value"])
-                                     if to_launch["value"] else None),
-        "issue_cost": to_launch["issue_cost"] or None,
-        "issue_cost_per_share": (per_share(-to_launch["issue_cost"])
-                                 if to_launch["issue_cost"] else None),
-        "burn_to_launch_basis": to_launch,
+        # The cost of raising the cash the expected path runs short of, a step of its
+        # own after net cash (_financing), with each raise.
+        "financing": financing,
+        "financing_per_share": per_share(-launch_cost) if launch_cost else None,
         "without_pending_per_share": per_share(without) if without is not None else None,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
@@ -4081,7 +4301,8 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
             ("marketed products: none of what the company reports selling is modelled, "
              "so the sum stops at enterprise value rather than reporting an equity "
              "value its own business is missing from", not sells_unmodelled),
-            (f"future pipeline: {future.get('reason')}", future.get("value") is not None),
+            (f"research programme: {research.get('reason')}",
+             research.get("value") is not None),
             ("share price: none on file", bool(close))) if not ok],
     }
 

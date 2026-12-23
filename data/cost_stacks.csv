@@ -1,0 +1,86 @@
+# Whose cost stack each company's assets carry (audit W4-02, roadmap R3), read from the
+# source text of every seed's cost rows on 2026-12-23. own: the company's own filed lines.
+# comparator: another company's ratios, copied whole or in part; the donor is named. A
+# comparator stack may stand only for the variable lines it genuinely represents, so for a
+# comparator the engine never takes the donor's R&D, selling, other-costs charge or tax
+# rate (cost_structure.for_asset): cost of sales comes from data/cogs_by_modality.csv
+# unless cogs is 'seed', where the company's own or a built cost of sales is on file, and
+# tax is the combined statutory rate of the domicile (data/statutory_tax.csv).
+# none: no modelled asset carries cost rows.
+ticker,stack,donor,cogs,domicile,note
+ABBV,own,,seed,,
+ABEO,comparator,KRYS,seed,US,"its own cost of goods for the nine months to 2026-09-30; Krystal's other rows"
+ADAPY,none,,,,
+ALLO,comparator,GILD,modality,US,
+ALNY,own,,seed,,
+ALT,comparator,NVO,modality,US,
+AMGN,own,,seed,,
+ARCT,comparator,BMRN,modality,US,
+ARGX,own,,seed,,
+ARWR,comparator,NVS,modality,US,
+ATRA,none,,,,
+AUTL,comparator,GILD,modality,GB,
+AXSM,comparator,ABBV,modality,US,
+AZN,own,,seed,,
+BAYN,own,,seed,,
+BEAM,comparator,VRTX,modality,US,
+BIIB,own,,seed,,
+BMRN,own,,seed,,
+BMY,own,,seed,,
+BNTX,comparator,MRK,modality,DE,
+CABA,comparator,BMY,modality,US,"BMY's rows with no comparator marker"
+CAPR,comparator,VRTX,modality,US,
+CRBU,comparator,GILD,modality,US,
+CRSP,comparator,VRTX,modality,CH,
+DYN,comparator,BIIB,modality,US,
+EDIT,none,,,,
+EXEL,own,,seed,,
+FATE,comparator,GILD,modality,US,
+GILD,own,,seed,,
+GPCR,comparator,AZN,modality,US,"Cayman-incorporated, operating in the US"
+GSK,own,,seed,,
+INCY,own,,seed,,
+IONS,comparator,BIIB,modality,US,
+IOVA,comparator,GILD,seed,US,"its own cost of goods for the nine months to 2026-09-30; Gilead's other rows"
+IPSC,none,,,,
+JNJ,own,,seed,,
+KRRO,comparator,AMGN,modality,US,"Amgen's rows with no comparator marker"
+KRYS,own,,seed,,
+KYTX,comparator,BMY,modality,US,
+LEGN,comparator,NVS,modality,US,"Novartis's rows with no comparator marker; Cayman-incorporated, operating in the US"
+LLY,own,,seed,,
+LNTH,own,,seed,,
+MANE,comparator,ABBV,modality,US,
+MRK,own,,seed,,
+MRNA,comparator,MRK,modality,US,"the collaboration's P&L as Merck carries it"
+NAMS,comparator,AZN,modality,NL,
+NBIX,own,,seed,,
+NTLA,comparator,VRTX,modality,US,
+NVO,own,,seed,,
+NVS,own,,seed,,
+PCVX,comparator,MRK,modality,US,
+PEPG,comparator,BIIB,modality,US,"copied from Dyne's, which copies Biogen's"
+PFE,own,,seed,,
+PRAX,comparator,BIIB,modality,US,
+PRME,comparator,VRTX,modality,US,"copied from Beam's, which copies Vertex's"
+QURE,comparator,VRTX,modality,NL,
+RARE,comparator,BMRN,modality,US,
+RCKT,comparator,VRTX,modality,US,
+REGN,own,,seed,,
+RGNX,comparator,VRTX,modality,US,
+ROG,own,,seed,,
+RVMD,comparator,INCY,modality,US,
+SANA,none,,,,
+SGMOQ,none,,,,
+SLDB,comparator,VRTX,modality,US,
+SMMT,comparator,MRK,modality,US,
+SNY,own,,seed,,
+SRPT,own,,seed,,
+STOK,comparator,BIIB,modality,US,
+TSHA,comparator,VRTX,modality,US,
+UTHR,own,,seed,,
+VKTX,comparator,LLY,seed,US,"its cost of goods is built (Novo's plus a contract manufacturer's margin); Lilly's other rows"
+VOR,comparator,ARGX,modality,US,
+VRTX,own,,seed,,
+VYGR,none,,,,
+WVE,comparator,BIIB,modality,SG,

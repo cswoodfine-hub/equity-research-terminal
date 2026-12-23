@@ -8,8 +8,10 @@ book, so this asks it the questions an analyst would put to a market price:
 - **Revenue level.** One factor on every product's and line's revenue path, its level
   and its ceiling together, so each path keeps its shape. The current year is held at the
   model, since it is mostly reported and guided: its extra cash flow is taken back out at
-  its present value, which is exact because the engine charges every cost as a share of
-  revenue. Read as the revenue the price needs in each of the next years beside the
+  its present value. That is exact wherever the year's profit is positive: a product's
+  variable costs are shares of its revenue and its fixed selling is sized on the same base
+  the factor moves (cost_structure, 2026-12-23), so its cash flow scales with the factor;
+  the company's own costs are not in a product's year. Read as the revenue the price needs in each of the next years beside the
   model's, and the top product's peak beside its modelled peak. Revenue is reported every
   quarter, so this is the claim a filing settles first.
 - **Durability.** Every product's loss of exclusivity moved by the same number of years,

@@ -152,3 +152,80 @@ def for_company(conn, ticker: str, source: str | None = None) -> dict:
                       f"{pool['counted']} filers on "
                       f"${pool['added'] / 1e9:,.0f}bn of revenue added"
                       if parts else "the charge already carries both, so nothing is added")}
+
+
+def rule(conn, ticker: str) -> dict:
+    """The share of added revenue to charge one company, by a stated rule (2026-12-23, audit
+    W4-11 and W5-06), with ``wc`` the share given back when revenue falls.
+
+    Until then the charge was switched on by words in the first other-costs row a query
+    happened to return, so a company whose charge was nil (Neurocrine, Alnylam, Roche)
+    paid nothing for growth however fast it grew, and a contract-manufactured small
+    molecule borrowing a donor's text (Praxis, Viking) paid for plant it will never build.
+
+    - Working capital, the pooled share, for every company.
+    - Plant, the pooled capex share, only where the company builds its own: capital
+      spending at or above ``plant_capex_threshold`` of revenue over the three years to
+      2025 (data/cost_structure.csv). A company with no revenue buys its first launches
+      from contract manufacturers and pays working capital only.
+    - Neither where the company's own other-costs charge already carries it, because the
+      charge was solved on cash that paid for it: a charge neither floored nor restated
+      at replacement capex (or without working capital build) still holds that spend.
+      A comparator stack's charge is not the company's, and is not used (cost_structure).
+    """
+    pool = pooled(conn)
+    if pool.get("intensity") is None:
+        return {"value": None, "wc": None,
+                "reason": "no growth investment measured across the book"}
+    import cost_structure
+    company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
+                           ((ticker or "").upper(),)).fetchone()
+    reg = cost_structure.stack(ticker)
+    holds_capex = holds_wc = False
+    if company is not None and reg.get("stack") == "own":
+        row = conn.execute(
+            """SELECT s.value, s.source FROM assumptions s JOIN assets a ON a.id = s.asset_id
+                WHERE a.owner_company_id = ? AND s.key = 'other_costs_pct'
+                  AND s.scenario = 'base' AND s.indication_id IS NULL
+                ORDER BY a.id LIMIT 1""", (company["id"],)).fetchone()
+        if row is not None:
+            source = row["source"] or ""
+            floored = (row["value"] == 0) or ("to the amortisation floor" in source)
+            if not floored:
+                holds_capex = CAPEX_MARKER not in source
+                holds_wc = WC_MARKER not in source
+    builds, intensity = False, None
+    if company is not None:
+        got = {m: IA.fy_series(conn, company["id"], m, 2023, 2025)
+               for m in ("Revenues", "CapitalExpenditure")}
+        years = sorted(set(got["Revenues"]) & set(got["CapitalExpenditure"]))
+        sold = sum(got["Revenues"][y]["value"] for y in years)
+        if sold > 0:
+            intensity = sum(abs(got["CapitalExpenditure"][y]["value"]) for y in years) / sold
+            # Capital spending above revenue is not plant that scales with sales: it is a
+            # company spending ahead of any (laboratories, offices) or living on
+            # collaboration income (Revolution Medicines, 2023 to 2025).
+            builds = ((cost_structure.value("plant_capex_threshold", 0.015) or 0.0)
+                      <= intensity <= 1.0)
+    capex = pool["capex"] if (builds and not holds_capex) else 0.0
+    wc = pool["working_capital"] if not holds_wc else 0.0
+    parts = ([f"plant {pool['capex']:.3f}"] if capex else []) + \
+            ([f"working capital {pool['working_capital']:.3f}"] if wc else [])
+    why = []
+    if not builds:
+        why.append("no plant: " + (
+            f"capital spending {intensity:.1%} of revenue over 2023 to 2025, more than its "
+            "revenue, so not plant that scales with sales" if (intensity or 0) > 1.0 else
+            f"capital spending {intensity:.1%} of revenue over 2023 to 2025, below the "
+            "threshold of a company that builds its own" if intensity is not None else
+            "no revenue, so launches are bought from contract manufacturers"))
+    if holds_capex or holds_wc:
+        why.append("the company's own charge already carries "
+                   + " and ".join(w for w, on in (("its plant", holds_capex),
+                                                  ("its working capital", holds_wc)) if on))
+    return {"value": capex + wc, "wc": wc, "capex": capex, "reason": None,
+            "ticker": (ticker or "").upper(), "capex_intensity": intensity,
+            "basis": ((f"{' and '.join(parts)} per dollar of revenue added, pooled across "
+                       f"{pool['counted']} filers on ${pool['added'] / 1e9:,.0f}bn of revenue "
+                       "added; working capital given back when revenue falls"
+                       if parts else "nothing") + (f" ({'; '.join(why)})" if why else ""))}

@@ -88,12 +88,12 @@ def _board(capex=True):
             "assets": assets,
             "lines": [{"name": "Other", "per_share": 1.0, "years": YEARS_F,
                        "series": _series([10.0, 10.0, 10.0])}],
-            "assumed": {"name": "Launches the model assumes", "per_share": 2.0},
+            "assumed": {"name": "Launches the research buys", "per_share": 2.0},
             "value": {"equity_per_share": 12.0, "source": [
                 {"label": "Products on sale", "per_share": 9.0},
                 {"label": "Named pipeline", "per_share": 2.0},
                 {"label": "Other revenue lines", "per_share": 1.0},
-                {"label": "Launches the model assumes", "per_share": 2.0},
+                {"label": "Research programme", "per_share": 2.0},
                 {"label": "Plant for growth", "per_share": -1.0},
                 {"label": "Net cash or debt", "per_share": -1.0}]},
             "capex_rule": ({"upkeep_rate": 0.03, "growth_rate": 0.3, "reason": None,
@@ -244,7 +244,7 @@ def test_the_value_by_evidence_splits_each_asset_by_the_grade_of_its_inputs():
     named = 6.0 + 3.0 + 2.0                        # the placeholder is not counted
     assert rows["Filed or measured"] == pytest.approx(named * 0.6)
     assert rows["Judgement or convention"] == pytest.approx(named * 0.2)
-    assert "Launches the model assumes" in rows
+    assert "Research programme" in rows
 
 
 def test_what_it_depends_on_is_nearest_first_and_says_each_lever_once():

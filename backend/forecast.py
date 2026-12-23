@@ -988,8 +988,9 @@ def regional_split(regions) -> tuple[list[dict], float]:
 
 def fcff(revenue: list[float], patients: list[float], scalars: dict,
          mode: str, opening: float | None = None,
-         growth_investment: float = 0.0) -> list[dict]:
-    """The workbook's P&L per year: COGS, SG&A, R&D, tax, NOPAT, less growth investment.
+         growth_investment: float = 0.0, fixed: list | None = None) -> list[dict]:
+    """The workbook's P&L per year: COGS, royalties, selling, R&D, tax, NOPAT, less growth
+    investment.
 
     No capex line and no working capital line, matching the reference model: what a
     company spends to keep the plant it has is inside ``other_costs_pct``, which is
@@ -997,10 +998,20 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
     is not a share of revenue. It is a share of the revenue a year adds, and this takes
     it off the cash of every year that adds any (``growth_investment``). A year that
     grows by nothing is charged nothing, and a year that shrinks is not credited.
+
+    ``sga_pct`` is the selling that moves with revenue and ``fixed`` the selling that does
+    not, a dollar amount a year (cost_structure.for_asset and build); the row's ``sga`` is
+    both. ``royalty_pct`` is what the product pays others on its sales, royalties and a
+    partner's profit share booked in cost of sales alike. ``rd_pct`` is charged only where
+    the loader leaves one: since 2026-12-23 a medicine carries none (its company's research
+    budget pays for research, and a pipeline product carries its own development), and only
+    a line that is not a medicine keeps its own.
     """
     sga = scalars.get("sga_pct") or 0.0
     rd = scalars.get("rd_pct") or 0.0
     tax = scalars.get("tax_rate") or 0.0
+    royalty = scalars.get("royalty_pct") or 0.0
+    fixed = list(fixed) if fixed is not None else [0.0] * len(revenue)
     # What stands between the three expense lines a filer tags and the cash it actually
     # generates: amortisation of acquired intangibles above all, then restructuring and
     # the rest. Cost of sales, SG&A and R&D are the only expenses in the data sets, and
@@ -1013,7 +1024,7 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
     invest_rate = growth_investment if invest_rate is None else invest_rate
     rows = []
     previous = opening
-    for rev, pats in zip(revenue, patients):
+    for rev, pats, held in zip(revenue, patients, fixed):
         # A one-time course is costed per patient where the seed says what a course
         # costs to make. Where it does not, the company's cost of sales as a share of
         # revenue stands, as it does in every other mode: reading the missing cost as
@@ -1023,11 +1034,14 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
             cogs = scalars["cogs_per_patient"] * pats
         else:
             cogs = (scalars.get("cogs_pct") or 0.0) * rev
-        ebit = rev - cogs - sga * rev - rd * rev - other * rev
+        selling = sga * rev + (held or 0.0)
+        paid = royalty * rev
+        ebit = rev - cogs - paid - selling - rd * rev - other * rev
         taxed = max(0.0, ebit * tax)
         invested = (invest_rate or 0.0) * max(0.0, rev - (previous or 0.0))
         previous = rev
-        rows.append({"revenue": rev, "cogs": cogs, "sga": sga * rev, "rd": rd * rev,
+        rows.append({"revenue": rev, "cogs": cogs, "royalty": paid, "sga": selling,
+                     "selling_fixed": held or 0.0, "rd": rd * rev,
                      "other": other * rev, "ebit": ebit, "tax": taxed,
                      "growth_investment": invested, "fcff": ebit - taxed - invested})
     return rows
@@ -1557,6 +1571,98 @@ def erosion_default(inputs: dict):
     if defaults.get("unknown"):
         return defaults["unknown"], "modality not on file"
     return None, None
+
+
+def selling_fixed(scalars: dict, inputs: dict, years: list, revenue: list, opening,
+                  loe_year, in_base) -> list:
+    """The fixed part of a product's selling, a dollar amount for each forecast year.
+
+    ``selling_fixed_pct`` (cost_structure.for_asset) is the share of its revenue at its base
+    that a product's selling does not move with: on a product on sale its revenue in the
+    year before the window (its reported base), on a launch its own peak, and on a product
+    on sale from a company still launching (``selling_base`` "peak") its own peak too.
+    Held in real terms at expected inflation (``inputs["inflation"]``) and, after the loss of
+    exclusivity, kept at ``fixed_taper`` a year (halving). A launch carries it from its first
+    year of sales; the year before is launch preparation, in its development (dev_costs).
+    So a launch year shows the loss a launch makes, and a product's margin widens as it
+    grows and narrows as it shrinks, which a ratio of revenue cannot do (audit W4-04)."""
+    zeros = [0.0] * len(years)
+    share = scalars.get("selling_fixed_pct") or 0.0
+    if not share or not years or not revenue:
+        return zeros
+    inflation = inputs.get("inflation") or 0.0
+    taper = inputs.get("fixed_taper")
+    taper = 0.5 if taper is None else taper
+    if inputs.get("is_marketed") is False or scalars.get("selling_base") == "peak":
+        base = max(revenue)
+        if base <= 0:
+            return zeros
+        base_at = years[revenue.index(base)]
+        start = next(y for y, r in zip(years, revenue) if r > 0)
+    else:
+        base = opening if (opening or 0.0) > 0 else next((r for r in revenue if r > 0), 0.0)
+        if base <= 0:
+            return zeros
+        base_at, start = years[0] - 1, years[0]
+    if in_base:
+        cliff = max(loe_year, years[0] - 1) if loe_year is not None else years[0] - 1
+    else:
+        cliff = loe_year
+    out = []
+    for year in years:
+        if year < start:
+            out.append(0.0)
+            continue
+        level = share * base * (1.0 + inflation) ** (year - base_at)
+        if cliff is not None and year > cliff:
+            level *= taper ** (year - cliff)
+        out.append(level)
+    return out
+
+
+def development_cost(inputs: dict, scalars: dict, probability, rate, base_year,
+                     years: list, revenue: list, fixed: list | None) -> dict | None:
+    """The development a pipeline product still has to spend, at the chance it is alive to
+    spend it, after tax: dev_costs.tree priced at the product's own discount rate to the
+    valuation anchor. {schedule, pre_gate, post_gate, alive, stages, basis, pv_pre,
+    pv_post, pv, launch_year}, or None for a product on sale, one with no stage left, no
+    launch in its window or no chance of approval."""
+    dev = inputs.get("development")
+    if (not dev or inputs.get("is_marketed") is not False or base_year is None
+            or not probability or rate is None):
+        return None
+    launch = next((y for y, r in zip(years, revenue) if r > 0), None)
+    if launch is None:
+        return None
+    prep = fixed[years.index(launch)] if (fixed and launch in years) else 0.0
+    import dev_costs
+    tree = dev_costs.tree(dev, probability, launch, int(base_year),
+                          inflation=inputs.get("inflation") or 0.0,
+                          usd_per_unit=inputs.get("usd_per_unit"), prep=prep,
+                          high=bool(inputs.get("development_high")))
+    if not tree:
+        return None
+    keep = 1.0 - (scalars.get("tax_rate") or 0.0)
+    pre = dev_costs.present_value(tree["pre_gate"], rate, int(base_year)) * keep
+    post = dev_costs.present_value(tree["post_gate"], rate, int(base_year)) * keep
+    return {**tree, "pv_pre": pre, "pv_post": post, "pv": pre + post,
+            "tax_rate": scalars.get("tax_rate") or 0.0, "launch_year": launch,
+            "prep": prep}
+
+
+def leg_value(built: dict, q) -> float | None:
+    """What an asset is worth at approval odds ``q``: its NPV at those odds less its
+    development, the stage before the next gate in full (spent whichever way it reads)
+    and the stages after it in proportion to ``q`` (spent only on the way to approval).
+    At today's odds it is the rNPV; across a gate's two legs it averages back to it
+    exactly, as NPV times a probability did before development was charged."""
+    if q is None:
+        return None
+    dev = built.get("development") or {}
+    now = built.get("pos") or 0.0
+    post = dev.get("pv_post") or 0.0
+    return (built["npv"] * q - (dev.get("pv_pre") or 0.0)
+            - (post * q / now if now else 0.0))
 
 
 def build(inputs: dict) -> dict:
@@ -2592,9 +2698,15 @@ def build(inputs: dict) -> dict:
     # sells, so a book anchored on a reported year is not charged for reaching it.
     opening = (eroded[window[0] - 1] if window and window[0] > 0
                else (scalars.get("base_revenue") if mode == "marketed" else 0.0))
+    # The selling a product carries whatever it sells that year: its field force, medical
+    # affairs, the launch. Sized on what it sells at its base (a product on sale) or at its
+    # own peak (a launch), held in real terms to its loss of exclusivity and halving each
+    # year after (cost_structure.for_asset sets the share; roadmap R2, audit W4-04).
+    fixed = selling_fixed(scalars, inputs, [years[i] for i in window],
+                          [eroded[i] for i in window], opening, loe_year, in_base)
     pnl = fcff([eroded[i] for i in window], [total_patients[i] for i in window],
                scalars, mode, opening=opening,
-               growth_investment=inputs.get("growth_investment") or 0.0)
+               growth_investment=inputs.get("growth_investment") or 0.0, fixed=fixed)
     flows = [row["fcff"] for row in pnl]
     # The valuation is anchored on the last completed year, so a forecast that opens
     # later is discounted for the wait. Absent one, the periods are positional and
@@ -2661,7 +2773,17 @@ def build(inputs: dict) -> dict:
     if probability is None:
         raise ForecastError(["pos (factors, a stated value, or a phase for the "
                              "curated default)"])
-    rnpv = npv * probability
+    # What the programme still has to spend to reach market, at the chance it is alive to
+    # spend it, after tax as the company deducts it (dev_costs; roadmap R2.2, audit W2-07).
+    # Until 2026-12-23 the rNPV was the NPV times the probability and no asset carried a
+    # dollar of development.
+    development = development_cost(inputs, scalars, probability, rate, base_year,
+                                   [years[i] for i in window],
+                                   [eroded[i] for i in window], fixed)
+    rnpv = npv * probability - (development["pv"] if development else 0.0)
+    if development:
+        notes.append(f"development still to spend: {development['pv']:,.1f}mm after tax "
+                     f"at today's value, {development['basis']}")
     share = scalars.get("economics_share")
 
     # Calibration: the modelled series against every actual on file, partial years shown
@@ -2758,6 +2880,11 @@ def build(inputs: dict) -> dict:
         "pv_fcff": sum(pvs), "terminal_value": tv, "terminal_pv": tv_pv,
         "terminal_tail": terminal_tail,
         "npv": npv, "rnpv": rnpv,
+        # The development still to spend (dev_costs.tree), after tax, split at the next
+        # gate so a leg can be priced (leg_value); None where nothing is left to develop.
+        "development": development,
+        # What the cost rows were before the loader costed the product (cost_structure).
+        "cost_basis": scalars.get("cost_basis"),
         "owner_rnpv": rnpv * share if share is not None else None,
         "partner_rnpv": rnpv * (1.0 - share) if share is not None else None,
         "economics_share": share,

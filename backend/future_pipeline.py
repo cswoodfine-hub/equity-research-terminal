@@ -1,115 +1,33 @@
-"""The launches the modelled book's R&D will buy, valued from what R&D has bought.
+"""The launches beyond the named pipeline that a company's research buys, valued from what
+research has bought.
 
-A company valued as the sum of today's products is a run-off. Each product fades and
-erodes at its loss of exclusivity, while every one of them is charged the company's
-R&D ratio for as long as it sells. That charge pays for the next generation of drugs,
-and without a line for them the model counts the cost and none of the return: Amgen's
-products carry $147 a share of R&D against no future launches at all.
+Since 2026-12-23 (roadmap R4 of the 2026-12-18 audit) the research is the company's own
+budget in dollars: its filed R&D run-rate, held in real terms over the visible pipeline
+and then moving to its share of revenue, less what its named programmes still cost to
+develop (forecast_view.company_bridge). ``programme`` values it: the launches the budget
+buys, from the first forecast year's spend and a lag later, less the budget, one net line.
+Until then every product carried the company's R&D ratio and this line returned that
+charge gross, crediting launches out of R&D already spent from 2026 and refilling any
+named programme that failed (audit LEAD-01, W4-07, W7-07).
 
-This is that line, and it is built from observation rather than from a view.
-
+What a dollar of research buys is measured, not assumed, and that part is unchanged.
 Productivity is the revenue a company earns in its latest year from drugs first approved
 in the last ten, per dollar of R&D it spent over the ten years before. It is measured per
 filer and pooled across the large ones, because one filer's decade is dominated by one
 or two launches: Novo reads about a dollar on the GLP-1s alone, and Merck's own rate moves
 from 2.6 cents to 32 on whether Keytruda's September 2014 approval falls inside the window
-or a year outside it. So each filer's own rate
-is blended with the pool at a weight the data sets (credibility, below): the more
-launches its decade rests on, the more its own record counts.
+or a year outside it. So each filer's own rate is blended with the pool at a weight the
+data sets (credibility, below): the more launches its decade rests on, the more its own
+record counts. The analyst's registered test of 2026-12-10 found neither the own record
+nor a decline across cohorts a better guide than the blend, so the blend stands; the fair
+value range shows the own record, the pool and a decline beside it.
 
-Each year's R&D in the model buys a cohort of launches that arrives after the lag, earns
-the productivity rate on that spend for the exclusivity term, and then erodes on the
-curated default. The cohort is costed on the company's own ratios, R&D included, and
-that R&D buys the next cohort in turn, so replacement is simulated rather than assumed.
+A cohort bought in year s earns the rate on that spend from s + lag for the exclusivity
+term, then erodes on the curated default. It is costed on what the company's products cost
+to make and sell, with no R&D of its own: the launches' research is the budget's, which
+grows with them once the hold is over, so replacement is simulated rather than assumed.
 Nothing is risk-adjusted a second time: the rate is measured on what reached market, so
-the failures are already in it. The book's own pipeline spend enters at its probability,
-with the pipeline product's revenue and costs (``forecast_view._future_pipeline``). The
-R&D a pipeline product's P&L carries is a share of its own revenue, so it is spent only
-if the product reaches market, and that is a different question from what a dollar spent
-buys.
-
-One bias is stated rather than corrected, and it cannot be corrected on free data. The
-R&D window sits alongside the launches rather than a full lag before them, and R&D has
-grown, so the denominator is larger than the spend that actually bought the launches and
-the rate reads low. Shifting it back by the eight-year lag would need R&D from 2006, and
-not one of the eighteen filers has it: XBRL starts in 2009 for the Americans, 2015 for
-AstraZeneca, Novartis and Novo, and 2016 for GSK and Sanofi. With R&D flat the plain ratio
-recovers the rate exactly whatever the window, because the cohorts arriving and leaving
-balance, so the bias is the growth in R&D and nothing else.
-  How far it can reach is measurable, and ``funded_share`` is the diagnostic. Only 12% of
-Keytruda's development sits inside Merck's window, yet its revenue is three quarters of
-Merck's fresh total, so Merck's own rate of 0.32 is largely paid for by research the
-denominator never saw. The credibility blend is what stands between that and the
-valuation, and with fourteen launches Merck earns most of its own weight, so it barely
-moderates it: 0.319 own, 0.306 blended.
-
-The R&D history was then extended to fiscal 2006 (``rd_backfill``), which made the lagged
-window available for 17 of 19 filers, and it was NOT adopted, for a measured reason
-rather than a cautious one. Lag-aligning lifts the pooled rate by 38% to 40% on a consistent
-filer set (0.2969 to 0.4102 with AbbVie out, which files no R&D before 2011; 0.3063 to
-0.4293 with it in). But the rate is then measured on spend from 2006 to 2017 and applied to
-spend that is 59% larger, so it also assumes the next R&D dollar buys what that one did. Three tests were
-run on returns to scale, each independently re-run. Across firms, the big spenders' lower
-rates are smaller than the ratio artefact produces from noise (a rate divides by R&D, so a
-negative slope appears from nothing; 20,000 shuffles put the observed slope inside the
-null). Within firms, the late cohort (approved 2020 to 2025, ramp-corrected on the measured
-climb) earns 0.61 of the early cohort's rate and 13 of 15 filers fell, but the filers whose
-spend was flat, GSK, Pfizer and Sanofi, fell as hard as those whose spend grew, and the
-cluster bootstrap on the ratio runs from 0.25 to 1.19: vintage, not scale. Over time,
-approvals per lagged R&D dollar fall 7.9% a year on our own data, a halving every 8.8
-years, which is Scannell's Eroom's law figure almost exactly, and in the rate's own
-currency, peak-adjusted revenue per lagged dollar, the decay is 5.5% to 6.6% a year.
-
-That last number decides it. The as-built rate is the lag-aligned rate discounted at 4.0%
-to 4.1% a year over the eight-year shift between the two windows, and the decay the data
-shows is larger than that. Lag alignment and productivity decay are the same object
-pointed in opposite directions, and the decay more than covers the uplift. So the as-built
-rate stands, not as a convention but as the lag-aligned rate net of measured decay with a
-little to spare, and 0.4102 is the top of the range a reader should carry beside it. The uplift is also thin in composition: over approvals from 2014 it is
-0.413, from 2016 it is 0.291 and from 2018 it is 0.244, so it rests on the 2014 and 2015
-vintage, which is Keytruda and Darzalex again.
-
-The bias that ran the other way is corrected. A launch that came with a company the filer
-bought was paid for by the purchase price, which is not in the R&D the rate divides by,
-so counting its revenue read as research that never happened: Amgen's Otezla came with
-Celgene's divestiture, Gilead's Yescarta with Kite, Bristol's Reblozyl with Celgene. Those
-launches are named in ``data/acquired_launches.csv`` and left out of the numerator, which
-leaves deals where the other-costs charge leaves them (``one_off_cash``): capital
-allocation, neither charged nor credited. A molecule licensed in is not bought, because
-the development that followed ran through the filer's own R&D line.
-
-The window is the exclusivity term the simulation grants a cohort, not a round number,
-so a launch still earning in the model is still counted in the measurement that calibrates
-it. The edge is left where it falls. Darzalex, approved on 16 November 2015, misses
-Johnson & Johnson's FY2025 window by 46 days and takes $14.4bn of revenue out of its
-record, as Keytruda's 2014 approval does for Merck. Moving the edge for one drug would
-be choosing the answer; any window drops a launch just outside it, and one just inside
-counts in full. The credibility weight is what absorbs it: a record resting on few
-launches leans on the pool.
-
-The blend was tested against what came next on 10 December 2026, with the rules written
-down first (``docs/research/2026-12-10-launch-productivity-test.md``,
-``research/launch_productivity/study.py``). Rates as this module would have read them at
-2019 were set against each filer's ramp-corrected productivity on its 2020 to 2025
-launches. Only six filers had product lines on file at both dates. At 2019 the filers
-did not differ beyond their noise, so the blend gave each the pool. The own record
-predicted worse than the pool (mean absolute log error 1.54 against 1.38). An
-out-of-sample k chose the pool every time. No financial factor (R&D intensity, free cash
-flow margin, leverage) cleared the bootstrap. Five of the six realised well under the
-2019 pool and Lilly six times it, so the line is a mean over a skewed outcome: an
-estimate, not a floor. The fair value range shows it at the own record and at the pool
-(``fair_value.launch_record_range``). A later cohort earning less was measured at 3.7% a
-year on the six (interval -16% to 31%) and 11.1% on the fourteen pooled today (interval
--1.0% to 23.4%, not the registered sample). Neither interval excludes nil, so the rate is
-held constant across cohorts. ``funding`` says, without charging it, whether the
-company's cash after dividends and interest covers the R&D the line assumes.
-
-The same test found two defects in the pool, both data, and the pool now refuses them.
-Product lines must cover ``productivity.MIN_REVENUE_COVERAGE`` of the revenue the filer
-reports (``covers_company``). Regeneron's only 2025 line had been its Dupixent
-collaboration share, which put it in the pool with no launches against $30bn of R&D. And
-a subtotal is not a product: BioMarin's "Products Excluding ALDURAZYME" had doubled its
-product revenue past the pool's floor.
+the failures are already in it.
 """
 
 from __future__ import annotations
@@ -566,7 +484,7 @@ def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict
                            "launch_count": got["launch_count"],
                            "launch_revenues": got["launch_revenues"],
                            # The rate divides by a medicines segment's R&D, not the
-                           # company's (forecast_view._future_pipeline reads it).
+                           # company's (forecast_view.company_bridge reads it).
                            "rd_segment": got.get("rd_segment", False)})
             if counted:
                 fresh += got["fresh_revenue"]
@@ -583,51 +501,6 @@ def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict
            "n": sum(1 for f in filers if f["counted"])}
     _CACHE[key] = (time.time(), out)
     return out
-
-
-def funding(book_cash: dict, book_rd: dict, flows: list, ratios: dict,
-            dividends: float | None, interest: float | None) -> dict:
-    """Whether the cash the book and its launches make covers the R&D the line assumes.
-
-    Each year of the book's forecast: R&D is the book's plus the launches' (their revenue
-    at the book's R&D ratio); cash is what the book and the launches earn before R&D and
-    after tax, less the last year's dividends and interest held flat. A year whose R&D
-    exceeds that cash is a year the research would be paid for by borrowing, an issue or
-    a cut in the dividend, none of which the value charges. A diagnostic: registered as
-    R4 of docs/research/2026-12-10-launch-productivity-test.md, it moves no value,
-    because no financing factor predicted later launches (R2). Pure."""
-    by_year = {f["year"]: f["revenue"] for f in flows or []}
-    margin = 1.0 - ratios["cogs"] - ratios["sga"] - ratios["other"]
-    held = (dividends or 0.0) + (interest or 0.0)
-    years, short = [], []
-    for year in sorted(book_cash):
-        launch = by_year.get(year, 0.0)
-        ebit = launch * (margin - ratios["rd"])
-        launch_cash = launch * margin - max(0.0, ebit * ratios["tax"])
-        rd = (book_rd.get(year) or 0.0) + launch * ratios["rd"]
-        cash = book_cash[year] + launch_cash - held
-        years.append({"year": year, "rd": rd, "cash": cash, "covered": cash >= rd})
-        if cash < rd:
-            short.append({"year": year, "shortfall": rd - cash})
-    return {"years": years, "short_years": short,
-            "first_short_year": short[0]["year"] if short else None,
-            "largest_shortfall": max((y["shortfall"] for y in short), default=0.0),
-            "dividends": dividends, "interest": interest,
-            "basis": "cash before R&D and after tax from the modelled book and the "
-                     "launches, less the last full year's dividends and interest held "
-                     "flat, against the R&D both are charged; the book's forecast years "
-                     "only. Shown, not charged"}
-
-
-def renewal(rate: float, rd_ratio: float, life: int, erosion_year1: float,
-            erosion_decay: float) -> float:
-    """What one generation of launches buys of the next, per dollar of its revenue.
-
-    A dollar of launch revenue a year funds rd_ratio of R&D a year, which buys rate of
-    revenue a year for ``life`` years and then an eroding tail worth (1 - year-one drop)
-    / decay years more. Above one the franchise compounds, below one it runs down."""
-    tail = (1.0 - erosion_year1) / erosion_decay if erosion_decay > 0 else 0.0
-    return rate * rd_ratio * (life + tail)
 
 
 def book_revenue(parts: list, years: list, erosion_year1: float,
@@ -744,141 +617,133 @@ def room(book: dict, long_run_growth: float = 0.0) -> tuple[dict, float, int | N
     return ({y: max(0.0, cap[y] - book[y]) for y in years}, peak, peak_year)
 
 
-def simulate(book_rd: dict, rate: float, lag: int, life: int, erosion_year1: float,
-             erosion_decay: float, ratios: dict, discount: float, base_year: int,
-             horizon: int, long_run_growth: float | None = None,
-             room: dict | None = None, history_rd: dict | None = None,
-             named: dict | None = None, growth_investment: float = 0.0,
-             book: dict | None = None, book_charged: dict | None = None) -> dict:
-    """The launches bought by the book's R&D and by the launches' own R&D, valued.
+def growth_step(change: float, share: float, wc_share: float) -> float:
+    """The capital a year's change in revenue takes: ``share`` of a rise (plant and working
+    capital), and ``wc_share`` of a fall given back, since receivables and stock run down
+    with the sales they finance. Plant is never given back."""
+    if change > 0:
+        return share * change
+    return wc_share * change
 
-    ``book_rd`` is {year: R&D the modelled book charges that year}. A cohort bought in
-    year s earns ``rate`` times that spend from s + lag for ``life`` years, then drops
-    by ``erosion_year1`` and decays by ``erosion_decay``. Its revenue is costed on
-    ``ratios`` (cogs, sga, rd, other, tax, each a share of revenue), and its R&D buys
-    the next cohort. Cash flows are discounted mid-year from the end of ``base_year``,
-    the same convention as the engine. Pure.
 
-    ``long_run_growth`` caps the renewal. Where one generation would buy more than the
-    growth allows over a generation's length, only the share of its R&D that holds the
-    franchise to that growth is credited with launches; the rest is still charged. The
-    book's own products fade to their long-run rate, and a franchise compounding past
-    it is a claim the book does not make: Vertex, spending 32% of revenue on R&D at a
-    0.51 rate, compounded 6.6% a year for sixty years and put most of its value after
-    2055. None means uncapped.
+def programme(*, budget: dict, rate: float, lag: int, life: int, erosion_year1: float,
+              erosion_decay: float, ratios: dict, discount: float, base_year: int,
+              horizon: int, long_run_growth: float | None = None,
+              room: dict | None = None, growth: dict | None = None,
+              book: dict | None = None, decay: float = 0.0) -> dict:
+    """The research programme: the company's research budget, the launches it buys, and
+    the two valued together (roadmap R4 of the 2026-12-18 audit, built 2026-12-23).
 
-    ``room`` caps the first generation too: {year: revenue the launches may add}. The
-    renewal cap holds the launches' own R&D to the long-run rate, but the book's R&D
-    buys launches at the rate on every dollar, so a book spending 41% of revenue on R&D
-    (Regeneron) bought launches that took the company to 1.61 times its revenue by 2045.
-    The book's own products fade to their long-run rate, and so does the company they
-    make up: launches replace what the book loses and no more. Revenue past the room is
-    not earned and its R&D buys nothing, while the book's R&D stays charged. None means
-    uncapped.
+    Until then the launches were bought by the R&D ratio every product carried, so a
+    third of most companies' value was the gross return on a cost charged inside the
+    products (LEAD-01), credited from 2026 out of R&D already spent (W4-07) and refilling
+    any named programme that failed (W7-07). Here the research is the company's own
+    budget in dollars, and only what it spends from the first forecast year buys launches,
+    which arrive ``lag`` years later: none before the pipeline the book names has had its
+    turn, and a failure frees money for later research rather than conjuring a launch.
 
-    ``history_rd`` is {year: R&D the company has already spent}, for the years up to
-    ``base_year``. The book's R&D starts buying launches in its first forecast year, so
-    they arrive only after the lag, and the launches of the years before that were
-    bought by spend already made. A year of it within ``lag`` of the base year buys a
-    cohort the same way. ``named`` is {year: expected revenue of launches the book
-    already models by name}, which those cohorts would otherwise count twice: it comes
-    off what the cohorts earn before the room is applied.
+    ``budget``: {"base": the R&D run-rate in the first forecast year, "inflation": the
+    rate it is held real at, "hold_until": the last year held at it, "blend_years": the
+    years over which it then moves to "intensity" x the company's revenue (book and
+    launches), "going": {year: the chance the company is still spending}, and
+    "development": {year: what the named pipeline's development costs that year, at the
+    chance each programme is alive}}. The research budget is the envelope less the named
+    development, never below nil.
 
-    ``growth_investment`` is the share of the revenue each year adds that goes into plant
-    and working capital, charged the way the book's own products are charged it
-    (``growth_investment``): a franchise that grows for sixty years builds the capacity
-    to make what it sells.
+    ``ratios``: the launches' contribution, each a share of their revenue (cogs, sga,
+    royalty, other) and the tax rate. No R&D: the launches' own research is the budget's,
+    which grows with them past the hold. The renewal cap holds the launches' share of the
+    budget to the growth a generation may add, on the spend and the credit alike (audit
+    W4-19: it credited part and charged all). ``room`` caps the launches at the book's best
+    real year, as before. ``growth``: {"share", "wc"} per dollar of revenue added and of
+    working capital given back on a fall, charged on book and launches together less what
+    the book's own line charges. ``decay``: a fall a year in what a dollar buys, for the
+    lens only (the analyst's registered test of 2026-12-10 rejected it for the headline).
 
-    With ``book`` ({year: the book's revenue}) and ``book_charged`` ({year: the growth the
-    book's own charge already takes that year}), the charge is the company's: the launches
-    pay for the growth of book and launches together, less what the book has paid. The
-    rate was measured on a company's net growth, and charging each line on its own rises
-    charged capacity twice: a product rising while the launches it displaces fell paid in
-    full and was credited nothing, and the launches refilling the room when it fell paid
-    again. Regeneron's Olatorepatide at a 100% chance of approval was worth 0.50 a share
-    less than at 80%. A year's charge can be a credit, which returns what the book was
-    charged for growth the company as a whole did not have.
-    """
+    Pure. Research spend is valued after tax at the launches' rate, as a company that
+    deducts it; the sum's tax adjustment takes back a deduction a loss-maker cannot use."""
     years = list(range(base_year + 1, base_year + 1 + horizon))
-    spend = {y: book_rd.get(y, 0.0) for y in years}
-    generation = renewal(rate, ratios["rd"], life, erosion_year1, erosion_decay)
+    first = years[0]
+    base = budget.get("base") or 0.0
+    inflation = budget.get("inflation") or 0.0
+    hold_until = budget.get("hold_until") or first
+    blend_years = max(1, int(budget.get("blend_years") or 1))
+    intensity = budget.get("intensity") or 0.0
+    going = budget.get("going") or {}
+    development = budget.get("development") or {}
+    tail = (1.0 - erosion_year1) / erosion_decay if erosion_decay > 0 else 0.0
+    generation = rate * intensity * (life + tail)
     credited = 1.0
     if long_run_growth is not None and generation > 0:
         allowed = (1.0 + long_run_growth) ** (lag + life / 2.0)
         credited = min(1.0, allowed / generation)
-    bought = {y: 0.0 for y in years}       # what the forecast's cohorts would earn
-    spent = {y: 0.0 for y in years}        # what the cohorts of R&D already spent would
-    revenue = {y: 0.0 for y in years}      # what they may earn, net of named, within room
-    cohorts = history_cohorts = 0
-
-    def buy(into: dict, level: float, launch: int) -> None:
-        for i, y in enumerate(range(launch, years[-1] + 1)):
-            if i < life:
-                earned = level
-            else:
-                earned = level * (1.0 - erosion_year1) * (1.0 - erosion_decay) ** (i - life)
-            into[y] += earned
-
-    history = {y: v for y, v in (history_rd or {}).items()
-               if y <= base_year and y + lag >= years[0] and v and v > 0}
-    for s in sorted(history):
-        if s + lag > years[-1]:
-            continue
-        history_cohorts += 1
-        buy(spent, rate * history[s], s + lag)
+    bought = {y: 0.0 for y in years}
+    revenue, envelope, spend = {}, {}, {}
+    cohorts = 0
+    offered = 0.0
     capped_from = None
-    offered = overlap = 0.0
+
+    def buy(level: float, launch: int) -> None:
+        for i, y in enumerate(range(launch, years[-1] + 1)):
+            bought[y] += (level if i < life else
+                          level * (1.0 - erosion_year1) * (1.0 - erosion_decay) ** (i - life))
+
     for s in years:
-        # A year's revenue and spend are final once reached: every cohort earning in it
-        # was bought at least ``lag`` years before. A launch the book names was bought by
-        # R&D already spent, so it comes off those cohorts and not the forecast's.
-        own = (named or {}).get(s, 0.0)
-        overlap += min(spent[s], own)
-        available = max(0.0, spent[s] - own) + bought[s]
+        available = bought[s]
         offered += available
         revenue[s] = (available if room is None
                       else min(available, max(0.0, room.get(s, 0.0))))
         if capped_from is None and available - revenue[s] > 1e-9:
             capped_from = s
-        spend[s] += revenue[s] * ratios["rd"] * credited
-        if spend[s] <= 0:
-            continue
+        held = base * (1.0 + inflation) ** (s - first)
+        if s <= hold_until:
+            level = held
+        else:
+            weight = min(1.0, (s - hold_until) / blend_years)
+            company = (book or {}).get(s, 0.0) + credited * revenue[s]
+            level = (1.0 - weight) * held + weight * intensity * company
+        level *= going.get(s, 1.0)
+        envelope[s] = level
+        spend[s] = max(0.0, level - (development.get(s) or 0.0))
         launch = s + lag
-        if launch > years[-1]:
-            continue
-        cohorts += 1
-        buy(bought, rate * spend[s], launch)
-    margin = 1.0 - ratios["cogs"] - ratios["sga"] - ratios["rd"] - ratios["other"]
-    pv, flows = 0.0, []
-    previous = 0.0
-    combined_before = None
+        if spend[s] > 0 and launch <= years[-1]:
+            productivity = rate * ((1.0 - decay) ** (launch - first) if decay else 1.0)
+            buy(productivity * spend[s], launch)
+            cohorts += 1
+    margin = 1.0 - (ratios.get("cogs") or 0.0) - (ratios.get("sga") or 0.0) \
+        - (ratios.get("royalty") or 0.0) - (ratios.get("other") or 0.0)
+    tax = ratios.get("tax") or 0.0
+    share = (growth or {}).get("share") or 0.0
+    wc_share = (growth or {}).get("wc") or 0.0
+    pv_launch = pv_spend = 0.0
+    flows = []
+    previous_book = previous_all = None
     for y in years:
         ebit = revenue[y] * margin
         if book is None:
-            invested = (growth_investment or 0.0) * max(0.0, revenue[y] - previous)
+            invested = growth_step(revenue[y] - (revenue.get(y - 1) or 0.0), share, wc_share)
         else:
-            combined = book.get(y, 0.0) + revenue[y]
-            if combined_before is None:          # the first year: launches from nil
-                combined_before = book.get(y, 0.0)
-            invested = (growth_investment or 0.0) * (
-                max(0.0, combined - combined_before) - (book_charged or {}).get(y, 0.0))
-            combined_before = combined
-        previous = revenue[y]
-        fcff = ebit - max(0.0, ebit * ratios["tax"]) - invested
-        pv += fcff / (1.0 + discount) ** ((y - base_year) - 0.5)
-        flows.append({"year": y, "revenue": revenue[y], "fcff": fcff,
-                      "growth_investment": invested})
-    first = next((f["year"] for f in flows if f["revenue"] > 0), None)
-    book_total = sum(book_rd.values())
-    return {"value": pv, "flows": flows, "first_launch_year": first, "cohorts": cohorts,
-            "history_cohorts": history_cohorts, "named_overlap": overlap,
-            "renewal": generation, "credited_share": credited,
+            b = book.get(y, 0.0)
+            combined = b + revenue[y]
+            if previous_all is None:              # the first year: launches from nil
+                invested = growth_step(revenue[y], share, wc_share)
+            else:
+                invested = (growth_step(combined - previous_all, share, wc_share)
+                            - growth_step(b - previous_book, share, wc_share))
+            previous_book, previous_all = b, combined
+        launch_cash = ebit - max(0.0, ebit * tax) - invested
+        research = spend[y] * (1.0 - tax)
+        factor = (1.0 + discount) ** ((y - base_year) - 0.5)
+        pv_launch += launch_cash / factor
+        pv_spend += research / factor
+        flows.append({"year": y, "revenue": revenue[y], "fcff": launch_cash,
+                      "ebit": ebit, "tax": max(0.0, ebit * tax), "growth_investment": invested,
+                      "envelope": envelope[y], "spend": spend[y],
+                      "research": -research, "net": launch_cash - research})
+    return {"value": pv_launch - pv_spend, "launches_value": pv_launch,
+            "spend_value": pv_spend, "flows": flows,
+            "first_launch_year": next((f["year"] for f in flows if f["revenue"] > 0), None),
+            "cohorts": cohorts, "renewal": generation, "credited_share": credited,
             "capped_from": capped_from,
-            # Floored at nought: where nothing is held back the two sums differ by rounding
-            # alone, and the share came out as -2.2e-16.
             "capped_share": (max(0.0, 1.0 - sum(revenue.values()) / offered)
-                             if offered else 0.0),
-            # R&D the launches go on to fund across the horizon, against the R&D the
-            # book funds. Undiscounted, so it describes scale rather than value.
-            "replacement": (sum(spend.values()) - book_total) / book_total
-            if book_total else None}
+                             if offered else 0.0)}

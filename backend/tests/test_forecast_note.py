@@ -159,8 +159,8 @@ def test_the_company_headline_reads_as_prose_not_the_bridge():
         "On the model, AZN's equity is worth $175.38 a share, 6% above the $166.15 share "
         "price, and $185.34 in twelve months, 12% above it. About half of that value "
         "comes from the 32 products already on the market and most of the rest from "
-        "launches beyond the modelled pipeline, valued on what past R&D spending has "
-        "bought. The 22 candidates in development add $12.49 once each is weighted by "
+        "the research programme, the launches its research budget buys less the budget. "
+        "The 22 candidates in development add $12.49 once each is weighted by "
         "its chance of approval, and net debt takes off $15.28 a share.")
     assert line.count("$") == 5 and "$-" not in line
 
@@ -172,9 +172,9 @@ def test_a_second_part_larger_than_what_is_left_is_given_in_dollars():
          "marketed": {"n": 17, "per_share": 54.45}, "future": {"per_share": 50.13},
          "pipeline": {"n": 11, "per_share": 2.80}, "net_cash_per_share": -15.53}
     line = forecast_note._sotp_headline({"ticker": "BMY", "sotp": s, "coverage": {}})
-    assert ("The 17 products already on the market supply 56% of that value and launches "
-            "beyond the modelled pipeline another $50.13 a share, valued on what past R&D "
-            "spending has bought.") in line
+    assert ("The 17 products already on the market supply 56% of that value and the "
+            "research programme another $50.13 a share, the launches its research budget "
+            "buys less the budget.") in line
 
 
 def test_a_step_that_is_not_small_is_named_with_its_figure():

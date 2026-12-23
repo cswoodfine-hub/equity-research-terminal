@@ -4000,15 +4000,24 @@ def _sotp_bridge(s: dict) -> None:
     if lines.get("n"):
         steps.append({"label": "lines", "value": lines.get("per_share") or 0.0,
                       "kind": "step"})
-    future = s.get("future") or {}
+    # The research programme, net: the launches the research budget buys less the
+    # budget (forecast_view.company_bridge); the company's own general and administrative
+    # cost; the capital its growth takes; and the tax on its whole profit against the
+    # parts' own.
+    future = s.get("research") or s.get("future") or {}
     if future.get("per_share") is not None:
-        steps.append({"label": "launches", "value": future["per_share"],
+        steps.append({"label": "research", "value": future["per_share"],
                       "kind": "step"})
     else:
-        steps.append({"label": "launches", "value": None, "kind": "null"})
+        steps.append({"label": "research", "value": None, "kind": "null"})
+    if (s.get("g_and_a") or {}).get("per_share"):
+        steps.append({"label": "G&A", "value": s["g_and_a"]["per_share"], "kind": "step"})
     growth = s.get("growth_investment") or {}
     if growth.get("per_share"):
         steps.append({"label": "growth capital", "value": growth["per_share"],
+                      "kind": "step"})
+    if (s.get("tax_adjustment") or {}).get("per_share"):
+        steps.append({"label": "tax", "value": s["tax_adjustment"]["per_share"],
                       "kind": "step"})
     anchor_year = (s.get("valuation_anchor") or "")[:4]
     steps.append({"label": f"FY{anchor_year[2:]} EV" if anchor_year else "EV",
@@ -4048,13 +4057,10 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("owed_on_deals_per_share"):
             steps.append({"label": "owed on deals", "value": s["owed_on_deals_per_share"],
                           "kind": "step"})
-        # A clinical-stage company's spending before its first launch, and the cost of
-        # raising what its cash does not cover (forecast_view._burn_to_launch).
-        if s.get("burn_to_launch_per_share"):
-            steps.append({"label": "to launch", "value": s["burn_to_launch_per_share"],
-                          "kind": "step"})
-        if s.get("issue_cost_per_share"):
-            steps.append({"label": "raise cost", "value": s["issue_cost_per_share"],
+        # The cost of raising what the expected cash path runs short of
+        # (forecast_view._financing); the spend itself is in the steps above.
+        if s.get("financing_per_share"):
+            steps.append({"label": "raise cost", "value": s["financing_per_share"],
                           "kind": "step"})
         # Dividends paid between the balance sheet and the close.
         if s.get("paid_out_per_share"):
@@ -4085,44 +4091,37 @@ def _sotp_bridge(s: dict) -> None:
                     f"{(p.get('per_share') or 0):,.2f} after")
     if future.get("per_share") is not None:
         own = future.get("own_rate")
-        bits.append(f"future launches at "
-                    f"{future.get('rate_used', future['rate']):.2f} of revenue per R&D "
-                    f"dollar: own {own:.2f} on {future.get('own_launches')} launches at "
-                    f"{future.get('credibility', 0):.0%} weight, pool "
+        budget = future.get("budget") or {}
+        bits.append(f"research {future['per_share']:,.2f} net: launches "
+                    f"{future.get('launches_per_share') or 0:,.2f} less the research spend "
+                    f"{future.get('spend_per_share') or 0:,.2f}, from a budget of "
+                    f"{budget.get('base') or 0:,.0f}mm a year ({budget.get('basis') or 'R&D'}"
+                    f", less the named pipeline's development)")
+        bits.append(f"launches at {future.get('rate_used', future['rate']):.2f} of revenue "
+                    f"per research dollar: own {own:.2f} on {future.get('own_launches')} "
+                    f"launches at {future.get('credibility', 0):.0%} weight, pool "
                     f"{future['rate']:.2f} across {future.get('pooled_filers')} filers"
                     if own is not None else
-                    f"future launches at {future['rate']:.2f} of revenue per R&D dollar, "
-                    f"the pool across {future.get('pooled_filers')} filers")
-        bits.append(f"{future.get('lag_years')}y lag, first in "
-                    f"{future.get('first_launch_year')}")
+                    f"launches at {future['rate']:.2f} of revenue per research dollar, the "
+                    f"pool across {future.get('pooled_filers')} filers")
+        bits.append(f"{future.get('lag_years')}y lag, the first in "
+                    f"{future.get('first_launch_year')}: only research spent from the first "
+                    "forecast year buys one")
         # An estimate, not a floor: it is as good as the rate, and the test of the rate
         # against later launches (docs/research/2026-12-10-launch-productivity-test.md)
         # found the own record and the pool each wide of what came next.
         bits.append("the launches are an estimate resting on that rate, not a floor; the "
-                    "fair value range shows them at the company's own record and at the "
-                    "pool's")
-        funding = future.get("funding") or {}
-        if funding.get("years"):
-            span = f"{funding['years'][0]['year']}-{funding['years'][-1]['year']}"
-            short = funding.get("short_years") or []
-            bits.append(
-                f"R&D the line assumes exceeds the cash the book makes after dividends and "
-                f"interest in {len(short)} of the years {span}, from "
-                f"{funding['first_short_year']}, by up to "
-                f"{funding['largest_shortfall']:,.0f}mm; not charged"
-                if short else
-                f"R&D the line assumes is covered by the cash the book makes after "
-                f"dividends and interest in every year {span}")
+                    "fair value range shows them at the company's own record, at the "
+                    "pool's and with a decline across cohorts")
+    if (s.get("g_and_a") or {}).get("basis"):
+        bits.append(f"G&A {(s['g_and_a'].get('base') or 0):,.0f}mm a year: "
+                    f"{_short(s['g_and_a']['basis'], 90)}")
     if (s.get("growth_investment") or {}).get("share"):
         g = s["growth_investment"]
         bits.append(f"growth capital at {g['share']:.2f} of every dollar of revenue the "
                     f"book adds: {g.get('basis') or ''}")
-        if future.get("history_cohorts"):
-            history = future.get("history_rd") or {}
-            bits.append(f"{sum(history.values()):,.0f}mm of R&D already spent "
-                        f"({min(history)}-{max(history)}) buys the launches before then, "
-                        f"less {future.get('named_overlap') or 0:,.0f}mm of revenue from "
-                        "launches the book names")
+    if (s.get("financing") or {}).get("raises"):
+        bits.append(_short((s["financing"].get("basis") or ""), 120))
         # A cap that binds in some year but trims less than half a percent overall read
         # as "which cuts 0% of what they would sell": a fact about nothing.
         if future.get("capped_from") and (future.get("capped_share") or 0) >= 0.005:
@@ -8540,8 +8539,9 @@ def _ki_plural(n, one: str, many: str = None) -> str:
 
 def _ki_bridge(sotp: dict, forward_check=None) -> dict:
     """The twelve-month value as a bridge, from what is sold to the twelve-month figure,
-    each step named by what it is and its sign: growth capital always takes off, net cash
-    adds and net debt takes off, other claims folded into the second. It is drawn only
+    each step named by what it is and its sign: growth capital takes off (or gives back
+    working capital where revenue falls), net cash adds and net debt takes off, other
+    claims folded into the second. It is drawn only
     where it adds up: today's end to the equity (or, with no debt on file, the enterprise
     value), the end to the twelve-month value and that to the rating's, each to the cent.
     {ok, steps, end, reason}."""
@@ -8583,21 +8583,37 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         steps.append({"label": "lines", "value": v, "kind": "step",
                       "tip": f"{_ki_plural(ln['n'], 'revenue line')} no product model holds"})
         run += v
-    fut = (s.get("future") or {}).get("per_share")
-    # The ceiling these are held to, said here rather than left in the module. It is the
-    # strongest claim the sum makes and the binding constraint on any gap to a higher
-    # price: the launches refill what erodes and never make the company larger in real
-    # terms than its own best modelled year.
-    cap = (s.get("future") or {}).get("cap") or {}
-    fut_tip = "launches past the modelled pipeline, from R&D"
+    research = s.get("research") or s.get("future") or {}
+    fut = research.get("per_share")
+    # The ceiling the launches are held to, said here rather than left in the module. It
+    # is the strongest claim the sum makes and the binding constraint on any gap to a
+    # higher price: the launches refill what erodes and never make the company larger in
+    # real terms than its own best modelled year.
+    cap = research.get("cap") or {}
+    fut_tip = (f"the research programme, net: launches "
+               f"{research.get('launches_per_share') or 0:,.2f} a share bought by the "
+               f"research budget, less that budget, "
+               f"{-(research.get('spend_per_share') or 0):,.2f}")
     if cap.get("peak"):
-        fut_tip += (f"; held to the book's own best year, ${cap['peak']:,.0f}mm in "
+        fut_tip += (f"; launches held to the book's own best year, ${cap['peak']:,.0f}mm in "
                     f"{cap.get('peak_year')}, grown at "
                     f"{(cap.get('growth') or 0):.2%} a year"
                     + (f", which binds on {cap['capped_share']:.0%} of what the "
                        f"research offers" if cap.get("binds") else ", which does not bind"))
-    steps.append({"label": "launches", "value": fut, "kind": "step", "tip": fut_tip})
+    steps.append({"label": "research", "value": fut, "kind": "step", "tip": fut_tip})
     run += fut or 0.0
+    ga = (s.get("g_and_a") or {}).get("per_share")
+    if ga:
+        steps.append({"label": "G&A", "value": ga, "kind": "step",
+                      "tip": "general and administrative cost in dollars, held in real "
+                             "terms"})
+        run += ga
+    tax = (s.get("tax_adjustment") or {}).get("per_share")
+    if tax:
+        steps.append({"label": "tax", "value": tax, "kind": "step",
+                      "tip": "the tax on the company's whole profit, losses carried "
+                             "forward, against the tax its parts carry on their own"})
+        run += tax
     carry = s.get("carry_per_share")
     if carry:
         tip = "carried to the close"
@@ -8613,11 +8629,15 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                               f"the {str(s.get('balance_sheet_as_of') or '')[:10]} balance "
                               "sheet, which net cash already holds")})
         run += realised
+    # Signed: a book whose revenue falls gets its working capital back (2026-12-23), so
+    # the step can add.
     growth = (s.get("growth_investment") or {}).get("per_share")
     if growth:
-        steps.append({"label": "growth capital", "value": -abs(growth), "kind": "step",
-                      "tip": "plant and working capital the growth needs"})
-        run -= abs(growth)
+        steps.append({"label": "growth capital", "value": growth, "kind": "step",
+                      "tip": ("plant and working capital the growth needs" if growth < 0
+                              else "working capital the falling revenue gives back, net "
+                                   "of what growth takes")})
+        run += growth
     # Filed claims sit with net cash; the price of deals closed after the balance sheet
     # and what is still owed on deals (deal_owed.py) are bars of their own.
     owed = s.get("owed_on_deals_per_share") or 0.0
@@ -8668,17 +8688,11 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": f"milestones still owed on deals, at the bought asset's odds: "
                              f"{names}"})
         run += owed
-    to_launch = s.get("burn_to_launch_per_share") or 0.0
-    raise_cost = s.get("issue_cost_per_share") or 0.0
-    basis = s.get("burn_to_launch_basis") or {}
-    if to_launch:
-        steps.append({"label": "to launch", "value": to_launch, "kind": "step",
-                      "tip": f"cash spent from the balance sheet to the first launch in "
-                             f"{basis.get('launch_year')}, at the trailing burn"})
-        run += to_launch
+    raise_cost = s.get("financing_per_share") or 0.0
     if raise_cost:
         steps.append({"label": "raise cost", "value": raise_cost, "kind": "step",
-                      "tip": "cost of raising what cash does not cover to launch"})
+                      "tip": "cost of raising what the expected cash path runs short of: "
+                             + ((s.get("financing") or {}).get("basis") or "")})
         run += raise_cost
     paid_out = s.get("paid_out_per_share") or 0.0
     if paid_out:
@@ -9223,7 +9237,7 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
     close = series.get("close") if series.get("close") is not None else rated.get("close")
     rated_ok = bool(rated.get("ok")) and rated.get("forward_12m") is not None
     tgt = (street or {}).get("value") if isinstance(street, dict) else None
-    m, p, fut = (s.get("marketed") or {}), (s.get("pipeline") or {}), (s.get("future") or {})
+    m, p, fut = (s.get("marketed") or {}), (s.get("pipeline") or {}), (s.get("research") or s.get("future") or {})
     net = s.get("net_cash_per_share")
 
     def street_line():
@@ -9259,7 +9273,7 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
                      for i, (v, what) in enumerate((x for x in (
                          (net if (net or 0) > 0 else None, "net cash"),
                          (p.get("per_share"), "the pipeline"),
-                         (fut.get("per_share"), "future launches")) if x[0]))]
+                         (fut.get("per_share"), "the research programme")) if x[0]))]
             debt = (f", less net debt of {_ki_money(-net)} a share" if net and net < 0 else "")
             p1.append("The model values none of the products on sale"
                       + (f": its value is {_ki_join(parts)}{debt}." if parts else "."))
@@ -9267,28 +9281,33 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
         elif mid is not None and close and ahead > 0:
             base = mid - ahead
             implied = close - base
-            what = ("the products on sale and net cash" if (net or 0) >= 0
-                    else "the products on sale net of debt")
+            # What is left once the pipeline and the research programme are taken out
+            # is the products on sale and net cash after the company's own costs (its
+            # G&A, growth capital, tax and financing), not the products alone.
+            what = ("the products on sale and net cash, after the company's own costs"
+                    if (net or 0) >= 0
+                    else "the products on sale net of debt and the company's own costs")
             if base <= 0:
                 p1.append(f"Debt outweighs the products on sale, so the price is a bet on the "
-                          f"pipeline and future launches, which the model puts at "
+                          f"pipeline and the research programme, which the model puts at "
                           f"{_ki_money(ahead)} a share.")
             elif implied <= 0:
                 p1.append(f"The price is below the {_ki_money(base)} of {what}, so it gives "
                           f"nothing for the {_ki_money(ahead)} the model puts on the pipeline "
-                          "and future launches.")
+                          "and the research programme.")
             elif implied < ahead:
                 p1.append(f"The price pays for {what} ({_ki_money(base)}) and "
                           f"{implied / ahead:.0%} of the model's {_ki_money(ahead)} for the "
-                          f"pipeline and future launches, leaving {_ki_money(ahead - implied)} "
+                          f"pipeline and the research programme, leaving {_ki_money(ahead - implied)} "
                           "a share unpriced.")
             else:
                 p1.append(f"After {_ki_money(base)} for {what}, the price asks "
-                          f"{_ki_money(implied)} for the pipeline and future launches, "
+                          f"{_ki_money(implied)} for the pipeline and the research programme, "
                           f"{implied / ahead:.1f} times the model's {_ki_money(ahead)}.")
             facts.append(f"today's value {_ki_money(mid)}: {what} "
-                         f"{_ki_money(base)}, pipeline and future launches {_ki_money(ahead)}; "
-                         f"the price implies {_ki_money(implied)} for the pipeline and launches")
+                         f"{_ki_money(base)}, the pipeline and the research programme "
+                         f"{_ki_money(ahead)}; the price implies {_ki_money(implied)} for the "
+                         "pipeline and the research programme")
         cover = (coverage or {}).get("share") if isinstance(coverage, dict) else None
         if cover is not None and m.get("n") and cover < 0.9:
             p1.append(f"The model covers {cover:.0%} of revenue, so {1 - cover:.0%} of it is "
@@ -9417,15 +9436,17 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
             if r.get("value") and r["name"].lower() not in once:
                 once.add(r["name"].lower())
                 legs.append(dict(r, leg="asset"))
-        if fut.get("per_share"):
-            legs.append({"leg": "launches", "value": fut["per_share"]})
+        # The research programme is a leg the value rests on only where it adds to it.
+        if (fut.get("per_share") or 0.0) > 0:
+            legs.append({"leg": "research", "name": "the research programme",
+                         "value": fut["per_share"]})
         if net and net > 0:
             legs.append({"leg": "cash", "value": net})
         legs.sort(key=lambda r: -r["value"])
         parts = []
         for r in legs[:3]:
-            if r["leg"] == "launches":
-                parts.append(f"{_ki_money(r['value'])} a share of launches past the pipeline")
+            if r["leg"] == "research":
+                parts.append(f"{_ki_money(r['value'])} a share of the research programme")
             elif r["leg"] == "cash":
                 parts.append(f"{_ki_money(r['value'])} a share of net cash")
             elif r.get("kind") == "pipeline":
