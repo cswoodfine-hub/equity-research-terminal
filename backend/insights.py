@@ -341,16 +341,19 @@ the briefing on one company as the morning note a portfolio manager reads before
 after it, the reader should have the whole picture.
 
 You are given the facts the page shows, as labelled lines: the rating and the 12-month \
-value, what today's value is made of and what the price implies for the pipeline and \
+value, the tier the model audit grades that value at, what today's value is made of and \
+what the price implies for the pipeline and \
 future launches, the share price and its moves against the sector, the company news of the \
 month, what the value rests on, the levers that would break it, the readouts ahead (marked \
 where they are on pipeline compounds), the nearest exclusivity loss, and where the company \
 ranks against its peers.
 
 Write three short paragraphs, at most 180 words in all.
-1. The call and the reasoning: the rating and the 12-month value against the close, then \
-what the price pays for against the model, so the reader sees where the upside or the \
-downside sits.
+1. The call and the reasoning: the rating and the 12-month value against the close, with \
+the value's tier as the facts give it, then what the price pays for against the model, so \
+the reader sees where the upside or the downside sits. Where the facts say the company is \
+not rated, say so in place of a rating, and never call it a buy, a hold or a sell, or \
+cheap or dear: its value is a reading of the model, not a call.
 2. The trading: the month and the year, each against the sector where the facts give it, \
 and the month's company news set beside the move. You may say a move came despite, with or \
 alongside news; never give news as the reason for a move, and never place a move in a week \

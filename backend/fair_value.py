@@ -40,6 +40,7 @@ import forecast
 import forecast_view as V
 import growth_analogues as GA
 import no_programme_left as NP
+import reliability
 
 GUIDED_YEAR = 2026
 WACC_STEP = 0.01
@@ -694,6 +695,10 @@ def rating(equity: float | None, close: float | None, ke: float | None,
     No threshold is chosen: the band is the model's measured sensitivity, so a company
     whose value rests on inputs it cannot pin down carries a wide band and needs a wider
     gap to rate either way.
+
+    This is the model's own call, and the one ``call_log`` records. A page shows it through
+    ``reliability.shown`` (roadmap R11a): a Tier 3 company is not rated, and on Tier 1 and
+    Tier 2 the call is Hold unless the price is at least 15% from the value.
     """
     if equity is None or not close or math.isnan(equity):
         return {"ok": False, "reason": ("no sum of the parts to rate" if equity is None
@@ -780,7 +785,9 @@ def no_programme(book: B.Book) -> dict:
                             "accession": row["accession"], "quote": row["quote"],
                             "value_on": row["value_on"], "note": row["note"],
                             "liq_source": row["liq_source"]},
-           "rating": rating(chosen, book.close, None, None, lenses)}
+           "tier": reliability.grade(book.ticker),
+           "rating": reliability.shown(rating(chosen, book.close, None, None, lenses),
+                                       book.ticker)}
     if chosen is None:
         out["reason"] = (f"{why}; no value is stated: "
                          + (row.get("note") or "the register gives no figure")
@@ -795,7 +802,8 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     if book.verdict is None:
         return None
     if not book.ok:
-        return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason}
+        return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason,
+                "tier": reliability.grade(book.verdict["ticker"])}
     if book.no_programme is not None and not book.sotp.get("enterprise"):
         return no_programme(book)
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
@@ -828,8 +836,12 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
             if extra:
                 lenses.append(extra)
     sotp = book.sotp or {}
+    # The value is labelled with its audit tier wherever it is shown, and the call is the
+    # one the tier allows (reliability.py, roadmap R11a). No figure here moves.
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
             "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
             "revenue_split": split, "lenses": lenses,
-            "rating": rating(book.equity, book.close, sotp.get("cost_of_equity"),
-                             sotp.get("dps"), lenses)}
+            "tier": reliability.grade(book.ticker),
+            "rating": reliability.shown(rating(book.equity, book.close,
+                                               sotp.get("cost_of_equity"),
+                                               sotp.get("dps"), lenses), book.ticker)}

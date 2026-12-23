@@ -9,7 +9,7 @@ beside a holding is the model's, not a recommendation to buy or sell.
 from __future__ import annotations
 
 # Bumped when the tab's layout changes, for a server that holds the module in memory.
-REVISION = 2
+REVISION = 3
 
 import datetime as _dt
 import json
@@ -276,8 +276,12 @@ def _detail(row: dict, cur: str) -> str:
     if m:
         moved = (f" (was {escape(row['previous_rating'])})" if row.get("previous_rating")
                  and row["previous_rating"] != m.get("rating") else "")
-        parts.append(f'<span class="chip">{escape(str(m.get("rating") or ""))}{moved}</span>'
-                     f'model {_pct(m.get("upside_12m"))} 12-month upside')
+        # The call the company's audit tier allows, and the tier beside the value (R11a).
+        word = m.get("rating") or ("not rated" if m.get("rated") is False else "")
+        tag = m.get("tier") if isinstance(m.get("tier"), dict) else {}
+        tier = f', {escape(tag["label"])}' if tag.get("label") else ""
+        parts.append(f'<span class="chip">{escape(str(word))}{moved}</span>'
+                     f'model {_pct(m.get("upside_12m"))} 12-month upside{tier}')
     nxt = row.get("next_catalyst") or {}
     if nxt:
         what = nxt.get("asset") or nxt.get("catalyst_type") or ""

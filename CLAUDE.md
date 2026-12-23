@@ -734,6 +734,22 @@ no single page connects and every figure it uses is one the book computed.
   `restore-check` turns the database away. A table added to `HISTORY_TABLES` needs its
   entry there. `python backend/history.py parted` says where a book and the record differ.
 
+### A rating is the one the audit's tier allows
+
+- The model audit of 2026-12-18 graded each company's value (`data/company_reliability.csv`,
+  read by `backend/reliability.py`; roadmap R11a): Tier 1 (4 companies), Tier 2 (25) and
+  Tier 3 (47, every clinical-stage name and 11 commercial ones). A Tier 3 company, and one
+  the register does not carry, is not rated: its value and range are shown with the tier
+  and the audit's reasons, and no Strong buy, Buy, Hold or Sell. On Tier 1 and Tier 2 a call
+  other than Hold needs the close at least 15% from the value either way (`TIERS`). No
+  value moves: on the 2026-12-23 book 40 shown calls changed and every value was identical.
+- `fair_value.rating` is still the model's own call, read off its lenses, and
+  `reliability.shown` makes it the shown one: `rating` is the shown call and `model_rating`
+  the model's. `call_log` records `model_rating`, so `model_calls.rating` means what it meant
+  before. A page reading the record shows `reliability.shown_call` of a row's value and price.
+- Every page that shows a value labels it with its tier, from the payload's `tier`. Revisit
+  the register as remediation lands; change a tier only on a measurement.
+
 ### The launches beyond the named pipeline are an estimate
 
 - `future_pipeline.py` values the next generation of launches from what each company's

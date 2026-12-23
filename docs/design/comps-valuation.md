@@ -668,7 +668,11 @@ metric_scope, fx_basis, text, as_of}` or null with `no_guidance`:
 (from cached `/companies/{t}/fair-value` `equity_per_share` and `rating.*`), `pipeline_rnpv_usd_m`,
 `pipeline_per_share`, `pipeline_per_share_unrisked`, `pipeline_assets` (from cached
 `/companies/{t}/forecast-verdict` `sotp.pipeline.{rnpv, per_share, per_share_unrisked, n}`;
-`rnpv` is reporting-currency millions and is converted), `price_date`.
+`rnpv` is reporting-currency millions and is converted), `price_date`. `tier` is the model
+audit's grade of the company (`{tier, label, grade, reason}`, `backend/reliability.py`,
+roadmap R11a), carried in every state, and `rated` is false where the tier allows no call:
+`rating` is then null with `not_rated` as its reason. `rating` is the call the tier allows,
+Hold within 15% of the value on Tier 1 and Tier 2.
 
 **`flags`**: `[{code, field, severity, params}]`, codes in 2.5. **`na`**: `{path: code}`, codes in
 2.6. **`lineage`**: `{price_as_of, quote_fetched_at, consensus_checked_at, balance_sheet_as_of,
@@ -944,7 +948,7 @@ FY2.
 `no_free_data`, `not_filed`, `not_tagged`, `no_debt_line`, `no_shares`, `share_count_scale`,
 `no_consensus`, `no_consensus_otc`, `no_fy2_consensus`, `no_ltm_20f`, `no_ltm`, `no_guidance`,
 `guidance_in_words`, `guidance_product_scope`, `guidance_cer`, `non_positive_base`,
-`one_year_only`, `no_tax_rate`, `not_modelled`, `model_not_computed`, `model_failed`,
+`one_year_only`, `no_tax_rate`, `not_modelled`, `model_not_computed`, `model_failed`, `not_rated`,
 `no_prices`, `insufficient_history`, `not_burning`, `no_cash_flow`, `no_cash`,
 `no_product_revenue`, `no_trials`, `no_rate`, `none_on_file`, `standard_not_recorded`,
 `domicile_unknown`, `calc_failed`. Copy for each is in `core.NA_TEXT` (section 3.12).
@@ -1571,7 +1575,8 @@ zero or negative, so growth is not meaningful."; `one_year_only` "Only one fisca
 so no growth."; `no_tax_rate` "Pre-tax income is zero, negative or not filed, so there is no tax
 rate and no ROIC."; `not_modelled` "No forecast model for this company."; `model_not_computed`
 "Model values are still being computed. Reload in a minute."; `model_failed` "The model could
-not value this company."; `no_prices` "No price history on file."; `insufficient_history` "Not
+not value this company."; `not_rated` "Not rated: the model audit's tier for this company allows
+no call. The value is shown; no call is read off it."; `no_prices` "No price history on file."; `insufficient_history` "Not
 enough price history."; `not_burning` "Not burning cash on trailing operating cash flow.";
 `no_cash_flow` "No operating cash flow on file, so burn and runway are not computed.";
 `no_cash` "No cash or investments on file."; `no_product_revenue` "No product revenue on file.";

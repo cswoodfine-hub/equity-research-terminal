@@ -35,6 +35,7 @@ import re
 import statistics
 
 import db
+import reliability
 
 THEMES = ("growth", "catalysts", "buyouts")
 THEME_LABELS = {"growth": "Growth", "catalysts": "Catalysts and volatility",
@@ -272,9 +273,12 @@ def catalyst_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
         if not all(isinstance(v, (int, float)) for v in (now, up, down)):
             continue
         swing = up - down
+        tier = reliability.grade(g["ticker"])
         rows.append({
             "ticker": g["ticker"], "name": names[g["ticker"]]["name"],
             "engine": names[g["ticker"]]["engine"],
+            # The audit tier the book's value per share at each leg is shown under (R11a).
+            "tier": tier["tier"], "tier_label": tier["label"],
             "catalyst_id": g["catalyst_id"], "asset": g["asset_name"],
             "gate": g["gate_label"], "trial": g["trial"],
             "expected_date": g["expected_date"], "date_confidence": g["date_confidence"],
@@ -317,6 +321,7 @@ def growth_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
 
     def row(ticker, **extra):
         s, c = screen.get(ticker) or {}, calls.get(ticker) or {}
+        tier = reliability.grade(ticker)
         return {"ticker": ticker, "name": names[ticker]["name"],
                 "engine": names[ticker]["engine"],
                 "revenue": s.get("revenue"), "revenue_growth": s.get("revenue_growth"),
@@ -324,6 +329,8 @@ def growth_rows(inputs: dict, horizon: str, today: dt.date) -> dict:
                 "ttm_price_change": s.get("ttm_price_change"),
                 "price": c.get("price"), "fair_value": c.get("fair_value"),
                 "upside_12m": c.get("upside_12m"), "call_as_of": c.get("as_of"),
+                # The audit tier the book's value is shown under (reliability.py, R11a).
+                "tier": tier["tier"], "tier_label": tier["label"],
                 "market_cap": inputs["market_cap"].get(ticker),
                 "risk": risk_of(ticker, inputs), **extra}
 
