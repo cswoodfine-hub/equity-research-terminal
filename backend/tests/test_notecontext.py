@@ -198,7 +198,7 @@ def test_deal_areas_read_against_the_pipeline(tmp_path):
     conn.close()
     assert lines == [
         "AtaiBeckley is Neuroscience, where it already runs 1 compound.",
-        "Ajax Therapeutics is Haematology, where it runs none, so the deal is an entry.",
+        "Ajax Therapeutics is Oncology, where it runs none, so the deal is an entry.",
     ]
 
 
