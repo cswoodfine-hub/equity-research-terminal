@@ -32,9 +32,10 @@ def test_areas_by_example():
 
 
 def test_myeloid_neoplasms_are_oncology_as_the_success_rates_file_them():
-    """Biomedtracker, whose convention the BIO success rates follow, files MDS and the
-    myeloproliferative neoplasms under oncology; hematology is the benign blood
-    disorders. Essential thrombocythemia once read as cardiovascular on "thrombo"."""
+    """MDS and the myeloproliferative neoplasms are blood cancers (NCI PDQ), and the BIO
+    success rates count haematologic cancers inside oncology (BIO 2011-2020, pages 7 and
+    12); hematology is the benign blood disorders. Essential thrombocythemia once read
+    as cardiovascular on "thrombo"."""
     for conditions in (["Primary Myelofibrosis"], ["Polycythemia Vera"],
                        ["Essential Thrombocythemia"], ["Thrombocythemia, Essential"],
                        ["Myeloproliferative Disorders"], ["Myelodysplastic Syndromes"],
