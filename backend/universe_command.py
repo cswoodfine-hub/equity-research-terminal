@@ -697,6 +697,14 @@ def _relative(record: dict) -> dict:
     return out
 
 
+def _tier(tag) -> dict | None:
+    """The audit tier a value is labelled with, cut to what a page prints: the label, the
+    tier's words and the audit's reasons (reliability.grade)."""
+    if not isinstance(tag, dict):
+        return None
+    return {k: tag.get(k) for k in ("tier", "label", "grade", "reason")}
+
+
 def _company(record: dict, score: dict) -> dict:
     m = record.get("market") or {}
     model = record.get("model") or {}
@@ -720,7 +728,10 @@ def _company(record: dict, score: dict) -> dict:
         "model": {"state": model.get("state"), "rating": model.get("rating"),
                   "upside": model.get("upside_12m"), "forward_12m": model.get("forward_12m"),
                   "value_today": model.get("fair_value_per_share"),
-                  "low_today": rng[0], "high_today": rng[1]},
+                  "low_today": rng[0], "high_today": rng[1],
+                  # The audit tier the value is labelled with (reliability.py, R11a), and
+                  # False where the tier allows no call.
+                  "tier": _tier(model.get("tier")), "rated": model.get("rated")},
         "street": {"value": target, "low": street.get("low"), "high": street.get("high"),
                    "as_of": street.get("as_of"),
                    "buy": ratings.get("buy"), "hold": ratings.get("hold"),
@@ -1527,9 +1538,12 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
         stake, move = n.get("stake") or {}, n.get("move") or {}
         parts = []
         if stake.get("per_share") is not None:
+            # A swing in the company's value, so it carries the value's audit tier (R11a).
+            tier = (((companies.get(t) or {}).get("model") or {}).get("tier") or {}).get("label")
             parts.append(f"the model's swing is ${stake['per_share']:.2f} a share"
                          + (f" at {stake['pos_now']:.0%} odds" if stake.get("pos_now") is not None
-                            else ""))
+                            else "")
+                         + (f" ({tier})" if tier else ""))
         quoted = _quoted(move)
         if move.get("move") is not None:
             event = move.get("event_move")
@@ -1938,9 +1952,12 @@ def assemble(src: dict, ticker: str, window: str = DEFAULT_WINDOW,
                        "lenses": [{"key": l.get("key"), "lens": l.get("lens"), "low": l.get("low"),
                                    "mid": l.get("mid"), "high": l.get("high"),
                                    "basis": l.get("basis")} for l in fv.get("lenses") or []],
-                       "rating": {k: rating.get(k) for k in (
+                       "rating": {**{k: rating.get(k) for k in (
                            "rating", "value_today", "low_today", "high_today", "forward_12m",
-                           "forward_low", "forward_high", "upside_12m", "cost_of_equity")}},
+                           "forward_low", "forward_high", "upside_12m", "cost_of_equity",
+                           "model_rating", "rated", "not_rated", "band")},
+                           "tier": _tier(rating.get("tier") or fv.get("tier"))},
+                       "tier": _tier(fv.get("tier"))},
         "loe_first": buckets[:3],
         "readouts": readouts,
         "pillars": {p: {"score": (v or {}).get("score"), "median": (v or {}).get("median")}

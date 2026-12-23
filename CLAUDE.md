@@ -80,6 +80,7 @@ ER Tool/
     book_data.py            # Book and data: sources in lineage order, the checks as tiles
     register_renewal.py     # curated balance sheet rows a new quarter has overtaken
     call_sync.py            # append the call log's missing days from data/history
+    fingerprint.py          # what made each recorded value: the code, edits included, and its inputs
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
     companyfacts.py         # the XBRL parser EDGAR and ESEF data share
@@ -765,6 +766,32 @@ no single page connects and every figure it uses is one the book computed.
   merges nothing with another book: `rebuild` loads nothing, `export` writes nothing and
   `restore-check` turns the database away. A table added to `HISTORY_TABLES` needs its
   entry there. `python backend/history.py parted` says where a book and the record differ.
+- Each recorded value says what made it (`fingerprint.py`, migration 136, audit R12):
+  `code_fingerprint` is the commit, then `+` and a hash of the uncommitted changes under
+  `backend/` and `data/` where there are any, and `inputs_fingerprint` is `own.book`, a
+  hash of the company's own rows the sum of the parts reads and one of every table the
+  call reads, whole, with the files under `data/`. Both sit on `model_calls` and
+  `valuation_snapshots`, null on rows written before them and never backfilled, and
+  neither is in `SAME_ROW`, so a book and the record that differ only there are one
+  record. The tables are listed (`fingerprint.BOOK_TABLES`): a read of another fails
+  `tests/test_fingerprint.py` where its book reaches it, and
+  `python backend/fingerprint.py check` looks on a real book.
+
+### A rating is the one the audit's tier allows
+
+- The model audit of 2026-12-18 graded each company's value (`data/company_reliability.csv`,
+  read by `backend/reliability.py`; roadmap R11a): Tier 1 (4 companies), Tier 2 (25) and
+  Tier 3 (47, every clinical-stage name and 11 commercial ones). A Tier 3 company, and one
+  the register does not carry, is not rated: its value and range are shown with the tier
+  and the audit's reasons, and no Strong buy, Buy, Hold or Sell. On Tier 1 and Tier 2 a call
+  other than Hold needs the close at least 15% from the value either way (`TIERS`). No
+  value moves: on the 2026-12-23 book 40 shown calls changed and every value was identical.
+- `fair_value.rating` is still the model's own call, read off its lenses, and
+  `reliability.shown` makes it the shown one: `rating` is the shown call and `model_rating`
+  the model's. `call_log` records `model_rating`, so `model_calls.rating` means what it meant
+  before. A page reading the record shows `reliability.shown_call` of a row's value and price.
+- Every page that shows a value labels it with its tier, from the payload's `tier`. Revisit
+  the register as remediation lands; change a tier only on a measurement.
 
 ### The research programme is an estimate
 

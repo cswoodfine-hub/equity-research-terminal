@@ -19,7 +19,7 @@ import math
 from components import charts as CH
 from components import tokens as TK
 
-REVISION = 8
+REVISION = 9
 
 # ----------------------------------------------------------------------- the choices
 MEASURES = {"revenue": "Revenue", "operating_profit": "Operating profit",
@@ -1296,23 +1296,32 @@ def asset_table(board: dict, this_year: int) -> str:
 
 
 # ------------------------------------------------------------------------ the number strip
-def strip_items(board: dict, rating: str | None = None) -> list:
+def strip_items(board: dict, rating: str | None = None, tier: dict | None = None) -> list:
     """The company's seven figures as metric tiles: (label, value, unit, change, tone,
-    note). A figure not on file is None, which the tile prints as "no free data"."""
+    note). A figure not on file is None, which the tile prints as "no free data".
+
+    ``tier`` is the fair value's rating (roadmap R11a): the value tiles carry the model
+    audit's tier, and a company the tier does not rate reads "not rated" where the rating
+    would be, with the gap untoned, since it is not a signal either way."""
     s = board.get("strip") or {}
     gap = s.get("gap")
     tone = "" if gap is None else (" up" if gap >= 0 else " down")
+    tier = tier if isinstance(tier, dict) else {}
+    tag = tier.get("tier") if isinstance(tier.get("tier"), dict) else {}
+    label = f" · {tag['label']}" if tag.get("label") else ""
+    if tier.get("rated") is False:
+        rating, tone = "not rated", ""
     nxt = s.get("next_catalyst") or {}
     counted = sum(1 for a in board.get("assets") or [] if a.get("counted"))
     return [
         ("value a share", f"${s['value']:,.2f}" if s.get("value") is not None else None, "",
-         None, "", "sum of the parts, today"),
+         None, "", "sum of the parts, today" + label),
         ("price", f"${s['price']:,.2f}" if s.get("price") is not None else None, "", None,
          "", "last close"),
         ("value over price", f"{gap:+.0%}" if gap is not None else None, "", rating, tone,
-         ""),
+         tag.get("label") or ""),
         ("in 12 months", f"${s['twelve_month']:,.2f}" if s.get("twelve_month") is not None
-         else None, "", None, "", "rolled at the cost of equity"),
+         else None, "", None, "", "rolled at the cost of equity" + label),
         ("revenue covered", f"{s['coverage']:.0%}" if s.get("coverage") is not None else None,
          "", None, "", f"{counted} assets counted"),
         ("rests on judgement", f"{s['rests_on_assumption']:.0%}"

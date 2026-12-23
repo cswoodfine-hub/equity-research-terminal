@@ -195,6 +195,22 @@ def _rel(p, w):
             if ((c.get("rel") or {}).get(w) or {}).get("rel") is not None}
 
 
+def tier_label(m):
+    """The model audit's tier a value is shown under (roadmap R11a): "Tier 2", or "" where
+    the payload carries none. ``m`` is a company's model block or the focal rating."""
+    tag = (m or {}).get("tier")
+    return (tag.get("label") or "") if isinstance(tag, dict) else ""
+
+
+def call_words(m, empty="no rating"):
+    """The rating beside a model value, with its tier: "Hold, Tier 2"; "not rated, Tier 3"
+    where the tier allows no call, so a value it does not rate never reads as a call."""
+    m = m or {}
+    word = m.get("rating") or ("not rated" if m.get("rated") is False else empty)
+    tier = tier_label(m)
+    return f"{word}, {tier}" if tier else word
+
+
 # ------------------------------------------------------------- control row and lead
 def status_line(p):
     """The right end of the control row: the close the page reads to, and the page's notes
@@ -394,7 +410,7 @@ def spotlight_html(p, w=None):
     to = f'to {mm["forward_12m"]:.2f}, ' if mm.get("forward_12m") is not None else ""
     cells.append(_cell(
         "up", "Model, 12 months", up, f, sgn(up[f]) if f in up else NO_DATA,
-        f'{to}{esc(mm.get("rating") or "no rating")}, median {esc(sgn(upm))}',
+        f'{to}{esc(call_words(mm))}, median {esc(sgn(upm))}',
         fmt=lambda v: sgn(v),
         note=("Upside to the model's 12-month value. " + _missing(p, up)).strip()))
 
@@ -804,12 +820,14 @@ def rates_html(p, focal=True):
     cur = c.get("currency")
     nt += (f'{esc(f)} reports in USD, so no currency row moves it directly.' if cur == "USD"
            else f'{esc(f)} reports in {esc(cur or NO_DATA)}, the currency row above moves its dollar value.')
+    tier = tier_label(rt)
     return out_(
         '<div class="uv-azn">'
         f'<div class="hd"><b>{esc(f)}</b> discounts at <b>{coe*100:.2f}%</b>'
         + (f' (beta {beta:.2f})' if beta is not None else "")
-        + f'. A point on the discount rate either way moves today\'s value from '
-          f'<b>{mid:.2f}</b> to <b>{lo:.2f}</b> or <b>{hi:.2f}</b>.</div>'
+        + f'. A point on the discount rate either way moves today\'s value'
+        + (f' ({esc(tier)})' if tier else "")
+        + f' from <b>{mid:.2f}</b> to <b>{lo:.2f}</b> or <b>{hi:.2f}</b>.</div>'
         f'{"".join(sv)}<div class="nt">{nt}</div></div>')
 
 
@@ -1647,11 +1665,15 @@ def dialog_figs(p):
     figs = [
         (num(c.get("price")), f"close, {dday(c.get('price_as_of'))}", ""),
         (num(rt.get("value_today")),
-         "model today" + (f", {rt['low_today']:.2f} to {rt['high_today']:.2f}"
-                          if rt.get("low_today") is not None and rt.get("high_today") is not None else ""), ""),
+         "model today" + (f", {tier_label(rt)}" if tier_label(rt) else "")
+         + (f", {rt['low_today']:.2f} to {rt['high_today']:.2f}"
+            if rt.get("low_today") is not None and rt.get("high_today") is not None else ""), ""),
         (num(rt.get("forward_12m")),
          "12 months" + (f", {pc(rt.get('upside_12m'))}" if rt.get("upside_12m") is not None else "")
-         + (f", {rt['rating']}" if rt.get("rating") else ""),
+         + (f", {rt['rating']}" if rt.get("rating") else
+            ", not rated" if rt.get("rated") is False else ""),
+         # A value the tier does not rate is not toned up or down: it is not a signal.
+         "" if rt.get("rated") is False else
          "up" if (rt.get("upside_12m") or 0) > 0 else ("down" if (rt.get("upside_12m") or 0) < 0 else "")),
         (num(sv.get("value")),
          "street target" + (f", {pc(sv.get('upside'))}" if sv.get("upside") is not None else "")
@@ -2346,6 +2368,10 @@ def ribbon_html(p):
         else:
             a = round(12 + 50 * min(abs(u) / 0.6, 1))
             col = "var(--up)" if u > 0 else "var(--down)" if u < 0 else "var(--muted)"
+            if m.get("rated") is False:
+                # A value its audit tier does not rate stays in its place, uncoloured: green
+                # and red would read it as cheap or dear, a call the tier does not allow.
+                col, a = "var(--muted)", 12
             style = f' style="--uw-bg:color-mix(in oklab, {col} {a}%, var(--ground))"'
             cls, v = "", pc(u)
         me = ""
@@ -2354,7 +2380,7 @@ def ribbon_html(p):
         close = (f'Close {num(c.get("price"))} {esc(cur)}, {esc(dday(c.get("price_as_of")))}'
                  if c.get("price") is not None else f"Close: {NO_DATA}")
         model = (f'Model value in 12 months {num(m.get("forward_12m"))}, {pc(u)}, '
-                 f'{esc(m.get("rating") or "no rating")}' if u is not None
+                 f'{esc(call_words(m))}' if u is not None
                  else f"Model value: {NO_DATA}")
         street = (f'Street target {num(s.get("value"))}, {pc(s.get("upside"))}; '
                   + ", ".join(f'{s.get(k)} {k}' for k in ("buy", "hold", "sell")

@@ -116,7 +116,7 @@ def _call_row(as_of, ticker, fair, cohort, version, run_id,
         "value_today": rating.get("value_today"), "low_today": rating.get("low_today"),
         "high_today": rating.get("high_today"), "forward_12m": rating.get("forward_12m"),
         "upside_12m": rating.get("upside_12m"),
-        "rating": rating.get("rating") if rating.get("ok", True) else None,
+        "rating": rating.get("model_rating", rating.get("rating")) if rating.get("ok", True) else None,
         "cost_of_equity": rating.get("cost_of_equity"),
         "target_low": target.get("low"), "target_mid": target.get("mid"),
         "target_high": target.get("high"),
@@ -189,6 +189,10 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
     conn = db.get_connection(db_path)
     written = {"as_of": as_of, "calls": 0, "gates": 0, "kept": 0, "errors": []}
     try:
+        # What made each call: the code, uncommitted edits included, and the inputs it
+        # read (fingerprint.py, migration 136). Null where either cannot be computed.
+        import fingerprint
+        stamp = fingerprint.Stamp(conn, "model_calls")
         for ticker in tickers if tickers is not None else modelled_tickers(conn):
             try:
                 row = _call_row(as_of, ticker, fair_fn(ticker),
@@ -196,6 +200,7 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
                                 source)
                 if row is None:
                     continue
+                row.update(stamp.of(conn, ticker=ticker))
                 if _insert(conn, "model_calls", row):
                     written["calls"] += 1
                 else:
@@ -206,6 +211,7 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
                 conn.commit()
             except Exception as exc:          # one company never stops the record
                 written["errors"].append(f"{ticker}: {type(exc).__name__}: {exc}")
+        written["errors"] += stamp.errors
     finally:
         conn.close()
     return written

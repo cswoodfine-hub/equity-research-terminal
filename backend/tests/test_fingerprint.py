@@ -1,0 +1,553 @@
+"""Each day's value carries what made it: the code, uncommitted edits included, and the
+inputs it read (fingerprint.py, migration 136, roadmap R12 of the 2026-12-18 audit)."""
+
+import json
+import shutil
+import subprocess
+
+import pytest
+
+import call_log
+import call_sync
+import db
+import fingerprint
+import history
+import valuation_history
+from test_forecast import _sotp_db
+
+MIGRATION = "136_value_fingerprints.sql"
+PRINTS = {"code_fingerprint": "f1e41ee83fb8+0123456789abcdef",
+          "inputs_fingerprint": "00112233aabbccdd.44556677eeff0011"}
+OTHER = {"code_fingerprint": "aa24d06a1b2c",
+         "inputs_fingerprint": "ffffffffffffffff.eeeeeeeeeeeeeeee"}
+
+
+# --- the code fingerprint ---------------------------------------------------------------
+
+def _git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+         "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={repo / '.no-hooks'}",
+         *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _repo(tmp_path):
+    """A checkout shaped like this one: the engine, its data, its tests, the record."""
+    repo = tmp_path / "repo"
+    files = {".gitignore": "*.db\n",
+             "backend/engine.py": "RATE = 0.09\n",
+             "backend/tests/test_engine.py": "def test_rate():\n    pass\n",
+             "data/register.csv": "ticker,value\nAAA,1\n",
+             "data/history/model_calls.ndjson": "{}\n",
+             "frontend/page.py": "TITLE = 'book'\n"}
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "start")
+    return repo
+
+
+def test_a_clean_checkout_is_its_commit_and_two_sets_of_edits_on_it_are_told_apart(tmp_path):
+    repo = _repo(tmp_path)
+    head = _git(repo, "rev-parse", "HEAD")[:12]
+    clean = fingerprint.code_of(repo)
+    assert clean == head
+    engine = repo / "backend" / "engine.py"
+    engine.write_text("RATE = 0.10\n")
+    one = fingerprint.code_of(repo)
+    engine.write_text("RATE = 0.11\n")
+    two = fingerprint.code_of(repo)
+    assert one.startswith(head + "+") and two.startswith(head + "+")
+    assert len(one) == len(head) + 1 + 16 and one != two
+    # The same edit is the same code, staged or not.
+    engine.write_text("RATE = 0.10\n")
+    assert fingerprint.code_of(repo) == one
+    _git(repo, "add", "backend/engine.py")
+    assert fingerprint.code_of(repo) == one
+    _git(repo, "reset", "-q")
+    engine.write_text("RATE = 0.09\n")
+    assert fingerprint.code_of(repo) == clean
+
+
+def test_a_file_added_or_deleted_is_a_change_and_the_tests_the_record_and_the_ui_are_not(
+        tmp_path):
+    repo = _repo(tmp_path)
+    clean = fingerprint.code_of(repo)
+    (repo / "backend" / "tests" / "test_engine.py").write_text("def test_rate():\n    1\n")
+    (repo / "data" / "history" / "model_calls.ndjson").write_text('{"id": 1}\n')
+    (repo / "frontend" / "page.py").write_text("TITLE = 'other'\n")
+    (repo / "data" / "book.db").write_bytes(b"ignored by git")
+    (repo / "notes.txt").write_text("outside the scope")
+    assert fingerprint.code_of(repo) == clean
+    (repo / "data" / "new_register.csv").write_text("ticker\nBBB\n")
+    added = fingerprint.code_of(repo)
+    assert added != clean and added.startswith(clean + "+")
+    (repo / "data" / "new_register.csv").unlink()
+    (repo / "data" / "register.csv").unlink()
+    deleted = fingerprint.code_of(repo)
+    assert deleted not in (clean, added) and deleted.startswith(clean + "+")
+
+
+def test_no_repository_is_no_code_fingerprint(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    plain = tmp_path / "plain"
+    (plain / "backend").mkdir(parents=True)
+    assert fingerprint.code_of(plain) is None
+
+
+def test_the_code_fingerprint_is_read_once_a_process(monkeypatch):
+    fingerprint.code.cache_clear()
+    seen = []
+    real = fingerprint.code_of
+    monkeypatch.setattr(fingerprint, "code_of", lambda root: seen.append(root) or real(root))
+    try:
+        assert fingerprint.code() == fingerprint.code()
+        assert len(seen) == 1
+    finally:
+        fingerprint.code.cache_clear()
+
+
+# --- the inputs fingerprint -------------------------------------------------------------
+
+def _book(tmp_path):
+    """The forecast suite's one-company book, with a trial and a second company."""
+    import assumptions as A
+    path = _sotp_db(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name, reporting_currency)"
+                 " VALUES (2, 'OTH', 'Other Bio', 'USD')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed)"
+                 " VALUES (3, 2, 'Otherdrug', 1)")
+    A.save(conn, 3, [{"key": "base_revenue", "value": 50.0, "source": "t"}])
+    conn.execute("INSERT INTO trials (nct_id, asset_id, title, phase, fetched_at)"
+                 " VALUES ('NCT0000001', 2, 'A study', 'Phase 3', '2026-09-01 06:00:00')")
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _data(tmp_path):
+    data = tmp_path / "data"
+    (data / "assumptions").mkdir(parents=True)
+    (data / "history").mkdir()
+    (data / "register.csv").write_text("ticker,value\nTST,1\n")
+    (data / "assumptions" / "tst_azd1.csv").write_text("key,value\npos,0.5\n")
+    (data / "history" / "model_calls.ndjson").write_text("{}\n")
+    (data / "er_tool.db.gz").write_bytes(b"the compressed book")
+    (data / ".DS_Store").write_bytes(b"finder")
+    return data
+
+
+def _prints(path, data):
+    conn = db.get_connection(path)
+    try:
+        inputs = fingerprint.Inputs(conn, data)
+        return {t: inputs.of(conn, ticker=t) for t in ("TST", "OTH")}
+    finally:
+        conn.close()
+
+
+def _own(value):
+    return value.split(".")[0]
+
+
+def _shared(value):
+    return value.split(".")[1]
+
+
+def _write(path, sql, args=()):
+    conn = db.get_connection(path)
+    conn.execute(sql, args)
+    conn.commit()
+    conn.close()
+
+
+def test_the_same_book_and_files_give_the_same_inputs_fingerprint(tmp_path):
+    path, data = _book(tmp_path), _data(tmp_path)
+    first = _prints(path, data)
+    assert _prints(path, data) == first
+    assert first["TST"] != first["OTH"]
+    assert _shared(first["TST"]) == _shared(first["OTH"])     # one recording, one book
+    assert len(_own(first["TST"])) == len(_shared(first["TST"])) == 16
+
+
+def test_an_assumption_row_moves_its_company_and_what_every_other_call_reads(tmp_path):
+    path, data = _book(tmp_path), _data(tmp_path)
+    before = _prints(path, data)
+    _write(path, "UPDATE assumptions SET value = 1100.0"
+                 " WHERE asset_id = 1 AND key = 'base_revenue'")
+    after = _prints(path, data)
+    assert _own(after["TST"]) != _own(before["TST"])
+    assert _shared(after["TST"]) != _shared(before["TST"])
+    # Other Bio's own rows did not move; the book its call reads did.
+    assert _own(after["OTH"]) == _own(before["OTH"]) and after["OTH"] != before["OTH"]
+    _write(path, "UPDATE assumptions SET value = 1000.0"
+                 " WHERE asset_id = 1 AND key = 'base_revenue'")
+    assert _prints(path, data) == before
+
+
+def test_a_close_a_fetch_date_and_a_register_move_the_book_and_not_the_companys_own(
+        tmp_path):
+    path, data = _book(tmp_path), _data(tmp_path)
+    steps = [
+        lambda: _write(path, "INSERT INTO prices (company_id, interval, as_of, close)"
+                             " VALUES (1, '1d', '2026-09-11', 21.0)"),
+        lambda: _write(path, "UPDATE trials SET fetched_at = '2026-09-12 06:00:00'"),
+        lambda: (data / "register.csv").write_text("ticker,value\nTST,2\n"),
+        lambda: (data / "assumptions" / "tst_azd1.csv").write_text("key,value\npos,0.6\n"),
+    ]
+    last = _prints(path, data)
+    for step in steps:
+        step()
+        now = _prints(path, data)
+        assert _own(now["TST"]) == _own(last["TST"])
+        assert _shared(now["TST"]) != _shared(last["TST"])
+        last = now
+
+
+def test_what_is_not_an_input_under_data_leaves_the_fingerprint_alone(tmp_path):
+    path, data = _book(tmp_path), _data(tmp_path)
+    before = _prints(path, data)
+    (data / "history" / "model_calls.ndjson").write_text('{"id": 1}\n')
+    (data / "er_tool.db.gz").write_bytes(b"another compressed book")
+    (data / ".DS_Store").write_bytes(b"finder again")
+    assert _prints(path, data) == before
+
+
+def test_the_same_rows_stored_in_another_order_hash_the_same(tmp_path):
+    # Both books start from one schema, since a fresh one dates the rows it seeds by the
+    # clock (adr_ratios, indication_groups), and the fetch date is stated for the same
+    # reason: two books built either side of a second are not the same rows.
+    template = tmp_path / "template.db"
+    db.init(template)
+
+    def build(name, order):
+        path = tmp_path / name
+        shutil.copy(template, path)
+        conn = db.get_connection(path)
+        for nct in order:
+            conn.execute("INSERT INTO completed_trials (nct_id, title, fetched_at)"
+                         " VALUES (?, 't', '2026-12-23 06:00:00')", (nct,))
+        conn.commit()
+        digest = fingerprint.book_digest(conn)
+        conn.close()
+        return digest
+
+    assert build("a.db", ["NCT1", "NCT2"]) == build("b.db", ["NCT2", "NCT1"])
+
+
+def test_a_company_the_book_does_not_hold_has_no_inputs_fingerprint(tmp_path):
+    path, data = _book(tmp_path), _data(tmp_path)
+    conn = db.get_connection(path)
+    try:
+        assert fingerprint.Inputs(conn, data).of(conn, ticker="NOPE") is None
+    finally:
+        conn.close()
+
+
+def test_everything_the_call_reads_is_in_the_fingerprint(tmp_path):
+    """The lists are what the call read on the 2026-12-23 book: the value, its lenses
+    and its rating. A read added since, of a table, or of a company's own column by the
+    value, fails here where this book reaches it."""
+    got = fingerprint.check(_sotp_db(tmp_path), ["TST"])
+    assert got == {"companies": 1, "tables": [], "columns": {}, "errors": []}
+
+
+def test_a_companys_own_rows_are_inside_the_book_half(tmp_path):
+    """``own`` says which side moved and adds nothing: every table it reads is hashed whole
+    in ``book``. And every column it names is in the schema, since one it cannot find is
+    passed over in silence, so a misspelt name would never be hashed."""
+    assert set(fingerprint.OWN) <= set(fingerprint.BOOK_TABLES)
+    assert len(fingerprint.BOOK_TABLES) == len(set(fingerprint.BOOK_TABLES)) == 40
+    assert len(fingerprint.OWN) == 27
+    path = tmp_path / "schema.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    try:
+        for table in fingerprint.BOOK_TABLES:
+            assert fingerprint._columns(conn, table), table
+        for table, (column, kind, columns) in fingerprint.OWN.items():
+            held = set(fingerprint._columns(conn, table))
+            assert column in held and set(columns) <= held, table
+            assert kind in ("company", "ticker", "asset", "catalyst"), table
+        for table, column in fingerprint.OWN_LEFT_OUT:
+            assert column in set(fingerprint._columns(conn, table))
+    finally:
+        conn.close()
+
+
+def test_a_read_outside_the_lists_is_named():
+    value = {"prices": {"close"}, "a_new_register": {"value"}, "sqlite_master": {"name"},
+             "assets": {"brand_name", "mechanism"}, "trials": {"fetched_at", "phase"}}
+    assert fingerprint.uncovered(value) == {"tables": ["a_new_register"],
+                                            "columns": {"assets": ["mechanism"]}}
+    # The lenses and the rating are held to their tables: a column they read is the
+    # call's, not the value's, and ``own`` is the value's.
+    call = {"a_lens_table": {"x"}, "financials": {"id"}}
+    assert fingerprint.uncovered(value, call) == {
+        "tables": ["a_lens_table", "a_new_register"], "columns": {"assets": ["mechanism"]}}
+
+
+def test_fingerprinting_moves_no_value(tmp_path):
+    import forecast_view as V
+    path, data = _book(tmp_path), _data(tmp_path)
+    before = V.company_verdict(path, "TST")["sotp"]["equity_per_share"]
+    _prints(path, data)
+    assert V.company_verdict(path, "TST")["sotp"]["equity_per_share"] == before
+
+
+# --- the migration ---------------------------------------------------------------------
+
+def _before_the_migration(tmp_path, monkeypatch):
+    """A book main initialised before this migration existed."""
+    older = tmp_path / "migrations"
+    older.mkdir()
+    for sql in db.MIGRATIONS_DIR.glob("*.sql"):
+        if sql.name != MIGRATION:
+            shutil.copy(sql, older / sql.name)
+    path = tmp_path / "old.db"
+    with monkeypatch.context() as m:
+        m.setattr(db, "MIGRATIONS_DIR", older)
+        db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'A Inc')")
+    conn.execute("INSERT INTO model_calls (as_of, ticker, fair_value, code_version)"
+                 " VALUES ('2026-12-22', 'AAA', 10.0, 'fb41da5cb02a')")
+    conn.execute("INSERT INTO valuation_snapshots (company_id, as_of, captured_at, close,"
+                 " equity_per_share) VALUES (1, '2026-12-22', '2026-12-22 07:21:21', 9.0, 10.0)")
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _columns(path, table):
+    conn = db.get_connection(path)
+    try:
+        return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+    finally:
+        conn.close()
+
+
+def _applied(path):
+    conn = db.get_connection(path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM schema_migrations WHERE filename = ?",
+                            (MIGRATION,)).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_a_book_from_before_the_migration_takes_it_once_and_keeps_every_row(
+        tmp_path, monkeypatch):
+    path = _before_the_migration(tmp_path, monkeypatch)
+    assert "code_fingerprint" not in _columns(path, "model_calls") and _applied(path) == 0
+    db.init(path)
+    db.init(path)                       # a second start applies nothing: no duplicate column
+    assert _applied(path) == 1
+    for table in ("model_calls", "valuation_snapshots"):
+        assert set(fingerprint.COLUMNS) <= set(_columns(path, table))
+    conn = db.get_connection(path)
+    try:
+        call = dict(conn.execute("SELECT * FROM model_calls").fetchone())
+        snap = dict(conn.execute("SELECT * FROM valuation_snapshots").fetchone())
+    finally:
+        conn.close()
+    assert (call["fair_value"], call["code_version"]) == (10.0, "fb41da5cb02a")
+    assert snap["equity_per_share"] == 10.0
+    for row in (call, snap):
+        assert row["code_fingerprint"] is None and row["inputs_fingerprint"] is None
+
+
+# --- what the recordings write ------------------------------------------------------------
+
+def _fair(price=20.0, upside=0.2):
+    return {"ok": True, "equity_per_share": price * (1 + upside), "price_date": "2026-09-10",
+            "rating": {"ok": True, "close": price, "value_today": price * (1 + upside),
+                       "forward_12m": price * (1 + upside), "upside_12m": upside,
+                       "rating": "Buy"}, "lenses": []}
+
+
+def test_each_call_carries_the_code_and_the_inputs_that_made_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    path = _book(tmp_path)
+    out = call_log.record(path, as_of="2026-09-11", tickers=["TST", "OTH"],
+                          fair_fn=lambda t: _fair(), stakes_fn=lambda t: {})
+    assert out["calls"] == 2 and out["errors"] == []
+    conn = db.get_connection(path)
+    try:
+        inputs = fingerprint.Inputs(conn)
+        for ticker in ("TST", "OTH"):
+            call = call_log.history(path, ticker)[0]
+            assert call["code_fingerprint"] == fingerprint.code()
+            assert call["inputs_fingerprint"] == inputs.of(conn, ticker=ticker)
+    finally:
+        conn.close()
+
+
+def test_a_book_without_the_columns_still_records_its_calls(tmp_path, monkeypatch):
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    path = _before_the_migration(tmp_path, monkeypatch)
+    out = call_log.record(path, as_of="2026-12-23", tickers=["AAA"],
+                          fair_fn=lambda t: _fair(), stakes_fn=lambda t: {})
+    assert (out["calls"], out["errors"]) == (1, [])
+    assert [c["as_of"] for c in call_log.history(path, "AAA")] == ["2026-12-22", "2026-12-23"]
+
+
+def test_a_valuation_snapshot_carries_both_and_a_second_run_in_the_day_replaces_them(
+        tmp_path):
+    path = _sotp_db(tmp_path)
+
+    def stored():
+        conn = db.get_connection(path)
+        try:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT equity_per_share, code_fingerprint, inputs_fingerprint"
+                " FROM valuation_snapshots")]
+            return rows, fingerprint.Inputs(conn).of(conn, ticker="TST")
+        finally:
+            conn.close()
+
+    assert valuation_history.record(path) == {"written": 1, "refused": 0, "skipped": 0}
+    (first,), expected = stored()
+    assert first["code_fingerprint"] == fingerprint.code()
+    assert first["inputs_fingerprint"] == expected
+    _write(path, "UPDATE assumptions SET value = 1100.0"
+                 " WHERE asset_id = 1 AND key = 'base_revenue'")
+    valuation_history.record(path)
+    (second,), expected = stored()
+    assert second["equity_per_share"] != first["equity_per_share"]
+    assert second["inputs_fingerprint"] == expected != first["inputs_fingerprint"]
+
+
+# --- the committed record: export, rebuild and the call sync ---------------------------
+
+TABLES = ["model_calls", "valuation_snapshots"]
+
+
+def _old_and_new(path):
+    """One day recorded before the migration and one after, in both tables."""
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'A Inc')")
+    conn.execute("INSERT INTO model_calls (id, as_of, ticker, fair_value, recorded_at)"
+                 " VALUES (1, '2026-12-22', 'AAA', 10.0, '2026-12-22 12:00:00')")
+    conn.execute("INSERT INTO model_calls (id, as_of, ticker, fair_value, recorded_at,"
+                 " code_fingerprint, inputs_fingerprint)"
+                 " VALUES (2, '2026-12-23', 'AAA', 11.0, '2026-12-23 12:00:00', ?, ?)",
+                 tuple(PRINTS.values()))
+    conn.execute("INSERT INTO valuation_snapshots (id, company_id, as_of, captured_at,"
+                 " equity_per_share) VALUES (1, 1, '2026-12-22', '2026-12-22 07:00:00', 10.0)")
+    conn.execute("INSERT INTO valuation_snapshots (id, company_id, as_of, captured_at,"
+                 " equity_per_share, code_fingerprint, inputs_fingerprint)"
+                 " VALUES (2, 1, '2026-12-23', '2026-12-23 07:00:00', 11.0, ?, ?)",
+                 tuple(PRINTS.values()))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _rows(path, table):
+    conn = db.get_connection(path)
+    try:
+        return [dict(r) for r in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
+    finally:
+        conn.close()
+
+
+def _lines(path):
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def test_old_and_new_rows_round_trip_through_the_export_and_the_rebuild(tmp_path):
+    src = _old_and_new(tmp_path / "src.db")
+    out = tmp_path / "history"
+    assert history.export(src, out, tables=TABLES) == {"model_calls": 2,
+                                                       "valuation_snapshots": 2}
+    for table in TABLES:
+        old, new = _lines(out / f"{table}.ndjson")
+        assert old["code_fingerprint"] is None and old["inputs_fingerprint"] is None
+        assert {k: new[k] for k in PRINTS} == PRINTS
+    dest = tmp_path / "dest.db"
+    history.rebuild(dest, out, tables=TABLES)
+    for table in TABLES:
+        assert _rows(dest, table) == _rows(src, table)
+    again = tmp_path / "again"
+    history.export(dest, again, tables=TABLES)
+    for table in TABLES:
+        assert (again / f"{table}.ndjson").read_bytes() == (out / f"{table}.ndjson").read_bytes()
+
+
+def test_a_record_written_before_the_migration_loads_beside_lines_written_after(tmp_path):
+    """The committed files as they will stand: the old lines carry no fingerprint key at
+    all, the new ones carry both."""
+    folder = tmp_path / "history"
+    folder.mkdir()
+    old = {"id": 1, "as_of": "2026-12-22", "ticker": "AAA", "fair_value": 10.0}
+    new = {"id": 2, "as_of": "2026-12-23", "ticker": "AAA", "fair_value": 11.0, **PRINTS}
+    (folder / "model_calls.ndjson").write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in (old, new)))
+    dest = tmp_path / "dest.db"
+    assert history.rebuild(dest, folder, tables=["model_calls"]) == {"model_calls": 2}
+    first, second = _rows(dest, "model_calls")
+    assert first["code_fingerprint"] is None and first["inputs_fingerprint"] is None
+    assert {k: second[k] for k in PRINTS} == PRINTS
+    assert history.standing(dest, folder, ["model_calls"])["parted"] == {}
+
+
+def _call(ident, day, prints=None):
+    row = {"id": ident, "as_of": day, "ticker": "AAA", "cohort": "biotech", "price": 9.0,
+           "price_date": day, "fair_value": 10.0 + ident, "source": "scheduled"}
+    return {**row, **(prints or {})}
+
+
+def _calls_book(path, rows):
+    db.init(path)
+    conn = db.get_connection(path)
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(model_calls)")}
+    for row in rows:
+        record = {k: v for k, v in row.items() if k in columns}
+        conn.execute(f"INSERT INTO model_calls ({', '.join(record)})"
+                     f" VALUES ({', '.join('?' for _ in record)})", list(record.values()))
+    conn.commit()
+    conn.close()
+    return str(path)
+
+
+def _record(folder, rows):
+    folder.mkdir(exist_ok=True)
+    (folder / "model_calls.ndjson").write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    return folder
+
+
+@pytest.mark.parametrize("mine, theirs", [(PRINTS, None), (None, PRINTS), (PRINTS, OTHER)],
+                         ids=["the book only", "the record only", "each its own"])
+def test_a_book_and_a_record_that_differ_only_in_the_fingerprints_of_old_rows_are_not_refused(
+        tmp_path, monkeypatch, mine, theirs):
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    days = ("2026-12-21", "2026-12-22")
+    path = _calls_book(tmp_path / "book.db", [_call(i, d, mine) for i, d in enumerate(days, 1)])
+    before = _rows(path, "model_calls")
+    folder = _record(tmp_path / "history", [_call(i, d, theirs) for i, d in enumerate(days, 1)]
+                     + [_call(3, "2026-12-23", PRINTS)])
+    out = call_sync.catch_up(path, folder)
+    assert out["model_calls"] == {"appended": 1, "from": "2026-12-23", "through": "2026-12-23"}
+    after = _rows(path, "model_calls")
+    assert after[:2] == before                       # nothing already in the book moves
+    assert {k: after[2][k] for k in PRINTS} == PRINTS
+    assert history.standing(path, folder, ["model_calls"])["parted"] == {}
+
+
+def test_a_book_from_before_the_migration_takes_the_records_new_days_without_them(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    path = str(_before_the_migration(tmp_path, monkeypatch))
+    (held,) = _rows(path, "model_calls")
+    folder = _record(tmp_path / "history", [
+        {k: v for k, v in held.items() if v is not None},
+        {**_call(2, "2026-12-23", PRINTS), "ticker": "AAA"}])
+    out = call_sync.catch_up(path, folder)
+    assert out["model_calls"]["appended"] == 1 and "refused" not in out["model_calls"]
+    assert [r["as_of"] for r in _rows(path, "model_calls")] == ["2026-12-22", "2026-12-23"]
