@@ -272,9 +272,10 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   lines show on the book's own revenue in dollars, -1.3% a year revenue-weighted and
   -1.4% the median (`data/held_lines.csv`), in place of the terminal growth, over the
   years growth fades over, and its terminal value goes on at that rate
-  (`forecast.held_step`; R6b part 2, audit W3-11). The same holds for a region past its date, the share of a line that
-  stays once the curve's steep years are over, and a copied line held for want of a US
-  share, so a copy on file never raises a value. A lower terminal growth stated stands.
+  (`forecast.held_step`; R6b part 2, audit W3-11). The same holds for a region past its
+  date, the share of a line that stays once the curve's steep years are over, and a
+  copied line held for want of a US share, so a copy on file never raises a value. A
+  lower terminal growth stated stands.
   A biologic of that kind waits on a copy (R6b, 2026-12-22): a biosimilar licensed and
   not yet selling (`competitors.licensed`) lands the cliff the year after the licence, on
   the US share where one is on file and not at all where none is; with none licensed, a
@@ -293,6 +294,22 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   threshold measured in dollars converts first: Novo's kroner read as dollars made its
   products seven times their size. A small molecule keeps the convention that
   its cliff lands on the base, generics launching at the patent date.
+- A product with nothing on file is given what the records show, not the statute (R6b
+  part 3, audit W3-13). A small molecule waits on its first generic with the chance the
+  FDA's own records show by year since
+  approval (`data/generic_entry.csv`: 216 challenged new molecular entities approved
+  2000-2012, median 13.7 years, a quarter by year ten, seven in ten by fifteen), the
+  line the expectation over the year it comes and still under its patents until then;
+  fourteen years is the middle of that spread and stays the date shown. A stated year
+  moves the whole schedule, and a product selling with no generic on file is read from
+  where it stands. A biologic still to launch waits on a biosimilar from its twelve-year
+  floor as one selling does, sized by its forecast's own peak where nothing is stated. A
+  gene or cell therapy by modality keeps the certain cliff, and so does a product whose
+  modality is not on file, a gene therapy as often as a tablet. A product that is itself a
+  biosimilar, licensed under 351(k) (`loe.licensed_as_biosimilar`) or marked not a
+  reference product in `data/loe_link.csv`, has no exclusivity of its own: its record is
+  a loss already past, where dropping the floor alone let the default put the twelve
+  years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
 ### Deals

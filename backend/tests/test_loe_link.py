@@ -160,7 +160,9 @@ def test_two_lines_naming_each_other_do_not_loop(tmp_path, monkeypatch):
 
 def test_a_non_reference_product_takes_no_bpcia_floor(tmp_path, monkeypatch):
     """A biosimilar is not a reference product: a floor-based date is dropped rather
-    than protecting Inflectra to 2028 against competition since 2016."""
+    than protecting Inflectra to 2028 against competition since 2016, and the line is
+    recorded as holding no exclusivity of its own, a loss already past. Dropping the
+    date alone let the engine's default put the same twelve years back (R6b part 3)."""
     conn = _db(tmp_path)
     conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed,"
                  " internal_code) VALUES (40, 3, 'Inflectra', 1, NULL)")
@@ -171,7 +173,9 @@ def test_a_non_reference_product_takes_no_bpcia_floor(tmp_path, monkeypatch):
     path.write_text("ticker,asset,application_number,note,reference_product\n"
                     "PFE,Inflectra,BLA125544,biosimilar,0\n")
     monkeypatch.setattr(loe_link, "LINK_FILE", path)
-    assert 40 not in loe.for_assets(conn, [40])
+    got = loe.for_assets(conn, [40])[40]
+    assert got["date"] is None and got["past"] is True
+    assert got["basis"].startswith("not a reference product")
     path.write_text("ticker,asset,application_number,note,reference_product\n"
                     "PFE,Inflectra,BLA125544,biosimilar,\n")
     assert loe.for_assets(conn, [40])[40]["date"] == "2028-12-31"

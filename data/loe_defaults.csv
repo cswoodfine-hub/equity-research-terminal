@@ -8,10 +8,20 @@
 # Each row cites the statute it rests on rather than an analogue. A biologic keeps its
 # market for twelve years from first licensure whatever its patents say (42 U.S.C.
 # 262(k)(7)(A)); a small molecule's effective patent life after term restoration cannot
-# exceed fourteen years from approval (35 U.S.C. 156(c)(3)), so fourteen is the longest
-# the law allows and a ceiling rather than an expectation. Where the modality is not on
-# file the biologic term is used, the shorter of the two.
+# exceed fourteen years from approval (35 U.S.C. 156(c)(3)).
+#
+# Neither is the date the market opens (R6b part 3, audit W3-13, 2026-12-23). The twelve
+# years are the floor a biosimilar then waits on, with the chance the book's own record
+# shows (data/copy_entry.csv), for a product still to launch as for one selling. A small
+# molecule's generic comes with the spread the FDA's records show (data/generic_entry.csv:
+# a quarter by year ten, seven in ten by fifteen), and the engine dates it at that
+# spread's middle, which on the measurement is fourteen years: the same figure, now an
+# expectation rather than a ceiling. A product whose modality is not on file is a gene
+# therapy as often as a tablet (32 of them on 2026-12-23), so neither measured treatment
+# is known to fit it: it keeps the shorter statutory term as a certain cliff, as does a
+# gene or cell therapy by modality, which has no row. The unknown row's twelve is also
+# the life future_pipeline's simulated launches earn for.
 modality,years_from_launch,source,note
-biologic,12,"42 U.S.C. 262(k)(7)(A): reference product exclusivity, 12 years from first licensure","the BPCIA floor; a compound patent may run later"
-small molecule,14,"35 U.S.C. 156(c)(3): effective patent life after term restoration capped at 14 years from approval","a statutory ceiling; the compound patent usually expires earlier"
-unknown,12,"42 U.S.C. 262(k)(7)(A), taken as the shorter of the two statutory terms where the modality is not on file","replace with the patent or the modality when known"
+biologic,12,"42 U.S.C. 262(k)(7)(A): reference product exclusivity, 12 years from first licensure","the BPCIA floor a biosimilar waits on (data/copy_entry.csv); a compound patent may run later"
+small molecule,14,"the middle of the measured spread of first generic entry (data/generic_entry.csv); 35 U.S.C. 156(c)(3) caps effective patent life at the same 14 years","the date shown; the line is the expectation over the spread"
+unknown,12,"42 U.S.C. 262(k)(7)(A), taken as the shorter of the two statutory terms where the modality is not on file","a certain cliff: neither measured treatment is known to fit; replace with the modality when known"

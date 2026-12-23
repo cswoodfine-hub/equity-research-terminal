@@ -1,0 +1,46 @@
+# When the first generic comes to a small molecule with no exclusivity on file, by year
+# since its first approval (R6b part 3, audit W3-13). Read by forecast.build for a small
+# molecule dated by data/loe_defaults.csv: the line is the expectation over the year the
+# generic comes, each year's share times the line with its cliff in that year
+# (forecast._awaiting), in place of a certain cliff fourteen years on, and it is dated at
+# the schedule's middle. A stated year moves the schedule, so the slider at the default's
+# own year is the base and a later one is never worth less. A product already selling
+# with no generic on file is read from where it stands: the years behind it are ruled out
+# and the rest scaled up.
+#
+# Measured 2026-12-23 on the FDA's own records (AUDIT-2026-12-18/scripts/
+# 10_exclusivity_measured.py): single-ingredient new molecular entities first approved
+# 2000-2012 that a generic challenged on the Paragraph IV list, 216 of them, 194 with a
+# generic since. Start: the earliest Orange Book approval of the ingredient. End: the
+# list's date of first commercial marketing, else the first ANDA approval. Kaplan-Meier:
+# median 13.7 years, mean 13.4; a quarter had a generic by year 10 and seven in ten by
+# year 15. The bump at years 8 and 9 is where a Paragraph IV filing at year four, stayed
+# 30 months, first lets a generic launch. The 1995-2012 cohort gives a median of 14.0 and
+# the 1985-2012 one 14.4: the window has shortened. The audit cites Grabowski et al.
+# (2021) for a mean of 13.0 years on products over $250mn entering 2017-2019. The share
+# in year 24 carries the few that went longer, so every product gets one.
+year_since_approval,share,source
+1,0.0046,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+2,0.0000,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+3,0.0000,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+4,0.0046,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+5,0.0093,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+6,0.0093,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+7,0.0278,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+8,0.0463,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+9,0.1065,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+10,0.0463,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+11,0.0463,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+12,0.0694,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+13,0.0926,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+14,0.1157,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+15,0.1184,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+16,0.0498,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+17,0.0557,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+18,0.0413,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+19,0.0240,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+20,0.0209,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+21,0.0366,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+22,0.0149,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+23,0.0149,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
+24,0.0448,"measured 2026-12-23: FDA Orange Book and Paragraph IV list, 216 challenged NMEs approved 2000-2012"
