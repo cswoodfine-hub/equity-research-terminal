@@ -50,6 +50,7 @@ import fx
 import notecontext
 import other_claims
 import pipeline
+import reliability
 import response_cache
 import runway
 import screen
@@ -1602,7 +1603,11 @@ def _model(ticker: str, u: _Universe, rec: _Rec, reporting: str, rates: dict):
     fields = ("fair_value_per_share", "rating", "range_today", "forward_12m", "upside_12m",
               "pipeline_rnpv_usd_m", "pipeline_per_share", "pipeline_per_share_unrisked",
               "pipeline_assets", "price_date")
-    block = {"state": "not_modelled", **{f: None for f in fields}}
+    # The audit tier every model value here is labelled with (reliability.py, roadmap
+    # R11a): a company fact, so it is carried whether or not the model has a value.
+    tier = reliability.grade(ticker)
+    block = {"state": "not_modelled", **{f: None for f in fields},
+             "tier": {k: tier[k] for k in ("tier", "label", "grade", "reason")}}
     if ticker not in u.modelled:
         for f in fields:
             rec.reason(f"model.{f}", "not_modelled")
@@ -1619,10 +1624,15 @@ def _model(ticker: str, u: _Universe, rec: _Rec, reporting: str, rates: dict):
     else:
         block["state"] = "modelled"
         rating = fair.get("rating") if isinstance(fair.get("rating"), dict) else {}
+        if rating.get("rated") is False:
+            # The tier allows no call: said as such, never as a source with no data.
+            rec.reason("model.rating", "not_rated")
         low, high = rating.get("low_today"), rating.get("high_today")
         block.update({
             "fair_value_per_share": fair.get("equity_per_share"),
             "rating": rating.get("rating") if rating.get("ok", True) else None,
+            # False where the audit tier allows no call (Tier 3, or not graded).
+            "rated": rating.get("rated"),
             "range_today": [low, high] if low is not None and high is not None else None,
             "forward_12m": rating.get("forward_12m"), "upside_12m": rating.get("upside_12m"),
             "price_date": _iso_date(fair.get("price_date")),

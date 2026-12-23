@@ -71,11 +71,11 @@ from components import tokens as TK
 # is written against is reloaded once, here.
 if getattr(compsval, "REVISION", 0) < 5:
     compsval = importlib.reload(compsval)
-if getattr(FB, "REVISION", 0) < 8:
+if getattr(FB, "REVISION", 0) < 9:
     FB = importlib.reload(FB)
 if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
-if getattr(strategy_view, "REVISION", 0) < 2:
+if getattr(strategy_view, "REVISION", 0) < 3:
     strategy_view = importlib.reload(strategy_view)
 if not hasattr(CH, "legs_line"):
     CH = importlib.reload(CH)
@@ -3922,26 +3922,54 @@ def _landscape_safety(rows: list) -> None:
             for r in warned) + "</tbody></table>", unsafe_allow_html=True)
 
 
-def _rating_tile(api_base: str, ticker: str, up) -> tuple:
+def _rated(api_base: str, ticker: str) -> dict:
+    """The fair value's rating, as Key insights reads it: the call, the model's range and
+    the audit tier the value is shown under. Empty where it did not load."""
+    try:
+        return (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true",
+                        timeout=120) or {}).get("rating") or {}
+    except (urllib.error.URLError, OSError):
+        return {}
+
+
+def _tier_note(rated: dict, note: str) -> str:
+    """A tile's note with the audit tier of the value beside it (roadmap R11a)."""
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    return f"{note} · {tag['label']}" if tag.get("label") else note
+
+
+def _tier_words(tag) -> str:
+    """The audit tier in words: "Tier 3, exclude from directional signals", or the audit's
+    own words for a company it did not grade; empty where there is no tier."""
+    tag = tag if isinstance(tag, dict) else {}
+    if not tag.get("label"):
+        return ""
+    if tag.get("tier") is None:
+        return tag.get("grade") or tag["label"]
+    return f"{tag['label']}, {tag['grade']}" if tag.get("grade") else tag["label"]
+
+
+def _rating_tile(rated: dict, up) -> tuple:
     """The rating Key insights shows, with the twelve-month move beside it.
 
     "Against the price" alone read +12% as a call, while the rating is the return above
     the cost of equity, where a fairly priced share is a hold. Both tabs now say the same
-    thing, from the same cached fair value.
+    thing, from the same cached fair value. A company its audit tier does not rate says
+    so, with the tier, rather than falling back to the move.
     """
-    try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
-    except (urllib.error.URLError, OSError):
-        rated = {}
     call = rated.get("rating") if rated.get("ok") else None
     move = f"{up:+.0%}" if up is not None else ""
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    if rated.get("ok") and rated.get("rated") is False:
+        return ("rating", "not rated", "", move or None, "",
+                _tier_words(tag) or "no call allowed by the model audit")
     if not call:
         return ("against the price", move or "—", "", None, "",
                 "12-month value over the close")
     tone = " up" if call in ("Strong buy", "Buy") else " down" if call == "Sell" else ""
     return ("rating", call, "", move, tone,
-            f"model range {T.num(rated.get('low_today'), 0)} to "
-            f"{T.num(rated.get('high_today'), 0)}")
+            _tier_note(rated, f"model range {T.num(rated.get('low_today'), 0)} to "
+                              f"{T.num(rated.get('high_today'), 0)}"))
 
 
 def _sotp_bridge(s: dict) -> None:
@@ -4344,7 +4372,9 @@ def _fair_value_range(api_base: str, ticker: str) -> None:
         return
     close = fv["close"]
     money = (lambda v: f"${v:,.2f}") if close < 100 else (lambda v: f"${v:,.0f}")
-    section("Fair value range", basis="$ a share · each lens a range, the price dashed")
+    tier = _tier_words(fv.get("tier"))
+    section("Fair value range", basis="$ a share · each lens a range, the price dashed"
+            + (f" · {tier}" if tier else ""))
     rows = [{"label": l["lens"], "low": l["low"], "high": l["high"], "mid": l.get("mid"),
              "emphasis": l["key"].startswith("sotp")} for l in fv["lenses"]]
     R.show(CH.football_field(rows, 800, 32 + 24 * len(rows), marker=close,
@@ -4526,14 +4556,15 @@ def _book(api_base: str, ticker: str, selected):
     sotp = v.get("sotp") or {}
     if sotp.get("equity_per_share") is not None:
         up = sotp.get("upside")
+        rated = _rated(api_base, ticker)
         tiles = [("equity per share", T.num(sotp["equity_per_share"], 2), "", None, "",
-                  "sum of the parts, today"),
+                  _tier_note(rated, "sum of the parts, today")),
                  ("12-month value", T.num(sotp.get("forward_12m"), 2)
                   if sotp.get("forward_12m") is not None else "—", "", None, "",
-                  "rolled at the cost of equity, less dividends"),
+                  _tier_note(rated, "rolled at the cost of equity, less dividends")),
                  ("share price", T.num(v.get("close"), 2), "", None, "",
                   f"close {v.get('close_date') or ''}"),
-                 _rating_tile(api_base, ticker, up)]
+                 _rating_tile(rated, up)]
     elif sotp.get("enterprise_per_share") is not None:
         # The balance sheet could not be added: the sum stops at enterprise value and
         # the cash on hand is shown beside it rather than folded in.
@@ -5120,6 +5151,10 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         return
     summary = PC.pipeline_summary(programmes, book, today)
     nxt = summary["next"]
+    # The book's values here are parts of the company's value, so they carry its audit
+    # tier (R11a), once for the tab rather than on every card.
+    tier = ((_rated(api_base, ticker).get("tier") or {}).get("label") or "") \
+        if summary["n_valued"] else ""
     st.markdown(
         '<div class="pos">'
         f'<div><span class="k">compounds</span><span class="v">{summary["n"]}</span>'
@@ -5131,7 +5166,7 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         f'<span class="v{"" if summary["n_valued"] else " none"}">'
         f'{T.num(summary["value"], 2) if summary["value"] is not None else "none"}</span>'
         f'<span class="sub">{"a share, across " + str(summary["n_valued"]) if summary["n_valued"] else "no compound carries a forecast"}'
-        f'</span></div>'
+        f'{" · " + html_escape(tier) if tier else ""}</span></div>'
         f'<div><span class="k">next study due</span>'
         f'<span class="v{"" if nxt else " none"}">{html_escape(PC.month_text(nxt[0])) if nxt else "none"}</span>'
         f'<span class="sub">{html_escape(nxt[1]) if nxt else "no dated study ahead"}</span></div>'
@@ -5184,7 +5219,8 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         line = " &middot; ".join(x for x in (
             html_escape(chosen + (f", {area}" if area else "")),
             f"{len(shown)} compound{'' if len(shown) == 1 else 's'}",
-            f"{len(worth)} valued at {T.num(sum(worth), 2)} a share" if worth else "",
+            f"{len(worth)} valued at {T.num(sum(worth), 2)} a share"
+            + (f", {html_escape(tier)}" if tier else "") if worth else "",
             f"{n_moved} with a study date moved in the last {DV.SLIP_DAYS} days"
             if n_moved else "",
             "click a card for its trials") if x)
@@ -6796,13 +6832,11 @@ def _fc_company(api_base: str, ticker: str, board: dict, this_year: int) -> None
     """The company. Is it worth more than the price and can the number be trusted (the
     strip); where is it going and when does it fall (the chart, which takes most of the
     width); what is the value made of and what does it depend on (beside it)."""
-    try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
-    except (urllib.error.URLError, OSError):
-        rated = {}
+    rated = _rated(api_base, ticker)
     with st.container(key=f"fcb_strip_{ticker}"):
         st.markdown(metric_tiles(FB.strip_items(board, rated.get("rating")
-                                                if rated.get("ok") else None),
+                                                if rated.get("ok") else None,
+                                                tier=rated if rated.get("ok") else None),
                                  one_row=True), unsafe_allow_html=True)
     over_time, value_col = st.columns([1.7, 1], gap="large")
     with over_time:
@@ -8215,14 +8249,40 @@ def _ki_range_fmt(v, low) -> str:
     return f"{v:,.0f}" if low is not None and low >= 100 else f"{v:,.2f}"
 
 
+def _ki_tier(rated) -> dict:
+    """The model audit's tier a value is shown under, read off the fair value's rating
+    (roadmap R11a): {label, grade, rated, why, sentence, fact}. ``rated`` is False where
+    the tier allows no call and ``why`` is the audit's reason; ``sentence`` and ``fact``
+    state the tier for the note. The label is empty where the payload carries no tier."""
+    rated = rated if isinstance(rated, dict) else {}
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    label, grade, audit = tag.get("label") or "", tag.get("grade") or "", tag.get("audit")
+    of = f" of {audit}" if audit else ""
+    unrated = rated.get("rated") is False
+    if not label:
+        sentence = fact = ""
+    elif tag.get("tier") is None:
+        sentence = "The model audit did not grade this company, so its value carries no call."
+        fact = f"tier: not graded by the model audit{of}; not rated"
+    else:
+        sentence = f"The model audit grades the value {label}: {grade}."
+        fact = (f"tier: {label}, {grade}, from the model audit{of}"
+                + ("; not rated, so no call is read off the value" if unrated else ""))
+    return {"label": label, "grade": grade, "rated": not unrated,
+            "why": rated.get("not_rated") or "", "sentence": sentence, "fact": fact}
+
+
 def _ki_call(rated: dict, fv_reason, series: dict, street: dict = None) -> dict:
     """The lead of the page: the model's twelve-month value with its rating, else the
-    street's target, else a dot with the reason. The move is against the close."""
+    street's target, else a dot with the reason. The move is against the close. The key
+    names the audit tier the value is shown under; a company its tier does not rate shows
+    its value and range with "not rated" and the audit's reason in place of a rating."""
     rated = rated if isinstance(rated, dict) else {}
     close = series.get("close") if isinstance(series, dict) else None
     target = (street or {}).get("value") if isinstance(street, dict) else None
     if rated.get("ok") and rated.get("forward_12m") is not None:
         fwd = rated["forward_12m"]
+        tier = _ki_tier(rated)
         word = rated.get("rating") or _KI_EMPTY
         tone = {"Strong buy": "up", "Buy": "up", "Sell": "down", "Strong sell": "down"}.get(
             word, "neutral")
@@ -8240,7 +8300,14 @@ def _ki_call(rated: dict, fv_reason, series: dict, street: dict = None) -> dict:
             tip += f" at the {coe:.1%} cost of equity"
         if dps:
             tip += f", less the {_ki_money(dps)} dividend"
-        return {"source": "model", "key": "12-month value · model", "word": word,
+        key = "12-month value · model" + (f" · {tier['label']}" if tier["label"] else "")
+        if not tier["rated"]:
+            # Not a signal either way, so the move is not toned up or down either.
+            return {"source": "model", "key": key, "word": "", "word_tone": "neutral",
+                    "word_tip": "", "value": _ki_money(fwd), "tip": tip,
+                    "move": _ki_signed_pct(move), "move_tone": "", "sub": sub.strip(" ·"),
+                    "note": "not rated", "note_tip": tier["why"]}
+        return {"source": "model", "key": key, "word": word,
                 "word_tone": tone, "word_tip": rated.get("basis") or rated.get("reason") or "",
                 "value": _ki_money(fwd), "tip": tip, "move": _ki_signed_pct(move),
                 "move_tone": _ki_tone(move), "sub": sub.strip(" ·"), "note": ""}
@@ -9167,12 +9234,22 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
     p1 = []
     if modelled and rated_ok:
         fwd, up, word = rated["forward_12m"], rated.get("upside_12m") or 0.0, rated.get("rating")
-        lead = (f"{word + ', with a' if word else 'A'} 12-month value of {_ki_money(fwd)}, "
+        # The value is read under the model audit's tier (R11a): a tier that allows no
+        # call says "not rated" where the rating would be, and the tier is stated.
+        tier = _ki_tier(rated)
+        opener = (word + ", with a" if word else "Not rated, with a" if not tier["rated"]
+                  else "A")
+        lead = (f"{opener} 12-month value of {_ki_money(fwd)}, "
                 f"{abs(up) * 100:.1f}% {'above' if up >= 0 else 'below'} the "
                 f"{_ki_money(close)} close.")
         p1.append(lead)
-        facts.append(f"rating: {word or 'none'}; 12-month value {_ki_money(fwd)}, "
+        if tier["sentence"]:
+            p1.append(tier["sentence"])
+        facts.append(f"rating: {word or ('not rated' if not tier['rated'] else 'none')}; "
+                     f"12-month value {_ki_money(fwd)}, "
                      f"{_ki_signed_pct(up)} on the close {_ki_money(close)}")
+        if tier["fact"]:
+            facts.append(tier["fact"])
         mid = rated.get("value_today")
         ahead = (fut.get("per_share") or 0.0) + (p.get("per_share") or 0.0)
         if m.get("n") == 0:
@@ -10476,11 +10553,13 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
         else None
     figures = _ki_figures(series, call, momentum, street, multiple, mplace)
     tone = call.get("word_tone") if call.get("source") == "model" else "neutral"
+    tier_label = _ki_tier(rated)["label"]
     model_mark = ({"mid": rated.get("forward_12m"), "low": rated.get("forward_low"),
                    "high": rated.get("forward_high"), "tone": tone,
                    "tip": (f"Model in 12 months {_ki_money(rated.get('forward_12m'))}, "
                            f"{_ki_money(rated.get('forward_low'))} to "
-                           f"{_ki_money(rated.get('forward_high'))}")}
+                           f"{_ki_money(rated.get('forward_high'))}"
+                           + (f", {tier_label}" if tier_label else ""))}
                   if call.get("source") == "model" else None)
     street_mark = ({"value": street["value"],
                     "tip": f"Street target {_ki_money(street['value'])}"}
@@ -10760,7 +10839,8 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
                                           if sotp.get("close") and not far else None))
             top = (_ki_section_html(f"Where {end} comes from",
                                     f"$ a share · price {_ki_money(sotp.get('close'))}, "
-                                    + ("above the chart" if far else "dashed"))
+                                    + ("above the chart" if far else "dashed")
+                                    + (f" · {tier_label}" if tier_label else ""))
                    + f'<div class="chart-mount stretch ki-bridge">{svg}</div>')
         else:
             top = (_ki_section_html("Where the value comes from")
@@ -12821,8 +12901,13 @@ def _company_tabs():
                     if fair:
                         _said = history.get("stated_days", 0)
                         _held = history.get("carried_days", 0)
+                        # The value's audit tier rides with the line (R11a).
+                        _tier = (history.get("tier") or {}).get("label") \
+                            if isinstance(history.get("tier"), dict) else None
                         legend += ('&nbsp;&nbsp;<span style="color:var(--flag)">—</span> '
-                                   f'fair value, stated on {_said} of {_said + _held} days')
+                                   'fair value'
+                                   + (f' ({html_escape(_tier)})' if _tier else '')
+                                   + f', stated on {_said} of {_said + _held} days')
                     detail = html_escape(price_chart.live_note(live))
                     detail += ("Markers are read from the approvals and exclusivity data; a date "
                                "outside the loaded window is not drawn. A day carrying several "
@@ -13339,8 +13424,15 @@ def _company_tabs():
                     with _charts_col:
                         # The heading and its three figures lead the left column, so
                         # the products column starts level with them and the space
-                        # that sat empty beside the figures is the cards.
-                        section(f"{ticker} portfolio")
+                        # that sat empty beside the figures is the cards. The book's
+                        # value on a card is part of the company's, so the heading
+                        # carries the company's audit tier (R11a).
+                        _pf_tier = ((_rated(api_base, ticker).get("tier") or {})
+                                    .get("label") or "") if any(
+                            (b or {}).get("per_share") is not None
+                            for b in (_book or {}).values()) else ""
+                        section(f"{ticker} portfolio",
+                                basis=f"the book's values, {_pf_tier}" if _pf_tier else "")
                         st.markdown(
                             '<div class="pos">'
                             f'<div><span class="k">products</span>'
@@ -13869,7 +13961,7 @@ def _company_tabs():
             # The user's own Trading 212 account beside the model (holdings_view.py). The same
             # whichever company is picked: it is the account, not the company in focus.
             import holdings_view
-            if getattr(holdings_view, "REVISION", 0) < 2:
+            if getattr(holdings_view, "REVISION", 0) < 3:
                 holdings_view = importlib.reload(holdings_view)
             holdings_view.render(api_base)
 

@@ -93,6 +93,7 @@ import disease_areas
 import call_log
 import my_portfolio
 import portfolio_history
+import reliability
 import landscape as landscape_module
 import drug_card
 import landscape_overview
@@ -1168,8 +1169,14 @@ def calls_scores(cohort: Optional[str] = None) -> dict:
 
 @app.get("/calls/{ticker}")
 def calls_for(ticker: str) -> list:
-    """Every call recorded for one company, oldest first."""
-    return call_log.history(None, ticker)
+    """Every call recorded for one company, oldest first. ``rating`` is the model's own
+    call as recorded; beside it, the company's audit tier and the call a page shows for
+    the recorded one under it (reliability.py, R11a). The record itself is untouched."""
+    tag = reliability.grade(ticker)
+    return [{**row, "tier": tag["tier"], "tier_label": tag["label"],
+             "rating_shown": reliability.shown_call(row.get("rating"), row.get("fair_value"),
+                                                    row.get("price"), ticker)}
+            for row in call_log.history(None, ticker)]
 
 
 @app.get("/companies/{ticker}/catalysts/stakes")

@@ -29,6 +29,7 @@ import re
 
 import db
 import fx
+import reliability
 from fetchers import broker_t212
 
 _BANNED = re.compile(r"\b(?:additionally|highlight\w*|underscor\w*|pivotal|showcas\w*|"
@@ -95,6 +96,19 @@ def _bench_return(conn, db_path, symbol, currency, start, end):
     if not (c0 and c1 and f0 and f1):
         return None
     return (c1 / c0) * (f0 / f1) - 1
+
+
+def _shown(call: dict, ticker: str) -> dict:
+    """A recorded call as the holdings show it. ``rating`` is the call the company's audit
+    tier allows for the recorded one (reliability.py, roadmap R11a: none on Tier 3, Hold
+    within 15% of the value on Tier 1 and 2), ``rating_recorded`` the model's own as
+    call_log wrote it, ``tier`` the label the value is shown with and ``rated`` False where
+    the tier allows no call."""
+    tier = reliability.grade(ticker)
+    return {**call, "rating_recorded": call.get("rating"),
+            "rating": reliability.shown_call(call.get("rating"), call.get("fair_value"),
+                                             call.get("price"), ticker),
+            "tier": tier, "rated": reliability.band(tier["tier"]) is not None}
 
 
 def _gates(conn, ticker: str, value, today: dt.date) -> list:
@@ -249,8 +263,9 @@ def mine(db_path=None, today: dt.date | None = None) -> dict:
                     """SELECT as_of, price, fair_value, upside_12m, rating, target_mid
                          FROM model_calls WHERE ticker = ? ORDER BY as_of DESC LIMIT 2""",
                     (p["ticker"],)).fetchall()
-                row["model"] = dict(calls[0]) if calls else None
-                row["previous_rating"] = calls[1]["rating"] if len(calls) > 1 else None
+                shown = [_shown(dict(c), p["ticker"]) for c in calls]
+                row["model"] = shown[0] if shown else None
+                row["previous_rating"] = shown[1]["rating"] if len(shown) > 1 else None
                 cat = conn.execute(
                     """SELECT c.expected_date, c.catalyst_type,
                               COALESCE(a.brand_name, a.generic_name) AS asset, c.title

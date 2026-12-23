@@ -19,7 +19,7 @@ from components import charts as CH
 from components import tokens as TK
 
 # Bumped when a builder the lab calls changes, for a server running from a worktree.
-REVISION = 2
+REVISION = 3
 
 THEMES = ("growth", "catalysts", "buyouts")
 THEME_LABELS = {"growth": "Growth", "catalysts": "Catalysts and volatility",
@@ -68,6 +68,19 @@ def pct(value, signed: bool = False, decimals: int = 0) -> str:
     if value < 0:
         return "−" + text
     return ("+" + text) if signed else text
+
+
+def tier_suffix(row: dict) -> str:
+    """The model audit's tier the book's value is shown under (roadmap R11a), as ", Tier 2"
+    after a value; nothing where the row carries none."""
+    label = (row or {}).get("tier_label")
+    return f", {label}" if label else ""
+
+
+def tier_sentence(row: dict) -> str:
+    """The same tier as a sentence after the figures it labels."""
+    label = (row or {}).get("tier_label")
+    return f" The model audit grades the book's value {label}." if label else ""
 
 
 def company_href(ticker: str, engine) -> str:
@@ -200,7 +213,8 @@ def catalyst_rows_html(rows: list, horizon: str | None = None) -> str:
             '<div class="sg-row">'
             f'<span class="d">{esc(date_text(r.get("expected_date")))}</span>'
             f'<span class="t">{company_cell(r, horizon)} {esc(r.get("asset") or "")}'
-            f' <span class="m">{esc(r.get("gate") or "")}, {esc(odds)}</span></span>'
+            f' <span class="m">{esc(r.get("gate") or "")}, {esc(odds)}'
+            f'{esc(tier_suffix(r))}</span></span>'
             f'<span class="v"><span class="dn">{esc(signed_usd(r.get("if_fails")))}</span>'
             f' / <span class="up">{esc(signed_usd(r.get("if_passes")))}</span></span>'
             f'{risk_chip(r.get("risk"))}</div>')
@@ -254,7 +268,7 @@ def growth_rows_html(rows: list, horizon: str, link: bool = True) -> str:
             lead = esc(pct(r.get("revenue_growth"), signed=True))
             body = (f'revenue {esc(usd(r.get("revenue")))}, loss of exclusivity in five '
                     f'years {esc(pct(r.get("loe_share_5y")))}')
-        gap = (f'book {esc(pct(r.get("upside_12m"), signed=True))}'
+        gap = (f'book {esc(pct(r.get("upside_12m"), signed=True))}{esc(tier_suffix(r))}'
                if _num(r.get("upside_12m")) else "not valued")
         growth = esc(pct(r.get("revenue_growth"), signed=True))
         out.append(
@@ -682,7 +696,7 @@ def _event_line(row: dict, horizon: str, implied: dict | None, tip_lead: str = "
         tip = (f'{row.get("asset") or ""}, {row.get("gate") or "event"} at {odds}. If it '
                f'passes {signed_usd(row.get("if_passes"))} a share, if it fails '
                f'{signed_usd(row.get("if_fails"))}; the gap between the two is '
-               f'{pct(swing, decimals=1)} of the price.')
+               f'{pct(swing, decimals=1)} of the price.' + tier_sentence(row))
     else:
         tip = (f'{row.get("title") or row.get("kind") or "event"}: the book prices no gate '
                f'on this trial.')
@@ -737,7 +751,7 @@ def _growth_band_rows(part: dict, horizon: str) -> list:
         # the largest gap first, then the ones the book has not valued.
         rows.sort(key=lambda r: (not _num(r.get("upside_12m")), -(r.get("upside_12m") or 0)))
     for r in rows:
-        gap = (f'book {pct(r.get("upside_12m"), signed=True)}'
+        gap = (f'book {pct(r.get("upside_12m"), signed=True)}{tier_suffix(r)}'
                if _num(r.get("upside_12m")) else "not valued")
         tip = (f'{r.get("name") or r["ticker"]}: revenue {usd(r.get("revenue"))}, growing '
                f'{pct(r.get("revenue_growth"), signed=True)}; {gap} against the price')
@@ -753,7 +767,12 @@ def _growth_band_rows(part: dict, horizon: str) -> list:
         value = (esc(pct(r.get("revenue_growth"), signed=True)) if horizon != "growth"
                  else esc(pct(r.get("upside_12m"), signed=True))
                  if _num(r.get("upside_12m")) else "not valued")
-        out.append(_band_row(lead, _ticker(r, horizon), what, value, tip,
+        # A year out the cell is the book's value against the price, so it carries the
+        # value's tier; the other horizons' cell is revenue growth and the tier is in the tip.
+        tier = (f' <span class="m">{esc(r["tier_label"])}</span>'
+                if horizon == "growth" and value != "not valued" and r.get("tier_label")
+                else "")
+        out.append(_band_row(lead, _ticker(r, horizon), what, value + tier, tip,
                              value_cls="" if value != "not valued" else "none"))
     return out
 
@@ -1267,7 +1286,7 @@ def event_card_html(row: dict, move: dict | None, cal: dict | None) -> str:
                 else "The book sets no odds on this gate. ")
         book = (f'{odds}If it passes {signed_usd(row.get("if_passes"))} a share, if it '
                 f'fails {signed_usd(row.get("if_fails"))}, against a price of '
-                f'{usd(row.get("price"))}.')
+                f'{usd(row.get("price"))}.' + tier_sentence(row))
     else:
         book = "The book prices no gate on this trial."
     if _num(em):

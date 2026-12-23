@@ -1474,3 +1474,22 @@ test("flag text names a quarter's weighted count where the record says the count
   assert.match(flagText(stale, null).text, /uses FY weighted diluted shares\.$/);
   for (const r of [fy, q]) assert.deepEqual(lintCopy(flagText(stale, r).text, "sentence", []), []);
 });
+
+test("R11a the model's fair value carries its audit tier, and a tier that allows no call says so", () => {
+  const a = AZN();
+  a.model = {...(a.model || {}), state: "modelled", fair_value_per_share: 100, rating: null, rated: false,
+    tier: {tier: 3, label: "Tier 3", grade: "exclude from directional signals"}};
+  const b = bridge(a, [], {colId: "pe", multipleOverride: 15.36}, ctx());
+  assert.equal(b.modelFairValue.value, 100);
+  assert.equal(b.modelFairValue.rating, null);
+  assert.equal(b.modelFairValue.tier, "Tier 3");
+  assert.equal(b.modelFairValue.notRated, true);
+  a.model = {...a.model, rating: "Hold", rated: true, tier: {tier: 2, label: "Tier 2"}};
+  const held = bridge(a, [], {colId: "pe", multipleOverride: 15.36}, ctx()).modelFairValue;
+  assert.deepEqual([held.rating, held.tier, held.notRated], ["Hold", "Tier 2", false]);
+  // A payload from before the tiers reads as it always did.
+  a.model = {...a.model, rating: "Buy", rated: undefined, tier: undefined};
+  const old = bridge(a, [], {colId: "pe", multipleOverride: 15.36}, ctx()).modelFairValue;
+  assert.deepEqual([old.rating, old.tier, old.notRated], ["Buy", null, false]);
+  assert.deepEqual(lintCopy(NA_TEXT.not_rated, "sentence", []), []);
+});

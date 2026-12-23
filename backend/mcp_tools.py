@@ -57,8 +57,19 @@ INSTRUCTIONS = (
     "record; it is append-only and is marked against XBI on its due date. "
     "(8) A list that says it shows fewer rows than its total is a sample: never add it "
     "up or count it. Use the totals and summaries the tool gives, and if the one you "
-    "need is not there, say so."
+    "need is not there, say so. "
+    "(9) A company's value carries its tier from the model audit of 2026-12-18: state "
+    "the tier beside any value you give. A Tier 3 company is not rated, and its value is "
+    "a reading of the model, not a signal either way: never present it as cheap, dear, a "
+    "buy or a sell. On Tier 1 and Tier 2 the rating is Hold unless the price is further "
+    "from the value than the rating's band."
 )
+
+# What the desk tools say about a value's tier, beside it.
+TIER_NOTE = ("tier is the model audit's grade of this company's value (2026-12-18). "
+             "Tier 3 is not rated: its value is shown and is not a directional signal. "
+             "Tier 1 and Tier 2 are rated Hold unless the price is further from the "
+             "value than band, a share of the value either way.")
 
 
 class ToolError(Exception):
@@ -214,10 +225,17 @@ def company(fetch, args):
     forecast = _soft(fetch, f"/companies/{ticker}/forecast")
     lines = forecast.get("lines") if isinstance(forecast, dict) else None
     runway = _soft(fetch, f"/companies/{ticker}/runway")
+    rated = value.get("rating")
+    if isinstance(rated, dict):
+        # The call a page shows, and the tier it is shown under. The model's own call
+        # before the tier is the record's (lens_as_of), not a read to repeat.
+        rated = {k: v for k, v in rated.items() if k != "model_rating"}
     return {
         "ticker": ticker, "name": value.get("name"),
         "close": value.get("close"), "price_date": value.get("price_date"),
-        "fair_value": _trim({k: value.get(k) for k in ("equity_per_share", "rating", "lenses")},
+        "tier": value.get("tier"), "tier_note": TIER_NOTE,
+        "fair_value": _trim({"equity_per_share": value.get("equity_per_share"),
+                             "rating": rated, "lenses": value.get("lenses")},
                             rows=8, text=300),
         "assets": _rows(lines, limit=60, text=200),
         "rnpv_per_share": forecast.get("rnpv_per_share") if isinstance(forecast, dict) else None,
@@ -348,7 +366,9 @@ def as_of(fetch, args):
         out["state"] = state
     out["note"] = ("The call is what the book recorded that day and has not been "
                    "recomputed. A date before the first call has no valuation on record, "
-                   "and none can be reconstructed without hindsight.")
+                   "and none can be reconstructed without hindsight. rating is the model's "
+                   "own call as recorded; rating_shown is the call a page shows for it under "
+                   "the company's tier. " + TIER_NOTE)
     return out
 
 
@@ -663,7 +683,8 @@ TOOLS = [
      "schema": _schema({"engine": {"type": "string", "enum": ["pharma", "biotech", "cellgene"],
                                    "description": "Narrow to one engine."}})},
     {"name": "lens_company", "title": "One company", "handler": company,
-     "description": "A company's fair value per share and rating, the lenses behind it, "
+     "description": "A company's fair value per share and rating with the model audit's "
+                    "tier for it, the lenses behind it, "
                     "every modelled asset with its id and risk-adjusted value, what the "
                     "model refused to value and why, and the cash runway. Slow the first "
                     "time for a company (it values the peer set), then cached.",
