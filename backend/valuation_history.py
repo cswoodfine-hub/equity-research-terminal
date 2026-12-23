@@ -54,6 +54,7 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
     Keyed on (company, price date), so a refresh run twice in a day replaces its own row
     rather than writing a second one for the same call.
     """
+    import fingerprint
     import forecast_view
 
     conn = db.get_connection(db_path)
@@ -63,6 +64,9 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
         wanted = {t.upper() for t in tickers} if tickers else None
         written = refused = skipped = 0
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        # What made each figure: the code, uncommitted edits included, and the inputs it
+        # read (fingerprint.py, migration 136). The book's half is hashed once, here.
+        made_by = fingerprint.Stamp(conn, "valuation_snapshots")
         for row in rows:
             if wanted and row["ticker"].upper() not in wanted:
                 continue
@@ -124,12 +128,27 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                  sotp.get("pending_price_per_share"),
                  sotp.get("without_pending_per_share"),
                  why, run_id))
+            # Set on every write, nulls included, so a figure replaced by a second run in
+            # the day never keeps the first run's fingerprints.
+            prints = made_by.of(conn, ticker=row["ticker"], company_id=row["id"])
+            if prints:
+                try:
+                    conn.execute(
+                        "UPDATE valuation_snapshots SET "
+                        + ", ".join(f"{c} = ?" for c in prints)
+                        + " WHERE company_id = ? AND as_of = ?",
+                        (*prints.values(), row["id"], sotp.get("price_date") or stamp[:10]))
+                except Exception as exc:                           # noqa: BLE001
+                    made_by.errors.append(f"{row['ticker']}: fingerprints not written: {exc}")
             written += 1
             refused += 1 if equity is None else 0
         conn.commit()
     finally:
         conn.close()
-    return {"written": written, "refused": refused, "skipped": skipped}
+    out = {"written": written, "refused": refused, "skipped": skipped}
+    if made_by.errors:
+        out["fingerprint_errors"] = made_by.errors
+    return out
 
 
 def _series(conn) -> dict:
