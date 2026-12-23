@@ -201,10 +201,11 @@ def test_the_calendar_is_every_dated_thing_ahead_in_date_order(tmp_path):
     conn.commit()
     conn.close()
     out = EC.for_company(path, "aaa", today=TODAY)
-    assert [(e["kind"], e["date"]) for e in out["events"]] == [
+    own = [e for e in out["events"] if e.get("scope") != "all"]
+    assert [(e["kind"], e["date"]) for e in own] == [
         ("PDUFA", "2027-01-21"), ("advisory committee", "2027-03-10"),
         ("data readout", "2027-06")]
-    assert out["events"][2]["precision"] == "month" and out["events"][0]["firmness"] == "confirmed"
+    assert own[2]["precision"] == "month" and own[0]["firmness"] == "confirmed"
     assert out["from"] == "2026-11-23" and out["to"] == "2027-11-23"
 
 
@@ -217,7 +218,7 @@ def test_a_readout_the_registry_dates_in_the_past_stays_ahead_where_the_company_
     _catalyst(conn, 2, "data readout", "2026-09-30", confidence="day")
     conn.close()
     out = EC.for_company(path, "AAA", today=TODAY)
-    (row,) = out["events"]
+    (row,) = [e for e in out["events"] if e.get("scope") != "all"]
     assert row["date"] == "2026-10-15" and row["guided_date"] == "2027-03"
     assert row["guided_firmness"] == "company guidance"
     assert out["pending_past_due"] == 2                    # both are past the registry date
@@ -230,7 +231,8 @@ def test_the_calendar_says_what_it_does_not_hold(tmp_path):
     conn.commit()
     conn.close()
     out = EC.for_company(path, "AAA", today=TODAY)
-    assert out["events"] == [] and out["last_results_reported"] == "2026-11-05"
+    assert [e for e in out["events"] if e.get("scope") != "all"] == []
+    assert out["last_results_reported"] == "2026-11-05"
     assert any("projection" in line for line in out["absent"])
 
 

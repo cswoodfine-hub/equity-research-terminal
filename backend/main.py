@@ -2268,13 +2268,30 @@ def comparable_readouts(ticker: Optional[str] = Query(default=None),
 
 @app.get("/companies/{ticker}/calendar")
 def company_calendar(ticker: str,
-                     days: int = Query(default=event_calendar_module.DEFAULT_DAYS)) -> dict:
-    """Every dated event ahead of one company in date order: catalysts with the registry
-    and guided dates side by side, panel votes, exclusivity losses and the cash-out day."""
-    got = event_calendar_module.for_company(None, ticker, days)
+                     days: int = Query(default=event_calendar_module.DEFAULT_DAYS)):
+    """Every dated event of one company: ahead in date order, then due, reported and
+    landed. Catalysts with the registry and guided dates side by side, a partner's
+    readouts, panel votes, exclusivity losses, the cash-out day, deals, officers, the 13F
+    deadline and policy dates. Answered before the stakes were warm, it is not cached."""
+    got = event_calendar_module.for_company(None, ticker, days, stakes_for=_cached_stakes)
     if got is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
-    return got
+    return _unless_cold(got)
+
+
+@app.get("/calendar")
+def universe_calendar(days: int = Query(default=event_calendar_module.UNIVERSE_DAYS)):
+    """The nearest dated events across every covered company, one row an event."""
+    return _unless_cold(event_calendar_module.for_universe(None, days,
+                                                           stakes_for=_cached_stakes))
+
+
+def _cached_stakes(ticker: str):
+    return response_cache.cached_json(f"/companies/{ticker}/catalysts/stakes")
+
+
+def _unless_cold(got: dict) -> JSONResponse:
+    return JSONResponse(got, headers={} if got["complete"] else {response_cache.SKIP: "1"})
 
 
 @app.get("/companies/{ticker}/implied")
