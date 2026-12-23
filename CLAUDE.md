@@ -38,6 +38,9 @@ ER Tool/
     scheduled_refresh.py    # the whole-universe refresh with no server, for a schedule
     pulse_refresh.py        # reads the daily pulse; opens no refresh_runs row
     watch.py                # press feeds and filing lists between refreshes; writes only what is new
+    event_calendar.py       # What to watch: one list of dated events, by company and for the universe
+    watch_dates.py          # the dates no catalyst row holds: partners, deals, officers, results, 13F, policy
+    watch_events.py         # checks and writes the weekly task's rows for events no feed carries
     history.py              # export and rebuild data/history/*.ndjson
     diff.py                 # snapshot -> changes engine
     insights.py             # rules layer + note generation
@@ -100,6 +103,7 @@ ER Tool/
       news_pulse.py         # the daily pulse's briefings, from claude/pulse-feed
       adcomm_fedreg.py, policy_fedreg.py
       consensus_fmp.py, consensus_nasdaq.py
+      results_dates_nasdaq.py  # the day each company reports next, projected or not
       codes_rxnav.py        # RxCUIs and NDC product codes per marketed asset
       prescribers_cms.py    # Medicare Part D Prescribers, per brand
       formulary_cms.py      # Part D formulary, read from the ZIP by HTTP Range
@@ -448,6 +452,37 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - A readout carries the best date anyone has stated, and says whose (`readout_timing.py`, `readout_dates.py`, migration 132; phase 2 of `docs/plans/2026-12-09-nothing-unaccounted.md`). The registry's primary completion is when the last patient's primary measure is taken, not when the result is public, and runs a median 46 days ahead of it, so it is never shown as a day: it is a window from that date to 120 days after. A company's stated period ("topline in the second half of 2027") is read from its results releases, 10-Q MD&A, pipeline tables and trials appendices by the reader model, which only quotes; the date is made from the words by rule (`readout_dates.parse_period`: the period's last day and its width). A statement is written only where the sentence is in the document word for word, the period parses to one period that had not ended, the sentence (or the block heading or bullet above it) names the study, the event is the result (an interim is held, a congress counts only on a day inside `data/congress_dates.csv`), and a second read by a different model states the same period. Written rows are appended to `data/readout_timing.csv`, the register, which every book applies (`apply_register`, after the curated catalysts and again after the readouts are derived); a study `data/curated_catalysts.csv` guides keeps that date; the newest statement wins; a `none` row records documents read with no timing, and the gate reads "no timing given, checked on" that day. A study whose primary completion is actual carries `result_due_by` (120 days on) and the watch reads its company first. The Mac reads; the scheduled run only applies the register, and the Mac's rows travel with its other registers (`one_writer.py`). Every gate's date carries its basis (`readout_dates.basis`: agency, company or registry). New rules pass `readout_timing_eval.py evaluate` and `replay` before they write; a batch goes through `tools/readout_timing_apply.py` (dry run on a copy with each company valued before and after, then the write, read back and valued again).
 - A wrong readout resolution is overturned from the repo in `data/readout_corrections.csv` (`backend/readout_corrections.py`, 2026-12-10), applied by every refresh after the hand-entered results. One row is one wrong resolution: the study by NCT number, the outcome the book holds, the outcome the source states (blank where the study has not read out), the day of the misread result, and the sentence and page that settle it. The ledger is appended, never edited: a `reopened` row, the odds step undone, then the stated outcome by hand. A row acts only on a resolution dated its day, so a later result of the same study stands. The first rows are Bristol's release of 2026-11-25. The reader quoted POETYK SLE-1's hit and the headline names SLE-2 too, so SLE-2 landed met. It missed. The window rule also closed POETYK SjS-1, the Sjögren's study, on the same release. The guards of 2026-12-08 and 2026-12-09 now hold such a release for a person. A resolution carried from the Mac (`local_resolutions.csv`) is matched by its registry number as well as title and date, because the two lupus studies share both.
 - The results check (`results_check.py`, three tiles on Book and data) names every result that moved nothing, the day it happens: results of the last 30 days that no resolution cites, each with why (several studies named, a Phase 2 part, a drug no asset goes by, no study on the calendar); pulse readouts and decisions led by a covered company's name that none of its own sources carried within three days (the pulse is a lead here, never evidence); and companies whose own press feed has said nothing in 45 days or has none. On 2026-12-04 the last held 22 of 75, Novartis's feed last delivered in 2021, and the pulse leads held Leqvio's ORION-4 and three FDA approvals the book had not seen. Repaired 2026-12-05: four Equisolve feeds (Abeona, Atara, Cabaletta, Capricor) dated every item with a two-digit year that `press_releases._as_date` did not read; ten companies with no feed had one on their own investor host (`/rss/news-releases.xml` on the Q4 and gcs-web sites); Johnson & Johnson's page links its own `press-releases.rss`; Novartis's feed host stopped in 2021 and its own news page (`novartis.com/news`) is read by `press_page`, daily rather than hourly; Moderna, Alnylam, Summit, Novo Nordisk, Sanofi and Bayer (as BAYRY) read StockTitan, their own feeds being stale or absent. Adaptimmune and Sangamo are quiet in fact, and say so in `data/quiet_feeds.csv` (why, the filing, a day to look again). Since 2026-12-11 a result is accounted for where every study its release names is on the record by its day: a standing met or missed resolution of the study's readout, a result entered by hand in `data/announced_readouts.csv` (which holds a study the calendar does not gate too, dated by its first announcement), or a person's reading in `data/settled_results.csv` (named without a result, told before, or a study the calendar's rules do not gate). An approval or congress release restating an old topline is then cited by the topline's own resolution, not closed twice. A lead is answered by the company's own release or filing within three days whose headline names a drug the lead names, or by a study the headline names whose result was on the record already; a pulse item that is not a result is dismissed in `data/pulse_leads_settled.csv`.
+
+### What to watch (the dated events on three pages)
+
+- One list, drawn on Key insights, Catalysts and the Universe tab's Overview
+  (`backend/event_calendar.py`, `/companies/{ticker}/calendar`, `/calendar?days=`,
+  `frontend/watch_view.py`; the contract is `docs/design/what-to-watch.md`). A row has a
+  date, how firm the date is, a signal (Data, Management, Ownership, Deals and policy), a
+  status (ahead, due, reported, landed) and its source. Display only: nothing on it
+  writes a value, an outcome or a catalyst. A new kind of date is a reader in
+  `watch_dates.py`, never a second calendar.
+- A date says no more than its source: a firm day, a company period, a registry estimate, a
+  rule (a filing deadline or a statute), projected, a patent or exclusivity, or stated. The
+  pulse marks a row "reported" and never "landed".
+- `pdufa.py` reads a company's own releases as well as its 8-Ks and 6-Ks
+  (`press_candidates`, 2026-12-23), where the headline names an acceptance, a priority
+  review or a goal date. Large filers announce it that way and file nothing: the book held no
+  date for Gilead's weekly Yeztugo or Merck's intismeran. A release that gives a quarter and
+  no day (AstraZeneca's all do) writes nothing. Valued on a copy with the nine such dates and
+  the milvexian stroke result in, none of the 76 companies moved.
+- A results day is the one the company's headline gives (`watch_dates.results_days`), else
+  Nasdaq's, read daily into `results_dates` (migration 135) and marked projected where
+  Nasdaq's asterisk says so. Nasdaq answered nothing when this was written, so the
+  fetcher has been tested on a saved payload only.
+- `data/event_partners.csv` names a covered company that watches another's study (Bristol
+  Myers Squibb and J&J's milvexian). It moves no share, odds or economics.
+- `data/watch_events.csv` holds events no feed carries, each with its source, the day it was
+  checked and the day to check it again by. It is only added to: the last row written for a
+  company and its words is the one that stands. A weekly task on the Mac drafts rows with a
+  second, independent read (`deploy/watch_events_task.md`) and `watch_events.py add` writes
+  one only where its quoted sentence is on the page; it shows at once, marked unreviewed, and
+  Reverse on News to value takes it out.
 
 ### RxNav (drug codes for the payer files)
 
