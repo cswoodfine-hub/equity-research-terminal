@@ -3733,15 +3733,18 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     are the book's, so where the book models part of the company the filed ones are
     scaled to the share it models before the gap is read."""
     co = ctx["company"]
-    # The first year every product on sale and every line is in: a product whose forecast
-    # opens a year later (Alnylam's Amvuttra) would otherwise be missing from the year read.
-    firsts = [min(p["dcf_years"]) for p in parts
-              if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
-    if not firsts:
-        firsts = [min(p["dcf_years"]) for p in parts if p.get("dcf_years")]
-    if not firsts:
+    selling_parts = [p for p in parts
+                     if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
+    pool = selling_parts or [p for p in parts if p.get("dcf_years")]
+    if not pool:
         return None
-    year = max(firsts)
+    year = min(min(p["dcf_years"]) for p in pool)
+    # A product on sale whose forecast opens later than that (Alnylam's Amvuttra opens in
+    # 2027) has no row in the year read. What it sold in the anchor year comes out of the
+    # filed revenue it is set against, and it is named, rather than the year moving on to
+    # one the filings do not reach and reading growth as a gap.
+    later = [p for p in selling_parts if min(p["dcf_years"]) > year]
+    later_base = sum((p.get("base_revenue") or 0.0) for p in later)
     revenue = _by_year(parts, "revenue").get(year, 0.0)
     cogs = _by_year(parts, "cogs").get(year, 0.0) + _by_year(parts, "royalty").get(year, 0.0)
     selling = _by_year(parts, "sga").get(year, 0.0)
@@ -3754,16 +3757,22 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
              "rd": co.get("rd_trailing"), "operating": co.get("operating")}
     scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
+    against = (scaled["revenue"] - later_base) if scaled["revenue"] else None
     flags = []
-    if scaled["revenue"]:
-        gap = revenue / scaled["revenue"] - 1.0
+    if against and against > 0:
+        gap = revenue / against - 1.0
         if abs(gap) > YEAR_ONE_REVENUE_TOLERANCE:
             flags.append(f"revenue {gap:+.0%} against the filed twelve months")
-    if scaled["revenue"] and scaled["operating"] is not None and result is not None:
-        gap = (result - scaled["operating"]) / scaled["revenue"]
+    # The operating result is read only where every product on sale is in the year.
+    if (against and against > 0 and not later and scaled["operating"] is not None
+            and result is not None):
+        gap = (result - scaled["operating"]) / against
         if abs(gap) > YEAR_ONE_RESULT_TOLERANCE:
             flags.append(f"operating result {gap:+.0%} of revenue against the filed one")
-    return {"year": year, "coverage": share,
+    return {"year": year, "coverage": share, "filed_revenue_compared": against,
+            "opens_later": [{"name": p.get("name") or p.get("line"),
+                             "first_year": min(p["dcf_years"]),
+                             "base_revenue": p.get("base_revenue")} for p in later],
             "modelled": {"revenue": revenue, "cogs": cogs, "sga": selling + ga,
                          "selling": selling, "g_and_a": ga, "rd": rd,
                          "development": development.get(year, 0.0), "operating": result},

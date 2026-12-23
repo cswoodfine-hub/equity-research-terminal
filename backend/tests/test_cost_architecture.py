@@ -455,6 +455,26 @@ def test_costs_follow_the_revenue_the_book_carries_not_only_the_tagged_rows():
     assert got["g_and_a"]["base"] == pytest.approx(0.407 * 50.0)
 
 
+def test_year_one_is_the_first_forecast_year_and_names_what_opens_later():
+    """W6-11. Read at the first forecast year against the filed twelve months; a product
+    whose forecast opens a year later (Alnylam's Amvuttra) comes out of the filed revenue
+    and is named, instead of the year moving on and reading a year's growth as a gap."""
+    now = _pipeline_part(launch=2026, pos=1.0, revenue=700.0, asset_id=1)
+    now.update(is_marketed=True, base_revenue=700.0)
+    later = _pipeline_part(launch=2027, pos=1.0, revenue=400.0, asset_id=2)
+    later.update(is_marketed=True, base_revenue=300.0,
+                 dcf_years=later["dcf_years"][1:], pnl_share=later["pnl_share"][1:])
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025",
+               "operating": 200.0}
+    got = V.company_bridge(None, [now, later], _context(company=company))["year_one"]
+    assert got["year"] == 2026
+    assert got["filed_revenue_compared"] == pytest.approx(700.0)
+    assert [o["first_year"] for o in got["opens_later"]] == [2027]
+    assert got["modelled"]["revenue"] == pytest.approx(700.0)
+    assert not got["flags"]
+
+
 def test_the_lines_add_to_what_the_bridge_reports():
     """LEAD-01: research net, less G&A and growth, plus the tax adjustment, is the
     company's line in the enterprise value, to the dollar."""
