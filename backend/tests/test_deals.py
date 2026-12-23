@@ -220,7 +220,8 @@ def test_announced_usd_reads_the_number_and_refuses_a_share_price():
 def test_deal_area_uses_the_pipeline_taxonomy():
     assert deals.deal_area({"area": "treatments for sleep-wake disorders"}) == "Neuroscience"
     assert deals.deal_area(
-        {"area": "outcomes for patients with myelofibrosis"}) == "Haematology"
+        {"area": "outcomes for patients with myelofibrosis"}) == "Oncology"
+    assert deals.deal_area({"area": "patients with sickle cell disease"}) == "Haematology"
     # The headline names the disease where the area names only the modality.
     assert deals.deal_area({"area": "cell therapies",
                             "quote": "Lilly buys into lung cancer"}) == "Oncology"

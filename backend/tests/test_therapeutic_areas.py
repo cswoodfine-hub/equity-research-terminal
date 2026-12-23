@@ -31,6 +31,20 @@ def test_areas_by_example():
         assert ta.classify(conditions) == expected, conditions
 
 
+def test_myeloid_neoplasms_are_oncology_as_the_success_rates_file_them():
+    """Biomedtracker, whose convention the BIO success rates follow, files MDS and the
+    myeloproliferative neoplasms under oncology; hematology is the benign blood
+    disorders. Essential thrombocythemia once read as cardiovascular on "thrombo"."""
+    for conditions in (["Primary Myelofibrosis"], ["Polycythemia Vera"],
+                       ["Essential Thrombocythemia"], ["Thrombocythemia, Essential"],
+                       ["Myeloproliferative Disorders"], ["Myelodysplastic Syndromes"],
+                       ["Post-essential Thrombocythemia Myelofibrosis (PET-MF)"]):
+        assert ta.classify(conditions) == "Oncology", conditions
+    for conditions in (["Beta-thalassemia"], ["Hemophilia A"], ["Anemia"]):
+        assert ta.classify(conditions) == "Haematology", conditions
+    assert ta.classify(["Deep Vein Thrombosis"]) == "Cardiovascular"
+
+
 def test_a_disease_outranks_a_healthy_cohort():
     """Phase 1 oncology studies often list a healthy arm too. The disease wins."""
     assert ta.classify(["Healthy", "Advanced Solid Tumors"]) == "Oncology"

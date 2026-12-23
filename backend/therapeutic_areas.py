@@ -28,6 +28,14 @@ AREAS: tuple = (
         "leukaemia", "lymphoma", "melanoma", "sarcoma", "glioma", "glioblastoma",
         "metasta", "oncolog", "malignan", "myelodysplastic", "mesothelioma",
         "adenocarcinoma", "blastoma", "neurofibroma",
+        # The myeloproliferative neoplasms are blood cancers. The success rates in
+        # data/pos_by_area.csv follow "the convention used by Biomedtracker" (BIO 2011-2020,
+        # page 7), whose coverage list files myelofibrosis, polycythemia vera and essential
+        # thrombocythemia under oncology and keeps hematology for anaemia, haemophilia,
+        # thalassemia and sickle cell. Here, ahead of Cardiovascular, thrombocythemia no
+        # longer reads as a clotting disease on the word "thrombo".
+        "myelofibrosis", "polycythemia", "polycythaemia", "thrombocythemia",
+        "thrombocythaemia", "myeloprolif",
     )),
     ("Immunology and inflammation", (
         "lupus", "arthritis", "psoria", "crohn", "colitis", "dermatitis",
@@ -65,7 +73,7 @@ AREAS: tuple = (
     )),
     ("Haematology", (
         "anemia", "anaemia", "haemophilia", "hemophilia", "sickle cell", "thalassem",
-        "neutropenia", "polycythemia", "myelofibrosis", "von willebrand",
+        "neutropenia", "von willebrand",
     )),
     ("Urology", (
         "erectile dysfunction", "benign prostatic hyperplasia", "overactive bladder",
