@@ -1,0 +1,601 @@
+"""Roadmap R2 to R4 of the 2026-12-18 audit (2026-12-23): a product carries its own costs, a
+pipeline programme its own development, and the company its G&A, research budget, the
+launches that budget buys, the tax on its whole profit and the cost of financing its
+shortfall, priced by one function the headline and every trial share.
+
+The audit's own regression tests are here where they hold: W4-03 (a launch year shows
+the loss a launch makes), W4-02 (no comparator plug, tax or R&D), W2-03 (a nil programme's
+launch year moves nothing), W2-04 (retiring a programme lowers spend only once nothing is
+left), W2-02 and W7-08 (a trial moves the spend and the financing), W4-07 (no unnamed
+launch before the visible horizon), W7-07 (a failure frees research, it buys no launch),
+W4-04 (a growing franchise's margin widens and a cliff's narrows), W1-08 and W7-18 (losses
+shelter later profit), W4-01 (Lilly's charge under 8%), W6-03 (no partner share in the
+launches' ratios), W4-11 (a growing company pays for growth), LEAD-01 (the parts and the
+company's lines add to the enterprise value)."""
+
+import csv
+import glob
+import math
+import pathlib
+
+import pytest
+
+import cost_structure
+import db
+import dev_costs
+import forecast
+import forecast_view as V
+import future_pipeline as FP
+
+DATA = db.BACKEND_DIR.parent / "data"
+
+
+# --- the development tree ------------------------------------------------------------
+
+def _dev(phase="Phase 3", area="Neuroscience"):
+    got = dev_costs.inputs_for(area, phase)
+    assert got is not None
+    return got
+
+
+def test_a_programme_with_no_chance_carries_no_development():
+    """W2-03: a nil asset's launch year must not move the company's value."""
+    assert dev_costs.tree(_dev(), 0.0, 2028, 2025) is None
+
+
+def test_the_remaining_stages_are_charged_at_the_chance_each_is_reached():
+    tree = dev_costs.tree(_dev("Phase 2"), 0.15, 2031, 2025, inflation=0.0)
+    stages = tree["stages"]
+    assert [s["stage"] for s in stages] == ["Phase 2", "Phase 3", "the review"]
+    assert stages[0]["reach"] == 1.0
+    assert stages[1]["reach"] == pytest.approx(stages[0]["odds"])
+    # The chain's product is the asset's own probability.
+    assert math.prod(s["odds"] for s in stages) == pytest.approx(0.15)
+    assert sum(tree["schedule"].values()) == pytest.approx(
+        sum(s["cost"] * s["reach"] for s in stages))
+
+
+def test_odds_alone_never_skip_a_phase_the_launch_date_leaves_time_for():
+    """Vaxcyte's 31-valent vaccine: Phase 3 at 93%, launching in 2030, with the time for
+    its trials. A filed product with its launch next year starts at the review."""
+    long_way = dev_costs.tree(_dev("Phase 3", "Infectious disease"), 0.93, 2030, 2025)
+    assert long_way["stages"][0]["stage"] == "Phase 3"
+    filed = dev_costs.tree(_dev("Phase 3"), 0.87, 2027, 2025)
+    assert [s["stage"] for s in filed["stages"]] == ["the review"]
+
+
+def test_launch_preparation_is_spent_but_is_not_research():
+    tree = dev_costs.tree(_dev(), 0.5, 2029, 2025, prep=100.0)
+    assert sum(tree["schedule"].values()) > sum(tree["rd_schedule"].values())
+    assert tree["schedule"][2028] - tree["rd_schedule"].get(2028, 0.0) > 0
+
+
+def test_a_leg_is_the_npv_at_its_odds_less_the_development_and_averages_back():
+    built = {"npv": 1000.0, "pos": 0.5,
+             "development": {"pv_pre": 40.0, "pv_post": 60.0}}
+    built["rnpv"] = 1000.0 * 0.5 - 100.0
+    p_gate, success, failure = 0.625, 0.8, 0.0
+    assert p_gate * success + (1 - p_gate) * failure == pytest.approx(0.5)
+    value = (p_gate * forecast.leg_value(built, success)
+             + (1 - p_gate) * forecast.leg_value(built, failure))
+    assert value == pytest.approx(built["rnpv"])
+    assert forecast.leg_value(built, 0.5) == pytest.approx(built["rnpv"])
+
+
+# --- fixed selling -------------------------------------------------------------------
+
+def test_a_product_on_sale_holds_its_selling_in_real_terms_and_halves_it_after_its_cliff():
+    scalars = {"selling_fixed_pct": 0.1}
+    inputs = {"is_marketed": True, "inflation": 0.02, "fixed_taper": 0.5}
+    years = [2026, 2027, 2028, 2029, 2030]
+    fixed = forecast.selling_fixed(scalars, inputs, years, [100.0] * 5, 100.0, 2028, False)
+    assert fixed[0] == pytest.approx(10.0 * 1.02)
+    assert fixed[2] == pytest.approx(10.0 * 1.02 ** 3)
+    assert fixed[3] == pytest.approx(10.0 * 1.02 ** 4 * 0.5)
+    assert fixed[4] == pytest.approx(10.0 * 1.02 ** 5 * 0.25)
+
+
+def test_a_launch_carries_its_selling_from_its_first_year_sized_on_its_peak():
+    scalars = {"selling_fixed_pct": 0.07}
+    inputs = {"is_marketed": False, "inflation": 0.0}
+    years = [2026, 2027, 2028, 2029]
+    revenue = [0.0, 100.0, 600.0, 1000.0]
+    fixed = forecast.selling_fixed(scalars, inputs, years, revenue, 0.0, None, False)
+    assert fixed == [0.0, 70.0, 70.0, 70.0]
+
+
+def test_a_launch_year_shows_the_loss_a_launch_makes():
+    """W4-03: the operating result is negative while revenue is below the fixed cost."""
+    scalars = {"cogs_pct": 0.067, "sga_pct": 0.08, "rd_pct": 0.0, "other_costs_pct": 0.0,
+               "tax_rate": 0.2557}
+    rows = forecast.fcff([100.0, 1000.0], [0.0, 0.0], scalars, "chronic",
+                         fixed=[150.0, 150.0])
+    assert rows[0]["ebit"] < 0 < rows[1]["ebit"]
+    assert rows[0]["tax"] == 0.0
+
+
+def test_a_growing_franchise_widens_its_margin_and_a_cliff_narrows_it():
+    """W4-04: a ratio of revenue cannot do either."""
+    scalars = {"cogs_pct": 0.05, "sga_pct": 0.08, "rd_pct": 0.0, "tax_rate": 0.2}
+    inputs = {"is_marketed": True, "inflation": 0.0}
+    years = [2026, 2027, 2028, 2029]
+    revenue = [1000.0, 1500.0, 2000.0, 600.0]
+    fixed = forecast.selling_fixed({"selling_fixed_pct": 0.15}, inputs, years, revenue,
+                                   1000.0, 2028, False)
+    rows = forecast.fcff(revenue, [0.0] * 4, scalars, "marketed", fixed=fixed)
+    margins = [r["ebit"] / r["revenue"] for r in rows]
+    assert margins[0] < margins[1] < margins[2]
+    assert margins[3] < margins[2]
+
+
+def test_a_royalty_is_a_line_of_its_own_and_a_received_one_adds():
+    rows = forecast.fcff([100.0], [0.0], {"royalty_pct": 0.2}, "marketed")
+    assert rows[0]["royalty"] == pytest.approx(20.0) and rows[0]["ebit"] == pytest.approx(80.0)
+    rows = forecast.fcff([100.0], [0.0], {"royalty_pct": -0.05}, "marketed")
+    assert rows[0]["ebit"] == pytest.approx(105.0)
+
+
+# --- the cost rules ------------------------------------------------------------------
+
+def test_every_company_has_a_stack_and_every_comparator_names_its_donor():
+    stacks = cost_structure.stacks()
+    assert len(stacks) >= 76
+    for ticker, row in stacks.items():
+        assert row["stack"] in ("own", "comparator", "none"), ticker
+        if row["stack"] == "comparator":
+            assert row["donor"] and row["cogs"] in ("modality", "seed"), ticker
+            assert cost_structure.statutory_rate(row["domicile"])[0] is not None, ticker
+
+
+def test_a_clinical_small_molecule_is_costed_on_its_modality_not_its_donor():
+    """W4-02: below 12% (W4-03: below 10%)."""
+    rate, basis = cost_structure.cogs_rate("small molecule", "ulixacaltamide")
+    assert rate < 0.10 and "small molecule" in basis
+    assert cost_structure.modality_class(None, "retatrutide") == "peptide"
+    assert cost_structure.modality_class("biologic", "dulaglutide") == "biologic"
+
+
+def _launching(mature=False):
+    return {"stack": "comparator", "cogs_rule": "modality", "donor": "BIIB",
+            "domicile": "US", "selling_own": 1.3, "mature": mature, "admin_only": False,
+            "revenue": 50.0, "sga": 110.0, "sbc_share": 0.0}
+
+
+def test_a_company_still_launching_costs_its_product_on_sale_as_a_launch(monkeypatch):
+    """Revolution Medicines' filed selling was 130% of its first year's revenue. A
+    comparator whose filings show no business at scale takes the launch analogue on its
+    product on sale, struck on that product's own peak, not its own launch-year ratio."""
+    seeded = {"cogs_pct": 0.3, "sga_pct": 0.5, "rd_pct": 0.2, "other_costs_pct": 0.05,
+              "tax_rate": 0.1}
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: _launching())
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["selling_pct"] == pytest.approx(cost_structure.value("launch_selling_pct"))
+    assert out["selling_base"] == "peak"
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: _launching(mature=True))
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["selling_pct"] == pytest.approx(1.3) and "selling_base" not in out
+    # Struck on the peak, carried from the first year it sells.
+    fixed = forecast.selling_fixed({"selling_fixed_pct": 0.07, "selling_base": "peak"},
+                                   {"is_marketed": True, "inflation": 0.0},
+                                   [2026, 2027, 2028], [100.0, 400.0, 1000.0], 50.0, None,
+                                   False)
+    assert fixed == pytest.approx([70.0, 70.0, 70.0])
+
+
+def test_capital_spending_above_revenue_is_not_plant_that_scales_with_sales(monkeypatch):
+    """Collaboration income made Revolution Medicines' capital spending read as 300% of
+    revenue, and so as a company that builds its own plant. Above its revenue it is not."""
+    import sqlite3
+    import growth_investment as GI
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE companies (id INTEGER, ticker TEXT)")
+    conn.execute("INSERT INTO companies VALUES (1, 'TEST')")
+    monkeypatch.setattr(GI, "pooled", lambda c: {"intensity": 0.5, "capex": 0.314,
+                                                 "working_capital": 0.221, "counted": 30,
+                                                 "added": 1e12})
+    monkeypatch.setattr(cost_structure, "stack", lambda t: {"stack": "comparator"})
+
+    def series(revenue, capex):
+        def fy(conn_, cid, metric, start, end):
+            v = revenue if metric == "Revenues" else capex
+            return {y: {"value": v} for y in (2023, 2024, 2025)}
+        return fy
+    monkeypatch.setattr(GI.IA, "fy_series", series(10.0, 30.0))
+    got = GI.rule(conn, "TEST")
+    assert got["value"] == pytest.approx(0.221) and got["wc"] == pytest.approx(0.221)
+    monkeypatch.setattr(GI.IA, "fy_series", series(1000.0, 60.0))
+    assert GI.rule(conn, "TEST")["value"] == pytest.approx(0.314 + 0.221)
+
+
+def test_parameters_are_sourced():
+    for key, row in cost_structure.params().items():
+        assert row["source"] and "PLACEHOLDER" not in row["source"], key
+
+
+def test_no_seed_both_nets_a_royalty_and_charges_it():
+    """A royalty re-expressed as a line leaves the share that is left after it, never the
+    share that already netted it."""
+    for path in glob.glob(str(DATA / "assumptions" / "*.csv")):
+        with open(path, newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(line for line in handle if not line.startswith("#")))
+        keys = {r["key"]: r for r in rows if (r.get("scenario") or "base") == "base"}
+        if "royalty_pct" not in keys or "economics_share" not in keys:
+            continue
+        assert keys["economics_share"]["source"].startswith("re-expressed 2026-12-23"), path
+
+
+def test_lillys_charge_is_solved_on_matched_vintages():
+    """W4-01: the charge solved against 2018-2025 cash, applied to 2026 lines, carried 17
+    points of margin expansion as a cost. Under 8%."""
+    seen = 0
+    for path in glob.glob(str(DATA / "assumptions" / "*.csv")):
+        with open(path, newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(line for line in handle if not line.startswith("#")):
+                if row.get("ticker") == "LLY" and row.get("key") == "other_costs_pct":
+                    seen += 1
+                    assert float(row["value"]) < 0.08, path
+    assert seen >= 40
+
+
+def test_bristols_cost_of_sales_leaves_pfizers_share_on_eliquis():
+    """W6-03: the company blend carries no partner share; Eliquis carries it."""
+    with open(DATA / "assumptions" / "bmy_eliquis.csv", newline="", encoding="utf-8") as h:
+        rows = {r["key"]: r for r in csv.DictReader(l for l in h if not l.startswith("#"))}
+    assert float(rows["royalty_pct"]["value"]) == pytest.approx(6980 / 14443, abs=1e-4)
+    assert float(rows["cogs_pct"]["value"]) == pytest.approx((13936 - 6980) / 48194,
+                                                               abs=1e-4)
+
+
+# --- the research programme ----------------------------------------------------------
+
+def _programme(**over):
+    args = dict(budget={"base": 100.0, "inflation": 0.0, "hold_until": 2030,
+                        "blend_years": 5, "intensity": 0.2, "going": {},
+                        "development": {}},
+                rate=0.3, lag=8, life=12, erosion_year1=0.25, erosion_decay=0.2,
+                ratios={"cogs": 0.1, "sga": 0.2, "royalty": 0.0, "other": 0.0, "tax": 0.2},
+                discount=0.07, base_year=2025, horizon=60)
+    args.update(over)
+    return FP.programme(**args)
+
+
+def test_no_unnamed_launch_comes_before_the_research_spent_after_the_anchor_can_buy_one():
+    """W4-07: research already spent bought the named pipeline; the first unnamed launch
+    is the first forecast year's research, a lag later."""
+    got = _programme()
+    assert got["first_launch_year"] == 2026 + 8
+    assert all(f["revenue"] == 0 for f in got["flows"] if f["year"] < 2034)
+
+
+def test_the_named_pipelines_development_comes_out_of_the_research_budget():
+    got = _programme(budget={"base": 100.0, "inflation": 0.0, "hold_until": 2030,
+                             "blend_years": 5, "intensity": 0.2, "going": {},
+                             "development": {2026: 60.0, 2027: 150.0}})
+    spend = {f["year"]: f["spend"] for f in got["flows"]}
+    assert spend[2026] == pytest.approx(40.0)
+    assert spend[2027] == 0.0
+
+
+def test_a_failure_frees_research_and_buys_no_launch_before_the_lag():
+    """W7-07: a named programme's development dropping (it failed) raises the research
+    budget that year, whose launches come a lag later, never at once."""
+    alive = _programme(budget={"base": 100.0, "inflation": 0.0, "hold_until": 2030,
+                               "blend_years": 5, "intensity": 0.2, "going": {},
+                               "development": {2026: 50.0}})
+    failed = _programme()
+    early = lambda got: sum(f["revenue"] for f in got["flows"] if f["year"] < 2034)
+    assert early(alive) == early(failed) == 0.0
+    assert failed["spend_value"] > alive["spend_value"]
+
+
+def test_the_spend_winds_down_with_the_chance_the_company_is_still_going():
+    full = _programme()
+    half = _programme(budget={"base": 100.0, "inflation": 0.0, "hold_until": 2030,
+                              "blend_years": 5, "intensity": 0.2,
+                              "going": {y: 0.5 for y in range(2026, 2086)},
+                              "development": {}})
+    held = lambda got: {f["year"]: f["spend"] for f in got["flows"] if f["year"] <= 2030}
+    assert all(held(half)[y] == pytest.approx(0.5 * held(full)[y]) for y in held(full))
+    assert half["spend_value"] < full["spend_value"]
+
+
+def test_the_renewal_cap_binds_spend_and_credit_alike():
+    """W4-19: the uncredited share of the launches' research is neither bought with nor
+    spent."""
+    got = _programme(rate=0.6, budget={"base": 100.0, "inflation": 0.0,
+                                       "hold_until": 2030, "blend_years": 5,
+                                       "intensity": 0.5, "going": {}, "development": {}},
+                     long_run_growth=0.02)
+    assert got["credited_share"] < 1.0
+    tail = got["flows"][-1]
+    assert tail["envelope"] < 0.5 * tail["revenue"] + 1e-9 or tail["revenue"] == 0
+
+
+def test_a_decline_across_cohorts_lowers_the_launches():
+    assert _programme(decay=0.037)["launches_value"] < _programme()["launches_value"]
+
+
+def test_working_capital_comes_back_when_revenue_falls():
+    assert FP.growth_step(100.0, 0.5, 0.2) == pytest.approx(50.0)
+    assert FP.growth_step(-100.0, 0.5, 0.2) == pytest.approx(-20.0)
+
+
+# --- the company's lines -------------------------------------------------------------
+
+def _context(**over):
+    ctx = {"anchor": "2025-12-31", "base_year": 2025,
+           "company": {"sga": 100.0, "rd": 300.0, "revenue": 0.0, "mature": False,
+                       "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"},
+           "coverage": 1.0, "growth": {"value": 0.2, "wc": 0.2}, "opening": 0.0,
+           "long_run": 0.02, "long_run_basis": "test",
+           "pool": {"rate": 0.3, "n": 16, "filers": []}, "own": None,
+           "bounds": {"horizon_years": {"value": 60},
+                      "lag_years": {"value": 8, "source": "DiMasi"}},
+           "loe_default": {"years_from_launch": 12},
+           "erosion": {"year1_pct": 0.25, "decay_pct": 0.2},
+           "nol": {"value": 0.0, "as_of": None}, "net_cash": 500.0,
+           "sheet_date": "2025-12-31", "ke": 0.1, "close_date": "2026-06-30",
+           "ga_share": 0.407, "hold_years": 5, "blend_years": 5,
+           "rd_intensity_median": 0.2, "nol_limit": 0.8}
+    ctx.update(over)
+    return ctx
+
+
+def _pipeline_part(launch=2028, pos=0.5, revenue=400.0, asset_id=1):
+    years = list(range(2026, 2041))
+    rows = []
+    for y in years:
+        rev = revenue if y >= launch else 0.0
+        ebit = rev * 0.6
+        rows.append({"revenue": rev, "cogs": rev * 0.07, "royalty": 0.0, "sga": rev * 0.33,
+                     "rd": 0.0, "other": 0.0, "ebit": ebit, "tax": max(0.0, ebit * 0.25),
+                     "fcff": ebit * 0.75})
+    tree = dev_costs.tree(_dev("Phase 3"), pos, launch, 2025) if pos else None
+    dev = None
+    if tree:
+        dev = {**tree, "launch_year": launch, "tax_rate": 0.25,
+               "pv": 1.0, "pv_pre": 0.5, "pv_post": 0.5}
+    return {"asset_id": asset_id, "is_marketed": False, "pos": pos, "wacc": 0.1,
+            "dcf_years": years, "pnl_share": rows, "rnpv_share": 100.0,
+            "development": dev, "cost_rates": {"tax_rate": 0.25, "selling_pct": 0.33},
+            "buys_launches": True}
+
+
+def test_nothing_modelled_is_nothing_spent():
+    """A company with no modelled programme carries no spend, so its value is its cash
+    and the line says so; no enterprise value is conjured for it."""
+    got = V.company_bridge(None, [], _context())
+    assert got["ev_lines"] == 0.0
+    assert got["g_and_a"]["value"] == 0.0
+
+
+def test_a_nil_programmes_launch_year_moves_nothing():
+    """W2-03."""
+    lead = _pipeline_part(launch=2029, pos=0.6, asset_id=1)
+    early = V.company_bridge(None, [lead, _pipeline_part(launch=2027, pos=0.0, asset_id=2)],
+                             _context())
+    late = V.company_bridge(None, [lead, _pipeline_part(launch=2031, pos=0.0, asset_id=2)],
+                            _context())
+    assert early["ev_lines"] == pytest.approx(late["ev_lines"])
+    assert early["financing"]["cost"] == pytest.approx(late["financing"]["cost"])
+
+
+def test_retiring_a_programme_spends_less_only_as_the_company_winds_down():
+    """W2-04: with another programme alive the company keeps spending; with none left it
+    winds down."""
+    one = _pipeline_part(launch=2029, pos=0.6, asset_id=1)
+    two = _pipeline_part(launch=2030, pos=0.4, asset_id=2)
+    both = V.company_bridge(None, [one, two], _context())
+    single = V.company_bridge(None, [one], _context())
+    none = V.company_bridge(None, [], _context())
+    assert both["g_and_a"]["value"] > single["g_and_a"]["value"] > none["g_and_a"]["value"]
+    assert min(both["going"].values()) > min(single["going"].values())
+
+
+def test_a_later_launch_needs_more_financing():
+    """W2-02, W4-15: the cash path reads the trial's own launch."""
+    soon = V.company_bridge(None, [_pipeline_part(launch=2027, pos=0.8)],
+                            _context(net_cash=100.0))
+    late = V.company_bridge(None, [_pipeline_part(launch=2031, pos=0.8)],
+                            _context(net_cash=100.0))
+    assert late["financing"]["cost"] > soon["financing"]["cost"]
+
+
+def test_losses_carried_forward_shelter_later_profit():
+    """W1-08, W7-18: the company pays no tax until its losses are used, at most 80% of a
+    year's profit; the parts, each on its own, paid from their first profit."""
+    part = _pipeline_part(launch=2027, pos=1.0, revenue=2000.0)
+    with_losses = V.company_bridge(None, [part], _context(nol={"value": 5000.0,
+                                                               "as_of": "2025-12-31"}))
+    without = V.company_bridge(None, [part], _context())
+    assert with_losses["tax"]["value"] > without["tax"]["value"]
+    first = next(f for f in with_losses["tax"]["flows"] if f["ebit"] > 0)
+    assert first["paid"] == pytest.approx(0.2 * 0.25 * first["ebit"], rel=1e-6)
+
+
+def test_g_and_a_leaves_out_the_lines_that_carry_their_own_stack():
+    """Bayer's Crop Science, J&J's MedTech: a line that is not a medicine keeps its own
+    stack, its SG&A included, so the company's G&A is the share of the rest. Until this
+    was fixed Bayer read -9.61 a share against a 14.59 close."""
+    years = list(range(2026, 2041))
+    medicine = _pipeline_part(launch=2026, pos=1.0, revenue=800.0)
+    medicine["is_marketed"] = True
+    crops = {"line": "Crop Science", "buys_launches": False, "wacc": 0.1,
+             "dcf_years": years, "pos": 1.0,
+             "pnl_share": [{"revenue": 200.0, "cogs": 100.0, "royalty": 0.0, "sga": 30.0,
+                            "rd": 10.0, "other": 0.0, "ebit": 60.0, "tax": 15.0,
+                            "fcff": 45.0} for _ in years],
+             "cost_rates": {"tax_rate": 0.25, "sga_pct": 0.15}}
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, [medicine, crops], _context(company=company))
+    assert got["g_and_a"]["base"] == pytest.approx(0.407 * (100.0 - 30.0))
+    budget = got["research"]["budget"]
+    assert budget["base"] == pytest.approx(300.0 - 10.0)
+    assert budget["intensity"] == pytest.approx(290.0 / 800.0)
+
+
+def test_costs_follow_the_revenue_the_book_carries_not_only_the_tagged_rows():
+    """AbbVie's tagged product rows held 78% of its revenue while its book sold all of it,
+    so its G&A and R&D were scaled to 78%. The book's own anchor-year revenue is read
+    beside the rows and the larger taken, never above the whole."""
+    medicine = _pipeline_part(launch=2026, pos=1.0, revenue=800.0)
+    medicine.update(is_marketed=True, base_revenue=1000.0)
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, [medicine], _context(company=company, coverage=0.5))
+    assert got["coverage"]["share"] == pytest.approx(1.0)
+    assert got["g_and_a"]["base"] == pytest.approx(0.407 * 100.0)
+    medicine["base_revenue"] = 400.0
+    got = V.company_bridge(None, [medicine], _context(company=company, coverage=0.5))
+    assert got["coverage"]["share"] == pytest.approx(0.5)
+    assert got["g_and_a"]["base"] == pytest.approx(0.407 * 50.0)
+
+
+def test_the_lines_add_to_what_the_bridge_reports():
+    """LEAD-01: research net, less G&A and growth, plus the tax adjustment, is the
+    company's line in the enterprise value, to the dollar."""
+    got = V.company_bridge(None, [_pipeline_part(launch=2027, pos=0.7)], _context())
+    assert got["ev_lines"] == pytest.approx(
+        (got["research"]["value"] or 0.0) - got["g_and_a"]["value"]
+        - (got["growth"]["value"] or 0.0) + got["tax"]["value"])
+
+
+# --- on the book ---------------------------------------------------------------------
+
+def _book_or_skip(ticker):
+    import breakpoints
+    book = breakpoints.Book(str(db.DB_PATH), ticker)
+    if not book.ok:
+        pytest.skip(f"the book on this machine holds no {ticker} sum")
+    return book
+
+
+def test_a_trial_that_changes_nothing_reproduces_the_headline():
+    book = _book_or_skip("PRAX")
+    same = book.equity_with(lambda part, inputs: None, lambda part, scalars: None)
+    assert same == pytest.approx(book.equity, abs=1e-6)
+
+
+def test_delaying_every_launch_moves_the_spend_and_the_financing_with_it():
+    """W2-02, W7-08: the what-if engine prices the company's lines on the trial's parts,
+    so a delay is charged the longer wait rather than the base book's."""
+    book = _book_or_skip("PRAX")
+
+    def later(part, inputs):
+        start = (inputs.get("scalars") or {}).get("forecast_start_year")
+        if part.get("is_marketed") or not start:
+            return None
+        return V.apply_lever(inputs, "forecast_start_year", int(start) + 3)
+    delayed = book.equity_with(later, lambda part, scalars: None)
+    assert delayed < book.equity
+
+
+def test_a_delay_tried_on_the_book_prices_the_spend_as_a_revaluation_does(
+        tmp_path, monkeypatch):
+    """W2-02, W7-08: Book.equity_with(launch +3y) must price the company's spend and its
+    financing as a full revaluation with the same inputs does. The same delay is written
+    into a copy of the book and valued from scratch, and the company's lines (research,
+    G&A, growth, tax) and the cost of financing are compared to the cent."""
+    import sqlite3
+
+    import assumptions
+    book = _book_or_skip("PRAX")
+    seen = {}
+    real = V.company_bridge
+
+    def capture(db_path, parts, ctx, rate_override=None, decay=0.0):
+        seen["got"] = real(db_path, parts, ctx, rate_override=rate_override, decay=decay)
+        return seen["got"]
+
+    def later(part, inputs):
+        start = (inputs.get("scalars") or {}).get("forecast_start_year")
+        if part.get("is_marketed") or not start:
+            return None
+        return V.apply_lever(inputs, "forecast_start_year", int(start) + 3)
+    monkeypatch.setattr(V, "company_bridge", capture)
+    book.equity_with(later, lambda part, scalars: None)
+    monkeypatch.setattr(V, "company_bridge", real)
+    trial = seen["got"]
+
+    copy = tmp_path / "book.db"
+    source = sqlite3.connect(str(db.DB_PATH))
+    target = sqlite3.connect(str(copy))
+    source.backup(target)
+    source.close()
+    target.close()
+    conn = db.get_connection(str(copy))
+    moved = 0
+    for part in book.counted:
+        inputs = book.inputs_by_asset.get(part["asset_id"]) or {}
+        start = (inputs.get("scalars") or {}).get("forecast_start_year")
+        if part.get("is_marketed") or not start:
+            continue
+        assumptions.save(conn, part["asset_id"],
+                         [{"key": "forecast_start_year", "value": int(start) + 3,
+                           "region": "US", "scenario": "base", "source": "test: a delay"}],
+                         reason="correction")
+        moved += 1
+    conn.commit()
+    conn.close()
+    if not moved:
+        pytest.skip("Praxis has no pipeline launch to delay on the book on this machine")
+    cost_structure.clear_cache()
+    sotp = V.company_verdict(str(copy), "PRAX")["sotp"]
+    assert trial["research"]["value"] == pytest.approx(sotp["research"]["value"], abs=1e-6)
+    assert trial["g_and_a"]["value"] == pytest.approx(sotp["g_and_a"]["value"], abs=1e-6)
+    assert trial["growth"]["value"] == pytest.approx(sotp["growth_investment"]["value"],
+                                                     abs=1e-6)
+    assert trial["tax"]["value"] == pytest.approx(sotp["tax_adjustment"]["value"], abs=1e-6)
+    assert trial["financing"]["cost"] == pytest.approx(sotp["financing"]["cost"], abs=1e-6)
+
+
+def test_no_comparator_carries_its_donors_charge_tax_or_research():
+    """W4-02, W7-13, W4-13."""
+    import assumptions
+    path = str(db.DB_PATH)
+    if not pathlib.Path(path).exists():
+        pytest.skip("no book on this machine")
+    conn = db.get_connection(path)
+    try:
+        rows = conn.execute(
+            """SELECT a.id, c.ticker FROM assets a JOIN companies c ON c.id = a.owner_company_id
+                WHERE EXISTS (SELECT 1 FROM assumptions s WHERE s.asset_id = a.id
+                                AND s.key = 'rd_pct')""").fetchall()
+        checked = 0
+        for row in rows:
+            reg = cost_structure.stack(row["ticker"])
+            if reg.get("stack") != "comparator":
+                continue
+            scalars = assumptions.load(conn, row["id"])["scalars"]
+            if scalars.get("buys_launches", 1) == 0:
+                continue
+            assert scalars.get("rd_pct") == 0.0, row["ticker"]
+            assert scalars.get("other_costs_pct") == 0.0, row["ticker"]
+            assert scalars.get("tax_rate") == pytest.approx(
+                cost_structure.statutory_rate(reg.get("domicile"))[0]), row["ticker"]
+            checked += 1
+    finally:
+        conn.close()
+    if not checked:
+        pytest.skip("no comparator-costed asset in the book on this machine")
+
+
+def test_every_growing_company_pays_for_its_growth():
+    """W4-11: never nil for a company whose revenue grows because its charge is nil."""
+    import growth_investment as GI
+    path = str(db.DB_PATH)
+    if not pathlib.Path(path).exists():
+        pytest.skip("no book on this machine")
+    conn = db.get_connection(path)
+    try:
+        if GI.pooled(conn).get("intensity") is None:
+            pytest.skip("no growth investment measured in the book on this machine")
+        for ticker in ("NBIX", "ALNY", "PRAX", "VKTX"):
+            got = GI.rule(conn, ticker)
+            assert (got.get("value") or 0.0) > 0, ticker
+    finally:
+        conn.close()

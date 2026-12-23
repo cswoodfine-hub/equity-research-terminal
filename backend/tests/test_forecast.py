@@ -1242,7 +1242,7 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     assert s["balance_sheet_as_of"] == "2025-12-31"
     # No product revenue is seeded, so there is no launch record to value future
     # launches from, and the gap is named rather than filled.
-    assert s["missing"] == ["future pipeline: no pooled launch productivity on file"]
+    assert s["missing"] == ["research programme: no pooled launch productivity on file"]
     assert s["future"]["per_share"] is None
     # Revenue by year, split, with the pipeline before and after its probability.
     path = s["revenue_path"]
@@ -1256,12 +1256,12 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     note = forecast_note.write_company(v)
     assert note["headline"].startswith("On the model, TST's equity is worth $")
     # The candidate is a one-time course with no cost per patient, so it is costed at the
-    # company's 20% cost of sales: a 30% margin rather than the 50% it had when the
-    # missing cost read as nil, and $0.49 rather than $0.81. 86% since 2026-12-22, when
-    # the dividends paid after the balance sheet came off the equity it is a share of.
-    assert ("The single product already on the market supplies 86% of that value and "
-            "net cash 8%.") in note["headline"]
-    assert ("The single candidate in development adds $0.49 once weighted by its chance "
+    # company's 20% cost of sales rather than read as nil. Since 2026-12-23 neither it nor
+    # the product carries an R&D ratio, and its selling is the company's less the share
+    # that is general and administrative: $0.72 rather than $0.49, and the product 89%.
+    assert ("The single product already on the market supplies 89% of that value and "
+            "net cash 4%.") in note["headline"]
+    assert ("The single candidate in development adds $0.72 once weighted by its chance "
             "of approval.") in note["headline"]
     body = " ".join(note["body"])
     assert "risk-adjusted value" in body and "cost of equity" in body
@@ -1351,35 +1351,6 @@ def test_the_sum_buckets_on_approval_and_bounds_the_dividend(tmp_path):
     assert any(m.startswith("dividend") for m in s["missing"])
     # The growth base is the modelled book's own revenue, not the company total.
     assert "last_modelled" in s and s["last_modelled"] is None   # no product rows seeded
-
-
-def test_future_launches_enter_the_sum_from_the_books_own_rd(tmp_path, monkeypatch):
-    """With a launch record on file the book's R&D buys a value, the enterprise value
-    carries it, and the run-off figure without it stays readable."""
-    import forecast_view as V
-    import future_pipeline as FP
-    path = _sotp_db(tmp_path)
-    before = V.company_verdict(path, "TST")["sotp"]
-    monkeypatch.setattr(FP, "pooled", lambda db_path=None, refresh=False: {
-        "rate": 0.3, "n": 14, "credibility": {"k": 6.0},
-        "filers": [{"ticker": "TST", "rate": 0.5, "counted": True, "rd_years": 10,
-                    "revenue": 1e10, "launch_count": 6, "blended": 0.4,
-                    "credibility": 0.5}]})
-    s = V.company_verdict(path, "TST")["sotp"]
-    f = s["future"]
-    assert f["value"] > 0 and f["rate"] == 0.3 and f["own_rate"] == 0.5
-    # The blend is what the simulation runs on, not the pool.
-    assert f["rate_used"] == 0.4 and f["credibility"] == 0.5 and f["own_launches"] == 6
-    assert f["first_launch_year"] == 2026 + int(FP.defaults()["lag_years"]["value"])
-    assert s["enterprise"] == pytest.approx(before["enterprise"] + f["value"])
-    assert s["enterprise_book_only"] == pytest.approx(before["enterprise"])
-    assert not any(m.startswith("future pipeline") for m in s["missing"])
-    import forecast_note
-    note = forecast_note.write_company(V.company_verdict(path, "TST"))
-    assert "aunches beyond the modelled pipeline" in note["headline"]
-    body = " ".join(note["body"])
-    assert "at 0.40 of annual revenue" in body
-    assert "TST earns 0.50 on 6 launches" in body and "50% weight" in body
 
 
 def test_a_ceiling_never_sits_below_the_latest_run_rate():

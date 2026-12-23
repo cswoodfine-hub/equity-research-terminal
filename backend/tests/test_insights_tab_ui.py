@@ -425,7 +425,7 @@ def test_the_bridge_runs_from_what_is_sold_to_the_twelve_month_value_and_adds_up
     b = view["_ki_bridge"](AZN_SOTP, AZN_SOTP["forward_12m"])
     assert b["ok"]
     assert [x["label"] for x in b["steps"]] == [
-        "marketed", "pipeline", "launches", "to today", "growth capital", "net debt", "today",
+        "marketed", "pipeline", "research", "to today", "growth capital", "net debt", "today",
         "a year on", "12 months"]
     debt = next(x for x in b["steps"] if x["label"] == "net debt")
     assert debt["value"] == pytest.approx(-15.28 - 0.54)
@@ -1150,8 +1150,9 @@ def test_the_note_reads_the_call_the_trading_then_what_drives_it(view, board):
     assert brief["lead"] == "Buy, with a 12-month value of 192.49, 22.1% above the 157.70 close."
     assert call == (
         "Buy, with a 12-month value of 192.49, 22.1% above the 157.70 close. The price pays "
-        "for the products on sale net of debt (80.75) and 76% of the model's 101.08 for the "
-        "pipeline and future launches, leaving 24.13 a share unpriced.")
+        "for the products on sale net of debt and the company's own costs (80.75) and 76% "
+        "of the model's 101.08 for the "
+        "pipeline and the research programme, leaving 24.13 a share unpriced.")
     # 2. The trading against the sector, the month's news beside it, the slips counted.
     # With two pieces of news the note runs past _KI_NOTE_WORDS, so it is rebuilt with one.
     assert trading == (
@@ -1163,7 +1164,7 @@ def test_the_note_reads_the_call_the_trading_then_what_drives_it(view, board):
     # 3. What the value rests on and what breaks it, what the readouts test, the nearest
     # loss of exclusivity, and the standing against the cohort.
     assert drives == (
-        "The value rests on 88.76 a share of launches past the pipeline, Tagrisso (10.29, "
+        "The value rests on 88.76 a share of the research programme, Tagrisso (10.29, "
         "protected to Aug 2032) and Imfinzi (8.89, protected to 2031); the call holds while "
         "every discount rate stays below 8.35% (7.47% now). The next readouts, Truqap, "
         "Saphnelo and Enhertu (by est. Nov 2026), extend products already sold rather than "
@@ -1197,8 +1198,9 @@ def test_the_facts_carry_every_figure_whole_and_keep_est_on_estimated_dates(view
     facts = _azn_brief(view, board)["facts"].splitlines()
     for fact in (
             "rating: Buy; 12-month value 192.49, +22.1% on the close 157.70",
-            "today's value 181.83: the products on sale net of debt 80.75, pipeline and "
-            "future launches 101.08; the price implies 76.95 for the pipeline and launches",
+            "today's value 181.83: the products on sale net of debt and the company's own "
+            "costs 80.75, the pipeline and the research programme 101.08; the price implies "
+            "76.95 for the pipeline and the research programme",
             "day move −2.3%", "one-month move −0.5%", "one-year move −6.0%",
             "one year against the sector: 18 points behind the sector (XLV)",
             "three months against the sector: 21 points behind the sector (XLV)",
@@ -1208,7 +1210,8 @@ def test_the_facts_carry_every_figure_whole_and_keep_est_on_estimated_dates(view
             "collaboration with Summit Therapeutics to advance leading ADC combination "
             "strategy in cancer (28 Sep)",
             "late-stage readouts that slipped this month: 3, longest 12 months",
-            "value rests on: launches 88.76", "value rests on: Tagrisso 10.29, Aug 2032",
+            "value rests on: the research programme 88.76",
+            "value rests on: Tagrisso 10.29, Aug 2032",
             # Only the nearest break is said, and only it is given.
             "break lever: every discount rate 7.47% now, breaks at 8.35%",
             # An estimated date keeps its est.
@@ -1223,23 +1226,27 @@ def test_the_facts_carry_every_figure_whole_and_keep_est_on_estimated_dates(view
 @pytest.mark.parametrize("close, mid, net, judgement", [
     # The price covers what is sold and part of what is ahead: the rest is unpriced.
     (50.0, 56.0, 2.0,
-     "The price pays for the products on sale and net cash (40.00) and 62% of the model's "
-     "16.00 for the pipeline and future launches, leaving 6.00 a share unpriced."),
+     "The price pays for the products on sale and net cash, after the company's own costs "
+     "(40.00) and 62% of the model's 16.00 for the pipeline and the research programme, "
+     "leaving 6.00 a share unpriced."),
     (50.0, 56.0, -3.0,
-     "The price pays for the products on sale net of debt (40.00) and 62% of the model's "
-     "16.00 for the pipeline and future launches, leaving 6.00 a share unpriced."),
+     "The price pays for the products on sale net of debt and the company's own costs "
+     "(40.00) and 62% of the model's 16.00 for the pipeline and the research programme, "
+     "leaving 6.00 a share unpriced."),
     # The price is under what is sold: it gives nothing for what is ahead.
     (38.0, 56.0, 2.0,
-     "The price is below the 40.00 of the products on sale and net cash, so it gives nothing "
-     "for the 16.00 the model puts on the pipeline and future launches."),
+     "The price is below the 40.00 of the products on sale and net cash, after the "
+     "company's own costs, so it gives nothing for the 16.00 the model puts on the "
+     "pipeline and the research programme."),
     # The price asks more for what is ahead than the model gives it.
     (70.0, 56.0, 2.0,
-     "After 40.00 for the products on sale and net cash, the price asks 30.00 for the "
-     "pipeline and future launches, 1.9 times the model's 16.00."),
+     "After 40.00 for the products on sale and net cash, after the company's own costs, "
+     "the price asks 30.00 for the pipeline and the research programme, 1.9 times the "
+     "model's 16.00."),
     # Debt outweighs what is sold: the price is all pipeline and launches.
     (50.0, 15.0, -30.0,
-     "Debt outweighs the products on sale, so the price is a bet on the pipeline and future "
-     "launches, which the model puts at 16.00 a share."),
+     "Debt outweighs the products on sale, so the price is a bet on the pipeline and the "
+     "research programme, which the model puts at 16.00 a share."),
 ])
 def test_the_note_says_what_the_price_pays_for_against_the_model(view, close, mid, net,
                                                                   judgement):
@@ -1252,8 +1259,8 @@ def test_the_note_says_what_the_price_pays_for_against_the_model(view, close, mi
     assert brief["lead"] == lead
     assert brief["paragraphs"][0] == f"{lead} {judgement}"
     implied = view["_ki_money"](close - (mid - 16.0))
-    assert (f"pipeline and future launches 16.00; the price implies {implied} for the "
-            "pipeline and launches") in brief["facts"]
+    assert (f"the pipeline and the research programme 16.00; the price implies {implied} "
+            "for the pipeline and the research programme") in brief["facts"]
 
 
 def test_without_todays_value_or_anything_ahead_the_call_stands_alone(view):
@@ -1288,7 +1295,7 @@ def test_a_model_that_values_nothing_on_sale_says_what_its_value_is(view):
     assert brief["paragraphs"][0] == (
         "Buy, with a 12-month value of 18.00, 20.0% above the 15.00 close. The model values "
         "none of the products on sale: its value is net cash (16.24 a share), the pipeline "
-        "(0.58) and future launches (0.52).")
+        "(0.58) and the research programme (0.52).")
     assert "the model values none of the products on sale" in brief["facts"].splitlines()
     assert "the price implies" not in brief["facts"]
     assert not [p for p in brief["paragraphs"] if "The value rests on" in p]
@@ -1634,8 +1641,8 @@ def test_the_value_rests_on_its_three_largest_legs_each_with_its_figure(view):
                                       ("Gamma", 4.0, "", "marketed"))}
     para = _brief(view, assets=lapsed, sotp={"future": {"per_share": 5.0},
                                              "net_cash_per_share": -2.0})["paragraphs"][2]
-    assert para == ("The value rests on Beta (9.00, past its LOE), 5.00 a share of launches "
-                    "past the pipeline and Gamma (4.00).")
+    assert para == ("The value rests on Beta (9.00, past its LOE), 5.00 a share of the "
+                    "research programme and Gamma (4.00).")
     # Only the two largest of each part are legs, and a compound with no value is none.
     third = {"marketed": _asset_rows(("A", 5.0, "", "marketed"), ("B", 4.0, "", "marketed"),
                                      ("C", 3.9, "", "marketed")),

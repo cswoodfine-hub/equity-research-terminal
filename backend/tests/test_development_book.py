@@ -147,10 +147,19 @@ def test_the_success_leg_is_the_rollup_gates(views):
             continue
         lines = {l["asset_id"]: l for l in V.company_rollup(None, ticker)["lines"]}
         for row in _read(views[ticker]):
-            gate = lines[row["asset_id"]]["gate"]
-            if gate and gate.get("legs_basis") == "derived":
+            line = lines[row["asset_id"]]
+            gate = line["gate"]
+            if gate and gate.get("legs_basis") == "derived" and gate.get("rnpv_success"):
+                # Since 2026-12-23 build 2's leg is net of the development the value path
+                # charges (forecast.leg_value); this view's is the commercial leg it sets
+                # its own trial costs against. Put the development back to compare them.
+                dev = line.get("development") or {}
+                q, now = gate["pos_success"], gate["pos_now"]
+                back = (dev.get("pv_pre") or 0.0) + ((dev.get("pv_post") or 0.0) * q / now
+                                                     if now else 0.0)
+                scale = gate["per_share_success"] / gate["rnpv_success"]
                 assert row["gate"]["success_leg_per_share"] == pytest.approx(
-                    gate["per_share_success"], rel=1e-9), row["name"]
+                    (gate["rnpv_success"] + back) * scale, rel=1e-9), row["name"]
 
 
 def test_the_copy_keeps_the_house_style(views):

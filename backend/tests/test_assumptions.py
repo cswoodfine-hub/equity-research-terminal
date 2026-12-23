@@ -90,7 +90,10 @@ def test_a_scenario_restates_only_what_it_changes(tmp_path):
     conn.commit()
     bear = A.load(conn, 1, scenario="bear")
     assert bear["scalars"]["net_price_per_patient"] == 1.5   # restated
-    assert bear["scalars"]["sga_pct"] == 0.2                 # inherited from base
+    # Inherited from base. The engine splits selling into a variable share and a fixed
+    # amount (cost_structure.for_asset, 2026-12-23), so the seed's own figure is the one
+    # kept under ``sga_pct_seed``.
+    assert bear["scalars"].get("sga_pct_seed", bear["scalars"]["sga_pct"]) == 0.2
     conn.close()
 
 
