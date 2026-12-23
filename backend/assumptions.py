@@ -17,6 +17,7 @@ import re
 
 import assumption_log
 import db
+import dev_costs as dev_costs_module
 import dose_route
 import epidemiology
 import evidence
@@ -590,6 +591,25 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             scalars["cogs_pct"] = moved
             scalars["cogs_pct_basis"] = why
 
+    # What the product carries in costs and what its company carries above it (roadmap R2
+    # and R3, 2026-12-23): no R&D ratio, selling split into a variable share and a fixed
+    # amount, and for a comparator stack nothing of the donor's but cost of sales by
+    # modality (cost_structure.for_asset).
+    import cost_structure
+    # Whether the other-costs charge was floored, at nil or at the amortisation inside the
+    # cost lines (charge_floor): a floored charge already leaves stock pay as a cost, and
+    # any other one, solved on operating cash flow that adds stock pay back, credits it.
+    for (indication_id, _region, key, year), row in merged.items():
+        if indication_id is None and year is None and key == "other_costs_pct":
+            scalars["other_costs_floored"] = bool(
+                row["value"] == 0 or "to the amortisation floor" in (row["source"] or ""))
+    if asset is not None:
+        scalars = cost_structure.for_asset(
+            conn, asset["owner_company_id"], asset["ticker"], scalars,
+            modality=_modality(asset, asset["ticker"]),
+            name=asset["generic_name"] or asset["brand_name"],
+            is_marketed=bool(asset["is_marketed"]), anchor_year=valuation_year(conn))
+
     import loe as loe_module
     found = loe_module.for_assets(conn, [asset_id], exclude_orphan=True).get(asset_id)
     loe = ({"loe": found.get("date"), "basis": found["basis"],
@@ -805,7 +825,32 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # only where the measured one is shorter.
         "past_cliff_fade": _past_cliff(),
         "fade_stated": _fade_stated(merged),
+        # The stages a pipeline product has left, their published costs and durations and
+        # the area's gate odds (dev_costs, roadmap R2.2). None for a product on sale.
+        "development": (dev_costs_module.inputs_for(
+            therapeutic_area, phase["phase"] if phase else None)
+            if asset is not None and not asset["is_marketed"] else None),
+        # Expected inflation, which holds a fixed cost in real terms, and the share of a
+        # product's fixed selling kept each year after its loss of exclusivity.
+        "inflation": expected_inflation(conn),
+        "fixed_taper": cost_structure.value("fixed_taper", 0.5),
     }
+
+
+def expected_inflation(conn) -> float:
+    """The market's expected inflation as the discount rates' own day reads it (FRED
+    T10YIE, the series the future pipeline's long-run growth reads), else the defaults
+    file's figure (future_pipeline_defaults.csv)."""
+    from fetchers import rates_fred
+    try:
+        got = rates_fred.latest(conn=conn, series="T10YIE")
+    except Exception:                                      # noqa: BLE001
+        got = {}
+    if got and got.get("value") is not None:
+        return got["value"]
+    import future_pipeline
+    row = future_pipeline.defaults().get("franchise_growth") or {}
+    return row.get("value") or 0.0
 
 
 def _past_cliff():
@@ -1042,7 +1087,7 @@ _NUMERIC_KEYS = frozenset((
     "forecast_start_year", "forecast_years", "cogs_pct", "sga_pct", "rd_pct",
     "other_costs_pct", "tax_rate", "wacc", "risk_free", "erp", "beta",
     "cost_of_debt", "debt_weight", "economics_share", "new_patients",
-    "opening_treated_patients", "net_price_decline_pct", "exus_multiple",
+    "opening_treated_patients", "net_price_decline_pct", "exus_multiple", "royalty_pct",
 ))
 
 

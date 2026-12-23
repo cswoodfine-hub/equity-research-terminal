@@ -100,11 +100,27 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     # that open in 2027 were valued as if they opened in 2026 (audit W1-04: Lilly's five
     # and AbbVie's one, about 7% each).
     valuation_year = assumptions_module.valuation_year(conn)
+    import cost_structure
+    general = cost_structure.value("ga_share", 0.407)
     for entry in lines.values():
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
         entry["valuation_year"] = valuation_year
+        # A line that sells medicines is costed like the products beside it (roadmap R2,
+        # 2026-12-23): no R&D ratio, since research is the company's budget, and no
+        # general and administrative share, which the company carries in dollars. A line
+        # that is not a medicine (a device, crop or consumer business) keeps its own
+        # stack, R&D included: it is a business of its own.
+        scalars = entry["scalars"]
+        if scalars.get("buys_launches", 1) != 0:
+            for key in ("rd_pct", "sga_pct"):
+                if scalars.get(key) is not None:
+                    scalars[f"{key}_seed"] = scalars[key]
+            if scalars.get("rd_pct") is not None:
+                scalars["rd_pct"] = 0.0
+            if scalars.get("sga_pct") is not None:
+                scalars["sga_pct"] = (1.0 - general) * scalars["sga_pct"]
     return list(lines.values())
 
 

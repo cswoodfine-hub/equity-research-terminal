@@ -1,0 +1,29 @@
+# What a product costs to make, by modality, for a company whose own cost of sales says
+# nothing about the product (a comparator stack, audit W4-02 and R3). Measured on the
+# book's own filers: FY2025 cost of revenue over revenue, net of amortisation of acquired
+# intangibles where the filer presents it in cost of sales
+# (data/amortisation_in_cost_lines.csv), among filers whose modelled revenue is at least
+# 84% one modality. Measured 2026-12-23 on the 10:02 book. A comparator's stack may stand
+# only for the variable lines it genuinely represents (roadmap R3); this file replaces the
+# donor's cost of sales with the modality's own.
+#
+# small molecule: the median of the five profitable specialty filers, NBIX 1.8%, EXEL
+#   3.6%, INCY 6.7%, UTHR 12.1%, VRTX 13.6%. The three below the median sell their own
+#   molecules made by contract manufacturers; the two above carry royalties in cost of
+#   sales, which this book now charges as a line of their own (royalty_pct). An
+#   oligonucleotide is filed under an NDA and read as a small molecule.
+# biologic: the small molecule rate times 1.75, the ratio modality_costs measured across
+#   15 filers (revenue weighted, R2 0.42). The one profitable filer that is nearly all
+#   biologic, argenx, files 10.9%, beside it.
+# peptide: the two peptide filers, LLY 16.2% (net of amortisation) and NVO 19.0%.
+# cell therapy: the one cell therapy filer at scale, Legend 38.6% on $1.0bn (FY2025);
+#   Iovance 65.7% and Autolus 128% are launch-scale, not steady state.
+# gene therapy: no filer at scale files a clean line (Sarepta's mixes oligonucleotides,
+#   Krystal's is a topical gene therapy), so the biologic rate stands, and says so. A
+#   one-time therapy with a cost per patient seeded keeps that cost.
+modality,cogs_pct,filers,source
+small molecule,0.067,"NBIX 0.018; EXEL 0.036; INCY 0.067; UTHR 0.121; VRTX 0.136","median of profitable specialty filers at least 84% small molecule, FY2025 cost of revenue over revenue net of amortisation in cost of sales, financials table of the 2026-12-23 book"
+biologic,0.117,"ARGX 0.109 (check)","small molecule rate x 1.75, the biologic to small molecule ratio modality_costs.py measured (15 filers, revenue weighted)"
+peptide,0.176,"LLY 0.162; NVO 0.190","mean of the two peptide filers, FY2025 cost of revenue over revenue net of amortisation in cost of sales"
+cell therapy,0.386,"LEGN 0.386; IOVA 0.657 and AUTL 1.278 at launch scale","Legend Biotech FY2025 cost of revenue over revenue, the one cell therapy filer at scale"
+gene therapy,0.117,"none at scale","no gene therapy filer files a clean line at scale; the biologic rate"

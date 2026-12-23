@@ -1,10 +1,12 @@
 """What it costs to reach a pipeline asset's next gate, beside what passing it is worth.
 
-A view beside the valuation, never in it. The company's R&D ratio (rd_pct x revenue in
-forecast.fcff, and book_rd in the future pipeline) already pays for today's trials, so a
-development cost taken off an asset's rNPV would count the same spend twice. Nothing on
-the value path imports this module: not forecast, assumptions, forecast_view's sum of the
-parts, company_score, breakpoints or fair_value, and a test holds that.
+A view beside the valuation. Since 2026-12-23 the value path charges each pipeline
+programme its own development (dev_costs, roadmap R2.2 of the 2026-12-18 audit), at
+published programme costs by stage and the chance it reaches each, and the company's
+research budget is its filed R&D less that. This view is the other reading: what the
+registered trials at the next gate cost, against what passing it is worth. Nothing on the
+value path imports this module, which reads the published table from dev_costs, and a test
+holds that.
 
 The gate and its odds are pos_granular's, through the legs build 2 prices
 (``legs_for_inputs``): the next gate next_gate names, its chance (``p_gate``), and what the
@@ -81,25 +83,12 @@ _log = logging.getLogger(__name__)
 DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
 COSTS = DATA_DIR / "development_costs.csv"
 
-# The model's therapeutic areas in Sertkaya's own words. Sertkaya has no metabolic class,
-# so the endocrine rates stand in for it: a mapping judgement, said in the basis. An area
-# with no counterpart (Renal and hepatic, Healthy volunteers, Other, unknown) takes All.
-AREA_TO_SOURCE = {
-    "Oncology": "Oncology",
-    "Immunology and inflammation": "Immunomodulation",
-    "Metabolic": "Endocrine",
-    "Neuroscience": "Central nervous system",
-    "Cardiovascular": "Cardiovascular",
-    "Infectious disease": "Anti-infective",
-    "Respiratory": "Respiratory system",
-    "Haematology": "Hematology",
-    "Urology": "Genitourinary system",
-    "Ophthalmology": "Ophthalmology",
-}
-AREA_JUDGEMENT = {"Metabolic": "Sertkaya has no metabolic class, so the endocrine rates "
-                               "stand in for it"}
-ALL = "All"
-SOURCE_PRICE_YEAR = 2018
+# The published table, its area mapping and its readers live on the value path since
+# 2026-12-23 (dev_costs, roadmap R2.2); this view reads the same rows.
+from dev_costs import (ALL, AREA_JUDGEMENT, AREA_TO_SOURCE, DIMASI, SERTKAYA,  # noqa: E402,F401
+                       SOURCE_PRICE_YEAR, CostTableError, _figure, cost_area, costs_table,
+                       dimasi_ratio)
+
 # The registry phase whose per-patient rate a study takes. Phase 1 and 1/2 are never
 # counted: the book prices Phase 2 and 3 gates only.
 RATE_PHASE = {"Phase 2": "2", "Phase 2/3": "3", "Phase 3": "3"}
@@ -123,61 +112,6 @@ HIGH_LABEL = ("at DiMasi 2016's per-phase level, which includes long-term animal
 PORTION_NOTE = "cost split assumed to follow economics_share"
 PAID_NOTE = ("Already paid inside the company's R&D ratio, so none of it is taken off the "
              "value.")
-
-
-class CostTableError(ValueError):
-    """A row of data/development_costs.csv that cannot be read as a sourced figure."""
-
-
-# --- the published figures -----------------------------------------------------------
-
-def costs_table(path=None) -> dict:
-    """{(source_id, area, phase, measure): row} from data/development_costs.csv, value as
-    a float. A row without a source or a price year, or with a value that is not a
-    number, is refused: the whole file is, since a cost view on part of a table would
-    silently fall back to another area's rate."""
-    source = pathlib.Path(path) if path else COSTS
-    out = {}
-    with source.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(line for line in handle if not line.lstrip().startswith("#"))
-        for number, row in enumerate(reader, start=1):
-            row = {k: (v or "").strip() for k, v in row.items()}
-            key = (row.get("source_id"), row.get("area"), row.get("phase"),
-                   row.get("measure"))
-            if not row.get("source") or not row.get("price_year"):
-                raise CostTableError(f"row {number} {key}: no source or price year")
-            try:
-                value = float(row["value"])
-                year = int(row["price_year"])
-            except (KeyError, TypeError, ValueError):
-                raise CostTableError(f"row {number} {key}: value or price year is not a "
-                                     f"number") from None
-            out[key] = {**row, "value": value, "price_year": year,
-                        "n": int(row["n"]) if row.get("n") else None}
-    return out
-
-
-def _figure(table: dict, area: str, phase: str, measure: str) -> dict:
-    """Sertkaya's figure for the area, else its All column."""
-    return (table.get(("sertkaya2024", area, phase, measure))
-            or table[("sertkaya2024", ALL, phase, measure)])
-
-
-def dimasi_ratio(table: dict) -> dict:
-    """{phase: DiMasi's mean phase cost over Sertkaya's All programme cost}."""
-    return {phase: table[("dimasi2016", ALL, phase, "phase_mean_musd")]["value"]
-            / table[("sertkaya2024", ALL, phase, "programme_oop_musd")]["value"]
-            for phase in ("2", "3")}
-
-
-def cost_area(area: str | None) -> tuple:
-    """(Sertkaya's area, how it was read)."""
-    mapped = AREA_TO_SOURCE.get(area or "")
-    if mapped is None:
-        return ALL, (f"{area or 'no area on file'} has no counterpart in Sertkaya, so the "
-                     f"All column is used")
-    note = AREA_JUDGEMENT.get(area)
-    return mapped, (f"{area} read as Sertkaya's {mapped}" + (f": {note}" if note else ""))
 
 
 # --- dates and money -----------------------------------------------------------------
@@ -795,6 +729,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
 
     npv = built["npv"]
     success_leg = npv * legs["pos_success"] * portion
+    commercial = npv * (built.get("pos") or 0.0)
     p_gate = legs["p_gate"]
     first = stages_[0]
 
@@ -852,7 +787,10 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
             "pos_success": legs["pos_success"], "pos_now": legs["pos_now"],
             "success_leg": success_leg, "success_leg_per_share": per_share(success_leg),
             "ev": p_gate * success_leg, "ev_per_share": per_share(p_gate * success_leg),
-            "rnpv": built["rnpv"] * portion, "rnpv_per_share": per_share(built["rnpv"] * portion),
+            # The commercial value at today's odds, NPV times the probability: this view
+            # prices its own trial costs against it, so it must not read the value path's
+            # rNPV, which since 2026-12-23 is already net of the programme's development.
+            "rnpv": commercial * portion, "rnpv_per_share": per_share(commercial * portion),
             **point,
             "cost_usd_mm": first["cost_usd_mm"], "full_usd_mm": first["full_usd_mm"],
             "unread": bool(first.get("unread")),
@@ -860,7 +798,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
             "high": {**high, "label": HIGH_LABEL},
             "held": legs.get("held"), "legs_basis": legs.get("basis"),
         },
-        "ladder": {**lad, "rnpv": built["rnpv"] * portion, "npv": npv * portion,
+        "ladder": {**lad, "rnpv": commercial * portion, "npv": npv * portion,
                    "value_today_per_share": per_share(lad["value_today"]),
                    "risked_cost_per_share": per_share(lad["risked_cost"]),
                    "high": {"rows": lad_high["rows"], "risked_cost": lad_high["risked_cost"],
@@ -919,16 +857,19 @@ def for_company(db_path, ticker: str, today=None) -> dict | None:
                                        f"({type(err).__name__}); the failure is logged.")
             (rows if got["ok"] else refused).append(got)
         unit = forecast_view.price_unit_rate(conn, company["id"])
+        import cost_structure
+        anchor = assumptions_module.valuation_year(conn)
+        filed = cost_structure.company(conn, company["id"], company["ticker"], anchor)
     finally:
         conn.close()
     currency = unit["currency"]
     # Each row's 12-month spend in the company's own currency, whoever owns the asset.
     to_ccy = 1.0 if currency == "USD" or not unit["rate"] else 1.0 / unit["rate"]
-    marketed = [l for l in rollup["lines"] if l["is_marketed"] and l["counted"]]
-    pnl_rows = [(y, r) for l in marketed + rollup["streams"]
-                for y, r in zip(l.get("dcf_years") or [], l.get("pnl_share") or [])]
-    first_year = min((y for y, _ in pnl_rows), default=None)
-    book_rd = sum(r.get("rd") or 0.0 for y, r in pnl_rows if y == first_year)
+    # Against the company's own R&D run-rate, which since 2026-12-23 is what pays for
+    # its programmes' development and its research (company_bridge); the products no
+    # longer carry an R&D ratio to set it against.
+    first_year = (anchor + 1) if anchor else None
+    book_rd = filed.get("rd") or 0.0
     spend = sum(r["next_12m"]["named_usd_mm"] * r["portion"] * to_ccy for r in rows)
     ratio = (spend / book_rd) if book_rd else None
     failing = sorted((r for r in rows if r["gate"]["funds"] is False),
@@ -943,17 +884,17 @@ def for_company(db_path, ticker: str, today=None) -> dict | None:
     if rows and book_rd:
         sentence = (f"The modelled pipeline's registered trials spend about "
                     f"{_mm(spend, currency)} on these gates in the next 12 months at 2018 "
-                    f"prices, {ratio:.1%} of the R&D the book charges its marketed lines in "
-                    f"{first_year}. The R&D ratio already pays for it, so none of it is "
-                    f"taken off the value.")
+                    f"prices, {ratio:.1%} of the company's R&D run-rate "
+                    f"({filed.get('rd_basis') or 'filed'}). Each programme's development is "
+                    f"charged in its own value at published programme costs (dev_costs), "
+                    f"and the rest of the R&D is the company's research budget.")
     return {"ticker": rollup["ticker"], "currency": currency, "price_year": SOURCE_PRICE_YEAR,
             "failing": failing, "rows": passing, "uncosted": uncosted, "refused": refused,
             "reconciliation": {"named_spend_12m": spend, "book_rd": book_rd,
                                "book_rd_year": first_year, "ratio": ratio,
                                "basis": ("registered studies' spend in the next 12 months at "
                                          "the company's share, pre-tax and unrisked, against "
-                                         "the R&D charge on the marketed lines and streams "
-                                         "in the first forecast year"),
+                                         "the company's filed R&D run-rate"),
                                "sentence": sentence}}
 
 
