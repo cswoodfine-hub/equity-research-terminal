@@ -24,6 +24,16 @@ proves the sum of the parts is identical read, unread, or with the module unimpo
 
 How `book_rd` itself is risked is the future pipeline's business and is not touched here.
 
+As built on 2026-12-23 (roadmap R2 to R4 of the 2026-12-18 audit): the R&D ratio is gone from
+every product, so the double count this section guards against no longer arises, and an
+asset's remaining development is now in its value. The value path reads it from its own
+module, `backend/dev_costs.py`, which holds the table reader this view used to hold and adds
+the Phase 1 rows from the same study, the stage placement back from the forecast's own launch
+year and the weighting by the chance the programme is alive. This module stays the view
+beside the value and the fence in `tests/test_development.py` still holds: nothing on the
+value path imports `development`. Its company check now compares the identified spend with
+the company's filed R&D as `cost_structure.company` reads it.
+
 ## 2. The gate and the headline
 
 The gate, its chance and its success leg are build 2's, from

@@ -54,7 +54,9 @@ ER Tool/
     forecast.py             # patients x price to revenue, revenue to FCFF, FCFF to rNPV
     fair_value.py           # a company's fair value as a range across lenses
     engines.py              # three engines over one universe, and which one a company is on
-    future_pipeline.py      # the launches the model assumes beyond the named pipeline
+    future_pipeline.py      # the research programme: launches the research budget buys
+    cost_structure.py       # each company's cost stack and its filed costs in dollars
+    dev_costs.py            # a pipeline asset's remaining development, by stage and odds
     company_lines.py        # revenue a company reports that no asset carries
     forecast_board.py       # the Forecast tab's payload
     comps_valuation.py      # the Comps tab's payload
@@ -379,11 +381,13 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   `valuation_snapshots` keeps `acquired_per_share`, `paid_after_per_share`,
   `owed_on_deals_per_share`, `pending_price_per_share` and
   `without_pending_per_share` (migration 124).
-- A bought product carries the acquirer's cost ratios, like every product in that
+- A bought product carries the acquirer's cost stack, like every product in that
   company's book, and the seed says what that costs. Decided on 2026-11-26 for Insmed:
   no filer publishes a margin for the combination, the target's own ratios describe a
   company spending ahead of a launch, and the acquirer's are re-struck from its filed
-  lines each year.
+  lines each year. Since 2026-12-23 the stack carries no R&D: the acquirer's R&D is a
+  company cost in dollars, and the bought asset's own remaining development is charged on
+  its line (see the company's own costs, below).
 
 ### Orange Book patents
 
@@ -638,19 +642,47 @@ no single page connects and every figure it uses is one the book computed.
   words and no amount: the ledger's contingent figure for those is the ceiling less the
   charge, a subtraction no filing states. Paid, lapsed and expired tranches stay, their
   notes leading with PAID, LAPSED or EXPIRED.
-- A clinical-stage company's spending before its first launch is taken off equity as a
-  step of its own (`forecast_view._burn_to_launch`, `burn_to_launch` on the company sum).
-  A pipeline product's cash flows start in its launch year and every cost they carry is
-  a ratio of its own revenue, so until 2026-12-07 the money spent getting there was
-  charged nowhere: Vaxcyte, burning $962mm a year with its first launch in 2030, read
-  $27.64 and now reads $10.02. The trailing twelve months of operating cash flow
-  (`runway.trailing_burn`), from the balance sheet to 1 January of the first year a
-  modelled pipeline product sells, discounted at the cost of equity, in full and not
-  risked. Then the shortfall against net cash is raised at `ISSUE_COST` (7.1% direct
-  costs and a 3.2% offer discount, both published and old, so a floor), discounted from
-  the day the cash runs out (`issue_cost`). Only where the filings show no product sales,
-  no marketed product is modelled, the filer reports in dollars and a launch is modelled.
-  `breakpoints.Book` carries both, held at the base launch date.
+- A company's own costs are charged in dollars, not as ratios of its products' revenue
+  (roadmap R2 to R4 of the 2026-12-18 audit, one change on 2026-12-23;
+  `forecast_view.company_bridge`, `cost_structure.py`, `dev_costs.py`). A product carries
+  its cost of goods, its selling cost (a variable share of revenue and a fixed amount held
+  in real terms to its loss of exclusivity, halving each year after, so a launch year
+  shows a loss), any royalty it pays (`royalty_pct`), its own plug and tax, and no R&D. A
+  pipeline product carries its remaining development: the stages left, placed back from
+  its own launch year at the area's published durations and costs (Sertkaya 2024 in 2018
+  dollars, carried to 2025 by the CPI; DiMasi is the high lens), each year weighted by the
+  chance the programme is still alive, and a year of its fixed selling cost before launch.
+  rNPV is the odds times the NPV less that (`forecast.leg_value` keeps the gate legs
+  exact). The company carries general and administrative cost (a share of its filed SG&A,
+  `data/cost_structure.csv`) and an R&D envelope: filed R&D less expensed in-process R&D,
+  held in real terms for five years, then over five to the company's own R&D share of
+  revenue. What the named pipeline does not spend of the envelope is the research budget
+  (below). A line that is not a medicine (Bayer's Crop Science, J&J's MedTech) keeps its
+  own stack, so its SG&A and R&D come out of both first. Both are scaled by the share of
+  revenue the book models (the larger of the tagged product rows' share and the book's own
+  anchor-year revenue against the filed twelve months) and by the chance anything modelled
+  is still alive or selling, so a clinical-stage company winds down with its pipeline. A
+  comparator stack (`data/cost_stacks.csv`) never uses its donor's plug, tax or R&D: cost
+  of goods by modality (`data/cogs_by_modality.csv`, measured on the book's specialty
+  filers), statutory tax by domicile (`data/statutory_tax.csv`), and its own filed selling
+  ratio only where its filings show a business at scale, else the launch analogue struck on
+  each product's own peak.
+- What the expected cash path runs short of is raised at `ISSUE_COST` (7.1% direct costs
+  and a 3.2% offer discount, both published and old, so a floor), discounted at the cost
+  of equity from the year it is raised (`forecast_view._financing`, `financing` on the
+  company sum). The path starts from net cash and adds the company's whole free cash
+  flow: the assets at their odds, development, G&A, research and its launches, growth
+  capital and the tax on the whole profit. That tax is a line of its own: the company's
+  rate on its whole operating result, losses carried forward at the 80% limit from the
+  filed `OperatingLossCarryforwards` (nil until a refresh stores it), against the taxes
+  the parts carry. Until 2026-12-23 a clinical-stage company's spend was one trailing burn
+  to its first unrisked launch (`_burn_to_launch`): a part with no chance could set it, it
+  vanished when nothing launched, and a what-if held it fixed. `breakpoints.Book` now
+  calls the same `company_bridge`, so every trial recomputes the company's costs, its
+  research and its financing.
+- The first forecast year is set beside the filed trailing twelve months (`year_one` on
+  the company sum): revenue, cost of goods, selling and G&A, R&D and the operating result,
+  flagged beyond 5% on revenue and 25% on the result. It is shown, not charged.
 - What a closed deal still owes is taken off equity as a claim of its own
   (`deal_owed.py`, `forecast_view._owed_on_deals`, `owed_on_deals` on the company sum).
   Each tranche is valued on the bought asset's line: an approval or first sale at the
@@ -734,20 +766,30 @@ no single page connects and every figure it uses is one the book computed.
   `restore-check` turns the database away. A table added to `HISTORY_TABLES` needs its
   entry there. `python backend/history.py parted` says where a book and the record differ.
 
-### The launches beyond the named pipeline are an estimate
+### The research programme is an estimate
 
-- `future_pipeline.py` values the next generation of launches from what each company's
-  R&D has bought: its own rate blended with a pool of large filers by credibility. It is
-  the largest single line for several companies (Bristol Myers: $60 of a $102 value on
-  2026-12-10).
+- `future_pipeline.programme` values the launches the research budget buys. Each year's
+  budget (the R&D envelope less what the named pipeline spends) buys launches eight years
+  on at the company's own rate blended with a pool of large filers by credibility, each
+  earning a contribution only: cost of goods, selling, royalty, plug and tax, never R&D.
+  Only research spent from the first forecast year buys a launch, so the first unnamed
+  launch is 2034, and a programme that fails is not refilled. The line is net, launches
+  less the budget after tax, both shown, and may be negative. Decided with the analyst on
+  2026-12-23: research already spent buys no unnamed launch; the envelope is the filed
+  run-rate before it is the company's own intensity; a negative programme is reported as
+  measured; the constant blend stays in the headline. Until then the line was the gross
+  return on an R&D ratio charged inside every asset, credited launches from 2026 out of
+  R&D already spent, and was the largest single line for several companies (Bristol
+  Myers: $60 of a $102 value on 2026-12-10).
 - It was tested on 2026-12-10 against what came next
   (`docs/research/2026-12-10-launch-productivity-test.md`), with the rules registered
   first. Neither the own record, nor an out-of-sample weight, nor a financial factor
   predicted later launches better than the blend, and no decline across cohorts cleared
   the rule. So the method stands. The fair value range carries the sum at the company's
-  own record and at the pool's (`sotp_launch_record`, outside `MODEL_LENSES`). The line
-  says whether cash after dividends and interest covers the R&D it assumes
-  (`future.funding`), and charges nothing for it.
+  own record and at the pool's (`sotp_launch_record`), and with a 3.7% decline a year
+  across cohorts and at DiMasi's development costs (`sotp_research_variants`), all outside
+  `MODEL_LENSES`. Whether cash covers the spend is no longer a remark: a shortfall is
+  raised and its cost charged (`financing`).
 - A filer is pooled only where its product lines cover half its reported revenue, and a
   subtotal row is not a product (`approval_dates.is_product_line`).
 - Rerun `research/launch_productivity/study.py --db <copy>` when more years of product

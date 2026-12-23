@@ -64,17 +64,26 @@ line's fade years.
 
 ## How far spend buys launches
 
-`future_pipeline.simulate` runs sixty years from the valuation year
-(`data/future_pipeline_defaults.csv`, `horizon_years`). R&D spent in year s, the book's own
-and, past each product's forecast, the R&D its terminal value charges at its final-year
-ratio, buys a cohort that launches at s + 8 (`lag_years`) and earns the filer's blended
-launch rate on that spend for 12 years (the `unknown` row of `data/loe_defaults.csv`), then
-drops 25% and decays 20% a year (`data/erosion_defaults.csv`). The rate is the same for
-every vintage. So spend from the first forecast year to the 52nd buys launches, the last of
-them landing in the 60th year, and cash is counted to the 60th year with no terminal value.
-Two caps hold it: launch revenue fills only the room the book leaves below its best real
-year, grown at 10-year breakeven inflation, and the launches' own R&D is credited only as
-far as it holds the franchise at that real size.
+As built on 2026-12-23 (roadmap R2 to R4 of the 2026-12-18 audit), `future_pipeline.programme`
+runs sixty years from the valuation year (`data/future_pipeline_defaults.csv`,
+`horizon_years`). The research budget of year s, the company's R&D envelope less what its
+named pipeline spends that year (`forecast_view.company_bridge`), buys a cohort that launches
+at s + 8 (`lag_years`) and earns the filer's blended launch rate on that spend for 12 years
+(the `unknown` row of `data/loe_defaults.csv`), then drops 25% and decays 20% a year
+(`data/erosion_defaults.csv`). A launch earns a contribution only: cost of goods, selling,
+royalty, plug and tax, never an R&D ratio, since the envelope is the R&D. Only research spent
+from the first forecast year buys a cohort, so the first unnamed launch is the eighth year
+on. The rate is the same for every vintage unless a lens sets a decline. So spend from the
+first forecast year to the 52nd buys launches, the last of them landing in the 60th year,
+and cash is counted to the 60th year with no terminal value. Past the forecast the envelope
+follows the company's revenue, launches included, which is the renewal. Two caps hold it:
+launch revenue fills only the room the book leaves below its best real year, grown at
+10-year breakeven inflation, and the renewal is credited only as far as it holds the
+franchise at that real size, on the spend and the launches alike.
+
+Until 2026-12-23 `future_pipeline.simulate` did this from the R&D ratio every product
+carried, credited cohorts bought by R&D spent before the valuation year, and refilled
+programmes that failed.
 
 The horizon is not cut, for three measured reasons.
 
