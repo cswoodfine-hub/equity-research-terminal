@@ -270,18 +270,17 @@ class Book:
         # trial on Sanofi valued Insmed as a free purchase, $72.61 a share with nothing
         # changed against the $55.80 stated, and its discount-rate lens read a low above
         # its middle.
-        # The spending before a clinical-stage company's first launch and the cost of
-        # raising its shortfall (forecast_view._burn_to_launch) come off the same way.
-        # Held at the base book's launch date: a trial that moves the launch does not
-        # move the spend to it.
         # And the model's own cash flow between the valuation anchor and the balance
         # sheet, which net cash already holds, and the dividends paid since that sheet:
-        # both off the headline's equity, so both off every trial's.
+        # both off the headline's equity, so both off every trial's. The company's own
+        # costs and the cost of financing its shortfall are not held here: every trial
+        # prices them again from its own parts (forecast_view.company_bridge), so a
+        # trial that delays or fails a programme moves the spend and the raise with it.
+        # Until 2026-12-23 the spend to a clinical-stage company's first launch was held
+        # at the base book's launch date (audit W2-02, W7-08).
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
                              - (sotp.get("owed_on_deals") or 0.0)
                              - ((sotp.get("pending") or {}).get("price_local") or 0.0)
-                             - (sotp.get("burn_to_launch") or 0.0)
-                             - (sotp.get("issue_cost") or 0.0)
                              - (sotp.get("realised_since_anchor") or 0.0)
                              - (sotp.get("paid_out_since_balance_sheet") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]
@@ -299,15 +298,22 @@ class Book:
                                   for l in self.counted}
             self.line_entries = {e["line"]: e for e in company_lines.load(conn, company_id)}
             self.line_rows = company_lines.rows(conn, company_id)
-            # What a dollar of revenue added costs this filer in plant and working
-            # capital, and the revenue the book starts from. Both are constants of the
-            # company rather than of a trial, so they are read once here and not on
-            # each of the several hundred trials a break-point search runs.
-            self.growth_share = V.growth_share(conn, self.ticker)
+            # What the company carries that no trial changes: its filed cost lines, the
+            # share of its revenue the book models, the growth rule, launch
+            # productivity, inflation, opening tax losses and the balance sheet the
+            # financing starts from. Read once here, not on each of the several
+            # hundred trials a break-point search runs.
+            self.growth_opening = (sotp.get("growth_investment") or {}).get("opening")
+            self.ctx = V._company_context(
+                conn, db_path, self.ticker, company_id, verdict.get("coverage"),
+                {"net_cash": sotp.get("net_cash"),
+                 "as_of": sotp.get("balance_sheet_as_of")},
+                sotp.get("cost_of_equity"), sotp.get("price_date"),
+                opening=self.growth_opening)
+            self.growth_share = self.ctx["growth"]
         finally:
             conn.close()
-        self.growth_opening = (sotp.get("growth_investment") or {}).get("opening")
-        self.base_future = sotp["future"].get("value") or 0.0
+        self.base_future = (sotp.get("research") or sotp.get("future") or {}).get("value") or 0.0
         # What the parts are worth, the same sum gap_with rebuilds: price_gap adds the
         # launches and takes the growth charge off itself, on the trial's own revenue.
         # This was enterprise value less the launches, which still had the charge taken
@@ -326,7 +332,7 @@ class Book:
     def per_share(self, mm: float) -> float:
         return mm * 1e6 / self.shares
 
-    def price_gap(self, new_book: float, new_parts: list, rate=None) -> float:
+    def price_gap(self, new_book: float, new_parts: list, rate=None, decay: float = 0.0) -> float:
         """Equity per share less the close, for a book and parts.
 
         The growth charge is subtracted here because ``company_verdict`` subtracts it
@@ -340,15 +346,15 @@ class Book:
         book's. The charge is capital the book's growth needs, so a trial that halves
         a product must not keep paying for the plant that product no longer sells.
         """
-        future = V._future_pipeline(self.db_path, new_parts, self.anchor, self.ticker,
-                                    rate_override=rate)
-        f_value = future.get("value") or 0.0
-        g_value = V.growth_charge(new_parts, self.anchor, future.get("wacc"),
-                                  self.growth_share,
-                                  opening=self.growth_opening).get("value") or 0.0
+        # The growth rule and opening ride on the book, so a caller that sets either
+        # (a test, a lens) prices with it.
+        ctx = {**self.ctx, "growth": self.growth_share, "opening": self.growth_opening}
+        bridge = V.company_bridge(self.db_path, new_parts, ctx, rate_override=rate,
+                                  decay=decay)
         equity_ps = V.value_per_share(
-            (new_book + f_value - g_value) * self.carry_for(new_parts)
-            + self.net_cash + self.other_claims, self.shares_filed, self.awards)
+            (new_book + bridge["ev_lines"]) * self.carry_for(new_parts)
+            + self.net_cash + self.other_claims - (bridge["financing"].get("cost") or 0.0),
+            self.shares_filed, self.awards)
         return equity_ps - self.close
 
     def rate_shift(self, new_parts: list) -> float:
@@ -412,7 +418,9 @@ class Book:
                 "pnl_share": [{k: (v * share if isinstance(v, (int, float)) else v)
                                for k, v in row.items()} for row in result.get("pnl") or []],
                 "dcf_years": result.get("dcf_years") or [], "wacc": result.get("wacc"),
-                "long_run_growth": scalars.get("terminal_growth_pct")}
+                "long_run_growth": scalars.get("terminal_growth_pct"),
+                "development": V.shared_development(result.get("development"), share),
+                "cost_rates": V.cost_rates(scalars)}
 
     def swapped_gap(self, index: int, new: dict) -> float:
         """The price gap with the part at ``index`` replaced by ``new`` and every other

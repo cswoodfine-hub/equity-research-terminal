@@ -269,6 +269,14 @@ _BALANCE = (
              ("us-gaap",
               "ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber"),
          )),
+    # The losses a filer carries forward against future profit, as its tax note states
+    # them, for the tax the company pays on its whole profit (forecast_view.company_bridge,
+    # roadmap R2.5 of the 2026-12-18 audit). A memo line: a balance, never summed. Nothing
+    # is estimated where a filer tags none (an accumulated deficit is not a tax loss).
+    Line("OperatingLossCarryforwards", "Operating loss carryforwards", "balance", "instant",
+         role="memo", additive=False, candidates=(
+             ("us-gaap", "OperatingLossCarryforwards"),
+         )),
 )
 
 _CASHFLOW = (

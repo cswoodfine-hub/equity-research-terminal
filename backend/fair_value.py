@@ -274,7 +274,7 @@ def launch_record_range(book: B.Book) -> dict | None:
     whatever the test found. The test found the own record no better a guide to the
     next launches than the pool (R2), so the headline keeps the blend and this lens is
     not in MODEL_LENSES: it moves no rating."""
-    future = (book.sotp or {}).get("future") or {}
+    future = (book.sotp or {}).get("research") or (book.sotp or {}).get("future") or {}
     own, pool = future.get("own_rate"), future.get("rate")
     if own is None or pool is None or not future.get("own_launches") or not future.get("value"):
         return None
@@ -299,6 +299,44 @@ def launch_record_range(book: B.Book) -> dict | None:
                       f"the headline blends them, {weight:.0%} own. Tested on 2019 rates "
                       "against the launches since, the own record predicted no better than "
                       "the pool, so this lens moves no rating")}
+
+
+# The decline across cohorts the analyst's registered test (docs/research/
+# 2026-12-10-launch-productivity-test.md, R3) measured and did not pass: 3.7% a year on the
+# registered sample, interval -16.4% to 31.0%. Shown beside the headline, never in it
+# (decided with the analyst on 2026-12-23).
+PRODUCTIVITY_DECAY = 0.037
+
+
+def research_variants(book: B.Book) -> dict | None:
+    """The sum re-run two ways that the headline does not take, beside it (roadmap R4 and
+    R2 of the 2026-12-18 audit, 2026-12-23): the launches the research buys with
+    productivity falling PRODUCTIVITY_DECAY a year for each later cohort, and every
+    programme's development at DiMasi 2016's per-phase level, which includes the
+    compounds that fail within a phase (dev_costs), in place of Sertkaya's. Neither is in
+    MODEL_LENSES: no rating moves."""
+    research = (book.sotp or {}).get("research") or {}
+    if not research.get("value") and not research.get("spend_value"):
+        return None
+    decayed = book.price_gap(book.book, book.parts, decay=PRODUCTIVITY_DECAY) + book.close
+
+    def dear(part, inputs):
+        if part.get("is_marketed") or not inputs.get("development"):
+            return None
+        return {**inputs, "development_high": True}
+    high = book.equity_with(dear, lambda part, scalars: None)
+    values = [v for v in (decayed, high) if v is not None and not math.isnan(v)]
+    if not values:
+        return None
+    return {"lens": "sum of the parts, research and development read harder",
+            "key": "sotp_research_variants", "low": min(values + [book.equity]),
+            "mid": book.equity, "high": max(values + [book.equity]),
+            "decay_equity": decayed, "dimasi_equity": high, "decay": PRODUCTIVITY_DECAY,
+            "basis": (f"the launches the research buys falling {PRODUCTIVITY_DECAY:.1%} a "
+                      "year for each later cohort (the registered test's point estimate, "
+                      "which did not pass its rule), and each programme's development at "
+                      "DiMasi 2016's per-phase level; neither is in the headline, and this "
+                      "lens moves no rating")}
 
 
 # --- the sourced corrections (L5) ----------------------------------------------------
@@ -823,6 +861,9 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
         record = launch_record_range(book)
         if record:
             lenses.append(record)
+        harder = research_variants(book)
+        if harder:
+            lenses.append(harder)
         lenses += comps(book, peers)
         for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
             if extra:

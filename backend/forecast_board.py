@@ -175,30 +175,61 @@ def added(revenue: dict, opening) -> dict:
     return out
 
 
-ASSUMED = "Launches the model assumes"
+ASSUMED = "Launches the research buys"
+COMPANY = "Company costs"
 
 
 def _assumed(sotp: dict) -> dict | None:
-    """The launches the sum of the parts credits to R&D, as a part. Each cost line is the
-    engine's own identity, the ratio it applies times the year's revenue
-    (``future_pipeline.simulate``); the cash flow is before the plant its growth takes,
-    as every other part's is, and that plant rides beside it."""
-    future = sotp.get("future") or {}
-    flows, ratios = future.get("flows") or [], future.get("ratios") or {}
-    if not flows or not future.get("value"):
+    """The launches the company's research budget buys, as a part. Each cost line is the
+    engine's own, the contribution ratio it applies times the year's revenue
+    (``future_pipeline.programme``); no R&D, which is the company's budget (``_company``).
+    The cash flow is before the plant its growth takes, as every other part's is, and
+    that plant rides beside it."""
+    research = sotp.get("research") or sotp.get("future") or {}
+    flows, ratios = research.get("flows") or [], research.get("ratios") or {}
+    if not flows or not any(f.get("revenue") for f in flows):
         return None
     rows = []
     for flow in flows:
         revenue = flow.get("revenue") or 0.0
-        costs = {k: revenue * (ratios.get(k) or 0.0) for k in ("cogs", "sga", "rd", "other")}
-        ebit = revenue - sum(costs.values())
+        costs = {k: revenue * (ratios.get(k) or 0.0) for k in ("cogs", "sga", "other")}
+        costs["rd"] = 0.0
         invested = flow.get("growth_investment") or 0.0
+        ebit = (flow["ebit"] if flow.get("ebit") is not None
+                else revenue - sum(costs.values()))
         rows.append({"revenue": revenue, **costs, "ebit": ebit,
-                     "tax": max(0.0, ebit * (ratios.get("tax") or 0.0)),
+                     "tax": (flow["tax"] if flow.get("tax") is not None
+                             else max(0.0, ebit * (ratios.get("tax") or 0.0))),
                      "fcff": (flow.get("fcff") or 0.0) + invested,
                      "growth_investment": invested})
     return {"id": None, "name": ASSUMED, "kind": "assumed", "pos": 1.0, "counted": True,
-            "years": [f["year"] for f in flows], "rows": rows, "row": future}
+            "years": [f["year"] for f in flows], "rows": rows, "row": research}
+
+
+def _company(sotp: dict) -> dict | None:
+    """What the company carries above its products, as a part with no revenue: its general
+    and administrative cost (SG&A), its research budget and its named pipeline's
+    development (R&D), before tax, and the cash they take after the deduction (roadmap R2
+    to R4, 2026-12-23). The products' own rows no longer carry an R&D ratio, so without
+    this the board's R&D would read nil."""
+    research = sotp.get("research") or {}
+    tax = (research.get("ratios") or {}).get("tax") or 0.0
+    spend = {f["year"]: f.get("spend") or 0.0 for f in research.get("flows") or []}
+    ga = {f["year"]: f.get("cost") or 0.0 for f in (sotp.get("g_and_a") or {}).get("flows") or []}
+    dev = {int(y): v for y, v in ((sotp.get("development") or {}).get("by_year") or {}).items()}
+    years = sorted(set(spend) | set(ga) | set(dev))
+    if not years:
+        return None
+    rows = []
+    for year in years:
+        rd = spend.get(year, 0.0) + dev.get(year, 0.0)
+        sga = ga.get(year, 0.0)
+        ebit = -(rd + sga)
+        rows.append({"revenue": 0.0, "cogs": 0.0, "sga": sga, "rd": rd, "other": 0.0,
+                     "ebit": ebit, "tax": ebit * tax, "fcff": ebit * (1.0 - tax),
+                     "growth_investment": 0.0})
+    return {"id": None, "name": COMPANY, "kind": "company", "pos": 1.0, "counted": True,
+            "years": years, "rows": rows, "row": {}}
 
 
 def _parts(verdict: dict) -> list:
@@ -221,6 +252,9 @@ def _parts(verdict: dict) -> list:
     assumed = _assumed(verdict.get("sotp") or {})
     if assumed:
         parts.append(assumed)
+    own_costs = _company(verdict.get("sotp") or {})
+    if own_costs:
+        parts.append(own_costs)
     for part in parts:
         part["modelled"] = min(len(part["years"]), len(part["rows"]))
     return parts
@@ -270,7 +304,9 @@ def carry(part: dict, through: int) -> None:
                      for k, v in final.items()})
 
 
-GROUPS = ("marketed", "lines", "pipeline", "assumed")
+GROUPS = ("marketed", "lines", "pipeline", "assumed", "company")
+# The parts no product carries: the launches the research buys and the company's costs.
+SYNTHETIC = ("assumed", "company")
 
 
 def total(parts: list, key: str, weighted: bool, kind: str | None = None,
@@ -289,9 +325,10 @@ def total(parts: list, key: str, weighted: bool, kind: str | None = None,
     return out
 
 
-def _case(parts: list, weighted: bool, opening, share, rule: dict) -> dict:
+def _case(parts: list, weighted: bool, opening, share, rule: dict, wc: float = 0.0) -> dict:
     """One basis: every measure by year for the company and for each group."""
-    book = [p for p in parts if p["kind"] != "assumed"]
+    import future_pipeline as FP
+    book = [p for p in parts if p["kind"] not in SYNTHETIC]
     revenue = total(parts, "revenue", weighted)
     company = {m: total(parts, k, weighted) for m, k in ROW_KEY.items()}
     # The book's growth charge is laid on its net growth, not on any one asset, so it
@@ -299,10 +336,17 @@ def _case(parts: list, weighted: bool, opening, share, rule: dict) -> dict:
     # launches carry their own, charged on the growth they add to the book's.
     # On the modelled years alone, as the valuation charges it: the years a product
     # is carried are inside its terminal value, which takes no growth charge.
-    grown = added(total(book, "revenue", weighted, modelled=True), opening)
+    # A year whose revenue falls gives back the working capital it held (wc), as the
+    # valuation does since 2026-12-23 (forecast_view.growth_charge).
+    book_revenue = total(book, "revenue", weighted, modelled=True)
+    changes, previous = {}, opening
+    for year in sorted(book_revenue):
+        changes[year] = (book_revenue[year] - previous) if previous is not None else 0.0
+        previous = book_revenue[year]
     own = total(parts, "growth_investment", weighted, "assumed")
-    company["growth_investment"] = {y: (share or 0.0) * grown.get(y, 0.0) + own.get(y, 0.0)
-                                    for y in revenue}
+    company["growth_investment"] = {
+        y: FP.growth_step(changes.get(y, 0.0), share or 0.0, wc or 0.0) + own.get(y, 0.0)
+        for y in revenue}
     company["free_cash_flow"] = {y: company["free_cash_flow"].get(y, 0.0)
                                  - company["growth_investment"][y] for y in revenue}
     if rule.get("upkeep_rate") is not None:
@@ -333,7 +377,7 @@ def stage(part: dict) -> str:
     """The stage one part is drawn in."""
     if part["kind"] == "lines":
         return "Other revenue lines"
-    if part["kind"] == "assumed":
+    if part["kind"] in SYNTHETIC:
         return ASSUMED
     if part["kind"] == "marketed":
         return "On sale"
@@ -403,17 +447,17 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
     base = {"ticker": ticker.upper(), "name": (verdict or {}).get("name")}
     sotp = (verdict or {}).get("sotp") or {}
     parts = _parts(verdict or {})
-    if not (verdict or {}).get("ok") or not [p for p in parts if p["kind"] != "assumed"]:
+    if not (verdict or {}).get("ok") or not [p for p in parts if p["kind"] not in SYNTHETIC]:
         return {**base, "ok": False,
                 "why": "No asset carries a model, so there is no forecast to lay out."}
-    if not any(p["counted"] for p in parts if p["kind"] != "assumed"):
+    if not any(p["counted"] for p in parts if p["kind"] not in SYNTHETIC):
         return {**base, "ok": False,
                 "why": "Every modelled asset rests on a placeholder, so nothing is counted "
                        "and there is no company forecast to lay out."}
     company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
                            (ticker.upper(),)).fetchone()
     last_reported = (sotp.get("last_reported") or {}).get("fiscal_year")
-    counted = [p for p in parts if p["counted"] and p["kind"] != "assumed"]
+    counted = [p for p in parts if p["counted"] and p["kind"] not in SYNTHETIC]
     f_first = min(y for p in counted for y in p["years"])
     f_last = horizon(parts, f_first)
     ends = [p["years"][p["modelled"] - 1] for p in counted if p["modelled"]]
@@ -425,7 +469,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
     rule = capex_rule(conn, ticker)
     growth = sotp.get("growth_investment") or {}
     opening, share = growth.get("opening"), growth.get("share")
-    cases = {name: _case(parts, weighted, opening, share, rule)
+    cases = {name: _case(parts, weighted, opening, share, rule, growth.get("wc") or 0.0)
              for name, weighted in (("weighted", True), ("success", False))}
 
     assets = [p for p in parts if p["id"] is not None]
@@ -476,20 +520,22 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
     def per_share(mm):
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
-    future = sotp.get("future") or {}
+    research = sotp.get("research") or sotp.get("future") or {}
     value = [("Products on sale", (sotp.get("marketed") or {}).get("per_share")),
              ("Named pipeline", (sotp.get("pipeline") or {}).get("per_share")),
              ("Other revenue lines", (sotp.get("lines") or {}).get("per_share")),
-             ("Launches the model assumes", per_share(future.get("value"))),
+             ("Research programme", per_share(research.get("value"))),
+             ("General and administrative", (sotp.get("g_and_a") or {}).get("per_share")),
              ("Plant for growth", growth.get("per_share")),
+             ("Tax on the whole profit",
+              (sotp.get("tax_adjustment") or {}).get("per_share") or None),
              ("Rolled forward to today", sotp.get("carry_per_share")),
              ("Cash flow the balance sheet holds", sotp.get("realised_per_share") or None),
              ("Net cash or debt", sotp.get("net_cash_per_share")),
              ("Other claims", sotp.get("other_claims_per_share") or None),
              ("Owed on deals", sotp.get("owed_on_deals_per_share") or None),
              ("Price of deals agreed", sotp.get("pending_price_per_share") or None),
-             ("Spending to first launch", sotp.get("burn_to_launch_per_share") or None),
-             ("Cost of raising the shortfall", sotp.get("issue_cost_per_share") or None),
+             ("Cost of raising the shortfall", sotp.get("financing_per_share") or None),
              ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None)]
     close, equity = verdict.get("close"), sotp.get("equity_per_share")
     coverage = verdict.get("coverage") or {}
@@ -511,9 +557,10 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
                    "years": p["years"],
                    "series": {m: [r.get(k) for r in p["rows"]] for m, k in ROW_KEY.items()}}
                   for p in parts if p["kind"] == "lines"],
-        "assumed": ({"name": ASSUMED, "per_share": per_share(future.get("value")),
-                     "first_launch_year": future.get("first_launch_year"),
-                     "rate": future.get("rate_used"), "lag_years": future.get("lag_years")}
+        "assumed": ({"name": ASSUMED, "per_share": per_share(research.get("value")),
+                     "launches_per_share": per_share(research.get("launches_value")),
+                     "first_launch_year": research.get("first_launch_year"),
+                     "rate": research.get("rate_used"), "lag_years": research.get("lag_years")}
                     if assumed else None),
         "value": {"equity_per_share": equity,
                   "source": [{"label": lab, "per_share": v} for lab, v in value
