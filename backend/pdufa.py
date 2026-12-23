@@ -1,9 +1,16 @@
-"""PDUFA dates extracted from 8-K and 6-K filings.
+"""PDUFA dates extracted from 8-K and 6-K filings and from companies' own releases.
 
 No free calendar of FDA decision dates exists, so the only route is the filings that
 announce them: a company whose application is accepted files an 8-K saying so, and the
 goal date is usually in the text. This module finds those filings, reads the document,
 and asks the configured model (see llm) for the date.
+
+A large filer often says it by press release and files nothing. On 2026-12-23 the book
+held no date for Bristol Myers Squibb's mezigdomide (13 May 2027), Gilead's weekly
+Yeztugo (2 February 2027) or Merck's intismeran (28 June 2027), each stated in a release
+it already had the headline of. So a release whose headline names an acceptance, a
+priority review or a goal date is read the same way, through the same checks
+(``press_candidates``). A release that gives a quarter and no day writes nothing.
 
 The whole design assumes the model will sometimes be wrong, so nothing it returns is
 trusted on its own:
@@ -90,6 +97,20 @@ REGULATORY_HINT = re.compile(
     r"accepted (?:the )?(?:our )?(?:new drug|biologics licen[cs]e|supplemental)|"
     r"priority review|BsUFA", re.I)
 
+# A release worth reading, by its headline: the application was accepted, was given a
+# priority review, or has a goal date. A priority review voucher is an asset sold for cash.
+PRESS_SOURCES = ("press_ir", "press_page")
+PRESS_LOOKBACK_DAYS = 400
+PRESS_HEADLINE = re.compile(
+    r"PDUFA|priority review|target action date|goal date|"
+    r"\baccept(?:s|ed|ance)?\b.{0,140}\b(?:application|submission|filing|s?BLA|s?NDA|review)|"
+    r"\b(?:application|s?BLA|s?NDA)s?\b.{0,80}\baccept", re.I)
+_VOUCHER = re.compile(r"\bvoucher\b", re.I)
+PRESS_FORM = "press release"
+# A page under this length is a shell, not a release. It is tried again for two weeks.
+_SHELL_CHARS = 600
+_SHELL_DAYS = 14
+
 SYSTEM_PROMPT = """You extract FDA decision dates from SEC filings.
 
 Return JSON only, no prose, matching:
@@ -143,6 +164,41 @@ def candidates(db_path=None, lookback_days=LOOKBACK_DAYS, today=None) -> list[di
     finally:
         conn.close()
     return [r for r in rows if worth_reading(r["form_type"], r["title"])]
+
+
+def press_candidates(db_path=None, lookback_days=PRESS_LOOKBACK_DAYS, today=None) -> list[dict]:
+    """The companies' own releases whose headline announces an acceptance, not yet read.
+    In the ledger under ``news:<id>``, as the readout reader names a release."""
+    today = today or dt.date.today()
+    marks = ",".join("?" * len(PRESS_SOURCES))
+    conn = db.get_connection(db_path)
+    try:
+        rows = [dict(r) for r in conn.execute(
+            f"""SELECT n.id, 'news:' || n.id AS accession, ? AS form_type,
+                       substr(n.published_at, 1, 10) AS filed_date, n.title, n.url, c.ticker
+                  FROM news n JOIN companies c ON c.id = n.company_id
+                 WHERE n.source IN ({marks}) AND n.url IS NOT NULL AND n.url <> ''
+                   AND n.published_at >= ?
+                   AND 'news:' || n.id NOT IN (SELECT accession FROM pdufa_reads)
+                 ORDER BY n.published_at DESC""",
+            (PRESS_FORM, *PRESS_SOURCES,
+             (today - dt.timedelta(days=lookback_days)).isoformat()))]
+    finally:
+        conn.close()
+    return [r for r in rows if PRESS_HEADLINE.search(r["title"] or "")
+            and not _VOUCHER.search(r["title"])]
+
+
+def document_text(item: dict, get=None) -> str:
+    """What the reader reads: a filing off EDGAR, or a release off the company's page."""
+    if item.get("form_type") != PRESS_FORM:
+        return filing_text(item) if get is None else filing_text(item, get)
+    if get is None:
+        import press_readouts
+        get = press_readouts._get
+    text = (get(item["url"]) or "")[:_MAX_CHARS]
+    # The headline is the company's own words, and it can carry the date itself.
+    return f"{item['title']}. {text}"
 
 
 def worth_reading(form_type: str | None, title: str | None) -> bool:
@@ -340,15 +396,22 @@ def already_dated(conn, ticker: str, product: str, date: str) -> int | None:
     if not wanted:
         return None
     for row in conn.execute(
-            "SELECT cat.id, cat.title FROM catalysts cat JOIN companies c"
-            "  ON c.id = cat.company_id WHERE c.ticker = ? AND cat.expected_date = ?"
+            "SELECT cat.id, cat.title, a.brand_name, a.generic_name, a.internal_code"
+            "  FROM catalysts cat JOIN companies c ON c.id = cat.company_id"
+            "  LEFT JOIN assets a ON a.id = cat.asset_id"
+            " WHERE c.ticker = ? AND cat.expected_date = ?"
             "   AND cat.catalyst_type IN ('PDUFA', 'regulatory decision')"
             "   AND COALESCE(cat.status, 'pending') = 'pending'",
             ((ticker or "").upper(), date)):
         head = re.split(r"\s+(?:PDUFA|decision|action date)\b", row["title"] or "",
                         maxsplit=1, flags=re.I)[0]
-        if _normalise(head).replace(" ", "") == wanted:
-            return row["id"]
+        # A release says "mezigdomide" where the row says "Mezigdomide (CC-92480)", and
+        # "Lonvo-z" where it says the generic: one name inside the other, or the asset's.
+        names = [head, row["brand_name"], row["generic_name"], row["internal_code"]]
+        for name in (_normalise(n).replace(" ", "") for n in names):
+            if name == wanted or (min(len(name), len(wanted)) >= 5
+                                  and (name in wanted or wanted in name)):
+                return row["id"]
     return None
 
 
@@ -389,7 +452,9 @@ def extract(db_path=None, limit: int = 25, today=None) -> dict:
         record_read(conn, filing, outcome, detail)
 
     try:
-        for filing in candidates(db_path, today=today):
+        waiting = candidates(db_path, today=today) + press_candidates(db_path, today=today)
+        waiting.sort(key=lambda f: f["filed_date"] or "", reverse=True)
+        for filing in waiting:
             if read >= limit:
                 break
             if filing["url"] in already:
@@ -397,11 +462,20 @@ def extract(db_path=None, limit: int = 25, today=None) -> dict:
                 continue
             try:
                 time.sleep(_FETCH_PAUSE_S)
-                document = filing_text(filing)
+                document = document_text(filing)
                 fetched += 1
             except Exception as exc:           # a filing that will not fetch is skipped
                 errors.append(f"{filing['ticker']} {filing['accession']}: {exc}")
                 continue                       # and is NOT recorded, so it is retried
+            if (filing["form_type"] == PRESS_FORM
+                    and len(document) - len(filing["title"]) < _SHELL_CHARS
+                    and not re.search(r"\b20\d{2}\b", filing["title"])):
+                # A page that answered with a shell has not been read. Tried again while
+                # the release is new, then let go: a filing usually carries the same date.
+                if (filing["filed_date"] or "") < (
+                        today - dt.timedelta(days=_SHELL_DAYS)).isoformat():
+                    note(filing, "skipped", "the page gave no text")
+                continue
             # The cheap check first. Most 8-Ks say nothing about a review, and reading
             # them with the model would be paying for a no.
             if not REGULATORY_HINT.search(document):

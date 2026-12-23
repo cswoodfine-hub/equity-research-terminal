@@ -327,3 +327,76 @@ def test_a_decision_restated_in_a_later_filing_is_not_written_twice(tmp_path):
     conn.execute("UPDATE catalysts SET status = 'met'")
     assert pdufa.already_dated(conn, "LLY", "retatrutide", "2027-03-14") is None
     conn.close()
+
+
+# --- the companies' own releases ---------------------------------------------------------
+MEZI = ("U.S. Food and Drug Administration Accepts Bristol Myers Squibb's New Drug Application "
+        "for Mezigdomide in Patients with Relapsed or Refractory Multiple Myeloma")
+MEZI_TEXT = ("Bristol Myers Squibb today announced that the FDA has accepted a New Drug "
+             "Application for mezigdomide in combination with carfilzomib and dexamethasone. "
+             "The FDA has granted a Prescription Drug User Fee Act (PDUFA) date of May 13, 2027 "
+             "for this indication. " + "About multiple myeloma. " * 40)
+
+
+def _press_book(tmp_path, monkeypatch, *titles, day="2026-07-13"):
+    import press_readouts
+    db_file = tmp_path / "press.db"
+    db.init(db_file)
+    seed.load_companies(db_file)
+    conn = db.get_connection(db_file)
+    company = conn.execute("SELECT id FROM companies WHERE ticker='BMY'").fetchone()[0]
+    for i, title in enumerate(titles):
+        conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                     " VALUES (?, 'press_ir', ?, ?, ?)",
+                     (company, title, f"https://x.test/{i}", day))
+    conn.commit()
+    monkeypatch.setattr(pdufa.llm, "provider", lambda *a, **k: "anthropic")
+    monkeypatch.setattr(pdufa, "_FETCH_PAUSE_S", 0)
+    pages = {}
+    monkeypatch.setattr(press_readouts, "_get", lambda url: pages.get(url, MEZI_TEXT))
+    asked = []
+    monkeypatch.setattr(pdufa, "_ask", lambda document, item: asked.append(item) or {
+        "found": True, "date": "2027-05-13", "product": "mezigdomide",
+        "indication": "relapsed or refractory multiple myeloma",
+        "quote": "The FDA has granted a Prescription Drug User Fee Act (PDUFA) date of May 13, "
+                 "2027 for this indication."})
+    return db_file, conn, pages, asked
+
+
+def test_only_a_headline_that_names_an_acceptance_is_read(tmp_path, monkeypatch):
+    db_file, conn, _, _ = _press_book(
+        tmp_path, monkeypatch, MEZI, "Acme Sells FDA Priority Review Voucher for $210 Million",
+        "Bristol Myers Squibb Reports Second Quarter 2026 Results",
+        "Acme and Beta Announce Acceptance of an Award", "FDA Grants Priority Review to Acmetinib")
+    got = {c["title"] for c in pdufa.press_candidates(db_file, today=dt.date(2026, 12, 23))}
+    assert got == {MEZI, "FDA Grants Priority Review to Acmetinib"}
+
+
+def test_a_release_dates_the_decision_once(tmp_path, monkeypatch):
+    """BMS's mezigdomide date was in its release of 13 July 2026 and in no 8-K title."""
+    today = dt.date(2026, 12, 23)
+    db_file, conn, _, asked = _press_book(tmp_path, monkeypatch, MEZI, MEZI + " Again")
+    got = pdufa.extract(db_file, today=today)
+    assert (got["found"], got["read"]) == (1, 2)          # the second is on file already
+    (row,) = conn.execute("SELECT * FROM catalysts").fetchall()
+    assert (row["catalyst_type"], row["expected_date"], row["is_curated"]) == (
+        "PDUFA", "2027-05-13", 0)
+    assert row["source_url"].startswith("https://x.test/")
+    assert pdufa.extract(db_file, today=today)["read"] == 0 and len(asked) == 2
+
+
+def test_a_date_a_person_entered_under_the_assets_other_name_is_not_written_again(
+        tmp_path, monkeypatch):
+    db_file, conn, _, _ = _press_book(tmp_path, monkeypatch, MEZI)
+    catalysts.add_catalyst(db_file, "BMY", "PDUFA", "2027-05-13", "Mezigdomide (CC-92480) PDUFA")
+    assert pdufa.extract(db_file, today=dt.date(2026, 12, 23))["found"] == 0
+    assert conn.execute("SELECT COUNT(*) FROM catalysts").fetchone()[0] == 1
+
+
+def test_a_page_that_gives_no_text_is_tried_again_while_the_release_is_new(tmp_path, monkeypatch):
+    db_file, conn, pages, asked = _press_book(tmp_path, monkeypatch, MEZI)
+    pages["https://x.test/0"] = "Please enable JavaScript"
+    pdufa.extract(db_file, today=dt.date(2026, 7, 14))
+    assert not asked and not conn.execute("SELECT COUNT(*) FROM pdufa_reads").fetchone()[0]
+    pdufa.extract(db_file, today=dt.date(2026, 8, 14))
+    assert conn.execute("SELECT outcome FROM pdufa_reads").fetchone()[0] == "skipped"
