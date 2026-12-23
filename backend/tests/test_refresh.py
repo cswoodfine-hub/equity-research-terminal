@@ -17,6 +17,7 @@ from fetchers.prices import IntradayPricesFetcher, PricesFetcher
 from fetchers.press_ir import PressIrFetcher
 from fetchers.ndc_marketing import NdcMarketingFetcher
 from fetchers.trials_ctgov import TrialsFetcher
+from fetchers.results_dates_nasdaq import ResultsDatesNasdaqFetcher
 from fetchers.use_codes_ob import UseCodesFetcher
 from fetchers.approvals_pmda import PmdaApprovalsFetcher
 
@@ -76,6 +77,9 @@ def test_refresh_populates_then_skips_within_ttl(tmp_path, monkeypatch):
     # No payload is the path the parser already reads as no rows.
     monkeypatch.setattr(consensus_nasdaq, "_get", lambda symbol, kind: None)
     monkeypatch.setattr(earnings_nasdaq, "_get", lambda symbol: None)
+    # And the page that says when the next results are due.
+    monkeypatch.setattr(ResultsDatesNasdaqFetcher, "fetch",
+                        lambda self: {"company_id": 0, "payload": {"data": None}})
     # And FDA's patent pages, which the use-code reader asks for any code the run's
     # Orange Book rows carry without a definition.
     monkeypatch.setattr(UseCodesFetcher, "fetch", lambda self: [])

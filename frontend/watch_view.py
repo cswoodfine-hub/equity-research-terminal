@@ -78,6 +78,8 @@ def when(r: dict, today: dt.date) -> str:
     if first <= today <= last and (last - today).days <= 120:
         return f"by {_short(last, today)}"
     months = (last.year - first.year) * 12 + last.month - first.month + 1
+    if months == 1 and (last - first).days < 14:
+        return f"{first.day} to {_short(last, today)}"
     if months == 1:
         return f"{_MONTHS[last.month - 1]} {last.year}"
     if months == 3 and last.month % 3 == 0:
@@ -178,8 +180,11 @@ def row_html(r: dict, today: dt.date, tickers: bool = False) -> str:
     text = esc(when(r, today))
     if r.get("source_url"):
         text = (f'<a href="{esc(r["source_url"])}" target="_blank" rel="noopener">{text}</a>')
-    who = (f'<span class="t">{esc(" ".join(r.get("tickers") or []) or "all")}</span>'
-           if tickers else "")
+    names = r.get("tickers") or []
+    if r.get("kind") == "conference" and len(names) > 2:
+        detail += f", presenting: {', '.join(names)}"
+        names = [names[0], f"+{len(names) - 1}"]
+    who = f'<span class="t">{esc(" ".join(names) or "all")}</span>' if tickers else ""
     body = (f"<em>{esc(name)}</em> " if name else "") + esc(detail)
     return (f'<div class="wb-r{" wt" if tickers else ""}" title="{esc(_tip(r))}">'
             f'<span class="d"><i>{mark}</i>{text}</span>{who}'
@@ -212,7 +217,8 @@ def company_html(cal: dict, today: dt.date) -> str:
     if not cal:
         return ""
     ahead = cal.get("events") or []
-    data = happened(cal) + [r for r in ahead if r.get("signal") == DATA]
+    done = happened(cal)
+    data = [r for r in done + ahead if r.get("signal") == DATA]
     left = (_list(data, DATA_SHOWN, today) if data else
             '<div class="wb-none">Nothing dated in the next 12 months.</div>')
     right = ""
@@ -220,6 +226,7 @@ def company_html(cal: dict, today: dt.date) -> str:
         rows = [r for r in ahead + (cal.get("undated") or []) if r.get("signal") == signal]
         # The company's own before what is dated for everybody.
         rows.sort(key=lambda r: (r.get("scope") == "all", r.get("order") or "9999"))
+        rows = [r for r in done if r.get("signal") == signal] + rows
         right += (f'<div class="wb-g">{esc(signal)}</div>'
                   + (_list(rows, OTHER_SHOWN, today) if rows else
                      '<div class="wb-none">Nothing on file.</div>'))

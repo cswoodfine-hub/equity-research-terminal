@@ -402,7 +402,7 @@ KI_LABELS = (
     "late-stage", "in trials",
     # the three columns' sections and their chips
     "Morning note", "from the figures on this page",
-    "Readouts and decisions", "soonest first · ○ estimated date",
+    "What to watch", "soonest first · ○ estimated date",
     "Key assets", "$ a share", "not modelled", "the forecast did not load",
     "Loss of exclusivity", "next two · $ a share",
     "Where the value comes from", "What the street expects", "Against its cohort",

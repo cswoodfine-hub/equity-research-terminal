@@ -3551,7 +3551,7 @@ def test_the_live_note_is_open_on_arrival_and_written_from_the_page(tab):
 @live
 def test_the_live_readouts_list_the_soonest_events_that_can_move_the_value(tab, view):
     body = "\n".join(_markdown(tab["tab"]))
-    assert "Readouts and decisions" in _labels(_markdown(tab["tab"]))
+    assert "What to watch" in _labels(_markdown(tab["tab"]))
     context = tab["context"]
     items = (((context.get("catalysts") or {}).get("items") or [])
              if drivers.context_error(context) is None else [])
@@ -3620,7 +3620,7 @@ def test_the_live_tab_drops_the_old_blocks(tab):
     for gone in ("Company score", "Positives and negatives", "Next", "What it rests on",
                  "Drivers, risks and catalysts", "Upcoming readouts", "Patent expiries"):
         assert gone not in labels
-    for kept in ("Morning note", "Readouts and decisions", "Key assets",
+    for kept in ("Morning note", "What to watch", "Key assets",
                  "Loss of exclusivity", "News"):
         assert kept in labels
     assert "What changed" not in labels           # replaced by News on 2026-12-03

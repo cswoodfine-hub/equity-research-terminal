@@ -147,7 +147,7 @@ def _catalysts(conn, company_id: int, today: str, until: str, due: bool = False,
             "label": when["label"], "status": "due" if due else "ahead",
             "result_due_by": r["result_due_by"],
             "nct_id": _nct(r["description"]) or _nct(r["source_url"]),
-            "phase": _phase(r["title"]), "study": r["acronym"] or None,
+            "phase": _phase(r["title"]), "study": _study(r["acronym"], r["title"]),
             "indication": r["indication"] or _condition(r["conditions"]),
             "marketed": None if r["is_marketed"] is None else bool(r["is_marketed"]),
         })
@@ -221,7 +221,7 @@ def _landed(conn, today: dt.date) -> list:
             "ticker": r["ticker"], "date": r["event_date"], "firm": W.FIRM_DAY,
             "status": "landed", "landed_on": r["event_date"],
             "nct_id": _nct(r["description"]) or _nct(r["source_url"]),
-            "phase": _phase(r["title"]), "study": r["acronym"] or None,
+            "phase": _phase(r["title"]), "study": _study(r["acronym"], r["title"]),
             "indication": r["indication"] or _condition(r["conditions"]),
             "outcome": (("approved" if fda else "met") if r["outcome"] == "met"
                         else ("not approved" if fda else "missed")),
@@ -230,7 +230,7 @@ def _landed(conn, today: dt.date) -> list:
     return out
 
 
-def _reported(conn, today: dt.date, landed: list) -> list:
+def _reported(conn, today: dt.date, landed: list, links: list = ()) -> list:
     """Results the pulse carried that no source of the book's own has confirmed, one row
     a story. A story about a drug whose event has landed is left out: Praxis's rejection
     was on file, and the pulse went on writing about it."""
@@ -248,6 +248,10 @@ def _reported(conn, today: dt.date, landed: list) -> list:
                 WHERE res.outcome IN ('met', 'missed') AND res.event_date >= ?""",
             ((today - dt.timedelta(days=results_check.LEAD_DAYS + 7)).isoformat(),)):
         done.append((r["ticker"], _words(r["asset"], r["title"])))
+    # A result recorded under the company that runs the study answers a story led by its
+    # partner's name: J&J's milvexian failure, told as Bristol Myers Squibb's.
+    done += [(link["ticker"], words) for t, words in list(done) for link in links
+             if link["owner"] == t and words & _words(link["asset"])]
     for lead in results_check.unconfirmed(conn, today):
         day, _, headline = lead["why"].partition(": ")
         low = headline.lower()
@@ -263,6 +267,15 @@ def _reported(conn, today: dt.date, landed: list) -> list:
                     "why": "carried by the daily pulse (AI summary) and by none of the "
                            "book's own sources, so nothing has been changed on it"})
     return out
+
+
+def _study(acronym: str | None, title: str | None) -> str | None:
+    """The study's name. The registry holds an acronym of 14 characters at most, so
+    LIBREXIA-STROKE is filed as LIBREXIA-STROK: the title's own spelling where it runs on."""
+    if not acronym:
+        return None
+    whole = re.search(re.escape(acronym) + r"[A-Za-z0-9-]*", title or "", re.I)
+    return whole.group(0) if whole and len(acronym) >= 14 else acronym
 
 
 _COMMON = {"phase", "study", "trial", "decision", "pdufa", "treatment", "readout", "data",
@@ -294,7 +307,32 @@ def _panels(conn, company_id: int, today: str, until: str) -> list:
         (company_id, today, until))]
 
 
-def _exclusivities(db_path, ticker: str, today: str, until: str) -> list:
+def _filed_report(conn, company_id: int, forms: tuple) -> str | None:
+    """The newest filed report of these forms, for a row that rests on one."""
+    marks = ",".join("?" * len(forms))
+    row = conn.execute(f"SELECT url FROM filings WHERE company_id = ? AND form_type IN ({marks})"
+                       " AND url LIKE 'http%' ORDER BY filed_date DESC LIMIT 1",
+                       (company_id, *forms)).fetchone()
+    return row["url"] if row else None
+
+
+def _expiry_source(basis: str | None, code: str | None, annual: str | None) -> str | None:
+    """Where an expiry can be checked: the page its basis names, the filer's annual report
+    where the date is the filer's, else FDA's own patent listing for the application."""
+    basis = basis or ""
+    link = re.search(r"\b((?:https?://)?(?:[a-z0-9-]+\.)+(?:com|org|gov)/[^\s),;]+)", basis)
+    if link:
+        return link.group(1) if link.group(1).startswith("http") else "https://" + link.group(1)
+    if re.search(r"\b(?:10-K|20-F|annual report|finance report)\b", basis, re.I):
+        return annual
+    import use_codes
+    app = re.fullmatch(r"(N|A)DA(\d{6})", code or "")
+    if app and "patent" in basis:
+        return use_codes.PAGE_URL.format(product="001", number=app.group(2), kind=app.group(1))
+    return "https://purplebooksearch.fda.gov/" if (code or "").startswith("BLA") else None
+
+
+def _exclusivities(db_path, ticker: str, today: str, until: str, annual=None) -> list:
     import loe
     out = []
     for r in loe.loe_detail(db_path, ticker) or []:
@@ -311,6 +349,8 @@ def _exclusivities(db_path, ticker: str, today: str, until: str) -> list:
             "challenged": bool(r.get("challenged")),
             "signal": W.DATA, "firm": W.PATENT, "status": "ahead", "window": [day, day],
             "why": r.get("valued_loe_basis") or r.get("loe_basis"),
+            "source_url": _expiry_source(r.get("valued_loe_basis") or r.get("loe_basis"),
+                                         r.get("internal_code"), annual),
         })
     return out
 
@@ -341,10 +381,13 @@ def _shared(conn, today: dt.date) -> dict:
     """The reads that are the same whichever company is asked for, made once: the pulse's
     unconfirmed stories alone take a second, and the universe asks for every company."""
     landed = _landed(conn, today)
-    return {"links": W.partner_links(conn), "landed": landed,
-            "reported": _reported(conn, today, landed),
+    register = W.no_feed(today, conn=conn)
+    links = W.partner_links(conn)
+    return {"links": links, "landed": landed,
+            "reported": _reported(conn, today, landed, links),
             "other": (W.deals() + W.officers(conn, today) + W.policy(conn, today)
-                      + [W.holders_due(today)] + W.no_feed(today))}
+                      + W.results_days(conn, today) + W.conferences(conn, today, register)
+                      + [W.holders_due(today)] + register)}
 
 
 def _other_dates(shared: dict, today: dt.date, until: str, ticker: str) -> tuple:
@@ -352,6 +395,9 @@ def _other_dates(shared: dict, today: dt.date, until: str, ticker: str) -> tuple
     the ones that are for everybody."""
     start = today.isoformat()
     rows = [r for r in shared["other"] if r["ticker"] in (None, ticker)]
+    # A company that presents at a meeting has its own row for it.
+    own = {r["match"] for r in rows if r["ticker"] and r.get("match")}
+    rows = [r for r in rows if r["ticker"] or r.get("match") not in own]
     ahead, due, landed, undated = [], [], [], []
     for r in rows:
         if r["status"] == "landed":
@@ -363,7 +409,9 @@ def _other_dates(shared: dict, today: dt.date, until: str, ticker: str) -> tuple
             continue
         opens, closes = r["window"]
         if closes < start:
-            due.append({**r, "status": "due"})
+            # A meeting or a results day that has passed is over, not awaiting an answer.
+            if r["kind"] not in ("conference", "results"):
+                due.append({**r, "status": "due"})
         elif opens <= until:
             ahead.append({**r, "precision": _precision(r["date"]),
                           "sort": max(opens, start)})
@@ -475,6 +523,8 @@ def for_company(db_path=None, ticker: str = "", days: int = DEFAULT_DAYS,
         reported, due, rows = _matched(
             [dict(r) for r in shared["reported"] if r["ticker"] == ticker], due, rows)
         close = _close(conn, company["id"])
+        annual = _filed_report(conn, company["id"], ("10-K", "20-F", "40-F"))
+        newest = _filed_report(conn, company["id"], ("10-Q", "10-K", "20-F"))
         last_results = conn.execute(
             "SELECT MAX(reported_on) FROM earnings_surprises WHERE company_id = ?",
             (company["id"],)).fetchone()[0]
@@ -484,10 +534,10 @@ def for_company(db_path=None, ticker: str = "", days: int = DEFAULT_DAYS,
                 AND expected_date < ?""", (company["id"], start)).fetchone()[0]
     finally:
         conn.close()
-    rows += _exclusivities(db_path, ticker, start, until)
+    rows += _exclusivities(db_path, ticker, start, until, annual)
     cash, runway_context = _cash_out(db_path, ticker, start, until)
     if cash:
-        rows.append(cash)
+        rows.append({**cash, "source_url": newest})
     for row in rows:
         row["order"] = _order(row, today)
     rows.sort(key=lambda r: (r["order"], r["kind"]))
@@ -504,10 +554,11 @@ def for_company(db_path=None, ticker: str = "", days: int = DEFAULT_DAYS,
         "pending_past_due": overdue,
         "last_results_reported": last_results,
         "absent": [
-            "No announced date for the next results is stored; the last report date is "
-            "given and a date a quarter on from it would be a projection.",
-            "Conference presentations and investor days are held only where someone has "
-            "entered them with a source (data/watch_events.csv).",
+            "A results day is the company's own where its release gave one in the headline; "
+            "else it is Nasdaq's, marked projected where Nasdaq projects it.",
+            "Conference slots come from a release that names the meeting. Other events with "
+            "no feed are held only where someone has entered them with a source "
+            "(data/watch_events.csv).",
         ],
     }
 
@@ -537,6 +588,10 @@ def for_universe(db_path=None, days: int = UNIVERSE_DAYS, today=None, stakes_for
                 r = dict(r)
                 key = (r.get("catalyst_id") or r.get("source_url"), r["kind"],
                        None if r.get("catalyst_id") else r["what"], r["date"])
+                if r["kind"] == "conference" and r.get("match"):
+                    # One meeting, one row, with the companies that present at it.
+                    key = ("conference", r["match"])
+                    r.update(r.pop("meeting", None) or {})
                 row = into.setdefault(key, {**r, "tickers": []})
                 if r.get("scope") == "all":
                     continue
@@ -545,7 +600,7 @@ def for_universe(db_path=None, days: int = UNIVERSE_DAYS, today=None, stakes_for
                 for t in (own, company["ticker"]):
                     if t not in row["tickers"]:
                         row["tickers"].append(t)
-                if own == company["ticker"]:
+                if own == company["ticker"] and r["kind"] != "conference":
                     row["tickers"].remove(own)
                     row["tickers"].insert(0, own)
                 if r.get("stake") and not row.get("stake"):

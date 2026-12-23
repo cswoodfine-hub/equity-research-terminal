@@ -233,7 +233,7 @@ def test_the_calendar_says_what_it_does_not_hold(tmp_path):
     out = EC.for_company(path, "AAA", today=TODAY)
     assert [e for e in out["events"] if e.get("scope") != "all"] == []
     assert out["last_results_reported"] == "2026-11-05"
-    assert any("projection" in line for line in out["absent"])
+    assert any("projected" in line for line in out["absent"])
 
 
 def test_an_unknown_ticker_has_no_calendar(tmp_path):

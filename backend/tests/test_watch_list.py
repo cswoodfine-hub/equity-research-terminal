@@ -253,3 +253,70 @@ def test_an_unpriced_registry_estimate_is_counted_and_not_listed(book):
     assert [r["catalyst_id"] for r in out["quiet"]] == [1]
     assert out["busiest"] == [{"ticker": "JNJ", "name": "Johnson & Johnson", "events": 1,
                                "next": "2027-01-21"}]
+
+
+def test_one_meeting_is_one_row_on_the_universe_list_and_never_due(book, monkeypatch, tmp_path):
+    path, conn = book
+    events = tmp_path / "e.csv"
+    events.write_text(
+        "ticker,signal,kind,date,width,end,firm,what,why,match,source_url,checked_on,review_by,"
+        "outcome,happened_on,reviewed\n"
+        ",Management,conference,2027-01-11,,2027-01-14,stated,J.P. Morgan,,J.P. Morgan,"
+        "https://x.test/m,2026-12-23,,,,\n"
+        "JNJ,Management,conference,2027-01-12,,,firm day,Presents at J.P. Morgan,,J.P. Morgan,"
+        "https://x.test/j,2026-12-23,,,,\n")
+    monkeypatch.setattr(W, "NO_FEED", events)
+
+    def meetings(rows):
+        return [r for r in rows if r["kind"] == "conference"]
+    (mine,) = meetings(EC.for_company(path, "JNJ", today=TODAY)["events"])
+    assert mine["what"] == "Presents at J.P. Morgan" and mine["date"] == "2027-01-12"
+    (theirs,) = meetings(EC.for_company(path, "BMY", today=TODAY)["events"])
+    assert theirs["scope"] == "all" and theirs["window"] == ["2027-01-11", "2027-01-14"]
+    (one,) = meetings(EC.for_universe(path, 30, TODAY)["events"])
+    assert (one["what"], one["tickers"], one["date"]) == ("J.P. Morgan", ["JNJ"], "2027-01-11")
+    later = EC.for_company(path, "JNJ", today=dt.date(2027, 1, 20))
+    assert not meetings(later["due"] + later["events"])
+
+
+def test_a_partners_story_is_settled_by_the_owners_result(book, monkeypatch, tmp_path):
+    """The pulse led with Bristol Myers Squibb's name; the study, and the record that it
+    failed, are Johnson & Johnson's."""
+    import results_check
+    path, conn = book
+    links = tmp_path / "p.csv"
+    links.write_text("ticker,owner,asset,source\nBMY,JNJ,milvexian,https://x.test\n")
+    monkeypatch.setattr(W, "PARTNERS", links)
+    monkeypatch.setattr(results_check, "unconfirmed", lambda *a, **k: [
+        {"ticker": "BMY", "name": "readout", "url": "https://x.test/pulse",
+         "why": "2026-12-14: Bristol Myers Squibb (BMY) / J&J: milvexian fails Phase 3"}])
+    _catalyst(conn, 1, 1, 1, "2026-10-21", "Phase 3, Milvexian After Stroke")
+    assert len(EC.for_company(path, "BMY", today=TODAY)["reported"]) == 1
+    conn.execute("UPDATE catalysts SET status = 'missed' WHERE id = 1")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at,"
+                 " source, automated) VALUES (1, 'missed', '2026-12-14', '2026-12-23', 'hand', 0)")
+    conn.commit()
+    got = EC.for_company(path, "BMY", today=TODAY)
+    assert got["reported"] == [] and [r["outcome"] for r in got["landed"]] == ["missed"]
+
+
+@pytest.mark.parametrize("basis, code, want", [
+    ("drug substance patent", "NDA202895", "Appl_No=202895"),
+    ("Pfizer 10-K, U.S. basic product patent (2026)", "NDA212161", "https://sec.test/10k"),
+    ("Bayer Annual Report 2025 (reports.bayer.com/annual)", "NDA204819",
+     "https://reports.bayer.com/annual"),
+    ("reference product exclusivity", "BLA103976", "purplebooksearch"),
+    ("company statement", None, None),
+])
+def test_an_expiry_links_to_what_its_date_rests_on(basis, code, want):
+    got = EC._expiry_source(basis, code, "https://sec.test/10k")
+    assert got is None if want is None else want in got
+
+
+@pytest.mark.parametrize("acronym, title, want", [
+    ("LIBREXIA-STROK", "Phase 3, Milvexian After Stroke- LIBREXIA-STROKE", "LIBREXIA-STROKE"),
+    ("LIBREXIA-AF", "Phase 3, Milvexian", "LIBREXIA-AF"),
+    ("TOPAZ", "TOPAZ-1 of litifilimab", "TOPAZ"),
+    (None, "Phase 3, Milvexian", None)])
+def test_a_study_name_the_registry_cut_short_is_read_from_the_title(acronym, title, want):
+    assert EC._study(acronym, title) == want

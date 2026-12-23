@@ -181,7 +181,7 @@ NEAR = {"30 days": 30, "90 days": 90}
 @st.fragment
 def _watch(api_base: str) -> None:
     """The nearest events across every covered company, thirty days or ninety."""
-    head, pick = st.columns([0.84, 0.16], vertical_alignment="center", gap="small")
+    head, pick = st.columns([0.78, 0.22], vertical_alignment="center", gap="small")
     with pick:
         chosen = st.segmented_control("Watch over", list(NEAR), default="30 days",
                                       key="uv_near", label_visibility="collapsed")
@@ -193,8 +193,8 @@ def _watch(api_base: str) -> None:
             _show(UC.section_html("What to watch", "did not load; reload in a minute"))
         return
     with head:
-        _show(UC.section_html("What to watch", f"next {days} days, every company covered · "
-                              "○ registry estimate · % is what a result moves, of the price"))
+        _show(UC.section_html("What to watch", f"next {days} days · ○ registry estimate · "
+                              "% of the price at stake"))
     _show(WV.universe_html(got, watch_page.day(got)))
 
 

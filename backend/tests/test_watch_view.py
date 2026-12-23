@@ -108,3 +108,20 @@ def test_key_insights_gains_what_its_own_list_cannot_hold_and_nothing_twice():
         ("Milvexian", "missed"), ("Milvexian", "Phase "), ("CFO", "steps "), ("Cobenfy", "")]
     assert "x.test" in WV.card(rows[0], TODAY)
     assert WV.merge(own, {}, TODAY) == own
+
+
+def test_a_policy_deadline_that_has_passed_stays_under_policy():
+    row = {"signal": WV.DEALS, "kind": "policy", "what": "BIOSECURE list", "date": "2026-12-18",
+           "firm": "rule", "status": "due", "window": ["2026-12-18"] * 2, "scope": "all"}
+    html = WV.company_html({"events": [], "due": [row], "reported": [], "landed": [],
+                            "undated": []}, dt.date(2026, 12, 23))
+    assert html.index("Deals and policy") < html.index("BIOSECURE list")
+
+
+def test_a_meeting_names_who_presents_and_gives_its_days():
+    row = {"signal": WV.MANAGEMENT, "kind": "conference", "what": "J.P. Morgan", "firm": "stated",
+           "date": "2027-01-11", "window": ["2027-01-11", "2027-01-14"], "status": "ahead",
+           "tickers": ["BEAM", "BIIB", "GILD"]}
+    html = WV.row_html(row, dt.date(2026, 12, 23), tickers=True)
+    assert "11 to 14 Jan" in html and "BEAM +2" in html
+    assert "presenting: BEAM, BIIB, GILD" in html

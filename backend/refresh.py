@@ -85,6 +85,7 @@ from fetchers.adcomm_fedreg import AdCommFetcher
 from fetchers.approvals_openfda import ApprovalsOpenFdaFetcher
 from fetchers.consensus_fmp import ConsensusFmpFetcher, api_key as fmp_key
 from fetchers.consensus_nasdaq import ConsensusNasdaqFetcher
+from fetchers.results_dates_nasdaq import ResultsDatesNasdaqFetcher
 from fetchers.earnings_nasdaq import EarningsNasdaqFetcher
 from fetchers.deals_news import DealsNewsFetcher
 from fetchers.demand_cms import DemandCmsFetcher
@@ -198,6 +199,8 @@ def _company_fetchers(company, db_path):
     # How each of the last four quarters landed against the street, from the page beside
     # that one. Also keyless, and also for every listed company.
     fetchers.append(EarningsNasdaqFetcher(company["ticker"], db_path))
+    # And the day the next are due, for the watch list (watch_dates.py).
+    fetchers.append(ResultsDatesNasdaqFetcher(company["ticker"], db_path))
     # What each drug is, for every company: class read-through (class_readthrough.py)
     # pairs drugs by the ChEMBL mechanism this holds, and read for big pharma only it
     # reached 5 of the 102 modelled pipeline drugs on 2026-12-09, 65 of them at other

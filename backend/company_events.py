@@ -240,6 +240,10 @@ def already(register: str, row: dict, root: pathlib.Path | None = None) -> str |
                 and same(r.get("target"), row.get("target"))
                 and (r.get("amount_text") or "") == (row.get("amount_text") or "")):
             return "the register already holds this deal's payments"
+        if register == "watch_events.csv" and all(
+                (r.get(k) or "") == (row.get(k) or "")
+                for k in ("ticker", "what", "date", "outcome", "checked_on")):
+            return "the register already holds this row"
     return None
 
 

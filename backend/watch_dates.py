@@ -14,6 +14,10 @@ filing deadline that follows from a rule:
   filing states one after the word "effective".
 - **Holders** (``holders_due``): the Form 13F deadline, 45 days after the quarter ends, or
   the next business day.
+- **Results days** (``results_days``): the day the company's own release gives, else the one
+  Nasdaq's page does, which says where it is projected.
+- **Conferences** (``conferences``): a release that the company presents at a meeting
+  whose dates are in the register below.
 - **Policy** (``policy``): comment deadlines and effective dates of the Federal Register
   documents already on file.
 - **Events with no feed** (``no_feed``): ``data/watch_events.csv``, each row with its
@@ -28,6 +32,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import html
+import json
 import pathlib
 import re
 
@@ -178,6 +183,106 @@ def officers(conn, today: dt.date, ticker: str | None = None) -> list[dict]:
     return out
 
 
+# --- results days and conferences --------------------------------------------------------
+PRESS = ("press_ir", "press_page")
+ANNOUNCED_DAYS = 120
+_TITLE_DAY = re.compile(r"\b((?:January|February|March|April|May|June|July|August|September"
+                        r"|October|November|December) \d{1,2})(?:st|nd|rd|th)?(?:, ?(20\d{2}))?\b",
+                        re.I)
+_RESULTS = re.compile(r"\b(?:to|will) (?:report|announce|release|host|issue|hold|webcast)\b"
+                      r".*\b(?:results|earnings)\b", re.I)
+_MEETING = ("what", "date", "window", "firm", "source_url")
+_FINANCIAL = re.compile(r"\b(?:quarter|full[- ]year|year-end|financial|earnings)\b", re.I)
+_PERIOD = re.compile(r"\b(first|second|third|fourth)[- ]quarter(?: and (?:full[- ]year|year-end))?"
+                     r"(?: (?:of )?(20\d{2}))?", re.I)
+_PRESENTS = re.compile(r"\b(?:to|will) (?:present|webcast|participate)\b|\bpresentation at\b", re.I)
+
+
+def _title_day(title: str, said_on: str) -> dt.date | None:
+    """The day a headline names. A day with no year is the first one on or after the
+    release; two days in one headline name no single day."""
+    found = _TITLE_DAY.findall(title or "")
+    if len(found) != 1:
+        return None
+    words, year = found[0]
+    said = dt.date.fromisoformat(said_on[:10])
+    for y in ([int(year)] if year else [said.year, said.year + 1]):
+        try:
+            day = dt.datetime.strptime(f"{words} {y}", "%B %d %Y").date()
+        except ValueError:
+            return None
+        if day >= said:
+            return day
+    return None
+
+
+def _releases(conn, today: dt.date, like: tuple) -> list:
+    clause = " OR ".join("n.title LIKE ?" for _ in like)
+    return conn.execute(
+        f"""SELECT co.ticker, n.title, n.url, n.published_at FROM news n
+              JOIN companies co ON co.id = n.company_id
+             WHERE n.source IN (?, ?) AND n.published_at >= ? AND ({clause})
+             ORDER BY n.published_at DESC""",
+        (*PRESS, (today - dt.timedelta(days=ANNOUNCED_DAYS)).isoformat(), *like)).fetchall()
+
+
+def results_days(conn, today: dt.date) -> list[dict]:
+    """The next results day of each company: its release's where a headline gives the day,
+    else Nasdaq's page, last read."""
+    out: dict = {}
+    for r in _releases(conn, today, ("%results%", "%earnings%")):
+        # "To announce clinical results from HALITE-1" is a readout, not a results day.
+        if r["ticker"] in out or not _RESULTS.search(r["title"]) \
+                or not _FINANCIAL.search(r["title"]):
+            continue
+        day = _title_day(r["title"], r["published_at"])
+        if day is None or day < today:
+            continue
+        period = _PERIOD.search(r["title"])
+        what = (f"{period.group(1).capitalize()} quarter "
+                f"{period.group(2) or ''}".strip() + " results" if period else "Results")
+        out[r["ticker"]] = _row(MANAGEMENT, "results", what, day.isoformat(), FIRM_DAY,
+                                ticker=r["ticker"], source_url=r["url"], why=r["title"])
+    for r in conn.execute(
+            """SELECT co.ticker, d.results_date, d.projected, d.said,
+                      COALESCE(co.us_adr_ticker, co.ticker) AS symbol
+                 FROM results_dates d JOIN companies co ON co.id = d.company_id
+                WHERE d.id = (SELECT id FROM results_dates x WHERE x.company_id = d.company_id
+                               ORDER BY x.last_seen DESC, x.id DESC LIMIT 1)
+                  AND d.results_date >= ?""", (today.isoformat(),)):
+        out.setdefault(r["ticker"], _row(
+            MANAGEMENT, "results", "Results", r["results_date"],
+            PROJECTED if r["projected"] else STATED, ticker=r["ticker"], why=r["said"],
+            source_url=f"https://www.nasdaq.com/market-activity/stocks/{r['symbol'].lower()}/earnings"))
+    return list(out.values())
+
+
+def conferences(conn, today: dt.date, register: list[dict]) -> list[dict]:
+    """Companies whose release says they present at a conference the register dates. The
+    day is the headline's where it gives one, else the meeting's days. A company with a row
+    of its own in the register keeps that one."""
+    meetings = [r for r in register if r["kind"] == "conference" and not r["ticker"]
+                and r["date"] and r.get("match") and r["window"][1] >= today.isoformat()]
+    own = {(r["ticker"], r.get("match")) for r in register if r["ticker"]}
+    out, seen = [], set()
+    for m in meetings:
+        # The year keeps last January's release off this one's meeting.
+        since = (dt.date.fromisoformat(m["window"][0]) - dt.timedelta(days=60)).isoformat()
+        for r in _releases(conn, today, (f"%{m['match']}%",)):
+            key = (r["ticker"], m["match"])
+            if key in seen or key in own or r["published_at"] < since \
+                    or not _PRESENTS.search(r["title"]):
+                continue
+            seen.add(key)
+            day = _title_day(r["title"], r["published_at"])
+            window = [day.isoformat()] * 2 if day else m["window"]
+            out.append(_row(MANAGEMENT, "conference", f"Presents at {m['what']}", window[0],
+                            FIRM_DAY if day else STATED, ticker=r["ticker"], window=window,
+                            why=r["title"], source_url=r["url"], match=m["match"],
+                            meeting={k: m[k] for k in _MEETING}))
+    return out
+
+
 # --- holders ---------------------------------------------------------------------------
 def _nth_monday(year: int, month: int, n: int) -> dt.date:
     first = dt.date(year, month, 1)
@@ -228,24 +333,58 @@ def policy(conn, today: dt.date) -> list[dict]:
 
 
 # --- events with no feed ---------------------------------------------------------------
-def no_feed(today: dt.date, path=None) -> list[dict]:
-    """The register's rows. ``unchecked_since`` is set on a row nobody has checked by its
-    review day, so a stale row never reads as a current one. A row without a source or a
-    checked day is not shown."""
-    out = []
-    for r in _read(path, NO_FEED):
+def same_event(a: dict, b: dict) -> bool:
+    return all((a.get(k) or "").strip().lower() == (b.get(k) or "").strip().lower()
+               for k in ("ticker", "what"))
+
+
+def latest(rows: list) -> list:
+    """One row an event: the last written, since the register is only added to."""
+    out: dict = {}
+    for r in rows:
+        key = ((r.get("ticker") or "").strip().lower(), (r.get("what") or "").strip().lower())
+        out.pop(key, None)
+        out[key] = r
+    return list(out.values())
+
+
+def _stands(conn) -> set:
+    """The rows a person has marked as standing on the review list (watch_events.py)."""
+    out = set()
+    if conn is None:
+        return out
+    for r in conn.execute(
+            """SELECT e.row_json FROM company_events e
+                 JOIN input_changes c ON c.event_id = e.event_key
+                 JOIN reviews v ON v.item_key = 'change:' || c.change_key
+                WHERE e.kind = 'watch_event' AND v.verdict = 'stands'"""):
+        row = json.loads(r[0])
+        out.add(tuple(row.get(k) or "" for k in ("ticker", "what", "date", "outcome")))
+    return out
+
+
+def no_feed(today: dt.date, path=None, conn=None) -> list[dict]:
+    """The register's rows, the last one written for each event. ``unchecked_since`` is set
+    on a row nobody has checked by its review day, so a stale row never reads as a current
+    one. A row without a source or a checked day is not shown."""
+    out, read = [], _stands(conn)
+    for r in latest(_read(path, NO_FEED)):
         if not (r.get("what") and r.get("source_url") and r.get("checked_on")
                 and r.get("signal") in SIGNALS):
             continue
         width = r.get("width") or "day"
-        win = (readout_dates.window(r["date"], width)
+        win = ([r["date"], r["end"]] if r.get("date") and r.get("end") else
+               readout_dates.window(r["date"], width)
                if r.get("date") and width in readout_dates.WIDTH_MONTHS else None)
         row = _row(r["signal"], r.get("kind") or "event", r["what"], r.get("date") or None,
                    r.get("firm") if r.get("firm") in FIRMNESS else STATED,
                    ticker=(r.get("ticker") or "").upper() or None,
                    window=list(win) if win else None, label=r.get("label") or None,
                    why=r.get("why") or None, source_url=r["source_url"],
-                   checked_on=r["checked_on"], unreviewed=r.get("reviewed") == "no")
+                   checked_on=r["checked_on"], unreviewed=r.get("reviewed") == "no" and tuple(
+                       r.get(k) or "" for k in ("ticker", "what", "date", "outcome"))
+                   not in read,
+                   match=r.get("match") or None)
         if not row["ticker"]:
             row["scope"] = "all"
         if r.get("outcome"):
@@ -254,4 +393,9 @@ def no_feed(today: dt.date, path=None) -> list[dict]:
         if (r.get("review_by") or "9999") < today.isoformat():
             row["unchecked_since"] = r["checked_on"]
         out.append(row)
+    meetings = {r["match"]: {k: r[k] for k in _MEETING} for r in out
+                if r["kind"] == "conference" and r["match"] and not r["ticker"]}
+    for row in out:
+        if row["ticker"] and row["match"] in meetings:
+            row["meeting"] = meetings[row["match"]]
     return out
