@@ -189,6 +189,10 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
     conn = db.get_connection(db_path)
     written = {"as_of": as_of, "calls": 0, "gates": 0, "kept": 0, "errors": []}
     try:
+        # What made each call: the code, uncommitted edits included, and the inputs it
+        # read (fingerprint.py, migration 136). Null where either cannot be computed.
+        import fingerprint
+        stamp = fingerprint.Stamp(conn, "model_calls")
         for ticker in tickers if tickers is not None else modelled_tickers(conn):
             try:
                 row = _call_row(as_of, ticker, fair_fn(ticker),
@@ -196,6 +200,7 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
                                 source)
                 if row is None:
                     continue
+                row.update(stamp.of(conn, ticker=ticker))
                 if _insert(conn, "model_calls", row):
                     written["calls"] += 1
                 else:
@@ -206,6 +211,7 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
                 conn.commit()
             except Exception as exc:          # one company never stops the record
                 written["errors"].append(f"{ticker}: {type(exc).__name__}: {exc}")
+        written["errors"] += stamp.errors
     finally:
         conn.close()
     return written
