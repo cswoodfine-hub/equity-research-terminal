@@ -216,6 +216,9 @@ def parse_purple_book(csv_text, applicant_map, today=None, linked=None) -> list[
         if not exclusivities and not licensure:
             continue
         key = "BLA" + re.sub(r"\D", "", bla)
+        # A biosimilar is licensed under 351(k) and is not a reference product: the
+        # twelve years run for the product it copies, never for it.
+        biosimilar = "351(k)" in field(row, "License Type")
         product = products.get(key)
         if product is None:
             products[key] = {
@@ -227,8 +230,10 @@ def parse_purple_book(csv_text, applicant_map, today=None, linked=None) -> list[
                 "modality": "biologic",
                 "exclusivities": exclusivities,
                 "licensure": licensure,
+                "biosimilar": biosimilar,
             }
         else:
+            product["biosimilar"] = product.get("biosimilar") or biosimilar
             seen = {(e["protection_type"], e["expiry_date"]) for e in product["exclusivities"]}
             for e in exclusivities:
                 if (e["protection_type"], e["expiry_date"]) not in seen:
@@ -260,7 +265,8 @@ def parse_purple_book(csv_text, applicant_map, today=None, linked=None) -> list[
                       for e in product["exclusivities"])
         licensure = first.get(_molecule_key(product)) or product["licensure"]
         product.pop("licensure", None)
-        if not has_ref and licensure:
+        biosimilar = product.pop("biosimilar", False)
+        if not has_ref and licensure and not biosimilar:
             product["exclusivities"].append(
                 {"protection_type": FLOOR_PROTECTION, "identifier": FLOOR_IDENTIFIER,
                  "expiry_date": _statutory_floor(licensure)})

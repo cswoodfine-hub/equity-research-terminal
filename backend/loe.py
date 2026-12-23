@@ -11,6 +11,8 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import pathlib
+import re
+import sqlite3
 
 import db
 import loe_link
@@ -497,14 +499,26 @@ def for_assets(conn, asset_ids=None, exclude_orphan: bool = False,
                     break
 
     # A biosimilar, or an insulin deemed a BLA in 2020, is not a reference product and
-    # the BPCIA twelve years do not apply to it. A date resting on that statute is
-    # dropped for a line the link file marks as such, leaving no free data rather than
-    # Inflectra protected to 2028 against biosimilars that have competed since 2016.
-    for asset_id, link in links.items():
-        if link.get("reference_product") is False and asset_id in out:
-            basis = (out[asset_id].get("basis") or "").lower()
-            if "statutory floor" in basis or "reference product exclusivity" in basis:
-                del out[asset_id]
+    # the BPCIA twelve years do not apply to it: a line the link file marks as such, or
+    # one licensed under 351(k) in the Purple Book (Biogen's Tofidence and Byooviz). A
+    # date resting on that statute is dropped. Dropping it alone let the engine's default
+    # put the same twelve years back, Inflectra to 2028 against biosimilars competing
+    # since 2016, so where nothing else dates the line it is recorded as holding no
+    # exclusivity of its own, a loss already past (R6b part 3).
+    not_reference = {aid for aid, link in links.items()
+                     if link.get("reference_product") is False}
+    not_reference |= licensed_as_biosimilar(conn)
+    for asset_id in not_reference:
+        if requested is not None and asset_id not in requested:
+            continue
+        known = out.get(asset_id) or {}
+        basis = (known.get("basis") or "").lower()
+        if known.get("date") and not ("statutory floor" in basis
+                                      or "reference product exclusivity" in basis):
+            continue                  # a date of its own: a patent, or the filer's word
+        out[asset_id] = {"date": None, "identifier": None, "past": True,
+                         "basis": "not a reference product: no BPCIA exclusivity of its "
+                                  "own, and nothing else dates it"}
 
     # A product the FDA says is not on sale here cannot lose US exclusivity, so a date
     # still ahead of it is not a cliff and must not be counted as one. Vizimpro sat in
@@ -542,6 +556,28 @@ def merged_loe(loe_max, loe_basis, bio_floor_year):
     if floor and (loe_max is None or floor > loe_max):
         return floor, "statutory floor (12y)"
     return loe_max, loe_basis
+
+
+def licensed_as_biosimilar(conn) -> set:
+    """The assets licensed under 351(k), read by their own application against the
+    Purple Book's biosimilar list (biosimilar_licences): copies, not reference products.
+    Empty on a database from before that table."""
+    try:
+        licences = {re.sub(r"\D", "", row[0] or "")
+                    for row in conn.execute("SELECT bla_number FROM biosimilar_licences")}
+    except sqlite3.OperationalError:
+        return set()
+    licences.discard("")
+    if not licences:
+        return set()
+    found = {row[0] for row in conn.execute("SELECT id, internal_code FROM assets")
+             if (row[1] or "").upper().startswith("BLA")
+             and re.sub(r"\D", "", row[1]) in licences}
+    found |= {row[0] for row in conn.execute(
+                  "SELECT asset_id, application_number FROM approvals"
+                  " WHERE application_number LIKE 'BLA%'")
+              if re.sub(r"\D", "", row[1] or "") in licences}
+    return found
 
 
 def effective(loe_max, loe_basis, bio_floor_year, compound=None,

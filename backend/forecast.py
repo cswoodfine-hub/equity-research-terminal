@@ -1223,6 +1223,31 @@ def _awaiting(path: list, years: list, chances: list, none: float, shape: tuple,
     return total, parts
 
 
+def _schedule_middle(schedule) -> int | None:
+    """The year since approval by which half a generic schedule's first generics had
+    come (data/generic_entry.csv), or None where there is no schedule."""
+    shares = {int(k): float(v) for k, v in ((schedule or {}).get("share") or {}).items()}
+    total = sum(v for v in shares.values() if v > 0)
+    if not total:
+        return None
+    running = 0.0
+    for k in sorted(shares):
+        running += max(0.0, shares[k]) / total
+        if running >= 0.5:
+            return k
+    return max(shares)
+
+
+def _generic_median(chances: list):
+    """The year by which half a generic schedule has come."""
+    running = 0.0
+    for p, at in chances:
+        running += p
+        if running >= 0.5:
+            return math.floor(at)
+    return math.floor(chances[-1][1]) if chances else None
+
+
 def _dated(date, year: int) -> float:
     """The cliff for a region: its own day where the date given is in its year, else the
     middle of the year (cliff_instant)."""
@@ -1610,8 +1635,11 @@ def build(inputs: dict) -> dict:
     if loe_ahead is None and inputs.get("is_marketed") is False and start:
         defaults = inputs.get("loe_defaults") or {}
         default = defaults.get(inputs.get("modality") or "") or defaults.get("unknown")
-        if default and default.get("years_from_launch"):
-            loe_ahead = start + int(default["years_from_launch"])
+        # A small molecule is dated at the middle of the measured spread of its generic.
+        middle = (_schedule_middle(inputs.get("generic_entry"))
+                  if inputs.get("modality") == "small molecule" else None)
+        if middle or (default and default.get("years_from_launch")):
+            loe_ahead = start + int(middle or default["years_from_launch"])
     if (inputs.get("is_marketed") is False and start and loe_ahead
             and int(loe_ahead) + LOE_TAIL_YEARS >= start + horizon):
         stretched = int(loe_ahead) + LOE_TAIL_YEARS - start + 1
@@ -1876,29 +1904,49 @@ def build(inputs: dict) -> dict:
     # ends. The default is the statute for a biologic and the Hatch-Waxman cap for a
     # small molecule, counted from the launch year, and it is labelled as a default
     # wherever it is read so an analyst can replace it with the patent when known.
+    # Neither is a date the market is known to open on (R6b part 3, audit W3-13): a
+    # biologic's twelve years are the floor a biosimilar waits on, and a small molecule's
+    # generic comes with the spread the FDA's records show (data/generic_entry.csv), whose
+    # middle the fourteen years are. ``default_from`` is the year the clock runs from.
     known_past = bool(loe.get("in_base")) and record_year is None
+    default_from = None
+    # The generic schedule, for a small molecule nothing copies yet: its date is the year
+    # by which half the first generics had come, and that same year anchors a stated one
+    # (below). A product whose modality is not on file is a gene therapy as often as a
+    # tablet, so neither measured treatment is known to fit it and it keeps the shorter
+    # statutory term as a certain cliff, as before.
+    schedule = (inputs.get("generic_entry")
+                if (inputs.get("modality") == "small molecule"
+                    and not loe.get("observed") and not inputs.get("competitor"))
+                else None)
+    middle = _schedule_middle(schedule)
     if record_year is None and not known_past:
         defaults = inputs.get("loe_defaults") or {}
         default = defaults.get(inputs.get("modality") or "") or defaults.get("unknown")
         approved = inputs.get("approval_year")
+        term, why = ((middle, "the middle of the measured spread, "
+                              f"{schedule.get('source') or 'data/generic_entry.csv'}")
+                     if middle else
+                     (int(default["years_from_launch"]) if default
+                      and default.get("years_from_launch") else None,
+                      (default or {}).get("source")))
         # A product already selling gets the statutory term from its own approval, not
         # from the forecast's first year. Sixty-six marketed products had no date on file
         # and ran flat to the horizon and into a perpetuity, Novo's insulins among them,
         # which values a 2000 approval as though exclusivity never ended.
-        if default and default.get("years_from_launch") and approved:
-            record_year = approved + int(default["years_from_launch"])
-            record_basis = (f"default: {default['years_from_launch']} years from the "
-                            f"{approved} approval, {default['source']}")
+        if term and approved:
+            default_from = int(approved)
+            record_year = approved + term
+            record_basis = f"default: {term} years from the {approved} approval, {why}"
             default_note = (f"no exclusivity on file, so LOE is taken as {record_year}, "
-                            f"{default['years_from_launch']} years from the {approved} "
-                            f"approval ({default['source']})")
-        elif default and default.get("years_from_launch") and inputs.get("is_marketed") is False:
-            record_year = start + int(default["years_from_launch"])
-            record_basis = (f"default: {default['years_from_launch']} years from launch, "
-                            f"{default['source']}")
+                            f"{term} years from the {approved} approval ({why})")
+        elif term and inputs.get("is_marketed") is False:
+            default_from = int(start)
+            record_year = start + term
+            record_basis = f"default: {term} years from launch, {why}"
             default_note = (f"no exclusivity on file for an unlaunched product, so LOE is "
-                            f"taken as {record_year}, {default['years_from_launch']} years "
-                            f"from a {start} launch ({default['source']})")
+                            f"taken as {record_year}, {term} years from a {start} launch "
+                            f"({why})")
     if record_year is not None:
         record_year = int(record_year)
     year1 = scalars.get("erosion_year1_pct")
@@ -1960,11 +2008,25 @@ def build(inputs: dict) -> dict:
     # vaccine or a cell or gene therapy has never been copied, and its floor stands for
     # obsolescence the book does not model, so it keeps the cliff on its date.
     entry_row, entry_peak = None, _peak(inputs)
+    entry_sized = "reported"
+    if not entry_peak and inputs.get("is_marketed") is False and revenue:
+        # A product not yet selling has no sales to size it by and seldom a stated peak:
+        # the forecast's own peak, before the odds, stands for the size it is valued at.
+        per_unit = inputs.get("usd_per_unit", 1.0)
+        entry_peak = max(revenue) * float(per_unit) if per_unit is not None else None
+        entry_sized = "forecast"
     if inputs.get("copied_as") not in ("vaccine", "cell or gene therapy"):
         entry_row = (inputs.get("copy_entry") or {}).get(inputs.get("modality") or "")
     licence = inputs.get("licensed")
     awaiting = (not loe.get("observed") and not inputs.get("competitor")
                 and bool(entry_row or licence))
+    # A small molecule with nothing on file waits on its first generic the same way, with
+    # the chance the FDA's records show by year since approval (data/generic_entry.csv):
+    # fourteen years is the middle of a spread from eight to twenty, not a date (R6b part
+    # 3, audit W3-13).
+    generic_row = schedule if (default_note is not None and default_from is not None
+                               and middle) else None
+    awaiting = awaiting or bool(generic_row)
     if (record_in_base and record_year is not None and not loe.get("observed")
             and not awaiting):
         window_length = cliff_window(inputs, late_from)
@@ -2147,10 +2209,9 @@ def build(inputs: dict) -> dict:
     # The floor's day: the record's, or where a stated year moves it, that year's middle.
     floor_cliff = cliff if lever else record_cliff
     # A 12-year floor is not a date a copy is known to come on, ahead of the base or
-    # behind it: the record's floor, or the statute's where nothing else is on file.
-    # An unlaunched product's statutory default is left as it is: measuring the
-    # defaults is a part of its own (audit W3-13).
-    floor_dated = ((default_note is not None and inputs.get("is_marketed") is not False)
+    # behind it: the record's floor, or the statute's where nothing else is on file, for
+    # a product already selling or one still to launch (R6b part 3).
+    floor_dated = (default_note is not None
                    or any(word in (loe.get("basis") or "").lower()
                           for word in ("reference product exclusivity", "statutory floor")))
     if (awaiting and not copied and not record_falling
@@ -2186,12 +2247,30 @@ def build(inputs: dict) -> dict:
             if not entry_chances and not in_base:
                 # Too small to have drawn a copy in the record: nothing ends the line.
                 entry_hold = True
+    # The generic's year, where the date is the default's: the schedule runs from the
+    # approval, or the launch, and a stated year moves all of it. A product already
+    # selling with no generic on file is read from where it stands, the years behind it
+    # ruled out and the rest scaled up; one older than the schedule is held.
+    entry_kind = "biosimilar"
+    if generic_row and not copied and not record_falling and licence_cliff is None:
+        shift = (loe_year - record_year) if (lever and record_year is not None) else 0
+        shares = {int(k): float(v) for k, v in (generic_row.get("share") or {}).items()
+                  if float(v) > 0.0}
+        total = sum(shares.values())
+        ahead = [(share / total, float(default_from + shift + k))
+                 for k, share in sorted(shares.items())] if total else []
+        if inputs.get("is_marketed") is not False:
+            ahead = [(p, at) for p, at in ahead if at >= base_end]
+        left = sum(p for p, _ in ahead)
+        if left >= 0.02:
+            entry_chances = [(p / left, at) for p, at in ahead]
+            entry_none, entry_kind = 0.0, "generic"
     # A line past its loss of exclusivity with nothing copying it is not flat for ever:
     # on the book's own revenue, in dollars, such lines fell a revenue-weighted 1.3% a
-    # year, the median 1.4% (data/held_lines.csv). So every part of a line the engine holds, and a line awaiting
-    # a copy until one comes, falls at that rate in the long run, from its date, its
-    # growth fading to it in place of the terminal growth; never slower than a lower
-    # terminal growth stated (R6b part 2, audit W3-11).
+    # year, the median 1.4% (data/held_lines.csv). So every part of a line the engine
+    # holds, and a line awaiting a copy until one comes, falls at that rate in the long
+    # run, from its date, its growth fading to it in place of the terminal growth; never
+    # slower than a lower terminal growth stated (R6b part 2, audit W3-11).
     long_run = (scalars.get("terminal_growth_pct")
                 if scalars.get("terminal_growth_pct") is not None
                 else scalars.get("terminal_growth")) or 0.0
@@ -2203,6 +2282,10 @@ def build(inputs: dict) -> dict:
     def holding(since):
         return ({"from": since, "start": float(years[0]), "fade": hold_fade,
                  "rate": held_rate} if held_rate else None)
+
+    # A biologic past its floor with nothing copying it is a held line until a copy
+    # comes; a small molecule waiting on its generic is still under its patents.
+    entry_held = holding(hold_from) if entry_kind == "biosimilar" else None
 
     us_cliff = None if in_base else cliff
     us_rebase, us_floor = record_rebase, None
@@ -2266,9 +2349,21 @@ def build(inputs: dict) -> dict:
             f"to come on, and no biologic as small as this one (a largest year of "
             f"{entry_peak or 0.0:,.0f}mm in dollars) has been copied in the record: "
             "nothing ends the line")
+    elif entry_chances and entry_kind == "generic":
+        eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
+                                     step_keep, loe_year, None)
+        # A schedule's cliffs fall at the turn of the year: label each by its year.
+        first_k = math.floor(entry_chances[0][1])
+        last_k = math.floor(entry_chances[-1][1])
+        notes.append(
+            f"LOE {loe_year} ({loe_basis}) is a default, not a date a generic is known to "
+            f"come on: one comes between {first_k} and {last_k}, half the chance of it by "
+            f"{_generic_median(entry_chances)}, as the FDA's records show for a new "
+            f"molecular entity by year since its approval "
+            f"({generic_row.get('source') or 'data/generic_entry.csv'})")
     elif entry_chances:
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year, holding(hold_from))
+                                     step_keep, loe_year, entry_held)
         first_k = math.ceil(entry_chances[0][1]) - 1
         last_k = math.ceil(entry_chances[-1][1]) - 1
         lead = (f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling "
@@ -2280,7 +2375,9 @@ def build(inputs: dict) -> dict:
             lead + f": a biosimilar comes with a {_entry_rate(entry_row, entry_peak):.2%} "
             f"chance a year from {first_k} to {last_k}, {entry_row['until_years']} years "
             f"past the date, as on the book's own biologics "
-            + (f"of its size (a largest year of {entry_peak:,.0f}mm in dollars; "
+            + (f"of its size (a "
+               f"{'forecast peak' if entry_sized == 'forecast' else 'largest year'} "
+               f"of {entry_peak:,.0f}mm in dollars; "
                if entry_peak is not None else
                "of every size, its own not being convertible to dollars (")
             + f"{entry_row.get('source') or 'data/copy_entry.csv'}), "
@@ -2413,7 +2510,7 @@ def build(inputs: dict) -> dict:
             region_parts.append((r_eroded, r_year, True, {"held": held} if held else {}))
         elif r_kind == "awaiting":
             r_eroded, waits = _awaiting(part, years, entry_chances, entry_none, shape,
-                                        None, r_year, holding(hold_from))
+                                        None, r_year, entry_held)
             weight = 1.0 - entry_none
             region_parts += [(series, r_year, waited, extra)
                              for series, _y, waited, _t, extra in waits]
@@ -2632,10 +2729,14 @@ def build(inputs: dict) -> dict:
         # or the chance a year of one and the chance none comes (R6b).
         "copy_entry": ({"licensed": licence["first"], "cliff": licence_cliff}
                        if licence_cliff is not None else
+                       {"kind": "generic", "from": math.floor(entry_chances[0][1]),
+                        "to": math.floor(entry_chances[-1][1]), "none": 0.0,
+                        "median": _generic_median(entry_chances)}
+                       if (entry_chances and entry_kind == "generic") else
                        {"hazard": _entry_rate(entry_row, entry_peak),
                         "from": math.ceil(entry_chances[0][1]) - 1,
                         "to": math.ceil(entry_chances[-1][1]) - 1, "none": entry_none,
-                        "peak_musd": entry_peak}
+                        "peak_musd": entry_peak, "sized_by": entry_sized}
                        if entry_chances else None),
         # The long-run fall a year of a line held past its date with nothing copying it,
         # where any part of this one is (R6b part 2). None where none is.

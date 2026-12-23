@@ -36,6 +36,7 @@ CURVE_DEFAULTS = DATA_DIR / "curve_defaults.csv"
 LOE_DEFAULTS = DATA_DIR / "loe_defaults.csv"
 COPY_ENTRY = DATA_DIR / "copy_entry.csv"
 HELD_LINES = DATA_DIR / "held_lines.csv"
+GENERIC_ENTRY = DATA_DIR / "generic_entry.csv"
 
 # The last completed fiscal year the book is valued from. Every rNPV is discounted to
 # 31 December of this year and carried from there to the price date
@@ -347,6 +348,23 @@ def _usd_per_unit(conn, asset) -> float | None:
     import fx
     path = conn.execute("PRAGMA database_list").fetchone()["file"] or None
     return fx.latest_usd_rates(path).get(currency)
+
+
+def generic_entry() -> dict | None:
+    """{"share": {years since approval: share of first generics that year}, "source"}:
+    when a generic comes to a small molecule with no exclusivity on file
+    (data/generic_entry.csv). None where the file is absent."""
+    if not GENERIC_ENTRY.exists():
+        return None
+    with GENERIC_ENTRY.open(newline="", encoding="utf-8") as handle:
+        rows = [line for line in handle if not line.lstrip().startswith("#")]
+    share, source = {}, None
+    for row in csv.DictReader(rows):
+        if row.get("year_since_approval") in (None, "") or row.get("share") in (None, ""):
+            continue
+        share[int(row["year_since_approval"])] = float(row["share"])
+        source = source or row.get("source")
+    return {"share": share, "source": source} if share else None
 
 
 def held_decline() -> float | None:
@@ -773,6 +791,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             asset["ticker"] if asset is not None and "ticker" in asset.keys() else None,
             _own_names(conn, asset_id) if asset is not None else ()),
         "held_decline": held_decline(),
+        # When a generic comes to a small molecule with nothing on file, by year since
+        # approval (R6b part 3).
+        "generic_entry": generic_entry(),
         # Dollars per unit of the owner's reporting currency, for a size the engine puts
         # against a threshold measured in dollars (forecast._peak). None where no rate is
         # stored.

@@ -14,7 +14,7 @@ BIIB,Tofidence,,US,base,revenue_growth_pct,,-0.363636,,"annual, near term","the 
 BIIB,Tofidence,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 BIIB,Tofidence,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 BIIB,Tofidence,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
-BIIB,Tofidence,,US,base,forecast_years,,15,,years,set to run past the 2035 loss of exclusivity and through the erosion tail,
+BIIB,Tofidence,,US,base,forecast_years,,15,,years,"fifteen years; a biosimilar licensed under 351(k) has no exclusivity of its own to run past (R6b part 3)",
 BIIB,Tofidence,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"
 BIIB,Tofidence,,US,base,cogs_pct,,0.2431,,share of revenue,"BIIB FY2025, computed from the filed lines",
 BIIB,Tofidence,,US,base,sga_pct,,0.2461,,share of revenue,"BIIB FY2025, computed from the filed lines",
