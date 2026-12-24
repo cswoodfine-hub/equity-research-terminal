@@ -7,6 +7,8 @@ import pathlib
 import shutil
 import subprocess
 
+import pytest
+
 import company_events as CE
 import one_writer as OW
 from test_catalyst_outcomes import _book as _base_book
@@ -216,6 +218,44 @@ def test_what_is_neither_a_file_nor_a_folder_stays_behind_and_is_named(tmp_path,
     assert got["pushed"] is True and got["skipped"] == ["assumptions/pipe", "elsewhere"]
     listed = _git_out(remote, "ls-tree", "-r", "--name-only", "mac-edits").decode().split()
     assert listed == ["data/mac/assumptions/aaa_x.csv", "data/mac/local_meta.json"]
+    # The watch's line says what stayed behind.
+    monkeypatch.setattr(OW, "travel_on", lambda: True)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    assert OW.maybe_push({}, 1e9, repo) == (
+        "travel: pushed 3 decisions, 2 edits and 1 register rows to mac-edits, with 1 "
+        "acquired model; left out 2, neither a file nor a folder: assumptions/pipe, elsewhere")
+
+
+def test_a_failed_push_logs_gits_own_words(tmp_path, monkeypatch):
+    """The 53 lines of 2026-12-21 to 2026-12-24 were the exception's text cut at 160
+    characters, the command and no word from git, so the fault took a read of the code."""
+    # The fault itself, as git words it.
+    folder = tmp_path / "travel"
+    (folder / "assumptions").mkdir(parents=True)
+    repo, remote = _repo(tmp_path)
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        OW._git(repo, "hash-object", "-w", str(folder / "assumptions"))
+    said = OW.failure(caught.value)
+    assert said.startswith("git hash-object exited 128: fatal: Unable to add ")
+    assert said.endswith("assumptions to database")
+    # A push the remote refuses: its words and git's reach the watch's line.
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'mac-edits is closed for the test' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    monkeypatch.setattr(OW, "export", _travelling(lambda folder: None))
+    monkeypatch.setattr(OW, "travel_on", lambda: True)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    line = OW.maybe_push({}, 1e9, repo)
+    assert line.startswith("travel: not pushed: git push exited 1: remote: mac-edits is closed")
+    assert "pre-receive hook declined" in line and "failed to push some refs" in line
+    # Long words keep their start and their end, and the line stays one line.
+    long = subprocess.CalledProcessError(
+        1, ["git", "-C", "/x", "push"],
+        stderr=b"remote: the reason\n" + b"progress\n" * 200 + b"error: what failed\n")
+    said = OW.failure(long)
+    assert said.startswith("git push exited 1: remote: the reason")
+    assert said.endswith("error: what failed") and "\n" not in said
+    assert len(said) < OW.LINE_CHARS + 40
 
 
 def test_the_macs_press_releases_travel_and_the_run_reads_them_only_while_fresh(tmp_path, monkeypatch):

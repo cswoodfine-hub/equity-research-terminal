@@ -26,9 +26,9 @@ touching the working tree, each subfolder a tree of its own, and pushes it. It r
 the watch at most hourly, and only where the analyst has switched travel on
 (``travel_on`` beside the watch log); it is off until then, because it is a standing
 automatic push to GitHub. From 2026-12-21 every push failed on ``assumptions/``, which
-was hashed as if it were a file, and the log line was cut before git's reason: 53 lines
+was hashed as if it were a file, and the log line never carried git's reason: 53 lines
 read "not pushed" and the branch stayed at 2026-12-18 13:13 UTC until it was found on
-2026-12-24.
+2026-12-24. A failed push now logs git's own words (``failure``).
 """
 from __future__ import annotations
 
@@ -355,6 +355,31 @@ def push(repo: pathlib.Path | None = None, db_path=None, remote: str = "origin",
     return {**counts, "pushed": True, "commit": commit, "skipped": skipped}
 
 
+# The most of git's own words, or of a list of names, that one line of the watch's log carries.
+LINE_CHARS = 400
+
+
+def failure(exc: BaseException) -> str:
+    """Why a push failed, in one line. For a git command, which one, its exit status and
+    what git wrote to stderr, its lines joined; past LINE_CHARS, its start and its end,
+    since a remote says why first ("remote: ...") and git says what failed last. Until
+    2026-12-24 the line was the exception's own text cut at 160 characters: the command,
+    cut off inside its arguments, and never git's stderr, which that text does not hold."""
+    if isinstance(exc, subprocess.CalledProcessError):
+        args = [str(a) for a in exc.cmd] if isinstance(exc.cmd, (list, tuple)) else str(exc.cmd).split()
+        if args[:2] == ["git", "-C"]:
+            args = ["git"] + args[3:]
+        said = exc.stderr or b""
+        said = said.decode("utf-8", "replace") if isinstance(said, bytes) else str(said)
+        said = " | ".join(line.strip() for line in said.splitlines() if line.strip())
+        if len(said) > LINE_CHARS:
+            head = LINE_CHARS * 3 // 8
+            said = f"{said[:head]} ... {said[head - LINE_CHARS:]}"
+        return (f"{' '.join(args[:2])} exited {exc.returncode}: "
+                f"{said or 'nothing on stderr'}")
+    return f"{type(exc).__name__}: {str(exc)[:LINE_CHARS]}"
+
+
 def maybe_push(state: dict, now: float, repo: pathlib.Path | None = None) -> str | None:
     """From the watch: push when travel is on, at most once in PUSH_EVERY_S. A line for
     the watch's log, or None where nothing was due."""
@@ -366,8 +391,14 @@ def maybe_push(state: dict, now: float, repo: pathlib.Path | None = None) -> str
     try:
         got = push(repo)
     except Exception as exc:                                        # noqa: BLE001
-        return f"travel: not pushed: {type(exc).__name__}: {str(exc)[:160]}"
+        return f"travel: not pushed: {failure(exc)}"
     if not got.get("pushed"):
         return None
-    return (f"travel: pushed {got['changes']} decisions, {got['edits']} edits and "
+    line = (f"travel: pushed {got['changes']} decisions, {got['edits']} edits and "
             f"{got['registers']} register rows to {BRANCH}")
+    if got.get("models"):
+        line += f", with {got['models']} acquired model{'s' if got['models'] != 1 else ''}"
+    if got.get("skipped"):
+        line += (f"; left out {len(got['skipped'])}, neither a file nor a folder: "
+                 f"{', '.join(got['skipped'])[:LINE_CHARS]}")
+    return line
