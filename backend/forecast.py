@@ -1862,10 +1862,6 @@ def readout_slip(inputs: dict) -> tuple:
     readout (``readout_due``, set where no decision is pending), measured from the
     book's own date (``as_of``), so a value moves only when the book does."""
     due, as_of = inputs.get("readout_due"), inputs.get("as_of")
-    if (inputs.get("pos_granular") or {}).get("gate") == "nda_to_approval":
-        # Placed at the regulator's decision: the launch waits on the filing and its
-        # review, not on the readouts still running (retatrutide's other Phase 3s).
-        return 0.0, None
     rates = inputs.get("slip_rates") or {}
     rate = rates.get(SLIP_PHASE.get(inputs.get("phase") or "", ""))
     if not (due and as_of and rate):
