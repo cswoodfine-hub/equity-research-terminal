@@ -36,8 +36,11 @@ settle that. Below 0 is the mirror. Of the ten gates reported on 2026-10-25, thr
 about odds and six were about payoff. A reader who sees "the market pays 184%" and treats
 it as a mispriced coin has misread it.
 
-Not a backtest. Whether the book's odds beat the market's is what ``call_log.score``
-measures as calls resolve, and this view says when each gate is due so that reconciles.
+Not a backtest, and not an edge. On the gates resolved so far the book's odds have not
+beaten a constant (``odds_calibration``, audit W2-09), so a gap between p_mkt and p_book
+is the model's arithmetic, not a mispricing: the list is ordered by date and then by the
+gate's size, never by the gap, and carries the calibration line. It would be ordered by
+the gap only once ``odds_calibration.edge_shown`` holds.
 """
 
 from __future__ import annotations
@@ -45,6 +48,8 @@ from __future__ import annotations
 import datetime as dt
 
 import db
+import odds_calibration
+import odds_display
 
 # A gate is reported only where its swing is this share of the book's value or more.
 # Below it the inversion attributes the company's whole disagreement to a sideshow.
@@ -115,12 +120,27 @@ def build(db_path=None, today=None, min_share: float = MIN_SHARE) -> dict:
             # disagreement, and the row says so rather than reading as one.
             "due_passed": bool(due_date and due_date < today),
             "pos_now": r.get("pos_now"),
+            # The odds to two significant figures, beside the floats (R7). The price's
+            # only where it is a probability; outside the legs the regime says what.
+            "p_book_display": odds_display.sig2(got["p_book"]),
+            "p_mkt_display": (odds_display.sig2(got["p_mkt"])
+                              if 0.0 <= got["p_mkt"] <= 1.0 else None),
         }
-    out = sorted(latest.values(), key=lambda x: x["gap"])
+    calibration = odds_calibration.summary(db_path)
+    edge = bool(calibration.get("edge_shown"))
+    if edge:
+        out = sorted(latest.values(), key=lambda x: x["gap"])
+    else:
+        # Sizes, not opportunities: soonest first, then the gate that carries the most of
+        # its company. Undated gates last.
+        out = sorted(latest.values(), key=lambda x: (str(x.get("expected_date") or "9999"),
+                                                     -x["share"]))
     return {
         "as_of": max((r["as_of"] for r in out), default=None),
         "min_share": min_share,
         "rows": out,
+        "order": "gap" if edge else "date, then the gate's share of its company",
+        "calibration": calibration,
         "regimes": {k: sum(1 for r in out if r["regime"] == k) for k in REGIMES},
         "reason": None if out else "no priced gate swings a fifth of its company's value",
     }
