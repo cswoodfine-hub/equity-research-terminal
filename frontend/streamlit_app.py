@@ -466,21 +466,37 @@ def _erosion_html(row) -> list:
 
 
 def _ira_bear_html(bear) -> list:
-    """The Medicare negotiated price as a bear case: the cohort's average cut, from the
-    year the price applies, on the US line. Beside the value, never in it."""
+    """The Medicare negotiated price as the base case carries it (roadmap R8 of the
+    2026-12-18 audit): the cut on the US line from the year the price applies, until the
+    product's loss of exclusivity, its Medicare share and the cycle's net cut with their
+    sources, and the product's NPV without the price and with it. Until 2026-12-24 this
+    was a bear case beside the value."""
     if not bear:
         return []
-    cut = (f'{bear["savings_share"]:.1%} of Medicare Part D gross '
-           f'({bear["part_d_year"]}), the {bear["ipay"]} cohort\'s average')
-    line = (f'{T.num(bear["annual_cut"], 0)} {html_escape(bear["currency"])} mm a year, '
-            f'{bear["factor"]:.0%} of the US line'
-            + (", capped at the whole line" if bear.get("capped") else ""))
-    value = (f'{_money_mm(bear["npv_base"])} to {_money_mm(bear["npv_bear"])}'
-             if bear.get("npv_base") is not None and bear.get("npv_bear") is not None
+    until = bear.get("until_year")
+    if not bear.get("applied"):
+        line = ("already in the base, which runs past the day the price started"
+                if not bear.get("cut") else
+                f"not applied: the line loses its exclusivity in {until}, before the "
+                "price starts" if isinstance(until, int) and until < bear["ipay"] else
+                "not applied: a generic or biosimilar on the US market ends the price")
+    else:
+        line = (f'{bear["factor"]:.1%} off the US line'
+                + (f', until the {until} loss of exclusivity' if isinstance(until, int)
+                   else f', until {until}' if until else ', every year')
+                + (f'; the base already carries {bear["carried"]:.0%} of a year of it'
+                   if bear.get("carried") else ""))
+    share = (f'{bear["medicare_share"]:.0%}: {bear.get("share_basis") or ""}'
+             if bear.get("medicare_share") is not None else None)
+    cut = (f'{bear["net_cut"]:.0%}, {bear.get("net_cut_basis") or ""}'
+           if bear.get("net_cut") is not None else None)
+    value = (f'{_money_mm(bear["npv_without"])} without it, '
+             f'{_money_mm(bear["npv_with"])} with it'
+             if bear.get("npv_without") is not None and bear.get("npv_with") is not None
              else None)
-    return ['<div class="prof-sub">Medicare negotiated price · bear case</div>',
-            _prof_rows([(f'from {bear["ipay"]}', line), ("cut", cut, True),
-                        ("NPV", value)])]
+    return ['<div class="prof-sub">Medicare negotiated price · in the base</div>',
+            _prof_rows([(f'from {bear["ipay"]}', line), ("Medicare share", share, True),
+                        ("net cut", cut, True), ("NPV", value)])]
 
 
 def _paragraph_iv_html(rows) -> list:

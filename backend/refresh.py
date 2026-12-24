@@ -53,6 +53,7 @@ import db
 import deals
 import diff
 import evidence
+import fingerprint
 import guidance as guidance_module
 import valuation_history
 import leadership
@@ -736,6 +737,13 @@ def run_refresh_all(db_path=None, force: bool = False) -> dict:
     fetches, and the weekly and monthly ones skip inside their TTL, since their data is
     there.
     """
+    # The code the run's values carry is the checkout as the run finds it, read before
+    # anything here writes: the readers append rows to registers under data/, which are
+    # inputs, not code (fingerprint.py). A failure leaves it to the recording to read.
+    try:
+        fingerprint.code()
+    except Exception:                                              # noqa: BLE001
+        pass
     db.init(db_path)
     run_id = _start_run(db_path)
     try:
@@ -1154,6 +1162,12 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         detail["valuations"] = valuation_history.record(db_path, run_id=run_id)
     except Exception as exc:                                       # noqa: BLE001
         detail["valuations_error"] = str(exc)
+    # The code those values carry, and what the run changed in the checkout meanwhile,
+    # names only (fingerprint.report), beside the health. Never fatal.
+    try:
+        detail["health"] = run_health.with_code(health, fingerprint.report())
+    except Exception as exc:                                       # noqa: BLE001
+        health["code_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return _finish_run(db_path, run_id, status, detail)
 
 

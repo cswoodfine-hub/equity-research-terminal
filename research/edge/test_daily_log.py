@@ -53,6 +53,13 @@ def test_compared_fields_ignore_what_moves_with_the_price(tmp_path):
                                     "g": 0.2}], "catalyst_id", compare=keep) == 1
 
 
+def test_a_registered_summary_is_written_once_and_never_over(tmp_path):
+    path = tmp_path / "legs_2026-12-07.json"
+    assert IO.write_once(path, '{"run": "2026-12-07"}')
+    assert not IO.write_once(path, '{"run": "2026-12-24"}')
+    assert json.loads(path.read_text())["run"] == "2026-12-07"
+
+
 def test_the_lenses_run_only_in_a_months_last_week():
     assert not D.in_lens_window(dt.date(2026, 12, 24))
     assert D.in_lens_window(dt.date(2026, 12, 25))

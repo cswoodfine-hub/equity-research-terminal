@@ -1,0 +1,15 @@
+# Selected drugs CMS's own publications say take no negotiated price, read after the copy
+# of the CMS negotiated-price file the book holds. The book's copy is CMS's file as of
+# 2026-09-21: the fetcher's address still serves it, while CMS published newer files on
+# 2026-11-25 and 2026-12-21 at other addresses (read 2026-12-24 from the headers of the
+# three files). A row here stops ira.price_step cutting the drug in the base case; it is
+# harmless once the book's file carries the same statement.
+#
+# drug is CMS's Selected Drug Name as the file writes it; ipay the cycle it was selected
+# for. Source for every row: "Medicare Drug Price Negotiation Program: Negotiated Prices
+# for Initial Price Applicability Year 2028", CMS, November 2026,
+# www.cms.gov/files/document/fact-sheet-negotiated-prices-ipay-2028.pdf, read 2026-12-24.
+drug,ipay,reason,quote
+BOTOX; BOTOX COSMETIC,2028,"not treated as a selected drug under a court order","Botox; Botox Cosmetic is currently not being treated as a selected drug, consistent with the court order in AbbVie v. HHS, 1:26-cv-00431 (D.D.C.). That litigation remains ongoing."
+XELJANZ; XELJANZ XR,2028,"a generic is marketed, so no price applies","No MFP will apply for Xeljanz; Xeljanz XR or Xolair since CMS determined, before the end of or during the negotiation period, that at least one generic drug approved under section 505(j) ... that identifies Xeljanz; Xeljanz XR as its listed drug ... [is] subject to bona fide marketing"
+XOLAIR,2028,"a biosimilar is marketed, so no price applies","No MFP will apply for Xeljanz; Xeljanz XR or Xolair since CMS determined ... that at least one biosimilar biological product licensed under section 351(k) of the Public Health Service Act that identifies Xolair as its reference product [is] subject to bona fide marketing"

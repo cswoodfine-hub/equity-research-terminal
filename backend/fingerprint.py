@@ -17,15 +17,28 @@ calls are written to, exported after them). A change is a tracked file modified 
 deleted, or a file git does not track and does not ignore, and the hash is taken over
 each such path and its content in the working tree, so two runs on one commit with
 different edits differ, the same edits staged or not do not, and git's diff settings
-play no part. Read once a process: the API restarts on any edit under ``backend/``, and
-the data files are hashed again with every recording below. None where git cannot
-answer, which is the honest value for code nobody can identify.
+play no part. None where git cannot answer, which is the honest value for code nobody
+can identify.
+
+Read once a process, at the first call, and a refresh makes that call before it writes
+anything (``refresh.run_refresh_all``): the code is the checkout as the run found it. A
+run writes into ``data/`` itself. ``one_writer.apply`` appends the Mac's register rows
+to ``data/readout_timing.csv`` and the company registers, the company reader appends its
+own, and the scheduled run commits neither. Read at the recording instead, as it was
+until 2026-12-24, two such rows made all 76 values of that day's run
+``28d0099a06be+b9c0ea48fdaf24fa`` on a clean checkout of ``28d0099a``. A register row is
+an input, and the inputs fingerprint hashes every file under ``data/`` again with each
+recording. The API restarts on any edit under ``backend/``. ``report`` names, for the
+run's health summary, the paths that made the stamp dirty and the paths the checkout
+has changed since it was taken (``run_health.with_code``), names only.
 
 The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
 
-- ``book`` is everything the call reads, whole: every row and column of the 40 tables
-  ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book
-  (``BOOK_TABLES``), and every file under ``data/`` but the history and the compressed
+- ``book`` is everything the call reads, whole: every row and column of the 42 tables
+  ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book,
+  with the two the Medicare negotiated price added on 2026-12-24 (``drug_demand``,
+  ``negotiated_prices``; roadmap R8) (``BOOK_TABLES``), and every file under ``data/``
+  but the history and the compressed
   book. The value reads across companies (competitors that share an indication, the
   pool of filers behind the launch line, the patent and approval registers), so no list
   of one company's rows could vouch for it. It is the same for every company in one
@@ -62,6 +75,7 @@ import os
 import sqlite3
 import subprocess
 from pathlib import Path
+from typing import NamedTuple
 
 import db
 
@@ -113,14 +127,37 @@ def _content(path: Path) -> bytes:
     return b"absent"                   # deleted from the working tree
 
 
-def code_of(root) -> str | None:
-    """The code fingerprint of the checkout at ``root``, computed now."""
+class Tree(NamedTuple):
+    """A checkout at one moment: its commit, to 12 characters, and each changed path in
+    the scope as git lists it, with what the working tree holds there (``_content``)."""
+    commit: str
+    changed: dict
+
+    @property
+    def code(self) -> str:
+        """The code fingerprint: the commit, then ``+`` and a hash of every changed path
+        and its content where there are any."""
+        if not self.changed:
+            return self.commit
+        h = hashlib.sha256()
+        for rel in sorted(self.changed):
+            h.update(rel + b"\0" + self.changed[rel] + b"\n")
+        return f"{self.commit}+{h.hexdigest()[:16]}"
+
+    @property
+    def paths(self) -> list:
+        """The changed paths, names only."""
+        return [os.fsdecode(rel) for rel in sorted(self.changed)]
+
+
+def tree_of(root) -> Tree | None:
+    """The checkout at ``root`` now, or None where git cannot answer or a changed path
+    cannot be read: the caller says it does not know rather than hashing a guess."""
     top = _git(root, "rev-parse", "--show-toplevel")
     head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     if not top or not head:
         return None
     top_dir = Path(os.fsdecode(top.strip()))
-    commit = head.decode().strip()[:12]
     listed = _git(top_dir, "status", "--porcelain=v1", "-z", "--untracked-files=all",
                   "--no-renames", "--", *CODE_SCOPE,
                   *(f":(exclude){path}" for path in CODE_LEFT_OUT))
@@ -129,36 +166,89 @@ def code_of(root) -> str | None:
     # Each entry is two status letters, a space and the path; -z leaves paths unquoted
     # and --no-renames gives a rename as its two halves.
     changed = sorted({entry[3:] for entry in listed.split(b"\0") if len(entry) > 3})
-    if not changed:
-        return commit
-    h = hashlib.sha256()
     try:
-        for rel in changed:
-            h.update(rel + b"\0" + _content(top_dir / os.fsdecode(rel)) + b"\n")
+        held = {rel: _content(top_dir / os.fsdecode(rel)) for rel in changed}
     except OSError:
         return None
-    return f"{commit}+{h.hexdigest()[:16]}"
+    return Tree(head.decode().strip()[:12], held)
+
+
+def code_of(root) -> str | None:
+    """The code fingerprint of the checkout at ``root``, computed now."""
+    tree = tree_of(root)
+    return tree.code if tree is not None else None
 
 
 @functools.lru_cache(maxsize=1)
+def at_start() -> Tree | None:
+    """The checkout this module runs from, as the process first read it. A refresh reads
+    it before it writes anything (``refresh.run_refresh_all``)."""
+    return tree_of(db.BACKEND_DIR)
+
+
 def code() -> str | None:
-    """The code fingerprint of the checkout this module runs from, once a process."""
-    return code_of(db.BACKEND_DIR)
+    """The code fingerprint of the checkout this module runs from, once a process
+    (``at_start``)."""
+    tree = at_start()
+    return tree.code if tree is not None else None
+
+
+# Paths a report's line names before it counts the rest; its lists hold every one.
+NAMED = 10
+
+
+def _named(paths: list) -> str:
+    if not paths:
+        return "none"
+    more = len(paths) - NAMED
+    return ", ".join(paths[:NAMED]) + (f" and {more} more" if more > 0 else "")
+
+
+def report() -> dict:
+    """The code a run's values carry, for the run's health summary
+    (``run_health.with_code``): the fingerprint, the paths that made it dirty
+    (``dirty``), and the paths in the scope the checkout has changed since it was taken
+    (``changed_since``), with the fingerprint it reads now. Names only, never contents.
+
+    A clean scheduled run reads ``dirty`` empty. ``changed_since`` names what the run,
+    or anything beside it, wrote into the checkout after the stamp: on the runner, the
+    registers its readers appended to, which its history commit leaves behind."""
+    first = at_start()
+    if first is None:
+        return {"fingerprint": None, "dirty": None, "changed_since": None, "now": None,
+                "line": "not known: git did not answer, or a changed file could not "
+                        "be read"}
+    now = tree_of(db.BACKEND_DIR)
+    since = None
+    if now is not None:
+        since = [os.fsdecode(rel) for rel in sorted(set(first.changed) | set(now.changed))
+                 if first.changed.get(rel) != now.changed.get(rel)]
+    line = (f"{first.code}, "
+            + (f"dirty at the start: {_named(first.paths)}" if first.changed
+               else "clean at the start")
+            + "; changed in the checkout since: "
+            + (_named(since) if since is not None else "not known"))
+    if now is not None and now.commit != first.commit:
+        line += f"; the checkout is now at {now.commit}"
+    return {"fingerprint": first.code, "dirty": first.paths, "changed_since": since,
+            "now": now.code if now is not None else None, "line": line}
 
 
 # --- the inputs ----------------------------------------------------------------------
 # Every table fair_value.company read, lenses and rating included, valuing all 76
-# companies on the 2026-12-23 book (an authorizer on every connection). Hashed whole.
+# companies on the 2026-12-23 book (an authorizer on every connection), and the CMS
+# spending and negotiated-price tables the base case reads from 2026-12-24 (R8). Hashed
+# whole. Both are registers, nobody's own rows, so neither is in OWN.
 BOOK_TABLES = (
     "adr_ratios", "approvals", "asset_aliases", "asset_indications", "asset_revenue",
     "asset_revenue_regions", "assets", "assumptions", "benchmark_prices", "biologic_loe",
     "biosimilar_licences", "catalyst_resolutions", "catalysts", "changes", "companies",
     "company_lines", "company_themes", "completed_trials", "consensus_estimates",
-    "deal_closings", "eu_medicines", "exclusivities", "financials", "financings",
-    "fx_rates", "indication_groups", "indications", "jp_approvals", "labels",
-    "market_rates", "ndc_products", "orange_book_listings", "other_claims",
-    "paragraph_iv_list", "patent_term_extensions", "prices", "regulatory_events",
-    "retired_programmes", "trial_readouts", "trials",
+    "deal_closings", "drug_demand", "eu_medicines", "exclusivities", "financials",
+    "financings", "fx_rates", "indication_groups", "indications", "jp_approvals", "labels",
+    "market_rates", "ndc_products", "negotiated_prices", "orange_book_listings",
+    "other_claims", "paragraph_iv_list", "patent_term_extensions", "prices",
+    "regulatory_events", "retired_programmes", "trial_readouts", "trials",
 )
 
 # Under data/ and not an input: the record the calls are written to, and the compressed
@@ -204,7 +294,7 @@ OWN = {
         "asset_id", "fiscal_year", "period", "source", "unit", "value")),
     "asset_revenue_regions": ("asset_id", "asset", (
         "asset_id", "fiscal_year", "is_curated", "member", "note", "region", "source",
-        "value")),
+        "unit", "value")),
     "assumptions": ("asset_id", "asset", (
         "as_of", "asset_id", "evidence", "evidence_reviewed", "id", "indication_id", "key",
         "note", "region", "scenario", "source", "text_value", "unit", "updated_at",
