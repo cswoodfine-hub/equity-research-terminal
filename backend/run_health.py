@@ -246,3 +246,21 @@ def with_gaps(health: dict, gaps: dict | None) -> dict:
     out = dict(health)
     out["gaps"] = gaps
     return out
+
+
+def with_code(health: dict, code: dict | None) -> dict:
+    """The run's health with the code its values carry beside it (``fingerprint.report``):
+    the code fingerprint, the paths that made it dirty, and the paths the checkout has
+    changed since it was taken, names only.
+
+    Like the gaps, it is never a reason and never in the health line. The block rides in
+    the detail as ``code`` with a line of its own, which the job log prints under the
+    health line. A dirty stamp on the scheduled runner names what wrote into the checkout
+    before the run began; ``changed_since`` names the registers the run appended to,
+    which its history commit does not carry.
+    """
+    if not code:
+        return health
+    out = dict(health)
+    out["code"] = code
+    return out

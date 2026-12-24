@@ -647,7 +647,45 @@ def wacc(scalars: dict):
     ke = scalars["risk_free"] + scalars["beta"] * scalars["erp"]
     kd = scalars["cost_of_debt"] * (1.0 - tax)
     dw = scalars["debt_weight"]
-    return (1.0 - dw) * ke + dw * kd, "CAPM from components" + _vintages(scalars)
+    legs = scalars.get("currency_legs")
+    return (by_currency((1.0 - dw) * ke + dw * kd, legs),
+            "CAPM from components" + _vintages(scalars) + _sold_in(legs))
+
+
+def by_currency(rate, legs) -> float | None:
+    """A dollar ``rate`` for a product sold partly in other currencies (roadmap R9).
+
+    Each leg is a share of the product's revenue sold in a currency other than the
+    dollar, with the factor interest parity gives it, (1 + i_c) / (1 + i_USD)
+    (currency_rates.legs). Its cash, turned into dollars at forward rates and discounted
+    at ``rate``, is worth what it is worth discounted in its own currency at
+    (1 + rate) x factor - 1. The rest is dollars at ``rate``. The product keeps one rate,
+    its currencies' rates weighted by revenue, which values a long-lived product a little
+    below valuing each part at its own rate: on the 2026-12-24 book by 1.6% of GSK's
+    equity a share at most, and 0.7% of Roche's. Nothing changes where no leg is given."""
+    if rate is None or not legs:
+        return rate
+    return rate + sum(float(leg["share"]) * (1.0 + rate) * (float(leg["factor"]) - 1.0)
+                      for leg in legs)
+
+
+_CURRENCY_NAMES = {"EUR": ("euros", "German"), "JPY": ("yen", "Japanese"),
+                   "DKK": ("kroner", "Danish"), "CHF": ("francs", "Swiss"),
+                   "GBP": ("pounds", "UK")}
+
+
+def _sold_in(legs) -> str:
+    """", 24% of revenue sold in euros at the forward rate (German ten-year 3.30% against
+    the US 4.97%, 2026-11)": the currency clause of a basis. Empty where the rate is all
+    dollars."""
+    said = []
+    for leg in legs or []:
+        name, country = _CURRENCY_NAMES.get(leg["currency"], (leg["currency"],
+                                                              leg["currency"]))
+        said.append(f"{leg['share']:.0%} of revenue sold in {name} at the forward rate "
+                    f"({country} ten-year {leg['local']:.2%} against the US "
+                    f"{leg['dollar']:.2%}, {str(leg['month'])[:7]})")
+    return (", " + ", ".join(said)) if said else ""
 
 
 def _vintages(scalars: dict) -> str:
@@ -1109,19 +1147,52 @@ def continue_decline(path: list[float], opening, tail: float) -> list[float]:
     return out
 
 
+def negotiated_keep(year: int, cliff, shape: tuple, cut: float) -> float:
+    """The share of a year's US revenue a negotiated Medicare price leaves, where the price
+    applies until the line's loss of exclusivity at ``cliff`` (``cliff_instant``) and not
+    after it: ``cut`` taken off the part of the year's revenue earned before the cliff.
+    A year wholly before it keeps ``1 - cut``, one wholly after keeps all of it, and the
+    cliff's own year is cut on the months before the loss in proportion to what they
+    earned (``kept`` gives the year's level on the curve). No cliff, the cut every year.
+
+    A marketed generic or biosimilar ends the selection (42 U.S.C. 1320f-1(c)), and the
+    erosion curve, measured on filers' net revenue lines after their loss, carries the
+    line from there: cutting both would charge the Medicare price twice (roadmap R8)."""
+    if not cut:
+        return 1.0
+    if cliff is None:
+        return 1.0 - cut
+    before = min(1.0, max(0.0, cliff - year))
+    if before <= 0.0:
+        return 1.0
+    whole = kept(year, cliff, *shape) if shape and shape[0] is not None else 1.0
+    return 1.0 - cut * (min(1.0, before / whole) if whole > 0.0 else 1.0)
+
+
+def negotiated_keeps(years: list, from_year: int, cut: float, cliff=None,
+                     shape: tuple = (None, None, None, None)) -> list:
+    """``negotiated_keep`` for each of ``years``, every year before ``from_year`` whole."""
+    return [1.0 if year < int(from_year) else negotiated_keep(year, cliff, shape, cut)
+            for year in years]
+
+
 def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, floor,
-                  upto: int, held=None) -> list:
+                  upto: int, held=None, lift=None) -> list:
     """[the line in each of the ``upto`` years after ``last_year``, against the final
     year] for a cliff at ``cliff`` (``cliff_instant``): growth up to the year the cliff
     falls in, then the curve from where the final year stands on it (``kept``), never
     falling slower than ``floor`` past the cliff where a copy is selling. The year-by-
     year form of ``terminal_multiple``'s closed forms, for a cliff placed to the day.
     ``held``: a line past its date with nothing copying it yet, which falls as a held
-    line does until the cliff (held_step)."""
+    line does until the cliff (held_step). ``lift``: a negotiated Medicare price cut the
+    final year by that much on its months before the cliff; it goes on until the cliff
+    and is lifted from it (``negotiated_keep``), so a cliff past the horizon is not
+    charged the price after it."""
     year1_pct, decay_pct, late_decay_pct, late_from_year = shape
     cliff_year = math.ceil(cliff) - 1
     level, out = 1.0, []
     before = kept(last_year, cliff, year1_pct, decay_pct, late_decay_pct, late_from_year)
+    at_end = negotiated_keep(last_year, cliff, shape, lift) if lift else 1.0
     for j in range(1, upto + 1):
         year = last_year + j
         share = kept(year, cliff, year1_pct, decay_pct, late_decay_pct, late_from_year)
@@ -1132,7 +1203,8 @@ def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, flo
             step = min(step, 1.0 - floor)
         level *= step
         before = share
-        out.append(level)
+        out.append(level * (negotiated_keep(year, cliff, shape, lift) / at_end
+                            if lift and at_end > 0.0 else 1.0))
     return out
 
 
@@ -1213,25 +1285,29 @@ def _held(path: list, years: list, held, cliff=None) -> list:
 
 
 def _awaiting(path: list, years: list, chances: list, none: float, shape: tuple,
-              step_keep, loe_year, held=None) -> tuple:
+              negotiated, loe_year, held=None) -> tuple:
     """(expected series, terminal parts) for a line that may lose its market in any of a
     run of years: each year's chance times the line with its cliff in that year, plus the
     chance none comes times the line held. The parts carry each cliff past the horizon,
     so the terminal value is the same expectation (R6b). Until a copy comes, if one ever
     does, the line falls as a held line does (``held``, held_step), and the curve takes it
-    from there."""
+    from there. ``negotiated``: a Medicare negotiated price ({from_year, cut}) that runs
+    until each cliff and not after it, and for ever on the chance none comes."""
     total, parts = [0.0] * len(path), []
     keep = {"held": held} if held else {}
+    lift = {"lift": negotiated["cut"]} if negotiated else {}
     for chance, cliff in chances:
         series = follow(_held(path, years, held, cliff), years, cliff, shape)
-        if step_keep:
-            series = [value * k for value, k in zip(series, step_keep)]
+        if negotiated:
+            series = [value * k for value, k in zip(series, negotiated_keeps(
+                years, negotiated["from_year"], negotiated["cut"], cliff, shape))]
         series = [chance * value for value in series]
         total = [a + b for a, b in zip(total, series)]
-        parts.append((series, loe_year, False, None, {"cliff": cliff, **keep}))
+        parts.append((series, loe_year, False, None, {"cliff": cliff, **keep, **lift}))
     kept_on = [none * value for value in _held(path, years, held)]
-    if step_keep:
-        kept_on = [value * k for value, k in zip(kept_on, step_keep)]
+    if negotiated:
+        kept_on = [value * k for value, k in zip(kept_on, negotiated_keeps(
+            years, negotiated["from_year"], negotiated["cut"]))]
     total = [a + b for a, b in zip(total, kept_on)]
     parts.append((kept_on, loe_year, True, None, keep))
     return total, parts
@@ -1318,7 +1394,7 @@ def _held_horizon(held, last_year: int) -> int:
 def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
                       in_base: bool = True, year1_pct=None, decay_pct=None,
                       late_decay_pct=None, late_from_year=None, tail=None,
-                      cliff=None, floor=None, held=None) -> float:
+                      cliff=None, floor=None, held=None, lift=None) -> float:
     """What one unit of the final year's cash flow is worth at the end of that year, once
     the product's own loss of exclusivity is carried past the horizon.
 
@@ -1342,6 +1418,11 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     it grows and falls as it does in the forecast until its fall has phased in, and then
     changes at that fall for ever, never the flat perpetuity (R6b part 2); with one it
     falls so until the cliff.
+
+    ``lift``: the cut a negotiated Medicare price takes off a year before the cliff
+    (``_past_horizon``). The final year carries it, and from the cliff on it is lifted,
+    since a generic or biosimilar ends the price. Without a cliff the price runs on with
+    the line and nothing is lifted.
     """
     if tail:
         # A cliff behind the product with a competitor selling: the stream falls at the
@@ -1363,7 +1444,8 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     if cliff is not None:
         shape = (year1_pct, decay_pct, late_decay_pct, late_from_year)
         upto = max(1, math.ceil(cliff) - int(last_year)) + int(late_from_year or 1) + 2
-        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto, held)
+        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto, held,
+                               lift)
         total = sum(level / (1.0 + rate) ** j for j, level in enumerate(stream, 1))
         last = 1.0 - late_rate(decay_pct, late_decay_pct)
         if floor:
@@ -1395,7 +1477,7 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
 def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = True,
                   year1_pct=None, decay_pct=None, late_decay_pct=None,
                   late_from_year=None, years=None, tail=None, cliff=None,
-                  floor=None, held=None) -> dict:
+                  floor=None, held=None, lift=None) -> dict:
     """{year: revenue as a share of the final year's} for each year after ``last_year``:
     the stream ``terminal_multiple`` discounts, year by year. A product with no cliff
     ahead runs on at its growth; one the horizon ends inside keeps decaying, on the early
@@ -1403,7 +1485,7 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
     takes the year-one drop, then decays the same two stages. Discounted at the rate,
     the path sums to the multiple, which is what lets the future pipeline's room carry a
     product past its forecast exactly as the product's own value does. ``cliff``,
-    ``floor`` and ``held`` are ``terminal_multiple``'s."""
+    ``floor``, ``held`` and ``lift`` are ``terminal_multiple``'s."""
     out = {}
     years = [y for y in (years or []) if y > int(last_year)]
     g = growth or 0.0
@@ -1423,7 +1505,7 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
             return {}
         stream = _past_horizon(g, int(last_year), cliff,
                                (year1_pct, decay_pct, late_decay_pct, late_from_year),
-                               floor, max(years) - int(last_year), held)
+                               floor, max(years) - int(last_year), held, lift)
         return {y: stream[y - int(last_year) - 1] for y in years}
     decay = decay_pct or 0.0
     late = late_rate(decay_pct, late_decay_pct)
@@ -1991,6 +2073,17 @@ def build(inputs: dict) -> dict:
                 f"net price falls {fall:.1%} a year, so the last forecast year is priced "
                 f"at {_price_factor(scalars, len(years) - 1):.0%} of the first. Loss of "
                 f"exclusivity is not in this and is applied separately")
+    # The price convention, said where a price builds the revenue (roadmap R8, audit
+    # W3-07): a price per patient is held flat in nominal terms unless a fall is stated,
+    # and the discount rate is nominal, so the price falls in real terms at inflation.
+    if mode in ("one_time", "chronic") and not scalars.get("net_price_decline_pct"):
+        inflation = inputs.get("inflation")
+        notes.append(
+            "the net price is held flat in nominal terms, so against the nominal discount "
+            "rate it falls in real terms by "
+            + (f"about {inflation:.1%} a year, the expected inflation the book reads (FRED's "
+               "ten-year breakeven, T10YIE, where it is stored)" if inflation else
+               "the rate of inflation each year"))
 
     # Erosion, only where the horizon runs past the LOE on file or assumed.
     #
@@ -2221,19 +2314,55 @@ def build(inputs: dict) -> dict:
     # at its reported share and eroded on its own clock. The rest stays on the US date.
     regions, us_share = regional_split(inputs.get("regions"))
     us_path = [value * us_share for value in revenue]
-    # A step down in the US line from a year on, for a view that asks what a price set
-    # outside the company would cost: the Medicare negotiated price in ira_bear's bear
-    # case. Never in the base: nothing the assumptions table loads sets it. Taken after
-    # erosion, as a factor on the years it covers, so it stays the step it says it is.
+    # A step down in the US line from a year on: the Medicare negotiated price, which
+    # assumptions.load sets from ira.price_step for a selected drug (roadmap R8, from
+    # 2026-12-24; before then it was a bear case beside the value). Taken after erosion,
+    # as a factor on the years it covers, and only until the line's loss of exclusivity:
+    # a marketed generic or biosimilar ends the selection, and the erosion curve carries
+    # the line from there (negotiated_keep). A line with a copy already on the US market
+    # takes none, nor one whose fall since its date says something took it. A base that
+    # runs past the day the price started already carries it for those months, so the
+    # forecast is charged the rest: a trailing year to 30 September 2026 holds nine
+    # months of a price that started on 1 January 2026.
     step = inputs.get("price_step")
-    step_keep = None
+    negotiated = None
+    step_info = None
     if step and step.get("factor"):
-        keep = max(0.0, 1.0 - float(step["factor"]))
-        step_keep = [keep if year >= int(step["from_year"]) else 1.0 for year in years]
-        notes.append(f"from {int(step['from_year'])} the US line is cut by "
-                     f"{float(step['factor']):.1%} ({step.get('basis') or 'a price step'})")
-    us_revenue = ([value * k for value, k in zip(us_path, step_keep)] if step_keep
-                  else list(us_path))
+        factor = min(1.0, max(0.0, float(step["factor"])))
+        start = int(step["from_year"])
+        carried = (min(1.0, max(0.0, base_end - start))
+                   if mode == "marketed" and scalars.get("base_revenue") else 0.0)
+        cut = (1.0 - (1.0 - factor) / (1.0 - factor * carried)
+               if factor * carried < 1.0 else 0.0)
+        negotiated = {"from_year": start, "cut": cut} if cut > 0.0 else None
+        step_info = {"from_year": start, "factor": factor, "carried": carried,
+                     "cut": cut, "basis": step.get("basis"), "applied": False,
+                     "until": None}
+    elif step and step.get("reason"):
+        notes.append(f"{step.get('drug') or 'the drug'} was selected for Medicare's "
+                     f"{step.get('ipay')} negotiated prices, and no cut is applied: "
+                     f"{step['reason']}")
+
+    def negotiated_on(series, cliff=None):
+        """``series`` with the negotiated price taken off until ``cliff``."""
+        if not negotiated:
+            return series
+        return [value * k for value, k in zip(series, negotiated_keeps(
+            years, negotiated["from_year"], negotiated["cut"], cliff, shape))]
+
+    def lifted(extra: dict) -> dict:
+        """A terminal part's extras with the price lifted from its cliff."""
+        return ({**extra, "lift": negotiated["cut"]}
+                if negotiated and extra.get("cliff") is not None else extra)
+
+    def bites(cliff=None) -> dict:
+        """Whether the price cuts any year, the cliff ending it after the year it
+        starts, and that cliff: for step_info."""
+        return {"applied": bool(negotiated) and (cliff is None
+                                                 or cliff > negotiated["from_year"]),
+                "until": cliff}
+
+    us_revenue = list(us_path)
     # A cliff behind the product is one of two things. Nothing copies it, and its revenue
     # holds: three or more years on, such products are flat. Or a generic or biosimilar is
     # selling, and it goes on falling: a median 8% a year in this book, and 6% to 11% a
@@ -2250,6 +2379,10 @@ def build(inputs: dict) -> dict:
     copy_since = (competitor_on_file or {}).get("since") or (loe.get("date") if observed
                                                              else None)
     copy_basis = (competitor_on_file or {}).get("basis") or record_basis
+    # A generic or biosimilar already on the US market ends the negotiated price
+    # whichever branch below erodes the line, so no part of it carries one.
+    if negotiated and (competitor_on_file or observed):
+        negotiated = None
     tail = None
     # The record is of the United States market, so the rule is for the US share, and a
     # line with no regional split on file has no US share to apply it to. Taking the
@@ -2415,8 +2548,6 @@ def build(inputs: dict) -> dict:
         down = follow(us_path, years, record_cliff, shape, base_revenue * us_share,
                       kept(base_end - 1.0, record_cliff, *shape),
                       steeper=_after_share(base_end, record_cliff))
-        if step_keep:
-            down = [value * k for value, k in zip(down, step_keep)]
         down = [record_falling * value for value in down]
         held = holding(record_cliff)
         stays = [(1.0 - record_falling) * value
@@ -2434,12 +2565,12 @@ def build(inputs: dict) -> dict:
                f"of the curve's steep {window_length} years"))
     elif licence_cliff is not None:
         held = holding(hold_from)
-        eroded = follow(_held(us_path, years, held, licence_cliff), years, licence_cliff,
-                        shape)
-        if step_keep:
-            eroded = [value * k for value, k in zip(eroded, step_keep)]
+        eroded = negotiated_on(follow(_held(us_path, years, held, licence_cliff), years,
+                                      licence_cliff, shape), licence_cliff)
         us_parts = [(eroded, loe_year, False, None,
-                     {"cliff": licence_cliff, **({"held": held} if held else {})})]
+                     lifted({"cliff": licence_cliff, **({"held": held} if held else {})}))]
+        if step_info:
+            step_info.update(bites(licence_cliff))
         notes.append(
             f"LOE {loe_year or 'already past'} ({loe_basis}) is behind the base and no copy "
             f"is selling, but a biosimilar was licensed against it on {licence['first']} "
@@ -2448,8 +2579,10 @@ def build(inputs: dict) -> dict:
             "year after the licence")
     elif entry_hold:
         held = holding(hold_from)
-        eroded = _held(us_revenue, years, held)
+        eroded = negotiated_on(_held(us_revenue, years, held))
         us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
+        if step_info:
+            step_info.update(applied=bool(negotiated))
         notes.append(
             f"LOE {loe_year} ({loe_basis}) is the 12-year floor, not a date a copy is known "
             f"to come on, and no biologic as small as this one (a largest year of "
@@ -2457,7 +2590,9 @@ def build(inputs: dict) -> dict:
             "nothing ends the line")
     elif entry_chances and entry_kind == "generic":
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year, None)
+                                     negotiated, loe_year, None)
+        if step_info:
+            step_info.update(applied=bool(negotiated), until="the year a generic comes")
         # A schedule's cliffs fall at the turn of the year: label each by its year.
         first_k = math.floor(entry_chances[0][1])
         last_k = math.floor(entry_chances[-1][1])
@@ -2469,7 +2604,9 @@ def build(inputs: dict) -> dict:
             f"({generic_row.get('source') or 'data/generic_entry.csv'})")
     elif entry_chances:
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year, entry_held)
+                                     negotiated, loe_year, entry_held)
+        if step_info:
+            step_info.update(applied=bool(negotiated), until="the year a biosimilar comes")
         first_k = math.ceil(entry_chances[0][1]) - 1
         last_k = math.ceil(entry_chances[-1][1]) - 1
         lead = (f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling "
@@ -2490,8 +2627,10 @@ def build(inputs: dict) -> dict:
             f"and with {entry_none:.0%} chance none comes and the line holds")
     elif in_base and not copied:
         held = holding(hold_from)
-        eroded = _held(us_revenue, years, held)
+        eroded = negotiated_on(_held(us_revenue, years, held))
         us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
+        if step_info:
+            step_info.update(applied=bool(negotiated))
         notes.append(f"LOE {loe_year or 'already past'} ({loe_basis}) is in the base: the reported "
                      "revenue already reflects it and the growth rate carries the "
                      "trend, so no erosion is applied again")
@@ -2501,10 +2640,13 @@ def build(inputs: dict) -> dict:
                         base_revenue * us_share if marketed else None, opening_kept,
                         floor=us_floor, steeper=_after_share(base_end, us_cliff)
                         if (marketed and us_rebase) else 0.0)
-        if step_keep:
-            eroded = [value * k for value, k in zip(eroded, step_keep)]
-        us_parts = [(eroded, loe_year, False, None,
-                     _cliff_extra(us_cliff, us_floor))]
+        extra = _cliff_extra(us_cliff, us_floor)
+        if not copied:
+            eroded = negotiated_on(eroded, us_cliff)
+            extra = lifted(extra)
+            if step_info:
+                step_info.update(bites(us_cliff))
+        us_parts = [(eroded, loe_year, False, None, extra)]
         since = base_end - us_cliff if us_cliff is not None else 0.0
         if copied and in_base:
             notes.append(
@@ -2539,6 +2681,34 @@ def build(inputs: dict) -> dict:
     if loe_year is not None and max(years) <= loe_year:
         notes.append(f"LOE {loe_year} ({loe_basis}) is at or beyond the horizon, "
                      "so no erosion applies inside it")
+    if step_info:
+        what = (f"the price step from {step_info['from_year']} "
+                f"({step_info['basis'] or 'a price step'})")
+        until = step_info["until"]
+        if step_info["applied"]:
+            notes.append(
+                f"from {step_info['from_year']} the US line is cut by "
+                f"{step_info['factor']:.1%} ({step_info['basis'] or 'a price step'})"
+                + (f", until the {math.ceil(until) - 1} loss of exclusivity and not after "
+                   "it, since a marketed generic or biosimilar ends the negotiated price"
+                   if isinstance(until, (int, float)) else
+                   f", until {until} and not after it" if until else
+                   ", every year: nothing on file copies the line, and a copy is what "
+                   "ends the price")
+                + (f"; the base, to {inputs.get('base_period_end')}, already carries "
+                   f"{step_info['carried']:.0%} of a year of it, so the forecast is cut "
+                   f"{step_info['cut']:.1%}" if step_info["carried"] else ""))
+        elif not step_info["cut"]:
+            notes.append(f"{what} is already in the base, which runs to "
+                         f"{inputs.get('base_period_end')}, past the day it started")
+        elif isinstance(until, (int, float)) and until <= step_info["from_year"]:
+            notes.append(f"{what} is not applied: the line loses its exclusivity in "
+                         f"{math.ceil(until) - 1}, before the price starts, and a "
+                         "marketed copy ends it")
+        else:
+            notes.append(f"{what} is not applied: a {copy_kind} is on the US market or "
+                         "the line has fallen since its loss of exclusivity, and a "
+                         "marketed copy ends the negotiated price")
     # Each region with its own loss of exclusivity. One behind the base goes on down the
     # same curve a region ahead of its date runs on, from where it stands, while the
     # curve's steep years still run, and holds once they are long over, which is what
@@ -2874,6 +3044,10 @@ def build(inputs: dict) -> dict:
         # The US line's share and each region split off it, with its own date. Empty
         # regions and a US share of one where no regional split is on file.
         "us_share": us_share, "regions": regional,
+        # The Medicare negotiated price on the US line, as built: the year it starts, the
+        # cut on a year before the cliff, the share of a year the base already carries,
+        # what the forecast is charged, and whether it applied (roadmap R8).
+        "price_step": step_info,
         # The erosion pair and the net price in force, stated or defaulted, so a control
         # that moves them can start from where they are rather than from a guess.
         "erosion_year1_pct": year1, "erosion_decay_pct": decay, "net_price": price,
