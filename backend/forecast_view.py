@@ -2369,6 +2369,10 @@ def company_rollup(db_path, ticker: str):
                                      for k, v in row.items()}
                                     for row in result.get("pnl") or []],
                       "wacc": result.get("wacc"),
+                      # The shares of its revenue sold in other currencies, which its
+                      # rate reads over (currency_rates.legs), for the company's own
+                      # cost of equity (_currency_mix).
+                      "currency_legs": (state.get("scalars") or {}).get("currency_legs"),
                       # Its development still to spend (dev_costs) at this company's
                       # share, and the rates it is costed on (cost_structure), for the
                       # company's research budget, tax and cash path (company_bridge).
@@ -2993,17 +2997,41 @@ def measured_beta(conn, ticker: str, stored: float | None = None) -> dict:
     return out
 
 
-def _cost_of_equity(conn, asset_ids):
+def _currency_mix(parts: list) -> list:
+    """The company's revenue in other currencies, as legs ``forecast.by_currency`` reads:
+    each part's legs weighted by its first year's revenue at its probability, the weights
+    the book's own discount rate is struck on (_book_rate). A part with no legs, a line
+    among them, is dollars. Empty where nothing sells in another currency."""
+    total, shares, found = 0.0, {}, {}
+    for part in parts:
+        first = next((r for r in part.get("pnl_share") or [] if (r.get("revenue") or 0) > 0),
+                     None)
+        if first is None:
+            continue
+        weight = first["revenue"] * (part.get("pos") if part.get("pos") is not None else 1.0)
+        total += weight
+        for leg in part.get("currency_legs") or []:
+            shares[leg["currency"]] = shares.get(leg["currency"], 0.0) + weight * leg["share"]
+            found[leg["currency"]] = leg
+    if not total:
+        return []
+    return [{**found[c], "share": shares[c] / total, "regions": None}
+            for c in sorted(shares) if shares[c] > 0]
+
+
+def _cost_of_equity(conn, asset_ids, legs=None):
     """(ke, basis) from the CAPM components the modelled assets carry, which are the
-    company's: risk_free + beta x erp. Falls back to the first WACC on file, and says
-    so, where the components are not stated."""
+    company's: risk_free + beta x erp, read over the currencies the company sells in
+    (``legs``, _currency_mix) as its products' rates are (forecast.by_currency). Falls
+    back to the first WACC on file, and says so, where the components are not stated."""
     for asset_id in asset_ids:
         scalars = (assumptions_module.load(conn, asset_id) or {}).get("scalars") or {}
         needed = ("risk_free", "beta", "erp")
         if all(scalars.get(k) is not None for k in needed):
-            return (scalars["risk_free"] + scalars["beta"] * scalars["erp"],
+            dollar = scalars["risk_free"] + scalars["beta"] * scalars["erp"]
+            return (forecast.by_currency(dollar, legs),
                     "CAPM: risk-free plus beta times the equity risk premium"
-                    + forecast._vintages(scalars))
+                    + forecast._vintages(scalars) + forecast._sold_in(legs))
         rate, basis = forecast.wacc(scalars)
         if rate is not None:
             return rate, f"WACC ({basis}), no equity components on file"
@@ -4010,7 +4038,8 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     balance = _balance_sheet(conn, db_path, ticker, company_id)
     net_cash = balance["net_cash"] if balance else None
     cash = balance["cash"] if balance else None
-    ke, ke_basis = _cost_of_equity(conn, [l["asset_id"] for l in counted])
+    ke, ke_basis = _cost_of_equity(conn, [l["asset_id"] for l in counted],
+                                   _currency_mix(counted + list(streams)))
     # Everything the company carries above its parts, priced by the one function every
     # break-point trial calls too (company_bridge): its general and administrative cost
     # and its research budget in dollars, the launches that budget buys, the capital its

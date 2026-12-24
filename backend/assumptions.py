@@ -580,6 +580,18 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 scalars[f"{key}_as_of"] = when
 
     scalars = live_rates(conn, scalars)
+    # The issuer's own cost of debt where it pays more than single-A on what it owes, and
+    # the share of the product's revenue sold in another currency, each at the rate that
+    # currency's forward rates make of the dollar rate (roadmap R9; cost_of_debt.py,
+    # currency_rates.py). Read once here, so a trial that rebuilds the product keeps them.
+    regions = regional_loe.for_asset(conn, asset_id) if asset else []
+    if asset is not None:
+        import cost_of_debt
+        import currency_rates
+        scalars = cost_of_debt.issuer(conn, asset["owner_company_id"], scalars)
+        sold_in = currency_rates.legs(conn, regions)
+        if sold_in:
+            scalars["currency_legs"] = sold_in
 
     import modality_costs
     if asset and scalars.get("cogs_pct") is not None:
@@ -742,7 +754,6 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             entry["launch_basis"] = basis
             if year is not None:
                 entry["launch_year"] = year
-    regions = regional_loe.for_asset(conn, asset_id) if asset else []
     return {
         "scalars": scalars,
         "indications": list(indications.values()),
