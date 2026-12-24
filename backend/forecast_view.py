@@ -1727,8 +1727,12 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         cut = portion(row)
         share_swing = (up - down) * cut
         now = pos_now if own else built["pos"]
+        linked_now = 0.0 if own else (built.get("linked_value") or 0.0)
         return {"pos_now": now, "pos_success": pos_success,
                 "pos_failure": pos_failure,
+                # The combinations built on the molecule, which the legs carry beside
+                # the asset (molecule_links): the legs average back to rnpv_now plus this.
+                "linked_rnpv": linked_now,
                 "rnpv_now": (npv * now if own and now is not None else built["rnpv"]),
                 "rnpv_success": up, "rnpv_failure": down, "swing": up - down,
                 "share": cut, "share_swing": share_swing,
@@ -2022,10 +2026,18 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                     conn, row["asset_id"], state["placement"], nct,
                     (trial or {}).get("primary_completion_date"), stated=legs["stated"],
                     modelled_mesh=state["gathered"]["modelled_mesh"])
+        staked = money(row, legs["pos_success"], legs["pos_failure"])
+        p_gate = legs["p_gate"]
+        if (staked["pos_failure"] != legs["pos_failure"]
+                and staked["pos_success"] > staked["pos_failure"]):
+            # A decision gate's failure leg is the letter's branch (R7), so its own odds
+            # are the first cycle's, the ones the legs now imply.
+            p_gate = ((staked["pos_now"] - staked["pos_failure"])
+                      / (staked["pos_success"] - staked["pos_failure"]))
         priced.append({**out(row), "priced": True, "legs_basis": "derived",
-                       **money(row, legs["pos_success"], legs["pos_failure"]),
+                       **staked,
                        "gate": legs["gate"], "gate_label": legs["label"],
-                       "p_gate": legs["p_gate"],
+                       "p_gate": p_gate,
                        "p_gate_published": legs["p_gate_published"],
                        "placed": legs.get("placed"), "evidence": legs["evidence"],
                        "held": held, "basis": legs["basis"], "trial": nct,
@@ -2756,7 +2768,8 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "evidence": None if stated else legs.get("evidence"),
         "stated_pos": legs.get("stated"),
         "share": cut,
-        "rnpv_now": built["rnpv"] * cut, "rnpv_success": value(pos_success) * cut,
+        "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
+        "rnpv_success": value(pos_success) * cut,
         "rnpv_failure": value(pos_failure) * cut,
         "per_share_now": per_share(built["pos"]),
         "per_share_success": per_share(pos_success),
