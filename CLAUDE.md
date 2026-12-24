@@ -53,6 +53,8 @@ ER Tool/
     assumptions.py          # the curated seeds behind each asset's forecast
     forecast.py             # patients x price to revenue, revenue to FCFF, FCFF to rNPV
     fair_value.py           # a company's fair value as a range across lenses
+    currency_rates.py       # a product's sales abroad at the rate their currency gives
+    cost_of_debt.py         # an issuer's own cost of debt, where above single-A
     engines.py              # three engines over one universe, and which one a company is on
     future_pipeline.py      # the research programme: launches the research budget buys
     cost_structure.py       # each company's cost stack and its filed costs in dollars
@@ -723,6 +725,34 @@ no single page connects and every figure it uses is one the book computed.
   share, AbbVie 8.79, AstraZeneca's 2026 dividends 3.04). Asset pages and gate swings
   still stand at the anchor. `breakpoints.Book` scales the roll and takes the realised
   cash off as a fixed claim, so a what-if with nothing changed lands on the headline.
+- Cash is discounted in the currency it is earned in, not the one it is reported in
+  (roadmap R9 of the 2026-12-18 audit, 2026-12-24; `currency_rates.py`,
+  `forecast.by_currency`). Every rate is a dollar CAPM. A product's share of revenue sold
+  in Europe or Japan (its split in `asset_revenue_regions`, through
+  `regional_loe.for_asset`) is discounted at that rate carried across by interest parity,
+  (1 + r) x (1 + i_c) / (1 + i_USD) - 1, which is what turning its cash into dollars at
+  forward rates and discounting at the dollar rate gives. The ten-years are the OECD's
+  monthly averages on FRED (`rates_fred.TEN_YEAR`; Germany's for the euro), both sides read
+  on one month. The US share stays at the dollar rate, and so does every region no one
+  currency describes (INTL, ROW, EM, APAC, CN), every product with no split (every
+  pipeline product among them) and every line. Of the 2025 revenue the book splits, Novo
+  sold 56% in the United States, Roche 55%, GSK 59%, Sanofi 61%; discounting all of a
+  filer's cash at its home ten-year read Roche at 2.5 times its value. The forecast's
+  growth is in the currency of the sale and its inflation items run at the US breakeven,
+  which the IMF's October 2026 projections put within 0.1 point of the euro's and the
+  yen's, so no growth is moved. A product's rate is its currencies' rates weighted by
+  revenue, a little below valuing each part apart (1.6% of GSK's equity a share at most);
+  the company's cost of equity is read over its revenue mix
+  (`forecast_view._currency_mix`). On the 2026-12-24 book: GSK +9.2%, Roche +6.5%, Novo
+  +4.6%, Sanofi +3.5%, AstraZeneca +3.3%, Gilead +2.4%. Nothing moves until a refresh
+  stores the six ten-year series.
+- An issuer that pays more than single-A on its own debt carries that rate
+  (`cost_of_debt.py`, R9, audit W1-09): interest paid over average debt in its newest
+  full year, put in dollars at the gap between the two ten-years, never below the
+  single-A yield (book rates carry old coupons: Pfizer paid 4.24% on its 2025 debt against
+  5.80% single-A), never above the issuer's cost of equity, and only at a debt weight of
+  5% or more. On the 2026-12-24 book only Bayer is raised: 4.33% in euros, 6.02% in
+  dollars, its value -2.5%.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
