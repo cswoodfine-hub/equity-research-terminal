@@ -92,7 +92,11 @@ PATHWAY_WORDS = {"nme_nda_or_original_bla": "a new molecule or original biologic
 _FILING = re.compile(
     r"PDUFA|target action date|action date|\baccepted\b|\bsubmitted\b|"
     r"regulatory submission|under (?:priority )?review|National Priority Voucher|"
-    r"accelerated approval|launch opportunit|first submission", re.I)
+    r"accelerated approval|launch opportunit|first submission|"
+    # A rolling submission completed is a filing the registry cannot see: KYV-101's SPS
+    # BLA (Q4 2026) read as red on its myasthenia gravis study, and since the floor bounds
+    # the launch (R7, W7-16) a red seed moves.
+    r"rolling (?:BLA|NDA|submission)|seeking priority review", re.I)
 _READOUT = re.compile(r"met (?:its|the) primary|positive (?:topline|results|readout)|"
                       r"interim analysis", re.I)
 # "No filing, acceptance or PDUFA date is stated" cites nothing.

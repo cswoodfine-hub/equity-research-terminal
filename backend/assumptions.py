@@ -976,6 +976,7 @@ def _time_pipeline_layers(conn, asset_id: int, indications: dict, scalars: dict,
     passed, so a conditional's height never reads as a filing (layer_launch's shortcut).
     Dated by the book's own day."""
     import datetime as _dt
+    import layer_launch
     start = scalars.get("forecast_start_year")
     as_of = book_as_of(conn)
     today = _dt.date.fromisoformat(as_of) if as_of else None

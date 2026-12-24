@@ -150,3 +150,26 @@ def test_a_components_failure_takes_the_combination_built_on_it():
         pytest.skip("pair not modelled")
     assert book.equity_without([pa]) == pytest.approx(book.equity_without([pa, pc]), abs=0.01)
     assert book.equity_without([pc]) > book.equity_without([pa])
+
+
+def test_an_earlier_phase_cap_never_raises_an_indication():
+    """A cap only: where the asset's own odds are already below the earlier phase's
+    published rate (a stated figure after a miss), the indication keeps them."""
+    low = forecast.build(_pipeline([_ind("lead", "Phase 3"), _ind("second", "Phase 2")],
+                                   pos=0.05))
+    assert "layer" not in low["patients"]["by_indication"]["second"]
+    capped = forecast.build(_pipeline([_ind("lead", "Phase 3"), _ind("second", "Phase 2")]))
+    layer = capped["patients"]["by_indication"]["second"]["layer"]
+    phase2 = assumptions.pos_by_area()[("Neuroscience", "Phase 2")]["pos"]
+    assert layer["odds"] == pytest.approx(phase2 / 0.5) and layer["alone"] == 0.0
+
+
+def test_a_completed_rolling_submission_is_a_filing_the_floor_does_not_move():
+    """KYV-101's seed cites its SPS BLA, completed in Q4 2026 and seeking priority
+    review; the registry floor read its myasthenia gravis study and moved the launch."""
+    import launch_timing
+    got = launch_timing.seed_basis(
+        "filed: Kyverna completed the rolling BLA for miv-cel in SPS in Q4 2026, seeking "
+        "priority review")
+    assert got["cites"] == "filing"
+    assert launch_timing.seed_basis("no rolling submission has started")["cites"] is None

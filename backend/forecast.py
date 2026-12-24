@@ -569,11 +569,18 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
         if (marketed or own.get("pos_given_lead") is not None
                 or own.get("layer_pos") is not None):
             layers[name] = own
-    if not marketed:
+    lead = None if marketed else pos(inputs.get("scalars") or {}, inputs.get("phase"),
+                                     inputs.get("pos_defaults"),
+                                     area=inputs.get("therapeutic_area"),
+                                     by_area=inputs.get("pos_by_area"),
+                                     granular=inputs.get("pos_granular"))[0]
+    if not marketed and lead:
         # An indication in an earlier phase than its asset was priced at the lead's odds:
-        # povorcitinib's Phase 2 asthma at Phase 3 odds (audit W2-12). It is a layer at
-        # its own phase's published rate, its own evidence, its pool outside the lead's
-        # as the build already counts it (R7).
+        # povorcitinib's Phase 2 asthma at Phase 3 odds (audit W2-12). Its odds are capped
+        # at its own phase's published rate: carried at that rate over the asset's, so
+        # the two together are the published rate, inside the build as before. A cap
+        # only: where the asset's own odds are already lower (a stated figure after a
+        # miss), the indication keeps them (R7).
         top = PHASE_RANK.get(inputs.get("phase") or "", 0)
         table = inputs.get("pos_by_area") or {}
         area = inputs.get("therapeutic_area")
@@ -585,16 +592,11 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
                 continue
             row = (table.get((area, phase)) if area else None) or \
                 table.get(("All indications", phase))
-            if row and row.get("pos") is not None:
-                layers[name] = {"base_pool_overlap_pct": 0.0, "layer_pos": row["pos"],
-                                "shared_evidence": 0.0, "auto_phase": phase}
+            if row and row.get("pos") is not None and row["pos"] < lead:
+                layers[name] = {"base_pool_overlap_pct": 0.0,
+                                "pos_given_lead": row["pos"] / lead, "auto_phase": phase}
     if not layers or len(layers) == len(per_indication):
         return
-    lead = None if marketed else pos(inputs.get("scalars") or {}, inputs.get("phase"),
-                                     inputs.get("pos_defaults"),
-                                     area=inputs.get("therapeutic_area"),
-                                     by_area=inputs.get("pos_by_area"),
-                                     granular=inputs.get("pos_granular"))[0]
     fda = fda_step(inputs)
     for name, own in layers.items():
         overlap = own["base_pool_overlap_pct"]
