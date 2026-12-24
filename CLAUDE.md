@@ -883,6 +883,28 @@ no single page connects and every figure it uses is one the book computed.
   moves; a seed whose source cites a filing or readout the book does not hold yet
   (amber) keeps its year, and so does one stating `launch_floor_waived` with its reason.
   The floor is read in the loader only, dated by the book's own day.
+- A pipeline layer (an indication the research marked with an overlap and its odds) is
+  carried at its odds given the lead (`forecast.layer_odds`; R7, audit W2-08 and W5-10,
+  decided with the analyst on 2026-12-24). `pos_given_lead` states that conditional
+  outright (relutrigine's 1.0: EMERALD carries both). `layer_pos` is the layer's own
+  published probability instead, read with the area's FDA step counted once (until R7
+  the published rate stood for the conditional, so the step was risked twice, 6 to 15%
+  of layer value) and `shared_evidence` (0, its own pivotal study; 1, the lead's study is
+  its own) for how the clinical evidence moves together. Where the lead can fail on its
+  own evidence, the layer is also approved without it at that chance, valued alone at
+  its whole pool beside the asset's odds (`alone_value`, on both legs of the lead's
+  gate). The six published rows that were written as `pos_given_lead` are `layer_pos`
+  now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a pipeline indication is still read
+  as nothing, as before.
+- A pipeline layer launches on its own readout and review (`layer_launch.for_layer`,
+  dated by the book's own day), never before its lead; a layer whose ramp the analyst
+  dated as a calendar year keeps that ramp (KYV-101's myasthenia gravis).
+- An indication in an earlier phase than its asset is a layer at its own phase's
+  published rate (audit W2-12): povorcitinib's Phase 2 asthma was priced at Phase 3 odds.
+- A component's failure takes the unapproved combinations built on its molecule
+  (`data/molecule_links.csv`, `molecule_links.py`; audit W7-19): breakpoints' "if it
+  fails" and both legs of its gate (`linked_value`, in proportion to the odds). A
+  combination's failure leaves its component.
 
 ### Form 4 (insider transactions)
 
