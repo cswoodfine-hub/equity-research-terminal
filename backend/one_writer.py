@@ -15,12 +15,20 @@ What travels, in one folder (``ER_MAC_EDITS_DIR`` on the runner, read from the
 - ``local_registers.ndjson``: each row the company reader wrote to a register, so the run
   can add it to its copy of the register file;
 - ``local_reviews.ndjson``: each verdict a person gave on the review list (review.py), so
-  the published book does not ask again for what was answered here.
+  the published book does not ask again for what was answered here;
+- ``local_press.ndjson``, ``orange_book.zip`` and ``local_meta.json``: the releases the
+  Mac read, FDA's Orange Book file, and the day of the export;
+- ``assumptions/``, a folder of seed files, and ``withdrawn_models.json``: the acquired
+  models written here and the ones withdrawn (acquired_models.py).
 
 ``push`` writes that folder to the ``mac-edits`` branch as one commit made without
-touching the working tree, and pushes it. It runs from the watch at most hourly, and only
-where the analyst has switched travel on (``travel_on`` beside the watch log); it is off
-until then, because it is a standing automatic push to GitHub.
+touching the working tree, each subfolder a tree of its own, and pushes it. It runs from
+the watch at most hourly, and only where the analyst has switched travel on
+(``travel_on`` beside the watch log); it is off until then, because it is a standing
+automatic push to GitHub. From 2026-12-21 every push failed on ``assumptions/``, which
+was hashed as if it were a file, and the log line was cut before git's reason: 53 lines
+read "not pushed" and the branch stayed at 2026-12-18 13:13 UTC until it was found on
+2026-12-24.
 """
 from __future__ import annotations
 
@@ -294,34 +302,57 @@ def _git(repo: pathlib.Path, *args, data: bytes | None = None) -> str:
                           check=True).stdout.decode().strip()
 
 
+def _tree(repo: pathlib.Path, folder: pathlib.Path, skipped: list, prefix: str = "") -> str | None:
+    """``folder`` written to ``repo``'s objects as a tree: each file a blob, each folder a
+    tree of its own entries, so the folder the run extracts is this one. A link, a pipe or
+    anything else that is neither a file nor a folder is left out and named in
+    ``skipped``, and a folder with nothing in it is left out, as git keeps none. None
+    where nothing in ``folder`` travels."""
+    entries = []
+    for path in sorted(folder.iterdir()):
+        if path.is_symlink():            # never followed: it could name any file on the Mac
+            skipped.append(prefix + path.name)
+        elif path.is_dir():
+            sha = _tree(repo, path, skipped, f"{prefix}{path.name}/")
+            if sha is not None:
+                entries.append(f"040000 tree {sha}\t{path.name}")
+        elif path.is_file():
+            entries.append(f"100644 blob {_git(repo, 'hash-object', '-w', str(path))}\t{path.name}")
+        else:
+            skipped.append(prefix + path.name)
+    if not entries:
+        return None
+    # NUL-terminated, so no name is read as git's quoting.
+    return _git(repo, "mktree", "-z", data="".join(e + "\0" for e in entries).encode())
+
+
 def push(repo: pathlib.Path | None = None, db_path=None, remote: str = "origin",
          branch: str = BRANCH) -> dict:
     """Write the folder that travels as one commit on ``branch`` (data/mac/...), made
-    from blobs and a tree rather than a checkout, so the working tree and the current
-    branch are never touched, and push it. Unchanged content is not pushed."""
+    from blobs and trees rather than a checkout, so the working tree and the current
+    branch are never touched, and push it. A subfolder (the acquired models'
+    ``assumptions/``) is a tree inside data/mac/. Unchanged content is not pushed.
+    ``skipped`` names what was neither a file nor a folder and did not travel."""
     repo = repo or pathlib.Path(__file__).resolve().parent.parent
+    skipped: list = []
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp)
         counts = export(folder, db_path)
-        entries = []
-        for path in sorted(folder.iterdir()):
-            sha = _git(repo, "hash-object", "-w", str(path))
-            entries.append(f"100644 blob {sha}\t{path.name}")
-    mac = _git(repo, "mktree", data=("\n".join(entries) + "\n").encode())
+        mac = _tree(repo, folder, skipped) or _git(repo, "mktree", data=b"")
     data_tree = _git(repo, "mktree", data=f"040000 tree {mac}\tmac\n".encode())
     root = _git(repo, "mktree", data=f"040000 tree {data_tree}\tdata\n".encode())
     try:
         _git(repo, "fetch", "--quiet", remote, branch)
         parent = _git(repo, "rev-parse", "FETCH_HEAD")
         if _git(repo, "rev-parse", f"{parent}^{{tree}}") == root:
-            return {**counts, "pushed": False, "why": "unchanged"}
+            return {**counts, "pushed": False, "why": "unchanged", "skipped": skipped}
         parents = ["-p", parent]
     except subprocess.CalledProcessError:
         parents = []                     # the branch does not exist yet
     commit = _git(repo, "commit-tree", root, *parents, "-m",
                   f"data(mac): the Mac's decisions as of {events.now()}")
     _git(repo, "push", "--quiet", remote, f"{commit}:refs/heads/{branch}")
-    return {**counts, "pushed": True, "commit": commit}
+    return {**counts, "pushed": True, "commit": commit, "skipped": skipped}
 
 
 def maybe_push(state: dict, now: float, repo: pathlib.Path | None = None) -> str | None:
