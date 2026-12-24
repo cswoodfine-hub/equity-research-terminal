@@ -1,14 +1,24 @@
-# What CMS says each negotiated cohort would have saved Medicare, net, had its prices been
-# in force in the base year, from its own fact sheet. The savings over the cohort's gross
-# Part D spending is the share of a drug's gross spending ira_bear.py takes as the bear
-# case's yearly cut, from the year the prices apply.
+# What CMS says each negotiated cycle would have saved Medicare, net, had its prices been
+# in force in the base year, from its own fact sheet for the cycle.
 #
-# A cohort average, not a drug's own figure: CMS publishes each drug's discount from list
-# price but not from its net price, since rebates are confidential, and a drug's net cut
-# can sit well above or below its cohort's. So the bear case says what the average cut
-# would cost this drug, and is labelled so. The base case is unchanged.
+# A cycle average, not a drug's own figure: CMS publishes each drug's discount from list
+# price (or, for 2028, from Medicare's gross cost) but not from its net price, since
+# rebates are confidential, and a drug's net cut can sit well above or below its cycle's.
 #
-# Read 2026-10-30 from www.cms.gov/files/document/ (the two fact sheets named below).
-ipay,base_year,drugs,gross_usd_bn,net_savings_usd_bn,net_savings_pct,source,quote
-2026,2023,10,56.2,6,0.22,fact-sheet-negotiated-prices-initial-price-applicability-year-2026.pdf,"These selected drugs accounted for $56.2 billion in total Part D gross covered prescription drug costs ... the negotiated prices would have saved an estimated $6 billion in net covered prescription drug costs, which would have represented 22% lower net spending in aggregate."
-2027,2024,15,42.5,12,0.44,fact-sheet-negotiated-prices-ipay-2027.pdf,"These selected drugs accounted for $42.5 billion in total Part D gross covered prescription drug costs ... the negotiated prices would have saved an estimated $12 billion in net covered prescription drug costs, which would have amounted to approximately 44% lower net spending in aggregate."
+# The base case (ira.price_step, roadmap R8 of the 2026-12-18 audit) takes a drug's cut
+# from its cycle's row: with_discount_pct where CMS states one, else net_savings_pct. The
+# headline figure leaves out what manufacturers pay through Medicare's discount programme
+# (the coverage gap discount to 2024, the manufacturer discount from 2025), which a
+# selected drug stops paying while its negotiated price applies; a company's reported net
+# revenue is net of it, so the figure with it counted is the cut on that revenue. The
+# 2026 fact sheet states the headline only. gross_usd_bn is the spending the saving is
+# set against: Part D for 2026 and 2027, Part D and Part B for 2028 ($22.3bn and $3.3bn).
+#
+# Read 2026-10-30 (2026, 2027) and 2026-12-24 (2027's discount sentence, 2028) from
+# www.cms.gov/files/document/ (the fact sheets named below). The 2028 sheet lists 13
+# prices: Botox is not treated as selected and Xeljanz and Xolair take none
+# (data/ira_no_price.csv).
+ipay,base_year,drugs,parts,gross_usd_bn,net_savings_usd_bn,net_savings_pct,with_discount_usd_bn,with_discount_pct,discount_program,source,quote,discount_quote
+2026,2023,10,D,56.2,6,0.22,,,,fact-sheet-negotiated-prices-initial-price-applicability-year-2026.pdf,"These selected drugs accounted for $56.2 billion in total Part D gross covered prescription drug costs ... the negotiated prices would have saved an estimated $6 billion in net covered prescription drug costs, which would have represented 22% lower net spending in aggregate.",
+2027,2024,15,D,42.5,12,0.44,8.5,0.36,Coverage Gap Discount Program,fact-sheet-negotiated-prices-ipay-2027.pdf,"These selected drugs accounted for $42.5 billion in total Part D gross covered prescription drug costs ... the negotiated prices would have saved an estimated $12 billion in net covered prescription drug costs, which would have amounted to approximately 44% lower net spending in aggregate.","This estimate does not account for Coverage Gap Discount Program (CGDP) spending. If CGDP spending were included the estimated savings would be about $8.5 billion and about 36% in lower net aggregate spending."
+2028,2025,13,D and B,25.6,9.2,0.45,5.5,0.33,Manufacturer Discount Program,fact-sheet-negotiated-prices-ipay-2028.pdf,"These selected drugs accounted for $22.3 billion in total Part D gross covered prescription drug costs ... These selected drugs accounted for $3.3 billion in total Part B drug costs ... the negotiated prices would have saved an estimated $9.2 billion in prescription drug costs, which would have amounted to approximately 45% lower net spending in aggregate.","This estimate does not account for Manufacturer Discount Program (MDP) spending for drugs covered under Part D. If MDP spending were included, the estimated savings would be about $5.5 billion and about 33% in lower net aggregate spending."

@@ -742,6 +742,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             entry["launch_basis"] = basis
             if year is not None:
                 entry["launch_year"] = year
+    regions = regional_loe.for_asset(conn, asset_id) if asset else []
     return {
         "scalars": scalars,
         "indications": list(indications.values()),
@@ -764,7 +765,12 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "licensed": _licensed(conn, asset_id) if asset else None,
         # Each region the product reports sales in, with its own exclusivity date, so a
         # market that opens early or late is eroded when it does (regional_loe).
-        "regions": regional_loe.for_asset(conn, asset_id) if asset else [],
+        "regions": regions,
+        # The Medicare negotiated price for a selected drug, as a cut to its US line from
+        # the year the price applies (ira.price_step; roadmap R8 of the 2026-12-18 audit).
+        # Statute, not judgement, so every scenario carries it. None for a drug CMS has
+        # not selected; a nil factor with the reason where a selection takes no cut.
+        "price_step": _price_step(conn, asset_id, regions) if asset else None,
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
         "valuation_year": base_year,
@@ -870,6 +876,15 @@ def _fade_stated(merged: dict) -> bool:
                 if indication_id is None and year is None and key == "growth_fade_years"),
                None)
     return bool(row) and (row["evidence"] or "") not in _FADE_NOT_STATED
+
+
+def _price_step(conn, asset_id: int, regions):
+    """ira.price_step, soft: a failure there costs the step, never the asset's value."""
+    import ira
+    try:
+        return ira.price_step(conn, asset_id, regions=regions)
+    except Exception:                                      # noqa: BLE001
+        return None
 
 
 def _competitor(conn, asset_id: int):

@@ -34,9 +34,11 @@ has changed since it was taken (``run_health.with_code``), names only.
 
 The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
 
-- ``book`` is everything the call reads, whole: every row and column of the 40 tables
-  ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book
-  (``BOOK_TABLES``), and every file under ``data/`` but the history and the compressed
+- ``book`` is everything the call reads, whole: every row and column of the 42 tables
+  ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book,
+  with the two the Medicare negotiated price added on 2026-12-24 (``drug_demand``,
+  ``negotiated_prices``; roadmap R8) (``BOOK_TABLES``), and every file under ``data/``
+  but the history and the compressed
   book. The value reads across companies (competitors that share an indication, the
   pool of filers behind the launch line, the patent and approval registers), so no list
   of one company's rows could vouch for it. It is the same for every company in one
@@ -234,17 +236,19 @@ def report() -> dict:
 
 # --- the inputs ----------------------------------------------------------------------
 # Every table fair_value.company read, lenses and rating included, valuing all 76
-# companies on the 2026-12-23 book (an authorizer on every connection). Hashed whole.
+# companies on the 2026-12-23 book (an authorizer on every connection), and the CMS
+# spending and negotiated-price tables the base case reads from 2026-12-24 (R8). Hashed
+# whole. Both are registers, nobody's own rows, so neither is in OWN.
 BOOK_TABLES = (
     "adr_ratios", "approvals", "asset_aliases", "asset_indications", "asset_revenue",
     "asset_revenue_regions", "assets", "assumptions", "benchmark_prices", "biologic_loe",
     "biosimilar_licences", "catalyst_resolutions", "catalysts", "changes", "companies",
     "company_lines", "company_themes", "completed_trials", "consensus_estimates",
-    "deal_closings", "eu_medicines", "exclusivities", "financials", "financings",
-    "fx_rates", "indication_groups", "indications", "jp_approvals", "labels",
-    "market_rates", "ndc_products", "orange_book_listings", "other_claims",
-    "paragraph_iv_list", "patent_term_extensions", "prices", "regulatory_events",
-    "retired_programmes", "trial_readouts", "trials",
+    "deal_closings", "drug_demand", "eu_medicines", "exclusivities", "financials",
+    "financings", "fx_rates", "indication_groups", "indications", "jp_approvals", "labels",
+    "market_rates", "ndc_products", "negotiated_prices", "orange_book_listings",
+    "other_claims", "paragraph_iv_list", "patent_term_extensions", "prices",
+    "regulatory_events", "retired_programmes", "trial_readouts", "trials",
 )
 
 # Under data/ and not an input: the record the calls are written to, and the compressed
@@ -290,7 +294,7 @@ OWN = {
         "asset_id", "fiscal_year", "period", "source", "unit", "value")),
     "asset_revenue_regions": ("asset_id", "asset", (
         "asset_id", "fiscal_year", "is_curated", "member", "note", "region", "source",
-        "value")),
+        "unit", "value")),
     "assumptions": ("asset_id", "asset", (
         "as_of", "asset_id", "evidence", "evidence_reviewed", "id", "indication_id", "key",
         "note", "region", "scenario", "source", "text_value", "unit", "updated_at",
