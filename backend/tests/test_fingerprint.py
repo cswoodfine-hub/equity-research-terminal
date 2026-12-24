@@ -121,8 +121,9 @@ def run_on(monkeypatch):
     fingerprint.at_start.cache_clear()
 
 
-# The readout timing row the Mac's folder carried to run 177 on 2026-12-24, as
-# local_registers.ndjson holds it, its quote cut short.
+# A readout timing row shaped as one of the two the Mac's folder carried to run 177 on
+# 2026-12-24 (local_registers.ndjson): ABBV's NCT05139602, dated by a 10-Q of 2026-10-30.
+# The quote and the address are stand-ins.
 TIMING = {"ticker": "ABBV", "nct_id": "NCT05139602", "guided_date": "2027-12-31",
           "width": "year", "basis": "company", "event": "results", "period": "next year",
           "quote": "Additional data from this study are expected next year.",
@@ -185,8 +186,9 @@ def test_a_register_row_the_run_appends_is_an_input_and_its_values_carry_the_com
 def test_a_whole_run_keeps_its_commit_and_its_health_names_the_register_it_wrote(
         tmp_path, monkeypatch, run_on):
     """The same through a whole universe refresh with its fetching off (test_health_line):
-    the Mac's folder applied by the refresh's own step, the values recorded, and the code
-    block stored with the run, which is how the history export carries it."""
+    the Mac's folder applied by the refresh's own step, the valuation step run (an empty
+    book, so it stamps and writes no row), and the code block stored with the run, which
+    is how the history export carries it."""
     import company_events
     from test_health_line import _run
     repo, head, folder = _run_177(tmp_path)
