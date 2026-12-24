@@ -334,3 +334,53 @@ def describe_gate(p, gate: str | None = None, area: str | None = None,
 def text(odds: dict | None) -> str:
     """The display string of a description, or "no free data"."""
     return (odds or {}).get("display") or NO_DATA
+
+
+def legs_odds(row: dict) -> float | None:
+    """A gate's odds: its p_gate, else read off its legs where p_gate is null (a stated-leg
+    gate), pos_now = p x success + (1 - p) x failure, as the call log reads them."""
+    if row.get("p_gate") is not None:
+        return float(row["p_gate"])
+    now, win, lose = row.get("pos_now"), row.get("pos_success"), row.get("pos_failure")
+    if None in (now, win, lose) or win == lose:
+        return None
+    p = (now - lose) / (win - lose)
+    return p if 0.0 <= p <= 1.0 else None
+
+
+def _published_rate(p: float, gate: str | None) -> tuple | None:
+    """The published area transition a layer's or a scenario's odds were read from: All
+    indications first, then any area whose rate it is."""
+    table = transitions()
+    first = table.get(("area", "All indications", gate or ""))
+    if first and _close(first[0], p):
+        return first
+    return next((row for (cut, _group, g), row in sorted(table.items())
+                 if cut == "area" and g == gate and _close(row[0], p)), None)
+
+
+def gate_fields(row: dict | None, area: str | None = None,
+                placement: dict | None = None) -> dict:
+    """The display fields set beside a gate's floats, for a verdict's gate or a priced
+    stake: ``p_gate_odds`` (the description), ``p_gate_display`` and the legs to two
+    significant figures. The floats themselves are never touched."""
+    row = row or {}
+    p = legs_odds(row)
+    basis = row.get("legs_basis")
+    evidence = (row.get("evidence") or {}).get("p_gate") if isinstance(
+        row.get("evidence"), dict) else None
+    if basis == "stated":
+        odds = describe_gate(p, row.get("gate"), area, stated_legs=True)
+    elif basis in ("indication layer", "scenario") and p is not None:
+        rate = _published_rate(p, row.get("gate"))
+        odds = (_shown(p, "published", chain_interval((rate,))) if rate
+                else _shown(p, "judgement"))
+    else:
+        if evidence is None and row.get("p_gate_published") is not None and _close(
+                row.get("p_gate_published"), p, 5e-5):
+            evidence = "published"
+        odds = describe_gate(p, row.get("gate"), area, evidence, placement)
+    return {"p_gate_odds": odds, "p_gate_display": odds["display"],
+            "pos_now_display": sig2(row.get("pos_now")),
+            "pos_success_display": sig2(row.get("pos_success")),
+            "pos_failure_display": sig2(row.get("pos_failure"))}

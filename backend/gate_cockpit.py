@@ -21,7 +21,9 @@ left is a small part of most legs). The rest of the company is held: a discount 
 moved here is moved for this asset alone, and the page says so.
 
 Indicative, like the slider it is built on. It saves nothing, records nothing and feeds
-no value; whether the book's odds beat the market's is what ``call_log.score`` measures.
+no value; whether the book's odds beat the market's is what ``call_log.score`` measures,
+and until ``odds_calibration`` shows the odds calibrated every payload here carries its
+line: a gap is a question about the book's inputs, not an edge.
 """
 
 from __future__ import annotations
@@ -67,7 +69,9 @@ def gates(db_path=None, today=None) -> dict:
     finally:
         conn.close()
     return {"as_of": got["as_of"], "min_share": got["min_share"], "rows": rows,
-            "regimes": got["regimes"], "reason": got["reason"], "market": market}
+            "regimes": got["regimes"], "reason": got["reason"], "market": market,
+            # Until the odds are shown calibrated, a gap is the model's arithmetic.
+            "calibration": got.get("calibration")}
 
 
 def _shift_years(series: dict, years: int) -> dict:
@@ -198,7 +202,8 @@ def cockpit(db_path, ticker: str, asset_id: int, settings: dict | None = None,
            "regime": gate["regime"], "needs": _needs(price, rest, failure, success),
            "levers": [], "tornado": [], "settings": {}, "inputs": {},
            "reason": None,
-           "held": "the rest of the company and the odds at each leg are held"}
+           "held": "the rest of the company and the odds at each leg are held",
+           "calibration": listed.get("calibration")}
 
     conn = db.get_connection(db_path)
     try:

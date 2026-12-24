@@ -131,3 +131,23 @@ def test_gate_odds_published_stated_and_implied():
     # No evidence named: published only where the odds are the area's own transition.
     assert O.describe_gate(0.578, "p3_to_nda")["kind"] == "published"
     assert O.describe_gate(0.61, "p3_to_nda")["kind"] == "judgement"
+
+
+def test_the_fields_beside_a_gate_keep_its_floats_and_say_what_its_odds_are():
+    layer = {"legs_basis": "indication layer", "gate": "p3_to_nda", "p_gate": 0.531,
+             "p_gate_published": 0.531, "pos_now": 0.4604, "pos_success": 0.867,
+             "pos_failure": 0.0}
+    got = O.gate_fields(layer)
+    assert got["p_gate_odds"]["kind"] == "published"
+    assert got["p_gate_display"].startswith("53% (")
+    assert (got["pos_now_display"], got["pos_success_display"],
+            got["pos_failure_display"]) == ("46%", "87%", "0%")
+    assert layer["p_gate"] == 0.531                         # nothing is rewritten
+    stated = {"legs_basis": "stated", "p_gate": None, "pos_now": 0.6, "pos_success": 0.9,
+              "pos_failure": 0.15}
+    assert O.gate_fields(stated)["p_gate_display"] == "60% (stated, no sampling interval)"
+    derived = {"legs_basis": "derived", "gate": "p3_to_nda", "p_gate": 0.531,
+               "evidence": {"p_gate": "published"}, "pos_now": 0.4604}
+    assert O.gate_fields(derived, "Neuroscience")["p_gate_odds"]["kind"] == "published"
+    assert O.legs_odds({"p_gate": None, "pos_now": 0.95, "pos_success": 0.5,
+                        "pos_failure": 0.0}) is None   # legs that imply no probability

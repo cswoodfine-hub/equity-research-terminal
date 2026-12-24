@@ -29,6 +29,7 @@ import indication_mapping
 import launch_timing
 import other_claims
 import loe_link
+import odds_display
 import pos_granular
 import settled_readouts
 
@@ -140,6 +141,9 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
                 # What the gate views gather the placement's legs from.
                 "phase": inputs.get("phase"),
                 "therapeutic_area": inputs.get("therapeutic_area"),
+                # The PoS as a page prints it: two significant figures and the sampling
+                # interval where the published table makes it (odds_display, R7).
+                "pos_odds": _pos_odds(result, inputs),
                 "launch": launch, **({"legs": legs} if with_legs else {})}
     finally:
         conn.close()
@@ -159,6 +163,14 @@ def _legs_or_none(conn, asset_id: int, inputs: dict):
         _log.exception("next-gate legs failed for asset %s", asset_id)
         return None
     return legs
+
+
+def _pos_odds(result: dict, inputs: dict) -> dict:
+    """The build's probability as a page prints it (odds_display.describe). A view
+    beside the figure: the float is untouched and nothing reads this back."""
+    return odds_display.describe(result.get("pos"), result.get("pos_basis"),
+                                 inputs.get("therapeutic_area"), inputs.get("phase"),
+                                 result.get("pos_placement"))
 
 
 def _launch_or_none(conn, asset_id: int, scenario: str, legs):
@@ -1982,8 +1994,13 @@ def catalyst_stakes(db_path, ticker: str):
             by_asset.setdefault(row["asset_id"], []).append(row)
         priced, unpriced = [], []
         for asset_id, asset_rows in by_asset.items():
-            got = _price_asset(conn, asset_rows, _legs_state(conn, asset_id),
-                               company["id"], shares)
+            state = _legs_state(conn, asset_id)
+            got = _price_asset(conn, asset_rows, state, company["id"], shares)
+            # The odds and legs as a page prints them, beside the floats (R7).
+            for row in got[0]:
+                row.update(odds_display.gate_fields(
+                    row, placement=(state.get("placement")
+                                    if row.get("legs_basis") == "derived" else None)))
             priced += got[0]
             unpriced += got[1]
     finally:
@@ -1992,6 +2009,12 @@ def catalyst_stakes(db_path, ticker: str):
     unpriced.sort(key=lambda r: (r["expected_date"] or "", r["id"]))
     return {"ticker": company["ticker"], "priced": priced, "unpriced": unpriced,
             "diluted_shares": shares}
+
+
+def _calibration(db_path) -> dict:
+    """The line every page that shows a stake carries (odds_calibration.summary)."""
+    import odds_calibration
+    return odds_calibration.summary(db_path)
 
 
 OUTCOMES = {"met": "pos_success", "missed": "pos_failure"}
@@ -2151,8 +2174,12 @@ def _is_marketed(db_path, asset_id: int) -> bool:
 def _line_gate(legs, state: dict, shares, share):
     """The verdict's gate for one rollup line, from the forecast asset_forecast built and
     the legs it read the launch floor with: its own placement and scalars, so the same
-    legs the verdict would work out."""
-    return _gate(legs, state["result"], shares, share, state.get("scalars") or {})
+    legs the verdict would work out. The display fields go on after the arithmetic."""
+    gate = _gate(legs, state["result"], shares, share, state.get("scalars") or {})
+    if gate:
+        gate.update(odds_display.gate_fields(gate, state.get("therapeutic_area"),
+                                             state["result"].get("pos_placement")))
+    return gate
 
 
 def _shared_company_read(build):
@@ -2293,10 +2320,13 @@ def company_rollup(db_path, ticker: str):
         # value, never in it: rnpv_share above is untouched.
         gate = (_line_gate(legs, state, shares, share)
                 if counted and not marketed and result.get("pos_placement") else None)
+        pos_odds = state.get("pos_odds") or {}
         lines.append({"asset_id": asset_id, "name": state["name"], "share": share,
                       "rnpv_share": result["rnpv"] * share,
                       "npv_share": result["npv"] * share, "counted": counted,
                       "mode": result.get("mode"), "pos": result.get("pos"),
+                      # The PoS as a page prints it, beside the float (R7).
+                      "pos_odds": pos_odds, "pos_display": pos_odds.get("display"),
                       "is_marketed": marketed, "gate": gate,
                       # The most advanced trial phase, for the value by phase chart.
                       "phase": state.get("phase"),
@@ -2715,6 +2745,11 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
     # The range the next gate sets, derived beside it: never a scenario, so neither
     # spread nor has_range reads it.
     gate = _gate(legs, built, shares, share, inputs.get("scalars"))
+    # The odds and legs as a page prints them, set beside the floats after the arithmetic.
+    if gate:
+        gate.update(odds_display.gate_fields(gate, inputs.get("therapeutic_area"),
+                                             built.get("pos_placement")))
+    pos_odds = _pos_odds(built, inputs)
 
     return {
         "ok": True, "ticker": company["ticker"], "asset_id": asset_id, "name": name,
@@ -2738,10 +2773,13 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
                            if built.get("npv") else None),
         "wacc": built["wacc"], "wacc_basis": built.get("wacc_basis"),
         "pos": built["pos"], "pos_basis": built.get("pos_basis"),
+        "pos_odds": pos_odds, "pos_display": pos_odds["display"],
         "loe_year": built.get("loe_year"), "loe_basis": built.get("loe_basis"),
         "loe_in_base": built.get("loe_in_base"),
         "spread": spread, "has_range": has_range,
         "gate": gate,
+        # A stake is the model's arithmetic until the odds are shown calibrated (R7).
+        "calibration": _calibration(db_path) if gate else None,
         "gate_range": bool(gate and gate.get("per_share_success") is not None),
         "levers": _levers(inputs, built),
         "next_catalyst": catalyst,

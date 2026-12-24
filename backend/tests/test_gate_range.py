@@ -161,3 +161,32 @@ def test_stated_legs_outrank_the_derived_ones_on_the_gate(tmp_path, big):
     assert (gate["pos_success"], gate["pos_failure"]) == (0.7, 0.1)
     assert gate["p_gate"] is None and gate["held"] is None and gate["band"] is None
     assert gate["label"] == "Phase 3 readout"
+
+
+def test_the_verdict_sets_two_figure_odds_beside_the_floats_and_moves_none(tmp_path, big):
+    """R7: the verdict and its gate carry display fields beside the floats, which keep
+    their full precision; the PoS the placement makes carries its sampling interval."""
+    path = _book(tmp_path)
+    v = V.verdict(path, "ABBV", 7)
+    gate = v["gate"]
+    assert isinstance(v["pos"], float) and isinstance(gate["p_gate"], float)
+    assert v["pos_odds"]["kind"] == "published" and v["pos_odds"]["interval"]
+    low, high = v["pos_odds"]["interval"]
+    assert low < v["pos"] < high
+    assert v["pos_display"].startswith(f'{round(v["pos"] * 100):.0f}% (')
+    assert gate["p_gate_odds"]["kind"] == "published"
+    assert gate["p_gate_display"] == gate["p_gate_odds"]["display"]
+    assert gate["pos_failure_display"] == "0%" and gate["pos_success_display"].endswith("%")
+    assert v["calibration"]["edge_shown"] is False
+    assert v["calibration"]["line"].startswith("Not an edge")
+    lines = {m["asset_id"]: m for m in V.company_verdict(path, "ABBV")["modelled"]}
+    assert lines[7]["pos_display"] == v["pos_display"]
+    assert lines[7]["gate"]["p_gate_display"] == gate["p_gate_display"]
+
+
+def test_stated_legs_read_their_odds_off_the_legs_and_say_they_are_stated(tmp_path, big):
+    path = _book(tmp_path, extra=(("pos_success", 0.7), ("pos_failure", 0.1)))
+    gate = V.verdict(path, "ABBV", 7)["gate"]
+    assert gate["p_gate"] is None                       # the float stays as it was
+    assert gate["p_gate_odds"]["kind"] == "stated"
+    assert gate["p_gate_display"].endswith("(stated, no sampling interval)")

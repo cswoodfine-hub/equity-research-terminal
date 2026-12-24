@@ -706,10 +706,15 @@ def _record(db_path=None) -> dict | None:
         keep[h] = {"model_ic": model.get("ic"), "model_hit_rate": model.get("hit_rate"),
                    "street_ic": street.get("ic"), "calls": model.get("calls"),
                    "independent_days": model.get("independent_days")}
+    calibration = out.get("odds_calibration") or {}
     return {"calls": out.get("calls"), "first_call": out.get("first_call"),
             "benchmark": out.get("benchmark"), "horizons": keep,
             "gates": {"resolved": (out.get("gates") or {}).get("resolved"),
-                      "brier": (out.get("gates") or {}).get("brier")}}
+                      "brier": (out.get("gates") or {}).get("brier"),
+                      # Whether a stake may be read as an edge, and the line that says
+                      # it may not (odds_calibration, R7).
+                      "edge_shown": bool(calibration.get("edge_shown")),
+                      "line": calibration.get("line")}}
 
 
 def build(db_path=None, today: dt.date | None = None, horizon: str = "swing",
