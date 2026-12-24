@@ -26,8 +26,9 @@ def test_the_cohorts_carry_cms_savings_as_a_share_of_gross():
     assert got[2026]["savings_share"] == pytest.approx(6 / 56.2)
     assert got[2027]["savings_share"] == pytest.approx(12 / 42.5)
     assert got[2026]["base_year"] == 2023 and got[2027]["base_year"] == 2024
-    # No cohort is carried for a year whose prices CMS has not published.
-    assert 2028 not in got
+    # CMS published the 2028 cycle's prices and saving in November 2026.
+    assert got[2028]["base_year"] == 2025
+    assert got[2028]["savings_share"] == pytest.approx(9.2 / 25.6)
 
 
 def test_the_price_step_cuts_the_us_line_from_its_year_and_leaves_the_regions():
