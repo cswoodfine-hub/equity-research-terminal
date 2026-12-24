@@ -832,6 +832,32 @@ no single page connects and every figure it uses is one the book computed.
   it decided; the values it stepped still go up as hand edits. Look at
   `git log -1 origin/mac-edits` before trusting that the two books agree.
 
+### A probability is shown with its precision, and a stake is not an edge
+
+- Every probability a page or a desk tool prints is two significant figures with the
+  sampling interval its published table makes (`odds_display.py`, `frontend/odds_text.py`;
+  roadmap R7, audit W2-10): each transition of `data/pos_transitions.csv` a Jeffreys Beta on
+  its n, a likelihood from a phase their product, its 95% interval by seeded draws.
+  Neurology from Phase 3 prints "46% (40-52%)". An interpolated row and a figure an
+  analyst stated or judged carry no interval and say so. The floats in the payloads keep
+  their full precision; only the printing rounds.
+- The gate odds have not beaten a constant on the book's own readouts (audit W2-09), so a
+  stake is the model's arithmetic and never an edge (`odds_calibration.py`, served with
+  `/calls/scores` and `lens_track_record`). Each resolved gate is scored on its own study,
+  by catalyst id or the gate's own registry number, dated by the event (audit W7-04:
+  `call_log` had credited gates with another study's readout of the same drug). On the
+  2026-12-24 book: 13 gates, Brier 0.203 for the book against 0.178 for a constant and
+  0.279 for the published table, AUC 0.58. `edge_shown` turns true only where the book
+  beats the constant with the 95% interval of the difference below nought and at least 20
+  gates behind it. Until then no list is ordered by the gap between the book's odds and the
+  price's (`gate_odds`, `lens_gates`), "price against the book" is shown as sizes, and every
+  page that shows a stake carries the record's own line. The headline odds are not
+  recalibrated: announced readouts are positively selected (audit W7-21).
+- The fair value range's recalibration lens recalibrates a Phase 3 line's readout odds
+  and chains the rest (audit W2-11): rnpv_failure + recal(p_gate) x swing. A line past its
+  readout (at the FDA step) or with no gate is left as it stands. Outside the headline and
+  the rating, as before.
+
 ### The call log follows the committed record
 
 - Only the scheduled run records calls (`model_calls`, `gate_calls`), so the dated record
