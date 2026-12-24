@@ -844,6 +844,46 @@ no single page connects and every figure it uses is one the book computed.
   lines are on file. Only six filers had lines in 2019. Register any change of rule in a
   new note before running it.
 
+### An unlaunched drug is valued over its approval timing
+
+- The probability from a filing is the published NDA/BLA-to-approval rate, an eventual
+  rate: it counts approvals after a complete response letter. Until R7 (2026-12-24, audit
+  W2-06) the launch beside it was the first cycle's. `forecast.build` now prices the
+  approval tree (`approval_tree.py`, `forecast.approval_tree_branches`): the eventual odds
+  unchanged, the NPV the expectation over approval on the first cycle, at the seeded
+  launch, and after a letter, 1.28 years later (Dilek et al. 2026), the first cycle's share
+  being CDER's novel approvals 2021-2025, 193 of 238 (`data/first_cycle_approvals.csv`,
+  chosen with the analyst over Sacks 2014's 0.68). A fractional delay is read between the
+  builds one and two whole years on (`forecast._build_one` is one launch path). A letter
+  costs the review stage again (dev_costs) and the launch's fixed selling carried over the
+  delay, at the chance of one (`extra_cycle_cost`).
+- Where the launch waits on a readout (Phase 2 or later, no decision pending), the
+  readout slips a year with chance 1 - exp(-rate x years to it), the rate measured on the
+  book's own registry record (`data/readout_slips.csv`: Phase 3 0.067 a trial-year,
+  Phase 2 0.079, five months of snapshots; re-measure with `tools/readout_slips.py`), the
+  years from the book's own date (the newest refresh), never the clock.
+- A branch build moves the start year, a ramp midpoint written as a calendar year and a
+  layer's own launch together, so no later path is worth more than the first cycle's
+  (audit W7-11; a book test holds it). A stated loss of exclusivity is a patent date and
+  stays; a default one is counted from launch, as regulatory exclusivity runs from
+  approval.
+- An approved drug (a met decision gate) carries no tree, and one whose letter has come
+  carries the delay in its launch (the decision rules move it) and no second letter.
+  `first_cycle_pct` on a seed overrides the book's share for one drug.
+- The revenue shown is the seeded path (`revenue_expected` beside it); the value and the
+  cash flows the company's bridge reads (`pnl`) are the expectation.
+- A regulator's decision gate is priced as one: success is approval on the first cycle
+  at odds one and the seeded launch; failure is a letter, at the chance of approval after
+  one, the delayed launch and the extra cycle (`forecast.leg_value(..., decision=True)`).
+  They average back to the rNPV at the gate's own odds, pos x s. A stated nil failure leg
+  on a decision gate is the old convention and gives way.
+- An unlaunched drug starts no earlier than the earliest approval its filings and the
+  registry allow (`assumptions.launch_floor`, `launch_timing.for_asset`; audit W7-16,
+  decided with the analyst on 2026-12-24). Only a seed the floor puts before it (red)
+  moves; a seed whose source cites a filing or readout the book does not hold yet
+  (amber) keeps its year, and so does one stating `launch_floor_waived` with its reason.
+  The floor is read in the loader only, dated by the book's own day.
+
 ### Form 4 (insider transactions)
 
 - An issuer's `submissions` list on EDGAR carries its Form 4s beside the ones it filed as
