@@ -38,6 +38,7 @@ LOE_DEFAULTS = DATA_DIR / "loe_defaults.csv"
 COPY_ENTRY = DATA_DIR / "copy_entry.csv"
 HELD_LINES = DATA_DIR / "held_lines.csv"
 GENERIC_ENTRY = DATA_DIR / "generic_entry.csv"
+READOUT_SLIPS = DATA_DIR / "readout_slips.csv"
 
 # The last completed fiscal year the book is valued from. Every rNPV is discounted to
 # 31 December of this year and carried from there to the price date
@@ -366,6 +367,99 @@ def generic_entry() -> dict | None:
         share[int(row["year_since_approval"])] = float(row["share"])
         source = source or row.get("source")
     return {"share": share, "source": source} if share else None
+
+
+def readout_slips() -> dict:
+    """{registry phase: the chance a year a study's primary completion moves a year or
+    more}, measured on the book's own registry record (data/readout_slips.csv,
+    tools/readout_slips.py; R7). Empty where the file is absent."""
+    if not READOUT_SLIPS.exists():
+        return {}
+    with READOUT_SLIPS.open(newline="", encoding="utf-8") as handle:
+        rows = [line for line in handle if not line.lstrip().startswith("#")]
+    return {row["phase"]: float(row["rate_per_year"]) for row in csv.DictReader(rows)
+            if row.get("phase") and row.get("rate_per_year") not in (None, "")}
+
+
+# The catalyst types that are a regulator's decision on an application, and the words
+# that make a 'regulatory decision' row a decision to file (approval_tree, asset_rules).
+_DECISIONS = ("PDUFA", "regulatory decision")
+_FILING_WORDS = re.compile(r"\bfiling\b|\baccept", re.I)
+
+
+def _decided(conn, asset_id: int) -> dict | None:
+    """{"outcome", "day"}: the newest standing decision on an application for the drug,
+    met (approved) or missed (a complete response letter), else None (R7). A decision to
+    file is not one."""
+    try:
+        rows = conn.execute(
+            """SELECT catalyst_type, title, status, COALESCE(guided_date, expected_date) AS due
+                 FROM catalysts WHERE asset_id = ? AND status IN ('met', 'missed')
+                  AND catalyst_type IN (?, ?)
+                ORDER BY COALESCE(updated_at, expected_date) DESC""",
+            (asset_id, *_DECISIONS)).fetchall()
+    except Exception:                                      # noqa: BLE001
+        return None
+    for r in rows:
+        if r["catalyst_type"] == "regulatory decision" and _FILING_WORDS.search(r["title"] or ""):
+            continue
+        return {"outcome": r["status"], "day": r["due"]}
+    return None
+
+
+def _due_day(text) -> str | None:
+    """A due date as a day: a month-only date is its month's last day, a year 31 December."""
+    import datetime as _dt
+    text = str(text or "")
+    if len(text) == 7:
+        year, month = int(text[:4]), int(text[5:7])
+        return (_dt.date(year + (month == 12), month % 12 + 1, 1)
+                - _dt.timedelta(days=1)).isoformat()
+    if len(text) == 4:
+        return f"{text}-12-31"
+    return text[:10] or None
+
+
+def _readout_due(conn, asset_id: int, as_of: str | None) -> str | None:
+    """The day of the drug's next Phase 2 or later readout, where its launch waits on one:
+    none where a decision on an application is pending (the launch waits on that), and
+    none past (R7's readout slip, forecast.readout_slip)."""
+    try:
+        if conn.execute(
+                """SELECT 1 FROM catalysts WHERE asset_id = ? AND catalyst_type IN (?, ?)
+                     AND COALESCE(status, 'pending') = 'pending' LIMIT 1""",
+                (asset_id, *_DECISIONS)).fetchone():
+            return None
+        rows = conn.execute(
+            """SELECT COALESCE(c.guided_date, c.expected_date) AS due, c.title, t.phase
+                 FROM catalysts c LEFT JOIN trials t
+                   ON t.nct_id = COALESCE(c.nct_id, substr(c.source_url, 34))
+                WHERE (c.asset_id = ? OR t.asset_id = ?) AND c.catalyst_type = 'data readout'
+                  AND COALESCE(c.status, 'pending') = 'pending'""",
+            (asset_id, asset_id)).fetchall()
+    except Exception:                                      # noqa: BLE001
+        return None
+    days = []
+    for r in rows:
+        phase = r["phase"] or ""
+        title = r["title"] or ""
+        late = any(tag in phase for tag in ("Phase 2", "Phase 3", "PHASE2", "PHASE3")) or \
+            title.startswith(("Phase 2", "Phase 3"))
+        day = _due_day(r["due"])
+        if late and day and (as_of is None or day >= as_of):
+            days.append(day)
+    return min(days) if days else None
+
+
+def book_as_of(conn) -> str | None:
+    """The book's own date: the day its newest refresh began. A value that depends on
+    time to an event reads it from here, never from the clock, so it moves only when the
+    book does."""
+    try:
+        got = conn.execute("SELECT MAX(substr(started_at, 1, 10)) FROM refresh_runs").fetchone()
+    except Exception:                                      # noqa: BLE001
+        got = None
+    return got[0] if got and got[0] else None
 
 
 def held_decline() -> float | None:
@@ -725,6 +819,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         crowding.append({"indication": entry["name"], "factor": factor,
                          "stated": peak, "applied": peak * factor})
 
+    floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
     # An unapproved layer on a selling product launches after its readout and review, not
     # in the forecast's first year (layer_launch.py, 2026-12-11).
@@ -834,7 +929,54 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # product's fixed selling kept each year after its loss of exclusivity.
         "inflation": expected_inflation(conn),
         "fixed_taper": cost_structure.value("fixed_taper", 0.5),
+        # The approval tree (R7, forecast.approval_tree_branches): whether a decision has
+        # come, the readout an unlaunched drug's launch waits on, the chance a year a
+        # readout slips a year (the book's registry record) and the book's own date.
+        **_tree_inputs(conn, asset_id, asset),
+        # Where the launch was moved to the evidence floor (W7-16), from what year.
+        "launch_floor": floor_moved,
     }
+
+
+def _tree_inputs(conn, asset_id: int, asset) -> dict:
+    if asset is None or asset["is_marketed"]:
+        return {"decided": None, "readout_due": None, "slip_rates": {}, "as_of": None}
+    as_of = book_as_of(conn)
+    return {"decided": _decided(conn, asset_id),
+            "readout_due": _readout_due(conn, asset_id, as_of),
+            "slip_rates": readout_slips(), "as_of": as_of}
+
+
+def launch_floor(conn, asset_id: int, asset, scalars: dict, scenario: str) -> dict | None:
+    """Start an unlaunched drug no earlier than the earliest approval its filings and the
+    registry allow (launch_timing.for_asset; audit W7-16, decided with the analyst on
+    2026-12-24). Until then the floor was a flag beside the value and 13 pipeline assets
+    sold before it. Only a seed the floor puts before it (red, ``before_floor``) moves: a
+    seed whose source cites a filing or readout the book does not hold yet (amber) keeps
+    its year, and so does one that states ``launch_floor_waived`` with its reason. Dated
+    by the book's own day, never the clock. Mutates ``scalars``; returns what it did."""
+    if asset is None or asset["is_marketed"] or scalars.get("forecast_start_year") is None:
+        return None
+    import datetime as _dt
+    import launch_timing
+    as_of = book_as_of(conn)
+    try:
+        today = _dt.date.fromisoformat(as_of) if as_of else None
+        floor = launch_timing.for_asset(conn, asset_id, today, scenario=scenario)
+    except Exception:                                      # noqa: BLE001
+        return None
+    if not floor or floor.get("status") != "before_floor" or not floor.get("first_possible_year"):
+        return None
+    seeded = int(scalars["forecast_start_year"])
+    first = int(floor["first_possible_year"])
+    if first <= seeded:
+        return None
+    if scalars.get("launch_floor_waived"):
+        return {"seed_year": seeded, "floor_year": first, "applied": False,
+                "message": floor.get("message")}
+    scalars["forecast_start_year"] = first
+    return {"seed_year": seeded, "floor_year": first, "applied": True,
+            "message": floor.get("message")}
 
 
 def expected_inflation(conn) -> float:
@@ -1088,6 +1230,10 @@ _NUMERIC_KEYS = frozenset((
     "other_costs_pct", "tax_rate", "wacc", "risk_free", "erp", "beta",
     "cost_of_debt", "debt_weight", "economics_share", "new_patients",
     "opening_treated_patients", "net_price_decline_pct", "exus_multiple", "royalty_pct",
+    # The first cycle's share of eventual approvals, where a drug's own record says other
+    # than the book's (approval_tree; R7), and a seeded launch kept before the evidence
+    # floor, with its reason in the source (launch_floor; W7-16).
+    "first_cycle_pct", "launch_floor_waived",
 ))
 
 

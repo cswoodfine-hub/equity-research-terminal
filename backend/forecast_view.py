@@ -1085,6 +1085,13 @@ def _stated_choice(conn, rows: list, state: dict) -> tuple:
     return (lead["id"] if lead is not None else None), why
 
 
+def _first_cycle_share(built: dict | None) -> float:
+    """The first cycle's share the asset's build priced its tree on, else the book's."""
+    tree = (built or {}).get("approval_tree") or {}
+    share = tree.get("first_cycle_share")
+    return approval_tree.FIRST_CYCLE_SHARE if share is None else share
+
+
 def _approval_legs(stated: dict | None) -> bool:
     """Stated legs that price a regulator's decision: the success leg is one."""
     return bool(stated) and stated.get("pos_success") is not None and \
@@ -1673,13 +1680,21 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         # layer's value and not the marketed line's. The marketed line does not move on
         # this readout at all, which is the whole point of valuing the layer apart.
         own = npv is not None
+        # A regulator's decision on the asset (R7): approval on the first cycle against a
+        # complete response letter, after which the odds are the chance of approval after
+        # one and the launch is later (forecast.leg_value). A nil failure leg is the old
+        # convention for a failed gate and gives way to the letter's branch.
+        decision = (not own and built is not None
+                    and row.get("catalyst_type") in approval_tree.DECISION_TYPES)
+        if decision and (pos_failure is None or pos_failure <= 0.0):
+            pos_failure = approval_tree.after_crl(built["pos"], _first_cycle_share(built))
         # A layer's stake is its own value and carries no development of its own; the
         # asset's legs carry what it still has to spend (forecast.leg_value).
         if own:
             up, down = npv * pos_success, npv * pos_failure
         else:
-            up = forecast.leg_value(built, pos_success)
-            down = forecast.leg_value(built, pos_failure)
+            up = forecast.leg_value(built, pos_success, decision=decision)
+            down = forecast.leg_value(built, pos_failure, decision=decision)
         cut = portion(row)
         share_swing = (up - down) * cut
         now = pos_now if own else built["pos"]
@@ -2643,11 +2658,14 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
     if not legs:
         return None
     cut = share if share is not None else 1.0
+    # The regulator's decision (R7): approval on the first cycle, or a complete response
+    # letter and the chance of approval after one, each at its own launch.
+    decision = legs.get("gate") == "nda_to_approval"
 
     def value(pos):
         # NPV at the odds less the development (forecast.leg_value), so the legs average
         # back to today's rNPV exactly.
-        return forecast.leg_value(built, pos)
+        return forecast.leg_value(built, pos, decision=decision)
 
     def per_share(pos):
         return (value(pos) * cut * 1e6 / shares) if (shares and pos is not None) else None
@@ -2656,6 +2674,15 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
     stated = all(scalars.get(key) is not None for key in LEGS)
     pos_success = scalars["pos_success"] if stated else legs["pos_success"]
     pos_failure = scalars["pos_failure"] if stated else legs["pos_failure"]
+    p_gate = None if stated else legs["p_gate"]
+    if decision and (pos_failure is None or pos_failure <= 0.0):
+        # A nil failure leg is the old convention for a failed gate: a letter leaves the
+        # chance of approval after one (approval_tree.after_crl).
+        pos_failure = approval_tree.after_crl(built["pos"], _first_cycle_share(built))
+    if decision and not stated and pos_failure is not None and pos_success is not None \
+            and pos_success > pos_failure:
+        # The gate's own odds are the first cycle's: the legs imply them exactly.
+        p_gate = (built["pos"] - pos_failure) / (pos_success - pos_failure)
     held = legs.get("held")
     if held and not stated:
         held = {**held, "per_share": per_share(held["pos"])}
@@ -2684,7 +2711,7 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
                   if trial else None),
         "legs_basis": "stated" if stated else "derived",
         "pos_now": built["pos"], "pos_success": pos_success, "pos_failure": pos_failure,
-        "p_gate": None if stated else legs["p_gate"],
+        "p_gate": p_gate,
         "p_gate_published": None if stated else legs["p_gate_published"],
         "placed": None if stated else legs.get("placed"),
         "evidence": None if stated else legs.get("evidence"),

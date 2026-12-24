@@ -1261,7 +1261,7 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     # that is general and administrative: $0.72 rather than $0.49, and the product 89%.
     assert ("The single product already on the market supplies 89% of that value and "
             "net cash 4%.") in note["headline"]
-    assert ("The single candidate in development adds $0.72 once weighted by its chance "
+    assert ("The single candidate in development adds $0.67 once weighted by its chance "
             "of approval.") in note["headline"]
     body = " ".join(note["body"])
     assert "risk-adjusted value" in body and "cost of equity" in body
