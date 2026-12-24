@@ -15,11 +15,12 @@ import html
 import math
 import re
 
+import odds_text as OT
 from components import charts as CH
 from components import tokens as TK
 
 # Bumped when a builder the lab calls changes, for a server running from a worktree.
-REVISION = 3
+REVISION = 4
 
 THEMES = ("growth", "catalysts", "buyouts")
 THEME_LABELS = {"growth": "Growth", "catalysts": "Catalysts and volatility",
@@ -950,9 +951,11 @@ def _move_line(m: dict, book: dict, n_more: int = 0, sub: bool = False) -> str:
     _k, label = _kind(m)
     name = book.get("asset") or short(m.get("title") or "", 70)
     ratio = (m["event_move"] / swing) if _num(swing) and swing > 0 else None
-    flag = (f'<span class="sg-ox" title="the options price {ratio:,.1f} times the book\'s '
-            f'stake">{ratio:,.1f}×</span>' if ratio is not None and ratio >= PRICED_OVER_BOOK
-            else "")
+    # Two sizes set side by side, not a mispricing: the book's odds are not shown
+    # calibrated (odds_calibration), so its stake is its arithmetic (R7).
+    flag = (f'<span class="sg-ox" title="the options\' move is {ratio:,.1f} times the book\'s '
+            f'stake: two sizes, not an edge">{ratio:,.1f}×</span>'
+            if ratio is not None and ratio >= PRICED_OVER_BOOK else "")
     stake = (f"book's stake {pct(swing, decimals=1)}" if _num(swing)
              else "no stake in the book's last call")
     iv = f'IV {pct(m.get("iv"))} a year' if _num(m.get("iv")) else "IV not read"
@@ -973,15 +976,16 @@ MOVE_HEAD = ('<div class="sg-hr mv h"><span class="d"></span><span class="n"></s
              '<span class="w"></span><span class="v a1" title="one standard deviation of '
              'the event alone, from the option chain">move</span><span class="v a2" '
              'title="the options\' move over the book\'s stake, where it is twice or '
-             'more">×book</span><span class="v a3" title="the chain\'s implied volatility '
+             'more: two sizes, not an edge">×stake</span><span class="v a3" title="the chain\'s implied volatility '
              'a year">IV</span></div>')
 
 
 def opportunities_html(market: dict | None, payloads: dict | None = None,
-                       limit: int = OPPORTUNITIES) -> str:
+                       limit: int = OPPORTUNITIES, calibration: dict | None = None) -> str:
     """The events ahead with the largest move the options price on the event alone, a row
     a company: its largest event first and the rest folded under it, with the book's stake
-    and the implied volatility beside the move."""
+    and the implied volatility beside the move. Sizes, not opportunities: the list ends on
+    the calibration line, since the book's odds have not been shown to beat a constant."""
     rows = [m for m in (market or {}).get("rows") or [] if _num(m.get("event_move"))
             and m["event_move"] > 0]
     if not rows:
@@ -1015,36 +1019,43 @@ def opportunities_html(market: dict | None, payloads: dict | None = None,
         tail = (f'<details class="sg-hmore"><summary>{len(order) - limit} more</summary>'
                 + "".join(_move_line(by[t][0], book_of(by[t][0])) for t in order[limit:])
                 + "</details>")
-    return f'<div class="sg-hlist sg-moves">{MOVE_HEAD}{"".join(blocks)}{tail}</div>'
+    return (f'<div class="sg-hlist sg-moves">{MOVE_HEAD}{"".join(blocks)}{tail}</div>'
+            f'<div class="byline sg-cal">{esc(OT.caveat(calibration))}</div>')
 
 
 def _priced_cell(r: dict) -> str:
     """The odds the price pays for, or which side of the two legs the price sits."""
     p_mkt = r.get("p_mkt")
     if _num(p_mkt) and 0 <= p_mkt <= 1:
-        return pct(p_mkt)
+        return OT.sig2(p_mkt)
     return {"payoff above success": "> pass", "payoff below failure": "< fail"}.get(
         r.get("regime"), "–")
 
 
+BOOK_GAP_TITLE = "Gates that carry their company"
+
+
 def book_gap_html(odds: dict | None, limit: int = 6) -> str:
     """The gates that carry a fifth of their company, soonest first, in one line each:
-    the book's odds against the odds the price pays for."""
+    the book's odds beside the odds the price pays for. A size and a reading of the
+    price, never an opportunity: until the book's gate odds are shown to beat a constant
+    the list ends on the calibration line (R7)."""
     rows = sorted((odds or {}).get("rows") or [],
                   key=lambda r: str(r.get("expected_date") or "9999"))
+    caveat = f'<div class="byline sg-cal">{esc(OT.caveat((odds or {}).get("calibration")))}</div>'
     if not rows:
-        return _band_list("Price against the book", [], 0,
+        return _band_list(BOOK_GAP_TITLE, [], 0,
                           "No gate carries a fifth of its company.")
     out = []
     for r in rows:
         p_mkt = r.get("p_mkt")
-        priced = (pct(p_mkt) if _num(p_mkt) and 0 <= p_mkt <= 1
+        priced = (OT.sig2(p_mkt) if _num(p_mkt) and 0 <= p_mkt <= 1
                   else {"payoff above success": "more than full success",
                         "payoff below failure": "less than failure"}.get(
                             r.get("regime"), "a figure outside the legs"))
-        tip = (f'{r.get("asset_name") or "a gate"}: the book holds {pct(r.get("p_book"))}; '
+        tip = (f'{r.get("asset_name") or "a gate"}: the book holds {OT.sig2(r.get("p_book"))}; '
                f'the price pays for {priced}. The gate swings {pct(r.get("share"))} of the '
-               f'book\'s value.')
+               f'book\'s value. A size and a reading, not an edge.')
         aid = r.get("asset_id") if isinstance(r.get("asset_id"), int) else ""
         safe = r.get("ticker") if re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,11}", str(r.get("ticker") or "")) else ""
         href = esc(f"?engine=strategy&t=gates&g={safe}-{aid}")
@@ -1054,15 +1065,16 @@ def book_gap_html(odds: dict | None, limit: int = 6) -> str:
             f'<span class="n"><a class="sg-tk" href="{href}" target="_self">'
             f'{esc(r.get("ticker"))}</a></span><span class="w">'
             f'{esc(short(r.get("asset_name") or "", 36))}</span>'
-            f'<span class="v a1">{esc(pct(r.get("p_book")))}</span>'
+            f'<span class="v a1">{esc(OT.sig2(r.get("p_book")))}</span>'
             f'<span class="v a2{"" if _num(p_mkt) and 0 <= p_mkt <= 1 else " none"}">'
             f'{esc(_priced_cell(r))}</span></div>')
     head = ('<div class="sg-hr gp h"><span class="d"></span><span class="n"></span>'
-            '<span class="w"></span><span class="v a1" title="the book\'s odds">book</span>'
+            '<span class="w"></span><span class="v a1" title="the book\'s odds, its '
+            'arithmetic, not shown calibrated">book</span>'
             '<span class="v a2" title="the odds the price pays for, with the rest of the '
             'company taken out; > pass where the price is above full success, < fail where it is below failure">price</span>'
             '</div>')
-    return _band_list("Price against the book", out, len(rows), "", head, shown=limit)
+    return _band_list(BOOK_GAP_TITLE, out, len(rows), "", head, shown=limit) + caveat
 
 
 def firing_line(firing: dict | None) -> str:
@@ -1329,7 +1341,7 @@ def deck_html(payloads: dict, problems: dict | None = None, market: dict | None 
                    if _num(m.get("event_move")) and m["event_move"] > 0})
     first = (f'<section class="sg-cell sg-c1">'
              f'{_head("Biggest moves ahead", f"options · {n_moves}")}'
-             f'{opportunities_html(market, payloads)}'
+             f'{opportunities_html(market, payloads, calibration=(odds or {}).get("calibration"))}'
              f'<div class="sg-hblock">{book_gap_html(odds)}</div>'
              f'<div class="sg-hblock">{firing_line(firing)}</div></section>')
     cols = "".join(f'<section class="sg-cell">'
@@ -1356,15 +1368,20 @@ DECK_LEGEND = ("A day appears only where the FDA or the company has set one (in 
                "collected, since results come on a day no company announces in advance. "
                "Book: the gap between passing and "
                "failing as a share of the price. Options and move: one standard deviation "
-               "of the event alone. A size, not a direction: the book's stake against the "
-               "options has not ranked realised moves (rank correlation −0.15 on 58 "
-               "readouts). +N opens a company's other trials; a ticker or a drug opens "
+               "of the event alone. A size, not a direction or an edge: {calibration} "
+               "+N opens a company's other trials; a ticker or a drug opens "
                "the trial's card. A set day shows the days left. The line above the "
                "columns is the next 90 days: a dot a set day, sized by the larger of the "
                "book's stake and the options' move, a bar a company's period ending in "
                "them. Extension, access and settled studies are left out and listed; "
                "companies with neither a stake nor an options read are folded. "
                "Research, not advice.")
+
+
+def deck_legend(calibration: dict | None = None) -> str:
+    """The deck's legend with the live calibration line (odds_calibration) where the
+    fixed figure stood: the book's stakes are sizes until its odds beat a constant."""
+    return DECK_LEGEND.format(calibration=OT.caveat(calibration))
 
 DECK_SHORT = ("Bold dates are set by the FDA or the company, dark ones guided by the "
               "company, grey ones the registry's estimate. Sizes, not directions. Research, not advice. More on the figures")

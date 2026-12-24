@@ -256,7 +256,10 @@ def test_the_hunt_deck_puts_every_signal_in_one_grid():
     }
     page = SV.deck_html(payloads, odds={"rows": []}, firing={"rows": [], "rules_live": 3})
     assert page.count('class="sg-cell') == 4
-    assert "Biggest moves ahead" in page and "Price against the book" in page
+    # The book's odds beside the price's are listed as sizes, not offered as a mispricing
+    # (R7); with no gate to list there is no stake to caveat.
+    assert "Biggest moves ahead" in page and SV.BOOK_GAP_TITLE in page
+    assert "Price against the book" not in page
     assert "No live rule fired in the last 30 days (3 live)." in page
     assert "this week" in page and "next 12 weeks" in page and "12 months and more" in page
     assert "No event has a day set by the FDA or the company in the next seven days." in page
@@ -471,3 +474,40 @@ def test_a_trial_clicked_in_the_deck_opens_the_popup_on_its_card():
     source = PAGE.read_text()
     assert 'st.query_params.get("ev")' in source and "_event_card(api_base, pick, ev)" in source
     assert 'st.session_state["sg_ev"] = None' in source     # a ticker chosen by hand: no card
+
+
+CALIBRATION = {"edge_shown": False, "n": 13, "brier_book": 0.203, "brier_constant": 0.178,
+               "auc": 0.583, "as_of": "2026-12-24",
+               "line": "Not an edge: on 13 resolved gates the book's gate odds scored Brier "
+                       "0.20 against 0.18 for a constant (2026-12-24)."}
+
+
+def test_the_book_against_the_price_is_a_size_with_the_live_calibration_line():
+    """R7, audit W2-09: until the odds beat a constant, the book's odds beside the price's
+    are sizes and readings. The section is titled as such and carries the live line."""
+    odds = {"calibration": CALIBRATION, "rows": [
+        {"ticker": "DYN", "asset_id": 2070, "asset_name": "DYNE-251",
+         "expected_date": "2027-01-21", "p_book": 0.5309, "p_mkt": 0.7036, "regime": "odds",
+         "share": 0.4}]}
+    page = SV.book_gap_html(odds)
+    text = re.sub(r"<[^>]+>", " ", page)
+    assert SV.BOOK_GAP_TITLE in page and CALIBRATION["line"] in html.unescape(page)
+    assert "53%" in text and "70%" in text and "53.09" not in text
+    assert "A size and a reading, not an edge." in html.unescape(page)
+
+
+def test_the_options_against_the_stake_is_two_sizes_not_an_opportunity():
+    book = {"ticker": "DYN", "catalyst_id": 1218, "asset": "DYNE-251",
+            "expected_date": "2027-01-21", "swing_to_price": 0.227, "p_gate": 0.87}
+    payloads = {"swing": {"themes": {"catalysts": {"rows": [book]}}}}
+    page = html.unescape(SV.opportunities_html({"rows": [_market_row()]}, payloads,
+                                               calibration=CALIBRATION))
+    assert ">×stake<" in page and "two sizes, not an edge" in page
+    assert CALIBRATION["line"] in page and ">×book<" not in page
+
+
+def test_the_legend_carries_the_live_record_not_a_fixed_figure():
+    legend = SV.deck_legend(CALIBRATION)
+    assert CALIBRATION["line"] in legend and "{calibration}" not in legend
+    assert "0.15 on 58" not in legend and "−0.15" not in legend
+    assert "Not an edge" in SV.deck_legend(None)
