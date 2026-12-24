@@ -1443,9 +1443,11 @@ def range_html(p, selected=None, width=956) -> str:
     head = section_html("What can move the share", "",
                         extra=f'<span class="cx-vw" role="group" aria-label="Gates shown">'
                               f'{"".join(buttons)}</span>{legend}')
+    # Ranked by swing, a size: the model's arithmetic until its odds beat a constant (R7).
+    caveat = f'<div class="cx-p mut cx-cal">{esc(OT.caveat(p.get("calibration")))}</div>'
     # Both views share one grid cell, the one not shown hidden but laid out, so the frame
     # keeps the height of the taller and a switch never moves the page.
-    return f'{head}<div class="cx-rg">' + "".join(views) + '</div>'
+    return f'{head}{caveat}<div class="cx-rg">' + "".join(views) + '</div>'
 
 
 
