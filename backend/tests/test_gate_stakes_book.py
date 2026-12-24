@@ -66,8 +66,12 @@ def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
         for row in (r for r in got["priced"] if r["legs_basis"] == "derived"):
             if row["catalyst_type"] in approval_tree.DECISION_TYPES:
                 # A regulator's decision fails to a complete response letter, not to nil
-                # (R7): the chance of approval after one.
+                # (R7): the chance of approval after one. Its own odds are the first
+                # cycle's, so they are labelled as such, not as the published rate.
                 assert 0.0 < row["pos_failure"] < row["pos_now"]
+                assert row["evidence"]["p_gate"] == "first cycle", (ticker, row["id"])
+                assert row["evidence"]["failure"] == "letter"
+                assert row["p_gate"] < row["p_gate_published"] + 1e-12
             else:
                 assert row["pos_failure"] == 0.0 and row["rnpv_failure"] <= 0.0
             assert row["swing"] == pytest.approx(row["rnpv_success"] - row["rnpv_failure"],

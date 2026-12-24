@@ -735,6 +735,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
     npv = built["npv"]
     commercial = npv * (built.get("pos") or 0.0)
     p_gate = legs["p_gate"]
+    gate_evidence = legs.get("evidence") or {}
     success_leg = npv * legs["pos_success"] * portion
     failure_leg = 0.0
     tree = built.get("approval_tree") or {}
@@ -751,6 +752,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
         failure_leg = (approval_tree.after_crl(pos_now, share_) * tree["npv_after_crl"]
                        * portion)
         p_gate = pos_now * share_
+        gate_evidence = forecast_view.decision_evidence(gate_evidence)
     first = stages_[0]
     ev = p_gate * success_leg + (1.0 - p_gate) * failure_leg
 
@@ -804,7 +806,7 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
             "trial": ({k: trial.get(k) for k in ("nct_id", "phase", "status",
                                                  "primary_completion", "enrollment",
                                                  "indications")} if trial else None),
-            "p": p_gate, "p_evidence": (legs.get("evidence") or {}).get("p_gate"),
+            "p": p_gate, "p_evidence": gate_evidence.get("p_gate"),
             "p_published": legs.get("p_gate_published"),
             "stated_pos": legs.get("stated"), "placed": legs.get("placed"),
             "pos_success": legs["pos_success"], "pos_now": legs["pos_now"],

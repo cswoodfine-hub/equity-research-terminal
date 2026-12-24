@@ -925,6 +925,14 @@ def _due_day(text) -> str:
     return text
 
 
+def decision_evidence(evidence: dict | None) -> dict:
+    """What a regulator's decision's figures rest on (R7): its own odds are the first
+    cycle's, the published rate times CDER's first-cycle share (approval_tree), not the
+    published rate alone; its failure leg is the chance of approval after a letter, not
+    the nil convention."""
+    return {**(evidence or {}), "p_gate": "first cycle", "failure": "letter"}
+
+
 def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -> list:
     """Pending catalysts on the company's own or partnered assets dated from today, or
     one asset's; ``include_id`` adds that catalyst whatever its date and status, so a
@@ -2027,19 +2035,20 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                     (trial or {}).get("primary_completion_date"), stated=legs["stated"],
                     modelled_mesh=state["gathered"]["modelled_mesh"])
         staked = money(row, legs["pos_success"], legs["pos_failure"])
-        p_gate = legs["p_gate"]
+        p_gate, evidence = legs["p_gate"], legs["evidence"]
         if (staked["pos_failure"] != legs["pos_failure"]
                 and staked["pos_success"] > staked["pos_failure"]):
             # A decision gate's failure leg is the letter's branch (R7), so its own odds
             # are the first cycle's, the ones the legs now imply.
             p_gate = ((staked["pos_now"] - staked["pos_failure"])
                       / (staked["pos_success"] - staked["pos_failure"]))
+            evidence = decision_evidence(evidence)
         priced.append({**out(row), "priced": True, "legs_basis": "derived",
                        **staked,
                        "gate": legs["gate"], "gate_label": legs["label"],
                        "p_gate": p_gate,
                        "p_gate_published": legs["p_gate_published"],
-                       "placed": legs.get("placed"), "evidence": legs["evidence"],
+                       "placed": legs.get("placed"), "evidence": evidence,
                        "held": held, "basis": legs["basis"], "trial": nct,
                        "gate_trial": gate_trial, "gate_note": gate_note,
                        "stated_pos": legs["stated"],
@@ -2732,10 +2741,12 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         # A nil failure leg is the old convention for a failed gate: a letter leaves the
         # chance of approval after one (approval_tree.after_crl).
         pos_failure = approval_tree.after_crl(built["pos"], _first_cycle_share(built))
+    evidence = None if stated else legs.get("evidence")
     if decision and not stated and pos_failure is not None and pos_success is not None \
             and pos_success > pos_failure:
         # The gate's own odds are the first cycle's: the legs imply them exactly.
         p_gate = (built["pos"] - pos_failure) / (pos_success - pos_failure)
+        evidence = decision_evidence(evidence)
     held = legs.get("held")
     if held and not stated:
         held = {**held, "per_share": per_share(held["pos"])}
@@ -2767,7 +2778,7 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "p_gate": p_gate,
         "p_gate_published": None if stated else legs["p_gate_published"],
         "placed": None if stated else legs.get("placed"),
-        "evidence": None if stated else legs.get("evidence"),
+        "evidence": evidence,
         "stated_pos": legs.get("stated"),
         "share": cut,
         "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
