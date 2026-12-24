@@ -1162,6 +1162,12 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         detail["valuations"] = valuation_history.record(db_path, run_id=run_id)
     except Exception as exc:                                       # noqa: BLE001
         detail["valuations_error"] = str(exc)
+    # The code those values carry, and what the run changed in the checkout meanwhile,
+    # names only (fingerprint.report), beside the health. Never fatal.
+    try:
+        detail["health"] = run_health.with_code(health, fingerprint.report())
+    except Exception as exc:                                       # noqa: BLE001
+        health["code_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return _finish_run(db_path, run_id, status, detail)
 
 

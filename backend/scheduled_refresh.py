@@ -202,6 +202,11 @@ def run(refresh_fn=None, db_path=None) -> int:
         gaps = health.get("gaps") if isinstance(health, dict) else None
         if isinstance(gaps, dict) and gaps.get("line"):
             _log(f"run {result.get('id')} gaps {gaps['line']}")
+        # The code the run's values carry, and the paths that made it dirty or that the
+        # run changed in the checkout since (fingerprint.report), names only.
+        code = health.get("code") if isinstance(health, dict) else None
+        if isinstance(code, dict) and code.get("line"):
+            _log(f"run {result.get('id')} code {code['line']}")
         if status in ("complete", "partial"):
             _record_calls(db_path, result.get("id"))
             _record_corrections(db_path)

@@ -28,7 +28,9 @@ own, and the scheduled run commits neither. Read at the recording instead, as it
 until 2026-12-24, two such rows made all 76 values of that day's run
 ``28d0099a06be+b9c0ea48fdaf24fa`` on a clean checkout of ``28d0099a``. A register row is
 an input, and the inputs fingerprint hashes every file under ``data/`` again with each
-recording. The API restarts on any edit under ``backend/``.
+recording. The API restarts on any edit under ``backend/``. ``report`` names, for the
+run's health summary, the paths that made the stamp dirty and the paths the checkout
+has changed since it was taken (``run_health.with_code``), names only.
 
 The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
 
@@ -187,6 +189,47 @@ def code() -> str | None:
     (``at_start``)."""
     tree = at_start()
     return tree.code if tree is not None else None
+
+
+# Paths a report's line names before it counts the rest; its lists hold every one.
+NAMED = 10
+
+
+def _named(paths: list) -> str:
+    if not paths:
+        return "none"
+    more = len(paths) - NAMED
+    return ", ".join(paths[:NAMED]) + (f" and {more} more" if more > 0 else "")
+
+
+def report() -> dict:
+    """The code a run's values carry, for the run's health summary
+    (``run_health.with_code``): the fingerprint, the paths that made it dirty
+    (``dirty``), and the paths in the scope the checkout has changed since it was taken
+    (``changed_since``), with the fingerprint it reads now. Names only, never contents.
+
+    A clean scheduled run reads ``dirty`` empty. ``changed_since`` names what the run,
+    or anything beside it, wrote into the checkout after the stamp: on the runner, the
+    registers its readers appended to, which its history commit leaves behind."""
+    first = at_start()
+    if first is None:
+        return {"fingerprint": None, "dirty": None, "changed_since": None, "now": None,
+                "line": "not known: git did not answer, or a changed file could not "
+                        "be read"}
+    now = tree_of(db.BACKEND_DIR)
+    since = None
+    if now is not None:
+        since = [os.fsdecode(rel) for rel in sorted(set(first.changed) | set(now.changed))
+                 if first.changed.get(rel) != now.changed.get(rel)]
+    line = (f"{first.code}, "
+            + (f"dirty at the start: {_named(first.paths)}" if first.changed
+               else "clean at the start")
+            + "; changed in the checkout since: "
+            + (_named(since) if since is not None else "not known"))
+    if now is not None and now.commit != first.commit:
+        line += f"; the checkout is now at {now.commit}"
+    return {"fingerprint": first.code, "dirty": first.paths, "changed_since": since,
+            "now": now.code if now is not None else None, "line": line}
 
 
 # --- the inputs ----------------------------------------------------------------------

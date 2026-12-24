@@ -175,6 +175,82 @@ def test_a_register_row_the_run_appends_is_an_input_and_its_values_carry_the_com
     read_now = fingerprint.tree_of(repo)
     assert read_now.paths == ["data/readout_timing.csv"] and read_now.code != head
     assert out["stamp"].code == fingerprint.code() == head and out["stamp"].errors == []
+    assert fingerprint.report() == {
+        "fingerprint": head, "dirty": [], "changed_since": ["data/readout_timing.csv"],
+        "now": read_now.code,
+        "line": f"{head}, clean at the start; changed in the checkout since: "
+                "data/readout_timing.csv"}
+
+
+def test_a_whole_run_keeps_its_commit_and_its_health_names_the_register_it_wrote(
+        tmp_path, monkeypatch, run_on):
+    """The same through a whole universe refresh with its fetching off (test_health_line):
+    the Mac's folder applied by the refresh's own step, the values recorded, and the code
+    block stored with the run, which is how the history export carries it."""
+    import company_events
+    from test_health_line import _run
+    repo, head, folder = _run_177(tmp_path)
+    run_on(repo)
+    monkeypatch.setenv("ER_MAC_EDITS_DIR", str(folder))
+    monkeypatch.setattr(company_events, "ROOT", repo / "data")
+    path, run = _run(tmp_path / "run", monkeypatch)
+    assert run["detail"]["trial_mapping"]["one_writer"]["registers"] == 1
+    assert "valuations" in run["detail"] and "code_error" not in run["detail"]["health"]
+    code = run["detail"]["health"]["code"]
+    assert (code["fingerprint"], code["dirty"], code["changed_since"]) == (
+        head, [], ["data/readout_timing.csv"])
+    conn = db.get_connection(path)
+    try:
+        stored = json.loads(conn.execute("SELECT detail FROM refresh_runs WHERE id = ?",
+                                         (run["id"],)).fetchone()[0])
+    finally:
+        conn.close()
+    assert stored["health"]["code"] == code
+
+
+def test_an_edit_in_the_checkout_as_the_run_starts_is_code_and_is_named(tmp_path, run_on):
+    repo = _repo(tmp_path)
+    head = _git(repo, "rev-parse", "HEAD")[:12]
+    run_on(repo)
+    (repo / "backend" / "engine.py").write_text("RATE = 0.10\n")
+    (repo / "data" / "register.csv").write_text("ticker,value\nAAA,2\n")
+    stamped = fingerprint.code()
+    assert stamped.startswith(head + "+") and stamped == fingerprint.code_of(repo)
+    # Edited again after the stamp: the values keep the code the run started on, and the
+    # report names the file as changed since.
+    (repo / "backend" / "engine.py").write_text("RATE = 0.11\n")
+    report = fingerprint.report()
+    assert fingerprint.code() == report["fingerprint"] == stamped
+    assert report["dirty"] == ["backend/engine.py", "data/register.csv"]
+    assert report["changed_since"] == ["backend/engine.py"]
+    assert report["now"] == fingerprint.code_of(repo) != stamped
+    assert report["line"] == (f"{stamped}, dirty at the start: backend/engine.py, "
+                              "data/register.csv; changed in the checkout since: "
+                              "backend/engine.py")
+
+
+def test_a_long_list_is_counted_in_the_line_and_whole_in_the_report(tmp_path, run_on):
+    repo = _repo(tmp_path)
+    run_on(repo)
+    names = [f"data/new_{i:02d}.csv" for i in range(fingerprint.NAMED + 2)]
+    for name in names:
+        (repo / name).write_text("ticker\nAAA\n")
+    report = fingerprint.report()
+    assert report["dirty"] == names
+    assert report["line"].endswith(
+        f"{', '.join(names[:fingerprint.NAMED])} and 2 more; changed in the checkout "
+        "since: none")
+
+
+def test_a_checkout_git_cannot_read_reports_that_it_does_not_know(
+        tmp_path, monkeypatch, run_on):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    plain = tmp_path / "plain"
+    (plain / "backend").mkdir(parents=True)
+    run_on(plain)
+    assert fingerprint.code() is None
+    report = fingerprint.report()
+    assert report["fingerprint"] is None and report["line"].startswith("not known")
 
 
 def test_a_databases_sidecars_are_not_code_under_this_repositorys_ignore_rules(tmp_path):
@@ -203,6 +279,34 @@ def test_a_refresh_reads_the_code_before_it_writes_anything(monkeypatch):
     finally:
         fingerprint.at_start.cache_clear()
     assert order == ["code read", "schema", "run opened", "fetch, read, write and record"]
+
+
+def test_the_runs_health_and_its_job_log_name_the_paths(tmp_path, monkeypatch):
+    import run_health
+    import scheduled_refresh
+    code = {"fingerprint": "28d0099a06be+b9c0ea48fdaf24fa",
+            "dirty": ["data/readout_timing.csv"], "changed_since": [],
+            "now": "28d0099a06be+b9c0ea48fdaf24fa",
+            "line": "28d0099a06be+b9c0ea48fdaf24fa, dirty at the start: "
+                    "data/readout_timing.csv; changed in the checkout since: none"}
+    plain = {"abnormal": False, "line": "normal: started 06:01 UTC", "reasons": []}
+    health = run_health.with_code(plain, code)
+    assert health["code"] == code and "code" not in plain
+    # Beside the health, never in its line and never a reason.
+    assert (health["abnormal"], health["line"], health["reasons"]) == (
+        False, plain["line"], [])
+    assert run_health.with_code(plain, None) is plain
+    logs = tmp_path / "logs"
+    monkeypatch.setattr(scheduled_refresh, "LOG_DIR", logs)
+    monkeypatch.setattr(scheduled_refresh, "LOG_FILE", logs / "refresh.log")
+    monkeypatch.setattr(scheduled_refresh, "LOCK_FILE", logs / "refresh.lock")
+    monkeypatch.setattr(scheduled_refresh, "wait_for_network", lambda *a, **k: True)
+    for step in ("_record_calls", "_record_corrections", "_record_implied"):
+        monkeypatch.setattr(scheduled_refresh, step, lambda *a, **k: None)
+    assert scheduled_refresh.run(refresh_fn=lambda: {
+        "id": 177, "status": "partial", "detail": {"health": health}}) == 0
+    log = (logs / "refresh.log").read_text()
+    assert f"run 177 code {code['line']}\n" in log
 
 
 # --- the inputs fingerprint -------------------------------------------------------------
