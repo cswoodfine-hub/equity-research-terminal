@@ -1,8 +1,8 @@
 """The Medicare negotiated price in the base case (roadmap R8 of the 2026-12-18 audit).
 
 Each cycle's net cut as CMS's fact sheets state it, the year each price applies, the
-Medicare share read from the book, and the selections that take no cut and why. The
-engine's side is test_price_step.py.
+Medicare share read from the book, the selections that take no cut and why, and the
+what-if reading the same base as the headline. The engine's side is test_price_step.py.
 No network."""
 
 from __future__ import annotations
@@ -11,9 +11,11 @@ import pathlib
 
 import pytest
 
+import breakpoints as B
 import db
 import ira
 from fetchers.negotiated_prices_cms import NegotiatedPricesCmsFetcher
+from test_breakpoints import _company
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "cms_negotiated_prices.csv"
 
@@ -170,3 +172,41 @@ def test_a_selection_that_takes_no_cut_says_why(tmp_path, monkeypatch):
         assert ira.price_step(conn, 9) is None
     finally:
         conn.close()
+
+
+# --- the what-if reads the same base as the headline ----------------------------------
+
+def _medicare_book(tmp_path, selected: bool):
+    """The breakpoints company with Repatha's Medicare spending and its US split on file,
+    and, where ``selected``, a CMS row selecting it for 2027."""
+    path = _company(tmp_path, close=100.0)
+    conn = db.get_connection(path)
+    if selected:
+        conn.execute("INSERT INTO negotiated_prices (drug, ipay, ndc9, mfp_30des,"
+                     " effective_from, source) VALUES ('REPATHA', 2027, '1', 300.0,"
+                     " '2027-01-01', 'test')")
+    conn.execute("INSERT INTO drug_demand (asset_id, part, brand_name, year,"
+                 " total_spending, total_claims) VALUES (1, 'D', 'Repatha', 2024, 1e9, 1)")
+    conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit)"
+                 " VALUES (1, 2024, 'FY', 2500e6, 'USD')")
+    conn.executemany("INSERT INTO asset_revenue_regions (asset_id, fiscal_year, member,"
+                     " region, value, unit) VALUES (1, 2024, ?, ?, ?, 'USD')",
+                     [("United States", "US", 1500e6), ("International", "INTL", 1000e6)])
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_a_what_if_with_nothing_changed_lands_on_the_headline_with_the_price_in_it(
+        tmp_path):
+    import forecast_view as V
+
+    plain = V.company_verdict(_medicare_book(tmp_path / "a", selected=False), "AMGN")
+    path = _medicare_book(tmp_path / "b", selected=True)
+    priced = V.company_verdict(path, "AMGN")
+    assert priced["sotp"]["equity_per_share"] < plain["sotp"]["equity_per_share"]
+    book = B.Book(path, "AMGN")
+    assert book.ok
+    assert book.inputs_by_asset[1]["price_step"]["factor"] > 0
+    identity = book.equity_with(lambda part, inputs: None, lambda part, scalars: None)
+    assert identity == pytest.approx(priced["sotp"]["equity_per_share"], abs=1e-9)

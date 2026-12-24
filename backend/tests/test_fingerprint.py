@@ -260,7 +260,7 @@ def test_a_companys_own_rows_are_inside_the_book_half(tmp_path):
     in ``book``. And every column it names is in the schema, since one it cannot find is
     passed over in silence, so a misspelt name would never be hashed."""
     assert set(fingerprint.OWN) <= set(fingerprint.BOOK_TABLES)
-    assert len(fingerprint.BOOK_TABLES) == len(set(fingerprint.BOOK_TABLES)) == 40
+    assert len(fingerprint.BOOK_TABLES) == len(set(fingerprint.BOOK_TABLES)) == 42
     assert len(fingerprint.OWN) == 27
     path = tmp_path / "schema.db"
     db.init(path)
