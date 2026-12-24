@@ -98,15 +98,111 @@ def test_no_repository_is_no_code_fingerprint(tmp_path, monkeypatch):
 
 
 def test_the_code_fingerprint_is_read_once_a_process(monkeypatch):
-    fingerprint.code.cache_clear()
+    fingerprint.at_start.cache_clear()
     seen = []
-    real = fingerprint.code_of
-    monkeypatch.setattr(fingerprint, "code_of", lambda root: seen.append(root) or real(root))
+    real = fingerprint.tree_of
+    monkeypatch.setattr(fingerprint, "tree_of", lambda root: seen.append(root) or real(root))
     try:
         assert fingerprint.code() == fingerprint.code()
         assert len(seen) == 1
     finally:
-        fingerprint.code.cache_clear()
+        fingerprint.at_start.cache_clear()
+
+
+# --- the code a run's values carry: the checkout as the run found it --------------------
+
+@pytest.fixture
+def run_on(monkeypatch):
+    """Run this process from a test checkout, its code not yet read; put both back after."""
+    def point(repo):
+        monkeypatch.setattr(db, "BACKEND_DIR", repo / "backend")
+        fingerprint.at_start.cache_clear()
+    yield point
+    fingerprint.at_start.cache_clear()
+
+
+# The readout timing row the Mac's folder carried to run 177 on 2026-12-24, as
+# local_registers.ndjson holds it, its quote cut short.
+TIMING = {"ticker": "ABBV", "nct_id": "NCT05139602", "guided_date": "2027-12-31",
+          "width": "year", "basis": "company", "event": "results", "period": "next year",
+          "quote": "Additional data from this study are expected next year.",
+          "source_url": "https://www.sec.gov/Archives/edgar/data/1551152/abbv-10q.htm",
+          "source_date": "2026-10-30", "read_on": "2026-12-18", "second_read": "next year",
+          "note": ""}
+
+
+def _run_177(tmp_path):
+    """A clean checkout with the readout timing register, and the Mac's folder carrying a
+    row it does not hold: (checkout, its commit, the folder)."""
+    import readout_timing
+    repo = _repo(tmp_path)
+    (repo / "data" / "readout_timing.csv").write_text(",".join(readout_timing.FIELDS) + "\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "the register")
+    folder = tmp_path / "mac"
+    folder.mkdir()
+    (folder / "local_registers.ndjson").write_text(json.dumps(
+        {"event_key": "0713ed46", "ticker": "ABBV", "kind": "readout_timing",
+         "register": "readout_timing.csv", "row_json": json.dumps(TIMING),
+         "status": "written"}) + "\n")
+    return repo, _git(repo, "rev-parse", "HEAD")[:12], folder
+
+
+def test_a_register_row_the_run_appends_is_an_input_and_its_values_carry_the_commit(
+        tmp_path, monkeypatch, run_on):
+    """Run 177: one_writer.apply appended the Mac's rows to data/readout_timing.csv, and the
+    stamp, read at the recording, called a clean checkout of 28d0099a an edited one."""
+    import one_writer
+    import refresh
+    repo, head, folder = _run_177(tmp_path)
+    run_on(repo)
+
+    def the_run(path, force, run_id):
+        """The refresh's own order, its fetching left out: the Mac's decisions, then the
+        valuations recorded with their fingerprints (valuation_history.record)."""
+        conn = db.get_connection(path)
+        try:
+            got = one_writer.apply(conn, folder, root=repo / "data")
+            conn.commit()
+            stamp = fingerprint.Stamp(conn, "valuation_snapshots", data_dir=repo / "data")
+        finally:
+            conn.close()
+        return {"registers": got["registers"], "stamp": stamp}
+
+    monkeypatch.setattr(refresh, "_run_refresh_all", the_run)
+    out = refresh.run_refresh_all(tmp_path / "book.db")
+    assert out["registers"] == 1
+    read_now = fingerprint.tree_of(repo)
+    assert read_now.paths == ["data/readout_timing.csv"] and read_now.code != head
+    assert out["stamp"].code == fingerprint.code() == head and out["stamp"].errors == []
+
+
+def test_a_databases_sidecars_are_not_code_under_this_repositorys_ignore_rules(tmp_path):
+    repo = _repo(tmp_path)
+    shutil.copy(db.BACKEND_DIR.parent / ".gitignore", repo / ".gitignore")
+    _git(repo, "add", ".gitignore")
+    _git(repo, "commit", "-q", "-m", "the repository's ignore rules")
+    head = _git(repo, "rev-parse", "HEAD")[:12]
+    for rel in ("backend/er_tool.db", "backend/er_tool.db-wal", "backend/er_tool.db-shm",
+                "backend/er_tool.db-journal", "data/scratch.db-journal"):
+        (repo / rel).write_bytes(b"SQLite format 3\x00")
+    assert fingerprint.code_of(repo) == head
+
+
+def test_a_refresh_reads_the_code_before_it_writes_anything(monkeypatch):
+    import refresh
+    order = []
+    fingerprint.at_start.cache_clear()
+    monkeypatch.setattr(fingerprint, "tree_of", lambda root: order.append("code read"))
+    monkeypatch.setattr(refresh.db, "init", lambda path=None: order.append("schema"))
+    monkeypatch.setattr(refresh, "_start_run", lambda path: order.append("run opened") or 7)
+    monkeypatch.setattr(refresh, "_run_refresh_all", lambda path, force, run_id: (
+        order.append("fetch, read, write and record") or {"id": run_id}))
+    try:
+        assert refresh.run_refresh_all("book.db") == {"id": 7}
+    finally:
+        fingerprint.at_start.cache_clear()
+    assert order == ["code read", "schema", "run opened", "fetch, read, write and record"]
 
 
 # --- the inputs fingerprint -------------------------------------------------------------

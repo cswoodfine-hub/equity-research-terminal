@@ -17,9 +17,18 @@ calls are written to, exported after them). A change is a tracked file modified 
 deleted, or a file git does not track and does not ignore, and the hash is taken over
 each such path and its content in the working tree, so two runs on one commit with
 different edits differ, the same edits staged or not do not, and git's diff settings
-play no part. Read once a process: the API restarts on any edit under ``backend/``, and
-the data files are hashed again with every recording below. None where git cannot
-answer, which is the honest value for code nobody can identify.
+play no part. None where git cannot answer, which is the honest value for code nobody
+can identify.
+
+Read once a process, at the first call, and a refresh makes that call before it writes
+anything (``refresh.run_refresh_all``): the code is the checkout as the run found it. A
+run writes into ``data/`` itself. ``one_writer.apply`` appends the Mac's register rows
+to ``data/readout_timing.csv`` and the company registers, the company reader appends its
+own, and the scheduled run commits neither. Read at the recording instead, as it was
+until 2026-12-24, two such rows made all 76 values of that day's run
+``28d0099a06be+b9c0ea48fdaf24fa`` on a clean checkout of ``28d0099a``. A register row is
+an input, and the inputs fingerprint hashes every file under ``data/`` again with each
+recording. The API restarts on any edit under ``backend/``.
 
 The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
 
@@ -62,6 +71,7 @@ import os
 import sqlite3
 import subprocess
 from pathlib import Path
+from typing import NamedTuple
 
 import db
 
@@ -113,14 +123,37 @@ def _content(path: Path) -> bytes:
     return b"absent"                   # deleted from the working tree
 
 
-def code_of(root) -> str | None:
-    """The code fingerprint of the checkout at ``root``, computed now."""
+class Tree(NamedTuple):
+    """A checkout at one moment: its commit, to 12 characters, and each changed path in
+    the scope as git lists it, with what the working tree holds there (``_content``)."""
+    commit: str
+    changed: dict
+
+    @property
+    def code(self) -> str:
+        """The code fingerprint: the commit, then ``+`` and a hash of every changed path
+        and its content where there are any."""
+        if not self.changed:
+            return self.commit
+        h = hashlib.sha256()
+        for rel in sorted(self.changed):
+            h.update(rel + b"\0" + self.changed[rel] + b"\n")
+        return f"{self.commit}+{h.hexdigest()[:16]}"
+
+    @property
+    def paths(self) -> list:
+        """The changed paths, names only."""
+        return [os.fsdecode(rel) for rel in sorted(self.changed)]
+
+
+def tree_of(root) -> Tree | None:
+    """The checkout at ``root`` now, or None where git cannot answer or a changed path
+    cannot be read: the caller says it does not know rather than hashing a guess."""
     top = _git(root, "rev-parse", "--show-toplevel")
     head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     if not top or not head:
         return None
     top_dir = Path(os.fsdecode(top.strip()))
-    commit = head.decode().strip()[:12]
     listed = _git(top_dir, "status", "--porcelain=v1", "-z", "--untracked-files=all",
                   "--no-renames", "--", *CODE_SCOPE,
                   *(f":(exclude){path}" for path in CODE_LEFT_OUT))
@@ -129,21 +162,31 @@ def code_of(root) -> str | None:
     # Each entry is two status letters, a space and the path; -z leaves paths unquoted
     # and --no-renames gives a rename as its two halves.
     changed = sorted({entry[3:] for entry in listed.split(b"\0") if len(entry) > 3})
-    if not changed:
-        return commit
-    h = hashlib.sha256()
     try:
-        for rel in changed:
-            h.update(rel + b"\0" + _content(top_dir / os.fsdecode(rel)) + b"\n")
+        held = {rel: _content(top_dir / os.fsdecode(rel)) for rel in changed}
     except OSError:
         return None
-    return f"{commit}+{h.hexdigest()[:16]}"
+    return Tree(head.decode().strip()[:12], held)
+
+
+def code_of(root) -> str | None:
+    """The code fingerprint of the checkout at ``root``, computed now."""
+    tree = tree_of(root)
+    return tree.code if tree is not None else None
 
 
 @functools.lru_cache(maxsize=1)
+def at_start() -> Tree | None:
+    """The checkout this module runs from, as the process first read it. A refresh reads
+    it before it writes anything (``refresh.run_refresh_all``)."""
+    return tree_of(db.BACKEND_DIR)
+
+
 def code() -> str | None:
-    """The code fingerprint of the checkout this module runs from, once a process."""
-    return code_of(db.BACKEND_DIR)
+    """The code fingerprint of the checkout this module runs from, once a process
+    (``at_start``)."""
+    tree = at_start()
+    return tree.code if tree is not None else None
 
 
 # --- the inputs ----------------------------------------------------------------------
