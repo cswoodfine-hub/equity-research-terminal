@@ -18,6 +18,16 @@ The series:
   T10YIE       10-year breakeven inflation, DGS10 less DFII10, which is the franchise's
                long-run growth (future_pipeline_defaults.csv).
   BAMLC0A3CAEY ICE BofA single-A US corporate effective yield, the cost of debt.
+
+And six ten-year government bond yields as the OECD's Main Economic Indicators publish
+them and FRED republishes them (IRLTLT01..M156N): monthly averages, each dated to the
+first day of its month, the newest a month or two behind. They are what put a cash flow
+earned in another currency, or a debt owed in one, into the dollar rate the book
+discounts at (currency_rates.py, cost_of_debt.py). The United States is among them so
+the gap between two currencies is read from one source and one month, never a monthly
+average set against a daily Treasury. Germany's yield stands for the euro: the euro area
+composite (IRLTLT01EZM156N) stopped at January 2026, and a Bund carries no default
+premium.
 """
 
 from __future__ import annotations
@@ -44,7 +54,17 @@ SERIES = {
     "DFII10": "10-year Treasury inflation-indexed",
     "T10YIE": "10-year breakeven inflation",
     "BAMLC0A3CAEY": "ICE BofA A-rated US corporate effective yield",
+    "IRLTLT01USM156N": "United States 10-year government bond yield, monthly average (OECD)",
+    "IRLTLT01DEM156N": "Germany 10-year government bond yield, monthly average (OECD)",
+    "IRLTLT01JPM156N": "Japan 10-year government bond yield, monthly average (OECD)",
+    "IRLTLT01DKM156N": "Denmark 10-year government bond yield, monthly average (OECD)",
+    "IRLTLT01CHM156N": "Switzerland 10-year government bond yield, monthly average (OECD)",
+    "IRLTLT01GBM156N": "United Kingdom 10-year government bond yield, monthly average (OECD)",
 }
+# The ten-year yield of each currency, from the one source, so the gap between two is
+# read on one basis. The euro's is Germany's (see above).
+TEN_YEAR = {"USD": "IRLTLT01USM156N", "EUR": "IRLTLT01DEM156N", "JPY": "IRLTLT01JPM156N",
+            "DKK": "IRLTLT01DKM156N", "CHF": "IRLTLT01CHM156N", "GBP": "IRLTLT01GBM156N"}
 # Enough history to read a series that has paused, and short enough to stay small.
 KEEP_DAYS = 400
 
