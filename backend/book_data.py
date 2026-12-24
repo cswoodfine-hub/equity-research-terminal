@@ -385,7 +385,25 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_sync_tile())
     out.append(_latency_tile(conn))
     out.append(_review_tile(conn))
+    out.append(_decisions_tile(conn))
     return out
+
+
+def _decisions_tile(conn) -> dict:
+    """Regulators' decisions on unlaunched drugs whose odds have not moved since
+    (asset_rules.stale_decisions; R7, the audit's W5-04). Relutrigine held the filing's
+    odds for three days after its letter of 2026-12-16 and no view said so."""
+    import asset_rules
+    try:
+        stale = asset_rules.stale_decisions(conn)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("decisions", "decisions reached the odds", 0, 1,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    note = (f"{len(stale)} decision(s) older than a day still at the odds before them"
+            if stale else "every decision since 2026-12-08 has reached the odds")
+    return _tile("decisions", "decisions reached the odds", 0 if stale else 1, 1,
+                 items=[{"name": f"{r['ticker']} {r['name']}", "why": r["why"]}
+                        for r in stale], note=note, complete=not stale)
 
 
 def _review_tile(conn) -> dict:

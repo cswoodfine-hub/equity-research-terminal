@@ -373,7 +373,7 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     health = run_health.summarise(
         _started_at(db_path, run_id), sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
-        registers=register_renewal.health(db_path))
+        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path))
     run_health.mark_failed_readers(health, outputs)
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
     # with no forecast, late-stage assets the engine refuses, anchors behind the latest
@@ -383,6 +383,19 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _stale_decisions(db_path) -> list | None:
+    """Regulators' decisions the odds have not caught up with (asset_rules); None where
+    they cannot be read, which the summary leaves out rather than calling a fault."""
+    try:
+        conn = db.get_connection(db_path)
+        try:
+            return asset_rules.stale_decisions(conn)
+        finally:
+            conn.close()
+    except Exception:                                              # noqa: BLE001
+        return None
 
 
 def _fail_run(db_path, run_id: int, exc: BaseException) -> None:
