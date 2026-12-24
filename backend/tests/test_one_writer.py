@@ -2,8 +2,12 @@
 scheduled run decides only as the 12 hour backstop."""
 import datetime as dt
 import json
+import os
+import pathlib
 import shutil
 import subprocess
+
+import pytest
 
 import company_events as CE
 import one_writer as OW
@@ -97,7 +101,13 @@ def test_a_verdict_on_the_review_list_survives_the_swap(tmp_path):
     assert OW.apply(run, folder, root)["reviews"] == 0
 
 
-def test_the_push_writes_one_commit_on_its_own_branch_and_touches_nothing_else(tmp_path):
+def _git_out(path, *args) -> bytes:
+    return subprocess.run(["git", "-C", str(path), *args], capture_output=True,
+                          check=True).stdout
+
+
+def _repo(tmp_path):
+    """A repository with one commit and a bare one as its origin: never the real origin."""
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     repo = tmp_path / "repo"
@@ -108,18 +118,144 @@ def test_the_push_writes_one_commit_on_its_own_branch_and_touches_nothing_else(t
     subprocess.run(["git", "-C", str(repo), "add", "README"], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
     subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(remote)], check=True)
+    return repo, remote
+
+
+def test_the_push_writes_one_commit_on_its_own_branch_and_touches_nothing_else(tmp_path):
+    repo, remote = _repo(tmp_path)
     db_path, conn = _book(tmp_path / "book")
     first = OW.push(repo, db_path)
     assert first["pushed"] is True
-    listed = subprocess.run(["git", "-C", str(remote), "ls-tree", "-r", "--name-only", "mac-edits"],
-                            capture_output=True, check=True).stdout.decode().split()
+    listed = _git_out(remote, "ls-tree", "-r", "--name-only", "mac-edits").decode().split()
     assert "data/mac/local_changes.ndjson" in listed and "data/mac/local_edits.csv" in listed
     # The working tree and the current branch are as they were.
-    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"],
-                            capture_output=True, check=True).stdout.decode()
-    assert status == ""
+    assert _git_out(repo, "status", "--porcelain").decode() == ""
     # Nothing new: nothing pushed.
     assert OW.push(repo, db_path)["pushed"] is False
+
+
+def test_the_acquired_models_folder_travels_and_the_run_reads_it(tmp_path, monkeypatch):
+    """From 2026-12-21 22:12 UTC, when the first acquired model was written, every push
+    failed: the push handed assumptions/ to `git hash-object` as if it were a file, and
+    the Mac's decisions stopped reaching the published book (53 log lines to 2026-12-24).
+    A subfolder now travels as a tree; the run extracts it as the workflow does and
+    applies it."""
+    import acquired_models as AM
+    models = tmp_path / "models"
+    models.mkdir()
+    seed = (f"# Rhapsido (AAA): an acquired model {AM.MARK}.\n{','.join(AM.HEADER)}\n"
+            f"AAA,Rhapsido,,US,base,pos,,0.42,,,https://x.test/release,{AM.MARK}\n").encode()
+    (models / "aaa_rhapsido.csv").write_bytes(seed)
+    monkeypatch.setenv("ER_TOOL_MODELS_DIR", str(models))
+    repo, remote = _repo(tmp_path)
+    # The repository's own pre-push hook, as on the Mac, with a `make` that fails: a push
+    # of data/mac alone, the subfolder included, must not start the suite.
+    hooks = pathlib.Path(__file__).resolve().parents[2] / "githooks"
+    subprocess.run(["git", "-C", str(repo), "config", "core.hooksPath", str(hooks)], check=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "make").write_text("#!/bin/sh\necho 'the suite would have run' >&2\nexit 3\n")
+    (bin_dir / "make").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    db_path, _ = _book(tmp_path / "mac")
+    got = OW.push(repo, db_path)
+    assert got["pushed"] is True and got["models"] == 1 and got["skipped"] == []
+    listed = _git_out(remote, "ls-tree", "-r", "--name-only", "mac-edits").decode().split()
+    assert "data/mac/assumptions/aaa_rhapsido.csv" in listed
+    assert _git_out(remote, "show", "mac-edits:data/mac/assumptions/aaa_rhapsido.csv") == seed
+    assert _git_out(remote, "cat-file", "-t", "mac-edits:data/mac/assumptions").strip() == b"tree"
+    # Nothing new: nothing pushed, the subfolder hashing to the same tree.
+    again = OW.push(repo, db_path)
+    assert again["pushed"] is False and again["why"] == "unchanged"
+    assert _git_out(remote, "rev-parse", "mac-edits") == _git_out(remote, "rev-parse", got["commit"])
+    # The run's step "Fetch the Mac's decisions" (.github/workflows/refresh.yml):
+    # git archive FETCH_HEAD data/mac | tar -x -C "$RUNNER_TEMP/mac" --strip-components=2
+    runner = tmp_path / "runner"
+    subprocess.run(["git", "init", "-q", str(runner)], check=True)
+    subprocess.run(["git", "-C", str(runner), "fetch", "-q", "--depth=1", remote.as_uri(),
+                    "mac-edits"], check=True)
+    folder = tmp_path / "runner_temp" / "mac"
+    folder.mkdir(parents=True)
+    subprocess.run(["tar", "-x", "-C", str(folder), "--strip-components=2"], check=True,
+                   input=_git_out(runner, "archive", "FETCH_HEAD", "data/mac"))
+    assert (folder / "assumptions" / "aaa_rhapsido.csv").read_bytes() == seed
+    assert (folder / "local_changes.ndjson").exists() and (folder / "local_edits.csv").exists()
+    # And the run brings the model into its book, once.
+    run_path, run = _book(tmp_path / "run")
+    root = tmp_path / "data"
+    root.mkdir()
+    shutil.copy(CE.ROOT / "pending_acquisitions.csv", root)
+    applied = OW.apply(run, folder, root)
+    assert applied["models"] == {"model_rows": 1, "withdrawn_rows": 0}
+    assert run.execute("SELECT value FROM assumptions WHERE asset_id = 10 AND key = 'pos'"
+                       ).fetchone()[0] == 0.42
+    assert OW.apply(run, folder, root)["models"]["model_rows"] == 0
+
+
+def _travelling(folder_with):
+    """An export that writes ``folder_with``'s entries, numbered so each push differs."""
+    calls = []
+
+    def export(folder, db_path=None):
+        calls.append(1)
+        (folder / "local_meta.json").write_text(json.dumps({"export": len(calls)}))
+        folder_with(folder)
+        return {"changes": 3, "edits": 2, "registers": 1, "models": 1}
+    return export
+
+
+def test_what_is_neither_a_file_nor_a_folder_stays_behind_and_is_named(tmp_path, monkeypatch):
+    (tmp_path / "private.txt").write_text("a file the travelling folder must not carry")
+
+    def entries(folder):
+        (folder / "assumptions" / "empty").mkdir(parents=True)
+        (folder / "assumptions" / "aaa_x.csv").write_text("ticker\n")
+        os.mkfifo(folder / "assumptions" / "pipe")
+        (folder / "elsewhere").symlink_to(tmp_path / "private.txt")
+    monkeypatch.setattr(OW, "export", _travelling(entries))
+    repo, remote = _repo(tmp_path)
+    got = OW.push(repo)
+    assert got["pushed"] is True and got["skipped"] == ["assumptions/pipe", "elsewhere"]
+    listed = _git_out(remote, "ls-tree", "-r", "--name-only", "mac-edits").decode().split()
+    assert listed == ["data/mac/assumptions/aaa_x.csv", "data/mac/local_meta.json"]
+    # The watch's line says what stayed behind.
+    monkeypatch.setattr(OW, "travel_on", lambda: True)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    assert OW.maybe_push({}, 1e9, repo) == (
+        "travel: pushed 3 decisions, 2 edits and 1 register rows to mac-edits, with 1 "
+        "acquired model; left out 2, neither a file nor a folder: assumptions/pipe, elsewhere")
+
+
+def test_a_failed_push_logs_gits_own_words(tmp_path, monkeypatch):
+    """The 53 lines of 2026-12-21 to 2026-12-24 were the exception's text cut at 160
+    characters, the command and no word from git, so the fault took a read of the code."""
+    # The fault itself, as git words it.
+    folder = tmp_path / "travel"
+    (folder / "assumptions").mkdir(parents=True)
+    repo, remote = _repo(tmp_path)
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        OW._git(repo, "hash-object", "-w", str(folder / "assumptions"))
+    said = OW.failure(caught.value)
+    assert said.startswith("git hash-object exited 128: fatal: Unable to add ")
+    assert said.endswith("assumptions to database")
+    # A push the remote refuses: its words and git's reach the watch's line.
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'mac-edits is closed for the test' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    monkeypatch.setattr(OW, "export", _travelling(lambda folder: None))
+    monkeypatch.setattr(OW, "travel_on", lambda: True)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    line = OW.maybe_push({}, 1e9, repo)
+    assert line.startswith("travel: not pushed: git push exited 1: remote: mac-edits is closed")
+    assert "pre-receive hook declined" in line and "failed to push some refs" in line
+    # Long words keep their start and their end, and the line stays one line.
+    long = subprocess.CalledProcessError(
+        1, ["git", "-C", "/x", "push"],
+        stderr=b"remote: the reason\n" + b"progress\n" * 200 + b"error: what failed\n")
+    said = OW.failure(long)
+    assert said.startswith("git push exited 1: remote: the reason")
+    assert said.endswith("error: what failed") and "\n" not in said
+    assert len(said) < OW.LINE_CHARS + 40
 
 
 def test_the_macs_press_releases_travel_and_the_run_reads_them_only_while_fresh(tmp_path, monkeypatch):

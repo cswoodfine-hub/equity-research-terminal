@@ -752,6 +752,19 @@ no single page connects and every figure it uses is one the book computed.
   `data/local_edits.csv` and `data/local_resolutions.csv` (`make export-edits`, then commit
   and push); the refresh applies them after the seeds load (`local_edits.apply`), only where
   the published value differs or the catalyst is still pending. A slip is not carried.
+- The Mac's decisions also travel by the hour (`one_writer.py`, switched on with
+  `bash deploy/install_app.sh travel on`). The watch pushes one folder to the `mac-edits`
+  branch as `data/mac/`, a subfolder as a tree of its own: its edits, resolutions,
+  sightings, decisions, register rows and reviews, the press it read, the Orange Book file
+  and the acquired models' seeds (`assumptions/`). Every scheduled run applies it before it
+  decides anything. A failed push writes git's own words to the app's log
+  (`~/Library/Logs/NovatalisLens/app.log`, `travel: not pushed: git push exited 1: ...`).
+  53 pushes failed from 2026-12-21 to 2026-12-24 on `assumptions/`, hashed as a file, and
+  the branch stood at 2026-12-18 13:13 UTC. A swap carries hand edits, resolutions,
+  sightings, reviews and models, not the book's `input_changes`, `company_events` or
+  `readout_timing` rows, so while travel is down each swap drops the Mac's records of what
+  it decided; the values it stepped still go up as hand edits. Look at
+  `git log -1 origin/mac-edits` before trusting that the two books agree.
 
 ### The call log follows the committed record
 
