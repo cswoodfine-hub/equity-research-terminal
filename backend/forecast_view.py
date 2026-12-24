@@ -1716,8 +1716,8 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         if own:
             up, down = npv * pos_success, npv * pos_failure
         else:
-            up = forecast.leg_value(built, pos_success, decision=decision)
-            down = forecast.leg_value(built, pos_failure, decision=decision)
+            up = forecast.leg_value(built, pos_success, decision=decision, letter=False)
+            down = forecast.leg_value(built, pos_failure, decision=decision, letter=True)
             # A combination built on the molecule fails with it and succeeds with it
             # (molecule_links; R7, audit W7-19), in proportion to the odds.
             linked = built.get("linked_value") or 0.0
@@ -2317,7 +2317,8 @@ def shared_development(dev: dict | None, share: float) -> dict | None:
     out = dict(dev)
     for key in ("schedule", "pre_gate", "post_gate", "rd_schedule"):
         out[key] = {int(y): v * share for y, v in (dev.get(key) or {}).items()}
-    for key in ("pv", "pv_pre", "pv_post", "prep"):
+    # The letter's extra review cycle (R7) is an amount like the rest.
+    for key in ("pv", "pv_pre", "pv_post", "prep", "pv_extra_cycle", "extra_cycle_cost"):
         if dev.get(key) is not None:
             out[key] = dev[key] * share
     return out
@@ -2709,17 +2710,18 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
 
     linked = built.get("linked_value") or 0.0
 
-    def value(pos):
+    def value(pos, letter=None):
         # NPV at the odds less the development (forecast.leg_value), so the legs average
         # back to today's rNPV exactly; a combination built on the molecule moves with
-        # it (molecule_links, R7).
-        got = forecast.leg_value(built, pos, decision=decision)
+        # it (molecule_links, R7). ``letter`` names a decision gate's leg (R7).
+        got = forecast.leg_value(built, pos, decision=decision, letter=letter)
         if got is not None and linked and built.get("pos"):
             got += linked * pos / built["pos"]
         return got
 
-    def per_share(pos):
-        return (value(pos) * cut * 1e6 / shares) if (shares and pos is not None) else None
+    def per_share(pos, letter=None):
+        return ((value(pos, letter) * cut * 1e6 / shares) if (shares and pos is not None)
+                else None)
 
     scalars = scalars or {}
     stated = all(scalars.get(key) is not None for key in LEGS)
@@ -2769,11 +2771,11 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "stated_pos": legs.get("stated"),
         "share": cut,
         "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
-        "rnpv_success": value(pos_success) * cut,
-        "rnpv_failure": value(pos_failure) * cut,
+        "rnpv_success": value(pos_success, letter=False) * cut,
+        "rnpv_failure": value(pos_failure, letter=True) * cut,
         "per_share_now": per_share(built["pos"]),
-        "per_share_success": per_share(pos_success),
-        "per_share_failure": per_share(pos_failure),
+        "per_share_success": per_share(pos_success, letter=False),
+        "per_share_failure": per_share(pos_failure, letter=True),
         "held": held,
         "basis": ("stated success and failure legs on file" if stated
                   else legs["basis"]),

@@ -1216,7 +1216,15 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     assert s["marketed"]["n"] == 1 and s["pipeline"]["n"] == 1
     # The pipeline counts after its probability, and the unrisked figure is kept.
     assert s["pipeline"]["rnpv"] == pytest.approx(s["pipeline"]["npv"] * 0.5)
-    assert s["enterprise"] == pytest.approx(s["marketed"]["rnpv"] + s["pipeline"]["rnpv"])
+    # The parts and the company's tax on its whole profit: since R7 the candidate's
+    # approval after a letter runs its five years of patients one or two years later, past
+    # the product's horizon, in years the first cycle's path already runs at a loss. Each
+    # path pays its own tax, more than the tax on the whole expected profit, and the
+    # bridge's tax line takes the difference back (company_bridge).
+    tax = s["tax_adjustment"]["value"]
+    assert 0.0 < tax < 0.001 * s["enterprise"]
+    assert s["enterprise"] == pytest.approx(s["marketed"]["rnpv"] + s["pipeline"]["rnpv"]
+                                            + tax)
     # Cash 300 less debt 100 is 200mm of net cash, over 100mm shares.
     assert s["net_cash"] == pytest.approx(200.0)
     assert s["net_cash_per_share"] == pytest.approx(2.0)
@@ -1259,9 +1267,11 @@ def test_the_sum_of_the_parts_adds_up_and_rolls_forward(tmp_path):
     # company's 20% cost of sales rather than read as nil. Since 2026-12-23 neither it nor
     # the product carries an R&D ratio, and its selling is the company's less the share
     # that is general and administrative: $0.72 rather than $0.49, and the product 89%.
+    # Since R7 a letter's later approval, with the same five years of patients a year or
+    # two on, is in the expectation: $0.71.
     assert ("The single product already on the market supplies 89% of that value and "
             "net cash 4%.") in note["headline"]
-    assert ("The single candidate in development adds $0.67 once weighted by its chance "
+    assert ("The single candidate in development adds $0.71 once weighted by its chance "
             "of approval.") in note["headline"]
     body = " ".join(note["body"])
     assert "risk-adjusted value" in body and "cost of equity" in body

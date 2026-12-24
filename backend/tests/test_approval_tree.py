@@ -97,17 +97,26 @@ def test_a_delay_inside_the_tree_never_reaches_the_same_calendar_uptake_sooner()
 def test_a_readout_slips_a_year_with_the_measured_chance():
     rates = assumptions.readout_slips()
     assert rates["Phase 3"] == pytest.approx(0.0672) and rates["Phase 2"] == pytest.approx(0.0786)
-    inputs = _inputs(readout_due="2027-12-31", as_of="2026-12-31", slip_rates=rates)
+    # Before its Phase 3 reads out: the area's Phase 3 rate to approval (0.531 x 0.867).
+    before = {"pos": 0.46}
+    inputs = _inputs(scalars=before, readout_due="2027-12-31", as_of="2026-12-31",
+                     slip_rates=rates)
     chance, years = forecast.readout_slip(inputs)
     assert years == pytest.approx(365 / 365.25)
     assert chance == pytest.approx(1 - math.exp(-0.0672 * years))
     got = forecast.build(inputs)
     assert got["approval_tree"]["slip_chance"] == pytest.approx(chance)
-    without = forecast.build(_inputs())
+    without = forecast.build(_inputs(scalars=before))
     assert got["npv"] < without["npv"]
     # A drug past its readout, or with no date, takes no slip.
     assert forecast.readout_slip(_inputs(readout_due=None, as_of="2026-12-31",
                                          slip_rates=rates))[0] == 0.0
+    # Nor does a drug with only the review left (at the NDA rate): its launch waits on
+    # the decision, not on a study still running elsewhere.
+    filed = forecast.build(_inputs(readout_due="2027-12-31", as_of="2026-12-31",
+                                   slip_rates=rates))
+    assert filed["development"]["stages"][0]["stage"] == "the review"
+    assert filed["approval_tree"]["slip_chance"] == 0.0
 
 
 def test_no_tree_for_a_product_on_sale_an_approved_drug_or_a_branch_build():
@@ -115,13 +124,17 @@ def test_no_tree_for_a_product_on_sale_an_approved_drug_or_a_branch_build():
     assert "approval_tree" not in forecast.build(_inputs(decided={"outcome": "met"}))
     assert "approval_tree" not in forecast.build(_inputs(_branch=True))
     assert "approval_tree" not in forecast.build(_inputs(scalars={"first_cycle_pct": 1.0}))
+    # Odds of one on a drug not yet on sale: the approval has come (Zenddmya's accelerated
+    # approval of 2026-12-22, before the calendar caught up).
+    assert "approval_tree" not in forecast.build(_inputs(scalars={"pos": 1.0}))
 
 
 def test_after_a_letter_the_launch_carries_the_delay_and_no_second_letter_is_priced():
     got = forecast.build(_inputs(decided={"outcome": "missed", "day": "2026-12-16"}))
     assert "approval_tree" not in got
-    slipping = forecast.build(_inputs(decided={"outcome": "missed"}, readout_due="2027-06-30",
-                                      as_of="2026-12-31",
+    # A letter that asks for another study: the readout ahead can still slip.
+    slipping = forecast.build(_inputs(scalars={"pos": 0.46}, decided={"outcome": "missed"},
+                                      readout_due="2027-06-30", as_of="2026-12-31",
                                       slip_rates=assumptions.readout_slips()))
     tree = slipping["approval_tree"]
     assert tree["first_cycle_share"] == 1.0 and tree["extra_cycle_pv"] == 0.0
@@ -138,8 +151,8 @@ def test_a_decision_gates_legs_average_back_to_the_rnpv_at_its_own_odds():
     failure = T.after_crl(pos, s)
     p_gate = (pos - failure) / (1.0 - failure)
     assert p_gate == pytest.approx(pos * s)
-    up = forecast.leg_value(got, 1.0, decision=True)
-    down = forecast.leg_value(got, failure, decision=True)
+    up = forecast.leg_value(got, 1.0, decision=True, letter=False)
+    down = forecast.leg_value(got, failure, decision=True, letter=True)
     assert p_gate * up + (1 - p_gate) * down == pytest.approx(got["rnpv"], rel=1e-9)
     assert up > got["rnpv"] > down > 0
     # A readout gate's legs still average back on the expected NPV.
@@ -204,8 +217,9 @@ def test_on_the_book_a_decision_gates_legs_average_back_to_the_rnpv(unlaunched):
         pos = built["pos"]
         failure = T.after_crl(pos, tree["first_cycle_share"])
         p_gate = pos * tree["first_cycle_share"]
-        value = (p_gate * forecast.leg_value(built, 1.0, decision=True)
-                 + (1 - p_gate) * forecast.leg_value(built, failure, decision=True))
+        value = (p_gate * forecast.leg_value(built, 1.0, decision=True, letter=False)
+                 + (1 - p_gate) * forecast.leg_value(built, failure, decision=True,
+                                                     letter=True))
         if tree["slip_chance"] == 0.0:
             assert value == pytest.approx(built["rnpv"], rel=1e-7, abs=1e-6), asset_id
             checked += 1

@@ -831,7 +831,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         crowding.append({"indication": entry["name"], "factor": factor,
                          "stated": peak, "applied": peak * factor})
 
-    floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario)
+    floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario, indications)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
     # Each indication's own phase, so one in an earlier phase than its asset is priced at
     # its own odds rather than the lead's (forecast.layer_odds; R7, audit W2-12).
@@ -1011,7 +1011,8 @@ def _tree_inputs(conn, asset_id: int, asset) -> dict:
             "slip_rates": readout_slips(), "as_of": as_of}
 
 
-def launch_floor(conn, asset_id: int, asset, scalars: dict, scenario: str) -> dict | None:
+def launch_floor(conn, asset_id: int, asset, scalars: dict, scenario: str,
+                 indications: dict | None = None) -> dict | None:
     """Start an unlaunched drug no earlier than the earliest approval its filings and the
     registry allow (launch_timing.for_asset; audit W7-16, decided with the analyst on
     2026-12-24). Until then the floor was a flag beside the value and 13 pipeline assets
@@ -1039,6 +1040,17 @@ def launch_floor(conn, asset_id: int, asset, scalars: dict, scenario: str) -> di
         return {"seed_year": seeded, "floor_year": first, "applied": False,
                 "message": floor.get("message")}
     scalars["forecast_start_year"] = first
+    # A path the seed dates moves with the launch rather than losing its first years: a
+    # hand series of patients and a ramp midpoint written as a calendar year.
+    moved = first - seeded
+    for entry in (indications or {}).values():
+        own = entry.get("scalars") or {}
+        mid = own.get("ramp_midpoint_year")
+        if mid is not None and mid > 100:
+            own["ramp_midpoint_year"] = mid + moved
+        if entry.get("series"):
+            entry["series"] = {key: {int(y) + moved: v for y, v in (path or {}).items()}
+                               for key, path in entry["series"].items()}
     return {"seed_year": seeded, "floor_year": first, "applied": True,
             "message": floor.get("message")}
 

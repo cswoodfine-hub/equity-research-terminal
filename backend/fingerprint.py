@@ -249,6 +249,9 @@ BOOK_TABLES = (
     "market_rates", "ndc_products", "negotiated_prices", "orange_book_listings",
     "other_claims", "paragraph_iv_list", "patent_term_extensions", "prices",
     "regulatory_events", "retired_programmes", "trial_readouts", "trials",
+    # The book's own date, its newest refresh: the time to a readout and the launch floor
+    # are read from it, never the clock (assumptions.book_as_of; R7).
+    "refresh_runs",
 )
 
 # Under data/ and not an input: the record the calls are written to, and the compressed

@@ -1816,7 +1816,7 @@ def development_cost(inputs: dict, scalars: dict, probability, rate, base_year,
             "prep": prep}
 
 
-def leg_value(built: dict, q, decision: bool = False) -> float | None:
+def leg_value(built: dict, q, decision: bool = False, letter: bool | None = None) -> float | None:
     """What an asset is worth at approval odds ``q``: its NPV at those odds less its
     development, the stage before the next gate in full (spent whichever way it reads)
     and the stages after it in proportion to ``q`` (spent only on the way to approval).
@@ -1828,15 +1828,17 @@ def leg_value(built: dict, q, decision: bool = False) -> float | None:
     response letter, after which the odds are the chance of approval after one and the
     launch is the letter's delay later, with the extra review cycle spent. The two legs
     average back to the rNPV exactly at the gate's own odds, pos times the first cycle's
-    share (approval_tree)."""
+    share (approval_tree). ``letter`` names the leg priced: False the first cycle, True the
+    letter's branch (whose odds can be one too, where approval is certain in the end).
+    Without it the value is at odds ``q`` on today's timing, as a band or a held step is."""
     if q is None:
         return None
     dev = built.get("development") or {}
     now = built.get("pos") or 0.0
     post = dev.get("pv_post") or 0.0
     tree = built.get("approval_tree") or {}
-    if decision and tree.get("npv_after_crl") is not None:
-        first = q >= 1.0 - 1e-9
+    if decision and letter is not None and tree.get("npv_after_crl") is not None:
+        first = not letter
         npv = tree["npv_first_cycle"] if first else tree["npv_after_crl"]
         post -= dev.get("pv_extra_cycle") or 0.0
         extra = 0.0 if first else (tree.get("extra_cycle_if_letter") or 0.0)
@@ -1860,6 +1862,10 @@ def readout_slip(inputs: dict) -> tuple:
     readout (``readout_due``, set where no decision is pending), measured from the
     book's own date (``as_of``), so a value moves only when the book does."""
     due, as_of = inputs.get("readout_due"), inputs.get("as_of")
+    if (inputs.get("pos_granular") or {}).get("gate") == "nda_to_approval":
+        # Placed at the regulator's decision: the launch waits on the filing and its
+        # review, not on the readouts still running (retatrutide's other Phase 3s).
+        return 0.0, None
     rates = inputs.get("slip_rates") or {}
     rate = rates.get(SLIP_PHASE.get(inputs.get("phase") or "", ""))
     if not (due and as_of and rate):
@@ -1881,9 +1887,11 @@ SLIP_PHASE = {"Phase 3": "Phase 3", "Phase 2/3": "Phase 3", "Phase 2": "Phase 2"
 
 def _shifted(inputs: dict, years: int) -> dict:
     """The inputs with the launch ``years`` later: the start year, a ramp midpoint
-    written as a calendar year and a layer's own launch all move with it, so a delay
-    never reaches the same calendar uptake sooner (audit W7-11). A stated loss of
-    exclusivity is a patent date and stays; a default one is counted from launch."""
+    written as a calendar year, a layer's own launch and every series an indication
+    states by year (a hand series of patients, a capacity) all move with it, so a delay
+    never reaches the same calendar uptake sooner (audit W7-11) and never drops the
+    first years of a stated path. A stated loss of exclusivity is a patent date and
+    stays; a default one is counted from launch."""
     out = dict(inputs)
     out["_branch"] = True
     scalars = dict(inputs.get("scalars") or {})
@@ -1897,6 +1905,9 @@ def _shifted(inputs: dict, years: int) -> dict:
         if mid is not None and mid > 100:
             own["ramp_midpoint_year"] = mid + years
         entry["scalars"] = own
+        if entry.get("series"):
+            entry["series"] = {key: {int(y) + years: v for y, v in (path or {}).items()}
+                               for key, path in entry["series"].items()}
         if entry.get("launch_year"):
             entry["launch_year"] = int(entry["launch_year"]) + years
         shifted.append(entry)
@@ -1953,7 +1964,10 @@ def approval_tree_branches(inputs: dict, base: dict) -> dict | None:
     scalars = inputs.get("scalars") or {}
     if (inputs.get("_branch") or inputs.get("is_marketed") is not False
             or base.get("mode") in ("marketed", "franchise")
-            or not scalars.get("forecast_start_year") or not base.get("pos")):
+            or not scalars.get("forecast_start_year") or not base.get("pos")
+            or base["pos"] >= 1.0 - 1e-9):
+        # Odds of one: the decision has come (an approval the calendar may not hold yet,
+        # as Gilead's Zenddmya on 2026-12-22), so no letter and no readout is ahead.
         return None
     decided = (inputs.get("decided") or {}).get("outcome")
     if decided == "met":
@@ -1963,6 +1977,11 @@ def approval_tree_branches(inputs: dict, base: dict) -> dict | None:
     if decided == "missed":
         share = 1.0
     slip, years_to = readout_slip(inputs)
+    stages = [s.get("stage") for s in (base.get("development") or {}).get("stages") or []]
+    if stages[:1] == ["the review"]:
+        # The review is all the programme has left: the launch waits on the decision, not
+        # on readouts still running elsewhere (retatrutide's other Phase 3s).
+        slip, years_to = 0.0, None
     if share >= 1.0 and slip <= 0.0:
         return None
     delay = approval_tree.CRL_DELAY_YEARS
