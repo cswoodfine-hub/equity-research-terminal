@@ -124,6 +124,7 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
         except forecast.ForecastError as err:
             return {**base, "ok": False, "missing": err.missing,
                     "template": _template()}
+        _with_linked(conn, asset_id, result)
         # The full years the product actually reported, in the engine's millions, so
         # the path can be drawn from where it came rather than from where it starts.
         actuals = [{"fiscal_year": a["fiscal_year"], "value": a["value"]}
@@ -961,6 +962,27 @@ def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -
     return [dict(r) for r in conn.execute(query + f" ORDER BY {_DUE_DAY}, cat.id", params)]
 
 
+def _with_linked(conn, asset_id: int, built: dict | None) -> None:
+    """Put the value of the unapproved combinations built on this asset's molecule on its
+    build, ``linked_value``, for its gate legs: a component's failure takes them with it
+    and its success carries them (molecule_links; R7, audit W7-19). Beside the value:
+    nothing adds it to the asset's rNPV."""
+    if not built:
+        return
+    import molecule_links
+    total = 0.0
+    try:
+        for combo in molecule_links.combinations(conn, asset_id):
+            got = forecast.build(assumptions_module.load(conn, combo))
+            share = got.get("economics_share")
+            total += got["rnpv"] * (share if share is not None else 1.0)
+    except Exception:                                  # noqa: BLE001  a view, never the value
+        _log.exception("linked combinations failed for asset %s", asset_id)
+        return
+    if total:
+        built["linked_value"] = total
+
+
 def _legs_state(conn, asset_id: int) -> dict:
     """What every catalyst on one asset is priced from: the base forecast built once,
     and its stated legs or its derived ones."""
@@ -968,6 +990,7 @@ def _legs_state(conn, asset_id: int) -> dict:
     scalars = inputs.get("scalars") or {}
     try:
         built, missing = forecast.build(inputs), None
+        _with_linked(conn, asset_id, built)
     except forecast.ForecastError as err:
         built, missing = None, list(err.missing or [])
     state = {"built": built, "missing": missing, "share": scalars.get("economics_share"),
@@ -1695,6 +1718,12 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         else:
             up = forecast.leg_value(built, pos_success, decision=decision)
             down = forecast.leg_value(built, pos_failure, decision=decision)
+            # A combination built on the molecule fails with it and succeeds with it
+            # (molecule_links; R7, audit W7-19), in proportion to the odds.
+            linked = built.get("linked_value") or 0.0
+            if linked and built.get("pos"):
+                up += linked * pos_success / built["pos"]
+                down += linked * pos_failure / built["pos"]
         cut = portion(row)
         share_swing = (up - down) * cut
         now = pos_now if own else built["pos"]
@@ -2662,10 +2691,16 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
     # letter and the chance of approval after one, each at its own launch.
     decision = legs.get("gate") == "nda_to_approval"
 
+    linked = built.get("linked_value") or 0.0
+
     def value(pos):
         # NPV at the odds less the development (forecast.leg_value), so the legs average
-        # back to today's rNPV exactly.
-        return forecast.leg_value(built, pos, decision=decision)
+        # back to today's rNPV exactly; a combination built on the molecule moves with
+        # it (molecule_links, R7).
+        got = forecast.leg_value(built, pos, decision=decision)
+        if got is not None and linked and built.get("pos"):
+            got += linked * pos / built["pos"]
+        return got
 
     def per_share(pos):
         return (value(pos) * cut * 1e6 / shares) if (shares and pos is not None) else None
@@ -2777,6 +2812,11 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
         built = forecast.build(inputs)
     except forecast.ForecastError as err:
         return {"ok": False, "missing": err.missing, "name": name}
+    conn = db.get_connection(db_path)
+    try:
+        _with_linked(conn, asset_id, built)
+    finally:
+        conn.close()
 
     share = built.get("economics_share")
     owner = built["owner_rnpv"] if share is not None else built["rnpv"]

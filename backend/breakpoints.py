@@ -294,6 +294,8 @@ class Book:
             self.company_id = company_id
             self.inputs_by_asset = {l["asset_id"]: assumptions_module.load(conn, l["asset_id"])
                                     for l in self.counted}
+            import molecule_links
+            self.links = molecule_links.all_links(conn)
             self.rows_by_asset = {l["asset_id"]: assumptions_module.rows(conn, l["asset_id"])
                                   for l in self.counted}
             self.line_entries = {e["line"]: e for e in company_lines.load(conn, company_id)}
@@ -455,7 +457,15 @@ class Book:
 
     def equity_without(self, removed: list) -> float:
         """Equity per share with the parts in ``removed`` gone and nothing else moved:
-        what "if it fails outright" and "if the group fails together" read."""
+        what "if it fails outright" and "if the group fails together" read. A part's
+        failure takes the unapproved combinations built on its molecule with it
+        (molecule_links; R7, audit W7-19)."""
+        removed = list(removed)
+        for part in list(removed):
+            for combo in self.links.get(part.get("asset_id"), []):
+                extra = next((p for p in self.parts if p.get("asset_id") == combo), None)
+                if extra is not None and extra not in removed:
+                    removed.append(extra)
         kept = [p for p in self.parts if p not in removed]
         lost = sum(_part_value(p) for p in removed)
         return self.price_gap(self.book - lost, kept) + self.close
