@@ -580,6 +580,15 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 scalars[f"{key}_as_of"] = when
 
     scalars = live_rates(conn, scalars)
+    # The share of the product's revenue sold in another currency, at the rate that
+    # currency's forward rates make of the dollar rate (roadmap R9, currency_rates.py).
+    # Read once here, so a trial that rebuilds the product keeps it.
+    regions = regional_loe.for_asset(conn, asset_id) if asset else []
+    if asset is not None:
+        import currency_rates
+        sold_in = currency_rates.legs(conn, regions)
+        if sold_in:
+            scalars["currency_legs"] = sold_in
 
     import modality_costs
     if asset and scalars.get("cogs_pct") is not None:
@@ -764,7 +773,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "licensed": _licensed(conn, asset_id) if asset else None,
         # Each region the product reports sales in, with its own exclusivity date, so a
         # market that opens early or late is eroded when it does (regional_loe).
-        "regions": regional_loe.for_asset(conn, asset_id) if asset else [],
+        "regions": regions,
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
         "valuation_year": base_year,
