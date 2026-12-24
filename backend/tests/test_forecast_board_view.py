@@ -483,3 +483,29 @@ def test_products_the_forecast_does_not_model_are_a_band_of_their_own_in_reporte
     for i, year in enumerate((2024, 2025)):
         assert sum(b["values"][i] or 0.0 for b in fig["bands"]) == pytest.approx(
             board["reported"]["revenue"][year])
+
+
+def test_a_chance_prints_to_two_figures_with_its_interval_and_why_one_has_none():
+    """Audit W2-10: a pipeline asset's chance reads 46% (40-52%) where the published
+    table makes it, and the figure alone, with the reason in the tooltip, where it does
+    not. Never 46.04%."""
+    board = _board()
+    pipe = next(a for a in board["assets"] if a["kind"] == "pipeline" and a["counted"])
+    pipe["pos"] = 0.46036
+    pipe["pos_odds"] = {"display": "46% (40-52%)", "short": "46% (40-52%)",
+                        "interval": [0.396, 0.5205], "kind": "published",
+                        "note": "95% sampling interval from the published counts"}
+    table = F.asset_table(board, 2026)
+    assert "46% (40-52%)" in table and "95% sampling interval" in table
+    assert F._qualifier({**pipe, "per_share": None}, "value") == "chance 46% (40-52%)"
+    pipe["pos_odds"] = {"display": "65% (judgement, no sampling interval)", "short": "65%",
+                        "interval": None, "kind": "judgement",
+                        "note": "judgement, no sampling interval"}
+    pipe["pos"] = 0.65
+    table = F.asset_table(board, 2026)
+    assert ">65%<" in table and 'title="judgement, no sampling interval"' in table
+    # A payload with no description still prints two figures.
+    pipe.pop("pos_odds")
+    pipe["pos"] = 0.0533
+    assert ">5.3%<" in F.asset_table(board, 2026)
+    assert F.asset_format("chance", [0.0533])(0.0533) == "5.3%"

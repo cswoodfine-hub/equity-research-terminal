@@ -16,10 +16,11 @@ import hashlib
 import html
 import math
 
+import odds_text as OT
 from components import charts as CH
 from components import tokens as TK
 
-REVISION = 9
+REVISION = 10
 
 # ----------------------------------------------------------------------- the choices
 MEASURES = {"revenue": "Revenue", "operating_profit": "Operating profit",
@@ -1092,7 +1093,7 @@ def asset_format(measure: str, values: list):
     if measure == "value":
         return lambda v: f"{CH.MINUS if v < 0 else ''}{abs(v):,.2f}"
     if measure == "chance":
-        return lambda v: f"{v:.0%}"
+        return lambda v: OT.sig2(v)
     if measure == "exclusivity":
         return lambda v: f"{v:.0f}y"
     _, unit, fmt = scale(values)
@@ -1105,7 +1106,8 @@ def _qualifier(asset: dict, measure: str) -> str:
     if measure != "value" and asset.get("per_share") is not None:
         return f"${asset['per_share']:,.2f} a share"
     if asset.get("kind") == "pipeline":
-        return f"chance {asset['pos']:.0%}" if asset.get("pos") is not None else "pipeline"
+        return (f"chance {OT.short(asset.get('pos_odds'), asset['pos'])}"
+                if asset.get("pos") is not None else "pipeline")
     return f"to {asset['loe_year']}" if asset.get("loe_year") else "no date on file"
 
 
@@ -1271,8 +1273,9 @@ def asset_table(board: dict, this_year: int) -> str:
     _, unit, fmt = scale(peaks)
     body = ""
     for a in board.get("assets") or []:
-        def cell(text, num=False):
-            return f'<td class="rs-{"v" if num else "k"}">{_esc(text)}</td>'
+        def cell(text, num=False, tip=""):
+            title = f' title="{_esc(tip)}"' if tip else ""
+            return f'<td class="rs-{"v" if num else "k"}"{title}>{_esc(text)}</td>'
         body += "<tr>" + "".join([
             cell(a.get("name")),
             cell("on sale" if a.get("kind") == "marketed" else "pipeline"
@@ -1281,8 +1284,11 @@ def asset_table(board: dict, this_year: int) -> str:
             cell(f"{a['per_share']:,.2f}" if a.get("per_share") is not None else "·", True),
             cell(f"{a['share_of_value']:.1%}" if a.get("share_of_value") is not None
                  else "·", True),
-            cell(f"{a['pos']:.0%}" if a.get("kind") == "pipeline" and a.get("pos") is not None
-                 else "·", True),
+            # Two significant figures and the 95% sampling interval where the published
+            # table makes the figure; the tooltip says why one has none (R7).
+            cell(OT.short(a.get("pos_odds"), a["pos"])
+                 if a.get("kind") == "pipeline" and a.get("pos") is not None else "·", True,
+                 OT.note(a.get("pos_odds")) if a.get("kind") == "pipeline" else ""),
             cell(fmt(a["peak_revenue"]) + unit if a.get("peak_revenue") is not None
                  else "·", True),
             cell(a.get("peak_year") or "·", True),

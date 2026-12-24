@@ -61,6 +61,7 @@ try:                                    # the drug card's click listener
 except Exception:                       # pragma: no cover - a broken install only
     drugclick = None
 import drug_card_view as DCV
+import odds_text as OT
 from components import render as R
 from components import tokens as TK
 
@@ -2583,7 +2584,7 @@ def _book_row(m: dict, top_ps: float, selected) -> str:
     if not counted:
         meta = "placeholder"
     elif pipe:
-        meta = f"PoS {m['pos']:.0%}" if m.get("pos") is not None else "pipeline"
+        meta = f"PoS {OT.sig2(m['pos'])}" if m.get("pos") is not None else "pipeline"
     else:
         meta = (f"LOE {m['loe_year']}" if m.get("loe_year")
                 else "lapsed" if m.get("loe_in_base") else "no LOE")
@@ -4916,7 +4917,7 @@ def _value_bridge(shown: dict, verdict: dict, varied: bool) -> None:
              {"label": "terminal", "value": tv, "kind": "step"},
              {"label": "NPV", "kind": "end"}]
     if pos is not None and pos < 1.0 - 1e-9:
-        steps += [{"label": f"PoS {pos:.0%}", "value": rnpv - npv, "kind": "step"},
+        steps += [{"label": f"PoS {OT.sig2(pos)}", "value": rnpv - npv, "kind": "step"},
                   {"label": "rNPV", "kind": "end"}]
     if share is not None and shown.get("partner_rnpv") is not None:
         steps += [{"label": f"partner {1 - share:.0%}", "value": -shown["partner_rnpv"],
@@ -5019,6 +5020,18 @@ def _pos_caption(granular: dict | None) -> str | None:
     if low is None or high is None or abs(high - low) < 0.005:
         return stage
     return f"{stage}, band {low * 100:.0f} to {high * 100:.0f}%"
+
+
+def _pos_tile_caption(odds: dict | None, granular: dict | None) -> str | None:
+    """The PoS tile's caption: the 95% sampling interval the published counts allow, after
+    the gate where the figure was placed at one, or why the figure has no interval. The
+    band across cuts stays in the probability section below, apart from sampling."""
+    odds = odds if isinstance(odds, dict) else {}
+    span = OT.interval_text(odds.get("interval"))
+    stage = _pos_stage(granular) if granular else ""
+    if span:
+        return f"{stage + ', ' if stage else ''}95% {span}"
+    return OT.note(odds) or (_pos_caption(granular) if granular else None)
 
 
 def _pos_layer(granular: dict) -> None:
@@ -5293,10 +5306,11 @@ _STAKE_TITLE_CHARS = 64
 
 
 def _stake_leg(pos) -> str:
-    """A leg's probability as the row prints it: "nil" for none, never "0.00"."""
+    """A leg's probability as the row prints it, to two significant figures: "nil" for
+    none, never "0%"."""
     if pos is None or pos != pos:
         return "·"
-    return "nil" if pos < 0.005 else f"{pos:.2f}"
+    return "nil" if pos < 0.005 else OT.sig2(pos)
 
 
 def _stake_resolvable(row) -> bool:
@@ -5459,11 +5473,8 @@ def _gate_mm(value, currency: str = "USD") -> str:
 
 
 def _gate_pct(p) -> str:
-    """A chance as it reads: "61%", "1.9%" under ten, "0.22%" under one."""
-    if p is None or p != p:
-        return "·"
-    pct = p * 100
-    return f"{pct:.0f}%" if pct >= 9.5 else f"{pct:.1f}%" if pct >= 0.95 else f"{pct:.2f}%"
+    """A chance as it reads, to two significant figures: "61%", "1.9%", "0.22%"."""
+    return OT.sig2(p, missing="·")
 
 
 def _gate_when(gate: dict) -> str:
@@ -5509,6 +5520,8 @@ def _gate_summary(verdict: dict, dev: dict = None, dev_error: str = None) -> dic
         "gate": g.get("gate"), "label": g.get("label") or "next gate",
         "nct": trial.get("nct_id"), "when": _gate_when(g), "due": bool(g.get("due")),
         "p": g.get("p") if dg else g.get("p_gate"),
+        # The odds as the API prints them (odds_display, R7), read off the verdict's gate.
+        "p_odds": vg.get("p_gate_odds") if isinstance(vg.get("p_gate_odds"), dict) else None,
         "evidence": (g.get("p_evidence") if dg
                      else (g.get("evidence") or {}).get("p_gate")),
         "placed": g.get("placed"),
@@ -5521,7 +5534,14 @@ def _gate_summary(verdict: dict, dev: dict = None, dev_error: str = None) -> dic
                     else 0.0),
         "currency": d.get("currency") or "USD", "base_case": bool(dg),
         "launch": v.get("launch") if isinstance(v.get("launch"), dict) else {},
-        "cost": None, "problem": None}
+        "cost": None, "problem": None,
+        # A stake is the model's arithmetic until the gate odds are shown calibrated.
+        "calibration": v.get("calibration")}
+    # The verdict's odds describe its own figure; a development payload's base case can
+    # carry another, which then prints alone.
+    if (out["p_odds"] and out["p"] is not None and vg.get("p_gate") is not None
+            and abs(vg["p_gate"] - out["p"]) > 1e-9):
+        out["p_odds"] = None
     if dev_error:
         out["problem"] = _GATE_FAILED.format(error=str(dev_error).rstrip("."))
     elif d and not d.get("ok"):
@@ -5560,14 +5580,18 @@ def _gate_rows(s: dict) -> list:
         return []
     rows = []
     evidence = _GATE_EVIDENCE.get(s.get("evidence"), s.get("evidence") or "")
-    rows.append({"k": "chance", "v": _gate_pct(s.get("p")),
-                 "note": (s.get("placed") or evidence
+    odds = s.get("p_odds") or {}
+    # Two significant figures with the 95% sampling interval where the published table
+    # makes the odds; where it does not, the figure and why it has none (R7).
+    told = OT.note(odds) if odds.get("kind") in ("stated", "judgement", "interpolated") else ""
+    rows.append({"k": "chance", "v": OT.short(odds, s.get("p"), missing="·"),
+                 "note": (s.get("placed") or told or evidence
                           or ("stated legs carry no gate odds" if s.get("stated") else "")),
                  "tip": s.get("legs")})
     now = s.get("now")
     rows.append({"k": "if it passes", "v": _gate_ps(s.get("success")),
                  "note": f"a share, against {_gate_ps(now)} now" if now is not None else "a share",
-                 "tip": (f"{s['pos_success']:.1%} chance of approval once it passes"
+                 "tip": (f"{OT.sig2(s['pos_success'])} chance of approval once it passes"
                          if s.get("pos_success") is not None and s["pos_success"] < 0.9995
                          else "")})
     if s.get("stated"):
@@ -5888,6 +5912,8 @@ def _next_gate_layer(verdict: dict, dev, dev_error, scenario: str) -> None:
     for line in _gate_lines(s):
         st.markdown(f'<div class="byline">{html_escape(line)}</div>',
                     unsafe_allow_html=True)
+    st.markdown(f'<div class="byline">{html_escape(OT.caveat(s.get("calibration")))}</div>',
+                unsafe_allow_html=True)
     ladder = _gate_ladder_html(dev)
     if ladder:
         with st.expander(_GATE_LADDER, expanded=False):
@@ -5917,6 +5943,9 @@ def _catalysts_today(api_base: str, ticker: str, feed) -> None:
         stakes = None
     if stakes and stakes.get("priced"):
         section("At stake", basis="rNPV swing, ranked by size")
+        # A size, not an opportunity, until the gate odds are shown calibrated (R7).
+        st.markdown(f'<div class="byline">{html_escape(OT.caveat(stakes.get("calibration")))}'
+                    '</div>', unsafe_allow_html=True)
         # Keyed for the spacing in _DR_CSS: clear of the rule, buttons centred.
         stake_box = st.container(key="cat_stakes")
         # Said once, on the rerun after the resolve that called for it.
@@ -7381,7 +7410,8 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
             wacc_note = ("slider" if "wacc" in moved and varied
                          else clause(result.get("wacc_basis"), 48))
             pos_note = ("slider" if "pos" in moved and varied
-                        else _pos_caption(result.get("pos_granular"))
+                        else _pos_tile_caption(data.get("pos_odds"),
+                                               result.get("pos_granular"))
                         or clause(result.get("pos_basis")))
             tiles = [("per share", T.num(per_share, 2) if per_share is not None else None,
                       "", ps_change, tone, "risk-adjusted, this asset only"),
@@ -7396,7 +7426,7 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
                      ("peak revenue", T.num(peak), _mm(), None, "",
                       f"in {peak_year}" if peak_year else ""),
                      ("WACC", f"{shown['wacc'] * 100:.2f}", "%", None, "", wacc_note),
-                     ("PoS", f"{shown['pos'] * 100:.0f}", "%", None, "", pos_note)]
+                     ("PoS", OT.sig2(shown["pos"], unit=""), "%", None, "", pos_note)]
             loe_shown = shown.get("loe_year") if varied else result.get("loe_year")
             # A missing protection record is unknown, not proof of no exclusivity.
             tiles.append(("LOE", str(loe_shown) if loe_shown
@@ -9862,7 +9892,7 @@ def _ki_key_assets(verdict: dict, record: dict, programmes: list, exclusivities:
                 gate = _ki_gate(a, failing.get(a.get("asset_id")))
                 flag = _launch_flag(a.get("launch"))
                 tip = " · ".join(x for x in (
-                    name, f"chance of approval {a['pos']:.0%}" if a.get("pos") is not None
+                    name, f"chance of approval {OT.sig2(a['pos'])}" if a.get("pos") is not None
                     else "", f"next readout {nxt['nct_id']}, registry estimate"
                     if nxt.get("nct_id") else "", gate.get("tip"),
                     (a.get("launch") or {}).get("message") if flag else "") if x)

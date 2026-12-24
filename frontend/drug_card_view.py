@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import html
 
+import odds_text as OT
 from components import charts as CH
 from components import tokens as TK
 
@@ -43,6 +44,13 @@ def _e(text) -> str:
 
 def _pct(v, digits: int = 0) -> str | None:
     return None if v is None else f"{v * 100:.{digits}f}%"
+
+
+def _prob(v, display=None) -> str | None:
+    """A probability to two significant figures, the API's string where it sent one."""
+    if display:
+        return display
+    return None if v is None else OT.sig2(v)
 
 
 def _num(v, digits: int = 0) -> str | None:
@@ -575,16 +583,18 @@ def _gate_block(v: dict, cur: str) -> str:
     when = _date(g.get("date"))
     held = g.get("held") or {}
     band = g.get("band") or {}
+    # The odds as the API prints them: two significant figures, with the 95% sampling
+    # interval where the published table makes them and the reason where it does not (R7).
     figs = _figs([
-        _fig("chance it passes", _pct(g.get("p_gate")),
+        _fig("chance it passes", _prob(g.get("p_gate"), g.get("p_gate_display")),
              (g.get("evidence") or {}).get("p_gate") or ""),
-        _fig("now", per_share(g.get("per_share_now"), cur), f'PoS {_pct(g.get("pos_now"))}'),
+        _fig("now", per_share(g.get("per_share_now"), cur), f'PoS {OT.sig2(g.get("pos_now"))}'),
         _fig("if it passes", per_share(g.get("per_share_success"), cur),
-             f'PoS {_pct(g.get("pos_success"))}', cls="up"),
+             f'PoS {OT.sig2(g.get("pos_success"))}', cls="up"),
         _fig("if it misses", per_share(held.get("per_share") if held.get("per_share")
                                        is not None else g.get("per_share_failure"), cur),
-             (f'held at PoS {_pct(held.get("pos"))}' if held.get("per_share") is not None
-              else f'PoS {_pct(g.get("pos_failure"))}'), cls="down"),
+             (f'held at PoS {OT.sig2(held.get("pos"))}' if held.get("per_share") is not None
+              else f'PoS {OT.sig2(g.get("pos_failure"))}'), cls="down"),
     ])
     lines = [x for x in (
         f'{g.get("label") or "Gate"}'
@@ -595,7 +605,9 @@ def _gate_block(v: dict, cur: str) -> str:
          f'to {per_share(band.get("per_share_high"), cur)} a share.'
          if band.get("per_share_low") is not None and band.get("per_share_high") is not None
          else None),
-        g.get("basis"), g.get("why")) if x]
+        g.get("basis"), g.get("why"),
+        # A stake is the model's arithmetic until the gate odds are shown calibrated.
+        OT.caveat(v.get("calibration"))) if x]
     return (_h("Next gate", "what passing or missing it is worth, a share")
             + figs + "".join(f'<p class="dc-p mut">{_e(x)}</p>' for x in lines))
 
