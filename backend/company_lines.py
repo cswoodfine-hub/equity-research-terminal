@@ -100,12 +100,16 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     # that open in 2027 were valued as if they opened in 2026 (audit W1-04: Lilly's five
     # and AbbVie's one, about 7% each).
     valuation_year = assumptions_module.valuation_year(conn)
+    import cost_of_debt
     import cost_structure
     general = cost_structure.value("ga_share", 0.407)
     for entry in lines.values():
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
+        # The issuer's own cost of debt, as its products carry it (roadmap R9). A line has
+        # no regional split, so its cash stays at the dollar rate (currency_rates.py).
+        entry["scalars"] = cost_of_debt.issuer(conn, company_id, entry["scalars"])
         entry["valuation_year"] = valuation_year
         # A line that sells medicines is costed like the products beside it (roadmap R2,
         # 2026-12-23): no R&D ratio, since research is the company's budget, and no
