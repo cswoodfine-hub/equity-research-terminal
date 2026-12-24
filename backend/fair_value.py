@@ -346,7 +346,11 @@ def research_variants(book: B.Book) -> dict | None:
 # step 6); together they are about the size of what the market pays above the book in
 # biotech (docs/research/2026-12-07-what-the-market-pays-for.md). A lens beside the
 # headline, not in it, so those tests still run; not in MODEL_LENSES, so no rating moves.
+# RECAL was fitted on one gate's odds, the Phase 3 readout's (p3_to_nda), against whether
+# the primary endpoint was met. So it recalibrates that gate and nothing else: the steps
+# after the readout are chained on as the line's legs carry them (audit W2-11).
 RECAL = (0.939, 1.669)          # step 2: expit(a + b logit p), 113 Phase 3 readouts
+RECAL_GATE = "p3_to_nda"
 PEAK_MEAN = (1.3, 1.65)         # mean over median peak, report A3 (Cha, Rifai and Sarraf)
 BID_RATE = (0.02, 0.05)         # bids a year: Penn 0.021 small firms; 42 of 621 biotechs
 BID_YEARS = 3
@@ -359,26 +363,59 @@ def _recalibrated(p: float) -> float:
     return 1.0 / (1.0 + math.exp(-(RECAL[0] + RECAL[1] * math.log(p / (1.0 - p)))))
 
 
+def gate_odds(gate: dict | None) -> float | None:
+    """The odds a line's next gate carries: its p_gate, else read off stated legs, where
+    p_gate is null, as the call log reads them (pos_now = p x success + (1 - p) x failure).
+    None where the legs decide nothing or imply no probability."""
+    gate = gate or {}
+    if gate.get("p_gate") is not None:
+        return float(gate["p_gate"])
+    now, win, lose = gate.get("pos_now"), gate.get("pos_success"), gate.get("pos_failure")
+    if None in (now, win, lose) or win == lose:
+        return None
+    p = (now - lose) / (win - lose)
+    return p if 0.0 <= p <= 1.0 else None
+
+
+def recalibrated_value(gate: dict | None) -> float | None:
+    """A line's value with its Phase 3 readout odds recalibrated and the rest chained.
+
+    ``forecast.leg_value`` is linear in the odds, so a line is worth its failure leg plus
+    its odds times the swing, and recalibrating the gate's odds alone gives
+    rnpv_failure + recal(p_gate) x (rnpv_success - rnpv_failure), the steps after the
+    readout carried in the success leg untouched. None, for the line to stand as it is,
+    where there is no gate, the gate is not the Phase 3 readout (the FDA decision comes
+    after it), or the legs give no odds."""
+    gate = gate or {}
+    if gate.get("gate") != RECAL_GATE:
+        return None
+    p = gate_odds(gate)
+    win, lose = gate.get("rnpv_success"), gate.get("rnpv_failure")
+    if p is None or win is None or lose is None:
+        return None
+    return lose + _recalibrated(p) * (win - lose)
+
+
 def sourced_corrections(book: B.Book) -> dict | None:
-    """L5: the book with Phase 3 odds recalibrated, still-climbing products at their mean
-    peak, and a takeover option where the company is the size bidders buy."""
+    """L5: the book with Phase 3 readout odds recalibrated, still-climbing products at
+    their mean peak, and a takeover option where the company is the size bidders buy."""
     sotp = book.sotp or {}
     if not sotp.get("enterprise") or not book.shares:
         return None
     carry = sotp["enterprise_today"] / sotp["enterprise"]
     price_year = int(str(sotp.get("price_date") or "0")[:4] or 0)
     odds_add, climbing = 0.0, 0.0
-    phase3 = 0
+    phase3, left = 0, 0
     for part in book.counted:
         value = part.get("rnpv_share") or 0.0
-        pos = part.get("pos")
-        # A product in Phase 3 is the p3_to_nda gate; the line carries its phase, not
-        # the gate's name.
-        if not part.get("is_marketed") and part.get("phase") == "Phase 3" and pos:
-            extra = value * (_recalibrated(pos) / pos - 1.0)
-            odds_add += extra
-            value += extra
-            phase3 += 1
+        if not part.get("is_marketed") and part.get("phase") == "Phase 3":
+            corrected = recalibrated_value(part.get("gate"))
+            if corrected is None:
+                left += 1           # no gate, or past its readout: it stands as it is
+            else:
+                odds_add += corrected - value
+                value = corrected
+                phase3 += 1
         if not part.get("is_marketed") or (part.get("peak_year") or 0) > price_year:
             climbing += value
     cap = book.close * book.shares / 1e6
@@ -393,9 +430,10 @@ def sourced_corrections(book: B.Book) -> dict | None:
     low, high = at(PEAK_MEAN[0], BID_RATE[0]), at(PEAK_MEAN[1], BID_RATE[1])
     return {"lens": "sum of the parts, sourced corrections", "key": "sourced_corrections",
             "low": min(low, high), "mid": (low + high) / 2, "high": max(low, high),
-            "phase3_recalibrated": phase3, "takeover_option": bid,
-            "basis": ("Phase 3 odds recalibrated on the book's own readouts (step 2), every "
-                      "product still climbing at its mean peak (x1.3 to x1.65), and "
+            "phase3_recalibrated": phase3, "phase3_left": left, "takeover_option": bid,
+            "basis": ("Phase 3 readout odds recalibrated on the book's own readouts (step "
+                      "2) with the steps after the readout chained on, every product "
+                      "still climbing at its mean peak (x1.3 to x1.65), and "
                       + ("a takeover option at 2% to 5% a year and a 53% premium"
                          if bid else "no takeover option above a $25bn market value")
                       + "; a lens under test, not the headline")}
