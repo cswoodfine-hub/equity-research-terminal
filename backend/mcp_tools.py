@@ -777,8 +777,10 @@ TOOLS = [
     {"name": "lens_gates", "title": "Readouts priced as gates", "handler": gates,
      "description": "With no ticker: every stock where one readout swings a fifth or more "
                     "of its value, with the book's odds beside the odds the share price "
-                    "implies. With a ticker: each of that company's dated catalysts with "
-                    "its odds and the value per share if it passes and if it fails.",
+                    "implies, soonest first. With a ticker: each of that company's dated "
+                    "catalysts with its odds and the value per share if it passes and if it "
+                    "fails. Both carry calibration: until edge_shown is true a stake or a "
+                    "gap is the book's arithmetic, not an edge.",
      "schema": _schema({"ticker": {**_T, "description": "Omit for the universe-wide table "
                                                         "of single-gate names."}})},
     {"name": "lens_as_of", "title": "The book on a past date", "handler": as_of,
@@ -794,9 +796,10 @@ TOOLS = [
                        ("ticker", "start", "end"))},
     {"name": "lens_track_record", "title": "How the book has scored", "handler": track_record,
      "description": "How the book's recorded calls have done against XBI so far, beside "
-                    "the street's targets; how its gate odds are calibrated; what price "
-                    "did around past readouts and other events; and the thesis log's "
-                    "record. Read this before leaning on any signal.",
+                    "the street's targets; how its gate odds are calibrated against a "
+                    "constant and the published table, and whether a stake can be read as "
+                    "an edge; what price did around past readouts and other events; and "
+                    "the thesis log's record. Read this before leaning on any signal.",
      "schema": _schema({})},
     {"name": "lens_street", "title": "The street and relative price", "handler": street,
      "description": "Consensus estimates against the model's own figures for one "
