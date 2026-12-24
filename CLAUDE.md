@@ -53,6 +53,8 @@ ER Tool/
     assumptions.py          # the curated seeds behind each asset's forecast
     forecast.py             # patients x price to revenue, revenue to FCFF, FCFF to rNPV
     fair_value.py           # a company's fair value as a range across lenses
+    currency_rates.py       # a product's sales abroad at the rate their currency gives
+    cost_of_debt.py         # an issuer's own cost of debt, where above single-A
     engines.py              # three engines over one universe, and which one a company is on
     future_pipeline.py      # the research programme: launches the research budget buys
     cost_structure.py       # each company's cost stack and its filed costs in dollars
@@ -314,6 +316,42 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   a loss already past, where dropping the floor alone let the default put the twelve
   years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
+
+### Medicare negotiated prices are in the base case
+
+- A drug CMS has selected for Medicare price negotiation takes a cut on its US line from
+  1 January of the year its price applies (`ira.price_step`, which `assumptions.load` puts
+  on every scenario as the engine's `price_step`; roadmap R8 of the 2026-12-18 audit,
+  2026-12-24). Until then the price was a bear case beside the value (`ira_bear.py`, now
+  the product page's view of what the base takes off).
+- The cut is the cycle's net cut times the drug's Medicare share. The net cut is CMS's
+  own aggregate figure from its fact sheets (`data/ira_cohorts.csv`): 22% for 2026, 36%
+  for 2027 and 33% for 2028, the last two with the manufacturer's discount programme
+  counted (44% and 45% without it), because a company's net revenue is net of that
+  discount and a selected drug stops paying it. The discount on list CMS prints for each
+  drug is not used. The Medicare share is Medicare's gross spending on the drug
+  (`drug_demand`, Part B as well from the 2028 cycle) at the cycle's own ratio of net to
+  gross spending, against the product's US revenue that year. Where that comes to more
+  than the whole line (a drug rebated more deeply than its cycle, or a partner's share of
+  an alliance), the whole line is taken and `share_default` says so. A brand on two
+  companies' books is measured against the larger US line: Eliquis against Bristol
+  Myers', Enbrel against Amgen's.
+- The cut runs until the line's loss of exclusivity and not after it
+  (`forecast.negotiated_keep`): a marketed generic or biosimilar ends the selection and
+  the erosion curve, measured on net revenue, carries the line from there. A line with a
+  copy on the US market takes none, nor does a line with no US share on file. Past the
+  horizon the terminal value lifts the cut at the cliff (`lift`). A base that runs past
+  the day the price started already carries it for those months, and the forecast is
+  charged the rest.
+- The book's copy of the CMS file is CMS's file of 2026-09-21: the fetcher's address
+  still serves it, while CMS put newer files (2026-11-25, 2026-12-21) at other addresses.
+  `data/ira_no_price.csv` carries what the 2028 fact sheet says that file does not: Botox
+  is not treated as selected (a court order), and Xeljanz and Xolair take no price.
+- Not modelled: a drug not yet selected that will become eligible (Neurocrine's Ingrezza,
+  Praxis's relutrigine). Nothing in the book says which drugs CMS will choose.
+- A price per patient is held flat in nominal terms against a nominal discount rate,
+  which is a real fall of about the expected inflation a year (2.2% on 2026-12-23, FRED's
+  ten-year breakeven); the forecast's notes say so wherever a price builds the revenue.
 
 ### Deals
 
@@ -744,6 +782,34 @@ no single page connects and every figure it uses is one the book computed.
   share, AbbVie 8.79, AstraZeneca's 2026 dividends 3.04). Asset pages and gate swings
   still stand at the anchor. `breakpoints.Book` scales the roll and takes the realised
   cash off as a fixed claim, so a what-if with nothing changed lands on the headline.
+- Cash is discounted in the currency it is earned in, not the one it is reported in
+  (roadmap R9 of the 2026-12-18 audit, 2026-12-24; `currency_rates.py`,
+  `forecast.by_currency`). Every rate is a dollar CAPM. A product's share of revenue sold
+  in Europe or Japan (its split in `asset_revenue_regions`, through
+  `regional_loe.for_asset`) is discounted at that rate carried across by interest parity,
+  (1 + r) x (1 + i_c) / (1 + i_USD) - 1, which is what turning its cash into dollars at
+  forward rates and discounting at the dollar rate gives. The ten-years are the OECD's
+  monthly averages on FRED (`rates_fred.TEN_YEAR`; Germany's for the euro), both sides read
+  on one month. The US share stays at the dollar rate, and so does every region no one
+  currency describes (INTL, ROW, EM, APAC, CN), every product with no split (every
+  pipeline product among them) and every line. Of the 2025 revenue the book splits, Novo
+  sold 56% in the United States, Roche 55%, GSK 59%, Sanofi 61%; discounting all of a
+  filer's cash at its home ten-year read Roche at 2.5 times its value. The forecast's
+  growth is in the currency of the sale and its inflation items run at the US breakeven,
+  which the IMF's October 2026 projections put within 0.1 point of the euro's and the
+  yen's, so no growth is moved. A product's rate is its currencies' rates weighted by
+  revenue, a little below valuing each part apart (1.6% of GSK's equity a share at most);
+  the company's cost of equity is read over its revenue mix
+  (`forecast_view._currency_mix`). On the 2026-12-24 book: GSK +9.2%, Roche +6.5%, Novo
+  +4.6%, Sanofi +3.5%, AstraZeneca +3.3%, Gilead +2.4%. Nothing moves until a refresh
+  stores the six ten-year series.
+- An issuer that pays more than single-A on its own debt carries that rate
+  (`cost_of_debt.py`, R9, audit W1-09): interest paid over average debt in its newest
+  full year, put in dollars at the gap between the two ten-years, never below the
+  single-A yield (book rates carry old coupons: Pfizer paid 4.24% on its 2025 debt against
+  5.80% single-A), never above the issuer's cost of equity, and only at a debt weight of
+  5% or more. On the 2026-12-24 book only Bayer is raised: 4.33% in euros, 6.02% in
+  dollars, its value -2.5%.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
@@ -773,6 +839,19 @@ no single page connects and every figure it uses is one the book computed.
   `data/local_edits.csv` and `data/local_resolutions.csv` (`make export-edits`, then commit
   and push); the refresh applies them after the seeds load (`local_edits.apply`), only where
   the published value differs or the catalyst is still pending. A slip is not carried.
+- The Mac's decisions also travel by the hour (`one_writer.py`, switched on with
+  `bash deploy/install_app.sh travel on`). The watch pushes one folder to the `mac-edits`
+  branch as `data/mac/`, a subfolder as a tree of its own: its edits, resolutions,
+  sightings, decisions, register rows and reviews, the press it read, the Orange Book file
+  and the acquired models' seeds (`assumptions/`). Every scheduled run applies it before it
+  decides anything. A failed push writes git's own words to the app's log
+  (`~/Library/Logs/NovatalisLens/app.log`, `travel: not pushed: git push exited 1: ...`).
+  53 pushes failed from 2026-12-21 to 2026-12-24 on `assumptions/`, hashed as a file, and
+  the branch stood at 2026-12-18 13:13 UTC. A swap carries hand edits, resolutions,
+  sightings, reviews and models, not the book's `input_changes`, `company_events` or
+  `readout_timing` rows, so while travel is down each swap drops the Mac's records of what
+  it decided; the values it stepped still go up as hand edits. Look at
+  `git log -1 origin/mac-edits` before trusting that the two books agree.
 
 ### The call log follows the committed record
 
@@ -789,9 +868,16 @@ no single page connects and every figure it uses is one the book computed.
   entry there. `python backend/history.py parted` says where a book and the record differ.
 - Each recorded value says what made it (`fingerprint.py`, migration 136, audit R12):
   `code_fingerprint` is the commit, then `+` and a hash of the uncommitted changes under
-  `backend/` and `data/` where there are any, and `inputs_fingerprint` is `own.book`, a
-  hash of the company's own rows the sum of the parts reads and one of every table the
-  call reads, whole, with the files under `data/`. Both sit on `model_calls` and
+  `backend/` and `data/` where there are any, as the checkout stood when the run began
+  (`refresh.run_refresh_all` reads it before it writes anything), and
+  `inputs_fingerprint` is `own.book`, a hash of the company's own rows the sum of the
+  parts reads and one of every table the call reads, whole, with the files under
+  `data/`. A row a reader appends to a register during the run is an input, not code:
+  read at the recording instead, the two readout timing rows `one_writer.apply` carries
+  from the Mac into `data/readout_timing.csv` stamped all 76 values of 2026-12-24 as an
+  edited checkout. The run's health holds the stamp, the paths that made it dirty and
+  the paths the checkout changed since, names only (`health.code`, printed on a line of
+  its own in the job log). Both sit on `model_calls` and
   `valuation_snapshots`, null on rows written before them and never backfilled, and
   neither is in `SAME_ROW`, so a book and the record that differ only there are one
   record. The tables are listed (`fingerprint.BOOK_TABLES`): a read of another fails
