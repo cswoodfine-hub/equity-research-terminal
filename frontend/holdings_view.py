@@ -9,7 +9,7 @@ beside a holding is the model's, not a recommendation to buy or sell.
 from __future__ import annotations
 
 # Bumped when the tab's layout changes, for a server that holds the module in memory.
-REVISION = 3
+REVISION = 4
 
 import datetime as _dt
 import json
@@ -19,6 +19,8 @@ from html import escape
 from zoneinfo import ZoneInfo as _ZoneInfo
 
 import streamlit as st
+
+import odds_text as OT
 
 _CSS = """<style>
 .hd{font-size:13px;color:var(--text)}
@@ -289,9 +291,13 @@ def _detail(row: dict, cur: str) -> str:
     gates = [g for g in row.get("gates") or [] if g.get("pass_adds") is not None]
     if gates:
         g = max(gates, key=lambda x: abs(x.get("miss_takes") or 0) + abs(x.get("pass_adds") or 0))
+        # A gate priced on the analyst's stated legs names no transition, so its odds are
+        # null (60 of 278 gates on 2026-12-24): said, never formatted as a number.
+        odds = (f'{OT.sig2(g["odds"])} odds' if g.get("odds") is not None
+                else "stated legs")
         parts.append(f'{escape(str(g.get("asset") or ""))} {escape(_day(g.get("date")))}, '
-                     f'{g["odds"]:.0%} odds: pass <b class="up">{_money(g["pass_adds"], cur, True, True)}</b> '
-                     f'· miss <b class="down">{_money(g["miss_takes"], cur, True, True)}</b>')
+                     f'{escape(odds)}: pass <b class="up">{_money(g["pass_adds"], cur, True, True)}</b> '
+                     f'· miss <b class="down">{_money(g.get("miss_takes"), cur, True, True)}</b>')
     flags = row.get("flags") or {}
     if flags.get("count"):
         lead = "; ".join(escape(h) for h in flags.get("high") or [])
