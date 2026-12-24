@@ -300,7 +300,7 @@ def test_a_choice_redraws_the_company_chart(page):
                     if "the company over time" in str(m.value))
 
     before = chart()
-    assert "Products on sale" in before and "Launches the model assumes" in before
+    assert "Products on sale" in before and "Launches the research buys" in before
     control = next(c for c in page.button_group if c.key == "fcb_measure_VRTX")
     control.set_value("capex").run()
     assert not page.exception

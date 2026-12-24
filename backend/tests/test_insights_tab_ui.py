@@ -3449,7 +3449,10 @@ def test_the_live_call_reads_the_models_value_or_says_why_not(tab):
     rated = fv.get("rating") or {}
     if rated.get("ok") and rated.get("forward_12m") is not None:
         assert f">{rated['forward_12m']:,.2f}<" in body
-        assert f">{rated['rating']}<" in body
+        if rated.get("rating"):
+            assert f">{rated['rating']}<" in body
+        else:    # a Tier 3 name keeps its value and takes no call (R11a)
+            assert "not rated" in body
     else:
         assert ("not rated" in body or "Not modelled" in body
                 or "did not load" in body), "the call must say why there is no rating"
