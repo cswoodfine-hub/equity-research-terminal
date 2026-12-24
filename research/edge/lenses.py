@@ -100,10 +100,16 @@ def cash_floor(b, rw: dict | None) -> dict:
         return {"floor": None, "why": "not a dollar filer"}
     burn = rw.get("burn_annual")
     burn_mm = max(0.0, -burn / 1e6) if burn is not None else None
-    if burn_mm is None or sotp.get("net_cash") is None or not sotp.get("equity"):
+    if burn_mm is None or sotp.get("net_cash") is None:
         return {"floor": None, "why": "no burn or net cash on file"}
     floor_mm = max(0.0, sotp["net_cash"] - burn_mm)
-    per_share = b.equity * floor_mm / sotp["equity"] if sotp["equity"] > 0 else None
+    # A share the way the headline is read (forecast_view.value_per_share: the filed count,
+    # and the awards a loss leaves out at the floor's own value). The floor used to borrow
+    # the headline's divisor as equity a share over equity, which has no answer where the
+    # equity is nil or below. After the cost rebuild of 2026-12-23 (R2 to R4) 15 companies
+    # stand there on the 2026-12-24 book, 10 of them clinical-stage dollar filers: the
+    # names the floor is for, which had none.
+    per_share = V.value_per_share(floor_mm, b.shares_filed, b.awards)
     return {"floor": per_share, "floor_mm": floor_mm, "burn_mm": burn_mm, "why": None}
 
 
