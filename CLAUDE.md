@@ -315,6 +315,42 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
+### Medicare negotiated prices are in the base case
+
+- A drug CMS has selected for Medicare price negotiation takes a cut on its US line from
+  1 January of the year its price applies (`ira.price_step`, which `assumptions.load` puts
+  on every scenario as the engine's `price_step`; roadmap R8 of the 2026-12-18 audit,
+  2026-12-24). Until then the price was a bear case beside the value (`ira_bear.py`, now
+  the product page's view of what the base takes off).
+- The cut is the cycle's net cut times the drug's Medicare share. The net cut is CMS's
+  own aggregate figure from its fact sheets (`data/ira_cohorts.csv`): 22% for 2026, 36%
+  for 2027 and 33% for 2028, the last two with the manufacturer's discount programme
+  counted (44% and 45% without it), because a company's net revenue is net of that
+  discount and a selected drug stops paying it. The discount on list CMS prints for each
+  drug is not used. The Medicare share is Medicare's gross spending on the drug
+  (`drug_demand`, Part B as well from the 2028 cycle) at the cycle's own ratio of net to
+  gross spending, against the product's US revenue that year. Where that comes to more
+  than the whole line (a drug rebated more deeply than its cycle, or a partner's share of
+  an alliance), the whole line is taken and `share_default` says so. A brand on two
+  companies' books is measured against the larger US line: Eliquis against Bristol
+  Myers', Enbrel against Amgen's.
+- The cut runs until the line's loss of exclusivity and not after it
+  (`forecast.negotiated_keep`): a marketed generic or biosimilar ends the selection and
+  the erosion curve, measured on net revenue, carries the line from there. A line with a
+  copy on the US market takes none, nor does a line with no US share on file. Past the
+  horizon the terminal value lifts the cut at the cliff (`lift`). A base that runs past
+  the day the price started already carries it for those months, and the forecast is
+  charged the rest.
+- The book's copy of the CMS file is CMS's file of 2026-09-21: the fetcher's address
+  still serves it, while CMS put newer files (2026-11-25, 2026-12-21) at other addresses.
+  `data/ira_no_price.csv` carries what the 2028 fact sheet says that file does not: Botox
+  is not treated as selected (a court order), and Xeljanz and Xolair take no price.
+- Not modelled: a drug not yet selected that will become eligible (Neurocrine's Ingrezza,
+  Praxis's relutrigine). Nothing in the book says which drugs CMS will choose.
+- A price per patient is held flat in nominal terms against a nominal discount rate,
+  which is a real fall of about the expected inflation a year (2.2% on 2026-12-23, FRED's
+  ten-year breakeven); the forecast's notes say so wherever a price builds the revenue.
+
 ### Deals
 
 - Filings name a counterparty only when the deal is material enough to require it, which
