@@ -151,3 +151,18 @@ def test_the_fields_beside_a_gate_keep_its_floats_and_say_what_its_odds_are():
     assert O.gate_fields(derived, "Neuroscience")["p_gate_odds"]["kind"] == "published"
     assert O.legs_odds({"p_gate": None, "pos_now": 0.95, "pos_success": 0.5,
                         "pos_failure": 0.0}) is None   # legs that imply no probability
+
+
+def test_the_pages_formatter_prints_exactly_what_the_api_does():
+    """frontend/odds_text.py is the pages' copy of sig2 for a figure that comes without
+    its string (a slider's value): the two must never disagree."""
+    import sys
+    front = str(db.BACKEND_DIR.parent / "frontend")
+    if front not in sys.path:
+        sys.path.insert(0, front)
+    import odds_text
+    values = [i / 10000 for i in range(0, 10001, 7)] + [
+        0.575, 0.0996, 0.995, 0.00071, 0.4604, 1e-6, None, float("nan")]
+    for p in values:
+        assert odds_text.sig2(p) == O.sig2(p), p
+    assert odds_text.interval_text([0.3962, 0.5205]) == O.interval_text([0.3962, 0.5205])
