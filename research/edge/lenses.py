@@ -4,8 +4,9 @@ Registered in research/edge/PREREGISTRATION.md ("Step 6") before this was run. F
 company the book values: the book's equity a share, and beside it L1 (erosion at the
 measured curve), L2 (discount rates capped at an industry beta of 0.9), L3 (the cash
 floor) and L4 (the positioning flag). Appends one dated row a company to
-research/edge/lenses_ledger.ndjson and writes research/edge/lenses_2026-12-07.json.
-Nothing is written to the book.
+research/edge/lenses_ledger.ndjson and, where it is not on file yet, the registered run's
+summary research/edge/lenses_2026-12-07.json (ledger_io.write_once). Nothing is written to
+the book.
 
     backend/.venv/bin/python research/edge/lenses.py
 """
@@ -30,6 +31,8 @@ import forecast_view as V  # noqa: E402
 import insiders  # noqa: E402
 import positioning  # noqa: E402
 import runway  # noqa: E402
+sys.path.insert(1, str(HERE))    # after backend/, so a backend name is never shadowed
+import ledger_io  # noqa: E402
 
 LEDGER = HERE / "lenses_ledger.ndjson"
 OUT = HERE / "lenses_2026-12-07.json"
@@ -208,7 +211,7 @@ def main() -> dict:
                        "officer_buyers": [r["ticker"] for r in rows if r["officer_bought_90d"]],
                        "short_top_fifth": [r["ticker"] for r in rows if r["short_top_fifth"]]},
            "rows": rows, "refused_rows": refused}
-    OUT.write_text(json.dumps(out, indent=1, default=float))
+    ledger_io.write_once(OUT, json.dumps(out, indent=1, default=float))
     return out
 
 
