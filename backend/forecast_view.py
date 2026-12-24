@@ -167,10 +167,24 @@ def _legs_or_none(conn, asset_id: int, inputs: dict):
 
 def _pos_odds(result: dict, inputs: dict) -> dict:
     """The build's probability as a page prints it (odds_display.describe). A view
-    beside the figure: the float is untouched and nothing reads this back."""
-    return odds_display.describe(result.get("pos"), result.get("pos_basis"),
-                                 inputs.get("therapeutic_area"), inputs.get("phase"),
-                                 result.get("pos_placement"))
+    beside the figure: the float is untouched and nothing reads this back, so a failure
+    is logged and the figure prints alone."""
+    try:
+        return odds_display.describe(result.get("pos"), result.get("pos_basis"),
+                                     inputs.get("therapeutic_area"), inputs.get("phase"),
+                                     result.get("pos_placement"))
+    except Exception:  # noqa: BLE001  a view must not take the value down
+        _log.exception("odds display failed")
+        return odds_display.bare(result.get("pos"))
+
+
+def _odds_fields(gate: dict, area, placement) -> None:
+    """Set a gate's display fields beside its floats (odds_display.gate_fields), after
+    the arithmetic. A failure is logged and leaves the gate as the arithmetic made it."""
+    try:
+        gate.update(odds_display.gate_fields(gate, area, placement))
+    except Exception:  # noqa: BLE001  a view must not take the value down
+        _log.exception("gate odds display failed")
 
 
 def _launch_or_none(conn, asset_id: int, scenario: str, legs):
@@ -1998,9 +2012,8 @@ def catalyst_stakes(db_path, ticker: str):
             got = _price_asset(conn, asset_rows, state, company["id"], shares)
             # The odds and legs as a page prints them, beside the floats (R7).
             for row in got[0]:
-                row.update(odds_display.gate_fields(
-                    row, placement=(state.get("placement")
-                                    if row.get("legs_basis") == "derived" else None)))
+                _odds_fields(row, None, (state.get("placement")
+                                         if row.get("legs_basis") == "derived" else None))
             priced += got[0]
             unpriced += got[1]
     finally:
@@ -2177,8 +2190,8 @@ def _line_gate(legs, state: dict, shares, share):
     legs the verdict would work out. The display fields go on after the arithmetic."""
     gate = _gate(legs, state["result"], shares, share, state.get("scalars") or {})
     if gate:
-        gate.update(odds_display.gate_fields(gate, state.get("therapeutic_area"),
-                                             state["result"].get("pos_placement")))
+        _odds_fields(gate, state.get("therapeutic_area"),
+                     state["result"].get("pos_placement"))
     return gate
 
 
@@ -2747,8 +2760,7 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
     gate = _gate(legs, built, shares, share, inputs.get("scalars"))
     # The odds and legs as a page prints them, set beside the floats after the arithmetic.
     if gate:
-        gate.update(odds_display.gate_fields(gate, inputs.get("therapeutic_area"),
-                                             built.get("pos_placement")))
+        _odds_fields(gate, inputs.get("therapeutic_area"), built.get("pos_placement"))
     pos_odds = _pos_odds(built, inputs)
 
     return {

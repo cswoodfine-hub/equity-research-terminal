@@ -331,6 +331,13 @@ def describe_gate(p, gate: str | None = None, area: str | None = None,
     return _shown(p, "judgement")
 
 
+def bare(p) -> dict:
+    """A figure to two significant figures with nothing said of its interval: what a page
+    prints where the description itself could not be made."""
+    point = sig2(p)
+    return {"display": point, "short": point, "interval": None, "kind": None, "note": None}
+
+
 def text(odds: dict | None) -> str:
     """The display string of a description, or "no free data"."""
     return (odds or {}).get("display") or NO_DATA
