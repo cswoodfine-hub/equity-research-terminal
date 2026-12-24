@@ -768,9 +768,16 @@ no single page connects and every figure it uses is one the book computed.
   entry there. `python backend/history.py parted` says where a book and the record differ.
 - Each recorded value says what made it (`fingerprint.py`, migration 136, audit R12):
   `code_fingerprint` is the commit, then `+` and a hash of the uncommitted changes under
-  `backend/` and `data/` where there are any, and `inputs_fingerprint` is `own.book`, a
-  hash of the company's own rows the sum of the parts reads and one of every table the
-  call reads, whole, with the files under `data/`. Both sit on `model_calls` and
+  `backend/` and `data/` where there are any, as the checkout stood when the run began
+  (`refresh.run_refresh_all` reads it before it writes anything), and
+  `inputs_fingerprint` is `own.book`, a hash of the company's own rows the sum of the
+  parts reads and one of every table the call reads, whole, with the files under
+  `data/`. A row a reader appends to a register during the run is an input, not code:
+  read at the recording instead, the two readout timing rows `one_writer.apply` carries
+  from the Mac into `data/readout_timing.csv` stamped all 76 values of 2026-12-24 as an
+  edited checkout. The run's health holds the stamp, the paths that made it dirty and
+  the paths the checkout changed since, names only (`health.code`, printed on a line of
+  its own in the job log). Both sit on `model_calls` and
   `valuation_snapshots`, null on rows written before them and never backfilled, and
   neither is in `SAME_ROW`, so a book and the record that differ only there are one
   record. The tables are listed (`fingerprint.BOOK_TABLES`): a read of another fails
