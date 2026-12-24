@@ -647,7 +647,45 @@ def wacc(scalars: dict):
     ke = scalars["risk_free"] + scalars["beta"] * scalars["erp"]
     kd = scalars["cost_of_debt"] * (1.0 - tax)
     dw = scalars["debt_weight"]
-    return (1.0 - dw) * ke + dw * kd, "CAPM from components" + _vintages(scalars)
+    legs = scalars.get("currency_legs")
+    return (by_currency((1.0 - dw) * ke + dw * kd, legs),
+            "CAPM from components" + _vintages(scalars) + _sold_in(legs))
+
+
+def by_currency(rate, legs) -> float | None:
+    """A dollar ``rate`` for a product sold partly in other currencies (roadmap R9).
+
+    Each leg is a share of the product's revenue sold in a currency other than the
+    dollar, with the factor interest parity gives it, (1 + i_c) / (1 + i_USD)
+    (currency_rates.legs). Its cash, turned into dollars at forward rates and discounted
+    at ``rate``, is worth what it is worth discounted in its own currency at
+    (1 + rate) x factor - 1. The rest is dollars at ``rate``. The product keeps one rate,
+    its currencies' rates weighted by revenue, which values a long-lived product a little
+    below valuing each part at its own rate: on the 2026-12-24 book by 1.6% of GSK's
+    equity a share at most, and 0.7% of Roche's. Nothing changes where no leg is given."""
+    if rate is None or not legs:
+        return rate
+    return rate + sum(float(leg["share"]) * (1.0 + rate) * (float(leg["factor"]) - 1.0)
+                      for leg in legs)
+
+
+_CURRENCY_NAMES = {"EUR": ("euros", "German"), "JPY": ("yen", "Japanese"),
+                   "DKK": ("kroner", "Danish"), "CHF": ("francs", "Swiss"),
+                   "GBP": ("pounds", "UK")}
+
+
+def _sold_in(legs) -> str:
+    """", 24% of revenue sold in euros at the forward rate (German ten-year 3.30% against
+    the US 4.97%, 2026-11)": the currency clause of a basis. Empty where the rate is all
+    dollars."""
+    said = []
+    for leg in legs or []:
+        name, country = _CURRENCY_NAMES.get(leg["currency"], (leg["currency"],
+                                                              leg["currency"]))
+        said.append(f"{leg['share']:.0%} of revenue sold in {name} at the forward rate "
+                    f"({country} ten-year {leg['local']:.2%} against the US "
+                    f"{leg['dollar']:.2%}, {str(leg['month'])[:7]})")
+    return (", " + ", ".join(said)) if said else ""
 
 
 def _vintages(scalars: dict) -> str:
