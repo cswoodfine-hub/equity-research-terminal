@@ -121,8 +121,19 @@ def test_a_gate_is_scored_on_the_last_call_before_its_readout(book):
                         fair_fn=lambda t: _fair(100.0, 0.1), stakes_fn=lambda t, p=p: _stakes(p))
     conn = db.get_connection(book)
     cid = conn.execute("SELECT id FROM companies WHERE ticker = 'AAA'").fetchone()[0]
+    # A result read under the drug's name is not the gate's outcome: until 2026-12-24 the
+    # score matched it by company, drug and phase and credited gates with other studies'
+    # readouts (audit W7-04). It scores nothing now.
     conn.execute("INSERT INTO trial_readouts (company_id, drug, phase, outcome, event_date)"
                  " VALUES (?, 'Drugx', 3, 'positive', '2026-03-01')", (cid,))
+    conn.commit()
+    assert call_log.score(book, today=dt.date(2026, 4, 1))["gates"]["resolved"] == 0
+    # The gate's own catalyst resolving is: the figure the drug-name route gave, kept.
+    conn.execute("INSERT INTO catalysts (id, company_id, catalyst_type, expected_date,"
+                 " status, updated_at) VALUES (7, ?, 'data readout', '2026-06', 'met',"
+                 " '2026-03-20')", (cid,))
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, source)"
+                 " VALUES (7, 'met', '2026-03-01', 'hand')")
     conn.commit()
     conn.close()
     gates = call_log.score(book, today=dt.date(2026, 4, 1))["gates"]

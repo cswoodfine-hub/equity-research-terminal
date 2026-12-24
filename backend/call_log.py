@@ -15,8 +15,11 @@ Scoring (``score``) asks two questions of the record:
   done for the analysts' targets, so the model is scored against the street, not in a vacuum.
   The hit rate is the share of calls whose upside had the sign of the excess return, and the
   spread is the top third's excess return less the bottom third's.
-- Are the gate odds calibrated? A gate is scored on the last call before its readout: the
-  Brier score, and the share that passed in each band of odds.
+- Are the gate odds calibrated? A gate is scored on the last call made strictly before
+  its event, the outcome attributed by the catalyst that resolved or by the gate's own
+  study and nothing else (``scored_gates``): the Brier score, and the share that passed in
+  each band of odds. ``odds_calibration`` sets that beside a constant and the published
+  table, with the AUC and the intervals that say whether a stake is an edge.
 
 Horizons are calendar days from the close the call was made against. A call is scored at a
 horizon only once the horizon has passed and a close exists within five days of its end.
@@ -38,6 +41,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -309,38 +313,115 @@ def _horizon_score(by_day: dict, days: int) -> dict:
             "top_minus_bottom": sum(spreads) / len(spreads) if spreads else None}
 
 
-def _gate_outcomes(conn) -> dict:
-    """Resolved gates: {catalyst_id: (date, passed)} from the calendar's own resolutions,
-    and {(company_id, drug lower, phase): [(date, passed)]} from the companies' announced
-    results, read where the drug and phase match the gate's."""
-    # A catalyst resolved by hand is dated by when its row changed to met or missed.
-    by_catalyst = {r["id"]: (str(r["d"] or "")[:10], r["status"] == "met")
-                   for r in conn.execute(
-                       "SELECT id, status, COALESCE(updated_at, expected_date) AS d"
-                       " FROM catalysts WHERE status IN ('met', 'missed')")}
-    announced: dict = {}
-    for r in conn.execute("SELECT company_id, drug, phase, outcome, event_date FROM"
-                          " trial_readouts WHERE outcome IN ('positive', 'negative')"):
-        key = (r["company_id"], (r["drug"] or "").strip().lower(), r["phase"])
-        announced.setdefault(key, []).append((str(r["event_date"])[:10],
-                                              r["outcome"] == "positive"))
-    # A resolution read from the registry is dated by the registry's update, which can
-    # follow the stop by months. A call made in between was made after the fact, so for
-    # those the latest day a call counts as a prediction is the trial's own due date.
+_NCT = re.compile(r"NCT\d{8}")
+_CTGOV = "https://clinicaltrials.gov/study/"
+
+
+def study_of(row) -> str | None:
+    """The registry study a calendar row stands for: its own number, the registry page it
+    links, or the number its description leads with, which is how the calendar files a
+    study. None for a row that names no study (a PDUFA date, a filing)."""
+    keys = row.keys() if hasattr(row, "keys") else ()
+    if "nct_id" in keys and row["nct_id"]:
+        return str(row["nct_id"]).strip()
+    url = str(row["source_url"] or "") if "source_url" in keys else ""
+    if url.startswith(_CTGOV) and _NCT.fullmatch(url[len(_CTGOV):].split("?")[0] or ""):
+        return url[len(_CTGOV):].split("?")[0]
+    lead = _NCT.match(str(row["description"] or "")) if "description" in keys else None
+    return lead.group(0) if lead else None
+
+
+def _gate_outcomes(conn) -> list:
+    """Resolved gates: each standing met or missed resolution on the calendar, one a
+    catalyst, with the study it settled and the day the market knew.
+
+    Dated by the event (``catalyst_resolutions.event_date``), never by when the row last
+    changed: ``catalysts.updated_at`` moves with any later edit, and a call made after the
+    result would then count as a prediction of it (audit W7-04). A resolution with no
+    event day dates nothing and scores nothing.
+
+    A resolution read from the registry is dated by the registry's update, which can
+    follow the stop by months. A call made in between was made after the fact, so for
+    those the latest day a call counts as a prediction is the trial's own due date
+    (``late``)."""
     import catalyst_outcomes
-    late = {}
+    latest: dict = {}
     for r in conn.execute(
-            """SELECT r.catalyst_id, c.expected_date FROM catalyst_resolutions r
-                 JOIN catalysts c ON c.id = r.catalyst_id
-                WHERE r.source LIKE 'trial_readouts:registry%' AND r.outcome IN ('met', 'missed')
-                  AND """ + catalyst_outcomes.standing("r")):
-        late[r["catalyst_id"]] = str(r["expected_date"] or "")[:10]
-    return {"catalyst": by_catalyst, "announced": announced, "late": late}
+            """SELECT r.id, r.catalyst_id, r.outcome, r.event_date, r.source,
+                      c.company_id, c.expected_date, c.nct_id, c.source_url, c.description
+                 FROM catalyst_resolutions r JOIN catalysts c ON c.id = r.catalyst_id
+                WHERE r.outcome IN ('met', 'missed') AND """
+            + catalyst_outcomes.standing("r") + " ORDER BY r.id"):
+        day = str(r["event_date"] or "")[:10]
+        if len(day) != 10:
+            continue
+        registry = str(r["source"] or "").startswith("trial_readouts:registry")
+        latest[r["catalyst_id"]] = {
+            "catalyst_id": r["catalyst_id"], "passed": r["outcome"] == "met", "date": day,
+            "study": study_of(r), "source": r["source"],
+            "late": (str(r["expected_date"] or "")[:10] or None) if registry else None}
+    return list(latest.values())
 
 
-def _gate_phase(gate: str | None) -> int | None:
-    g = (gate or "").lower()
-    return 3 if g.startswith("p3") else 2 if g.startswith("p2") else None
+def _before(call: dict, outcome: dict) -> bool:
+    """Whether a call was made in time to count as a prediction of the outcome."""
+    if call["as_of"] >= outcome["date"]:
+        return False
+    late = outcome.get("late")
+    return not (late and call["as_of"] >= late)
+
+
+def scored_gates(conn) -> list:
+    """Every resolved gate scored once, on the last call made strictly before its event.
+
+    An outcome is the gate's where the call was made on the catalyst that resolved, or,
+    where no call was, where the call's own deciding study (``gate_calls.trial``) is the
+    study that resolved. Nothing else: a readout of another study of the same drug
+    credits no gate. Matching by company, drug and phase scored Lilly's two retatrutide
+    gates on one readout and Biogen's litifilimab as passed and failed on one day (audit
+    W7-04). A gate is scored at most once, on its own catalyst's resolution first, and a
+    resolution scores at most one gate."""
+    calls_by_catalyst: dict = {}
+    calls_by_study: dict = {}
+    for g in conn.execute(
+            """SELECT id, as_of, ticker, catalyst_id, asset_id, asset_name, gate, gate_label,
+                      trial, p_gate, pos_now, pos_success, pos_failure
+                 FROM gate_calls ORDER BY as_of, id"""):
+        p = p_in_force(g)
+        if p is None:
+            continue
+        call = {**dict(g), "p": p}
+        calls_by_catalyst.setdefault(g["catalyst_id"], []).append(call)
+        if g["trial"]:
+            calls_by_study.setdefault(str(g["trial"]).strip(), []).append(call)
+    outcomes = _gate_outcomes(conn)
+    scored, done, waiting = [], set(), []
+
+    def row(call, outcome, how):
+        return {"gate_catalyst_id": call["catalyst_id"],
+                "resolved_catalyst_id": outcome["catalyst_id"], "attributed_by": how,
+                "ticker": call["ticker"], "asset_id": call["asset_id"],
+                "asset_name": call["asset_name"], "gate": call["gate"],
+                "gate_label": call["gate_label"], "trial": call["trial"],
+                "study": outcome["study"], "called_on": call["as_of"],
+                "event_date": outcome["date"], "p": call["p"],
+                "passed": outcome["passed"], "source": outcome["source"]}
+
+    for outcome in outcomes:
+        own = [c for c in calls_by_catalyst.get(outcome["catalyst_id"], [])
+               if _before(c, outcome)]
+        if own:
+            scored.append(row(own[-1], outcome, "catalyst"))
+            done.add(outcome["catalyst_id"])
+        elif outcome["study"]:
+            waiting.append(outcome)
+    for outcome in waiting:
+        theirs = [c for c in calls_by_study.get(outcome["study"], [])
+                  if _before(c, outcome) and c["catalyst_id"] not in done]
+        if theirs:
+            scored.append(row(theirs[-1], outcome, "study"))
+            done.add(theirs[-1]["catalyst_id"])
+    return sorted(scored, key=lambda r: (r["event_date"], r["gate_catalyst_id"] or 0))
 
 
 def p_in_force(row) -> float | None:
@@ -367,28 +448,11 @@ def p_in_force(row) -> float | None:
 
 
 def _calibration(conn) -> dict:
-    """Each resolved gate on the last call made before it resolved: Brier score and the
-    share that passed in each band of odds."""
-    outcomes = _gate_outcomes(conn)
-    cid_of = {r["ticker"]: r["id"] for r in conn.execute("SELECT id, ticker FROM companies")}
-    last: dict = {}
-    for g in conn.execute("SELECT * FROM gate_calls ORDER BY as_of"):
-        p = p_in_force(g)
-        if p is None:
-            continue
-        resolved = outcomes["catalyst"].get(g["catalyst_id"])
-        if resolved is None:
-            key = (cid_of.get(g["ticker"]), (g["asset_name"] or "").strip().lower(),
-                   _gate_phase(g["gate"]))
-            later = [o for o in outcomes["announced"].get(key, []) if o[0] > g["as_of"]]
-            resolved = min(later) if later else None
-        if resolved is None or resolved[0] <= g["as_of"]:
-            continue
-        bound = outcomes["late"].get(g["catalyst_id"])
-        if bound and g["as_of"] >= bound:
-            continue                     # dated late by its source; the call came after the due date
-        last[(g["ticker"], g["catalyst_id"])] = (p, resolved[1])
-    scored = list(last.values())
+    """Each resolved gate on the last call made strictly before its event, attributed by
+    catalyst or by the gate's own study (``scored_gates``): Brier score and the share that
+    passed in each band of odds. The baselines, the AUC and the intervals that say
+    whether the odds are an edge are ``odds_calibration.report``."""
+    scored = [(r["p"], r["passed"]) for r in scored_gates(conn)]
     bands = []
     for lo, hi in ODDS_BANDS:
         inside = [passed for p, passed in scored if lo <= p < hi]
@@ -397,7 +461,18 @@ def _calibration(conn) -> dict:
     return {"resolved": len(scored),
             "brier": (sum((p - float(passed)) ** 2 for p, passed in scored) / len(scored)
                       if scored else None),
-            "bands": bands}
+            "bands": bands,
+            "attribution": "by the resolved catalyst, else by the gate's own study; dated "
+                           "by the event"}
+
+
+def _odds_report(conn) -> dict | None:
+    import odds_calibration
+    try:
+        return odds_calibration.report(conn=conn)
+    except Exception as exc:  # noqa: BLE001  the scores still stand without it
+        return {"edge_shown": False, "error": f"{type(exc).__name__}: {exc}",
+                "line": "Not an edge: the record of resolved gates could not be read."}
 
 
 def score(db_path=None, today: dt.date | None = None, cohort: str | None = None) -> dict:
@@ -455,6 +530,9 @@ def score(db_path=None, today: dt.date | None = None, cohort: str | None = None)
                 "calls": len(calls), "first_call": first,
                 "companies": len({c["ticker"] for c in calls}),
                 "horizons": horizons, "gates": _calibration(conn),
+                # Brier against a constant and the published table, the AUC, the
+                # intervals and whether a stake may be read as an edge (R7).
+                "odds_calibration": _odds_report(conn),
                 # How many calls carry a price that was not the close of its session,
                 # and how many cannot be checked yet because the session has not settled.
                 "price_basis": {
