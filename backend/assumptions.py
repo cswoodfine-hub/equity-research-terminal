@@ -821,6 +821,17 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
 
     floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
+    # Each indication's own phase, so one in an earlier phase than its asset is priced at
+    # its own odds rather than the lead's (forecast.layer_odds; R7, audit W2-12).
+    if asset is not None:
+        phases = {r[0]: r[1] for r in conn.execute(
+            "SELECT indication_id, phase FROM asset_indications WHERE asset_id = ?",
+            (asset_id,))}
+        for entry in indications.values():
+            entry["phase"] = phases.get(entry.get("indication_id"))
+    # A pipeline layer launches on its own readout and review (W2-08, R7).
+    if asset and not asset["is_marketed"]:
+        _time_pipeline_layers(conn, asset_id, indications, scalars, therapeutic_area)
     # An unapproved layer on a selling product launches after its readout and review, not
     # in the forecast's first year (layer_launch.py, 2026-12-11).
     if asset and asset["is_marketed"]:
@@ -936,6 +947,41 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # Where the launch was moved to the evidence floor (W7-16), from what year.
         "launch_floor": floor_moved,
     }
+
+
+def _time_pipeline_layers(conn, asset_id: int, indications: dict, scalars: dict,
+                          area) -> None:
+    """A pipeline layer launches on its own readout and review, never before its lead
+    (audit W2-08, R7): relutrigine's broad-DEE layer started with the lead though EMERALD
+    had still to read out. Only a layer the research marked (an overlap and its odds),
+    and not one whose ramp the analyst dated as a calendar year (KYV-101's myasthenia
+    gravis, written so on purpose): that ramp is its launch already. The odds are not
+    passed, so a conditional's height never reads as a filing (layer_launch's shortcut).
+    Dated by the book's own day."""
+    import datetime as _dt
+    start = scalars.get("forecast_start_year")
+    as_of = book_as_of(conn)
+    today = _dt.date.fromisoformat(as_of) if as_of else None
+    for entry in indications.values():
+        own = entry.get("scalars") or {}
+        if (entry.get("approved") is not False or own.get("base_pool_overlap_pct") is None
+                or (own.get("pos_given_lead") is None and own.get("layer_pos") is None)):
+            continue
+        mid = own.get("ramp_midpoint_year")
+        if mid is not None and mid > 100:
+            continue
+        try:
+            year, basis = layer_launch.for_layer(conn, asset_id, entry["indication_id"],
+                                                 area, today)
+        except Exception as exc:                           # noqa: BLE001
+            year, basis = None, f"no launch year: {type(exc).__name__}"
+        if year is not None and start:
+            if int(start) > year:
+                basis = f"{basis}; held to the lead's launch in {int(start)}"
+            year = max(year, int(start))
+        entry["launch_basis"] = basis
+        if year is not None:
+            entry["launch_year"] = year
 
 
 def _tree_inputs(conn, asset_id: int, asset) -> dict:
@@ -1234,6 +1280,9 @@ _NUMERIC_KEYS = frozenset((
     # than the book's (approval_tree; R7), and a seeded launch kept before the evidence
     # floor, with its reason in the source (launch_floor; W7-16).
     "first_cycle_pct", "launch_floor_waived",
+    # A pipeline layer's own published probability, its FDA step shared with the lead's,
+    # and how far the lead's evidence is the layer's (forecast.layer_odds; R7, W2-08).
+    "layer_pos", "shared_evidence",
 ))
 
 

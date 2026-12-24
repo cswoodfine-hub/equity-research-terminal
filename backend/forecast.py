@@ -566,28 +566,110 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
         own = entry.get("scalars") or {}
         if entry.get("approved") is not False or own.get("base_pool_overlap_pct") is None:
             continue
-        if marketed or own.get("pos_given_lead") is not None:
+        if (marketed or own.get("pos_given_lead") is not None
+                or own.get("layer_pos") is not None):
             layers[name] = own
+    if not marketed:
+        # An indication in an earlier phase than its asset was priced at the lead's odds:
+        # povorcitinib's Phase 2 asthma at Phase 3 odds (audit W2-12). It is a layer at
+        # its own phase's published rate, its own evidence, its pool outside the lead's
+        # as the build already counts it (R7).
+        top = PHASE_RANK.get(inputs.get("phase") or "", 0)
+        table = inputs.get("pos_by_area") or {}
+        area = inputs.get("therapeutic_area")
+        for name in per_indication:
+            entry = by_name.get(name) or {}
+            phase = entry.get("phase")
+            rank = PHASE_RANK.get(phase or "", 0)
+            if name in layers or entry.get("approved") or not rank or rank >= top:
+                continue
+            row = (table.get((area, phase)) if area else None) or \
+                table.get(("All indications", phase))
+            if row and row.get("pos") is not None:
+                layers[name] = {"base_pool_overlap_pct": 0.0, "layer_pos": row["pos"],
+                                "shared_evidence": 0.0, "auto_phase": phase}
     if not layers or len(layers) == len(per_indication):
         return
+    lead = None if marketed else pos(inputs.get("scalars") or {}, inputs.get("phase"),
+                                     inputs.get("pos_defaults"),
+                                     area=inputs.get("therapeutic_area"),
+                                     by_area=inputs.get("pos_by_area"),
+                                     granular=inputs.get("pos_granular"))[0]
+    fda = fda_step(inputs)
     for name, own in layers.items():
-        overlap, pos = own["base_pool_overlap_pct"], layer_pos(own, marketed)
-        kept = 0.0 if overlap >= 1.0 or pos is None else (1.0 - overlap) * pos
+        overlap = own["base_pool_overlap_pct"]
+        odds, alone, how = layer_odds(own, lead, fda, marketed)
+        kept = 0.0 if overlap >= 1.0 or odds is None else (1.0 - overlap) * odds
         result = per_indication[name]
         result["used"] = [p * kept for p in result["used"]]
+        result["layer"] = {"odds": odds, "alone": alone, "basis": how,
+                           "shared_evidence": own.get("shared_evidence") or 0.0}
+        pos_ = odds
         if overlap >= 1.0:
             notes.append(f"{name} adds nothing: its pool is wholly inside the business "
                          "already being sold to")
-        elif pos is None:
+        elif pos_ is None:
             notes.append(f"{name} is not in the line: an unapproved indication is added "
                          "only once its pos is stated")
         elif marketed:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds, "
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds, "
                          f"{1 - overlap:.0%} of its pool outside the approved business")
         else:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds once the lead "
-                         f"indication is approved, {1 - overlap:.0%} of its pool outside "
-                         f"the lead's, and at the asset's own odds on top")
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds once the lead "
+                         f"indication is approved ({how}), {1 - overlap:.0%} of its pool "
+                         f"outside the lead's, and at the asset's own odds on top"
+                         + (f"; approved without the lead {alone:.0%} of the time"
+                            if alone > 0 else ""))
+
+
+PHASE_RANK = {"Phase 1": 1, "Phase 1/2": 2, "Phase 2": 3, "Phase 2/3": 4, "Phase 3": 5,
+              "Phase 4": 6}
+
+
+def fda_step(inputs: dict) -> float | None:
+    """The area's NDA/BLA-to-approval rate, the regulator's step a pipeline layer shares
+    with its lead: the review stage of the development tree's published chain, else the
+    area's (or all indications') Filed row."""
+    for stage in (inputs.get("development") or {}).get("stages") or []:
+        if stage.get("stage") == "review" and stage.get("odds"):
+            return stage["odds"]
+    table = inputs.get("pos_by_area") or {}
+    for area in (inputs.get("therapeutic_area"), "All indications"):
+        row = table.get((area, "Filed")) if area else None
+        if row and row.get("pos"):
+            return row["pos"]
+    return None
+
+
+def layer_odds(own: dict, lead, fda, marketed: bool) -> tuple:
+    """(the odds a layer is carried at inside the asset, the chance it is approved without
+    the lead, how), audit W2-08 and W5-10, decided with the analyst on 2026-12-24.
+
+    On a product on sale, the layer's ``pos`` (else ``pos_given_lead``): the lead is
+    approved. On a product not yet approved, ``pos_given_lead`` where the research states
+    the odds given the lead (relutrigine's 1.0: the same study carries both), else the
+    layer's own published probability ``layer_pos`` read with the regulator's step
+    counted once: each probability splits into its clinical part and the area's FDA step
+    ``fda``, c = p / fda, and ``shared_evidence`` (0, the layer has its own pivotal
+    study; 1, the lead's study is the layer's) sets how the clinical parts move
+    together: P(both) = c_y c_l + rho (min(c_y, c_l) - c_y c_l). Given the lead approved,
+    the shared step has passed: P(layer | lead) = P(both) / c_l. A layer can succeed on
+    its own evidence where the lead fails clinically: fda x (c_y - P(both)). Until R7 the
+    published rate was used as the conditional, so the FDA step was risked twice."""
+    if marketed:
+        return layer_pos(own, True), 0.0, "the layer's own odds on a product on sale"
+    if own.get("pos_given_lead") is not None:
+        return own["pos_given_lead"], 0.0, "the odds given the lead, as stated"
+    mine = own.get("layer_pos")
+    if mine is None or not lead or not fda:
+        return None, 0.0, None
+    rho = min(max(float(own.get("shared_evidence") or 0.0), 0.0), 1.0)
+    c_y, c_l = min(1.0, mine / fda), min(1.0, lead / fda)
+    both = c_y * c_l + rho * (min(c_y, c_l) - c_y * c_l)
+    conditional = min(1.0, both / c_l) if c_l > 0 else 0.0
+    alone = max(0.0, fda * (c_y - both))
+    return conditional, alone, (f"its own {mine:.0%}, the FDA step of {fda:.0%} counted once, "
+                                f"shared evidence {rho:g}")
 
 
 def layer_pos(own: dict, marketed: bool):
@@ -1675,9 +1757,12 @@ def leg_value(built: dict, q, decision: bool = False) -> float | None:
         post -= dev.get("pv_extra_cycle") or 0.0
         extra = 0.0 if first else (tree.get("extra_cycle_if_letter") or 0.0)
         return (npv * q - (dev.get("pv_pre") or 0.0)
-                - (post * q / now if now else 0.0) - extra)
+                - (post * q / now if now else 0.0) - extra
+                + (built.get("alone_value") or 0.0))
+    # A layer approved without the lead (_with_alone_layers) is worth the same on either
+    # leg of the lead's gate, so it rides on both.
     return (built["npv"] * q - (dev.get("pv_pre") or 0.0)
-            - (post * q / now if now else 0.0))
+            - (post * q / now if now else 0.0) + (built.get("alone_value") or 0.0))
 
 
 # --- the approval tree ---------------------------------------------------------
@@ -1917,7 +2002,46 @@ def build(inputs: dict) -> dict:
             f"approval the filings and the registry allow (W7-16): {moved.get('message') or ''}"
             .rstrip(": ")]
     tree = approval_tree_branches(inputs, base)
-    return base if tree is None else _with_tree(inputs, base, tree)
+    built = base if tree is None else _with_tree(inputs, base, tree)
+    return _with_alone_layers(inputs, built)
+
+
+def _with_alone_layers(inputs: dict, built: dict) -> dict:
+    """A pipeline layer approved without its lead (layer_odds: the lead fails on its own
+    evidence and the layer's study carries the molecule), valued on its own: the layer
+    alone at its whole pool, at that chance. It rides beside the asset's odds, so it is
+    added to the rNPV and to both legs of a gate (``alone_value``)."""
+    if inputs.get("_branch") or inputs.get("is_marketed") is not False:
+        return built
+    by = (built.get("patients") or {}).get("by_indication") or {}
+    alone = [(name, r["layer"]["alone"]) for name, r in by.items()
+             if ((r or {}).get("layer") or {}).get("alone", 0.0) > 0]
+    if not alone:
+        return built
+    out, value, parts = dict(built), 0.0, []
+    for name, chance in alone:
+        solo = dict(inputs)
+        solo["_branch"] = True
+        solo["indications"] = [e for e in inputs.get("indications") or []
+                               if (e.get("name") or "") == name]
+        try:
+            npv = _build_one(solo)["npv"]
+        except ForecastError:
+            continue
+        value += chance * npv
+        parts.append({"name": name, "chance": chance, "npv": npv})
+    if not parts:
+        return built
+    out["alone_value"] = value
+    out["layers_alone"] = parts
+    out["rnpv"] = built["rnpv"] + value
+    economics = built.get("economics_share")
+    out["owner_rnpv"] = out["rnpv"] * economics if economics is not None else None
+    out["partner_rnpv"] = out["rnpv"] * (1.0 - economics) if economics is not None else None
+    out["notes"] = list(built.get("notes") or []) + [
+        f"{p['name']} approved without the lead {p['chance']:.1%} of the time, on its own "
+        f"evidence: {p['chance'] * p['npv']:,.1f}mm beside the asset's odds" for p in parts]
+    return out
 
 
 def _build_one(inputs: dict) -> dict:
