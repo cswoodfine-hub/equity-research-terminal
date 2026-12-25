@@ -28,6 +28,14 @@ biomarker). Its interval is the geometric mean of each chain's interval ends. Th
 count the same programmes, so their sampling errors move together; taking them as moving
 together is the wider of the readings and claims no precision the cuts do not have.
 
+A regulator's decision is priced on its first cycle (R7, ``approval_tree``): the gate's own
+odds are the published NDA/BLA-to-approval rate times CDER's first-cycle share of novel
+approvals, 193 of 238 for 2021-2025 (``data/first_cycle_approvals.csv``). The share is a
+count as well, so it is drawn as one more step of the product, Beta(193.5, 45.5): the
+Neurology filed rate of 0.867 on 165 reads 70% (64-76%) on the first cycle. Odds that are
+not the published rate at the book's share (an analyst's PoS, a share of the drug's own,
+the model's figure after a negative readout) are the figure they rest on, with no interval.
+
 Stored values keep their full precision and nothing computational changes: this module
 describes a figure, it never feeds one.
 """
@@ -62,6 +70,10 @@ NOTES = {
     "stated": "stated, no sampling interval",
 }
 UNCOMPUTED = "published, no interval computed"
+# A regulator's decision's own odds (R7), as forecast_view.decision_evidence labels them.
+FIRST_CYCLE = "first cycle"
+FIRST_CYCLE_NOTE = ("95% sampling interval from the published counts and CDER's "
+                    "first-cycle record")
 
 
 # --- formatting ---------------------------------------------------------------------
@@ -230,29 +242,57 @@ def placement_interval(placement: dict | None) -> tuple | None:
     return _central(intervals)
 
 
-def gate_interval(gate: str | None, placement: dict | None = None,
-                  area: str | None = None) -> tuple | None:
-    """The interval of one published gate rate: the area's transition and every cut's at
-    that gate, whose geometric mean pos_granular's split takes."""
+@functools.lru_cache(maxsize=None)
+def first_cycle_step() -> tuple | None:
+    """CDER's first-cycle share as a published step, (share, approvals): 193 of 238 novel
+    approvals for 2021-2025 (approval_tree.first_cycle_record), drawn like a transition.
+    None where the record cannot be read."""
+    try:
+        import approval_tree
+        record = approval_tree.first_cycle_record()
+    except (ImportError, OSError, ValueError, KeyError):
+        return None
+    return (record["first_cycle"] / record["approvals"], record["approvals"])
+
+
+def _gate_read(gate: str | None, placement: dict | None = None, area: str | None = None,
+               extra: tuple = ()) -> tuple | None:
+    """(rate, interval) of one published gate rate: the placement's first gate and every
+    cut's at that gate, whose geometric mean pos_granular's split takes, else the area's
+    transition. Each chain is drawn with the ``extra`` steps beside its own. None where
+    the gate is not a transition of the table."""
     if gate not in CHAIN:
         return None
+    extra = tuple(extra)
     chain = (placement or {}).get("chain") or []
     first = chain[0] if chain else {}
     if (placement and placement.get("stage") not in ("mixed", "negative")
             and first.get("gate") == gate and first.get("n")):
-        intervals = [chain_interval(((first["pos"], first["n"]),))]
-        for cut in placement.get("cuts") or []:
-            row = transitions().get((cut.get("cut") or "", cut.get("group") or "", gate))
-            intervals.append(chain_interval((row,)) if row else None)
-        return _central(intervals)
+        rows = [(first["pos"], first["n"])] + [
+            transitions().get((cut.get("cut") or "", cut.get("group") or "", gate))
+            for cut in placement.get("cuts") or []]
+        intervals = [chain_interval((row,) + extra) if row else None for row in rows]
+        rate = _geometric([row[0] for row in rows]) if all(rows) else None
+        return rate, _central(intervals)
     row = (transitions().get(("area", _report_area(area), gate))
            or transitions().get(("area", "All indications", gate)))
-    return chain_interval((row,)) if row else None
+    return (row[0], chain_interval((row,) + extra)) if row else None
+
+
+def gate_interval(gate: str | None, placement: dict | None = None,
+                  area: str | None = None, extra: tuple = ()) -> tuple | None:
+    """The interval of one published gate rate: the area's transition and every cut's at
+    that gate, whose geometric mean pos_granular's split takes. ``extra`` are published
+    steps ((rate, n), ...) the odds are that rate times: CDER's first-cycle share for a
+    regulator's decision. Each chain draws them alongside its own."""
+    read = _gate_read(gate, placement, area, extra)
+    return read[1] if read else None
 
 
 # --- the description --------------------------------------------------------------------
-def _shown(p, kind: str, interval=None) -> dict:
-    """{display, short, interval, kind, note} for one figure."""
+def _shown(p, kind: str, interval=None, note: str | None = None) -> dict:
+    """{display, short, interval, kind, note} for one figure. ``note`` says what a
+    published figure's interval is drawn from, where it is more than the table."""
     if p is None:
         return {"display": NO_DATA, "short": NO_DATA, "interval": None, "kind": None,
                 "note": None}
@@ -266,7 +306,7 @@ def _shown(p, kind: str, interval=None) -> dict:
                 "kind": "published", "note": UNCOMPUTED}
     return {"display": f"{point} ({span})", "short": f"{point} ({span})",
             "interval": [round(interval[0], 4), round(interval[1], 4)],
-            "kind": "published", "note": NOTES["published"]}
+            "kind": "published", "note": note or NOTES["published"]}
 
 
 def _close(a, b, tol: float = 5e-4) -> bool:
@@ -306,18 +346,22 @@ def describe(pos, basis_text: str | None = None, area: str | None = None,
 
 def describe_gate(p, gate: str | None = None, area: str | None = None,
                   evidence: str | None = None, placement: dict | None = None,
-                  stated_legs: bool = False) -> dict:
+                  stated_legs: bool = False, published: float | None = None) -> dict:
     """A gate's odds as a page prints them, in the shape ``describe`` gives.
 
     Published where the odds are the placement's first gate (``evidence`` "published"),
     with that gate's interval. Odds read off stated legs, or implied by a stated
     probability, are the analyst's (stated); odds left over after a negative readout are
     the model's rule (judgement). With no evidence named, published only where the odds
-    are the area's own transition."""
+    are the area's own transition. A regulator's decision's odds (``evidence`` "first
+    cycle") are ``published``, the gate's published rate, times CDER's first-cycle share:
+    see ``first_cycle``."""
     if p is None:
         return _shown(None, "judgement")
     if stated_legs:
         return _shown(p, "stated")
+    if evidence == FIRST_CYCLE:
+        return first_cycle(p, gate, area, placement, published)
     if evidence == "implied":
         mixed = bool(placement and placement.get("stage") == "mixed")
         return _shown(p, "judgement" if mixed else "stated")
@@ -329,6 +373,29 @@ def describe_gate(p, gate: str | None = None, area: str | None = None,
         if row and _close(row[0], p):
             return _shown(p, "published", chain_interval((row,)))
     return _shown(p, "judgement")
+
+
+def first_cycle(p, gate: str | None = None, area: str | None = None,
+                placement: dict | None = None, published: float | None = None) -> dict:
+    """A regulator's decision's own odds as a page prints them (R7): approval on the
+    first cycle, the gate's published rate ``published`` times CDER's first-cycle share.
+    Where the odds are exactly that, both factors are counts and the interval is the
+    product's, the share drawn beside the draws of the rate itself: the placement's gate
+    and cuts where they make it (``gate_interval``), else the area transition whose rate
+    it is. Odds that are not (an analyst's PoS, a drug's own share) are the analyst's,
+    and after a negative readout the model's rule; neither has an interval."""
+    step = first_cycle_step()
+    if (published is not None and step is not None
+            and _close(p, float(published) * step[0], 5e-5)):
+        read = _gate_read(gate, placement, area, extra=(step,))
+        if read and _close(read[0], published, 5e-5):
+            return _shown(p, "published", read[1], note=FIRST_CYCLE_NOTE)
+        # The placement or area given does not make this rate: the table row that does.
+        rate = _published_rate(float(published), gate)
+        return _shown(p, "published", chain_interval((rate, step)) if rate else None,
+                      note=FIRST_CYCLE_NOTE)
+    mixed = bool(placement and placement.get("stage") == "mixed")
+    return _shown(p, "judgement" if mixed else "stated")
 
 
 def bare(p) -> dict:
@@ -386,7 +453,8 @@ def gate_fields(row: dict | None, area: str | None = None,
         if evidence is None and row.get("p_gate_published") is not None and _close(
                 row.get("p_gate_published"), p, 5e-5):
             evidence = "published"
-        odds = describe_gate(p, row.get("gate"), area, evidence, placement)
+        odds = describe_gate(p, row.get("gate"), area, evidence, placement,
+                             published=row.get("p_gate_published"))
     return {"p_gate_odds": odds, "p_gate_display": odds["display"],
             "pos_now_display": sig2(row.get("pos_now")),
             "pos_success_display": sig2(row.get("pos_success")),

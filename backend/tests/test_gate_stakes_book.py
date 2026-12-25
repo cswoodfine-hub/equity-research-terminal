@@ -72,6 +72,16 @@ def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
                 assert row["evidence"]["p_gate"] == "first cycle", (ticker, row["id"])
                 assert row["evidence"]["failure"] == "letter"
                 assert row["p_gate"] < row["p_gate_published"] + 1e-12
+                # Printed with the product's interval where the odds are the published
+                # rate at CDER's share, else as the figure they rest on (odds_display).
+                odds = row["p_gate_odds"]
+                if row["p_gate"] == pytest.approx(
+                        row["p_gate_published"] * approval_tree.FIRST_CYCLE_SHARE, abs=5e-5):
+                    assert odds["kind"] == "published" and odds["interval"], (ticker,
+                                                                              row["id"])
+                    assert odds["interval"][0] < row["p_gate"] < odds["interval"][1]
+                else:
+                    assert odds["kind"] in ("stated", "judgement"), (ticker, row["id"])
             else:
                 assert row["pos_failure"] == 0.0 and row["rnpv_failure"] <= 0.0
             assert row["swing"] == pytest.approx(row["rnpv_success"] - row["rnpv_failure"],

@@ -153,6 +153,70 @@ def test_the_fields_beside_a_gate_keep_its_floats_and_say_what_its_odds_are():
                         "pos_failure": 0.0}) is None   # legs that imply no probability
 
 
+def test_a_decisions_first_cycle_odds_carry_the_interval_of_the_product():
+    """R7: a regulator's decision is priced on its first cycle, the published NDA/BLA rate
+    times CDER's first-cycle share (193 of 238 novel approvals, 2021-2025). Both are
+    counts, so the odds print with the product's interval, the share drawn as one more
+    step, and never as judgement. Neurology's 0.867 on 165 reads 70% (64-76%)."""
+    step = O.first_cycle_step()
+    assert step == (pytest.approx(193 / 238), 238)
+    p = 0.867 * step[0]
+    got = O.describe_gate(p, "nda_to_approval", "Neuroscience", O.FIRST_CYCLE,
+                          published=0.867)
+    want = O.chain_interval(((0.867, 165), step))
+    assert got["kind"] == "published" and got["note"] == O.FIRST_CYCLE_NOTE
+    assert got["display"] == "70% (64-76%)"
+    assert got["interval"] == [pytest.approx(v, abs=1e-4) for v in want]
+    # The share's own sampling error widens the rate's interval; it never narrows it.
+    alone = O.chain_interval(((0.867, 165),))
+    assert want[1] - want[0] > (alone[1] - alone[0]) * step[0]
+    # With no area or placement the interval is still the rate's own, not the table's
+    # all-indication row (0.906 on 1453).
+    assert O.describe_gate(p, "nda_to_approval", None, O.FIRST_CYCLE,
+                           published=0.867)["interval"] == got["interval"]
+
+
+def test_first_cycle_odds_not_made_of_the_published_rate_have_no_interval():
+    s = O.first_cycle_step()[0]
+    # An analyst's PoS at the book's share, and the published rate at a drug's own share.
+    assert O.describe_gate(0.70 * s, "nda_to_approval", "Neuroscience", O.FIRST_CYCLE,
+                           published=0.867)["kind"] == "stated"
+    assert O.describe_gate(0.867 * 0.9, "nda_to_approval", "Neuroscience", O.FIRST_CYCLE,
+                           published=0.867)["kind"] == "stated"
+    assert O.describe_gate(0.70 * s, "nda_to_approval", "Neuroscience",
+                           O.FIRST_CYCLE)["kind"] == "stated"
+    # After a negative readout the figure is the model's rule.
+    assert O.describe_gate(0.60 * s, "nda_to_approval", "Oncology", O.FIRST_CYCLE,
+                           _placement(stage="mixed"))["kind"] == "judgement"
+
+
+def test_the_fields_beside_a_decision_print_its_first_cycle_odds_over_its_cuts():
+    """A decision gate as forecast_view._gate and the stake rows carry it: p_gate the first
+    cycle's, p_gate_published the placement's split, evidence "first cycle". The interval
+    is the geometric mean of each chain's ends, the area's and the cut's, each drawn with
+    the share beside it."""
+    import approval_tree
+    step = O.first_cycle_step()
+    rate = (0.920 * 0.929) ** 0.5
+    placement = {"pos": rate, "stage": "filed", "area": "Oncology",
+                 "chain": [{"gate": "nda_to_approval", "pos": 0.920, "n": 324}],
+                 "cuts": [{"cut": "oncology", "group": "Solid", "pos": 0.929}]}
+    row = {"legs_basis": "derived", "gate": "nda_to_approval", "p_gate": rate * step[0],
+           "p_gate_published": rate,
+           "evidence": {"p_gate": "first cycle", "success": "convention",
+                        "failure": "letter"},
+           "pos_now": rate, "pos_success": 1.0,
+           "pos_failure": approval_tree.after_crl(rate)}
+    got = O.gate_fields(row, "Oncology", placement)
+    area = O.chain_interval(((0.920, 324), step))
+    solid = O.chain_interval(((0.929, 212), step))
+    odds = got["p_gate_odds"]
+    assert odds["kind"] == "published" and odds["note"] == O.FIRST_CYCLE_NOTE
+    assert odds["interval"][0] == pytest.approx((area[0] * solid[0]) ** 0.5, abs=1e-4)
+    assert odds["interval"][1] == pytest.approx((area[1] * solid[1]) ** 0.5, abs=1e-4)
+    assert row["p_gate"] == pytest.approx(rate * step[0])   # nothing is rewritten
+
+
 def test_the_pages_formatter_prints_exactly_what_the_api_does():
     """frontend/odds_text.py is the pages' copy of sig2 for a figure that comes without
     its string (a slider's value): the two must never disagree."""
