@@ -155,11 +155,17 @@ def test_the_success_leg_is_the_rollup_gates(views):
                 # its own trial costs against. Put the development back to compare them.
                 dev = line.get("development") or {}
                 q, now = gate["pos_success"], gate["pos_now"]
-                back = (dev.get("pv_pre") or 0.0) + ((dev.get("pv_post") or 0.0) * q / now
-                                                     if now else 0.0)
+                post = dev.get("pv_post") or 0.0
+                if gate.get("gate") == "nda_to_approval":
+                    # A decision's success leg carries no letter's extra cycle (R7).
+                    post -= dev.get("pv_extra_cycle") or 0.0
+                back = (dev.get("pv_pre") or 0.0) + (post * q / now if now else 0.0)
                 scale = gate["per_share_success"] / gate["rnpv_success"]
+                # A combination built on the molecule rides on the rollup gate's legs (R7,
+                # W7-19), not on this view's commercial leg.
+                linked = (gate.get("linked_rnpv") or 0.0) * q / now if now else 0.0
                 assert row["gate"]["success_leg_per_share"] == pytest.approx(
-                    (gate["rnpv_success"] + back) * scale, rel=1e-9), row["name"]
+                    (gate["rnpv_success"] - linked + back) * scale, rel=1e-9), row["name"]
 
 
 def test_the_copy_keeps_the_house_style(views):

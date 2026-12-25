@@ -5442,7 +5442,9 @@ def _stake_row(box, api_base: str, ticker: str, row: dict) -> None:
 # what reaching it costs from published trial costs and what that nets, and the earliest
 # approval from it. None of it is in the value: the legs average back to the rNPV, the
 # trial cost is already paid inside the R&D ratio, and the launch floor is a flag.
-_GATE_EVIDENCE = {"published": "published", "implied": "implied by the stated PoS"}
+_GATE_EVIDENCE = {"published": "published", "implied": "implied by the stated PoS",
+                  "first cycle": "first cycle: the published rate times CDER's first-cycle "
+                                 "share"}
 _GATE_PRICES = "2018 prices, not restated"
 _GATE_FAILED = "The trial costs did not load: {error}. Reload in a minute."
 _GATE_LADDER = "After later trial costs"

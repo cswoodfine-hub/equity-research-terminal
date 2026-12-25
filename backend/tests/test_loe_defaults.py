@@ -118,12 +118,17 @@ def test_a_stated_year_sets_the_middle_of_the_spread():
 
 def test_a_stated_year_moves_the_schedule_and_never_falls():
     """The slider at the default's own year is the base, and a later year is never worth
-    less: the stated year moves the whole spread."""
-    base = F.build(_pipeline())
+    less: the stated year moves the whole spread. On the first cycle's path: under the
+    approval tree (R7) a stated year is a date that stays while the default moves with a
+    later launch, so the two meet only where the launch is the seeded one."""
+    base = F.build(_pipeline(first_cycle_pct=1.0))
     record = base["loe_year"]
-    at = {y: F.build(_pipeline(loe_year=y))["rnpv"] for y in range(record - 5, record + 6)}
+    at = {y: F.build(_pipeline(loe_year=y, first_cycle_pct=1.0))["rnpv"]
+          for y in range(record - 5, record + 6)}
     assert at[record] == pytest.approx(base["rnpv"])
     assert all(at[y + 1] >= at[y] for y in range(record - 5, record + 5))
+    tree = {y: F.build(_pipeline(loe_year=y))["rnpv"] for y in range(record - 5, record + 6)}
+    assert all(tree[y + 1] >= tree[y] for y in range(record - 5, record + 5))
 
 
 def test_a_product_selling_with_no_generic_on_file_is_read_from_where_it_stands():

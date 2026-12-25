@@ -566,28 +566,112 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
         own = entry.get("scalars") or {}
         if entry.get("approved") is not False or own.get("base_pool_overlap_pct") is None:
             continue
-        if marketed or own.get("pos_given_lead") is not None:
+        if (marketed or own.get("pos_given_lead") is not None
+                or own.get("layer_pos") is not None):
             layers[name] = own
+    lead = None if marketed else pos(inputs.get("scalars") or {}, inputs.get("phase"),
+                                     inputs.get("pos_defaults"),
+                                     area=inputs.get("therapeutic_area"),
+                                     by_area=inputs.get("pos_by_area"),
+                                     granular=inputs.get("pos_granular"))[0]
+    if not marketed and lead:
+        # An indication in an earlier phase than its asset was priced at the lead's odds:
+        # povorcitinib's Phase 2 asthma at Phase 3 odds (audit W2-12). Its odds are capped
+        # at its own phase's published rate: carried at that rate over the asset's, so
+        # the two together are the published rate, inside the build as before. A cap
+        # only: where the asset's own odds are already lower (a stated figure after a
+        # miss), the indication keeps them (R7).
+        top = PHASE_RANK.get(inputs.get("phase") or "", 0)
+        table = inputs.get("pos_by_area") or {}
+        area = inputs.get("therapeutic_area")
+        for name in per_indication:
+            entry = by_name.get(name) or {}
+            phase = entry.get("phase")
+            rank = PHASE_RANK.get(phase or "", 0)
+            if name in layers or entry.get("approved") or not rank or rank >= top:
+                continue
+            row = (table.get((area, phase)) if area else None) or \
+                table.get(("All indications", phase))
+            if row and row.get("pos") is not None and row["pos"] < lead:
+                layers[name] = {"base_pool_overlap_pct": 0.0,
+                                "pos_given_lead": row["pos"] / lead, "auto_phase": phase}
     if not layers or len(layers) == len(per_indication):
         return
+    fda = fda_step(inputs)
     for name, own in layers.items():
-        overlap, pos = own["base_pool_overlap_pct"], layer_pos(own, marketed)
-        kept = 0.0 if overlap >= 1.0 or pos is None else (1.0 - overlap) * pos
+        overlap = own["base_pool_overlap_pct"]
+        odds, alone, how = layer_odds(own, lead, fda, marketed)
+        kept = 0.0 if overlap >= 1.0 or odds is None else (1.0 - overlap) * odds
         result = per_indication[name]
         result["used"] = [p * kept for p in result["used"]]
+        result["layer"] = {"odds": odds, "alone": alone, "basis": how,
+                           "shared_evidence": own.get("shared_evidence") or 0.0}
+        pos_ = odds
         if overlap >= 1.0:
             notes.append(f"{name} adds nothing: its pool is wholly inside the business "
                          "already being sold to")
-        elif pos is None:
+        elif pos_ is None:
             notes.append(f"{name} is not in the line: an unapproved indication is added "
                          "only once its pos is stated")
         elif marketed:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds, "
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds, "
                          f"{1 - overlap:.0%} of its pool outside the approved business")
         else:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds once the lead "
-                         f"indication is approved, {1 - overlap:.0%} of its pool outside "
-                         f"the lead's, and at the asset's own odds on top")
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds once the lead "
+                         f"indication is approved ({how}), {1 - overlap:.0%} of its pool "
+                         f"outside the lead's, and at the asset's own odds on top"
+                         + (f"; approved without the lead {alone:.0%} of the time"
+                            if alone > 0 else ""))
+
+
+PHASE_RANK = {"Phase 1": 1, "Phase 1/2": 2, "Phase 2": 3, "Phase 2/3": 4, "Phase 3": 5,
+              "Phase 4": 6}
+
+
+def fda_step(inputs: dict) -> float | None:
+    """The area's NDA/BLA-to-approval rate, the regulator's step a pipeline layer shares
+    with its lead: the review stage of the development tree's published chain, else the
+    area's (or all indications') Filed row."""
+    for stage in (inputs.get("development") or {}).get("stages") or []:
+        if stage.get("stage") == "review" and stage.get("odds"):
+            return stage["odds"]
+    table = inputs.get("pos_by_area") or {}
+    for area in (inputs.get("therapeutic_area"), "All indications"):
+        row = table.get((area, "Filed")) if area else None
+        if row and row.get("pos"):
+            return row["pos"]
+    return None
+
+
+def layer_odds(own: dict, lead, fda, marketed: bool) -> tuple:
+    """(the odds a layer is carried at inside the asset, the chance it is approved without
+    the lead, how), audit W2-08 and W5-10, decided with the analyst on 2026-12-24.
+
+    On a product on sale, the layer's ``pos`` (else ``pos_given_lead``): the lead is
+    approved. On a product not yet approved, ``pos_given_lead`` where the research states
+    the odds given the lead (relutrigine's 1.0: the same study carries both), else the
+    layer's own published probability ``layer_pos`` read with the regulator's step
+    counted once: each probability splits into its clinical part and the area's FDA step
+    ``fda``, c = p / fda, and ``shared_evidence`` (0, the layer has its own pivotal
+    study; 1, the lead's study is the layer's) sets how the clinical parts move
+    together: P(both) = c_y c_l + rho (min(c_y, c_l) - c_y c_l). Given the lead approved,
+    the shared step has passed: P(layer | lead) = P(both) / c_l. A layer can succeed on
+    its own evidence where the lead fails clinically: fda x (c_y - P(both)). Until R7 the
+    published rate was used as the conditional, so the FDA step was risked twice."""
+    if marketed:
+        return layer_pos(own, True), 0.0, "the layer's own odds on a product on sale"
+    if own.get("pos_given_lead") is not None:
+        return own["pos_given_lead"], 0.0, "the odds given the lead, as stated"
+    mine = own.get("layer_pos")
+    if mine is None or not lead or not fda:
+        return None, 0.0, None
+    rho = min(max(float(own.get("shared_evidence") or 0.0), 0.0), 1.0)
+    c_y, c_l = min(1.0, mine / fda), min(1.0, lead / fda)
+    both = c_y * c_l + rho * (min(c_y, c_l) - c_y * c_l)
+    conditional = min(1.0, both / c_l) if c_l > 0 else 0.0
+    alone = max(0.0, fda * (c_y - both))
+    return conditional, alone, (f"its own {mine:.0%}, the FDA step of {fda:.0%} counted once, "
+                                f"shared evidence {rho:g}")
 
 
 def layer_pos(own: dict, marketed: bool):
@@ -1732,22 +1816,334 @@ def development_cost(inputs: dict, scalars: dict, probability, rate, base_year,
             "prep": prep}
 
 
-def leg_value(built: dict, q) -> float | None:
+def leg_value(built: dict, q, decision: bool = False, letter: bool | None = None) -> float | None:
     """What an asset is worth at approval odds ``q``: its NPV at those odds less its
     development, the stage before the next gate in full (spent whichever way it reads)
     and the stages after it in proportion to ``q`` (spent only on the way to approval).
     At today's odds it is the rNPV; across a gate's two legs it averages back to it
-    exactly, as NPV times a probability did before development was charged."""
+    exactly, as NPV times a probability did before development was charged.
+
+    ``decision``: the gate is the regulator's decision (R7). Its success leg is approval
+    on the first cycle, at the launch the forecast gives; its failure leg is a complete
+    response letter, after which the odds are the chance of approval after one and the
+    launch is the letter's delay later, with the extra review cycle spent. The two legs
+    average back to the rNPV exactly at the gate's own odds, pos times the first cycle's
+    share (approval_tree). ``letter`` names the leg priced: False the first cycle, True the
+    letter's branch (whose odds can be one too, where approval is certain in the end).
+    Without it the value is at odds ``q`` on today's timing, as a band or a held step is."""
     if q is None:
         return None
     dev = built.get("development") or {}
     now = built.get("pos") or 0.0
     post = dev.get("pv_post") or 0.0
+    tree = built.get("approval_tree") or {}
+    if decision and letter is not None and tree.get("npv_after_crl") is not None:
+        first = not letter
+        npv = tree["npv_first_cycle"] if first else tree["npv_after_crl"]
+        post -= dev.get("pv_extra_cycle") or 0.0
+        extra = 0.0 if first else (tree.get("extra_cycle_if_letter") or 0.0)
+        return (npv * q - (dev.get("pv_pre") or 0.0)
+                - (post * q / now if now else 0.0) - extra
+                + (built.get("alone_value") or 0.0))
+    # A layer approved without the lead (_with_alone_layers) is worth the same on either
+    # leg of the lead's gate, so it rides on both.
     return (built["npv"] * q - (dev.get("pv_pre") or 0.0)
-            - (post * q / now if now else 0.0))
+            - (post * q / now if now else 0.0) + (built.get("alone_value") or 0.0))
+
+
+# --- the approval tree ---------------------------------------------------------
+
+def readout_slip(inputs: dict) -> tuple:
+    """(the chance the next readout slips a year before it reads out, years to it).
+
+    The book's own registry record (data/readout_slips.csv): a Phase 3 study's primary
+    completion moved a year or more 0.067 times a trial-year at risk, a Phase 2's 0.079,
+    so the chance is 1 - exp(-rate x years left). Only where the launch waits on a
+    readout (``readout_due``, set where no decision is pending), measured from the
+    book's own date (``as_of``), so a value moves only when the book does."""
+    due, as_of = inputs.get("readout_due"), inputs.get("as_of")
+    rates = inputs.get("slip_rates") or {}
+    rate = rates.get(SLIP_PHASE.get(inputs.get("phase") or "", ""))
+    if not (due and as_of and rate):
+        return 0.0, None
+    import datetime as _dt
+    try:
+        years = (_dt.date.fromisoformat(str(due)[:10])
+                 - _dt.date.fromisoformat(str(as_of)[:10])).days / 365.25
+    except ValueError:
+        return 0.0, None
+    years = max(0.0, years)
+    return 1.0 - math.exp(-rate * years), years
+
+
+# The registry record's phase each asset phase reads the slip rate of.
+SLIP_PHASE = {"Phase 3": "Phase 3", "Phase 2/3": "Phase 3", "Phase 2": "Phase 2",
+              "Phase 1/2": "Phase 2"}
+
+
+def _shifted(inputs: dict, years: int) -> dict:
+    """The inputs with the launch ``years`` later: the start year, a ramp midpoint
+    written as a calendar year, a layer's own launch and every series an indication
+    states by year (a hand series of patients, a capacity) all move with it, so a delay
+    never reaches the same calendar uptake sooner (audit W7-11) and never drops the
+    first years of a stated path. A stated loss of exclusivity is a patent date and
+    stays; a default one is counted from launch."""
+    out = dict(inputs)
+    out["_branch"] = True
+    scalars = dict(inputs.get("scalars") or {})
+    scalars["forecast_start_year"] = int(scalars["forecast_start_year"]) + years
+    out["scalars"] = scalars
+    shifted = []
+    for ind in inputs.get("indications") or []:
+        entry = dict(ind)
+        own = dict(ind.get("scalars") or {})
+        mid = own.get("ramp_midpoint_year")
+        if mid is not None and mid > 100:
+            own["ramp_midpoint_year"] = mid + years
+        entry["scalars"] = own
+        if entry.get("series"):
+            entry["series"] = {key: {int(y) + years: v for y, v in (path or {}).items()}
+                               for key, path in entry["series"].items()}
+        if entry.get("launch_year"):
+            entry["launch_year"] = int(entry["launch_year"]) + years
+        shifted.append(entry)
+    out["indications"] = shifted
+    return out
+
+
+def approval_weights(first_cycle_share: float, delay: float, slip: float) -> dict:
+    """{whole years later: weight} for the launch across the tree's paths: first cycle
+    or after a letter (``delay`` years later), each with or without a readout a year
+    late (``slip``), a fractional delay split between the two whole years around it."""
+    out: dict = {}
+
+    def put(years: float, weight: float) -> None:
+        if weight <= 0:
+            return
+        low = int(math.floor(years))
+        frac = years - low
+        out[low] = out.get(low, 0.0) + weight * (1.0 - frac)
+        if frac > 0:
+            out[low + 1] = out.get(low + 1, 0.0) + weight * frac
+
+    s = min(max(first_cycle_share, 0.0), 1.0)
+    for late, chance in ((0.0, 1.0 - slip), (1.0, slip)):
+        put(late, chance * s)
+        put(late + delay, chance * (1.0 - s))
+    return out
+
+
+def _mixed_rows(builds: dict, weights: dict, years: list, years_key: str, rows_key: str):
+    """Each year's row (or value) as the weighted sum of the builds' rows that year; a
+    build not yet selling that year adds nothing."""
+    by = {k: dict(zip(builds[k][years_key], builds[k][rows_key])) for k in weights}
+    out = []
+    for year in years:
+        cells = [(w, by[k].get(year)) for k, w in weights.items()]
+        if isinstance(next((c for _w, c in cells if c is not None), 0.0), dict):
+            keys = next(c for _w, c in cells if c is not None).keys()
+            out.append({key: sum(w * ((c or {}).get(key) or 0.0) for w, c in cells
+                                 if isinstance((c or {}).get(key, 0.0), (int, float)))
+                        for key in keys})
+        else:
+            out.append(sum(w * (c or 0.0) for w, c in cells))
+    return out
+
+
+def approval_tree_branches(inputs: dict, base: dict) -> dict | None:
+    """The regulator's branch and the readout's, priced (roadmap R7, audit W2-06): the
+    weights over whole-year launch delays and the builds at each. None where the tree
+    does not apply: a product on sale or modelled on its sales, an approved drug, a drug
+    whose letter has come (its launch already carries the delay) with no readout ahead,
+    no launch year, no odds, or a branch build itself."""
+    import approval_tree
+    scalars = inputs.get("scalars") or {}
+    if (inputs.get("_branch") or inputs.get("is_marketed") is not False
+            or base.get("mode") in ("marketed", "franchise")
+            or not scalars.get("forecast_start_year") or not base.get("pos")
+            or base["pos"] >= 1.0 - 1e-9):
+        # Odds of one: the decision has come (an approval the calendar may not hold yet,
+        # as Gilead's Zenddmya on 2026-12-22), so no letter and no readout is ahead.
+        return None
+    decided = (inputs.get("decided") or {}).get("outcome")
+    if decided == "met":
+        return None
+    share = scalars.get("first_cycle_pct")
+    share = approval_tree.FIRST_CYCLE_SHARE if share is None else float(share)
+    if decided == "missed":
+        share = 1.0
+    slip, years_to = readout_slip(inputs)
+    stages = [s.get("stage") for s in (base.get("development") or {}).get("stages") or []]
+    if stages[:1] == ["the review"]:
+        # The review is all the programme has left: the launch waits on the decision, not
+        # on readouts still running elsewhere (retatrutide's other Phase 3s).
+        slip, years_to = 0.0, None
+    if share >= 1.0 and slip <= 0.0:
+        return None
+    delay = approval_tree.CRL_DELAY_YEARS
+    weights = approval_weights(share, delay, slip)
+    builds = {0: base}
+    for k in sorted(weights):
+        if k and k not in builds:
+            builds[k] = _build_one(_shifted(inputs, k))
+    low = int(math.floor(delay))
+    frac = delay - low
+    npv_at = lambda y: (builds[y]["npv"] if y in builds else
+                        _build_one(_shifted(inputs, y))["npv"])
+    after = npv_at(low) * (1 - frac) + (npv_at(low + 1) * frac if frac else 0.0)
+    return {"weights": weights, "builds": builds, "first_cycle_share": share,
+            "delay_years": delay, "slip_chance": slip, "readout_years": years_to,
+            "readout_due": inputs.get("readout_due"), "npv_after_crl": after,
+            "after_letter": decided == "missed"}
+
+
+def extra_cycle_cost(review: dict, development: dict, delay: float) -> tuple:
+    """(what a complete response letter costs before tax, the review's part of it), in
+    the year after the first decision: the review stage again at its published cost
+    (dev_costs, Sertkaya 2024) and the launch's fixed selling carried over the delay
+    (the launch preparation dev_costs charges a year of, held for the letter's delay)."""
+    review_cost = review.get("cost") or 0.0
+    return review_cost + delay * (development.get("prep") or 0.0), review_cost
+
+
+def _with_tree(inputs: dict, base: dict, tree: dict) -> dict:
+    """The base build with the tree's expectation in place of the first cycle's path:
+    the NPV, the cash flows and revenue by calendar year, the extra review cycle in the
+    development, the rNPV. The first cycle's NPV and the tree's parts ride beside it."""
+    import approval_tree
+    import dev_costs
+    weights, builds = tree["weights"], tree["builds"]
+    out = dict(base)
+    npv = sum(w * builds[k]["npv"] for k, w in weights.items())
+    for key in ("pv_fcff", "terminal_pv", "terminal_value"):
+        out[key] = sum(w * (builds[k].get(key) or 0.0) for k, w in weights.items())
+    out["npv"] = npv
+    # The revenue shown stays the forecast as seeded, the first cycle's path; the cash
+    # flows the company's bridge reads are the tree's expectation, as the value is.
+    out["revenue_expected"] = _mixed_rows(builds, weights, base["years"], "years",
+                                          "revenue_after_loe")
+    out["pnl"] = _mixed_rows(builds, weights, base["dcf_years"], "dcf_years", "pnl")
+    pos = base["pos"]
+    share = tree["first_cycle_share"]
+    dev = dict(base.get("development") or {}) if base.get("development") else None
+    extra_pv = if_letter = 0.0
+    if dev and share < 1.0:
+        review = next((s for s in dev.get("stages") or [] if s["stage"] == "the review"), None)
+        launch = dev.get("launch_year")
+        if review is not None and launch:
+            scalars = inputs.get("scalars") or {}
+            keep = 1.0 - (scalars.get("tax_rate") or 0.0)
+            cost, review_cost = extra_cycle_cost(review, dev, tree["delay_years"])
+            letter = review["reach"] * (1.0 - review["odds"] * share)
+            if_letter = dev_costs.present_value({launch: cost}, base["wacc"],
+                                                int(inputs.get("valuation_year") or launch - 1)
+                                                ) * keep
+            extra_pv = letter * if_letter
+            schedule = dict(dev.get("schedule") or {})
+            schedule[launch] = schedule.get(launch, 0.0) + letter * cost
+            research = dict(dev.get("rd_schedule") or {})
+            research[launch] = research.get(launch, 0.0) + letter * review_cost
+            post = dict(dev.get("post_gate") or {})
+            post[launch] = post.get(launch, 0.0) + letter * cost
+            dev.update(schedule=schedule, rd_schedule=research, post_gate=post,
+                       pv_post=(dev.get("pv_post") or 0.0) + extra_pv,
+                       pv=(dev.get("pv") or 0.0) + extra_pv, pv_extra_cycle=extra_pv,
+                       extra_cycle_cost=cost)
+            out["notes"] = list(base.get("notes") or []) + [
+                f"a complete response letter would add a review cycle and "
+                f"{tree['delay_years']:g} years of the launch's fixed selling: "
+                f"{if_letter:,.1f}mm after tax at today's value, {extra_pv:,.1f}mm at "
+                f"the chance of a letter"]
+    out["development"] = dev
+    rnpv = npv * pos - ((dev or {}).get("pv") or 0.0)
+    out["rnpv"] = rnpv
+    economics = base.get("economics_share")
+    out["owner_rnpv"] = rnpv * economics if economics is not None else None
+    out["partner_rnpv"] = rnpv * (1.0 - economics) if economics is not None else None
+    out["npv_first_cycle"] = base["npv"]
+    out["approval_tree"] = {
+        "first_cycle_share": share, "delay_years": tree["delay_years"],
+        "slip_chance": tree["slip_chance"], "readout_years": tree["readout_years"],
+        "readout_due": tree["readout_due"], "after_letter": tree["after_letter"],
+        "npv_first_cycle": base["npv"], "npv_after_crl": tree["npv_after_crl"],
+        "npv_expected": npv, "weights": {int(k): w for k, w in tree["weights"].items()},
+        "pos_first_cycle": pos * share, "pos_after_crl": pos * (1.0 - share),
+        "odds_after_letter": approval_tree.after_crl(pos, share),
+        "extra_cycle_pv": extra_pv, "extra_cycle_if_letter": if_letter,
+        "basis": (approval_tree.SOURCE if share < 1.0 else
+                  "the letter has come and the launch carries its delay")
+                 + (f"; a readout a year late {tree['slip_chance']:.0%} of the time "
+                    "(data/readout_slips.csv)" if tree["slip_chance"] > 0 else ""),
+    }
+    parts = []
+    if share < 1.0:
+        parts.append(f"{share:.0%} of approvals on the first cycle, the rest "
+                     f"{tree['delay_years']:g} years later after a complete response letter")
+    if tree["slip_chance"] > 0:
+        parts.append(f"a {tree['slip_chance']:.0%} chance the readout ahead slips a year")
+    out["notes"] = list(out.get("notes") or base.get("notes") or []) + [
+        "approval timing (R7): " + "; ".join(parts)
+        + f"; NPV {npv:,.0f}mm against {base['npv']:,.0f}mm at the first cycle's launch"]
+    return out
 
 
 def build(inputs: dict) -> dict:
+    """Assumptions in, forecast out, with the approval tree's timing (``_build_one`` is
+    the forecast along one launch path). Raises ForecastError when a required key is
+    absent. An unlaunched drug's NPV is the expectation over its approval on the first
+    cycle or after a complete response letter, and over its next readout slipping
+    (approval_tree_branches); the eventual probability is unchanged."""
+    base = _build_one(inputs)
+    moved = inputs.get("launch_floor") or {}
+    if moved.get("applied") and not inputs.get("_branch"):
+        base["notes"] = list(base.get("notes") or []) + [
+            f"launch moved from {moved['seed_year']} to {moved['floor_year']}, the earliest "
+            f"approval the filings and the registry allow (W7-16): {moved.get('message') or ''}"
+            .rstrip(": ")]
+    tree = approval_tree_branches(inputs, base)
+    built = base if tree is None else _with_tree(inputs, base, tree)
+    return _with_alone_layers(inputs, built)
+
+
+def _with_alone_layers(inputs: dict, built: dict) -> dict:
+    """A pipeline layer approved without its lead (layer_odds: the lead fails on its own
+    evidence and the layer's study carries the molecule), valued on its own: the layer
+    alone at its whole pool, at that chance. It rides beside the asset's odds, so it is
+    added to the rNPV and to both legs of a gate (``alone_value``)."""
+    if inputs.get("_branch") or inputs.get("is_marketed") is not False:
+        return built
+    by = (built.get("patients") or {}).get("by_indication") or {}
+    alone = [(name, r["layer"]["alone"]) for name, r in by.items()
+             if ((r or {}).get("layer") or {}).get("alone", 0.0) > 0]
+    if not alone:
+        return built
+    out, value, parts = dict(built), 0.0, []
+    for name, chance in alone:
+        solo = dict(inputs)
+        solo["_branch"] = True
+        solo["indications"] = [e for e in inputs.get("indications") or []
+                               if (e.get("name") or "") == name]
+        try:
+            npv = _build_one(solo)["npv"]
+        except ForecastError:
+            continue
+        value += chance * npv
+        parts.append({"name": name, "chance": chance, "npv": npv})
+    if not parts:
+        return built
+    out["alone_value"] = value
+    out["layers_alone"] = parts
+    out["rnpv"] = built["rnpv"] + value
+    economics = built.get("economics_share")
+    out["owner_rnpv"] = out["rnpv"] * economics if economics is not None else None
+    out["partner_rnpv"] = out["rnpv"] * (1.0 - economics) if economics is not None else None
+    out["notes"] = list(built.get("notes") or []) + [
+        f"{p['name']} approved without the lead {p['chance']:.1%} of the time, on its own "
+        f"evidence: {p['chance'] * p['npv']:,.1f}mm beside the asset's odds" for p in parts]
+    return out
+
+
+def _build_one(inputs: dict) -> dict:
     """Assumptions in, forecast out. Raises ForecastError when a required key is absent.
 
     ``inputs``: {"scalars": {...}, "indications": [{"name", "scalars", "series"}],

@@ -483,6 +483,27 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 
 - No free PDUFA calendar API exists. Catalysts are a curated table edited in the UI. Supplement with extraction: when a new 8-K or 6-K reports FDA acceptance of a filing, call the model (through `backend/llm.py`) to pull the PDUFA date and write a catalyst row with `is_curated = 0` for review.
 
+- A regulator's decision reaches the odds the same pass (roadmap R7, 2026-12-24;
+  `asset_rules.crl_branch`, `approval_step`, `approval_tree.py`). Relutrigine's
+  complete response letter closed its PDUFA gate within the hour on 2026-12-16 and its
+  odds stayed at the filing's 0.867 for three days: the stepper looked only at pending
+  rows, so it never stepped a catalyst another reader had closed (254 nils, no write);
+  the legs written for the decision were tied to a readout dated "2026-12", which sorted
+  before "2026-12-27" as text; no rule knew what a letter does; and the sizer's step to
+  0.46 was held for being 0.007 past its cap. Now a letter on an unlaunched drug moves
+  its odds to the chance of approval after one, p(1 - s)/(1 - ps) with s the first
+  cycle's share of eventual approvals, 193 of 238 of CDER's novel approvals 2021-2025
+  (`data/first_cycle_approvals.csv`, FDA's annual reports; chosen with the analyst over
+  Sacks 2014's 0.68), and its launch a year later (a median 1.28 years, Dilek et al.
+  2026), by rule on both books; the sizer then reads what the letter
+  adds, from the rule's value. An approval closing the gate takes the odds to one: Novo's
+  Glemway (CagriSema), approved 2026-12-17, had stayed at its derived 0.894. A nil
+  failure leg on a decision gate is the old convention and is not applied: legs whose
+  success leg is one price a decision and nothing else, and readout legs never price a
+  decision. Nothing is stepped where a person or a seed restated the odds after the news,
+  and no letter before 2026-12-24 (each was answered by hand). Any decision more than a
+  day old that the odds have not caught up with is a tile on Book and data and makes the
+  run abnormal (`stale_decisions`).
 - A result is read the hour it is announced, not at the next refresh. The refresh runs once a day before any market opens and a company announces when it chooses, usually an hour later, so a readout sat unread for most of a day. `backend/watch.py` is the look in between: the API runs it on a timer (every 60 minutes, first look five minutes after start; `ER_TOOL_WATCH_MINUTES` sets the interval and 0 turns it off, which the test suite does). It asks each company's press feed and each SEC filer's filing list and nothing else, so it goes nowhere near a price and is safe during a session.
 - **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that.
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `study_outcomes`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.
@@ -934,6 +955,68 @@ no single page connects and every figure it uses is one the book computed.
 - Rerun `research/launch_productivity/study.py --db <copy>` when more years of product
   lines are on file. Only six filers had lines in 2019. Register any change of rule in a
   new note before running it.
+
+### An unlaunched drug is valued over its approval timing
+
+- The probability from a filing is the published NDA/BLA-to-approval rate, an eventual
+  rate: it counts approvals after a complete response letter. Until R7 (2026-12-24, audit
+  W2-06) the launch beside it was the first cycle's. `forecast.build` now prices the
+  approval tree (`approval_tree.py`, `forecast.approval_tree_branches`): the eventual odds
+  unchanged, the NPV the expectation over approval on the first cycle, at the seeded
+  launch, and after a letter, 1.28 years later (Dilek et al. 2026), the first cycle's share
+  being CDER's novel approvals 2021-2025, 193 of 238 (`data/first_cycle_approvals.csv`,
+  chosen with the analyst over Sacks 2014's 0.68). A fractional delay is read between the
+  builds one and two whole years on (`forecast._build_one` is one launch path). A letter
+  costs the review stage again (dev_costs) and the launch's fixed selling carried over the
+  delay, at the chance of one (`extra_cycle_cost`).
+- Where the launch waits on a readout (Phase 2 or later, no decision pending), the
+  readout slips a year with chance 1 - exp(-rate x years to it), the rate measured on the
+  book's own registry record (`data/readout_slips.csv`: Phase 3 0.067 a trial-year,
+  Phase 2 0.079, five months of snapshots; re-measure with `tools/readout_slips.py`), the
+  years from the book's own date (the newest refresh), never the clock.
+- A branch build moves the start year, a ramp midpoint written as a calendar year and a
+  layer's own launch together, so no later path is worth more than the first cycle's
+  (audit W7-11; a book test holds it). A stated loss of exclusivity is a patent date and
+  stays; a default one is counted from launch, as regulatory exclusivity runs from
+  approval.
+- An approved drug (a met decision gate) carries no tree, and one whose letter has come
+  carries the delay in its launch (the decision rules move it) and no second letter.
+  `first_cycle_pct` on a seed overrides the book's share for one drug.
+- The revenue shown is the seeded path (`revenue_expected` beside it); the value and the
+  cash flows the company's bridge reads (`pnl`) are the expectation.
+- A regulator's decision gate is priced as one: success is approval on the first cycle
+  at odds one and the seeded launch; failure is a letter, at the chance of approval after
+  one, the delayed launch and the extra cycle (`forecast.leg_value(..., decision=True)`).
+  They average back to the rNPV at the gate's own odds, pos x s. A stated nil failure leg
+  on a decision gate is the old convention and gives way.
+- An unlaunched drug starts no earlier than the earliest approval its filings and the
+  registry allow (`assumptions.launch_floor`, `launch_timing.for_asset`; audit W7-16,
+  decided with the analyst on 2026-12-24). Only a seed the floor puts before it (red)
+  moves; a seed whose source cites a filing or readout the book does not hold yet
+  (amber) keeps its year, and so does one stating `launch_floor_waived` with its reason.
+  The floor is read in the loader only, dated by the book's own day.
+- A pipeline layer (an indication the research marked with an overlap and its odds) is
+  carried at its odds given the lead (`forecast.layer_odds`; R7, audit W2-08 and W5-10,
+  decided with the analyst on 2026-12-24). `pos_given_lead` states that conditional
+  outright (relutrigine's 1.0: EMERALD carries both). `layer_pos` is the layer's own
+  published probability instead, read with the area's FDA step counted once (until R7
+  the published rate stood for the conditional, so the step was risked twice, 6 to 15%
+  of layer value) and `shared_evidence` (0, its own pivotal study; 1, the lead's study is
+  its own) for how the clinical evidence moves together. Where the lead can fail on its
+  own evidence, the layer is also approved without it at that chance, valued alone at
+  its whole pool beside the asset's odds (`alone_value`, on both legs of the lead's
+  gate). The six published rows that were written as `pos_given_lead` are `layer_pos`
+  now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a pipeline indication is still read
+  as nothing, as before.
+- A pipeline layer launches on its own readout and review (`layer_launch.for_layer`,
+  dated by the book's own day), never before its lead; a layer whose ramp the analyst
+  dated as a calendar year keeps that ramp (KYV-101's myasthenia gravis).
+- An indication in an earlier phase than its asset is a layer at its own phase's
+  published rate (audit W2-12): povorcitinib's Phase 2 asthma was priced at Phase 3 odds.
+- A component's failure takes the unapproved combinations built on its molecule
+  (`data/molecule_links.csv`, `molecule_links.py`; audit W7-19): breakpoints' "if it
+  fails" and both legs of its gate (`linked_value`, in proportion to the odds). A
+  combination's failure leaves its component.
 
 ### Form 4 (insider transactions)
 
