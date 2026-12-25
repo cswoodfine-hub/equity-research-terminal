@@ -14,11 +14,12 @@ from __future__ import annotations
 import html
 import re
 
+import odds_text as OT
 from components import charts as CH
 from components import tokens as TK
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 4
+REVISION = 5
 
 TABS = ("portfolio", "hunt", "draft", "gates", "record", "ma")
 TAB_LABELS = {"portfolio": "Portfolio", "hunt": "Hunt", "draft": "Draft",
@@ -69,6 +70,31 @@ def pct(value, signed: bool = True, decimals: int = 1) -> str:
 
 def share(value) -> str:
     return pct(value, signed=False, decimals=0)
+
+
+def odds(value) -> str:
+    """Odds to two significant figures where they are a probability (R7); a breakeven
+    outside nought to one is no probability and keeps its plain share."""
+    if _num(value) and 0.0 <= value <= 1.0:
+        return OT.sig2(value)
+    return share(value)
+
+
+def calibration_words(cal: dict | None) -> str:
+    """The live record of the book's gate odds in one sentence, from the payload's
+    calibration (odds_calibration): never a fixed figure, which goes stale."""
+    cal = cal if isinstance(cal, dict) else {}
+    n, book, flat = cal.get("n"), cal.get("brier_book"), cal.get("brier_constant")
+    if not (_num(n) and n and _num(book) and _num(flat)):
+        return OT.caveat(cal)
+    auc = cal.get("auc")
+    when = f" ({cal['as_of']})" if cal.get("as_of") else ""
+    words = (f"On {n} resolved gate{'' if n == 1 else 's'} the book's gate odds scored Brier "
+             f"{book:.2f} against {flat:.2f} for a constant"
+             + (f", AUC {auc:.2f}" if _num(auc) else "") + when)
+    if OT.edge_shown(cal):
+        return words + "."
+    return words + ", so a gap is a question, not an edge."
 
 
 def tstat(value) -> str:
@@ -184,11 +210,13 @@ def gate_odds_html(payload: dict | None, limit: int | None = None) -> str:
             f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
             f'</span>{ticker_link(r.get("ticker"))}'
             f'<span class="lb-words">{esc(r.get("asset_name") or "a gate")}: the book holds '
-            f'{share(r.get("p_book"))}; {implied}</span>'
+            f'{odds(r.get("p_book"))}; {implied}</span>'
             f'<span class="lb-meta">{esc(regime)}; the gate swings {share(r.get("share"))} '
             f'of the book\'s value; <a href="{esc(gate_href(r.get("ticker"), r.get("asset_id")))}"'
             f' target="_self">open in the cockpit</a></span></div>')
     out.append("</div>")
+    # Sizes and readings, not opportunities, until the odds are shown calibrated (R7).
+    out.append(f'<div class="lb-warn">{esc(OT.caveat((payload or {}).get("calibration")))}</div>')
     return "".join(out)
 
 
@@ -403,7 +431,7 @@ def gate_price_words(row: dict) -> str:
     if not _num(p):
         return "the price cannot be read against the legs"
     if 0 <= p <= 1:
-        return f"the price pays for {share(p)}"
+        return f"the price pays for {odds(p)}"
     rest, failure, success = _legs(row)
     if p > 1 and _num(success) and success > 0 and _num(price):
         return (f"the price needs the asset worth {(price - rest) / success:.1f}x the "
@@ -430,18 +458,19 @@ def cockpit_head_html(c: dict) -> str:
     gap = (f"{(be - book) * 100:+.0f} points" if _num(be) and _num(book)
            and regime == "odds" else "outside the legs")
     out = ['<div class="lb-stats">',
-           _stat("Breakeven odds", share(be),
+           _stat("Breakeven odds", odds(be),
                  "the odds at which the book's value equals the price"
                  + ("; over 100%, no odds reach it" if _num(be) and be > 1 else
                     "; below nought, the price is under the failure case"
                     if _num(be) and be < 0 else "")),
-           _stat("The book holds", share(book), "from the same day's legs"),
+           _stat("The book holds", odds(book), "from the same day's legs"),
+           # The model's arithmetic until the odds beat a constant (the line below).
            _stat("Gap", esc(gap), REGIME_WORDS.get(regime, "")),
            _stat("Gate swings", share(gate.get("share")), "of the book's value"),
            "</div>"]
     if regime == "odds":
-        line = (f"The price pays for {share(be)} that the gate passes, against the book's "
-                f"{share(book)}. That is a disagreement about odds, and the readout "
+        line = (f"The price pays for {odds(be)} that the gate passes, against the book's "
+                f"{odds(book)}. That is a disagreement about odds, and the readout "
                 "settles it.")
     elif needs.get("kind") == "above success" and _num(needs.get("multiple")):
         line = (f"The price sits above the book's value even if the gate passes: it needs "
@@ -455,6 +484,7 @@ def cockpit_head_html(c: dict) -> str:
     else:
         line = "The price cannot be read against this gate's legs."
     out.append(f'<div class="lb-sentence">{esc(line)}</div>')
+    out.append(f'<div class="lb-warn">{esc(OT.caveat(c.get("calibration")))}</div>')
     out.append(f'<div class="byline">{esc(gate.get("asset_name"))}, '
                f'{esc(gate.get("gate_label") or "the next gate")}, due '
                f'{esc(gate.get("expected_date") or NO_DATA)}. Legs and price as recorded '

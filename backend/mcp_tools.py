@@ -325,24 +325,45 @@ def breakpoints(fetch, args):
     return _trim(_get(fetch, f"/companies/{ticker}/breakpoints"), rows=20, text=TEXT)
 
 
+# What a stake is while the gate odds are not shown calibrated (odds_calibration).
+STAKE_NOTE = ("A stake, and a gap between p_mkt and p_book, is the book's arithmetic, not "
+              "an edge: calibration is the record of the book's gate odds against "
+              "resolved gates, and edge_shown says whether they have beaten a constant. "
+              "Odds are given to two significant figures in the *_display fields, with "
+              "the sampling interval where the published table makes them.")
+
+
+def _calibration_of(*payloads) -> dict | None:
+    """The calibration line a payload carries, from the first that has one."""
+    for payload in payloads:
+        if isinstance(payload, dict) and isinstance(payload.get("calibration"), dict):
+            return payload["calibration"]
+    return None
+
+
 def gates(fetch, args):
     ticker = str(args.get("ticker") or "").strip().upper()
     odds = _get(fetch, "/gate-odds")
     if not ticker:
         return {"as_of": odds.get("as_of"), "regimes": odds.get("regimes"),
+                "order": odds.get("order"),
                 "single_gate_names": _rows(odds.get("rows"), limit=60, text=300),
                 "reason": odds.get("reason"),
+                "calibration": _calibration_of(odds),
                 "reading": "p_book is the book's odds, p_mkt the odds the price implies "
                            "once the rest of the company is taken out. A p_mkt outside 0 "
                            "to 1 is a disagreement about what the asset is worth, which "
-                           "the readout cannot settle."}
+                           "the readout cannot settle. The rows are ordered by date and "
+                           "size, not by the gap. " + STAKE_NOTE}
     stakes = _get(fetch, f"/companies/{ticker}/catalysts/stakes")
     mine = [r for r in odds.get("rows") or [] if r.get("ticker") == ticker]
     return {"ticker": ticker, "diluted_shares": stakes.get("diluted_shares"),
             "priced": _rows(stakes.get("priced"), limit=40, text=300, keep=("held",)),
             "unpriced": _rows(stakes.get("unpriced"), limit=40, text=300),
             "market_implied": _rows(mine, limit=10, text=300),
-            "gate_odds_as_of": odds.get("as_of")}
+            "gate_odds_as_of": odds.get("as_of"),
+            "calibration": _calibration_of(stakes, odds),
+            "reading": STAKE_NOTE}
 
 
 def as_of(fetch, args):
@@ -381,10 +402,23 @@ def why_moved(fetch, args):
                  rows=25, text=TEXT)
 
 
+def _gate_odds_record(calls) -> dict | None:
+    """The gate odds' calibration from the scores, rows cut to a sample."""
+    report = calls.get("odds_calibration") if isinstance(calls, dict) else None
+    if not isinstance(report, dict):
+        return None
+    return {**{k: v for k, v in report.items() if k != "rows"},
+            "rows": _rows(report.get("rows"), limit=20, text=200)}
+
+
 def track_record(fetch, args):
     log = _soft(fetch, "/theses")
+    calls = _soft(fetch, "/calls/scores")
     return {
-        "calls": _soft(fetch, "/calls/scores"),
+        # Whether the gate odds beat a constant and the published table, and so whether
+        # any stake can be read as an edge (edge_shown, line).
+        "gate_odds_calibration": _gate_odds_record(calls),
+        "calls": calls,
         "valuation": _trim(_soft(fetch, "/valuation-backtest"), rows=20),
         "events_before_moves": _trim(_soft(fetch, "/event-signal"), rows=20, text=400),
         "events_and_readouts": _trim(_soft(fetch, "/backtest"), rows=20),
@@ -397,7 +431,11 @@ def track_record(fetch, args):
                    "non-overlapping observations it rests on. Few of either means no "
                    "claim can be made yet. Each horizon also carries settled: the same "
                    "calls scored from the close of their session, for the calls recorded "
-                   "off a mid-session price; price_basis counts them.",
+                   "off a mid-session price; price_basis counts them. "
+                   "gate_odds_calibration scores the book's gate odds on the resolved "
+                   "gates against a constant (the pass rate) and the published table: "
+                   "while edge_shown is false a stake is the model's arithmetic, never "
+                   "an edge, and line is the sentence to say so.",
     }
 
 
@@ -739,8 +777,10 @@ TOOLS = [
     {"name": "lens_gates", "title": "Readouts priced as gates", "handler": gates,
      "description": "With no ticker: every stock where one readout swings a fifth or more "
                     "of its value, with the book's odds beside the odds the share price "
-                    "implies. With a ticker: each of that company's dated catalysts with "
-                    "its odds and the value per share if it passes and if it fails.",
+                    "implies, soonest first. With a ticker: each of that company's dated "
+                    "catalysts with its odds and the value per share if it passes and if it "
+                    "fails. Both carry calibration: until edge_shown is true a stake or a "
+                    "gap is the book's arithmetic, not an edge.",
      "schema": _schema({"ticker": {**_T, "description": "Omit for the universe-wide table "
                                                         "of single-gate names."}})},
     {"name": "lens_as_of", "title": "The book on a past date", "handler": as_of,
@@ -756,9 +796,10 @@ TOOLS = [
                        ("ticker", "start", "end"))},
     {"name": "lens_track_record", "title": "How the book has scored", "handler": track_record,
      "description": "How the book's recorded calls have done against XBI so far, beside "
-                    "the street's targets; how its gate odds are calibrated; what price "
-                    "did around past readouts and other events; and the thesis log's "
-                    "record. Read this before leaning on any signal.",
+                    "the street's targets; how its gate odds are calibrated against a "
+                    "constant and the published table, and whether a stake can be read as "
+                    "an edge; what price did around past readouts and other events; and "
+                    "the thesis log's record. Read this before leaning on any signal.",
      "schema": _schema({})},
     {"name": "lens_street", "title": "The street and relative price", "handler": street,
      "description": "Consensus estimates against the model's own figures for one "

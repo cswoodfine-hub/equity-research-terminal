@@ -129,6 +129,16 @@ def _empty(p):
 
 
 # ------------------------------------------------------------------------ the builders
+def _imports(path) -> set:
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(), feature_version=(3, 9))):
+        if isinstance(node, ast.Import):
+            names |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names.add((node.module or "").split(".")[0])
+    return names
+
+
 def test_the_builders_module_touches_no_streamlit_network_or_clock():
     tree = ast.parse(BUILDERS.read_text(), feature_version=(3, 9))
     names = set()
@@ -137,7 +147,9 @@ def test_the_builders_module_touches_no_streamlit_network_or_clock():
             names |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
-    assert names <= {"__future__", "datetime", "html", "math", "re"}, names
+    # odds_text is the pages' pure formatter for a probability (R7), held to the same rule.
+    assert names <= {"__future__", "datetime", "html", "math", "re", "odds_text"}, names
+    assert _imports(FRONTEND / "odds_text.py") <= {"__future__", "math", "decimal"}
     source = BUILDERS.read_text()
     for call in ("date.today(", "datetime.now(", "time.time(", "open("):
         assert call not in source, call
@@ -536,7 +548,8 @@ def test_the_readout_builders_touch_no_streamlit_network_or_clock():
             names |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
-    assert names <= {"__future__", "datetime", "re", "json", "catalysts_view"}, names
+    assert names <= {"__future__", "datetime", "re", "json", "catalysts_view",
+                     "odds_text"}, names
     for call in ("date.today(", "datetime.now(", "time.time(", "open("):
         assert call not in READOUTS.read_text(), call
 
@@ -941,7 +954,9 @@ def kit():
                                                for t in n.targets):
             keep.append(n)
     import urllib as _urllib
-    space = {"st": st, "re": re, "json": json, "urllib": _urllib, "html": html}
+    import odds_text
+    space = {"st": st, "re": re, "json": json, "urllib": _urllib, "html": html,
+             "OT": odds_text}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
     return types.SimpleNamespace(**{k.lstrip("_"): space[k] for k in (
         "_gate_summary", "_gate_rows", "_gate_table_html", "_gate_lines", "_gate_ladder_html",
@@ -1691,3 +1706,35 @@ def test_a_companys_period_prints_as_the_period_it_named():
     assert period("2027-03-10", "confirmed") == "10 Mar 2027"
     assert CV.registry_day("2026-10") == "Oct 2026" and CV.registry_day("2026-09-27") == "27 Sep 2026"
     assert CV.both_dates({"registry_date": "2026-09-27"}) == ""
+
+
+# ------------------------------------------------------------- odds and the calibration line
+CALIBRATION = {"edge_shown": False,
+               "line": "Not an edge: on 13 resolved gates the book's gate odds scored Brier "
+                       "0.20 against 0.18 for a constant (2026-12-24)."}
+
+
+def test_the_value_at_stake_is_shown_with_the_calibration_line(payload):
+    """R7: a stake is the model's arithmetic until the book's gate odds are shown to beat
+    a constant, and every place the tab sums or ranks stakes says so in one line."""
+    p = {**payload, "calibration": CALIBRATION}
+    assert CALIBRATION["line"] in _visible(CV.header_html(p))
+    rows, t = CR.readouts(p), None
+    t = CR.totals(rows, p)
+    assert CALIBRATION["line"] in _visible(CR.header_html(p, t))
+    if CR.top_rows_html(rows, t):
+        assert CALIBRATION["line"] in _visible(CR.summary_html(p, rows, t))
+    # A payload with no record still never reads as an edge.
+    bare = {k: v for k, v in payload.items() if k != "calibration"}
+    assert "Not an edge" in _visible(CV.header_html(bare))
+
+
+def test_odds_print_to_two_figures_and_a_pair_sums_to_a_hundred():
+    assert CV.prob(0.46036) == "46%" and CV.prob(0.0533) == "5.3%"
+    assert CV.prob(None) == CV.NO_DATA
+    for p, pair in ((0.96, ("96%", "4%")), (0.578, ("58%", "42%")), (0.053, ("5.3%", "94.7%")),
+                    (0.995, ("100%", "0%")), (None, (CV.NO_DATA, CV.NO_DATA))):
+        assert CV.odds_pair(p) == pair, p
+    described = {"p_gate": 0.531, "p_gate_odds": {"short": "53% (47-60%)"}}
+    assert CV.gate_odds(described) == "53% (47-60%)"
+    assert CV.gate_odds({"p_gate": 0.531}) == "53%"

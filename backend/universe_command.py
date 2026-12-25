@@ -528,6 +528,8 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None,
         # Which of the company's dated events the model prices, and the swing a share;
         # the dialog's "at stake" column reads it, so an unpriced event says so.
         src["stakes"] = forecast_view.catalyst_stakes(db_path, ticker)
+        import odds_calibration
+        src["calibration"] = odds_calibration.summary(db_path)
         import catalysts
         import slippage
         import whatchanged
@@ -1970,6 +1972,9 @@ def assemble(src: dict, ticker: str, window: str = DEFAULT_WINDOW,
                   "chip": deals.get("chip")},
         "note_rate": note_rate_move(src.get("note")),
         "events": focal_events,
+        # A stake is the model's arithmetic until the gate odds are shown calibrated
+        # (odds_calibration, R7): the line the events' stakes are shown with.
+        "calibration": src.get("calibration"),
         "approvals": [{**a, "application_type": application_type(a.get("application_number"))}
                       for a in src.get("approvals") or [] if a.get("ticker") == ticker],
     }

@@ -244,7 +244,7 @@ def _deck(api_base: str, kit, controls: dict) -> None:
     pending = ((payloads.get("growth") or {}).get("themes") or {}).get("buyouts") or {}
     standing, _ = read(api_base, "/strategy?horizon=swing")
     watch, _ = read(api_base, "/watch", timeout=10)
-    foot = [f'<div>{SV.esc(SV.DECK_LEGEND)}</div>']
+    foot = [f'<div>{SV.esc(SV.deck_legend((odds or {}).get("calibration")))}</div>']
     if standing:
         foot.append(SV.standing_html(standing))
         foot.append(SV.watch_line(watch, standing.get("as_of")))
@@ -452,11 +452,13 @@ def _gates(api_base: str, kit) -> None:
                     basis="each input moved one step either way from the settings in force")
         _figure(LV.tornado_figure(cockpit))
         _html(LV.tornado_note(cockpit))
+    # The record as it stands, from the live report (odds_calibration), never a figure
+    # fixed in the copy: the AUC the note once quoted was a Phase 2 study's, and stale.
     kit.note("Indicative, like the forecast sliders it is built on: it calibrates which "
-             "input the gap rests on, not a new value. The book's Phase 3 odds have not "
-             "ranked outcomes so far (AUC 0.53 on 145 readouts), so a gap is a question, "
-             "not an edge. Whether the book's odds beat the market's is what the call log "
-             "measures as gates resolve.")
+             "input the gap rests on, not a new value. "
+             + LV.calibration_words(base.get("calibration") or (listed or {}).get("calibration"))
+             + " Whether the book's odds beat the market's is what the call log measures "
+             "as gates resolve.")
 
 
 # --- Draft ----------------------------------------------------------------------------------

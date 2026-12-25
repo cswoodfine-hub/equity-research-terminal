@@ -490,6 +490,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
             "asset_id": part["id"], "name": part["name"], "kind": part["kind"],
             "counted": part["counted"],
             "pos": part["pos"], "per_share": row.get("per_share"),
+            # The chance as a page prints it, beside the float (odds_display, R7).
+            "pos_odds": row.get("pos_odds"), "pos_display": row.get("pos_display"),
             "share_of_value": ((row.get("per_share") or 0.0) / value_total
                                if (value_total and part["counted"]) else None),
             "per_share_success": row.get("per_share_success"),

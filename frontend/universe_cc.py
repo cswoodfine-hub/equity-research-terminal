@@ -1649,8 +1649,11 @@ def next90_foot(p):
         head = ("None of these carries a probability of success on file, so none is "
                 "priced. ")
     else:
+        # A size, not an edge, until the gate odds are shown calibrated (R7).
+        line = ((p.get("focal") or {}).get("calibration") or {}).get("line") or (
+            "Not an edge: the record of the book's gate odds did not come with this page.")
         head = (f"{priced} of {len(rows)} carry a probability of success on file; at stake "
-                "is the swing in value a share between success and failure. ")
+                f"is the swing in value a share between success and failure. {line} ")
     return (head + "○ marks a date read off the registry's estimated primary completion, "
             "◌ a month only, ◆ a firm date.")
 

@@ -236,7 +236,10 @@ def _valuation(v: dict | None) -> dict | None:
         gate = {k: gate.get(k) for k in (
             "label", "date", "date_basis", "due", "why", "trial", "p_gate", "pos_now",
             "pos_success", "pos_failure", "per_share_now", "per_share_success",
-            "per_share_failure", "basis", "held", "band", "evidence")}
+            "per_share_failure", "basis", "held", "band", "evidence",
+            # The odds as a page prints them, beside the floats (odds_display, R7).
+            "p_gate_display", "pos_now_display", "pos_success_display",
+            "pos_failure_display", "legs_basis")}
     launch = v.get("launch") or {}
     return {"ok": True, "asset_id": v.get("asset_id"), "name": v.get("name"),
             "mode": v.get("mode"), "per_share": v.get("per_share"),
@@ -244,8 +247,11 @@ def _valuation(v: dict | None) -> dict | None:
             "close_date": v.get("close_date"), "rnpv": v.get("rnpv"),
             "peak_revenue": v.get("peak_revenue"), "peak_year": v.get("peak_year"),
             "pos": v.get("pos"), "pos_basis": v.get("pos_basis"),
+            "pos_display": v.get("pos_display"),
             "loe_year": v.get("loe_year"), "loe_basis": v.get("loe_basis"),
             "wacc": v.get("wacc"), "gate": gate, "next_catalyst": v.get("next_catalyst"),
+            # A gate's stake is the model's arithmetic until the odds are calibrated.
+            "calibration": v.get("calibration") if gate else None,
             "launch_year": launch.get("seed_year"), "launch_source": launch.get("seed_source")}
 
 

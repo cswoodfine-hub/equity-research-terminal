@@ -81,7 +81,8 @@ def view():
             names.add(name)
     assert set(SHARED) <= names
     assert "_key_insights_tab" not in names           # the renderer is not pure
-    space = {"html": html, "re": re, "dt": dt}
+    import odds_text   # the pages' formatter for a probability (R7)
+    space = {"html": html, "re": re, "dt": dt, "OT": odds_text}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
     return space
 
