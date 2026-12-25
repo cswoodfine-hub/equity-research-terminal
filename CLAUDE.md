@@ -483,6 +483,27 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 
 - No free PDUFA calendar API exists. Catalysts are a curated table edited in the UI. Supplement with extraction: when a new 8-K or 6-K reports FDA acceptance of a filing, call the model (through `backend/llm.py`) to pull the PDUFA date and write a catalyst row with `is_curated = 0` for review.
 
+- A regulator's decision reaches the odds the same pass (roadmap R7, 2026-12-24;
+  `asset_rules.crl_branch`, `approval_step`, `approval_tree.py`). Relutrigine's
+  complete response letter closed its PDUFA gate within the hour on 2026-12-16 and its
+  odds stayed at the filing's 0.867 for three days: the stepper looked only at pending
+  rows, so it never stepped a catalyst another reader had closed (254 nils, no write);
+  the legs written for the decision were tied to a readout dated "2026-12", which sorted
+  before "2026-12-27" as text; no rule knew what a letter does; and the sizer's step to
+  0.46 was held for being 0.007 past its cap. Now a letter on an unlaunched drug moves
+  its odds to the chance of approval after one, p(1 - s)/(1 - ps) with s the first
+  cycle's share of eventual approvals, 193 of 238 of CDER's novel approvals 2021-2025
+  (`data/first_cycle_approvals.csv`, FDA's annual reports; chosen with the analyst over
+  Sacks 2014's 0.68), and its launch a year later (a median 1.28 years, Dilek et al.
+  2026), by rule on both books; the sizer then reads what the letter
+  adds, from the rule's value. An approval closing the gate takes the odds to one: Novo's
+  Glemway (CagriSema), approved 2026-12-17, had stayed at its derived 0.894. A nil
+  failure leg on a decision gate is the old convention and is not applied: legs whose
+  success leg is one price a decision and nothing else, and readout legs never price a
+  decision. Nothing is stepped where a person or a seed restated the odds after the news,
+  and no letter before 2026-12-24 (each was answered by hand). Any decision more than a
+  day old that the odds have not caught up with is a tile on Book and data and makes the
+  run abnormal (`stale_decisions`).
 - A result is read the hour it is announced, not at the next refresh. The refresh runs once a day before any market opens and a company announces when it chooses, usually an hour later, so a readout sat unread for most of a day. `backend/watch.py` is the look in between: the API runs it on a timer (every 60 minutes, first look five minutes after start; `ER_TOOL_WATCH_MINUTES` sets the interval and 0 turns it off, which the test suite does). It asks each company's press feed and each SEC filer's filing list and nothing else, so it goes nowhere near a price and is safe during a session.
 - **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that.
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `study_outcomes`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.

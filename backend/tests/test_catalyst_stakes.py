@@ -254,20 +254,50 @@ def test_a_stated_resolve_is_refused_on_a_study_the_legs_do_not_cite(tmp_path):
 
 def test_stated_legs_tied_to_two_events_are_priced_on_the_first_once(tmp_path):
     """With no study cited, the analyst's own asset link ties the legs; two such events
-    are one risk, priced on the earlier."""
+    are one risk, priced on the earlier. Readout legs (a success leg below one) never
+    price a regulator's decision (R7)."""
     path = _seed(tmp_path)
     conn = db.get_connection(path)
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
+                 " expected_date, title, status) VALUES (12, 1, 1, 'data readout',"
+                 " date('now', '+150 days'), 'Phase 3 second cohort', 'pending')")
     conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
                  " expected_date, title, status) VALUES (13, 1, 1, 'PDUFA',"
                  " date('now', '+200 days'), 'Casgevy decision', 'pending')")
     conn.commit(); conn.close()
     got = _by_id(V.catalyst_stakes(path, "VRTX"))
-    assert got[10]["priced"] and not got[13]["priced"]
-    assert got[13]["reason"] == "stated_elsewhere"
-    assert got[13]["why"].startswith("The stated legs on file are priced once, on "
+    assert got[10]["priced"] and not got[12]["priced"] and not got[13]["priced"]
+    assert got[12]["reason"] == got[13]["reason"] == "stated_elsewhere"
+    assert got[12]["why"].startswith("The stated legs on file are priced once, on "
                                      "catalyst 10 (")
+    assert "a regulator's decision is not priced against them" in got[13]["why"]
     with pytest.raises(ValueError, match="priced once"):
+        V.resolve_catalyst(path, "VRTX", 12, "met")
+    with pytest.raises(ValueError, match="regulator's decision"):
         V.resolve_catalyst(path, "VRTX", 13, "met")
+
+
+def test_approval_legs_price_the_decision_whatever_a_month_only_readout_says(tmp_path):
+    """Relutrigine, 2026-12-16: legs written for the PDUFA (success one, failure nil) were
+    tied to the EMERALD readout, dated "2026-12", which sorted before "2026-12-27" as
+    text. Legs whose success leg is one price the decision; a month sorts at its end."""
+    path = _seed(tmp_path)
+    conn = db.get_connection(path)
+    A.save(conn, 1, [{"key": "pos_success", "value": 1.0, "source": "approval"},
+                     {"key": "pos_failure", "value": 0.0, "source": "convention"}],
+           reason="correction")
+    month = conn.execute("SELECT strftime('%Y-%m', date('now', '+40 days'))").fetchone()[0]
+    day = conn.execute("SELECT date(? || '-01', '+1 month', '-10 days')",
+                       (month,)).fetchone()[0]
+    conn.execute("UPDATE catalysts SET expected_date = ? WHERE id = 10", (month,))
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
+                 " expected_date, title, status) VALUES (13, 1, 1, 'PDUFA', ?,"
+                 " 'Casgevy decision', 'pending')", (day,))
+    conn.commit(); conn.close()
+    got = _by_id(V.catalyst_stakes(path, "VRTX"))
+    assert got[13]["priced"] and not got[10]["priced"]
+    assert "tied to the asset's decision gate" in got[10]["why"]
+    assert V._due_day(month) > day and V._due_day("2027") == "2027-12-31"
 
 
 def test_legs_applied_on_one_event_do_not_price_the_next(tmp_path):

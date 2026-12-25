@@ -15,6 +15,7 @@ import logging
 import math
 import re
 
+import approval_tree
 import asset_revenue
 import assumption_log
 import assumptions as assumptions_module
@@ -902,12 +903,35 @@ _ASSET_OF = "COALESCE(t.asset_id, cat.asset_id)"
 # The day a catalyst is expected: the company's date where it has given one (migration
 # 110), else the register's own.
 _DUE = "COALESCE(cat.guided_date, cat.expected_date)"
+# The same as a day, for ordering and for "from today": a month-only date stands for the
+# month's last day and a year-only date for 31 December. Compared as text, "2026-12" fell
+# before every day of December, so relutrigine's EMERALD readout (dated "2026-12") sorted
+# ahead of its PDUFA of 2026-12-27 and took the legs written for the decision, and a
+# month-only readout left the calendar on the first of its month (R7, 2026-12-24).
+_DUE_DAY = (f"CASE WHEN length({_DUE}) = 7 THEN date({_DUE} || '-01', '+1 month', '-1 day')"
+            f" WHEN length({_DUE}) = 4 THEN {_DUE} || '-12-31' ELSE {_DUE} END")
+
+
+def _due_day(text) -> str:
+    """``_DUE_DAY`` in Python: a month-only date as its last day, a year as 31 December."""
+    text = str(text or "")
+    if len(text) == 7:
+        year, month = int(text[:4]), int(text[5:7])
+        last = (dt.date(year + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1))
+        return last.isoformat()
+    if len(text) == 4:
+        return f"{text}-12-31"
+    return text
 
 
 def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -> list:
     """Pending catalysts on the company's own or partnered assets dated from today, or
-    one asset's; ``include_id`` adds that catalyst whatever its date, so a readout
-    resolved after its estimated day is read by the same rule as the calendar."""
+    one asset's; ``include_id`` adds that catalyst whatever its date and status, so a
+    readout resolved after its estimated day is read by the same rule as the calendar,
+    and the stepper finds a catalyst something else has already closed. Until R7 the
+    status test held for it too, so every close made outside the landing (a regulatory
+    decision, the resolver, a carried resolution) was refused its step: 254 nils and
+    no write on the book of 2026-12-24."""
     # A readout the company has dated is expected on the company's date: that is the
     # day it is listed, ordered and priced by here, and why a study past its registry
     # date is still on the calendar. The registry's own date rides beside it.
@@ -925,8 +949,8 @@ def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -
                        a.owner_company_id
                   FROM catalysts cat {_TRIAL_JOIN}
                   JOIN assets a ON a.id = {_ASSET_OF}
-                 WHERE cat.status = 'pending'
-                   AND ({_DUE} >= date('now') OR cat.id = ?)
+                 WHERE ((cat.status = 'pending' AND {_DUE_DAY} >= date('now'))
+                        OR cat.id = ?)
                    AND (a.owner_company_id = ? OR a.id IN
                         (SELECT asset_id FROM assumptions WHERE key = 'partner_ticker'
                            AND UPPER(COALESCE(text_value, '')) = ?))"""
@@ -934,7 +958,7 @@ def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -
     if asset_id is not None:
         query += " AND a.id = ?"
         params.append(asset_id)
-    return [dict(r) for r in conn.execute(query + f" ORDER BY {_DUE}, cat.id", params)]
+    return [dict(r) for r in conn.execute(query + f" ORDER BY {_DUE_DAY}, cat.id", params)]
 
 
 def _legs_state(conn, asset_id: int) -> dict:
@@ -1013,13 +1037,27 @@ def _stated_choice(conn, rows: list, state: dict) -> tuple:
     asset only through its study is another trial's result: pricing the legs on it lists
     one risk once per study and lets that study's result step the asset's probability."""
     cited, asset_id = state["cited"], state["asset_id"]
-    ranked = []
+    # Legs whose success leg is one price an approval: nothing is left once the event
+    # happens, so the event is a regulator's decision and never a readout, and readout
+    # legs never price a decision (R7). Relutrigine's legs for its PDUFA were tied to its
+    # EMERALD readout by date alone.
+    approval = _approval_legs(state.get("stated"))
+    ranked, kind_apart = [], {}
     for row in rows:
+        decision = row.get("catalyst_type") in approval_tree.DECISION_TYPES
+        if decision != approval:
+            kind_apart[row["id"]] = (
+                "The stated legs on file price an approval (their success leg is one), so "
+                "they are tied to the asset's decision gate, not to this readout."
+                if approval else
+                "The stated legs on file price a readout; a regulator's decision is not "
+                "priced against them.")
+            continue
         nct, _ = _catalyst_trial(conn, row)
         if nct and nct in cited:
-            ranked.append(((0, row["expected_date"] or "", row["id"]), row))
+            ranked.append(((0, _due_day(row["expected_date"]), row["id"]), row))
         elif row.get("own_asset_id") == asset_id:
-            ranked.append(((1, row["expected_date"] or "", row["id"]), row))
+            ranked.append(((1, _due_day(row["expected_date"]), row["id"]), row))
     ranked.sort(key=lambda pair: pair[0])
     lead = ranked[0][1] if ranked else None
     tied = {row["id"] for _, row in ranked}
@@ -1028,7 +1066,9 @@ def _stated_choice(conn, rows: list, state: dict) -> tuple:
     for row in rows:
         if lead is not None and row["id"] == lead["id"]:
             continue
-        if row["id"] in tied:
+        if row["id"] in kind_apart:
+            why[row["id"]] = kind_apart[row["id"]]
+        elif row["id"] in tied:
             why[row["id"]] = (f"The stated legs on file are priced once, on catalyst "
                               f"{lead['id']} ({lead['expected_date']}), so this one is not "
                               f"priced twice.")
@@ -1043,6 +1083,12 @@ def _stated_choice(conn, rows: list, state: dict) -> tuple:
                               + ", and this one reaches the asset only through its study, "
                               "so it is not priced against them.")
     return (lead["id"] if lead is not None else None), why
+
+
+def _approval_legs(stated: dict | None) -> bool:
+    """Stated legs that price a regulator's decision: the success leg is one."""
+    return bool(stated) and stated.get("pos_success") is not None and \
+        float(stated["pos_success"]) >= 1.0 - 1e-9
 
 
 def _and(words: list) -> str:
@@ -2024,8 +2070,8 @@ def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str, *,
         if company is None:
             return None
         catalyst = conn.execute(
-            f"SELECT cat.id, {_ASSET_OF} AS asset_id, cat.status FROM catalysts cat"
-            f" {_TRIAL_JOIN} WHERE cat.id = ?", (catalyst_id,)).fetchone()
+            f"SELECT cat.id, {_ASSET_OF} AS asset_id, cat.status, cat.catalyst_type"
+            f" FROM catalysts cat {_TRIAL_JOIN} WHERE cat.id = ?", (catalyst_id,)).fetchone()
         if catalyst is None or catalyst["asset_id"] is None:
             return None
         if _accessible(conn, company["id"], catalyst["asset_id"], ticker) is None:
@@ -2058,6 +2104,14 @@ def resolve_catalyst(db_path, ticker: str, catalyst_id: int, outcome: str, *,
         if catalyst_id != lead:
             raise ValueError(elsewhere.get(catalyst_id) or
                              "this catalyst is not the event the stated legs price")
+        if (outcome == "missed" and catalyst["catalyst_type"] in approval_tree.DECISION_TYPES
+                and float(state["stated"]["pos_failure"]) <= 0.0):
+            # A complete response is not the end of the application: nil was the old
+            # convention for a failed gate (R7). The approval tree's rule steps the odds
+            # to the chance of approval after a letter (asset_rules.crl_branch).
+            raise ValueError("a complete response letter is not a final failure: the odds "
+                             "after it are the approval tree's (rule:crl_branch), not the "
+                             "nil failure leg")
         return _resolve_stated(db_path, ticker, catalyst_id, outcome, asset_id,
                                state["stated"][OUTCOMES[outcome]], event_id=event_id,
                                rule_id=rule_id, already_closed=already_closed)

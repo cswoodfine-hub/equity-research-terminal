@@ -1,6 +1,6 @@
 """Asset events written by rule, with no model (step 5 of the news-to-valuation plan).
 
-Three kinds of news change an input by arithmetic the book can do itself, so no model
+Four kinds of news change an input by arithmetic the book can do itself, so no model
 sizes them (docs/plans/2026-12-08-news-to-valuation.md, the event catalogue):
 
 - **A new quarter of product revenue** (``rule:revenue_rebase``). A marketed product's
@@ -22,6 +22,15 @@ sizes them (docs/plans/2026-12-08-news-to-valuation.md, the event catalogue):
   of the stated date. The hook is ``loe_events``: ``regulatory_events`` rows of kind
   ``generic_entry`` or ``patent_settlement`` whose ``decision_date`` is the stated entry
   date. No reader writes those kinds yet, so the rule waits for one.
+- **A regulator's decision on an unlaunched drug** (``rule:crl_branch``,
+  ``rule:approval_step``; roadmap R7, 2026-12-24). A complete response letter (a missed
+  PDUFA or regulatory decision gate, or a letter read on a drug with no gate on the
+  calendar) moves the odds to the chance of approval after one and the launch a year
+  later (``approval_tree``); an approval closing the gate moves them to one. Never where
+  the odds were restated after the news by a person or a seed, never upward on a
+  letter, and a letter before 2026-12-24 is not stepped (those were answered by hand).
+  The sizer then reads what the letter adds. ``stale_decisions`` names every decision
+  the odds have not caught up with, on Book and data and in the run's health.
 
 Every write goes through ``forecast_view.save_assumptions`` (``assumptions.save``, which
 runs ``validate.refuse_if_bad`` for a rule), with its ``rule_id``, the event and the
@@ -592,12 +601,355 @@ def _loe_one(db_path, conn, ev: dict, out: dict) -> None:
            person_after=ev["event_date"], out=out)
 
 
+# --------------------------------------------------------------------------- (d) decisions
+# A regulator's decision on an unlaunched drug, stepped by the approval tree's own
+# arithmetic (approval_tree.py; roadmap R7, 2026-12-24). Relutrigine's complete response
+# letter was read and its gate closed within the hour on 2026-12-16, and its odds stayed at
+# the filing's 0.867 for three days: the stated legs were tied to another catalyst, no rule
+# knew what a letter does, and the sizer's step to 0.46 was held for being 0.007 past the
+# 0.40 a letter may take alone. A letter now moves the odds to the chance of approval after
+# one and the launch by the median delay to it, and the sizer reads what the letter adds.
+CRL, APPROVAL = "rule:crl_branch", "rule:approval_step"
+# A letter before the rule existed was answered by hand (relutrigine, deramiocel and
+# ivonescimab, each by a seed correction days later): stepping it now would count it twice.
+CRL_FROM = "2026-12-24"
+# An approval left unstepped is stepped from the news pipeline's start: Glemway's (Novo's
+# CagriSema, 2026-12-17) closed its gate and left the derived odds at 0.894.
+APPROVAL_FROM = STEP_FROM
+# A 'regulatory decision' row that is a decision to file is an acceptance, not a decision
+# on approval: AMT-130's "BLA filing decision" closed met on the FDA's acceptance.
+_FILING_DECISION = re.compile(r"\bfiling\b|\baccept", re.I)
+SAME_LETTER_DAYS = 30
+
+
+def _filing_decision(row) -> bool:
+    """A 'regulatory decision' gate that is a decision to file. A PDUFA date is always an
+    action on the application, whatever its title says about the filing."""
+    return (row["catalyst_type"] == "regulatory decision"
+            and bool(_FILING_DECISION.search(row["title"] or "")))
+
+
+def decision_events(conn, outcome: str, since: str) -> list:
+    """Standing closes of a decision gate (a PDUFA or a regulatory decision) with
+    ``outcome`` recorded since ``since``, one event each, dated by the decision. For a
+    missed gate, also the complete response letters read on a modelled asset that closed
+    no gate (none was on the calendar), from the company or from FDA's own letters."""
+    import approval_tree
+    import catalyst_outcomes
+    marks = ",".join("?" * len(approval_tree.DECISION_TYPES))
+    out = []
+    for r in conn.execute(
+            f"""SELECT res.id, res.catalyst_id, res.event_id, res.event_date, res.resolved_at,
+                       res.source, c.asset_id, c.title, c.catalyst_type, co.ticker
+                  FROM catalyst_resolutions res JOIN catalysts c ON c.id = res.catalyst_id
+                  JOIN companies co ON co.id = c.company_id
+                 WHERE res.outcome = ? AND c.status = res.outcome AND c.asset_id IS NOT NULL
+                   AND c.catalyst_type IN ({marks}) AND res.resolved_at >= ?
+                   AND {catalyst_outcomes.standing('res')}
+                 ORDER BY res.id""", (outcome, *approval_tree.DECISION_TYPES, since)):
+        if _filing_decision(r):
+            continue
+        known = None
+        if r["event_id"]:
+            try:
+                got = conn.execute("SELECT read_at FROM regulatory_events WHERE event_key = ?",
+                                   (r["event_id"],)).fetchone()
+                known = got[0] if got else None
+            except Exception:                                      # noqa: BLE001
+                known = None
+        out.append({"event_id": r["event_id"] or f"resolution:{r['id']}",
+                    "ticker": r["ticker"], "asset_id": r["asset_id"],
+                    "catalyst_id": r["catalyst_id"],
+                    "event_date": str(r["event_date"] or r["resolved_at"])[:10],
+                    "known_at": known,
+                    "what": f"{r['title']} closed {outcome} ({r['source']})"})
+    if outcome != "missed":
+        return out
+    try:
+        letters = conn.execute(
+            """SELECT event_key, ticker, asset_id, event_date, read_at, quote
+                 FROM regulatory_events
+                WHERE kind = 'crl' AND asset_id IS NOT NULL AND catalyst_id IS NULL
+                  AND read_at >= ? AND ticker IS NOT NULL""", (since,)).fetchall()
+    except Exception:                                              # noqa: BLE001
+        letters = []                 # a book from before migration 128
+    for r in letters:
+        out.append({"event_id": r["event_key"], "ticker": r["ticker"],
+                    "asset_id": r["asset_id"], "catalyst_id": None,
+                    "event_date": str(r["event_date"] or r["read_at"])[:10],
+                    "known_at": r["read_at"],
+                    "what": f"a complete response letter: {(r['quote'] or '')[:200]}"})
+    return out
+
+
+def _stamp(text) -> str:
+    """A UTC time as the ledger writes it ("2026-12-16 21:19:36"), from either shape."""
+    return str(text or "").replace("T", " ").replace("Z", "")[:19]
+
+
+def answered_since(conn, asset_id: int, key: str, day: str | None,
+                   known_at: str | None = None) -> str | None:
+    """Who answered this input after the news: a person, or a seed file restated after
+    it. A rule's own writes do not answer it. Relutrigine's letter of 2026-12-16 was
+    answered by the seed correction of 2026-12-19; stepping the letter again from 0.46
+    would have taken it to 0.21. A write on the day of the news counts only where it
+    came after the book read the news (``known_at``): the morning's seed load is not an
+    answer to an evening's letter."""
+    if not day:
+        return None
+    last = conn.execute(
+        """SELECT changed_at, reason, COALESCE(origin, 'person') AS origin FROM assumption_edits
+            WHERE asset_id = ? AND key = ? AND scenario = 'base' AND indication_id IS NULL
+              AND year IS NULL ORDER BY id DESC LIMIT 1""", (asset_id, key)).fetchone()
+    if last is None:
+        return None
+    when = _stamp(last["changed_at"])
+    if when[:10] < str(day)[:10]:
+        return None
+    if when[:10] == str(day)[:10] and not (known_at and when >= _stamp(known_at)):
+        return None
+    if last["reason"] in SEED_REASONS:
+        return f"the seed file, on {str(last['changed_at'])[:10]}"
+    if last["origin"] == "person":
+        return f"a person, on {str(last['changed_at'])[:10]}"
+    return None
+
+
+def _legs_answered(conn, catalyst_id) -> bool:
+    """The stated legs already stepped the odds on this catalyst (stepper.py)."""
+    return bool(catalyst_id) and conn.execute(
+        "SELECT 1 FROM assumption_edits WHERE trigger_ref = ? AND key = 'pos' LIMIT 1",
+        (f"catalyst:{catalyst_id}",)).fetchone() is not None
+
+
+def _pos_in_force(conn, asset_id: int) -> tuple:
+    """(the odds the valuation reads, the drug-level row or None): the stated row, else
+    what the engine builds (a derived placement)."""
+    row = _row(conn, asset_id, "pos")
+    if row and row.get("value") is not None:
+        return float(row["value"]), row
+    import assumptions as assumptions_module
+    import forecast
+    try:
+        built = forecast.build(assumptions_module.load(conn, asset_id))
+    except Exception:                                              # noqa: BLE001
+        return None, None
+    return built.get("pos"), None
+
+
+def _same_letter(conn, rule_id: str, ev: dict) -> str | None:
+    """Another event this rule decided on the same drug within SAME_LETTER_DAYS: the
+    company's release and FDA's own published letter are one decision."""
+    since = (dt.datetime.utcnow() - dt.timedelta(days=SAME_LETTER_DAYS)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    got = conn.execute(
+        """SELECT event_id FROM input_changes WHERE rule_id = ? AND change_key LIKE ?
+             AND event_id != ? AND created_at >= ? LIMIT 1""",
+        (rule_id, f"%|{rule_id}|{ev['ticker']}|asset:{ev['asset_id']}|%", ev["event_id"],
+         since)).fetchone()
+    return got[0] if got else None
+
+
+def _decisions(db_path, rule_id: str, outcome: str, since: str, one) -> dict:
+    out = _tally()
+    conn = db.get_connection(db_path)
+    try:
+        todo = []
+        for ev in decision_events(conn, outcome, since):
+            asset = _asset(conn, ev["asset_id"])
+            if asset is None:
+                continue
+            ev.setdefault("asset_name", asset["name"])
+            if not _seen(conn, ev, rule_id, "pos"):
+                todo.append((ev, asset))
+    finally:
+        conn.close()
+    for ev, asset in todo:
+        out["events"] += 1
+        conn = db.get_connection(db_path)
+        try:
+            one(db_path, conn, ev, asset, out)
+        except Exception as exc:                                     # noqa: BLE001
+            out["errors"].append(f"{ev['ticker']} {ev['asset_name']}: {type(exc).__name__}: {exc}"[:200])
+        finally:
+            conn.close()
+    return out
+
+
+def crl_branch(db_path=None, since: str = CRL_FROM) -> dict:
+    """A complete response letter on an unlaunched drug: the odds go to the chance of
+    approval after a letter, the launch moves by the median delay to it."""
+    return _decisions(db_path, CRL, "missed", max(since, CRL_FROM), _crl_one)
+
+
+def approval_step(db_path=None, since: str = APPROVAL_FROM) -> dict:
+    """An approval that closed an unlaunched drug's decision gate: the odds go to one."""
+    return _decisions(db_path, APPROVAL, "met", since, _approval_one)
+
+
+def _on_sale(conn, ev, asset) -> bool:
+    return bool(asset["is_marketed"]) or _mode(conn, ev["asset_id"]) in ("marketed", "franchise")
+
+
+def _crl_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
+    import approval_tree
+    if _on_sale(conn, ev, asset):
+        _nil(conn, ev, CRL, "pos", f"{asset['name']} is on sale: a letter on a new "
+             "indication is the sizer's to read", out)
+        return
+    same = _same_letter(conn, CRL, ev)
+    if same:
+        _nil(conn, ev, CRL, "pos", f"the same letter as {same}, already stepped", out)
+        return
+    tree = (f"{approval_tree.SOURCE}; P(approval | CRL) = p(1 - s)/(1 - p s), "
+            f"s = {approval_tree.FIRST_CYCLE_SHARE:.3f}")
+    p_now, _row_now = _pos_in_force(conn, ev["asset_id"])
+    who = answered_since(conn, ev["asset_id"], "pos", ev["event_date"], ev.get("known_at"))
+    if who:
+        _nil(conn, ev, CRL, "pos", f"{ev['what']}; the odds were restated after it by {who}, "
+             "so the letter is already in them", out)
+    elif _legs_answered(conn, ev.get("catalyst_id")):
+        _nil(conn, ev, CRL, "pos", f"{ev['what']}; the stated failure leg already stepped "
+             "the odds", out)
+    elif p_now is None:
+        _nil(conn, ev, CRL, "pos", f"{ev['what']}; the asset's odds cannot be read", out)
+    else:
+        new = approval_tree.after_crl(p_now)
+        if new >= p_now - 1e-9:
+            _nil(conn, ev, CRL, "pos", f"{ev['what']}; at {p_now:g} a letter cannot lower "
+                 "the odds further, and it never raises them", out, old=p_now, new=new)
+        else:
+            new = round(new, 6)
+            why = (f"{ev['what']}: a complete response letter leaves the chance of approval "
+                   f"after one, {p_now:g} to {new:g}")
+            decide(db_path, conn, ev, CRL, "pos", round(p_now, 6), new, reason="regulatory",
+                   why=why, source=f"{ev['what']} ({ev['event_id']}); {tree}; rule:crl_branch",
+                   unit=(_row_now or {}).get("unit") or "probability",
+                   region=(_row_now or {}).get("region"), person_after=ev["event_date"],
+                   out=out)
+    key = "forecast_start_year"
+    row = _row(conn, ev["asset_id"], key)
+    if not row or row.get("value") is None:
+        _nil(conn, ev, CRL, key, f"{asset['name']} has no launch year on file to move", out)
+        return
+    who = answered_since(conn, ev["asset_id"], key, ev["event_date"], ev.get("known_at"))
+    if who:
+        _nil(conn, ev, CRL, key, f"{ev['what']}; the launch was restated after it by {who}",
+             out)
+        return
+    old = int(row["value"])
+    new = old + approval_tree.launch_move_years()
+    why = (f"{ev['what']}: approvals after a letter come a median "
+           f"{approval_tree.CRL_DELAY_YEARS:g} years later, so the launch moves from {old} "
+           f"to {new}")
+    decide(db_path, conn, ev, CRL, key, old, new, reason="regulatory", why=why,
+           source=f"{ev['what']} ({ev['event_id']}); {approval_tree.SOURCE}; rule:crl_branch",
+           unit=row.get("unit") or "year", region=row.get("region"),
+           person_after=ev["event_date"], out=out)
+
+
+def _approval_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
+    if _on_sale(conn, ev, asset):
+        _nil(conn, ev, APPROVAL, "pos", f"{asset['name']} is on sale already; its odds are "
+             "the product's", out)
+        return
+    p_now, row = _pos_in_force(conn, ev["asset_id"])
+    who = answered_since(conn, ev["asset_id"], "pos", ev["event_date"], ev.get("known_at"))
+    if who:
+        _nil(conn, ev, APPROVAL, "pos", f"{ev['what']}; the odds were restated after it by "
+             f"{who}", out)
+        return
+    if _legs_answered(conn, ev.get("catalyst_id")):
+        _nil(conn, ev, APPROVAL, "pos", f"{ev['what']}; the stated success leg already "
+             "stepped the odds", out)
+        return
+    if p_now is None:
+        _nil(conn, ev, APPROVAL, "pos", f"{ev['what']}; the asset's odds cannot be read", out)
+        return
+    if p_now >= 1.0 - 1e-9:
+        _nil(conn, ev, APPROVAL, "pos", f"{ev['what']}; the odds are already one", out,
+             old=p_now, new=1.0)
+        return
+    why = f"{ev['what']}: the regulator approved it, so no step is left and the odds are one"
+    decide(db_path, conn, ev, APPROVAL, "pos", round(p_now, 6), 1.0, reason="regulatory",
+           why=why, source=f"{ev['what']} ({ev['event_id']}); rule:approval_step",
+           unit=(row or {}).get("unit") or "probability", region=(row or {}).get("region"),
+           person_after=ev["event_date"], out=out)
+
+
+def stale_decisions(conn, today: dt.date | None = None, grace_days: int = 1) -> list:
+    """Unlaunched drugs whose decision gate closed more than ``grace_days`` ago and whose
+    odds were not written after it: by this book's rules, a person or a seed. The audit's
+    W5-04: relutrigine sat at the filing's odds for three days after its letter, and no
+    view said so. Each row names the decision and whether a step waits for a person."""
+    import approval_tree
+    import catalyst_outcomes
+    today = today or dt.date.today()
+    cutoff = (today - dt.timedelta(days=grace_days)).isoformat()
+    marks = ",".join("?" * len(approval_tree.DECISION_TYPES))
+    out = []
+    for r in conn.execute(
+            f"""SELECT res.id, res.catalyst_id, res.outcome, res.event_id, res.event_date,
+                       res.resolved_at, c.asset_id, c.title, c.catalyst_type, co.ticker,
+                       COALESCE(a.brand_name, a.generic_name) AS name, a.is_marketed
+                  FROM catalyst_resolutions res JOIN catalysts c ON c.id = res.catalyst_id
+                  JOIN companies co ON co.id = c.company_id
+                  JOIN assets a ON a.id = c.asset_id
+                 WHERE res.outcome IN ('met', 'missed') AND c.status = res.outcome
+                   AND c.catalyst_type IN ({marks}) AND res.resolved_at >= ?
+                   AND COALESCE(res.event_date, res.resolved_at) <= ?
+                   AND {catalyst_outcomes.standing('res')}
+                 ORDER BY res.id""", (*approval_tree.DECISION_TYPES, STEP_FROM, cutoff)):
+        if r["is_marketed"] or _filing_decision(r):
+            continue
+        if _mode(conn, r["asset_id"]) in ("marketed", "franchise"):
+            continue
+        if not conn.execute("SELECT 1 FROM assumptions WHERE asset_id = ? AND scenario = 'base'"
+                            " LIMIT 1", (r["asset_id"],)).fetchone():
+            continue                 # no model: nothing carries the odds
+        day = str(r["event_date"] or r["resolved_at"])[:10]
+        known = None
+        if r["event_id"]:
+            try:
+                got = conn.execute("SELECT read_at FROM regulatory_events WHERE event_key = ?",
+                                   (r["event_id"],)).fetchone()
+                known = _stamp(got[0]) if got and got[0] else None
+            except Exception:                                      # noqa: BLE001
+                known = None
+        # Written after the book read the decision; with no time on file, on its day.
+        written = conn.execute(
+            """SELECT 1 FROM assumption_edits WHERE asset_id = ? AND key = 'pos'
+                 AND scenario = 'base' AND indication_id IS NULL AND year IS NULL
+                 AND REPLACE(REPLACE(changed_at, 'T', ' '), 'Z', '') >= ? LIMIT 1""",
+            (r["asset_id"], known or day)).fetchone()
+        if written:
+            continue
+        rule = CRL if r["outcome"] == "missed" else APPROVAL
+        event_id = r["event_id"] or f"resolution:{r['id']}"
+        decided = conn.execute(
+            "SELECT status, reason FROM input_changes WHERE event_id = ? AND rule_id = ?"
+            " AND change_key LIKE ? ORDER BY created_at DESC LIMIT 1",
+            (event_id, rule, "%|pos")).fetchone()
+        if decided is not None and decided["status"] == "nil":
+            continue                 # the rule said why nothing moves (already at one, nil odds)
+        out.append({"ticker": r["ticker"], "asset_id": r["asset_id"], "name": r["name"],
+                    "catalyst_id": r["catalyst_id"], "outcome": r["outcome"], "day": day,
+                    "held": bool(decided is not None and decided["status"] == "held"),
+                    "why": (f"{r['title']} closed {r['outcome']} on {day} and the odds were "
+                            "not written after it"
+                            + ("; the step waits for a person"
+                               if decided is not None and decided["status"] == "held"
+                               else ""))})
+    return out
+
+
 # --------------------------------------------------------------------------- the pass
 def run(db_path=None, since: str = STEP_FROM) -> dict:
     """Every rule over what owes it, on either book: a rule gives one answer to one event."""
     parts = {}
     for name, rule in (("revenue_rebase", revenue_rebase), ("launch_delay", launch_delay),
-                       ("loe", loss_of_exclusivity)):
+                       ("loe", loss_of_exclusivity), ("crl_branch", crl_branch),
+                       ("approval_step", approval_step)):
         try:
             parts[name] = rule(db_path, since)
         except Exception as exc:                                     # noqa: BLE001
