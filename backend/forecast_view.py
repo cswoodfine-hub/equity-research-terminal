@@ -124,6 +124,7 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
         except forecast.ForecastError as err:
             return {**base, "ok": False, "missing": err.missing,
                     "template": _template()}
+        _with_linked(conn, asset_id, result)
         # The full years the product actually reported, in the engine's millions, so
         # the path can be drawn from where it came rather than from where it starts.
         actuals = [{"fiscal_year": a["fiscal_year"], "value": a["value"]}
@@ -924,6 +925,14 @@ def _due_day(text) -> str:
     return text
 
 
+def decision_evidence(evidence: dict | None) -> dict:
+    """What a regulator's decision's figures rest on (R7): its own odds are the first
+    cycle's, the published rate times CDER's first-cycle share (approval_tree), not the
+    published rate alone; its failure leg is the chance of approval after a letter, not
+    the nil convention."""
+    return {**(evidence or {}), "p_gate": "first cycle", "failure": "letter"}
+
+
 def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -> list:
     """Pending catalysts on the company's own or partnered assets dated from today, or
     one asset's; ``include_id`` adds that catalyst whatever its date and status, so a
@@ -961,6 +970,27 @@ def _stake_rows(conn, company, ticker: str, *, asset_id=None, include_id=None) -
     return [dict(r) for r in conn.execute(query + f" ORDER BY {_DUE_DAY}, cat.id", params)]
 
 
+def _with_linked(conn, asset_id: int, built: dict | None) -> None:
+    """Put the value of the unapproved combinations built on this asset's molecule on its
+    build, ``linked_value``, for its gate legs: a component's failure takes them with it
+    and its success carries them (molecule_links; R7, audit W7-19). Beside the value:
+    nothing adds it to the asset's rNPV."""
+    if not built:
+        return
+    import molecule_links
+    total = 0.0
+    try:
+        for combo in molecule_links.combinations(conn, asset_id):
+            got = forecast.build(assumptions_module.load(conn, combo))
+            share = got.get("economics_share")
+            total += got["rnpv"] * (share if share is not None else 1.0)
+    except Exception:                                  # noqa: BLE001  a view, never the value
+        _log.exception("linked combinations failed for asset %s", asset_id)
+        return
+    if total:
+        built["linked_value"] = total
+
+
 def _legs_state(conn, asset_id: int) -> dict:
     """What every catalyst on one asset is priced from: the base forecast built once,
     and its stated legs or its derived ones."""
@@ -968,6 +998,7 @@ def _legs_state(conn, asset_id: int) -> dict:
     scalars = inputs.get("scalars") or {}
     try:
         built, missing = forecast.build(inputs), None
+        _with_linked(conn, asset_id, built)
     except forecast.ForecastError as err:
         built, missing = None, list(err.missing or [])
     state = {"built": built, "missing": missing, "share": scalars.get("economics_share"),
@@ -1083,6 +1114,13 @@ def _stated_choice(conn, rows: list, state: dict) -> tuple:
                               + ", and this one reaches the asset only through its study, "
                               "so it is not priced against them.")
     return (lead["id"] if lead is not None else None), why
+
+
+def _first_cycle_share(built: dict | None) -> float:
+    """The first cycle's share the asset's build priced its tree on, else the book's."""
+    tree = (built or {}).get("approval_tree") or {}
+    share = tree.get("first_cycle_share")
+    return approval_tree.FIRST_CYCLE_SHARE if share is None else share
 
 
 def _approval_legs(stated: dict | None) -> bool:
@@ -1673,18 +1711,36 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
         # layer's value and not the marketed line's. The marketed line does not move on
         # this readout at all, which is the whole point of valuing the layer apart.
         own = npv is not None
+        # A regulator's decision on the asset (R7): approval on the first cycle against a
+        # complete response letter, after which the odds are the chance of approval after
+        # one and the launch is later (forecast.leg_value). A nil failure leg is the old
+        # convention for a failed gate and gives way to the letter's branch.
+        decision = (not own and built is not None
+                    and row.get("catalyst_type") in approval_tree.DECISION_TYPES)
+        if decision and (pos_failure is None or pos_failure <= 0.0):
+            pos_failure = approval_tree.after_crl(built["pos"], _first_cycle_share(built))
         # A layer's stake is its own value and carries no development of its own; the
         # asset's legs carry what it still has to spend (forecast.leg_value).
         if own:
             up, down = npv * pos_success, npv * pos_failure
         else:
-            up = forecast.leg_value(built, pos_success)
-            down = forecast.leg_value(built, pos_failure)
+            up = forecast.leg_value(built, pos_success, decision=decision, letter=False)
+            down = forecast.leg_value(built, pos_failure, decision=decision, letter=True)
+            # A combination built on the molecule fails with it and succeeds with it
+            # (molecule_links; R7, audit W7-19), in proportion to the odds.
+            linked = built.get("linked_value") or 0.0
+            if linked and built.get("pos"):
+                up += linked * pos_success / built["pos"]
+                down += linked * pos_failure / built["pos"]
         cut = portion(row)
         share_swing = (up - down) * cut
         now = pos_now if own else built["pos"]
+        linked_now = 0.0 if own else (built.get("linked_value") or 0.0)
         return {"pos_now": now, "pos_success": pos_success,
                 "pos_failure": pos_failure,
+                # The combinations built on the molecule, which the legs carry beside
+                # the asset (molecule_links): the legs average back to rnpv_now plus this.
+                "linked_rnpv": linked_now,
                 "rnpv_now": (npv * now if own and now is not None else built["rnpv"]),
                 "rnpv_success": up, "rnpv_failure": down, "swing": up - down,
                 "share": cut, "share_swing": share_swing,
@@ -1978,12 +2034,21 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                     conn, row["asset_id"], state["placement"], nct,
                     (trial or {}).get("primary_completion_date"), stated=legs["stated"],
                     modelled_mesh=state["gathered"]["modelled_mesh"])
+        staked = money(row, legs["pos_success"], legs["pos_failure"])
+        p_gate, evidence = legs["p_gate"], legs["evidence"]
+        if (staked["pos_failure"] != legs["pos_failure"]
+                and staked["pos_success"] > staked["pos_failure"]):
+            # A decision gate's failure leg is the letter's branch (R7), so its own odds
+            # are the first cycle's, the ones the legs now imply.
+            p_gate = ((staked["pos_now"] - staked["pos_failure"])
+                      / (staked["pos_success"] - staked["pos_failure"]))
+            evidence = decision_evidence(evidence)
         priced.append({**out(row), "priced": True, "legs_basis": "derived",
-                       **money(row, legs["pos_success"], legs["pos_failure"]),
+                       **staked,
                        "gate": legs["gate"], "gate_label": legs["label"],
-                       "p_gate": legs["p_gate"],
+                       "p_gate": p_gate,
                        "p_gate_published": legs["p_gate_published"],
-                       "placed": legs.get("placed"), "evidence": legs["evidence"],
+                       "placed": legs.get("placed"), "evidence": evidence,
                        "held": held, "basis": legs["basis"], "trial": nct,
                        "gate_trial": gate_trial, "gate_note": gate_note,
                        "stated_pos": legs["stated"],
@@ -2261,7 +2326,8 @@ def shared_development(dev: dict | None, share: float) -> dict | None:
     out = dict(dev)
     for key in ("schedule", "pre_gate", "post_gate", "rd_schedule"):
         out[key] = {int(y): v * share for y, v in (dev.get(key) or {}).items()}
-    for key in ("pv", "pv_pre", "pv_post", "prep"):
+    # The letter's extra review cycle (R7) is an amount like the rest.
+    for key in ("pv", "pv_pre", "pv_post", "prep", "pv_extra_cycle", "extra_cycle_cost"):
         if dev.get(key) is not None:
             out[key] = dev[key] * share
     return out
@@ -2647,19 +2713,40 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
     if not legs:
         return None
     cut = share if share is not None else 1.0
+    # The regulator's decision (R7): approval on the first cycle, or a complete response
+    # letter and the chance of approval after one, each at its own launch.
+    decision = legs.get("gate") == "nda_to_approval"
 
-    def value(pos):
+    linked = built.get("linked_value") or 0.0
+
+    def value(pos, letter=None):
         # NPV at the odds less the development (forecast.leg_value), so the legs average
-        # back to today's rNPV exactly.
-        return forecast.leg_value(built, pos)
+        # back to today's rNPV exactly; a combination built on the molecule moves with
+        # it (molecule_links, R7). ``letter`` names a decision gate's leg (R7).
+        got = forecast.leg_value(built, pos, decision=decision, letter=letter)
+        if got is not None and linked and built.get("pos"):
+            got += linked * pos / built["pos"]
+        return got
 
-    def per_share(pos):
-        return (value(pos) * cut * 1e6 / shares) if (shares and pos is not None) else None
+    def per_share(pos, letter=None):
+        return ((value(pos, letter) * cut * 1e6 / shares) if (shares and pos is not None)
+                else None)
 
     scalars = scalars or {}
     stated = all(scalars.get(key) is not None for key in LEGS)
     pos_success = scalars["pos_success"] if stated else legs["pos_success"]
     pos_failure = scalars["pos_failure"] if stated else legs["pos_failure"]
+    p_gate = None if stated else legs["p_gate"]
+    if decision and (pos_failure is None or pos_failure <= 0.0):
+        # A nil failure leg is the old convention for a failed gate: a letter leaves the
+        # chance of approval after one (approval_tree.after_crl).
+        pos_failure = approval_tree.after_crl(built["pos"], _first_cycle_share(built))
+    evidence = None if stated else legs.get("evidence")
+    if decision and not stated and pos_failure is not None and pos_success is not None \
+            and pos_success > pos_failure:
+        # The gate's own odds are the first cycle's: the legs imply them exactly.
+        p_gate = (built["pos"] - pos_failure) / (pos_success - pos_failure)
+        evidence = decision_evidence(evidence)
     held = legs.get("held")
     if held and not stated:
         held = {**held, "per_share": per_share(held["pos"])}
@@ -2688,17 +2775,18 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
                   if trial else None),
         "legs_basis": "stated" if stated else "derived",
         "pos_now": built["pos"], "pos_success": pos_success, "pos_failure": pos_failure,
-        "p_gate": None if stated else legs["p_gate"],
+        "p_gate": p_gate,
         "p_gate_published": None if stated else legs["p_gate_published"],
         "placed": None if stated else legs.get("placed"),
-        "evidence": None if stated else legs.get("evidence"),
+        "evidence": evidence,
         "stated_pos": legs.get("stated"),
         "share": cut,
-        "rnpv_now": built["rnpv"] * cut, "rnpv_success": value(pos_success) * cut,
-        "rnpv_failure": value(pos_failure) * cut,
+        "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
+        "rnpv_success": value(pos_success, letter=False) * cut,
+        "rnpv_failure": value(pos_failure, letter=True) * cut,
         "per_share_now": per_share(built["pos"]),
-        "per_share_success": per_share(pos_success),
-        "per_share_failure": per_share(pos_failure),
+        "per_share_success": per_share(pos_success, letter=False),
+        "per_share_failure": per_share(pos_failure, letter=True),
         "held": held,
         "basis": ("stated success and failure legs on file" if stated
                   else legs["basis"]),
@@ -2754,6 +2842,11 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
         built = forecast.build(inputs)
     except forecast.ForecastError as err:
         return {"ok": False, "missing": err.missing, "name": name}
+    conn = db.get_connection(db_path)
+    try:
+        _with_linked(conn, asset_id, built)
+    finally:
+        conn.close()
 
     share = built.get("economics_share")
     owner = built["owner_rnpv"] if share is not None else built["rnpv"]

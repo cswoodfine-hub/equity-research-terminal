@@ -574,7 +574,8 @@ def spend_by_year(stages_: list, *, to_ccy: float, keep: float) -> list | None:
     return out
 
 
-def ladder(stages_: list, success_leg: float, costs: list) -> dict:
+def ladder(stages_: list, success_leg: float, costs: list, *, first_p=None,
+           failure: float = 0.0) -> dict:
     """Backward induction from approval, every later stage's cost taken off.
 
     ``costs`` is each stage's cost as the valuation counts money. The value if gate k
@@ -619,9 +620,13 @@ def ladder(stages_: list, success_leg: float, costs: list) -> dict:
                                  and abs(floored[k] - value) > 1e-9 * max(1.0, abs(value)))})
     first = costs[0]
     read = first is not None and later[0] is not None
+    # A regulator's decision first (R7): ``first_p`` its own odds, and ``failure`` what the
+    # programme is worth after a complete response letter, which a readout's nil does not
+    # stand for.
+    p0 = stages_[0]["p"] if first_p is None else first_p
     return {"label": "after later trial costs", "rows": rows, "value_on_approval": top,
-            "risked_cost": (first + stages_[0]["p"] * later[0]) if read else None,
-            "value_today": (stages_[0]["p"] * values[0] - first) if read else None}
+            "risked_cost": (first + p0 * later[0]) if read else None,
+            "value_today": (p0 * values[0] + (1.0 - p0) * failure - first) if read else None}
 
 
 def _refuse(base: dict, reason: str, why: str) -> dict:
@@ -728,24 +733,44 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     npv = built["npv"]
-    success_leg = npv * legs["pos_success"] * portion
     commercial = npv * (built.get("pos") or 0.0)
     p_gate = legs["p_gate"]
+    gate_evidence = legs.get("evidence") or {}
+    success_leg = npv * legs["pos_success"] * portion
+    failure_leg = 0.0
+    tree = built.get("approval_tree") or {}
+    if (legs.get("gate") == "nda_to_approval" and tree.get("npv_after_crl") is not None
+            and not tree.get("slip_chance")):
+        # A regulator's decision (R7): it passes on the first cycle, at the first cycle's
+        # NPV, as the rollup gate's leg does (forecast.leg_value, decision); it fails to a
+        # complete response letter, after which the chance of approval is still
+        # after_crl(pos) at the letter's later launch. Its own odds are pos x s, and the
+        # two legs together are the commercial value in force.
+        import approval_tree
+        pos_now, share_ = built.get("pos") or 0.0, tree["first_cycle_share"]
+        success_leg = tree["npv_first_cycle"] * legs["pos_success"] * portion
+        failure_leg = (approval_tree.after_crl(pos_now, share_) * tree["npv_after_crl"]
+                       * portion)
+        p_gate = pos_now * share_
+        gate_evidence = forecast_view.decision_evidence(gate_evidence)
     first = stages_[0]
+    ev = p_gate * success_leg + (1.0 - p_gate) * failure_leg
 
     def headline(cost):
         if cost is None:
             return {"cost": None, "cost_per_share": None, "net": None,
                     "net_per_share": None, "breakeven_p": None, "funds": None}
-        net = p_gate * success_leg - cost
+        net = ev - cost
+        swing = success_leg - failure_leg
         return {"cost": cost, "cost_per_share": per_share(cost), "net": net,
                 "net_per_share": per_share(net),
-                "breakeven_p": (cost / success_leg) if success_leg > 0 else None,
+                "breakeven_p": ((cost - failure_leg) / swing) if swing > 0 else None,
                 "funds": net >= 0}
 
     point, high = headline(costs[0]), headline(high_costs[0])
-    lad = ladder(stages_, success_leg, costs)
-    lad_high = ladder(stages_, success_leg, high_costs)
+    decision = {"first_p": p_gate, "failure": failure_leg} if failure_leg else {}
+    lad = ladder(stages_, success_leg, costs, **decision)
+    lad_high = ladder(stages_, success_leg, high_costs, **decision)
     for row_ in lad["rows"] + lad_high["rows"]:
         for key in ("cost", "value_if_passed", "net"):
             row_[f"{key}_per_share"] = per_share(row_[key])
@@ -781,12 +806,12 @@ def _for_asset(conn, company, asset, today, *, peers=None, table=None) -> dict:
             "trial": ({k: trial.get(k) for k in ("nct_id", "phase", "status",
                                                  "primary_completion", "enrollment",
                                                  "indications")} if trial else None),
-            "p": p_gate, "p_evidence": (legs.get("evidence") or {}).get("p_gate"),
+            "p": p_gate, "p_evidence": gate_evidence.get("p_gate"),
             "p_published": legs.get("p_gate_published"),
             "stated_pos": legs.get("stated"), "placed": legs.get("placed"),
             "pos_success": legs["pos_success"], "pos_now": legs["pos_now"],
             "success_leg": success_leg, "success_leg_per_share": per_share(success_leg),
-            "ev": p_gate * success_leg, "ev_per_share": per_share(p_gate * success_leg),
+            "failure_leg": failure_leg, "ev": ev, "ev_per_share": per_share(ev),
             # The commercial value at today's odds, NPV times the probability: this view
             # prices its own trial costs against it, so it must not read the value path's
             # rNPV, which since 2026-12-23 is already net of the programme's development.

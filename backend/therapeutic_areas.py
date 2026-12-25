@@ -50,6 +50,10 @@ AREAS: tuple = (
         "dyslipidem", "hyperlip", "cholesterol", "metabolic syndrome", "thyroid",
         "gout", "hyperkal", "insulin", "triglycerid", "osteoporosis",
         "growth hormone", "growth failure",
+        # An endocrine disease of the adrenal glands, before Renal and hepatic: matched as a
+        # substring, "renal" read congenital adrenal hyperplasia as a kidney disease and
+        # placed atumelnant on the all-indications chain (audit W2-16, R7).
+        "adrenal",
     )),
     ("Neuroscience", (
         "alzheimer", "parkinson", "multiple sclerosis", "epilep", "seizure",

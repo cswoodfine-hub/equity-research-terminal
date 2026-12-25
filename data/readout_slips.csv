@@ -1,0 +1,13 @@
+# How often a study's primary completion moves a year or more later, per trial-year at
+# risk, on the book's own registry record (roadmap R7, the approval tree's readout branch,
+# forecast.readout_slip). Measured 2026-12-24 by backend/tools/readout_slips.py on the
+# book published 2026-12-24 10:02, method registered with the analyst that day: a study's
+# consecutive snapshots are intervals, time at risk where it was recruiting, active or not
+# yet recruiting with its primary completion ahead, a slip an interval over which that date
+# moved 365 days or more later; Phase 2/3 counted with Phase 3; 95% interval the normal
+# approximation to a Poisson count. A five-month window, one season of the registry: the
+# rate is an estimate to re-measure as the record grows, not a published figure. The
+# audit's tree assumed a 0.20 chance of a one-year slip with no source.
+phase,rate_per_year,slips,trial_years,studies,low,high,window_from,window_to
+Phase 3,0.0672,30,446.4,1663,0.0432,0.0913,2026-07-18,2026-12-23
+Phase 2,0.0786,18,229.1,822,0.0423,0.1149,2026-07-18,2026-12-23

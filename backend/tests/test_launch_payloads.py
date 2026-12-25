@@ -73,8 +73,11 @@ def _book(tmp_path, seed=2028):
     return path
 
 
-def test_the_forecast_carries_the_floor_and_is_the_same_without_it(tmp_path, big,
+def test_the_floor_bounds_the_launch_and_no_floor_leaves_the_seed(tmp_path, big,
                                                                   monkeypatch):
+    """Since 2026-12-24 (audit W7-16) a seed the floor puts before it starts at the floor:
+    the decision of 2030-11-30 makes 2030 the earliest year on sale. With no floor the
+    seed's own year stands."""
     path = _book(tmp_path)
     state = V.asset_forecast(path, "ABBV", 7)
     launch = state["launch"]
@@ -82,12 +85,27 @@ def test_the_forecast_carries_the_floor_and_is_the_same_without_it(tmp_path, big
     assert launch["decision_date"] == "2030-11-30"
     assert launch["gate"]["nct_id"] == "NCT00000001"
     assert launch["gate"]["same_as_governing"] is True
-    # Purity: the forecast with the floor patched out is the same forecast.
+    assert state["result"]["dcf_years"][0] == 2030
+    assert any("launch moved from" in n and "to 2030" in n for n in state["result"]["notes"])
     monkeypatch.setattr(L, "for_asset", lambda *a, **k: None)
     without = V.asset_forecast(path, "ABBV", 7)
     assert without["launch"] is None
-    assert without["result"] == state["result"]
+    assert without["result"]["dcf_years"][0] < 2030
+    assert not any("launch moved from" in n for n in without["result"]["notes"])
     assert V.asset_forecast(path, "ABBV", 8)["launch"] is None
+
+
+def test_a_waived_floor_keeps_the_seeded_launch(tmp_path, big):
+    path = _book(tmp_path)
+    conn = db.get_connection(path)
+    A.save(conn, 7, [{"key": "launch_floor_waived", "value": 1,
+                      "source": "the company guides an earlier filing than the registry"}],
+           reason="correction")
+    conn.commit()
+    inputs = A.load(conn, 7, "base")
+    conn.close()
+    assert inputs["launch_floor"]["applied"] is False
+    assert inputs["scalars"]["forecast_start_year"] == inputs["launch_floor"]["seed_year"]
 
 
 def test_reading_the_floor_leaves_the_inputs_and_the_build_untouched(tmp_path, big):
@@ -128,9 +146,10 @@ def test_each_rollup_line_carries_the_compact_floor(tmp_path, big):
 
 def test_a_failing_flag_leaves_the_forecast_the_rollup_and_the_verdict_whole(
         tmp_path, big, monkeypatch):
-    """The floor is a flag: if it raises, the forecast, the verdict, every rollup line
-    and the company's value are what they were, and the floor reads as none."""
+    """If the floor raises, it reads as none: the forecast, the verdict, every rollup
+    line and the company's value are what they are with no floor (the seed's launch)."""
     path = _book(tmp_path)
+    monkeypatch.setattr(L, "for_asset", lambda *a, **k: None)
     whole = V.company_verdict(path, "ABBV")
     lines = {l["asset_id"]: l for l in V.company_rollup(path, "ABBV")["lines"]}
 
@@ -189,12 +208,15 @@ def test_the_route_lists_unmarketed_assets_red_first(tmp_path, big, monkeypatch)
     assert body["assets"][0]["status"] == "before_floor"
 
 
-def test_no_module_on_the_value_path_reads_the_floor():
-    """The floor sits beside the value. forecast_view carries it into the payloads; the
-    engine, its inputs, the probability, the sum of the parts, the future pipeline, the
-    break-points and the ratings never import it."""
+def test_only_the_loader_reads_the_floor_on_the_value_path():
+    """Since 2026-12-24 (audit W7-16, the analyst's decision) the floor bounds an
+    unlaunched drug's launch, in one place: assumptions.load, so every caller of the
+    engine sees the same start. The engine, the probability, the sum of the parts, the
+    future pipeline, the break-points and the ratings still never import it."""
     backend = Path(__file__).resolve().parent.parent
-    for name in ("forecast", "assumptions", "pos_granular", "applications", "breakpoints",
+    for name in ("forecast", "pos_granular", "applications", "breakpoints",
                  "fair_value", "company_score", "comps_valuation", "future_pipeline"):
         source = (backend / f"{name}.py").read_text(encoding="utf-8")
         assert "launch_timing" not in source, name
+    loader = (backend / "assumptions.py").read_text(encoding="utf-8")
+    assert loader.count("import launch_timing") == 1
