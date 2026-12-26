@@ -241,10 +241,14 @@ def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | Non
     if got is None:
         return None
     edits, res = got.get("edits") or {}, got.get("resolutions") or {}
-    log(f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
-        f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"
-        f" {res.get('reopened', 0)} reopened; "
-        f"{(got.get('events') or {}).get('merged', 0)} news event(s) kept by first sight")
+    line = (f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
+            f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"
+            f" {res.get('reopened', 0)} reopened; "
+            f"{(got.get('events') or {}).get('merged', 0)} news event(s) kept by first sight")
+    # The regulators' feed items the watch read (news_fda.carry_feeds), where the API's code says.
+    if "feeds" in got:
+        line += f"; {got.get('feeds') or 0} item(s) from FDA's and EMA's feeds kept"
+    log(line)
     return got
 
 

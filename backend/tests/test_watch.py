@@ -1,7 +1,8 @@
 """The watch: a look at press feeds and filing lists between refreshes.
 
 What has to hold: a quiet hour writes nothing, something new is written and then read,
-a source that fails costs only itself, and the pass stands aside for a refresh.
+a source that fails costs only itself, the pass stands aside for a refresh, and what
+the regulators' feeds gave the Mac is not new again after the morning swap.
 """
 
 import datetime as dt
@@ -10,6 +11,7 @@ import pytest
 
 import db
 import watch
+from fetchers.news_fda import NewsFdaFetcher, carry_feeds
 
 TODAY = dt.date(2026, 11, 23)
 
@@ -311,3 +313,135 @@ def test_a_release_held_undated_is_handed_back_to_be_dated(book):
                  " WHERE url = 'https://example.test/old'")
     assert watch._unseen(conn, "press", [OLD_PRESS]) == []
     conn.close()
+
+
+# --- what the watch read survives the morning swap (news_fda.carry_feeds) --------------
+
+class FdaFeed(NewsFdaFetcher):
+    """FDA's own fetcher, its feeds answering from a list: the real normalise, snapshot
+    and write path, so what the Mac's watch writes is what the carry has to take across."""
+
+    def __init__(self, db_path, items):
+        super().__init__(db_path)
+        self.items = items
+
+    def fetch(self):
+        return [dict(i) for i in self.items]
+
+
+FDA_ITEMS = [
+    {"title": "FDA approves Aaadrug for adults with a rare disease", "summary": "",
+     "url": "https://www.fda.gov/news-events/aaadrug", "published": "2026-12-22",
+     "feed": "fda_press"},
+    {"title": "Drug Safety Communication on an older medicine", "summary": "",
+     "url": "https://www.fda.gov/drugs/safety-notice", "published": "2026-12-21",
+     "feed": "fda_safety"},
+    {"title": "Novel Drug Approvals for 2026", "summary": "",
+     "url": "https://www.fda.gov/drugs/novel-approvals", "published": "2026-12-18",
+     "feed": "fda_drugs"},
+]
+
+
+def _fda(items=FDA_ITEMS):
+    return lambda factory, ticker, db_path: FdaFeed(db_path, items)
+
+
+def _regulator_book(path, ids=(("AAA", 1),)):
+    db.init(path)
+    conn = db.get_connection(path)
+    for ticker, cid in ids:
+        conn.execute("INSERT INTO companies (id, ticker, name) VALUES (?, ?, ?)",
+                     (cid, ticker, ticker.title() + "drug Inc"))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _carry(local_path, new_path) -> int:
+    local, new = db.get_connection(local_path), db.get_connection(new_path)
+    try:
+        got = carry_feeds(local, new)
+        new.commit()
+        return got
+    finally:
+        local.close()
+        new.close()
+
+
+def _bytes(path) -> bytes:
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def test_after_a_swap_the_fda_items_the_mac_read_are_not_new_again(tmp_path, monkeypatch):
+    """2026-12-25. The published book held none of the FDA items the Mac's watch had read,
+    since the run's own read of FDA's feeds stored nothing from 2026-12-10, and the swap
+    carried their sightings but not their rows. The watch asks the rows, so the first pass
+    after each swap found 29 items new, wrote them again and ran every reader."""
+    mac = _regulator_book(str(tmp_path / "mac.db"))
+    published = _regulator_book(str(tmp_path / "published.db"))
+    # The Mac's watch reads FDA's feeds through FDA's own write path.
+    assert watch.look(mac, make=_fda(), pause=0, only={"FDA"})["new"]["fda"] == 3
+    # The swap as it was: the published book in place, and the first pass finds all three.
+    before = str(tmp_path / "before.db")
+    with open(before, "wb") as handle:
+        handle.write(_bytes(published))
+    assert watch.look(before, make=_fda(), pause=0, only={"FDA"})["new"]["fda"] == 3
+    # With the carry the first pass finds nothing, reads nothing and leaves the book as it was.
+    assert _carry(mac, published) == 3
+    monkeypatch.setattr(watch, "read", lambda *a, **k: pytest.fail("the readers ran"))
+    untouched = _bytes(published)
+    out = watch.run(published, make=_fda(), pause=0, only={"FDA"}, deals_too=False,
+                    refresh_in_flight=lambda: False)
+    assert out["look"]["new"] == {"press": 0, "filings": 0} and "read" not in out
+    assert _bytes(published) == untouched
+    # A second carry adds nothing.
+    assert _carry(mac, published) == 0
+
+
+def test_the_carry_takes_only_the_regulators_rows_the_new_book_lacks(tmp_path):
+    """FDA's and EMA's rows go across as written; the company by its ticker, since each
+    book numbers its own; the new book's row stands where both hold the address; a
+    company's release stays behind, for the watch's own write to file its change."""
+    mac = _regulator_book(str(tmp_path / "mac.db"), ids=(("AAA", 1), ("ZZZ", 3)))
+    published = _regulator_book(str(tmp_path / "published.db"), ids=(("AAA", 7),))
+    conn = db.get_connection(mac)
+    rows = [(1, "fda_drugs", "Aaadrug approved", "https://fda.test/a", "2026-12-22"),
+            (None, "fda_safety", "Safety notice", "https://fda.test/b", "2026-12-21"),
+            (3, "ema", "Zzzdrug: positive CHMP opinion", "https://ema.test/c", "2026-12-12"),
+            (1, "press_ir", "Aaa announces results", "https://aaa.test/d", "2026-12-23"),
+            (None, "fda_press", "The Mac's title", "https://fda.test/e", "2026-12-20")]
+    conn.executemany("INSERT INTO news (company_id, source, title, url, published_at,"
+                     " fetched_at) VALUES (?, ?, ?, ?, ?, '2026-12-22 10:25:05')", rows)
+    conn.commit()
+    conn.close()
+    conn = db.get_connection(published)
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (NULL, 'fda_press', 'The run''s title', 'https://fda.test/e',"
+                 " '2026-12-20')")
+    conn.commit()
+    conn.close()
+
+    assert _carry(mac, published) == 3
+    conn = db.get_connection(published)
+    got = {r["url"]: dict(r) for r in conn.execute(
+        "SELECT company_id, source, title, url, published_at, fetched_at FROM news")}
+    conn.close()
+    assert got["https://fda.test/a"]["company_id"] == 7
+    assert got["https://fda.test/a"]["fetched_at"] == "2026-12-22 10:25:05"
+    assert got["https://fda.test/b"]["company_id"] is None
+    assert got["https://ema.test/c"]["company_id"] is None      # no ZZZ in the new book
+    assert "https://aaa.test/d" not in got
+    assert got["https://fda.test/e"]["title"] == "The run's title"
+
+
+def test_a_book_without_the_news_table_carries_nothing(tmp_path):
+    import sqlite3
+    mac = _regulator_book(str(tmp_path / "mac.db"))
+    bare = sqlite3.connect(str(tmp_path / "bare.db"))
+    local = db.get_connection(mac)
+    try:
+        assert carry_feeds(local, bare) == 0
+    finally:
+        local.close()
+        bare.close()

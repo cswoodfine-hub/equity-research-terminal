@@ -14,6 +14,7 @@ data.
 from __future__ import annotations
 
 import json
+import sqlite3
 
 import conditional
 import db
@@ -131,3 +132,57 @@ class NewsFdaFetcher(BaseFetcher):
         finally:
             conn.close()
         return RefreshResult(self.source, written)
+
+
+def _regulator_sources() -> tuple:
+    """The ``news.source`` each regulator's feed writes: FDA's three and EMA's."""
+    from fetchers.news_ema import SOURCE as EMA
+    return tuple(FEEDS) + (EMA,)
+
+
+def carry_feeds(local, new) -> int:
+    """Copy into ``new`` the regulators' feed items ``local`` holds and ``new`` lacks, by
+    address, before the morning swap (``local_edits.carry``). Returns the rows added.
+
+    The watch asks the book's ``news`` table whether an item is new (``watch._unseen``),
+    and the published book did not hold what this Mac's watch had read from FDA: the
+    scheduled run's own read of FDA's feeds stored no item on any of its 17 runs from
+    2026-12-10 (``fetch`` passes over a feed that does not answer, and fda.gov refuses the
+    runner's other requests). The sightings crossed the swap (``events.merge``) and the
+    rows did not, so the first pass after each of the nine swaps from 2026-12-21 to
+    2026-12-25 found 29 FDA items new that this Mac had read days before, wrote them again
+    and ran every reader: on 2026-12-25, passes of 714 s and 686 s, the second reading
+    readout timing's 40 documents again.
+
+    A row goes across as the watch wrote it, since these feeds write the news row and its
+    sighting and nothing else (``upsert`` here and in ``news_ema``). A company's release is
+    not carried: its write path also files the change and any dated catalyst
+    (``press_releases.record``), which only the watch's own write puts on the new book.
+    Where both books hold an address the new book's row stands, and the company is found
+    by ticker, since each book numbers its own. Soft: a failure keeps what was added.
+
+    It sits here, not in watch.py, because the carry is imported where the valuation is
+    and the watch imports the refresh (tests/test_payer_access.py)."""
+    sources = _regulator_sources()
+    marks = ",".join("?" * len(sources))
+    added = 0
+    try:
+        shared = ({r[1] for r in local.execute("PRAGMA table_info(news)")}
+                  & {r[1] for r in new.execute("PRAGMA table_info(news)")})
+        columns = [c for c in ("source", "title", "url", "published_at", "fetched_at",
+                               "published_ts") if c in shared]
+        if "url" not in columns or "company_id" not in shared:
+            return 0
+        tickers = {r[0]: r[1] for r in local.execute("SELECT id, ticker FROM companies")}
+        ids = {r[1]: r[0] for r in new.execute("SELECT id, ticker FROM companies")}
+        rows = [tuple(r) for r in local.execute(
+            f"SELECT company_id, {', '.join(columns)} FROM news"
+            f" WHERE source IN ({marks}) AND url IS NOT NULL ORDER BY id", sources)]
+        for row in rows:
+            added += new.execute(
+                f"INSERT OR IGNORE INTO news (company_id, {', '.join(columns)})"
+                f" VALUES (?{', ?' * len(columns)})",
+                (ids.get(tickers.get(row[0])), *row[1:])).rowcount
+    except sqlite3.Error:
+        return added
+    return added

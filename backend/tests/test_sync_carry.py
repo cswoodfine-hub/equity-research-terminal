@@ -178,3 +178,36 @@ def test_each_sync_leaves_its_outcome_for_book_and_data(tmp_path, monkeypatch):
     got = json.loads((tmp_path / "sync_last.json").read_text())
     assert got["kind"] == "pulse" and got["code"] == 7 and got["swapped"] is False
     assert "not swapped" in got["line"]
+
+
+def test_the_swap_keeps_the_fda_items_the_watch_read_and_the_line_counts_them(tmp_path,
+                                                                               monkeypatch):
+    """2026-12-25: the published book lacked the FDA items the Mac's watch had read (the
+    run's own read of FDA's feeds stored nothing from 2026-12-10), so the first pass after
+    each swap found 29 of them new and ran every reader. The carry takes them across
+    (news_fda.carry_feeds) and the sync's line in trigger.log says how many."""
+    monkeypatch.setattr(S, "BOOK_DIR", tmp_path)       # the carry's own files stay here
+    mac, new = str(tmp_path / "mac.db"), str(tmp_path / "new.db.part")
+    conn = _book(mac)
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (1, 'fda_drugs', 'FDA approves PepGen drug', 'https://fda.test/pgn',"
+                 " '2026-12-22')")
+    conn.commit()
+    conn.close()
+    _book(new).close()
+
+    lines = []
+    got = S._carry(mac, new, [], lines.append, python=sys.executable, ask=_no_api)
+    assert got["feeds"] == 1
+    assert lines[-1].endswith("; 1 item(s) from FDA's and EMA's feeds kept")
+    conn = db.get_connection(new)
+    try:
+        assert conn.execute("SELECT company_id FROM news WHERE url = 'https://fda.test/pgn'"
+                            ).fetchone()["company_id"] == 1
+    finally:
+        conn.close()
+    # An API still on the code before this one names no feeds, and the line is as it was.
+    lines = []
+    S._carry(mac, new, [], lines.append,
+             ask=lambda body, log: {"edits": {}, "resolutions": {}, "events": {"merged": 0}})
+    assert lines[-1].endswith("0 news event(s) kept by first sight")
