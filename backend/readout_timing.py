@@ -26,10 +26,11 @@ parse_period``), as the last day of the period with its width.
 - where it names the drug of several pending studies and the reader chose one, it names
   no other study of that drug, pending or not, and does not point back ("this study") to
   one its paragraph named;
-- the event is the result (topline or results), not a cohort, part or update of the
-  study, whether the sentence names the study or sits in its block. An interim analysis is
-  held for a person; a congress presentation counts only on a stated day inside that
-  congress's dates (``data/congress_dates.csv``);
+- the event is the result (topline or results), not a cohort (named as one, or by its
+  dose: "12.5 mg/kg clinical results"), part or update of the study, whether the sentence
+  names the study or sits in its block. An interim analysis is held for a person; a
+  congress presentation counts only on a stated day inside that congress's dates
+  (``data/congress_dates.csv``);
 - an independent second read, by a different model given the document and the one study,
   states the same period.
 
@@ -524,14 +525,28 @@ def named_elsewhere(text: str, quote: str, study: dict, items: list,
 
 
 _PART_OF = re.compile(r"\bcohort\b|\bdose group\b|\bsub-?study\b|\bpart [a-d1-3]\b", re.I)
-_WHOLE = re.compile(r"pivotal|primary (?:efficacy|endpoint|analysis)|registrational", re.I)
+# The study's own result, though a cohort is named: "Primary efficacy readout from pivotal
+# Cohort 4". Not the programme to come: PepGen's 12.5 mg/kg cohort "at which time PepGen
+# plans to engage with regulators ... to discuss plans for the registrational program".
+_WHOLE = re.compile(r"pivotal|primary (?:efficacy|endpoint|analysis)|registrational(?!\s+program)",
+                    re.I)
 _UPDATE = re.compile(r"\b(?:clinical|data) update\b", re.I)
+# A result named for one dose level is one cohort's, whether or not the sentence says
+# "cohort": PepGen's deck of 23 November 2026 lists "1H 2027: FREEDOM2 12.5 mg/kg clinical
+# results expected", its third dose cohort, and Wave's "3-month 400 mg data" is one cohort
+# of WVE-007's. A dose that only describes the study ("the RECLAIM Phase 2 trial evaluating
+# the 2.4 mg dose", "Phase 3 studies ... evaluating povorcitinib (30mg)") is not the result's.
+_DOSE = r"\d+(?:\.\d+)?\s?(?:mg/kg|mg|[µμ]g/kg|mcg/kg|[µμ]g|mcg)\b"
+_DOSE_PART = re.compile(
+    rf"{_DOSE}\s+(?:[A-Za-z-]+\s+){{0,2}}(?:results?|data|read-?outs?)\b"
+    rf"|\b(?:results?|data|read-?outs?)\s+(?:from|for|of|on|in)\s+(?:the\s+)?{_DOSE}", re.I)
 
 
 def quote_hold(quote: str, period: str, study: dict, block: bool = False) -> str | None:
     """Why the words do not date this study's result, where they do not: a cohort or
-    part of the study (PepGen's dose cohorts of FREEDOM2-DM1), an update rather than the
-    result, or a period in a clause of its own that names another phase or not the study
+    part of the study (PepGen's dose cohorts of FREEDOM2-DM1), named as a cohort or by its
+    dose, an update rather than the result, or a period in a clause of its own that names
+    another phase or not the study
     ("Enrollment in KYSA-6 ... mid-2027; longer-term follow-up Phase 2 topline data
     expected in Q3 2026").
 
@@ -540,6 +555,8 @@ def quote_hold(quote: str, period: str, study: dict, block: bool = False) -> str
     heading does ("Data anticipated: H1 2027" under "Phase III TROPION-Lung15")."""
     if _PART_OF.search(quote) and not _WHOLE.search(quote):
         return "a cohort or part of the study, not the study's result"
+    if _DOSE_PART.search(quote) and not _WHOLE.search(quote):
+        return "one dose level's results, a cohort of the study, not the study's result"
     if _UPDATE.search(quote) and not re.search(r"top-?line|primary", quote, re.I):
         return "an update, not the study's result"
     clauses = [c for c in re.split(r";|\s+while\s+|\s+whereas\s+", quote) if c.strip()]

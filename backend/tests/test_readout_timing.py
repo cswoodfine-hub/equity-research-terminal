@@ -436,20 +436,55 @@ PEPG_TEXT = "\n".join([
     f"o {COHORT}"])
 
 
-@pytest.mark.parametrize("line,why", [
-    (COHORT, "cohort"),
-    ("o Clinical Data Update Expected Q4 2026", "update"),       # Allogene's ALPHA3, August
+@pytest.mark.parametrize("line,period,why", [
+    (COHORT, "first half of 2027", "cohort"),
+    ("o Clinical Data Update Expected Q4 2026", "Q4 2026", "update"),   # Allogene's ALPHA3
+    ("o 1H 2027: FREEDOM2 12.5 mg/kg clinical results expected", "1H 2027", "dose"),
 ])
-def test_a_line_tied_by_its_block_is_held_for_a_cohort_or_an_update(line, why):
+def test_a_line_tied_by_its_block_is_held_for_a_cohort_or_an_update(line, period, why):
     """Before, a block tie skipped quote_hold: the replay dated FREEDOM2-DM1 from its
     12.5 mg/kg cohort, and the register holds Allogene's "Clinical Data Update Expected
     Q4 2026" for ALPHA3, whose primary analysis is in mid-2028."""
     quote = line.removeprefix("o ")
     doc = {**ABBV_DOC, "date": "2026-08-06", "text": PEPG_TEXT.replace(COHORT, quote)}
-    period = "first half of 2027" if why == "cohort" else "Q4 2026"
     item = {"catalyst_id": 952, "event": "results", "period": period, "quote": quote}
     got = T.check(item, doc, {952: FREEDOM}, [FREEDOM], TODAY.replace(month=8, day=10))
     assert item.get("block") and got["status"] == "held" and why in got["reason"]
+
+
+@pytest.mark.parametrize("quote,period", [
+    ("1H 2027: FREEDOM2 12.5 mg/kg clinical results expected", "1H 2027"),   # main's register
+    ("2H 2026: FREEDOM2 10 mg/kg clinical results", "2H 2026"),              # PepGen, May deck
+    ("Wave expects to deliver 3-month 400 mg data in 1Q 2026.", "1Q 2026"),
+    ("PepGen expects to report data from the 10 mg/kg dose in the second half of 2026.",
+     "second half of 2026"),
+])
+def test_a_result_named_for_one_dose_is_a_cohort(quote, period):
+    """PepGen's deck names its third dose cohort by the dose alone, so the cohort hold did
+    not see it and main's register dates FREEDOM2-DM1 to 1H 2027 from it."""
+    assert "dose" in T.quote_hold(quote, period, FREEDOM)
+
+
+def test_the_registrational_programme_to_come_does_not_make_a_cohort_the_study():
+    """PepGen's 10-Q: the cohort's sentence goes on to the registrational programme after
+    it, which is not this study's result; a pivotal cohort's primary readout still is."""
+    quote = ("Results from the 12.5 mg/kg cohort are expected in the first half of 2027, at "
+             "which time PepGen plans to engage with regulators in an end of Phase 2 meeting to "
+             "discuss plans for the registrational program.")
+    assert "cohort" in T.quote_hold(quote, "first half of 2027", FREEDOM)
+    assert T.quote_hold("Topline data from the registrational cohort are expected in 2027.",
+                        "2027", FREEDOM) is None
+
+
+@pytest.mark.parametrize("quote,period", [
+    ("Topline results from the RECLAIM Phase 2 trial evaluating the 2.4 mg dose of "
+     "pemvidutide are expected in 2027.", "2027"),
+    ("Two Phase 3 studies evaluating povorcitinib (30mg) will read out in 2027.", "2027"),
+    ("Registrational data for the 20 mg/kg dose are expected in 2027.", "2027"),
+    ("Phase 3 results in 300 patients are expected in 2027.", "2027"),
+])
+def test_a_dose_that_describes_the_study_does_not_hold_it(quote, period):
+    assert T.quote_hold(quote, period, {**FREEDOM, "phase": "Phase 3"}) is None
 
 
 def test_a_trials_appendix_block_still_dates_its_study():
