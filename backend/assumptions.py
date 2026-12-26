@@ -1322,6 +1322,9 @@ _NUMERIC_KEYS = frozenset((
     # A pipeline layer's own published probability, its FDA step shared with the lead's,
     # and how far the lead's evidence is the layer's (forecast.layer_odds; R7, W2-08).
     "layer_pos", "shared_evidence",
+    # A growing marketed line exempt from the ceiling rule, with its reason in the source
+    # (forecast.ceiling_rule; roadmap R5, audit W6-06).
+    "revenue_ceiling_waived",
 ))
 
 
