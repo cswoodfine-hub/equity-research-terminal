@@ -16,10 +16,11 @@ import hashlib
 import html
 import math
 
+import odds_text as OT
 from components import charts as CH
 from components import tokens as TK
 
-REVISION = 8
+REVISION = 10
 
 # ----------------------------------------------------------------------- the choices
 MEASURES = {"revenue": "Revenue", "operating_profit": "Operating profit",
@@ -42,7 +43,7 @@ USES_YEARS = 10
 TOP_LINES = 5
 
 GROUP_NAME = {"marketed": "Products on sale", "lines": "Other revenue lines",
-              "pipeline": "Named pipeline", "assumed": "Launches the model assumes"}
+              "pipeline": "Named pipeline", "assumed": "Launches the research buys"}
 GROUP_ORDER = ("marketed", "lines", "pipeline", "assumed")
 # Value by phase over time: the board's stages, bottom to top as the money is earned.
 NEW_PLANT = "New plant for added revenue"
@@ -79,8 +80,8 @@ STAGE_COLOUR = {"On sale": TK.UP, "Approved, not on sale": _mix(TK.UP, TK.TEXT, 
                 "Phase 3": TK.PURPLE_BOOK, "Phase 2": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.35),
                 "Phase 1": _mix(TK.PURPLE_BOOK, TK.TEXT, 0.62),
                 "Phase not on file": TK.RULE_STRONG, "Other revenue lines": GREY,
-                "Launches the model assumes": TK.ORANGE_BOOK}
-STAGE_HATCHED = ("Phase not on file", "Launches the model assumes")
+                "Launches the research buys": TK.ORANGE_BOOK}
+STAGE_HATCHED = ("Phase not on file", "Launches the research buys")
 USE_COLOUR = {"capex": TK.ORANGE_BOOK, "acquisitions": TK.PURPLE_BOOK,
               "intangibles": TK.FDA_BIO, "dividends": TK.UP, "buybacks": TK.FLAG}
 _BASE = [TK.UP, TK.PURPLE_BOOK, TK.FLAG, TK.FDA, TK.DOWN, TK.FDA_BIO,
@@ -885,7 +886,7 @@ def company_chart(board: dict, measure: str = "revenue", split: str = "group",
 
 
 # ------------------------------------------------------------- 2 what the value is made of
-_SHORT_SOURCE = {"Launches the model assumes": "Launches the model assumes",
+_SHORT_SOURCE = {"Research programme": "Research programme",
                  "Plant for growth": "Plant and working capital"}
 
 
@@ -903,13 +904,13 @@ def value_rows(board: dict, view: str = "source") -> list:
         for s in source:
             v = s["per_share"]
             colour = (TK.DOWN if v < 0 else TK.ORANGE_BOOK
-                      if s["label"] == "Launches the model assumes"
+                      if s["label"] == "Research programme"
                       else TK.PURPLE_BOOK if s["label"] == "Named pipeline"
                       else GREY if s["label"] in ("Other revenue lines",
                                                   "Rolled forward to today") else TK.UP)
             rows.append({"label": _SHORT_SOURCE.get(s["label"], s["label"]), "value": v,
                          "start": run, "colour": colour,
-                         "hatched": s["label"] == "Launches the model assumes",
+                         "hatched": s["label"] == "Research programme",
                          "note": (f"{v / value['equity_per_share']:.0%}"
                                   if value.get("equity_per_share") else "")})
             run += v
@@ -940,11 +941,11 @@ def value_rows(board: dict, view: str = "source") -> list:
                  "note": f"{split[k] / named:.0%}" if named else ""} for k in EVIDENCE_NAME]
         if ungraded:
             rows.append({"label": "Not graded", "value": ungraded, "colour": TK.MUTED})
-    for label in ("Other revenue lines", "Launches the model assumes"):
+    for label in ("Other revenue lines", "Research programme"):
         if by.get(label):
             rows.append({"label": _SHORT_SOURCE.get(label, label), "value": by[label],
                          "colour": GREY if label.startswith("Other") else TK.ORANGE_BOOK,
-                         "hatched": label.startswith("Launches"),
+                         "hatched": label == "Research programme",
                          "label_colour": TK.MUTED})
     return rows
 
@@ -1092,7 +1093,7 @@ def asset_format(measure: str, values: list):
     if measure == "value":
         return lambda v: f"{CH.MINUS if v < 0 else ''}{abs(v):,.2f}"
     if measure == "chance":
-        return lambda v: f"{v:.0%}"
+        return lambda v: OT.sig2(v)
     if measure == "exclusivity":
         return lambda v: f"{v:.0f}y"
     _, unit, fmt = scale(values)
@@ -1105,7 +1106,8 @@ def _qualifier(asset: dict, measure: str) -> str:
     if measure != "value" and asset.get("per_share") is not None:
         return f"${asset['per_share']:,.2f} a share"
     if asset.get("kind") == "pipeline":
-        return f"chance {asset['pos']:.0%}" if asset.get("pos") is not None else "pipeline"
+        return (f"chance {OT.short(asset.get('pos_odds'), asset['pos'])}"
+                if asset.get("pos") is not None else "pipeline")
     return f"to {asset['loe_year']}" if asset.get("loe_year") else "no date on file"
 
 
@@ -1271,8 +1273,9 @@ def asset_table(board: dict, this_year: int) -> str:
     _, unit, fmt = scale(peaks)
     body = ""
     for a in board.get("assets") or []:
-        def cell(text, num=False):
-            return f'<td class="rs-{"v" if num else "k"}">{_esc(text)}</td>'
+        def cell(text, num=False, tip=""):
+            title = f' title="{_esc(tip)}"' if tip else ""
+            return f'<td class="rs-{"v" if num else "k"}"{title}>{_esc(text)}</td>'
         body += "<tr>" + "".join([
             cell(a.get("name")),
             cell("on sale" if a.get("kind") == "marketed" else "pipeline"
@@ -1281,8 +1284,11 @@ def asset_table(board: dict, this_year: int) -> str:
             cell(f"{a['per_share']:,.2f}" if a.get("per_share") is not None else "·", True),
             cell(f"{a['share_of_value']:.1%}" if a.get("share_of_value") is not None
                  else "·", True),
-            cell(f"{a['pos']:.0%}" if a.get("kind") == "pipeline" and a.get("pos") is not None
-                 else "·", True),
+            # Two significant figures and the 95% sampling interval where the published
+            # table makes the figure; the tooltip says why one has none (R7).
+            cell(OT.short(a.get("pos_odds"), a["pos"])
+                 if a.get("kind") == "pipeline" and a.get("pos") is not None else "·", True,
+                 OT.note(a.get("pos_odds")) if a.get("kind") == "pipeline" else ""),
             cell(fmt(a["peak_revenue"]) + unit if a.get("peak_revenue") is not None
                  else "·", True),
             cell(a.get("peak_year") or "·", True),
@@ -1296,23 +1302,32 @@ def asset_table(board: dict, this_year: int) -> str:
 
 
 # ------------------------------------------------------------------------ the number strip
-def strip_items(board: dict, rating: str | None = None) -> list:
+def strip_items(board: dict, rating: str | None = None, tier: dict | None = None) -> list:
     """The company's seven figures as metric tiles: (label, value, unit, change, tone,
-    note). A figure not on file is None, which the tile prints as "no free data"."""
+    note). A figure not on file is None, which the tile prints as "no free data".
+
+    ``tier`` is the fair value's rating (roadmap R11a): the value tiles carry the model
+    audit's tier, and a company the tier does not rate reads "not rated" where the rating
+    would be, with the gap untoned, since it is not a signal either way."""
     s = board.get("strip") or {}
     gap = s.get("gap")
     tone = "" if gap is None else (" up" if gap >= 0 else " down")
+    tier = tier if isinstance(tier, dict) else {}
+    tag = tier.get("tier") if isinstance(tier.get("tier"), dict) else {}
+    label = f" · {tag['label']}" if tag.get("label") else ""
+    if tier.get("rated") is False:
+        rating, tone = "not rated", ""
     nxt = s.get("next_catalyst") or {}
     counted = sum(1 for a in board.get("assets") or [] if a.get("counted"))
     return [
         ("value a share", f"${s['value']:,.2f}" if s.get("value") is not None else None, "",
-         None, "", "sum of the parts, today"),
+         None, "", "sum of the parts, today" + label),
         ("price", f"${s['price']:,.2f}" if s.get("price") is not None else None, "", None,
          "", "last close"),
         ("value over price", f"{gap:+.0%}" if gap is not None else None, "", rating, tone,
-         ""),
+         tag.get("label") or ""),
         ("in 12 months", f"${s['twelve_month']:,.2f}" if s.get("twelve_month") is not None
-         else None, "", None, "", "rolled at the cost of equity"),
+         else None, "", None, "", "rolled at the cost of equity" + label),
         ("revenue covered", f"{s['coverage']:.0%}" if s.get("coverage") is not None else None,
          "", None, "", f"{counted} assets counted"),
         ("rests on judgement", f"{s['rests_on_assumption']:.0%}"

@@ -1168,3 +1168,19 @@ def test_a_stale_universe_payload_is_asked_for_again_past_the_cache(monkeypatch)
                                                        Answer("hit", {"day": "today"}))[1])
     assert universe_page._read("http://api", "LLY", "all") == {"day": "today"}
     assert seen == [1]                                   # a current answer is asked for once
+
+
+def test_the_ninety_days_say_a_stake_is_not_an_edge(payload):
+    """R7: where the dialog's 90 days carry priced stakes, the foot says they are the
+    model's arithmetic until the gate odds are shown to beat a constant."""
+    p = copy.deepcopy(payload)
+    events = (p.get("focal") or {}).get("events") or []
+    if not events:
+        pytest.skip("the saved payload has no focal events")
+    events[0]["stake"] = {"priced": True, "per_share": 1.25}
+    line = ("Not an edge: on 13 resolved gates the book's gate odds scored Brier 0.20 "
+            "against 0.18 for a constant (2026-12-24).")
+    p["focal"]["calibration"] = {"edge_shown": False, "line": line}
+    assert line in UC.next90_foot(p)
+    p["focal"].pop("calibration")
+    assert "Not an edge" in UC.next90_foot(p)

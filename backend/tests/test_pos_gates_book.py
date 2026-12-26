@@ -96,8 +96,9 @@ def test_the_first_gate_is_the_gate_odds_the_legs_carry(placed):
 
 
 def test_the_legs_average_back_to_the_value_the_forecast_books(placed):
-    """rNPV is npv x pos in forecast.build, so the success leg weighted by the gate odds,
-    with failure at nil, is today's rNPV: the stated probability where one governs."""
+    """rNPV is npv x pos less the development still to spend (forecast.leg_value, since
+    2026-12-23), so the legs at the gate's odds average back to today's rNPV: the stated
+    probability where one governs."""
     checked = 0
     for row in placed:
         try:
@@ -110,8 +111,9 @@ def test_the_legs_average_back_to_the_value_the_forecast_books(placed):
             continue
         checked += 1
         assert built["pos"] == force["pos_now"], row["id"]
-        expected = (force["p_gate"] * built["npv"] * force["pos_success"]
-                    + (1 - force["p_gate"]) * built["npv"] * force["pos_failure"])
+        expected = (force["p_gate"] * forecast.leg_value(built, force["pos_success"])
+                    + (1 - force["p_gate"]) * forecast.leg_value(built,
+                                                                 force["pos_failure"]))
         tolerance = 1e-9 * max(1.0, abs(built["npv"]))
         assert abs(expected - built["rnpv"]) <= tolerance, row["id"]
     assert checked

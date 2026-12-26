@@ -48,6 +48,17 @@ def newest_by_key(path: pathlib.Path, key: str) -> dict:
     return out
 
 
+def write_once(path: pathlib.Path, text: str) -> bool:
+    """Write a dated summary only where none is on file. A summary named for a registered
+    run (legs_2026-12-07.json, lenses_2026-12-07.json) is that run's figures, cited by its
+    note; the daily run used to write over it every morning, so the working copy read the
+    newest run under the registered date. A later run's rows are on the ledger."""
+    if path.exists():
+        return False
+    path.write_text(text)
+    return True
+
+
 def _same(a: dict, b: dict, compare, ignore) -> bool:
     fields = compare if compare is not None else (set(a) | set(b)) - set(ignore)
     return all(a.get(f) == b.get(f) for f in fields)

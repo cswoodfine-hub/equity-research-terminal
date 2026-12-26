@@ -380,17 +380,18 @@ def _sotp_headline(v: dict) -> str | None:
 
     # Where the value comes from: (value, who, how it is valued, one thing or many).
     m, p, lines = s.get("marketed") or {}, s.get("pipeline") or {}, s.get("lines") or {}
-    future = s.get("future") or {}
+    future = s.get("research") or s.get("future") or {}
     parts = []
     if m.get("n") and m.get("per_share") is not None:
         who = ("the single product" if m["n"] == 1
                else f"the {_count(m['n'], 'product')}")
         parts.append((m["per_share"], f"{who} already on the market", "", m["n"] == 1))
     if future.get("per_share") is not None:
-        # The launches R&D already spent will buy, beyond the ones the book names: the
-        # modelled pipeline, not the company's whole one, which on Incyte is not modelled.
-        parts.append((future["per_share"], "launches beyond the modelled pipeline",
-                      ", valued on what past R&D spending has bought", False))
+        # The research programme, net: the launches beyond the named pipeline that the
+        # company's research budget buys, less the budget (company_bridge). Negative
+        # where the research does not earn its cost at the company's discount rate.
+        parts.append((future["per_share"], "the research programme",
+                      ", the launches its research budget buys less the budget", False))
     if p.get("n") and p.get("per_share") is not None:
         who = ("the single candidate" if p["n"] == 1
                else f"the {_count(p['n'], 'candidate')}")
@@ -475,7 +476,8 @@ def _sotp_headline(v: dict) -> str | None:
     material = []
     growth = (s.get("growth_investment") or {}).get("per_share")
     if growth:
-        material.append((-abs(growth), "investment in plant and working capital for growth"))
+        material.append((growth, "investment in plant and working capital for growth"
+                         if growth < 0 else "working capital the falling revenue gives back"))
     if s.get("carry_per_share"):
         material.append((s["carry_per_share"], "rolling the value forward to today"))
     if s.get("other_claims_per_share"):
@@ -484,10 +486,15 @@ def _sotp_headline(v: dict) -> str | None:
         material.append((s["owed_on_deals_per_share"], "payments still owed on deals"))
     if s.get("pending_price_per_share"):
         material.append((s["pending_price_per_share"], "payments due on deals agreed and not closed"))
-    if s.get("burn_to_launch_per_share"):
-        material.append((s["burn_to_launch_per_share"], "cash spent before the first launch"))
-    if s.get("issue_cost_per_share"):
-        material.append((s["issue_cost_per_share"], "the cost of raising what cash does not cover"))
+    if (s.get("g_and_a") or {}).get("per_share"):
+        material.append((s["g_and_a"]["per_share"],
+                         "general and administrative cost"))
+    if (s.get("tax_adjustment") or {}).get("per_share"):
+        material.append((s["tax_adjustment"]["per_share"],
+                         "tax on the whole profit against the products' own"))
+    if s.get("financing_per_share"):
+        material.append((s["financing_per_share"],
+                         "the cost of raising what the cash path runs short of"))
     for val, what in material:
         if abs(val) > 0.1 * abs(whole):
             clauses.append(f"{what} {_verb(not what.startswith(('other', 'payments')), val)} "
@@ -532,13 +539,18 @@ def _sotp_body(v: dict) -> list[str]:
             f"probability of success, {_per_share(p['per_share'])} after it. An approved "
             f"product is counted at its own risk-adjusted value, which is its NPV unless "
             f"durability or reimbursement factors are on file.")
-    future = s.get("future") or {}
+    future = s.get("research") or s.get("future") or {}
     if future.get("per_share") is not None:
         own = future.get("own_rate")
-        line = (f"The R&D every product is charged buys launches beyond the modelled "
-                f"pipeline, and they are in the sum at {_per_share(future['per_share'])} "
-                f"a share, at {future.get('rate_used', future['rate']):.2f} of annual "
-                f"revenue per dollar of R&D. That rate blends {v['ticker']}'s own record "
+        budget = future.get("budget") or {}
+        line = (f"The company's research budget, {budget.get('base') or 0:,.0f}mm a year "
+                f"({budget.get('basis') or 'its filed R&D'}, less what the named pipeline "
+                f"still costs to develop), buys launches beyond the modelled pipeline. "
+                f"They are in the sum at {_per_share(future.get('launches_per_share') or 0.0)} "
+                f"a share less {_per_share(-(future.get('spend_per_share') or 0.0))} for the "
+                f"budget, {_per_share(future['per_share'])} net, at "
+                f"{future.get('rate_used', future['rate']):.2f} of annual revenue per "
+                f"dollar of research. That rate blends {v['ticker']}'s own record "
                 f"with the pool: across {future.get('pooled_filers')} large filers, "
                 f"drugs approved in the last ten years earn {future['rate']:.2f} per "
                 f"dollar spent over the ten years before")
@@ -546,10 +558,11 @@ def _sotp_body(v: dict) -> list[str]:
             line += (f", {v['ticker']} earns {own:.2f} on "
                      f"{future.get('own_launches')} launches, and those launches earn "
                      f"its own record a {future.get('credibility', 0):.0%} weight")
-        line += (f". Each year's R&D is taken to buy launches "
+        line += (f". Each year's research is taken to buy launches "
                  f"{future.get('lag_years')} years later, earning that rate for "
-                 f"{future.get('life_years')} years before eroding, costed on the "
-                 f"company's own ratios; the first arrive in "
+                 f"{future.get('life_years')} years before eroding, costed on what the "
+                 f"company's products cost to make and sell; only research spent from the "
+                 f"first forecast year buys one, so the first arrive in "
                  f"{future.get('first_launch_year')}.")
         if (future.get("credited_share") or 1.0) < 1.0:
             # Two decimals of a percent, not none. This figure is usually expected
@@ -561,15 +574,15 @@ def _sotp_body(v: dict) -> list[str]:
                      f"{future['renewal']:.1f} times itself and compound past the "
                      f"{future.get('long_run_growth', 0):.2%} long-run growth "
                      f"{_growth_whose(future)}, so only "
-                     f"{future['credited_share']:.0%} of the launches' R&D is credited "
-                     f"with further launches; all of it is still charged.")
+                     f"{future['credited_share']:.0%} of the budget the launches add is "
+                     f"spent and credited with further launches.")
         if s.get("enterprise_book_only") is not None and s.get("close"):
-            line += (" Without them the products on file are a run-off: every one fades "
-                     "and erodes and nothing replaces it.")
+            line += (" Without the programme the products on file are a run-off: every "
+                     "one fades and erodes and nothing replaces it, and nothing is spent "
+                     "on research.")
         out.append(line)
     elif future.get("reason"):
-        out.append(f"No value is taken for launches beyond the modelled pipeline: "
-                   f"{future['reason']}.")
+        out.append(f"No value is taken for a research programme: {future['reason']}.")
     if s.get("forward_12m") is not None and s.get("cost_of_equity") is not None:
         line = ""
         if s.get("valuation_anchor") and s.get("years_to_price"):

@@ -566,28 +566,112 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
         own = entry.get("scalars") or {}
         if entry.get("approved") is not False or own.get("base_pool_overlap_pct") is None:
             continue
-        if marketed or own.get("pos_given_lead") is not None:
+        if (marketed or own.get("pos_given_lead") is not None
+                or own.get("layer_pos") is not None):
             layers[name] = own
+    lead = None if marketed else pos(inputs.get("scalars") or {}, inputs.get("phase"),
+                                     inputs.get("pos_defaults"),
+                                     area=inputs.get("therapeutic_area"),
+                                     by_area=inputs.get("pos_by_area"),
+                                     granular=inputs.get("pos_granular"))[0]
+    if not marketed and lead:
+        # An indication in an earlier phase than its asset was priced at the lead's odds:
+        # povorcitinib's Phase 2 asthma at Phase 3 odds (audit W2-12). Its odds are capped
+        # at its own phase's published rate: carried at that rate over the asset's, so
+        # the two together are the published rate, inside the build as before. A cap
+        # only: where the asset's own odds are already lower (a stated figure after a
+        # miss), the indication keeps them (R7).
+        top = PHASE_RANK.get(inputs.get("phase") or "", 0)
+        table = inputs.get("pos_by_area") or {}
+        area = inputs.get("therapeutic_area")
+        for name in per_indication:
+            entry = by_name.get(name) or {}
+            phase = entry.get("phase")
+            rank = PHASE_RANK.get(phase or "", 0)
+            if name in layers or entry.get("approved") or not rank or rank >= top:
+                continue
+            row = (table.get((area, phase)) if area else None) or \
+                table.get(("All indications", phase))
+            if row and row.get("pos") is not None and row["pos"] < lead:
+                layers[name] = {"base_pool_overlap_pct": 0.0,
+                                "pos_given_lead": row["pos"] / lead, "auto_phase": phase}
     if not layers or len(layers) == len(per_indication):
         return
+    fda = fda_step(inputs)
     for name, own in layers.items():
-        overlap, pos = own["base_pool_overlap_pct"], layer_pos(own, marketed)
-        kept = 0.0 if overlap >= 1.0 or pos is None else (1.0 - overlap) * pos
+        overlap = own["base_pool_overlap_pct"]
+        odds, alone, how = layer_odds(own, lead, fda, marketed)
+        kept = 0.0 if overlap >= 1.0 or odds is None else (1.0 - overlap) * odds
         result = per_indication[name]
         result["used"] = [p * kept for p in result["used"]]
+        result["layer"] = {"odds": odds, "alone": alone, "basis": how,
+                           "shared_evidence": own.get("shared_evidence") or 0.0}
+        pos_ = odds
         if overlap >= 1.0:
             notes.append(f"{name} adds nothing: its pool is wholly inside the business "
                          "already being sold to")
-        elif pos is None:
+        elif pos_ is None:
             notes.append(f"{name} is not in the line: an unapproved indication is added "
                          "only once its pos is stated")
         elif marketed:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds, "
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds, "
                          f"{1 - overlap:.0%} of its pool outside the approved business")
         else:
-            notes.append(f"{name} is added as a layer at {pos:.0%} odds once the lead "
-                         f"indication is approved, {1 - overlap:.0%} of its pool outside "
-                         f"the lead's, and at the asset's own odds on top")
+            notes.append(f"{name} is added as a layer at {pos_:.0%} odds once the lead "
+                         f"indication is approved ({how}), {1 - overlap:.0%} of its pool "
+                         f"outside the lead's, and at the asset's own odds on top"
+                         + (f"; approved without the lead {alone:.0%} of the time"
+                            if alone > 0 else ""))
+
+
+PHASE_RANK = {"Phase 1": 1, "Phase 1/2": 2, "Phase 2": 3, "Phase 2/3": 4, "Phase 3": 5,
+              "Phase 4": 6}
+
+
+def fda_step(inputs: dict) -> float | None:
+    """The area's NDA/BLA-to-approval rate, the regulator's step a pipeline layer shares
+    with its lead: the review stage of the development tree's published chain, else the
+    area's (or all indications') Filed row."""
+    for stage in (inputs.get("development") or {}).get("stages") or []:
+        if stage.get("stage") == "review" and stage.get("odds"):
+            return stage["odds"]
+    table = inputs.get("pos_by_area") or {}
+    for area in (inputs.get("therapeutic_area"), "All indications"):
+        row = table.get((area, "Filed")) if area else None
+        if row and row.get("pos"):
+            return row["pos"]
+    return None
+
+
+def layer_odds(own: dict, lead, fda, marketed: bool) -> tuple:
+    """(the odds a layer is carried at inside the asset, the chance it is approved without
+    the lead, how), audit W2-08 and W5-10, decided with the analyst on 2026-12-24.
+
+    On a product on sale, the layer's ``pos`` (else ``pos_given_lead``): the lead is
+    approved. On a product not yet approved, ``pos_given_lead`` where the research states
+    the odds given the lead (relutrigine's 1.0: the same study carries both), else the
+    layer's own published probability ``layer_pos`` read with the regulator's step
+    counted once: each probability splits into its clinical part and the area's FDA step
+    ``fda``, c = p / fda, and ``shared_evidence`` (0, the layer has its own pivotal
+    study; 1, the lead's study is the layer's) sets how the clinical parts move
+    together: P(both) = c_y c_l + rho (min(c_y, c_l) - c_y c_l). Given the lead approved,
+    the shared step has passed: P(layer | lead) = P(both) / c_l. A layer can succeed on
+    its own evidence where the lead fails clinically: fda x (c_y - P(both)). Until R7 the
+    published rate was used as the conditional, so the FDA step was risked twice."""
+    if marketed:
+        return layer_pos(own, True), 0.0, "the layer's own odds on a product on sale"
+    if own.get("pos_given_lead") is not None:
+        return own["pos_given_lead"], 0.0, "the odds given the lead, as stated"
+    mine = own.get("layer_pos")
+    if mine is None or not lead or not fda:
+        return None, 0.0, None
+    rho = min(max(float(own.get("shared_evidence") or 0.0), 0.0), 1.0)
+    c_y, c_l = min(1.0, mine / fda), min(1.0, lead / fda)
+    both = c_y * c_l + rho * (min(c_y, c_l) - c_y * c_l)
+    conditional = min(1.0, both / c_l) if c_l > 0 else 0.0
+    alone = max(0.0, fda * (c_y - both))
+    return conditional, alone, (f"its own {mine:.0%}, the FDA step of {fda:.0%} counted once, "
+                                f"shared evidence {rho:g}")
 
 
 def layer_pos(own: dict, marketed: bool):
@@ -647,7 +731,45 @@ def wacc(scalars: dict):
     ke = scalars["risk_free"] + scalars["beta"] * scalars["erp"]
     kd = scalars["cost_of_debt"] * (1.0 - tax)
     dw = scalars["debt_weight"]
-    return (1.0 - dw) * ke + dw * kd, "CAPM from components" + _vintages(scalars)
+    legs = scalars.get("currency_legs")
+    return (by_currency((1.0 - dw) * ke + dw * kd, legs),
+            "CAPM from components" + _vintages(scalars) + _sold_in(legs))
+
+
+def by_currency(rate, legs) -> float | None:
+    """A dollar ``rate`` for a product sold partly in other currencies (roadmap R9).
+
+    Each leg is a share of the product's revenue sold in a currency other than the
+    dollar, with the factor interest parity gives it, (1 + i_c) / (1 + i_USD)
+    (currency_rates.legs). Its cash, turned into dollars at forward rates and discounted
+    at ``rate``, is worth what it is worth discounted in its own currency at
+    (1 + rate) x factor - 1. The rest is dollars at ``rate``. The product keeps one rate,
+    its currencies' rates weighted by revenue, which values a long-lived product a little
+    below valuing each part at its own rate: on the 2026-12-24 book by 1.6% of GSK's
+    equity a share at most, and 0.7% of Roche's. Nothing changes where no leg is given."""
+    if rate is None or not legs:
+        return rate
+    return rate + sum(float(leg["share"]) * (1.0 + rate) * (float(leg["factor"]) - 1.0)
+                      for leg in legs)
+
+
+_CURRENCY_NAMES = {"EUR": ("euros", "German"), "JPY": ("yen", "Japanese"),
+                   "DKK": ("kroner", "Danish"), "CHF": ("francs", "Swiss"),
+                   "GBP": ("pounds", "UK")}
+
+
+def _sold_in(legs) -> str:
+    """", 24% of revenue sold in euros at the forward rate (German ten-year 3.30% against
+    the US 4.97%, 2026-11)": the currency clause of a basis. Empty where the rate is all
+    dollars."""
+    said = []
+    for leg in legs or []:
+        name, country = _CURRENCY_NAMES.get(leg["currency"], (leg["currency"],
+                                                              leg["currency"]))
+        said.append(f"{leg['share']:.0%} of revenue sold in {name} at the forward rate "
+                    f"({country} ten-year {leg['local']:.2%} against the US "
+                    f"{leg['dollar']:.2%}, {str(leg['month'])[:7]})")
+    return (", " + ", ".join(said)) if said else ""
 
 
 def _vintages(scalars: dict) -> str:
@@ -988,8 +1110,9 @@ def regional_split(regions) -> tuple[list[dict], float]:
 
 def fcff(revenue: list[float], patients: list[float], scalars: dict,
          mode: str, opening: float | None = None,
-         growth_investment: float = 0.0) -> list[dict]:
-    """The workbook's P&L per year: COGS, SG&A, R&D, tax, NOPAT, less growth investment.
+         growth_investment: float = 0.0, fixed: list | None = None) -> list[dict]:
+    """The workbook's P&L per year: COGS, royalties, selling, R&D, tax, NOPAT, less growth
+    investment.
 
     No capex line and no working capital line, matching the reference model: what a
     company spends to keep the plant it has is inside ``other_costs_pct``, which is
@@ -997,10 +1120,20 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
     is not a share of revenue. It is a share of the revenue a year adds, and this takes
     it off the cash of every year that adds any (``growth_investment``). A year that
     grows by nothing is charged nothing, and a year that shrinks is not credited.
+
+    ``sga_pct`` is the selling that moves with revenue and ``fixed`` the selling that does
+    not, a dollar amount a year (cost_structure.for_asset and build); the row's ``sga`` is
+    both. ``royalty_pct`` is what the product pays others on its sales, royalties and a
+    partner's profit share booked in cost of sales alike. ``rd_pct`` is charged only where
+    the loader leaves one: since 2026-12-23 a medicine carries none (its company's research
+    budget pays for research, and a pipeline product carries its own development), and only
+    a line that is not a medicine keeps its own.
     """
     sga = scalars.get("sga_pct") or 0.0
     rd = scalars.get("rd_pct") or 0.0
     tax = scalars.get("tax_rate") or 0.0
+    royalty = scalars.get("royalty_pct") or 0.0
+    fixed = list(fixed) if fixed is not None else [0.0] * len(revenue)
     # What stands between the three expense lines a filer tags and the cash it actually
     # generates: amortisation of acquired intangibles above all, then restructuring and
     # the rest. Cost of sales, SG&A and R&D are the only expenses in the data sets, and
@@ -1013,7 +1146,7 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
     invest_rate = growth_investment if invest_rate is None else invest_rate
     rows = []
     previous = opening
-    for rev, pats in zip(revenue, patients):
+    for rev, pats, held in zip(revenue, patients, fixed):
         # A one-time course is costed per patient where the seed says what a course
         # costs to make. Where it does not, the company's cost of sales as a share of
         # revenue stands, as it does in every other mode: reading the missing cost as
@@ -1023,11 +1156,14 @@ def fcff(revenue: list[float], patients: list[float], scalars: dict,
             cogs = scalars["cogs_per_patient"] * pats
         else:
             cogs = (scalars.get("cogs_pct") or 0.0) * rev
-        ebit = rev - cogs - sga * rev - rd * rev - other * rev
+        selling = sga * rev + (held or 0.0)
+        paid = royalty * rev
+        ebit = rev - cogs - paid - selling - rd * rev - other * rev
         taxed = max(0.0, ebit * tax)
         invested = (invest_rate or 0.0) * max(0.0, rev - (previous or 0.0))
         previous = rev
-        rows.append({"revenue": rev, "cogs": cogs, "sga": sga * rev, "rd": rd * rev,
+        rows.append({"revenue": rev, "cogs": cogs, "royalty": paid, "sga": selling,
+                     "selling_fixed": held or 0.0, "rd": rd * rev,
                      "other": other * rev, "ebit": ebit, "tax": taxed,
                      "growth_investment": invested, "fcff": ebit - taxed - invested})
     return rows
@@ -1095,19 +1231,52 @@ def continue_decline(path: list[float], opening, tail: float) -> list[float]:
     return out
 
 
+def negotiated_keep(year: int, cliff, shape: tuple, cut: float) -> float:
+    """The share of a year's US revenue a negotiated Medicare price leaves, where the price
+    applies until the line's loss of exclusivity at ``cliff`` (``cliff_instant``) and not
+    after it: ``cut`` taken off the part of the year's revenue earned before the cliff.
+    A year wholly before it keeps ``1 - cut``, one wholly after keeps all of it, and the
+    cliff's own year is cut on the months before the loss in proportion to what they
+    earned (``kept`` gives the year's level on the curve). No cliff, the cut every year.
+
+    A marketed generic or biosimilar ends the selection (42 U.S.C. 1320f-1(c)), and the
+    erosion curve, measured on filers' net revenue lines after their loss, carries the
+    line from there: cutting both would charge the Medicare price twice (roadmap R8)."""
+    if not cut:
+        return 1.0
+    if cliff is None:
+        return 1.0 - cut
+    before = min(1.0, max(0.0, cliff - year))
+    if before <= 0.0:
+        return 1.0
+    whole = kept(year, cliff, *shape) if shape and shape[0] is not None else 1.0
+    return 1.0 - cut * (min(1.0, before / whole) if whole > 0.0 else 1.0)
+
+
+def negotiated_keeps(years: list, from_year: int, cut: float, cliff=None,
+                     shape: tuple = (None, None, None, None)) -> list:
+    """``negotiated_keep`` for each of ``years``, every year before ``from_year`` whole."""
+    return [1.0 if year < int(from_year) else negotiated_keep(year, cliff, shape, cut)
+            for year in years]
+
+
 def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, floor,
-                  upto: int, held=None) -> list:
+                  upto: int, held=None, lift=None) -> list:
     """[the line in each of the ``upto`` years after ``last_year``, against the final
     year] for a cliff at ``cliff`` (``cliff_instant``): growth up to the year the cliff
     falls in, then the curve from where the final year stands on it (``kept``), never
     falling slower than ``floor`` past the cliff where a copy is selling. The year-by-
     year form of ``terminal_multiple``'s closed forms, for a cliff placed to the day.
     ``held``: a line past its date with nothing copying it yet, which falls as a held
-    line does until the cliff (held_step)."""
+    line does until the cliff (held_step). ``lift``: a negotiated Medicare price cut the
+    final year by that much on its months before the cliff; it goes on until the cliff
+    and is lifted from it (``negotiated_keep``), so a cliff past the horizon is not
+    charged the price after it."""
     year1_pct, decay_pct, late_decay_pct, late_from_year = shape
     cliff_year = math.ceil(cliff) - 1
     level, out = 1.0, []
     before = kept(last_year, cliff, year1_pct, decay_pct, late_decay_pct, late_from_year)
+    at_end = negotiated_keep(last_year, cliff, shape, lift) if lift else 1.0
     for j in range(1, upto + 1):
         year = last_year + j
         share = kept(year, cliff, year1_pct, decay_pct, late_decay_pct, late_from_year)
@@ -1118,7 +1287,8 @@ def _past_horizon(growth: float, last_year: int, cliff: float, shape: tuple, flo
             step = min(step, 1.0 - floor)
         level *= step
         before = share
-        out.append(level)
+        out.append(level * (negotiated_keep(year, cliff, shape, lift) / at_end
+                            if lift and at_end > 0.0 else 1.0))
     return out
 
 
@@ -1199,25 +1369,29 @@ def _held(path: list, years: list, held, cliff=None) -> list:
 
 
 def _awaiting(path: list, years: list, chances: list, none: float, shape: tuple,
-              step_keep, loe_year, held=None) -> tuple:
+              negotiated, loe_year, held=None) -> tuple:
     """(expected series, terminal parts) for a line that may lose its market in any of a
     run of years: each year's chance times the line with its cliff in that year, plus the
     chance none comes times the line held. The parts carry each cliff past the horizon,
     so the terminal value is the same expectation (R6b). Until a copy comes, if one ever
     does, the line falls as a held line does (``held``, held_step), and the curve takes it
-    from there."""
+    from there. ``negotiated``: a Medicare negotiated price ({from_year, cut}) that runs
+    until each cliff and not after it, and for ever on the chance none comes."""
     total, parts = [0.0] * len(path), []
     keep = {"held": held} if held else {}
+    lift = {"lift": negotiated["cut"]} if negotiated else {}
     for chance, cliff in chances:
         series = follow(_held(path, years, held, cliff), years, cliff, shape)
-        if step_keep:
-            series = [value * k for value, k in zip(series, step_keep)]
+        if negotiated:
+            series = [value * k for value, k in zip(series, negotiated_keeps(
+                years, negotiated["from_year"], negotiated["cut"], cliff, shape))]
         series = [chance * value for value in series]
         total = [a + b for a, b in zip(total, series)]
-        parts.append((series, loe_year, False, None, {"cliff": cliff, **keep}))
+        parts.append((series, loe_year, False, None, {"cliff": cliff, **keep, **lift}))
     kept_on = [none * value for value in _held(path, years, held)]
-    if step_keep:
-        kept_on = [value * k for value, k in zip(kept_on, step_keep)]
+    if negotiated:
+        kept_on = [value * k for value, k in zip(kept_on, negotiated_keeps(
+            years, negotiated["from_year"], negotiated["cut"]))]
     total = [a + b for a, b in zip(total, kept_on)]
     parts.append((kept_on, loe_year, True, None, keep))
     return total, parts
@@ -1304,7 +1478,7 @@ def _held_horizon(held, last_year: int) -> int:
 def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
                       in_base: bool = True, year1_pct=None, decay_pct=None,
                       late_decay_pct=None, late_from_year=None, tail=None,
-                      cliff=None, floor=None, held=None) -> float:
+                      cliff=None, floor=None, held=None, lift=None) -> float:
     """What one unit of the final year's cash flow is worth at the end of that year, once
     the product's own loss of exclusivity is carried past the horizon.
 
@@ -1328,6 +1502,11 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     it grows and falls as it does in the forecast until its fall has phased in, and then
     changes at that fall for ever, never the flat perpetuity (R6b part 2); with one it
     falls so until the cliff.
+
+    ``lift``: the cut a negotiated Medicare price takes off a year before the cliff
+    (``_past_horizon``). The final year carries it, and from the cliff on it is lifted,
+    since a generic or biosimilar ends the price. Without a cliff the price runs on with
+    the line and nothing is lifted.
     """
     if tail:
         # A cliff behind the product with a competitor selling: the stream falls at the
@@ -1349,7 +1528,8 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
     if cliff is not None:
         shape = (year1_pct, decay_pct, late_decay_pct, late_from_year)
         upto = max(1, math.ceil(cliff) - int(last_year)) + int(late_from_year or 1) + 2
-        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto, held)
+        stream = _past_horizon(growth, int(last_year), cliff, shape, floor, upto, held,
+                               lift)
         total = sum(level / (1.0 + rate) ** j for j, level in enumerate(stream, 1))
         last = 1.0 - late_rate(decay_pct, late_decay_pct)
         if floor:
@@ -1381,7 +1561,7 @@ def terminal_multiple(growth: float, rate: float, last_year: int, loe_year=None,
 def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = True,
                   year1_pct=None, decay_pct=None, late_decay_pct=None,
                   late_from_year=None, years=None, tail=None, cliff=None,
-                  floor=None, held=None) -> dict:
+                  floor=None, held=None, lift=None) -> dict:
     """{year: revenue as a share of the final year's} for each year after ``last_year``:
     the stream ``terminal_multiple`` discounts, year by year. A product with no cliff
     ahead runs on at its growth; one the horizon ends inside keeps decaying, on the early
@@ -1389,7 +1569,7 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
     takes the year-one drop, then decays the same two stages. Discounted at the rate,
     the path sums to the multiple, which is what lets the future pipeline's room carry a
     product past its forecast exactly as the product's own value does. ``cliff``,
-    ``floor`` and ``held`` are ``terminal_multiple``'s."""
+    ``floor``, ``held`` and ``lift`` are ``terminal_multiple``'s."""
     out = {}
     years = [y for y in (years or []) if y > int(last_year)]
     g = growth or 0.0
@@ -1409,7 +1589,7 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
             return {}
         stream = _past_horizon(g, int(last_year), cliff,
                                (year1_pct, decay_pct, late_decay_pct, late_from_year),
-                               floor, max(years) - int(last_year), held)
+                               floor, max(years) - int(last_year), held, lift)
         return {y: stream[y - int(last_year) - 1] for y in years}
     decay = decay_pct or 0.0
     late = late_rate(decay_pct, late_decay_pct)
@@ -1457,6 +1637,100 @@ def latest_run_rate(actuals) -> tuple:
     return (latest["value"] * factor,
             f"{latest['period']} {latest['fiscal_year']} of {latest['value']:,.0f}mm, "
             f"annualised")
+
+
+# Roadmap R5, audit W6-06. A growing marketed line with no ceiling is carried by its
+# trailing growth rate, faded over the analogue median, to a peak nothing about its own
+# market sets: Bristol Myers' Camzyos, Breyanzi, Sotyktu and Cobenfy came out at three to
+# five times their 2026 pace. Past this multiple of the latest annualised quarter a line
+# needs a ceiling (sourced, or sized on a population) or a population build; until it has
+# one it is held at the multiple, and the line says so.
+CEILING_RULE_MULTIPLE = 2.5
+# A latest period under this share of the one of the same kind before it is read as
+# partial or mis-tagged rather than as the line's pace: Kesimpta's third quarter of 2026
+# was on file at $1mm after $1,424mm, Libtayo's at $202mm after $489mm.
+RUN_RATE_DROP = 0.5
+
+
+def rule_run_rate(actuals) -> tuple:
+    """(annualised revenue, label, note) the ceiling rule reads its pace from: the latest
+    quarter, or the latest half where no quarter is on file, as ``latest_run_rate``. A
+    latest period under ``RUN_RATE_DROP`` of the period of the same kind before it reads
+    as partial or mis-tagged, so the one before is read instead and ``note`` says why.
+    (None, None, None) where nothing is on file."""
+    periods = [a for a in actuals or []
+               if a.get("period") in _PERIOD_ORDER and a.get("value")]
+    if not periods:
+        return None, None, None
+
+    def order(a):
+        return (a["fiscal_year"], _PERIOD_ORDER[a["period"]], a["period"].startswith("Q"))
+    latest = max(periods, key=order)
+    kind = latest["period"].startswith("Q")
+    earlier = sorted((a for a in periods if a["period"].startswith("Q") == kind
+                      and order(a) < order(latest)), key=order)
+    chosen, note = latest, None
+    if earlier and latest["value"] < RUN_RATE_DROP * earlier[-1]["value"]:
+        chosen = earlier[-1]
+        note = (f"the latest period on file, {latest['period']} {latest['fiscal_year']} "
+                f"of {latest['value']:,.0f}mm, is under half the one before it, so it "
+                f"reads as partial or mis-tagged and {chosen['period']} "
+                f"{chosen['fiscal_year']} is read instead")
+    factor = 2 if chosen["period"] == "H1" else 4
+    return (chosen["value"] * factor,
+            f"{chosen['period']} {chosen['fiscal_year']} of {chosen['value']:,.0f}mm, "
+            "annualised", note)
+
+
+def ceiling_rule(inputs: dict, scalars: dict, base: float, growth, years: list,
+                 fade_years: int, first_step: float = 1.0, loe_year=None) -> dict:
+    """Whether a marketed line's own growth, faded, carries it past
+    ``CEILING_RULE_MULTIPLE`` times its latest annualised quarter with nothing to bound
+    it (roadmap R5, audit W6-06).
+
+    ``status`` is one of: ``ceiling stated`` (the seed bounds it), ``waived`` (the seed
+    states ``revenue_ceiling_waived`` with its reason), ``not growing``, ``no run rate``
+    (no quarter or half on file), ``within`` (the faded path stays inside the multiple)
+    and ``held`` (it does not, and the approved business is held at ``held_at``, the
+    multiple times the run rate). ``implied_peak`` is the approved business grown with no
+    bound, to its loss of exclusivity where one is ahead in the window, before erosion and
+    before any layer: what the growth rate alone says the line reaches. Every figure is in
+    the filer's currency, millions."""
+    rate, label, rate_note = rule_run_rate(inputs.get("actuals"))
+    out = {"multiple": CEILING_RULE_MULTIPLE, "status": None, "run_rate": rate,
+           "run_rate_label": label, "run_rate_note": rate_note, "implied_peak": None,
+           "ratio": None, "held_at": None, "note": None}
+    if base is not None and growth is not None and years:
+        unbound = grown_revenue(base, growth, len(years),
+                                fade_to=scalars.get("terminal_growth_pct"),
+                                fade_years=fade_years, ceiling=None, first_step=first_step)
+        window = [r for y, r in zip(years, unbound)
+                  if loe_year is None or y <= int(loe_year)] or unbound
+        out["implied_peak"] = max(window)
+        if rate:
+            out["ratio"] = out["implied_peak"] / rate
+    if scalars.get("revenue_ceiling_musd") is not None:
+        out["status"] = "ceiling stated"
+    elif scalars.get("revenue_ceiling_waived"):
+        out["status"] = "waived"
+    elif not growth or growth <= 0:
+        out["status"] = "not growing"
+    elif not rate:
+        out["status"] = "no run rate"
+    elif out["ratio"] is None or out["ratio"] <= CEILING_RULE_MULTIPLE:
+        out["status"] = "within"
+    else:
+        out["status"] = "held"
+        out["held_at"] = CEILING_RULE_MULTIPLE * rate
+        out["note"] = (
+            f"no ceiling is stated, and {growth:+.1%} growth faded over {fade_years} years "
+            f"would carry the approved business to {out['implied_peak']:,.0f}mm, "
+            f"{out['ratio']:.1f} times its latest run rate ({label}"
+            + (f"; {rate_note}" if rate_note else "") + "), so it is held at "
+            f"{out['held_at']:,.0f}mm, {CEILING_RULE_MULTIPLE:g} times that run rate, "
+            "until a sourced ceiling or a population build is entered (roadmap R5, audit "
+            "W6-06)")
+    return out
 
 
 def fell_since(actuals, loe_year) -> bool | None:
@@ -1559,7 +1833,411 @@ def erosion_default(inputs: dict):
     return None, None
 
 
+def selling_fixed(scalars: dict, inputs: dict, years: list, revenue: list, opening,
+                  loe_year, in_base) -> list:
+    """The fixed part of a product's selling, a dollar amount for each forecast year.
+
+    ``selling_fixed_pct`` (cost_structure.for_asset) is the share of its revenue at its base
+    that a product's selling does not move with: on a product on sale its revenue in the
+    year before the window (its reported base), on a launch its own peak, and on a product
+    on sale from a company still launching (``selling_base`` "peak") its own peak too.
+    Held in real terms at expected inflation (``inputs["inflation"]``) and, after the loss of
+    exclusivity, kept at ``fixed_taper`` a year (halving). A launch carries it from its first
+    year of sales; the year before is launch preparation, in its development (dev_costs).
+    So a launch year shows the loss a launch makes, and a product's margin widens as it
+    grows and narrows as it shrinks, which a ratio of revenue cannot do (audit W4-04)."""
+    zeros = [0.0] * len(years)
+    share = scalars.get("selling_fixed_pct") or 0.0
+    if not share or not years or not revenue:
+        return zeros
+    inflation = inputs.get("inflation") or 0.0
+    taper = inputs.get("fixed_taper")
+    taper = 0.5 if taper is None else taper
+    if inputs.get("is_marketed") is False or scalars.get("selling_base") == "peak":
+        base = max(revenue)
+        if base <= 0:
+            return zeros
+        base_at = years[revenue.index(base)]
+        start = next(y for y, r in zip(years, revenue) if r > 0)
+    else:
+        base = opening if (opening or 0.0) > 0 else next((r for r in revenue if r > 0), 0.0)
+        if base <= 0:
+            return zeros
+        base_at, start = years[0] - 1, years[0]
+    if in_base:
+        cliff = max(loe_year, years[0] - 1) if loe_year is not None else years[0] - 1
+    else:
+        cliff = loe_year
+    out = []
+    for year in years:
+        if year < start:
+            out.append(0.0)
+            continue
+        level = share * base * (1.0 + inflation) ** (year - base_at)
+        if cliff is not None and year > cliff:
+            level *= taper ** (year - cliff)
+        out.append(level)
+    return out
+
+
+def development_cost(inputs: dict, scalars: dict, probability, rate, base_year,
+                     years: list, revenue: list, fixed: list | None) -> dict | None:
+    """The development a pipeline product still has to spend, at the chance it is alive to
+    spend it, after tax: dev_costs.tree priced at the product's own discount rate to the
+    valuation anchor. {schedule, pre_gate, post_gate, alive, stages, basis, pv_pre,
+    pv_post, pv, launch_year}, or None for a product on sale, one with no stage left, no
+    launch in its window or no chance of approval."""
+    dev = inputs.get("development")
+    if (not dev or inputs.get("is_marketed") is not False or base_year is None
+            or not probability or rate is None):
+        return None
+    launch = next((y for y, r in zip(years, revenue) if r > 0), None)
+    if launch is None:
+        return None
+    prep = fixed[years.index(launch)] if (fixed and launch in years) else 0.0
+    import dev_costs
+    tree = dev_costs.tree(dev, probability, launch, int(base_year),
+                          inflation=inputs.get("inflation") or 0.0,
+                          usd_per_unit=inputs.get("usd_per_unit"), prep=prep,
+                          high=bool(inputs.get("development_high")))
+    if not tree:
+        return None
+    keep = 1.0 - (scalars.get("tax_rate") or 0.0)
+    pre = dev_costs.present_value(tree["pre_gate"], rate, int(base_year)) * keep
+    post = dev_costs.present_value(tree["post_gate"], rate, int(base_year)) * keep
+    return {**tree, "pv_pre": pre, "pv_post": post, "pv": pre + post,
+            "tax_rate": scalars.get("tax_rate") or 0.0, "launch_year": launch,
+            "prep": prep}
+
+
+def leg_value(built: dict, q, decision: bool = False, letter: bool | None = None) -> float | None:
+    """What an asset is worth at approval odds ``q``: its NPV at those odds less its
+    development, the stage before the next gate in full (spent whichever way it reads)
+    and the stages after it in proportion to ``q`` (spent only on the way to approval).
+    At today's odds it is the rNPV; across a gate's two legs it averages back to it
+    exactly, as NPV times a probability did before development was charged.
+
+    ``decision``: the gate is the regulator's decision (R7). Its success leg is approval
+    on the first cycle, at the launch the forecast gives; its failure leg is a complete
+    response letter, after which the odds are the chance of approval after one and the
+    launch is the letter's delay later, with the extra review cycle spent. The two legs
+    average back to the rNPV exactly at the gate's own odds, pos times the first cycle's
+    share (approval_tree). ``letter`` names the leg priced: False the first cycle, True the
+    letter's branch (whose odds can be one too, where approval is certain in the end).
+    Without it the value is at odds ``q`` on today's timing, as a band or a held step is."""
+    if q is None:
+        return None
+    dev = built.get("development") or {}
+    now = built.get("pos") or 0.0
+    post = dev.get("pv_post") or 0.0
+    tree = built.get("approval_tree") or {}
+    if decision and letter is not None and tree.get("npv_after_crl") is not None:
+        first = not letter
+        npv = tree["npv_first_cycle"] if first else tree["npv_after_crl"]
+        post -= dev.get("pv_extra_cycle") or 0.0
+        extra = 0.0 if first else (tree.get("extra_cycle_if_letter") or 0.0)
+        return (npv * q - (dev.get("pv_pre") or 0.0)
+                - (post * q / now if now else 0.0) - extra
+                + (built.get("alone_value") or 0.0))
+    # A layer approved without the lead (_with_alone_layers) is worth the same on either
+    # leg of the lead's gate, so it rides on both.
+    return (built["npv"] * q - (dev.get("pv_pre") or 0.0)
+            - (post * q / now if now else 0.0) + (built.get("alone_value") or 0.0))
+
+
+# --- the approval tree ---------------------------------------------------------
+
+def readout_slip(inputs: dict) -> tuple:
+    """(the chance the next readout slips a year before it reads out, years to it).
+
+    The book's own registry record (data/readout_slips.csv): a Phase 3 study's primary
+    completion moved a year or more 0.067 times a trial-year at risk, a Phase 2's 0.079,
+    so the chance is 1 - exp(-rate x years left). Only where the launch waits on a
+    readout (``readout_due``, set where no decision is pending), measured from the
+    book's own date (``as_of``), so a value moves only when the book does."""
+    due, as_of = inputs.get("readout_due"), inputs.get("as_of")
+    rates = inputs.get("slip_rates") or {}
+    rate = rates.get(SLIP_PHASE.get(inputs.get("phase") or "", ""))
+    if not (due and as_of and rate):
+        return 0.0, None
+    import datetime as _dt
+    try:
+        years = (_dt.date.fromisoformat(str(due)[:10])
+                 - _dt.date.fromisoformat(str(as_of)[:10])).days / 365.25
+    except ValueError:
+        return 0.0, None
+    years = max(0.0, years)
+    return 1.0 - math.exp(-rate * years), years
+
+
+# The registry record's phase each asset phase reads the slip rate of.
+SLIP_PHASE = {"Phase 3": "Phase 3", "Phase 2/3": "Phase 3", "Phase 2": "Phase 2",
+              "Phase 1/2": "Phase 2"}
+
+
+def _shifted(inputs: dict, years: int) -> dict:
+    """The inputs with the launch ``years`` later: the start year, a ramp midpoint
+    written as a calendar year, a layer's own launch and every series an indication
+    states by year (a hand series of patients, a capacity) all move with it, so a delay
+    never reaches the same calendar uptake sooner (audit W7-11) and never drops the
+    first years of a stated path. A stated loss of exclusivity is a patent date and
+    stays; a default one is counted from launch."""
+    out = dict(inputs)
+    out["_branch"] = True
+    scalars = dict(inputs.get("scalars") or {})
+    scalars["forecast_start_year"] = int(scalars["forecast_start_year"]) + years
+    out["scalars"] = scalars
+    shifted = []
+    for ind in inputs.get("indications") or []:
+        entry = dict(ind)
+        own = dict(ind.get("scalars") or {})
+        mid = own.get("ramp_midpoint_year")
+        if mid is not None and mid > 100:
+            own["ramp_midpoint_year"] = mid + years
+        entry["scalars"] = own
+        if entry.get("series"):
+            entry["series"] = {key: {int(y) + years: v for y, v in (path or {}).items()}
+                               for key, path in entry["series"].items()}
+        if entry.get("launch_year"):
+            entry["launch_year"] = int(entry["launch_year"]) + years
+        shifted.append(entry)
+    out["indications"] = shifted
+    return out
+
+
+def approval_weights(first_cycle_share: float, delay: float, slip: float) -> dict:
+    """{whole years later: weight} for the launch across the tree's paths: first cycle
+    or after a letter (``delay`` years later), each with or without a readout a year
+    late (``slip``), a fractional delay split between the two whole years around it."""
+    out: dict = {}
+
+    def put(years: float, weight: float) -> None:
+        if weight <= 0:
+            return
+        low = int(math.floor(years))
+        frac = years - low
+        out[low] = out.get(low, 0.0) + weight * (1.0 - frac)
+        if frac > 0:
+            out[low + 1] = out.get(low + 1, 0.0) + weight * frac
+
+    s = min(max(first_cycle_share, 0.0), 1.0)
+    for late, chance in ((0.0, 1.0 - slip), (1.0, slip)):
+        put(late, chance * s)
+        put(late + delay, chance * (1.0 - s))
+    return out
+
+
+def _mixed_rows(builds: dict, weights: dict, years: list, years_key: str, rows_key: str):
+    """Each year's row (or value) as the weighted sum of the builds' rows that year; a
+    build not yet selling that year adds nothing."""
+    by = {k: dict(zip(builds[k][years_key], builds[k][rows_key])) for k in weights}
+    out = []
+    for year in years:
+        cells = [(w, by[k].get(year)) for k, w in weights.items()]
+        if isinstance(next((c for _w, c in cells if c is not None), 0.0), dict):
+            keys = next(c for _w, c in cells if c is not None).keys()
+            out.append({key: sum(w * ((c or {}).get(key) or 0.0) for w, c in cells
+                                 if isinstance((c or {}).get(key, 0.0), (int, float)))
+                        for key in keys})
+        else:
+            out.append(sum(w * (c or 0.0) for w, c in cells))
+    return out
+
+
+def approval_tree_branches(inputs: dict, base: dict) -> dict | None:
+    """The regulator's branch and the readout's, priced (roadmap R7, audit W2-06): the
+    weights over whole-year launch delays and the builds at each. None where the tree
+    does not apply: a product on sale or modelled on its sales, an approved drug, a drug
+    whose letter has come (its launch already carries the delay) with no readout ahead,
+    no launch year, no odds, or a branch build itself."""
+    import approval_tree
+    scalars = inputs.get("scalars") or {}
+    if (inputs.get("_branch") or inputs.get("is_marketed") is not False
+            or base.get("mode") in ("marketed", "franchise")
+            or not scalars.get("forecast_start_year") or not base.get("pos")
+            or base["pos"] >= 1.0 - 1e-9):
+        # Odds of one: the decision has come (an approval the calendar may not hold yet,
+        # as Gilead's Zenddmya on 2026-12-22), so no letter and no readout is ahead.
+        return None
+    decided = (inputs.get("decided") or {}).get("outcome")
+    if decided == "met":
+        return None
+    share = scalars.get("first_cycle_pct")
+    share = approval_tree.FIRST_CYCLE_SHARE if share is None else float(share)
+    if decided == "missed":
+        share = 1.0
+    slip, years_to = readout_slip(inputs)
+    stages = [s.get("stage") for s in (base.get("development") or {}).get("stages") or []]
+    if stages[:1] == ["the review"]:
+        # The review is all the programme has left: the launch waits on the decision, not
+        # on readouts still running elsewhere (retatrutide's other Phase 3s).
+        slip, years_to = 0.0, None
+    if share >= 1.0 and slip <= 0.0:
+        return None
+    delay = approval_tree.CRL_DELAY_YEARS
+    weights = approval_weights(share, delay, slip)
+    builds = {0: base}
+    for k in sorted(weights):
+        if k and k not in builds:
+            builds[k] = _build_one(_shifted(inputs, k))
+    low = int(math.floor(delay))
+    frac = delay - low
+    npv_at = lambda y: (builds[y]["npv"] if y in builds else
+                        _build_one(_shifted(inputs, y))["npv"])
+    after = npv_at(low) * (1 - frac) + (npv_at(low + 1) * frac if frac else 0.0)
+    return {"weights": weights, "builds": builds, "first_cycle_share": share,
+            "delay_years": delay, "slip_chance": slip, "readout_years": years_to,
+            "readout_due": inputs.get("readout_due"), "npv_after_crl": after,
+            "after_letter": decided == "missed"}
+
+
+def extra_cycle_cost(review: dict, development: dict, delay: float) -> tuple:
+    """(what a complete response letter costs before tax, the review's part of it), in
+    the year after the first decision: the review stage again at its published cost
+    (dev_costs, Sertkaya 2024) and the launch's fixed selling carried over the delay
+    (the launch preparation dev_costs charges a year of, held for the letter's delay)."""
+    review_cost = review.get("cost") or 0.0
+    return review_cost + delay * (development.get("prep") or 0.0), review_cost
+
+
+def _with_tree(inputs: dict, base: dict, tree: dict) -> dict:
+    """The base build with the tree's expectation in place of the first cycle's path:
+    the NPV, the cash flows and revenue by calendar year, the extra review cycle in the
+    development, the rNPV. The first cycle's NPV and the tree's parts ride beside it."""
+    import approval_tree
+    import dev_costs
+    weights, builds = tree["weights"], tree["builds"]
+    out = dict(base)
+    npv = sum(w * builds[k]["npv"] for k, w in weights.items())
+    for key in ("pv_fcff", "terminal_pv", "terminal_value"):
+        out[key] = sum(w * (builds[k].get(key) or 0.0) for k, w in weights.items())
+    out["npv"] = npv
+    # The revenue shown stays the forecast as seeded, the first cycle's path; the cash
+    # flows the company's bridge reads are the tree's expectation, as the value is.
+    out["revenue_expected"] = _mixed_rows(builds, weights, base["years"], "years",
+                                          "revenue_after_loe")
+    out["pnl"] = _mixed_rows(builds, weights, base["dcf_years"], "dcf_years", "pnl")
+    pos = base["pos"]
+    share = tree["first_cycle_share"]
+    dev = dict(base.get("development") or {}) if base.get("development") else None
+    extra_pv = if_letter = 0.0
+    if dev and share < 1.0:
+        review = next((s for s in dev.get("stages") or [] if s["stage"] == "the review"), None)
+        launch = dev.get("launch_year")
+        if review is not None and launch:
+            scalars = inputs.get("scalars") or {}
+            keep = 1.0 - (scalars.get("tax_rate") or 0.0)
+            cost, review_cost = extra_cycle_cost(review, dev, tree["delay_years"])
+            letter = review["reach"] * (1.0 - review["odds"] * share)
+            if_letter = dev_costs.present_value({launch: cost}, base["wacc"],
+                                                int(inputs.get("valuation_year") or launch - 1)
+                                                ) * keep
+            extra_pv = letter * if_letter
+            schedule = dict(dev.get("schedule") or {})
+            schedule[launch] = schedule.get(launch, 0.0) + letter * cost
+            research = dict(dev.get("rd_schedule") or {})
+            research[launch] = research.get(launch, 0.0) + letter * review_cost
+            post = dict(dev.get("post_gate") or {})
+            post[launch] = post.get(launch, 0.0) + letter * cost
+            dev.update(schedule=schedule, rd_schedule=research, post_gate=post,
+                       pv_post=(dev.get("pv_post") or 0.0) + extra_pv,
+                       pv=(dev.get("pv") or 0.0) + extra_pv, pv_extra_cycle=extra_pv,
+                       extra_cycle_cost=cost)
+            out["notes"] = list(base.get("notes") or []) + [
+                f"a complete response letter would add a review cycle and "
+                f"{tree['delay_years']:g} years of the launch's fixed selling: "
+                f"{if_letter:,.1f}mm after tax at today's value, {extra_pv:,.1f}mm at "
+                f"the chance of a letter"]
+    out["development"] = dev
+    rnpv = npv * pos - ((dev or {}).get("pv") or 0.0)
+    out["rnpv"] = rnpv
+    economics = base.get("economics_share")
+    out["owner_rnpv"] = rnpv * economics if economics is not None else None
+    out["partner_rnpv"] = rnpv * (1.0 - economics) if economics is not None else None
+    out["npv_first_cycle"] = base["npv"]
+    out["approval_tree"] = {
+        "first_cycle_share": share, "delay_years": tree["delay_years"],
+        "slip_chance": tree["slip_chance"], "readout_years": tree["readout_years"],
+        "readout_due": tree["readout_due"], "after_letter": tree["after_letter"],
+        "npv_first_cycle": base["npv"], "npv_after_crl": tree["npv_after_crl"],
+        "npv_expected": npv, "weights": {int(k): w for k, w in tree["weights"].items()},
+        "pos_first_cycle": pos * share, "pos_after_crl": pos * (1.0 - share),
+        "odds_after_letter": approval_tree.after_crl(pos, share),
+        "extra_cycle_pv": extra_pv, "extra_cycle_if_letter": if_letter,
+        "basis": (approval_tree.SOURCE if share < 1.0 else
+                  "the letter has come and the launch carries its delay")
+                 + (f"; a readout a year late {tree['slip_chance']:.0%} of the time "
+                    "(data/readout_slips.csv)" if tree["slip_chance"] > 0 else ""),
+    }
+    parts = []
+    if share < 1.0:
+        parts.append(f"{share:.0%} of approvals on the first cycle, the rest "
+                     f"{tree['delay_years']:g} years later after a complete response letter")
+    if tree["slip_chance"] > 0:
+        parts.append(f"a {tree['slip_chance']:.0%} chance the readout ahead slips a year")
+    out["notes"] = list(out.get("notes") or base.get("notes") or []) + [
+        "approval timing (R7): " + "; ".join(parts)
+        + f"; NPV {npv:,.0f}mm against {base['npv']:,.0f}mm at the first cycle's launch"]
+    return out
+
+
 def build(inputs: dict) -> dict:
+    """Assumptions in, forecast out, with the approval tree's timing (``_build_one`` is
+    the forecast along one launch path). Raises ForecastError when a required key is
+    absent. An unlaunched drug's NPV is the expectation over its approval on the first
+    cycle or after a complete response letter, and over its next readout slipping
+    (approval_tree_branches); the eventual probability is unchanged."""
+    base = _build_one(inputs)
+    moved = inputs.get("launch_floor") or {}
+    if moved.get("applied") and not inputs.get("_branch"):
+        base["notes"] = list(base.get("notes") or []) + [
+            f"launch moved from {moved['seed_year']} to {moved['floor_year']}, the earliest "
+            f"approval the filings and the registry allow (W7-16): {moved.get('message') or ''}"
+            .rstrip(": ")]
+    tree = approval_tree_branches(inputs, base)
+    built = base if tree is None else _with_tree(inputs, base, tree)
+    return _with_alone_layers(inputs, built)
+
+
+def _with_alone_layers(inputs: dict, built: dict) -> dict:
+    """A pipeline layer approved without its lead (layer_odds: the lead fails on its own
+    evidence and the layer's study carries the molecule), valued on its own: the layer
+    alone at its whole pool, at that chance. It rides beside the asset's odds, so it is
+    added to the rNPV and to both legs of a gate (``alone_value``)."""
+    if inputs.get("_branch") or inputs.get("is_marketed") is not False:
+        return built
+    by = (built.get("patients") or {}).get("by_indication") or {}
+    alone = [(name, r["layer"]["alone"]) for name, r in by.items()
+             if ((r or {}).get("layer") or {}).get("alone", 0.0) > 0]
+    if not alone:
+        return built
+    out, value, parts = dict(built), 0.0, []
+    for name, chance in alone:
+        solo = dict(inputs)
+        solo["_branch"] = True
+        solo["indications"] = [e for e in inputs.get("indications") or []
+                               if (e.get("name") or "") == name]
+        try:
+            npv = _build_one(solo)["npv"]
+        except ForecastError:
+            continue
+        value += chance * npv
+        parts.append({"name": name, "chance": chance, "npv": npv})
+    if not parts:
+        return built
+    out["alone_value"] = value
+    out["layers_alone"] = parts
+    out["rnpv"] = built["rnpv"] + value
+    economics = built.get("economics_share")
+    out["owner_rnpv"] = out["rnpv"] * economics if economics is not None else None
+    out["partner_rnpv"] = out["rnpv"] * (1.0 - economics) if economics is not None else None
+    out["notes"] = list(built.get("notes") or []) + [
+        f"{p['name']} approved without the lead {p['chance']:.1%} of the time, on its own "
+        f"evidence: {p['chance'] * p['npv']:,.1f}mm beside the asset's odds" for p in parts]
+    return out
+
+
+def _build_one(inputs: dict) -> dict:
     """Assumptions in, forecast out. Raises ForecastError when a required key is absent.
 
     ``inputs``: {"scalars": {...}, "indications": [{"name", "scalars", "series"}],
@@ -1622,6 +2300,13 @@ def build(inputs: dict) -> dict:
 
     # Only the marketed and franchise branches build layers; every other mode reports none.
     out_layer_peak = 0.0
+    # The revenue of each part of the line, summing to ``revenue`` year by year: the
+    # approved business and each layer, or each indication and the opening stock of a
+    # product built from patients. What a part's level rests on is read off it
+    # (provenance.py, roadmap R5); nothing here moves a figure.
+    components: list = []
+    # The marketed branch's ceiling rule (ceiling_rule; roadmap R5). None elsewhere.
+    rule_out = None
     # The years a held line's fall phases in over (held_step): the growth fade's.
     hold_fade = int(scalars.get("growth_fade_years") or 5)
     start = int(scalars.get("forecast_start_year") or 0)
@@ -1723,20 +2408,33 @@ def build(inputs: dict) -> dict:
             fade_years = settled[0]
             notes.append(settled[1])
         hold_fade = fade_years
+        step = first_growth_step(inputs.get("base_period_end"),
+                                 years[0] if years else None)
+        # With no ceiling stated, growth that would carry the approved business past
+        # CEILING_RULE_MULTIPLE times its latest run rate is held there until a sourced
+        # ceiling or a population build is entered (roadmap R5, audit W6-06). The layers
+        # sit on top of it, as on a ceiling sized on the approved business alone: they
+        # are population builds already.
+        rule_out = ceiling_rule(inputs, scalars, base_rev, growth, years, fade_years,
+                                step, loe_ahead)
+        if rule_out["status"] == "held":
+            ceiling = rule_out["held_at"]
+            notes.append(rule_out["note"])
         revenue = grown_revenue(
             base_rev, growth, len(years),
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling,
-            first_step=first_growth_step(inputs.get("base_period_end"),
-                                         years[0] if years else None))
+            first_step=step)
         # The first year the approved business sits at what the ceiling leaves it, read
         # before the layers are added: read after, the note named the year the base and
         # the layers together first touched the stated figure (Datroway's "from 2043"
         # where its base binds from 2028).
         bind_year = next((years[i] for i, r in enumerate(revenue)
                           if ceiling is not None and r >= ceiling - 1e-9), None)
-        for series in layers.values():
+        components = [{"part": "base", "kind": "approved", "revenue": list(revenue)}]
+        for name, series in layers.items():
+            components.append({"part": name, "kind": "layer", "revenue": list(series)})
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
         per_indication = {}
@@ -1748,7 +2446,11 @@ def build(inputs: dict) -> dict:
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
-        if bind_year is not None:
+        if bind_year is not None and rule_out["status"] == "held":
+            notes.append(
+                f"the approved business reaches the {ceiling:,.0f}mm it is held at in "
+                f"{bind_year}, so the growth rate above describes the years before it only")
+        elif bind_year is not None:
             notes.append(
                 f"the approved business is held at {ceiling:,.0f}mm, what the ceiling leaves "
                 f"it, from {bind_year} onward, so the growth rate above describes the years "
@@ -1758,6 +2460,7 @@ def build(inputs: dict) -> dict:
         ramp = inputs.get("launch_ramp") or {}
         to_peak = int(scalars.get("years_to_peak") or ramp.get("years_to_peak") or 9)
         revenue = launch_path(peak, to_peak, len(years), ramp.get("curve") or [])
+        components = [{"part": "base", "kind": "peak", "revenue": list(revenue)}]
         per_indication = {}
         treated = total_patients = [None] * len(years)
         notes.append(
@@ -1776,6 +2479,7 @@ def build(inputs: dict) -> dict:
                             scalars["share_ramp_pct"], len(years))
         revenue = [p * s for p, s in zip(pool, shares)]
         franchise = {"revenue": pool, "share": shares}
+        components = [{"part": "base", "kind": "franchise share", "revenue": list(revenue)}]
         # A franchise's pool is a reported total, not a patient count, so an indication
         # the label does not yet cover is no more inside it than in a marketed line. It is
         # built and added the same way, on the member that carries it. Before this,
@@ -1783,7 +2487,8 @@ def build(inputs: dict) -> dict:
         layers, layer_notes = _indication_layers(inputs, years, scalars, price)
         if layers:
             out_layer_peak = max((sum(c) for c in zip(*layers.values())), default=0.0)
-            for series in layers.values():
+            for name, series in layers.items():
+                components.append({"part": name, "kind": "layer", "revenue": list(series)})
                 revenue = [r + l for r, l in zip(revenue, series)]
             notes += layer_notes
         per_indication = {}
@@ -1845,12 +2550,19 @@ def build(inputs: dict) -> dict:
         treated = total_patients
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(pooled)]
+        components = [{"part": name, "kind": "indication",
+                       "revenue": [p * price * _price_factor(scalars, i)
+                                   for i, p in enumerate(per_indication[name]["used"])]}
+                      for name in per_indication if name not in own_terms]
         for name, (lprice, _ldisc) in own_terms.items():
             if lprice is None:
                 raise ForecastError([f"{name}: a price of its own is stated in part; "
                                      "give the list price or the net price"])
-            revenue = [r + p * lprice * _price_factor(scalars, i) for i, (r, p)
-                       in enumerate(zip(revenue, per_indication[name]["used"]))]
+            own_revenue = [p * lprice * _price_factor(scalars, i)
+                           for i, p in enumerate(per_indication[name]["used"])]
+            components.append({"part": name, "kind": "indication",
+                               "revenue": own_revenue})
+            revenue = [r + o for r, o in zip(revenue, own_revenue)]
             notes.append(f"{name} is billed at its own price, {lprice:,.4f}mm a patient")
     else:
         discontinuation = scalars.get("discontinuation_pct")
@@ -1865,11 +2577,24 @@ def build(inputs: dict) -> dict:
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(stock)]
         treated = list(stock)
+        # The pooled stock is linear in its starts and its opening, so each pooled
+        # indication's own stock and the opening's decay add up to it exactly.
+        components = [{"part": name, "kind": "indication",
+                       "revenue": [p * price * _price_factor(scalars, i) for i, p in
+                                   enumerate(treated_stock(per_indication[name]["used"],
+                                                           discontinuation))]}
+                      for name in per_indication if name not in own_terms]
+        if opening:
+            components.append({"part": "opening", "kind": "opening stock", "revenue": [
+                p * price * _price_factor(scalars, i) for i, p in
+                enumerate(treated_stock([0.0] * len(years), discontinuation, opening))]})
         for name, (lprice, ldisc) in own_terms.items():
             if lprice is None or ldisc is None:
                 raise ForecastError([f"{name}: its own price or stopping rate is stated, "
                                      "and the other has no value here or on the product"])
             own_stock = treated_stock(per_indication[name]["used"], ldisc)
+            components.append({"part": name, "kind": "indication", "revenue": [
+                p * lprice * _price_factor(scalars, i) for i, p in enumerate(own_stock)]})
             revenue = [r + p * lprice * _price_factor(scalars, i)
                        for i, (r, p) in enumerate(zip(revenue, own_stock))]
             treated = [t + p for t, p in zip(treated, own_stock)]
@@ -1885,6 +2610,17 @@ def build(inputs: dict) -> dict:
                 f"net price falls {fall:.1%} a year, so the last forecast year is priced "
                 f"at {_price_factor(scalars, len(years) - 1):.0%} of the first. Loss of "
                 f"exclusivity is not in this and is applied separately")
+    # The price convention, said where a price builds the revenue (roadmap R8, audit
+    # W3-07): a price per patient is held flat in nominal terms unless a fall is stated,
+    # and the discount rate is nominal, so the price falls in real terms at inflation.
+    if mode in ("one_time", "chronic") and not scalars.get("net_price_decline_pct"):
+        inflation = inputs.get("inflation")
+        notes.append(
+            "the net price is held flat in nominal terms, so against the nominal discount "
+            "rate it falls in real terms by "
+            + (f"about {inflation:.1%} a year, the expected inflation the book reads (FRED's "
+               "ten-year breakeven, T10YIE, where it is stored)" if inflation else
+               "the rate of inflation each year"))
 
     # Erosion, only where the horizon runs past the LOE on file or assumed.
     #
@@ -2106,6 +2842,10 @@ def build(inputs: dict) -> dict:
             running = _price_factor(scalars, i)
             if running:
                 revenue[i] = revenue[i] * held / running
+                # Every part carries the same price, so each is held with it and the
+                # parts still add up to the line (provenance.py, roadmap R5).
+                for part in components:
+                    part["revenue"][i] = part["revenue"][i] * held / running
         notes.append(f"the net price decline stops at the {loe_year} cliff and the "
                      f"erosion curve carries it from there, since that curve is measured "
                      f"on net revenue which already fell partly on price")
@@ -2115,19 +2855,55 @@ def build(inputs: dict) -> dict:
     # at its reported share and eroded on its own clock. The rest stays on the US date.
     regions, us_share = regional_split(inputs.get("regions"))
     us_path = [value * us_share for value in revenue]
-    # A step down in the US line from a year on, for a view that asks what a price set
-    # outside the company would cost: the Medicare negotiated price in ira_bear's bear
-    # case. Never in the base: nothing the assumptions table loads sets it. Taken after
-    # erosion, as a factor on the years it covers, so it stays the step it says it is.
+    # A step down in the US line from a year on: the Medicare negotiated price, which
+    # assumptions.load sets from ira.price_step for a selected drug (roadmap R8, from
+    # 2026-12-24; before then it was a bear case beside the value). Taken after erosion,
+    # as a factor on the years it covers, and only until the line's loss of exclusivity:
+    # a marketed generic or biosimilar ends the selection, and the erosion curve carries
+    # the line from there (negotiated_keep). A line with a copy already on the US market
+    # takes none, nor one whose fall since its date says something took it. A base that
+    # runs past the day the price started already carries it for those months, so the
+    # forecast is charged the rest: a trailing year to 30 September 2026 holds nine
+    # months of a price that started on 1 January 2026.
     step = inputs.get("price_step")
-    step_keep = None
+    negotiated = None
+    step_info = None
     if step and step.get("factor"):
-        keep = max(0.0, 1.0 - float(step["factor"]))
-        step_keep = [keep if year >= int(step["from_year"]) else 1.0 for year in years]
-        notes.append(f"from {int(step['from_year'])} the US line is cut by "
-                     f"{float(step['factor']):.1%} ({step.get('basis') or 'a price step'})")
-    us_revenue = ([value * k for value, k in zip(us_path, step_keep)] if step_keep
-                  else list(us_path))
+        factor = min(1.0, max(0.0, float(step["factor"])))
+        start = int(step["from_year"])
+        carried = (min(1.0, max(0.0, base_end - start))
+                   if mode == "marketed" and scalars.get("base_revenue") else 0.0)
+        cut = (1.0 - (1.0 - factor) / (1.0 - factor * carried)
+               if factor * carried < 1.0 else 0.0)
+        negotiated = {"from_year": start, "cut": cut} if cut > 0.0 else None
+        step_info = {"from_year": start, "factor": factor, "carried": carried,
+                     "cut": cut, "basis": step.get("basis"), "applied": False,
+                     "until": None}
+    elif step and step.get("reason"):
+        notes.append(f"{step.get('drug') or 'the drug'} was selected for Medicare's "
+                     f"{step.get('ipay')} negotiated prices, and no cut is applied: "
+                     f"{step['reason']}")
+
+    def negotiated_on(series, cliff=None):
+        """``series`` with the negotiated price taken off until ``cliff``."""
+        if not negotiated:
+            return series
+        return [value * k for value, k in zip(series, negotiated_keeps(
+            years, negotiated["from_year"], negotiated["cut"], cliff, shape))]
+
+    def lifted(extra: dict) -> dict:
+        """A terminal part's extras with the price lifted from its cliff."""
+        return ({**extra, "lift": negotiated["cut"]}
+                if negotiated and extra.get("cliff") is not None else extra)
+
+    def bites(cliff=None) -> dict:
+        """Whether the price cuts any year, the cliff ending it after the year it
+        starts, and that cliff: for step_info."""
+        return {"applied": bool(negotiated) and (cliff is None
+                                                 or cliff > negotiated["from_year"]),
+                "until": cliff}
+
+    us_revenue = list(us_path)
     # A cliff behind the product is one of two things. Nothing copies it, and its revenue
     # holds: three or more years on, such products are flat. Or a generic or biosimilar is
     # selling, and it goes on falling: a median 8% a year in this book, and 6% to 11% a
@@ -2144,6 +2920,10 @@ def build(inputs: dict) -> dict:
     copy_since = (competitor_on_file or {}).get("since") or (loe.get("date") if observed
                                                              else None)
     copy_basis = (competitor_on_file or {}).get("basis") or record_basis
+    # A generic or biosimilar already on the US market ends the negotiated price
+    # whichever branch below erodes the line, so no part of it carries one.
+    if negotiated and (competitor_on_file or observed):
+        negotiated = None
     tail = None
     # The record is of the United States market, so the rule is for the US share, and a
     # line with no regional split on file has no US share to apply it to. Taking the
@@ -2309,8 +3089,6 @@ def build(inputs: dict) -> dict:
         down = follow(us_path, years, record_cliff, shape, base_revenue * us_share,
                       kept(base_end - 1.0, record_cliff, *shape),
                       steeper=_after_share(base_end, record_cliff))
-        if step_keep:
-            down = [value * k for value, k in zip(down, step_keep)]
         down = [record_falling * value for value in down]
         held = holding(record_cliff)
         stays = [(1.0 - record_falling) * value
@@ -2328,12 +3106,12 @@ def build(inputs: dict) -> dict:
                f"of the curve's steep {window_length} years"))
     elif licence_cliff is not None:
         held = holding(hold_from)
-        eroded = follow(_held(us_path, years, held, licence_cliff), years, licence_cliff,
-                        shape)
-        if step_keep:
-            eroded = [value * k for value, k in zip(eroded, step_keep)]
+        eroded = negotiated_on(follow(_held(us_path, years, held, licence_cliff), years,
+                                      licence_cliff, shape), licence_cliff)
         us_parts = [(eroded, loe_year, False, None,
-                     {"cliff": licence_cliff, **({"held": held} if held else {})})]
+                     lifted({"cliff": licence_cliff, **({"held": held} if held else {})}))]
+        if step_info:
+            step_info.update(bites(licence_cliff))
         notes.append(
             f"LOE {loe_year or 'already past'} ({loe_basis}) is behind the base and no copy "
             f"is selling, but a biosimilar was licensed against it on {licence['first']} "
@@ -2342,8 +3120,10 @@ def build(inputs: dict) -> dict:
             "year after the licence")
     elif entry_hold:
         held = holding(hold_from)
-        eroded = _held(us_revenue, years, held)
+        eroded = negotiated_on(_held(us_revenue, years, held))
         us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
+        if step_info:
+            step_info.update(applied=bool(negotiated))
         notes.append(
             f"LOE {loe_year} ({loe_basis}) is the 12-year floor, not a date a copy is known "
             f"to come on, and no biologic as small as this one (a largest year of "
@@ -2351,7 +3131,9 @@ def build(inputs: dict) -> dict:
             "nothing ends the line")
     elif entry_chances and entry_kind == "generic":
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year, None)
+                                     negotiated, loe_year, None)
+        if step_info:
+            step_info.update(applied=bool(negotiated), until="the year a generic comes")
         # A schedule's cliffs fall at the turn of the year: label each by its year.
         first_k = math.floor(entry_chances[0][1])
         last_k = math.floor(entry_chances[-1][1])
@@ -2363,7 +3145,9 @@ def build(inputs: dict) -> dict:
             f"({generic_row.get('source') or 'data/generic_entry.csv'})")
     elif entry_chances:
         eroded, us_parts = _awaiting(us_path, years, entry_chances, entry_none, shape,
-                                     step_keep, loe_year, entry_held)
+                                     negotiated, loe_year, entry_held)
+        if step_info:
+            step_info.update(applied=bool(negotiated), until="the year a biosimilar comes")
         first_k = math.ceil(entry_chances[0][1]) - 1
         last_k = math.ceil(entry_chances[-1][1]) - 1
         lead = (f"LOE {loe_year} ({loe_basis}) is behind the base, nothing is selling "
@@ -2384,8 +3168,10 @@ def build(inputs: dict) -> dict:
             f"and with {entry_none:.0%} chance none comes and the line holds")
     elif in_base and not copied:
         held = holding(hold_from)
-        eroded = _held(us_revenue, years, held)
+        eroded = negotiated_on(_held(us_revenue, years, held))
         us_parts = [(eroded, loe_year, True, None, {"held": held} if held else {})]
+        if step_info:
+            step_info.update(applied=bool(negotiated))
         notes.append(f"LOE {loe_year or 'already past'} ({loe_basis}) is in the base: the reported "
                      "revenue already reflects it and the growth rate carries the "
                      "trend, so no erosion is applied again")
@@ -2395,10 +3181,13 @@ def build(inputs: dict) -> dict:
                         base_revenue * us_share if marketed else None, opening_kept,
                         floor=us_floor, steeper=_after_share(base_end, us_cliff)
                         if (marketed and us_rebase) else 0.0)
-        if step_keep:
-            eroded = [value * k for value, k in zip(eroded, step_keep)]
-        us_parts = [(eroded, loe_year, False, None,
-                     _cliff_extra(us_cliff, us_floor))]
+        extra = _cliff_extra(us_cliff, us_floor)
+        if not copied:
+            eroded = negotiated_on(eroded, us_cliff)
+            extra = lifted(extra)
+            if step_info:
+                step_info.update(bites(us_cliff))
+        us_parts = [(eroded, loe_year, False, None, extra)]
         since = base_end - us_cliff if us_cliff is not None else 0.0
         if copied and in_base:
             notes.append(
@@ -2433,6 +3222,34 @@ def build(inputs: dict) -> dict:
     if loe_year is not None and max(years) <= loe_year:
         notes.append(f"LOE {loe_year} ({loe_basis}) is at or beyond the horizon, "
                      "so no erosion applies inside it")
+    if step_info:
+        what = (f"the price step from {step_info['from_year']} "
+                f"({step_info['basis'] or 'a price step'})")
+        until = step_info["until"]
+        if step_info["applied"]:
+            notes.append(
+                f"from {step_info['from_year']} the US line is cut by "
+                f"{step_info['factor']:.1%} ({step_info['basis'] or 'a price step'})"
+                + (f", until the {math.ceil(until) - 1} loss of exclusivity and not after "
+                   "it, since a marketed generic or biosimilar ends the negotiated price"
+                   if isinstance(until, (int, float)) else
+                   f", until {until} and not after it" if until else
+                   ", every year: nothing on file copies the line, and a copy is what "
+                   "ends the price")
+                + (f"; the base, to {inputs.get('base_period_end')}, already carries "
+                   f"{step_info['carried']:.0%} of a year of it, so the forecast is cut "
+                   f"{step_info['cut']:.1%}" if step_info["carried"] else ""))
+        elif not step_info["cut"]:
+            notes.append(f"{what} is already in the base, which runs to "
+                         f"{inputs.get('base_period_end')}, past the day it started")
+        elif isinstance(until, (int, float)) and until <= step_info["from_year"]:
+            notes.append(f"{what} is not applied: the line loses its exclusivity in "
+                         f"{math.ceil(until) - 1}, before the price starts, and a "
+                         "marketed copy ends it")
+        else:
+            notes.append(f"{what} is not applied: a {copy_kind} is on the US market or "
+                         "the line has fallen since its loss of exclusivity, and a "
+                         "marketed copy ends the negotiated price")
     # Each region with its own loss of exclusivity. One behind the base goes on down the
     # same curve a region ahead of its date runs on, from where it stands, while the
     # curve's steep years still run, and holds once they are long over, which is what
@@ -2592,9 +3409,15 @@ def build(inputs: dict) -> dict:
     # sells, so a book anchored on a reported year is not charged for reaching it.
     opening = (eroded[window[0] - 1] if window and window[0] > 0
                else (scalars.get("base_revenue") if mode == "marketed" else 0.0))
+    # The selling a product carries whatever it sells that year: its field force, medical
+    # affairs, the launch. Sized on what it sells at its base (a product on sale) or at its
+    # own peak (a launch), held in real terms to its loss of exclusivity and halving each
+    # year after (cost_structure.for_asset sets the share; roadmap R2, audit W4-04).
+    fixed = selling_fixed(scalars, inputs, [years[i] for i in window],
+                          [eroded[i] for i in window], opening, loe_year, in_base)
     pnl = fcff([eroded[i] for i in window], [total_patients[i] for i in window],
                scalars, mode, opening=opening,
-               growth_investment=inputs.get("growth_investment") or 0.0)
+               growth_investment=inputs.get("growth_investment") or 0.0, fixed=fixed)
     flows = [row["fcff"] for row in pnl]
     # The valuation is anchored on the last completed year, so a forecast that opens
     # later is discounted for the wait. Absent one, the periods are positional and
@@ -2661,7 +3484,17 @@ def build(inputs: dict) -> dict:
     if probability is None:
         raise ForecastError(["pos (factors, a stated value, or a phase for the "
                              "curated default)"])
-    rnpv = npv * probability
+    # What the programme still has to spend to reach market, at the chance it is alive to
+    # spend it, after tax as the company deducts it (dev_costs; roadmap R2.2, audit W2-07).
+    # Until 2026-12-23 the rNPV was the NPV times the probability and no asset carried a
+    # dollar of development.
+    development = development_cost(inputs, scalars, probability, rate, base_year,
+                                   [years[i] for i in window],
+                                   [eroded[i] for i in window], fixed)
+    rnpv = npv * probability - (development["pv"] if development else 0.0)
+    if development:
+        notes.append(f"development still to spend: {development['pv']:,.1f}mm after tax "
+                     f"at today's value, {development['basis']}")
     share = scalars.get("economics_share")
 
     # Calibration: the modelled series against every actual on file, partial years shown
@@ -2699,6 +3532,10 @@ def build(inputs: dict) -> dict:
         # ceiling before the approved business is grown into it. 0.0 where there are no
         # layers or the mode has no ceiling.
         "layer_peak": out_layer_peak,
+        # Each part of the line's revenue before erosion, [{part, kind, revenue}], summing
+        # to ``revenue``; and the marketed line's ceiling rule (ceiling_rule), None in the
+        # other modes. Both for provenance.py (roadmap R5).
+        "components": components, "ceiling_rule": rule_out,
         # total is who started each year; treated is who is still on it, which is what
         # meets the price. They are the same series only for a one-time therapy.
         "patients": {"total": total_patients, "treated": treated,
@@ -2752,12 +3589,21 @@ def build(inputs: dict) -> dict:
         # The US line's share and each region split off it, with its own date. Empty
         # regions and a US share of one where no regional split is on file.
         "us_share": us_share, "regions": regional,
+        # The Medicare negotiated price on the US line, as built: the year it starts, the
+        # cut on a year before the cliff, the share of a year the base already carries,
+        # what the forecast is charged, and whether it applied (roadmap R8).
+        "price_step": step_info,
         # The erosion pair and the net price in force, stated or defaulted, so a control
         # that moves them can start from where they are rather than from a guess.
         "erosion_year1_pct": year1, "erosion_decay_pct": decay, "net_price": price,
         "pv_fcff": sum(pvs), "terminal_value": tv, "terminal_pv": tv_pv,
         "terminal_tail": terminal_tail,
         "npv": npv, "rnpv": rnpv,
+        # The development still to spend (dev_costs.tree), after tax, split at the next
+        # gate so a leg can be priced (leg_value); None where nothing is left to develop.
+        "development": development,
+        # What the cost rows were before the loader costed the product (cost_structure).
+        "cost_basis": scalars.get("cost_basis"),
         "owner_rnpv": rnpv * share if share is not None else None,
         "partner_rnpv": rnpv * (1.0 - share) if share is not None else None,
         "economics_share": share,

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import assumption_log
 import db
+import reliability
 import whatchanged
 
 # A line that carries for longer than this has stopped being a view and become an
@@ -53,7 +54,7 @@ def _calls(conn, ticker: str, since: str | None) -> dict:
         args.append(since)
     return {r["as_of"]: dict(r) for r in conn.execute(
         f"""SELECT as_of, fair_value, price, upside_12m, rating, forward_12m,
-                   low_today, high_today, code_version
+                   low_today, high_today, code_version, c_share
               FROM model_calls WHERE {where} ORDER BY as_of""", args)}
 
 
@@ -116,7 +117,7 @@ def series(db_path=None, ticker: str = "", since: str | None = None,
         calls = _calls(conn, ticker, since)
         if not calls:
             return {"ok": False, "ticker": ticker.upper(), "points": [], "events": [],
-                    "reason": "no_calls",
+                    "tier": reliability.grade(ticker), "reason": "no_calls",
                     "why": "the book has recorded no fair value for this company yet; "
                            "the daily refresh writes one and nothing can backfill it"}
         axis = sorted({row["as_of"] for row in closes} | set(calls))
@@ -135,12 +136,19 @@ def series(db_path=None, ticker: str = "", since: str | None = None,
             carried = stated is not None and not call
             if carried and since_stated > MAX_CARRY_DAYS:
                 stated = None
+            # The rating a page shows is the recorded call under the company's audit tier
+            # (reliability.py, R11a); the record's own is kept beside it, unchanged.
+            recorded = (stated or {}).get("rating") if stated else None
             points.append({
                 "as_of": day, "close": close, "close_stale": close_stale,
                 "fair_value": (stated or {}).get("fair_value") if stated else None,
                 "low": (stated or {}).get("low_today") if stated else None,
                 "high": (stated or {}).get("high_today") if stated else None,
-                "rating": (stated or {}).get("rating") if stated else None,
+                "rating": (reliability.shown_call(recorded, stated.get("fair_value"),
+                                                  stated.get("price"), ticker,
+                                                  c_share=stated.get("c_share"))
+                           if stated else None),
+                "rating_recorded": recorded,
                 "stated": bool(call),
                 "carried": bool(carried and stated is not None),
             })
@@ -159,6 +167,7 @@ def series(db_path=None, ticker: str = "", since: str | None = None,
     # a day there was no view. Calling it carried would claim a line the chart never draws.
     held = [p for p in points if p["carried"]]
     return {"ok": True, "ticker": ticker.upper(), "points": points,
+            "tier": reliability.grade(ticker),
             "events": sorted(events, key=lambda e: e["date"]),
             "stated_days": len(said), "carried_days": len(held),
             "blank_days": len(points) - len(said) - len(held),

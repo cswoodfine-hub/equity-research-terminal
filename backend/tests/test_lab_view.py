@@ -370,3 +370,39 @@ def test_the_portfolio_tab_is_first_and_draws_its_holdings_largest_first():
     assert "SMALL street target (mixed units)" in notes and "NEXT" in notes
     assert "Holdings" in LV.portfolio_stats_html(p)
     assert LV.portfolio_html({}) == "" and LV.portfolio_stats_html({"run": None}) == ""
+
+
+CALIBRATION = {"edge_shown": False, "n": 13, "brier_book": 0.203, "brier_constant": 0.178,
+               "auc": 0.583, "as_of": "2026-12-24",
+               "line": "Not an edge: on 13 resolved gates the book's gate odds scored Brier "
+                       "0.20 against 0.18 for a constant (2026-12-24)."}
+
+
+def test_the_cockpits_gap_is_shown_with_the_calibration_line():
+    """R7: a gap between the breakeven and the book's odds is the model's arithmetic until
+    the odds beat a constant, so the cockpit says so beside the gap, from the live report."""
+    odds = dict(COCKPIT, breakeven=0.78, p_book=0.5309, regime="odds", needs={"kind": "odds"},
+                calibration=CALIBRATION)
+    text = _visible(LV.cockpit_head_html(odds))
+    assert "+25 points" in text and CALIBRATION["line"] in text
+    assert "The book holds 53%" in text
+    _clean(text)
+    # No record with the payload still reads as no edge.
+    assert "Not an edge" in _visible(LV.cockpit_head_html(COCKPIT))
+
+
+def test_the_gate_list_ends_on_the_calibration_line():
+    payload = {"calibration": CALIBRATION, "rows": [dict(GATE, p_mkt=0.7, regime="odds")]}
+    assert CALIBRATION["line"] in _visible(LV.gate_odds_html(payload))
+
+
+def test_the_record_is_the_live_reports_never_a_fixed_figure():
+    words = LV.calibration_words(CALIBRATION)
+    assert words == ("On 13 resolved gates the book's gate odds scored Brier 0.20 against "
+                     "0.18 for a constant, AUC 0.58 (2026-12-24), so a gap is a question, "
+                     "not an edge.")
+    assert LV.calibration_words(None).startswith("Not an edge")
+    page = (pathlib.Path(__file__).resolve().parents[2] / "frontend"
+            / "strategy_page.py").read_text()
+    assert "AUC 0.53" not in page and "145 readouts" not in page
+    assert "LV.calibration_words(" in page

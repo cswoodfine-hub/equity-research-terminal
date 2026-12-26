@@ -2,7 +2,8 @@
 
 Registered in research/edge/PREREGISTRATION.md ("Step 3: the legs") before this was run.
 Reads the committed gate and options records and the book's own closes; writes only
-research/edge/legs_ledger.ndjson (append) and research/edge/legs_2026-12-07.json.
+research/edge/legs_ledger.ndjson (append) and, where it is not on file yet, the registered
+run's summary research/edge/legs_2026-12-07.json (ledger_io.write_once).
 
     backend/.venv/bin/python research/edge/legs.py
 """
@@ -209,7 +210,8 @@ def main() -> dict:
     summary["written"] = ledger_io.append_changed(
         LEDGER, rows, "catalyst_id",
         compare=("read_as_of", "q", "q_source", "gate", "expected_date"))
-    SUMMARY.write_text(json.dumps({**summary, "rows": rows}, indent=1, default=float))
+    ledger_io.write_once(SUMMARY, json.dumps({**summary, "rows": rows}, indent=1,
+                                             default=float))
     return summary
 
 

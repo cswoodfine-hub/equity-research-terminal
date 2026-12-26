@@ -116,10 +116,11 @@ def check(db_path=None, get=None, register_path=None) -> dict:
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (ticker, target, cik, filed, accession, items,
                  dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")))
+            # Committed before the next target is asked: left open, the book's write lock
+            # was held through every later EDGAR request.
+            conn.commit()
             found.append({"ticker": ticker, "target": target, "closed_on": filed,
                           "accession": accession})
-        if found:
-            conn.commit()
         return {"asked": asked, "found": found, "errors": errors}
     finally:
         conn.close()

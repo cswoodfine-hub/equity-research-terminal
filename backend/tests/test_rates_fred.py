@@ -192,3 +192,26 @@ def test_two_databases_never_share_a_cached_read(tmp_path):
     assert rates_fred.latest(None, "DGS10", conn=a)["value"] == pytest.approx(0.0501)
     a.close()
     b.close()
+
+
+OECD = """observation_date,IRLTLT01DEM156N
+2026-10-01,3.415909090900000
+2026-11-01,3.295500000000000
+"""
+
+
+def test_a_monthly_ten_year_is_dated_to_its_month_and_read_as_a_rate():
+    """The OECD's monthly averages as FRED republishes them: one row a month, dated to
+    its first day, in percent like every other series here."""
+    got = rates_fred.parse("IRLTLT01DEM156N", OECD)
+    assert [r["as_of"] for r in got] == ["2026-10-01", "2026-11-01"]
+    assert got[-1]["value"] == pytest.approx(0.032955)
+
+
+def test_each_currency_has_a_ten_year_from_one_source():
+    """The gap between two currencies is read from one source, so the dollar's own
+    ten-year is fetched from the OECD set too, beside the daily Treasury."""
+    assert set(rates_fred.TEN_YEAR) == {"USD", "EUR", "JPY", "DKK", "CHF", "GBP"}
+    assert all(series in rates_fred.SERIES and series.startswith("IRLTLT01")
+               for series in rates_fred.TEN_YEAR.values())
+    assert rates_fred.TEN_YEAR["EUR"] == "IRLTLT01DEM156N"      # Germany for the euro

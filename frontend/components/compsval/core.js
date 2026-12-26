@@ -486,6 +486,7 @@ export const NA_TEXT = {
   not_modelled: "No forecast model for this company.",
   model_not_computed: "Model values are still being computed. Reload in a minute.",
   model_failed: "The model could not value this company.",
+  not_rated: "Not rated: the model audit's tier for this company allows no call. The value is shown; no call is read off it.",
   no_prices: "No price history on file.",
   insufficient_history: "Not enough price history.",
   not_burning: "Not burning cash on trailing operating cash flow.",
@@ -2097,8 +2098,11 @@ export function bridge(focal, rows, inputs = {}, ctx = {}) {
   const streetTarget = pt && isNum(pt.value) ? {value: pt.value, low: pt.low ?? null, high: pt.high ?? null,
     upside: isNum(price) ? pt.value / price - 1 : null, analysts: nAnalysts || null, as_of: pt.as_of || null} : null;
   const model = focal.model || {};
+  // The model audit's tier rides with the value, and a tier that allows no call says so
+  // in place of a rating (roadmap R11a).
   const modelFairValue = model.state === "modelled" && isNum(model.fair_value_per_share)
     ? {value: model.fair_value_per_share, rating: model.rating || null,
+       tier: (model.tier && model.tier.label) || null, notRated: model.rated === false,
        upside: isNum(price) ? model.fair_value_per_share / price - 1 : null} : null;
   const ocTotal = numAt(focal, "ev.other_claims_usd_m");
   const otherClaims = {available: ocTotal !== null, on: !!inp.otherClaimsOn && ocTotal !== null,
@@ -3891,6 +3895,8 @@ function buildDetail(A) {
     note: (A.state.notes || {})[t] || null,
     model: model.state === "modelled" ? {fairValue: model.fair_value_per_share, rating: model.rating, rangeToday: model.range_today,
       forward12m: model.forward_12m, pipelinePerShare: model.pipeline_per_share, pipelineUnrisked: model.pipeline_per_share_unrisked,
+      tier: (model.tier && model.tier.label) || null, tierGrade: (model.tier && model.tier.grade) || null,
+      notRated: model.rated === false,
       note: "Model output. It does not drive the summary."} : null,
     modelState: model.state || null, currency: cur,
     actions: {makeFocal: !isFocal, exclude: !!row, excludeLabel: row && row.excluded ? "Include" : "Exclude from statistics",

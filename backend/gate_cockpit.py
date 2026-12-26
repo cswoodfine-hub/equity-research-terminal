@@ -11,14 +11,19 @@ so the page shows one number under both names rather than two that always agree.
 
 What the cockpit adds is the question a bid simulator asks: which of the book's inputs
 would have to be wrong for the gap to close. The legs are the asset's unrisked NPV times
-a probability (``forecast_view._gate``), so they move in proportion to that NPV while the
+a probability less the development it still has to spend (``forecast.leg_value``), so the
+commercial part of each leg moves in proportion to that NPV while the development and the
 odds at each leg stay where the book holds them. Each lever re-runs the forecast engine on
 the asset's own assumptions (``forecast.build``), takes the ratio of the varied NPV to the
-base one, and moves the legs by it. The rest of the company is held: a discount rate
+base one, and moves the legs' commercial share by it (``_commercial``: today's, exact for
+today's value and close for the legs either side, since the development a programme has
+left is a small part of most legs). The rest of the company is held: a discount rate
 moved here is moved for this asset alone, and the page says so.
 
 Indicative, like the slider it is built on. It saves nothing, records nothing and feeds
-no value; whether the book's odds beat the market's is what ``call_log.score`` measures.
+no value; whether the book's odds beat the market's is what ``call_log.score`` measures,
+and until ``odds_calibration`` shows the odds calibrated every payload here carries its
+line: a gap is a question about the book's inputs, not an edge.
 """
 
 from __future__ import annotations
@@ -64,7 +69,9 @@ def gates(db_path=None, today=None) -> dict:
     finally:
         conn.close()
     return {"as_of": got["as_of"], "min_share": got["min_share"], "rows": rows,
-            "regimes": got["regimes"], "reason": got["reason"], "market": market}
+            "regimes": got["regimes"], "reason": got["reason"], "market": market,
+            # Until the odds are shown calibrated, a gap is the model's arithmetic.
+            "calibration": got.get("calibration")}
 
 
 def _shift_years(series: dict, years: int) -> dict:
@@ -122,6 +129,17 @@ def vary(inputs: dict, mode: str | None, settings: dict) -> tuple[dict, dict]:
 
 def _npv(inputs: dict) -> float:
     return forecast.build(inputs)["npv"]
+
+
+def _commercial(ratio: float, base: dict) -> float:
+    """The factor the legs move by when the asset's NPV moves by ``ratio``: only the
+    commercial share of the value moves, NPV times the probability over the rNPV, which
+    is one where the asset carries no development (dev_costs, 2026-12-23)."""
+    rnpv = base.get("rnpv")
+    if not base.get("development") or not rnpv or rnpv <= 0 or ratio is None:
+        return ratio
+    share = base["npv"] * (base.get("pos") or 0.0) / rnpv
+    return 1.0 + (ratio - 1.0) * share
 
 
 def breakeven(price, rest, failure, success, ratio: float = 1.0):
@@ -184,7 +202,8 @@ def cockpit(db_path, ticker: str, asset_id: int, settings: dict | None = None,
            "regime": gate["regime"], "needs": _needs(price, rest, failure, success),
            "levers": [], "tornado": [], "settings": {}, "inputs": {},
            "reason": None,
-           "held": "the rest of the company and the odds at each leg are held"}
+           "held": "the rest of the company and the odds at each leg are held",
+           "calibration": listed.get("calibration")}
 
     conn = db.get_connection(db_path)
     try:
@@ -212,7 +231,7 @@ def cockpit(db_path, ticker: str, asset_id: int, settings: dict | None = None,
     chosen = _settings(settings or {}, base_launch, base_wacc)
     varied, ignored = vary(inputs, mode, chosen)
     try:
-        ratio = _npv(varied) / base["npv"]
+        ratio = _commercial(_npv(varied) / base["npv"], base)
     except forecast.ForecastError as err:
         raise CockpitError("those settings stop the model: " + ", ".join(err.missing))
     moved = {k: v for k, v in chosen.items()
@@ -248,7 +267,7 @@ def cockpit(db_path, ticker: str, asset_id: int, settings: dict | None = None,
                 why = skipped[key]
                 break
             try:
-                r = _npv(moved_inputs) / base["npv"]
+                r = _commercial(_npv(moved_inputs) / base["npv"], base)
             except forecast.ForecastError:
                 why = "the model does not build at that setting"
                 break

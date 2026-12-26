@@ -10,7 +10,9 @@ as releases with uninformative titles. Neither moved stated odds. Here:
   drug and the quoted sentence are in the document. The asset is resolved once
   (applications.match_asset). A decision on a catalyst the book holds pending closes it
   (met for an approval or an acceptance, missed for a refusal), dated by the release,
-  and the stepper and the sizer then move the odds and the launch year.
+  and the stepper, the decision rules and the sizer then move the odds and the launch
+  year (asset_rules: an approval takes an unlaunched drug's odds to one, a complete
+  response letter to the chance of approval after one with the launch a year later).
 - ``confirm_letters`` reads FDA's own published complete response letters from openFDA
   (``/transparency/crl.json``, checked live 2026-12-08) once a day, as the regulator's
   confirmation: a letter the company did not announce is a decision of its own.

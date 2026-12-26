@@ -63,7 +63,9 @@ def test_every_figure_matches_the_source_table_it_was_read_from():
 
 def test_every_row_is_sourced_graded_and_priced_in_its_year():
     t = D.costs_table()
-    assert len(t) == 6 * 14 + 1 + 2
+    # Six measures across the 14 areas, Phase 1's cost and duration (added 2026-12-23 for
+    # the value path's development tree, dev_costs), FDA review, and DiMasi's two.
+    assert len(t) == 8 * 14 + 1 + 2
     for key, row in t.items():
         assert row["source"] and row["grade"] == "analogue", key
         assert row["price_year"] == (2018 if key[0] == "sertkaya2024" else 2013), key

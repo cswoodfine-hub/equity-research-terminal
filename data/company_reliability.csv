@@ -1,0 +1,95 @@
+# The model audit's reliability tier for each company: whether its value can carry a
+# directional call (roadmap R11a). Curated from the audit package's
+# AUDIT-2026-12-18/company_reliability.csv (column grade, its flags as the reason), the
+# audit of the book and code as they ran on 2026-12-18; the tiers are set out in
+# deliverables/16_FINAL_MODEL_VALIDATION_OPINION.md, questions 12 and 13. Read by
+# backend/reliability.py. Nothing reads the audit folder at run time.
+#
+# Tier 1, indicative with stated limitations, and Tier 2, restricted, indicative only
+# pending remediation: a call other than Hold needs the close at least 15% from the value
+# either way (reliability.TIERS). Tier 3, exclude from directional signals: not rated, and
+# its value and range are still shown with this row's reason beside them. A company with
+# no row is not graded and is not rated.
+#
+# The reasons are the audit's findings on the 2026-12-18 book. Some have been remediated
+# since (R1 valuation dating, R1a the anchor, R10 the bridge data, R6a and R6b loss of
+# exclusivity) and the tiers have not been re-graded for it. Revisit the tiers as
+# remediation lands, with R2 to R4 and R7 still to come: change a row's tier only on a
+# measurement, and say in its reason what changed and when.
+ticker,tier,grade,reason
+ABBV,2,"restricted, indicative only pending remediation",stub double count -5.4%; 1 Jan 2027 anchor jump -5.3%; past-LOE perpetuity -4.2%; LOE one year earlier -5.3%; own launch rate +17.4%
+ABEO,3,exclude from directional signals,broker/consensus revenue 75% of operating value (W3-01); costed on another company's stack (donor) (W4-02); own launch rate -18.0%; W4-05 loss-making company modelled profitable: run-rate gap 21% of equity
+ADAPY,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+ALLO,3,exclude from directional signals,"clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (GILD:274) (W4-02); future pipeline 57% of EV (W6-01, LEAD-01); unidentified launches pre-2031 -30.0%"
+ALNY,2,"restricted, indicative only pending remediation",broker/consensus revenue 44% of operating value (W3-01); W4-04 fixed costs as ratios +19.7%
+ALT,3,exclude from directional signals,"clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (NVO:57) (W4-02); future pipeline 68% of EV (W6-01, LEAD-01); unidentified launches pre-2031 -17.7%"
+AMGN,2,"restricted, indicative only pending remediation",stub double count -5.0%; own launch rate -20.4%
+ARCT,3,exclude from directional signals,"non-positive equity; clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); broker/consensus revenue 26% of operating value (W3-01); costed on another company's stack (BMRN:16) (W4-02); future pipeline 74% of EV (W6-01, LEAD-01); 1 Jan 2027 anchor jump +10.1%; unidentified launches pre-2031 -86.8%"
+ARGX,3,exclude from directional signals,"broker/consensus revenue 51% of operating value (W3-01); future pipeline 53% of EV (W6-01, LEAD-01); W4-04 fixed costs as ratios +24.4%"
+ARWR,3,exclude from directional signals,costed on another company's stack (NVS:837) (W4-02); W4-05 loss-making company modelled profitable: run-rate gap 61% of equity
+ATRA,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+AUTL,3,exclude from directional signals,broker/consensus revenue 75% of operating value (W3-01); costed on another company's stack (GILD:595) (W4-02); 1 Jan 2027 anchor jump +9.8%; own launch rate -33.4%; W4-05 loss-making company modelled profitable: run-rate gap 46% of equity
+AXSM,2,"restricted, indicative only pending remediation",costed on another company's stack (ABBV:7151) (W4-02); 1 Jan 2027 anchor jump -5.6%; W4-05 loss-making company modelled profitable: run-rate gap 10% of equity
+AZN,2,"restricted, indicative only pending remediation",1 Jan 2027 anchor jump -5.0%; W6 independent central 139.18 (-23.7%); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+BAYN,2,"restricted, indicative only pending remediation",1 Jan 2027 anchor jump -10.5%; past-LOE perpetuity -7.1%; own launch rate -32.5%; W1-06 EUR cash flows discounted at US rates (unmeasured; -100bp lifts equity 15-17%); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+BEAM,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (VRTX:777) (W4-02); W7-16 launch before the book's own floor -3.3%
+BIIB,2,"restricted, indicative only pending remediation",stub double count -4.3%; past-LOE perpetuity -5.0%; own launch rate -26.4%; unidentified launches pre-2031 -10.4%; W4-12 stock pay credited by plug -13.1%
+BMRN,2,"restricted, indicative only pending remediation","future pipeline 53% of EV (W6-01, LEAD-01); stub double count -5.6%; past-LOE perpetuity -5.5%"
+BMY,2,"restricted, indicative only pending remediation","future pipeline 54% of EV (W6-01, LEAD-01); stub double count -5.9%; TTM re-base -8.6%; 1 Jan 2027 anchor jump -8.0%; own launch rate -33.3%; unidentified launches pre-2031 -19.9%; W6-03 Eliquis profit share in blended ratios +23.6%; W6 independent central 73.80 (-32.8%)"
+BNTX,3,exclude from directional signals,"costed on another company's stack (MRK:3333) (W4-02); future pipeline 56% of EV (W6-01, LEAD-01); W4-05 loss-making company modelled profitable: run-rate gap 15% of equity"
+CABA,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (BMY:134) (W4-02)
+CAPR,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04)
+CRBU,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+CRSP,3,exclude from directional signals,"future pipeline 57% of EV (W6-01, LEAD-01); W4-05 loss-making company modelled profitable: run-rate gap 38% of equity"
+DYN,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (BIIB:1849) (W4-02)
+EDIT,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+EXEL,2,"restricted, indicative only pending remediation","future pipeline 59% of EV (W6-01, LEAD-01); stub double count -3.9%; LOE one year earlier -7.1%; unidentified launches pre-2031 -17.5%"
+FATE,3,exclude from directional signals,"non-positive equity; clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (GILD:14) (W4-02); future pipeline 70% of EV (W6-01, LEAD-01); unidentified launches pre-2031 -10.0%"
+GILD,2,"restricted, indicative only pending remediation","future pipeline 50% of EV (W6-01, LEAD-01); stub double count -4.9%; 1 Jan 2027 anchor jump -6.1%; own launch rate +19.8%; unidentified launches pre-2031 -13.6%"
+GPCR,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (AZN:1601) (W4-02)
+GSK,2,"restricted, indicative only pending remediation","future pipeline 52% of EV (W6-01, LEAD-01); 1 Jan 2027 anchor jump -6.2%; unidentified launches pre-2031 -16.9%; W1-06 GBP cash flows discounted at US rates (unmeasured; -100bp lifts equity 15-17%); W7-14 balance sheet 350 days old; 2026 distributions kept in value"
+INCY,2,"restricted, indicative only pending remediation","future pipeline 66% of EV (W6-01, LEAD-01); stub double count -3.4%; 1 Jan 2027 anchor jump -7.8%; LOE one year earlier -7.7%; own launch rate -45.7%; unidentified launches pre-2031 -22.0%"
+IONS,2,"restricted, indicative only pending remediation","costed on another company's stack (BIIB:3241) (W4-02); future pipeline 60% of EV (W6-01, LEAD-01); own launch rate -51.3%; unidentified launches pre-2031 -19.5%; W4-05 loss-making company modelled profitable: run-rate gap 14% of equity"
+IOVA,3,exclude from directional signals,costed on another company's stack (GILD:664) (W4-02); own launch rate -16.7%; W4-05 loss-making company modelled profitable: run-rate gap 24% of equity
+IPSC,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+JNJ,1,indicative with stated limitations,stub double count -4.3%
+KRRO,3,exclude from directional signals,"non-positive equity; clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (AMGN:20) (W4-02); future pipeline 64% of EV (W6-01, LEAD-01); unidentified launches pre-2031 -17.3%"
+KRYS,1,indicative with stated limitations,stub double count -3.2%
+KYTX,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (BMY:105) (W4-02)
+LEGN,3,exclude from directional signals,stub double count -3.1%; W4-05 loss-making company modelled profitable: run-rate gap 16% of equity
+LLY,2,"restricted, indicative only pending remediation",stub double count -4.3%; own launch rate +25.3%; W4-01 other-costs plug is window margin expansion +40.6%
+LNTH,2,"restricted, indicative only pending remediation",stub double count -5.8%; own launch rate +36.8%
+MANE,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); broker/consensus revenue 97% of operating value (W3-01); costed on another company's stack (ABBV:5560) (W4-02)
+MRK,2,"restricted, indicative only pending remediation",stub double count -3.6%; TTM re-base -7.2%; unidentified launches pre-2031 -10.1%
+MRNA,3,exclude from directional signals,costed on another company's stack (MRK:9162) (W4-02); W7-16 launch before the book's own floor -1.2%; W4-05 loss-making company modelled profitable: run-rate gap 31% of equity
+NAMS,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); broker/consensus revenue 78% of operating value (W3-01); costed on another company's stack (AZN:626) (W4-02)
+NBIX,2,"restricted, indicative only pending remediation","future pipeline 51% of EV (W6-01, LEAD-01); W4-11 growth charge at peers' rate -14.1%; W4-04 fixed costs as ratios +14.4%; W6 independent central 123.72 (-23.3%)"
+NTLA,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); broker/consensus revenue 75% of operating value (W3-01); costed on another company's stack (VRTX:1722) (W4-02)
+NVO,1,indicative with stated limitations,W1-06 DKK cash flows discounted at US rates (unmeasured; -100bp lifts equity 15-17%); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+NVS,2,"restricted, indicative only pending remediation",1 Jan 2027 anchor jump -5.7%; own launch rate -16.6%; unidentified launches pre-2031 -10.5%; W7-14 balance sheet 350 days old; 2026 distributions kept in value
+PCVX,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (MRK:1317) (W4-02)
+PEPG,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (BIIB:210) (W4-02)
+PFE,2,"restricted, indicative only pending remediation",stub double count -8.4%; 1 Jan 2027 anchor jump -9.3%; LOE one year earlier -5.6%; own launch rate -25.3%; unidentified launches pre-2031 -15.6%
+PRAX,3,exclude from directional signals,"clinical stage: development and launch costs not modelled (W2-01); broker/consensus revenue 81% of operating value (W3-01); costed on another company's stack (BIIB:4170) (W4-02); 1 Jan 2027 anchor jump +7.2%; LOE one year earlier -9.3%; W4-03 cost stack (coherent fixed+variable, low end) +43.6%; W5-04 stale relutrigine odds -6.8%; W5-06 growth charge -24.1%"
+PRME,3,exclude from directional signals,non-positive equity; clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (VRTX:95) (W4-02)
+QURE,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (VRTX:564) (W4-02); unidentified launches pre-2031 -10.1%; W7-16 launch before the book's own floor -5.4%
+RARE,3,exclude from directional signals,"costed on another company's stack (BMRN:1471) (W4-02); future pipeline 51% of EV (W6-01, LEAD-01); stub double count -4.9%; 1 Jan 2027 anchor jump +5.7%; own launch rate -50.5%; unidentified launches pre-2031 -13.3%; W4-05 loss-making company modelled profitable: run-rate gap 64% of equity"
+RCKT,3,exclude from directional signals,"clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (VRTX:88) (W4-02); future pipeline 61% of EV (W6-01, LEAD-01); unidentified launches pre-2031 -12.9%"
+REGN,2,"restricted, indicative only pending remediation","future pipeline 51% of EV (W6-01, LEAD-01); own launch rate -42.0%"
+RGNX,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (VRTX:745) (W4-02); 1 Jan 2027 anchor jump -5.6%; unidentified launches pre-2031 -15.0%
+ROG,1,indicative with stated limitations,W1-06 CHF cash flows discounted at US rates (unmeasured; -100bp lifts equity 15-17%); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+RVMD,3,exclude from directional signals,costed on another company's stack (INCY:6343) (W4-02); W4-05 loss-making company modelled profitable: run-rate gap 23% of equity
+SANA,3,exclude from directional signals,non-positive equity; clinical stage: development and launch costs not modelled (W2-01)
+SGMOQ,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+SLDB,3,exclude from directional signals,"clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); costed on another company's stack (VRTX:255) (W4-02); future pipeline 54% of EV (W6-01, LEAD-01); 1 Jan 2027 anchor jump -21.8%; unidentified launches pre-2031 -85.0%"
+SMMT,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (MRK:1846) (W4-02)
+SNY,2,"restricted, indicative only pending remediation",1 Jan 2027 anchor jump -6.5%; past-LOE perpetuity -3.6%; unidentified launches pre-2031 -12.3%; W1-06 EUR cash flows discounted at US rates (unmeasured; -100bp lifts equity 15-17%); W7-14 balance sheet 350 days old; 2026 distributions kept in value
+SRPT,2,"restricted, indicative only pending remediation","future pipeline 74% of EV (W6-01, LEAD-01); stub double count -4.2%; 1 Jan 2027 anchor jump -11.9%; own launch rate -15.4%"
+STOK,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); broker/consensus revenue 109% of operating value (W3-01); costed on another company's stack (BIIB:428) (W4-02)
+TSHA,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); broker/consensus revenue 54% of operating value (W3-01); costed on another company's stack (VRTX:153) (W4-02); unidentified launches pre-2031 -17.1%; W7-16 launch before the book's own floor -10.8%
+UTHR,2,"restricted, indicative only pending remediation",stub double count -4.6%; own launch rate -28.2%; unidentified launches pre-2031 -11.3%
+VKTX,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (LLY:2026) (W4-02); W4-01 Lilly plug copied +146.0%
+VOR,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); costed on another company's stack (ARGX:399) (W4-02)
+VRTX,2,"restricted, indicative only pending remediation",W6 independent central 403.74 (-18.7%)
+VYGR,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01)
+WVE,3,exclude from directional signals,clinical stage: development and launch costs not modelled (W2-01); losing the lead raises equity (W2-04); broker/consensus revenue 50% of operating value (W3-01); costed on another company's stack (BIIB:110) (W4-02); stub double count -3.4%; 1 Jan 2027 anchor jump -6.9%; unidentified launches pre-2031 -24.9%

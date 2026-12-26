@@ -1,8 +1,12 @@
 """A company's fair value as a range across lenses, not one number.
 
-The sum of the parts is the anchor: every product valued on its own evidence. It is also
-one model with conventions of its own, and across the book it read a median 25% below the
-share price. So the page sets it beside the other ways a price is judged, each with its
+The sum of the parts is the anchor: every product valued on its own build. Where a
+build's level is a broker's, an aggregator's or the consensus's figure, that is said
+(provenance.py, roadmap R5): such revenue is pushed 40% either way inside the rating's band,
+and above a quarter of the size of equity the company is not rated and the analysts'
+targets are not read as a comparison, since the value would partly be their own number.
+It is also one model with conventions of its own, and across the book it read a median 25%
+below the share price. So the page sets it beside the other ways a price is judged, each with its
 basis stated, and splits the gap to the price into what the forecast explains and what is
 left for the valuation's conventions:
 
@@ -40,6 +44,8 @@ import forecast
 import forecast_view as V
 import growth_analogues as GA
 import no_programme_left as NP
+import provenance
+import reliability
 
 GUIDED_YEAR = 2026
 WACC_STEP = 0.01
@@ -274,7 +280,7 @@ def launch_record_range(book: B.Book) -> dict | None:
     whatever the test found. The test found the own record no better a guide to the
     next launches than the pool (R2), so the headline keeps the blend and this lens is
     not in MODEL_LENSES: it moves no rating."""
-    future = (book.sotp or {}).get("future") or {}
+    future = (book.sotp or {}).get("research") or (book.sotp or {}).get("future") or {}
     own, pool = future.get("own_rate"), future.get("rate")
     if own is None or pool is None or not future.get("own_launches") or not future.get("value"):
         return None
@@ -301,13 +307,55 @@ def launch_record_range(book: B.Book) -> dict | None:
                       "the pool, so this lens moves no rating")}
 
 
+# The decline across cohorts the analyst's registered test (docs/research/
+# 2026-12-10-launch-productivity-test.md, R3) measured and did not pass: 3.7% a year on the
+# registered sample, interval -16.4% to 31.0%. Shown beside the headline, never in it
+# (decided with the analyst on 2026-12-23).
+PRODUCTIVITY_DECAY = 0.037
+
+
+def research_variants(book: B.Book) -> dict | None:
+    """The sum re-run two ways that the headline does not take, beside it (roadmap R4 and
+    R2 of the 2026-12-18 audit, 2026-12-23): the launches the research buys with
+    productivity falling PRODUCTIVITY_DECAY a year for each later cohort, and every
+    programme's development at DiMasi 2016's per-phase level, which includes the
+    compounds that fail within a phase (dev_costs), in place of Sertkaya's. Neither is in
+    MODEL_LENSES: no rating moves."""
+    research = (book.sotp or {}).get("research") or {}
+    if not research.get("value") and not research.get("spend_value"):
+        return None
+    decayed = book.price_gap(book.book, book.parts, decay=PRODUCTIVITY_DECAY) + book.close
+
+    def dear(part, inputs):
+        if part.get("is_marketed") or not inputs.get("development"):
+            return None
+        return {**inputs, "development_high": True}
+    high = book.equity_with(dear, lambda part, scalars: None)
+    values = [v for v in (decayed, high) if v is not None and not math.isnan(v)]
+    if not values:
+        return None
+    return {"lens": "sum of the parts, research and development read harder",
+            "key": "sotp_research_variants", "low": min(values + [book.equity]),
+            "mid": book.equity, "high": max(values + [book.equity]),
+            "decay_equity": decayed, "dimasi_equity": high, "decay": PRODUCTIVITY_DECAY,
+            "basis": (f"the launches the research buys falling {PRODUCTIVITY_DECAY:.1%} a "
+                      "year for each later cohort (the registered test's point estimate, "
+                      "which did not pass its rule), and each programme's development at "
+                      "DiMasi 2016's per-phase level; neither is in the headline, and this "
+                      "lens moves no rating")}
+
+
 # --- the sourced corrections (L5) ----------------------------------------------------
 # Registered in research/edge/PREREGISTRATION.md ("L5") before it was computed. Each is
 # already a forecaster under test (S0 in step 5, A3 in step 4, the takeover option in
 # step 6); together they are about the size of what the market pays above the book in
 # biotech (docs/research/2026-12-07-what-the-market-pays-for.md). A lens beside the
 # headline, not in it, so those tests still run; not in MODEL_LENSES, so no rating moves.
+# RECAL was fitted on one gate's odds, the Phase 3 readout's (p3_to_nda), against whether
+# the primary endpoint was met. So it recalibrates that gate and nothing else: the steps
+# after the readout are chained on as the line's legs carry them (audit W2-11).
 RECAL = (0.939, 1.669)          # step 2: expit(a + b logit p), 113 Phase 3 readouts
+RECAL_GATE = "p3_to_nda"
 PEAK_MEAN = (1.3, 1.65)         # mean over median peak, report A3 (Cha, Rifai and Sarraf)
 BID_RATE = (0.02, 0.05)         # bids a year: Penn 0.021 small firms; 42 of 621 biotechs
 BID_YEARS = 3
@@ -320,26 +368,59 @@ def _recalibrated(p: float) -> float:
     return 1.0 / (1.0 + math.exp(-(RECAL[0] + RECAL[1] * math.log(p / (1.0 - p)))))
 
 
+def gate_odds(gate: dict | None) -> float | None:
+    """The odds a line's next gate carries: its p_gate, else read off stated legs, where
+    p_gate is null, as the call log reads them (pos_now = p x success + (1 - p) x failure).
+    None where the legs decide nothing or imply no probability."""
+    gate = gate or {}
+    if gate.get("p_gate") is not None:
+        return float(gate["p_gate"])
+    now, win, lose = gate.get("pos_now"), gate.get("pos_success"), gate.get("pos_failure")
+    if None in (now, win, lose) or win == lose:
+        return None
+    p = (now - lose) / (win - lose)
+    return p if 0.0 <= p <= 1.0 else None
+
+
+def recalibrated_value(gate: dict | None) -> float | None:
+    """A line's value with its Phase 3 readout odds recalibrated and the rest chained.
+
+    ``forecast.leg_value`` is linear in the odds, so a line is worth its failure leg plus
+    its odds times the swing, and recalibrating the gate's odds alone gives
+    rnpv_failure + recal(p_gate) x (rnpv_success - rnpv_failure), the steps after the
+    readout carried in the success leg untouched. None, for the line to stand as it is,
+    where there is no gate, the gate is not the Phase 3 readout (the FDA decision comes
+    after it), or the legs give no odds."""
+    gate = gate or {}
+    if gate.get("gate") != RECAL_GATE:
+        return None
+    p = gate_odds(gate)
+    win, lose = gate.get("rnpv_success"), gate.get("rnpv_failure")
+    if p is None or win is None or lose is None:
+        return None
+    return lose + _recalibrated(p) * (win - lose)
+
+
 def sourced_corrections(book: B.Book) -> dict | None:
-    """L5: the book with Phase 3 odds recalibrated, still-climbing products at their mean
-    peak, and a takeover option where the company is the size bidders buy."""
+    """L5: the book with Phase 3 readout odds recalibrated, still-climbing products at
+    their mean peak, and a takeover option where the company is the size bidders buy."""
     sotp = book.sotp or {}
     if not sotp.get("enterprise") or not book.shares:
         return None
     carry = sotp["enterprise_today"] / sotp["enterprise"]
     price_year = int(str(sotp.get("price_date") or "0")[:4] or 0)
     odds_add, climbing = 0.0, 0.0
-    phase3 = 0
+    phase3, left = 0, 0
     for part in book.counted:
         value = part.get("rnpv_share") or 0.0
-        pos = part.get("pos")
-        # A product in Phase 3 is the p3_to_nda gate; the line carries its phase, not
-        # the gate's name.
-        if not part.get("is_marketed") and part.get("phase") == "Phase 3" and pos:
-            extra = value * (_recalibrated(pos) / pos - 1.0)
-            odds_add += extra
-            value += extra
-            phase3 += 1
+        if not part.get("is_marketed") and part.get("phase") == "Phase 3":
+            corrected = recalibrated_value(part.get("gate"))
+            if corrected is None:
+                left += 1           # no gate, or past its readout: it stands as it is
+            else:
+                odds_add += corrected - value
+                value = corrected
+                phase3 += 1
         if not part.get("is_marketed") or (part.get("peak_year") or 0) > price_year:
             climbing += value
     cap = book.close * book.shares / 1e6
@@ -354,9 +435,10 @@ def sourced_corrections(book: B.Book) -> dict | None:
     low, high = at(PEAK_MEAN[0], BID_RATE[0]), at(PEAK_MEAN[1], BID_RATE[1])
     return {"lens": "sum of the parts, sourced corrections", "key": "sourced_corrections",
             "low": min(low, high), "mid": (low + high) / 2, "high": max(low, high),
-            "phase3_recalibrated": phase3, "takeover_option": bid,
-            "basis": ("Phase 3 odds recalibrated on the book's own readouts (step 2), every "
-                      "product still climbing at its mean peak (x1.3 to x1.65), and "
+            "phase3_recalibrated": phase3, "phase3_left": left, "takeover_option": bid,
+            "basis": ("Phase 3 readout odds recalibrated on the book's own readouts (step "
+                      "2) with the steps after the readout chained on, every product "
+                      "still climbing at its mean peak (x1.3 to x1.65), and "
                       + ("a takeover option at 2% to 5% a year and a 53% premium"
                          if bid else "no takeover option above a $25bn market value")
                       + "; a lens under test, not the headline")}
@@ -620,6 +702,51 @@ def agreed_bid(book: B.Book) -> dict | None:
                       "the deal fails")}
 
 
+# --- what the revenue rests on (roadmap R5) -----------------------------------------
+def borrowed_range(book: B.Book) -> dict | None:
+    """The sum of the parts with the revenue a broker's, an aggregator's or the consensus's
+    figure sets (provenance class C) 40% lower and 40% higher: the error the literature
+    finds in consensus peak forecasts, the band the audit pushed such value by (W3-01,
+    W3-02). In ``MODEL_LENSES``, so a value partly resting on the street's figures needs a
+    wider gap to the price before it is rated. Read linearly on the C value at the price
+    date, as the audit read it. None where no revenue is so set."""
+    prov = (book.sotp or {}).get("provenance") or {}
+    c = prov.get("c_per_share")
+    if not c or c <= 0 or book.equity is None:
+        return None
+    low = book.equity - provenance.C_ERROR * c
+    high = book.equity + provenance.C_ERROR * c
+    return {"lens": "sum of the parts, broker-set revenue 40% either way",
+            "key": "sotp_borrowed", "low": low, "mid": book.equity, "high": high,
+            "basis": (f"the {c:,.2f} a share of value whose revenue level a broker's, an "
+                      "aggregator's or the consensus's figure sets, 40% lower and higher "
+                      "(Cha, Rifai and Sarraf 2013: consensus peak forecasts 58% off at "
+                      "launch; the audit's band, W3-01)")}
+
+
+def provenance_view(book: B.Book) -> dict | None:
+    """The company's value by what sets its revenue level, for a page: each class a share,
+    the C share of the size of equity and whether it closes the rating (roadmap R5)."""
+    prov = (book.sotp or {}).get("provenance")
+    if not prov:
+        return None
+    per = book.per_share(1.0) if book.shares else None
+    by = prov.get("by_class") or {}
+    return {
+        "classes": {c: {"words": provenance.WORDS[c],
+                        "per_share": (by.get(c, 0.0) * per) if per else None,
+                        "share": (prov.get("operating_shares") or {}).get(c)}
+                    for c in provenance.CLASSES},
+        "c_share": prov.get("c_share"), "c_per_share": prov.get("c_per_share"),
+        "gate": prov.get("gate"), "gated": bool(prov.get("gated")),
+        "words": provenance.words(prov),
+        "c_parts": [{"name": p.get("name"), "part": p.get("part"), "why": p.get("why"),
+                     "per_share": (p["value"] * per) if per else None}
+                    for p in (prov.get("c_parts") or [])[:6]],
+        "basis": prov.get("basis"),
+    }
+
+
 # --- the market's own markers -----------------------------------------------------
 def price_targets(book: B.Book) -> dict | None:
     conn = db.get_connection(book.db_path)
@@ -661,11 +788,13 @@ def trading_range(book: B.Book, weeks: int = 52) -> dict | None:
 # The lenses that are the sum of the parts itself, pushed on an input it cannot pin down.
 # Comps, precedents, targets and the trading range are other ways of pricing the share,
 # not the model's own uncertainty, so they do not widen the band a rating reads.
-MODEL_LENSES = ("sotp_wacc", "sotp_fade", "sotp_guidance", "translation")
+MODEL_LENSES = ("sotp_wacc", "sotp_fade", "sotp_guidance", "translation", "sotp_borrowed")
 _PUSHED = {"sotp_wacc": "the discount rate a point either way",
            "sotp_fade": "the growth fade at the analogue quartiles",
            "sotp_guidance": "revenue matched to guidance",
-           "translation": "the reporting currency 5% either way"}
+           "translation": "the reporting currency 5% either way",
+           "sotp_borrowed": "the revenue brokers' or the consensus's figures set 40% either "
+                            "way"}
 RATINGS = ("Strong buy", "Buy", "Hold", "Sell")
 
 
@@ -694,6 +823,10 @@ def rating(equity: float | None, close: float | None, ke: float | None,
     No threshold is chosen: the band is the model's measured sensitivity, so a company
     whose value rests on inputs it cannot pin down carries a wide band and needs a wider
     gap to rate either way.
+
+    This is the model's own call, and the one ``call_log`` records. A page shows it through
+    ``reliability.shown`` (roadmap R11a): a Tier 3 company is not rated, and on Tier 1 and
+    Tier 2 the call is Hold unless the price is at least 15% from the value.
     """
     if equity is None or not close or math.isnan(equity):
         return {"ok": False, "reason": ("no sum of the parts to rate" if equity is None
@@ -780,7 +913,9 @@ def no_programme(book: B.Book) -> dict:
                             "accession": row["accession"], "quote": row["quote"],
                             "value_on": row["value_on"], "note": row["note"],
                             "liq_source": row["liq_source"]},
-           "rating": rating(chosen, book.close, None, None, lenses)}
+           "tier": reliability.grade(book.ticker),
+           "rating": reliability.shown(rating(chosen, book.close, None, None, lenses),
+                                       book.ticker)}
     if chosen is None:
         out["reason"] = (f"{why}; no value is stated: "
                          + (row.get("note") or "the register gives no figure")
@@ -795,7 +930,8 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     if book.verdict is None:
         return None
     if not book.ok:
-        return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason}
+        return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason,
+                "tier": reliability.grade(book.verdict["ticker"])}
     if book.no_programme is not None and not book.sotp.get("enterprise"):
         return no_programme(book)
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
@@ -814,6 +950,9 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     currency = translation_range(book)
     if currency:
         lenses.append(currency)
+    borrowed = borrowed_range(book)
+    if borrowed:
+        lenses.append(borrowed)
     # rating() uses MODEL_LENSES only. A company card needs no peer book.
     if not rating_only:
         peers = cached_universe(db_path) if peers is None else peers
@@ -823,13 +962,33 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
         record = launch_record_range(book)
         if record:
             lenses.append(record)
+        harder = research_variants(book)
+        if harder:
+            lenses.append(harder)
         lenses += comps(book, peers)
         for extra in (agreed_bid(book), takeover(book), price_targets(book), trading_range(book)):
             if extra:
                 lenses.append(extra)
     sotp = book.sotp or {}
+    prov = sotp.get("provenance")
+    # Where the value rests on the street's own figures, the street's targets are kept
+    # (the call log records them) and marked as no comparison: the book would partly be
+    # their number (roadmap R5, audit W3-02).
+    gate = provenance.words(prov) if prov else None
+    if gate:
+        for lens in lenses:
+            if lens.get("key") == "targets":
+                lens["comparison"] = False
+                lens["not_comparison"] = f"Not a comparison: {gate}."
+    # The value is labelled with its audit tier wherever it is shown, and the call is the
+    # one the tier and the value's provenance allow (reliability.py, roadmaps R11a and R5).
+    # No figure here moves.
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
             "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
             "revenue_split": split, "lenses": lenses,
-            "rating": rating(book.equity, book.close, sotp.get("cost_of_equity"),
-                             sotp.get("dps"), lenses)}
+            "tier": reliability.grade(book.ticker),
+            "provenance": provenance_view(book),
+            "rating": reliability.shown(rating(book.equity, book.close,
+                                               sotp.get("cost_of_equity"),
+                                               sotp.get("dps"), lenses), book.ticker,
+                                        provenance=prov)}

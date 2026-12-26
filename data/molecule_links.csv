@@ -1,0 +1,10 @@
+# Programmes built on another modelled programme's molecule (roadmap R7, audit W7-19,
+# decided with the analyst on 2026-12-24). A component that fails on its own evidence or
+# safety takes every combination built on it with it; a combination that fails leaves
+# its component. Read by backend/molecule_links.py: breakpoints' "if it fails" figures and
+# the gate legs. A combination already approved is not taken (its own approval stands).
+# Only pairs where both programmes are modelled belong here; a combination whose other
+# molecule is on sale (nivolumab, dapagliflozin, dupilumab) is not linked to that product.
+component_ticker,component,combination_ticker,combination,source
+LLY,Eloralintide,LLY,EloraTZP,"EloraTZP is eloralintide with tirzepatide: data/programme_names.csv maps 'eloralintide and tirzepatide' to it, and its seed (data/assumptions/lly_eloratzp.csv) models the combination as its own programme, not a layer on eloralintide"
+NVO,Cagrilintide,NVO,CagriSema,"CagriSema is cagrilintide with semaglutide: Drugs@FDA NDA220573, GLEMWAY (semaglutide, cagrilintide), approved 2026-12-18"

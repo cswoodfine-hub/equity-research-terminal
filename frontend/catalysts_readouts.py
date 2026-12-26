@@ -37,9 +37,10 @@ import json
 import re
 
 import catalysts_view as CV
-from catalysts_view import MINUS, NO_DATA, esc, usd, pct, dm, dmy, mon
+import odds_text as OT
+from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon
 
-REVISION = 5
+REVISION = 6
 
 # --------------------------------------------------------------------------- layout
 BAR_W = 300          # the bar column, drawn 1:1, its zero at the middle
@@ -169,7 +170,7 @@ def _gate_tip(g) -> str:
     dn = _sgn_usd(-g["risk"]) if g["risk"] is not None else NO_DATA
     held = (f"; a lone miss is held at {usd(g['held_ps'])} while other Phase 3s run"
             if g["held_part"] > 0.004 else "")
-    return (f"{g.get('name')} · {g['glabel']} · {when} · odds {pct(g.get('p_gate'))} · pass {up} "
+    return (f"{g.get('name')} · {g['glabel']} · {when} · odds {CV.gate_odds(g)} · pass {up} "
             f"· miss {dn}{held}. Click for the full detail.")
 
 
@@ -430,7 +431,13 @@ def header_html(p, t) -> str:
                     for tone, v, k, s, tip in figs)
     return (f'<div class="ca-hd cr-hd"><div class="ca-hd-l"><div class="cr-title">Upcoming readouts'
             f'<span>next 24 months, soonest first</span></div><div class="ca-kick">{esc(kick)}</div>'
-            f'</div><div class="ca-figs">{cells}</div></div>')
+            f'{caveat_html(p)}</div><div class="ca-figs">{cells}</div></div>')
+
+
+def caveat_html(p) -> str:
+    """The line the stakes are shown with: what a pass adds and a miss takes is the
+    model's arithmetic until the book's gate odds are shown to beat a constant (R7)."""
+    return f'<div class="ca-kick ca-cal">{esc(OT.caveat((p or {}).get("calibration")))}</div>'
 
 
 # -------------------------------------------------------------------------- the list
@@ -514,7 +521,7 @@ def _status(r, sc) -> tuple:
         tail = f' <span class="w">· {esc(why)}</span>' if why else ""
         return "", f'<span class="cr-np">no priced gate{tail}</span>'
     odds = CV._num(g.get("p_gate"))
-    oc = (f'<span class="m">{pct(odds)}</span>' if odds is not None
+    oc = (f'<span class="m">{prob(odds)}</span>' if odds is not None
           else f'<span class="mu" title="{NO_DATA}">n/a</span>')
     if r["later"]:
         dn = _sgn_usd(-g["risk"]) if g["risk"] is not None else NO_DATA
@@ -894,7 +901,7 @@ def top_rows_html(rows, t) -> str:
     for i, r in enumerate(top, 1):
         g = r["gate"]
         odds = CV._num(g.get("p_gate"))
-        oc = (f'<b class="m">{pct(odds)}</b>' if odds is not None
+        oc = (f'<b class="m">{prob(odds)}</b>' if odds is not None
               else f'<b class="mu" title="{NO_DATA}">n/a</b>')
         ph = f'<i class="mk-ph {r["ph"]}">{esc(r["ph_txt"])}</i>' if r["ph_txt"] else ""
         ind = (f'<span title="{esc(r["ind"])}">{esc(r["ind"])}</span>' if r["ind"]
@@ -1120,8 +1127,9 @@ def links_html(p, rows) -> str:
 
 
 def summary_html(p, rows, t) -> str:
+    top = top_rows_html(rows, t)
     return (f'<div class="cs-sum">{lead_html(rows, t)}'
-            f'{top_rows_html(rows, t) or next_rows_html(rows)}'
+            f'{top or next_rows_html(rows)}{caveat_html(p) if top else ""}'
             f'{strip_html(rows, p)}{links_html(p, rows)}</div>')
 
 
@@ -1177,7 +1185,7 @@ def gate_dialog(p, gid, facts_rows=None, cost_html="", ladder_html="", studies_h
     r = CV._gate(p, gid)
     close, today = CV._close(p), CV._today(p)
     facts = _facts(facts_rows) if facts_rows else (
-        CV._kv("Chance", pct(r.get("p_gate"))) + CV._kv("Today", usd(r["now"]))
+        CV._kv("Chance", CV.gate_odds(r)) + CV._kv("Today", usd(r["now"]))
         + CV._kv("If it passes", usd(r["success"])))
     band = (f'<div class="gd-band"><div class="gd-p"><div class="gd-h">If it passes, if it misses '
             f'<span>$ a share</span></div>{CV.fork_svg(r, close)}</div>'
@@ -1261,7 +1269,7 @@ def readout_card(p, ev_id) -> tuple:
         whn = CV.date_text(g)[0]
         where = ("counted once, on its own row" if g["in24"]
                  else "past 24 months or undated, so not in the totals")
-        legs = (f'odds {pct(g.get("p_gate"))} · <b class="up-t">{_sgn_usd(g["gain"])}</b> if it passes · '
+        legs = (f'odds {prob(g.get("p_gate"))} · <b class="up-t">{_sgn_usd(g["gain"])}</b> if it passes · '
                 f'<b class="dn-t">{_sgn_usd(-g["risk"]) if g["risk"] is not None else NO_DATA}</b> if it fails')
         right.append(CV._kv("The line's gate", f'{esc(g["glabel"])}, {esc(whn)}: {where}'))
         right.append(CV._kv("Priced at", legs))
@@ -1373,7 +1381,7 @@ def calendar_html(p, area=None) -> str:
             lst.append(f'<div class="md-mo m">{CV.MON[d.month - 1]} {d.year}</div>')
         g = r["gate"]
         if g is not None:
-            why = (f'<span class="up-t">priced · odds {pct(g.get("p_gate"))} · {_sgn_usd(g["gain"])} if it '
+            why = (f'<span class="up-t">priced · odds {prob(g.get("p_gate"))} · {_sgn_usd(g["gain"])} if it '
                    f'passes</span>')
         else:
             why = esc(REASON_SHORT.get(_reason_key(r["event"] or {}), "not priced"))

@@ -165,21 +165,48 @@ def test_what_if_sends_only_the_levers_given_and_states_the_change():
     assert "nothing in the book was changed" in out["note"]
 
 
+CALIBRATION = {"edge_shown": False, "n": 13,
+               "line": "Not an edge: on 13 resolved gates the book's gate odds scored "
+                       "Brier 0.20 against 0.18 for a constant (2026-12-24)."}
+
+
 def test_gates_with_no_ticker_is_the_universe_table_and_with_one_is_the_companys_legs():
-    odds = {"as_of": "2026-11-08", "regimes": {"odds": 1},
+    odds = {"as_of": "2026-11-08", "regimes": {"odds": 1}, "calibration": CALIBRATION,
+            "order": "date, then the gate's share of its company",
             "rows": [{"ticker": "DYN", "p_book": 0.53, "p_mkt": 0.94},
                      {"ticker": "VKTX", "p_book": 0.64, "p_mkt": 0.77}]}
     api = Api({"/gate-odds": odds,
                "/companies/DYN/catalysts/stakes":
-                   {"diluted_shares": 10.0, "priced": [{"id": 1, "held": {"open": 2}}],
+                   {"diluted_shares": 10.0, "calibration": CALIBRATION,
+                    "priced": [{"id": 1, "held": {"open": 2}, "p_gate": 0.5309,
+                                "p_gate_display": "53% (47-60%)"}],
                     "unpriced": []}})
     universe = T.call("lens_gates", {}, api)
     assert universe["as_of"] == "2026-11-08"
     assert universe["single_gate_names"]["total"] == 2
+    # The universe table is a list of sizes with the record beside it, never an edge.
+    assert universe["calibration"]["line"].startswith("Not an edge")
+    assert "not an edge" in universe["reading"] and "not by the gap" in universe["reading"]
     one = T.call("lens_gates", {"ticker": "dyn"}, api)
     assert one["market_implied"]["rows"] == [{"ticker": "DYN", "p_book": 0.53, "p_mkt": 0.94}]
     assert one["priced"]["rows"][0]["held"] == {"open": 2}
+    # The float passes through and the display string beside it.
+    assert one["priced"]["rows"][0]["p_gate"] == 0.5309
+    assert one["priced"]["rows"][0]["p_gate_display"] == "53% (47-60%)"
     assert one["gate_odds_as_of"] == "2026-11-08"
+    assert one["calibration"]["edge_shown"] is False
+
+
+def test_the_track_record_says_whether_a_stake_is_an_edge():
+    report = {**CALIBRATION, "brier": {"book": 0.203, "constant": 0.178, "table": 0.279},
+              "rows": [{"ticker": "LLY", "p": 0.98, "passed": True}] * 30}
+    api = Api({"/calls/scores": {"calls": 0, "odds_calibration": report}})
+    out = T.call("lens_track_record", {}, api)
+    got = out["gate_odds_calibration"]
+    assert got["edge_shown"] is False and got["line"].startswith("Not an edge")
+    assert got["brier"]["constant"] == 0.178
+    assert got["rows"]["shown"] == 20 and got["rows"]["total"] == 30
+    assert "edge_shown" in out["reading"]
 
 
 def test_as_of_gives_the_call_recorded_on_or_before_the_day_and_never_a_later_one():

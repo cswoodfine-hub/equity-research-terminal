@@ -84,6 +84,16 @@ REASON = {"readout_final": "readout", "readout_partial": "readout", "phase2": "r
 # What a kind is, where its name alone does not say. Put in that kind's prompt only, so
 # every other kind's prompt, and the reply stored against it, is unchanged.
 KIND_NOTES = {
+    # R7 (2026-12-24): a letter's generic effect is stepped by rule before the sizer reads
+    # it (asset_rules.crl_branch), so the model sizes only what this letter adds.
+    "crl": "a complete response letter: the regulator did not approve the application on "
+           "this cycle. Where the odds' source names rule:crl_branch, the book has already "
+           "moved them to the published chance of approval after a letter and the launch "
+           "by the median delay to it, so do not lower them again for the letter as such. "
+           "Move them further only for what this letter adds beyond a typical one: a new "
+           "adequate and well-controlled study required (the drug is then back at the "
+           "Phase 3 rate in the table under BOOK), a narrower population, or a safety "
+           "finding. A letter on manufacturing or labelling alone adds nothing.",
     "positive_opinion": "a positive opinion of the EMA's committee (CHMP) recommending "
                         "approval in the EU. The European Commission's decision is still to "
                         "come. Move the odds toward approval only as far as the document and "
@@ -444,7 +454,7 @@ def size(db_path, event: dict, ask=None) -> dict:
             _record(conn, event, "*", "nil", None, None, out["nil"])
             conn.commit()
             return out
-        writes = []
+        writes, records = [], []
         for p in proposals:
             verdict, why, rows = check(conn, event, p, user)
             old = rows[0]["value"] if rows else None
@@ -460,10 +470,14 @@ def size(db_path, event: dict, ask=None) -> dict:
                 # One record a proposal, not a key: on 2026-12-08 a held proposal for
                 # Wilserdly's odds took the key, and the write made for the named
                 # indication beside it was never recorded, so no review list showed it.
-                _record(conn, event, p.get("key") or "?", "held" if verdict == "hold" else "nil",
-                        old, p.get("new_value"),
-                        f"{why}. The model's reasoning: {p.get('reasoning')}",
-                        suffix=f"|for:{p.get('indication') or 'unnamed'}")
+                records.append((p.get("key") or "?", "held" if verdict == "hold" else "nil",
+                                old, p.get("new_value"),
+                                f"{why}. The model's reasoning: {p.get('reasoning')}",
+                                f"|for:{p.get('indication') or 'unnamed'}"))
+        # Recorded once every second read is in: a record written before the next
+        # proposal's second read held the book's write lock through that model call.
+        for key, status, old, new, reason, suffix in records:
+            _record(conn, event, key, status, old, new, reason, suffix=suffix)
         _record(conn, event, "*", "sized", None, None,
                 f"{len(writes)} to write, {len(out['held'])} held, {len(out['refused'])} refused")
         conn.commit()

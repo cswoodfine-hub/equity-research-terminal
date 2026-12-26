@@ -27,6 +27,7 @@ import urllib.request
 import pandas as pd
 import streamlit as st
 
+import api_errors
 import areas_view as AV
 import calendar_view
 import catalysts_page
@@ -61,6 +62,8 @@ try:                                    # the drug card's click listener
 except Exception:                       # pragma: no cover - a broken install only
     drugclick = None
 import drug_card_view as DCV
+import odds_text as OT
+import provenance_view as PV
 from components import render as R
 from components import tokens as TK
 
@@ -71,11 +74,11 @@ from components import tokens as TK
 # is written against is reloaded once, here.
 if getattr(compsval, "REVISION", 0) < 5:
     compsval = importlib.reload(compsval)
-if getattr(FB, "REVISION", 0) < 8:
+if getattr(FB, "REVISION", 0) < 9:
     FB = importlib.reload(FB)
 if getattr(trading_page, "REVISION", 0) < 15:
     trading_page = importlib.reload(trading_page)
-if getattr(strategy_view, "REVISION", 0) < 2:
+if getattr(strategy_view, "REVISION", 0) < 3:
     strategy_view = importlib.reload(strategy_view)
 if not hasattr(CH, "legs_line"):
     CH = importlib.reload(CH)
@@ -466,21 +469,37 @@ def _erosion_html(row) -> list:
 
 
 def _ira_bear_html(bear) -> list:
-    """The Medicare negotiated price as a bear case: the cohort's average cut, from the
-    year the price applies, on the US line. Beside the value, never in it."""
+    """The Medicare negotiated price as the base case carries it (roadmap R8 of the
+    2026-12-18 audit): the cut on the US line from the year the price applies, until the
+    product's loss of exclusivity, its Medicare share and the cycle's net cut with their
+    sources, and the product's NPV without the price and with it. Until 2026-12-24 this
+    was a bear case beside the value."""
     if not bear:
         return []
-    cut = (f'{bear["savings_share"]:.1%} of Medicare Part D gross '
-           f'({bear["part_d_year"]}), the {bear["ipay"]} cohort\'s average')
-    line = (f'{T.num(bear["annual_cut"], 0)} {html_escape(bear["currency"])} mm a year, '
-            f'{bear["factor"]:.0%} of the US line'
-            + (", capped at the whole line" if bear.get("capped") else ""))
-    value = (f'{_money_mm(bear["npv_base"])} to {_money_mm(bear["npv_bear"])}'
-             if bear.get("npv_base") is not None and bear.get("npv_bear") is not None
+    until = bear.get("until_year")
+    if not bear.get("applied"):
+        line = ("already in the base, which runs past the day the price started"
+                if not bear.get("cut") else
+                f"not applied: the line loses its exclusivity in {until}, before the "
+                "price starts" if isinstance(until, int) and until < bear["ipay"] else
+                "not applied: a generic or biosimilar on the US market ends the price")
+    else:
+        line = (f'{bear["factor"]:.1%} off the US line'
+                + (f', until the {until} loss of exclusivity' if isinstance(until, int)
+                   else f', until {until}' if until else ', every year')
+                + (f'; the base already carries {bear["carried"]:.0%} of a year of it'
+                   if bear.get("carried") else ""))
+    share = (f'{bear["medicare_share"]:.0%}: {bear.get("share_basis") or ""}'
+             if bear.get("medicare_share") is not None else None)
+    cut = (f'{bear["net_cut"]:.0%}, {bear.get("net_cut_basis") or ""}'
+           if bear.get("net_cut") is not None else None)
+    value = (f'{_money_mm(bear["npv_without"])} without it, '
+             f'{_money_mm(bear["npv_with"])} with it'
+             if bear.get("npv_without") is not None and bear.get("npv_with") is not None
              else None)
-    return ['<div class="prof-sub">Medicare negotiated price · bear case</div>',
-            _prof_rows([(f'from {bear["ipay"]}', line), ("cut", cut, True),
-                        ("NPV", value)])]
+    return ['<div class="prof-sub">Medicare negotiated price · in the base</div>',
+            _prof_rows([(f'from {bear["ipay"]}', line), ("Medicare share", share, True),
+                        ("net cut", cut, True), ("NPV", value)])]
 
 
 def _paragraph_iv_html(rows) -> list:
@@ -2203,6 +2222,9 @@ def _street_table(api_base: str, ticker: str) -> None:
             'whole company, so it does not read against company guidance like for like. '
             'Fair value range makes that reading, with the revenue the book carries '
             'outside those lines counted in.</div>', unsafe_allow_html=True)
+    if view.get("rests_on_street"):
+        st.markdown(f'<div class="byline rs-by">{html_escape(view["rests_on_street"])}</div>',
+                    unsafe_allow_html=True)
     if quotes:
         # The sentence each guidance figure was read out of, so it can be argued with
         # rather than taken on trust. One to a line, with what it is and when it was
@@ -2567,7 +2589,7 @@ def _book_row(m: dict, top_ps: float, selected) -> str:
     if not counted:
         meta = "placeholder"
     elif pipe:
-        meta = f"PoS {m['pos']:.0%}" if m.get("pos") is not None else "pipeline"
+        meta = f"PoS {OT.sig2(m['pos'])}" if m.get("pos") is not None else "pipeline"
     else:
         meta = (f"LOE {m['loe_year']}" if m.get("loe_year")
                 else "lapsed" if m.get("loe_in_base") else "no LOE")
@@ -3922,26 +3944,54 @@ def _landscape_safety(rows: list) -> None:
             for r in warned) + "</tbody></table>", unsafe_allow_html=True)
 
 
-def _rating_tile(api_base: str, ticker: str, up) -> tuple:
+def _rated(api_base: str, ticker: str) -> dict:
+    """The fair value's rating, as Key insights reads it: the call, the model's range and
+    the audit tier the value is shown under. Empty where it did not load."""
+    try:
+        return (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true",
+                        timeout=120) or {}).get("rating") or {}
+    except (urllib.error.URLError, OSError):
+        return {}
+
+
+def _tier_note(rated: dict, note: str) -> str:
+    """A tile's note with the audit tier of the value beside it (roadmap R11a)."""
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    return f"{note} · {tag['label']}" if tag.get("label") else note
+
+
+def _tier_words(tag) -> str:
+    """The audit tier in words: "Tier 3, exclude from directional signals", or the audit's
+    own words for a company it did not grade; empty where there is no tier."""
+    tag = tag if isinstance(tag, dict) else {}
+    if not tag.get("label"):
+        return ""
+    if tag.get("tier") is None:
+        return tag.get("grade") or tag["label"]
+    return f"{tag['label']}, {tag['grade']}" if tag.get("grade") else tag["label"]
+
+
+def _rating_tile(rated: dict, up) -> tuple:
     """The rating Key insights shows, with the twelve-month move beside it.
 
     "Against the price" alone read +12% as a call, while the rating is the return above
     the cost of equity, where a fairly priced share is a hold. Both tabs now say the same
-    thing, from the same cached fair value.
+    thing, from the same cached fair value. A company its audit tier does not rate says
+    so, with the tier, rather than falling back to the move.
     """
-    try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
-    except (urllib.error.URLError, OSError):
-        rated = {}
     call = rated.get("rating") if rated.get("ok") else None
     move = f"{up:+.0%}" if up is not None else ""
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    if rated.get("ok") and rated.get("rated") is False:
+        return ("rating", "not rated", "", move or None, "",
+                _tier_words(tag) or "no call allowed by the model audit")
     if not call:
         return ("against the price", move or "—", "", None, "",
                 "12-month value over the close")
     tone = " up" if call in ("Strong buy", "Buy") else " down" if call == "Sell" else ""
     return ("rating", call, "", move, tone,
-            f"model range {T.num(rated.get('low_today'), 0)} to "
-            f"{T.num(rated.get('high_today'), 0)}")
+            _tier_note(rated, f"model range {T.num(rated.get('low_today'), 0)} to "
+                              f"{T.num(rated.get('high_today'), 0)}"))
 
 
 def _sotp_bridge(s: dict) -> None:
@@ -3972,15 +4022,24 @@ def _sotp_bridge(s: dict) -> None:
     if lines.get("n"):
         steps.append({"label": "lines", "value": lines.get("per_share") or 0.0,
                       "kind": "step"})
-    future = s.get("future") or {}
+    # The research programme, net: the launches the research budget buys less the
+    # budget (forecast_view.company_bridge); the company's own general and administrative
+    # cost; the capital its growth takes; and the tax on its whole profit against the
+    # parts' own.
+    future = s.get("research") or s.get("future") or {}
     if future.get("per_share") is not None:
-        steps.append({"label": "launches", "value": future["per_share"],
+        steps.append({"label": "research", "value": future["per_share"],
                       "kind": "step"})
     else:
-        steps.append({"label": "launches", "value": None, "kind": "null"})
+        steps.append({"label": "research", "value": None, "kind": "null"})
+    if (s.get("g_and_a") or {}).get("per_share"):
+        steps.append({"label": "G&A", "value": s["g_and_a"]["per_share"], "kind": "step"})
     growth = s.get("growth_investment") or {}
     if growth.get("per_share"):
         steps.append({"label": "growth capital", "value": growth["per_share"],
+                      "kind": "step"})
+    if (s.get("tax_adjustment") or {}).get("per_share"):
+        steps.append({"label": "tax", "value": s["tax_adjustment"]["per_share"],
                       "kind": "step"})
     anchor_year = (s.get("valuation_anchor") or "")[:4]
     steps.append({"label": f"FY{anchor_year[2:]} EV" if anchor_year else "EV",
@@ -4020,13 +4079,10 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("owed_on_deals_per_share"):
             steps.append({"label": "owed on deals", "value": s["owed_on_deals_per_share"],
                           "kind": "step"})
-        # A clinical-stage company's spending before its first launch, and the cost of
-        # raising what its cash does not cover (forecast_view._burn_to_launch).
-        if s.get("burn_to_launch_per_share"):
-            steps.append({"label": "to launch", "value": s["burn_to_launch_per_share"],
-                          "kind": "step"})
-        if s.get("issue_cost_per_share"):
-            steps.append({"label": "raise cost", "value": s["issue_cost_per_share"],
+        # The cost of raising what the expected cash path runs short of
+        # (forecast_view._financing); the spend itself is in the steps above.
+        if s.get("financing_per_share"):
+            steps.append({"label": "raise cost", "value": s["financing_per_share"],
                           "kind": "step"})
         # Dividends paid between the balance sheet and the close.
         if s.get("paid_out_per_share"):
@@ -4057,44 +4113,37 @@ def _sotp_bridge(s: dict) -> None:
                     f"{(p.get('per_share') or 0):,.2f} after")
     if future.get("per_share") is not None:
         own = future.get("own_rate")
-        bits.append(f"future launches at "
-                    f"{future.get('rate_used', future['rate']):.2f} of revenue per R&D "
-                    f"dollar: own {own:.2f} on {future.get('own_launches')} launches at "
-                    f"{future.get('credibility', 0):.0%} weight, pool "
+        budget = future.get("budget") or {}
+        bits.append(f"research {future['per_share']:,.2f} net: launches "
+                    f"{future.get('launches_per_share') or 0:,.2f} less the research spend "
+                    f"{future.get('spend_per_share') or 0:,.2f}, from a budget of "
+                    f"{budget.get('base') or 0:,.0f}mm a year ({budget.get('basis') or 'R&D'}"
+                    f", less the named pipeline's development)")
+        bits.append(f"launches at {future.get('rate_used', future['rate']):.2f} of revenue "
+                    f"per research dollar: own {own:.2f} on {future.get('own_launches')} "
+                    f"launches at {future.get('credibility', 0):.0%} weight, pool "
                     f"{future['rate']:.2f} across {future.get('pooled_filers')} filers"
                     if own is not None else
-                    f"future launches at {future['rate']:.2f} of revenue per R&D dollar, "
-                    f"the pool across {future.get('pooled_filers')} filers")
-        bits.append(f"{future.get('lag_years')}y lag, first in "
-                    f"{future.get('first_launch_year')}")
+                    f"launches at {future['rate']:.2f} of revenue per research dollar, the "
+                    f"pool across {future.get('pooled_filers')} filers")
+        bits.append(f"{future.get('lag_years')}y lag, the first in "
+                    f"{future.get('first_launch_year')}: only research spent from the first "
+                    "forecast year buys one")
         # An estimate, not a floor: it is as good as the rate, and the test of the rate
         # against later launches (docs/research/2026-12-10-launch-productivity-test.md)
         # found the own record and the pool each wide of what came next.
         bits.append("the launches are an estimate resting on that rate, not a floor; the "
-                    "fair value range shows them at the company's own record and at the "
-                    "pool's")
-        funding = future.get("funding") or {}
-        if funding.get("years"):
-            span = f"{funding['years'][0]['year']}-{funding['years'][-1]['year']}"
-            short = funding.get("short_years") or []
-            bits.append(
-                f"R&D the line assumes exceeds the cash the book makes after dividends and "
-                f"interest in {len(short)} of the years {span}, from "
-                f"{funding['first_short_year']}, by up to "
-                f"{funding['largest_shortfall']:,.0f}mm; not charged"
-                if short else
-                f"R&D the line assumes is covered by the cash the book makes after "
-                f"dividends and interest in every year {span}")
+                    "fair value range shows them at the company's own record, at the "
+                    "pool's and with a decline across cohorts")
+    if (s.get("g_and_a") or {}).get("basis"):
+        bits.append(f"G&A {(s['g_and_a'].get('base') or 0):,.0f}mm a year: "
+                    f"{_short(s['g_and_a']['basis'], 90)}")
     if (s.get("growth_investment") or {}).get("share"):
         g = s["growth_investment"]
         bits.append(f"growth capital at {g['share']:.2f} of every dollar of revenue the "
                     f"book adds: {g.get('basis') or ''}")
-        if future.get("history_cohorts"):
-            history = future.get("history_rd") or {}
-            bits.append(f"{sum(history.values()):,.0f}mm of R&D already spent "
-                        f"({min(history)}-{max(history)}) buys the launches before then, "
-                        f"less {future.get('named_overlap') or 0:,.0f}mm of revenue from "
-                        "launches the book names")
+    if (s.get("financing") or {}).get("raises"):
+        bits.append(_short((s["financing"].get("basis") or ""), 120))
         # A cap that binds in some year but trims less than half a percent overall read
         # as "which cuts 0% of what they would sell": a fact about nothing.
         if future.get("capped_from") and (future.get("capped_share") or 0) >= 0.005:
@@ -4344,12 +4393,20 @@ def _fair_value_range(api_base: str, ticker: str) -> None:
         return
     close = fv["close"]
     money = (lambda v: f"${v:,.2f}") if close < 100 else (lambda v: f"${v:,.0f}")
-    section("Fair value range", basis="$ a share · each lens a range, the price dashed")
-    rows = [{"label": l["lens"], "low": l["low"], "high": l["high"], "mid": l.get("mid"),
+    tier = _tier_words(fv.get("tier"))
+    section("Fair value range", basis="$ a share · each lens a range, the price dashed"
+            + (f" · {tier}" if tier else ""))
+    # The analysts' targets are no comparison where the value rests on their own figures
+    # (roadmap R5): kept on the chart, labelled so.
+    rows = [{"label": l["lens"] + (" (no comparison)" if l.get("comparison") is False else ""),
+             "low": l["low"], "high": l["high"], "mid": l.get("mid"),
              "emphasis": l["key"].startswith("sotp")} for l in fv["lenses"]]
     R.show(CH.football_field(rows, 800, 32 + 24 * len(rows), marker=close,
                              value_fmt=money, label_width=270),
            css_class="chart-mount stretch")
+    strip = PV.strip_html(fv.get("provenance"), money)
+    if strip:
+        st.markdown(strip, unsafe_allow_html=True)
     split = fv.get("revenue_split") or {}
     guidance_text = None
     if split.get("ok") and split.get("matched_equity") is not None:
@@ -4380,7 +4437,9 @@ def _fair_value_range(api_base: str, ticker: str) -> None:
             f'<td class="rs-v">{html_escape(money(l["low"]))}</td>'
             f'<td class="rs-v">{html_escape(money(l["mid"])) if l.get("mid") is not None else "·"}</td>'
             f'<td class="rs-v">{html_escape(money(l["high"]))}</td>'
-            f'<td class="rs-k">{html_escape(l.get("basis") or "")}</td></tr>'
+            f'<td class="rs-k">{html_escape(l.get("basis") or "")}'
+            f'{(" " + html_escape(l["not_comparison"])) if l.get("not_comparison") else ""}'
+            '</td></tr>'
             for l in fv["lenses"])
         st.markdown('<table class="rs"><thead><tr><th>lens</th><th>low</th><th>mid</th>'
                     f'<th>high</th><th>basis</th></tr></thead><tbody>{body}</tbody></table>',
@@ -4526,14 +4585,15 @@ def _book(api_base: str, ticker: str, selected):
     sotp = v.get("sotp") or {}
     if sotp.get("equity_per_share") is not None:
         up = sotp.get("upside")
+        rated = _rated(api_base, ticker)
         tiles = [("equity per share", T.num(sotp["equity_per_share"], 2), "", None, "",
-                  "sum of the parts, today"),
+                  _tier_note(rated, "sum of the parts, today")),
                  ("12-month value", T.num(sotp.get("forward_12m"), 2)
                   if sotp.get("forward_12m") is not None else "—", "", None, "",
-                  "rolled at the cost of equity, less dividends"),
+                  _tier_note(rated, "rolled at the cost of equity, less dividends")),
                  ("share price", T.num(v.get("close"), 2), "", None, "",
                   f"close {v.get('close_date') or ''}"),
-                 _rating_tile(api_base, ticker, up)]
+                 _rating_tile(rated, up)]
     elif sotp.get("enterprise_per_share") is not None:
         # The balance sheet could not be added: the sum stops at enterprise value and
         # the cash on hand is shown beside it rather than folded in.
@@ -4870,7 +4930,7 @@ def _value_bridge(shown: dict, verdict: dict, varied: bool) -> None:
              {"label": "terminal", "value": tv, "kind": "step"},
              {"label": "NPV", "kind": "end"}]
     if pos is not None and pos < 1.0 - 1e-9:
-        steps += [{"label": f"PoS {pos:.0%}", "value": rnpv - npv, "kind": "step"},
+        steps += [{"label": f"PoS {OT.sig2(pos)}", "value": rnpv - npv, "kind": "step"},
                   {"label": "rNPV", "kind": "end"}]
     if share is not None and shown.get("partner_rnpv") is not None:
         steps += [{"label": f"partner {1 - share:.0%}", "value": -shown["partner_rnpv"],
@@ -4973,6 +5033,18 @@ def _pos_caption(granular: dict | None) -> str | None:
     if low is None or high is None or abs(high - low) < 0.005:
         return stage
     return f"{stage}, band {low * 100:.0f} to {high * 100:.0f}%"
+
+
+def _pos_tile_caption(odds: dict | None, granular: dict | None) -> str | None:
+    """The PoS tile's caption: the 95% sampling interval the published counts allow, after
+    the gate where the figure was placed at one, or why the figure has no interval. The
+    band across cuts stays in the probability section below, apart from sampling."""
+    odds = odds if isinstance(odds, dict) else {}
+    span = OT.interval_text(odds.get("interval"))
+    stage = _pos_stage(granular) if granular else ""
+    if span:
+        return f"{stage + ', ' if stage else ''}95% {span}"
+    return OT.note(odds) or (_pos_caption(granular) if granular else None)
 
 
 def _pos_layer(granular: dict) -> None:
@@ -5120,6 +5192,10 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         return
     summary = PC.pipeline_summary(programmes, book, today)
     nxt = summary["next"]
+    # The book's values here are parts of the company's value, so they carry its audit
+    # tier (R11a), once for the tab rather than on every card.
+    tier = ((_rated(api_base, ticker).get("tier") or {}).get("label") or "") \
+        if summary["n_valued"] else ""
     st.markdown(
         '<div class="pos">'
         f'<div><span class="k">compounds</span><span class="v">{summary["n"]}</span>'
@@ -5131,7 +5207,7 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         f'<span class="v{"" if summary["n_valued"] else " none"}">'
         f'{T.num(summary["value"], 2) if summary["value"] is not None else "none"}</span>'
         f'<span class="sub">{"a share, across " + str(summary["n_valued"]) if summary["n_valued"] else "no compound carries a forecast"}'
-        f'</span></div>'
+        f'{" · " + html_escape(tier) if tier else ""}</span></div>'
         f'<div><span class="k">next study due</span>'
         f'<span class="v{"" if nxt else " none"}">{html_escape(PC.month_text(nxt[0])) if nxt else "none"}</span>'
         f'<span class="sub">{html_escape(nxt[1]) if nxt else "no dated study ahead"}</span></div>'
@@ -5184,7 +5260,8 @@ def _portfolio_pipeline(api_base: str, ticker: str, programmes: list, book: dict
         line = " &middot; ".join(x for x in (
             html_escape(chosen + (f", {area}" if area else "")),
             f"{len(shown)} compound{'' if len(shown) == 1 else 's'}",
-            f"{len(worth)} valued at {T.num(sum(worth), 2)} a share" if worth else "",
+            f"{len(worth)} valued at {T.num(sum(worth), 2)} a share"
+            + (f", {html_escape(tier)}" if tier else "") if worth else "",
             f"{n_moved} with a study date moved in the last {DV.SLIP_DAYS} days"
             if n_moved else "",
             "click a card for its trials") if x)
@@ -5242,10 +5319,11 @@ _STAKE_TITLE_CHARS = 64
 
 
 def _stake_leg(pos) -> str:
-    """A leg's probability as the row prints it: "nil" for none, never "0.00"."""
+    """A leg's probability as the row prints it, to two significant figures: "nil" for
+    none, never "0%"."""
     if pos is None or pos != pos:
         return "·"
-    return "nil" if pos < 0.005 else f"{pos:.2f}"
+    return "nil" if pos < 0.005 else OT.sig2(pos)
 
 
 def _stake_resolvable(row) -> bool:
@@ -5377,7 +5455,9 @@ def _stake_row(box, api_base: str, ticker: str, row: dict) -> None:
 # what reaching it costs from published trial costs and what that nets, and the earliest
 # approval from it. None of it is in the value: the legs average back to the rNPV, the
 # trial cost is already paid inside the R&D ratio, and the launch floor is a flag.
-_GATE_EVIDENCE = {"published": "published", "implied": "implied by the stated PoS"}
+_GATE_EVIDENCE = {"published": "published", "implied": "implied by the stated PoS",
+                  "first cycle": "first cycle: the published rate times CDER's first-cycle "
+                                 "share"}
 _GATE_PRICES = "2018 prices, not restated"
 _GATE_FAILED = "The trial costs did not load: {error}. Reload in a minute."
 _GATE_LADDER = "After later trial costs"
@@ -5408,11 +5488,8 @@ def _gate_mm(value, currency: str = "USD") -> str:
 
 
 def _gate_pct(p) -> str:
-    """A chance as it reads: "61%", "1.9%" under ten, "0.22%" under one."""
-    if p is None or p != p:
-        return "·"
-    pct = p * 100
-    return f"{pct:.0f}%" if pct >= 9.5 else f"{pct:.1f}%" if pct >= 0.95 else f"{pct:.2f}%"
+    """A chance as it reads, to two significant figures: "61%", "1.9%", "0.22%"."""
+    return OT.sig2(p, missing="·")
 
 
 def _gate_when(gate: dict) -> str:
@@ -5458,6 +5535,8 @@ def _gate_summary(verdict: dict, dev: dict = None, dev_error: str = None) -> dic
         "gate": g.get("gate"), "label": g.get("label") or "next gate",
         "nct": trial.get("nct_id"), "when": _gate_when(g), "due": bool(g.get("due")),
         "p": g.get("p") if dg else g.get("p_gate"),
+        # The odds as the API prints them (odds_display, R7), read off the verdict's gate.
+        "p_odds": vg.get("p_gate_odds") if isinstance(vg.get("p_gate_odds"), dict) else None,
         "evidence": (g.get("p_evidence") if dg
                      else (g.get("evidence") or {}).get("p_gate")),
         "placed": g.get("placed"),
@@ -5470,7 +5549,14 @@ def _gate_summary(verdict: dict, dev: dict = None, dev_error: str = None) -> dic
                     else 0.0),
         "currency": d.get("currency") or "USD", "base_case": bool(dg),
         "launch": v.get("launch") if isinstance(v.get("launch"), dict) else {},
-        "cost": None, "problem": None}
+        "cost": None, "problem": None,
+        # A stake is the model's arithmetic until the gate odds are shown calibrated.
+        "calibration": v.get("calibration")}
+    # The verdict's odds describe its own figure; a development payload's base case can
+    # carry another, which then prints alone.
+    if (out["p_odds"] and out["p"] is not None and vg.get("p_gate") is not None
+            and abs(vg["p_gate"] - out["p"]) > 1e-9):
+        out["p_odds"] = None
     if dev_error:
         out["problem"] = _GATE_FAILED.format(error=str(dev_error).rstrip("."))
     elif d and not d.get("ok"):
@@ -5509,14 +5595,18 @@ def _gate_rows(s: dict) -> list:
         return []
     rows = []
     evidence = _GATE_EVIDENCE.get(s.get("evidence"), s.get("evidence") or "")
-    rows.append({"k": "chance", "v": _gate_pct(s.get("p")),
-                 "note": (s.get("placed") or evidence
+    odds = s.get("p_odds") or {}
+    # Two significant figures with the 95% sampling interval where the published table
+    # makes the odds; where it does not, the figure and why it has none (R7).
+    told = OT.note(odds) if odds.get("kind") in ("stated", "judgement", "interpolated") else ""
+    rows.append({"k": "chance", "v": OT.short(odds, s.get("p"), missing="·"),
+                 "note": (s.get("placed") or told or evidence
                           or ("stated legs carry no gate odds" if s.get("stated") else "")),
                  "tip": s.get("legs")})
     now = s.get("now")
     rows.append({"k": "if it passes", "v": _gate_ps(s.get("success")),
                  "note": f"a share, against {_gate_ps(now)} now" if now is not None else "a share",
-                 "tip": (f"{s['pos_success']:.1%} chance of approval once it passes"
+                 "tip": (f"{OT.sig2(s['pos_success'])} chance of approval once it passes"
                          if s.get("pos_success") is not None and s["pos_success"] < 0.9995
                          else "")})
     if s.get("stated"):
@@ -5837,6 +5927,8 @@ def _next_gate_layer(verdict: dict, dev, dev_error, scenario: str) -> None:
     for line in _gate_lines(s):
         st.markdown(f'<div class="byline">{html_escape(line)}</div>',
                     unsafe_allow_html=True)
+    st.markdown(f'<div class="byline">{html_escape(OT.caveat(s.get("calibration")))}</div>',
+                unsafe_allow_html=True)
     ladder = _gate_ladder_html(dev)
     if ladder:
         with st.expander(_GATE_LADDER, expanded=False):
@@ -5866,6 +5958,9 @@ def _catalysts_today(api_base: str, ticker: str, feed) -> None:
         stakes = None
     if stakes and stakes.get("priced"):
         section("At stake", basis="rNPV swing, ranked by size")
+        # A size, not an opportunity, until the gate odds are shown calibrated (R7).
+        st.markdown(f'<div class="byline">{html_escape(OT.caveat(stakes.get("calibration")))}'
+                    '</div>', unsafe_allow_html=True)
         # Keyed for the spacing in _DR_CSS: clear of the rule, buttons centred.
         stake_box = st.container(key="cat_stakes")
         # Said once, on the rerun after the resolve that called for it.
@@ -6001,7 +6096,7 @@ def _curve_shaper(api_base: str, ticker: str, asset_id: int, scenario: str,
                           f"/companies/{ticker}/forecast/{asset_id}/assumptions",
                           {"rows": rows, "scenario": scenario})
         except (urllib.error.URLError, OSError) as exc:
-            st.error(f"save failed: {exc}")
+            st.error(f"save failed: {api_errors.reason(exc)}")
             return True
         api_get.clear()
         st.rerun()
@@ -6127,7 +6222,9 @@ def _forecast_editor(api_base: str, ticker: str, asset_id: int, scenario: str,
                       f"/companies/{ticker}/forecast/{asset_id}/assumptions",
                       {"rows": payload, "scenario": scenario})
     except (urllib.error.URLError, OSError) as exc:
-        st.error(f"save failed: {exc}")
+        # A busy book (the watch mid-pass) reads "the book is busy, try again in a
+        # minute"; a refusal reads the API's reason, not its status line.
+        st.error(f"save failed: {api_errors.reason(exc)}")
         return
     api_get.clear()
     st.rerun()
@@ -6175,9 +6272,13 @@ def _forecast_import(api_base: str, ticker: str, asset_id: int, scenario: str,
                    + ", ".join(sorted(unknown)))
     if payload and st.button("Apply imported rows",
                              key=f"fc_apply_{ticker}_{asset_id}"):
-        api_post_json(api_base,
-                      f"/companies/{ticker}/forecast/{asset_id}/assumptions",
-                      {"rows": payload, "scenario": scenario})
+        try:
+            api_post_json(api_base,
+                          f"/companies/{ticker}/forecast/{asset_id}/assumptions",
+                          {"rows": payload, "scenario": scenario})
+        except (urllib.error.URLError, OSError) as exc:
+            st.error(f"save failed: {api_errors.reason(exc)}")
+            return
         api_get.clear()
         st.rerun()
 
@@ -6796,13 +6897,11 @@ def _fc_company(api_base: str, ticker: str, board: dict, this_year: int) -> None
     """The company. Is it worth more than the price and can the number be trusted (the
     strip); where is it going and when does it fall (the chart, which takes most of the
     width); what is the value made of and what does it depend on (beside it)."""
-    try:
-        rated = (api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}).get("rating") or {}
-    except (urllib.error.URLError, OSError):
-        rated = {}
+    rated = _rated(api_base, ticker)
     with st.container(key=f"fcb_strip_{ticker}"):
         st.markdown(metric_tiles(FB.strip_items(board, rated.get("rating")
-                                                if rated.get("ok") else None),
+                                                if rated.get("ok") else None,
+                                                tier=rated if rated.get("ok") else None),
                                  one_row=True), unsafe_allow_html=True)
     over_time, value_col = st.columns([1.7, 1], gap="large")
     with over_time:
@@ -7332,7 +7431,8 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
             wacc_note = ("slider" if "wacc" in moved and varied
                          else clause(result.get("wacc_basis"), 48))
             pos_note = ("slider" if "pos" in moved and varied
-                        else _pos_caption(result.get("pos_granular"))
+                        else _pos_tile_caption(data.get("pos_odds"),
+                                               result.get("pos_granular"))
                         or clause(result.get("pos_basis")))
             tiles = [("per share", T.num(per_share, 2) if per_share is not None else None,
                       "", ps_change, tone, "risk-adjusted, this asset only"),
@@ -7347,7 +7447,7 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
                      ("peak revenue", T.num(peak), _mm(), None, "",
                       f"in {peak_year}" if peak_year else ""),
                      ("WACC", f"{shown['wacc'] * 100:.2f}", "%", None, "", wacc_note),
-                     ("PoS", f"{shown['pos'] * 100:.0f}", "%", None, "", pos_note)]
+                     ("PoS", OT.sig2(shown["pos"], unit=""), "%", None, "", pos_note)]
             loe_shown = shown.get("loe_year") if varied else result.get("loe_year")
             # A missing protection record is unknown, not proof of no exclusivity.
             tiles.append(("LOE", str(loe_shown) if loe_shown
@@ -7423,6 +7523,10 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
                 _drivers_layer(verdict, scenario)
             else:
                 state("No verdict", "the API did not return one for this product")
+            # What sets each part of the revenue, and the ceiling rule (roadmap R5).
+            parts = PV.parts_html(data.get("provenance"), result.get("ceiling_rule"))
+            if parts:
+                st.markdown(parts, unsafe_allow_html=True)
             # The granular success rate is its own layer, and a marketed product has none,
             # which is not a missing verdict: the else once hung off this test and printed
             # "No verdict" under every approved product's drivers.
@@ -8215,14 +8319,40 @@ def _ki_range_fmt(v, low) -> str:
     return f"{v:,.0f}" if low is not None and low >= 100 else f"{v:,.2f}"
 
 
+def _ki_tier(rated) -> dict:
+    """The model audit's tier a value is shown under, read off the fair value's rating
+    (roadmap R11a): {label, grade, rated, why, sentence, fact}. ``rated`` is False where
+    the tier allows no call and ``why`` is the audit's reason; ``sentence`` and ``fact``
+    state the tier for the note. The label is empty where the payload carries no tier."""
+    rated = rated if isinstance(rated, dict) else {}
+    tag = rated.get("tier") if isinstance(rated.get("tier"), dict) else {}
+    label, grade, audit = tag.get("label") or "", tag.get("grade") or "", tag.get("audit")
+    of = f" of {audit}" if audit else ""
+    unrated = rated.get("rated") is False
+    if not label:
+        sentence = fact = ""
+    elif tag.get("tier") is None:
+        sentence = "The model audit did not grade this company, so its value carries no call."
+        fact = f"tier: not graded by the model audit{of}; not rated"
+    else:
+        sentence = f"The model audit grades the value {label}: {grade}."
+        fact = (f"tier: {label}, {grade}, from the model audit{of}"
+                + ("; not rated, so no call is read off the value" if unrated else ""))
+    return {"label": label, "grade": grade, "rated": not unrated,
+            "why": rated.get("not_rated") or "", "sentence": sentence, "fact": fact}
+
+
 def _ki_call(rated: dict, fv_reason, series: dict, street: dict = None) -> dict:
     """The lead of the page: the model's twelve-month value with its rating, else the
-    street's target, else a dot with the reason. The move is against the close."""
+    street's target, else a dot with the reason. The move is against the close. The key
+    names the audit tier the value is shown under; a company its tier does not rate shows
+    its value and range with "not rated" and the audit's reason in place of a rating."""
     rated = rated if isinstance(rated, dict) else {}
     close = series.get("close") if isinstance(series, dict) else None
     target = (street or {}).get("value") if isinstance(street, dict) else None
     if rated.get("ok") and rated.get("forward_12m") is not None:
         fwd = rated["forward_12m"]
+        tier = _ki_tier(rated)
         word = rated.get("rating") or _KI_EMPTY
         tone = {"Strong buy": "up", "Buy": "up", "Sell": "down", "Strong sell": "down"}.get(
             word, "neutral")
@@ -8240,7 +8370,14 @@ def _ki_call(rated: dict, fv_reason, series: dict, street: dict = None) -> dict:
             tip += f" at the {coe:.1%} cost of equity"
         if dps:
             tip += f", less the {_ki_money(dps)} dividend"
-        return {"source": "model", "key": "12-month value · model", "word": word,
+        key = "12-month value · model" + (f" · {tier['label']}" if tier["label"] else "")
+        if not tier["rated"]:
+            # Not a signal either way, so the move is not toned up or down either.
+            return {"source": "model", "key": key, "word": "", "word_tone": "neutral",
+                    "word_tip": "", "value": _ki_money(fwd), "tip": tip,
+                    "move": _ki_signed_pct(move), "move_tone": "", "sub": sub.strip(" ·"),
+                    "note": "not rated", "note_tip": tier["why"]}
+        return {"source": "model", "key": key, "word": word,
                 "word_tone": tone, "word_tip": rated.get("basis") or rated.get("reason") or "",
                 "value": _ki_money(fwd), "tip": tip, "move": _ki_signed_pct(move),
                 "move_tone": _ki_tone(move), "sub": sub.strip(" ·"), "note": ""}
@@ -8473,8 +8610,9 @@ def _ki_plural(n, one: str, many: str = None) -> str:
 
 def _ki_bridge(sotp: dict, forward_check=None) -> dict:
     """The twelve-month value as a bridge, from what is sold to the twelve-month figure,
-    each step named by what it is and its sign: growth capital always takes off, net cash
-    adds and net debt takes off, other claims folded into the second. It is drawn only
+    each step named by what it is and its sign: growth capital takes off (or gives back
+    working capital where revenue falls), net cash adds and net debt takes off, other
+    claims folded into the second. It is drawn only
     where it adds up: today's end to the equity (or, with no debt on file, the enterprise
     value), the end to the twelve-month value and that to the rating's, each to the cent.
     {ok, steps, end, reason}."""
@@ -8516,21 +8654,40 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
         steps.append({"label": "lines", "value": v, "kind": "step",
                       "tip": f"{_ki_plural(ln['n'], 'revenue line')} no product model holds"})
         run += v
-    fut = (s.get("future") or {}).get("per_share")
-    # The ceiling these are held to, said here rather than left in the module. It is the
-    # strongest claim the sum makes and the binding constraint on any gap to a higher
-    # price: the launches refill what erodes and never make the company larger in real
-    # terms than its own best modelled year.
-    cap = (s.get("future") or {}).get("cap") or {}
-    fut_tip = "launches past the modelled pipeline, from R&D"
-    if cap.get("peak"):
-        fut_tip += (f"; held to the book's own best year, ${cap['peak']:,.0f}mm in "
+    research = s.get("research") or s.get("future") or {}
+    fut = research.get("per_share")
+    # The ceiling the launches are held to, said here rather than left in the module. It
+    # is the strongest claim the sum makes and the binding constraint on any gap to a
+    # higher price: the launches refill what erodes and never make the company larger in
+    # real terms than its own best modelled year.
+    cap = research.get("cap") or {}
+    fut_tip = (f"the research programme, net: launches "
+               f"{research.get('launches_per_share') or 0:,.2f} a share bought by the "
+               f"research budget, less that budget, "
+               f"{-(research.get('spend_per_share') or 0):,.2f}")
+    if cap.get("applies") is False:
+        fut_tip += ("; launches not held to a best year: its filings show no business at "
+                    "scale, and the cap is measured on large-cap franchises")
+    elif cap.get("peak"):
+        fut_tip += (f"; launches held to the book's own best year, ${cap['peak']:,.0f}mm in "
                     f"{cap.get('peak_year')}, grown at "
                     f"{(cap.get('growth') or 0):.2%} a year"
                     + (f", which binds on {cap['capped_share']:.0%} of what the "
                        f"research offers" if cap.get("binds") else ", which does not bind"))
-    steps.append({"label": "launches", "value": fut, "kind": "step", "tip": fut_tip})
+    steps.append({"label": "research", "value": fut, "kind": "step", "tip": fut_tip})
     run += fut or 0.0
+    ga = (s.get("g_and_a") or {}).get("per_share")
+    if ga:
+        steps.append({"label": "G&A", "value": ga, "kind": "step",
+                      "tip": "general and administrative cost in dollars, held in real "
+                             "terms"})
+        run += ga
+    tax = (s.get("tax_adjustment") or {}).get("per_share")
+    if tax:
+        steps.append({"label": "tax", "value": tax, "kind": "step",
+                      "tip": "the tax on the company's whole profit, losses carried "
+                             "forward, against the tax its parts carry on their own"})
+        run += tax
     carry = s.get("carry_per_share")
     if carry:
         tip = "carried to the close"
@@ -8546,11 +8703,15 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                               f"the {str(s.get('balance_sheet_as_of') or '')[:10]} balance "
                               "sheet, which net cash already holds")})
         run += realised
+    # Signed: a book whose revenue falls gets its working capital back (2026-12-23), so
+    # the step can add.
     growth = (s.get("growth_investment") or {}).get("per_share")
     if growth:
-        steps.append({"label": "growth capital", "value": -abs(growth), "kind": "step",
-                      "tip": "plant and working capital the growth needs"})
-        run -= abs(growth)
+        steps.append({"label": "growth capital", "value": growth, "kind": "step",
+                      "tip": ("plant and working capital the growth needs" if growth < 0
+                              else "working capital the falling revenue gives back, net "
+                                   "of what growth takes")})
+        run += growth
     # Filed claims sit with net cash; the price of deals closed after the balance sheet
     # and what is still owed on deals (deal_owed.py) are bars of their own.
     owed = s.get("owed_on_deals_per_share") or 0.0
@@ -8601,17 +8762,11 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": f"milestones still owed on deals, at the bought asset's odds: "
                              f"{names}"})
         run += owed
-    to_launch = s.get("burn_to_launch_per_share") or 0.0
-    raise_cost = s.get("issue_cost_per_share") or 0.0
-    basis = s.get("burn_to_launch_basis") or {}
-    if to_launch:
-        steps.append({"label": "to launch", "value": to_launch, "kind": "step",
-                      "tip": f"cash spent from the balance sheet to the first launch in "
-                             f"{basis.get('launch_year')}, at the trailing burn"})
-        run += to_launch
+    raise_cost = s.get("financing_per_share") or 0.0
     if raise_cost:
         steps.append({"label": "raise cost", "value": raise_cost, "kind": "step",
-                      "tip": "cost of raising what cash does not cover to launch"})
+                      "tip": "cost of raising what the expected cash path runs short of: "
+                             + ((s.get("financing") or {}).get("basis") or "")})
         run += raise_cost
     paid_out = s.get("paid_out_per_share") or 0.0
     if paid_out:
@@ -9156,7 +9311,7 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
     close = series.get("close") if series.get("close") is not None else rated.get("close")
     rated_ok = bool(rated.get("ok")) and rated.get("forward_12m") is not None
     tgt = (street or {}).get("value") if isinstance(street, dict) else None
-    m, p, fut = (s.get("marketed") or {}), (s.get("pipeline") or {}), (s.get("future") or {})
+    m, p, fut = (s.get("marketed") or {}), (s.get("pipeline") or {}), (s.get("research") or s.get("future") or {})
     net = s.get("net_cash_per_share")
 
     def street_line():
@@ -9167,12 +9322,22 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
     p1 = []
     if modelled and rated_ok:
         fwd, up, word = rated["forward_12m"], rated.get("upside_12m") or 0.0, rated.get("rating")
-        lead = (f"{word + ', with a' if word else 'A'} 12-month value of {_ki_money(fwd)}, "
+        # The value is read under the model audit's tier (R11a): a tier that allows no
+        # call says "not rated" where the rating would be, and the tier is stated.
+        tier = _ki_tier(rated)
+        opener = (word + ", with a" if word else "Not rated, with a" if not tier["rated"]
+                  else "A")
+        lead = (f"{opener} 12-month value of {_ki_money(fwd)}, "
                 f"{abs(up) * 100:.1f}% {'above' if up >= 0 else 'below'} the "
                 f"{_ki_money(close)} close.")
         p1.append(lead)
-        facts.append(f"rating: {word or 'none'}; 12-month value {_ki_money(fwd)}, "
+        if tier["sentence"]:
+            p1.append(tier["sentence"])
+        facts.append(f"rating: {word or ('not rated' if not tier['rated'] else 'none')}; "
+                     f"12-month value {_ki_money(fwd)}, "
                      f"{_ki_signed_pct(up)} on the close {_ki_money(close)}")
+        if tier["fact"]:
+            facts.append(tier["fact"])
         mid = rated.get("value_today")
         ahead = (fut.get("per_share") or 0.0) + (p.get("per_share") or 0.0)
         if m.get("n") == 0:
@@ -9182,7 +9347,7 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
                      for i, (v, what) in enumerate((x for x in (
                          (net if (net or 0) > 0 else None, "net cash"),
                          (p.get("per_share"), "the pipeline"),
-                         (fut.get("per_share"), "future launches")) if x[0]))]
+                         (fut.get("per_share"), "the research programme")) if x[0]))]
             debt = (f", less net debt of {_ki_money(-net)} a share" if net and net < 0 else "")
             p1.append("The model values none of the products on sale"
                       + (f": its value is {_ki_join(parts)}{debt}." if parts else "."))
@@ -9190,28 +9355,33 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
         elif mid is not None and close and ahead > 0:
             base = mid - ahead
             implied = close - base
-            what = ("the products on sale and net cash" if (net or 0) >= 0
-                    else "the products on sale net of debt")
+            # What is left once the pipeline and the research programme are taken out
+            # is the products on sale and net cash after the company's own costs (its
+            # G&A, growth capital, tax and financing), not the products alone.
+            what = ("the products on sale and net cash, after the company's own costs"
+                    if (net or 0) >= 0
+                    else "the products on sale net of debt and the company's own costs")
             if base <= 0:
                 p1.append(f"Debt outweighs the products on sale, so the price is a bet on the "
-                          f"pipeline and future launches, which the model puts at "
+                          f"pipeline and the research programme, which the model puts at "
                           f"{_ki_money(ahead)} a share.")
             elif implied <= 0:
                 p1.append(f"The price is below the {_ki_money(base)} of {what}, so it gives "
                           f"nothing for the {_ki_money(ahead)} the model puts on the pipeline "
-                          "and future launches.")
+                          "and the research programme.")
             elif implied < ahead:
                 p1.append(f"The price pays for {what} ({_ki_money(base)}) and "
                           f"{implied / ahead:.0%} of the model's {_ki_money(ahead)} for the "
-                          f"pipeline and future launches, leaving {_ki_money(ahead - implied)} "
+                          f"pipeline and the research programme, leaving {_ki_money(ahead - implied)} "
                           "a share unpriced.")
             else:
                 p1.append(f"After {_ki_money(base)} for {what}, the price asks "
-                          f"{_ki_money(implied)} for the pipeline and future launches, "
+                          f"{_ki_money(implied)} for the pipeline and the research programme, "
                           f"{implied / ahead:.1f} times the model's {_ki_money(ahead)}.")
             facts.append(f"today's value {_ki_money(mid)}: {what} "
-                         f"{_ki_money(base)}, pipeline and future launches {_ki_money(ahead)}; "
-                         f"the price implies {_ki_money(implied)} for the pipeline and launches")
+                         f"{_ki_money(base)}, the pipeline and the research programme "
+                         f"{_ki_money(ahead)}; the price implies {_ki_money(implied)} for the "
+                         "pipeline and the research programme")
         cover = (coverage or {}).get("share") if isinstance(coverage, dict) else None
         if cover is not None and m.get("n") and cover < 0.9:
             p1.append(f"The model covers {cover:.0%} of revenue, so {1 - cover:.0%} of it is "
@@ -9340,15 +9510,17 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
             if r.get("value") and r["name"].lower() not in once:
                 once.add(r["name"].lower())
                 legs.append(dict(r, leg="asset"))
-        if fut.get("per_share"):
-            legs.append({"leg": "launches", "value": fut["per_share"]})
+        # The research programme is a leg the value rests on only where it adds to it.
+        if (fut.get("per_share") or 0.0) > 0:
+            legs.append({"leg": "research", "name": "the research programme",
+                         "value": fut["per_share"]})
         if net and net > 0:
             legs.append({"leg": "cash", "value": net})
         legs.sort(key=lambda r: -r["value"])
         parts = []
         for r in legs[:3]:
-            if r["leg"] == "launches":
-                parts.append(f"{_ki_money(r['value'])} a share of launches past the pipeline")
+            if r["leg"] == "research":
+                parts.append(f"{_ki_money(r['value'])} a share of the research programme")
             elif r["leg"] == "cash":
                 parts.append(f"{_ki_money(r['value'])} a share of net cash")
             elif r.get("kind") == "pipeline":
@@ -9748,7 +9920,7 @@ def _ki_key_assets(verdict: dict, record: dict, programmes: list, exclusivities:
                 gate = _ki_gate(a, failing.get(a.get("asset_id")))
                 flag = _launch_flag(a.get("launch"))
                 tip = " · ".join(x for x in (
-                    name, f"chance of approval {a['pos']:.0%}" if a.get("pos") is not None
+                    name, f"chance of approval {OT.sig2(a['pos'])}" if a.get("pos") is not None
                     else "", f"next readout {nxt['nct_id']}, registry estimate"
                     if nxt.get("nct_id") else "", gate.get("tip"),
                     (a.get("launch") or {}).get("message") if flag else "") if x)
@@ -10476,11 +10648,13 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
         else None
     figures = _ki_figures(series, call, momentum, street, multiple, mplace)
     tone = call.get("word_tone") if call.get("source") == "model" else "neutral"
+    tier_label = _ki_tier(rated)["label"]
     model_mark = ({"mid": rated.get("forward_12m"), "low": rated.get("forward_low"),
                    "high": rated.get("forward_high"), "tone": tone,
                    "tip": (f"Model in 12 months {_ki_money(rated.get('forward_12m'))}, "
                            f"{_ki_money(rated.get('forward_low'))} to "
-                           f"{_ki_money(rated.get('forward_high'))}")}
+                           f"{_ki_money(rated.get('forward_high'))}"
+                           + (f", {tier_label}" if tier_label else ""))}
                   if call.get("source") == "model" else None)
     street_mark = ({"value": street["value"],
                     "tip": f"Street target {_ki_money(street['value'])}"}
@@ -10772,7 +10946,8 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
                                           if sotp.get("close") and not far else None))
             top = (_ki_section_html(f"Where {end} comes from",
                                     f"$ a share · price {_ki_money(sotp.get('close'))}, "
-                                    + ("above the chart" if far else "dashed"))
+                                    + ("above the chart" if far else "dashed")
+                                    + (f" · {tier_label}" if tier_label else ""))
                    + f'<div class="chart-mount stretch ki-bridge">{svg}</div>')
         else:
             top = (_ki_section_html("Where the value comes from")
@@ -12833,8 +13008,13 @@ def _company_tabs():
                     if fair:
                         _said = history.get("stated_days", 0)
                         _held = history.get("carried_days", 0)
+                        # The value's audit tier rides with the line (R11a).
+                        _tier = (history.get("tier") or {}).get("label") \
+                            if isinstance(history.get("tier"), dict) else None
                         legend += ('&nbsp;&nbsp;<span style="color:var(--flag)">—</span> '
-                                   f'fair value, stated on {_said} of {_said + _held} days')
+                                   'fair value'
+                                   + (f' ({html_escape(_tier)})' if _tier else '')
+                                   + f', stated on {_said} of {_said + _held} days')
                     detail = html_escape(price_chart.live_note(live))
                     detail += ("Markers are read from the approvals and exclusivity data; a date "
                                "outside the loaded window is not drawn. A day carrying several "
@@ -13351,8 +13531,15 @@ def _company_tabs():
                     with _charts_col:
                         # The heading and its three figures lead the left column, so
                         # the products column starts level with them and the space
-                        # that sat empty beside the figures is the cards.
-                        section(f"{ticker} portfolio")
+                        # that sat empty beside the figures is the cards. The book's
+                        # value on a card is part of the company's, so the heading
+                        # carries the company's audit tier (R11a).
+                        _pf_tier = ((_rated(api_base, ticker).get("tier") or {})
+                                    .get("label") or "") if any(
+                            (b or {}).get("per_share") is not None
+                            for b in (_book or {}).values()) else ""
+                        section(f"{ticker} portfolio",
+                                basis=f"the book's values, {_pf_tier}" if _pf_tier else "")
                         st.markdown(
                             '<div class="pos">'
                             f'<div><span class="k">products</span>'
@@ -13882,7 +14069,7 @@ def _company_tabs():
             # The user's own Trading 212 account beside the model (holdings_view.py). The same
             # whichever company is picked: it is the account, not the company in focus.
             import holdings_view
-            if getattr(holdings_view, "REVISION", 0) < 2:
+            if getattr(holdings_view, "REVISION", 0) < 3:
                 holdings_view = importlib.reload(holdings_view)
             holdings_view.render(api_base)
 

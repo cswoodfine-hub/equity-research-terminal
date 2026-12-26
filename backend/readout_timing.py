@@ -706,7 +706,7 @@ def window_companies(conn, today: dt.date | None = None) -> list:
 # --- reading -------------------------------------------------------------------------
 
 def _record(conn, read_key: str, ticker: str, doc: dict, item: dict, res: dict,
-            second: dict | None, row: dict | None) -> None:
+            second: dict | None, row: dict | None, read_at: str | None = None) -> None:
     import events
     study = res.get("study") or {}
     conn.execute(
@@ -718,7 +718,7 @@ def _record(conn, read_key: str, ticker: str, doc: dict, item: dict, res: dict,
          doc["key"], doc["url"], doc.get("date"), item.get("event"), item.get("period"),
          item.get("quote"), res.get("guided_date"), res.get("width"), res.get("basis"),
          (second or {}).get("period"), res["status"], res.get("reason"),
-         json.dumps(row) if row else None, events.now()))
+         json.dumps(row) if row else None, read_at or events.now()))
 
 
 def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
@@ -727,7 +727,8 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
                  docs: list | None = None) -> dict:
     """Read one company's documents not yet read. Returns {"rows": register rows that
     passed, "held": [...], "docs": n, "items": n, "studies": [nct...], "read": [docs]}.
-    Writes the reads to the ledger tables; never the register (the caller decides)."""
+    Writes the reads to the ledger tables, together, once every read is made; never the
+    register (the caller decides)."""
     import events
     items = studies(conn, company["id"], today)
     got = {"rows": [], "held": [], "docs": 0, "items": 0,
@@ -747,6 +748,7 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
         f"id {s['id']}: {s['nct_id']}" + (f" {s['acronym']}" if s["acronym"] else "")
         + f" | {s['phase']} | drug: {', '.join(s['drugs']) or 'not named'}"
         + f" | {s['trial_title'] or s['title']}" for s in items)
+    statements, read_docs = [], []     # the ledger rows, written after the last read
     for doc in docs:
         if doc.get("fetch"):
             try:
@@ -805,16 +807,27 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
                                         "nct_id": (res.get("study") or {}).get("nct_id")})
                 key = hashlib.sha256(f"{doc['key']}|{item.get('catalyst_id')}|"
                                      f"{item.get('quote')}".encode()).hexdigest()[:24]
-                _record(conn, key, company["ticker"], doc, item, res, second, row)
+                statements.append((key, company["ticker"], doc, item, res, second, row,
+                                   events.now()))
         if failed:
             continue
-        conn.execute("INSERT OR REPLACE INTO readout_timing_docs (doc_key, ticker, source_url,"
-                     " source_date, kind, items, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                     (doc["key"], company["ticker"], doc["url"], doc.get("date"), doc["kind"], n,
-                      events.now()))
+        read_docs.append((doc["key"], company["ticker"], doc["url"], doc.get("date"),
+                          doc["kind"], n, events.now()))
         got["docs"] += 1
         got["items"] += n
         got["read"].append({"url": doc["url"], "date": doc.get("date"), "kind": doc["kind"]})
+    # Every fetch and model call above is made with the book free, and the company's rows
+    # go in here, in one short transaction, each stamped when it was read. Written as they
+    # were read, the first row took the book's write lock and held it through every later
+    # read of the company: on 2026-12-25 ABBV's 27 documents held it for four and a half
+    # minutes, the editor's save waited its 30 seconds and answered 500, and each model
+    # call's own record (read_log) waited behind it and was dropped. The commit is where
+    # it was, so a pass that dies part way through a company still marks none of it read.
+    for args in statements:
+        _record(conn, *args)
+    conn.executemany("INSERT OR REPLACE INTO readout_timing_docs (doc_key, ticker, source_url,"
+                     " source_date, kind, items, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     read_docs)
     conn.commit()
     return got
 
@@ -898,6 +911,9 @@ def extract(db_path=None, today: dt.date | None = None, complete=None, ask=None,
                 for row in checked_rows(company, got, dated, today):
                     if append(row, root):
                         record_checked(conn, row)
+            # Before the next company is read: left open, these rows held the book's write
+            # lock through that company's fetches and model calls.
+            conn.commit()
         applied = apply_register(conn, root, today)
         conn.commit()
         out["guided"] = applied["guided"]

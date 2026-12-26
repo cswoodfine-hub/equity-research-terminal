@@ -269,6 +269,14 @@ _BALANCE = (
              ("us-gaap",
               "ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber"),
          )),
+    # The losses a filer carries forward against future profit, as its tax note states
+    # them, for the tax the company pays on its whole profit (forecast_view.company_bridge,
+    # roadmap R2.5 of the 2026-12-18 audit). A memo line: a balance, never summed. Nothing
+    # is estimated where a filer tags none (an accumulated deficit is not a tax loss).
+    Line("OperatingLossCarryforwards", "Operating loss carryforwards", "balance", "instant",
+         role="memo", additive=False, candidates=(
+             ("us-gaap", "OperatingLossCarryforwards"),
+         )),
 )
 
 _CASHFLOW = (
@@ -402,9 +410,13 @@ _REFERENCE = (
              ("us-gaap", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"),
          )),
     # The R&D line with acquired in-process R&D taken out wherever it sits inside it, for
-    # every year. A filer that presents it on a line of its own already reports R&D
-    # without it; Merck expenses it inside R&D, $11.4bn of its $30.5bn in 2023. Resolved
-    # by companyfacts.rd_less_expensed_iprd rather than by a ladder of concepts.
+    # every year, and for each year-to-date span whose in-process amount the filer tags (a
+    # nil included), which is what the research budget's trailing twelve months is built
+    # from (cost_structure.company). A filer that presents it on a line of its own already
+    # reports R&D without it; Merck expenses it inside R&D, $11.4bn of its $30.5bn in 2023
+    # and $13.8bn of its $22.3bn in the first half of 2026. Resolved by
+    # companyfacts.rd_less_expensed_iprd rather than by a ladder of concepts. No discrete
+    # quarter is stored, since nothing reads one.
     Line("ResearchLessExpensedIprd", "R&D less acquired in-process R&D expensed in it",
          "reference", "duration", role="memo"),
     # Interest paid, where it sits inside operating cash flow. Free cash flow is struck

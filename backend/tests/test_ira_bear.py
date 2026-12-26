@@ -1,5 +1,6 @@
-"""The Medicare negotiated price's bear case: the cohort table read from CMS's fact
-sheets, the engine's US price step, and the view joining them, no network."""
+"""The Medicare negotiated price on one product's page: the cycle table read from CMS's
+fact sheets, the engine's US price step, and the view of what the base case takes off the
+product (until 2026-12-24 a bear case beside the value; roadmap R8). No network."""
 
 from __future__ import annotations
 
@@ -26,8 +27,9 @@ def test_the_cohorts_carry_cms_savings_as_a_share_of_gross():
     assert got[2026]["savings_share"] == pytest.approx(6 / 56.2)
     assert got[2027]["savings_share"] == pytest.approx(12 / 42.5)
     assert got[2026]["base_year"] == 2023 and got[2027]["base_year"] == 2024
-    # No cohort is carried for a year whose prices CMS has not published.
-    assert 2028 not in got
+    # CMS published the 2028 cycle's prices and saving in November 2026.
+    assert got[2028]["base_year"] == 2025
+    assert got[2028]["savings_share"] == pytest.approx(9.2 / 25.6)
 
 
 def test_the_price_step_cuts_the_us_line_from_its_year_and_leaves_the_regions():
@@ -47,7 +49,8 @@ def test_the_price_step_cuts_the_us_line_from_its_year_and_leaves_the_regions():
     assert any("cut by 25.0%" in n for n in stepped["notes"])
 
 
-def test_the_bear_case_cuts_the_cohort_share_of_part_d_gross(tmp_path, monkeypatch):
+def test_the_view_values_the_product_with_and_without_the_price_the_base_carries(
+        tmp_path, monkeypatch):
     db_file = tmp_path / "t.db"
     db.init(db_file)
     seed.load_companies(db_file)
@@ -58,25 +61,29 @@ def test_the_bear_case_cuts_the_cohort_share_of_part_d_gross(tmp_path, monkeypat
                  " VALUES (?, 'Testdrug', 1)", (cid,))
     aid = conn.execute("SELECT id FROM assets WHERE brand_name = 'Testdrug'").fetchone()[0]
     conn.commit()
-    monkeypatch.setattr(ira_bear.ira, "selected", lambda c: [
-        {"asset_id": aid, "in_force": True, "ipay": 2027, "drug": "TESTDRUG"}])
-    # 1,000mm of Medicare Part D gross; the product sells 1,000mm a year in the US.
-    monkeypatch.setattr(ira_bear.ira, "exposure", lambda c, a: {
-        "part_d_spending": 1.0e9, "year": 2024, "reason": None})
-    monkeypatch.setattr(ira_bear.assumptions_module, "load",
-                        lambda c, a, s: _product(record=2040, revenue_growth_pct=0.0))
+    europe = [{"region": "EU", "label": "Europe", "share": 0.4, "share_basis": "filed",
+               "year": 2040, "in_base": False, "basis": "stated"}]
+    step = {"drug": "TESTDRUG", "ipay": 2027, "from_year": 2027, "factor": 0.18,
+            "net_cut": 0.36, "net_cut_basis": "the 2027 cycle's net saving (CMS)",
+            "medicare_share": 0.5, "share_basis": "test", "share_default": False,
+            "medicare_year": 2024, "basis": "test"}
+    monkeypatch.setattr(ira_bear.assumptions_module, "load", lambda c, a, s: dict(
+        _product(record=2040, regions=europe, revenue_growth_pct=0.0), price_step=step))
     got = ira_bear.for_asset(conn, aid)
-    share = 12 / 42.5
-    assert got["ipay"] == 2027 and got["annual_cut"] == pytest.approx(1000 * share)
-    assert got["factor"] == pytest.approx(share, rel=1e-6)
-    assert got["npv_bear"] < got["npv_base"]
-    # A selection with no price in force has no bear case.
-    monkeypatch.setattr(ira_bear.ira, "selected", lambda c: [
-        {"asset_id": aid, "in_force": False, "ipay": 2028, "drug": "TESTDRUG"}])
+    assert got["ipay"] == 2027 and got["factor"] == pytest.approx(0.18)
+    assert got["applied"] and got["until_year"] == 2040 and got["carried"] == 0.0
+    assert got["npv_with"] < got["npv_without"] and got["currency"] == "USD"
+    # A selection that takes no cut, and a drug CMS never selected, show nothing.
+    monkeypatch.setattr(ira_bear.assumptions_module, "load", lambda c, a, s: dict(
+        _product(record=2040, regions=europe), price_step={**step, "factor": 0.0,
+                                                            "reason": "test"}))
+    assert ira_bear.for_asset(conn, aid) is None
+    monkeypatch.setattr(ira_bear.assumptions_module, "load",
+                        lambda c, a, s: _product(record=2040, regions=europe))
     assert ira_bear.for_asset(conn, aid) is None
 
 
-def test_the_page_states_the_cut_as_the_cohort_average():
+def test_the_page_states_the_price_in_the_base_with_both_halves():
     sys.path.insert(0, str(ROOT / "frontend"))
     import theme
     tree = ast.parse(APP.read_text(), feature_version=(3, 9))
@@ -84,12 +91,26 @@ def test_the_page_states_the_cut_as_the_cohort_average():
     keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
     space = {"html": html, "re": re, "T": theme}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
-    bear = {"ipay": 2026, "savings_share": 6 / 56.2, "part_d_year": 2024,
-            "annual_cut": 2218.4, "currency": "USD", "factor": 0.182, "capped": False,
-            "npv_base": 22211.0, "npv_bear": 18850.0}
-    text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ",
-                                                     "".join(space["_ira_bear_html"](bear)))))
-    assert "from 2026 2,218 USD mm a year, 18% of the US line" in text
-    assert "10.7% of Medicare Part D gross (2024), the 2026 cohort's average" in text
-    assert "22.2 bn to 18.9 bn" in text
+    bear = {"ipay": 2027, "factor": 0.155, "applied": True, "until_year": 2032,
+            "carried": 0.0, "cut": 0.155, "medicare_share": 0.43,
+            "share_basis": "Medicare's 2024 gross (Part D, CMS) at the cycle's 56% "
+                           "net-to-gross, against the 2024 US line",
+            "net_cut": 0.36, "net_cut_basis": "the 2027 cycle's net saving with the "
+                                              "coverage gap discount program counted (CMS)",
+            "npv_without": 18636.0, "npv_with": 17134.0, "currency": "USD"}
+
+    def text(payload):
+        return re.sub(r"\s+", " ", html.unescape(re.sub(
+            r"<[^>]+>", " ", "".join(space["_ira_bear_html"](payload)))))
+
+    got = text(bear)
+    assert "Medicare negotiated price · in the base" in got
+    assert "from 2027 15.5% off the US line, until the 2032 loss of exclusivity" in got
+    assert "Medicare share 43%: Medicare's 2024 gross" in got
+    assert "net cut 36%, the 2027 cycle's net saving with the coverage gap" in got
+    assert "18.6 bn without it, 17.1 bn with it" in got
+    assert "not applied: a generic or biosimilar" in text({**bear, "applied": False})
+    assert "loses its exclusivity in 2026, before the price starts" in text(
+        {**bear, "applied": False, "until_year": 2026})
+    assert "already in the base" in text({**bear, "applied": False, "cut": 0.0})
     assert space["_ira_bear_html"](None) == []

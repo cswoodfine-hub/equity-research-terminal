@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -93,6 +94,7 @@ import disease_areas
 import call_log
 import my_portfolio
 import portfolio_history
+import reliability
 import landscape as landscape_module
 import drug_card
 import landscape_overview
@@ -140,6 +142,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Pharma equity research terminal", version="0.2.0", lifespan=lifespan)
+
+BOOK_BUSY = "the book is busy, try again in a minute"
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def book_busy(request: Request, exc: sqlite3.OperationalError):
+    """A write that waited the whole busy timeout for another writer's lock answers 503
+    and says so, rather than 500. The book is one SQLite file with one write lock, shared
+    with the watch; on 2026-12-25 the editor's save met a watch pass holding it and
+    answered "Internal Server Error". Nothing was written: the transaction that waited
+    is rolled back. Any other database error is raised on, a 500 with its traceback."""
+    if not db.busy(exc):
+        raise exc
+    print(f"book busy: {request.method} {request.url.path} answered 503 after waiting "
+          f"{db.BUSY_TIMEOUT_MS / 1000:g}s for the write lock", flush=True)
+    return JSONResponse({"detail": BOOK_BUSY}, status_code=503,
+                        headers={"Retry-After": "60"})
 
 
 @app.middleware("http")
@@ -1162,23 +1181,45 @@ def portfolio_performance() -> dict:
 def calls_scores(cohort: Optional[str] = None) -> dict:
     """The model's recorded calls scored against what followed (backend/call_log.py): its
     12-month upside against the return over PPH at 1, 3, 6 and 12 months, beside the
-    analysts' targets on the same days, and the gate odds against the readouts."""
+    analysts' targets on the same days, and the gate odds against the readouts, with the
+    calibration report (``odds_calibration``) under ``odds_calibration``."""
     return call_log.score(None, cohort=cohort)
+
+
+@app.get("/calls/calibration")
+def calls_calibration() -> dict:
+    """Whether the book's gate odds are calibrated (backend/odds_calibration.py): each
+    resolved gate on the last call before its event, attributed by catalyst or study, the
+    Brier score of the book's odds against a constant and the published table, the AUC,
+    bootstrap intervals, ``edge_shown`` and the line a page shows beside a stake.
+    Computed on read."""
+    import odds_calibration
+    return odds_calibration.report(None)
 
 
 @app.get("/calls/{ticker}")
 def calls_for(ticker: str) -> list:
-    """Every call recorded for one company, oldest first."""
-    return call_log.history(None, ticker)
+    """Every call recorded for one company, oldest first. ``rating`` is the model's own
+    call as recorded; beside it, the company's audit tier and the call a page shows for
+    the recorded one under it (reliability.py, R11a). The record itself is untouched."""
+    tag = reliability.grade(ticker)
+    return [{**row, "tier": tag["tier"], "tier_label": tag["label"],
+             "rating_shown": reliability.shown_call(row.get("rating"), row.get("fair_value"),
+                                                    row.get("price"), ticker,
+                                                    c_share=row.get("c_share"))}
+            for row in call_log.history(None, ticker)]
 
 
 @app.get("/companies/{ticker}/catalysts/stakes")
 def company_catalyst_stakes(ticker: str) -> dict:
-    """The catalyst calendar ranked by dollars at stake rather than by date."""
+    """The catalyst calendar ranked by dollars at stake rather than by date, with the
+    line that says a stake is the model's arithmetic until the gate odds are shown
+    calibrated (``calibration``, odds_calibration.summary)."""
+    import odds_calibration
     out = forecast_view_module.catalyst_stakes(None, ticker)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker}")
-    return out
+    return {**out, "calibration": odds_calibration.summary(None)}
 
 
 @app.get("/companies/{ticker}/catalysts/view")

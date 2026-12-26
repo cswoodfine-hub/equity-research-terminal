@@ -71,7 +71,11 @@ STAKE_FIELDS = ("id", "catalyst_type", "expected_date", "date_confidence", "titl
                 "description", "source_url", "asset_id", "asset_name", "priced",
                 "legs_basis", "pos_now", "pos_success", "pos_failure", "swing", "share",
                 "share_swing", "per_share", "gate", "gate_label", "held", "basis",
-                "gate_note", "resolvable", "resolve_note")
+                "gate_note", "resolvable", "resolve_note", "p_gate_display",
+                "pos_now_display", "pos_success_display", "pos_failure_display")
+# The odds as a page prints them, set beside each gate's floats (odds_display, R7).
+DISPLAY_FIELDS = ("p_gate_odds", "p_gate_display", "pos_now_display", "pos_success_display",
+                  "pos_failure_display")
 
 
 # --------------------------------------------------------------------------- helpers
@@ -226,6 +230,11 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
     except Exception:  # noqa: BLE001  the crowding card is one card, never the page
         context = None
     src["competition"] = (context or {}).get("competition") or {}
+    # Every stake on the tab is the model's arithmetic until the odds are shown
+    # calibrated; the line travels with the payload (odds_calibration, R7).
+    import odds_calibration
+    src["calibration"] = ((stakes or {}).get("calibration")
+                          or odds_calibration.summary(db_path))
     src["changes"] = whatchanged.build_feed(db_path, days=FEED_DAYS, ticker=t)
     src["readouts"] = trial_readouts.recent(db_path, t)
     src["exclusivities"] = loe.loe_detail(db_path, t) or []
@@ -359,6 +368,7 @@ def _gate_rows(src: dict, priced_by_asset: dict, by_nct: dict, areas: dict,
             "legs_basis": g.get("legs_basis"), "stated_pos": g.get("stated_pos"),
             "rnpv_now": _num(g.get("rnpv_now")), "rnpv_success": _num(g.get("rnpv_success")),
             "rnpv_failure": _num(g.get("rnpv_failure")),
+            **{k: g.get(k) for k in DISPLAY_FIELDS},
             # The verdict's gate as served and the launch floor in full: what the Next gate
             # block's builders (_gate_summary and its rows) read on the Forecast tab.
             "verdict_gate": g,
@@ -436,7 +446,8 @@ def _stake_gate(stake: dict, line: dict | None, areas: dict, trials: dict, by_nc
                     "pos_failure": _num(stake.get("pos_failure")),
                     "per_share_now": now, "per_share_success": success,
                     "per_share_failure": failure, "basis": stake.get("basis") or "",
-                    "p_gate": _num(stake.get("p_gate")), "held": None, "band": None}
+                    "p_gate": _num(stake.get("p_gate")), "held": None, "band": None,
+                    **{k: stake.get(k) for k in DISPLAY_FIELDS}}
     return {
         "asset_id": aid, "name": line.get("name") or stake.get("asset_name"),
         "area": areas.get(aid), "gate": gate, "label": stake.get("gate_label"),
@@ -456,6 +467,7 @@ def _stake_gate(stake: dict, line: dict | None, areas: dict, trials: dict, by_nc
         "legs_basis": stake.get("legs_basis"), "stated_pos": None,
         "rnpv_now": _num(stake.get("rnpv_now")), "rnpv_success": _num(stake.get("rnpv_success")),
         "rnpv_failure": _num(stake.get("rnpv_failure")),
+        **{k: stake.get(k) for k in DISPLAY_FIELDS},
         "verdict_gate": verdict_gate, "launch": lt,
         "stake": {k: stake.get(k) for k in STAKE_FIELDS},
         "move": (by_nct.get(nct) or [None])[0] if nct else None,
@@ -681,6 +693,7 @@ def assemble(src: dict) -> dict:
         "readouts": readouts, "regulatory": regulatory,
         "crowding": _crowding(src.get("competition") or {}),
         "unpriced_reasons": reasons, "repeat_dates": repeats,
+        "calibration": src.get("calibration"),
     }
 
 

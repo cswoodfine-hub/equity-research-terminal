@@ -239,21 +239,74 @@ def test_the_sourced_corrections_lens_moves_only_what_it_registered():
     rating's lenses, so it moves no call."""
     import fair_value as F
 
+    # The Phase 3 line's gate: the readout at even odds, failing leaves the development
+    # spent (-2.0), passing is worth 22.0, so today's 10.0 is -2.0 + 0.5 x 24.0.
+    gate = {"gate": "p3_to_nda", "p_gate": 0.5, "pos_now": 0.44, "pos_success": 0.88,
+            "pos_failure": 0.0, "rnpv_now": 10.0, "rnpv_success": 22.0, "rnpv_failure": -2.0}
+
     class Stub:
         sotp = {"enterprise": 100.0, "enterprise_today": 100.0, "price_date": "2026-11-30"}
         shares, close, equity = 1e6, 10.0, 50.0
-        counted = [{"rnpv_share": 10.0, "pos": 0.5, "phase": "Phase 3", "is_marketed": False},
+        counted = [{"rnpv_share": 10.0, "pos": 0.44, "phase": "Phase 3", "is_marketed": False,
+                    "gate": gate},
                    {"rnpv_share": 20.0, "pos": 1.0, "is_marketed": True, "peak_year": 2024}]
 
         def per_share(self, mm):
             return mm * 1e6 / self.shares
     got = F.sourced_corrections(Stub())
-    p3 = F._recalibrated(0.5) / 0.5 * 10.0          # the Phase 3 product after its odds
+    p3 = -2.0 + F._recalibrated(0.5) * 24.0        # the Phase 3 product after its odds
     take = lambda r: 1 + (1 - (1 - r) ** 3) * 0.53
     assert got["low"] == pytest.approx((50.0 + (p3 - 10.0) + 0.3 * p3) * take(0.02))
     assert got["high"] == pytest.approx((50.0 + (p3 - 10.0) + 0.65 * p3) * take(0.05))
     assert got["phase3_recalibrated"] == 1 and got["takeover_option"]
     assert "sourced_corrections" not in F.MODEL_LENSES
+
+
+def test_the_recalibration_moves_the_readout_odds_and_chains_the_rest():
+    """Audit W2-11: RECAL was fitted on the Phase 3 readout's own odds, so it is applied to
+    p_gate, and the NDA/BLA step after the readout stays in the success leg. The line is
+    worth rnpv_failure + recal(p_gate) x swing. In probability, the all-indication chain
+    (0.578 then 0.906, 0.524) reads 0.736 this way, the audit's figure, where the
+    cumulative odds gave 0.750; Oncology's (0.477 then 0.920) reads 0.632 against 0.629."""
+    import fair_value as F
+    gate = {"gate": "p3_to_nda", "p_gate": 0.477, "pos_now": 0.4388, "pos_success": 0.92,
+            "pos_failure": 0.0, "rnpv_now": 0.477 * 300.0 - 40.0, "rnpv_success": 260.0,
+            "rnpv_failure": -40.0}
+    assert F.recalibrated_value(gate) == pytest.approx(-40.0 + F._recalibrated(0.477) * 300.0)
+    # In probability: the gate's odds recalibrated, times the step still ahead of it.
+    assert F._recalibrated(0.578) * 0.906 == pytest.approx(0.736, abs=0.001)
+    assert F._recalibrated(0.524) == pytest.approx(0.750, abs=0.001)
+    assert F._recalibrated(0.477) * 0.92 == pytest.approx(0.632, abs=0.001)
+    assert F._recalibrated(0.4388) == pytest.approx(0.629, abs=0.001)
+    # A stated-leg gate has no p_gate: its odds are read off its legs.
+    stated = {**gate, "p_gate": None, "pos_now": 0.6, "pos_success": 0.9, "pos_failure": 0.15}
+    assert F.recalibrated_value(stated) == pytest.approx(
+        -40.0 + F._recalibrated(0.6) * 300.0)
+
+
+def test_a_line_past_its_readout_or_without_a_gate_is_unchanged():
+    """A line at the NDA/BLA gate has read out: recalibrating readout odds on it would
+    carry an FDA step of 0.92 to 0.99. It stands, as does a line with no gate."""
+    import fair_value as F
+    nda = {"gate": "nda_to_approval", "p_gate": 0.92, "pos_now": 0.92, "pos_success": 1.0,
+           "pos_failure": 0.0, "rnpv_now": 92.0, "rnpv_success": 100.0, "rnpv_failure": 0.0}
+    assert F.recalibrated_value(nda) is None and F.recalibrated_value(None) is None
+
+    class Stub:
+        sotp = {"enterprise": 100.0, "enterprise_today": 100.0, "price_date": "2026-11-30"}
+        shares, close, equity = 1e6, 10.0, 50.0
+        counted = [{"rnpv_share": 92.0, "pos": 0.92, "phase": "Phase 3", "is_marketed": False,
+                    "gate": nda, "peak_year": 2020},
+                   {"rnpv_share": 8.0, "pos": 0.5, "phase": "Phase 3", "is_marketed": False,
+                    "gate": None, "peak_year": 2020}]
+
+        def per_share(self, mm):
+            return mm * 1e6 / self.shares
+    got = F.sourced_corrections(Stub())
+    assert got["phase3_recalibrated"] == 0 and got["phase3_left"] == 2
+    take = lambda r: 1 + (1 - (1 - r) ** 3) * 0.53
+    # Only the climbing products' mean peak and the takeover option move it.
+    assert got["low"] == pytest.approx((50.0 + 0.3 * 100.0) * take(0.02))
 
 
 def _launch_book(future):

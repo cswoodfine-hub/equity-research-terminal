@@ -58,13 +58,42 @@ def test_each_gate_is_priced_on_one_catalyst_at_most(stakes):
 
 
 def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
+    """Since 2026-12-23 a pipeline asset carries its own development (forecast.leg_value):
+    the stage before the gate is spent whichever way it reads, so the failure leg is that
+    spend and no longer nil, and the two legs still average back to today's value."""
+    import approval_tree
     for ticker, got in stakes.items():
         for row in (r for r in got["priced"] if r["legs_basis"] == "derived"):
-            assert row["pos_failure"] == 0.0 and row["rnpv_failure"] == 0.0
-            npv = row["rnpv_now"] / row["pos_now"]
-            assert row["swing"] == pytest.approx(npv * row["pos_success"], rel=1e-9)
-            assert row["p_gate"] * row["pos_success"] == pytest.approx(row["pos_now"],
-                                                                      rel=1e-12)
+            if row["catalyst_type"] in approval_tree.DECISION_TYPES:
+                # A regulator's decision fails to a complete response letter, not to nil
+                # (R7): the chance of approval after one. Its own odds are the first
+                # cycle's, so they are labelled as such, not as the published rate.
+                assert 0.0 < row["pos_failure"] < row["pos_now"]
+                assert row["evidence"]["p_gate"] == "first cycle", (ticker, row["id"])
+                assert row["evidence"]["failure"] == "letter"
+                assert row["p_gate"] < row["p_gate_published"] + 1e-12
+                # Printed with the product's interval where the odds are the published
+                # rate at CDER's share, else as the figure they rest on (odds_display).
+                odds = row["p_gate_odds"]
+                if row["p_gate"] == pytest.approx(
+                        row["p_gate_published"] * approval_tree.FIRST_CYCLE_SHARE, abs=5e-5):
+                    assert odds["kind"] == "published" and odds["interval"], (ticker,
+                                                                              row["id"])
+                    assert odds["interval"][0] < row["p_gate"] < odds["interval"][1]
+                else:
+                    assert odds["kind"] in ("stated", "judgement"), (ticker, row["id"])
+            else:
+                assert row["pos_failure"] == 0.0 and row["rnpv_failure"] <= 0.0
+            assert row["swing"] == pytest.approx(row["rnpv_success"] - row["rnpv_failure"],
+                                                 rel=1e-9)
+            back = (row["p_gate"] * row["rnpv_success"]
+                    + (1 - row["p_gate"]) * row["rnpv_failure"])
+            # A combination built on the molecule rides on both legs (R7, W7-19).
+            assert back == pytest.approx(row["rnpv_now"] + (row.get("linked_rnpv") or 0.0),
+                                         rel=1e-9, abs=1e-6)
+            assert (row["p_gate"] * row["pos_success"]
+                    + (1 - row["p_gate"]) * row["pos_failure"]) == pytest.approx(
+                row["pos_now"], rel=1e-12)
             assert row["resolvable"] == (V.DERIVED_RESOLVE and row["gate"] == "p3_to_nda"), \
                 (ticker, row["id"])
 

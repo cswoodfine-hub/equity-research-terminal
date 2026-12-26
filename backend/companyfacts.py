@@ -231,8 +231,9 @@ def backfill_rd_less_iprd(facts: dict, periods: dict) -> dict:
 
 
 def rd_less_expensed_iprd(facts: dict, periods: dict) -> dict:
-    """Every fiscal year of the R&D line with the acquired in-process R&D inside it taken
-    out, keyed like ``periods``.
+    """The R&D line with the acquired in-process R&D inside it taken out, for every fiscal
+    year and for each year-to-date span whose in-process amount the filer tags, keyed like
+    ``periods``.
 
     Launch productivity divides the revenue R&D bought by the R&D that bought it, and an
     asset purchase expensed as in-process R&D is capital allocation, not research: the
@@ -240,11 +241,22 @@ def rd_less_expensed_iprd(facts: dict, periods: dict) -> dict:
     $11.4bn of its $30.5bn in 2023, so its research read a third larger than it was, while
     AbbVie, Pfizer and Lilly present them on a line of their own and report R&D without.
 
-    Only a year the R&D line took from the plain concept is netted, by the in-process
-    amount tagged for that year. The excluding concept and the backfilled fill already
-    leave it out. A filer whose plain and excluding figures agree in a year it tags
+    Only a period the R&D line took from the plain concept is netted, by the in-process
+    amount tagged for that period. The excluding concept and the backfilled fill already
+    leave it out. A filer whose plain and excluding figures agree in a period it tags
     in-process R&D is presenting that R&D elsewhere, so nothing of it is netted: Lilly's
     2021 plain and excluding R&D are both $6,931mm against $970mm tagged.
+
+    The year-to-date spans are what the research budget's trailing twelve months is built
+    from (cost_structure.trailing), and a deal closed after the last full year lands in
+    them alone: Merck's Cidara and Terns charges put $13,811mm into its first half of 2026,
+    tagged for the half under the written-off concept, inside R&D of $22,333mm. A span is
+    netted by the amount tagged for that same span, never by quarters added up or a year
+    shared out. A span on the plain concept that the filer tags no in-process amount for,
+    not even a nil, is left out rather than copied: whether a deal sits inside it is not
+    known, and a trailing figure built from it would net the year it is set against and
+    not the span. Merck tags the nil comparatives as well (the first half of 2025 at nil
+    beside the $13,811mm), so its spans are all there.
     """
     us = facts.get("us-gaap") or {}
     fy = statements.FY
@@ -255,9 +267,8 @@ def rd_less_expensed_iprd(facts: dict, periods: dict) -> dict:
                 if e["val"]:
                     iprd.setdefault(statements.fiscal_year_of(end), e["val"])
     annual = {key: e for key, e in periods.items() if key[1] == fy}
-    if not annual:
-        return {}
     excluding = "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"
+    elsewhere = False
     if iprd and excluding in us and "ResearchAndDevelopmentExpense" in us:
         plain = {statements.fiscal_year_of(end): e["val"] for (end, _), e in
                  _entries_by_period(us["ResearchAndDevelopmentExpense"], fy).items()}
@@ -266,12 +277,56 @@ def rd_less_expensed_iprd(facts: dict, periods: dict) -> dict:
         for year in set(plain) & set(excl) & set(iprd):
             if abs(plain[year] - excl[year]) <= abs(excl[year]) * _AGREEMENT_TOLERANCE:
                 iprd = {}
+                elsewhere = True
                 break
     out = {}
     for key, e in annual.items():
         year = statements.fiscal_year_of(e["end"])
         amount = iprd.get(year)
         if e.get("concept") == "ResearchAndDevelopmentExpense" and amount and 0 < amount < e["val"]:
+            out[key] = dict(e, val=e["val"] - amount,
+                            concept="ResearchAndDevelopmentExpense less expensed in-process R&D")
+        else:
+            out[key] = dict(e)
+    out.update(_ytd_less_expensed_iprd(us, periods, elsewhere=elsewhere))
+    return out
+
+
+def _ytd_less_expensed_iprd(us: dict, periods: dict, *, elsewhere: bool) -> dict:
+    """The year-to-date spans of rd_less_expensed_iprd, keyed like ``periods``.
+
+    ``tagged`` holds the in-process amount for each span any of the concepts is tagged at,
+    a nil included, the first concept with an amount winning as it does for years. A span
+    is copied as filed where nothing of the in-process R&D is inside the figure (the line
+    took another concept, or the filer presents in-process R&D elsewhere, by the years'
+    test or the spans' own), netted where the filer tags an amount inside it, and left out
+    where the filer tags nothing for it."""
+    ytd = statements.YTD
+    spans = {key: e for key, e in periods.items() if key[1] == ytd}
+    if not spans:
+        return {}
+    tagged: dict = {}
+    for name in _IPRD_CONCEPTS:
+        if name in us:
+            for key, e in _entries_by_period(us[name], ytd).items():
+                if not tagged.get(key):
+                    tagged[key] = e["val"]
+    plain_name = "ResearchAndDevelopmentExpense"
+    excluding = "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"
+    if not elsewhere and excluding in us and plain_name in us:
+        plain = {k: e["val"] for k, e in _entries_by_period(us[plain_name], ytd).items()}
+        excl = {k: e["val"] for k, e in _entries_by_period(us[excluding], ytd).items()}
+        elsewhere = any(abs(plain[k] - excl[k]) <= abs(excl[k]) * _AGREEMENT_TOLERANCE
+                        for k in set(plain) & set(excl) if tagged.get(k))
+    out = {}
+    for key, e in spans.items():
+        if e.get("concept") != plain_name or elsewhere:
+            out[key] = dict(e)
+            continue
+        if key not in tagged:
+            continue
+        amount = tagged[key]
+        if amount and 0 < amount < e["val"]:
             out[key] = dict(e, val=e["val"] - amount,
                             concept="ResearchAndDevelopmentExpense less expensed in-process R&D")
         else:

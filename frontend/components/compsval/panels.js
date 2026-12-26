@@ -484,8 +484,10 @@ function buildBridgeInputs(root, view, ctx) {
   }
   if (b.modelFairValue) {
     const mv = b.modelFairValue;
+    // The rating the audit tier allows, and the tier, beside the value (R11a).
+    const said = [mv.rating || (mv.notRated ? "not rated" : null), mv.tier].filter(Boolean).join(", ");
     foot.appendChild(h("li", {}, h("span", {class: "pn-foot-lbl", text: "Model fair value: "}),
-      h("span", {class: "u-num", text: `${fmtNumber(mv.value, 2)}${mv.rating ? ` (${mv.rating})` : ""}`}),
+      h("span", {class: "u-num", text: `${fmtNumber(mv.value, 2)}${said ? ` (${said})` : ""}`}),
       h("span", {class: "u-meta", text: `, model output${isNum(mv.upside) ? `, ${signedPct(mv.upside)} against price` : ""}`}),
       h("span", {class: "u-marker", "aria-hidden": "true", text: "M"})));
   }
@@ -1797,7 +1799,8 @@ function buildDetail(root, view, ctx, local, api, close) {
       const dl = h("dl", {class: "pn-kv"});
       const kv = (k, v) => dl.append(h("dt", {text: k}), h("dd", {}, h("span", {class: "u-num", text: v}), h("span", {class: "u-marker", "aria-hidden": "true", text: "M"})));
       kv("Fair value, USD", fmtNumber(M.fairValue, 2));
-      kv("Rating", M.rating || NULL_GLYPH);
+      kv("Rating", M.rating || (M.notRated ? "not rated" : NULL_GLYPH));
+      kv("Audit tier", M.tier ? `${M.tier}${M.tierGrade ? `, ${M.tierGrade}` : ""}` : NULL_GLYPH);
       kv("Range today, USD", Array.isArray(M.rangeToday) ? `${fmtNumber(M.rangeToday[0], 2)} to ${fmtNumber(M.rangeToday[1], 2)}` : NULL_GLYPH);
       kv("Forward 12 months, USD", fmtNumber(M.forward12m, 2));
       kv("Pipeline rNPV per share, risked", fmtNumber(M.pipelinePerShare, 2));

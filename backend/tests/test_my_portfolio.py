@@ -174,3 +174,20 @@ def test_the_table_groups_by_theme_and_details_only_the_covered():
         < html.index("MP Materials")
     assert html.count('class="d"') == 1 and "27 Oct 2026" in html
     assert "Currency" not in html and "60.0%" in html
+
+
+def test_a_stated_leg_gate_with_no_odds_is_named_not_formatted():
+    """60 of the 278 gates of 2026-12-24 were priced on stated legs, whose p_gate is
+    null: the detail line raised a TypeError formatting it. It says so instead, and a
+    published odds figure prints to two significant figures."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "frontend"))
+    import holdings_view as H
+    row = {"covered": True, "model": {}, "flags": {}, "gates": [
+        {"asset": "Relutrigine", "date": "2027-03-01", "odds": None,
+         "pass_adds": 120.0, "miss_takes": -80.0}]}
+    html = H._detail(row, "GBP")
+    assert "stated legs" in html and "+£120.00" in html and "−£80.00" in html
+    row["gates"][0]["odds"] = 0.46036
+    assert "46% odds" in H._detail(row, "GBP")

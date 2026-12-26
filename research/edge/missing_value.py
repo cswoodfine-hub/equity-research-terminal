@@ -47,7 +47,10 @@ def row(conn, ticker: str, engine: str) -> dict | None:
     cap = s["close"] * shares / 1e6
     claims = (s.get("other_claims_total") or 0.0) - (s.get("owed_on_deals") or 0.0)
     market_ev = cap - s["net_cash"] - claims
-    launch = (s.get("burn_to_launch") or 0.0) + (s.get("issue_cost") or 0.0)
+    # Until 2026-12-23 the spend to launch was a step below the enterprise value
+    # (burn_to_launch and issue_cost). The company's own costs now sit inside it (G&A,
+    # research, development), and only the cost of raising the shortfall sits below.
+    launch = (s.get("financing") or {}).get("cost") or 0.0
     carry = s["enterprise_today"] / s["enterprise"] if s.get("enterprise") else 1.0
     book_ev = s["enterprise_today"] - launch
     m = (s.get("marketed") or {}).get("rnpv") or 0.0

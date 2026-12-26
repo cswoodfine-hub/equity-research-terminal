@@ -44,6 +44,7 @@ FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures" / "gates_ui"
 if str(FRONTEND) not in sys.path:
     sys.path.insert(0, str(FRONTEND))
 
+import odds_text  # noqa: E402
 import theme  # noqa: E402
 
 BANNED = ("additionally", "highlight", "underscore", "pivotal", "showcase", "testament")
@@ -70,7 +71,7 @@ def view():
             names.add(name)
     assert {"_gate_summary", "_stake_row_html", "_launch_flagged"} <= names
     # The renderers draw with Streamlit; they are read here only to check what they call.
-    space = {"html": html, "re": re, "T": theme}
+    space = {"html": html, "re": re, "T": theme, "OT": odds_text}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
     return space
 
@@ -349,7 +350,7 @@ def test_the_ladder_and_the_studies_are_detail_on_demand(view):
     ladder = text_of(view["_gate_ladder_html"](dev))
     assert ladder.startswith("gate date chance cost to reach if it passes net breaks even "
                              "Phase 3 readout Jan 2028 61% 0.15 8.23 4.87 1.9% FDA decision "
-                             "no date 89% 0.00 9.21 8.23 0.02%")
+                             "no date 89% 0.00 9.21 8.23 0.023%")    # chances to two figures
     assert "Today, with every later trial cost paid: 4.87 a share against 5.02 risked" in ladder
     assert view["_GATE_LADDER"] == "After later trial costs"
     studies = view["_gate_studies_html"](dev)
@@ -440,7 +441,8 @@ def test_every_derived_row_says_derived_and_a_missed_leg_of_nothing_is_nil(view)
     eloralintide = text_of(view["_stake_row_html"](load("LLY_catalysts_stakes")["priced"][1]))
     assert eloralintide.startswith("Eloralintide 2028-01 · Phase 3 readout · A Study of "
                                    "Eloralintide (LY3841136)")
-    assert ("+8.23/sh · PoS 0.55 now, 0.89 met, nil missed A miss leaves 4 other Phase 3s "
+    # The legs as chances to two significant figures, never as 0.55 (R7).
+    assert ("+8.23/sh · PoS 55% now, 89% met, nil missed A miss leaves 4 other Phase 3s "
             "open") in eloralintide
 
 
@@ -449,7 +451,7 @@ def test_a_stated_row_carries_no_tag_and_keeps_its_missed_leg(view):
     casgevy = next(r for r in priced if r["legs_basis"] == "stated")
     markup = view["_stake_row_html"](casgevy)
     assert "u-tag" not in markup
-    assert text_of(markup).endswith("PoS 0.81 now, 0.95 met, 0.40 missed")
+    assert text_of(markup).endswith("PoS 81% now, 95% met, 40% missed")
     vx880 = text_of(view["_stake_row_html"](next(r for r in priced
                                                   if r["asset_name"] == "VX-880")))
     assert "The gate study NCT06832410 passed its completion date" in vx880
@@ -575,3 +577,34 @@ def test_the_forecast_tab_has_a_next_gate_layer_for_a_pipeline_asset_only():
     for row in priced:
         assert (f"cat_met_LLY_{row['id']}" in keys) is (row.get("resolvable") is True)
     assert "Next gate" not in [t.label for t in page(31).tabs]          # Mounjaro
+
+
+def test_the_chance_reads_two_figures_its_interval_and_the_line_beside_the_stake(view):
+    """R7: the next gate's chance is the API's description, "61% (54-69%)" where the
+    published table makes the odds, and the block carries the calibration line: a stake is
+    the model's arithmetic until the odds are shown to beat a constant."""
+    verdict = load("LLY_1514_verdict")
+    verdict["gate"]["p_gate_odds"] = {
+        "display": "61% (54-69%)", "short": "61% (54-69%)", "interval": [0.54, 0.69],
+        "kind": "published", "note": "95% sampling interval from the published counts"}
+    verdict["calibration"] = {"edge_shown": False,
+                              "line": "Not an edge: on 13 resolved gates the book's gate "
+                                      "odds scored Brier 0.20 against 0.18 for a constant "
+                                      "(2026-12-24)."}
+    s = view["_gate_summary"](verdict, load("LLY_1514_development"))
+    by = rows_by_key(view, s)
+    assert (by["chance"]["v"], by["chance"]["note"]) == ("61% (54-69%)", "published")
+    assert s["calibration"]["line"].startswith("Not an edge: on 13 resolved gates")
+    # Odds the description does not describe (a base case beside a scenario) print alone.
+    verdict["gate"]["p_gate"] = 0.5
+    s = view["_gate_summary"](verdict, load("LLY_1514_development"))
+    assert rows_by_key(view, s)["chance"]["v"] == "61%"
+
+
+def test_stated_legs_print_the_odds_they_carry_and_say_they_are_stated(view):
+    verdict, dev = _stated()
+    verdict["gate"]["p_gate_odds"] = {
+        "display": "87% (stated, no sampling interval)", "short": "87%", "interval": None,
+        "kind": "stated", "note": "stated, no sampling interval"}
+    by = rows_by_key(view, view["_gate_summary"](verdict, dev))
+    assert (by["chance"]["v"], by["chance"]["note"]) == ("87%", "stated, no sampling interval")

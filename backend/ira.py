@@ -3,20 +3,23 @@
 The Inflation Reduction Act lets Medicare set the price of a drug it spends heavily on.
 CMS publishes the result as a Maximum Fair Price per thirty-day equivalent supply, one
 per national drug code, with the year it takes effect: ten drugs from 2026, fifteen more
-from 2027, sixteen from 2028. Forty-one of them, and the book holds most of them.
+from 2027, fifteen selected for 2028 (thirteen priced, CMS's fact sheet of November
+2026). The book holds most of them.
 
-None of it was in the model. This is the pure half: the CMS file turned into one row per
-drug, per code, per price period, and the join from a selected drug to the asset it is.
+This is the CMS file turned into one row per drug, per code, per price period, and the
+join from a selected drug to the asset it is. Since 2026-12-24 it also says what the base
+case takes off each selected product (``price_step``, roadmap R8 of the 2026-12-18
+audit): until then the price was a bear case beside the value and never in it.
 
-What the data cannot say, and why the model does not pretend otherwise. The MFP is a net
-price, and the price it replaces is also net, because manufacturers already rebate a
-large share of a Part D drug's list price back to the plans. Those rebates are
-confidential. So the fall from today's net price to the MFP, which is the only number a
-forecast could use, is not published anywhere free, and it varies enormously by drug: an
-insulin rebates most of its list price, an oncology pill close to none of it. What is
-published is CMS's own gross spending per prescription, which gives an upper bound on the
-cut and nothing tighter. ``exposure`` reports that bound and the revenue standing behind
-it, so the risk is sized and visible rather than estimated into the value.
+What the data cannot say. The MFP is a net price, and the price it replaces is also net,
+because manufacturers already rebate a large share of a Part D drug's list price back to
+the plans. Those rebates are confidential, so no drug's own fall from its net price to the
+MFP is published, and it varies enormously by drug: an insulin rebates most of its list
+price, an oncology pill close to none of it. What CMS does publish is each cycle's net
+saving in aggregate (``data/ira_cohorts.csv``), and the base case uses that average for
+every drug of the cycle and says so. CMS's own gross spending per prescription gives an
+upper bound on one drug's cut and nothing tighter; ``exposure`` reports that bound and the
+revenue standing behind it.
 
 Two things in the file are signals in their own right. An MFP row carrying an end date
 has been superseded, either by the annual inflation adjustment or because CMS deselected
@@ -28,7 +31,12 @@ from __future__ import annotations
 
 import csv
 import io
+import pathlib
 import re
+
+DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
+COHORTS = DATA_DIR / "ira_cohorts.csv"
+NO_PRICE = DATA_DIR / "ira_no_price.csv"
 
 # CMS names a selected drug by every brand the price covers, semicolon separated:
 # "OZEMPIC; RYBELSUS; WEGOVY" is one negotiation over three brands, and
@@ -332,3 +340,263 @@ def company_view(conn, ticker: str, rates: dict | None = None) -> dict:
             "mfp_30des_low": min(priced) if priced else None,
             "mfp_30des_high": max(priced) if priced else None,
             "exposure": got, "reason": None}
+
+
+# --- The negotiated price in the base case (roadmap R8 of the 2026-12-18 audit) -------
+#
+# A selected drug takes a cut on its US line from 1 January of the year its price
+# applies: the cycle's net cut, as CMS states it, on the drug's Medicare share. Two
+# numbers, each with its source:
+#
+# - The net cut is CMS's own figure for the cycle: what the negotiated prices would have
+#   saved against Medicare's spending net of all rebates, in aggregate. The discount on
+#   list price CMS prints beside each drug is not used, because it is measured against
+#   list and so overstates the fall from a net price. Where CMS also states the saving
+#   with the manufacturer's discount programme counted (the coverage gap discount for the
+#   2027 cycle, the manufacturer discount for 2028), that figure is the one taken: a
+#   company's reported net revenue is net of those discounts, and a selected drug pays no
+#   manufacturer discount while its negotiated price applies (CMS's 2028 fact sheet: 45%
+#   without it, 33% with it). The 2026 fact sheet states only the one figure, 22%.
+# - The Medicare share is Medicare's gross spending on the drug (CMS Spending by Drug, in
+#   ``drug_demand``), put on a net footing at the cycle's own ratio of net to gross
+#   spending, against the product's US revenue in the same year (the nearest year on
+#   file within one where the same year is not). It is never more than the whole line:
+#   where the cycle's ratio puts Medicare's net above the US revenue on file, the drug
+#   rebates more deeply than its cycle or the line is a partner's share, the figures
+#   cannot say the share, and the whole line is taken (the conservative default, named in
+#   ``share_basis``). The same default stands where no Medicare spending is on file.
+#
+# What the engine does with it (forecast.build): the cut runs until the line's loss of
+# exclusivity and not after it, since a marketed generic or biosimilar ends the selection
+# (42 U.S.C. 1320f-1(c)); a line with a copy already on the US market takes none; and a
+# base that runs past the day the price started already carries it for those months.
+# Not modelled: a drug not yet selected that will become eligible (Neurocrine's Ingrezza,
+# Praxis's relutrigine). Nothing here says which drugs CMS will choose.
+
+# The first cycle whose prices may cover a drug paid under Part B. The 2026 and 2027
+# cycles negotiated Part D drugs only (42 U.S.C. 1320f-1(a)).
+FIRST_PART_B_CYCLE = 2028
+
+_CACHE: dict = {}
+
+
+def _commented_csv(path) -> list[dict]:
+    """The rows of a register whose header comment lines start with '#'."""
+    source = pathlib.Path(path)
+    if not source.exists():
+        return []
+    with source.open(newline="", encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("#")]
+    return list(csv.DictReader(lines))
+
+
+def cohorts(path=None) -> dict:
+    """{ipay: {...}}: what CMS says each cycle's negotiated prices would have saved.
+
+    Each row carries CMS's headline saving and, where CMS states it, the saving with the
+    manufacturer's discount programme counted. Derived: ``savings_share``, the headline
+    saving over the cycle's gross spending (what the old bear case took off); ``net_cut``,
+    the cut on a manufacturer's net revenue, the discount-counted figure where stated and
+    the headline otherwise; ``net_to_gross``, Medicare's net spending (the saving over
+    its percentage) against gross; ``cut_on_gross``, the same saving over gross.
+    """
+    out = {}
+    for row in _commented_csv(path or COHORTS):
+        gross = float(row["gross_usd_bn"])
+        saved, pct = float(row["net_savings_usd_bn"]), float(row["net_savings_pct"])
+        with_saved = _number(row.get("with_discount_usd_bn") or "")
+        with_pct = _number(row.get("with_discount_pct") or "")
+        counts = bool(with_saved and with_pct)
+        cut_saved, cut = (with_saved, with_pct) if counts else (saved, pct)
+        net = cut_saved / cut if cut else None
+        out[int(row["ipay"])] = {
+            **row, "base_year": int(row["base_year"]),
+            "savings_share": saved / gross if gross else None,
+            "net_cut": cut, "counts_discount": counts,
+            "net_to_gross": (net / gross) if (net and gross) else None,
+            "cut_on_gross": (cut_saved / gross) if gross else None}
+    return out
+
+
+def no_price(path=None) -> dict:
+    """{(drug, ipay): reason} for selections CMS's own publications say take no price,
+    read after the CMS file the book holds (``data/ira_no_price.csv``)."""
+    return {((row.get("drug") or "").strip(), int(row["ipay"])): (row.get("reason") or "")
+            for row in _commented_csv(path or NO_PRICE)
+            if (row.get("drug") or "").strip() and (row.get("ipay") or "").strip()}
+
+
+def _brand_cycles(conn) -> dict:
+    """{normalised brand: [{drug, ipay, deselected}]} from the CMS file the book holds.
+
+    ``deselected``: CMS marked a row of the drug "Deselect", or every priced row of it is
+    end dated, so no price stands (a cycle not yet priced has no priced row and stays).
+    Read once per state of the table, since every asset the engine loads asks: the key is
+    the database file and the table's row count and newest fetch."""
+    where = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    stamp = tuple(conn.execute(
+        "SELECT COUNT(*), MAX(fetched_at) FROM negotiated_prices").fetchone())
+    key = (where, stamp)
+    if key not in _CACHE:
+        _CACHE.clear()
+        rows = conn.execute("SELECT drug, ipay, mfp_30des, effective_to, update_kind"
+                            "  FROM negotiated_prices WHERE ipay IS NOT NULL").fetchall()
+        dropped = {r["drug"] for r in rows if (r["update_kind"] or "") == DESELECT_KIND}
+        for drug in {r["drug"] for r in rows}:
+            priced = [r for r in rows if r["drug"] == drug and r["mfp_30des"]]
+            if priced and all(r["effective_to"] for r in priced):
+                dropped.add(drug)
+        found: dict = {}
+        for drug, ipay in sorted({(r["drug"], int(r["ipay"])) for r in rows}):
+            for brand in brands(drug):
+                found.setdefault(_norm(brand), []).append(
+                    {"drug": drug, "ipay": ipay, "deselected": drug in dropped})
+        _CACHE[key] = found
+    return _CACHE[key]
+
+
+def _split_on_file(regions) -> tuple[bool, float]:
+    """(whether a US share is on file, the US share): a split into regions, or one that
+    gives every region outside the US nothing, which says the line is all American. The
+    rule forecast.build reads, so a US-only price lands only where a copy would."""
+    import forecast
+    usable, us_share = forecast.regional_split(regions)
+    all_us = bool(regions) and all(r.get("share") is not None and float(r["share"]) == 0.0
+                                   for r in regions)
+    return bool(usable) or all_us, us_share
+
+
+def _us_line(conn, asset_id: int, year: int, regions, rates: dict) -> dict | None:
+    """The product's US revenue in dollars for ``year``, the nearest year on file within
+    one where that year is not: the reported US figure, else the worldwide year times the
+    US share on file. None where neither is on file."""
+    import fx
+    import regional_loe
+    reported = regional_loe.us_series(conn, asset_id)
+    on_file, us_share = _split_on_file(regions)
+    for y in (year, year + 1, year - 1):
+        got = reported.get(y)
+        if got and got[0]:
+            usd = fx.to_usd(got[0], got[1] or "USD", {**rates, "USD": 1.0})
+            if usd:
+                return {"usd": usd, "year": y, "how": "reported US revenue"}
+        if not on_file:
+            continue
+        row = conn.execute(
+            "SELECT value, unit FROM asset_revenue WHERE asset_id = ? AND fiscal_year = ?"
+            "   AND period = 'FY' AND value IS NOT NULL", (asset_id, y)).fetchone()
+        if row and row["value"]:
+            usd = fx.to_usd(row["value"] * us_share, row["unit"] or "USD",
+                            {**rates, "USD": 1.0})
+            if usd:
+                return {"usd": usd, "year": y,
+                        "how": f"worldwide revenue at the {us_share:.0%} US share on file"}
+    return None
+
+
+def price_step(conn, asset_id: int, regions=None, rates: dict | None = None) -> dict | None:
+    """The Medicare negotiated price as the base case carries it, for forecast.build's
+    ``price_step``: {drug, ipay, from_year, factor, net_cut, medicare_share, ...}.
+
+    None where the asset is not a selected drug. A selection that takes no cut carries a
+    nil factor and a ``reason``: CMS deselected it, CMS says it takes no price, CMS has
+    published no net figure for its cycle, or no US share of its revenue is on file (a
+    price paid in the US is put on the US line, and a line with no split has none).
+
+    ``factor`` is ``net_cut`` times ``medicare_share`` (see the block comment above), on a
+    year before the line's loss of exclusivity; forecast.build applies it from
+    ``from_year`` and stops it at the cliff.
+    """
+    asset = conn.execute(
+        "SELECT a.brand_name FROM assets a WHERE a.id = ?", (asset_id,)).fetchone()
+    if asset is None or not (asset["brand_name"] or "").strip():
+        return None
+    brand = _norm(asset["brand_name"])
+    cycles = _brand_cycles(conn).get(brand)
+    if not cycles:
+        return None
+    first = min(cycles, key=lambda c: c["ipay"])
+    shell = {"drug": first["drug"], "ipay": first["ipay"], "from_year": first["ipay"],
+             "factor": 0.0}
+    refused = no_price()
+    usable = [c for c in cycles if not c["deselected"]
+              and (c["drug"], c["ipay"]) not in refused]
+    if not usable:
+        why = next((refused.get((c["drug"], c["ipay"])) for c in cycles
+                    if (c["drug"], c["ipay"]) in refused), None)
+        return {**shell, "reason": (f"CMS says {first['drug']} takes no negotiated price: "
+                                    f"{why}" if why else
+                                    f"CMS deselected {first['drug']} (a generic or "
+                                    "biosimilar is marketed) or ended its every price")}
+    chosen = min(usable, key=lambda c: c["ipay"])
+    ipay = chosen["ipay"]
+    shell = {"drug": chosen["drug"], "ipay": ipay, "from_year": ipay, "factor": 0.0}
+    cohort = cohorts().get(ipay)
+    if not cohort or not cohort.get("net_cut") or not cohort.get("net_to_gross"):
+        return {**shell, "reason": f"CMS has published no net saving for the {ipay} cycle"}
+    if regions is None:
+        import regional_loe
+        regions = regional_loe.for_asset(conn, asset_id)
+    if not _split_on_file(regions)[0]:
+        return {**shell, "reason": "no US share of the product's revenue is on file, so a "
+                                   "price paid in the US has no line to land on"}
+    if rates is None:
+        import fx
+        row = conn.execute("PRAGMA database_list").fetchone()
+        rates = fx.latest_usd_rates((row["file"] or None) if row is not None else None)
+
+    # Medicare's gross on the brand: CMS keys it to one asset record, which may be another
+    # company's (Eliquis sits on Bristol Myers' and Pfizer's books, its spending on one).
+    parts = ("D",) if ipay < FIRST_PART_B_CYCLE else ("D", "B")
+    peers = [r["id"] for r in conn.execute(
+        "SELECT id, brand_name FROM assets WHERE brand_name IS NOT NULL")
+        if _norm(r["brand_name"]) == brand]
+    holes = ",".join("?" * len(peers))
+    marks = ",".join("?" * len(parts))
+    spend = conn.execute(
+        f"SELECT asset_id, year, SUM(total_spending) AS gross FROM drug_demand"
+        f" WHERE asset_id IN ({holes}) AND part IN ({marks})"
+        f"   AND total_spending IS NOT NULL"
+        f" GROUP BY asset_id, year ORDER BY year DESC, gross DESC LIMIT 1",
+        (*peers, *parts)).fetchone()
+    gross = spend["gross"] if spend and spend["gross"] else None
+    year = spend["year"] if gross else None
+
+    # The product's US revenue: the largest US line among the assets carrying the brand,
+    # which is the company that books the US sales (Amgen's Enbrel, not Pfizer's).
+    line = None
+    if gross:
+        import regional_loe
+        for peer in peers:
+            got = _us_line(conn, peer, year, regions if peer == asset_id
+                           else regional_loe.for_asset(conn, peer), rates)
+            if got and (line is None or got["usd"] > line["usd"]):
+                line = {**got, "asset_id": peer}
+    cut = float(cohort["net_cut"])
+    raw = (gross * float(cohort["net_to_gross"]) / line["usd"]) if (gross and line) else None
+    share = min(1.0, raw) if raw is not None else 1.0
+    if raw is None:
+        share_basis = ("no Medicare spending on file for the drug" if not gross else
+                       f"no US revenue on file near {year}") + \
+            ": the whole US line, the conservative default"
+    elif raw > 1.0:
+        share_basis = (f"Medicare's {year} gross at the cycle's net-to-gross is "
+                       f"{raw:.0%} of the US line, more than the line: the drug rebates "
+                       "more deeply than its cycle or the line is a partner's share, so "
+                       "the whole line is taken, the conservative default")
+    else:
+        share_basis = (f"Medicare's {year} gross (Part {' and '.join(parts)}, CMS) at the "
+                       f"cycle's {float(cohort['net_to_gross']):.0%} net-to-gross, against "
+                       f"the {line['year']} US line ({line['how']})")
+    cut_basis = (f"the {ipay} cycle's net saving with the "
+                 f"{(cohort.get('discount_program') or 'manufacturer discount').lower()} "
+                 "counted" if cohort["counts_discount"] else
+                 f"the {ipay} cycle's net saving") + " (CMS)"
+    return {**shell, "factor": cut * share, "net_cut": cut, "net_cut_basis": cut_basis,
+            "medicare_share": share, "share_basis": share_basis,
+            "share_default": raw is None or raw > 1.0,
+            "medicare_gross_usd": gross, "medicare_year": year,
+            "us_line_usd": line["usd"] if line else None,
+            "us_year": line["year"] if line else None,
+            "basis": f"Medicare negotiated price, CMS: a {share:.0%} Medicare share times "
+                     f"a {cut:.0%} net cut, {cut_basis.replace(' (CMS)', '')}"}

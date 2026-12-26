@@ -180,3 +180,27 @@ def test_a_held_release_is_sized_from_its_own_quote_whatever_its_colon(tmp_path,
     assert sizer_events._REF.match("readout news:7: met").group(1) == "news:7"
     [got] = [e for e in sizer_events.pending(conn, "2026-12-08") if e["kind"] == "readout_partial"]
     assert got["quote"] == QUOTE and got["outcome"] == "positive"
+
+
+def test_the_second_read_is_asked_with_the_book_free(tmp_path, monkeypatch):
+    """A refused proposal's record was written before the next proposal's second read and
+    left uncommitted, so the second read ran with the book's write lock held, and the model
+    log's own write waited 30 seconds behind it. The records go in after the reads."""
+    from lockcheck import free
+    path, conn = _setup(tmp_path, monkeypatch)
+    seen = []
+    proposals = [_p(0.9, rests=("words the release never used",)), _p(0.85)]
+
+    def ask(system, user, schema, model=None):
+        seen.append(free(path))
+        if "agree" in json.dumps(schema):
+            return json.dumps({"agree": True, "why": "checked"})
+        return json.dumps({"proposals": proposals, "nil_reason": None})
+
+    got = sizer.run(path, ask=ask)
+    assert got["applied"] == 1 and len(seen) == 2       # the proposals, one second read
+    assert all(seen), seen
+    statuses = sorted(r[0] for r in conn.execute(
+        "SELECT status FROM input_changes WHERE rule_id LIKE 'sizer:%'"))
+    assert statuses == ["applied", "nil", "sized"]
+    assert free(path)

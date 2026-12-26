@@ -1,0 +1,22 @@
+# CDER's novel drug approvals by calendar year, and how many came on the first review
+# cycle (no complete response letter before them). Read from FDA's own annual reports
+# ("Novel Drug Approvals" / "New Drug Therapy Approvals") on 2026-12-24; the 2015, 2016 and
+# 2020 reports are off fda.gov and were read from the archived copies FDA's novel approvals
+# page links to. FDA text, public domain. 2017's report could not be read (the address
+# answers 404), so its first-cycle count is left blank and the row is not used.
+# The approval tree (backend/approval_tree.py) uses 2021 to 2025: 193 of 238, 0.811.
+# The share is of one year's approvals, so drugs never approved are not in it: it is the
+# first cycle's share of eventual approvals, the quantity the tree needs, and it cannot
+# give the chance of approval after a letter by itself.
+year,novel_approvals,first_cycle,source_url,quote
+2015,45,39,https://web.archive.org/web/20240522153651/https://www.fda.gov/drugs/novel-drug-approvals-fda/novel-drugs-summary-2015,"CDER approved most of the novel drugs of 2015 (39 of 45, 87%) on the “first cycle” of review, meaning without requests for additional information that would delay approval and lead to another cycle of review."
+2016,22,21,https://web.archive.org/web/20240417032444/https://www.fda.gov/drugs/novel-drug-approvals-fda/novel-drugs-summary-2016,"CDER approved 21 of the novel drugs of 2016 (95%) on the “first cycle” of review, meaning without requests for additional information that would delay approval and lead to another cycle of review."
+2017,46,,https://www.fda.gov/media/110526/download,"not read: the report answers 404; the total of 46 is from FDA Voices, archived"
+2018,59,56,https://www.fda.gov/media/121483/download,"CDER approved 56 of the 59 novel drugs of 2018 (95%) on the “first cycle” of review, meaning without a “complete response” letter from FDA that requires re-submission with additional information, resulting in more time before the drug can be approved."
+2019,48,43,https://www.fda.gov/media/133911/download,"CDER approved 43 of the 48 novel drugs of 2019 (90%) on the “first cycle” of review, meaning without a “complete response” letter from FDA that requires re-submission with additional information, resulting in a delay to approval."
+2020,53,49,https://web.archive.org/web/20221208035526/https://www.fda.gov/drugs/new-drugs-fda-cders-new-molecular-entities-and-new-therapeutic-biological-products/new-drug-therapy-approvals-2020,"CDER approved 49 of the 53 novel drugs of 2020 (92%) on the “first cycle” of review, meaning without a “complete response” letter from FDA that requires re-submission with additional information, resulting in a delay to approval."
+2021,50,43,https://www.fda.gov/media/155227/download,"CDER approved 43 of the 50 novel drugs of 2021 (86%) on the “first cycle” of review."
+2022,37,28,https://www.fda.gov/media/164429/download,"CDER approved 28 of the 37 novel drugs of 2022 (76%) on the “first cycle” of review."
+2023,55,46,https://www.fda.gov/media/175253/download,"CDER approved 46 of the 55 novel drugs of 2023 (84%) on the “first cycle” of review."
+2024,50,37,https://www.fda.gov/media/184967/download,"CDER approved 37 of the 50 novel drugs of 2024 (74%) on the “first cycle” of review."
+2025,46,39,https://www.fda.gov/media/190705/download,"CDER approved 39 of the 46 novel drugs of 2025 (85%) on the “first cycle” of review."

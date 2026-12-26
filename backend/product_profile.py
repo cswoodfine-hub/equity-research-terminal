@@ -217,8 +217,9 @@ def _erosion(inputs: dict | None) -> dict | None:
 
 
 def _ira_bear(conn, asset_id: int) -> dict | None:
-    """The Medicare negotiated price's bear case, or None where the asset has none. A
-    failure here costs the panel, never the profile."""
+    """The Medicare negotiated price the base case carries on the product (until
+    2026-12-24 a bear case beside the value), or None where it carries none. A failure
+    here costs the panel, never the profile."""
     try:
         import ira_bear
         return ira_bear.for_asset(conn, asset_id)

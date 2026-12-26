@@ -268,3 +268,23 @@ stake against the options has not ranked realised moves (rank correlation −0.1
   word with the company's own sentence and its page (`date_note`, `date_url`), the
   book's pass and fail values, the options' move and its path, and the record on signed
   readouts at the same phase. Then the chart as before.
+
+
+## As built, 2026-12-24: sizes, not edges (roadmap R7)
+
+- **The book's odds have not beaten a constant** (`backend/odds_calibration.py`, audit
+  W2-09 and W7-04). On the 2026-12-24 book the gate odds scored Brier 0.20 against 0.18
+  for a constant on 13 resolved gates, AUC 0.58, so `edge_shown` is False. Until it holds,
+  a stake and a gap are the book's arithmetic: every list that shows them ends on the
+  report's own line, built on read, never a figure fixed in the copy.
+- **The price against the book** is now "Gates that carry their company": the book's odds
+  and the odds the price pays for, soonest first, called sizes and readings. `/gate-odds`
+  orders by date and then by the gate's share of its company, never by the gap, and would
+  order by the gap only once an edge is shown.
+- **×stake** replaces ×book: the options' move over the book's stake, two sizes.
+- **The legend** (`strategy_view.deck_legend`) and the Gate cockpit's note
+  (`lab_view.calibration_words`) take the live report's figures in place of the rank
+  correlation and the AUC they quoted, which were other studies' and stale. The cockpit
+  shows its gap with the line.
+- **Odds print to two significant figures** (`frontend/odds_text.py`, the pages' copy of
+  `odds_display.sig2`).

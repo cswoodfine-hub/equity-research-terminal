@@ -1,0 +1,24 @@
+# The combined statutory corporate income tax rate of a company's domicile, for a company
+# whose assets carried another company's tax rate (roadmap R3: a donor's tax rate is never
+# taken). OECD Corporate Tax Statistics, "Corporate income tax (CIT) - statutory and targeted
+# small business rates", measure CIT_C (combined corporate income tax rate: central plus
+# sub-central, sub-central deductible where the country allows it), 2025, read 2026-12-23
+# through the OECD data API; cross-checked against the Tax Foundation's "Corporate Tax Rates
+# around the World, 2025" (17 December 2025). The United States is the 21% federal rate (26
+# U.S.C. 11(b)) and the OECD's weighted average state rate, 5.784448%, deducted from the
+# federal base: 21 x (1 - 0.0578) + 5.78 = 25.57%. France is its top rate with the 2025
+# surcharge on turnover above EUR 1bn; 25.825% without it. Germany's 2025 figure is
+# preliminary (local multipliers not final); the earlier release read 30.06%.
+country,rate,year,source
+US,0.25569714,2025,"OECD CIT_C United States 2025: 25.569714 (federal 21, average state 5.784448)"
+DE,0.30133026,2025,"OECD CIT_C Germany 2025: 30.133026 (preliminary)"
+NL,0.258,2025,"OECD CIT_C Netherlands 2025: 25.8"
+CH,0.19607821,2025,"OECD CIT_C Switzerland 2025: 19.607821 (City of Zurich)"
+GB,0.25,2025,"OECD CIT_C United Kingdom 2025: 25"
+DK,0.22,2025,"OECD CIT_C Denmark 2025: 22"
+FR,0.3613,2025,"OECD CIT_C France 2025: 36.13 (top rate with the 2025 surcharge)"
+BE,0.25,2025,"OECD CIT_C Belgium 2025: 25"
+SG,0.17,2025,"OECD CIT_C Singapore 2025: 17"
+IE,0.125,2025,"OECD CIT_C Ireland 2025: 12.5 (15% for groups within Pillar Two)"
+CN,0.25,2025,"OECD CIT_C China 2025: 25"
+KY,0.0,2025,"OECD CIT_C Cayman Islands 2025: 0, no corporate income tax"

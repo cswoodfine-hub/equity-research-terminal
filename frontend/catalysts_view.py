@@ -29,7 +29,9 @@ import html
 import math
 import re
 
-REVISION = 1
+import odds_text as OT
+
+REVISION = 2
 MINUS = "−"
 NO_DATA = "no free data"
 MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -119,14 +121,29 @@ def pct(v, dp=0) -> str:
     return NO_DATA if v is None else f"{v * 100:.{dp}f}%"
 
 
+def prob(v) -> str:
+    """A probability to two significant figures: "46%", "5.3%" (odds_display's rule, R7);
+    "no free data" where there is none. ``pct`` stays for shares of a price or a pool."""
+    return OT.sig2(_num(v), missing=NO_DATA)
+
+
+def gate_odds(r) -> str:
+    """A gate's odds as the API describes them: two figures and the 95% sampling interval
+    where the published table makes them ("61% (54-69%)"), the figure alone otherwise."""
+    return OT.short((r or {}).get("p_gate_odds"), (r or {}).get("p_gate"), missing=NO_DATA)
+
+
 def odds_pair(p) -> tuple:
-    """(pass, miss) odds as printed: the miss is 100 less the printed pass, so the two
-    always sum to 100 (96% and 4%, never 96% and 5%)."""
+    """(pass, miss) odds as printed: the pass to two significant figures and the miss 100
+    less the printed pass, at its precision, so the two always sum to 100 (96% and 4%,
+    never 96% and 5%; 5.3% and 94.7%)."""
     p = _num(p)
     if p is None:
         return NO_DATA, NO_DATA
-    a = int(f"{p * 100:.0f}")
-    return f"{a}%", f"{100 - a}%"
+    shown = OT.sig2(p, unit="")
+    places = len(shown.split(".")[1]) if "." in shown else 0
+    rest = round(100.0 - float(shown.replace("−", "-")), places)
+    return f"{shown}%", f"{max(rest, 0.0):.{places}f}%"
 
 
 def _d(iso):
@@ -545,8 +562,10 @@ def header_html(p) -> str:
     cells = "".join(f'<div class="ki-f"{f" title={chr(34)}{esc(tip)}{chr(34)}" if tip else ""}>'
                     f'<span class="v {tone}">{esc(v)}</span>'
                     f'<span class="k">{esc(k)}</span></div>' for v, k, tone, tip in figs)
+    # Value at stake is the model's arithmetic until the gate odds are shown calibrated.
+    caveat = f'<div class="cx-p mut cx-cal">{esc(OT.caveat(p.get("calibration")))}</div>'
     return (f'<div class="cx cx-hd"><div class="cx-hd-l"><div class="cx-kick">{esc(kick)}</div>'
-            f'<p class="cx-lead">{sentence}</p></div>'
+            f'<p class="cx-lead">{sentence}</p>{caveat if t["n"] else ""}</div>'
             f'<div class="ki-figs cx-figs">{cells}</div></div>')
 
 
@@ -707,7 +726,7 @@ def _gate_tip(r) -> str:
     parts = [f"{r.get('name')} · {r['glabel']} · {when}"
              + (" (readout due, no result on file)" if r.get("due") else "")]
     parts.append(f"Today {usd(r['now'])} a share, {usd(r['success'])} if it passes, "
-                 f"{usd(r['failure'])} if the programme fails. Odds {pct(r.get('p_gate'))}.")
+                 f"{usd(r['failure'])} if the programme fails. Odds {gate_odds(r)}.")
     held = r.get("held") or {}
     if held.get("note"):
         parts.append(str(held["note"]))
@@ -1370,7 +1389,7 @@ def range_svg(p, view="near", selected=None, width=956, vmax=None) -> str:
             if p_gate is not None:
                 o.append(f'<rect x="{odds_x}" y="{c - 2:.1f}" width="{odds_w}" height="4" class="trk"/>'
                          f'<rect x="{odds_x}" y="{c - 2:.1f}" width="{odds_w * p_gate:.1f}" height="4" class="odf"/>')
-            o.append(f'<text x="{odds_r}" y="{c + 4:.1f}" class="gl-od m" text-anchor="end">{pct(p_gate)}</text>'
+            o.append(f'<text x="{odds_r}" y="{c + 4:.1f}" class="gl-od m" text-anchor="end">{prob(p_gate)}</text>'
                      f'<line x1="0" x2="{width}" y1="{y + rh - 0.5:.1f}" y2="{y + rh - 0.5:.1f}" class="hair"/></a>')
             y += rh
     if len(rows) > VIEW_ROWS:
@@ -1424,9 +1443,11 @@ def range_html(p, selected=None, width=956) -> str:
     head = section_html("What can move the share", "",
                         extra=f'<span class="cx-vw" role="group" aria-label="Gates shown">'
                               f'{"".join(buttons)}</span>{legend}')
+    # Ranked by swing, a size: the model's arithmetic until its odds beat a constant (R7).
+    caveat = f'<div class="cx-p mut cx-cal">{esc(OT.caveat(p.get("calibration")))}</div>'
     # Both views share one grid cell, the one not shown hidden but laid out, so the frame
     # keeps the height of the taller and a switch never moves the page.
-    return f'{head}<div class="cx-rg">' + "".join(views) + '</div>'
+    return f'{head}{caveat}<div class="cx-rg">' + "".join(views) + '</div>'
 
 
 
@@ -1474,7 +1495,7 @@ def fork_svg(r, close=None) -> str:
          f'aria-label="Legs of the gate: today, if it passes, if it misses">']
     o.append(f'<text x="0" y="26" class="k">TODAY</text>'
              f'<text x="0" y="50" class="fv m">{usd(r["now"])}</text>'
-             f'<text x="0" y="66" class="fs m">PoS {pct(r.get("pos_now"))}</text>')
+             f'<text x="0" y="66" class="fs m">PoS {prob(r.get("pos_now"))}</text>')
     if p is not None:
         o.append(f'<path d="M84 44 C 106 44, 112 24, 136 24" class="br-up" '
                  f'style="stroke-width:{1 + 4 * p:.1f}"/>'
@@ -1489,7 +1510,7 @@ def fork_svg(r, close=None) -> str:
              f' · {odds_pair(p)[0]}</text>'
              f'<text x="144" y="30" class="fv2 up m">{up}</text>'
              f'<text x="{after(up):.0f}" y="30" class="fs up m">{sgn(r["up"])} · PoS '
-             f'{pct(r.get("pos_success"))}</text>')
+             f'{prob(r.get("pos_success"))}</text>')
     o.append(f'<text x="144" y="55" class="k">{"IF REJECTED" if approval else "IF IT MISSES"}'
              f' · {odds_pair(p)[1]}</text>')
     held = r.get("held") or {}
@@ -1497,7 +1518,7 @@ def fork_svg(r, close=None) -> str:
         n = held.get("open") or 0
         v = usd(r["held_ps"])
         o.append(f'<text x="144" y="74" class="fv2 m">{v}</text>'
-                 f'<text x="{after(v):.0f}" y="74" class="fs m">held · PoS {pct(held.get("pos"))}'
+                 f'<text x="{after(v):.0f}" y="74" class="fs m">held · PoS {prob(held.get("pos"))}'
                  f'</text>'
                  f'<text x="144" y="89" class="fs m">{_plural(n, "other Phase 3")} open; '
                  f'{leg(r["failure"])} only if all {n + 1} miss</text>')
@@ -1513,7 +1534,7 @@ def fork_svg(r, close=None) -> str:
                  else "a failed programme is nil, the model convention")
         o.append(f'<text x="144" y="74" class="fv2 dn m">{v}</text>'
                  f'<text x="{after(v):.0f}" y="74" class="fs m">{sgn(move)} · PoS '
-                 f'{pct(r.get("pos_failure"))}</text>'
+                 f'{prob(r.get("pos_failure"))}</text>'
                  f'<text x="144" y="89" class="fs m">{basis}</text>')
     o.append("</svg>")
     return "".join(o)
@@ -2113,7 +2134,7 @@ def risk_cards(p) -> list:
             g = gates.get(r.get("asset_id"))
             if r.get("outcome") == "negative" and g and _d(r.get("event_date")):
                 flags.append(f'{esc(r.get("asset") or r.get("drug"))} negative {dm(r["event_date"])} is not on the '
-                             f'book: the model holds it at {pct(g.get("pos_now"))} ({usd(g["now"])} a share).')
+                             f'book: the model holds it at {prob(g.get("pos_now"))} ({usd(g["now"])} a share).')
         vis = record_svg(ro) + "".join(f'<div class="rs-n warn">{f}</div>' for f in flags)
         body = "".join(_rr(dm(r.get("event_date")), esc(r.get("asset") or r.get("drug")),
                            f'<span class="{"up-t" if r.get("outcome") == "positive" else "dn-t"}">{esc(r.get("outcome"))}</span>')
@@ -2278,14 +2299,16 @@ def _odds_chain(r) -> str:
     holds today with its band. The product is of the rates printed, so the sum reads; the
     model's PoS can differ where the asset's own gate sets the odds."""
     band = r.get("band") or {}
-    band_txt = (f", band {pct(band.get('pos_low'), 1)} to {pct(band.get('pos_high'), 1)} "
+    band_txt = (f", band {prob(band.get('pos_low'))} to {prob(band.get('pos_high'))} "
                 f"({usd(band.get('per_share_low'))} to {usd(band.get('per_share_high'))} a share)"
                 if band.get("pos_low") is not None else "")
-    tail = f'<div class="cx-p mut">PoS today {pct(r.get("pos_now"), 1)}{esc(band_txt)}.</div>'
+    tail = f'<div class="cx-p mut">PoS today {prob(r.get("pos_now"))}{esc(band_txt)}.</div>'
     steps = odds_steps(r.get("basis"))
     if len(steps) < 2:
         return tail
     product = math.prod(rate for _w, rate in steps)
+    # The report's own rates as it prints them, to a tenth of a point, so the product of
+    # the figures shown is the figure shown; the PoS beneath is the book's, to two figures.
     parts = '<span class="x">×</span>'.join(
         f'<span><b>{pct(rate, 1)}</b> {esc(what)}</span>' for what, rate in steps)
     return (f'<div class="cx-chain">{parts}<span class="x">=</span>'
@@ -2318,14 +2341,14 @@ def dialog_parts(p, gid, cost_html="", ladder_html="", studies_html="", can_reco
     move = r.get("move") or {}
     m = r.get("model") or {}
     p_gate = r.get("p_gate")
-    legs = [("Today", pct(r.get("pos_now")), r.get("rnpv_now"), usd(r["now"]), "", "")]
-    legs.append((f"Gate passes · {odds_pair(p_gate)[0]}", pct(r.get("pos_success")), r.get("rnpv_success"),
+    legs = [("Today", prob(r.get("pos_now")), r.get("rnpv_now"), usd(r["now"]), "", "")]
+    legs.append((f"Gate passes · {odds_pair(p_gate)[0]}", prob(r.get("pos_success")), r.get("rnpv_success"),
                  usd(r["success"]), sgn(r["up"]), "up"))
     if r.get("held_ps") is not None:
         legs.append((f"Gate misses, {_plural(held.get('open') or 0, 'Phase 3')} open · "
-                     f"{odds_pair(p_gate)[1]}", pct(held.get("pos")), None,
+                     f"{odds_pair(p_gate)[1]}", prob(held.get("pos")), None,
                      usd(r["held_ps"]), "held", ""))
-    legs.append(("Programme fails", pct(r.get("pos_failure")), r.get("rnpv_failure"), leg(r["failure"]),
+    legs.append(("Programme fails", prob(r.get("pos_failure")), r.get("rnpv_failure"), leg(r["failure"]),
                  sgn(None if None in (r["failure"], r["now"]) else r["failure"] - r["now"]), "down"))
     leg_rows = "".join(
         f'<tr><td class="rs-k">{esc(a)}</td><td class="rs-v">{b}</td>'
@@ -2341,13 +2364,13 @@ def dialog_parts(p, gid, cost_html="", ladder_html="", studies_html="", can_reco
     if can_record is None:
         can_record = stake.get("resolvable") is True and stake.get("priced", True) is not False
     if can_record:
-        miss_txt = (f"PoS stays {pct(held.get('pos'))} while {_plural(held.get('open') or 0, 'Phase 3')} "
+        miss_txt = (f"PoS stays {prob(held.get('pos'))} while {_plural(held.get('open') or 0, 'Phase 3')} "
                     f"stay open; nil only if they miss too" if r.get("held_ps") is not None
-                    else f"PoS to {pct(r.get('pos_failure'))}, {usd(r['failure'])} a share")
+                    else f"PoS to {prob(r.get('pos_failure'))}, {usd(r['failure'])} a share")
         record = (f'<div class="cx-dh2">Record the outcome</div><div class="cx-rec">'
                   f'<div class="cx-rec-c up"><div class="k">If you record met</div><div class="v m">'
-                  f'{usd(r["now"])} to {usd(r["success"])}</div><div class="s">PoS {pct(r.get("pos_now"))} '
-                  f'to {pct(r.get("pos_success"))} · {sgn(r["up"])} a share</div></div>'
+                  f'{usd(r["now"])} to {usd(r["success"])}</div><div class="s">PoS {prob(r.get("pos_now"))} '
+                  f'to {prob(r.get("pos_success"))} · {sgn(r["up"])} a share</div></div>'
                   f'<div class="cx-rec-c"><div class="k">If you record missed</div><div class="v m">'
                   f'{usd(r["held_ps"] if r.get("held_ps") is not None else r["failure"])}</div>'
                   f'<div class="s">{esc(miss_txt)}</div></div></div>'
@@ -2362,8 +2385,8 @@ def dialog_parts(p, gid, cost_html="", ladder_html="", studies_html="", can_reco
             f'<table class="rs"><thead><tr><th>Outcome</th><th>PoS</th><th>rNPV $mm</th><th>$ a share</th>'
             f'<th>Move</th></tr></thead><tbody>{leg_rows}</tbody></table>'
             + (f'<div class="cx-cap">{esc(held.get("note"))}</div>' if held.get("note") else ""))
-    odds = (f'<div class="cx-dh2">Chance of passing <span class="w">{pct(p_gate, 1)} · published '
-            f'{pct(r.get("p_gate_published"), 1)}</span></div>{_odds_chain(r)}'
+    odds = (f'<div class="cx-dh2">Chance of passing <span class="w">{esc(gate_odds(r))} · '
+            f'published {prob(r.get("p_gate_published"))}</span></div>{_odds_chain(r)}'
             + _kv("Basis", f'<span class="wrap">{esc(r.get("basis"))}</span>')
             + _kv("Evidence", f'<span class="cx-chips">{chips}</span>'))
     cost = (f'<div class="cx-dh2">Cost to reach the gate <span class="w">build 1 · after tax</span></div>'

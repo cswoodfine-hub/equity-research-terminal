@@ -147,10 +147,25 @@ def test_the_success_leg_is_the_rollup_gates(views):
             continue
         lines = {l["asset_id"]: l for l in V.company_rollup(None, ticker)["lines"]}
         for row in _read(views[ticker]):
-            gate = lines[row["asset_id"]]["gate"]
-            if gate and gate.get("legs_basis") == "derived":
+            line = lines[row["asset_id"]]
+            gate = line["gate"]
+            if gate and gate.get("legs_basis") == "derived" and gate.get("rnpv_success"):
+                # Since 2026-12-23 build 2's leg is net of the development the value path
+                # charges (forecast.leg_value); this view's is the commercial leg it sets
+                # its own trial costs against. Put the development back to compare them.
+                dev = line.get("development") or {}
+                q, now = gate["pos_success"], gate["pos_now"]
+                post = dev.get("pv_post") or 0.0
+                if gate.get("gate") == "nda_to_approval":
+                    # A decision's success leg carries no letter's extra cycle (R7).
+                    post -= dev.get("pv_extra_cycle") or 0.0
+                back = (dev.get("pv_pre") or 0.0) + (post * q / now if now else 0.0)
+                scale = gate["per_share_success"] / gate["rnpv_success"]
+                # A combination built on the molecule rides on the rollup gate's legs (R7,
+                # W7-19), not on this view's commercial leg.
+                linked = (gate.get("linked_rnpv") or 0.0) * q / now if now else 0.0
                 assert row["gate"]["success_leg_per_share"] == pytest.approx(
-                    gate["per_share_success"], rel=1e-9), row["name"]
+                    (gate["rnpv_success"] - linked + back) * scale, rel=1e-9), row["name"]
 
 
 def test_the_copy_keeps_the_house_style(views):

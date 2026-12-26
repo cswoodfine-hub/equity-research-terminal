@@ -33,11 +33,12 @@ def _verdict():
 
 
 def _with_launches():
-    """The same company with launches the model assumes: 20 of revenue in 2027 at a 50%
-    margin before a 20% tax, 6 of it spent on the plant its growth takes."""
+    """The same company with launches the research buys: 20 of revenue in 2027 at a 50%
+    margin before a 20% tax, 6 of it spent on the plant its growth takes. A launch carries
+    no R&D of its own since 2026-12-23: its research is the company's budget."""
     verdict = _verdict()
-    verdict["sotp"] = {"future": {
-        "value": 9.0, "ratios": {"cogs": 0.2, "sga": 0.2, "rd": 0.1, "other": 0.0,
+    verdict["sotp"] = {"research": {
+        "value": 9.0, "ratios": {"cogs": 0.2, "sga": 0.3, "rd": 0.0, "other": 0.0,
                                  "tax": 0.2},
         "flows": [{"year": 2026, "revenue": 0.0, "fcff": 0.0, "growth_investment": 0.0},
                   {"year": 2027, "revenue": 20.0, "fcff": 2.0, "growth_investment": 6.0}]}}

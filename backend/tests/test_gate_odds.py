@@ -64,3 +64,53 @@ def _book(tmp_path, price, fair_value, now, success, failure, due="2027-07-01"):
     conn.commit()
     conn.close()
     return path
+
+
+def _three_gates(tmp_path):
+    """Three companies, each carried by one gate: the largest gap is due last, the
+    soonest is the smallest gap, and two share a date."""
+    path = str(tmp_path / "three.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    # (ticker, due, price, fair value, now, success): p_book is now / success.
+    gates = (("AAA", "2027-09-01", 30.0, 20.0, 18.0, 30.0),    # p_mkt 0.93, gap +0.33
+             ("BBB", "2027-03-01", 21.0, 20.0, 18.0, 30.0),    # gap +0.03, share 1.5
+             ("CCC", "2027-03-01", 12.0, 20.0, 15.0, 22.0),    # gap -0.36, share 1.1
+             ("DDD", None, 25.0, 20.0, 18.0, 30.0))            # undated, gap +0.17
+    for i, (ticker, due, price, fair, now, success) in enumerate(gates, start=1):
+        conn.execute("INSERT INTO companies (id, ticker, name) VALUES (?, ?, ?)",
+                     (i, ticker, ticker))
+        conn.execute(
+            "INSERT INTO model_calls (as_of, ticker, cohort, price, price_date, fair_value)"
+            " VALUES ('2026-10-25', ?, 'biotech', ?, '2026-10-24', ?)", (ticker, price, fair))
+        conn.execute(
+            "INSERT INTO gate_calls (as_of, ticker, asset_name, expected_date, per_share_now,"
+            " per_share_success, per_share_failure, price)"
+            " VALUES ('2026-10-25', ?, 'X', ?, ?, ?, 0.0, ?)", (ticker, due, now, success, price))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_the_list_is_sizes_by_date_not_a_gap_ranking_while_no_edge_is_shown(tmp_path):
+    """Audit W2-09: until the odds are shown to beat a constant, a gap between the price's
+    odds and the book's is not a mispricing, so the list is never ordered by it."""
+    out = gate_odds.build(_three_gates(tmp_path), today=dt.date(2026, 11, 7))
+    assert out["calibration"]["edge_shown"] is False
+    order = [r["ticker"] for r in out["rows"]]
+    by_gap = [r["ticker"] for r in sorted(out["rows"], key=lambda r: r["gap"])]
+    assert order != by_gap
+    # Soonest first; on the same day, the gate that carries more of its company first.
+    assert order == ["BBB", "CCC", "AAA", "DDD"]
+    assert out["order"].startswith("date")
+    # The caveat travels with the list, built from the live report.
+    assert out["calibration"]["line"].startswith("Not an edge")
+    assert all(r["p_book_display"].endswith("%") for r in out["rows"])
+
+
+def test_the_gap_order_comes_back_only_once_an_edge_is_shown(tmp_path, monkeypatch):
+    shown = {"edge_shown": True, "line": "On 40 resolved gates ..."}
+    monkeypatch.setattr(gate_odds.odds_calibration, "summary", lambda db_path=None: shown)
+    out = gate_odds.build(_three_gates(tmp_path), today=dt.date(2026, 11, 7))
+    assert [r["ticker"] for r in out["rows"]] == ["CCC", "BBB", "DDD", "AAA"]
+    assert out["order"] == "gap"

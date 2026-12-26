@@ -24,6 +24,10 @@ venv/
 # now refuses to create, and these catch the sidecars of anything that slips past.
 *-shm
 *-wal
+# And the third: a database in rollback mode keeps a -journal beside it while it writes.
+# The book runs in WAL, so none appears today, but one would count as a code edit in the
+# fingerprint (backend/fingerprint.py) for as long as it stood.
+*-journal
 
 # Source archive / scratch
 files.zip

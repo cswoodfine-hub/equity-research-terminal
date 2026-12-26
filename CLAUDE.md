@@ -56,8 +56,13 @@ ER Tool/
     assumptions.py          # the curated seeds behind each asset's forecast
     forecast.py             # patients x price to revenue, revenue to FCFF, FCFF to rNPV
     fair_value.py           # a company's fair value as a range across lenses
+    provenance.py           # what sets each part of a line's revenue, A to E (R5)
+    currency_rates.py       # a product's sales abroad at the rate their currency gives
+    cost_of_debt.py         # an issuer's own cost of debt, where above single-A
     engines.py              # three engines over one universe, and which one a company is on
-    future_pipeline.py      # the launches the model assumes beyond the named pipeline
+    future_pipeline.py      # the research programme: launches the research budget buys
+    cost_structure.py       # each company's cost stack and its filed costs in dollars
+    dev_costs.py            # a pipeline asset's remaining development, by stage and odds
     company_lines.py        # revenue a company reports that no asset carries
     forecast_board.py       # the Forecast tab's payload
     comps_valuation.py      # the Comps tab's payload
@@ -81,6 +86,7 @@ ER Tool/
     book_data.py            # Book and data: sources in lineage order, the checks as tiles
     register_renewal.py     # curated balance sheet rows a new quarter has overtaken
     call_sync.py            # append the call log's missing days from data/history
+    fingerprint.py          # what made each recorded value: the code, edits included, and its inputs
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
     companyfacts.py         # the XBRL parser EDGAR and ESEF data share
@@ -316,6 +322,42 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
 
+### Medicare negotiated prices are in the base case
+
+- A drug CMS has selected for Medicare price negotiation takes a cut on its US line from
+  1 January of the year its price applies (`ira.price_step`, which `assumptions.load` puts
+  on every scenario as the engine's `price_step`; roadmap R8 of the 2026-12-18 audit,
+  2026-12-24). Until then the price was a bear case beside the value (`ira_bear.py`, now
+  the product page's view of what the base takes off).
+- The cut is the cycle's net cut times the drug's Medicare share. The net cut is CMS's
+  own aggregate figure from its fact sheets (`data/ira_cohorts.csv`): 22% for 2026, 36%
+  for 2027 and 33% for 2028, the last two with the manufacturer's discount programme
+  counted (44% and 45% without it), because a company's net revenue is net of that
+  discount and a selected drug stops paying it. The discount on list CMS prints for each
+  drug is not used. The Medicare share is Medicare's gross spending on the drug
+  (`drug_demand`, Part B as well from the 2028 cycle) at the cycle's own ratio of net to
+  gross spending, against the product's US revenue that year. Where that comes to more
+  than the whole line (a drug rebated more deeply than its cycle, or a partner's share of
+  an alliance), the whole line is taken and `share_default` says so. A brand on two
+  companies' books is measured against the larger US line: Eliquis against Bristol
+  Myers', Enbrel against Amgen's.
+- The cut runs until the line's loss of exclusivity and not after it
+  (`forecast.negotiated_keep`): a marketed generic or biosimilar ends the selection and
+  the erosion curve, measured on net revenue, carries the line from there. A line with a
+  copy on the US market takes none, nor does a line with no US share on file. Past the
+  horizon the terminal value lifts the cut at the cliff (`lift`). A base that runs past
+  the day the price started already carries it for those months, and the forecast is
+  charged the rest.
+- The book's copy of the CMS file is CMS's file of 2026-09-21: the fetcher's address
+  still serves it, while CMS put newer files (2026-11-25, 2026-12-21) at other addresses.
+  `data/ira_no_price.csv` carries what the 2028 fact sheet says that file does not: Botox
+  is not treated as selected (a court order), and Xeljanz and Xolair take no price.
+- Not modelled: a drug not yet selected that will become eligible (Neurocrine's Ingrezza,
+  Praxis's relutrigine). Nothing in the book says which drugs CMS will choose.
+- A price per patient is held flat in nominal terms against a nominal discount rate,
+  which is a real fall of about the expected inflation a year (2.2% on 2026-12-23, FRED's
+  ten-year breakeven); the forecast's notes say so wherever a price builds the revenue.
+
 ### Deals
 
 - Filings name a counterparty only when the deal is material enough to require it, which
@@ -383,11 +425,13 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   `valuation_snapshots` keeps `acquired_per_share`, `paid_after_per_share`,
   `owed_on_deals_per_share`, `pending_price_per_share` and
   `without_pending_per_share` (migration 124).
-- A bought product carries the acquirer's cost ratios, like every product in that
+- A bought product carries the acquirer's cost stack, like every product in that
   company's book, and the seed says what that costs. Decided on 2026-11-26 for Insmed:
   no filer publishes a margin for the combination, the target's own ratios describe a
   company spending ahead of a launch, and the acquirer's are re-struck from its filed
-  lines each year.
+  lines each year. Since 2026-12-23 the stack carries no R&D: the acquirer's R&D is a
+  company cost in dollars, and the bought asset's own remaining development is charged on
+  its line (see the company's own costs, below).
 
 ### Orange Book patents
 
@@ -444,6 +488,27 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 
 - No free PDUFA calendar API exists. Catalysts are a curated table edited in the UI. Supplement with extraction: when a new 8-K or 6-K reports FDA acceptance of a filing, call the model (through `backend/llm.py`) to pull the PDUFA date and write a catalyst row with `is_curated = 0` for review.
 
+- A regulator's decision reaches the odds the same pass (roadmap R7, 2026-12-24;
+  `asset_rules.crl_branch`, `approval_step`, `approval_tree.py`). Relutrigine's
+  complete response letter closed its PDUFA gate within the hour on 2026-12-16 and its
+  odds stayed at the filing's 0.867 for three days: the stepper looked only at pending
+  rows, so it never stepped a catalyst another reader had closed (254 nils, no write);
+  the legs written for the decision were tied to a readout dated "2026-12", which sorted
+  before "2026-12-27" as text; no rule knew what a letter does; and the sizer's step to
+  0.46 was held for being 0.007 past its cap. Now a letter on an unlaunched drug moves
+  its odds to the chance of approval after one, p(1 - s)/(1 - ps) with s the first
+  cycle's share of eventual approvals, 193 of 238 of CDER's novel approvals 2021-2025
+  (`data/first_cycle_approvals.csv`, FDA's annual reports; chosen with the analyst over
+  Sacks 2014's 0.68), and its launch a year later (a median 1.28 years, Dilek et al.
+  2026), by rule on both books; the sizer then reads what the letter
+  adds, from the rule's value. An approval closing the gate takes the odds to one: Novo's
+  Glemway (CagriSema), approved 2026-12-17, had stayed at its derived 0.894. A nil
+  failure leg on a decision gate is the old convention and is not applied: legs whose
+  success leg is one price a decision and nothing else, and readout legs never price a
+  decision. Nothing is stepped where a person or a seed restated the odds after the news,
+  and no letter before 2026-12-24 (each was answered by hand). Any decision more than a
+  day old that the odds have not caught up with is a tile on Book and data and makes the
+  run abnormal (`stale_decisions`).
 - A result is read the hour it is announced, not at the next refresh. The refresh runs once a day before any market opens and a company announces when it chooses, usually an hour later, so a readout sat unread for most of a day. `backend/watch.py` is the look in between: the API runs it on a timer (every 60 minutes, first look five minutes after start; `ER_TOOL_WATCH_MINUTES` sets the interval and 0 turns it off, which the test suite does). It asks each company's press feed and each SEC filer's filing list and nothing else, so it goes nowhere near a price and is safe during a session.
 - **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that.
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `study_outcomes`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.
@@ -673,19 +738,51 @@ no single page connects and every figure it uses is one the book computed.
   words and no amount: the ledger's contingent figure for those is the ceiling less the
   charge, a subtraction no filing states. Paid, lapsed and expired tranches stay, their
   notes leading with PAID, LAPSED or EXPIRED.
-- A clinical-stage company's spending before its first launch is taken off equity as a
-  step of its own (`forecast_view._burn_to_launch`, `burn_to_launch` on the company sum).
-  A pipeline product's cash flows start in its launch year and every cost they carry is
-  a ratio of its own revenue, so until 2026-12-07 the money spent getting there was
-  charged nowhere: Vaxcyte, burning $962mm a year with its first launch in 2030, read
-  $27.64 and now reads $10.02. The trailing twelve months of operating cash flow
-  (`runway.trailing_burn`), from the balance sheet to 1 January of the first year a
-  modelled pipeline product sells, discounted at the cost of equity, in full and not
-  risked. Then the shortfall against net cash is raised at `ISSUE_COST` (7.1% direct
-  costs and a 3.2% offer discount, both published and old, so a floor), discounted from
-  the day the cash runs out (`issue_cost`). Only where the filings show no product sales,
-  no marketed product is modelled, the filer reports in dollars and a launch is modelled.
-  `breakpoints.Book` carries both, held at the base launch date.
+- A company's own costs are charged in dollars, not as ratios of its products' revenue
+  (roadmap R2 to R4 of the 2026-12-18 audit, one change on 2026-12-23;
+  `forecast_view.company_bridge`, `cost_structure.py`, `dev_costs.py`). A product carries
+  its cost of goods, its selling cost (a variable share of revenue and a fixed amount held
+  in real terms to its loss of exclusivity, halving each year after, so a launch year
+  shows a loss), any royalty it pays (`royalty_pct`), its own plug and tax, and no R&D. A
+  pipeline product carries its remaining development: the stages left, placed back from
+  its own launch year at the area's published durations and costs (Sertkaya 2024 in 2018
+  dollars, carried to 2025 by the CPI; DiMasi is the high lens), each year weighted by the
+  chance the programme is still alive, and a year of its fixed selling cost before launch.
+  rNPV is the odds times the NPV less that (`forecast.leg_value` keeps the gate legs
+  exact). The company carries general and administrative cost (a share of its filed SG&A,
+  `data/cost_structure.csv`) and an R&D envelope: the filed trailing twelve months of R&D
+  less the acquired in-process R&D expensed inside them, built from the year-to-date spans
+  the filer tags it for (`ResearchLessExpensedIprd`, since 2026-12-26: Merck's Cidara and
+  Terns charges were in its run-rate), else as before the anchor year net of it where it
+  carried any (`cost_structure.company`), held in real terms for five years, then over
+  five to the company's own R&D share of
+  revenue. What the named pipeline does not spend of the envelope is the research budget
+  (below). A line that is not a medicine (Bayer's Crop Science, J&J's MedTech) keeps its
+  own stack, so its SG&A and R&D come out of both first. Both are scaled by the share of
+  revenue the book models (the larger of the tagged product rows' share and the book's own
+  anchor-year revenue against the filed twelve months) and by the chance anything modelled
+  is still alive or selling, so a clinical-stage company winds down with its pipeline. A
+  comparator stack (`data/cost_stacks.csv`) never uses its donor's plug, tax or R&D: cost
+  of goods by modality (`data/cogs_by_modality.csv`, measured on the book's specialty
+  filers), statutory tax by domicile (`data/statutory_tax.csv`), and its own filed selling
+  ratio only where its filings show a business at scale, else the launch analogue struck on
+  each product's own peak.
+- What the expected cash path runs short of is raised at `ISSUE_COST` (7.1% direct costs
+  and a 3.2% offer discount, both published and old, so a floor), discounted at the cost
+  of equity from the year it is raised (`forecast_view._financing`, `financing` on the
+  company sum). The path starts from net cash and adds the company's whole free cash
+  flow: the assets at their odds, development, G&A, research and its launches, growth
+  capital and the tax on the whole profit. That tax is a line of its own: the company's
+  rate on its whole operating result, losses carried forward at the 80% limit from the
+  filed `OperatingLossCarryforwards` (nil until a refresh stores it), against the taxes
+  the parts carry. Until 2026-12-23 a clinical-stage company's spend was one trailing burn
+  to its first unrisked launch (`_burn_to_launch`): a part with no chance could set it, it
+  vanished when nothing launched, and a what-if held it fixed. `breakpoints.Book` now
+  calls the same `company_bridge`, so every trial recomputes the company's costs, its
+  research and its financing.
+- The first forecast year is set beside the filed trailing twelve months (`year_one` on
+  the company sum): revenue, cost of goods, selling and G&A, R&D and the operating result,
+  flagged beyond 5% on revenue and 25% on the result. It is shown, not charged.
 - What a closed deal still owes is taken off equity as a claim of its own
   (`deal_owed.py`, `forecast_view._owed_on_deals`, `owed_on_deals` on the company sum).
   Each tranche is valued on the bought asset's line: an approval or first sale at the
@@ -725,6 +822,34 @@ no single page connects and every figure it uses is one the book computed.
   share, AbbVie 8.79, AstraZeneca's 2026 dividends 3.04). Asset pages and gate swings
   still stand at the anchor. `breakpoints.Book` scales the roll and takes the realised
   cash off as a fixed claim, so a what-if with nothing changed lands on the headline.
+- Cash is discounted in the currency it is earned in, not the one it is reported in
+  (roadmap R9 of the 2026-12-18 audit, 2026-12-24; `currency_rates.py`,
+  `forecast.by_currency`). Every rate is a dollar CAPM. A product's share of revenue sold
+  in Europe or Japan (its split in `asset_revenue_regions`, through
+  `regional_loe.for_asset`) is discounted at that rate carried across by interest parity,
+  (1 + r) x (1 + i_c) / (1 + i_USD) - 1, which is what turning its cash into dollars at
+  forward rates and discounting at the dollar rate gives. The ten-years are the OECD's
+  monthly averages on FRED (`rates_fred.TEN_YEAR`; Germany's for the euro), both sides read
+  on one month. The US share stays at the dollar rate, and so does every region no one
+  currency describes (INTL, ROW, EM, APAC, CN), every product with no split (every
+  pipeline product among them) and every line. Of the 2025 revenue the book splits, Novo
+  sold 56% in the United States, Roche 55%, GSK 59%, Sanofi 61%; discounting all of a
+  filer's cash at its home ten-year read Roche at 2.5 times its value. The forecast's
+  growth is in the currency of the sale and its inflation items run at the US breakeven,
+  which the IMF's October 2026 projections put within 0.1 point of the euro's and the
+  yen's, so no growth is moved. A product's rate is its currencies' rates weighted by
+  revenue, a little below valuing each part apart (1.6% of GSK's equity a share at most);
+  the company's cost of equity is read over its revenue mix
+  (`forecast_view._currency_mix`). On the 2026-12-24 book: GSK +9.2%, Roche +6.5%, Novo
+  +4.6%, Sanofi +3.5%, AstraZeneca +3.3%, Gilead +2.4%. Nothing moves until a refresh
+  stores the six ten-year series.
+- An issuer that pays more than single-A on its own debt carries that rate
+  (`cost_of_debt.py`, R9, audit W1-09): interest paid over average debt in its newest
+  full year, put in dollars at the gap between the two ten-years, never below the
+  single-A yield (book rates carry old coupons: Pfizer paid 4.24% on its 2025 debt against
+  5.80% single-A), never above the issuer's cost of equity, and only at a debt weight of
+  5% or more. On the 2026-12-24 book only Bayer is raised: 4.33% in euros, 6.02% in
+  dollars, its value -2.5%.
 - The divisor is the newest weighted average diluted count filed, the quarter's or the
   year's, whichever period ended later (`forecast_view.share_count_pick`). Until
   2026-12-01 it was the last full year's, against the newest quarter's cash.
@@ -754,6 +879,45 @@ no single page connects and every figure it uses is one the book computed.
   `data/local_edits.csv` and `data/local_resolutions.csv` (`make export-edits`, then commit
   and push); the refresh applies them after the seeds load (`local_edits.apply`), only where
   the published value differs or the catalyst is still pending. A slip is not carried.
+- The Mac's decisions also travel by the hour (`one_writer.py`, switched on with
+  `bash deploy/install_app.sh travel on`). The watch pushes one folder to the `mac-edits`
+  branch as `data/mac/`, a subfolder as a tree of its own: its edits, resolutions,
+  sightings, decisions, register rows and reviews, the press it read, the Orange Book file
+  and the acquired models' seeds (`assumptions/`). Every scheduled run applies it before it
+  decides anything. A failed push writes git's own words to the app's log
+  (`~/Library/Logs/NovatalisLens/app.log`, `travel: not pushed: git push exited 1: ...`).
+  53 pushes failed from 2026-12-21 to 2026-12-24 on `assumptions/`, hashed as a file, and
+  the branch stood at 2026-12-18 13:13 UTC. A swap carries hand edits, resolutions,
+  sightings, reviews and models, not the book's `input_changes`, `company_events` or
+  `readout_timing` rows, so while travel is down each swap drops the Mac's records of what
+  it decided; the values it stepped still go up as hand edits. Look at
+  `git log -1 origin/mac-edits` before trusting that the two books agree.
+
+### A probability is shown with its precision, and a stake is not an edge
+
+- Every probability a page or a desk tool prints is two significant figures with the
+  sampling interval its published table makes (`odds_display.py`, `frontend/odds_text.py`;
+  roadmap R7, audit W2-10): each transition of `data/pos_transitions.csv` a Jeffreys Beta on
+  its n, a likelihood from a phase their product, its 95% interval by seeded draws.
+  Neurology from Phase 3 prints "46% (40-52%)". An interpolated row and a figure an
+  analyst stated or judged carry no interval and say so. The floats in the payloads keep
+  their full precision; only the printing rounds.
+- The gate odds have not beaten a constant on the book's own readouts (audit W2-09), so a
+  stake is the model's arithmetic and never an edge (`odds_calibration.py`, served with
+  `/calls/scores` and `lens_track_record`). Each resolved gate is scored on its own study,
+  by catalyst id or the gate's own registry number, dated by the event (audit W7-04:
+  `call_log` had credited gates with another study's readout of the same drug). On the
+  2026-12-24 book: 13 gates, Brier 0.203 for the book against 0.178 for a constant and
+  0.279 for the published table, AUC 0.58. `edge_shown` turns true only where the book
+  beats the constant with the 95% interval of the difference below nought and at least 20
+  gates behind it. Until then no list is ordered by the gap between the book's odds and the
+  price's (`gate_odds`, `lens_gates`), "price against the book" is shown as sizes, and every
+  page that shows a stake carries the record's own line. The headline odds are not
+  recalibrated: announced readouts are positively selected (audit W7-21).
+- The fair value range's recalibration lens recalibrates a Phase 3 line's readout odds
+  and chains the rest (audit W2-11): rnpv_failure + recal(p_gate) x swing. A line past its
+  readout (at the FDA step) or with no gate is left as it stands. Outside the headline and
+  the rating, as before.
 
 ### The call log follows the committed record
 
@@ -768,26 +932,181 @@ no single page connects and every figure it uses is one the book computed.
   merges nothing with another book: `rebuild` loads nothing, `export` writes nothing and
   `restore-check` turns the database away. A table added to `HISTORY_TABLES` needs its
   entry there. `python backend/history.py parted` says where a book and the record differ.
+- Each recorded value says what made it (`fingerprint.py`, migration 136, audit R12):
+  `code_fingerprint` is the commit, then `+` and a hash of the uncommitted changes under
+  `backend/` and `data/` where there are any, as the checkout stood when the run began
+  (`refresh.run_refresh_all` reads it before it writes anything), and
+  `inputs_fingerprint` is `own.book`, a hash of the company's own rows the sum of the
+  parts reads and one of every table the call reads, whole, with the files under
+  `data/`. A row a reader appends to a register during the run is an input, not code:
+  read at the recording instead, the two readout timing rows `one_writer.apply` carries
+  from the Mac into `data/readout_timing.csv` stamped all 76 values of 2026-12-24 as an
+  edited checkout. The run's health holds the stamp, the paths that made it dirty and
+  the paths the checkout changed since, names only (`health.code`, printed on a line of
+  its own in the job log). Both sit on `model_calls` and
+  `valuation_snapshots`, null on rows written before them and never backfilled, and
+  neither is in `SAME_ROW`, so a book and the record that differ only there are one
+  record. The tables are listed (`fingerprint.BOOK_TABLES`): a read of another fails
+  `tests/test_fingerprint.py` where its book reaches it, and
+  `python backend/fingerprint.py check` looks on a real book.
 
-### The launches beyond the named pipeline are an estimate
+### A rating is the one the audit's tier allows
 
-- `future_pipeline.py` values the next generation of launches from what each company's
-  R&D has bought: its own rate blended with a pool of large filers by credibility. It is
-  the largest single line for several companies (Bristol Myers: $60 of a $102 value on
-  2026-12-10).
+- The model audit of 2026-12-18 graded each company's value (`data/company_reliability.csv`,
+  read by `backend/reliability.py`; roadmap R11a): Tier 1 (4 companies), Tier 2 (25) and
+  Tier 3 (47, every clinical-stage name and 11 commercial ones). A Tier 3 company, and one
+  the register does not carry, is not rated: its value and range are shown with the tier
+  and the audit's reasons, and no Strong buy, Buy, Hold or Sell. On Tier 1 and Tier 2 a call
+  other than Hold needs the close at least 15% from the value either way (`TIERS`). No
+  value moves: on the 2026-12-23 book 40 shown calls changed and every value was identical.
+- `fair_value.rating` is still the model's own call, read off its lenses, and
+  `reliability.shown` makes it the shown one: `rating` is the shown call and `model_rating`
+  the model's. `call_log` records `model_rating`, so `model_calls.rating` means what it meant
+  before. A page reading the record shows `reliability.shown_call` of a row's value and price.
+- Every page that shows a value labels it with its tier, from the payload's `tier`. Revisit
+  the register as remediation lands; change a tier only on a measurement.
+
+### A value resting on the street's figures is not a view
+
+- Every part of every line's revenue carries what sets its level (`backend/provenance.py`,
+  roadmap R5, audit W3-01, W3-02, W5-02): A built bottom-up from patients and price, B the
+  company's own guidance, C a broker's, an aggregator's or the consensus's figure (taken,
+  or solved to, directly or through an analogue so solved), D reported revenue grown at a
+  reported or conventional rate, E a proxy (a placeholder, a judgement peak, a line the
+  ceiling rule holds, the research programme). The rules read each driver row's source
+  and note; `data/revenue_provenance.csv` holds the readings that override them, each with
+  its reason and date, and a reading for an asset or part the book does not carry fails
+  `tests/test_provenance.py`. When a seed's wording changes, read the B and C parts again.
+- `forecast.build` returns `components`, each part's revenue before erosion, summing to
+  `revenue` exactly (a stated price decline frozen at the cliff is frozen on every part).
+  `forecast_view._sotp` divides each counted line's risked contribution (its rNPV with its
+  own development added back) among its parts by the present value of each part's revenue,
+  carried to the price date at the line's own rate like the line itself; with development,
+  the company lines (D), the research programme (E) and the company's own costs it adds up
+  to the enterprise value at the price date (`sotp.provenance`, checked in the tests).
+- Above `provenance.GATE`, a quarter of the size of equity in C value, the company is not
+  rated whatever its tier (`reliability.shown`, `model_rating` kept and recorded), the
+  analysts' targets lens is kept in the payload with `comparison: false`, the street table
+  reads the row as resting on the street's figures and leaves it out of its counts
+  (`street.build`), and the book's revenue is not set against the street's
+  (`consensus.street_view`). Below it, the C value pushed 40% either way is a lens in the
+  rating's band (`sotp_borrowed`). `model_calls.c_share` (migration 137) records the share
+  with each call, so a page reading the record applies the same gate; rows before it carry
+  none and show as they did.
+- The ceiling rule (`forecast.ceiling_rule`, audit W6-06): a growing marketed line with no
+  `revenue_ceiling_musd` whose growth, faded, would carry its approved business past 2.5
+  times its latest annualised quarter is held there until a sourced ceiling or a
+  population build is entered, tagged E, with the unheld peak on the line
+  (`ceiling_rule.implied_peak`). A latest period under half the one before reads as
+  partial or mis-tagged and the one before is read (Kesimpta's Q3 2026 at $1mm).
+  `revenue_ceiling_waived` on a seed, with its reason, exempts a line. Measured on the
+  2026-12-26 book: Kerendia, Nubeqa, Winrevair, Camzyos and Xenpozyme held.
+- Research to replace C levels is ordered by the gate's own measure, never by the gap to
+  the price (audit LEAD-02, W5-17).
+
+### The research programme is an estimate
+
+- `future_pipeline.programme` values the launches the research budget buys. Each year's
+  budget (the R&D envelope less what the named pipeline spends) buys launches eight years
+  on at the company's own rate blended with a pool of large filers by credibility, each
+  earning a contribution only: cost of goods, selling, royalty, plug and tax, never R&D.
+  Only research spent from the first forecast year buys a launch, so the first unnamed
+  launch is 2034, and a programme that fails is not refilled. The line is net, launches
+  less the budget after tax, both shown, and may be negative. Decided with the analyst on
+  2026-12-23: research already spent buys no unnamed launch; the envelope is the filed
+  run-rate before it is the company's own intensity; a negative programme is reported as
+  measured; the constant blend stays in the headline. Until then the line was the gross
+  return on an R&D ratio charged inside every asset, credited launches from 2026 out of
+  R&D already spent, and was the largest single line for several companies (Bristol
+  Myers: $60 of a $102 value on 2026-12-10).
+- The launches are held to the book's best year in real terms (`future_pipeline.room`)
+  only where the company's filings show a business at scale (`cost_structure.company`'s
+  `mature`, the test that also decides whether its own R&D share of revenue is read).
+  The cap's evidence is large-cap franchises (docs/perpetuity.md). A company whose book is
+  its risked pipeline has a small expected figure for a best year. The cap threw away 53%
+  to 93% of the launches its research bought while charging the spend in full, and on the
+  2026-12-26 book that alone put 11 of the 17 values below nil. Decided with the analyst
+  that day (`AUDIT-2026-12-18/outputs/research_line_2026-12-26/`): 11 below nil after it,
+  the clinical-stage median value to price 0.19 to 0.51, no company at scale moving. The
+  research that remains negative is measured: at the pool's rate, research about breaks
+  even near a 7% discount rate and costs more than it returns at the 10% to 14% that
+  clinical-stage names carry.
 - It was tested on 2026-12-10 against what came next
   (`docs/research/2026-12-10-launch-productivity-test.md`), with the rules registered
   first. Neither the own record, nor an out-of-sample weight, nor a financial factor
   predicted later launches better than the blend, and no decline across cohorts cleared
   the rule. So the method stands. The fair value range carries the sum at the company's
-  own record and at the pool's (`sotp_launch_record`, outside `MODEL_LENSES`). The line
-  says whether cash after dividends and interest covers the R&D it assumes
-  (`future.funding`), and charges nothing for it.
+  own record and at the pool's (`sotp_launch_record`), and with a 3.7% decline a year
+  across cohorts and at DiMasi's development costs (`sotp_research_variants`), all outside
+  `MODEL_LENSES`. Whether cash covers the spend is no longer a remark: a shortfall is
+  raised and its cost charged (`financing`).
 - A filer is pooled only where its product lines cover half its reported revenue, and a
   subtotal row is not a product (`approval_dates.is_product_line`).
 - Rerun `research/launch_productivity/study.py --db <copy>` when more years of product
   lines are on file. Only six filers had lines in 2019. Register any change of rule in a
   new note before running it.
+
+### An unlaunched drug is valued over its approval timing
+
+- The probability from a filing is the published NDA/BLA-to-approval rate, an eventual
+  rate: it counts approvals after a complete response letter. Until R7 (2026-12-24, audit
+  W2-06) the launch beside it was the first cycle's. `forecast.build` now prices the
+  approval tree (`approval_tree.py`, `forecast.approval_tree_branches`): the eventual odds
+  unchanged, the NPV the expectation over approval on the first cycle, at the seeded
+  launch, and after a letter, 1.28 years later (Dilek et al. 2026), the first cycle's share
+  being CDER's novel approvals 2021-2025, 193 of 238 (`data/first_cycle_approvals.csv`,
+  chosen with the analyst over Sacks 2014's 0.68). A fractional delay is read between the
+  builds one and two whole years on (`forecast._build_one` is one launch path). A letter
+  costs the review stage again (dev_costs) and the launch's fixed selling carried over the
+  delay, at the chance of one (`extra_cycle_cost`).
+- Where the launch waits on a readout (Phase 2 or later, no decision pending), the
+  readout slips a year with chance 1 - exp(-rate x years to it), the rate measured on the
+  book's own registry record (`data/readout_slips.csv`: Phase 3 0.067 a trial-year,
+  Phase 2 0.079, five months of snapshots; re-measure with `tools/readout_slips.py`), the
+  years from the book's own date (the newest refresh), never the clock.
+- A branch build moves the start year, a ramp midpoint written as a calendar year and a
+  layer's own launch together, so no later path is worth more than the first cycle's
+  (audit W7-11; a book test holds it). A stated loss of exclusivity is a patent date and
+  stays; a default one is counted from launch, as regulatory exclusivity runs from
+  approval.
+- An approved drug (a met decision gate) carries no tree, and one whose letter has come
+  carries the delay in its launch (the decision rules move it) and no second letter.
+  `first_cycle_pct` on a seed overrides the book's share for one drug.
+- The revenue shown is the seeded path (`revenue_expected` beside it); the value and the
+  cash flows the company's bridge reads (`pnl`) are the expectation.
+- A regulator's decision gate is priced as one: success is approval on the first cycle
+  at odds one and the seeded launch; failure is a letter, at the chance of approval after
+  one, the delayed launch and the extra cycle (`forecast.leg_value(..., decision=True)`).
+  They average back to the rNPV at the gate's own odds, pos x s. A stated nil failure leg
+  on a decision gate is the old convention and gives way.
+- An unlaunched drug starts no earlier than the earliest approval its filings and the
+  registry allow (`assumptions.launch_floor`, `launch_timing.for_asset`; audit W7-16,
+  decided with the analyst on 2026-12-24). Only a seed the floor puts before it (red)
+  moves; a seed whose source cites a filing or readout the book does not hold yet
+  (amber) keeps its year, and so does one stating `launch_floor_waived` with its reason.
+  The floor is read in the loader only, dated by the book's own day.
+- A pipeline layer (an indication the research marked with an overlap and its odds) is
+  carried at its odds given the lead (`forecast.layer_odds`; R7, audit W2-08 and W5-10,
+  decided with the analyst on 2026-12-24). `pos_given_lead` states that conditional
+  outright (relutrigine's 1.0: EMERALD carries both). `layer_pos` is the layer's own
+  published probability instead, read with the area's FDA step counted once (until R7
+  the published rate stood for the conditional, so the step was risked twice, 6 to 15%
+  of layer value) and `shared_evidence` (0, its own pivotal study; 1, the lead's study is
+  its own) for how the clinical evidence moves together. Where the lead can fail on its
+  own evidence, the layer is also approved without it at that chance, valued alone at
+  its whole pool beside the asset's odds (`alone_value`, on both legs of the lead's
+  gate). The six published rows that were written as `pos_given_lead` are `layer_pos`
+  now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a pipeline indication is still read
+  as nothing, as before.
+- A pipeline layer launches on its own readout and review (`layer_launch.for_layer`,
+  dated by the book's own day), never before its lead; a layer whose ramp the analyst
+  dated as a calendar year keeps that ramp (KYV-101's myasthenia gravis).
+- An indication in an earlier phase than its asset is a layer at its own phase's
+  published rate (audit W2-12): povorcitinib's Phase 2 asthma was priced at Phase 3 odds.
+- A component's failure takes the unapproved combinations built on its molecule
+  (`data/molecule_links.csv`, `molecule_links.py`; audit W7-19): breakpoints' "if it
+  fails" and both legs of its gate (`linked_value`, in proportion to the odds). A
+  combination's failure leaves its component.
 
 ### Form 4 (insider transactions)
 

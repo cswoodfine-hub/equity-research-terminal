@@ -54,6 +54,7 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
     Keyed on (company, price date), so a refresh run twice in a day replaces its own row
     rather than writing a second one for the same call.
     """
+    import fingerprint
     import forecast_view
 
     conn = db.get_connection(db_path)
@@ -63,6 +64,9 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
         wanted = {t.upper() for t in tickers} if tickers else None
         written = refused = skipped = 0
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        # What made each figure: the code, uncommitted edits included, and the inputs it
+        # read (fingerprint.py, migration 136). The book's half is hashed once, here.
+        made_by = fingerprint.Stamp(conn, "valuation_snapshots")
         for row in rows:
             if wanted and row["ticker"].upper() not in wanted:
                 continue
@@ -89,8 +93,11 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                         coverage_share, marketed_per_share, pipeline_per_share,
                         future_per_share, acquired_per_share, paid_after_per_share,
                         owed_on_deals_per_share, pending_price_per_share,
-                        without_pending_per_share, refused, refresh_run_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        without_pending_per_share, refused, refresh_run_id,
+                        research_per_share, g_and_a_per_share, financing_per_share,
+                        tax_adjustment_per_share, development_per_share)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                           ?, ?, ?, ?, ?)
                    ON CONFLICT (company_id, as_of) DO UPDATE SET
                        captured_at = excluded.captured_at,
                        close = excluded.close,
@@ -106,13 +113,20 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                        pending_price_per_share = excluded.pending_price_per_share,
                        without_pending_per_share = excluded.without_pending_per_share,
                        refused = excluded.refused,
-                       refresh_run_id = excluded.refresh_run_id""",
+                       refresh_run_id = excluded.refresh_run_id,
+                       research_per_share = excluded.research_per_share,
+                       g_and_a_per_share = excluded.g_and_a_per_share,
+                       financing_per_share = excluded.financing_per_share,
+                       tax_adjustment_per_share = excluded.tax_adjustment_per_share,
+                       development_per_share = excluded.development_per_share""",
                 (row["id"], sotp.get("price_date") or stamp[:10], stamp, close, equity,
                  sotp.get("upside_today"),
                  ((verdict or {}).get("coverage") or {}).get("share"),
                  (sotp.get("marketed") or {}).get("per_share"),
                  (sotp.get("pipeline") or {}).get("per_share"),
-                 (sotp.get("future") or {}).get("per_share"),
+                 # From 2026-12-23 the launches the research budget buys, gross
+                 # (migration 135); the net programme is research_per_share.
+                 (sotp.get("research") or {}).get("launches_per_share"),
                  # The deals, so a later reader can tell a call moved by a purchase from
                  # one moved by the model: the bought assets inside the value, the price
                  # of deals closed after the balance sheet, the tranches still owed (both
@@ -123,13 +137,34 @@ def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
                  sotp.get("owed_on_deals_per_share"),
                  sotp.get("pending_price_per_share"),
                  sotp.get("without_pending_per_share"),
-                 why, run_id))
+                 why, run_id,
+                 # The company's own lines (roadmap R2 to R4, migration 135).
+                 (sotp.get("research") or {}).get("per_share"),
+                 (sotp.get("g_and_a") or {}).get("per_share"),
+                 sotp.get("financing_per_share"),
+                 (sotp.get("tax_adjustment") or {}).get("per_share"),
+                 (sotp.get("development") or {}).get("per_share")))
+            # Set on every write, nulls included, so a figure replaced by a second run in
+            # the day never keeps the first run's fingerprints.
+            prints = made_by.of(conn, ticker=row["ticker"], company_id=row["id"])
+            if prints:
+                try:
+                    conn.execute(
+                        "UPDATE valuation_snapshots SET "
+                        + ", ".join(f"{c} = ?" for c in prints)
+                        + " WHERE company_id = ? AND as_of = ?",
+                        (*prints.values(), row["id"], sotp.get("price_date") or stamp[:10]))
+                except Exception as exc:                           # noqa: BLE001
+                    made_by.errors.append(f"{row['ticker']}: fingerprints not written: {exc}")
             written += 1
             refused += 1 if equity is None else 0
         conn.commit()
     finally:
         conn.close()
-    return {"written": written, "refused": refused, "skipped": skipped}
+    out = {"written": written, "refused": refused, "skipped": skipped}
+    if made_by.errors:
+        out["fingerprint_errors"] = made_by.errors
+    return out
 
 
 def _series(conn) -> dict:

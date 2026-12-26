@@ -53,6 +53,7 @@ import db
 import deals
 import diff
 import evidence
+import fingerprint
 import guidance as guidance_module
 import valuation_history
 import leadership
@@ -376,7 +377,7 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     health = run_health.summarise(
         _started_at(db_path, run_id), sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
-        registers=register_renewal.health(db_path))
+        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path))
     run_health.mark_failed_readers(health, outputs)
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
     # with no forecast, late-stage assets the engine refuses, anchors behind the latest
@@ -386,6 +387,19 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _stale_decisions(db_path) -> list | None:
+    """Regulators' decisions the odds have not caught up with (asset_rules); None where
+    they cannot be read, which the summary leaves out rather than calling a fault."""
+    try:
+        conn = db.get_connection(db_path)
+        try:
+            return asset_rules.stale_decisions(conn)
+        finally:
+            conn.close()
+    except Exception:                                              # noqa: BLE001
+        return None
 
 
 def _fail_run(db_path, run_id: int, exc: BaseException) -> None:
@@ -739,6 +753,13 @@ def run_refresh_all(db_path=None, force: bool = False) -> dict:
     fetches, and the weekly and monthly ones skip inside their TTL, since their data is
     there.
     """
+    # The code the run's values carry is the checkout as the run finds it, read before
+    # anything here writes: the readers append rows to registers under data/, which are
+    # inputs, not code (fingerprint.py). A failure leaves it to the recording to read.
+    try:
+        fingerprint.code()
+    except Exception:                                              # noqa: BLE001
+        pass
     db.init(db_path)
     run_id = _start_run(db_path)
     try:
@@ -1157,6 +1178,12 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         detail["valuations"] = valuation_history.record(db_path, run_id=run_id)
     except Exception as exc:                                       # noqa: BLE001
         detail["valuations_error"] = str(exc)
+    # The code those values carry, and what the run changed in the checkout meanwhile,
+    # names only (fingerprint.report), beside the health. Never fatal.
+    try:
+        detail["health"] = run_health.with_code(health, fingerprint.report())
+    except Exception as exc:                                       # noqa: BLE001
+        health["code_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return _finish_run(db_path, run_id, status, detail)
 
 

@@ -362,3 +362,21 @@ def test_the_pool_figure_names_a_years_diagnoses():
     assert ind["pool"] > 0 and ind["per_year"] and ind["pooled"] <= ind["claimants"]
     text = text_of(dict(DCV.card_html(c)[1])["Patient pool"])
     assert DCV.pool_size(ind["pool"]) in text and "a year" in text
+
+
+def test_the_next_gate_prints_its_odds_to_two_figures_beside_the_calibration_line():
+    """R7: the chance it passes is the API's description, the legs to two significant
+    figures, and the block ends on the line that says a stake is not an edge."""
+    c = load("tozorakimab")
+    v = next(x for x in c["valuation"] if x.get("gate"))
+    v["gate"].update(p_gate=0.955, pos_now=0.955, pos_success=1.0, pos_failure=0.0,
+                     p_gate_display="96% (94-97%)")
+    v["calibration"] = {"edge_shown": False,
+                        "line": "Not an edge: on 13 resolved gates the book's gate odds "
+                                "scored Brier 0.20 against 0.18 for a constant (2026-12-24)."}
+    _, panes = DCV.card_html(c)
+    pane = text_of(dict(panes)["Valuation"])
+    assert "96% (94-97%)" in pane and "PoS 96%" in pane and "PoS 100%" in pane
+    assert "Not an edge: on 13 resolved gates" in pane
+    # The basis sentence quotes the report's rates as it prints them; the figures do not.
+    assert "0.955" not in pane

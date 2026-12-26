@@ -277,17 +277,16 @@ def test_the_rebuilt_book_pays_the_growth_charge(tmp_path, monkeypatch):
     57.65 a share on Lilly, 28.24 on Regeneron and 23.92 on Vertex.
 
     The fixture company is too small to measure a pooled charge or a launch rate from,
-    so the launch value and the charge are both handed in.
+    so the charge is handed in, and the parts carry the rate the book discounts at
+    (forecast_view.company_bridge reads it from them).
     """
     import forecast_view as V
 
     path = _company(tmp_path, close=100.0)
     book = B.Book(path, "AMGN")
     assert book.ok
-    monkeypatch.setattr(V, "_future_pipeline",
-                        lambda *a, **k: {"value": 0.0, "wacc": 0.08})
     book.growth_opening = 3000.0
-    parts = [{"dcf_years": [2026, 2027],
+    parts = [{"dcf_years": [2026, 2027], "wacc": 0.08, "is_marketed": True,
               "pnl_share": [{"revenue": 3300.0}, {"revenue": 3600.0}]}]
 
     book.growth_share = {"value": 0.0, "basis": "nothing charged"}
@@ -296,11 +295,20 @@ def test_the_rebuilt_book_pays_the_growth_charge(tmp_path, monkeypatch):
     charged = book.price_gap(10_000.0, parts)
 
     assert charged < free                       # before the fix these were equal
-    # And by the charge itself, carried to the price date and put on a per-share basis.
+    # The enterprise value moves by the charge itself; the equity by that, carried to the
+    # price date, and by whatever more the company must raise to pay it (since
+    # 2026-12-23 the cash path the financing reads carries the charge too).
     expected = V.growth_charge(parts, book.anchor, 0.08, book.growth_share,
                                opening=book.growth_opening)["value"]
+    lines = {}
+    for name, share in (("free", {"value": 0.0}), ("charged", book.growth_share)):
+        lines[name] = V.company_bridge(path, parts, {**book.ctx, "growth": share,
+                                                     "opening": book.growth_opening})
+    assert lines["free"]["ev_lines"] - lines["charged"]["ev_lines"] == pytest.approx(
+        expected, rel=1e-9)
+    raised = lines["charged"]["financing"]["cost"] - lines["free"]["financing"]["cost"]
     assert free - charged == pytest.approx(
-        expected * book.carry * 1e6 / book.shares, rel=1e-9)
+        (expected * book.carry + raised) * 1e6 / book.shares, rel=1e-9)
 
 
 def test_the_charge_follows_the_revenue_path_it_is_given(tmp_path):
@@ -403,12 +411,21 @@ def _charged(monkeypatch):
     import forecast_view as V
 
     monkeypatch.setattr(V, "growth_share", lambda conn, ticker: {
-        "value": 0.30, "basis": "thirty cents a dollar added"})
+        "value": 0.30, "wc": 0.0, "basis": "thirty cents a dollar added"})
+    real = V.company_bridge
 
-    def future(db_path, parts, anchor, ticker="", rate_override=None):
+    def bridge(db_path, parts, ctx, rate_override=None, decay=0.0):
+        # The company's own lines as the engine prices them, with a research programme
+        # worth 1,250mm per unit of launch productivity in place of the one the fixture
+        # cannot measure.
+        got = real(db_path, parts, ctx, rate_override=rate_override, decay=decay)
         rate = 0.20 if rate_override is None else rate_override
-        return {"value": 1250.0 * rate, "wacc": 0.08, "rate_used": rate}
-    monkeypatch.setattr(V, "_future_pipeline", future)
+        before = got["research"].get("value") or 0.0
+        got["research"] = {**got["research"], "value": 1250.0 * rate, "reason": None,
+                           "rate_used": rate, "rate": 0.20, "wacc": 0.08}
+        got["ev_lines"] += 1250.0 * rate - before
+        return got
+    monkeypatch.setattr(V, "company_bridge", bridge)
 
 
 def _probable(where, close, pos=0.5):

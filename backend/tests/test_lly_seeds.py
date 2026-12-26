@@ -54,7 +54,9 @@ def test_the_seed_binds_to_one_lilly_asset_and_builds(brand, file, launch):
             built = forecast.build(inputs)
         except forecast.ForecastError as err:
             pytest.fail(f"{file} refused: {err.missing}")
-        assert built.get("rnpv") and built["rnpv"] > 0, f"{file} builds to nothing"
+        # Worth something commercially. Its rNPV is that at the odds less the development
+        # still to spend (2026-12-23), which an early programme can exceed: LY4515100.
+        assert built.get("npv") and built["npv"] > 0, f"{file} builds to nothing"
         assert max(built.get("revenue") or [0]) > 0
     finally:
         conn.close()

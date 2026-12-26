@@ -90,7 +90,7 @@ def _source_rows(sources) -> list[dict]:
 
 
 def summarise(started_at, sources, quiet=None, readers=None, model=None,
-              job_started_at=None, no_model=None, registers=None) -> dict:
+              job_started_at=None, no_model=None, registers=None, decisions=None) -> dict:
     """The health summary for one finished run.
 
     ``sources`` is the run's source list as it goes into the detail. ``quiet`` is what
@@ -103,6 +103,9 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     new balance sheet has overtaken, each of which has lost its valuation until the row
     is read again. Only the ones lapsed since the last run make a run abnormal; the
     count is in the line while any row is lapsed, and the list in the summary every day.
+    ``decisions`` is ``asset_rules.stale_decisions``: a regulator's decision on an
+    unlaunched drug more than a day old whose odds were not written after it. Any one
+    makes the run abnormal (R7: a decision reaches the odds the same day).
     """
     started = parse_utc(started_at)
     session = in_us_session(started)
@@ -163,6 +166,14 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             "no-borrowings row for it has not been read (data/no_borrowings.csv; "
             "backend/register_renewal.py lists the filings): " + ", ".join(newly))
 
+    if decisions:
+        reasons.append(
+            f"{len(decisions)} regulatory decision{'s' if len(decisions) != 1 else ''} "
+            "older than a day without a step to the odds: "
+            + ", ".join(f"{d['ticker']} {d['name']} ({d['outcome']} {d['day']}"
+                        + (", held for a person" if d.get("held") else "") + ")"
+                        for d in decisions))
+
     abnormal = bool(reasons)
     where = {True: "inside", False: "outside"}.get(session)
     line = (f"{'abnormal' if abnormal else 'normal'}: started {clock} UTC"
@@ -187,6 +198,8 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
         out["job_started_at"] = str(job_started_at)
     if registers is not None:
         out["registers"] = registers
+    if decisions is not None:
+        out["decisions"] = decisions
     return out
 
 
@@ -232,4 +245,22 @@ def with_gaps(health: dict, gaps: dict | None) -> dict:
         return health
     out = dict(health)
     out["gaps"] = gaps
+    return out
+
+
+def with_code(health: dict, code: dict | None) -> dict:
+    """The run's health with the code its values carry beside it (``fingerprint.report``):
+    the code fingerprint, the paths that made it dirty, and the paths the checkout has
+    changed since it was taken, names only.
+
+    Like the gaps, it is never a reason and never in the health line. The block rides in
+    the detail as ``code`` with a line of its own, which the job log prints under the
+    health line. A dirty stamp on the scheduled runner names what wrote into the checkout
+    before the run began; ``changed_since`` names the registers the run appended to,
+    which its history commit does not carry.
+    """
+    if not code:
+        return health
+    out = dict(health)
+    out["code"] = code
     return out

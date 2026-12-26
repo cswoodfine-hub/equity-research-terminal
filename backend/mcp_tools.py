@@ -57,8 +57,25 @@ INSTRUCTIONS = (
     "record; it is append-only and is marked against XBI on its due date. "
     "(8) A list that says it shows fewer rows than its total is a sample: never add it "
     "up or count it. Use the totals and summaries the tool gives, and if the one you "
-    "need is not there, say so."
+    "need is not there, say so. "
+    "(9) A company's value carries its tier from the model audit of 2026-12-18: state "
+    "the tier beside any value you give. A Tier 3 company is not rated, and its value is "
+    "a reading of the model, not a signal either way: never present it as cheap, dear, a "
+    "buy or a sell. On Tier 1 and Tier 2 the rating is Hold unless the price is further "
+    "from the value than the rating's band. "
+    "(10) A value can rest on the street's own figures: its provenance says what share of "
+    "it a broker's, an aggregator's or the consensus's revenue figure sets (class C). "
+    "Where that is more than a quarter of the size of equity the company is not rated "
+    "whatever its tier, and its value is never a view of the street: do not present it as "
+    "agreeing or disagreeing with analysts' targets or revenue, and say which figures it "
+    "rests on."
 )
+
+# What the desk tools say about a value's tier, beside it.
+TIER_NOTE = ("tier is the model audit's grade of this company's value (2026-12-18). "
+             "Tier 3 is not rated: its value is shown and is not a directional signal. "
+             "Tier 1 and Tier 2 are rated Hold unless the price is further from the "
+             "value than band, a share of the value either way.")
 
 
 class ToolError(Exception):
@@ -214,10 +231,20 @@ def company(fetch, args):
     forecast = _soft(fetch, f"/companies/{ticker}/forecast")
     lines = forecast.get("lines") if isinstance(forecast, dict) else None
     runway = _soft(fetch, f"/companies/{ticker}/runway")
+    rated = value.get("rating")
+    if isinstance(rated, dict):
+        # The call a page shows, and the tier it is shown under. The model's own call
+        # before the tier is the record's (lens_as_of), not a read to repeat.
+        rated = {k: v for k, v in rated.items() if k != "model_rating"}
     return {
         "ticker": ticker, "name": value.get("name"),
         "close": value.get("close"), "price_date": value.get("price_date"),
-        "fair_value": _trim({k: value.get(k) for k in ("equity_per_share", "rating", "lenses")},
+        "tier": value.get("tier"), "tier_note": TIER_NOTE,
+        # What sets the revenue the value rests on, A to E, and whether the share the
+        # street's own figures set closes the rating (roadmap R5).
+        "provenance": _trim(value.get("provenance"), rows=6, text=300),
+        "fair_value": _trim({"equity_per_share": value.get("equity_per_share"),
+                             "rating": rated, "lenses": value.get("lenses")},
                             rows=8, text=300),
         "assets": _rows(lines, limit=60, text=200),
         "rnpv_per_share": forecast.get("rnpv_per_share") if isinstance(forecast, dict) else None,
@@ -307,24 +334,45 @@ def breakpoints(fetch, args):
     return _trim(_get(fetch, f"/companies/{ticker}/breakpoints"), rows=20, text=TEXT)
 
 
+# What a stake is while the gate odds are not shown calibrated (odds_calibration).
+STAKE_NOTE = ("A stake, and a gap between p_mkt and p_book, is the book's arithmetic, not "
+              "an edge: calibration is the record of the book's gate odds against "
+              "resolved gates, and edge_shown says whether they have beaten a constant. "
+              "Odds are given to two significant figures in the *_display fields, with "
+              "the sampling interval where the published table makes them.")
+
+
+def _calibration_of(*payloads) -> dict | None:
+    """The calibration line a payload carries, from the first that has one."""
+    for payload in payloads:
+        if isinstance(payload, dict) and isinstance(payload.get("calibration"), dict):
+            return payload["calibration"]
+    return None
+
+
 def gates(fetch, args):
     ticker = str(args.get("ticker") or "").strip().upper()
     odds = _get(fetch, "/gate-odds")
     if not ticker:
         return {"as_of": odds.get("as_of"), "regimes": odds.get("regimes"),
+                "order": odds.get("order"),
                 "single_gate_names": _rows(odds.get("rows"), limit=60, text=300),
                 "reason": odds.get("reason"),
+                "calibration": _calibration_of(odds),
                 "reading": "p_book is the book's odds, p_mkt the odds the price implies "
                            "once the rest of the company is taken out. A p_mkt outside 0 "
                            "to 1 is a disagreement about what the asset is worth, which "
-                           "the readout cannot settle."}
+                           "the readout cannot settle. The rows are ordered by date and "
+                           "size, not by the gap. " + STAKE_NOTE}
     stakes = _get(fetch, f"/companies/{ticker}/catalysts/stakes")
     mine = [r for r in odds.get("rows") or [] if r.get("ticker") == ticker]
     return {"ticker": ticker, "diluted_shares": stakes.get("diluted_shares"),
             "priced": _rows(stakes.get("priced"), limit=40, text=300, keep=("held",)),
             "unpriced": _rows(stakes.get("unpriced"), limit=40, text=300),
             "market_implied": _rows(mine, limit=10, text=300),
-            "gate_odds_as_of": odds.get("as_of")}
+            "gate_odds_as_of": odds.get("as_of"),
+            "calibration": _calibration_of(stakes, odds),
+            "reading": STAKE_NOTE}
 
 
 def as_of(fetch, args):
@@ -348,7 +396,9 @@ def as_of(fetch, args):
         out["state"] = state
     out["note"] = ("The call is what the book recorded that day and has not been "
                    "recomputed. A date before the first call has no valuation on record, "
-                   "and none can be reconstructed without hindsight.")
+                   "and none can be reconstructed without hindsight. rating is the model's "
+                   "own call as recorded; rating_shown is the call a page shows for it under "
+                   "the company's tier. " + TIER_NOTE)
     return out
 
 
@@ -361,10 +411,23 @@ def why_moved(fetch, args):
                  rows=25, text=TEXT)
 
 
+def _gate_odds_record(calls) -> dict | None:
+    """The gate odds' calibration from the scores, rows cut to a sample."""
+    report = calls.get("odds_calibration") if isinstance(calls, dict) else None
+    if not isinstance(report, dict):
+        return None
+    return {**{k: v for k, v in report.items() if k != "rows"},
+            "rows": _rows(report.get("rows"), limit=20, text=200)}
+
+
 def track_record(fetch, args):
     log = _soft(fetch, "/theses")
+    calls = _soft(fetch, "/calls/scores")
     return {
-        "calls": _soft(fetch, "/calls/scores"),
+        # Whether the gate odds beat a constant and the published table, and so whether
+        # any stake can be read as an edge (edge_shown, line).
+        "gate_odds_calibration": _gate_odds_record(calls),
+        "calls": calls,
         "valuation": _trim(_soft(fetch, "/valuation-backtest"), rows=20),
         "events_before_moves": _trim(_soft(fetch, "/event-signal"), rows=20, text=400),
         "events_and_readouts": _trim(_soft(fetch, "/backtest"), rows=20),
@@ -377,7 +440,11 @@ def track_record(fetch, args):
                    "non-overlapping observations it rests on. Few of either means no "
                    "claim can be made yet. Each horizon also carries settled: the same "
                    "calls scored from the close of their session, for the calls recorded "
-                   "off a mid-session price; price_basis counts them.",
+                   "off a mid-session price; price_basis counts them. "
+                   "gate_odds_calibration scores the book's gate odds on the resolved "
+                   "gates against a constant (the pass rate) and the published table: "
+                   "while edge_shown is false a stake is the model's arithmetic, never "
+                   "an edge, and line is the sentence to say so.",
     }
 
 
@@ -663,7 +730,8 @@ TOOLS = [
      "schema": _schema({"engine": {"type": "string", "enum": ["pharma", "biotech", "cellgene"],
                                    "description": "Narrow to one engine."}})},
     {"name": "lens_company", "title": "One company", "handler": company,
-     "description": "A company's fair value per share and rating, the lenses behind it, "
+     "description": "A company's fair value per share and rating with the model audit's "
+                    "tier for it, the lenses behind it, "
                     "every modelled asset with its id and risk-adjusted value, what the "
                     "model refused to value and why, and the cash runway. Slow the first "
                     "time for a company (it values the peer set), then cached.",
@@ -718,8 +786,10 @@ TOOLS = [
     {"name": "lens_gates", "title": "Readouts priced as gates", "handler": gates,
      "description": "With no ticker: every stock where one readout swings a fifth or more "
                     "of its value, with the book's odds beside the odds the share price "
-                    "implies. With a ticker: each of that company's dated catalysts with "
-                    "its odds and the value per share if it passes and if it fails.",
+                    "implies, soonest first. With a ticker: each of that company's dated "
+                    "catalysts with its odds and the value per share if it passes and if it "
+                    "fails. Both carry calibration: until edge_shown is true a stake or a "
+                    "gap is the book's arithmetic, not an edge.",
      "schema": _schema({"ticker": {**_T, "description": "Omit for the universe-wide table "
                                                         "of single-gate names."}})},
     {"name": "lens_as_of", "title": "The book on a past date", "handler": as_of,
@@ -735,9 +805,10 @@ TOOLS = [
                        ("ticker", "start", "end"))},
     {"name": "lens_track_record", "title": "How the book has scored", "handler": track_record,
      "description": "How the book's recorded calls have done against XBI so far, beside "
-                    "the street's targets; how its gate odds are calibrated; what price "
-                    "did around past readouts and other events; and the thesis log's "
-                    "record. Read this before leaning on any signal.",
+                    "the street's targets; how its gate odds are calibrated against a "
+                    "constant and the published table, and whether a stake can be read as "
+                    "an edge; what price did around past readouts and other events; and "
+                    "the thesis log's record. Read this before leaning on any signal.",
      "schema": _schema({})},
     {"name": "lens_street", "title": "The street and relative price", "handler": street,
      "description": "Consensus estimates against the model's own figures for one "
