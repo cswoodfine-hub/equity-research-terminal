@@ -29,6 +29,7 @@ import streamlit as st
 
 import api_errors
 import areas_view as AV
+import class_panel_view as CPV
 import calendar_view
 import catalysts_page
 import forecast_board_view as FB
@@ -91,7 +92,7 @@ if getattr(_CR, "REVISION", 0) < 5:
     importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
-if getattr(universe_page, "REVISION", 0) < 3:
+if getattr(universe_page, "REVISION", 0) < 4:
     universe_page = importlib.reload(universe_page)
 if getattr(T, "REVISION", 0) < 2:
     T = importlib.reload(T)
@@ -3085,6 +3086,22 @@ def _peer_value_section(api_base: str, ticker: str) -> None:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
+def _landscape_class(api_base: str, pick: int) -> None:
+    """The class the indication's population belongs to, against that population: its
+    revenue by year, the share of it on drug and every member's basis, beside outside
+    forecasts that never bind (backend/class_view.py, frontend/class_panel_view.py)."""
+    with st.spinner("Reading the class against its population"):
+        try:
+            with urllib.request.urlopen(
+                    api_base.rstrip("/") + f"/indications/{pick}/class", timeout=180) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError):
+            payload = None
+    # A dollar sign is written as an entity, so a pair of them is never read as a formula.
+    st.markdown((f"<style>{CPV.CSS}</style>" + CPV.panel_html(payload)).replace("$", "&#36;"),
+                unsafe_allow_html=True)
+
+
 def _landscape_index(api_base: str):
     try:
         return api_get(api_base, "/indications")
@@ -3185,11 +3202,18 @@ def _indication_landscape(api_base: str, ticker: str) -> None:
 
     # A switch, not a third level of tabs: this sits inside the Comps tab's own views,
     # and tabs inside tabs inside tabs read as three navigations at once.
+    # A population with a class (obesity and the incretins) adds its Class view: the class
+    # by year against the one population every member draws on (class_panel_view).
+    views = ["Overview", "Candidates", "Efficacy", "Safety"]
+    if (land.get("indication") or {}).get("class_view"):
+        views.append("Class")
     with head_view:
         view = st.segmented_control(
-            "View", ["Overview", "Candidates", "Efficacy", "Safety"], default="Overview",
+            "View", views, default="Overview",
             key=f"land_view_{pick}", label_visibility="collapsed") or "Overview"
-    if view == "Overview":
+    if view == "Class":
+        _landscape_class(api_base, pick)
+    elif view == "Overview":
         _landscape_overview(api_base, pick, ticker, (head_why, head_how), cands,
                             _decap(by_id[pick]["name"]))
     elif view == "Candidates":
