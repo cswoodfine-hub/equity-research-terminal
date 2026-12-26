@@ -497,6 +497,24 @@ def test_a_nil_printed_as_a_dash_does_not_end_the_row():
     assert _by_period(GSK, GSK_BRANDS)["FY"]["Ventolin"] == pytest.approx(703e6)
 
 
+# Novartis's Q3 2026 release (6-K exhibit_2 0001114448-26-000014), the appendix's quarter
+# table, narrow spaces as filed.
+NVS_Q3 = (Path(__file__).parent / "fixtures" / "nvs_6k_q3_en_dash_falls.txt").read_text()
+
+
+def test_a_fall_printed_with_an_en_dash_does_not_end_the_row():
+    """Novartis prints a fall as an en dash and a narrow space, "Xolair 2 331 440 –25 –25"
+    once the space is closed up. "–25" was no minus a reader knew, the row's cells ended
+    at it, and 331 and 440 alone are no row: Xolair's and Promacta's quarters went
+    unread. A dash standing alone is still a nil (Ventolin above)."""
+    found = RE.parse(NVS_Q3, ["Xolair", "Promacta", "Entresto", "Kesimpta"])
+    assert found["Xolair"] == {"value": 331e6, "period": "Q3",
+                               "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Promacta"]["value"] == 142e6     # "Promacta/Revolade 4 142 362 –61 –61"
+    assert found["Entresto"]["value"] == 1_165e6
+    assert found["Kesimpta"]["value"] == 1_484e6
+
+
 def test_two_growth_rates_do_not_add_up_to_a_total():
     """Menveo 402 4 6 303 2 5 8: 2 and 5 make 7, and 8 was returned as the total."""
     assert _by_period(GSK, GSK_BRANDS)["FY"]["Menveo"] == pytest.approx(402e6)

@@ -64,7 +64,14 @@ _SCALES = {"thousands": 1e3, "millions": 1e6, "billions": 1e9}
 # A number, and whether a percent sign follows it. Novartis separates thousands with a
 # space, so "7 748" is one number and not two; the groups after the first are required
 # to be exactly three digits, which is what keeps "2025 2024" two years apart.
-_NUMBER = re.compile(r"\(?([-+]?)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\)?\s*(%?)")
+# A minus is a hyphen, an en dash (U+2013) or the minus sign (U+2212). Novartis prints its
+# falls with an en dash, "Xolair 331 440 \u201325 \u201325 1,061 1,339 \u201321 \u201323" once the results
+# reader has closed up its narrow space, and a sign this did not know ended the row at the
+# first fall: the cell pattern below stopped at "\u201325", the row was 331 and 440 alone, and
+# Xolair's third quarter of 2026 went unread (a hand row carries it). A dash standing alone
+# is still a nil (_NIL_CELL, applied first); only one touching its figure is a sign.
+_MINUS = "-\u2013\u2212"
+_NUMBER = re.compile(r"\(?([-+\u2013\u2212]?)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\)?\s*(%?)")
 # The same, for a table that separates thousands with a space. Read only when the table
 # uses no commas, because "93 105" is one number in Novartis's table and two in
 # Gilead's, and nothing inside the row itself can tell them apart.
@@ -76,7 +83,7 @@ _NUMBER = re.compile(r"\(?([-+]?)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\)?\s*(%?)")
 # below, and United Therapeutics prints "Orenitram 125.7 — 125.7", which merged the
 # nought into the figure after it and lost the row.
 _NUMBER_SPACED = re.compile(
-    r"\(?([-+]?)\s*\$?\s*([1-9]\d{0,2}[ ]\d{3}|\d[\d,]*(?:\.\d+)?)\)?\s*(%?)")
+    r"\(?([-+\u2013\u2212]?)\s*\$?\s*([1-9]\d{0,2}[ ]\d{3}|\d[\d,]*(?:\.\d+)?)\)?\s*(%?)")
 _COMMA_THOUSANDS = re.compile(r"\d,\d{3}")
 # A dash standing alone between cells: an en dash or an em dash always, and a hyphen
 # only where no figure follows it. Novartis writes its falls with a space after the
@@ -133,7 +140,7 @@ def _numbers(run: str, spaced: bool = None) -> list:
             value = float(raw.replace(",", "").replace(" ", ""))
         except ValueError:
             continue
-        out.append((-value if sign == "-" else value, raw, pct == "%"))
+        out.append((-value if sign and sign in _MINUS else value, raw, pct == "%"))
     return out
 
 
@@ -576,7 +583,7 @@ _GEOGRAPHY_SPAN = 420
 # percentage that proves it, so every fall Regeneron reports was unreadable.
 # A nil is a cell too. GSK prints one as a dash, "Ventolin 703 – 3 365", and a pattern
 # that stopped at the dash left the row a single bare 703, which is refused on its own.
-_CELL = r"(?:\(?[-+]?\$?\s*[\d,.]+\s*\)?\s*%?\s*\)?|(?:[\u2013\u2014]|-(?!\s*[\d(]))(?=\s|$))(?:\s+|$)"
+_CELL = r"(?:\(?[-+\u2013\u2212]?\$?\s*[\d,.]+\s*\)?\s*%?\s*\)?|(?:[\u2013\u2014]|-(?!\s*[\d(]))(?=\s|$))(?:\s+|$)"
 
 _TOTAL_ROW = re.compile(r"\btotal\b[\s®™*†‡:]*" + f"((?:{_CELL}){{1,8}})", re.I)
 

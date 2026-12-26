@@ -403,6 +403,20 @@ def test_a_bracketed_change_does_not_make_last_year_a_sum():
     assert found["Remodulin"] == pytest.approx(526.8e6)
 
 
+def test_an_en_dash_touching_its_figure_is_a_minus():
+    """Novartis prints its falls with an en dash: "Xolair 331 440 –25 –25 1,061 1,339 –21
+    –23" once the results reader closes up the narrow space after it. A sign the cell
+    pattern did not know ended the row at the first fall, and 331 and 440 alone are no
+    row. A dash standing alone is still a nil, and the minus sign is a minus too."""
+    assert [v for v, _r, _p in revenue_mdna._numbers("331 440 –25 –25", spaced=False)] == [
+        331.0, 440.0, -25.0, -25.0]
+    assert revenue_mdna.read_row("331 440 –25 –25 1,061 1,339 –21 –23 ", spaced=False) == 331.0
+    window = "USD m Xolair 331 440 –25 –25 1,061 1,339 –21 –23 "
+    assert revenue_mdna._parse_window(window, ["Xolair"], None) == {"Xolair": 331e6}
+    assert revenue_mdna.read_row("703 – 3 365 1 4 120 12 10 218 (6) (1) ", spaced=False) == 703.0
+    assert revenue_mdna._numbers("−7 %", spaced=False) == [(-7.0, "7", True)]
+
+
 # --- a filer that states the change instead of printing the comparative ---------
 
 SANOFI_TABLE = (
