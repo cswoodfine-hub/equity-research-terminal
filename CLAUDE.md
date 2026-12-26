@@ -84,6 +84,8 @@ ER Tool/
     register_renewal.py     # curated balance sheet rows a new quarter has overtaken
     call_sync.py            # append the call log's missing days from data/history
     fingerprint.py          # what made each recorded value: the code, edits included, and its inputs
+    random_audit.py         # the month's random audit: three companies drawn by a hash of the month
+    revisits.py             # each revisit of a company's inputs, with the gap when it began
     insiders.py, holders.py # Form 4 dealing and 13F holders, read from the book
     positioning.py          # short interest, options, insiders, holders: side by side
     companyfacts.py         # the XBRL parser EDGAR and ESEF data share
@@ -140,6 +142,7 @@ ER Tool/
     lens_mcp.py             # the MCP server: the protocol only, run with uv
   ledger/
     theses.ndjson           # the thesis log; beside data/ so a line does not move the cache
+    revisits/               # the revisit log, one file a revisit (revisits.py)
   docs/
     design/                 # the contract for each tab, with "as built" notes
     research/               # dated research notes and the draft rows they produced
@@ -968,6 +971,20 @@ no single page connects and every figure it uses is one the book computed.
   2026-12-26 book: Kerendia, Nubeqa, Winrevair, Camzyos and Xenpozyme held.
 - Research to replace C levels is ordered by the gate's own measure, never by the gap to
   the price (audit LEAD-02, W5-17).
+- Three companies a month are audited whatever their gap (`random_audit.py`, decided by the
+  owner on 2026-12-26). The month's seed is the first 16 hex digits of SHA-256 of `YYYY-MM`
+  and the three tickers of `data/companies_seed.csv` with the smallest SHA-256 of
+  `seed:TICKER` are drawn; the draw reads nothing else. `python backend/random_audit.py draw`
+  writes the month into `data/random_audits.csv`, a tile on Book and data shows each audit's
+  status and `check` draws every month again. An audit reads every input of the company
+  against its source and records each defect with the way it moves the value; its row is
+  marked done in the change that carries the findings. The register is a record, left out of
+  the cache's stamp and both fingerprints. Every revisit of a company's inputs, the audits'
+  among them, is opened before anything changes with the gap the book's newest recorded call
+  shows, and closed with the value before and after (`revisits.py`, `ledger/revisits/`).
+  `python backend/revisits.py check` measures whether revisits open where the book sits below
+  the price and move it towards the price, the random audits being the control. No rule, list
+  or page acts on the gap.
 
 ### The research programme is an estimate
 
@@ -1209,6 +1226,10 @@ streamlit run frontend/streamlit_app.py   # UI on 8501
 
 - Work one piece of work per session. Use plan mode, get the plan agreed, then implement. (The build phases this rule was written for are in `archive/PRD.md` and ended in July 2026.)
 - Snapshot before you mutate current-state tables, so a diff is always possible.
+- Before you change a company's inputs (a seed file, a register row, an edit), open a revisit
+  with `backend/revisits.py open TICKER --trigger ... --by <session> --db <the live book>`,
+  and close it with the company's value a share before and after as you measured them, or
+  `--unchanged`. Commit its file with the change.
 - When a source's real payload differs from these notes, trust the payload, update the fetcher, and update the fixture. Report the discrepancy in your summary.
 - Do not add data sources that need a paid subscription.
 - A source that needs a login is allowed. It is not free in the way a registry is, so it
