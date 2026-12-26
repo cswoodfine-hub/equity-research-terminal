@@ -62,6 +62,7 @@ except Exception:                       # pragma: no cover - a broken install on
     drugclick = None
 import drug_card_view as DCV
 import odds_text as OT
+import provenance_view as PV
 from components import render as R
 from components import tokens as TK
 
@@ -2220,6 +2221,9 @@ def _street_table(api_base: str, ticker: str) -> None:
             'whole company, so it does not read against company guidance like for like. '
             'Fair value range makes that reading, with the revenue the book carries '
             'outside those lines counted in.</div>', unsafe_allow_html=True)
+    if view.get("rests_on_street"):
+        st.markdown(f'<div class="byline rs-by">{html_escape(view["rests_on_street"])}</div>',
+                    unsafe_allow_html=True)
     if quotes:
         # The sentence each guidance figure was read out of, so it can be argued with
         # rather than taken on trust. One to a line, with what it is and when it was
@@ -4391,11 +4395,17 @@ def _fair_value_range(api_base: str, ticker: str) -> None:
     tier = _tier_words(fv.get("tier"))
     section("Fair value range", basis="$ a share · each lens a range, the price dashed"
             + (f" · {tier}" if tier else ""))
-    rows = [{"label": l["lens"], "low": l["low"], "high": l["high"], "mid": l.get("mid"),
+    # The analysts' targets are no comparison where the value rests on their own figures
+    # (roadmap R5): kept on the chart, labelled so.
+    rows = [{"label": l["lens"] + (" (no comparison)" if l.get("comparison") is False else ""),
+             "low": l["low"], "high": l["high"], "mid": l.get("mid"),
              "emphasis": l["key"].startswith("sotp")} for l in fv["lenses"]]
     R.show(CH.football_field(rows, 800, 32 + 24 * len(rows), marker=close,
                              value_fmt=money, label_width=270),
            css_class="chart-mount stretch")
+    strip = PV.strip_html(fv.get("provenance"), money)
+    if strip:
+        st.markdown(strip, unsafe_allow_html=True)
     split = fv.get("revenue_split") or {}
     guidance_text = None
     if split.get("ok") and split.get("matched_equity") is not None:
@@ -4426,7 +4436,9 @@ def _fair_value_range(api_base: str, ticker: str) -> None:
             f'<td class="rs-v">{html_escape(money(l["low"]))}</td>'
             f'<td class="rs-v">{html_escape(money(l["mid"])) if l.get("mid") is not None else "·"}</td>'
             f'<td class="rs-v">{html_escape(money(l["high"]))}</td>'
-            f'<td class="rs-k">{html_escape(l.get("basis") or "")}</td></tr>'
+            f'<td class="rs-k">{html_escape(l.get("basis") or "")}'
+            f'{(" " + html_escape(l["not_comparison"])) if l.get("not_comparison") else ""}'
+            '</td></tr>'
             for l in fv["lenses"])
         st.markdown('<table class="rs"><thead><tr><th>lens</th><th>low</th><th>mid</th>'
                     f'<th>high</th><th>basis</th></tr></thead><tbody>{body}</tbody></table>',
@@ -7504,6 +7516,10 @@ def _asset_bench(api_base: str, ticker: str, ids: list, labels: dict, pick_key: 
                 _drivers_layer(verdict, scenario)
             else:
                 state("No verdict", "the API did not return one for this product")
+            # What sets each part of the revenue, and the ceiling rule (roadmap R5).
+            parts = PV.parts_html(data.get("provenance"), result.get("ceiling_rule"))
+            if parts:
+                st.markdown(parts, unsafe_allow_html=True)
             # The granular success rate is its own layer, and a marketed product has none,
             # which is not a missing verdict: the else once hung off this test and printed
             # "No verdict" under every approved product's drivers.

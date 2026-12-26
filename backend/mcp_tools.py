@@ -62,7 +62,13 @@ INSTRUCTIONS = (
     "the tier beside any value you give. A Tier 3 company is not rated, and its value is "
     "a reading of the model, not a signal either way: never present it as cheap, dear, a "
     "buy or a sell. On Tier 1 and Tier 2 the rating is Hold unless the price is further "
-    "from the value than the rating's band."
+    "from the value than the rating's band. "
+    "(10) A value can rest on the street's own figures: its provenance says what share of "
+    "it a broker's, an aggregator's or the consensus's revenue figure sets (class C). "
+    "Where that is more than a quarter of the size of equity the company is not rated "
+    "whatever its tier, and its value is never a view of the street: do not present it as "
+    "agreeing or disagreeing with analysts' targets or revenue, and say which figures it "
+    "rests on."
 )
 
 # What the desk tools say about a value's tier, beside it.
@@ -234,6 +240,9 @@ def company(fetch, args):
         "ticker": ticker, "name": value.get("name"),
         "close": value.get("close"), "price_date": value.get("price_date"),
         "tier": value.get("tier"), "tier_note": TIER_NOTE,
+        # What sets the revenue the value rests on, A to E, and whether the share the
+        # street's own figures set closes the rating (roadmap R5).
+        "provenance": _trim(value.get("provenance"), rows=6, text=300),
         "fair_value": _trim({"equity_per_share": value.get("equity_per_share"),
                              "rating": rated, "lenses": value.get("lenses")},
                             rows=8, text=300),
