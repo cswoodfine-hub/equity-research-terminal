@@ -1030,6 +1030,43 @@ no single page connects and every figure it uses is one the book computed.
   fails" and both legs of its gate (`linked_value`, in proportion to the odds). A
   combination's failure leaves its component.
 
+### A crowded class is bounded by its population, never by a forecast of the class
+
+Roadmap R5's class constraint (audit W3-05), obesity and the incretins first, decided by
+the owner on 2026-12-26. The modelled class reached $314bn unrisked in 2035 with nothing
+checking the total. The bound comes from the population: `pool_crowding.py` counts every
+drug, marketed or in development, against one pool of 107.6mm US adults with obesity.
+
+- The marketed incumbents are claimants (`data/pool_incumbents.csv`): each holds a stock
+  of patients a year, its US revenue as its own forecast carries it (layers out: a layer on
+  its own population is a claimant already) over a net price a patient-year from the
+  register. Prices are CMS Part D 2025 spending a beneficiary, halved (the basis every
+  obesity claimant is priced on); Foundayo, which Part D excludes, at Lilly's $299 a month
+  self-pay price. Saxenda and Victoza have no usable price and stay out of the pool, said
+  so; Xultophy, an insulin combination, is out of the class. A diabetes brand counts in
+  full, which overstates its draw by its patients with a BMI under 30, a share the book
+  does not hold. An incumbent is cut only in a year the pool runs short, by the same
+  factor as every claimant (`incumbent_kept`, `forecast.pool_kept`); no book has had one.
+- The factor a pipeline claimant keeps is its crowded starts over its uncrowded, year by
+  year, weighted by its own discount rate (`ratio`; the old crowded peak over uncrowded
+  peak is `peak_ratio`). The obesity pipeline peaks after tirzepatide and semaglutide lose
+  US exclusivity, so a peak ratio never saw the years they crowd.
+- In a pool with an exit (a carryover between nought and one) the treated leave the
+  population at its own exit rate, as the untreated do: the untreated pool is the
+  population less everyone on drug. Lines of therapy and closed pools are unchanged.
+- Zepbound's capture anchor is measured against the same pool (`capture_anchor`, default
+  `pool="shared"`): 3.5629% where it read 3.2576% with the other incumbents' patients
+  counted as untreated. The 23 obesity penetrations written as multiples of it were
+  rebased in their seeds; 19 had no ledger entry and are named in
+  `data/seed_row_adoptions.csv`.
+- The Universe tab draws the class by year and the share of the population on drug
+  (`class_view.py`, `GET /universe/class`, `frontend/class_panel_view.py`), beside outside
+  forecasts (`data/class_outside_forecasts.csv`: Morgan Stanley's and Goldman Sachs's
+  public summaries). They are a cross-check and never bind: as the bound they would make
+  every member's revenue provenance C.
+- The rule changes reach every crowded group, so lung cancer, Lp(a), ATTR, Alzheimer's,
+  the inflammatory pools and the rest move with obesity; measure all 76 for any change here.
+
 ### Form 4 (insider transactions)
 
 - An issuer's `submissions` list on EDGAR carries its Form 4s beside the ones it filed as
