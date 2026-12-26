@@ -12,8 +12,9 @@ program made from one set of inputs.
 The code fingerprint (``code``) is the commit, and where the tree has uncommitted changes
 to what the engine runs or reads, a hash of those changes: ``f1e41ee83fb8`` for a clean
 checkout, ``f1e41ee83fb8+3f9a0c1d2b4e5f60`` for the same commit with edits. The scope is
-``backend/`` and ``data/``, less ``backend/tests`` and ``data/history`` (the record the
-calls are written to, exported after them). A change is a tracked file modified or
+``backend/`` and ``data/``, less ``backend/tests``, ``data/history`` (the record the
+calls are written to, exported after them) and ``data/random_audits.csv`` (the random
+audit register, a record no value reads). A change is a tracked file modified or
 deleted, or a file git does not track and does not ignore, and the hash is taken over
 each such path and its content in the working tree, so two runs on one commit with
 different edits differ, the same edits staged or not do not, and git's diff settings
@@ -38,8 +39,8 @@ The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
   ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book,
   with the two the Medicare negotiated price added on 2026-12-24 (``drug_demand``,
   ``negotiated_prices``; roadmap R8) (``BOOK_TABLES``), and every file under ``data/``
-  but the history and the compressed
-  book. The value reads across companies (competitors that share an indication, the
+  but the history, the compressed book and the random audit register. The value reads
+  across companies (competitors that share an indication, the
   pool of filers behind the launch line, the patent and approval registers), so no list
   of one company's rows could vouch for it. It is the same for every company in one
   recording and changes with any of it, the prices included, so every trading day.
@@ -88,7 +89,10 @@ COLUMNS = ("code_fingerprint", "inputs_fingerprint")
 # --- the code ------------------------------------------------------------------------
 # What the engine runs and reads out of the checkout, and what inside that is not its.
 CODE_SCOPE = ("backend", "data")
-CODE_LEFT_OUT = ("backend/tests", "data/history")
+# The random audit register is a record like the history: nothing valued reads it, and a
+# mark of done left uncommitted on the Mac would otherwise stamp every value made there as
+# made by an edited checkout (random_audit.py).
+CODE_LEFT_OUT = ("backend/tests", "data/history", "data/random_audits.csv")
 # Git's repository variables. A hook started from a linked worktree exports GIT_DIR, and
 # every `git -C <path>` would then answer for that repository rather than this one.
 _GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
@@ -254,9 +258,10 @@ BOOK_TABLES = (
     "refresh_runs",
 )
 
-# Under data/ and not an input: the record the calls are written to, and the compressed
-# copy of the book the deployed app reads, whose rows are the tables above.
-FILES_LEFT_OUT = ("history", "er_tool.db.gz")
+# Under data/ and not an input: the record the calls are written to, the compressed copy
+# of the book the deployed app reads, whose rows are the tables above, and the random
+# audit register, which no value reads (random_audit.py).
+FILES_LEFT_OUT = ("history", "er_tool.db.gz", "random_audits.csv")
 
 # A company's own rows, table by table: the column that makes a row the company's, what
 # that column holds (its id, its ticker, one of its assets' ids or one of their
