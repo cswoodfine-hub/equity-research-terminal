@@ -414,6 +414,11 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
         local = db.get_connection(local_path)
         try:
             got["events"] = {"merged": events.merge(local, new)}
+            # And the items of FDA's and EMA's feeds the watch read here, which the run's
+            # own read may not hold: without them the first pass after a swap found them
+            # new again and ran every reader (news_fda.carry_feeds).
+            from fetchers import news_fda
+            got["feeds"] = news_fda.carry_feeds(local, new)
             got["reviews"] = review.apply_travelled(new, review.travelling(local))
             # And the acquired models written here, with any withdrawn since.
             import acquired_models
