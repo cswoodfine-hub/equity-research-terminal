@@ -300,6 +300,95 @@ def test_a_filer_presenting_in_process_rd_on_its_own_line_is_not_netted_twice():
     assert net[2020] == pytest.approx(5976e6) and net[2021] == pytest.approx(6931e6)
 
 
+def test_merck_2026_spans_are_read_net_of_the_cidara_and_terns_charges():
+    """Merck's own facts, from its 10-K for 2025 and its 10-Qs to the first half of 2026
+    (SEC financial statement data sets, facts without dimensions as company facts carry
+    them). It tags $13,811mm of acquired in-process R&D written off for the first half of
+    2026 inside R&D of $22,333mm, and tags the half and nine months of 2025 at nil. Each
+    year-to-date span is netted by the amount tagged for that same span; the years read as
+    before, and no discrete quarter is stored."""
+    import companyfacts
+    parsed = fe.parse_statements(_facts("companyfacts_mrk_iprd_2026.json"))
+    net = parsed["lines"]["ResearchLessExpensedIprd"]["periods"]
+    assert net[("2026-06-30", "YTD")]["val"] == 22_333_000_000 - 13_811_000_000
+    assert "less expensed" in net[("2026-06-30", "YTD")]["concept"]
+    assert net[("2025-06-30", "YTD")]["val"] == 7_669_000_000          # tagged nil
+    assert net[("2025-09-30", "YTD")]["val"] == 11_903_000_000         # tagged nil
+    assert net[("2024-09-30", "YTD")]["val"] == 13_354_000_000 - 2_756_000_000
+    assert net[("2024-06-30", "YTD")]["val"] == 7_492_000_000 - 656_000_000
+    assert {end: e["val"] for (end, kind), e in net.items() if kind == "FY"} == {
+        "2023-12-31": 19_122_000_000, "2024-12-31": 14_482_000_000,
+        "2025-12-31": 15_789_000_000}
+    assert not [key for key in net if key[1] == "Q"]
+    filed = parsed["lines"]["ResearchAndDevelopmentExpense"]["periods"]
+    assert filed[("2026-06-30", "YTD")]["val"] == 22_333_000_000
+    rows = [r for r in companyfacts.financial_rows(parsed)
+            if r["metric"] == "ResearchLessExpensedIprd" and r["period_type"] == "YTD"]
+    by_end = {r["period_end"]: (r["fiscal_year"], r["fiscal_period"], r["value"]) for r in rows}
+    assert by_end["2026-06-30"] == (2026, "6M", 8_522_000_000)
+    assert by_end["2025-09-30"] == (2025, "9M", 11_903_000_000)
+
+
+def _span(start, end, val, form="10-Q"):
+    return {"start": start, "end": end, "val": val, "form": form, "filed": "2026-11-05"}
+
+
+def _usd(entries):
+    return {"units": {"USD": entries}}
+
+
+def test_a_span_the_filer_tags_no_in_process_amount_for_is_left_out():
+    """A nil tagged for a span says the span carries no deal; nothing tagged says nothing.
+    The first half of each year is tagged, the nine months are not, so the nine months
+    have no net row and a trailing figure cannot be built from them."""
+    payload = {"facts": {"us-gaap": {
+        "ResearchAndDevelopmentExpense": _usd([
+            _span("2025-01-01", "2025-12-31", 1000e6, "10-K"),
+            _span("2025-01-01", "2025-06-30", 450e6), _span("2025-01-01", "2025-09-30", 700e6),
+            _span("2026-01-01", "2026-06-30", 900e6), _span("2026-01-01", "2026-09-30", 1400e6)]),
+        "ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff": _usd([
+            _span("2025-01-01", "2025-06-30", 0.0), _span("2026-01-01", "2026-06-30", 300e6)]),
+    }}}
+    net = fe.parse_statements(payload)["lines"]["ResearchLessExpensedIprd"]["periods"]
+    assert net[("2026-06-30", "YTD")]["val"] == pytest.approx(600e6)
+    assert net[("2025-06-30", "YTD")]["val"] == pytest.approx(450e6)
+    assert ("2026-09-30", "YTD") not in net and ("2025-09-30", "YTD") not in net
+    assert net[("2025-12-31", "FY")]["val"] == pytest.approx(1000e6)
+
+
+def test_a_span_on_the_excluding_concept_is_copied_as_filed():
+    """The excluding concept already leaves acquired in-process R&D out, so its spans are
+    the net figure with nothing tagged."""
+    payload = {"facts": {"us-gaap": {
+        "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost": _usd([
+            _span("2025-01-01", "2025-12-31", 13337e6, "10-K"),
+            _span("2025-01-01", "2025-09-30", 9800e6), _span("2026-01-01", "2026-09-30", 10900e6)]),
+    }}}
+    net = fe.parse_statements(payload)["lines"]["ResearchLessExpensedIprd"]["periods"]
+    assert net[("2026-09-30", "YTD")]["val"] == pytest.approx(10900e6)
+    assert net[("2025-09-30", "YTD")]["val"] == pytest.approx(9800e6)
+
+
+def test_a_filer_presenting_in_process_rd_apart_has_no_span_netted():
+    """The plain and excluding figures agree for the half of 2026 against $300mm tagged,
+    so the tagged amounts sit outside R&D and the plain half of 2025 is not netted by the
+    $200mm tagged for it."""
+    payload = {"facts": {"us-gaap": {
+        "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost": _usd([
+            _span("2026-01-01", "2026-06-30", 900e6)]),
+        "ResearchAndDevelopmentExpense": _usd([
+            _span("2025-01-01", "2025-06-30", 800e6), _span("2026-01-01", "2026-06-30", 900e6)]),
+        "ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff": _usd([
+            _span("2025-01-01", "2025-06-30", 200e6), _span("2026-01-01", "2026-06-30", 300e6)]),
+    }}}
+    periods = fe.parse_statements(payload)["lines"]
+    assert periods["ResearchAndDevelopmentExpense"]["periods"][("2025-06-30", "YTD")][
+        "concept"] == "ResearchAndDevelopmentExpense"
+    net = periods["ResearchLessExpensedIprd"]["periods"]
+    assert net[("2025-06-30", "YTD")]["val"] == pytest.approx(800e6)
+    assert net[("2026-06-30", "YTD")]["val"] == pytest.approx(900e6)
+
+
 def _fy_values(parsed, key):
     return {end[:4]: e["val"] for (end, kind), e in parsed["lines"][key]["periods"].items()
             if kind == "FY"}
