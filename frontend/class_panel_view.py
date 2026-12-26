@@ -21,7 +21,9 @@ from components import tokens as TK
 NO_DATA = "no free data"
 YEARS_SHOWN = (2026, 2030, 2035, 2040)
 # The register's price bases, in words.
-BASIS_WORDS = {"per_beneficiary": "CMS Part D spend a beneficiary, halved",
+BASIS_WORDS = {"labelled_year_net": "a labelled year of CMS Part D spend, net of its maker's "
+                                    "filed US gross-to-net",
+               "per_beneficiary": "CMS Part D spend a beneficiary, halved",
                "self_pay": "the maker's self-pay price"}
 
 
@@ -160,8 +162,11 @@ def members_table(p: dict) -> str:
         if m.get("kind") == "marketed":
             if m.get("in_pool"):
                 words = BASIS_WORDS.get(m.get("price_basis"), m.get("price_basis"))
-                basis = (f"in the pool at ${m['price']:,.0f} a patient-year, {esc(words)}: "
-                         f"{esc(m.get('price_source'))}")
+                share = m.get("pool_share")
+                counted = (f", counting {pct(share, 1)} of its patients, those with obesity"
+                           if _num(share) and share < 1 else "")
+                basis = (f"in the pool at ${m['price']:,.0f} a patient-year, {esc(words)}"
+                         f"{esc(counted)}: {esc(m.get('price_source'))}")
             else:
                 basis = f"out of the pool: {esc(m.get('price_source') or m.get('missing'))}"
         else:
@@ -214,9 +219,9 @@ def panel_html(p: dict | None) -> str:
         f'<div class="cls-fig">{pool_svg(p)}</div>'
         f'<p class="muted">Patients in millions on drug each year, against the '
         f'{mm(pool.get("population"))} US adults with obesity every member draws on. A marketed '
-        f'product\'s patients are its US revenue over its own net price a patient-year '
-        f'(data/pool_incumbents.csv); a diabetes brand is counted in full, which overstates its '
-        f'draw by its patients with a BMI under 30, a share the book does not hold. {esc(rule)}. '
+        f'product\'s patients are its US revenue over a labelled year of its price net of its '
+        f'maker\'s filed US gross-to-net (data/pool_incumbents.csv); a diabetes brand counts only '
+        f'its patients with obesity, 58% of diagnosed diabetics (CDC). {esc(rule)}. '
         f'{esc(short)}.</p>'
         f'{members_table(p)}'
         f'<p class="muted">{esc(p.get("basis"))}.</p>'

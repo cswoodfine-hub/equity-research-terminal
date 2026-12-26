@@ -1087,12 +1087,16 @@ drug, marketed or in development, against one pool of 107.6mm US adults with obe
 - The marketed incumbents are claimants (`data/pool_incumbents.csv`): each holds a stock
   of patients a year, its US revenue as its own forecast carries it (layers out: a layer on
   its own population is a claimant already) over a net price a patient-year from the
-  register. Prices are CMS Part D 2025 spending a beneficiary, halved (the basis every
-  obesity claimant is priced on); Foundayo, which Part D excludes, at Lilly's $299 a month
-  self-pay price. Saxenda and Victoza have no usable price and stay out of the pool, said
-  so; Xultophy, an insulin combination, is out of the class. A diabetes brand counts in
-  full, which overstates its draw by its patients with a BMI under 30, a share the book
-  does not hold. An incumbent is cut only in a year the pool runs short, by the same
+  register. Prices are a labelled year of CMS Part D 2025 spending a claim, net of each
+  maker's own filed US gross-to-net (Lilly 58.83%, its 10-K; Novo 69.50%, annual report note
+  2.1); Foundayo, which Part D excludes, at Lilly's $299 a month self-pay price. Saxenda and
+  Victoza have no usable price and stay out of the pool, said so; Xultophy, an insulin
+  combination, is out of the class. A diabetes brand counts at the share of diagnosed
+  diabetics with obesity, 58.13% (NCHS Data Briefs 516 and 508), the `pool_share` column. The
+  owner chose this fuller basis on 2026-12-26 over the CMS spend a beneficiary halved, which
+  put 16.5% of US adults with obesity on drug in 2026. On this basis 5.9% are at the end of
+  2025, against Morgan Stanley's 6% of the obese or diabetic treated in 2025, and 7.9% in
+  2026. An incumbent is cut only in a year the pool runs short, by the same
   factor as every claimant (`incumbent_kept`, `forecast.pool_kept`); no book has had one.
 - The factor a pipeline claimant keeps is its crowded starts over its uncrowded, year by
   year, weighted by its own discount rate (`ratio`; the old crowded peak over uncrowded
@@ -1102,10 +1106,11 @@ drug, marketed or in development, against one pool of 107.6mm US adults with obe
   population at its own exit rate, as the untreated do: the untreated pool is the
   population less everyone on drug. Lines of therapy and closed pools are unchanged.
 - Zepbound's capture anchor is measured against the same pool (`capture_anchor`, default
-  `pool="shared"`): 3.5629% where it read 3.2576% with the other incumbents' patients
-  counted as untreated. The 23 obesity penetrations written as multiples of it were
-  rebased in their seeds; 19 had no ledger entry and are named in
-  `data/seed_row_adoptions.csv`.
+  `pool="shared"`): 3.3944% where it read 3.2576% with the other incumbents' patients
+  counted as untreated (3.5629% on the first basis). The 23 obesity penetrations written as
+  multiples of it are rebased in their seeds, each from its value before R5 (the note's
+  "was"); 19 had no ledger entry and are named in `data/seed_row_adoptions.csv`. A change
+  to an incumbent's price or share moves the anchor: re-measure it and rebase the 23.
 - The Comps tab's indication landscape draws the class as a Class view, offered where the
   population has one (obesity): the class by year and the share of the population on drug
   (`class_view.py`, `GET /indications/{id}/class`, `frontend/class_panel_view.py`). It sat

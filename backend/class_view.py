@@ -136,6 +136,7 @@ def build(db_path=None, group: str = GROUP) -> dict:
             asset_id = pool_crowding.incumbent_asset(conn, row["ticker"], row["brand"])
             entry = {"asset_id": asset_id, "name": row["brand"], "ticker": row["ticker"],
                      "kind": "marketed", "label": row["label"], "price": row["price"],
+                     "pool_share": row.get("pool_share", 1.0),
                      "price_basis": row["price_basis"], "price_source": row["price_source"],
                      "note": row["note"]}
             if row["price_basis"] == "excluded":
