@@ -346,3 +346,47 @@ def test_the_evaluation_reads_a_several_study_release_study_by_study(tmp_path):
     got = RE.run(complete, conn=conn, only=cases, ask=_second(reads))["score"]
     assert got["close_precision"] == 1.0 and got["close_recall"] == 1.0
     assert got["outcome_right"] == 1.0
+
+
+def test_the_models_read_a_fetched_release_with_the_book_free(tmp_path):
+    """A release whose body is not on file is fetched and cached in filing_sections. The
+    cache was left uncommitted while the next release was fetched and the first one read
+    by both models: the book's write lock held through all of it, and every model log
+    write on its own connection waited 30 seconds behind it. The cache is committed as it
+    is stored, so the fetches and the reads find the book free, and the bodies stay on
+    file."""
+    from lockcheck import free
+    path, conn = _book(tmp_path)
+    _studies(conn, ("NCT1", "SHASTA-3"), ("NCT2", "SHASTA-4"))
+    _catalyst(conn, 1, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT1")
+    _catalyst(conn, 2, "data readout", "2027-06-01", "Phase 3, Rhapsido", "NCT2")
+    for accession in ("A-1", "A-2"):
+        conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                     " event_date, quote, source_url) VALUES (?, 1, 'remibrutinib', 3,"
+                     " 'positive', '2026-11-01', ?, ?)",
+                     (accession, S3_MET, f"https://example.com/{accession}"))
+    conn.commit()
+    seen = []
+
+    def get(url):
+        seen.append(("fetch", free(path)))
+        return TWO
+
+    reads = {"SHASTA-3": ("positive", S3_MET), "SHASTA-4": ("negative", S4_MISSED)}
+    first, second = _first(reads), _second(reads)
+
+    def complete(*a, **kw):
+        seen.append(("model", free(path)))
+        return first(*a, **kw)
+
+    def ask(*a, **kw):
+        seen.append(("second read", free(path)))
+        return second(*a, **kw)
+
+    got = SO.extract(path, today=TODAY, complete=complete, ask=ask, fetch=True, get=get)
+    assert got["read"] == 2 and not got["errors"]
+    assert {kind for kind, _ in seen} == {"fetch", "model", "second read"}
+    assert all(ok for _, ok in seen), seen
+    assert conn.execute("SELECT COUNT(*) FROM filing_sections WHERE section = 'readout'"
+                        " AND accession IN ('A-1', 'A-2')").fetchone()[0] == 2
+    assert free(path)
