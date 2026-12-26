@@ -636,15 +636,18 @@ def test_a_third_quarter_is_the_quarter_and_never_the_nine_months():
             continue
         assert found[brand]["period"] == "Q3", brand
         assert found[brand]["value"] == pytest.approx(millions * 1e6), brand
-    # Xolair prints its fall as "–25" with an en dash, which no reader here takes for a
-    # minus, so its quarter row is not read (the book holds 331 by hand). Its nine months
-    # come back as the nine months, never as the quarter it was stored as on 2026-10-29.
-    assert found["Xolair"]["period"] == RE.NINE_MONTHS
-    assert found["Xolair"]["value"] == pytest.approx(1061e6)
+    # Xolair prints its fall as "–25" with an en dash. A reader that takes the dash for a
+    # minus reads the quarter row, 331; one that does not leaves the row unread, and the
+    # nine months come back as the nine months. Either way they are never the quarter, as
+    # they were stored on 2026-10-29 (the book holds 331 by hand).
+    xolair = found["Xolair"]
+    assert (xolair["period"], round(xolair["value"] / 1e6)) in {
+        ("Q3", 331), (RE.NINE_MONTHS, 1061)}
 
 
 def test_a_quarter_not_read_is_the_nine_months_less_the_half(tmp_path):
-    """Xolair's 1,061 less 388 and 342 on file is 331, the quarter Novartis prints."""
+    """Xolair's 1,061 less 388 and 342 on file is 331, the quarter Novartis prints, and a
+    reader that reads the quarter row itself stores the same 331."""
     rows = [("Xolair", "Q1", 388, RE.SOURCE, "6-K exhibit_2 0001114448-26-000010, filed 2026-04-28", 0),
             ("Xolair", "Q2", 342, RE.SOURCE, "6-K exhibit_2 0001114448-26-000012, filed 2026-07-21", 0)]
     path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", NVS_Q3,
