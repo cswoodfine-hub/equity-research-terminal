@@ -594,7 +594,12 @@ def room(book: dict, long_run_growth: float = 0.0) -> tuple[dict, float, int | N
     sits at 0.95 times its old real peak ten years on. Gilead, the one prior organic
     breakout of Lilly's shape, went 2.9 times in two years on hepatitis C and then fell
     4.0% a year for a decade to 0.66 times its peak. The sample is survivors, so the
-    figure is biased up and the truth is at or below zero (docs/perpetuity.md)."""
+    figure is biased up and the truth is at or below zero (docs/perpetuity.md).
+
+    That evidence is large-cap franchises, so forecast_view.company_bridge holds the
+    launches here only where the company's filings show a business at scale. A company
+    whose book is its risked pipeline has no franchise to hold to, and the cap threw away
+    most of what its research bought while the spend stayed charged (2026-12-26)."""
     if not book or max(book.values()) <= 0:
         return {}, 0.0, None
     g = long_run_growth or 0.0
@@ -655,7 +660,8 @@ def programme(*, budget: dict, rate: float, lag: int, life: int, erosion_year1: 
     which grows with them past the hold. The renewal cap holds the launches' share of the
     budget to the growth a generation may add, on the spend and the credit alike (audit
     W4-19: it credited part and charged all). ``room`` caps the launches at the book's best
-    real year, as before. ``growth``: {"share", "wc"} per dollar of revenue added and of
+    real year, as before; None leaves them uncapped (a company with no business at scale,
+    company_bridge). ``growth``: {"share", "wc"} per dollar of revenue added and of
     working capital given back on a fall, charged on book and launches together less what
     the book's own line charges. ``decay``: a fall a year in what a dollar buys, for the
     lens only (the analyst's registered test of 2026-12-10 rejected it for the headline).

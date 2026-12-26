@@ -8642,7 +8642,10 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                f"{research.get('launches_per_share') or 0:,.2f} a share bought by the "
                f"research budget, less that budget, "
                f"{-(research.get('spend_per_share') or 0):,.2f}")
-    if cap.get("peak"):
+    if cap.get("applies") is False:
+        fut_tip += ("; launches not held to a best year: its filings show no business at "
+                    "scale, and the cap is measured on large-cap franchises")
+    elif cap.get("peak"):
         fut_tip += (f"; launches held to the book's own best year, ${cap['peak']:,.0f}mm in "
                     f"{cap.get('peak_year')}, grown at "
                     f"{(cap.get('growth') or 0):.2%} a year"
