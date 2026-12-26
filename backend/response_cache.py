@@ -10,7 +10,8 @@ A read here depends on three things only: the database, the curated files under 
 and the date. So a response is kept against a stamp of exactly those, and served again for
 as long as the stamp is unchanged, which makes a hit exact rather than merely recent. The
 stamp is the database file and its write-ahead log's modification times, the newest
-modification time under ``data/``, and today's date.
+modification time under ``data/`` (less ``STAMP_LEFT_OUT``, files no read is made from),
+and today's date.
 
 When the stamp moves, company and theme reads recompute before serving so related
 figures cannot silently mix old cached values with current ones. Broad universe reads
@@ -107,6 +108,10 @@ REVALIDATE_FLOOR_S = 60.0
 # The data directory holds several hundred files; its newest mtime is re-read at most this
 # often rather than on every request.
 DATA_STAMP_TTL_S = 2.0
+# Files at the top of data/ that no cached read is computed from, so a write to one moves
+# no stamp. The random audit register is read only by /book/data, which is never cached,
+# and marking an audit done would otherwise revalue all 76 companies (random_audit.py).
+STAMP_LEFT_OUT = ("random_audits.csv",)
 
 # Where the responses are kept between processes. Outside data/, whose newest file is part
 # of the stamp, and ignored by git.
@@ -154,7 +159,10 @@ def _newest_data_file() -> int:
         return _data_stamp[1]
     newest = 0
     for root, _dirs, files in os.walk(DATA_DIR):
+        top = root == os.fspath(DATA_DIR)          # os.walk yields its own top unchanged
         for name in files:
+            if top and name in STAMP_LEFT_OUT:
+                continue
             newest = max(newest, _mtime(os.path.join(root, name)))
     _data_stamp[0], _data_stamp[1] = now, newest
     return newest

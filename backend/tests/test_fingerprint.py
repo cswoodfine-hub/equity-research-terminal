@@ -80,6 +80,8 @@ def test_a_file_added_or_deleted_is_a_change_and_the_tests_the_record_and_the_ui
     (repo / "frontend" / "page.py").write_text("TITLE = 'other'\n")
     (repo / "data" / "book.db").write_bytes(b"ignored by git")
     (repo / "notes.txt").write_text("outside the scope")
+    # The random audit register is a record no value reads, like the history.
+    (repo / "data" / "random_audits.csv").write_text("month,ticker,status\n2026-12,AAA,done\n")
     assert fingerprint.code_of(repo) == clean
     (repo / "data" / "new_register.csv").write_text("ticker\nBBB\n")
     added = fingerprint.code_of(repo)
@@ -415,6 +417,7 @@ def test_what_is_not_an_input_under_data_leaves_the_fingerprint_alone(tmp_path):
     (data / "history" / "model_calls.ndjson").write_text('{"id": 1}\n')
     (data / "er_tool.db.gz").write_bytes(b"another compressed book")
     (data / ".DS_Store").write_bytes(b"finder again")
+    (data / "random_audits.csv").write_text("month,ticker,status\n2026-12,TST,open\n")
     assert _prints(path, data) == before
 
 
