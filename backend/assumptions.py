@@ -830,6 +830,12 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         scalars_here["penetration_peak_pct"] = peak * factor
         crowding.append({"indication": entry["name"], "factor": factor,
                          "stated": peak, "applied": peak * factor})
+    # A marketed incumbent in a shared pool (data/pool_incumbents.csv) holds the patients
+    # its own forecast does, and is cut only in a year the claims on the pool run past what
+    # is left, by the same factor as every claimant (pool_crowding.incumbent_kept). No
+    # book has had such a year; this is what makes the rule hold for every claimant.
+    pool_kept = (pool_crowding.incumbent_kept(conn, asset_id, scenario)
+                 if asset is not None and asset["is_marketed"] else {})
 
     floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario, indications)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
@@ -899,6 +905,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "phase": phase["phase"] if phase else None,
         # What each shared-pool indication kept, so the forecast can say so.
         "crowding": crowding,
+        # {year: share of its forecast patients} a marketed incumbent keeps where its pool
+        # runs short; empty otherwise (forecast.build applies it to the approved business).
+        "pool_kept": pool_kept,
         # Pool figures taken from the disease rather than from a row on this asset.
         "epidemiology": filled,
         # Stated where the book states one, and otherwise read from the INN stem. The
