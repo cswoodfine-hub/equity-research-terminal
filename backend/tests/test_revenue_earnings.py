@@ -245,6 +245,23 @@ def test_worldwide_row_drops_a_row_that_does_not_reconcile():
     assert RE.read_worldwide_rows(broken) == {}
 
 
+# Regeneron's Q3 2026 release (8-K exhibit 0000872589-26-000032), Table 5's three months.
+REGN_Q3 = (Path(__file__).parent / "fixtures" / "regn_8k_q3_us_row_total.txt").read_text()
+
+
+def test_a_row_of_regions_and_their_total_is_not_a_worldwide_row():
+    """Regeneron prints the United States, the rest of the world and the total, this
+    quarter and last: "Lynozyfic $ 18.6 $ 0.4 $ 19.0 $ 0.8 $ — $ 0.8". Read as Pfizer's
+    shape, 19.0 and 0.8 made the 18.6 in front within one and a half, and the United
+    States column passed for the product. Three figures printed to one decimal are good
+    to 0.15, and 19.8 is not 18.6."""
+    assert "Lynozyfic" not in RE.read_worldwide_rows(REGN_Q3)
+    # The table is still read, by the reader its shape belongs to, and the total taken.
+    found = RE.read_table(REGN_Q3, ["Lynozyfic", "Libtayo", "Praluent"])
+    assert found["Lynozyfic"] == pytest.approx(19.0e6)
+    assert found["Libtayo"] == pytest.approx(550.0e6)
+
+
 def test_read_table_only_returns_names_it_was_given():
     """A subtotal row is shaped exactly like a product row. "Total HIV" reconciles as
     cleanly as Biktarvy does, so the brand list is the only thing separating them."""

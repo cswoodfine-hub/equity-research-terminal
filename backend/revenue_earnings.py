@@ -466,18 +466,29 @@ def read_worldwide_rows(text: str) -> dict:
     for index, line in enumerate(lines):
         inline = _ROW_INLINE.match(line)
         if inline:
-            brand, values = inline.group(1).strip(), _figures(inline.group(2))
+            brand, cells = inline.group(1).strip(), inline.group(2)
         else:
             alone = _ROW_ALONE.match(line)
             if not alone or not alone.group(1).strip() or index + 1 >= len(lines):
                 continue
-            brand, values = alone.group(1).strip(), _figures(lines[index + 1])
+            brand, cells = alone.group(1).strip(), lines[index + 1]
+        # The figures _figures reads, each with the unit it is printed to.
+        values = [(float(m.group(1).replace(",", "")), revenue_mdna._unit(m.group(1)))
+                  for m in _NUMBER.finditer(cells) if not m.group(2)]
         # Worldwide, then the prior year, then the same pair for the United States and
         # for international. Fewer columns than that is a different table.
         if len(values) < 5:
             continue
-        worldwide, united_states, international = values[0], values[2], values[4]
-        if abs((united_states + international) - worldwide) <= 1.5:
+        (worldwide, w), (united_states, u), (international, i) = (values[0], values[2],
+                                                                   values[4])
+        # The two legs make the worldwide figure to within their rounding: half a printed
+        # unit of each of the three, as revenue_mdna._rounding holds a row's total. Pfizer
+        # prints to the unit, so that is the one and a half it always was. Regeneron prints
+        # to one decimal, the United States, the rest of the world and the total for this
+        # quarter and last: "Lynozyfic $ 18.6 $ 0.4 $ 19.0 $ 0.8 $ — $ 0.8". Read as this
+        # shape, 19.0 and 0.8 made the 18.6 in front within one and a half, and the United
+        # States column passed for the product (2026-10-30 release). Within 0.15 it does not.
+        if abs((united_states + international) - worldwide) <= 0.5 * (w + u + i) + 1e-9:
             out[brand] = worldwide
     return out
 
