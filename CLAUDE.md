@@ -941,6 +941,18 @@ no single page connects and every figure it uses is one the book computed.
   return on an R&D ratio charged inside every asset, credited launches from 2026 out of
   R&D already spent, and was the largest single line for several companies (Bristol
   Myers: $60 of a $102 value on 2026-12-10).
+- The launches are held to the book's best year in real terms (`future_pipeline.room`)
+  only where the company's filings show a business at scale (`cost_structure.company`'s
+  `mature`, the test that also decides whether its own R&D share of revenue is read).
+  The cap's evidence is large-cap franchises (docs/perpetuity.md). A company whose book is
+  its risked pipeline has a small expected figure for a best year. The cap threw away 53%
+  to 93% of the launches its research bought while charging the spend in full, and on the
+  2026-12-26 book that alone put 11 of the 17 values below nil. Decided with the analyst
+  that day (`AUDIT-2026-12-18/outputs/research_line_2026-12-26/`): 11 below nil after it,
+  the clinical-stage median value to price 0.19 to 0.51, no company at scale moving. The
+  research that remains negative is measured: at the pool's rate, research about breaks
+  even near a 7% discount rate and costs more than it returns at the 10% to 14% that
+  clinical-stage names carry.
 - It was tested on 2026-12-10 against what came next
   (`docs/research/2026-12-10-launch-productivity-test.md`), with the rules registered
   first. Neither the own record, nor an out-of-sample weight, nor a financial factor

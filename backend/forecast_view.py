@@ -3697,7 +3697,8 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
       at the chance the company is still spending. After tax as deducted.
     - **The research programme**: the filed R&D run-rate, the named pipeline's development
       taken out of it, buys the launches beyond the named pipeline (future_pipeline.
-      programme). Reported net, launches less spend, with both beside it.
+      programme). Reported net, launches less spend, with both beside it. The launches are
+      held to the book's best real year only where the filings show a business at scale.
     - **Growth**: the capital the book's growth takes (growth_charge).
     - **Tax adjustment**: the tax the parts carry, each on its own profit, against the tax
       the company pays on its whole profit with losses carried forward.
@@ -3824,6 +3825,15 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     book = (FP.book_revenue(book_parts, span, erosion.get("year1_pct") or 0.0,
                             erosion.get("decay_pct") or 0.0) if book_parts else {})
     space, peak, peak_year = FP.room(book, ctx["long_run"]) if book else ({}, 0.0, None)
+    # The launches are held to the book's best year only where the company's filings show
+    # a business at scale (cost_structure.company's ``mature``, the test that also decides
+    # whether its own R&D share of revenue is read). The cap's evidence is large-cap
+    # franchises (docs/perpetuity.md). A company whose book is its risked pipeline has no
+    # franchise to hold to: its best year is a small expected figure, and the cap threw
+    # away 53% to 93% of what its research bought while the spend stayed charged. Eleven
+    # of the 17 values below nil on 2026-12-26 were there for that alone (decided with the
+    # analyst that day, AUDIT-2026-12-18/outputs/research_line_2026-12-26).
+    at_scale = bool(co.get("mature"))
     growth = ctx.get("growth") or {}
     research = {"value": None, "reason": None}
     if rate_used is None:
@@ -3840,7 +3850,8 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             erosion_year1=erosion["year1_pct"], erosion_decay=erosion.get("decay_pct") or 0.0,
             ratios={**ratios, "royalty": 0.0, "tax": tax_rate}, discount=wacc,
             base_year=base_year,
-            horizon=horizon, long_run_growth=ctx["long_run"], room=space,
+            horizon=horizon, long_run_growth=ctx["long_run"],
+            room=space if at_scale else None,
             growth={"share": growth.get("value") or 0.0, "wc": growth.get("wc") or 0.0},
             book=book, decay=decay)
         research = {
@@ -3870,10 +3881,14 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "decay": decay or None,
             "book_peak": peak, "book_peak_year": peak_year,
             "cap": {"peak": peak, "peak_year": peak_year, "growth": ctx["long_run"],
-                    "basis": "the book's own best year in real terms, grown at the long-run "
-                             "rate from it: the launches refill what erodes and do not make "
-                             "the company larger than it has ever modelled being "
-                             "(docs/perpetuity.md)",
+                    "applies": at_scale,
+                    "basis": ("the book's own best year in real terms, grown at the long-run "
+                              "rate from it: the launches refill what erodes and do not make "
+                              "the company larger than it has ever modelled being "
+                              "(docs/perpetuity.md)") if at_scale else (
+                        "not applied: the company's filings show no business at scale "
+                        "(revenue below its cost of sales, R&D and SG&A), and the cap is "
+                        "measured on large-cap franchises (docs/perpetuity.md)"),
                     "capped_share": got.get("capped_share"),
                     "binds": bool((got.get("capped_share") or 0) > 0.01)},
             "capped_from": got.get("capped_from"), "capped_share": got.get("capped_share"),

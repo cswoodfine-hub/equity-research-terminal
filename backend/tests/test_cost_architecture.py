@@ -395,6 +395,26 @@ def test_retiring_a_programme_spends_less_only_as_the_company_winds_down():
     assert min(both["going"].values()) > min(single["going"].values())
 
 
+def test_the_room_cap_holds_only_a_business_at_scale():
+    """2026-12-26: the launches are held to the book's best real year only where the
+    filings show a business at scale. A company whose book is its risked pipeline is not
+    held to it, so the research it pays for is not thrown away; what the research costs
+    while the run-rate is held does not change."""
+    part = _pipeline_part(launch=2028, pos=0.3, revenue=200.0)
+    filed = {"sga": 100.0, "rd": 600.0, "revenue": 0.0, "admin_only": False,
+             "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    pipeline = V.company_bridge(None, [part], _context(company={**filed, "mature": False}))
+    scale = V.company_bridge(None, [part], _context(company={**filed, "mature": True}))
+    free, held = pipeline["research"], scale["research"]
+    assert held["cap"]["applies"] is True and held["cap"]["binds"]
+    assert held["capped_share"] > 0.5
+    assert free["cap"]["applies"] is False and not free["cap"]["binds"]
+    assert free["capped_share"] == 0 and free["capped_from"] is None
+    assert free["launches_value"] > held["launches_value"]
+    spend = lambda got: {f["year"]: f["spend"] for f in got["flows"] if f["year"] <= 2030}
+    assert spend(free) == pytest.approx(spend(held))
+
+
 def test_a_later_launch_needs_more_financing():
     """W2-02, W4-15: the cash path reads the trial's own launch."""
     soon = V.company_bridge(None, [_pipeline_part(launch=2027, pos=0.8)],
