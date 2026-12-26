@@ -1111,8 +1111,10 @@ drug, marketed or in development, against one pool of 107.6mm US adults with obe
   multiples of it are rebased in their seeds, each from its value before R5 (the note's
   "was"); 19 had no ledger entry and are named in `data/seed_row_adoptions.csv`. A change
   to an incumbent's price or share moves the anchor: re-measure it and rebase the 23.
-- The Universe tab draws the class by year and the share of the population on drug
-  (`class_view.py`, `GET /universe/class`, `frontend/class_panel_view.py`), beside outside
+- The Comps tab's indication landscape draws the class as a Class view, offered where the
+  population has one (obesity): the class by year and the share of the population on drug
+  (`class_view.py`, `GET /indications/{id}/class`, `frontend/class_panel_view.py`). It sat
+  under the Universe tab's front page until the owner moved it on 2026-12-26. Beside it, outside
   forecasts (`data/class_outside_forecasts.csv`: Morgan Stanley's and Goldman Sachs's
   public summaries). They are a cross-check and never bind: as the bound they would make
   every member's revenue provenance C.

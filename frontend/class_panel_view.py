@@ -1,4 +1,5 @@
-"""The class against one population, drawn: pure builders on ``/universe/class``'s answer.
+"""The class against one population, drawn: pure builders on ``/indications/{id}/class``'s
+answer, the Class view of the Comps tab's indication landscape.
 
 Three blocks under one heading. The class's revenue by year, marketed and pipeline, with
 the pipeline's success case beyond its odds hatched, and the outside forecasts beside it,

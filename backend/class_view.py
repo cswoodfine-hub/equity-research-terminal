@@ -1,6 +1,8 @@
 """A crowded class against one population: its revenue by year and the share of the
 population it holds on drug, beside outside forecasts that never bind (roadmap R5, audit
-W3-05). Obesity and the incretins first: the Universe tab's class panel.
+W3-05). Obesity and the incretins first: the Class view of the Comps tab's indication
+landscape, offered where the indication's population has a class (``available``). It sat
+under the Universe tab's front page until the owner moved it there on 2026-12-26.
 
 The bound comes from the population, not from a forecast of the class. pool_crowding counts
 every drug, marketed or in development, against one pool of US adults with obesity, and
@@ -64,6 +66,26 @@ def outside_forecasts(group: str = GROUP, path: pathlib.Path | None = None) -> l
                     "us_treated_pct": num("us_treated_pct"), "url": row.get("url"),
                     "read_on": row.get("read_on"), "note": row.get("note")})
     return out
+
+
+def available(group: str) -> bool:
+    """Whether a population has a class to draw: marketed incumbents on the register or an
+    outside forecast for it. Obesity alone, for now; every other population is a landscape
+    without a Class view."""
+    return bool(outside_forecasts(group)
+                or any(r["group_key"] == group for r in pool_crowding.incumbent_rows()))
+
+
+def for_indication(db_path, indication_id: int) -> dict | None:
+    """The class of the population an indication belongs to, or None where it has none."""
+    conn = db.get_connection(db_path)
+    try:
+        if conn.execute("SELECT 1 FROM indications WHERE id = ?", (indication_id,)).fetchone() is None:
+            return None
+        group = pool_crowding.group_of(conn, indication_id)
+    finally:
+        conn.close()
+    return build(db_path, group) if available(group) else None
 
 
 def _group_indication(conn, group: str) -> int | None:

@@ -138,6 +138,14 @@ agency date, or reads "no timing given, checked on" a date.
   no period; columnar tables where the reader cannot tell the column (GSK, Sanofi, AbbVie,
   Amgen) gave nothing. Held statements wait in `readout_timing` (status held) and are not
   yet on the review list.
+- **The Mac's rows of 11 to 22 December, committed 26 December.** The watch appended 311
+  rows to the Mac's register that main lacked (27 dated on 14 studies, 284 "no timing
+  given"). No ledger held them, so the published book never had them and the Mac's book
+  lost them at each swap. The same audit (every dated row by hand, one in five of the
+  rest) held 2: AbbVie's sentence on INTREPID's 36-week extension data, from two copies
+  of its release, tied by the reader's choice to the Phase 2 study in HS (NCT05139602).
+  Dry run on the 26 December book: 3 readouts dated (ADEPT-2, LunairCF, IOLITE), 31
+  checked marks newer, six companies valued before and after, none moved.
 
 ## Phase 3. Make sure nothing new slips
 
