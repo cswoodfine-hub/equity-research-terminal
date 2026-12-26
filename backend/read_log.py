@@ -24,6 +24,11 @@ import threading
 import time
 
 _FRESH = threading.local()
+# How long the record waits for the book's write lock, in milliseconds. Not the book's 30
+# seconds: the record is soft, and a reader that asked the model while holding a write of
+# its own waited the whole 30 seconds for its own lock on every call, and lost the record
+# anyway (the watch's readout timing reader, 2026-12-25: ten minutes, one call on record).
+BUSY_TIMEOUT_MS = 2000
 
 
 def on() -> bool:
@@ -90,6 +95,7 @@ def record(model: str | None, prompt_hash: str, doc_hash: str, *, reply: str | N
     except Exception:                                            # noqa: BLE001
         return
     try:
+        conn.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_MS)}")
         conn.execute(
             """INSERT INTO model_reads (at, reader, provider, model_asked, model_reported,
                    prompt_hash, doc_hash, reply, input_tokens, output_tokens, latency_ms,
