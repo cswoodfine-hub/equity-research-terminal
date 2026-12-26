@@ -19,6 +19,9 @@ from components import tokens as TK
 
 NO_DATA = "no free data"
 YEARS_SHOWN = (2026, 2030, 2035, 2040)
+# The register's price bases, in words.
+BASIS_WORDS = {"per_beneficiary": "CMS Part D spend a beneficiary, halved",
+               "self_pay": "the maker's self-pay price"}
 
 
 def esc(text) -> str:
@@ -155,8 +158,9 @@ def members_table(p: dict) -> str:
         rev = m.get("revenue") or {}
         if m.get("kind") == "marketed":
             if m.get("in_pool"):
-                basis = (f"in the pool at ${m['price']:,.0f} a patient-year "
-                         f"({esc(m.get('price_basis'))}): {esc(m.get('price_source'))}")
+                words = BASIS_WORDS.get(m.get("price_basis"), m.get("price_basis"))
+                basis = (f"in the pool at ${m['price']:,.0f} a patient-year, {esc(words)}: "
+                         f"{esc(m.get('price_source'))}")
             else:
                 basis = f"out of the pool: {esc(m.get('price_source') or m.get('missing'))}"
         else:
