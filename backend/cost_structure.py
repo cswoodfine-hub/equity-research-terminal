@@ -187,6 +187,21 @@ def trailing(conn, company_id: int, metric: str) -> dict:
     return {"value": None, "basis": None, "as_of": latest["period_end"]}
 
 
+def _same_twelve_months(net: dict, filed: dict) -> bool:
+    """True where the net R&D series' trailing figure covers the same twelve months, read
+    the same way, as the filed line's, and is no larger than it.
+
+    A span the filer tags no in-process amount for has no net row, so the net series then
+    stops at an earlier period, or falls back to the last full year, and reads another
+    twelve months: the filed line's basis is the test. A net figure above the filed one has
+    taken more out of the prior year's span than out of that whole year, which no
+    consistent tagging gives, so it is refused as well."""
+    if net.get("value") is None or filed.get("value") is None:
+        return False
+    return (net.get("basis") == filed.get("basis") and net.get("as_of") == filed.get("as_of")
+            and 0 < net["value"] <= filed["value"] + 1e-6)
+
+
 def _fy(conn, company_id: int, metric: str, year: int | None) -> float | None:
     if year is None:
         return None
@@ -212,9 +227,13 @@ _COMPANY: dict = {}
 def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict:
     """What the company's own filings say about its cost structure, read once an hour.
 
-    - ``rd``: R&D run-rate in millions: the trailing twelve months where the anchor year
-      carried no expensed acquired IPR&D, else the anchor year's R&D less it (quarterly R&D
-      cannot be cleaned of a deal's upfront);
+    - ``rd``: R&D run-rate in millions: the trailing twelve months less the acquired IPR&D
+      the filer expensed inside them, built from the net series
+      (statements, ResearchLessExpensedIprd) where it reaches the same twelve months as the
+      filed line. Where it does not (a filer that tags no in-process amount for a
+      year-to-date span), as before: the anchor year's R&D less its expensed acquired
+      IPR&D where it carried any, else the filed trailing twelve months. ``rd_trailing``
+      stays the filed trailing twelve months, in-process R&D and all;
     - ``sga``: SG&A over the trailing twelve months, and ``admin_only`` where the filed
       line is administration alone because the filer tags selling apart (Novo: the seed's
       SG&A carries the selling line, selling_costs.py);
@@ -229,12 +248,29 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
     revenue = trailing(conn, company_id, "Revenues")
     sga = trailing(conn, company_id, "SellingGeneralAndAdministrative")
     rd_total = trailing(conn, company_id, "ResearchAndDevelopmentExpense")
+    rd_net = trailing(conn, company_id, "ResearchLessExpensedIprd")
     cogs = trailing(conn, company_id, "CostOfRevenue")
     operating = trailing(conn, company_id, "OperatingIncomeLoss")
     fy = _latest_fy_year(conn, company_id, "ResearchAndDevelopmentExpense", anchor_year)
     rd_fy = _fy(conn, company_id, "ResearchAndDevelopmentExpense", fy)
     rd_clean = _fy(conn, company_id, "ResearchLessExpensedIprd", fy)
-    if rd_fy and rd_clean is not None and rd_clean < rd_fy - 1e-6:
+    if _same_twelve_months(rd_net, rd_total):
+        # Merck charged $13.8bn of Cidara and Terns to R&D in the first half of 2026,
+        # against $15.8bn of R&D for all of 2025.
+        expensed = rd_total["value"] - rd_net["value"]
+        if expensed < 0.5:
+            basis = f"R&D, {rd_total['basis']}"
+        elif rd_total["basis"].startswith("FY"):
+            basis = (f"{rd_total['basis']} R&D less ${expensed:,.0f}mm of expensed "
+                     "acquired IPR&D")
+        else:
+            # The gap is what the filed line's twelve months carry, not always what was
+            # expensed inside them: BioMarin's spans take the excluding concept and its
+            # years the plain one, so its filed twelve months keep the $221mm of Q3 2025.
+            basis = (f"R&D net of expensed acquired IPR&D, {rd_total['basis']}, "
+                     f"${expensed:,.0f}mm below the filed line's")
+        rd = {"value": rd_net["value"], "basis": basis}
+    elif rd_fy and rd_clean is not None and rd_clean < rd_fy - 1e-6:
         rd = {"value": rd_clean, "basis": f"FY{fy} R&D less ${rd_fy - rd_clean:,.0f}mm of "
                                           "expensed acquired IPR&D"}
     elif rd_total["value"] is not None:

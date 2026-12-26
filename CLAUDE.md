@@ -715,8 +715,12 @@ no single page connects and every figure it uses is one the book computed.
   chance the programme is still alive, and a year of its fixed selling cost before launch.
   rNPV is the odds times the NPV less that (`forecast.leg_value` keeps the gate legs
   exact). The company carries general and administrative cost (a share of its filed SG&A,
-  `data/cost_structure.csv`) and an R&D envelope: filed R&D less expensed in-process R&D,
-  held in real terms for five years, then over five to the company's own R&D share of
+  `data/cost_structure.csv`) and an R&D envelope: the filed trailing twelve months of R&D
+  less the acquired in-process R&D expensed inside them, built from the year-to-date spans
+  the filer tags it for (`ResearchLessExpensedIprd`, since 2026-12-26: Merck's Cidara and
+  Terns charges were in its run-rate), else as before the anchor year net of it where it
+  carried any (`cost_structure.company`), held in real terms for five years, then over
+  five to the company's own R&D share of
   revenue. What the named pipeline does not spend of the envelope is the research budget
   (below). A line that is not a medicine (Bayer's Crop Science, J&J's MedTech) keeps its
   own stack, so its SG&A and R&D come out of both first. Both are scaled by the share of
