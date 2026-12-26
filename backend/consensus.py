@@ -75,6 +75,11 @@ def street_view(db_path, ticker: str):
     original where the filer reports in another currency, because the street's numbers
     are dollars and Novo's are kroner. Mine is the forecast roll-up's combined series,
     present only where a drug forecast exists. None means no data, never zero.
+
+    Where the company's last recorded call rests on the street's own figures (more than a
+    quarter of the size of its equity set by brokers', aggregators' or the consensus's
+    revenue figures, ``model_calls.c_share``; roadmap R5), mine is still shown but is not
+    set against the street: ``rests_on_street`` says why and no ``mine_vs_street`` is given.
     """
     conn = db.get_connection(db_path)
     try:
@@ -93,8 +98,13 @@ def street_view(db_path, ticker: str):
             key = ("Revenue" if row["metric"] == "Revenues" else "EPS",
                    f"FY{row['fiscal_year']}")
             reported[key] = {"value": row["value"], "unit": row["unit"]}
+        recorded = conn.execute(
+            """SELECT c_share FROM model_calls WHERE ticker = ?
+                ORDER BY as_of DESC LIMIT 1""", (company["ticker"],)).fetchone()
     finally:
         conn.close()
+    import provenance
+    rests_on_street = provenance.words(c_share=recorded["c_share"] if recorded else None)
 
     rates = fx.latest_usd_rates(db_path) or {}
     for entry in reported.values():
@@ -132,7 +142,7 @@ def street_view(db_path, ticker: str):
                  "mine": mine.get(period) if metric == "Revenue" else None}
         street = entry["street"]
         if street and street.get("value"):
-            if entry["mine"] is not None:
+            if entry["mine"] is not None and not rests_on_street:
                 entry["mine_vs_street"] = entry["mine"] / street["value"] - 1.0
             if entry["guidance"] and entry["guidance"].get("value") \
                     and metric != "RevenueGrowth":
@@ -152,6 +162,8 @@ def street_view(db_path, ticker: str):
     rows.sort(key=lambda r: (r["period"], r["metric"]))
     return {"ticker": company["ticker"], "rows": rows,
             "mine_lines": mine_lines,
+            "rests_on_street": (f"Mine is not set against the street: {rests_on_street}."
+                                if rests_on_street else None),
             "reporting_currency": company["reporting_currency"]}
 
 

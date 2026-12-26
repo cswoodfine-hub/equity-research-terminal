@@ -1187,7 +1187,8 @@ def calls_for(ticker: str) -> list:
     tag = reliability.grade(ticker)
     return [{**row, "tier": tag["tier"], "tier_label": tag["label"],
              "rating_shown": reliability.shown_call(row.get("rating"), row.get("fair_value"),
-                                                    row.get("price"), ticker)}
+                                                    row.get("price"), ticker,
+                                                    c_share=row.get("c_share"))}
             for row in call_log.history(None, ticker)]
 
 

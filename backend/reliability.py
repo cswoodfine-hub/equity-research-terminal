@@ -28,6 +28,14 @@ The call the model makes from its own range is kept beside the shown one as
 ``model_rating``. That is what ``call_log`` records, so the dated record means what it
 meant before this rule; the shown call is worked out from a recorded row's value and price
 (``shown_call``) wherever the record is read for a page.
+
+A third rule came with roadmap R5 (2026-12-26): **a value resting on the street's own
+figures is not rated**, whatever its tier. Where revenue set by a broker's, an aggregator's
+or the consensus's figure (provenance class C, ``provenance.py``) carries more than a
+quarter of the size of equity, a call would restate the street's view as the book's
+(audit W3-01, W3-02). ``shown`` takes the company's split; ``shown_call`` takes the share a
+recorded row carries (``model_calls.c_share``, from migration 137; a row written before it
+has none and is shown as it was).
 """
 
 from __future__ import annotations
@@ -132,37 +140,53 @@ def _inside(value: float, close: float, width: float) -> bool:
     return abs(close / value - 1.0) + _EDGE < width
 
 
-def shown_call(call, value, close, ticker: str, path=None) -> str | None:
+def shown_call(call, value, close, ticker: str, path=None, c_share=None) -> str | None:
     """The call a page shows for the model's own ``call`` on ``value`` against ``close``:
-    None where the tier allows no call or the value is at or below nil, Hold where the
+    None where the tier allows no call, where the row's ``c_share`` says the value rests on
+    the street's own figures (roadmap R5) or the value is at or below nil, Hold where the
     close is inside the tier's band, else the model's call. For a recorded row as well as
     a fresh one, since the band reads only the value and the price."""
+    import provenance
     width = band(grade(ticker, path)["tier"])
     if width is None or call not in CALLS or not _finite(value) or not _finite(close):
+        return None
+    if provenance.gated_share(c_share):
         return None
     if value <= 0 or close <= 0:
         return None
     return "Hold" if _inside(value, close, width) else call
 
 
-def shown(rated: dict, ticker: str, path=None) -> dict:
+def shown(rated: dict, ticker: str, path=None, provenance=None) -> dict:
     """``fair_value.rating``'s answer with the call a page shows.
 
     ``rating`` becomes the shown call and ``model_rating`` keeps the model's own. Beside
-    them: ``tier`` (``grade``), ``rated`` (whether the tier allows a call), ``not_rated``
-    (why not, in the audit's words), ``band`` with ``band_low`` and ``band_high`` (the value
-    less and plus the band), and ``banded`` (the band turned the model's call into Hold).
-    No figure changes.
+    them: ``tier`` (``grade``), ``rated`` (whether a call is shown), ``not_rated`` (why not,
+    in the audit's words), ``band`` with ``band_low`` and ``band_high`` (the value less and
+    plus the band), ``banded`` (the band turned the model's call into Hold), and ``gated``
+    with ``c_share`` (``provenance``, the company's split, says the value rests on the
+    street's own figures, roadmap R5). No figure changes.
     """
+    import provenance as provenance_module
     rated = dict(rated or {})
     tag = grade(ticker, path)
     width = band(tag["tier"])
     model = rated.get("rating")
+    gate = provenance_module.words(provenance) if provenance else None
     out = {**rated, "rating": model, "tier": tag, "model_rating": model,
-           "rated": width is not None, "not_rated": None, "band": width, "band_low": None,
-           "band_high": None, "banded": False}
+           "rated": width is not None and gate is None, "not_rated": None, "band": width,
+           "band_low": None, "band_high": None, "banded": False,
+           "gated": gate is not None,
+           "c_share": (provenance or {}).get("c_share") if provenance else None}
     if width is None:
-        out["not_rated"] = not_rated(tag)
+        out["not_rated"] = not_rated(tag) + (
+            f" And {gate}." if gate else "")
+        if rated.get("ok"):
+            out["rating"] = None
+            out["reason"] = out["not_rated"]
+        return out
+    if gate:
+        out["not_rated"] = f"Not rated: {gate}."
         if rated.get("ok"):
             out["rating"] = None
             out["reason"] = out["not_rated"]

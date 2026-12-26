@@ -1,0 +1,15 @@
+-- How much of each recorded value rests on the street's own figures (provenance.py,
+-- roadmap R5 of the 2026-12-18 audit, findings W3-01 and W3-02).
+--
+-- c_share  the value whose revenue level a broker's, an aggregator's or the consensus's
+--          figure sets (provenance class C), carried to the price date, over the size of
+--          the equity the call records. Above provenance.GATE (a quarter) the value is no
+--          view of the street: no call is shown for the row (reliability.shown_call) and
+--          the street table reads it as resting on the street's figures (street.build).
+--
+-- NULL on every row written before this migration, and where the share could not be
+-- worked out (no equity, or a nil one): nothing is backfilled, because a share computed
+-- today would describe today's seeds. Not part of what makes a row the same row
+-- (history.SAME_ROW), and it travels through the export and the rebuild, since history.py
+-- exports SELECT *.
+ALTER TABLE model_calls ADD COLUMN c_share REAL;

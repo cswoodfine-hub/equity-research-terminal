@@ -1,8 +1,12 @@
 """A company's fair value as a range across lenses, not one number.
 
-The sum of the parts is the anchor: every product valued on its own evidence. It is also
-one model with conventions of its own, and across the book it read a median 25% below the
-share price. So the page sets it beside the other ways a price is judged, each with its
+The sum of the parts is the anchor: every product valued on its own build. Where a
+build's level is a broker's, an aggregator's or the consensus's figure, that is said
+(provenance.py, roadmap R5): such revenue is pushed 40% either way inside the rating's band,
+and above a quarter of the size of equity the company is not rated and the analysts'
+targets are not read as a comparison, since the value would partly be their own number.
+It is also one model with conventions of its own, and across the book it read a median 25%
+below the share price. So the page sets it beside the other ways a price is judged, each with its
 basis stated, and splits the gap to the price into what the forecast explains and what is
 left for the valuation's conventions:
 
@@ -40,6 +44,7 @@ import forecast
 import forecast_view as V
 import growth_analogues as GA
 import no_programme_left as NP
+import provenance
 import reliability
 
 GUIDED_YEAR = 2026
@@ -697,6 +702,51 @@ def agreed_bid(book: B.Book) -> dict | None:
                       "the deal fails")}
 
 
+# --- what the revenue rests on (roadmap R5) -----------------------------------------
+def borrowed_range(book: B.Book) -> dict | None:
+    """The sum of the parts with the revenue a broker's, an aggregator's or the consensus's
+    figure sets (provenance class C) 40% lower and 40% higher: the error the literature
+    finds in consensus peak forecasts, the band the audit pushed such value by (W3-01,
+    W3-02). In ``MODEL_LENSES``, so a value partly resting on the street's figures needs a
+    wider gap to the price before it is rated. Read linearly on the C value at the price
+    date, as the audit read it. None where no revenue is so set."""
+    prov = (book.sotp or {}).get("provenance") or {}
+    c = prov.get("c_per_share")
+    if not c or c <= 0 or book.equity is None:
+        return None
+    low = book.equity - provenance.C_ERROR * c
+    high = book.equity + provenance.C_ERROR * c
+    return {"lens": "sum of the parts, broker-set revenue 40% either way",
+            "key": "sotp_borrowed", "low": low, "mid": book.equity, "high": high,
+            "basis": (f"the {c:,.2f} a share of value whose revenue level a broker's, an "
+                      "aggregator's or the consensus's figure sets, 40% lower and higher "
+                      "(Cha, Rifai and Sarraf 2013: consensus peak forecasts 58% off at "
+                      "launch; the audit's band, W3-01)")}
+
+
+def provenance_view(book: B.Book) -> dict | None:
+    """The company's value by what sets its revenue level, for a page: each class a share,
+    the C share of the size of equity and whether it closes the rating (roadmap R5)."""
+    prov = (book.sotp or {}).get("provenance")
+    if not prov:
+        return None
+    per = book.per_share(1.0) if book.shares else None
+    by = prov.get("by_class") or {}
+    return {
+        "classes": {c: {"words": provenance.WORDS[c],
+                        "per_share": (by.get(c, 0.0) * per) if per else None,
+                        "share": (prov.get("operating_shares") or {}).get(c)}
+                    for c in provenance.CLASSES},
+        "c_share": prov.get("c_share"), "c_per_share": prov.get("c_per_share"),
+        "gate": prov.get("gate"), "gated": bool(prov.get("gated")),
+        "words": provenance.words(prov),
+        "c_parts": [{"name": p.get("name"), "part": p.get("part"), "why": p.get("why"),
+                     "per_share": (p["value"] * per) if per else None}
+                    for p in (prov.get("c_parts") or [])[:6]],
+        "basis": prov.get("basis"),
+    }
+
+
 # --- the market's own markers -----------------------------------------------------
 def price_targets(book: B.Book) -> dict | None:
     conn = db.get_connection(book.db_path)
@@ -738,11 +788,13 @@ def trading_range(book: B.Book, weeks: int = 52) -> dict | None:
 # The lenses that are the sum of the parts itself, pushed on an input it cannot pin down.
 # Comps, precedents, targets and the trading range are other ways of pricing the share,
 # not the model's own uncertainty, so they do not widen the band a rating reads.
-MODEL_LENSES = ("sotp_wacc", "sotp_fade", "sotp_guidance", "translation")
+MODEL_LENSES = ("sotp_wacc", "sotp_fade", "sotp_guidance", "translation", "sotp_borrowed")
 _PUSHED = {"sotp_wacc": "the discount rate a point either way",
            "sotp_fade": "the growth fade at the analogue quartiles",
            "sotp_guidance": "revenue matched to guidance",
-           "translation": "the reporting currency 5% either way"}
+           "translation": "the reporting currency 5% either way",
+           "sotp_borrowed": "the revenue brokers' or the consensus's figures set 40% either "
+                            "way"}
 RATINGS = ("Strong buy", "Buy", "Hold", "Sell")
 
 
@@ -898,6 +950,9 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     currency = translation_range(book)
     if currency:
         lenses.append(currency)
+    borrowed = borrowed_range(book)
+    if borrowed:
+        lenses.append(borrowed)
     # rating() uses MODEL_LENSES only. A company card needs no peer book.
     if not rating_only:
         peers = cached_universe(db_path) if peers is None else peers
@@ -915,12 +970,25 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
             if extra:
                 lenses.append(extra)
     sotp = book.sotp or {}
+    prov = sotp.get("provenance")
+    # Where the value rests on the street's own figures, the street's targets are kept
+    # (the call log records them) and marked as no comparison: the book would partly be
+    # their number (roadmap R5, audit W3-02).
+    gate = provenance.words(prov) if prov else None
+    if gate:
+        for lens in lenses:
+            if lens.get("key") == "targets":
+                lens["comparison"] = False
+                lens["not_comparison"] = f"Not a comparison: {gate}."
     # The value is labelled with its audit tier wherever it is shown, and the call is the
-    # one the tier allows (reliability.py, roadmap R11a). No figure here moves.
+    # one the tier and the value's provenance allow (reliability.py, roadmaps R11a and R5).
+    # No figure here moves.
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
             "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
             "revenue_split": split, "lenses": lenses,
             "tier": reliability.grade(book.ticker),
+            "provenance": provenance_view(book),
             "rating": reliability.shown(rating(book.equity, book.close,
                                                sotp.get("cost_of_equity"),
-                                               sotp.get("dps"), lenses), book.ticker)}
+                                               sotp.get("dps"), lenses), book.ticker,
+                                        provenance=prov)}

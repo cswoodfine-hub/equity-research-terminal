@@ -107,7 +107,8 @@ def _shown(call: dict, ticker: str) -> dict:
     tier = reliability.grade(ticker)
     return {**call, "rating_recorded": call.get("rating"),
             "rating": reliability.shown_call(call.get("rating"), call.get("fair_value"),
-                                             call.get("price"), ticker),
+                                             call.get("price"), ticker,
+                                             c_share=call.get("c_share")),
             "tier": tier, "rated": reliability.band(tier["tier"]) is not None}
 
 
@@ -260,7 +261,8 @@ def mine(db_path=None, today: dt.date | None = None) -> dict:
                            else None)
             if row["covered"]:
                 calls = conn.execute(
-                    """SELECT as_of, price, fair_value, upside_12m, rating, target_mid
+                    """SELECT as_of, price, fair_value, upside_12m, rating, target_mid,
+                              c_share
                          FROM model_calls WHERE ticker = ? ORDER BY as_of DESC LIMIT 2""",
                     (p["ticker"],)).fetchall()
                 shown = [_shown(dict(c), p["ticker"]) for c in calls]
