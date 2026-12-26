@@ -117,6 +117,25 @@ def test_quarter_label_heading():
     assert RE.read_heading("Q4 2025") == ("Q4", "2025-12-31", 2025)
 
 
+# AbbVie's Q3 2026 release (8-K exhibit 0001551152-26-000033), the quarter's product table
+# and the head of the nine months' beneath it.
+ABBV_Q3 = (Path(__file__).parent / "fixtures" / "abbv_8k_q3_quarter_ended.txt").read_text()
+
+
+def test_a_quarter_ended_on_a_day_is_a_quarter_heading():
+    """AbbVie heads its quarter "Quarter Ended September 30, 2026" and its year to date
+    "Nine Months Ended September 30, 2026". The first was no heading, so every row of the
+    quarter's table went unread; the second still heads nothing and fences."""
+    assert RE.read_heading("Quarter Ended September 30, 2026") == ("Q3", "2026-09-30", 2026)
+    found = RE.parse(ABBV_Q3, ["Skyrizi", "Rinvoq", "Humira", "Creon", "Linzess"])
+    assert found["Skyrizi"] == {"value": 5_776e6, "period": "Q3",
+                                "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Rinvoq"]["value"] == 2_706e6
+    assert found["Humira"]["value"] == 683e6
+    assert found["Creon"]["value"] == 361e6        # "Creon 361 — 361 (2.2) n/m ..."
+    assert found["Linzess"]["value"] == 339e6
+
+
 def test_extract_writes_quarters_and_is_idempotent(tmp_path):
     import db
 

@@ -57,8 +57,14 @@ _SPAN_WORDS = {"three": 3, "six": 6, "nine": 9, "twelve": 12}
 # 2025" and "three months ended 31 December 2025", and a pattern that knew only the
 # American order read neither, so its full-year table had no heading of its own and its
 # quarter was filed under whatever heading stood nearest above.
+#
+# AbbVie heads its quarter "Quarter Ended September 30, 2026" over "Key Product Revenues",
+# and its year to date "Nine Months Ended September 30, 2026". The quarter's heading was
+# not one, so its rows went unread (2026-10-30): a quarter ended on a day is the three
+# months to it.
 _SPAN = re.compile(
-    r"(?:for\s+the\s+)?(?:(?P<months>three|six|nine|twelve)\s+months?|(?P<year_span>year))"
+    r"(?:for\s+the\s+)?(?:(?P<months>three|six|nine|twelve)\s+months?|(?P<year_span>year)"
+    r"|(?P<quarter_span>quarter))"
     r"\s+ended\s+(?!on\b)"
     r"(?:\$?\s*in\s+(?:millions|thousands|billions)\s*)?"
     r"(?:(?P<day_first>\d{1,2})\s+(?P<month_after>[a-z]+)\.?,?\s*(?P<year_after>\d{4})"
@@ -108,7 +114,7 @@ _SPAN_YEARS = re.compile(
 # form, and Pfizer's footnote about its international subsidiaries is not a column header
 # whose table should be skipped.
 _PERIOD_PHRASE = re.compile(
-    r"\b(?:year|(?:three|six|nine|twelve)\s+months?)\s+ended\s+(?!on\b)", re.I)
+    r"\b(?:year|quarter|(?:three|six|nine|twelve)\s+months?)\s+ended\s+(?!on\b)", re.I)
 
 # A half-year or a bare year on a line of its own: a period label this module has no
 # reader for, whose presence just before a quarter label says the quarter is not the
@@ -180,7 +186,8 @@ def _span_head(m, year=None):
     stated = (m.group("year_after") if day_first else m.group("year")) or year
     if not stated:
         return None                      # a period with no year is not a period
-    months = 12 if m.group("year_span") else _SPAN_WORDS[m.group("months").lower()]
+    months = (12 if m.group("year_span") else 3 if m.group("quarter_span")
+              else _SPAN_WORDS[m.group("months").lower()])
     period = span_to_period(months, end_month)
     if period is None:
         return None
