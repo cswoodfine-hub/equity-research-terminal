@@ -135,10 +135,16 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
         # read after the build and never fed into it.
         legs = _legs_or_none(conn, asset_id, inputs)
         launch = _launch_or_none(conn, asset_id, scenario, legs)
+        # What sets the level of each part of the revenue, as a class (roadmap R5): read
+        # off the rows and the build, moving nothing.
+        import provenance
+        parts = provenance.parts(rows, result, asset=base["name"],
+                                 valuation_year=inputs.get("valuation_year"))
         # The scalars the engine actually ran on, base and scenario merged, so a control
         # that moves one starts from the value in force rather than from a scenario's
         # partial restatement of it.
         return {**base, "ok": True, "result": result, "actuals": actuals,
+                "provenance": parts,
                 "scalars": inputs.get("scalars") or {},
                 # What the gate views gather the placement's legs from.
                 "phase": inputs.get("phase"),
@@ -2458,6 +2464,10 @@ def company_rollup(db_path, ticker: str):
                       "rnpv_share": result["rnpv"] * share,
                       "npv_share": result["npv"] * share, "counted": counted,
                       "mode": result.get("mode"), "pos": result.get("pos"),
+                      # What sets each part's level, A to E (provenance.py, roadmap R5),
+                      # and the ceiling rule's reading of a marketed line.
+                      "provenance": state.get("provenance") or [],
+                      "ceiling_rule": result.get("ceiling_rule"),
                       # The PoS as a page prints it, beside the float (R7).
                       "pos_odds": pos_odds, "pos_display": pos_odds.get("display"),
                       "is_marketed": marketed, "gate": gate,
@@ -3697,7 +3707,8 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
       at the chance the company is still spending. After tax as deducted.
     - **The research programme**: the filed R&D run-rate, the named pipeline's development
       taken out of it, buys the launches beyond the named pipeline (future_pipeline.
-      programme). Reported net, launches less spend, with both beside it.
+      programme). Reported net, launches less spend, with both beside it. The launches are
+      held to the book's best real year only where the filings show a business at scale.
     - **Growth**: the capital the book's growth takes (growth_charge).
     - **Tax adjustment**: the tax the parts carry, each on its own profit, against the tax
       the company pays on its whole profit with losses carried forward.
@@ -3824,6 +3835,15 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     book = (FP.book_revenue(book_parts, span, erosion.get("year1_pct") or 0.0,
                             erosion.get("decay_pct") or 0.0) if book_parts else {})
     space, peak, peak_year = FP.room(book, ctx["long_run"]) if book else ({}, 0.0, None)
+    # The launches are held to the book's best year only where the company's filings show
+    # a business at scale (cost_structure.company's ``mature``, the test that also decides
+    # whether its own R&D share of revenue is read). The cap's evidence is large-cap
+    # franchises (docs/perpetuity.md). A company whose book is its risked pipeline has no
+    # franchise to hold to: its best year is a small expected figure, and the cap threw
+    # away 53% to 93% of what its research bought while the spend stayed charged. Eleven
+    # of the 17 values below nil on 2026-12-26 were there for that alone (decided with the
+    # analyst that day, AUDIT-2026-12-18/outputs/research_line_2026-12-26).
+    at_scale = bool(co.get("mature"))
     growth = ctx.get("growth") or {}
     research = {"value": None, "reason": None}
     if rate_used is None:
@@ -3840,7 +3860,8 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             erosion_year1=erosion["year1_pct"], erosion_decay=erosion.get("decay_pct") or 0.0,
             ratios={**ratios, "royalty": 0.0, "tax": tax_rate}, discount=wacc,
             base_year=base_year,
-            horizon=horizon, long_run_growth=ctx["long_run"], room=space,
+            horizon=horizon, long_run_growth=ctx["long_run"],
+            room=space if at_scale else None,
             growth={"share": growth.get("value") or 0.0, "wc": growth.get("wc") or 0.0},
             book=book, decay=decay)
         research = {
@@ -3870,10 +3891,14 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "decay": decay or None,
             "book_peak": peak, "book_peak_year": peak_year,
             "cap": {"peak": peak, "peak_year": peak_year, "growth": ctx["long_run"],
-                    "basis": "the book's own best year in real terms, grown at the long-run "
-                             "rate from it: the launches refill what erodes and do not make "
-                             "the company larger than it has ever modelled being "
-                             "(docs/perpetuity.md)",
+                    "applies": at_scale,
+                    "basis": ("the book's own best year in real terms, grown at the long-run "
+                              "rate from it: the launches refill what erodes and do not make "
+                              "the company larger than it has ever modelled being "
+                              "(docs/perpetuity.md)") if at_scale else (
+                        "not applied: the company's filings show no business at scale "
+                        "(revenue below its cost of sales, R&D and SG&A), and the cap is "
+                        "measured on large-cap franchises (docs/perpetuity.md)"),
                     "capped_share": got.get("capped_share"),
                     "binds": bool((got.get("capped_share") or 0) > 0.01)},
             "capped_from": got.get("capped_from"), "capped_share": got.get("capped_share"),
@@ -4238,13 +4263,36 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                 (-g_value, rate, bridge["flows"]["growth"]),
                 (tax_value, rate, bridge["flows"]["tax"])])
     rolled = realised = 0.0
+    todays = []
     for value, rate_of, flows in parts:
         part_rolled, part_realised = _redated(value, rate_of if rate_of is not None else ke,
                                               flows, anchor, sheet_date, years_to_price)
         rolled += part_rolled
         realised += part_realised
+        todays.append(part_rolled - part_realised)
     carry = rolled - ev
     enterprise_today = ev + carry - realised
+    # What sets each line's revenue level, by class (provenance.py, roadmap R5). A line's
+    # contribution is its rNPV with its own development added back, carried as the line
+    # is: what a revenue level moves. The development is the rest of the line's carried
+    # value. Nothing here changes a figure above.
+    counted_lines = marketed + pipeline
+    provenance_lines = []
+    for line, today in zip(counted_lines, todays):
+        odds = line.get("pos") if line.get("pos") is not None else 1.0
+        contribution = line["rnpv_share"] + ((line.get("development") or {}).get("pv")
+                                             or 0.0)
+        earned = [(year, (row.get("fcff") or 0.0) * odds)
+                  for year, row in zip(line.get("dcf_years") or [],
+                                       line.get("pnl_share") or [])]
+        c_rolled, c_realised = _redated(contribution, line.get("wacc")
+                                        if line.get("wacc") is not None else ke,
+                                        earned, anchor, sheet_date, years_to_price)
+        provenance_lines.append((line, c_rolled - c_realised,
+                                 today - (c_rolled - c_realised)))
+    after_lines = todays[len(counted_lines):]
+    streams_today = sum(after_lines[:len(streams)])
+    research_today, *company_costs_today = after_lines[len(streams):]
     # Cash and debt are not the only claims between the enterprise and the shareholders.
     # A pension deficit, a deal instalment still owed, a minority's slice of a
     # consolidated subsidiary and a business held at equity are all filed, and all sit
@@ -4333,6 +4381,11 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                                         and awards.get("strike") is not None
                                         and base > awards["strike"])}
     equity_ps = per_share(equity)
+    import provenance as provenance_module
+    provenance = provenance_module.split(
+        provenance_lines, streams_today=streams_today, research_today=research_today,
+        costs_today=sum(company_costs_today), enterprise_today=enterprise_today,
+        equity=equity, per_share=per_share(1.0))
     # The value without the deals agreed: the whole sum again with their assets left out
     # and no price. The whole sum, not the assets' rNPV taken off: the bought products
     # also size the book's future pipeline and its growth charge, so on 2026-12-04
@@ -4496,6 +4549,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],
         "equity": equity, "equity_per_share": equity_ps,
+        # The value by what sets its revenue level, A to E, and whether the share set by
+        # the street's own figures closes the rating (provenance.split, roadmap R5).
+        "provenance": provenance,
         "cost_of_equity": ke, "cost_of_equity_basis": ke_basis,
         "dividends": dividends, "dividends_year": div_year, "dps": dps,
         # The divisor every figure a share is read against: the filed count, and the

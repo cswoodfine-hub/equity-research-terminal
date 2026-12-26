@@ -1419,6 +1419,7 @@ def notes_text(p):
 LENS_NAMES = {"sotp_wacc": "Sum of the parts, rate ±1 pt",
               "sotp_fade": "Sum of the parts, growth fade",
               "sotp_guidance": "Sum of the parts, guidance",
+              "sotp_borrowed": "Sum of the parts, broker-set revenue ±40%",
               "sourced_corrections": "Sum of the parts, sourced corrections (under test)",
               "sotp_launch_record": "Sum of the parts, launches at own record",
               "sotp_research_variants": "Sum of the parts, research and development read harder",

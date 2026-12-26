@@ -13,6 +13,13 @@ day's call. Nothing here says who is right. It says where the book stands alone,
 it stands with the street against the price, and where the three agree, and it keeps
 the count of analysts beside each target because a target from two is not a consensus.
 
+A value that rests on the street's own figures is no view of the street (roadmap R5, audit
+W3-02): where revenue a broker's, an aggregator's or the consensus's figure sets carries
+more than a quarter of the size of the equity the call recorded (``model_calls.c_share``,
+provenance.py), the row says so, takes no stance, and is left out of the counts and the
+median gap. Intellia's book sat within 0.6% of the street's target with 72% of it
+GlobalData's uptake: agreement with itself.
+
 Two disagreements are reported separately and must not be added. The target gap is the
 book's value against the street's mid, both per share. The revenue gap is the book's
 modelled revenue for the guided year against the street's, both in the filer's own
@@ -25,6 +32,7 @@ from __future__ import annotations
 
 import db
 import consensus
+import provenance
 
 # A target carried by fewer analysts than this is reported but not read as the street.
 MIN_ANALYSTS = 3
@@ -45,8 +53,9 @@ def build(db_path=None) -> dict:
         rows = []
         for co in companies:
             call = conn.execute(
-                """SELECT as_of, price, fair_value, upside_12m, cohort FROM model_calls
-                    WHERE ticker = ? ORDER BY as_of DESC LIMIT 1""", (co["ticker"],)).fetchone()
+                """SELECT as_of, price, fair_value, upside_12m, cohort, c_share
+                     FROM model_calls WHERE ticker = ? ORDER BY as_of DESC LIMIT 1""",
+                (co["ticker"],)).fetchone()
             latest = consensus.latest(conn, co["id"])
             target = next((e for e in latest if e["metric"] == "PriceTarget"), None)
             if target and not consensus.target_usable(co["ticker"], target["as_of"]):
@@ -65,7 +74,10 @@ def build(db_path=None) -> dict:
                    "analysts": None, "street_as_of": None, "street_upside": None,
                    "target_gap": None, "stance": None,
                    "revenue_book": None, "revenue_street": None, "revenue_gap": None,
-                   "revenue_currency": None}
+                   "revenue_currency": None,
+                   "c_share": call["c_share"] if call else None,
+                   "rests_on_street": provenance.words(
+                       c_share=call["c_share"] if call else None)}
             if target:
                 n = _analysts(target.get("note"))
                 row.update({"street": target["value"], "street_low": target.get("low"),
@@ -78,7 +90,9 @@ def build(db_path=None) -> dict:
                     b_up = (call["fair_value"] / call["price"] - 1) if call["price"] else None
                     s_up = row["street_upside"]
                     thin = n is not None and n < MIN_ANALYSTS
-                    if b_up is None or s_up is None:
+                    if row["rests_on_street"]:
+                        row["stance"] = "the book rests on the street's own figures"
+                    elif b_up is None or s_up is None:
                         row["stance"] = None
                     elif thin:
                         row["stance"] = "street too thin to read"
@@ -103,7 +117,8 @@ def build(db_path=None) -> dict:
     finally:
         conn.close()
 
-    read = [r for r in rows if r["stance"] and "thin" not in r["stance"]]
+    read = [r for r in rows if r["stance"] and "thin" not in r["stance"]
+            and not r["rests_on_street"]]
     stances = {}
     for r in read:
         stances[r["stance"]] = stances.get(r["stance"], 0) + 1
@@ -121,5 +136,6 @@ def build(db_path=None) -> dict:
             "alone": sum(1 for r in read if r["stance"] in
                          ("book above, street below", "book below, street above")),
             "with_revenue": sum(1 for r in rows if r["revenue_gap"] is not None),
+            "rests_on_street": sum(1 for r in rows if r["rests_on_street"]),
         },
     }

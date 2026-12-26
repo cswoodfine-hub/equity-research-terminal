@@ -54,7 +54,7 @@ def _calls(conn, ticker: str, since: str | None) -> dict:
         args.append(since)
     return {r["as_of"]: dict(r) for r in conn.execute(
         f"""SELECT as_of, fair_value, price, upside_12m, rating, forward_12m,
-                   low_today, high_today, code_version
+                   low_today, high_today, code_version, c_share
               FROM model_calls WHERE {where} ORDER BY as_of""", args)}
 
 
@@ -145,7 +145,8 @@ def series(db_path=None, ticker: str = "", since: str | None = None,
                 "low": (stated or {}).get("low_today") if stated else None,
                 "high": (stated or {}).get("high_today") if stated else None,
                 "rating": (reliability.shown_call(recorded, stated.get("fair_value"),
-                                                  stated.get("price"), ticker)
+                                                  stated.get("price"), ticker,
+                                                  c_share=stated.get("c_share"))
                            if stated else None),
                 "rating_recorded": recorded,
                 "stated": bool(call),

@@ -290,6 +290,57 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      complete=total == 0,
                      note=f"{len(lines)} products" if lines else None))
 
+    # 4a. Values resting on the street's own figures: revenue a broker's, an aggregator's
+    # or the consensus's figure sets carries more than a quarter of the size of equity,
+    # so the company is not rated and is no view of the street (provenance.py, R5).
+    resting, judged, p_missing = [], 0, 0
+    for t in tickers:
+        v = verdicts.get(t)
+        if v is None:
+            p_missing += 1
+            continue
+        prov = (v.get("sotp") or {}).get("provenance") or {}
+        if prov.get("c_share") is None and not prov.get("gated"):
+            continue
+        judged += 1
+        if prov.get("gated"):
+            largest = (prov.get("c_parts") or [{}])[0]
+            share = prov.get("c_share")
+            resting.append({"ticker": t, "c_share": share,
+                            "why": ("more than the whole of its equity" if share is None
+                                    or share >= 1 else f"{share:.0%} of its equity's size")
+                                   + (f"; largest, {largest.get('name')}"
+                                      if largest.get("name") else "")})
+    resting.sort(key=lambda r: -(r["c_share"] if r["c_share"] is not None else 99))
+    out.append(_tile("rests_on_street", "values resting on the street's own figures",
+                     len(resting), judged, items=resting, missing=p_missing,
+                     complete=not resting,
+                     note="not rated; over a quarter of equity set by broker figures"
+                     if resting else None))
+
+    # 4b. Growing lines the ceiling rule holds at 2.5 times their run rate until a
+    # sourced ceiling or a population build is entered (forecast.ceiling_rule, R5).
+    held, h_missing, lines_read = [], 0, 0
+    for t in tickers:
+        v = verdicts.get(t)
+        if v is None:
+            h_missing += 1
+            continue
+        for row in v.get("modelled") or []:
+            rule = row.get("ceiling_rule") or {}
+            if not rule:
+                continue
+            lines_read += 1
+            if rule.get("status") == "held":
+                held.append({"ticker": t, "name": row.get("name"),
+                             "why": (f"{rule.get('ratio') or 0:.1f}x its run rate "
+                                     f"({rule.get('run_rate_label')}); held at "
+                                     f"{rule.get('held_at') or 0:,.0f}mm")})
+    out.append(_tile("ceiling_rule", "growing lines held by the ceiling rule", len(held),
+                     lines_read, items=held, missing=h_missing, complete=not held,
+                     note="research owed: a sourced ceiling or a population build"
+                     if held else None))
+
     # 5. The last full refresh's sources.
     src = sources(conn)
     rows = [r for f in src["families"] for r in f["sources"]]
