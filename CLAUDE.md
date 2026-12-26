@@ -537,7 +537,7 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   no day (AstraZeneca's all do) writes nothing. Valued on a copy with the nine such dates and
   the milvexian stroke result in, none of the 76 companies moved.
 - A results day is the one the company's headline gives (`watch_dates.results_days`), else
-  Nasdaq's, read daily into `results_dates` (migration 135) and marked projected where
+  Nasdaq's, read daily into `results_dates` (migration 138) and marked projected where
   Nasdaq's asterisk says so. Nasdaq answered nothing when this was written, so the
   fetcher has been tested on a saved payload only.
 - `data/event_partners.csv` names a covered company that watches another's study (Bristol
