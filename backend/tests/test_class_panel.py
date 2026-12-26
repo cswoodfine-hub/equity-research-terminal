@@ -1,5 +1,5 @@
-"""The class against one population on the Universe tab (backend/class_view.py,
-frontend/class_panel_view.py; roadmap R5, audit W3-05).
+"""The class against one population, the Class view of the Comps tab's indication landscape
+(backend/class_view.py, frontend/class_panel_view.py; roadmap R5, audit W3-05).
 
 The class total is what the book's own forecasts come to once every member draws on one
 pool. The outside forecasts stand beside it and never bound it: used as the bound they
@@ -156,3 +156,34 @@ def test_the_panel_draws_and_reads_in_house_style(book):
 
 def test_a_panel_with_no_payload_says_so():
     assert CP.NO_DATA in CP.panel_html(None)
+
+
+# --- where it is drawn --------------------------------------------------------------
+def test_only_a_population_with_a_class_offers_the_class_view():
+    assert CV.available("obesity")
+    assert not CV.available("nsclc") and not CV.available("indication:99999")
+
+
+def test_an_indication_reaches_its_populations_class(book, monkeypatch):
+    monkeypatch.setattr(PC, "group_of", lambda conn, ind: "obesity" if ind == 15 else "nsclc")
+    con = sqlite3.connect(book)
+    con.execute("CREATE TABLE indications (id INTEGER PRIMARY KEY, name TEXT)")
+    con.executemany("INSERT INTO indications (id, name) VALUES (?, ?)",
+                    [(15, "Obesity"), (16, "Carcinoma, Non-Small-Cell Lung")])
+    con.commit()
+    con.close()
+    got = CV.for_indication(book, 15)
+    assert got and got["group"] == "obesity" and got["series"]
+    assert CV.for_indication(book, 16) is None       # a landscape with no class
+    assert CV.for_indication(book, 404) is None      # no such indication
+
+
+def test_the_universe_tab_no_longer_draws_the_class_panel():
+    """The owner moved it on 2026-12-26: it belongs beside the obesity landscape."""
+    page = (FRONTEND / "universe_page.py").read_text(encoding="utf-8")
+    assert "class_panel" not in page and "/universe/class" not in page
+    app = (FRONTEND / "streamlit_app.py").read_text(encoding="utf-8")
+    body = app[app.index("def _indication_landscape("):]
+    body = body[:body.index("\ndef ", 10)]
+    assert '"Class"' in body and "class_view" in body
+    assert "/indications/{pick}/class" in app

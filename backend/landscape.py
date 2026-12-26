@@ -311,6 +311,14 @@ def _members(conn, indication_id: int) -> list[dict]:
     return [{"id": k, "name": v} for k, v in out.items()]
 
 
+def _has_class(conn, indication_id: int) -> bool:
+    try:
+        import class_view
+        return class_view.available(pool_crowding.group_of(conn, indication_id))
+    except Exception:                           # noqa: BLE001 - a view, never a refusal
+        return False
+
+
 def indications(db_path=None, limit: int = 250) -> list[dict]:
     """The indications a landscape can be drawn for: at least one big pharma candidate
     that is marketed or in Phase 2 and later, most contested first."""
@@ -1089,6 +1097,7 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
         if not members:
             return None
         own = next(m for m in members if m["id"] == indication_id)
+        has_class = _has_class(conn, indication_id)
         cands = candidates(conn, members)
         ids = list(cands)
         pharm = _pharmacology(conn, ids)
@@ -1166,7 +1175,10 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
     return {
         "ok": True,
         "indication": {"id": own["id"], "name": own["name"],
-                       "members": [m["name"] for m in members]},
+                       "members": [m["name"] for m in members],
+                       # Whether its population has a class to draw (class_view): the
+                       # Comps tab offers a Class view beside the landscape where it does.
+                       "class_view": has_class},
         "candidates": rows,
         "companies": sorted({r["ticker"] for r in rows}),
         "pool": {k: v for k, v in pool.items() if k != "assets"} if pool else None,
