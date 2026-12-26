@@ -476,14 +476,6 @@ def universe_command(ticker: str = Query(default="AZN"),
     return JSONResponse(payload, headers=headers)
 
 
-@app.get("/universe/class")
-def universe_class(group: str = Query(default=class_view_module.GROUP)):
-    """A crowded class against one population (backend/class_view.py): its revenue by
-    year, the share of the population it holds on drug, and outside forecasts drawn beside
-    it as a cross-check that never binds (roadmap R5, audit W3-05)."""
-    return class_view_module.build(group=group)
-
-
 @app.get("/companies/{ticker}/comps-context")
 def company_comps_context(ticker: str):
     """What stands behind one company's valuation in the Comps tab: its dated catalysts of
@@ -1000,6 +992,20 @@ def indications_list(limit: int = 250) -> list:
     """The indications a landscape can be drawn for, most contested first: every one
     with a big pharma candidate that is marketed or in Phase 2 and later."""
     return landscape_module.indications(None, limit=limit)
+
+
+@app.get("/indications/{indication_id}/class")
+def indication_class(indication_id: int) -> dict:
+    """The class the indication's population belongs to, against that population
+    (backend/class_view.py): its revenue by year, the share of the population on drug,
+    and outside forecasts drawn beside it as a cross-check that never binds (roadmap R5,
+    audit W3-05). The Comps tab's indication landscape draws it as its Class view. 404
+    where the population has no class (only obesity has one)."""
+    out = class_view_module.for_indication(None, indication_id)
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no class for indication {indication_id}")
+    return out
 
 
 @app.get("/indications/{indication_id}/landscape")
