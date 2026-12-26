@@ -127,6 +127,11 @@ def annotate(conn, claims: list[dict]) -> list[dict]:
     And ``entry_applied`` where the claim's own seed already carries the cut."""
     applied = applied_assets(conn)
     for claim in claims:
+        if claim.get("kind") == "incumbent":
+            # A marketed incumbent comes with its first US approval already
+            # (pool_crowding.incumbents): it is on its own label, not the pool's.
+            claim["entry_applied"] = False
+            continue
         claim["entry_applied"] = claim.get("asset_id") in applied
         start = claim.get("start")
         approved = first_us_approval(conn, claim["asset_id"], claim.get("indication_id"))

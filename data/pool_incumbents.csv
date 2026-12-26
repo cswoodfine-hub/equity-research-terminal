@@ -1,0 +1,34 @@
+# The marketed incumbents in each shared patient pool, and the net price that turns their
+# reported revenue into patients (backend/pool_crowding.py, roadmap R5, audit W3-05).
+#
+# A pipeline claimant draws a share of the pool a year; a marketed product is anchored on
+# what it reports and grown from there. To count both against one population, each
+# incumbent's US revenue, as its own forecast carries it (layers out: a layer on its own
+# population is a claimant already), is divided by a net price a patient-year to give the
+# patients it holds each year. Those patients are out of the untreated pool the pipeline
+# draws on.
+#
+# net_price_usd: dollars a patient-year. per_beneficiary rows are CMS Medicare Part D
+#   spending a beneficiary for the brand, halved by the house gross-to-net convention
+#   (backend/gross_to_net.py), the basis every obesity claimant in the pool is priced on;
+#   the 2025 (Q1-Q4) rows of data.cms.gov dataset 4ff7c618-4e40-483a-b390-c8a58c94fa15,
+#   read 2026-12-26. Empty where no source exists: the product stays out of the pool and
+#   the class panel says why. Never estimated.
+# stopping_pct: the share of the stock that stops a year. With quitters returned to the
+#   pool it decides only how many start, which matters only in a year the pool runs short.
+# label: the indication the brand is sold on; the class panel reads the obesity lines
+#   against an outside forecast of obesity alone.
+# A diabetes brand is counted in full against the pool of adults with obesity on the
+#   owner's decision of 2026-12-26; its draw is overstated by the share of its patients
+#   whose BMI is under 30, a figure the book does not hold.
+group_key,ticker,brand,label,net_price_usd,price_basis,price_source,stopping_pct,stopping_source,note
+obesity,LLY,Zepbound,obesity,3230.45,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Zepbound, 2025 (Q1-Q4): $1,035,629,362 over 160,292 beneficiaries = $6,460.89 a beneficiary, halved",0.648,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 64.8% of US adults with overweight or obesity and no type 2 diabetes stopped within a year (lly_zepbound.csv carries the same row)","a US product: non-US 58mm of 13,542mm in FY2025"
+obesity,LLY,Mounjaro,type 2 diabetes,4419.57,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Mounjaro, 2025 (Q1-Q4): $14,075,757,144 over 1,592,437 beneficiaries = $8,839.13 a beneficiary, halved",0.465,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 46.5% of those with type 2 diabetes stopped within a year","a type 2 diabetes brand, counted in full"
+obesity,NVO,Wegovy,obesity,4715.45,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Wegovy, 2025 (Q1-Q4): $1,026,421,562 over 108,836 beneficiaries = $9,430.90 a beneficiary, halved",0.648,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 64.8% of US adults with overweight or obesity and no type 2 diabetes stopped within a year","revenue in kroner, converted at the book's rate"
+obesity,NVO,Ozempic,type 2 diabetes,3949.81,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Ozempic, 2025 (Q1-Q4): $16,152,291,190 over 2,044,696 beneficiaries = $7,899.61 a beneficiary, halved",0.465,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 46.5% of those with type 2 diabetes stopped within a year","a type 2 diabetes brand, counted in full; revenue in kroner"
+obesity,NVO,Rybelsus,type 2 diabetes,3617.68,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Rybelsus, 2025 (Q1-Q4): $2,029,139,122 over 280,448 beneficiaries = $7,235.35 a beneficiary, halved",0.465,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 46.5% of those with type 2 diabetes stopped within a year, a figure for the dual-labelled molecules applied to oral semaglutide","a type 2 diabetes brand, counted in full; revenue in kroner"
+obesity,LLY,Trulicity,type 2 diabetes,4143.77,per_beneficiary,"CMS Medicare Quarterly Part D Spending by Drug, row Trulicity, 2025 (Q1-Q4): $4,825,886,845 over 582,306 beneficiaries = $8,287.54 a beneficiary, halved",0.465,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 46.5% of those with type 2 diabetes stopped within a year; dulaglutide is not one of the study's molecules","a type 2 diabetes brand, counted in full"
+obesity,LLY,Foundayo,obesity,3637.83,self_pay,"LillyDirect (lilly.com/lillydirect/foundayo), read 2026-12-26: self-pay $299 a month at the 9 mg dose and at 14.5 mg and 17.2 mg when refilled within 45 days, a month being 30 days, so $299 x 365 / 30 = $3,637.83 a year. A cash price, not the CMS convention: Part D excludes drugs for weight loss, so Foundayo has no CMS row, and its price to insurers is not published",0.648,"Rodriguez PJ et al., JAMA Netw Open 2025;8(1):e2457349: 64.8% of adults with overweight or obesity and no type 2 diabetes, a figure for injectables applied to an oral incretin",priced at the self-pay figure on the owner's decision of 2026-12-26; the lower doses ($149 and $199) are starting doses
+obesity,NVO,Saxenda,obesity,,none,"no row in CMS Part D Spending by Drug for 2025 or for 2026 (Q1-Q2): Part D excludes drugs for weight loss, and no other net price is on file",,,left out of the pool; its revenue still counts in the class
+obesity,NVO,Victoza,type 2 diabetes,,none,"its 2025 Part D rows (Victoza 2-Pak and 3-Pak) total $8,352,461 over 6,810 beneficiaries filing 10,917 claims, 1.6 fills a beneficiary, so a beneficiary is not a year of therapy; no other net price is on file",,,left out of the pool; its revenue still counts in the class
+obesity,NVO,Xultophy,type 2 diabetes,,excluded,"insulin degludec with liraglutide: its patients are insulin users, and audit W3-05 left it out of the class",,,not in the class

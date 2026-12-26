@@ -534,7 +534,9 @@ def _pool(conn, members: list[dict]) -> dict:
     """The patient pool the modelled claimants share, and each one's peak share of the
     patients it starts, before and after the pool is counted once."""
     for m in members:
-        claims = pool_crowding.claimants(conn, m["id"])
+        # The claims the valuation solves, the marketed incumbents of the group included
+        # (pool_crowding.group_claims), so the pool drawn is the pool valued.
+        claims = pool_crowding.group_claims(conn, m["id"])
         if not claims:
             continue
         starts = [c["start"] for c in claims if c["start"]]
