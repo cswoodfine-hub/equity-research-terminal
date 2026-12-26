@@ -16,6 +16,10 @@ BACKEND_DIR = Path(__file__).resolve().parent
 SCHEMA_PATH = BACKEND_DIR / "schema.sql"
 MIGRATIONS_DIR = BACKEND_DIR / "migrations"
 DB_PATH = Path(os.getenv("ER_TOOL_DB", str(BACKEND_DIR / "er_tool.db")))
+# How long a connection waits for another's write lock before "database is locked". The
+# API and the watch are two processes on one book; past this wait the API answers 503
+# ("the book is busy") rather than 500 (main.book_busy).
+BUSY_TIMEOUT_MS = 30000
 
 
 def _make_idempotent(sql: str) -> str:
@@ -44,6 +48,12 @@ class NoDatabase(FileNotFoundError):
     """Asked to open a database that is not there."""
 
 
+def busy(exc: BaseException) -> bool:
+    """Whether ``exc`` is SQLite giving up on a write lock another connection held past
+    the busy timeout: the book was busy, not broken."""
+    return isinstance(exc, sqlite3.OperationalError) and "database is locked" in str(exc)
+
+
 def get_connection(db_path: str | Path | None = None, *,
                    create: bool = False) -> sqlite3.Connection:
     """Open a connection with foreign keys on and row access by column name.
@@ -69,7 +79,7 @@ def get_connection(db_path: str | Path | None = None, *,
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_MS)}")
     if os.getenv("RAILWAY_SERVICE_ID"):
         # Map read pages on demand instead of copying them on each short-lived
         # connection. SQLite keeps its normal WAL and transaction semantics.
