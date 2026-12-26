@@ -320,6 +320,7 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   a loss already past, where dropping the floor alone let the default put the twelve
   years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
+- FDA's three press feeds go the same way (`fetchers/news_fda.py`). From 2026-12-10 fda.gov answers the scheduled run's requests for them at once with nothing a feed parses (each run's read of the three took 0.25 s to 1.2 s, against 1.1 s to 2.3 s for three feeds downloaded and parsed before) while the Mac reads them (one news pass, at 01:48Z on 2026-12-26, was answered), and the fetcher passed over each failure, so 17 runs to 2026-12-26 stored no item and snapshotted a live read of nothing. Each feed's answer is now in the snapshot (`feeds`: the HTTP status, fda.gov's words, the items taken and, where it stood in, the Mac's copy's time; `fetch_kind` is `copy` where no feed answered), a refused feed is named in the run's notes, and a run that reads no feed with nothing to stand in records an error naming each (`FeedsUnread`) rather than going quiet. A page sent with a 200 that is not a feed counts as a refusal. The Mac keeps what it reads from each feed beside the watch's log (`fda_feeds.json`, `news_fda.keep`), rewritten only where the feed's items changed, since two reads eight minutes apart on 2026-12-26 gave the press and drugs feeds byte for byte under new ETags and MedWatch's items in another order; `one_writer.carry_fda_feeds` puts it in the travelling folder; where fda.gov refuses the run a feed, the fetcher reads the Mac's copy of it and says so with the copy's read time. Do not vary headers here either.
 
 ### Medicare negotiated prices are in the base case
 
@@ -850,8 +851,9 @@ no single page connects and every figure it uses is one the book computed.
 - The Mac's decisions also travel by the hour (`one_writer.py`, switched on with
   `bash deploy/install_app.sh travel on`). The watch pushes one folder to the `mac-edits`
   branch as `data/mac/`, a subfolder as a tree of its own: its edits, resolutions,
-  sightings, decisions, register rows and reviews, the press it read, the Orange Book file
-  and the acquired models' seeds (`assumptions/`). Every scheduled run applies it before it
+  sightings, decisions, register rows and reviews, the press it read, the Orange Book file,
+  FDA's press feeds as it last read them (`fda_feeds.json`) and the acquired models' seeds
+  (`assumptions/`). Every scheduled run applies it before it
   decides anything. A failed push writes git's own words to the app's log
   (`~/Library/Logs/NovatalisLens/app.log`, `travel: not pushed: git push exited 1: ...`).
   53 pushes failed from 2026-12-21 to 2026-12-24 on `assumptions/`, hashed as a file, and

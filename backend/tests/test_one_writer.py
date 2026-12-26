@@ -365,3 +365,54 @@ def test_the_mac_carries_the_orange_book_reading_fda_at_most_daily(tmp_path):
     assert cache.read_bytes() == _orange_zip()
     # No copy and no answer: nothing travels.
     assert OW.carry_orange_book(tmp_path / "none", tmp_path / "missing.zip", get=refused) is False
+
+
+def test_the_macs_copy_of_fdas_feeds_travels_and_the_run_reads_it(tmp_path, monkeypatch):
+    # From 2026-12-10 fda.gov refused the scheduled run its three press feeds while the
+    # Mac read them, and the published book stored no FDA item for 17 runs.
+    import urllib.error
+    import conditional
+    from fetchers import news_fda as NF
+    from test_news_fda import BODIES, _answering, _refused, _seed
+    for name in ("ER_MAC_EDITS_DIR", "GITHUB_ACTIONS"):
+        monkeypatch.delenv(name, raising=False)
+    log = tmp_path / "logs" / "watch.ndjson"
+    monkeypatch.setenv("ER_TOOL_WATCH_LOG", str(log))
+    # The Mac reads the feeds, keeps them, and its export carries the copy.
+    _answering(monkeypatch, {name: BODIES[name] for name in NF.FEEDS})
+    mac_db = tmp_path / "mac.db"
+    _seed(mac_db)
+    NF.NewsFdaFetcher(mac_db).fetch()
+    monkeypatch.setattr(OW, "carry_orange_book", lambda folder, *a, **k: False)
+    mac_path, _ = _book(tmp_path / "mac")
+    folder = tmp_path / "travel"
+    assert OW.export(folder, mac_path)["fda_feeds"] == 3
+    assert json.loads((folder / OW.FDA_FEEDS).read_text()) == json.loads(
+        (log.parent / OW.FDA_FEEDS).read_text())
+    # The run, refused every feed, reads the copy that travelled.
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("ER_MAC_EDITS_DIR", str(folder))
+    _answering(monkeypatch, {name: _refused(name) for name in NF.FEEDS})
+    run_db = tmp_path / "run.db"
+    _seed(run_db)
+    result = NF.NewsFdaFetcher(run_db).run()
+    assert result.errors == [] and result.rows_fetched == 4
+    assert [n.split(":")[0] for n in result.notes] == list(NF.FEEDS)
+    assert all("so the Mac's copy of the feed, read " in n for n in result.notes)
+    # The runner's own export carries nothing of FDA's: its folder is not the Mac's.
+    assert OW.export(tmp_path / "runner_travel", mac_path)["fda_feeds"] == 0
+
+
+def test_only_fdas_three_feeds_with_a_body_travel(tmp_path):
+    cache, folder = tmp_path / "fda_feeds.json", tmp_path / "travel"
+    folder.mkdir()
+    assert OW.carry_fda_feeds(folder, cache) == 0                    # nothing kept yet
+    cache.write_text("not json")
+    assert OW.carry_fda_feeds(folder, cache) == 0
+    assert not (folder / OW.FDA_FEEDS).exists()
+    cache.write_text(json.dumps({
+        "fda_press": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": "<rss/>"},
+        "fda_drugs": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": ""},
+        "somewhere_else": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": "<rss/>"}}))
+    assert OW.carry_fda_feeds(folder, cache) == 1
+    assert list(json.loads((folder / OW.FDA_FEEDS).read_text())) == ["fda_press"]
