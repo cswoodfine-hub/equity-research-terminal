@@ -506,7 +506,7 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   day old that the odds have not caught up with is a tile on Book and data and makes the
   run abnormal (`stale_decisions`).
 - A result is read the hour it is announced, not at the next refresh. The refresh runs once a day before any market opens and a company announces when it chooses, usually an hour later, so a readout sat unread for most of a day. `backend/watch.py` is the look in between: the API runs it on a timer (every 60 minutes, first look five minutes after start; `ER_TOOL_WATCH_MINUTES` sets the interval and 0 turns it off, which the test suite does). It asks each company's press feed and each SEC filer's filing list and nothing else, so it goes nowhere near a price and is safe during a session.
-- **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that.
+- **Nothing new, nothing written.** Each answer is compared with the book (a filing by accession, a release by url and then by the headline test `press_releases.record` applies), and only a company with something new is written to. A fetcher's `run` snapshots whether or not anything changed and `response_cache` stamps every valuation with the database's modification time, so the fetchers on a short timer would revalue every company every hour. Keep it that way: a pass that finds nothing must leave the database file and its log untouched, and `tests/test_watch.py` holds that. What the book holds includes what the Mac's watch read before the morning swap: the scheduled run's own read of FDA's feeds stored no item on any of its 17 runs from 2026-12-10, so each published book lacked the FDA items the watch had read, and the first pass after each of the nine swaps from 2026-12-21 to 2026-12-25 found 29 of them new and ran every reader (714 s and 686 s on 2026-12-25). The swap now carries the news rows of FDA's and EMA's feeds the new book lacks (`news_fda.carry_feeds`, called by `local_edits.carry`), and the sync's line in `trigger.log` counts them. A company's release is not carried that way: its write path also files the change and any dated catalyst, which only the watch's own write puts on the new book.
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `study_outcomes`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.
 - The watch only runs while the API is up. A machine that is asleep or an API that is stopped looks at nothing, and the next refresh catches up.
 - A result that names its study closes it whatever the registry's date (`catalyst_outcomes._named_results`, 2026-12-04). Registry dates are estimates: RECHARGE-2 read out six months before its date and EMPASSION two months after, and the window rule (120 days before to 45 after) never looked. Each result of the last 60 days is read from the other side: naming exactly one study of its own drug at its phase or above, by NCT number or acronym (in capitals or as registered), it closes that study. A release that names several studies of the drug, counting a numbered sibling the book does not register (RECHARGE-1), is read study by study (`study_outcomes.py`, migration 134, 2026-12-11; the reader records one outcome a release, and Biogen's carried a win and two misses): for each named study the reader model says positive, negative, mixed or not stated and quotes the sentence, and a different model (`llm.SIZER_CHECK_MODEL`) reads the release for that study alone. A study closes only where the sentence is in the release word for word, states a result, names the study (not by an acronym that spells the disease, as Summit's "NSCLC" does), is not a restatement, both reads agree on positive or negative, and the tie a single result passes holds nothing (`catalyst_outcomes._settle_several`, `study_tie`). Not stated or restated closes nothing and is held for no one; anything else is held for a person, study by study, with its reason. A release not yet read that way is held whole, as before. The reader runs after `press_readouts` in the refresh and the watch; `reader_eval.py` and `replay.py` read the same path. Held also where a Phase 2 result comes from a Phase 2/3 study, whose Phase 3 part goes on (ICONIC-CD). By name only: matching a release's words to a study outside the window closed four studies wrongly when tried (a kidney result closed a myasthenia gravis study). Never before the study started, never more than a year after its window.
@@ -1073,9 +1073,13 @@ no single page connects and every figure it uses is one the book computed.
   its own) for how the clinical evidence moves together. Where the lead can fail on its
   own evidence, the layer is also approved without it at that chance, valued alone at
   its whole pool beside the asset's odds (`alone_value`, on both legs of the lead's
-  gate). The six published rows that were written as `pos_given_lead` are `layer_pos`
-  now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a pipeline indication is still read
-  as nothing, as before.
+  gate). The rollup gate names it at the company's share (`alone_rnpv`, beside
+  `linked_rnpv`). The cost view's commercial leg leaves it out, as it leaves out the
+  combinations built on the molecule, since the lead's gate does not put it at stake;
+  its book test takes it off the rollup's leg (sac-TMT, since the 2026-12-26 refresh
+  first loaded its layers as `layer_pos`). The six published rows that were written as
+  `pos_given_lead` are `layer_pos` now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a
+  pipeline indication is still read as nothing, as before.
 - A pipeline layer launches on its own readout and review (`layer_launch.for_layer`,
   dated by the book's own day), never before its lead; a layer whose ramp the analyst
   dated as a calendar year keeps that ramp (KYV-101's myasthenia gravis).
@@ -1085,6 +1089,50 @@ no single page connects and every figure it uses is one the book computed.
   (`data/molecule_links.csv`, `molecule_links.py`; audit W7-19): breakpoints' "if it
   fails" and both legs of its gate (`linked_value`, in proportion to the odds). A
   combination's failure leaves its component.
+
+### A crowded class is bounded by its population, never by a forecast of the class
+
+Roadmap R5's class constraint (audit W3-05), obesity and the incretins first, decided by
+the owner on 2026-12-26. The modelled class reached $314bn unrisked in 2035 with nothing
+checking the total. The bound comes from the population: `pool_crowding.py` counts every
+drug, marketed or in development, against one pool of 107.6mm US adults with obesity.
+
+- The marketed incumbents are claimants (`data/pool_incumbents.csv`): each holds a stock
+  of patients a year, its US revenue as its own forecast carries it (layers out: a layer on
+  its own population is a claimant already) over a net price a patient-year from the
+  register. Prices are a labelled year of CMS Part D 2025 spending a claim, net of each
+  maker's own filed US gross-to-net (Lilly 58.83%, its 10-K; Novo 69.50%, annual report note
+  2.1); Foundayo, which Part D excludes, at Lilly's $299 a month self-pay price. Saxenda and
+  Victoza have no usable price and stay out of the pool, said so; Xultophy, an insulin
+  combination, is out of the class. A diabetes brand counts at the share of diagnosed
+  diabetics with obesity, 58.13% (NCHS Data Briefs 516 and 508), the `pool_share` column. The
+  owner chose this fuller basis on 2026-12-26 over the CMS spend a beneficiary halved, which
+  put 16.5% of US adults with obesity on drug in 2026. On this basis 5.9% are at the end of
+  2025, against Morgan Stanley's 6% of the obese or diabetic treated in 2025, and 7.9% in
+  2026. An incumbent is cut only in a year the pool runs short, by the same
+  factor as every claimant (`incumbent_kept`, `forecast.pool_kept`); no book has had one.
+- The factor a pipeline claimant keeps is its crowded starts over its uncrowded, year by
+  year, weighted by its own discount rate (`ratio`; the old crowded peak over uncrowded
+  peak is `peak_ratio`). The obesity pipeline peaks after tirzepatide and semaglutide lose
+  US exclusivity, so a peak ratio never saw the years they crowd.
+- In a pool with an exit (a carryover between nought and one) the treated leave the
+  population at its own exit rate, as the untreated do: the untreated pool is the
+  population less everyone on drug. Lines of therapy and closed pools are unchanged.
+- Zepbound's capture anchor is measured against the same pool (`capture_anchor`, default
+  `pool="shared"`): 3.3944% where it read 3.2576% with the other incumbents' patients
+  counted as untreated (3.5629% on the first basis). The 23 obesity penetrations written as
+  multiples of it are rebased in their seeds, each from its value before R5 (the note's
+  "was"); 19 had no ledger entry and are named in `data/seed_row_adoptions.csv`. A change
+  to an incumbent's price or share moves the anchor: re-measure it and rebase the 23.
+- The Comps tab's indication landscape draws the class as a Class view, offered where the
+  population has one (obesity): the class by year and the share of the population on drug
+  (`class_view.py`, `GET /indications/{id}/class`, `frontend/class_panel_view.py`). It sat
+  under the Universe tab's front page until the owner moved it on 2026-12-26. Beside it, outside
+  forecasts (`data/class_outside_forecasts.csv`: Morgan Stanley's and Goldman Sachs's
+  public summaries). They are a cross-check and never bind: as the bound they would make
+  every member's revenue provenance C.
+- The rule changes reach every crowded group, so lung cancer, Lp(a), ATTR, Alzheimer's,
+  the inflammatory pools and the rest move with obesity; measure all 76 for any change here.
 
 ### Form 4 (insider transactions)
 

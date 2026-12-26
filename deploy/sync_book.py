@@ -254,6 +254,9 @@ def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | Non
                  f" {timing.get('guided', 0)} readout(s) dated from the Mac's register")
     if "model_reads" in got:
         line += f"; {got.get('model_reads') or 0} model read(s) kept"
+    # The regulators' feed items the watch read (news_fda.carry_feeds), where the API's code says.
+    if "feeds" in got:
+        line += f"; {got.get('feeds') or 0} item(s) from FDA's and EMA's feeds kept"
     log(line)
     return got
 

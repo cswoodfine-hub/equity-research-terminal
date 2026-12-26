@@ -72,6 +72,7 @@ import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
 import trial_report as trial_report_module
 import universe_command as universe_command_module
+import class_view as class_view_module
 import valuation as valuation_module
 import financials_view as financials_view_module
 import insights as insights_module
@@ -991,6 +992,20 @@ def indications_list(limit: int = 250) -> list:
     """The indications a landscape can be drawn for, most contested first: every one
     with a big pharma candidate that is marketed or in Phase 2 and later."""
     return landscape_module.indications(None, limit=limit)
+
+
+@app.get("/indications/{indication_id}/class")
+def indication_class(indication_id: int) -> dict:
+    """The class the indication's population belongs to, against that population
+    (backend/class_view.py): its revenue by year, the share of the population on drug,
+    and outside forecasts drawn beside it as a cross-check that never binds (roadmap R5,
+    audit W3-05). The Comps tab's indication landscape draws it as its Class view. 404
+    where the population has no class (only obesity has one)."""
+    out = class_view_module.for_indication(None, indication_id)
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no class for indication {indication_id}")
+    return out
 
 
 @app.get("/indications/{indication_id}/landscape")
