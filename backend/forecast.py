@@ -354,6 +354,29 @@ def grown_revenue(base: float, growth: float, years: int,
     return out
 
 
+def pool_kept(revenue: list, years: list, kept, notes: list | None = None) -> list:
+    """A marketed product's approved business where its shared pool runs short.
+
+    ``kept`` is {year: share of its forecast patients it keeps} from
+    pool_crowding.incumbent_kept: a marketed incumbent holds the patients its own forecast
+    does, and is cut only in a year the claims on the pool run past what is left, by the
+    same factor as every claimant. Revenue is patients at a price, so the business is cut
+    by the same share in that year. Empty or None, as on every book so far, and nothing
+    moves. The layers are not cut here: each is a claimant on its own population."""
+    if not kept:
+        return revenue
+    out = [r * float(kept.get(y, kept.get(str(y), 1.0))) for r, y in zip(revenue, years)]
+    if notes is not None:
+        cut = [(y, kept.get(y, kept.get(str(y)))) for y in years
+               if kept.get(y, kept.get(str(y))) is not None]
+        if cut:
+            worst = min(cut, key=lambda t: t[1])
+            notes.append(f"its shared pool runs short from {cut[0][0]}: the approved business "
+                         f"keeps the share of its forecast patients the pool can supply, "
+                         f"{worst[1]:.0%} at the least, in {worst[0]}")
+    return out
+
+
 def first_growth_step(base_end, first_year) -> float:
     """How much of a year the base is grown by into the first forecast year.
 
@@ -2320,6 +2343,7 @@ def _build_one(inputs: dict) -> dict:
         # where its base binds from 2028).
         bind_year = next((years[i] for i, r in enumerate(revenue)
                           if ceiling is not None and r >= ceiling - 1e-9), None)
+        revenue = pool_kept(revenue, years, inputs.get("pool_kept"), notes)
         for series in layers.values():
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
