@@ -10,6 +10,7 @@ ceiling, or a mis-tagged quarter firing the rule."""
 import copy
 import csv
 import math
+import pathlib
 
 import pytest
 
@@ -402,6 +403,34 @@ def test_book_and_data_lists_the_values_resting_on_the_street_and_the_held_lines
     held = got["ceiling_rule"]
     assert (held["count"], held["whole"]) == (1, 2)
     assert held["items"][0]["name"] == "Grower" and "4.1x" in held["items"][0]["why"]
+
+
+# --- seeds rebuilt from patients ----------------------------------------------------------
+SEEDS = pathlib.Path(P.__file__).resolve().parent.parent / "data" / "assumptions"
+
+
+def _seed(name):
+    with (SEEDS / name).open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(l for l in handle if not l.lstrip().startswith("#")))
+
+
+def test_ulixacaltamide_is_built_from_patients_and_names_the_broker_only_to_compare():
+    """Audit W5-02: Guggenheim's US peak set 89% of the size of Praxis's equity. The seed
+    builds the asset from a sourced pool, a measured uptake, persistence and a price, and
+    the broker's figure stands only after the cross-check, where the rule stops reading."""
+    rows = _seed("prax_ulixacaltamide.csv")
+    asset = {r["key"]: r for r in rows if not r["indication"]}
+    pool = {r["key"]: r for r in rows if r["indication"] == "Essential Tremor"}
+    assert asset["therapy_mode"]["text_value"] == "chronic"
+    assert "peak_revenue_musd" not in asset and "years_to_peak" not in asset
+    for key in ("list_price_per_patient", "gross_to_net_pct", "discontinuation_pct"):
+        assert asset[key]["value"] and asset[key]["source"], key
+    for key in ("prevalence", "incidence", "eligible_pct", "penetration_peak_pct",
+                "ramp_midpoint_year", "ramp_steepness", "exus_multiple"):
+        assert pool[key]["value"] and pool[key]["source"], key
+    text = P._text(pool["penetration_peak_pct"])
+    assert P.uptake_class(text)[0] == "A"
+    assert text.index("Guggenheim") > P.CROSS.search(text).start()
 
 
 # --- the register and the book --------------------------------------------------------
