@@ -53,6 +53,7 @@ ER Tool/
     assumptions.py          # the curated seeds behind each asset's forecast
     forecast.py             # patients x price to revenue, revenue to FCFF, FCFF to rNPV
     fair_value.py           # a company's fair value as a range across lenses
+    provenance.py           # what sets each part of a line's revenue, A to E (R5)
     currency_rates.py       # a product's sales abroad at the rate their currency gives
     cost_of_debt.py         # an issuer's own cost of debt, where above single-A
     engines.py              # three engines over one universe, and which one a company is on
@@ -714,8 +715,12 @@ no single page connects and every figure it uses is one the book computed.
   chance the programme is still alive, and a year of its fixed selling cost before launch.
   rNPV is the odds times the NPV less that (`forecast.leg_value` keeps the gate legs
   exact). The company carries general and administrative cost (a share of its filed SG&A,
-  `data/cost_structure.csv`) and an R&D envelope: filed R&D less expensed in-process R&D,
-  held in real terms for five years, then over five to the company's own R&D share of
+  `data/cost_structure.csv`) and an R&D envelope: the filed trailing twelve months of R&D
+  less the acquired in-process R&D expensed inside them, built from the year-to-date spans
+  the filer tags it for (`ResearchLessExpensedIprd`, since 2026-12-26: Merck's Cidara and
+  Terns charges were in its run-rate), else as before the anchor year net of it where it
+  carried any (`cost_structure.company`), held in real terms for five years, then over
+  five to the company's own R&D share of
   revenue. What the named pipeline does not spend of the envelope is the research budget
   (below). A line that is not a medicine (Bayer's Crop Science, J&J's MedTech) keeps its
   own stack, so its SG&A and R&D come out of both first. Both are scaled by the share of
@@ -925,6 +930,44 @@ no single page connects and every figure it uses is one the book computed.
   before. A page reading the record shows `reliability.shown_call` of a row's value and price.
 - Every page that shows a value labels it with its tier, from the payload's `tier`. Revisit
   the register as remediation lands; change a tier only on a measurement.
+
+### A value resting on the street's figures is not a view
+
+- Every part of every line's revenue carries what sets its level (`backend/provenance.py`,
+  roadmap R5, audit W3-01, W3-02, W5-02): A built bottom-up from patients and price, B the
+  company's own guidance, C a broker's, an aggregator's or the consensus's figure (taken,
+  or solved to, directly or through an analogue so solved), D reported revenue grown at a
+  reported or conventional rate, E a proxy (a placeholder, a judgement peak, a line the
+  ceiling rule holds, the research programme). The rules read each driver row's source
+  and note; `data/revenue_provenance.csv` holds the readings that override them, each with
+  its reason and date, and a reading for an asset or part the book does not carry fails
+  `tests/test_provenance.py`. When a seed's wording changes, read the B and C parts again.
+- `forecast.build` returns `components`, each part's revenue before erosion, summing to
+  `revenue` exactly (a stated price decline frozen at the cliff is frozen on every part).
+  `forecast_view._sotp` divides each counted line's risked contribution (its rNPV with its
+  own development added back) among its parts by the present value of each part's revenue,
+  carried to the price date at the line's own rate like the line itself; with development,
+  the company lines (D), the research programme (E) and the company's own costs it adds up
+  to the enterprise value at the price date (`sotp.provenance`, checked in the tests).
+- Above `provenance.GATE`, a quarter of the size of equity in C value, the company is not
+  rated whatever its tier (`reliability.shown`, `model_rating` kept and recorded), the
+  analysts' targets lens is kept in the payload with `comparison: false`, the street table
+  reads the row as resting on the street's figures and leaves it out of its counts
+  (`street.build`), and the book's revenue is not set against the street's
+  (`consensus.street_view`). Below it, the C value pushed 40% either way is a lens in the
+  rating's band (`sotp_borrowed`). `model_calls.c_share` (migration 137) records the share
+  with each call, so a page reading the record applies the same gate; rows before it carry
+  none and show as they did.
+- The ceiling rule (`forecast.ceiling_rule`, audit W6-06): a growing marketed line with no
+  `revenue_ceiling_musd` whose growth, faded, would carry its approved business past 2.5
+  times its latest annualised quarter is held there until a sourced ceiling or a
+  population build is entered, tagged E, with the unheld peak on the line
+  (`ceiling_rule.implied_peak`). A latest period under half the one before reads as
+  partial or mis-tagged and the one before is read (Kesimpta's Q3 2026 at $1mm).
+  `revenue_ceiling_waived` on a seed, with its reason, exempts a line. Measured on the
+  2026-12-26 book: Kerendia, Nubeqa, Winrevair, Camzyos and Xenpozyme held.
+- Research to replace C levels is ordered by the gate's own measure, never by the gap to
+  the price (audit LEAD-02, W5-17).
 
 ### The research programme is an estimate
 

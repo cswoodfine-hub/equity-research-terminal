@@ -126,6 +126,10 @@ def _call_row(as_of, ticker, fair, cohort, version, run_id,
         "target_high": target.get("high"),
         "code_version": version, "refresh_run_id": run_id,
         "source": source,
+        # How much of the value rests on the street's own figures (provenance.py,
+        # roadmap R5; migration 137), so a page reading the record shows no call where
+        # the page itself would show none.
+        "c_share": (fair.get("provenance") or {}).get("c_share"),
     }
     for key, column in LENS_MIDS.items():
         if column != "target":
