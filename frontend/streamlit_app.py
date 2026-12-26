@@ -89,7 +89,7 @@ if getattr(_CR, "REVISION", 0) < 5:
     importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
-if getattr(universe_page, "REVISION", 0) < 2:
+if getattr(universe_page, "REVISION", 0) < 3:
     universe_page = importlib.reload(universe_page)
 if getattr(T, "REVISION", 0) < 2:
     T = importlib.reload(T)

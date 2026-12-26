@@ -71,6 +71,7 @@ import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
 import trial_report as trial_report_module
 import universe_command as universe_command_module
+import class_view as class_view_module
 import valuation as valuation_module
 import financials_view as financials_view_module
 import insights as insights_module
@@ -455,6 +456,14 @@ def universe_command(ticker: str = Query(default="AZN"),
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
     return JSONResponse(payload, headers=headers)
+
+
+@app.get("/universe/class")
+def universe_class(group: str = Query(default=class_view_module.GROUP)):
+    """A crowded class against one population (backend/class_view.py): its revenue by
+    year, the share of the population it holds on drug, and outside forecasts drawn beside
+    it as a cross-check that never binds (roadmap R5, audit W3-05)."""
+    return class_view_module.build(group=group)
 
 
 @app.get("/companies/{ticker}/comps-context")
