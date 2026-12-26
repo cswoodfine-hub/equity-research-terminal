@@ -2835,6 +2835,10 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "stated_pos": legs.get("stated"),
         "share": cut,
         "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
+        # The layers approved without the lead, worth the same on both legs
+        # (forecast._with_alone_layers, R7): named so a reader can take them off a leg,
+        # as the cost view's commercial leg leaves them out (development._for_asset).
+        "alone_rnpv": (built.get("alone_value") or 0.0) * cut,
         "rnpv_success": value(pos_success, letter=False) * cut,
         "rnpv_failure": value(pos_failure, letter=True) * cut,
         "per_share_now": per_share(built["pos"]),
