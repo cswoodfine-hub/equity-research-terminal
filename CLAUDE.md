@@ -1056,9 +1056,13 @@ no single page connects and every figure it uses is one the book computed.
   its own) for how the clinical evidence moves together. Where the lead can fail on its
   own evidence, the layer is also approved without it at that chance, valued alone at
   its whole pool beside the asset's odds (`alone_value`, on both legs of the lead's
-  gate). The six published rows that were written as `pos_given_lead` are `layer_pos`
-  now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a pipeline indication is still read
-  as nothing, as before.
+  gate). The rollup gate names it at the company's share (`alone_rnpv`, beside
+  `linked_rnpv`). The cost view's commercial leg leaves it out, as it leaves out the
+  combinations built on the molecule, since the lead's gate does not put it at stake;
+  its book test takes it off the rollup's leg (sac-TMT, since the 2026-12-26 refresh
+  first loaded its layers as `layer_pos`). The six published rows that were written as
+  `pos_given_lead` are `layer_pos` now (KYV-101, VDPHL01, sac-TMT). A plain `pos` on a
+  pipeline indication is still read as nothing, as before.
 - A pipeline layer launches on its own readout and review (`layer_launch.for_layer`,
   dated by the book's own day), never before its lead; a layer whose ramp the analyst
   dated as a calendar year keeps that ramp (KYV-101's myasthenia gravis).
