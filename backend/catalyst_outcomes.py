@@ -612,7 +612,15 @@ COMMON_WEIGHT = 0.25        # a word in more than that counts a quarter
 
 def announcement_text(conn, readout: dict, fetch: bool = True, get=None) -> str:
     """The announcement's own words: its quote, plus the filing body stored for it or,
-    fetched once and cached under section 'readout', the press release at its URL."""
+    fetched once and cached under section 'readout', the press release at its URL.
+
+    A fetch is made with nothing pending on ``conn``: what the caller has written is
+    committed first, and the page is committed as it is kept. The resolver holds one
+    connection for its whole pass and writes from near its start (a standing hold's
+    INSERT OR IGNORE opens the transaction even when it adds nothing), and the study
+    reader cached page after page before its model reads; so each fetch, from EDGAR or a
+    company's page through the reader service (up to two minutes), ran with the book's
+    write lock held, and an edit in the terminal waited behind it (2026-12-25)."""
     parts = [readout.get("quote") or ""]
     body = conn.execute(
         "SELECT text FROM filing_sections WHERE accession = ? ORDER BY section = 'readout' DESC",
@@ -620,6 +628,8 @@ def announcement_text(conn, readout: dict, fetch: bool = True, get=None) -> str:
     if body and body["text"]:
         parts.append(body["text"])
     elif fetch and readout.get("source_url"):
+        if conn.in_transaction:
+            conn.commit()
         try:
             form = conn.execute("SELECT form_type FROM filings WHERE accession = ?",
                                 (readout["accession"],)).fetchone()
@@ -645,6 +655,7 @@ def announcement_text(conn, readout: dict, fetch: bool = True, get=None) -> str:
                 (readout.get("company_id"), readout["accession"],
                  form["form_type"] if form else None, readout.get("event_date"),
                  len(text), text))
+            conn.commit()
             parts.append(text)
     return " ".join(parts)
 

@@ -301,3 +301,71 @@ def test_a_date_held_to_the_month_or_the_year_is_read_as_its_period():
     assert got["basis"] == "company" and got["window"] == ["2027-03-01", "2027-03-31"]
     assert D.basis({"catalyst_type": "data readout", "expected_date": "2027"})["window"][0] \
         == "2027-01-01"
+
+
+# --- the book stays free while the reader reads -----------------------------------------
+
+TIMED = f"Pipeline. {QUOTE} (NCT06544499). Other programmes continue."
+
+
+def _two_companies(tmp_path):
+    """ARGX with two documents that date its study, and a second company read after it."""
+    conn = _book(tmp_path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (2, 'BBBB', 'Bbbb Bio')")
+    conn.execute("INSERT INTO trials (nct_id, phase, primary_completion_date,"
+                 " primary_completion_type, acronym) VALUES"
+                 " ('NCT07000002', 'Phase 3', '2027-05-01', 'estimated', 'BRAVO-ONE')")
+    conn.execute("INSERT INTO catalysts (id, company_id, catalyst_type, expected_date,"
+                 " date_confidence, title, description, is_curated, status) VALUES"
+                 " (3, 2, 'data readout', '2027-05-01', 'estimated', 'Phase 3',"
+                 " 'NCT07000002', 0, 'pending')")
+    for cid, acc, form, day, section, text in (
+            (1, "A-1", "10-Q", "2026-11-01", "mdna", TIMED),
+            (1, "A-2", "8-K", "2026-11-20", "exhibit", TIMED),
+            (2, "B-1", "10-Q", "2026-11-05", "mdna",
+             "Topline results from BRAVO-ONE (NCT07000002) are expected in 2028.")):
+        conn.execute("INSERT INTO filing_sections (company_id, accession, form_type, filed_date,"
+                     " section, char_count, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     (cid, acc, form, day, section, len(text), text))
+    conn.commit()
+    return conn
+
+
+def test_no_page_or_model_is_asked_while_the_reader_holds_the_book(tmp_path):
+    """2026-12-25: the reader wrote each document's ledger row as it went and committed
+    once a company, so the company's first document took the book's write lock and held it
+    through every later read: ABBV's 27 documents for four and a half minutes, and the
+    editor's save at 10:29:19 waited its 30 seconds and answered 500. Each read is now made
+    with the book free, and the company's rows go in together at its end."""
+    from lockcheck import free
+    conn = _two_companies(tmp_path)
+    path = str(tmp_path / "book.db")
+    _register(tmp_path)
+    seen = []
+
+    def complete(system, user, max_tokens=1024, schema=None, **_):
+        seen.append(("model", free(path)))
+        items = ([{"catalyst_id": 1, "event": "topline", "period": "first half of 2027",
+                   "quote": QUOTE}] if "ARGX" in user else [])
+        return json.dumps({"items": items})
+
+    def ask(system, user, schema):
+        seen.append(("second read", free(path)))
+        return json.dumps({"stated": True, "period": "first half of 2027", "quote": QUOTE})
+
+    got = T.extract(path, today=TODAY, complete=complete, ask=ask, fetch=lambda url: "",
+                    root=tmp_path)
+    assert got["docs"] == 3 and not got["errors"]
+    assert [kind for kind, _ in seen].count("model") == 3
+    assert all(ok for _, ok in seen), seen
+    # Everything read is on file, as before.
+    assert conn.execute("SELECT COUNT(*) FROM readout_timing_docs").fetchone()[0] == 3
+    dated = conn.execute("SELECT status, read_at FROM readout_timing WHERE ticker = 'ARGX'"
+                         " AND nct_id = 'NCT06544499'").fetchall()
+    assert len(dated) == 2 and all(r["status"] == "written" and r["read_at"] for r in dated)
+    checked = conn.execute("SELECT COUNT(*) FROM readout_timing WHERE event = 'none'"
+                           " AND nct_id IN ('NCT07000001', 'NCT07000002')").fetchone()[0]
+    assert checked == 2
+    assert {r["nct_id"] for r in T.register_rows(tmp_path) if r["basis"] == "company"} == \
+        {"NCT06544499"}
+    assert free(path)
