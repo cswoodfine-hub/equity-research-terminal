@@ -311,6 +311,41 @@ def read_stated_growth(run: str, spaced: bool = None) -> float | None:
     return growth
 
 
+def _unit(raw: str) -> float:
+    """The unit a figure is printed to: 1 for "1,234" or "17", 0.1 for "2,513.7"."""
+    return 10.0 ** -len(raw.partition(".")[2])
+
+
+def _rounding(cells) -> float:
+    """How far printed parts can miss their printed total by rounding alone.
+
+    A figure printed as 17 is anything from 16.5 to 17.5, and one printed as 489.4 is
+    anything from 489.35 to 489.45. Parts that truly add to a total can therefore miss
+    its printed figure by half a printed unit of each figure, the parts and the total
+    alike, and by no more. ``cells`` are the parts and the total, as ``_numbers`` reads
+    them, and each figure's unit is the one it is printed to.
+
+    The tolerance was two units, or a tenth of a percent of the total, and two units is
+    the whole of a small product's row. Ultragenyx prints "Mepsevii 10 9 17 17", three
+    months of 2026 and 2025 then six months of each. Ten and nine make 19, which is 17
+    within two units, so the half year was stored as the quarter (Q2 2026, 0001193125-
+    26-332802). Three figures printed to the unit can be out by one and a half at most,
+    and 19 against 17 is not a sum.
+
+    A nil is read as a nought printed to the unit ("0"), and a dash carries no precision
+    of its own, so a bare nought takes the finest unit printed among the other figures:
+    a nil in a table printed to one decimal is good to half of 0.1, not half of 1.
+    """
+    cells = list(cells)
+    units = [_unit(raw) for _v, raw, _p in cells if raw != "0"]
+    finest = min(units) if units else 1.0
+    # A hair over the bound, so a sum that misses by exactly the bound is not lost to
+    # binary fractions: four figures printed to one decimal may miss by 0.2, and 0.1
+    # plus 0.2 is 0.30000000000000004.
+    return sum(0.5 * (_unit(raw) if raw != "0" else finest)
+               for _v, raw, _p in cells) + 1e-9
+
+
 def read_row(run: str, spaced: bool = None) -> float | None:
     """The revenue on one product's row, or None when the row cannot be read.
 
@@ -352,9 +387,9 @@ def read_row(run: str, spaced: bool = None) -> float | None:
                 break                       # a percentage is never a part of a total
             running += numbers[end]
             total = numbers[end + 1]
-            # Tight: a filer's rounding is a unit or two, and a loose tolerance lets
-            # consecutive patent years satisfy the arithmetic (2036 + 7 is 2035 to
-            # within half a percent).
+            # The parts must make the total to within their rounding and no further
+            # (_rounding): a looser tolerance lets consecutive patent years satisfy the
+            # arithmetic, and a small product's columns pass for a sum.
             # A total is never smaller than the figure the row leads with. GSK prints
             # "Menveo 402 4 6 303 2 5 8", and 2 and 5 make 7, which is 8 within the
             # rounding allowed here; but 8 is not the total of a row that opens with
@@ -362,7 +397,8 @@ def read_row(run: str, spaced: bool = None) -> float | None:
             # "Camzyos 214 46 260" being sixty million dollars of the rest of the
             # world, so the size of the row is what settles it.
             if (end > start and not values[end + 1][2] and total >= numbers[0]
-                    and abs(running - total) <= max(2.0, total * 0.001)):
+                    and abs(running - total)
+                    <= _rounding(values[start:end + 2])):
                 return total
 
     # A total printed before its parts: Novo gives world sales, then the regions that
@@ -375,7 +411,7 @@ def read_row(run: str, spaced: bool = None) -> float | None:
             running += numbers[end]
             if (end > total_at + 1
                     and abs(running - numbers[total_at])
-                    <= max(2.0, numbers[total_at] * 0.001)):
+                    <= _rounding(values[total_at:end + 1])):
                 return numbers[total_at]
 
     # Revenue then its growth: "Prolia $ 4,414 1 %". The growth is a bare small
