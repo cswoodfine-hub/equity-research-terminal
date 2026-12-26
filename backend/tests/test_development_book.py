@@ -164,8 +164,13 @@ def test_the_success_leg_is_the_rollup_gates(views):
                 # A combination built on the molecule rides on the rollup gate's legs (R7,
                 # W7-19), not on this view's commercial leg.
                 linked = (gate.get("linked_rnpv") or 0.0) * q / now if now else 0.0
+                # So does a layer approved without the lead, the same on both legs
+                # whatever the odds (R7, forecast._with_alone_layers): sac-TMT's four
+                # layers since the 2026-12-26 refresh loaded them as layer_pos.
+                alone = gate.get("alone_rnpv") or 0.0
                 assert row["gate"]["success_leg_per_share"] == pytest.approx(
-                    (gate["rnpv_success"] - linked + back) * scale, rel=1e-9), row["name"]
+                    (gate["rnpv_success"] - linked - alone + back) * scale, rel=1e-9), \
+                    row["name"]
 
 
 def test_the_copy_keeps_the_house_style(views):
