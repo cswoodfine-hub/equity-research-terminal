@@ -1639,6 +1639,100 @@ def latest_run_rate(actuals) -> tuple:
             f"annualised")
 
 
+# Roadmap R5, audit W6-06. A growing marketed line with no ceiling is carried by its
+# trailing growth rate, faded over the analogue median, to a peak nothing about its own
+# market sets: Bristol Myers' Camzyos, Breyanzi, Sotyktu and Cobenfy came out at three to
+# five times their 2026 pace. Past this multiple of the latest annualised quarter a line
+# needs a ceiling (sourced, or sized on a population) or a population build; until it has
+# one it is held at the multiple, and the line says so.
+CEILING_RULE_MULTIPLE = 2.5
+# A latest period under this share of the one of the same kind before it is read as
+# partial or mis-tagged rather than as the line's pace: Kesimpta's third quarter of 2026
+# was on file at $1mm after $1,424mm, Libtayo's at $202mm after $489mm.
+RUN_RATE_DROP = 0.5
+
+
+def rule_run_rate(actuals) -> tuple:
+    """(annualised revenue, label, note) the ceiling rule reads its pace from: the latest
+    quarter, or the latest half where no quarter is on file, as ``latest_run_rate``. A
+    latest period under ``RUN_RATE_DROP`` of the period of the same kind before it reads
+    as partial or mis-tagged, so the one before is read instead and ``note`` says why.
+    (None, None, None) where nothing is on file."""
+    periods = [a for a in actuals or []
+               if a.get("period") in _PERIOD_ORDER and a.get("value")]
+    if not periods:
+        return None, None, None
+
+    def order(a):
+        return (a["fiscal_year"], _PERIOD_ORDER[a["period"]], a["period"].startswith("Q"))
+    latest = max(periods, key=order)
+    kind = latest["period"].startswith("Q")
+    earlier = sorted((a for a in periods if a["period"].startswith("Q") == kind
+                      and order(a) < order(latest)), key=order)
+    chosen, note = latest, None
+    if earlier and latest["value"] < RUN_RATE_DROP * earlier[-1]["value"]:
+        chosen = earlier[-1]
+        note = (f"the latest period on file, {latest['period']} {latest['fiscal_year']} "
+                f"of {latest['value']:,.0f}mm, is under half the one before it, so it "
+                f"reads as partial or mis-tagged and {chosen['period']} "
+                f"{chosen['fiscal_year']} is read instead")
+    factor = 2 if chosen["period"] == "H1" else 4
+    return (chosen["value"] * factor,
+            f"{chosen['period']} {chosen['fiscal_year']} of {chosen['value']:,.0f}mm, "
+            "annualised", note)
+
+
+def ceiling_rule(inputs: dict, scalars: dict, base: float, growth, years: list,
+                 fade_years: int, first_step: float = 1.0, loe_year=None) -> dict:
+    """Whether a marketed line's own growth, faded, carries it past
+    ``CEILING_RULE_MULTIPLE`` times its latest annualised quarter with nothing to bound
+    it (roadmap R5, audit W6-06).
+
+    ``status`` is one of: ``ceiling stated`` (the seed bounds it), ``waived`` (the seed
+    states ``revenue_ceiling_waived`` with its reason), ``not growing``, ``no run rate``
+    (no quarter or half on file), ``within`` (the faded path stays inside the multiple)
+    and ``held`` (it does not, and the approved business is held at ``held_at``, the
+    multiple times the run rate). ``implied_peak`` is the approved business grown with no
+    bound, to its loss of exclusivity where one is ahead in the window, before erosion and
+    before any layer: what the growth rate alone says the line reaches. Every figure is in
+    the filer's currency, millions."""
+    rate, label, rate_note = rule_run_rate(inputs.get("actuals"))
+    out = {"multiple": CEILING_RULE_MULTIPLE, "status": None, "run_rate": rate,
+           "run_rate_label": label, "run_rate_note": rate_note, "implied_peak": None,
+           "ratio": None, "held_at": None, "note": None}
+    if base is not None and growth is not None and years:
+        unbound = grown_revenue(base, growth, len(years),
+                                fade_to=scalars.get("terminal_growth_pct"),
+                                fade_years=fade_years, ceiling=None, first_step=first_step)
+        window = [r for y, r in zip(years, unbound)
+                  if loe_year is None or y <= int(loe_year)] or unbound
+        out["implied_peak"] = max(window)
+        if rate:
+            out["ratio"] = out["implied_peak"] / rate
+    if scalars.get("revenue_ceiling_musd") is not None:
+        out["status"] = "ceiling stated"
+    elif scalars.get("revenue_ceiling_waived"):
+        out["status"] = "waived"
+    elif not growth or growth <= 0:
+        out["status"] = "not growing"
+    elif not rate:
+        out["status"] = "no run rate"
+    elif out["ratio"] is None or out["ratio"] <= CEILING_RULE_MULTIPLE:
+        out["status"] = "within"
+    else:
+        out["status"] = "held"
+        out["held_at"] = CEILING_RULE_MULTIPLE * rate
+        out["note"] = (
+            f"no ceiling is stated, and {growth:+.1%} growth faded over {fade_years} years "
+            f"would carry the approved business to {out['implied_peak']:,.0f}mm, "
+            f"{out['ratio']:.1f} times its latest run rate ({label}"
+            + (f"; {rate_note}" if rate_note else "") + "), so it is held at "
+            f"{out['held_at']:,.0f}mm, {CEILING_RULE_MULTIPLE:g} times that run rate, "
+            "until a sourced ceiling or a population build is entered (roadmap R5, audit "
+            "W6-06)")
+    return out
+
+
 def fell_since(actuals, loe_year) -> bool | None:
     """Whether the reported revenue shows a cliff: True where any full year from the LOE
     year on is below the year before it, False where every such year held or rose, None
@@ -2206,6 +2300,13 @@ def _build_one(inputs: dict) -> dict:
 
     # Only the marketed and franchise branches build layers; every other mode reports none.
     out_layer_peak = 0.0
+    # The revenue of each part of the line, summing to ``revenue`` year by year: the
+    # approved business and each layer, or each indication and the opening stock of a
+    # product built from patients. What a part's level rests on is read off it
+    # (provenance.py, roadmap R5); nothing here moves a figure.
+    components: list = []
+    # The marketed branch's ceiling rule (ceiling_rule; roadmap R5). None elsewhere.
+    rule_out = None
     # The years a held line's fall phases in over (held_step): the growth fade's.
     hold_fade = int(scalars.get("growth_fade_years") or 5)
     start = int(scalars.get("forecast_start_year") or 0)
@@ -2307,20 +2408,33 @@ def _build_one(inputs: dict) -> dict:
             fade_years = settled[0]
             notes.append(settled[1])
         hold_fade = fade_years
+        step = first_growth_step(inputs.get("base_period_end"),
+                                 years[0] if years else None)
+        # With no ceiling stated, growth that would carry the approved business past
+        # CEILING_RULE_MULTIPLE times its latest run rate is held there until a sourced
+        # ceiling or a population build is entered (roadmap R5, audit W6-06). The layers
+        # sit on top of it, as on a ceiling sized on the approved business alone: they
+        # are population builds already.
+        rule_out = ceiling_rule(inputs, scalars, base_rev, growth, years, fade_years,
+                                step, loe_ahead)
+        if rule_out["status"] == "held":
+            ceiling = rule_out["held_at"]
+            notes.append(rule_out["note"])
         revenue = grown_revenue(
             base_rev, growth, len(years),
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling,
-            first_step=first_growth_step(inputs.get("base_period_end"),
-                                         years[0] if years else None))
+            first_step=step)
         # The first year the approved business sits at what the ceiling leaves it, read
         # before the layers are added: read after, the note named the year the base and
         # the layers together first touched the stated figure (Datroway's "from 2043"
         # where its base binds from 2028).
         bind_year = next((years[i] for i, r in enumerate(revenue)
                           if ceiling is not None and r >= ceiling - 1e-9), None)
-        for series in layers.values():
+        components = [{"part": "base", "kind": "approved", "revenue": list(revenue)}]
+        for name, series in layers.items():
+            components.append({"part": name, "kind": "layer", "revenue": list(series)})
             revenue = [r + l for r, l in zip(revenue, series)]
         notes += layer_notes
         per_indication = {}
@@ -2332,7 +2446,11 @@ def _build_one(inputs: dict) -> dict:
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
-        if bind_year is not None:
+        if bind_year is not None and rule_out["status"] == "held":
+            notes.append(
+                f"the approved business reaches the {ceiling:,.0f}mm it is held at in "
+                f"{bind_year}, so the growth rate above describes the years before it only")
+        elif bind_year is not None:
             notes.append(
                 f"the approved business is held at {ceiling:,.0f}mm, what the ceiling leaves "
                 f"it, from {bind_year} onward, so the growth rate above describes the years "
@@ -2342,6 +2460,7 @@ def _build_one(inputs: dict) -> dict:
         ramp = inputs.get("launch_ramp") or {}
         to_peak = int(scalars.get("years_to_peak") or ramp.get("years_to_peak") or 9)
         revenue = launch_path(peak, to_peak, len(years), ramp.get("curve") or [])
+        components = [{"part": "base", "kind": "peak", "revenue": list(revenue)}]
         per_indication = {}
         treated = total_patients = [None] * len(years)
         notes.append(
@@ -2360,6 +2479,7 @@ def _build_one(inputs: dict) -> dict:
                             scalars["share_ramp_pct"], len(years))
         revenue = [p * s for p, s in zip(pool, shares)]
         franchise = {"revenue": pool, "share": shares}
+        components = [{"part": "base", "kind": "franchise share", "revenue": list(revenue)}]
         # A franchise's pool is a reported total, not a patient count, so an indication
         # the label does not yet cover is no more inside it than in a marketed line. It is
         # built and added the same way, on the member that carries it. Before this,
@@ -2367,7 +2487,8 @@ def _build_one(inputs: dict) -> dict:
         layers, layer_notes = _indication_layers(inputs, years, scalars, price)
         if layers:
             out_layer_peak = max((sum(c) for c in zip(*layers.values())), default=0.0)
-            for series in layers.values():
+            for name, series in layers.items():
+                components.append({"part": name, "kind": "layer", "revenue": list(series)})
                 revenue = [r + l for r, l in zip(revenue, series)]
             notes += layer_notes
         per_indication = {}
@@ -2429,12 +2550,19 @@ def _build_one(inputs: dict) -> dict:
         treated = total_patients
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(pooled)]
+        components = [{"part": name, "kind": "indication",
+                       "revenue": [p * price * _price_factor(scalars, i)
+                                   for i, p in enumerate(per_indication[name]["used"])]}
+                      for name in per_indication if name not in own_terms]
         for name, (lprice, _ldisc) in own_terms.items():
             if lprice is None:
                 raise ForecastError([f"{name}: a price of its own is stated in part; "
                                      "give the list price or the net price"])
-            revenue = [r + p * lprice * _price_factor(scalars, i) for i, (r, p)
-                       in enumerate(zip(revenue, per_indication[name]["used"]))]
+            own_revenue = [p * lprice * _price_factor(scalars, i)
+                           for i, p in enumerate(per_indication[name]["used"])]
+            components.append({"part": name, "kind": "indication",
+                               "revenue": own_revenue})
+            revenue = [r + o for r, o in zip(revenue, own_revenue)]
             notes.append(f"{name} is billed at its own price, {lprice:,.4f}mm a patient")
     else:
         discontinuation = scalars.get("discontinuation_pct")
@@ -2449,11 +2577,24 @@ def _build_one(inputs: dict) -> dict:
         revenue = [p * price * _price_factor(scalars, i)
                    for i, p in enumerate(stock)]
         treated = list(stock)
+        # The pooled stock is linear in its starts and its opening, so each pooled
+        # indication's own stock and the opening's decay add up to it exactly.
+        components = [{"part": name, "kind": "indication",
+                       "revenue": [p * price * _price_factor(scalars, i) for i, p in
+                                   enumerate(treated_stock(per_indication[name]["used"],
+                                                           discontinuation))]}
+                      for name in per_indication if name not in own_terms]
+        if opening:
+            components.append({"part": "opening", "kind": "opening stock", "revenue": [
+                p * price * _price_factor(scalars, i) for i, p in
+                enumerate(treated_stock([0.0] * len(years), discontinuation, opening))]})
         for name, (lprice, ldisc) in own_terms.items():
             if lprice is None or ldisc is None:
                 raise ForecastError([f"{name}: its own price or stopping rate is stated, "
                                      "and the other has no value here or on the product"])
             own_stock = treated_stock(per_indication[name]["used"], ldisc)
+            components.append({"part": name, "kind": "indication", "revenue": [
+                p * lprice * _price_factor(scalars, i) for i, p in enumerate(own_stock)]})
             revenue = [r + p * lprice * _price_factor(scalars, i)
                        for i, (r, p) in enumerate(zip(revenue, own_stock))]
             treated = [t + p for t, p in zip(treated, own_stock)]
@@ -2701,6 +2842,10 @@ def _build_one(inputs: dict) -> dict:
             running = _price_factor(scalars, i)
             if running:
                 revenue[i] = revenue[i] * held / running
+                # Every part carries the same price, so each is held with it and the
+                # parts still add up to the line (provenance.py, roadmap R5).
+                for part in components:
+                    part["revenue"][i] = part["revenue"][i] * held / running
         notes.append(f"the net price decline stops at the {loe_year} cliff and the "
                      f"erosion curve carries it from there, since that curve is measured "
                      f"on net revenue which already fell partly on price")
@@ -3387,6 +3532,10 @@ def _build_one(inputs: dict) -> dict:
         # ceiling before the approved business is grown into it. 0.0 where there are no
         # layers or the mode has no ceiling.
         "layer_peak": out_layer_peak,
+        # Each part of the line's revenue before erosion, [{part, kind, revenue}], summing
+        # to ``revenue``; and the marketed line's ceiling rule (ceiling_rule), None in the
+        # other modes. Both for provenance.py (roadmap R5).
+        "components": components, "ceiling_rule": rule_out,
         # total is who started each year; treated is who is still on it, which is what
         # meets the price. They are the same series only for a one-time therapy.
         "patients": {"total": total_patients, "treated": treated,

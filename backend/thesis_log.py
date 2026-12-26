@@ -135,7 +135,7 @@ def record(db_path=None, *, ticker: str, side: str, horizon_days: int, claim: st
         close = call_log._close_on(conn, ticker, today.isoformat())
         bench = call_log._bench_on(conn, today.isoformat())
         book = conn.execute(
-            """SELECT as_of, fair_value, price, rating, upside_12m FROM model_calls
+            """SELECT as_of, fair_value, price, rating, upside_12m, c_share FROM model_calls
                 WHERE ticker = ? AND as_of <= ? ORDER BY as_of DESC LIMIT 1""",
             (ticker, today.isoformat())).fetchone()
     finally:
@@ -169,7 +169,8 @@ def record(db_path=None, *, ticker: str, side: str, horizon_days: int, claim: st
                   "rating": book["rating"], "upside_12m": book["upside_12m"],
                   "tier": reliability.grade(ticker)["label"],
                   "rating_shown": reliability.shown_call(book["rating"], book["fair_value"],
-                                                         book["price"], ticker)}
+                                                         book["price"], ticker,
+                                                         c_share=book["c_share"])}
                  if book else None),
         "author": " ".join(str(author or "").split())[:80] or None,
         "code_version": call_log.code_version(),

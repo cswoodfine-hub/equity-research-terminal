@@ -1,0 +1,14 @@
+# Readings of what sets a revenue part's level, where the rule in backend/provenance.py
+# reads the row's words wrongly (roadmap R5, audit W3-01). One row a part: the asset as the
+# book names it, the part ("base" for the approved business or launch peak, else the
+# indication as the book names it), the class (A bottom-up, B company guidance, C broker or
+# consensus, D extrapolation, E proxy), the reason in words, and the day it was read. A row
+# naming an asset or a part the book does not carry fails tests/test_provenance.py.
+ticker,asset,part,class,reason,read_on
+BMY,Cobenfy,base,A,"the ceiling is sized on the label population; the Truist consensus is named only as the figure it replaced (audit W3_03)",2026-12-18
+MANE,VDPHL01,Male pattern hair loss,C,"the year-ten stock share is set to carry Jefferies' published peak of about $2bn (the analyst's ruling of 2026-12-12; audit W3_03)",2026-12-18
+MANE,VDPHL01,Female pattern hair loss,C,"copies the men's row, itself set to Jefferies' peak (audit W3_03)",2026-12-18
+BEAM,BEAM-301,Hepatorenal form of glycogen storage disease,C,"carries Genglycos's rate at a multiple of 1.0, and rare_genglycos.csv solved that rate to GlobalData (audit W3_03)",2026-12-18
+NVS,Piqray Vijoice,Lymphatic Abnormalities,A,"a judgement; its 'replace it with a solved figure if a published forecast appears' says none was used (audit W3_03)",2026-12-18
+IONS,Dawnzera (Autoinjector),base,D,"growth for one year from Ionis's 2026 product guidance, then faded; Ionis publishes no peak-sales forecast (audit W3_03)",2026-12-18
+JNJ,Imaavy,Myasthenia Gravis,A,"the uptake is solved to Imaavy's own filed US run rate (Johnson & Johnson's Other Immunology line, 8-K exhibits 99.2 of Q4 2025 and Q1 2026); GlobalData's $3.4bn is named only as the figure the old row was solved to and which this one replaced",2026-12-26
