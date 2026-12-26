@@ -1,0 +1,96 @@
+• The Company announced new results from the Phase 2 COURAGE trial evaluating trevogrumab (myostatin antibody) for its potential to prevent lean mass and muscle loss during GLP-1 receptor agonist-induced weight loss in people living with obesity. The results of the trial were presented at the European Association for the Study of Diabetes (EASD) Annual Meeting.
+• A second Phase 3 study was initiated for REGN1908-1909, an investigational treatment for cat allergy.
+Corporate Updates
+• In October 2026, the Company and Sanofi amended their antibody collaboration, adding multiple next-generation, long-acting Regeneron-invented antibodies to the alliance. Under the terms of the agreement, the Company received an up-front payment of $1.0 billion, and is entitled to receive up to an additional $7.0 billion in the aggregate upon the achievement of certain development, regulatory, and sales-based milestones. The companies will equally share development and commercialization costs for the new programs, and, if commercialized, share any future profits equally on a global basis.
+• In October 2026, the Company announced an agreement with the Biomedical Advanced Research and Development Authority (BARDA) to provide additional supply of Inmazeb ® for U.S. preparedness against Ebola disease. Under the terms of the agreement, the Company expects to deliver a pre-specified number of treatment doses of Inmazeb each year to the U.S. government beginning in 2027 through 2031.
+3
+Third Quarter 2026 Financial Results
+Revenues
+($ in millions) Q3 2026 Q3 2025 % Change
+Net product sales:
+EYLEA HD - U.S. $ 699 $ 431 62 %
+EYLEA ® - U.S.
+400 681 (41 %)
+Total EYLEA HD and EYLEA - U.S. 1,099 1,112 (1 %)
+Libtayo - U.S. 396 219 81 %
+Libtayo - ROW* 154 146 5 %
+Total Libtayo - Global
+550 365 51 %
+Praluent ® - U.S.
+81 67 21 %
+Evkeeza ® - U.S.
+55 43 28 %
+Lynozyfic ® - Global
+19 1 **
+Other products - Global 1 — **
+Total net product sales 1,805 1,588 14 %
+Collaboration revenue:
+Sanofi 2,724 1,617 68 %
+Bayer 267 345 (23 %)
+Other 10 6 67 %
+Other revenue 310 198 57 %
+Total revenues $ 5,116 $ 3,754 36 %
+* Rest of world (ROW)
+** Percentage not meaningful or greater than 100%
+EYLEA HD U.S. net product sales increased in the third quarter of 2026, compared to the third quarter of 2025, primarily due to higher sales volumes driven by increased demand, partly offset by a lower net selling price.
+EYLEA U.S. net product sales decreased in the third quarter of 2026, compared to the third quarter of 2025, primarily due to lower sales volumes as a result of continued competitive pressures and the continued transition of patients to EYLEA HD.
+Libtayo U.S. net product sales increased in the third quarter of 2026, compared to the third quarter of 2025, primarily due to higher sales volumes driven by increased demand.
+Sanofi collaboration revenue increased in the third quarter of 2026, compared to the third quarter of 2025, due to an increase in the Company's share of profits from the commercialization of antibodies, which were $2.575 billion and $1.456 billion in the third quarter of 2026 and 2025, respectively. The increase in the Company's share of profits from the commercialization of antibodies was driven by higher profits primarily associated with an increase in Dupixent sales. In addition, the Sanofi Development Balance was fully repaid as of the end of the second quarter of 2026 and no longer reduced Sanofi collaboration revenue beginning in the third quarter of 2026.
+Refer to Table 4 for a summary of collaboration revenue.
+4
+TABLE 5
+REGENERON PHARMACEUTICALS, INC.
+NET PRODUCT SALES OF REGENERON-DISCOVERED PRODUCTS (Unaudited)
+(In millions)
+Three Months Ended
+September 30,
+2026
+2025
+% Change
+U.S. ROW
+Total U.S. ROW Total (Total Sales)
+Dupixent (a)
+$ 5,064.1 $ 1,476.4 $ 6,540.5 $ 3,618.8 $ 1,238.2 $ 4,857.0 35 %
+EYLEA HD (b)
+$ 698.8 $ 384.0 $ 1,082.8 $ 430.6 $ 232.4 $ 663.0 63 %
+EYLEA (b)
+$ 399.7 $ 258.7 $ 658.4 $ 680.6 $ 621.4 $ 1,302.0 (49 %)
+Total EYLEA HD and EYLEA
+$ 1,098.5 $ 642.7 $ 1,741.2 $ 1,111.2 $ 853.8 $ 1,965.0 (11 %)
+Libtayo (c)
+$ 395.8 $ 154.2 $ 550.0 $ 219.1 $ 146.1 $ 365.2 51 %
+Praluent (d)
+$ 81.5 $ 179.4 $ 260.9 $ 67.7 $ 148.0 $ 215.7 21 %
+Kevzara (a)
+$ 192.7 $ 62.9 $ 255.6 $ 102.9 $ 51.1 $ 154.0 66 %
+Lynozyfic
+$ 18.6 $ 0.4 $ 19.0 $ 0.8 $ — $ 0.8 *
+Other products (e)
+$ 56.2 $ 35.1 $ 91.3 $ 43.1 $ 28.0 $ 71.1 28 %
+Nine Months Ended
+September 30,
+2026
+2025
+% Change
+U.S. ROW
+Total U.S. ROW Total (Total Sales)
+Dupixent (a)
+$ 13,183.6 $ 4,235.2 $ 17,418.8 $ 9,453.2 $ 3,414.0 $ 12,867.2 35 %
+EYLEA HD (b)
+$ 1,763.5 $ 1,082.8 $ 2,846.3 $ 1,130.6 $ 620.5 $ 1,751.1 63 %
+EYLEA (b)
+$ 1,285.0 $ 955.1 $ 2,240.1 $ 2,170.9 $ 2,068.8 $ 4,239.7 (47 %)
+Total EYLEA HD and EYLEA
+$ 3,048.5 $ 2,037.9 $ 5,086.4 $ 3,301.5 $ 2,689.3 $ 5,990.8 (15 %)
+Libtayo (c)
+$ 1,024.5 $ 453.1 $ 1,477.6 $ 659.4 $ 367.4 $ 1,026.8 44 %
+Praluent (d)
+$ 222.8 $ 549.4 $ 772.2 $ 190.3 $ 440.7 $ 631.0 22 %
+Kevzara (a)
+$ 436.6 $ 169.7 $ 606.3 $ 271.4 $ 151.2 $ 422.6 43 %
+Lynozyfic
+$ 45.5 $ 1.2 $ 46.7 $ 0.8 $ — $ 0.8 *
+Other products (e)
+$ 187.3 $ 95.0 $ 282.3 $ 116.3 $ 81.5 $ 197.8 43 %
+Note: The table above includes net product sales of Regeneron-discovered products. Such net product sales are recorded by the Company or others, as further described in the footnotes below.
+* Percentage not meaningful or greater than 100%

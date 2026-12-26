@@ -1,0 +1,379 @@
+35
+Net sales to third parties by core therapeutic area and established brands
+Second quarter
+Q2 2026
+Q2 2025
+% change
+% change
+USD m
+USD m
+USD
+cc 1
+Cardiovascular, renal and metabolic
+Entresto
+1 181
+2 357
+- 50
+- 51
+Leqvio
+480
+298
+61
+59
+Vanrafia
+27
+nm
+nm
+Total cardiovascular, renal and metabolic
+1 688
+2 655
+- 36
+- 37
+Immunology
+Cosentyx
+1 824
+1 629
+12
+10
+Ilaris
+550
+477
+15
+15
+Xolair 2
+342
+443
+- 23
+- 25
+Rhapsido
+64
+nm
+nm
+Total immunology
+2 780
+2 549
+9
+8
+Neuroscience
+Kesimpta
+1 424
+1 077
+32
+32
+Zolgensma Group
+365
+297
+23
+20
+Aimovig
+88
+83
+6
+3
+Total neuroscience
+1 877
+1 457
+29
+28
+Oncology
+Kisqali
+1 695
+1 177
+44
+43
+Pluvicto
+651
+454
+43
+43
+Jakavi
+576
+524
+10
+8
+Tafinlar + Mekinist
+581
+573
+1
+0
+Scemblix
+562
+298
+89
+89
+Lutathera
+225
+207
+9
+8
+Fabhalta 3
+225
+120
+88
+88
+Total oncology 4
+4 515
+3 353
+35
+34
+Established brands
+Sandostatin Group
+302
+303
+0
+- 1
+Exforge Group
+191
+191
+0
+- 3
+Promacta/Revolade 4
+179
+502
+- 64
+- 65
+Diovan Group
+160
+154
+4
+2
+Tasigna 4
+142
+327
+- 57
+- 58
+Lucentis
+126
+173
+- 27
+- 30
+Myfortic 4
+105
+102
+3
+0
+Piqray/Vijoice 4
+123
+111
+11
+10
+Kymriah
+88
+99
+- 11
+- 10
+Contract manufacturing
+472
+276
+71
+68
+Other 4
+1 660
+1 802
+- 8
+- 9
+Total established brands 4
+3 548
+4 040
+- 12
+- 14
+Total net sales to third parties
+14 408
+14 054
+3
+1
+1 Constant currencies (cc) is a non-IFRS measure. A definition of non-IFRS measures used by Novartis can be found starting on page 43.
+2 Net sales to third parties reflect Xolair sales for all indications.
+3 Net sales to third parties reflect Fabhalta sales for all indications.
+4 Reclassified to conform with 2026 presentation of brands by therapeutic area and established brands.
+nm = not meaningful
+36
+Net sales to third parties by core therapeutic area and established brands
+First half
+H1 2026
+H1 2025
+% change
+% change
+USD m
+USD m
+USD
+cc 1
+Cardiovascular, renal and metabolic
+Entresto
+2 486
+4 618
+- 46
+- 48
+Leqvio
+932
+555
+68
+64
+Vanrafia
+43
+nm
+nm
+Total cardiovascular, renal and metabolic
+3 461
+5 173
+- 33
+- 35
+Immunology
+Cosentyx
+3 390
+3 163
+7
+5
+Ilaris
+1 025
+896
+14
+13
+Xolair 2
+730
+899
+- 19
+- 22
+Rhapsido
+101
+nm
+nm
+Total immunology
+5 246
+4 958
+6
+3
+Neuroscience
+Kesimpta
+2 588
+1 976
+31
+29
+Zolgensma Group
+667
+624
+7
+3
+Aimovig
+183
+159
+15
+8
+Total neuroscience
+3 438
+2 759
+25
+22
+Oncology
+Kisqali
+3 211
+2 133
+51
+48
+Pluvicto
+1 293
+825
+57
+55
+Jakavi
+1 133
+1 016
+12
+6
+Tafinlar + Mekinist
+1 074
+1 125
+- 5
+- 7
+Scemblix
+995
+536
+86
+85
+Lutathera
+436
+400
+9
+8
+Fabhalta 3
+394
+201
+96
+94
+Total oncology 4
+8 536
+6 236
+37
+34
+Established brands
+Sandostatin Group
+589
+620
+- 5
+- 7
+Exforge Group
+394
+370
+6
+2
+Promacta/Revolade 4
+363
+1 048
+- 65
+- 66
+Diovan Group
+310
+304
+2
+- 2
+Tasigna 4
+297
+704
+- 58
+- 59
+Lucentis
+230
+362
+- 36
+- 40
+Myfortic 4
+216
+201
+7
+4
+Piqray/Vijoice 4
+204
+211
+- 3
+- 4
+Kymriah
+169
+199
+- 15
+- 16
+Contract manufacturing
+824
+619
+33
+27
+Other 4
+3 244
+3 523
+- 8
+- 11
+Total established brands 4
+6 840
+8 161
+- 16
+- 19
+Total net sales to third parties
+27 521
+27 287
+1
+- 2
+1 Constant currencies (cc) is a non-IFRS measure. A definition of non-IFRS measures used by Novartis can be found starting on page 43.
+2 Net sales to third parties reflect Xolair sales for all indications.
+3 Net sales to third parties reflect Fabhalta sales for all indications.
+4 Reclassified to conform with 2026 presentation of brands by therapeutic area and established brands.
+nm = not meaningful
+37

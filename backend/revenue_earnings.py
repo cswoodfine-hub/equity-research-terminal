@@ -18,6 +18,16 @@ is bound to the heading that precedes the table it was read from, the text is cu
 one table before it is parsed, and a table with no heading above it is skipped. Four of
 the seven filers checked print no heading this can read, and they produce nothing rather
 than a guess.
+
+A year to date is never stored as a quarter. Novartis heads its cumulative table "Nine
+months to September 30 / 9M 2026", which no pattern read, so the "Q3 2026" heading above
+it took the nine months: Pluvicto's third quarter was stored at 1,967, its nine months,
+against 674, and Leqvio, Scemblix and Ilaris the same (2026-10-29, found 2026-12-26).
+The cumulative labels now head their own tables, and a nine-month figure is turned into
+its quarter by taking off the half the book already holds. The same arithmetic proves a
+quarter: where the quarter read plus the quarters before it is the year to date the same
+release prints, a figure this reader stored from that release and that the arithmetic
+contradicts is corrected (``extract``).
 """
 
 from __future__ import annotations
@@ -120,6 +130,21 @@ _PERIOD_PHRASE = re.compile(
 _LONGER_PERIOD_BEFORE = re.compile(
     r"(?im)^[ \t\u200b]*(?:(?:H[12]|[369]M|12M|YTD)\s+(?:FY)?\s*(?:19|20)\d\d|(?:FY\s*)?(?:19|20)\d\d)[ \t\u200b]*$")
 
+# A cumulative label on a line of its own: "9M 2026", "H1 2026", "FY 2025". Novartis heads
+# each of its tables with one ("Third quarter / Q3 2026" over the quarter, "Nine months to
+# September 30 / 9M 2026" over the year to date), and only the quarter's was read. So the
+# nine-month table had no heading and the quarter's heading above it reached down and took
+# it: Xolair's nine months of 1,061 read as its third quarter against 331, and the half
+# year's Promacta of 363 as its second quarter against 179. The label must be the whole
+# line: the same labels run along a header row ("cc 9M 2026") beside the quarter's that
+# heads it, and "FY 2026 guidance" is an outlook, not a column. A calendar year, as the
+# bare quarter label already assumes. Where a quarter's label follows it in one header,
+# AstraZeneca's "9M 2026 ... Q3 2026", it is the grid below and is read as main reads it.
+_CUMULATIVE = re.compile(
+    r"(?im)^[ \t\u200b]*(?P<label>H1|3M|6M|9M|12M|FY)[ \t]*(?P<year>(?:19|20)\d\d)"
+    r"[ \t\u200b]*$")
+_CUMULATIVE_MONTHS = {"H1": 6, "3M": 3, "6M": 6, "9M": 9, "12M": 12, "FY": 12}
+
 # A column header sits on a short line. A sentence that happens to name a period does not,
 # and Pfizer's exhibit carries several: a 418 character footnote explaining that its
 # international subsidiaries close a month early was being read as a table heading, and
@@ -140,15 +165,25 @@ TABLE_WINDOW = 9000
 LEAD_IN = 420
 
 
+# The label a year to date through September is read under. It is never stored: nine
+# months is neither a quarter nor a year, and every use of the table wants one of those.
+# ``extract`` turns it into the third quarter (the nine months less the half on file) and
+# uses it to prove a third quarter read beside it.
+NINE_MONTHS = "9M"
+
+
 def span_to_period(months: int, end_month: int) -> str | None:
     """The period label for a span of months ending in a given month.
 
     A twelve month span is the year. A three month span is the quarter it ends in. Six
-    months is the half. Nine months is a year-to-date stretch with no single label and is
-    not stored: it is neither a quarter nor a year, and every use here wants one of those.
+    months is the half. Nine months to September is the year to date, read as
+    ``NINE_MONTHS`` so its quarter can be had from it; nine months ending in any other
+    month runs across two calendar years and is not read.
     """
     if months == 12:
         return "FY"
+    if months == 9:
+        return NINE_MONTHS if end_month == 9 else None
     if months == 6:
         return "H1" if end_month <= 6 else None
     if months == 3:
@@ -205,13 +240,27 @@ def _quarter_head(m):
 
 def _span_years_head(m):
     """(period, period_end, fiscal_year) for a span headed with years and no month."""
-    months = _SPAN_WORDS[m.group(1).lower()]
+    return _calendar_span(_SPAN_WORDS[m.group(1).lower()], int(m.group(2)))
+
+
+def _cumulative_head(m):
+    """(period, period_end, fiscal_year) for a cumulative label: "9M 2026", "H1 2026"."""
+    return _calendar_span(_CUMULATIVE_MONTHS[m.group("label").upper()],
+                          int(m.group("year")))
+
+
+def _calendar_span(months: int, year: int):
+    """The period of ``months`` from January of ``year``, or None where it is not one."""
     period = span_to_period(months, months)
     if period is None:
-        return None                      # nine months is neither a quarter nor a year
-    year = int(m.group(2))
+        return None
     day = 31 if months in (3, 12) else 30
     return period, dt.date(year, months, day).isoformat(), year
+
+
+# Every heading shape, each with the reader that turns a match into a period.
+_HEADING_READERS = ((_SPAN, _span_head), (_QUARTER, _quarter_head),
+                    (_SPAN_YEARS, _span_years_head), (_CUMULATIVE, _cumulative_head))
 
 
 def read_heading(text: str):
@@ -222,8 +271,7 @@ def read_heading(text: str):
     document. Returns None where no heading can be read, which is the signal to skip.
     """
     best = None
-    for pattern, reader in ((_SPAN, _span_head), (_QUARTER, _quarter_head),
-                            (_SPAN_YEARS, _span_years_head)):
+    for pattern, reader in _HEADING_READERS:
         for m in pattern.finditer(text):
             head = reader(m)
             if head and (best is None or m.start() >= best[0]):
@@ -321,11 +369,11 @@ def _unread_headings(text: str, headed: set) -> list:
             out.add(line)
     for m in _UNREADABLE_TABLE.finditer(text):
         out.add(_line_start(text, m.start()))
-    # A span headed with years alone and no month, where the span is one this module does
-    # not store. Pfizer heads its third-quarter year-to-date table "NINE MONTHS 2025 and
-    # 2024", and nine months is neither a quarter nor a year, so it yields no heading and
-    # without this the quarterly heading above it reaches down and takes the cumulative
-    # column: Eliquis's nine months of 5,941 was stored as its third quarter.
+    # A span headed with years alone and no month that heads nothing. Pfizer heads its
+    # third-quarter year-to-date table "NINE MONTHS 2025 and 2024", and until nine months
+    # was read as a year to date it yielded no heading, so the quarterly heading above it
+    # reached down and took the cumulative column: Eliquis's nine months of 5,941 was
+    # stored as its third quarter. Such a line still fences wherever it heads nothing.
     for m in _SPAN_YEARS.finditer(text):
         line = _line_start(text, m.start())
         if line not in headed:
@@ -340,24 +388,34 @@ def tables(text: str) -> list:
     prints two headings close together; each is parsed separately and the reader binds a
     product to whichever heading is nearest above it.
     """
-    marks = []
-    for pattern, reader in ((_SPAN, _span_head), (_QUARTER, _quarter_head),
-                            (_SPAN_YEARS, _span_years_head)):
+    return [entry[:4] for entry in _table_spans(text)]
+
+
+def _table_spans(text: str) -> list:
+    """``tables``, each entry carrying a fifth item: where its heading starts in the body."""
+    marks, cumulative = [], set()
+    for pattern, reader in _HEADING_READERS:
         for m in pattern.finditer(text):
             if _on_a_heading_line(text, m.start()):
                 marks.append((m.start(), m.end(), reader(m),
                               m if pattern is _SPAN else None))
+                if pattern is _CUMULATIVE:
+                    cumulative.add(m.start())
     marks.sort(key=lambda mark: mark[0])
-    # A quarter label with a period this module cannot read standing just before it
-    # heads a grid whose rows lead with the longer period. AstraZeneca heads its
-    # product table "H1 2026 ... Q2 2026" and GSK's narrative table "2025 / Q4 2025",
-    # and under the quarter's heading the first figure on every row is the half or
-    # the year. The heading is dropped, and the rows go unread rather than misfiled.
+    # A quarter label with a longer period standing just before it heads a grid whose
+    # rows lead with the longer period. AstraZeneca heads its product table "H1 2026 ...
+    # Q2 2026" and GSK's narrative table "2025 / Q4 2025", and under the quarter's heading
+    # the first figure on every row is the half or the year. The heading is dropped, and
+    # the rows go unread rather than misfiled. The cumulative label that leads the grid
+    # goes with it: grouped with a quarter named in prose above it ("Outlook for Q3 2026
+    # is unchanged."), it would hand the half-year rows to that quarter.
     # The other order is fine: GSK's "Q2 2026 / Year to date" leads with the quarter.
     grids = [mark[0] for mark in marks
-             if mark[3] is None and _LONGER_PERIOD_BEFORE.search(
-                 text[max(0, mark[0] - HEADER_GAP):mark[0]])]
-    marks = [mark for mark in marks if mark[0] not in grids]
+             if mark[3] is None and mark[0] not in cumulative
+             and _LONGER_PERIOD_BEFORE.search(text[max(0, mark[0] - HEADER_GAP):mark[0]])]
+    led = {mark[0] for mark in marks if mark[0] in cumulative
+           and any(0 < grid - mark[1] <= HEADER_GAP for grid in grids)}
+    marks = [mark for mark in marks if mark[0] not in grids and mark[0] not in led]
     heads, consumed = _one_per_header(text, marks)
     # The grid's label fences as well as failing to head, or a heading further up the
     # page reaches down and claims the rows instead: AstraZeneca's outlook mentions
@@ -374,8 +432,9 @@ def tables(text: str) -> list:
         # which belongs to another period.
         stop = min(stop, next((f for f in fences if f > start), stop))
         floor = heads[i - 1][0] if i else 0
-        body = text[max(floor, start - LEAD_IN): min(stop, start + TABLE_WINDOW)]
-        out.append((*head, body))
+        begin = max(floor, start - LEAD_IN)
+        body = text[begin: min(stop, start + TABLE_WINDOW)]
+        out.append((*head, body, start - begin))
     return out
 
 
@@ -404,10 +463,20 @@ def tables(text: str) -> list:
 # the worldwide one. A misread row does not reconcile and is dropped, which is what makes
 # it safe to read a table this repository cannot see the column headers of.
 
+# A number. The grouped form must end where the digits do, or a year splits: "2026" read
+# as 202 and then 6, and 202 is what Regeneron's Libtayo was stored at for its third
+# quarter (below).
 _NUMBER = re.compile(
-    r"\(?\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\)?(\s*%)?")
+    r"\(?\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?(?!\d)|\d+(?:\.\d+)?)\)?(\s*%)?")
 _GEOGRAPHY = re.compile(r"^\s*(u\.?s\.?|united states|europe|rest of world|international)",
                         re.I)
+# What may follow a block's label: figures, currency signs, brackets, percent signs and the
+# dashes that print a nil. A word is prose. Regeneron writes "Libtayo U.S. net product sales
+# increased in the third quarter of 2026" under its revenue table, and the next sentence
+# begins with a figure-free word too; read as a block, the year's first three digits were
+# both the United States leg and the total, and Libtayo's third quarter was stored at 202
+# (2026-10-30) against the 550 its table prints and the 396 of its United States line.
+_FIGURES_ONLY = re.compile(r"^[\s\d,.$\u20ac\u00a3()%*\-\u2013\u2014\u2212]*$")
 _BRAND = r"[A-Z][A-Za-z0-9\u00ae\u2019'\-/ ]*?"
 # A name that leads its own geography block: "Biktarvy U.S. $ 2,573 $ 2,474".
 _BLOCK_HEAD = re.compile(rf"^\s*({_BRAND})\s*(?:\(\d\))?\s+(?:U\.S\.|United States)\s",
@@ -426,28 +495,42 @@ def _figures(line: str) -> list:
             for m in _NUMBER.finditer(line) if not m.group(2)]
 
 
+def _a_leg(line: str) -> bool:
+    """Whether ``line`` is a region of a block: a geography label and figures, no words."""
+    label = _GEOGRAPHY.match(line)
+    return bool(label) and bool(_FIGURES_ONLY.match(line[label.end():]))
+
+
 def read_geography_blocks(text: str) -> dict:
-    """{brand: total} for a table that splits each product across its regions."""
+    """{brand: total} for a table that splits each product across its regions.
+
+    A block is two regions or more and the total they add to, each a line of figures. One
+    region is a sub-line of the product and never the product: a lone United States line
+    whose next line happened to carry the same figure was a whole product read off a part.
+    """
     lines, out = text.split("\n"), {}
     index = 0
     while index < len(lines):
         head = _BLOCK_HEAD.match(lines[index])
-        if head:
+        if head and _FIGURES_ONLY.match(lines[index][head.end():]):
             brand, legs, cursor = head.group(1).strip(), _figures(lines[index])[:1], index + 1
         else:
             alone = _BLOCK_ALONE.match(lines[index])
-            if not (alone and index + 1 < len(lines)
-                    and _GEOGRAPHY.match(lines[index + 1])):
+            if not (alone and index + 1 < len(lines) and _a_leg(lines[index + 1])):
                 index += 1
                 continue
             brand, legs, cursor = alone.group(1).strip(), [], index + 1
-        while cursor < len(lines) and _GEOGRAPHY.match(lines[cursor]):
+        while cursor < len(lines) and _a_leg(lines[cursor]):
             legs += _figures(lines[cursor])[:1] or [0.0]
             cursor += 1
-        total = _figures(lines[cursor])[:1] if cursor < len(lines) else []
+        # The total is a bare line of figures: the next product's row, or a sentence that
+        # opens with a figure, is not this block's total.
+        total = (_figures(lines[cursor])[:1]
+                 if cursor < len(lines) and _FIGURES_ONLY.match(lines[cursor]) else [])
         # Every leg and the total are printed rounded, so the sum can be out by half a
         # unit per line. Further apart than that is not this shape, and is dropped.
-        if total and legs and abs(sum(legs) - total[0]) <= 0.5 * (len(legs) + 1):
+        if (total and len(legs) >= 2
+                and abs(sum(legs) - total[0]) <= 0.5 * (len(legs) + 1)):
             out[brand] = total[0]
         index = cursor + 1
     return out
@@ -475,14 +558,28 @@ def read_worldwide_rows(text: str) -> dict:
     return out
 
 
-def read_table(body: str, brands, company_revenue=None) -> dict:
+def read_table(body: str, brands, company_revenue=None, period: str = None,
+               heading_at: int = None) -> dict:
     """The products in one table, whichever of the three shapes it is printed in.
 
     The shapes are tried in order and the first that yields anything wins. They do not
     overlap: a row read by one is not a row the others recognise, since each is gated on
     arithmetic only its own layout satisfies.
+
+    A nine-month table is also read from its own heading where nothing in it is an anchor
+    ``revenue_mdna`` opens a table at. Regeneron prints one title and one scale line,
+    "NET PRODUCT SALES ... (In millions)", over a table whose three months run above its
+    nine, so the nine months had neither and Libtayo's 1,477.6 was never read. Nine
+    months only: the figure is never stored as itself, it settles a quarter
+    (``_settle_year_to_date``), so a window opened this way cannot put a figure in the
+    book the release's own arithmetic does not agree with.
     """
     found = revenue_mdna.parse(body, brands, company_revenue)
+    if not found and period == NINE_MONTHS and heading_at is not None:
+        window = re.sub(r"\s+", " ", body[heading_at:heading_at + revenue_mdna.WINDOW])
+        found = revenue_mdna._parse_window(window, brands, company_revenue)
+        if company_revenue and sum(found.values()) > company_revenue:
+            found = {}
     if found:
         return found
     known = set(brands)
@@ -521,18 +618,51 @@ _MINUS_SPACE = re.compile(r"([\u2013\u2212-])[\u2005\u2006\u2009\u202f\u00a0]")
 # A footnote marker printed after the name, "Fabhalta 2 237 149 ...", read as the quarter (2 for
 # 237). Dropped only where the next figure is at least ten times it, which a marker always is and
 # a real small quarter beside its prior year almost never is.
-_FOOTNOTE = re.compile(r"(?m)^([A-Za-z][^\d\n]*?[A-Za-z)])\s([1-9])\s(\d[\d,]*)")
+#
+# The marker is on the name's own line. Novartis's first-quarter release prints a name on one
+# line and its figure on the next, "Kisqali / 1 516", thousands parted by a plain space, and a
+# marker read across the line break took the 1 for a footnote: Kisqali's quarter of 1,516 read
+# as 516, Kesimpta's 1,164 as 164, Entresto's 1,305 as 305 (found 2026-12-26; the book kept the
+# figures read before the rule). A marker ending the name's line is a marker whatever follows,
+# since no number breaks across a line. One with its figure beside it on the same line is
+# dropped only where the document parts its thousands with a narrow space, because there a
+# plain space never joins two groups of one number.
+_FOOTNOTE_LINE_END = re.compile(
+    r"(?m)^([A-Za-z][^\d\n]*?[A-Za-z)])[ \t]+([1-9])[ \t]*\n[ \t]*(\d[\d,]*)")
+_FOOTNOTE_INLINE = re.compile(
+    r"(?m)^([A-Za-z][^\d\n]*?[A-Za-z)])[ \t]+([1-9])[ \t]+(\d[\d,]*)")
+# Novartis's first- and second-quarter appendices print a table a cell to a line, thousands
+# parted by a plain space: "Kesimpta / 1 164 / 899 / 29 / 26". The window read over it also
+# holds the commentary beneath ("more than 200,000 patients treated"), so it was taken for a
+# table that parts thousands with commas and 1 164 became two figures: Kesimpta's quarter
+# read as 1, the figure its third quarter was stored at. A line holding one figure so
+# written, with a line holding one figure under it, is a cell of such a table and its
+# figure is one number. Gilead's two-column totals, "807 586", sit over the next product's
+# row and never over a lone figure.
+_LONE_FIGURE = (r"[ \t]*[-\u2013\u2212]?[ \t]*\(?\$?[ \t]*(?:[1-9]\d{0,2} \d{3}|\d[\d,.]*)"
+                r"\)?[ \t]*%?[ \t]*")
+_SPACED_CELL = re.compile(
+    r"(?m)^([ \t]*[-\u2013\u2212]?[ \t]*)([1-9]\d{0,2}) (\d{3})([ \t]*)$"
+    rf"(?=\n{_LONE_FIGURE}$)")
 
 
 def _clean(text: str) -> str:
     """Novartis's typography made readable: narrow-space thousands, minus signs and
-    footnote markers (2026-12-11)."""
+    footnote markers (2026-12-11), and plain-space thousands a cell to a line."""
+    narrow = bool(_THIN_THOUSANDS.search(text or ""))
     text = _THIN_THOUSANDS.sub(",", text or "")
+    text = _SPACED_CELL.sub(r"\1\2,\3\4", text)
     text = _MINUS_SPACE.sub(r"\1", text)
     def drop(m):
         nxt = float(m.group(3).replace(",", ""))
         return f"{m.group(1)} {m.group(3)}" if nxt >= 10 * int(m.group(2)) else m.group(0)
-    return _FOOTNOTE.sub(drop, text)
+    text = _FOOTNOTE_LINE_END.sub(drop, text)
+    return _FOOTNOTE_INLINE.sub(drop, text) if narrow else text
+
+
+# How a period ranks when a product is stated under several: the quarter first, then the
+# half, the nine months and the year, so the shortest period is the one stored.
+_RANK = {"FY": 4, NINE_MONTHS: 3, "H1": 2}
 
 
 def parse(text: str, brands, company_revenue=None) -> dict:
@@ -541,29 +671,42 @@ def parse(text: str, brands, company_revenue=None) -> dict:
     A brand found under more than one heading keeps the shortest period, so a product
     printed in both the three month and six month table is stored as the quarter. The
     half-year figure is the quarter plus the one before it and carries nothing the two
-    quarters do not.
+    quarters do not. A product stated only for the nine months comes back under
+    ``NINE_MONTHS``, which is not a period to store; ``extract`` makes its quarter.
     """
-    rank = {"FY": 3, "H1": 2}
     found = {}
     text = _clean(text)
-    for period, period_end, year, body in tables(text):
-        for brand, value in read_table(body, brands, company_revenue).items():
+    for period, period_end, year, body, heading_at in _table_spans(text):
+        for brand, value in read_table(body, brands, company_revenue, period,
+                                       heading_at).items():
             prior = found.get(brand)
-            if prior and rank.get(prior["period"], 1) <= rank.get(period, 1):
+            if prior and _RANK.get(prior["period"], 1) <= _RANK.get(period, 1):
                 continue
             found[brand] = {"value": value, "period": period,
                             "period_end": period_end, "fiscal_year": year}
     return found
 
 
-def _quarter_revenue(conn, company_id: int, period_end: str):
+def _quarter_revenue(conn, company_id: int, period_end: str, period: str = None):
     """The company's own total for the period, as the ceiling a product is checked on.
 
     The annual figure is the wrong ceiling for a quarter: it would pass a product whose
     row was misread by four times over. Returns None where no quarterly total is on file,
     and the caller then parses without a ceiling rather than against a wrong one.
+
+    A half or nine months is held to the company's own year to date, never to the quarter
+    ending the same day: Regeneron's products add to 7,989 for the nine months, more than
+    its third quarter of 5,116, and the table was refused whole; against its nine months of
+    13,012 it reads. A year to date with none on file has no ceiling, as a quarter with
+    none has.
     """
-    row = conn.execute(
+    if period in ("H1", NINE_MONTHS):
+        row = conn.execute(
+            "SELECT value, unit FROM financials WHERE company_id = ?"
+            "  AND metric = 'Revenues' AND period_type = 'YTD' AND period_end = ?"
+            "  ORDER BY fiscal_year DESC LIMIT 1", (company_id, period_end)).fetchone()
+        return (row["value"], row["unit"]) if row else (None, None)
+    row = None if period == "FY" else conn.execute(
         "SELECT value, unit FROM financials WHERE company_id = ?"
         "  AND metric = 'Revenues' AND period_type = 'Q' AND period_end = ?"
         "  ORDER BY fiscal_year DESC LIMIT 1", (company_id, period_end)).fetchone()
@@ -579,16 +722,142 @@ def _quarter_revenue(conn, company_id: int, period_end: str):
     return (row["value"], row["unit"]) if row else (None, None)
 
 
+# The year to date that ends with each quarter, and the quarters it holds before that one.
+_YEAR_TO_DATE = {"Q2": "H1", "Q3": NINE_MONTHS, "Q4": "FY"}
+_BEFORE = {"Q2": ("Q1",), "Q3": ("Q1", "Q2"), "Q4": ("Q1", "Q2", "Q3")}
+_SPOKEN = {"H1": "the half", NINE_MONTHS: "the nine months", "FY": "the year"}
+
+
+def _printed_unit(*values) -> float:
+    """The last digit the figures are printed to, in units: 1e6 for whole millions, 1e5
+    for millions to one decimal. Each printed figure is rounded to it, which is what the
+    arithmetic between them is allowed to miss by."""
+    for unit in (1e6, 1e5, 1e4, 1e3, 1e2, 1e1):
+        if all(abs(v / unit - round(v / unit)) < 1e-6 for v in values):
+            return unit
+    return 1.0
+
+
+def _agree(total: float, parts: list) -> bool:
+    """Whether printed ``parts`` add to a printed ``total`` within their rounding."""
+    unit = _printed_unit(total, *parts)
+    return abs(sum(parts) - total) <= 0.5 * unit * (len(parts) + 1) + 1e-9 * abs(total)
+
+
+def _earlier(conn, asset_id: int, year: int, quarter: str, unit: str):
+    """The figures the book holds for the year's quarters before ``quarter``, or None.
+
+    A half on file stands for the first two quarters. Every part must be on file and in
+    the read's unit, or there is nothing to take off: a quarter missing is not a nil. A
+    half that disagrees with its own two quarters leaves nothing proven either.
+    """
+    rows = {r["period"]: r for r in conn.execute(
+        "SELECT period, value, unit FROM asset_revenue WHERE asset_id = ?"
+        "  AND fiscal_year = ? AND period IN ('Q1', 'Q2', 'Q3', 'H1')", (asset_id, year))}
+    for row in rows.values():
+        if row["value"] is None or (row["unit"] or unit) != unit:
+            return None
+    half, first, second = rows.get("H1"), rows.get("Q1"), rows.get("Q2")
+    if half and first and second and not _agree(half["value"],
+                                                [first["value"], second["value"]]):
+        return None
+    wanted = list(_BEFORE[quarter])
+    if half and quarter in ("Q3", "Q4"):
+        wanted = ["H1"] + [p for p in wanted if p not in ("Q1", "Q2")]
+    if any(p not in rows for p in wanted):
+        return None
+    return [rows[p]["value"] for p in wanted]
+
+
+def _settle_year_to_date(conn, section, reads: dict) -> tuple:
+    """(corrected, derived): a release's quarters made good from its year to date.
+
+    ``reads`` is what the release states, {(asset, period, year): (value, end, unit)}.
+    For each year to date it prints (the half, the nine months, the year) the quarter it
+    ends with is settled by the filer's own arithmetic, the quarter plus the quarters
+    before it on file being the year to date:
+
+    - a quarter read beside it that the arithmetic proves replaces a figure this reader
+      stored from the same release and the arithmetic contradicts. Novartis's third
+      quarters were the nine months (Pluvicto 674 plus 642 and 651 is the 1,967 printed;
+      1,967 was stored), Kesimpta's was read as 1 from "1 484", and Regeneron's Libtayo
+      as 202 from a sentence (550 plus 438.2 and 489.4 is the 1,477.6 printed);
+    - a product the release states for the year to date and not for the quarter gets
+      the quarter as the year to date less the quarters before it, where they are on
+      file; so does a figure this reader stored that is the year to date itself.
+
+    A hand entered figure, one from another source, and one read from another release
+    are never touched; nor is anything the arithmetic does not settle.
+    """
+    corrected = derived = 0
+    accession = section["accession"]
+    stamp = (f"{section['form_type']} {section['section']} {accession}, "
+             f"filed {section['filed_date']}")
+    for (asset_id, period, year), (ytd, period_end, unit) in reads.items():
+        quarter = next((q for q, label in _YEAR_TO_DATE.items() if label == period), None)
+        if quarter is None or not ytd:
+            continue
+        direct = reads.get((asset_id, quarter, year))
+        q = direct[0] if direct else None
+        earlier = _earlier(conn, asset_id, year, quarter, unit)
+        proven = q if (q is not None and earlier is not None
+                       and _agree(ytd, [q] + earlier)) else None
+        rest = ytd - sum(earlier) if earlier is not None else None
+        row = conn.execute(
+            "SELECT id, value, source, note, is_curated FROM asset_revenue"
+            " WHERE asset_id = ? AND fiscal_year = ? AND period = ?",
+            (asset_id, year, quarter)).fetchone()
+        if row is None:
+            # Nothing on file and no quarter printed: the year to date less the quarters
+            # before it, which is the filer's arithmetic and not an estimate.
+            if q is None and rest is not None and rest > 0:
+                conn.execute(
+                    "INSERT INTO asset_revenue (asset_id, fiscal_year, period, period_end,"
+                    "   value, unit, source, note, is_curated)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                    (asset_id, year, quarter, period_end, rest, unit, SOURCE,
+                     f"{stamp}: {_SPOKEN[period]} of {ytd / 1e6:,.1f}mm less "
+                     f"{sum(earlier) / 1e6:,.1f}mm on file before it"))
+                derived += 1
+            continue
+        if (row["is_curated"] or row["source"] != SOURCE
+                or accession not in (row["note"] or "") or row["value"] is None):
+            continue
+        if proven is not None and not _agree(row["value"], [proven]):
+            value, why = proven, (f"the quarter read plus the {_spoken_parts(earlier)} on "
+                                  f"file is {_SPOKEN[period]} printed")
+        elif (q is None and rest is not None and rest > 0
+              and _agree(row["value"], [ytd]) and not _agree(row["value"], [rest])):
+            value, why = rest, (f"{_SPOKEN[period]} of {ytd / 1e6:,.1f}mm less "
+                                f"{sum(earlier) / 1e6:,.1f}mm on file before it")
+        else:
+            continue
+        conn.execute(
+            "UPDATE asset_revenue SET value = ?, note = ?, updated_at = datetime('now')"
+            " WHERE id = ?",
+            (value, f"{stamp}; read again: {row['value'] / 1e6:,.1f}mm stored, "
+                    f"{value / 1e6:,.1f}mm because {why}", row["id"]))
+        corrected += 1
+    return corrected, derived
+
+
+def _spoken_parts(earlier: list) -> str:
+    return "quarter before it" if len(earlier) == 1 else "quarters before it"
+
+
 def extract(db_path=None) -> dict:
     """Read every stored earnings exhibit and record the product revenue it states.
 
-    Never overwrites a figure already on file for the same asset, year and period, so a
-    hand entered correction and the data sets both outrank this. Idempotent.
+    Never overwrites a figure already on file for the same asset, year and period by a
+    plain re-read, so a hand entered correction and the data sets both outrank this, and a
+    reader that misreads a figure it once read right cannot undo it. The one exception is
+    a figure this reader stored that the release's own year-to-date arithmetic
+    contradicts (``_settle_year_to_date``). Idempotent.
     """
     import db
 
     conn = db.get_connection(db_path)
-    written, skipped_no_period = 0, 0
+    written, skipped_no_period, corrected, derived = 0, 0, 0, 0
     try:
         removed = purge_beyond_company(conn)
         for company in conn.execute(
@@ -627,41 +896,59 @@ def extract(db_path=None) -> dict:
                 """, (company["id"],))}
             if not brands:
                 continue
+            read = []
             for section in sections:
-                if not tables(_clean(section["text"])):
+                text = _clean(section["text"])
+                heads = _table_spans(text)
+                if not heads:
                     skipped_no_period += 1
                     continue
-                # A figure already on file is never replaced by a re-read: the reader itself
-                # can misread (Novartis's footnote marker "Fabhalta 2 237" was read as a
-                # quarter of 2 on 2026-12-11), so a correction goes in data/product_revenue.csv
-                # with its quote, which outranks every read.
-                for period, period_end, year, body in tables(_clean(section["text"])):
-                    total, unit = _quarter_revenue(conn, company["id"], period_end)
-                    for brand, value in read_table(
-                            body, list(brands), total).items():
-                        asset_id = brands[brand]
-                        if conn.execute(
-                                "SELECT 1 FROM asset_revenue WHERE asset_id = ?"
-                                "  AND fiscal_year = ? AND period = ?",
-                                (asset_id, year, period)).fetchone():
-                            continue
+                # What the release states, the first table to state a product for a
+                # period settling it, as the writes below always have.
+                reads = {}
+                for period, period_end, year, body, heading_at in heads:
+                    total, unit = _quarter_revenue(conn, company["id"], period_end, period)
+                    for brand, value in read_table(body, list(brands), total, period,
+                                                   heading_at).items():
                         # The unit is the quarter's where one is on file, and the
                         # filer's own currency where none is: a full-year table has no
                         # quarter, and GSK's pounds stored as dollars would be wrong by
                         # a third.
-                        conn.execute(
-                            "INSERT INTO asset_revenue (asset_id, fiscal_year, period,"
-                            "   period_end, value, unit, source, note, is_curated)"
-                            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                            (asset_id, year, period, period_end, value,
-                             unit or company["reporting_currency"] or "USD", SOURCE,
-                             f"{section['form_type']} {section['section']} "
-                             f"{section['accession']}, filed {section['filed_date']}"))
-                        written += 1
+                        reads.setdefault((brands[brand], period, year), (
+                            value, period_end,
+                            unit or company["reporting_currency"] or "USD"))
+                read.append((section, reads))
+                # A figure already on file is not replaced by a plain re-read: the reader
+                # itself can misread (Novartis's footnote marker "Fabhalta 2 237" was read
+                # as a quarter of 2 on 2026-12-11), so a correction goes in
+                # data/product_revenue.csv with its quote, which outranks every read.
+                for (asset_id, period, year), (value, period_end, unit) in reads.items():
+                    if period == NINE_MONTHS:
+                        continue              # a year to date, never a period of its own
+                    if conn.execute(
+                            "SELECT 1 FROM asset_revenue WHERE asset_id = ?"
+                            "  AND fiscal_year = ? AND period = ?",
+                            (asset_id, year, period)).fetchone():
+                        continue
+                    conn.execute(
+                        "INSERT INTO asset_revenue (asset_id, fiscal_year, period,"
+                        "   period_end, value, unit, source, note, is_curated)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                        (asset_id, year, period, period_end, value, unit, SOURCE,
+                         f"{section['form_type']} {section['section']} "
+                         f"{section['accession']}, filed {section['filed_date']}"))
+                    written += 1
+            # Once every release is on file, so the quarters a year to date is settled
+            # against are there whichever release was read first.
+            for section, reads in read:
+                fixed, made = _settle_year_to_date(conn, section, reads)
+                corrected += fixed
+                derived += made
         conn.commit()
     finally:
         conn.close()
-    return {"written": written, "skipped_no_period": skipped_no_period, "removed": removed}
+    return {"written": written + derived, "corrected": corrected, "derived": derived,
+            "skipped_no_period": skipped_no_period, "removed": removed}
 
 
 def purge_beyond_company(conn) -> int:
@@ -673,10 +960,12 @@ def purge_beyond_company(conn) -> int:
     """
     gone = 0
     for row in conn.execute(
-            """SELECT r.id, r.value, r.period_end, a.owner_company_id AS company_id
+            """SELECT r.id, r.value, r.period, r.period_end,
+                      a.owner_company_id AS company_id
                  FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
                 WHERE r.source = ? AND COALESCE(r.is_curated, 0) = 0""", (SOURCE,)).fetchall():
-        ceiling, _unit = _quarter_revenue(conn, row["company_id"], row["period_end"])
+        ceiling, _unit = _quarter_revenue(conn, row["company_id"], row["period_end"],
+                                          row["period"])
         if ceiling and row["value"] > ceiling:
             conn.execute("DELETE FROM asset_revenue WHERE id = ?", (row["id"],))
             gone += 1
