@@ -29,6 +29,7 @@ import streamlit as st
 
 import revision
 
+import class_panel_view as CP
 import universe_cc as UC
 from components import tokens as TK
 
@@ -38,7 +39,7 @@ except Exception:                       # pragma: no cover - a broken install on
     _uvboard = None
 
 # Bumped when the page's layout changes, for a server that holds the module in memory.
-REVISION = 2
+REVISION = 3
 WINDOW_KEYS = {label: key for key, label in UC.WINDOWS}
 DEFAULT_WINDOW_LABEL = UC.WIN_LABEL["1y"]
 TABS = ("Key insights", "Catalysts", "Comps")
@@ -228,6 +229,24 @@ def _pill_picked() -> None:
                                               "nonce": f"pill-{n}"}
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _class_payload(api_base: str, revision=None) -> dict:
+    url = api_base.rstrip("/") + "/universe/class"
+    with urllib.request.urlopen(url, timeout=180) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _class_panel(api_base: str) -> None:
+    """The obesity and incretin class against its one population, under the band: its
+    revenue by year beside outside forecasts that never bind (class_panel_view). Drawn on
+    its own read, so a slow or failed one never holds up the tab above it."""
+    try:
+        payload = _class_payload(api_base, revision.current(api_base))
+    except (urllib.error.URLError, OSError, ValueError):
+        payload = None
+    _show(f"<style>{CP.CSS}</style>" + CP.panel_html(payload))
+
+
 def render(api_base: str, ticker: str) -> bool:
     """Draw the tab for ``ticker``. False when the payload cannot be read, so the caller
     can draw today's overview instead of an empty tab."""
@@ -238,4 +257,5 @@ def render(api_base: str, ticker: str) -> bool:
     if not p or not p.get("companies"):
         return False
     _command(api_base, p)
+    _class_panel(api_base)
     return True
