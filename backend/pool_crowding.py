@@ -48,7 +48,8 @@ incretin class reached $314bn unrisked in 2035 with nothing checking the total, 
 the incumbents stood outside the pool. They join it now. Each marketed incretin listed in
 ``data/pool_incumbents.csv`` holds a stock of patients each year: its US revenue, as its
 own forecast carries it with its layers left out (a layer on its own population is a
-claimant already), over a net price a patient-year sourced in the register. Those
+claimant already), over a net price a patient-year sourced in the register, times the share
+of its patients who belong to the pool (a diabetes brand's patients with obesity). Those
 patients are out of the untreated pool the pipeline draws on. An incumbent with no
 sourced price stays out, and the register says why. Its stock is the analyst's forecast,
 so the pool changes it only in a year the claims run past what is left, when it is cut by
@@ -263,6 +264,10 @@ def incumbent_rows(path: pathlib.Path | None = None) -> list[dict]:
                     "price": num("net_price_usd"),
                     "price_basis": (row.get("price_basis") or "").strip(),
                     "price_source": (row.get("price_source") or "").strip(),
+                    # The share of its patients who belong to the pool: a diabetes brand's
+                    # patients with obesity (2026-12-26). One where a row states none.
+                    "pool_share": 1.0 if num("pool_share") is None else num("pool_share"),
+                    "pool_share_source": (row.get("pool_share_source") or "").strip(),
                     "stop": num("stopping_pct"),
                     "stop_source": (row.get("stopping_source") or "").strip(),
                     "note": (row.get("note") or "").strip()})
@@ -380,7 +385,8 @@ def incumbents(conn, group: str, scenario: str = "base", first: int | None = Non
             continue
         years = sorted(revenue)
         start = first if first is not None else _forecast_start(conn, asset_id, years)
-        patients = {y: revenue[y] * 1e6 / row["price"] for y in years}
+        share = row["pool_share"]
+        patients = {y: revenue[y] * 1e6 / row["price"] * share for y in years}
         opening = patients.get(start - 1, 0.0)
         stock = {y: v for y, v in patients.items() if y >= start}
         if not stock:
@@ -396,7 +402,7 @@ def incumbents(conn, group: str, scenario: str = "base", first: int | None = Non
                     "ticker": row["ticker"], "indication": None, "indication_id": None,
                     "start": start, "entry_year": entry or start, "pos": 1.0,
                     "stop": row["stop"] or 0.0, "rate": None, "stock": stock,
-                    "opening": opening, "price": row["price"],
+                    "opening": opening, "price": row["price"], "pool_share": share,
                     "price_basis": row["price_basis"], "price_source": row["price_source"],
                     "revenue_us": {y: revenue[y] for y in years}})
     _INCUMBENTS[key] = copy.deepcopy(out)
@@ -860,7 +866,7 @@ def solve(claims: list[dict], years: int = 30, first_year: int | None = None,
             row.update({"stock": wanted_stock, "held": held_stock, "kept": kept,
                         "ratio": (sum(held_stock) / sum(wanted_stock)
                                   if sum(wanted_stock) > 0 else 1.0),
-                        "price": claim.get("price"),
+                        "price": claim.get("price"), "pool_share": claim.get("pool_share"),
                         "price_basis": claim.get("price_basis")})
         assets.append(row)
     lead = claims[next((i for i in lead_members if i not in incumbent), lead_members[0])]

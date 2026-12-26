@@ -36,10 +36,13 @@ it costs.
                Ozempic and the rest of data/pool_incumbents.csv, each at its own sourced
                price), because pool_crowding now counts them out of the pool the pipeline
                draws on. Measured on "untreated", the anchor counted them as untreated, and
-               a pipeline drug at parity with Zepbound would have drawn 0.91 of Zepbound's
-               share of the people actually left: 3.2576% on "untreated" is 3.5629% on
-               "shared" on the 2026-12-26 book. The earlier years of the series stay on the
-               untreated pool, since the anchor is the last year's rate.
+               a pipeline drug at parity with Zepbound would have drawn less than
+               Zepbound's share of the people actually left: 3.2576% on "untreated" is
+               3.3944% on "shared" on the 2026-12-26 book, with the incumbents at a labelled
+               year net of their makers' own gross-to-net and the diabetes brands at their
+               patients with obesity (3.5629% at the CMS spend a beneficiary halved, the
+               first basis). The earlier years of the series stay on the untreated pool,
+               since the anchor is the last year's rate.
 
 The default reproduces what the book already carries, so importing this module changes no
 valuation. Moving the convention is a decision with a measured cost, not a refactor, and

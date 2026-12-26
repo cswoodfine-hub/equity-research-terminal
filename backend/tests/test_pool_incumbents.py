@@ -59,28 +59,55 @@ def test_every_priced_incumbent_carries_its_source_and_basis():
         assert row["group_key"] and row["ticker"] and row["brand"] and row["label"]
         assert row["price_source"].strip(), f"{row['brand']}: every row says where, or why not"
         if row["net_price_usd"].strip():
-            assert row["price_basis"] in ("per_beneficiary", "self_pay"), row["brand"]
+            assert row["price_basis"] in ("labelled_year_net", "self_pay"), row["brand"]
+            assert row["pool_share"].strip() and row["pool_share_source"].strip(), row["brand"]
             assert row["stopping_pct"].strip() and row["stopping_source"].strip(), row["brand"]
         else:
             assert row["price_basis"] in ("none", "excluded"), row["brand"]
 
 
-def test_a_cms_price_is_half_the_spend_a_beneficiary_its_source_states():
-    """The house convention every obesity claimant is priced on: CMS Part D spending a
-    beneficiary, halved. A typo in a register row is caught against its own words."""
+def test_a_cms_price_is_a_labelled_year_net_of_the_makers_own_gross_to_net():
+    """The basis the owner chose on 2026-12-26: CMS Part D spending a claim over a labelled
+    year, net of the maker's own filed US gross-to-net. A typo in a register row is caught
+    against its own words."""
     checked = 0
     for row in _rows():
-        if row["price_basis"] != "per_beneficiary":
+        if row["price_basis"] != "labelled_year_net":
             continue
-        got = re.search(r"= \$([\d,]+\.\d+) a beneficiary, halved", row["price_source"])
-        assert got, row["brand"]
-        spend = float(got.group(1).replace(",", ""))
-        assert float(row["net_price_usd"]) == pytest.approx(spend / 2, abs=0.006), row["brand"]
-        nums = re.search(r"\$([\d,]+) over ([\d,]+) beneficiaries", row["price_source"])
-        total, benes = (float(x.replace(",", "")) for x in nums.groups())
-        assert total / benes == pytest.approx(spend, abs=0.006), row["brand"]
+        src = row["price_source"]
+        claim = float(re.search(r"\$([\d,]+\.\d+) a claim", src).group(1).replace(",", ""))
+        days = 28 if "x 365 / 28" in src else 30 if "x 365 / 30" in src else None
+        assert days, row["brand"]
+        gtn = float(re.search(r"x \(1 - (0\.\d+)\)", src).group(1))
+        assert gtn in (0.5883, 0.695), row["brand"]           # Lilly's 10-K, Novo's report
+        gross = claim * 365 / days
+        assert f"${gross:,.2f} a labelled year" in src, row["brand"]
+        assert float(row["net_price_usd"]) == pytest.approx(gross * (1 - gtn), rel=2e-4), row["brand"]
         checked += 1
     assert checked >= 6
+
+
+def test_a_diabetes_brand_counts_only_its_patients_with_obesity(monkeypatch):
+    rows = {r["brand"]: r for r in PC.incumbent_rows()}
+    assert rows["Mounjaro"]["pool_share"] == pytest.approx(0.163 * 0.403 / 0.113, abs=5e-5)
+    assert "Data Brief 516" in rows["Ozempic"]["pool_share_source"]
+    assert rows["Zepbound"]["pool_share"] == 1.0
+    monkeypatch.setattr(PC, "incumbent_asset", lambda conn, t, b: 7 if b == "Mounjaro" else None)
+    monkeypatch.setattr(PC, "base_us_revenue", lambda conn, aid, scen="base": {2025: 7109.07, 2026: 14218.14})
+
+    class _Conn:
+        def execute(self, *a):
+            class _R:
+                def fetchone(self):
+                    return (None,)
+            return _R()
+    monkeypatch.setattr(PC.db, "version", lambda conn: ("x", 1, 1))
+    PC._INCUMBENTS.clear()
+    got = PC.incumbents(_Conn(), "obesity", first=2026)
+    PC._INCUMBENTS.clear()
+    (mounjaro,) = got
+    assert mounjaro["opening"] == pytest.approx(1e6 * 0.5813, rel=1e-3)
+    assert mounjaro["stock"][2026] == pytest.approx(2e6 * 0.5813, rel=1e-3)
 
 
 def test_foundayos_self_pay_year_is_thirty_day_months():
@@ -253,7 +280,7 @@ def test_every_rebased_penetration_is_the_old_one_times_the_anchors_move():
                     not in (row.get("source") or ""):
                 continue
             was = float(re.match(r"was (\d\.\d+)", row["note"]).group(1))
-            assert float(row["value"]) == pytest.approx(round(was * 0.035629 / 0.032576, 6),
+            assert float(row["value"]) == pytest.approx(round(was * 0.033944 / 0.032576, 6),
                                                         abs=1.5e-6), path.name
             moved += 1
     assert moved == 23
