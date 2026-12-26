@@ -27,6 +27,7 @@ import urllib.request
 import pandas as pd
 import streamlit as st
 
+import api_errors
 import areas_view as AV
 import calendar_view
 import catalysts_page
@@ -6083,7 +6084,7 @@ def _curve_shaper(api_base: str, ticker: str, asset_id: int, scenario: str,
                           f"/companies/{ticker}/forecast/{asset_id}/assumptions",
                           {"rows": rows, "scenario": scenario})
         except (urllib.error.URLError, OSError) as exc:
-            st.error(f"save failed: {exc}")
+            st.error(f"save failed: {api_errors.reason(exc)}")
             return True
         api_get.clear()
         st.rerun()
@@ -6209,7 +6210,9 @@ def _forecast_editor(api_base: str, ticker: str, asset_id: int, scenario: str,
                       f"/companies/{ticker}/forecast/{asset_id}/assumptions",
                       {"rows": payload, "scenario": scenario})
     except (urllib.error.URLError, OSError) as exc:
-        st.error(f"save failed: {exc}")
+        # A busy book (the watch mid-pass) reads "the book is busy, try again in a
+        # minute"; a refusal reads the API's reason, not its status line.
+        st.error(f"save failed: {api_errors.reason(exc)}")
         return
     api_get.clear()
     st.rerun()
@@ -6257,9 +6260,13 @@ def _forecast_import(api_base: str, ticker: str, asset_id: int, scenario: str,
                    + ", ".join(sorted(unknown)))
     if payload and st.button("Apply imported rows",
                              key=f"fc_apply_{ticker}_{asset_id}"):
-        api_post_json(api_base,
-                      f"/companies/{ticker}/forecast/{asset_id}/assumptions",
-                      {"rows": payload, "scenario": scenario})
+        try:
+            api_post_json(api_base,
+                          f"/companies/{ticker}/forecast/{asset_id}/assumptions",
+                          {"rows": payload, "scenario": scenario})
+        except (urllib.error.URLError, OSError) as exc:
+            st.error(f"save failed: {api_errors.reason(exc)}")
+            return
         api_get.clear()
         st.rerun()
 

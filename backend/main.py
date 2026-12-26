@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -141,6 +142,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Pharma equity research terminal", version="0.2.0", lifespan=lifespan)
+
+BOOK_BUSY = "the book is busy, try again in a minute"
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def book_busy(request: Request, exc: sqlite3.OperationalError):
+    """A write that waited the whole busy timeout for another writer's lock answers 503
+    and says so, rather than 500. The book is one SQLite file with one write lock, shared
+    with the watch; on 2026-12-25 the editor's save met a watch pass holding it and
+    answered "Internal Server Error". Nothing was written: the transaction that waited
+    is rolled back. Any other database error is raised on, a 500 with its traceback."""
+    if not db.busy(exc):
+        raise exc
+    print(f"book busy: {request.method} {request.url.path} answered 503 after waiting "
+          f"{db.BUSY_TIMEOUT_MS / 1000:g}s for the write lock", flush=True)
+    return JSONResponse({"detail": BOOK_BUSY}, status_code=503,
+                        headers={"Retry-After": "60"})
 
 
 @app.middleware("http")
