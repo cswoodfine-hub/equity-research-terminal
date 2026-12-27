@@ -248,6 +248,12 @@ class FinancialsIrFetcher(BaseFetcher):
                     # of a balance sheet: Roche carried debt and cash that net debt, the
                     # statements view and the equity bridge could not see.
                     instant = row["kind"] == "balance"
+                    # A record states its span where it is not the year: Roche's first
+                    # half's share count is a six-month figure (roche.half_year_shares).
+                    period_type = ("instant" if instant
+                                   else row.get("period_type") or "FY")
+                    fiscal_period = (None if instant
+                                     else row.get("fiscal_period") or "FY")
                     conn.execute(
                         """
                         INSERT INTO financials
@@ -258,9 +264,9 @@ class FinancialsIrFetcher(BaseFetcher):
                           DO UPDATE SET value=excluded.value, unit=excluded.unit,
                             fiscal_year=excluded.fiscal_year, source=excluded.source
                         """,
-                        (company["id"], period_end, "instant" if instant else "FY",
+                        (company["id"], period_end, period_type,
                          row["metric"], row["value"], row["unit"], row["fiscal_year"],
-                         None if instant else "FY", SOURCE))
+                         fiscal_period, SOURCE))
                     written += 1
                     continue
                 asset_id = self._match(row["product"], brands)

@@ -60,6 +60,7 @@ MILLION = 1_000_000.0
 
 # A "Year 2025" header, as distinct from the "H1 2025" and "Q1 2025" columns beside it.
 _YEAR_HEADER = re.compile(r"^Year\s+(\d{4})$")
+_HALF_HEADER = re.compile(r"^H1\s+(\d{4})$")
 
 # The statement's own labels, mapped to the metric vocabulary the rest of the book already
 # uses (see the EDGAR fetcher). ``negate`` is True where the sheet writes the line as a
@@ -246,12 +247,14 @@ def balance_dates(rows: list[list]) -> dict:
 def parse_balance(rows: list[list]) -> list[dict]:
     """One record per metric per balance sheet date, in units of francs.
 
-    Only the year ends are kept. A half-year balance sheet is a real figure and is not
-    what a debt weight or a working capital ratio in this book is built from, and mixing
-    the two under one fiscal year would make which one was stored depend on column order.
+    The year ends and the half years both, each under its own date. Until 2026-12-27 only
+    the year ends were kept, so the value read Roche's 31 December 2025 net debt of
+    CHF 16,160mm a year on, against CHF 22,071mm at 30 June 2026 in the same workbook,
+    after the dividend it pays each March (audit BS-3). The two are stored apart, as
+    instants on their own days, so neither stands in for the other.
     """
     dates = {index: date for index, date in balance_dates(rows).items()
-             if date.endswith("-12-31")}
+             if date.endswith(("-12-31", "-06-30"))}
     out = []
     for label, metric, negate in BALANCE_METRICS:
         row = _first(rows, label)
@@ -266,15 +269,13 @@ def parse_balance(rows: list[list]) -> list[dict]:
                         "value": (-raw if negate else raw) * MILLION,
                         "unit": CURRENCY, "label": label})
     # The book asks for one debt figure, and the sheet splits it by maturity.
-    by_year: dict[int, dict] = {}
+    by_date: dict[str, float] = {}
     for record in out:
         if record["metric"] in ("LongTermDebt", "ShortTermDebt"):
-            held = by_year.setdefault(record["fiscal_year"],
-                                      {"period_end": record["period_end"], "total": 0.0})
-            held["total"] += record["value"]
-    for year, held in sorted(by_year.items()):
-        out.append({"metric": "TotalDebt", "fiscal_year": year,
-                    "period_end": held["period_end"], "value": held["total"],
+            by_date[record["period_end"]] = by_date.get(record["period_end"], 0.0) + record["value"]
+    for date, total in sorted(by_date.items()):
+        out.append({"metric": "TotalDebt", "fiscal_year": int(date[:4]),
+                    "period_end": date, "value": total,
                     "unit": CURRENCY, "label": "Long-term debt plus short-term debt"})
     return out
 
@@ -449,6 +450,32 @@ def reconcile(rows: list[list]) -> list[str]:
     return problems
 
 
+def half_year_shares(rows: list[list]) -> dict:
+    """{year: diluted share count for the first half} from the half year's attributable
+    earnings over its diluted earnings per share, as ``shares_from`` does for the year.
+
+    A count for the six months to 30 June is what the divisor reads where it is newer than
+    the year's (forecast_view.share_count_pick): 6,871 / 8.52 is 806.5mm for the first half
+    of 2026, against 803.0mm for 2025.
+    """
+    header = rows[0] if rows else []
+    columns: dict = {}
+    for index, value in enumerate(header):
+        match = _HALF_HEADER.match(str(value).strip()) if isinstance(value, str) else None
+        if match:
+            columns.setdefault(int(match.group(1)), index)
+    attributable, eps = _first(rows, "Roche shareholders"), _first(rows, EPS_LABEL)
+    if attributable is None or eps is None:
+        return {}
+    out = {}
+    for year, column in sorted(columns.items()):
+        earned = _number(attributable[column]) if column < len(attributable) else None
+        per_share = _number(eps[column]) if column < len(eps) else None
+        if earned is not None and per_share:
+            out[year] = earned * MILLION / per_share
+    return out
+
+
 def shares_from(records: list[dict]) -> dict:
     """{year: diluted share count} from earnings attributable to shareholders over
     diluted earnings per share.
@@ -508,6 +535,14 @@ def read_book(book) -> tuple[list[dict], list[str]]:
                 "fiscal_year": year, "value": count, "unit": "shares",
                 "label": "earnings attributable to shareholders over diluted "
                          "earnings per share"})
+        for year, count in half_year_shares(income).items():
+            statement.append({
+                "kind": "income", "metric": "WeightedAverageDilutedShares",
+                "fiscal_year": year, "period_end": f"{year}-06-30",
+                "period_type": "YTD", "fiscal_period": "6M", "value": count,
+                "unit": "shares",
+                "label": "first half's earnings attributable to shareholders over its "
+                         "diluted earnings per share"})
 
     product_rows = parse_products(products)
     product_problems = reconcile_products(product_rows, division_sales(sales, DIVISION))
