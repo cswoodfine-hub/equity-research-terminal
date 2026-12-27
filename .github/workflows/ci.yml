@@ -1,0 +1,173 @@
+name: PR suite
+
+# The suite for every pull request and every train, on GitHub's machines and not the Mac.
+#
+# Until this existed the pre-push hook on one Mac was the only test gate: 21 suites ran
+# there on 2026-12-26, a quarter of an hour each and often two at once. The hook also
+# could not see three things this job does:
+#   - a pull request's seed rows. The hook ran on a book that did not hold them, and the
+#     next refresh loaded them onto main (the 2026-12-26 development-book failure);
+#   - the pull request's own API. On the Mac the page tests asked the live app on port
+#     8000, so a pull request's pages were tested against the live backend;
+#   - the JavaScript tests, which skip on the Mac because it has no node.
+#
+# It reads nothing private and writes nothing: no secret, no push, read-only permissions.
+# Every model key is blank (backend/tests/conftest.py blanks them too), so no test can
+# make a paid call. The repository is public, so standard runners cost nothing; do not
+# move this to a larger runner without asking, those are billed.
+#
+# It does not block a merge yet. It runs beside the hook until the two have agreed for a
+# week; then it becomes the gate and the hook becomes a short fast lane.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['train/**']
+  workflow_dispatch:
+
+concurrency:
+  group: suite-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: suite, ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What the live app runs: the Mac's own venv, listed by pip, on its Python.
+          - name: as the Mac runs it
+            python: '3.9'
+            requirements: backend/requirements-mac.lock
+          # What the scheduled refresh and the hosted app run.
+          - name: as the scheduled run runs it
+            python: '3.11'
+            requirements: backend/requirements.txt
+    env:
+      ANTHROPIC_API_KEY: ''
+      GEMINI_API_KEY: ''
+      GROQ_API_KEY: ''
+      ER_TOOL_WATCH_MINUTES: '0'
+      ER_TOOL_WATCH_EXTERNAL: '1'
+      ER_TOOL_MODEL_LOG: '0'
+      ER_TOOL_CALL_LOG: '0'
+      ER_TOOL_NOTIFY: '0'
+      ER_TOOL_DEAL_CLOSINGS: '0'
+      ER_PULSE_FROM_BRANCH: '0'
+      ER_API_BASE: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.requirements }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r "${{ matrix.requirements }}"
+          python --version
+          python -c "import streamlit, numpy, pandas; print('streamlit', streamlit.__version__, 'numpy', numpy.__version__, 'pandas', pandas.__version__)"
+          node --version || echo "node is not installed: the Comps JavaScript tests will skip"
+
+      - name: The book of the day
+        # The database the last scheduled run published, so every pull request that day
+        # is tested on one book. Without it the book tests skip, which is a pass that
+        # tested nothing: the step fails instead.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/book"
+          gh release download data-latest --pattern 'er_tool.db.gz' --dir "$RUNNER_TEMP/book" --clobber
+          gunzip -c "$RUNNER_TEMP/book/er_tool.db.gz" > backend/er_tool.db
+          cd backend && python - <<'PY'
+          import os, sqlite3
+          conn = sqlite3.connect("er_tool.db")
+          companies = conn.execute("SELECT COUNT(*) FROM companies").fetchone()[0]
+          last = conn.execute("SELECT MAX(started_at) FROM refresh_runs").fetchone()[0]
+          print(f"book: {os.path.getsize('er_tool.db') / 1e6:,.0f} MB, {companies} companies, last refresh began {last}")
+          assert companies > 0, "the published book holds no companies"
+          PY
+
+      - name: The pull request's seeds on that book
+        # As a refresh would load them: the schema and migrations of this commit, then
+        # the seed files, which also reconcile the rows the files own. What the load
+        # writes is printed, so a seed change shows here and not on main the next day.
+        run: |
+          cd backend && python - <<'PY'
+          import json
+          import db
+          db.init()
+          import assumptions, company_lines
+          conn = db.get_connection()
+          before = assumptions.reconcile_seeds(conn, dry_run=True)
+          print("seed rows the files would correct or retract:",
+                json.dumps({k: before.get(k) for k in ("corrected", "retracted")}))
+          for change in (before.get("changes") or [])[:40]:
+              print("  ", json.dumps(change, default=str)[:300])
+          loaded = assumptions.load_seeds(conn)
+          lines = company_lines.load_seeds(conn)
+          conn.commit()
+          conn.close()
+          print("loaded:", json.dumps({k: v for k, v in loaded.items()
+                                       if isinstance(v, (int, float, str))}),
+                "company lines:", lines.get("written"))
+          PY
+
+      - name: The pull request's own API
+        # The page tests ask ER_API_BASE. Here that is this commit's API on this job's
+        # book, never anybody's live app.
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          nohup python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 \
+            > "$RUNNER_TEMP/api.log" 2>&1 &
+          for attempt in $(seq 90); do
+            if curl -fs http://127.0.0.1:8000/health > /dev/null; then
+              echo "the API answered after $((attempt * 2)) s"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the API did not answer /health within three minutes"
+          tail -50 "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Suite
+        # The hook's suite (make verify), without the Mac's venv path: every test but
+        # test_refresh.py, whose tests go to the network.
+        run: |
+          cd backend
+          python -m pytest tests/ -q --ignore=tests/test_refresh.py -p no:cacheprovider \
+            -o junit_family=xunit2 --junitxml="$RUNNER_TEMP/suite.xml" 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          exit "${PIPESTATUS[0]}"
+
+      - name: What was skipped, and why
+        if: always()
+        # A green run with the API down or node missing has not tested that part.
+        run: |
+          python - <<'PY'
+          import collections, os, pathlib
+          import xml.etree.ElementTree as ET
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "suite.xml"
+          if not path.exists():
+              print("no suite report was written")
+              raise SystemExit(0)
+          reasons = collections.Counter()
+          for case in ET.parse(path).getroot().iter("testcase"):
+              for skip in case.findall("skipped"):
+                  reasons[(skip.get("message") or "")[:110]] += 1
+          print(f"{sum(reasons.values())} skipped")
+          for reason, count in reasons.most_common():
+              print(f"{count:5d}  {reason}")
+          PY
+
+      - name: The API's log, if anything failed
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/api.log" || true
