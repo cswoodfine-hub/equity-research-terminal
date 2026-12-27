@@ -1090,6 +1090,44 @@ def kept(start, cliff, year1_pct, decay_pct, late_decay_pct=None,
                          (year1_pct, decay_pct, late_decay_pct, late_from_year))
 
 
+def measured_share(cliff: float, first_year: int, measured_end: float, shape: tuple) -> float:
+    """What the erosion curve makes of a year's measured periods against the same periods
+    a year before, for a cliff at ``cliff`` on sales otherwise flat: one plus the rate a
+    growth row struck on those periods would show. One where the cliff comes after them;
+    for a small molecule lost on 1 April with nine months measured, 1 - 6/9 x 71%."""
+    now = _kept_between(first_year - cliff, measured_end - cliff, shape)
+    then = _kept_between(first_year - 1.0 - cliff, measured_end - 1.0 - cliff, shape)
+    return now / then if then > 0.0 else 1.0
+
+
+def shown_from(cliff: float, ratio: float, first_year: int, measured_end: float,
+               shape: tuple) -> float:
+    """When a cliff on the record at ``cliff`` is read as landing, from what the first
+    forecast year's own periods show: ``ratio`` is one plus the rate struck on them.
+
+    Nothing but those periods says whether an uncopied loss has bitten, so they are read
+    for how much of it they show. Periods that did not fall have not seen it, and it lands
+    when they end (``measured_end``). Periods that fell as far as the curve gives a cliff
+    on its date, or further, have seen all of it, and it stands on its date, though no
+    earlier than the start of the year: the year before did not fall, or the full years
+    would have said so. In between it lands on the day that makes the curve show exactly
+    the fall they show (``measured_share``). So the date moves with the rate and never
+    jumps: a line worth more with a little growth than with a little decline was the
+    step this replaces."""
+    if ratio >= 1.0:
+        return measured_end
+    low, high = max(cliff, float(first_year)), measured_end
+    if ratio <= measured_share(low, first_year, measured_end, shape):
+        return low
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        if measured_share(middle, first_year, measured_end, shape) < ratio:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2.0
+
+
 def follow(path: list, years: list, cliff, shape: tuple, opening=None,
            opening_kept: float = 1.0, floor=None, steeper: float = 0.0) -> list:
     """A line through its loss of exclusivity: the path before erosion, ``path``, times
@@ -2353,6 +2391,9 @@ def _build_one(inputs: dict) -> dict:
     # Where the growth rate was struck on the first forecast year's own filed periods
     # (growth_own_year), and whether that year was grown from the year before as filed.
     own_year = None
+    # The last day of those periods where the first forecast year is the year the rate
+    # implies (last year grown once by it), so that year is what its own periods made it.
+    level_measured = None
     # The years a held line's fall phases in over (held_step): the growth fade's.
     hold_fade = int(scalars.get("growth_fade_years") or 5)
     start = int(scalars.get("forecast_start_year") or 0)
@@ -2483,6 +2524,12 @@ def _build_one(inputs: dict) -> dict:
                 f"rate for the {restepped:.2f} of a year left it would read "
                 f"{base_rev * (1.0 + growth) ** restepped:,.0f}mm, with part of the year's "
                 "growth counted twice")
+        # The first forecast year is then the year its own filed periods imply, where it is
+        # last year grown once by such a rate: a full-year base, or the re-dated one above.
+        if own_year and step == 1.0 and (
+                own_year["applied"] or str(inputs.get("base_period_end") or "")[:4]
+                in ("", str(years[0] - 1))):
+            level_measured = own_year["through"]
         # With no ceiling stated, growth that would carry the approved business past
         # CEILING_RULE_MULTIPLE times its latest run rate is held there until a sourced
         # ceiling or a population build is entered (roadmap R5, audit W6-06). The layers
@@ -2890,14 +2937,67 @@ def _build_one(inputs: dict) -> dict:
         except ValueError:
             pass
     shape = (year1, decay, late_decay, late_from)
+    # Where the first forecast year's own filed periods end, as a year and its fraction,
+    # on a line whose first forecast year is the year those periods imply (level_measured).
+    # What happened on or before that day is in that year already. A growth rate struck on
+    # the nine months of 2026 holds a price that started on 1 January 2026 in every month
+    # it was struck on, and a generic launched that April in six of the nine; charging the
+    # price step and the cliff on the year it implies charged them a second time. On 17
+    # such lines the first forecast year fell 10.9bn below what the filed quarters imply
+    # (audit FC-3: Eliquis, Jardiance and Enbrel on the Medicare price, Revlimid, Xeljanz,
+    # Farxiga and Januvia on the cliff).
+    measured_end = None
+    if level_measured:
+        import datetime as dt
+        try:
+            measured_end = year_fraction((dt.date.fromisoformat(level_measured)
+                                          + dt.timedelta(days=1)).isoformat())
+        except ValueError:
+            measured_end = None
+        if measured_end is not None and not years[0] < measured_end <= years[0] + 1.0:
+            measured_end = None
+
+    def level_end(at) -> float:
+        """Where the first forecast year's level stands for something that fell at ``at``
+        (a loss of exclusivity, the start of a price): the end of the stretch of revenue
+        it is read as, to set against ``at`` as the base's end always was.
+
+        ``base_end`` for a line grown from its base, and for anything after the periods
+        the year was struck on. Otherwise the year already holds it, for the share of
+        those periods that came after it: all of them where it fell before the year
+        began, so the level stands for the whole year; fewer the later it fell, so a
+        generic launched in the last of the nine months is still nearly all to come."""
+        if measured_end is None or at is None or at > measured_end:
+            return base_end
+        if at <= years[0]:
+            return years[0] + 1.0
+        return at + (measured_end - at) / (measured_end - years[0])
+
     # The cliff on the record, as an unlaunched or uncopied line meets it. A date inside
     # the base is charged from the base on only where the reported revenue shows the
     # fall: the base then carries the part of it the curve gives the months since, and
     # the forecast is charged the rest (W3-14). With no fall on file the base is read as
     # untouched, and a date before the middle of the base's own year is read as that
     # middle, which is where a bare year puts it: the cliff has not been seen.
+    # On a first forecast year struck on its own periods the evidence is that year's: the
+    # periods are read for how much of the fall they show, and the cliff lands on the day
+    # that makes the curve show that much (shown_from). Periods that did not fall have
+    # not seen it, and it lands when they end, on a level left whole; periods that fell
+    # as the curve gives a cliff on its date have seen all of it. A fall in a full
+    # reported year is a cliff seen, as it always was.
     record_rebase = False
-    if not in_base and not lever and not landed and cliff is not None and cliff < base_end:
+    unseen = None
+    if (not in_base and not lever and not landed and cliff is not None
+            and measured_end is not None and cliff <= measured_end and year1 is not None):
+        if fell_since(inputs.get("actuals"), math.ceil(cliff) - 1) is True:
+            record_rebase = True
+        else:
+            shown = shown_from(cliff, 1.0 + (scalars.get("revenue_growth_pct") or 0.0),
+                               years[0], measured_end, shape)
+            if shown > cliff + 1e-9:
+                unseen = cliff
+            cliff, record_rebase = shown, shown < measured_end
+    elif not in_base and not lever and not landed and cliff is not None and cliff < base_end:
         if mode == "marketed" and fell_since(inputs.get("actuals"),
                                              math.ceil(cliff) - 1) is True:
             record_rebase = True
@@ -2945,14 +3045,18 @@ def _build_one(inputs: dict) -> dict:
     if step and step.get("factor"):
         factor = min(1.0, max(0.0, float(step["factor"])))
         start = int(step["from_year"])
-        carried = (min(1.0, max(0.0, base_end - start))
+        carried = (min(1.0, max(0.0, level_end(float(start)) - start))
                    if mode == "marketed" and scalars.get("base_revenue") else 0.0)
         cut = (1.0 - (1.0 - factor) / (1.0 - factor * carried)
                if factor * carried < 1.0 else 0.0)
         negotiated = {"from_year": start, "cut": cut} if cut > 0.0 else None
         step_info = {"from_year": start, "factor": factor, "carried": carried,
                      "cut": cut, "basis": step.get("basis"), "applied": False,
-                     "until": None}
+                     "until": None,
+                     # Whether what the forecast carries of it is the first forecast
+                     # year's own periods (level_end) and not a base that ran past it.
+                     "in_own_year": bool(carried and measured_end is not None
+                                         and start <= measured_end)}
     elif step and step.get("reason"):
         notes.append(f"{step.get('drug') or 'the drug'} was selected for Medicare's "
                      f"{step.get('ipay')} negotiated prices, and no cut is applied: "
@@ -3054,7 +3158,8 @@ def _build_one(inputs: dict) -> dict:
     record_falling = 0.0
     if (in_base and not copied and not unsplit and marketed and record_cliff is not None
             and fell_since(inputs.get("actuals"), record_year) is True):
-        record_falling = _still_falling(base_end - record_cliff, window_length)
+        record_falling = _still_falling(level_end(record_cliff) - record_cliff,
+                                        window_length)
     # When a copy may come to a line awaiting one (see the convention above): the year
     # after its biosimilar's licence, or the chance a year of a launch from the year a
     # licence could first come to the last year one ever has, on the book's own record.
@@ -3144,7 +3249,7 @@ def _build_one(inputs: dict) -> dict:
     us_cliff = None if in_base else cliff
     us_rebase, us_floor = record_rebase, None
     if copied:
-        us_cliff, us_rebase = copy_cliff, copy_cliff < base_end
+        us_cliff, us_rebase = copy_cliff, copy_cliff < level_end(copy_cliff)
         us_floor = tail if in_base else None
     # The US line as parts the terminal value carries on: (series, LOE year, held, the
     # old tail rate, the cliff and floor).
@@ -3161,8 +3266,8 @@ def _build_one(inputs: dict) -> dict:
                      f"({copy_basis or 'competitor record'})")
     elif in_base and not copied and record_falling:
         down = follow(us_path, years, record_cliff, shape, base_revenue * us_share,
-                      kept(base_end - 1.0, record_cliff, *shape),
-                      steeper=_after_share(base_end, record_cliff))
+                      kept(level_end(record_cliff) - 1.0, record_cliff, *shape),
+                      steeper=_after_share(level_end(record_cliff), record_cliff))
         down = [record_falling * value for value in down]
         held = holding(record_cliff)
         stays = [(1.0 - record_falling) * value
@@ -3171,7 +3276,8 @@ def _build_one(inputs: dict) -> dict:
         us_parts = [(down, loe_year, False, None, {"cliff": record_cliff}),
                     (stays, loe_year, True, None, {"held": held} if held else {})]
         notes.append(
-            f"LOE {loe_year} ({loe_basis}) is in the base, {base_end - record_cliff:.1f} "
+            f"LOE {loe_year} ({loe_basis}) is in the base, "
+            f"{level_end(record_cliff) - record_cliff:.1f} "
             f"years before it ends, and the reported revenue has fallen since: "
             + ("the line goes on down the erosion curve from where it stands"
                if record_falling == 1.0 else
@@ -3250,10 +3356,11 @@ def _build_one(inputs: dict) -> dict:
                      "revenue already reflects it and the growth rate carries the "
                      "trend, so no erosion is applied again")
     else:
-        opening_kept = kept(base_end - 1.0, us_cliff, *shape) if us_rebase else 1.0
+        us_end = level_end(us_cliff)
+        opening_kept = kept(us_end - 1.0, us_cliff, *shape) if us_rebase else 1.0
         eroded = follow(us_path, years, us_cliff, shape,
                         base_revenue * us_share if marketed else None, opening_kept,
-                        floor=us_floor, steeper=_after_share(base_end, us_cliff)
+                        floor=us_floor, steeper=_after_share(us_end, us_cliff)
                         if (marketed and us_rebase) else 0.0)
         extra = _cliff_extra(us_cliff, us_floor)
         if not copied:
@@ -3262,7 +3369,9 @@ def _build_one(inputs: dict) -> dict:
             if step_info:
                 step_info.update(bites(us_cliff))
         us_parts = [(eroded, loe_year, False, None, extra)]
-        since = base_end - us_cliff if us_cliff is not None else 0.0
+        since = us_end - us_cliff if us_cliff is not None else 0.0
+        in_own_year = (us_rebase and measured_end is not None and us_cliff is not None
+                       and us_cliff <= measured_end)
         if copied and in_base:
             notes.append(
                 f"LOE {loe_year or 'already past'} ({loe_basis}) is in the base, and a "
@@ -3272,6 +3381,22 @@ def _build_one(inputs: dict) -> dict:
                 f"{since:.1f} years past the cliff, each year by the steeper of the "
                 f"reported trend and the curve and never slower than {tail:.0%} a year "
                 f"({copy_basis or 'competitor record'})")
+        elif in_own_year and (copied or unseen is None):
+            # The day the cliff is read on: the record's, where that is the cliff (a
+            # settlement that lifts a volume limit comes after the first launch), else
+            # the copy's launch.
+            on = (loe.get("date") if (loe.get("date") and record_cliff == us_cliff)
+                  else copy_since or f"{us_cliff:.2f}")
+            notes.append(
+                f"the US loss of exclusivity falls on {on}"
+                + (f", with a {copy_kind} on the market" if copied else "")
+                + (f", inside the periods of {years[0]} the growth rate was struck on (to "
+                   f"{level_measured})" if us_cliff > years[0] else
+                   f", before the {years[0]} the growth rate was struck on (its own filed "
+                   f"periods, to {level_measured})")
+                + f": {years[0]} as the rate has it already carries "
+                f"{1.0 - opening_kept:.0%} of the fall the curve gives, as much of it as "
+                "those periods saw, and the forecast is charged the rest")
         elif copied and us_rebase:
             notes.append(
                 f"a {copy_kind} has been on the US "
@@ -3286,10 +3411,32 @@ def _build_one(inputs: dict) -> dict:
                 f"{1.0 - opening_kept:.0%} of the fall the curve gives it, and the "
                 "forecast is charged the rest")
         cliff_year = math.ceil(us_cliff) - 1 if us_cliff is not None else None
+        if unseen is not None and not copied and us_cliff == measured_end:
+            notes.append(
+                f"the LOE on file ({loe.get('date') or f'{unseen:.2f}'}) falls in or before "
+                f"the periods of {years[0]} the growth rate was struck on (to "
+                f"{level_measured}), and the rate is not a fall: the cliff has not been "
+                f"seen in them, so it is read as landing when they end and {years[0]} is "
+                "left whole up to then")
+        elif unseen is not None and not copied:
+            notes.append(
+                f"the LOE on file ({loe.get('date') or f'{unseen:.2f}'}) falls in or before "
+                f"the periods of {years[0]} the growth rate was struck on (to "
+                f"{level_measured})"
+                + (f", and no full reported year before {years[0]} fell: the cliff is read "
+                   f"as landing at the start of {years[0]}, which is as much of a fall as "
+                   "those periods show" if us_cliff == float(years[0]) else
+                   ", and they show less of a fall than the curve gives a cliff on that "
+                   f"date: the cliff is read as landing at {us_cliff:.2f}, the day that "
+                   "makes the curve show the fall they show")
+                + f". {years[0]} as the rate has it already carries "
+                f"{1.0 - opening_kept:.0%} of the fall the curve gives, and the forecast is "
+                "charged the rest")
         if not us_rebase and cliff_year in years and year1:
             when = (loe.get("date") if (loe.get("date") and not copied and not lever
                                        and record_cliff == us_cliff)
                     else f"the middle of {cliff_year}" if us_cliff == cliff_year + 0.5
+                    else level_measured if (unseen is not None and us_cliff == measured_end)
                     else f"{us_cliff:.2f}")
             notes.append(f"the loss falls on {when}, so {cliff_year + 1.0 - us_cliff:.0%} "
                          f"of {cliff_year} is after it and takes the year-one level")
@@ -3313,6 +3460,10 @@ def _build_one(inputs: dict) -> dict:
                 + (f"; the base, to {inputs.get('base_period_end')}, already carries "
                    f"{step_info['carried']:.0%} of a year of it, so the forecast is cut "
                    f"{step_info['cut']:.1%}" if step_info["carried"] else ""))
+        elif not step_info["cut"] and step_info["in_own_year"]:
+            notes.append(f"{what} is already in {years[0]}: the growth rate was struck on "
+                         f"{years[0]}'s own filed periods, to {level_measured}, every one "
+                         "of them at the new price, so the forecast is not cut again")
         elif not step_info["cut"]:
             notes.append(f"{what} is already in the base, which runs to "
                          f"{inputs.get('base_period_end')}, past the day it started")
@@ -3354,7 +3505,7 @@ def _build_one(inputs: dict) -> dict:
             # US record's is and the floor is past as well. A past floor alone kept the
             # region whole when a lever moved the US date before it, so the earlier date
             # was worth more than the later one: under a lever it slides down the curve.
-            r_in_base = in_base and r_cliff < base_end
+            r_in_base = in_base and r_cliff < level_end(r_cliff)
             r_kind = "ramp" if r_in_base else "curve"
         elif (r_year is None and not r_known_past and region.get("cap_year") is not None
               and loe_year is not None and loe_year > int(region["cap_year"])):
@@ -3368,7 +3519,7 @@ def _build_one(inputs: dict) -> dict:
             r_year = int(region["cap_year"])
             r_basis = region.get("cap_basis") or "EU SPC limit"
             r_cliff = _dated(region.get("cap_date"), r_year)
-            r_in_base = r_cliff < base_end
+            r_in_base = r_cliff < level_end(r_cliff)
             r_kind = "ramp" if r_in_base else "curve"
         elif r_year is None and not r_known_past:
             # No date for the region: it keeps the US date, as the whole line did before,
@@ -3391,10 +3542,12 @@ def _build_one(inputs: dict) -> dict:
                 r_in_base, r_kind = True, "hold"
             else:
                 r_cliff = _dated(region.get("date"), r_year)
-                r_in_base = r_cliff < base_end
+                r_in_base = r_cliff < level_end(r_cliff)
                 r_kind = "ramp" if r_in_base else "curve"
         opening = base_revenue * share if marketed else None
         weight = 1.0
+        # Where the first forecast year's level stands for this region's date (level_end).
+        r_end = level_end(r_cliff)
         if r_kind == "hold":
             held = holding(r_cliff if r_cliff is not None else hold_from)
             r_eroded, weight = _held(part, years, held), 0.0
@@ -3407,10 +3560,10 @@ def _build_one(inputs: dict) -> dict:
                              for series, _y, waited, _t, extra in waits]
         elif r_kind in ("ramp", "follow"):
             weight = (record_falling if r_kind == "follow"
-                      else _still_falling(base_end - r_cliff, window_length))
+                      else _still_falling(r_end - r_cliff, window_length))
             falling = (follow(part, years, r_cliff, shape, opening,
-                              kept(base_end - 1.0, r_cliff, *shape),
-                              steeper=_after_share(base_end, r_cliff) if marketed else 0.0)
+                              kept(r_end - 1.0, r_cliff, *shape),
+                              steeper=_after_share(r_end, r_cliff) if marketed else 0.0)
                        if weight else [0.0] * len(part))
             down = [weight * value for value in falling]
             held = holding(r_cliff)
@@ -3421,8 +3574,8 @@ def _build_one(inputs: dict) -> dict:
         else:
             r_eroded = follow(_held(part, years, r_held, r_cliff), years, r_cliff, shape,
                               opening,
-                              kept(base_end - 1.0, r_cliff, *shape) if r_rebase else 1.0,
-                              steeper=_after_share(base_end, r_cliff)
+                              kept(r_end - 1.0, r_cliff, *shape) if r_rebase else 1.0,
+                              steeper=_after_share(r_end, r_cliff)
                               if (marketed and r_rebase) else 0.0)
             region_parts.append((r_eroded, r_year, False,
                                  {**_cliff_extra(r_cliff),
@@ -3431,14 +3584,22 @@ def _build_one(inputs: dict) -> dict:
         label = region.get("label") or region.get("region")
         lead = (f"{label}: {share:.0%} of revenue "
                 f"({region.get('share_basis') or 'share as stated'}), ")
-        if r_kind == "ramp" and weight == 1.0:
+        r_own = (measured_end is not None and r_cliff is not None
+                 and r_cliff <= measured_end and r_end != base_end)
+        if r_kind == "ramp" and weight == 1.0 and r_own:
+            notes.append(lead + f"exclusivity lost in {r_year} ({r_basis}), in or before "
+                         f"the periods of {years[0]} the growth rate was struck on (to "
+                         f"{level_measured}): {years[0]} as the rate has it already carries "
+                         "the share of the fall those periods saw, and the region goes on "
+                         "down the erosion curve from there")
+        elif r_kind == "ramp" and weight == 1.0:
             notes.append(lead + f"exclusivity lost in {r_year} ({r_basis}), "
                          f"{base_end - r_cliff:.1f} years before the base ends, inside the "
                          f"curve's steep {window_length} years: it goes on down the erosion "
                          "curve from where it stands")
         elif r_kind == "ramp" and weight:
             notes.append(lead + f"exclusivity lost in {r_year} ({r_basis}), "
-                         f"{base_end - r_cliff:.1f} years before the base ends, near the end "
+                         f"{r_end - r_cliff:.1f} years before the base ends, near the end "
                          f"of the curve's steep {window_length} years: {weight:.0%} of it "
                          f"still goes on down the curve and {1.0 - weight:.0%} holds, as a "
                          "line past them does")
