@@ -45,7 +45,26 @@ def test_debt_within_a_year_of_the_cash_date_still_counts(tmp_path):
     got = cashflow.build_cashflow(path, "INCY")
     assert got["net_debt"] == 300e6
     assert got["inputs"]["debt_as_of"] == "2025-12-31"
-    assert got["inputs"]["debt_basis"] == "filed"
+    # Counted, and said to be old: six months is more than a quarter (audit BS-1).
+    assert got["inputs"]["debt_age_days"] == 181
+    assert got["inputs"]["debt_basis"] == (
+        "filed, at 2025-12-31: 181 days before the balance sheet")
+
+
+def test_a_debt_line_a_quarter_old_or_newer_is_plainly_filed(tmp_path):
+    """One report behind is ordinary: a filer whose newest quarter's borrowings a person
+    has not read yet, or a 52-week filer whose quarter is 91 days."""
+    rows = [("Revenues", "FY", 2025, "2025-12-31", 1000e6),
+            ("CashAndEquivalents", "instant", 2026, "2026-09-30", 500e6)]
+    quarter_old = cashflow.build_cashflow(_company(tmp_path, rows + [
+        ("TotalDebt", "instant", 2026, "2026-06-30", 900e6)]), "INCY")
+    assert quarter_old["inputs"]["debt_basis"] == "filed"
+    assert quarter_old["inputs"]["debt_age_days"] == 92
+    (tmp_path / "same").mkdir()
+    same_day = cashflow.build_cashflow(_company(tmp_path / "same", rows + [
+        ("TotalDebt", "instant", 2026, "2026-09-30", 900e6)]), "INCY")
+    assert same_day["inputs"]["debt_basis"] == "filed"
+    assert same_day["inputs"]["debt_age_days"] == 0
 
 
 def test_long_term_marketable_securities_count_as_cash(tmp_path, monkeypatch):
@@ -75,6 +94,7 @@ def test_debt_is_nil_only_on_the_date_a_filer_states_no_borrowings(tmp_path, mon
     got = cashflow.build_cashflow(path, "INCY")
     assert got["net_debt"] == -3500e6 and got["inputs"]["total_debt"] == 0.0
     assert "0000879169-26-000056" in got["inputs"]["debt_basis"]
+    assert got["inputs"]["debt_age_days"] == 0
     stated.write_text("ticker,as_of,accession,quote,note\nINCY,2026-03-31,a,q,\n")
     assert cashflow.build_cashflow(path, "INCY")["net_debt"] is None
 

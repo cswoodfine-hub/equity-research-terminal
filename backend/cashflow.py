@@ -118,6 +118,23 @@ def _instant_at(conn, cid, metric, period_end, within_days=0):
 # an annual filer whose latest quarter tags cash and not borrowings.
 DEBT_WITHIN_DAYS = 400
 
+# Past a quarter the line is still netted, and said to be old (audit BS-1, 2026-12-27):
+# borrowings move inside a quarter, and nothing in a debt line says it has not. Ionis
+# repaid $432.5mm of notes in April 2026, and its 2025-12-31 line, the newest its tags
+# gave, stood against its 2026-09-30 cash. A quarter and a few days, so a filer one
+# report behind is not named, and a 52-week filer's quarter is not either.
+DEBT_STALE_DAYS = 100
+
+
+def _days_between(earlier: str | None, later: str | None) -> int:
+    """Whole days from one ISO date to another, nought where either does not parse."""
+    import datetime as dt
+    try:
+        return (dt.date.fromisoformat(str(later)[:10])
+                - dt.date.fromisoformat(str(earlier)[:10])).days
+    except (TypeError, ValueError):
+        return 0
+
 
 def _ratio(numerator, denominator):
     if numerator is None or denominator in (None, 0):
@@ -190,13 +207,16 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
     # than guessed, which is the rule every ratio here follows; the basis names the
     # missing line so the blank can be read.
     debt_value, debt_as_of = val(debt), (debt["period_end"] if debt else None)
-    debt_basis = ("filed" if debt_value is not None
+    debt_age = _days_between(debt_as_of, balance_date) if debt_value is not None else 0
+    debt_basis = ((f"filed, at {debt_as_of}: {debt_age} days before the balance sheet"
+                   if debt_age > DEBT_STALE_DAYS else "filed")
+                  if debt_value is not None
                   else "no debt line filed within a year of the balance sheet"
                   if cash_value is not None else None)
     stated = (stated_no_borrowings(ticker, balance_date)
               if debt_value is None and cash_value is not None else None)
     if stated:
-        debt_value, debt_as_of = 0.0, balance_date
+        debt_value, debt_as_of, debt_age = 0.0, balance_date, 0
         debt_basis = (f"no borrowings, as the filer states for {balance_date} "
                       f"({stated.get('accession')})")
     net_debt = (debt_value - cash_value
@@ -283,5 +303,9 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
             "balance_sheet_as_of": balance_date,
             "debt_as_of": debt_as_of,
             "debt_basis": debt_basis,
+            # Days the debt line is older than the balance sheet: nought where it is the
+            # balance sheet's own or there is none. Never null, so a page that lists the
+            # missing inputs does not list it.
+            "debt_age_days": debt_age,
         },
     }

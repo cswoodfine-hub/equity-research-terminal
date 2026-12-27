@@ -52,7 +52,37 @@ def test_a_row_the_new_quarter_overtook_is_named_with_the_filing_to_read(tmp_pat
     assert by["AAA"]["filing"]["accession"] == "a-10q"
     assert by["CCC"]["state"] == "never" and by["CCC"]["filing"] is None
     assert work["lapsed"] == ["AAA"]
-    assert work["counts"] == {"lapsed": 1, "never": 1, "claims": 1}
+    assert work["counts"] == {"lapsed": 1, "never": 1, "claims": 1, "stale_debt": 0}
+    assert work["stale_debt"] == []                   # DDD's debt is its balance sheet's
+
+
+def test_a_debt_line_more_than_a_quarter_older_than_the_cash_is_named(tmp_path):
+    """Ionis repaid $432.5mm of notes in April 2026 and its newest debt line, dated
+    2025-12-31, stood against its 2026-09-30 cash (audit BS-1). The line still counts,
+    and the worklist says which report to read for the newer one."""
+    path, register, claims = _book(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("UPDATE financials SET period_end = '2025-12-31', fiscal_year = 2025"
+                 " WHERE company_id = 4 AND metric = 'TotalDebt'")
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, url)"
+                 " VALUES (4, '10-Q', '2026-11-09', 'd-10q', 'u-d')")
+    conn.commit()
+    conn.close()
+    work = RR.worklist(path, register, claims)
+    (row,) = work["stale_debt"]
+    assert (row["ticker"], row["debt_as_of"], row["balance_date"], row["days"]) == (
+        "DDD", "2025-12-31", "2026-09-30", 273)
+    assert row["filing"]["accession"] == "d-10q"
+    assert work["counts"]["stale_debt"] == 1
+    assert "DDD" not in {b["ticker"] for b in work["borrowings"]}   # it still has a line
+    assert RR.health(path)["stale_debt"] == ["DDD"]
+    # A quarter old is one report behind, and is not named.
+    conn = db.get_connection(path)
+    conn.execute("UPDATE financials SET period_end = '2026-06-30', fiscal_year = 2026"
+                 " WHERE company_id = 4 AND metric = 'TotalDebt'")
+    conn.commit()
+    conn.close()
+    assert RR.worklist(path, register, claims)["stale_debt"] == []
 
 
 def test_a_claim_dated_before_the_balance_sheet_is_to_be_read_again(tmp_path):
