@@ -103,7 +103,16 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     import cost_of_debt
     import cost_structure
     general = cost_structure.value("ga_share", 0.407)
+    owner = conn.execute("SELECT ticker FROM companies WHERE id = ?", (company_id,)).fetchone()
+    ticker = owner[0] if owner else None
     for entry in lines.values():
+        # A line pays the company's tax like the products beside it: the guided rate where
+        # its filings give one, never below the floor (cost_structure.tax_rate_for).
+        taxed, why = cost_structure.tax_rate_for(ticker, entry["scalars"].get("tax_rate"))
+        if why:
+            entry["scalars"]["tax_rate_seed"] = entry["scalars"]["tax_rate"]
+            entry["scalars"]["tax_rate"] = taxed
+            entry["scalars"]["tax_basis"] = why
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])

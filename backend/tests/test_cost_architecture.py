@@ -792,3 +792,58 @@ def test_every_growing_company_pays_for_its_growth():
             assert (got.get("value") or 0.0) > 0, ticker
     finally:
         conn.close()
+
+
+# --- the forward tax rate and its floor (accuracy plan D3) -----------------------------
+
+def test_every_guided_tax_rate_cites_the_filing_it_is_read_from():
+    rows = cost_structure.forward_tax()
+    assert rows, "data/tax_forward.csv is empty"
+    for ticker, row in rows.items():
+        assert row["form"] and row["filed"] and row["accession"] and row["quote"], ticker
+        assert float(row["low"]) <= row["rate"] <= float(row["high"]), ticker
+        assert 0.10 <= row["rate"] <= 0.35, ticker
+
+
+def test_a_guided_rate_replaces_the_seeded_one_up_or_down(monkeypatch):
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {
+        "UP": {"rate": 0.18, "kind": "core", "guided_for": "2026", "form": "6-K",
+               "accession": "x", "filed": "2026-10-30", "quote": "18%"},
+        "DOWN": {"rate": 0.20, "kind": "non-GAAP", "guided_for": "2026", "form": "8-K",
+                 "accession": "y", "filed": "2026-05-07", "quote": "~20%"}})
+    rate, why = cost_structure.tax_rate_for("UP", 0.1037)
+    assert rate == pytest.approx(0.18) and "in place of the seeded 10.4%" in why
+    rate, _ = cost_structure.tax_rate_for("DOWN", 0.231)
+    assert rate == pytest.approx(0.20)
+
+
+def test_no_rate_is_below_the_floor_and_a_seed_above_it_stands(monkeypatch):
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {
+        "LOW": {"rate": 0.12, "kind": "GAAP", "guided_for": "2026", "form": "8-K",
+                "accession": "z", "filed": "2026-01-01", "quote": "12%"}})
+    floor = cost_structure.value("tax_floor")
+    assert floor == pytest.approx(0.15)
+    rate, why = cost_structure.tax_rate_for("NONE", 0.0291)
+    assert rate == pytest.approx(floor) and "minimum" in why
+    rate, why = cost_structure.tax_rate_for("LOW", 0.20)
+    assert rate == pytest.approx(floor) and "minimum" in why
+    assert cost_structure.tax_rate_for("NONE", 0.187) == (0.187, None)
+    assert cost_structure.tax_rate_for("NONE", None) == (None, None)
+
+
+def test_an_own_stack_product_is_taxed_at_the_forward_rate_and_a_comparator_is_not(monkeypatch):
+    own = {"stack": "own", "cogs_rule": "seed", "donor": None, "domicile": None,
+           "selling_own": 0.1, "mature": True, "admin_only": False, "revenue": 1000.0,
+           "sga": 200.0, "sbc_share": 0.0}
+    seeded = {"cogs_pct": 0.3, "sga_pct": 0.2, "rd_pct": 0.2, "other_costs_pct": 0.05,
+              "tax_rate": 0.0501}
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: own)
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {})
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["tax_rate"] == pytest.approx(0.15) and out["tax_rate_seed"] == 0.0501
+    assert "minimum" in out["cost_basis"]["tax"]
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: _launching())
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["tax_rate"] == pytest.approx(cost_structure.statutory_rate("US")[0])

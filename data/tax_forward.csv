@@ -1,0 +1,28 @@
+# The effective tax rate a company guides for the current year, read from its own stored
+# filings (decision D3 of the 2026-12-27 accuracy plan: a forward rate with a 15% floor).
+#
+# A company's products and lines are taxed at this rate in place of the seeded one, which is
+# an aggregate of four to six past years (cost_structure.tax_rate_for). The rate is the
+# midpoint of the guided range. Where the company guides both a GAAP and an adjusted (core,
+# non-GAAP) rate, the adjusted one is taken: the model's profit carries no amortisation of
+# acquired intangibles and no acquired in-process R&D, which is what the adjustments remove.
+# A rate that carries a one-off the company names (Merck's 2026 guide holds the
+# non-deductible Cidara and Terns charges) is not a forward rate and has no row. A company
+# with no row keeps its seeded rate, never below the floor (tax_floor in cost_structure.csv).
+#
+# Renew each row when the company guides again; `guided_for` says which year the guide is for.
+ticker,rate,low,high,kind,guided_for,form,filed,accession,quote
+AMGN,0.1575,0.150,0.165,non-GAAP,2026,8-K,2026-11-03,0000318154-26-000153,"On a non-GAAP basis, EPS in the range of $22.90 to $23.70, and a tax rate in the range of 15.0% to 16.5%"
+AZN,0.20,0.18,0.22,core,2026,6-K,2026-10-30,0001654954-26-009256,"The Core Tax rate is expected to be between 18-22%"
+BIIB,0.175,0.17,0.18,non-GAAP,2026,8-K,2026-04-29,0000875045-26-000042,"Biogen expects full year 2026 Non-GAAP effective tax rate to be between approximately 17% and 18%"
+BMRN,0.22,0.22,0.22,non-GAAP,2026,8-K,2026-08-06,0001048477-26-000015,"Non-GAAP Diluted EPS guidance assumes a combined company tax rate of 22%"
+BMY,0.18,0.18,0.18,non-GAAP,2026,8-K,2026-10-29,0000014272-26-000022,"Tax Rate ~18% No change"
+EXEL,0.17,0.16,0.18,GAAP,2026,8-K,2026-10-29,0000939767-26-000114,"Effective tax rate 16% - 18%"
+GILD,0.20,0.20,0.20,non-GAAP,2026,8-K,2026-05-07,0000882095-26-000022,"Without these Acquired IPR&D expenses, the GAAP and non-GAAP projected effective tax rate for FY26 would be ~22% and ~20%, respectively"
+GSK,0.175,0.175,0.175,core,2026,6-K,2026-10-28,0001654954-26-009181,"the tax rate which is expected to rise to around 17.5%"
+LLY,0.185,0.18,0.19,non-GAAP,2026,8-K,2026-04-30,0000059478-26-000043,"Tax Rate (1)(3) 18% to 19% Unchanged"
+NVO,0.22,0.21,0.23,reported,2026,6-K,2026-11-04,0001628280-26-069805,"The effective tax rate for 2026 is still expected to be in the range of 21-23%"
+PFE,0.15,0.15,0.15,adjusted,2027,8-K,2026-12-15,0000078003-26-000139,"Effective Tax Rate on Adjusted (3) Income Approximately 15% Approximately 15%"
+REGN,0.15,0.15,0.15,non-GAAP,2026,8-K,2026-10-30,0000872589-26-000032,"Non-GAAP effective tax rate (a) 14%–15% Approximately 15%"
+SNY,0.21,0.21,0.21,reported,2026,6-K,2026-10-30,0001121404-26-000009,"Sanofi now anticipates an effective tax rate in 2026 of c.21%"
+VRTX,0.20,0.195,0.205,non-GAAP,2026,8-K,2026-11-02,0000875320-26-000287,"Non-GAAP effective tax rate Unchanged 19.5% to 20.5%"

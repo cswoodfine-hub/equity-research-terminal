@@ -43,6 +43,7 @@ PARAMS = DATA_DIR / "cost_structure.csv"
 STACKS = DATA_DIR / "cost_stacks.csv"
 COGS = DATA_DIR / "cogs_by_modality.csv"
 TAX = DATA_DIR / "statutory_tax.csv"
+TAX_FORWARD = DATA_DIR / "tax_forward.csv"
 SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
 PEPTIDE = re.compile(r"tide\b", re.I)
 _PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
@@ -140,6 +141,48 @@ def statutory_rate(domicile: str | None) -> tuple:
         return None, None
     return got["value"], (f"the {(domicile or 'US').upper()} combined statutory rate, "
                           f"{got['value']:.1%} ({got['year']}): {got['source']}")
+
+
+@functools.lru_cache(maxsize=1)
+def forward_tax() -> dict:
+    """{ticker: {rate, low, high, kind, guided_for, form, filed, accession, quote}}: the
+    effective tax rate each company guides, from data/tax_forward.csv."""
+    out = {}
+    for row in _rows(TAX_FORWARD):
+        try:
+            rate = float(row["rate"])
+        except (KeyError, ValueError):
+            continue
+        if row.get("ticker") and 0.0 < rate < 1.0:
+            out[row["ticker"].upper()] = {**row, "rate": rate}
+    return out
+
+
+def tax_rate_for(ticker: str | None, seeded: float | None) -> tuple:
+    """(rate, basis) a company's own products and lines are taxed at (accuracy plan D3,
+    decided 2026-12-27): the rate it guides where its filings give one, else the seeded
+    rate, and never below the floor.
+
+    The seeds are aggregates of four to six past years and nothing renews them: on the
+    2026-12-27 book they read 2.9% for Alnylam, 5.0% for Pfizer and 10.4% for GSK, held
+    for the life of every product, against guided rates of about 15% and 17.5% and a 15%
+    minimum the filers' own reports describe. ``basis`` is None where the seed stands."""
+    if seeded is None:
+        return None, None
+    floor = value("tax_floor")
+    guided = forward_tax().get((ticker or "").upper())
+    rate, basis = seeded, None
+    if guided is not None:
+        rate = guided["rate"]
+        basis = (f"the {guided.get('kind') or 'effective'} tax rate the company guides for "
+                 f"{guided.get('guided_for') or 'the year'}, {rate:.1%} ({guided.get('form')} "
+                 f"{guided.get('accession')}, filed {guided.get('filed')}: "
+                 f"\"{guided.get('quote')}\"), in place of the seeded {seeded:.1%}")
+    if floor is not None and rate < floor:
+        basis = ((basis + "; " if basis else f"the seeded {seeded:.1%} ")
+                 + f"raised to the {floor:.0%} minimum (data/cost_structure.csv, tax_floor)")
+        rate = floor
+    return rate, basis
 
 
 def _db_path(conn) -> str:
@@ -421,6 +464,10 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               f"the anchor: the charge was solved on operating cash flow, "
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
+        rate, why = tax_rate_for(ticker, scalars.get("tax_rate"))
+        if why:
+            out["tax_rate"] = rate
+            basis["tax"] = why
         seeded = scalars.get("sga_pct")
         if seeded is None:
             selling, how = None, None
