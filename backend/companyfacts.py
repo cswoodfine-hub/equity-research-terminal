@@ -24,10 +24,12 @@ METRIC_CANDIDATES = {
     for key in ("Revenues", "NetIncomeLoss", "ResearchAndDevelopmentExpense")
 }
 CASH_CANDIDATES = list(statements.LINES_BY_KEY["CashAndEquivalents"].candidates)
-DEBT_COMBINED_CANDIDATES = [("us-gaap", "DebtLongtermAndShorttermCombinedAmount"),
-                            # IFRS filers tag one total instead of a split, which
-                            # is why Novo, GSK and Sanofi carried no debt at all.
-                            ("ifrs-full", "Borrowings")]
+US_COMBINED_DEBT = ("us-gaap", "DebtLongtermAndShorttermCombinedAmount")
+# The one total an IFRS filer may tag in its notes. It is not always the face's total, so
+# total_debt_series tries the face's own split first: GSK tags its net debt under it,
+# AstraZeneca its borrowings with its lease liabilities, Novartis its long-term debt alone.
+IFRS_BORROWINGS = ("ifrs-full", "Borrowings")
+DEBT_COMBINED_CANDIDATES = [US_COMBINED_DEBT, IFRS_BORROWINGS]
 
 # How many recent periods of each line to store. Company facts already carry the full
 # history in one response, so raising these costs storage rather than extra EDGAR calls.
@@ -378,6 +380,34 @@ LEASE_MIXED_CANDIDATES = [
     ("us-gaap", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"),
     ("us-gaap", "LongTermDebtAndCapitalLeaseObligations"),
 ]
+# The second of those is the non-current amount alone, as the taxonomy defines it. Its
+# current portion and the short-term borrowings are lines of their own on the face.
+LEASE_MIXED_NONCURRENT = ("us-gaap", "LongTermDebtAndCapitalLeaseObligations")
+LEASE_MIXED_CURRENT = ("us-gaap", "LongTermDebtAndCapitalLeaseObligationsCurrent")
+SHORT_TERM_BORROWINGS = ("us-gaap", "ShortTermBorrowings")
+
+# What a filer may tag the part of its debt due within a year under, beside a long-term
+# line: read only to test whether that line and one of these add up to a total the filer
+# also tags (_long_term_tag_made_whole).
+CURRENT_DEBT_TAGS = [("us-gaap", "DebtCurrent"),
+                     ("us-gaap", "LongTermDebtCurrent"),
+                     ("us-gaap", "NotesPayableCurrent"),
+                     ("us-gaap", "SecuredDebtCurrent"),
+                     ("us-gaap", "ShortTermBorrowings")]
+# Totals a filer tags that can confirm such a sum.
+CONFIRMING_TOTALS = [("us-gaap", "NotesPayable"), US_COMBINED_DEBT]
+
+# IFRS: the two borrowings lines of a statement of financial position. The current line
+# goes by either name, the first being the fuller one where a filer tags both.
+IFRS_LONG_TERM_BORROWINGS = [("ifrs-full", "LongtermBorrowings")]
+IFRS_CURRENT_BORROWINGS = [
+    ("ifrs-full", "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings"),
+    ("ifrs-full", "ShorttermBorrowings")]
+
+# How close two routes to one total have to come before one confirms the other. Tighter
+# than the agreement test between two series: a confirmation is what lets a sum of tags
+# stand, so it has to be the same figure and not a similar one.
+_CONFIRM_TOLERANCE = 0.001
 
 
 # A convertible note under either of the two names filers give it. Alnylam tags
@@ -391,22 +421,190 @@ CONVERTIBLE_CURRENT = [("us-gaap", "ConvertibleDebtCurrent"),
                        ("us-gaap", "ConvertibleNotesPayableCurrent")]
 
 
+# How long after a filer last tagged a current portion a date without one is still read
+# as a gap in its tagging: five quarters, so a filer that tags the portion in its annual
+# report alone is never read as having paid it off in the quarters between.
+_GAP_DAYS = 460
+
+
+def _nothing_due(current: dict, key) -> bool:
+    """Whether a date the filer tags no current portion on is one with nothing due.
+
+    A filer that tagged a current portion a quarter or a year ago and not on this date
+    has a gap in its tagging, not zero short-term debt. Adding zero would understate the
+    total and read as a paydown, so the date is left out (the caller skips it).
+
+    A portion last tagged long ago is another matter, and so is one last tagged at nil:
+    the line has left the balance sheet. Regeneron tagged $1,500mm of short-term
+    borrowings at 2020-06-30 and nothing since, and read as a gap on every later date
+    its $1,987mm of notes never resolved; uniQure last tagged a current portion in 2018,
+    so its year ends fell to the single long-term tag, $71.9mm of payments due against
+    $49.7mm on the face at 2025-12-31. Alnylam tagged its current converts at nil on
+    2025-12-31 and left the line out six months later.
+
+    A date before the filer's first current tag stays a gap. Nothing says the line was
+    not there under a name this ladder does not read: Amgen's 2010 balance sheets carry
+    $2.4bn due within the year that it first tagged a year later.
+    """
+    earlier = [k for k in current if k[0] < key[0]]
+    if not earlier:
+        return False
+    last = max(earlier)
+    if not current[last]["val"]:
+        return True
+    try:
+        days = (dt.date.fromisoformat(key[0]) - dt.date.fromisoformat(last[0])).days
+    except (TypeError, ValueError):
+        return False
+    return days > _GAP_DAYS
+
+
+def _made_whole(noncurrent: dict, current: dict, name: str) -> dict:
+    """A non-current series plus its current portion, at every date both resolve or
+    nothing is due within the year (_nothing_due). ``name`` labels an entry that
+    carries no concept."""
+    out = {}
+    for key, entry in noncurrent.items():
+        near = current.get(key)
+        if near is None and current and not _nothing_due(current, key):
+            continue
+        out[key] = {"val": entry["val"] + (near["val"] if near else 0),
+                    "unit": entry["unit"],
+                    "concept": f"{entry.get('concept') or name} + current portion"}
+    return out
+
+
 def _convertible_split(facts: dict) -> dict:
     """Convertible notes, non-current plus the current portion, at every date both or
     the non-current alone resolve."""
     _, noncurrent = instant_series(facts, CONVERTIBLE_NONCURRENT)
     _, current = instant_series(facts, CONVERTIBLE_CURRENT)
+    return _made_whole(noncurrent, current, "ConvertibleDebtNoncurrent")
+
+
+def _same(left: float, right: float) -> bool:
+    """Two routes to one figure that land on it (_CONFIRM_TOLERANCE)."""
+    return abs(left - right) <= max(abs(left), abs(right)) * _CONFIRM_TOLERANCE
+
+
+def _lease_mixed(facts: dict) -> tuple:
+    """(unit, series) for borrowings and finance leases reported as one line, whole.
+
+    The concept including current maturities is whole as tagged. The plain concept is
+    the non-current amount, and AbbVie tags its face with it and with nothing the other
+    bases read: taken for the total, its debt stood at $72,230mm at 2026-09-30 against
+    $80,903mm on the face, short by the $8,673mm current portion. So the plain concept
+    takes its own current portion, on the rule the long-term split follows. One of the
+    two then carries the series, the fuller concept first, as any line's candidates do.
+
+    Short-term borrowings (commercial paper, a loan under a year) are outside both by
+    definition and a face line of their own, so they are added on every date the filer
+    tags them: AbbVie's were $2,499mm at 2025-12-31 and nil nine months later.
+    """
+    unit, including = instant_series(facts, LEASE_MIXED_CANDIDATES[:1])
+    plain_unit, noncurrent = instant_series(facts, [LEASE_MIXED_NONCURRENT])
+    _, portion = instant_series(facts, [LEASE_MIXED_CURRENT])
+    whole = _made_whole(noncurrent, portion, LEASE_MIXED_NONCURRENT[1])
+    if not including and not whole:
+        return None, {}
+    latest = max(list(including) + list(whole))
+    chosen, other = (including, whole) if latest in including else (whole, including)
+    series = dict(chosen)
+    if _agrees(other, chosen):
+        for key, entry in other.items():
+            series.setdefault(key, entry)
+    _, short = instant_series(facts, [SHORT_TERM_BORROWINGS])
+    for key, entry in list(series.items()):
+        extra = short.get(key)
+        if extra and extra["val"]:
+            series[key] = dict(entry, val=entry["val"] + extra["val"],
+                               concept=f"{entry.get('concept')} + short-term borrowings")
+    return unit or plain_unit, series
+
+
+def _long_term_tag_made_whole(facts: dict, single: dict) -> dict:
+    """The single long-term tag, with the part due within a year added on the dates the
+    filer's own total shows the tag leaves it out.
+
+    us-gaap LongTermDebt is long-term debt whole, current maturities included, and that
+    is how this basis has always read it. Biogen tags its non-current face line with it
+    ("Notes payable and term loan") and the current portion of its term loan as
+    SecuredDebtCurrent, so the basis read $7,292.0mm at 2026-09-30 against $7,692.0mm
+    on the face. The tag cannot say which use a filer makes of it. A total the filer
+    also tags can: Biogen's NotesPayable is $7,692.0mm that day, the long-term tag plus
+    the $400.0mm. So a current tag is added only on a date where the two add up to such
+    a total, and every other date and filer reads as before.
+    """
+    currents = [instant_series(facts, [tag])[1] for tag in CURRENT_DEBT_TAGS]
+    totals = [instant_series(facts, [tag])[1] for tag in CONFIRMING_TOTALS]
     out = {}
-    for key, entry in noncurrent.items():
-        near = current.get(key)
-        # As with the long-term split: a filer that tags a current portion somewhere but
-        # not on this date has a gap in its tagging rather than nothing due within a year.
-        if near is None and current:
+    for key, entry in single.items():
+        out[key] = entry
+        for total in totals:
+            whole = total.get(key)
+            if whole is None or whole["val"] <= entry["val"]:
+                continue
+            part = next((series[key] for series in currents if key in series
+                         and series[key]["val"] > 0
+                         and _same(entry["val"] + series[key]["val"], whole["val"])), None)
+            if part is not None:
+                out[key] = dict(entry, val=entry["val"] + part["val"],
+                                concept=f"{entry.get('concept') or 'LongTermDebt'}"
+                                        f" + {part.get('concept')}")
+                break
+    return out
+
+
+def _ifrs_borrowings(facts: dict) -> tuple:
+    """(unit, series) for the ifrs-full Borrowings tag, or nothing where the filer uses
+    it for its net debt.
+
+    GSK does: the tag reads £14,453mm at 2025-12-31, the figure it also tags as NetDebt
+    and reports as its net debt, against £17,720mm of borrowings on its statement of
+    financial position. Netting that against cash took GSK's cash off twice. A filer
+    whose two tags are one figure on every date they share means net debt by it.
+    """
+    unit, borrowings = instant_series(facts, [IFRS_BORROWINGS])
+    _, net_debt = instant_series(facts, [("ifrs-full", "NetDebt")])
+    shared = set(borrowings) & set(net_debt)
+    if shared and all(_same(borrowings[key]["val"], net_debt[key]["val"])
+                      for key in shared):
+        return None, {}
+    return unit, borrowings
+
+
+def _ifrs_parts_confirmed(facts: dict, borrowings: dict) -> dict:
+    """Borrowings plus the short-term borrowings and commercial paper tagged beside it,
+    on every date the face's own financial debt lines confirm the sum.
+
+    Novartis tags no long-term borrowings line. Its Borrowings is its long-term
+    financial debt with the current portion, $28,729mm at 2025-12-31; its commercial
+    paper ($4,045mm) and other short-term debt ($682mm) are tags beside it. Its face
+    carries "Financial debts" ($27,935mm) and "Financial debts and derivative financial
+    instruments" ($5,602mm, $81mm of it derivatives) under the taxonomy's other
+    financial liabilities. Both routes come to $33,456mm, and agree in 2023 and 2024.
+
+    Neither is read without the other. Those face tags hold something else for another
+    filer (GSK's held contingent consideration), and another filer's Borrowings is
+    already its total, so the sum stands only on a date where the two routes agree.
+    """
+    def series(name):
+        return instant_series(facts, [("ifrs-full", name)])[1]
+
+    short, paper = series("ShorttermBorrowings"), series("CommercialPapersIssued")
+    face_long = series("OtherNoncurrentFinancialLiabilities")
+    face_current = series("OtherCurrentFinancialLiabilities")
+    derivatives = series("DerivativeFinancialLiabilities")
+    out = {}
+    for key, entry in borrowings.items():
+        beside = sum(part[key]["val"] for part in (short, paper) if key in part)
+        if not beside or key not in face_long or key not in face_current:
             continue
-        out[key] = {"val": entry["val"] + (near["val"] if near else 0),
-                    "unit": entry["unit"],
-                    "concept": f"{entry.get('concept') or 'ConvertibleDebtNoncurrent'}"
-                               " + current portion"}
+        face = (face_long[key]["val"] + face_current[key]["val"]
+                - (derivatives[key]["val"] if key in derivatives else 0))
+        if _same(entry["val"] + beside, face):
+            out[key] = dict(entry, val=entry["val"] + beside,
+                            concept="Borrowings + short-term borrowings and commercial paper")
     return out
 
 
@@ -422,24 +620,29 @@ def total_debt_series(facts: dict) -> dict[str, dict]:
 
     The two bases do reconcile for Lilly, exactly, once DebtCurrent is in the ladder:
     40.868 non-current plus 1.635 current is the 42.503 the combined tag reports.
+
+    Every basis is the whole of what the filer owes or it is not a basis (audit BS-1,
+    2026-12-27). A non-current line takes its current portion: the long-term split
+    always did, and the lease-mixed concept and the single long-term tag do now
+    (_lease_mixed, _long_term_tag_made_whole), where AbbVie's debt read $8.7bn short and
+    Biogen's $0.4bn. An IFRS filer is read from the two borrowings lines of its statement
+    of financial position ahead of the Borrowings tag, which is a note's figure and has
+    meant net debt (GSK), borrowings with lease liabilities (AstraZeneca) and long-term
+    debt alone (Novartis). Leases are in the total only where the filer's own borrowings
+    lines hold them.
     """
     _, noncurrent = instant_series(facts, [("us-gaap", "LongTermDebtNoncurrent")])
     _, current = instant_series(facts, DEBT_CURRENT_CANDIDATES)
-    combined_unit, combined = instant_series(facts, DEBT_COMBINED_CANDIDATES)
+    combined_unit, combined = instant_series(facts, [US_COMBINED_DEBT])
     single_unit, single = instant_series(facts, [("us-gaap", "LongTermDebt")])
+    single = _long_term_tag_made_whole(facts, single)
+    split = _made_whole(noncurrent, current, "LongTermDebtNoncurrent")
 
-    split = {}
-    for key, entry in noncurrent.items():
-        near = current.get(key)
-        # A filer that tags a current portion somewhere but not on this date has a gap
-        # in its tagging, not zero short-term debt. Adding zero would understate the
-        # total and read as a paydown, so the date is left out instead.
-        if near is None and current:
-            continue
-        split[key] = {"val": entry["val"] + (near["val"] if near else 0),
-                      "unit": entry["unit"],
-                      "concept": f"{entry.get('concept') or 'LongTermDebtNoncurrent'}"
-                                 " + current portion"}
+    _, ifrs_long = instant_series(facts, IFRS_LONG_TERM_BORROWINGS)
+    _, ifrs_current = instant_series(facts, IFRS_CURRENT_BORROWINGS)
+    ifrs_split = _made_whole(ifrs_long, ifrs_current, "LongtermBorrowings")
+    borrowings_unit, borrowings = _ifrs_borrowings(facts)
+    ifrs_parts = _ifrs_parts_confirmed(facts, borrowings)
 
     # Convertible notes, last. A company whose only borrowing is a convertible tags the
     # note and nothing else, which reads the same as no debt: Alnylam's $1.01bn of
@@ -461,12 +664,16 @@ def total_debt_series(facts: dict) -> dict[str, dict]:
     # The concept covers finance leases as well as borrowings, which is why it is last:
     # it is an upper bound on debt, not debt. Operating leases, the large ones for this
     # universe, are a different concept and are not in it, and the finance-lease part is
-    # what makes this approximate. Lantheus is the whole of its reach in this book: of
+    # what makes this approximate. Lantheus was the whole of its reach in this book: of
     # the ten companies carrying a debt line stale by nine months or more, nine do not
-    # tag it at all and the tenth, Century Therapeutics, last tagged it in 2023.
-    lease_unit, lease_mixed = instant_series(facts, LEASE_MIXED_CANDIDATES)
+    # tag it at all and the tenth, Century Therapeutics, last tagged it in 2023. AbbVie
+    # reaches it too, with nothing else tagged at its quarter ends (_lease_mixed).
+    lease_unit, lease_mixed = _lease_mixed(facts)
     bases = [(b, u) for b, u in ((split, None),
                                  (combined, combined_unit),
+                                 (ifrs_split, None),
+                                 (ifrs_parts, None),
+                                 (borrowings, borrowings_unit),
                                  (single, single_unit),
                                  (conv, None),
                                  (lease_mixed, lease_unit)) if b]
