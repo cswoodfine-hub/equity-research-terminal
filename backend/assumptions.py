@@ -611,6 +611,71 @@ def base_period_end(conn, asset_id: int, year_end: str) -> str:
     return f"{found.group(4)}-{_QUARTER_END[int(found.group(3))]}"
 
 
+# A growth rate struck on the first forecast year's own filed periods, read from the row's
+# own words as the base's period is (``base_period_end``), so the citation and what the
+# engine makes of it cannot drift apart. Never a rate somebody solved, held or judged.
+_NOT_A_MEASURE = re.compile(r"^\W*(?:solved, not observed|held at|judgement\b|derived from)",
+                            re.I)
+_COMPARED = re.compile(r"\bagainst\b|\ba year (?:earlier|before)\b", re.I)
+_ORDINAL_QUARTER = {"first": 1, "second": 2, "third": 3, "fourth": 4}
+
+
+def _periods_named(text: str, year: int) -> list:
+    """[(kind, where it ends in the text)] for each part-year of ``year`` the text names:
+    "9M" the nine months, "H1" the first half, "Q1" to "Q4" a quarter."""
+    y, out = str(year), []
+    for kind, pattern in (
+            ("9M", rf"\b(?:first )?nine months (?:of |to September |ended September 30, )?{y}\b"),
+            ("9M", rf"\bnine months to {y}-09-30\b"),
+            ("9M", rf"\b9M {y}\b"),
+            ("H1", rf"\bfirst half of {y}\b"),
+            ("H1", rf"\bH1 {y}\b"),
+            ("H1", rf"\bsix months (?:of |to June |ended June 30, )?{y}\b")):
+        out += [(kind, m.end()) for m in re.finditer(pattern, text, re.I)]
+    out += [(f"Q{m.group(1)}", m.end()) for m in re.finditer(rf"\bQ([1-4]) {y}\b", text)]
+    out += [(f"Q{_ORDINAL_QUARTER[m.group(1).lower()]}", m.end()) for m in re.finditer(
+        rf"\b(first|second|third|fourth) quarter of {y}\b", text, re.I)]
+    return out
+
+
+def growth_period_end(source: str | None, first_year) -> str | None:
+    """The last day of the newest part of ``first_year`` a growth rate was struck on, where
+    its source sets that part of the year against the same part a year before; else None.
+
+    Half the marketed book's growth rows were re-struck in November 2026 on the nine
+    months of 2026: "$7,114mm in the nine months of 2026 against $5,941mm in the nine
+    months of 2025", or "the 2026 the filed quarters imply against the FY2025 reported
+    22,966mm: the nine months of 2026 as reported ...". Such a rate is the first forecast
+    year over the year before it, measured on what that year has filed. The engine has to
+    know, because the year it implies is last year's filed revenue grown once by it,
+    whatever the base has been re-dated to since, and because that year already carries
+    what happened in it (``forecast.growth_own_year``; audit FC-4, FC-3).
+
+    Read conservatively: a period of the year counts only where the text sets it against
+    the same period of the year before (named, or "a year earlier"), or follows it with
+    "against", or the row is the implied-year form. A document's title ("Q3 2026 results")
+    is not a comparison. A rate somebody solved to a peak, held at a run rate or judged is
+    not a measure, and a guided rate names no period. None is the reading before this
+    existed, so a row this cannot read loses nothing."""
+    text = str(source or "")
+    if not text or first_year is None or _NOT_A_MEASURE.search(text):
+        return None
+    year = int(first_year)
+    implied = re.search(
+        rf"\bthe {year} the filed quarters imply against the FY{year - 1} reported\b", text)
+    before = {kind for kind, _ in _periods_named(text, year - 1)}
+    ends = []
+    for kind, at in _periods_named(text, year):
+        twin = kind in before or re.match(rf"\s+and {year - 1}\b", text[at:at + 12])
+        ahead = text[at:at + 160]
+        stop = re.search(r"\.\s+[A-Z]", ahead)
+        ahead = ahead[:stop.start()] if stop else ahead
+        if implied or twin or _COMPARED.search(ahead):
+            ends.append({"9M": "09-30", "H1": "06-30"}.get(kind)
+                        or _QUARTER_END[int(kind[1])])
+    return f"{year}-{max(ends)}" if ends else None
+
+
 def load(conn, asset_id: int, scenario: str = "base") -> dict:
     """The engine's input dict for one asset: scalars, indications, LOE, actuals, phase.
 
@@ -902,6 +967,13 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # (forecast.first_growth_step).
         "base_period_end": (base_period_end(conn, asset_id, f"{base_year}-12-31")
                             if base_year and asset else None),
+        # The last day of the part of the first forecast year the growth rate was struck
+        # on, where it was struck on that year's own filed periods (growth_period_end);
+        # None for every other rate, and the engine then reads the row as it always did.
+        "growth_period_end": growth_period_end(
+            next((row["source"] for (ind, _r, key, year), row in merged.items()
+                  if ind is None and year is None and key == "revenue_growth_pct"), None),
+            scalars.get("forecast_start_year")),
         "phase": phase["phase"] if phase else None,
         # What each shared-pool indication kept, so the forecast can say so.
         "crowding": crowding,
