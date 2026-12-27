@@ -25,9 +25,11 @@ Phase 2 and later, and not retired.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -64,6 +66,60 @@ _SALTS = {
 
 SERVER_RETRIES = 3
 _RETRY_PAUSE_S = 2.0
+
+# The time budget. A healthy lookup answers in well under a second. On Sunday 2026-12-27
+# ChEMBL took 18 to 48 seconds a call and answered 504 to some. The fetch carried on drug
+# by drug, as it is built to, and the weekly every-source run was still inside its fetch
+# stage three and a half hours in, heading for GitHub's six-hour kill with nothing
+# published. One slow source must cost a run minutes, never the day's book.
+#
+# A lookup of SLOW_CALL_S or more is slow, and its whole length counts as lost. Once one
+# refresh run has lost SLOW_BUDGET_S, summed over its companies, the source is left alone
+# for the rest of that run: every lookup after that raises at once, and the base fetcher
+# records a failed fetch for the company. Nothing of that company's is replaced, so its
+# drugs keep the rows of their last fetch. A failed fetch is not a live one, so the TTL
+# has still lapsed and the next run asks again.
+#
+# Five minutes is a dozen lookups at that Sunday's speed, about three minutes of a run's
+# wall time on its four workers. A burst of quick 500s, retried inside ``get_json``,
+# stays under SLOW_CALL_S and is not counted.
+SLOW_CALL_S = 10.0
+SLOW_BUDGET_S = 300.0
+
+
+class SourceTooSlow(RuntimeError):
+    """This run's budget for slow lookups is spent: the source is not asked again."""
+
+
+_clock = time.monotonic
+_lost_lock = threading.Lock()
+_lost_by_run: dict = {}            # refresh run id -> seconds that run lost to slow lookups
+_RUNS_KEPT = 4                     # a long-lived process forgets the runs before these
+
+
+def lost_s(run_id) -> float:
+    """Seconds the refresh run has lost to slow lookups so far."""
+    with _lost_lock:
+        return _lost_by_run.get(run_id, 0.0)
+
+
+def _lose(run_id, seconds: float) -> bool:
+    """Add a slow lookup to the run's tally. True where it is the one that spent the budget."""
+    with _lost_lock:
+        before = _lost_by_run.get(run_id, 0.0)
+        _lost_by_run[run_id] = before + seconds
+        for old in [k for k in _lost_by_run if k != run_id][:-(_RUNS_KEPT - 1)]:
+            del _lost_by_run[old]
+        return before < SLOW_BUDGET_S <= before + seconds
+
+
+def _say_left_alone(lost: float) -> None:
+    """One line on stdout at the moment the source is left alone, with the time on it, so
+    the job's log says so when it happens and not only in the run's summary at the end."""
+    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {SOURCE}: {lost:.0f} s"
+          f" lost to lookups of {SLOW_CALL_S:.0f} s or more, past the {SLOW_BUDGET_S:.0f} s"
+          " budget; not asked again on this run, and the drugs not reached keep the rows of"
+          " their last fetch", flush=True)
 
 
 def get_json(url: str, params: dict | None = None) -> dict:
@@ -206,10 +262,42 @@ class PharmacologyFetcher(BaseFetcher):
         self.ticker = ticker.upper()
         self._targets: dict = {}
         self._molecules: dict = {}
+        self._lost_alone = 0.0       # the tally of a fetch that is part of no refresh run
 
     @property
     def entity_key(self) -> str:
         return self.ticker
+
+    # --- the time budget ----------------------------------------------------------
+    def _lost(self) -> float:
+        """Seconds lost to slow lookups: the refresh run's, shared by every company's
+        fetcher on it, or this fetcher's own where it runs outside one."""
+        if self.refresh_run_id is None:
+            return self._lost_alone
+        return lost_s(self.refresh_run_id)
+
+    def _ask(self, url: str, params: dict | None = None) -> dict:
+        """One lookup through ``get_json``, timed against the run's budget (SLOW_BUDGET_S).
+        Raises ``SourceTooSlow`` without asking once the budget is spent."""
+        lost = self._lost()
+        if lost >= SLOW_BUDGET_S:
+            raise SourceTooSlow(
+                f"too slow on this run: {lost:.0f} s lost to lookups of {SLOW_CALL_S:.0f} s"
+                f" or more, past the {SLOW_BUDGET_S:.0f} s budget; not asked again this"
+                " run, the last fetch's rows are kept")
+        started = _clock()
+        try:
+            return get_json(url, params)
+        finally:
+            took = _clock() - started
+            if took >= SLOW_CALL_S:
+                if self.refresh_run_id is None:
+                    spent = self._lost_alone < SLOW_BUDGET_S <= self._lost_alone + took
+                    self._lost_alone += took
+                else:
+                    spent = _lose(self.refresh_run_id, took)
+                if spent:
+                    _say_left_alone(self._lost())
 
     def _assets(self, conn) -> list[dict]:
         return [dict(r) for r in conn.execute(
@@ -235,11 +323,11 @@ class PharmacologyFetcher(BaseFetcher):
         key = name.lower()
         if key in self._molecules:
             return self._molecules[key]
-        found = parse_molecules(get_json(f"{CHEMBL}/molecule.json", {
+        found = parse_molecules(self._ask(f"{CHEMBL}/molecule.json", {
             "molecule_synonyms__molecule_synonym__iexact": name, "limit": 3,
             "only": "molecule_chembl_id,pref_name,molecule_type"}))
         if not found:
-            found = parse_molecules(get_json(f"{CHEMBL}/molecule.json", {
+            found = parse_molecules(self._ask(f"{CHEMBL}/molecule.json", {
                 "pref_name__iexact": name, "limit": 3,
                 "only": "molecule_chembl_id,pref_name,molecule_type"}))
         time.sleep(_POLITE_SLEEP_S)
@@ -251,7 +339,7 @@ class PharmacologyFetcher(BaseFetcher):
     def _target(self, chembl_id: str) -> dict | None:
         if chembl_id not in self._targets:
             self._targets[chembl_id] = parse_target(
-                get_json(f"{CHEMBL}/target/{chembl_id}.json"))
+                self._ask(f"{CHEMBL}/target/{chembl_id}.json"))
             time.sleep(_POLITE_SLEEP_S)
         return self._targets[chembl_id]
 
@@ -282,7 +370,7 @@ class PharmacologyFetcher(BaseFetcher):
             key = os.getenv("OPENFDA_API_KEY")
             if key:
                 params["api_key"] = key
-            got = parse_label(get_json(OPENFDA_LABEL, params))
+            got = parse_label(self._ask(OPENFDA_LABEL, params))
             time.sleep(_POLITE_SLEEP_S)
             if got:
                 return got
@@ -301,7 +389,7 @@ class PharmacologyFetcher(BaseFetcher):
                 molecules = self._resolve(asset)
                 mechanisms = []
                 for m in molecules:
-                    mech = parse_mechanisms(get_json(f"{CHEMBL}/mechanism.json", {
+                    mech = parse_mechanisms(self._ask(f"{CHEMBL}/mechanism.json", {
                         "molecule_chembl_id": m["chembl_id"], "limit": 50}))
                     time.sleep(_POLITE_SLEEP_S)
                     for x in mech:
@@ -315,6 +403,10 @@ class PharmacologyFetcher(BaseFetcher):
                          if asset["is_marketed"] or molecules else None)
                 out.append({"asset_id": asset["id"], "molecules": molecules,
                             "mechanisms": mechanisms, "label": label})
+            except SourceTooSlow:
+                # The budget is the run's, not the drug's. Stop here: the base fetcher
+                # records a failed fetch, and nothing of this company's is replaced.
+                raise
             except Exception as exc:     # one drug's lookup failing is not the run's
                 errors.append(f"{asset.get('generic_name') or asset.get('brand_name')}: {exc}")
                 failed.append(asset["id"])

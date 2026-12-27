@@ -159,3 +159,141 @@ def test_a_drug_whose_lookup_failed_keeps_what_it_had(tmp_path, monkeypatch):
     fresh = conn.execute("SELECT COUNT(*) FROM asset_pharmacology WHERE asset_id = 1").fetchone()[0]
     conn.close()
     assert kept == ["kept from the last run"] and fresh > 0
+
+
+# --- the time budget ---------------------------------------------------------------
+# On Sunday 2026-12-27 ChEMBL took 18 to 48 seconds a call. The fetch carried on drug by
+# drug and the weekly run was still fetching three and a half hours in, on its way to
+# GitHub's six-hour kill with nothing published.
+
+def _slow_world(monkeypatch, seconds_a_call, budget=60.0):
+    """Stand a clock and a source in: every lookup takes ``seconds_a_call``."""
+    state = {"now": 1000.0, "calls": 0}
+
+    def slow(url, params=None):
+        state["calls"] += 1
+        state["now"] += seconds_a_call
+        return _fake_get(url, params)
+    monkeypatch.setattr(P, "get_json", slow)
+    monkeypatch.setattr(P, "_clock", lambda: state["now"])
+    monkeypatch.setattr(P, "_POLITE_SLEEP_S", 0)
+    monkeypatch.setattr(P, "SLOW_BUDGET_S", budget)
+    return state
+
+
+def _rows(path):
+    conn = db.get_connection(path)
+    try:
+        return sorted((r["asset_id"], r["kind"], r["value"]) for r in conn.execute(
+            "SELECT asset_id, kind, value FROM asset_pharmacology"))
+    finally:
+        conn.close()
+
+
+def _newest_snapshot(path):
+    conn = db.get_connection(path)
+    try:
+        row = conn.execute("SELECT payload FROM snapshots WHERE source = 'pharmacology'"
+                           " ORDER BY id DESC LIMIT 1").fetchone()
+        return json.loads(row["payload"]) if row else None
+    finally:
+        conn.close()
+
+
+def _on_run(ticker, path, run_id):
+    """A fetcher on a refresh run, as the refresh sets one up. The run's row is written
+    first, since a snapshot names its run."""
+    conn = db.get_connection(path)
+    conn.execute("INSERT OR IGNORE INTO refresh_runs (id, status) VALUES (?, 'running')",
+                 (run_id,))
+    conn.commit()
+    conn.close()
+    fetcher = P.PharmacologyFetcher(ticker, path)
+    fetcher.refresh_run_id = run_id
+    return fetcher
+
+
+def test_a_slow_source_is_left_alone_once_the_run_has_lost_its_budget(tmp_path, monkeypatch):
+    path = _book(tmp_path)
+    conn = db.get_connection(path)
+    conn.executemany("INSERT INTO asset_pharmacology (asset_id, kind, value, source)"
+                     " VALUES (?, 'mechanism', 'kept from the last run', 'chembl')",
+                     [(1,), (2,)])
+    conn.commit()
+    conn.close()
+    before = _rows(path)
+    state = _slow_world(monkeypatch, seconds_a_call=30.0, budget=60.0)
+
+    result = _on_run("LLY", path, 9001).run()
+
+    # Two lookups of 30 seconds spend the 60 second budget; the third is never made.
+    assert state["calls"] == 2
+    assert len(result.errors) == 1 and "too slow on this run" in result.errors[0]
+    assert result.rows_fetched == 0
+    # Nothing of the company's is replaced, the drug that had answered included.
+    assert _rows(path) == before
+    # A failed fetch, not a live one: the TTL has still lapsed, so the next run asks again.
+    snapshot = _newest_snapshot(path)
+    assert snapshot["fetch_kind"] == "error" and "SourceTooSlow" in snapshot["error"]
+    assert _on_run("LLY", path, 9001)._last_live_fetch_at() is None
+
+
+def test_once_the_budget_is_spent_every_later_company_on_the_run_is_not_asked(
+        tmp_path, monkeypatch, capsys):
+    path = _book(tmp_path)
+    state = _slow_world(monkeypatch, seconds_a_call=30.0, budget=60.0)
+    _on_run("LLY", path, 9002).run()
+    asked = state["calls"]
+
+    # The budget is the run's: the next company's fetcher finds it spent and makes no call.
+    again = _on_run("LLY", path, 9002).run()
+    assert state["calls"] == asked
+    assert "too slow on this run" in again.errors[0]
+    assert P.lost_s(9002) >= 60.0
+    # The job's log says so once, with the time on it, at the moment it happens.
+    said = [line for line in capsys.readouterr().out.splitlines() if "pharmacology:" in line]
+    assert len(said) == 1 and " UTC  pharmacology: 60 s lost to lookups of 10 s or more" in said[0]
+    assert "not asked again on this run" in said[0]
+
+    # The next run starts with a budget of its own, and asks.
+    _on_run("LLY", path, 9003).run()
+    assert state["calls"] > asked
+
+
+def test_ordinary_lookups_and_quick_failures_spend_none_of_the_budget(tmp_path, monkeypatch):
+    path = _book(tmp_path)
+    state = _slow_world(monkeypatch, seconds_a_call=0.6, budget=60.0)
+    slow = P.get_json
+
+    def flaky(url, params=None):
+        name = ((params or {}).get("molecule_synonyms__molecule_synonym__iexact") or "")
+        if name.lower().startswith("ly9999999"):
+            state["now"] += 6.5              # three quick 500s and the pauses between them
+            raise RuntimeError("HTTP Error 500")
+        return slow(url, params)
+    monkeypatch.setattr(P, "get_json", flaky)
+
+    result = _on_run("LLY", path, 9004).run()
+
+    assert P.lost_s(9004) == 0.0
+    assert not any("too slow" in e for e in result.errors)
+    assert _newest_snapshot(path)["fetch_kind"] == "live"
+    assert any(kind == "mechanism" for aid, kind, _ in _rows(path) if aid == 1)
+
+
+def test_a_fetch_outside_a_refresh_run_keeps_a_tally_of_its_own(tmp_path, monkeypatch):
+    path = _book(tmp_path)
+    state = _slow_world(monkeypatch, seconds_a_call=30.0, budget=60.0)
+    first = P.PharmacologyFetcher("LLY", path)
+    assert "too slow on this run" in first.run().errors[0]
+    asked = state["calls"]
+    # Another fetcher with no run to share a budget with starts from nothing.
+    P.PharmacologyFetcher("LLY", path).run()
+    assert state["calls"] == asked + 2
+
+
+def test_the_tally_forgets_runs_long_past():
+    for run in range(9100, 9110):
+        P._lose(run, 20.0)
+    assert P.lost_s(9109) == 20.0 and P.lost_s(9100) == 0.0
+    assert len([k for k in P._lost_by_run if 9100 <= k < 9110]) <= P._RUNS_KEPT
