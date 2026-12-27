@@ -495,6 +495,159 @@ def test_year_one_is_the_first_forecast_year_and_names_what_opens_later():
     assert not got["flags"]
 
 
+def _to_date(**rows):
+    """Filed revenue by (year, months), as _filed_to_date returns it, calendar years."""
+    out = {"ends": {}}
+    for key, value in rows.items():
+        metric, year, months = key.split("_")
+        name = {"rev": "Revenues", "op": "OperatingIncomeLoss"}[metric]
+        out[(name, int(year), int(months))] = value
+        if months == "12":
+            out["ends"][int(year)] = "12-31"
+    return out
+
+
+def _selling(revenue=700.0, base=700.0, asset_id=1, opens=2026):
+    part = _pipeline_part(launch=opens, pos=1.0, revenue=revenue, asset_id=asset_id)
+    part.update(is_marketed=True, base_revenue=base)
+    if opens > 2026:
+        part.update(dcf_years=part["dcf_years"][opens - 2026:],
+                    pnl_share=part["pnl_share"][opens - 2026:])
+    return part
+
+
+def _year_one_of(parts, to_date, coverage=1.0, **company):
+    co = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": True,
+          "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025",
+          "revenue_basis": "twelve months to 2026-09-30", **company}
+    return V.company_bridge(None, parts, _context(company=co, to_date=to_date,
+                                                  coverage=coverage))["year_one"]
+
+
+def test_year_one_is_read_against_the_same_year_at_the_company_s_own_pace():
+    """SC-3. The model forecasts calendar 2026, so it is set against 2026: the nine
+    months filed, carried to the year by the share of 2025 its own nine months were.
+    Against the trailing twelve months a growing company reads a quarter of its growth
+    as a gap (Lilly +10.7% where its nine months say -1.3%)."""
+    # 2025: 660 of 1,000 in nine months. 2026: 792 in nine, so 1,200 for the year.
+    filed = _to_date(rev_2025_12=1000.0, rev_2025_9=660.0, rev_2026_9=792.0,
+                     rev_2025_6=420.0, rev_2026_6=500.0)
+    got = _year_one_of([_selling(revenue=1200.0)], filed, revenue=1132.0)
+    assert got["like_for_like"] is True and got["year"] == 2026
+    assert got["to_date"]["months"] == 9                    # the longest span on file
+    assert got["to_date"]["share"] == pytest.approx(0.66)
+    assert got["to_date"]["year_at_this_pace"] == pytest.approx(1200.0)
+    assert got["filed_revenue_compared"] == pytest.approx(1200.0)
+    assert got["revenue_gap"] == pytest.approx(0.0) and not got["flags"]
+    assert "first nine months" in got["filed_basis"] and "FY2025" in got["filed_basis"]
+    # The same model against the trailing twelve months (1,132) would have read +6%.
+    old = _year_one_of([_selling(revenue=1200.0)], None, revenue=1132.0)
+    assert old["like_for_like"] is False
+    assert old["revenue_gap"] == pytest.approx(1200.0 / 1132.0 - 1.0)
+    assert "not the year the model forecasts (2026)" in old["flags"][0]
+
+
+def test_year_one_falls_back_where_the_year_has_nothing_on_file_and_says_so():
+    """A filer with no interim rows (a 20-F filer until its interim statements are read)
+    is still set against its last full year, and the block says it is not like for like:
+    argenx read +57%, which is a year of growth."""
+    filed = _to_date(rev_2025_12=1000.0, rev_2024_12=800.0)
+    got = _year_one_of([_selling(revenue=1250.0)], filed, revenue=1000.0,
+                       revenue_basis="FY2025")
+    assert got["like_for_like"] is False and got["to_date"] is None
+    assert got["filed_basis"] == "FY2025"
+    assert got["revenue_gap"] == pytest.approx(0.25)
+    assert "nothing of that year is on file" in got["basis"]
+    # Its half year arrives (six months on both years): now it is measured.
+    filed.update(_to_date(rev_2025_6=480.0, rev_2026_6=600.0))
+    got = _year_one_of([_selling(revenue=1250.0)], filed, revenue=1000.0)
+    assert got["like_for_like"] is True and got["to_date"]["months"] == 6
+    assert got["filed_revenue_compared"] == pytest.approx(1000.0 * 600.0 / 480.0)
+    assert got["revenue_gap"] == pytest.approx(0.0)
+
+
+def test_a_span_with_no_match_a_year_earlier_or_a_fiscal_year_off_the_calendar_is_not_used():
+    nine_only_now = _to_date(rev_2025_12=1000.0, rev_2026_9=792.0, rev_2025_6=420.0,
+                             rev_2026_6=500.0)
+    got = _year_one_of([_selling()], nine_only_now)
+    assert got["to_date"]["months"] == 6                    # nine months has no 2025 twin
+    june_year = _to_date(rev_2025_12=1000.0, rev_2025_9=660.0, rev_2026_9=792.0)
+    june_year["ends"][2025] = "06-30"
+    assert _year_one_of([_selling()], june_year)["like_for_like"] is False
+    # A 52 or 53 week year that ends in the first days of January is the calendar year
+    # (Exelixis's 2025 ended on 2 January 2026).
+    june_year["ends"][2025] = "01-02"
+    assert _year_one_of([_selling()], june_year)["like_for_like"] is True
+    # The year itself filed: read as it is.
+    whole = _to_date(rev_2025_12=1000.0, rev_2026_12=1180.0, rev_2025_9=660.0,
+                     rev_2026_9=792.0)
+    got = _year_one_of([_selling(revenue=1180.0)], whole)
+    assert got["to_date"]["months"] == 12 and got["filed_basis"] == "FY2026 as filed"
+    assert got["revenue_gap"] == pytest.approx(0.0)
+
+
+def test_the_lines_that_open_later_are_tested_at_their_base_and_not_only_set_aside():
+    """FC-6. Alnylam's Amvuttra opens in 2027, so its 2026 is out of the model's year and
+    out of the filed figure it is set against. As the model opens, the whole of any gap
+    then falls on the little that is left (630 against 1,195: -47%). With the line at its
+    base on the model's side the same dollars are read against the company (-11%)."""
+    filed = _to_date(rev_2025_12=3714.0, rev_2025_9=2617.0, rev_2026_9=3916.0)
+    year = 3714.0 * 3916.0 / 2617.0
+    parts = [_selling(revenue=630.0, base=600.0),
+             _selling(revenue=5000.0, base=4162.0, asset_id=2, opens=2027)]
+    got = _year_one_of(parts, filed, coverage=0.964, revenue=5013.0)
+    assert got["opens_later_base"] == pytest.approx(4162.0)
+    assert [(o["asset_id"], o["first_year"]) for o in got["opens_later"]] == [(2, 2027)]
+    assert got["filed_revenue_compared"] == pytest.approx(year * 0.964 - 4162.0)
+    assert got["revenue_gap"] == pytest.approx(630.0 / (year * 0.964 - 4162.0) - 1.0)
+    assert got["revenue_gap_gross"] == pytest.approx((630.0 + 4162.0) / (year * 0.964) - 1.0)
+    assert got["revenue_gap"] < -0.45 and -0.12 < got["revenue_gap_gross"] < -0.10
+    assert "as the model opens (-11% with the lines that open later at their base)" \
+        in got["flags"][0]
+    assert got["operating_gap"] is None             # not read while a product is out
+
+
+def test_the_operating_result_is_read_on_the_same_span():
+    filed = _to_date(rev_2025_12=1000.0, rev_2025_9=660.0, rev_2026_9=792.0, op_2026_9=198.0)
+    got = _year_one_of([_selling(revenue=1200.0)], filed, operating=250.0)
+    # Nine months' 198 at the same pace is 300 for the year.
+    assert got["to_date"]["operating"] == pytest.approx(198.0)
+    assert got["operating_gap"] == pytest.approx(
+        (got["modelled"]["operating"] - 300.0) / 1200.0)
+
+
+def test_the_filed_spans_are_read_from_the_book_by_year_and_months(tmp_path):
+    """Year-to-date rows as the filer tags them, the first quarter as three months and no
+    other quarter, the full year as twelve, in millions."""
+    import db
+    path = str(tmp_path / "f.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'TST', 'Test')")
+    rows = (("Revenues", "FY", 2025, "12M", "2025-12-31", 1000e6),
+            ("Revenues", "YTD", 2025, "9M", "2025-09-30", 660e6),
+            ("Revenues", "YTD", 2026, "9M", "2026-09-30", 792e6),
+            ("Revenues", "YTD", 2026, "6M", "2026-06-30", 500e6),
+            ("Revenues", "Q", 2026, "3M", "2026-03-31", 240e6),
+            ("Revenues", "Q", 2026, "3M", "2026-09-30", 292e6),     # the third quarter
+            ("OperatingIncomeLoss", "YTD", 2026, "9M", "2026-09-30", 198e6),
+            ("Revenues", "FY", 2023, "12M", "2023-12-31", 700e6),   # before the window
+            ("CostOfRevenue", "YTD", 2026, "9M", "2026-09-30", 80e6))
+    for metric, ptype, fy, fp, end, value in rows:
+        conn.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year,"
+                     " fiscal_period, period_end, value, unit) VALUES (1, ?, ?, ?, ?, ?, ?,"
+                     " 'USD')", (metric, ptype, fy, fp, end, value))
+    conn.commit()
+    got = V._filed_to_date(conn, 1, 2025)
+    conn.close()
+    assert got == {"ends": {2025: "12-31"},
+                   ("Revenues", 2025, 12): 1000.0, ("Revenues", 2025, 9): 660.0,
+                   ("Revenues", 2026, 9): 792.0, ("Revenues", 2026, 6): 500.0,
+                   ("Revenues", 2026, 3): 240.0,
+                   ("OperatingIncomeLoss", 2026, 9): 198.0}
+    assert V._to_date_basis(got, 2026)["months"] == 9
+
+
 def test_the_lines_add_to_what_the_bridge_reports():
     """LEAD-01: research net, less G&A and growth, plus the tax adjustment, is the
     company's line in the enterprise value, to the dollar."""
