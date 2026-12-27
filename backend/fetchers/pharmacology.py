@@ -73,53 +73,94 @@ _RETRY_PAUSE_S = 2.0
 # stage three and a half hours in, heading for GitHub's six-hour kill with nothing
 # published. One slow source must cost a run minutes, never the day's book.
 #
-# A lookup of SLOW_CALL_S or more is slow, and its whole length counts as lost. Once one
-# refresh run has lost SLOW_BUDGET_S, summed over its companies, the source is left alone
-# for the rest of that run: every lookup after that raises at once, and the base fetcher
-# records a failed fetch for the company. Nothing of that company's is replaced, so its
-# drugs keep the rows of their last fetch. A failed fetch is not a live one, so the TTL
-# has still lapsed and the next run asks again.
+# Three rules, each on what one refresh run has spent asking this source, summed over its
+# companies. Any one of them leaves the source alone for the rest of that run:
 #
-# Five minutes is a dozen lookups at that Sunday's speed, about three minutes of a run's
-# wall time on its four workers. A burst of quick 500s, retried inside ``get_json``,
-# stays under SLOW_CALL_S and is not counted.
+# - SLOW_BUDGET_S in lookups of SLOW_CALL_S or more. That morning's speed: a dozen
+#   lookups, about three minutes of the run's wall time on its four workers. A burst of
+#   quick 500s, retried inside ``get_json``, stays under SLOW_CALL_S and is not counted.
+# - a mean of SLOW_MEAN_S or more once MEAN_AFTER lookups are in. By 10:12Z the same day
+#   ChEMBL was answering in 4 to 8 seconds: under SLOW_CALL_S every time, and still ten
+#   times a healthy lookup, which is hours on a book of some 9,000 lookups.
+# - RUN_BUDGET_S in all. Whatever the first two miss costs at most this: two and a half
+#   hours summed is about 37 minutes on four workers, against 26 on the last ordinary
+#   Sunday (104 summed minutes, 2026-12-20).
+#
+# Once a rule is met every lookup raises at once, and the base fetcher records a failed
+# fetch for the company. Nothing of that company's is replaced, so its drugs keep the
+# rows of their last fetch. A failed fetch is not a live one, so the TTL has still lapsed
+# and the next run asks again, with a budget of its own.
 SLOW_CALL_S = 10.0
 SLOW_BUDGET_S = 300.0
+SLOW_MEAN_S = 3.0
+MEAN_AFTER = 40
+RUN_BUDGET_S = 9000.0
 
 
 class SourceTooSlow(RuntimeError):
-    """This run's budget for slow lookups is spent: the source is not asked again."""
+    """This run's time budget for the source is spent: it is not asked again."""
+
+
+class _Tally:
+    """What one run has spent asking this source, and why it stopped, once it has."""
+
+    __slots__ = ("lookups", "seconds", "slow", "why")
+
+    def __init__(self):
+        self.lookups, self.seconds, self.slow, self.why = 0, 0.0, 0.0, None
+
+    def add(self, took: float) -> None:
+        self.lookups += 1
+        self.seconds += took
+        if took >= SLOW_CALL_S:
+            self.slow += took
+        # A latch: a quick answer that lands after a rule is met does not reopen the source.
+        if self.why is None:
+            self.why = self._met()
+
+    def _met(self) -> str | None:
+        if self.slow >= SLOW_BUDGET_S:
+            return (f"{self.slow:.0f} s lost to lookups of {SLOW_CALL_S:.0f} s or more"
+                    f" (budget {SLOW_BUDGET_S:.0f} s)")
+        if self.lookups >= MEAN_AFTER and self.seconds / self.lookups >= SLOW_MEAN_S:
+            return (f"{self.lookups} lookups averaged {self.seconds / self.lookups:.1f} s"
+                    f" (limit {SLOW_MEAN_S:.0f} s)")
+        if self.seconds >= RUN_BUDGET_S:
+            return f"lookups took {self.seconds:.0f} s in all (budget {RUN_BUDGET_S:.0f} s)"
+        return None
 
 
 _clock = time.monotonic
-_lost_lock = threading.Lock()
-_lost_by_run: dict = {}            # refresh run id -> seconds that run lost to slow lookups
+_tally_lock = threading.Lock()
+_tallies: dict = {}                # refresh run id -> what that run has spent here
 _RUNS_KEPT = 4                     # a long-lived process forgets the runs before these
 
 
-def lost_s(run_id) -> float:
-    """Seconds the refresh run has lost to slow lookups so far."""
-    with _lost_lock:
-        return _lost_by_run.get(run_id, 0.0)
+def tally(run_id) -> _Tally:
+    """The refresh run's tally for this source, shared by every company's fetcher on it."""
+    with _tally_lock:
+        if run_id not in _tallies:
+            _tallies[run_id] = _Tally()
+            for old in [k for k in _tallies if k != run_id][:-(_RUNS_KEPT - 1)]:
+                del _tallies[old]
+        return _tallies[run_id]
 
 
-def _lose(run_id, seconds: float) -> bool:
-    """Add a slow lookup to the run's tally. True where it is the one that spent the budget."""
-    with _lost_lock:
-        before = _lost_by_run.get(run_id, 0.0)
-        _lost_by_run[run_id] = before + seconds
-        for old in [k for k in _lost_by_run if k != run_id][:-(_RUNS_KEPT - 1)]:
-            del _lost_by_run[old]
-        return before < SLOW_BUDGET_S <= before + seconds
+def _note(spent: _Tally, took: float) -> str | None:
+    """Add one lookup to a tally. Returns the reason where this lookup is the one that
+    met a rule, so the caller says so once."""
+    with _tally_lock:
+        before = spent.why
+        spent.add(took)
+        return spent.why if before is None else None
 
 
-def _say_left_alone(lost: float) -> None:
+def _say_left_alone(why: str) -> None:
     """One line on stdout at the moment the source is left alone, with the time on it, so
     the job's log says so when it happens and not only in the run's summary at the end."""
-    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {SOURCE}: {lost:.0f} s"
-          f" lost to lookups of {SLOW_CALL_S:.0f} s or more, past the {SLOW_BUDGET_S:.0f} s"
-          " budget; not asked again on this run, and the drugs not reached keep the rows of"
-          " their last fetch", flush=True)
+    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {SOURCE}: too slow,"
+          f" {why}; not asked again on this run, and the drugs not reached keep the rows"
+          " of their last fetch", flush=True)
 
 
 def get_json(url: str, params: dict | None = None) -> dict:
@@ -262,42 +303,32 @@ class PharmacologyFetcher(BaseFetcher):
         self.ticker = ticker.upper()
         self._targets: dict = {}
         self._molecules: dict = {}
-        self._lost_alone = 0.0       # the tally of a fetch that is part of no refresh run
+        self._own = _Tally()         # the tally of a fetch that is part of no refresh run
 
     @property
     def entity_key(self) -> str:
         return self.ticker
 
     # --- the time budget ----------------------------------------------------------
-    def _lost(self) -> float:
-        """Seconds lost to slow lookups: the refresh run's, shared by every company's
-        fetcher on it, or this fetcher's own where it runs outside one."""
-        if self.refresh_run_id is None:
-            return self._lost_alone
-        return lost_s(self.refresh_run_id)
+    def _spent(self) -> _Tally:
+        """The tally this fetch counts against: the refresh run's, shared by every
+        company's fetcher on it, or this fetcher's own where it runs outside one."""
+        return self._own if self.refresh_run_id is None else tally(self.refresh_run_id)
 
     def _ask(self, url: str, params: dict | None = None) -> dict:
-        """One lookup through ``get_json``, timed against the run's budget (SLOW_BUDGET_S).
-        Raises ``SourceTooSlow`` without asking once the budget is spent."""
-        lost = self._lost()
-        if lost >= SLOW_BUDGET_S:
-            raise SourceTooSlow(
-                f"too slow on this run: {lost:.0f} s lost to lookups of {SLOW_CALL_S:.0f} s"
-                f" or more, past the {SLOW_BUDGET_S:.0f} s budget; not asked again this"
-                " run, the last fetch's rows are kept")
+        """One lookup through ``get_json``, timed against the run's budget. Raises
+        ``SourceTooSlow`` without asking once the budget is spent."""
+        spent = self._spent()
+        if spent.why:
+            raise SourceTooSlow(f"too slow on this run: {spent.why}; not asked again this"
+                                " run, the last fetch's rows are kept")
         started = _clock()
         try:
             return get_json(url, params)
         finally:
-            took = _clock() - started
-            if took >= SLOW_CALL_S:
-                if self.refresh_run_id is None:
-                    spent = self._lost_alone < SLOW_BUDGET_S <= self._lost_alone + took
-                    self._lost_alone += took
-                else:
-                    spent = _lose(self.refresh_run_id, took)
-                if spent:
-                    _say_left_alone(self._lost())
+            why = _note(spent, _clock() - started)
+            if why:
+                _say_left_alone(why)
 
     def _assets(self, conn) -> list[dict]:
         return [dict(r) for r in conn.execute(

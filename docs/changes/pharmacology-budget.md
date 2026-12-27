@@ -4,9 +4,11 @@ For `CLAUDE.md`, with the notes on the refresh and its sources. Label: facts. No
 
 - **The pharmacology fetch has a time budget** (`backend/fetchers/pharmacology.py`,
   `SLOW_CALL_S` 10 s, `SLOW_BUDGET_S` 300 s).
-  - A lookup of 10 seconds or more is slow, and its whole length counts as lost.
-  - Once a refresh run has lost 300 seconds, summed over its companies, the source is not asked
-    again on that run. Each later company's fetch is recorded as a failed fetch
+  - Three rules, each on what one run has spent asking the source, summed over its companies:
+    300 seconds in lookups of 10 seconds or more (`SLOW_BUDGET_S`); a mean of 3 seconds or
+    more once 40 lookups are in (`SLOW_MEAN_S`, `MEAN_AFTER`); 9,000 seconds in all
+    (`RUN_BUDGET_S`, about 37 minutes on four workers against 26 on an ordinary Sunday).
+  - Once any rule is met the source is not asked again on that run. Each later company's fetch is recorded as a failed fetch
     (`SourceTooSlow`), with the reason in the run's source errors and on the company's snapshot
     (`fetch_kind: error`).
   - Nothing of a company cut short is replaced, so its drugs keep the rows of their last fetch.
