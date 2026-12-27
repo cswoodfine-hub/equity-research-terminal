@@ -147,7 +147,8 @@ def studies(conn, company_id: int, today: dt.date | None = None,
     until = (today + dt.timedelta(days=horizon_days)).isoformat()
     curated = landed_readouts.curated_names()
     aliases: dict = {}
-    for r in conn.execute("SELECT asset_id, internal_code FROM asset_aliases"):
+    for r in conn.execute("SELECT asset_id, internal_code FROM asset_aliases"
+                          " ORDER BY internal_code"):
         aliases.setdefault(r[0], []).append(r[1])
     out = []
     for r in conn.execute(
@@ -173,8 +174,16 @@ def studies(conn, company_id: int, today: dt.date | None = None,
         row["names"] = landed_readouts.names_of(
             {"nct_id": row["nct_id"], "acronym": row["acronym"], "title": row["trial_title"]},
             curated)
-        row["drugs"] = [n for n in {row["brand_name"], row["generic_name"], row["internal_code"],
-                                    *aliases.get(row["asset_id"], [])} if n and len(n) >= 4]
+        # Each name once, in the same order in every process: the brand, the generic name,
+        # the code, then the aliases. The names are in both reads' prompts, and the model
+        # cache (read_log) is keyed on the prompt's hash. Taken from a set, their order
+        # followed the process's string hashing, so a re-read asked the model again
+        # wherever a study had two names: on 2026-12-26 a rerun of the evaluation on a
+        # book holding the first run's replies asked again for 21 first reads and 30
+        # second reads, and three cases moved.
+        row["drugs"] = [n for n in dict.fromkeys(
+            (row["brand_name"], row["generic_name"], row["internal_code"],
+             *aliases.get(row["asset_id"], []))) if n and len(n) >= 4]
         out.append(row)
     return out
 
