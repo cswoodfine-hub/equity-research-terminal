@@ -338,12 +338,14 @@ def test_a_stored_exhibit_row_beyond_its_company_is_purged_and_a_hand_row_kept()
     conn.executescript("""
         CREATE TABLE financials (company_id, metric, period_type, period_end, fiscal_year, value, unit);
         CREATE TABLE assets (id INTEGER PRIMARY KEY, owner_company_id);
-        CREATE TABLE asset_revenue (id INTEGER PRIMARY KEY, asset_id, period_end, value, source, is_curated);
+        CREATE TABLE asset_revenue (id INTEGER PRIMARY KEY, asset_id, period_end, value, source, is_curated,
+                                    period DEFAULT 'Q4');
         INSERT INTO financials VALUES (1, 'Revenues', 'FY', '2025-12-31', 2025, 3.7e9, 'USD');
         INSERT INTO assets VALUES (121, 1);
     """)
-    conn.execute("INSERT INTO asset_revenue VALUES (1, 121, '2025-12-31', 826588000000.0, ?, 0)", (RE.SOURCE,))
-    conn.execute("INSERT INTO asset_revenue VALUES (2, 121, '2025-12-31', 826588000000.0, ?, 1)", (RE.SOURCE,))
-    conn.execute("INSERT INTO asset_revenue VALUES (3, 121, '2025-12-31', 826588000.0, ?, 0)", (RE.SOURCE,))
+    columns = "(id, asset_id, period_end, value, source, is_curated)"
+    conn.execute(f"INSERT INTO asset_revenue {columns} VALUES (1, 121, '2025-12-31', 826588000000.0, ?, 0)", (RE.SOURCE,))
+    conn.execute(f"INSERT INTO asset_revenue {columns} VALUES (2, 121, '2025-12-31', 826588000000.0, ?, 1)", (RE.SOURCE,))
+    conn.execute(f"INSERT INTO asset_revenue {columns} VALUES (3, 121, '2025-12-31', 826588000.0, ?, 0)", (RE.SOURCE,))
     assert RE.purge_beyond_company(conn) == 1
     assert [r[0] for r in conn.execute("SELECT id FROM asset_revenue ORDER BY id")] == [2, 3]

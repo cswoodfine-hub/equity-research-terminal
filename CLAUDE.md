@@ -19,12 +19,14 @@ A map, not an inventory: the backend has about 190 modules and 40 fetchers. `ls`
 ER Tool/
   CLAUDE.md
   README.md
-  Makefile                  # dev, test, verify, hooks, refresh, history-export, history-rebuild
+  Makefile                  # dev, test, verify, slot, hooks, refresh, history-export, history-rebuild
   run.sh                    # venv, schema, seed, then the API on 8000 and the UI on 8501
   .env.example
   streamlit_cloud_app.py    # the API and the UI in one process, for Streamlit Cloud
-  githooks/pre-push         # runs make verify before anything leaves the machine
+  githooks/pre-push         # runs make verify, in the suite slot, before anything leaves the machine
   .github/workflows/refresh.yml   # the daily refresh, the weekday pulse pass and the news passes
+  tools/                    # the shared Mac: slot (one suite at a time), verify (behind make
+                            # verify), wt (a worktree outside iCloud with its own book)
   deploy/                   # trigger_refresh.py starts the GitHub refresh on time from the Mac;
                             # install_trigger.sh installs it. The older local-refresh plist is unused
   backend/
@@ -173,6 +175,15 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - Recent filings: `https://data.sec.gov/submissions/CIK{cik}.json` returns the recent filings list with form types, accession numbers, and dates. Use this for the filings table and 8-K / 6-K monitoring.
 - European filers submit 20-F and 6-K, not 10-K and 8-K. Handle both. Roche and Bayer are not SEC registrants at all (see the seed CSV `is_sec_filer` flag). Both publish a workbook of their own and that is the route (`fetchers/financials_ir.py`): Roche's Finance Information Tool, read by `roche.py`, and every table of Bayer's online annual report, read by `bayer.py`.
 
+### Product revenue quarters: a year to date is never a quarter
+
+- Quarterly product revenue comes from the results releases (`revenue_earnings.py`, 8-K and 6-K exhibits and 6-K bodies) and from the quoted hand rows in `data/product_revenue.csv`. `fetchers/product_revenue_sec.py` writes full years only.
+- A cumulative label on a line of its own ("9M 2026", "H1 2026", "FY 2025") heads its own table, so a quarter's heading never reaches into the year to date below it. Nine months to September is read as a year to date (`NINE_MONTHS`) and never stored as a period.
+- The reader does not replace a figure it has stored on a plain re-read, because a reader that misreads a figure it once read right must not undo it. A stored reader row is corrected only where the release's own arithmetic proves another figure: the quarter read, plus the quarters on file before it, equals the year to date the same release prints, within the rounding of each printed figure.
+- A product a release states for the year to date and not for the quarter gets its quarter as the year to date less the quarters on file. Every part must be on file, in the same unit. A hand row, another source and another release are never touched.
+- A half or nine months is held to the company's own year to date (`financials` YTD), never to the quarter ending the same day.
+- Before calling a stored quarter right or wrong, set it against the year to date its release prints (`AUDIT-2026-12-18/outputs/revenue_quarters_2026-12-26/audit_ytd.py`).
+
 ### ESEF (financials for an EU filer outside the SEC)
 
 - EU-listed companies file their annual report in the European Single Electronic Format: inline XBRL in the `ifrs-full` taxonomy, the one IFRS 20-F filers use. filings.xbrl.org indexes the reports and serves each as xBRL-JSON: `https://filings.xbrl.org/api/filings?filter[entity.identifier]={LEI}&include=entity`, then each filing's `json_url`.
@@ -320,6 +331,7 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   a loss already past, where dropping the floor alone let the default put the twelve
   years back, and the Purple Book parser writes no floor for it.
 - From 2026-12-13 fda.gov answers the scheduled run's Orange Book request with HTTP 404 and serves the same address, with the same header, to the Mac and to other servers. So the Mac carries the file: `one_writer.carry_orange_book` reads it at most daily into a copy beside the watch's log and puts it in the folder the mac-edits branch travels in, and the fetcher reads that copy where fda.gov refuses the run, saying so in the run's notes with the file's own date. Do not vary headers to get past the refusal.
+- FDA's three press feeds go the same way (`fetchers/news_fda.py`). From 2026-12-10 fda.gov answers the scheduled run's requests for them at once with nothing a feed parses (each run's read of the three took 0.25 s to 1.2 s, against 1.1 s to 2.3 s for three feeds downloaded and parsed before) while the Mac reads them (one news pass, at 01:48Z on 2026-12-26, was answered), and the fetcher passed over each failure, so 17 runs to 2026-12-26 stored no item and snapshotted a live read of nothing. Each feed's answer is now in the snapshot (`feeds`: the HTTP status, fda.gov's words, the items taken and, where it stood in, the Mac's copy's time; `fetch_kind` is `copy` where no feed answered), a refused feed is named in the run's notes, and a run that reads no feed with nothing to stand in records an error naming each (`FeedsUnread`) rather than going quiet. A page sent with a 200 that is not a feed counts as a refusal. The Mac keeps what it reads from each feed beside the watch's log (`fda_feeds.json`, `news_fda.keep`), rewritten only where the feed's items changed, since two reads eight minutes apart on 2026-12-26 gave the press and drugs feeds byte for byte under new ETags and MedWatch's items in another order; `one_writer.carry_fda_feeds` puts it in the travelling folder; where fda.gov refuses the run a feed, the fetcher reads the Mac's copy of it and says so with the copy's read time. Do not vary headers here either.
 
 ### Medicare negotiated prices are in the base case
 
@@ -513,9 +525,47 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 - Where something new arrived, the refresh's own readers run over it in the refresh's order (`trial_readouts`, `press_readouts`, `study_outcomes`, `landed_readouts`, `catalyst_outcomes`, `pdufa`, `applications`, the resolver again, `submissions`), each soft. The resolver runs twice because an acceptance closes a filing gate and is on file only after `pdufa` has read the filing. It opens no `refresh_runs` row, stands aside while a refresh is running, and leaves the registry, the change feed's row for a new filing and everything about prices to the refresh. `GET /watch` says what the last pass found and `POST /watch` runs one now; `backend/.venv/bin/python backend/watch.py` runs one with no server.
 - The watch only runs while the API is up. A machine that is asleep or an API that is stopped looks at nothing, and the next refresh catches up.
 - A result that names its study closes it whatever the registry's date (`catalyst_outcomes._named_results`, 2026-12-04). Registry dates are estimates: RECHARGE-2 read out six months before its date and EMPASSION two months after, and the window rule (120 days before to 45 after) never looked. Each result of the last 60 days is read from the other side: naming exactly one study of its own drug at its phase or above, by NCT number or acronym (in capitals or as registered), it closes that study. A release that names several studies of the drug, counting a numbered sibling the book does not register (RECHARGE-1), is read study by study (`study_outcomes.py`, migration 134, 2026-12-11; the reader records one outcome a release, and Biogen's carried a win and two misses): for each named study the reader model says positive, negative, mixed or not stated and quotes the sentence, and a different model (`llm.SIZER_CHECK_MODEL`) reads the release for that study alone. A study closes only where the sentence is in the release word for word, states a result, names the study (not by an acronym that spells the disease, as Summit's "NSCLC" does), is not a restatement, both reads agree on positive or negative, and the tie a single result passes holds nothing (`catalyst_outcomes._settle_several`, `study_tie`). Not stated or restated closes nothing and is held for no one; anything else is held for a person, study by study, with its reason. A release not yet read that way is held whole, as before. The reader runs after `press_readouts` in the refresh and the watch; `reader_eval.py` and `replay.py` read the same path. Held also where a Phase 2 result comes from a Phase 2/3 study, whose Phase 3 part goes on (ICONIC-CD). By name only: matching a release's words to a study outside the window closed four studies wrongly when tried (a kidney result closed a myasthenia gravis study). Never before the study started, never more than a year after its window.
-- A readout carries the best date anyone has stated, and says whose (`readout_timing.py`, `readout_dates.py`, migration 132; phase 2 of `docs/plans/2026-12-09-nothing-unaccounted.md`). The registry's primary completion is when the last patient's primary measure is taken, not when the result is public, and runs a median 46 days ahead of it, so it is never shown as a day: it is a window from that date to 120 days after. A company's stated period ("topline in the second half of 2027") is read from its results releases, 10-Q MD&A, pipeline tables and trials appendices by the reader model, which only quotes; the date is made from the words by rule (`readout_dates.parse_period`: the period's last day and its width). A statement is written only where the sentence is in the document word for word, the period parses to one period that had not ended, the sentence (or the block heading or bullet above it) names the study, the event is the result (an interim is held, a congress counts only on a day inside `data/congress_dates.csv`), and a second read by a different model states the same period. Written rows are appended to `data/readout_timing.csv`, the register, which every book applies (`apply_register`, after the curated catalysts and again after the readouts are derived); a study `data/curated_catalysts.csv` guides keeps that date; the newest statement wins; a `none` row records documents read with no timing, and the gate reads "no timing given, checked on" that day. A study whose primary completion is actual carries `result_due_by` (120 days on) and the watch reads its company first. The Mac reads; the scheduled run only applies the register, and the Mac's rows travel with its other registers (`one_writer.py`). Every gate's date carries its basis (`readout_dates.basis`: agency, company or registry). New rules pass `readout_timing_eval.py evaluate` and `replay` before they write; a batch goes through `tools/readout_timing_apply.py` (dry run on a copy with each company valued before and after, then the write, read back and valued again).
+- A readout carries the best date anyone has stated, and says whose (`readout_timing.py`, `readout_dates.py`, migration 132; phase 2 of `docs/plans/2026-12-09-nothing-unaccounted.md`). The registry's primary completion is when the last patient's primary measure is taken, not when the result is public, and runs a median 46 days ahead of it, so it is never shown as a day: it is a window from that date to 120 days after. A company's stated period ("topline in the second half of 2027") is read from its results releases, 10-Q MD&A, pipeline tables and trials appendices by the reader model, which only quotes; the date is made from the words by rule (`readout_dates.parse_period`: the period's last day and its width). A statement is written only where the sentence is in the document word for word, the period parses to one period that had not ended, the sentence (or the block heading or bullet above it) names the study, the event is the result (an interim is held, a congress counts only on a day inside `data/congress_dates.csv`), and a second read by a different model states the same period. Written rows are appended to `data/readout_timing.csv`, the register, which every book applies (`apply_register`, after the curated catalysts and again after the readouts are derived); a study `data/curated_catalysts.csv` guides keeps that date; the newest statement wins; a `none` row records documents read with no timing, and the gate reads "no timing given, checked on" that day. A study whose primary completion is actual carries `result_due_by` (120 days on) and the watch reads its company first. The Mac reads; the scheduled run only applies the register, and the Mac's rows travel with its other registers (`one_writer.py`). Each document is read once on the Mac, not once a book: the morning swap carries the documents read and the statements, and puts the Mac's register back on the new book (`readout_timing.carry`). Every gate's date carries its basis (`readout_dates.basis`: agency, company or registry). New rules pass `readout_timing_eval.py evaluate` and `replay` before they write; a batch goes through `tools/readout_timing_apply.py` (dry run on a copy with each company valued before and after, then the write, read back and valued again). Both reads' prompts are the same words for the same document and studies in every process (each study's drug names in one order, never a set's), because the model cache (`read_log`) answers only a prompt it has seen: two runs of the evaluation on one book then read the same replies.
 - A wrong readout resolution is overturned from the repo in `data/readout_corrections.csv` (`backend/readout_corrections.py`, 2026-12-10), applied by every refresh after the hand-entered results. One row is one wrong resolution: the study by NCT number, the outcome the book holds, the outcome the source states (blank where the study has not read out), the day of the misread result, and the sentence and page that settle it. The ledger is appended, never edited: a `reopened` row, the odds step undone, then the stated outcome by hand. A row acts only on a resolution dated its day, so a later result of the same study stands. The first rows are Bristol's release of 2026-11-25. The reader quoted POETYK SLE-1's hit and the headline names SLE-2 too, so SLE-2 landed met. It missed. The window rule also closed POETYK SjS-1, the Sjögren's study, on the same release. The guards of 2026-12-08 and 2026-12-09 now hold such a release for a person. A resolution carried from the Mac (`local_resolutions.csv`) is matched by its registry number as well as title and date, because the two lupus studies share both.
-- The results check (`results_check.py`, three tiles on Book and data) names every result that moved nothing, the day it happens: results of the last 30 days that no resolution cites, each with why (several studies named, a Phase 2 part, a drug no asset goes by, no study on the calendar); pulse readouts and decisions led by a covered company's name that none of its own sources carried within three days (the pulse is a lead here, never evidence); and companies whose own press feed has said nothing in 45 days or has none. On 2026-12-04 the last held 22 of 75, Novartis's feed last delivered in 2021, and the pulse leads held Leqvio's ORION-4 and three FDA approvals the book had not seen. Repaired 2026-12-05: four Equisolve feeds (Abeona, Atara, Cabaletta, Capricor) dated every item with a two-digit year that `press_releases._as_date` did not read; ten companies with no feed had one on their own investor host (`/rss/news-releases.xml` on the Q4 and gcs-web sites); Johnson & Johnson's page links its own `press-releases.rss`; Novartis's feed host stopped in 2021 and its own news page (`novartis.com/news`) is read by `press_page`, daily rather than hourly; Moderna, Alnylam, Summit, Novo Nordisk, Sanofi and Bayer (as BAYRY) read StockTitan, their own feeds being stale or absent. Adaptimmune and Sangamo are quiet in fact, and say so in `data/quiet_feeds.csv` (why, the filing, a day to look again). Since 2026-12-11 a result is accounted for where every study its release names is on the record by its day: a standing met or missed resolution of the study's readout, a result entered by hand in `data/announced_readouts.csv` (which holds a study the calendar does not gate too, dated by its first announcement), or a person's reading in `data/settled_results.csv` (named without a result, told before, or a study the calendar's rules do not gate). An approval or congress release restating an old topline is then cited by the topline's own resolution, not closed twice. A lead is answered by the company's own release or filing within three days whose headline names a drug the lead names, or by a study the headline names whose result was on the record already; a pulse item that is not a result is dismissed in `data/pulse_leads_settled.csv`.
+- The readout timing reader holds two ties that both model reads once passed (`readout_timing.check`, 2026-12-26). A sentence that names only the drug of several pending studies, tied by the reader's choice, is held where it names another study of that drug or points back ("this study") to the one its paragraph last named, pending or read out (`company_studies`). AbbVie's release of 30 October 2026 gave INTREPID's top-line and then "Additional data from this study ... are expected next year"; INTREPID had read out, so the reader chose the HS Phase 2. A study named only in the sentences before is not enough: Incyte's bullet on its asthma study follows one on STOP-PN1 and STOP-PN2. A line tied by its study's block is held for a cohort, part or update as a named line is (PepGen's 12.5 mg/kg cohort of FREEDOM2, Allogene's ALPHA3 "Clinical Data Update"); only its clause need not name the study, as the heading does. A result named for one dose level is a cohort too ("1H 2027: FREEDOM2 12.5 mg/kg clinical results expected", Wave's "3-month 400 mg data"); a dose that only describes the study ("the RECLAIM Phase 2 trial evaluating the 2.4 mg dose") is not held.
+- The results check (`results_check.py`, four tiles on Book and data) names every result that moved nothing, the day it happens: results of the last 30 days that no resolution cites, each with why (several studies named, a Phase 2 part, a drug no asset goes by, no study on the calendar); pulse readouts and decisions led by a covered company's name that none of its own sources carried within three days (the pulse is a lead here, never evidence); and companies whose own press feed has said nothing in 45 days or has none. On 2026-12-04 the last held 22 of 75, Novartis's feed last delivered in 2021, and the pulse leads held Leqvio's ORION-4 and three FDA approvals the book had not seen. Repaired 2026-12-05: four Equisolve feeds (Abeona, Atara, Cabaletta, Capricor) dated every item with a two-digit year that `press_releases._as_date` did not read; ten companies with no feed had one on their own investor host (`/rss/news-releases.xml` on the Q4 and gcs-web sites); Johnson & Johnson's page links its own `press-releases.rss`; Novartis's feed host stopped in 2021 and its own news page (`novartis.com/news`) is read by `press_page`, daily rather than hourly; Moderna, Alnylam, Summit, Novo Nordisk, Sanofi and Bayer (as BAYRY) read StockTitan, their own feeds being stale or absent. Adaptimmune and Sangamo are quiet in fact, and say so in `data/quiet_feeds.csv` (why, the filing, a day to look again). Since 2026-12-11 a result is accounted for where every study its release names is on the record by its day: a standing met or missed resolution of the study's readout, a result entered by hand in `data/announced_readouts.csv` (which holds a study the calendar does not gate too, dated by its first announcement), or a person's reading in `data/settled_results.csv` (named without a result, told before, or a study the calendar's rules do not gate). An approval or congress release restating an old topline is then cited by the topline's own resolution, not closed twice. A lead is answered by the company's own release or filing within three days whose headline names a drug the lead names, or by a study the headline names whose result was on the record already; a pulse item that is not a result is dismissed in `data/pulse_leads_settled.csv`.
+- A result the company's own filing states is a lead too (`filed_results.py`, the fourth tile, 2026-12-26). AbbVie's AFFIRM (met 2026-03-02) and CERVINO (met 2026-09-03) sat pending for months: both results were on AbbVie's newsroom only, with no 8-K, while its 10-Qs said each plainly ("In September 2026, AbbVie announced positive topline results from the Phase 3 CERVINO trial"), and nothing read a 10-Q for results. The check reads the MD&A on file of each filer's newest 10-K and every 10-Q filed after it (Bristol's first-quarter 10-Q alone carried its alpha-thalassemia result of February), keeps the sentences that say in the past tense that a result was announced, reported or presented, or that a study met or did not meet its primary endpoint, and names the studies they name the way the resolver does (`catalyst_outcomes.studies_named`; in the sentence before, where the sentence points back). It lists each pending readout of such a study with no standing met or missed resolution, no row in `data/announced_readouts.csv` and no reading on `data/settled_results.csv` that answers the filing (the filing as the release, or the sentence as the quote, so the next 10-Q repeating it stays answered; a row about another release answers nothing here, since the study may have read out since it was read). It closes nothing: it points to the filing's sentence and the month of the company's own release, which is what a result is entered from. A sentence about part of a study (an interim look, a cohort, a dose-escalation portion) is named and says so, and a readout entered by hand shows its own title. On the book of 2026-12-26, with the registers as they stood before PR #76 entered AFFIRM and CERVINO, it named ten readouts: those two, AbbVie's VERONA (missed 2025-06-16), Bristol's Reblozyl alpha-thalassemia study (met 2026-02-23) and Gilead's ASCENT-07 (missed 2025-11-07), ASCENT-03 (met 2025-05-23) and ASCENT-04 (met 2025-04-21), all true, and three that were not results of the readout (Allogene's ALPHA3 futility look, Caribou's dose escalation, Dyne's MAD data against its expansion-cohort readout), answered on the settled register. Foreign filers' 20-F and 6-K are not read. `backend/.venv/bin/python backend/filed_results.py [--all] [TICKER ...]` prints the leads, or every result the filings state with what the book holds.
+
+### Pharmacology (ChEMBL), and where a refresh is
+
+- **The pharmacology fetch has a time budget** (`backend/fetchers/pharmacology.py`,
+  `SLOW_CALL_S` 10 s, `SLOW_BUDGET_S` 300 s).
+  - Three rules, each on what one run has spent asking the source, summed over its companies:
+    300 seconds in lookups of 10 seconds or more (`SLOW_BUDGET_S`); a mean of 3 seconds or
+    more once 40 lookups are in (`SLOW_MEAN_S`, `MEAN_AFTER`); 9,000 seconds in all
+    (`RUN_BUDGET_S`, about 37 minutes on four workers against 26 on an ordinary Sunday).
+  - Once any rule is met the source is not asked again on that run. Each later company's fetch is recorded as a failed fetch
+    (`SourceTooSlow`), with the reason in the run's source errors and on the company's snapshot
+    (`fetch_kind: error`).
+  - Nothing of a company cut short is replaced, so its drugs keep the rows of their last fetch.
+    A failed fetch is not a live one, so the 7-day TTL has still lapsed and the next run asks
+    again.
+  - Why: on Sunday 2026-12-27 ChEMBL took 18 to 48 seconds a request and answered 504 to
+    others. The fetch carries on drug by drug, and the weekly every-source run (#280) was still
+    in its fetch stage three and a half hours in, heading for GitHub's six-hour kill with
+    nothing published. Sunday is the only day this source runs
+    (`scheduled_refresh.force_mode`), so a weekday never shows it.
+  - Measured that day against the real ChEMBL, on a clone: Regeneron's fetch (28 drugs) stopped
+    after 5 lookups and 312 seconds, its 85 rows untouched. On a run's four workers that is
+    about three minutes of wall time.
+  - Not covered: the two Nasdaq sources still time out for all 76 companies on every run (about
+    59 minutes). They fail fast enough per call to need a different rule, which is S6's next
+    piece.
+- **A universe refresh says where it is every five minutes** (`refresh._Progress`,
+  `HEARTBEAT_S`, env `ER_TOOL_REFRESH_HEARTBEAT_S`, 0 turns it off).
+  - While fetching: how many companies are done, and what each worker is on and for how long,
+    longest first. Example: `refresh: 62 min in; 41 of 76 companies fetched; in flight: AZN
+    pharmacology 512 s, BMY consensus_nasdaq 88 s`.
+  - After the fetch: which reader is running and for how long, or "between readers".
+  - Each line carries a UTC time in the shape `scheduled_refresh._log` uses, so the job's page
+    reads as one log. A run under five minutes prints nothing new.
+  - Why: the scheduled run printed "fetch mode" when it began and nothing more until it ended,
+    so a stuck source had to be found from outside.
 
 ### RxNav (drug codes for the payer files)
 
@@ -850,16 +900,43 @@ no single page connects and every figure it uses is one the book computed.
 - The Mac's decisions also travel by the hour (`one_writer.py`, switched on with
   `bash deploy/install_app.sh travel on`). The watch pushes one folder to the `mac-edits`
   branch as `data/mac/`, a subfolder as a tree of its own: its edits, resolutions,
-  sightings, decisions, register rows and reviews, the press it read, the Orange Book file
-  and the acquired models' seeds (`assumptions/`). Every scheduled run applies it before it
-  decides anything. A failed push writes git's own words to the app's log
+  sightings, decisions, register rows and reviews, the press it read, the Orange Book file,
+  FDA's press feeds as it last read them (`fda_feeds.json`) and the acquired models' seeds
+  (`assumptions/`). Every scheduled run applies it before it decides
+  anything. A failed push writes git's own words to the app's log
   (`~/Library/Logs/NovatalisLens/app.log`, `travel: not pushed: git push exited 1: ...`).
   53 pushes failed from 2026-12-21 to 2026-12-24 on `assumptions/`, hashed as a file, and
   the branch stood at 2026-12-18 13:13 UTC. A swap carries hand edits, resolutions,
-  sightings, reviews and models, not the book's `input_changes`, `company_events` or
-  `readout_timing` rows, so while travel is down each swap drops the Mac's records of what
-  it decided; the values it stepped still go up as hand edits. Look at
-  `git log -1 origin/mac-edits` before trusting that the two books agree.
+  sightings, reviews and models, not the book's `input_changes` or `company_events` rows,
+  so while travel is down each swap drops the Mac's records of what it decided; the values
+  it stepped still go up as hand edits. Look at `git log -1 origin/mac-edits` before
+  trusting that the two books agree.
+- The travel push builds on the branch the remote holds (2026-12-27). It asks the remote
+  first whether `mac-edits` exists (`git ls-remote`): no answer is no push, the hour is
+  skipped and the watch's line says why. It fetches the branch into its own tracking ref
+  with `--no-write-fetch-head`, reads the parent from that ref and pushes with
+  `--force-with-lease` naming it, so a branch that moved in between is refused by the
+  remote and never overwritten. Until then it read its parent from `FETCH_HEAD`, which
+  every fetch in the checkout rewrites: on 2026-12-26 at 20:33 UTC another fetch landed in
+  between, the commit was built on main, git refused it before the hook ran, and the hook,
+  handed no ref, ran the whole suite inside the watch for 27 minutes. Nothing the app runs
+  reads `FETCH_HEAD` in the live checkout now (the pulse fetch at each start writes none
+  either), and the hook runs nothing for a push with no ref to send. git 2.54 has no
+  setting that stops a fetch writing it, so the rule stands: never fetch in the live
+  checkout.
+- A swap also carries what the Mac read, which the published book never holds: the
+  scheduled run reads no timing and logs only its own model calls (`local_edits.carry`
+  calls `readout_timing.carry` and `read_log.carry`, 2026-12-26). Readout timing's
+  documents read and the statements read from them go across by key, so the first reading
+  pass after a swap reads only what is new. Until then it read again what the Mac had
+  read the day before: on 2026-12-25, ABBV's 27 documents and ALLO's 13, about 20 model
+  calls, while every company after them waited for later passes. The statements are what
+  travel sends up (`one_writer.registers`), and the push after the swap of 2026-12-26
+  carried none. The Mac's timing register is then put back on the new book, as a reading
+  pass ends, so its stated dates do not wait for a pass, which runs only when something
+  new arrives (four were off the book on 2026-12-26). The Mac's own model reads go across
+  matched by the call, never by id: both books number theirs from the same published
+  book. The sync's line in `trigger.log` says how many of each were kept.
 
 ### A probability is shown with its precision, and a stake is not an edge
 
@@ -1204,7 +1281,8 @@ class Fetcher(Protocol):
 
 ```bash
 ./run.sh                 # or: make dev. Venv, schema, seed, then the API on 8000 and the UI on 8501
-make verify              # the suite, with a real exit code; run it from the repo root
+make verify              # the suite, with a real exit code, one at a time on this Mac (tools/verify)
+make slot                # who holds this Mac's suite slot
 make hooks               # install the pre-push hook, which runs make verify
 make refresh             # pull every source for the universe (needs the API up)
 make refresh-daily       # the same with no server, logged to logs/
@@ -1226,12 +1304,18 @@ streamlit run frontend/streamlit_app.py   # UI on 8501
 ```
 
 - The app tests skip when the API is not on 8000, and the JavaScript tests skip when `node` is not installed. A green run with either missing has not tested that part.
+- One full suite runs at a time on this Mac. `make verify` and the pre-push hook take the suite slot themselves (`tools/slot`, a lockf lock on `~/Library/Application Support/NovatalisLens/locks/suite.lock` that goes when its process ends, so there is no stale lock to clear). `tools/slot git push origin claude/<branch>` queues before git connects, and `tools/slot --status` says who holds it. To stop a suite, stop pytest, not lockf. On 2026-12-26 this Mac ran 21 hook suites, two at once taking 21 to 27 minutes each against 13 to 16 alone.
+- `make verify` refuses to run in the checkout the app runs from, and in a worktree whose `backend/er_tool.db` links to the live book: the suite opens that book for writing. Its log is `<the worktree's git folder>/er_verify.log`, one for each worktree. Until 2026-12-27 every worktree wrote `/tmp/er_verify.log`, and two suites at once left one file holding parts of both.
+- Work in a worktree of your own. `tools/wt new <stream> <task> [<base>]` makes one outside iCloud Drive (`~/Library/Application Support/NovatalisLens/streams/<stream>/wt-<task>`), fetched inside itself, on a branch that tracks nothing, with the app's venv linked and `backend/er_tool.db` a clone of the day's shared, read-only book copy (`tools/wt book`). Never install into that venv: it is the live app's. `tools/wt list` says which worktrees sit at a commit already in main.
 - A refresh while a market is open no longer files an intraday price as that day's close: the daily price and benchmark fetchers hold back the bar of a session still trading (`backend/market_session.py`). Until 2026-11-23 they did not. Measured that day, 28 days of snapshots from 2026-07-24 to 2026-11-20 carry a mid-session price under the name of a close (1,232 company-days, median 1.2% from the settled close), and 382 of the 1,542 model calls were priced off one. That record is left as it was written. The scheduled run appends each such price and the close it settled at to `price_corrections` (`backend/price_record.py`), and `call_log.score` reports every horizon from the recorded price and from the settled close, side by side. The Refresh button on the Prices tab is not that refresh: it is the live read, which writes nothing and is safe at any hour.
 - `uvicorn --reload` restarts the API on any edit under `backend/`, which empties its caches; the first page after that is slow.
 
 ## Rules for you, Claude Code
 
 - Work one piece of work per session. Use plan mode, get the plan agreed, then implement. (The build phases this rule was written for are in `archive/PRD.md` and ended in July 2026.)
+- One session, the integrator, merges to `main`, takes main live and loads seeds onto the live book, each on the owner's word. Every other session pushes only its own branch and hands its pull request to the integrator's train. A pull request that conflicts in the train goes back to its owner; nobody merges main into a branch to catch up unless the integrator asks.
+- Never fetch, run a suite or run a script in the checkout the app runs from. Fetch in your own worktree: the object store is shared, so the live checkout can still fast-forward to the commit.
+- A pull request does not edit `CLAUDE.md`. It writes `docs/changes/<branch>.md`, and the integrator folds those in once a train. It opens with a label, `facts` or `model`, and measures all 76 companies before and after.
 - Snapshot before you mutate current-state tables, so a diff is always possible.
 - Before you change a company's inputs (a seed file, a register row, an edit), open a revisit
   with `backend/revisits.py open TICKER --trigger ... --by <session> --db <the live book>`,

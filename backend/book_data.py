@@ -388,6 +388,18 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                          note=f"pulse readouts and decisions of the last "
                               f"{results_check.LEAD_DAYS} days with nothing from the "
                               f"company's own sources within {results_check.CONFIRM_DAYS} days"))
+        # A study whose result the company's own 10-Q or 10-K says it announced, still a
+        # pending readout (filed_results.py): a lead to the company's release, which
+        # closes nothing. AbbVie's AFFIRM and CERVINO sat pending for months this way.
+        filed = check.get("filed") or {}
+        leads = filed.get("items") or []
+        out.append(_tile("filed", "results a 10-Q or 10-K states, readout still pending",
+                         len(leads), None, items=leads,
+                         complete=not leads and not filed.get("error"),
+                         note=(f"could not check: {filed['error']}" if filed.get("error")
+                               else "the MD&A of each filer's newest 10-K and the 10-Qs "
+                                    "after it; a lead to the company's release, which "
+                                    "closes nothing")))
         quiet, in_fact = check["quiet"], check.get("quiet_in_fact") or []
         out.append(_tile("feeds", "companies with a live press feed",
                          check["companies"] - len(quiet), check["companies"],

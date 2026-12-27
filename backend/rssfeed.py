@@ -37,6 +37,17 @@ def parse_feed(xml_text: str) -> list[dict]:
     return items
 
 
+def is_feed(xml_text: str) -> bool:
+    """Whether a body is a feed at all, items or none. A refusal page sent with a 200
+    parses to no items, as an empty feed does, so the two are told apart here. Pure."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return False
+    return (root.tag.rsplit("}", 1)[-1] in ("rss", "RDF", "feed")
+            or root.find("channel") is not None)
+
+
 def _to_iso(pub_date) -> str | None:
     """RFC 822 pubDate to an ISO date, or None. FDA feeds use e.g.
     'Fri, 17 Jul 2026 12:00:00 EST'."""

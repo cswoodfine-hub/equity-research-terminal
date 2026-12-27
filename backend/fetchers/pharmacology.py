@@ -25,9 +25,11 @@ Phase 2 and later, and not retired.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -64,6 +66,101 @@ _SALTS = {
 
 SERVER_RETRIES = 3
 _RETRY_PAUSE_S = 2.0
+
+# The time budget. A healthy lookup answers in well under a second. On Sunday 2026-12-27
+# ChEMBL took 18 to 48 seconds a call and answered 504 to some. The fetch carried on drug
+# by drug, as it is built to, and the weekly every-source run was still inside its fetch
+# stage three and a half hours in, heading for GitHub's six-hour kill with nothing
+# published. One slow source must cost a run minutes, never the day's book.
+#
+# Three rules, each on what one refresh run has spent asking this source, summed over its
+# companies. Any one of them leaves the source alone for the rest of that run:
+#
+# - SLOW_BUDGET_S in lookups of SLOW_CALL_S or more. That morning's speed: a dozen
+#   lookups, about three minutes of the run's wall time on its four workers. A burst of
+#   quick 500s, retried inside ``get_json``, stays under SLOW_CALL_S and is not counted.
+# - a mean of SLOW_MEAN_S or more once MEAN_AFTER lookups are in. By 10:12Z the same day
+#   ChEMBL was answering in 4 to 8 seconds: under SLOW_CALL_S every time, and still ten
+#   times a healthy lookup, which is hours on a book of some 9,000 lookups.
+# - RUN_BUDGET_S in all. Whatever the first two miss costs at most this: two and a half
+#   hours summed is about 37 minutes on four workers, against 26 on the last ordinary
+#   Sunday (104 summed minutes, 2026-12-20).
+#
+# Once a rule is met every lookup raises at once, and the base fetcher records a failed
+# fetch for the company. Nothing of that company's is replaced, so its drugs keep the
+# rows of their last fetch. A failed fetch is not a live one, so the TTL has still lapsed
+# and the next run asks again, with a budget of its own.
+SLOW_CALL_S = 10.0
+SLOW_BUDGET_S = 300.0
+SLOW_MEAN_S = 3.0
+MEAN_AFTER = 40
+RUN_BUDGET_S = 9000.0
+
+
+class SourceTooSlow(RuntimeError):
+    """This run's time budget for the source is spent: it is not asked again."""
+
+
+class _Tally:
+    """What one run has spent asking this source, and why it stopped, once it has."""
+
+    __slots__ = ("lookups", "seconds", "slow", "why")
+
+    def __init__(self):
+        self.lookups, self.seconds, self.slow, self.why = 0, 0.0, 0.0, None
+
+    def add(self, took: float) -> None:
+        self.lookups += 1
+        self.seconds += took
+        if took >= SLOW_CALL_S:
+            self.slow += took
+        # A latch: a quick answer that lands after a rule is met does not reopen the source.
+        if self.why is None:
+            self.why = self._met()
+
+    def _met(self) -> str | None:
+        if self.slow >= SLOW_BUDGET_S:
+            return (f"{self.slow:.0f} s lost to lookups of {SLOW_CALL_S:.0f} s or more"
+                    f" (budget {SLOW_BUDGET_S:.0f} s)")
+        if self.lookups >= MEAN_AFTER and self.seconds / self.lookups >= SLOW_MEAN_S:
+            return (f"{self.lookups} lookups averaged {self.seconds / self.lookups:.1f} s"
+                    f" (limit {SLOW_MEAN_S:.0f} s)")
+        if self.seconds >= RUN_BUDGET_S:
+            return f"lookups took {self.seconds:.0f} s in all (budget {RUN_BUDGET_S:.0f} s)"
+        return None
+
+
+_clock = time.monotonic
+_tally_lock = threading.Lock()
+_tallies: dict = {}                # refresh run id -> what that run has spent here
+_RUNS_KEPT = 4                     # a long-lived process forgets the runs before these
+
+
+def tally(run_id) -> _Tally:
+    """The refresh run's tally for this source, shared by every company's fetcher on it."""
+    with _tally_lock:
+        if run_id not in _tallies:
+            _tallies[run_id] = _Tally()
+            for old in [k for k in _tallies if k != run_id][:-(_RUNS_KEPT - 1)]:
+                del _tallies[old]
+        return _tallies[run_id]
+
+
+def _note(spent: _Tally, took: float) -> str | None:
+    """Add one lookup to a tally. Returns the reason where this lookup is the one that
+    met a rule, so the caller says so once."""
+    with _tally_lock:
+        before = spent.why
+        spent.add(took)
+        return spent.why if before is None else None
+
+
+def _say_left_alone(why: str) -> None:
+    """One line on stdout at the moment the source is left alone, with the time on it, so
+    the job's log says so when it happens and not only in the run's summary at the end."""
+    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {SOURCE}: too slow,"
+          f" {why}; not asked again on this run, and the drugs not reached keep the rows"
+          " of their last fetch", flush=True)
 
 
 def get_json(url: str, params: dict | None = None) -> dict:
@@ -206,10 +303,32 @@ class PharmacologyFetcher(BaseFetcher):
         self.ticker = ticker.upper()
         self._targets: dict = {}
         self._molecules: dict = {}
+        self._own = _Tally()         # the tally of a fetch that is part of no refresh run
 
     @property
     def entity_key(self) -> str:
         return self.ticker
+
+    # --- the time budget ----------------------------------------------------------
+    def _spent(self) -> _Tally:
+        """The tally this fetch counts against: the refresh run's, shared by every
+        company's fetcher on it, or this fetcher's own where it runs outside one."""
+        return self._own if self.refresh_run_id is None else tally(self.refresh_run_id)
+
+    def _ask(self, url: str, params: dict | None = None) -> dict:
+        """One lookup through ``get_json``, timed against the run's budget. Raises
+        ``SourceTooSlow`` without asking once the budget is spent."""
+        spent = self._spent()
+        if spent.why:
+            raise SourceTooSlow(f"too slow on this run: {spent.why}; not asked again this"
+                                " run, the last fetch's rows are kept")
+        started = _clock()
+        try:
+            return get_json(url, params)
+        finally:
+            why = _note(spent, _clock() - started)
+            if why:
+                _say_left_alone(why)
 
     def _assets(self, conn) -> list[dict]:
         return [dict(r) for r in conn.execute(
@@ -235,11 +354,11 @@ class PharmacologyFetcher(BaseFetcher):
         key = name.lower()
         if key in self._molecules:
             return self._molecules[key]
-        found = parse_molecules(get_json(f"{CHEMBL}/molecule.json", {
+        found = parse_molecules(self._ask(f"{CHEMBL}/molecule.json", {
             "molecule_synonyms__molecule_synonym__iexact": name, "limit": 3,
             "only": "molecule_chembl_id,pref_name,molecule_type"}))
         if not found:
-            found = parse_molecules(get_json(f"{CHEMBL}/molecule.json", {
+            found = parse_molecules(self._ask(f"{CHEMBL}/molecule.json", {
                 "pref_name__iexact": name, "limit": 3,
                 "only": "molecule_chembl_id,pref_name,molecule_type"}))
         time.sleep(_POLITE_SLEEP_S)
@@ -251,7 +370,7 @@ class PharmacologyFetcher(BaseFetcher):
     def _target(self, chembl_id: str) -> dict | None:
         if chembl_id not in self._targets:
             self._targets[chembl_id] = parse_target(
-                get_json(f"{CHEMBL}/target/{chembl_id}.json"))
+                self._ask(f"{CHEMBL}/target/{chembl_id}.json"))
             time.sleep(_POLITE_SLEEP_S)
         return self._targets[chembl_id]
 
@@ -282,7 +401,7 @@ class PharmacologyFetcher(BaseFetcher):
             key = os.getenv("OPENFDA_API_KEY")
             if key:
                 params["api_key"] = key
-            got = parse_label(get_json(OPENFDA_LABEL, params))
+            got = parse_label(self._ask(OPENFDA_LABEL, params))
             time.sleep(_POLITE_SLEEP_S)
             if got:
                 return got
@@ -301,7 +420,7 @@ class PharmacologyFetcher(BaseFetcher):
                 molecules = self._resolve(asset)
                 mechanisms = []
                 for m in molecules:
-                    mech = parse_mechanisms(get_json(f"{CHEMBL}/mechanism.json", {
+                    mech = parse_mechanisms(self._ask(f"{CHEMBL}/mechanism.json", {
                         "molecule_chembl_id": m["chembl_id"], "limit": 50}))
                     time.sleep(_POLITE_SLEEP_S)
                     for x in mech:
@@ -315,6 +434,10 @@ class PharmacologyFetcher(BaseFetcher):
                          if asset["is_marketed"] or molecules else None)
                 out.append({"asset_id": asset["id"], "molecules": molecules,
                             "mechanisms": mechanisms, "label": label})
+            except SourceTooSlow:
+                # The budget is the run's, not the drug's. Stop here: the base fetcher
+                # records a failed fetch, and nothing of this company's is replaced.
+                raise
             except Exception as exc:     # one drug's lookup failing is not the run's
                 errors.append(f"{asset.get('generic_name') or asset.get('brand_name')}: {exc}")
                 failed.append(asset["id"])
