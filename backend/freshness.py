@@ -456,6 +456,111 @@ def report(doc: dict) -> list[str]:
     return out
 
 
+# --- on the Mac: the watch loop tells a person -------------------------------------
+
+CHECK_EVERY_S = 3600          # the watch works the document out once an hour
+TELL_AGAIN_H = 24             # a breach that lasts is told again once a day
+TRAVEL_PUSH_HOURS = 2         # the Mac's own pushes failing this long is a breach (FR-5)
+TOLD_FILE = "freshness_told.json"
+
+
+def note_travel(state: dict, line: str | None, now: float) -> None:
+    """Keep what the watch's travel push said (``one_writer.maybe_push``): when it last
+    pushed, and since when it has failed without a push in between."""
+    if not line:
+        return
+    if line.startswith("travel: pushed"):
+        state.pop("travel_failing_since", None)
+        state.pop("travel_error", None)
+        state["travel_pushed_at"] = now
+    elif line.startswith("travel: not pushed"):
+        state.setdefault("travel_failing_since", now)
+        state["travel_error"] = line[len("travel: not pushed: "):][:200]
+
+
+def push_check(state: dict, now: float) -> dict | None:
+    """The Mac's travel push as the watch saw it: a breach once it has failed for
+    TRAVEL_PUSH_HOURS with no push in between. None where it has not failed."""
+    since = state.get("travel_failing_since")
+    if since is None:
+        return None
+    hours = (now - since) / 3600
+    ok = hours < TRAVEL_PUSH_HOURS
+    return {"key": "travel_push", "tier": "A", "state": "ok" if ok else "breach",
+            "age": round(hours, 1), "limit": TRAVEL_PUSH_HOURS, "unit": "hours",
+            "detail": (f"the Mac's decisions have not travelled for {hours:.1f} hours: "
+                       f"{state.get('travel_error') or 'the push failed'}")}
+
+
+def _told(path: pathlib.Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def due(told: dict, doc: dict, now: dt.datetime) -> list[dict]:
+    """The alerting breaches to tell now: new since the last time each was told, or told
+    TELL_AGAIN_H ago. A check that has cleared is forgotten, so it is told at once if it
+    comes back. ``told`` ({key: when}) is updated in place."""
+    alerting = {c["key"]: c for c in doc["checks"] if c["state"] == "breach" and c.get("alert")}
+    for key in [k for k in told if k not in alerting]:
+        del told[key]
+    out = []
+    for key, check in alerting.items():
+        last = _when(told.get(key))
+        if last is None or (now - last).total_seconds() >= TELL_AGAIN_H * 3600:
+            told[key] = now.strftime(_STAMP)
+            out.append(check)
+    return out
+
+
+def watch_tick(state: dict, db_path=None, now: float | None = None, send=None,
+               log_dir: pathlib.Path | None = None) -> list[str]:
+    """Once an hour from the watch loop: the document for this Mac's book, a
+    notification for each alerting breach that is due (``due``), and a line for the
+    log when the set of breaches changes. Lines for the log; never raises."""
+    import time
+    now = time.time() if now is None else now
+    if "freshness_at" not in state:
+        state["freshness_at"] = now     # the first look is an hour after the watch starts
+        return []
+    if now - state["freshness_at"] < CHECK_EVERY_S:
+        return []
+    state["freshness_at"] = now
+    import db
+    if send is None:
+        import notify
+        send = notify.send
+    if log_dir is None:
+        import watch_files
+        log_dir = watch_files.LOG_DIR
+    at = dt.datetime.fromtimestamp(now, dt.timezone.utc)
+    conn = db.get_connection(db_path)
+    try:
+        extra = [c for c in [push_check(state, now)] if c]
+        doc = document(runs_from(conn), conn, now=at, extra=extra)
+    finally:
+        conn.close()
+    lines = []
+    breaches = sorted(doc["breaches"])
+    if breaches != state.get("freshness_breaches"):
+        state["freshness_breaches"] = breaches
+        lines.append(doc["line"])
+    path = pathlib.Path(log_dir) / TOLD_FILE
+    told = _told(path)
+    tell = due(told, doc, at)
+    for check in tell:
+        send("Novatalis Lens: an input is past its limit",
+             f"{check['key']}: {check.get('detail', '')}")
+        lines.append(f"freshness: told {check['key']}")
+    try:
+        path.write_text(json.dumps(told, indent=1))
+    except OSError:
+        pass
+    return lines
+
+
 def main(argv: list) -> int:
     """``freshness.py check [DB]``: print the document for a book and its runs. Exits 1
     where a check whose alert is switched on is past its limit, so a workflow step can
