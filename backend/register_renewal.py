@@ -14,8 +14,16 @@ Two registers are dated to one balance sheet and are not carried to the next:
   voucher proceeds were a claim "not in the 30 June figures" and would have been counted
   twice once a balance sheet held the cash.
 
-``worklist`` names both the day they happen. It reads and changes nothing: a row is a
-filer's own statement and somebody has to read the filing, since two of the companies
+A third thing is dated and says nothing when it ages: the debt line itself. ``cashflow``
+nets the newest one within 400 days of the cash, so a filer whose newer balance sheets
+tag no borrowings the ladder can read goes on being valued on the old line. Ionis's
+2025-12-31 line stood against its 2026-09-30 cash after $432.5mm of it had been repaid
+(audit BS-1). ``stale_debt`` lists every company whose debt line is more than a quarter
+older than its cash, with the report to read: the row to write is the newer balance
+sheet's borrowings in ``data/balance_sheet_updates.csv``.
+
+``worklist`` names all three the day they happen. It reads and changes nothing: a row is
+a filer's own statement and somebody has to read the filing, since two of the companies
 whose rows lapsed in the third quarter of 2026 had borrowed by then (Viking, Autolus).
 The scheduled run puts the count in its health summary, so a lapse is a notice the next
 morning and not a discovery a month on.
@@ -72,12 +80,14 @@ def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
     year of it and no register row for that date. ``state`` is "lapsed" where an earlier
     balance sheet had a row (the valuation was lost when the quarter rolled) and "never"
     where none ever did. ``claims``: every curated claim dated before its company's
-    balance sheet, to be read again against the newer filing.
+    balance sheet, to be read again against the newer filing. ``stale_debt``: every
+    company whose debt line is older than its cash by more than
+    ``cashflow.DEBT_STALE_DAYS``.
     """
     rows = _register_rows(register_path)
     curated = other_claims.curated(claims_path)
     conn = db.get_connection(db_path)
-    borrowings, claims = [], []
+    borrowings, claims, stale = [], [], []
     try:
         for co in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker"):
             ticker = (co["ticker"] or "").upper()
@@ -91,8 +101,15 @@ def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
                                    "label": line["label"], "as_of": line["as_of"],
                                    "balance_date": balance,
                                    "value": line["value"] * line["sign"]})
-            if cashflow._instant_at(conn, co["id"], "TotalDebt", balance,
-                                    cashflow.DEBT_WITHIN_DAYS):
+            debt = cashflow._instant_at(conn, co["id"], "TotalDebt", balance,
+                                        cashflow.DEBT_WITHIN_DAYS)
+            if debt:
+                days = cashflow._days_between(debt["period_end"], balance)
+                if days > cashflow.DEBT_STALE_DAYS:
+                    stale.append({"ticker": ticker, "balance_date": balance,
+                                  "debt_as_of": debt["period_end"], "days": days,
+                                  "value": debt["value"],
+                                  "filing": _filing(conn, co["id"], balance)})
                 continue
             held = rows.get(ticker, [])
             if balance in held:
@@ -106,10 +123,10 @@ def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
     finally:
         conn.close()
     lapsed = [b["ticker"] for b in borrowings if b["state"] == "lapsed"]
-    return {"borrowings": borrowings, "claims": claims,
+    return {"borrowings": borrowings, "claims": claims, "stale_debt": stale,
             "counts": {"lapsed": len(lapsed),
                        "never": sum(1 for b in borrowings if b["state"] == "never"),
-                       "claims": len(claims)},
+                       "claims": len(claims), "stale_debt": len(stale)},
             "lapsed": lapsed}
 
 
@@ -150,13 +167,21 @@ def health(db_path=None) -> dict | None:
     return {"lapsed": lapsed,
             "new": sorted(set(lapsed) - set(before or [])),
             "never": work["counts"]["never"],
-            "claims_to_reread": sorted({c["ticker"] for c in work["claims"]})}
+            "claims_to_reread": sorted({c["ticker"] for c in work["claims"]}),
+            "stale_debt": sorted(s["ticker"] for s in work["stale_debt"])}
 
 
 def _print(work: dict) -> None:
     counts = work["counts"]
     print(f"register of borrowings: {counts['lapsed']} lapsed, {counts['never']} never "
-          f"stated; claims older than their balance sheet: {counts['claims']}")
+          f"stated; claims older than their balance sheet: {counts['claims']}; debt "
+          f"lines more than a quarter older than their cash: {counts['stale_debt']}")
+    for s in work["stale_debt"]:
+        filing = s["filing"] or {}
+        print(f"  {s['ticker']:6} debt   dated {s['debt_as_of']}, {s['days']} days before "
+              f"the {s['balance_date']} balance sheet"
+              f"  read: {filing.get('form_type') or 'no report on file'} "
+              f"{filing.get('filed_date') or ''} {filing.get('url') or ''}".rstrip())
     for b in work["borrowings"]:
         filing = b["filing"] or {}
         print(f"  {b['ticker']:6} {b['state']:6} balance sheet {b['balance_date']}"
