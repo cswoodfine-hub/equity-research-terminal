@@ -931,6 +931,16 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     finally:
         conn.close()
 
+    # Rows a parser derived before its code changed are derived again from the payloads
+    # the book keeps, before anything is fetched: the run's record then shows what the
+    # change of program moved apart from what the day's data moved, and a filer EDGAR
+    # does not answer for today still gets the fix (rederive.py, audit FR-6). Soft.
+    try:
+        import rederive
+        rederived = rederive.summary(rederive.run(db_path, apply=True, when="changed"))
+    except Exception as exc:                                       # noqa: BLE001
+        rederived = {"error": f"{type(exc).__name__}: {exc}"[:300]}
+
     by_source: dict[str, dict] = {}
     lock = threading.Lock()
 
@@ -1268,7 +1278,9 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
               "guidance": guided, "biologic_loe": bio_loe,
               "trial_readouts": trial_reads, "mdna_revenue": mdna_revenue,
               "quarter_revenue": quarter_revenue,
-              "deals": deal_reads, "leadership": leaders, "changes": changes}
+              "deals": deal_reads, "leadership": leaders, "changes": changes,
+              # What was derived again from stored payloads before the fetch (rederive).
+              "rederived": rederived}
     # Whether a pending acquisition closed, from the target's own 8-K (deal_closings.py).
     # Before the valuations, so a deal that completed counts in today's call. Soft.
     try:
