@@ -16,8 +16,9 @@ What travels, in one folder (``ER_MAC_EDITS_DIR`` on the runner, read from the
   can add it to its copy of the register file;
 - ``local_reviews.ndjson``: each verdict a person gave on the review list (review.py), so
   the published book does not ask again for what was answered here;
-- ``local_press.ndjson``, ``orange_book.zip`` and ``local_meta.json``: the releases the
-  Mac read, FDA's Orange Book file, and the day of the export;
+- ``local_press.ndjson``, ``orange_book.zip``, ``fda_feeds.json`` and ``local_meta.json``:
+  the releases the Mac read, FDA's Orange Book file, FDA's three press feeds as the Mac
+  last read them (fetchers/news_fda.py), and the day of the export;
 - ``assumptions/``, a folder of seed files, and ``withdrawn_models.json``: the acquired
   models written here and the ones withdrawn (acquired_models.py).
 
@@ -148,6 +149,33 @@ def carry_orange_book(folder: pathlib.Path, cache: pathlib.Path | None = None,
     return True
 
 
+# fda.gov refuses the scheduled run's requests for its three press feeds too (from
+# 2026-12-10; fetchers/news_fda.py), so the Mac carries what it last read from each. The
+# fetcher keeps that copy beside the watch's log, rewritten only where a feed's items
+# changed; the travelling folder takes it as it stands.
+FDA_FEEDS = "fda_feeds.json"
+
+
+def carry_fda_feeds(folder: pathlib.Path, cache: pathlib.Path | None = None) -> int:
+    """Copy into ``folder`` the Mac's copy of FDA's feeds (``news_fda.keep``), each feed's
+    body as fda.gov answered it and the time it was read. The number of feeds carried."""
+    from fetchers import news_fda
+    if cache is None:
+        cache = news_fda.copy_path()
+    if cache is None or not cache.exists():
+        return 0
+    try:
+        held = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    feeds = {name: got for name, got in (held.items() if isinstance(held, dict) else ())
+             if name in news_fda.FEEDS and isinstance(got, dict) and got.get("body")}
+    if not feeds:
+        return 0
+    (folder / FDA_FEEDS).write_text(json.dumps(feeds, sort_keys=True), encoding="utf-8")
+    return len(feeds)
+
+
 def press(conn, days: int = PRESS_DAYS) -> list:
     """The press releases the Mac's watch read in the last ``days``, for the scheduled
     run, whose own requests most investor sites refuse (fetchers/press_ir.py)."""
@@ -218,6 +246,7 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
     import acquired_models
     models = acquired_models.export_into(folder)
     carried = False if on_runner() else carry_orange_book(folder)
+    feeds = 0 if on_runner() else carry_fda_feeds(folder)
     (folder / "local_meta.json").write_text(json.dumps(
         {"exported_on": dt.datetime.now(dt.timezone.utc).date().isoformat()}) + "\n")
     for name, items in (("local_changes.ndjson", moved), ("local_registers.ndjson", rows),
@@ -226,7 +255,8 @@ def export(folder: pathlib.Path, db_path=None) -> dict:
             for item in items:
                 handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
     return {**got, "changes": len(moved), "registers": len(rows), "press": len(releases),
-            "reviews": len(marks), "models": models, "orange_book": carried}
+            "reviews": len(marks), "models": models, "orange_book": carried,
+            "fda_feeds": feeds}
 
 
 def _lines(path: pathlib.Path) -> list:
