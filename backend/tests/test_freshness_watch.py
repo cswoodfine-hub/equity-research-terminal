@@ -27,7 +27,14 @@ def test_the_travel_push_is_a_breach_after_two_hours_of_failures():
 
 
 def _check(key, alert=True, state="breach"):
-    return {"key": key, "state": state, "alert": alert, "detail": f"{key} is late"}
+    return {"key": key, "state": state, "alert": {"mac": alert, "github": alert},
+            "detail": f"{key} is late"}
+
+
+def test_only_the_macs_channel_is_told_on_the_mac():
+    doc = {"checks": [{"key": "fx", "state": "breach", "detail": "",
+                       "alert": {"mac": False, "github": True}}]}
+    assert F.due({}, doc, NOW) == []
 
 
 def test_a_breach_is_told_once_then_once_a_day_and_again_at_once_after_it_clears():
@@ -74,7 +81,7 @@ def test_the_watch_looks_an_hour_after_it_starts_and_then_once_an_hour(tmp_path,
 def test_an_alert_switched_on_is_sent_once_and_remembered_across_a_restart(tmp_path,
                                                                           monkeypatch):
     path, sent = _book(tmp_path), []
-    monkeypatch.setattr(F, "alerts", lambda path=None: {"rates:*": True})
+    monkeypatch.setattr(F, "alerts", lambda path=None: {"rates:*": {"mac": True, "github": False}})
     send = lambda title, text: sent.append((title, text))              # noqa: E731
     state = {"freshness_at": T0 - 3600}
     lines = F.watch_tick(state, path, T0, send, tmp_path)

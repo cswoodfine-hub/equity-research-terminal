@@ -66,10 +66,20 @@ def test_a_mute_holds_through_its_last_day_and_lapses_the_day_after(tmp_path):
 
 def test_no_alert_is_switched_on_before_the_owner_says_so():
     switches = F.alerts()
-    assert switches and not any(switches.values())
+    assert switches and not any(on for channels in switches.values() for on in channels.values())
+    assert set(switches["source:*"]) == {"mac", "github"}
     assert F.alerting("source:fred", {"source:*": True}) is True
     assert F.alerting("source:fred", {"source:*": True, "source:fred": False}) is False
     assert F.alerting("travel", {"source:*": True}) is False
+
+
+def test_each_channel_is_switched_on_by_itself(tmp_path):
+    path = tmp_path / "alerts.csv"
+    path.write_text("check,mac,github\nsource:*,yes,no\nfx,yes,yes\n")
+    switches = F.alerts(path)
+    assert F.alerting("source:fred", switches, "mac") is True
+    assert F.alerting("source:fred", switches, "github") is False
+    assert F.alerting("fx", switches, "github") is True
 
 
 def test_only_a_value_input_or_a_lapsed_mute_counts():
@@ -260,7 +270,11 @@ def test_the_line_leads_with_the_inputs_past_their_limit():
     assert any("[alert not switched on]" in line for line in F.report(doc))
     on = F.document(runs, now=now, tiers_={"fred": A, "nasdaq": B, "f13": B}, muted_=mutes,
                     switches={"source:*": True})
-    assert on["alerting"] == ["source:fred"]
+    assert on["alerting"] == ["source:fred"] and on["alerting_mac"] == ["source:fred"]
+    mac_only = F.document(runs, now=now, tiers_={"fred": A, "nasdaq": B, "f13": B},
+                          muted_=mutes, switches={"source:*": {"mac": True, "github": False}})
+    assert mac_only["alerting"] == [] and mac_only["alerting_mac"] == ["source:fred"]
+    assert any("[alert on: mac]" in line for line in F.report(mac_only))
     quiet = F.document([_run(1, "2026-12-19", fred=OK)], now=now, tiers_={"fred": A},
                        muted_={}, switches={})
     assert quiet["line"] == "freshness: every value input is inside its limit"
@@ -276,6 +290,9 @@ def test_the_command_turns_red_only_for_an_alert_that_is_switched_on(tmp_path, m
     out = capsys.readouterr().out
     assert " UTC  freshness: " in out and "rates:DGS10" in out
     assert F.main(["check", path, "--strict"]) == 1
+    # The Mac's channel alone does not turn the GitHub step red.
+    monkeypatch.setattr(F, "alerts", lambda path=None: {"rates:*": {"mac": True, "github": False}})
+    assert F.main(["check", path]) == 0
     monkeypatch.setattr(F, "alerts", lambda path=None: {"rates:*": True})
     assert F.main(["check", path]) == 1
 

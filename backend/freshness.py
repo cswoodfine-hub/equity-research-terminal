@@ -123,17 +123,25 @@ def muted(today: dt.date | None = None, path: pathlib.Path | None = None) -> dic
     return out
 
 
+CHANNELS = ("mac", "github")
+
+
 def alerts(path: pathlib.Path | None = None) -> dict:
-    """{check key: True where the owner has switched its alert on}. A key may end in
-    ``*`` to cover every check that begins with it (``source:*``)."""
-    return {row["check"]: (row.get("alert") or "").lower() == "yes"
+    """{check key: {"mac": bool, "github": bool}}, where the owner has switched each
+    channel on: a notification on the Mac from the watch, and a red "Check freshness"
+    step on GitHub. A key may end in ``*`` to cover every check that begins with it."""
+    return {row["check"]: {c: (row.get(c) or "").lower() == "yes" for c in CHANNELS}
             for row in _rows(path or ALERTS_FILE) if row.get("check")}
 
 
-def alerting(key: str, switches: dict) -> bool:
+def alerting(key: str, switches: dict, channel: str = "github") -> bool:
+    """Whether the check's alert is on for the channel. An exact key wins over a
+    pattern. A switch given as a plain True or False stands for both channels."""
+    def on(value):
+        return value if isinstance(value, bool) else bool((value or {}).get(channel))
     if key in switches:
-        return switches[key]
-    return any(on for pattern, on in switches.items()
+        return on(switches[key])
+    return any(on(value) for pattern, value in switches.items()
                if pattern.endswith("*") and key.startswith(pattern[:-1]))
 
 
@@ -425,7 +433,7 @@ def document(runs: list | None = None, conn=None, now: dt.datetime | None = None
         checks.append(travel)
     checks += list(extra or [])
     for check in checks:
-        check["alert"] = alerting(check["key"], switches)
+        check["alert"] = {c: alerting(check["key"], switches, c) for c in CHANNELS}
     breaches = [c for c in checks if c["state"] == "breach"]
     display = [c for c in checks if c["state"] == "warn"]
     quiet = [c for c in checks if c["state"] == "muted"]
@@ -441,7 +449,8 @@ def document(runs: list | None = None, conn=None, now: dt.datetime | None = None
             + (f"; muted: {names(quiet)}" if quiet else ""))
     return {"as_of": now.strftime(_STAMP), "checks": checks, "line": line,
             "breaches": [c["key"] for c in breaches],
-            "alerting": [c["key"] for c in breaches if c["alert"]]}
+            "alerting": [c["key"] for c in breaches if c["alert"]["github"]],
+            "alerting_mac": [c["key"] for c in breaches if c["alert"]["mac"]]}
 
 
 def report(doc: dict) -> list[str]:
@@ -450,8 +459,10 @@ def report(doc: dict) -> list[str]:
     for check in doc["checks"]:
         if check["state"] == "ok":
             continue
+        on = [c for c in CHANNELS if (check.get("alert") or {}).get(c)]
         out.append(f"  {check['state']:6s} {check['key']}: {check.get('detail', '')}"
-                   + ("" if check["state"] != "breach" or check.get("alert")
+                   + ("" if check["state"] != "breach"
+                      else f" [alert on: {', '.join(on)}]" if on
                       else " [alert not switched on]"))
     return out
 
@@ -503,7 +514,8 @@ def due(told: dict, doc: dict, now: dt.datetime) -> list[dict]:
     """The alerting breaches to tell now: new since the last time each was told, or told
     TELL_AGAIN_H ago. A check that has cleared is forgotten, so it is told at once if it
     comes back. ``told`` ({key: when}) is updated in place."""
-    alerting = {c["key"]: c for c in doc["checks"] if c["state"] == "breach" and c.get("alert")}
+    alerting = {c["key"]: c for c in doc["checks"]
+                if c["state"] == "breach" and (c.get("alert") or {}).get("mac")}
     for key in [k for k in told if k not in alerting]:
         del told[key]
     out = []
@@ -563,8 +575,8 @@ def watch_tick(state: dict, db_path=None, now: float | None = None, send=None,
 
 def main(argv: list) -> int:
     """``freshness.py check [DB]``: print the document for a book and its runs. Exits 1
-    where a check whose alert is switched on is past its limit, so a workflow step can
-    turn red; ``--strict`` exits 1 on any breach, switched on or not."""
+    where a check whose GitHub alert is switched on is past its limit, so a workflow step
+    can turn red; ``--strict`` exits 1 on any breach, switched on or not."""
     import db
     if not argv or argv[0] != "check":
         print("usage: freshness.py check [DB] [--strict] [--json] [--mac-at STAMP]")

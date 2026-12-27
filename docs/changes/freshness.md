@@ -21,19 +21,20 @@ For `CLAUDE.md`, with the notes on the refresh, run health and the watch. Label:
     series (5), the monthly IRLTLT01 series (100 days), the last read of the Paragraph IV list (14 days)
     and the Orange Book (8), and the Mac's travelled decisions at the run's start (12 hours,
     `one_writer.BACKSTOP_HOURS`).
-  - **Alerts are switched on one by one** in `data/freshness_alerts.csv`, by the owner. A check that is
-    not switched on is still worked out, printed and shown.
+  - **Alerts are switched on one by one, per channel**, in `data/freshness_alerts.csv`, by the owner:
+    `mac` (a notification from the watch) and `github` (a red "Check freshness" step). A check that is not
+    switched on is still worked out, printed and shown.
 - **A run is abnormal only on a value input.** `run_health.summarise` takes `counted`, which the refresh
   fills from `freshness.counts`: Tier A, or a mute that has lapsed. A display or muted source that fails
   stays in the line after "not counted (display only or muted)".
 - **Where it shows.**
   - A whole-universe run carries the document in `detail.health.freshness`. The scheduled job prints its
     line and each breach under the health line.
-  - `refresh.yml` ends with a "Check freshness" step. It fails only for a check whose alert is switched
+  - `refresh.yml` ends with a "Check freshness" step. It fails only for a check whose `github` alert is
     on, so GitHub emails the owner on a day the Mac is off.
   - The watch works the document out once an hour, starting an hour after it starts. It adds a check of
-    its own: the travel push failing for two hours with no push in between (`travel_push`). An alert that
-    is switched on is sent through `notify.send` once, then once a day while it lasts, and at once again
+    its own: the travel push failing for two hours with no push in between (`travel_push`). An alert whose
+    `mac` channel is on is sent through `notify.send` once, then once a day while it lasts, and at once again
     if it clears and comes back (`freshness_told.json` in the logs folder).
   - The watch's log lines, the travel lines among them, now carry a UTC time.
 - **A muted source is asked for three companies a run** (`refresh.MUTED_PROBES`). If none answers, the rest
