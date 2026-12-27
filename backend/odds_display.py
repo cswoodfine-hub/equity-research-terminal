@@ -445,8 +445,23 @@ def gate_fields(row: dict | None, area: str | None = None,
         row.get("evidence"), dict) else None
     if basis == "stated":
         odds = describe_gate(p, row.get("gate"), area, stated_legs=True)
+    elif (basis == "indication layer" and p is not None
+          and row.get("gate") == "nda_to_approval"):
+        # A regulator's decision on a layer: the odds the value carries it at times
+        # CDER's first-cycle share. Published where those odds are a filing rate of the
+        # table, else the research's own figure with no sampling interval.
+        held, step = row.get("layer_value_odds"), first_cycle_step()
+        rate = _published_rate(float(held), "nda_to_approval") if held is not None else None
+        odds = (_shown(p, "published", chain_interval((rate, step)), note=FIRST_CYCLE_NOTE)
+                if rate and step and _close(p, float(held) * step[0], 5e-5)
+                else _shown(p, "judgement"))
     elif basis in ("indication layer", "scenario") and p is not None:
-        rate = _published_rate(p, row.get("gate"))
+        # A layer's odds are the value's own over what the gate leaves, so they sit a
+        # rounding away from the published rate the research wrote them from (0.557 for
+        # 0.636 x 0.875): the gate names that rate and its row gives the interval.
+        named = row.get("p_gate_published")
+        rate = _published_rate(float(named) if named is not None
+                               and abs(float(named) - p) <= 2e-3 else p, row.get("gate"))
         odds = (_shown(p, "published", chain_interval((rate,))) if rate
                 else _shown(p, "judgement"))
     else:

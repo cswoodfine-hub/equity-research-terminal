@@ -98,6 +98,45 @@ def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
                 (ticker, row["id"])
 
 
+def test_every_layer_gate_carries_the_odds_the_value_does(stakes):
+    """A layer gate stakes what the forecast holds for the indication, at the odds the
+    forecast holds it (audit OG-3). Until 2026-12-28 every one read the All indications
+    rows instead: 71 of 95 disagreed with the value, eight priced a readout on a layer
+    already read out, filed or approved, and eight staked a layer the value left out."""
+    import approval_tree
+    import assumptions as A
+    import forecast
+    conn = db.get_connection()
+    try:
+        for ticker, got in stakes.items():
+            for row in (r for r in got["priced"] if r["legs_basis"] == "indication layer"):
+                where = (ticker, row["id"])
+                assert row["pos_failure"] <= row["pos_now"] <= row["pos_success"], where
+                assert 0.0 < row["p_gate"] < 1.0, where
+                assert (row["p_gate"] * row["pos_success"]
+                        + (1 - row["p_gate"]) * row["pos_failure"]) == pytest.approx(
+                    row["pos_now"], rel=1e-9), where
+                assert row["pos_now"] == pytest.approx(row["layer_value_odds"]), where
+                if row["catalyst_type"] in approval_tree.DECISION_TYPES:
+                    assert row["gate"] == "nda_to_approval" and row["pos_success"] == 1.0
+                    assert row["pos_failure"] > 0.0, where
+                pair_id = row.get("asset_indication_id")
+                loaded = A.load(conn, row["asset_id"])
+                if pair_id is None or not loaded.get("is_marketed"):
+                    continue          # one population over several, or a lead's layer
+                indication = conn.execute(
+                    "SELECT indication_id FROM asset_indications WHERE id = ?",
+                    (pair_id,)).fetchone()[0]
+                entry = next(e for e in loaded["indications"]
+                             if e.get("indication_id") == indication)
+                own = entry.get("scalars") or {}
+                assert entry.get("approved") is False, where
+                assert own.get("base_pool_overlap_pct") is not None, where
+                assert row["pos_now"] == pytest.approx(forecast.layer_pos(own, True)), where
+    finally:
+        conn.close()
+
+
 def test_every_unpriced_catalyst_names_a_published_reason(stakes):
     for ticker, got in stakes.items():
         for row in got["unpriced"]:
