@@ -326,13 +326,31 @@ def _tree(repo: pathlib.Path, folder: pathlib.Path, skipped: list, prefix: str =
     return _git(repo, "mktree", "-z", data="".join(e + "\0" for e in entries).encode())
 
 
+def _on_remote(repo: pathlib.Path, remote: str, branch: str) -> bool:
+    """Whether ``remote`` has ``branch``, as the remote itself answers (``ls-remote``).
+    A remote that cannot be asked raises: no answer is never read as no branch."""
+    ref = f"refs/heads/{branch}"
+    listed = _git(repo, "ls-remote", "--heads", remote, ref)
+    return any(line.split("\t")[-1] == ref for line in listed.splitlines())
+
+
 def push(repo: pathlib.Path | None = None, db_path=None, remote: str = "origin",
          branch: str = BRANCH) -> dict:
     """Write the folder that travels as one commit on ``branch`` (data/mac/...), made
     from blobs and trees rather than a checkout, so the working tree and the current
     branch are never touched, and push it. A subfolder (the acquired models'
     ``assumptions/``) is a tree inside data/mac/. Unchanged content is not pushed.
-    ``skipped`` names what was neither a file nor a folder and did not travel."""
+    ``skipped`` names what was neither a file nor a folder and did not travel.
+
+    The commit's parent is the branch as the remote holds it, fetched into the branch's
+    own tracking ref and read from there. Until 2026-12-27 it was read from
+    ``FETCH_HEAD``, which every fetch in the checkout rewrites: on 2026-12-26 at 20:33
+    UTC another fetch landed between this one and the read, the commit was built on
+    main, and the push was refused as no fast-forward. A fetch that failed was also read
+    as "no branch yet" and answered with a commit that had no parent. Now the remote is
+    asked first (``_on_remote``); where it cannot be asked nothing is built and the hour
+    is skipped. The push names the parent it expects (``--force-with-lease``), so a
+    branch that moved in between is refused by the remote, never overwritten."""
     repo = repo or pathlib.Path(__file__).resolve().parent.parent
     skipped: list = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -341,17 +359,19 @@ def push(repo: pathlib.Path | None = None, db_path=None, remote: str = "origin",
         mac = _tree(repo, folder, skipped) or _git(repo, "mktree", data=b"")
     data_tree = _git(repo, "mktree", data=f"040000 tree {mac}\tmac\n".encode())
     root = _git(repo, "mktree", data=f"040000 tree {data_tree}\tdata\n".encode())
-    try:
-        _git(repo, "fetch", "--quiet", remote, branch)
-        parent = _git(repo, "rev-parse", "FETCH_HEAD")
+    parent = ""                          # the branch does not exist yet
+    if _on_remote(repo, remote, branch):
+        tracking = f"refs/remotes/{remote}/{branch}"
+        _git(repo, "fetch", "--quiet", "--no-write-fetch-head", remote,
+             f"+refs/heads/{branch}:{tracking}")
+        parent = _git(repo, "rev-parse", "--verify", f"{tracking}^{{commit}}")
         if _git(repo, "rev-parse", f"{parent}^{{tree}}") == root:
             return {**counts, "pushed": False, "why": "unchanged", "skipped": skipped}
-        parents = ["-p", parent]
-    except subprocess.CalledProcessError:
-        parents = []                     # the branch does not exist yet
-    commit = _git(repo, "commit-tree", root, *parents, "-m",
+    commit = _git(repo, "commit-tree", root, *(["-p", parent] if parent else []), "-m",
                   f"data(mac): the Mac's decisions as of {events.now()}")
-    _git(repo, "push", "--quiet", remote, f"{commit}:refs/heads/{branch}")
+    # An empty lease means "only if the remote has no such branch".
+    _git(repo, "push", "--quiet", f"--force-with-lease=refs/heads/{branch}:{parent}",
+         remote, f"{commit}:refs/heads/{branch}")
     return {**counts, "pushed": True, "commit": commit, "skipped": skipped}
 
 
