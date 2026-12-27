@@ -11,8 +11,10 @@ company), which is what keeps a full ``scope=all`` to minutes rather than tens o
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
+import time
 import traceback
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -133,6 +135,88 @@ DEFAULT_TICKER = "LLY"
 # company, so this also caps concurrent requests per host: 4 workers keeps EDGAR well
 # under its 10 requests/second limit.
 MAX_WORKERS = int(os.getenv("ER_TOOL_REFRESH_WORKERS", "4"))
+
+# How often a universe refresh says where it is, in seconds. The scheduled run printed
+# one line when it began and nothing more until it ended. So on 2026-12-27 a fetch stage
+# three and a half hours long (ChEMBL answering in 18 to 48 seconds a call) looked the
+# same on the job's page as one about to finish, and the stuck source had to be found
+# from outside. A run shorter than this prints nothing new. 0 turns it off.
+HEARTBEAT_S = float(os.getenv("ER_TOOL_REFRESH_HEARTBEAT_S", "300"))
+
+
+class _Progress:
+    """Where a universe refresh is, for the line it prints every ``HEARTBEAT_S``."""
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._began = clock()
+        self._fetched_at = None           # when the last company's fetchers finished
+        self._reader = None               # (name, since) of the reader running now
+        self._in_flight: dict = {}        # worker thread -> (label, source, since)
+        self.companies = 0
+        self.done = 0
+
+    def fetching(self, companies: int) -> None:
+        with self._lock:
+            self.companies = companies
+
+    def begin(self, label: str, source: str) -> None:
+        """This thread starts one fetcher: ``label`` is the ticker, or what it is for."""
+        with self._lock:
+            self._in_flight[threading.get_ident()] = (label, source, self._clock())
+
+    def end(self, company: bool = False) -> None:
+        with self._lock:
+            self._in_flight.pop(threading.get_ident(), None)
+            self.done += 1 if company else 0
+
+    def fetched(self) -> None:
+        with self._lock:
+            self._in_flight.clear()
+            self._fetched_at = self._clock()
+
+    def reading(self, name: str | None) -> None:
+        with self._lock:
+            self._reader = (name, self._clock()) if name else None
+
+    def line(self) -> str:
+        with self._lock:
+            now = self._clock()
+            head = f"refresh: {(now - self._began) / 60:.0f} min in"
+            if self._fetched_at is None:
+                busy = sorted(((now - since, label, source)
+                               for label, source, since in self._in_flight.values()),
+                              reverse=True)
+                where = ", ".join(f"{label} {source} {secs:.0f} s"
+                                  for secs, label, source in busy) or "nothing"
+                return (f"{head}; {self.done} of {self.companies} companies fetched;"
+                        f" in flight: {where}")
+            after = f"{(now - self._fetched_at) / 60:.0f} min after the fetch"
+            if self._reader:
+                name, since = self._reader
+                return (f"{head}; all {self.companies} companies fetched; {after}, in the"
+                        f" reader {name} for {(now - since) / 60:.0f} min")
+            return (f"{head}; all {self.companies} companies fetched; {after}, between"
+                    " readers (mapping, seeds, valuations)")
+
+
+def _say(line: str) -> None:
+    """One line on stdout with the time on it, in ``scheduled_refresh._log``'s shape."""
+    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {line}", flush=True)
+
+
+def _heartbeat(progress: _Progress, stop: threading.Event, every_s: float, say=_say) -> None:
+    while not stop.wait(every_s):
+        try:
+            say(progress.line())
+        except Exception:                 # a line that cannot be printed never costs the run
+            pass
+
+
+# The progress of the universe refresh a thread is running, for ``_run_refresh_all`` and
+# ``_read`` to find without a change to how either is called.
+_beat = threading.local()
 
 
 def _apply_mac(db_path=None) -> dict:
@@ -361,8 +445,15 @@ def _read(calls: dict, name: str, reader, *args, **kwargs):
     The count is the reader's own only because the readers run one after another. What
     is asked of the model while the fetchers run in their pool is counted as one stage.
     """
-    with llm.counting() as count:
-        out = reader(*args, **kwargs)
+    progress = getattr(_beat, "progress", None)
+    if progress is not None:
+        progress.reading(name)
+    try:
+        with llm.counting() as count:
+            out = reader(*args, **kwargs)
+    finally:
+        if progress is not None:
+            progress.reading(None)
     calls[name] = count.as_dict()
     return out
 
@@ -759,11 +850,20 @@ def run_refresh_all(db_path=None, force: bool = False) -> dict:
         pass
     db.init(db_path)
     run_id = _start_run(db_path)
+    # Where the run is, said every HEARTBEAT_S for as long as it lasts (_Progress).
+    progress, stop = _Progress(), threading.Event()
+    _beat.progress = progress
+    if HEARTBEAT_S > 0:
+        threading.Thread(target=_heartbeat, args=(progress, stop, HEARTBEAT_S),
+                         name="refresh-heartbeat", daemon=True).start()
     try:
         return _run_refresh_all(db_path, force, run_id)
     except Exception as exc:
         _fail_run(db_path, run_id, exc)
         raise
+    finally:
+        stop.set()
+        _beat.progress = None
 
 
 def went_quiet(db_path, by_source: dict, run_id: int | None = None) -> list[dict]:
@@ -851,18 +951,26 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         agg["errors"].extend(f"{label}: {e}" for e in result.errors)
         agg["notes"].extend(f"{label}: {n}" for n in result.notes)
 
+    # Where the run is, for its heartbeat (run_refresh_all starts it and holds it here).
+    progress = getattr(_beat, "progress", None) or _Progress()
+    progress.fetching(len(companies))
+
     # Universe downloads (Orange/Purple Book) run once for the whole universe.
     for fetcher in _universe_fetchers(db_path):
         fetcher.refresh_run_id = run_id
         fetcher.force = force
+        progress.begin("universe", fetcher.source)
         record(fetcher.run(), fetcher.entity_key)
+    progress.end()
 
     # Companies run in parallel; each company's own fetchers stay sequential.
     def run_company(company):
         for fetcher in _company_fetchers(company, db_path):
             fetcher.refresh_run_id = run_id
             fetcher.force = force
+            progress.begin(company["ticker"], fetcher.source)
             record(fetcher.run(), company["ticker"])
+        progress.end(company=True)
 
     # Model calls are counted reader by reader (``_read``); the label reader runs inside
     # its fetcher, on the pool's threads, so the fetch stage is counted as one.
@@ -870,6 +978,7 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     with llm.counting() as fetch_calls:
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             list(pool.map(run_company, companies))
+    progress.fetched()
     calls["labels"] = fetch_calls.as_dict()
 
     # Bind the trials just fetched to the assets they study, before anything reads the
