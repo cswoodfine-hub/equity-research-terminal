@@ -1,0 +1,15 @@
+# Seed corrections the book keeps: a row a seed file now states differently, which the refresh does not
+# overwrite because the row has no ledger entry (written before seeds were ledgered) or was changed since
+# the seed wrote it (backend/assumptions.reconcile_seeds). Listed so a new one is seen: the refresh's
+# health is abnormal on a row this file does not list, and backend/seed_check.py fails on one. Take a row
+# out when the book takes the file's value (assumptions.save with a reason, or an adoption in
+# data/seed_row_adoptions.csv) or the file is changed to the book's. First listed 2026-12-27 (accuracy
+# swarm SM-2): ROG Wilserdly's cost rows are +$2.0bn and JNJ ramantamig's +$0.1bn on a clone.
+ticker,asset,indication,region,scenario,key,year,book,file,why,noted_on
+JNJ,Ramantamig,,US,base,forecast_start_year,,2032.0,2030.0,changed since the seed wrote it,2026-12-27
+JNJ,Ramantamig,Multiple Myeloma,US,base,eligible_pct,,0.45,0.35,no ledger entry,2026-12-27
+JNJ,Ramantamig,Multiple Myeloma,US,base,penetration_peak_pct,,0.2,0.25,no ledger entry,2026-12-27
+ROG,Wilserdly,,US,base,cogs_pct,,0.27058,0.190564,no ledger entry,2026-12-27
+ROG,Wilserdly,,US,base,rd_pct,,0.217049,0.237051,no ledger entry,2026-12-27
+ROG,Wilserdly,,US,base,sga_pct,,0.246456,0.229839,no ledger entry,2026-12-27
+ROG,Wilserdly,,US,base,other_costs_pct,,-0.03443,-0.042714,no ledger entry,2026-12-27

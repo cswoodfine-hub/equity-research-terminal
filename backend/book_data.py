@@ -356,6 +356,10 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      note=f"run {src['run']['id']}, {src['run']['started_at']} UTC"
                      if src.get("run") else None))
 
+    # 5a. Seed rows left out of the book: files that load nothing and corrections the
+    # book keeps (seed_check.py). Amber on one the registers do not list.
+    out.append(_seeds_tile(conn))
+
     # 6. Recorded prices that were not closes: a record kept, not a fault to clear.
     pr = price_record.summary(db_path)
     out.append(_tile("prices", "recorded prices that were not closes", pr.get("rows") or 0,
@@ -477,6 +481,34 @@ def _random_audit_tile(today=None, path=None, universe_path=None) -> dict:
     return _tile("random_audit", label, got["done"], got["whole"], items=items, note=note,
                  complete=(got["recorded"] and got["done"] == got["whole"]
                            and not got["earlier_open"]))
+
+
+def _seeds_tile(conn) -> dict:
+    """The last full refresh's seed files that load nothing and corrections withheld,
+    against their registers (``seed_check``). Known ones are listed; a new one is amber.
+    Until 2026-12-27 the refresh kept only the count it wrote, and ten files (236 rows)
+    and seven corrections were left out of the book with nothing to say so."""
+    run = _last_full_run(conn)
+    seeds = (((run or {}).get("detail") or {}).get("health") or {}).get("seeds")
+    if not seeds:
+        return _tile("seeds", "seed rows left out of the book, none new", None, None,
+                     note="no refresh since seeds were checked")
+    new_files, new_rows = seeds.get("new_orphans") or [], seeds.get("new_withheld") or []
+    items = ([{"file": f, "why": "loads nothing", "new": f in new_files}
+              for f in seeds.get("orphans") or []]
+             + [{"row": f"{w.get('ticker')} {w.get('asset')} {w.get('key')}"
+                        + (f" {w.get('year')}" if w.get("year") else ""),
+                 "why": f"withheld: the file says {w.get('file')}, the book keeps {w.get('book')}",
+                 "new": False} for w in seeds.get("withheld") or []])
+    new = len(new_files) + len(new_rows)
+    files, rows = len(seeds.get("orphans") or []), len(seeds.get("withheld") or [])
+    note = (f"run {run['id']}: {files} file{'s' if files != 1 else ''} "
+            f"({seeds.get('orphan_rows') or 0} rows) load{'s' if files == 1 else ''} nothing, "
+            f"{rows} correction{'s' if rows != 1 else ''} withheld"
+            + (f"; new: {', '.join(new_files + new_rows)}" if new else "; all listed in the"
+               " registers (data/unloaded_seed_files.txt, data/withheld_seed_rows.csv)"))
+    return _tile("seeds", "seed rows left out of the book, none new", new, None, items=items,
+                 note=note, complete=not new, value=len(items))
 
 
 def _decisions_tile(conn) -> dict:
