@@ -1094,7 +1094,10 @@ def company_fair_value(ticker: str, rating_only: bool = False) -> dict:
     out = fair_value.company(None, ticker, rating_only=rating_only)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker}")
-    return out
+    # What made the figure: the code, the engine and the inputs, the same three a recorded
+    # row carries, so the page and the record can be set side by side (fingerprint.py).
+    import fingerprint
+    return {**out, "made_by": fingerprint.made_by(None, ticker)}
 
 
 @app.get("/companies/{ticker}/forecast/{asset_id}/verdict")
