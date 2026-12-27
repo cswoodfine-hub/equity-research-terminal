@@ -1,0 +1,53 @@
+#!/bin/sh
+# The suite behind `make verify`: a real exit code, one suite at a time on this Mac, and
+# a log that belongs to this worktree.
+#
+# - Never in the checkout the app runs from. There backend/er_tool.db is the live book,
+#   which the suite opens for writing, and every file the suite touches under backend/
+#   reloads the app's API. A worktree whose backend/er_tool.db links to the live book is
+#   refused for the same reason: copy the book, never link it (tools/wt does).
+# - Under the machine's suite slot (tools/slot), so suites queue instead of colliding.
+#   Two at once took 21 to 27 minutes each against 13 to 16 alone.
+# - The log is <this worktree's git dir>/er_verify.log. Until 2026-12-27 every worktree
+#   wrote /tmp/er_verify.log, and two suites at once left one file holding parts of
+#   both: the tail printed here could be the other run's.
+#
+# test_refresh.py is left out: its tests go to the network. `make test` runs them.
+top=$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "verify: not inside a git checkout" >&2
+    exit 2
+}
+cd "$top" || exit 2
+app="${ER_APP_DIR:-$HOME/Library/Application Support/NovatalisLens}"
+real() { realpath "$1" 2>/dev/null || (cd "$1" 2>/dev/null && pwd -P) || echo "$1"; }
+
+why=""
+if [ -f "$app/repo_path" ] && [ "$(real "$(cat "$app/repo_path")")" = "$(real "$top")" ]; then
+    why="this is the checkout the app runs from"
+elif [ -L backend/er_tool.db ]; then
+    case "$(real backend/er_tool.db)" in
+        "$(real "$app/book")"/*) why="backend/er_tool.db links to the live book" ;;
+    esac
+fi
+if [ -n "$why" ]; then
+    echo "verify: refused, $why." >&2
+    echo "verify: the suite opens that book for writing and its files reload the app's API." >&2
+    echo "verify: run it from a worktree of your own: tools/wt new <stream> <task>" >&2
+    exit 2
+fi
+
+log="$(git rev-parse --absolute-git-dir)/er_verify.log"
+"$top/tools/slot" sh -c '
+    cd backend && exec .venv/bin/python -m pytest tests/ -q --ignore=tests/test_refresh.py > "$0" 2>&1
+' "$log"
+rc=$?
+tail -3 "$log"
+if [ -e backend/er_tool.db ]; then
+    book="book $(real backend/er_tool.db)"
+else
+    book="no book at backend/er_tool.db, so the book tests were skipped"
+fi
+echo "verify: $top at $(git rev-parse --short=8 HEAD), exit $rc"
+echo "verify: $book"
+echo "verify: log $log"
+exit $rc

@@ -50,6 +50,13 @@ for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
               "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"):
     os.environ.pop(_name, None)
 
+# Nor does a test that runs the hook or `make verify` take, or wait for, this Mac's one
+# suite slot (tools/slot): a targeted test would sit behind another session's suite for
+# a quarter of an hour. The suite's slot is a folder of its own, and a test starts
+# outside any hold, whatever the run that started it is inside.
+os.environ["ER_LOCK_DIR"] = _tempfile.mkdtemp(prefix="er_locks_")
+os.environ.pop("ER_SUITE_SLOT", None)
+
 import pytest
 
 import db
