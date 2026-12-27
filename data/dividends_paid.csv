@@ -12,8 +12,15 @@
 # year, after its annual general meeting in March, so the distribution the half-year report gives
 # for 2025 is the year's.
 #
-# Columns: ticker, period_end (the last day of the year the dividends were paid in), value_m
+# A row may also give the dividends paid in the first six or nine months of a year (months 6 or 9),
+# for a balance sheet dated inside it: the sum of the parts takes off only what is still to be paid
+# after such a balance sheet (forecast_view._dividends_after), and Roche paid the whole of 2026's in
+# March.
+#
+# Columns: ticker, period_end (the last day of the period the dividends were paid in), value_m
 # (millions, as printed, positive), unit, source (the document and page, with its address),
-# caption (as the document prints it), quote (the sentence or table row, word for word).
-ticker,period_end,value_m,unit,source,caption,quote
-ROG,2025-12-31,7731,CHF,"Roche Half-Year Report 2026, page 70 and note 15 on page 73 (https://assets.roche.com/f/176343/x/8a0b362d66/hy26e.pdf)",Dividends to Roche shareholders,"On 10 March 2026 the shareholders approved the distribution of a dividend of CHF 9.80 per share and non-voting equity security (2025: CHF 9.70) in respect of the 2025 business year. The distribution to holders of outstanding shares and non-voting equity securities totalled CHF 7,802 million (2025: CHF 7,731 million) ... Dividends paid in millions of CHF, Six months ended 30 June 2026 2025: Dividends to Roche shareholders (7,802) (7,731)"
+# caption (as the document prints it), quote (the sentence or table row, word for word), months
+# (12 when blank; 6 or 9 for the first months of a year).
+ticker,period_end,value_m,unit,source,caption,quote,months
+ROG,2025-12-31,7731,CHF,"Roche Half-Year Report 2026, page 70 and note 15 on page 73 (https://assets.roche.com/f/176343/x/8a0b362d66/hy26e.pdf)",Dividends to Roche shareholders,"On 10 March 2026 the shareholders approved the distribution of a dividend of CHF 9.80 per share and non-voting equity security (2025: CHF 9.70) in respect of the 2025 business year. The distribution to holders of outstanding shares and non-voting equity securities totalled CHF 7,802 million (2025: CHF 7,731 million) ... Dividends paid in millions of CHF, Six months ended 30 June 2026 2025: Dividends to Roche shareholders (7,802) (7,731)",
+ROG,2026-06-30,7802,CHF,"Roche Half-Year Report 2026, page 70 and note 15 on page 73 (https://assets.roche.com/f/176343/x/8a0b362d66/hy26e.pdf)",Dividends to Roche shareholders,"The distribution to holders of outstanding shares and non-voting equity securities totalled CHF 7,802 million (2025: CHF 7,731 million) ... Dividends paid in millions of CHF, Six months ended 30 June 2026 2025: Dividends to Roche shareholders (7,802) (7,731)",6
