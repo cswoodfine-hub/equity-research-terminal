@@ -1,0 +1,13 @@
+# Which freshness checks may send an alert (backend/freshness.py): a notification on the Mac and a failed "Check
+# freshness" step on GitHub. Every check is worked out, printed and shown whether or not its alert is on. The owner
+# switches each on. A check ending in * covers every check that begins with it.
+check,alert,since,why
+source:*,no,,a value input that erred or returned nothing on two asked runs in a row
+mute:*,no,,a mute that has lapsed while its source still says nothing
+prices,no,,the newest close is over three business days old or a company has no close for it
+fx,no,,the newest exchange rate is over five business days old
+rates:*,no,,a rate series is past its age
+list:*,no,,a list behind loss of exclusivity has not been read inside its limit
+travel,no,,the Mac's decisions last travelled over twelve hours before the run
+balance_sheet,no,,a company is valued on a balance sheet older than a report it has filed
+product_quarters,no,,a company's newest product quarter is older than its newest results
