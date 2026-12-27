@@ -89,6 +89,10 @@ class FinancialsEdgarFetcher(BaseFetcher):
         self.ticker = ticker.upper()
         self._parsed: dict = {}
         self._statements: dict = {}
+        # The bytes EDGAR sent, kept with the rows they give so a later change to the
+        # parser can derive those rows again without asking (rederive.py). None where
+        # the rows come from somewhere else, a stored payload among them.
+        self._body: bytes | None = None
 
     @property
     def entity_key(self) -> str:
@@ -115,7 +119,10 @@ class FinancialsEdgarFetcher(BaseFetcher):
         url = COMPANYFACTS_URL.format(cik=company["cik"])
         request = urllib.request.Request(url, headers={"User-Agent": user_agent})
         with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            body = resp.read()
+        payload = json.loads(body.decode("utf-8"))
+        self._body = body
+        return payload
 
     def normalise(self, raw) -> list[dict]:
         self._statements = parse_statements(raw)
@@ -219,6 +226,12 @@ class FinancialsEdgarFetcher(BaseFetcher):
                         EDGAR_SOURCE,
                     ),
                 )
+            if self._body is not None:
+                # In the same write as the rows it gave: the payload on file is always
+                # the one the rows on file were derived from.
+                import rederive
+                rederive.keep(conn, rederive.COMPANYFACTS, self.ticker, self._body)
+                self._body = None
             conn.commit()
         finally:
             conn.close()
