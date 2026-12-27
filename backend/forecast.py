@@ -402,6 +402,26 @@ def first_growth_step(base_end, first_year) -> float:
 
 
 
+def growth_own_year(inputs: dict, first_year) -> dict | None:
+    """Where the growth rate was struck on the first forecast year's own filed periods
+    (``inputs["growth_period_end"]``, read by ``assumptions.growth_period_end``):
+    ``through`` the last day of those periods, ``prior`` the year before as filed (the
+    full-year row of ``actuals``; None where none is on file). None for any other rate.
+
+    Such a rate is the first forecast year over the year before it, so the year it
+    implies is the year before, as filed, grown once by it. Lilly's Mounjaro: +74.4% is
+    40,051mm, the nine months of 2026 and a fourth quarter at the third's pace, over the
+    22,966mm of 2025."""
+    through = inputs.get("growth_period_end")
+    if not through or first_year is None or str(through)[:4] != str(int(first_year)):
+        return None
+    prior = next((a.get("value") for a in inputs.get("actuals") or []
+                  if a.get("period") == "FY" and a.get("value")
+                  and a.get("fiscal_year") is not None
+                  and int(a["fiscal_year"]) == int(first_year) - 1), None)
+    return {"through": str(through)[:10], "prior": prior}
+
+
 def share_path(now: float, plateau: float, ramp: float, years: int) -> list:
     """A product's share of its franchise, closing the gap to a plateau each year.
 
@@ -2330,6 +2350,9 @@ def _build_one(inputs: dict) -> dict:
     components: list = []
     # The marketed branch's ceiling rule (ceiling_rule; roadmap R5). None elsewhere.
     rule_out = None
+    # Where the growth rate was struck on the first forecast year's own filed periods
+    # (growth_own_year), and whether that year was grown from the year before as filed.
+    own_year = None
     # The years a held line's fall phases in over (held_step): the growth fade's.
     hold_fade = int(scalars.get("growth_fade_years") or 5)
     start = int(scalars.get("forecast_start_year") or 0)
@@ -2433,18 +2456,45 @@ def _build_one(inputs: dict) -> dict:
         hold_fade = fade_years
         step = first_growth_step(inputs.get("base_period_end"),
                                  years[0] if years else None)
+        # A base the quarterly re-base re-dated, under a rate struck on the same quarters
+        # against the year before. The rate is the first forecast year over that year,
+        # so the year is last year's filed revenue grown once by it. Growing the re-dated
+        # base by it as well counted part of the year's growth twice: Mounjaro's base
+        # moved from the 22,966mm of 2025 to the 36,737mm of the four quarters to
+        # September 2026 while its +74.4% stayed 40,051mm over 22,966mm, and 2026 came
+        # out at 36,737 x 1.744 ^ 0.25 = 42,265mm (audit FC-4). A rate struck earlier
+        # than the base ends, or on no period of the year, still grows the base from
+        # where it stands.
+        grown_from = base_rev
+        own_year = growth_own_year(inputs, years[0] if years else None)
+        if own_year:
+            own_year["applied"] = False
+        if (own_year and step < 1.0 and own_year["prior"]
+                and own_year["through"] >= str(inputs.get("base_period_end") or "")[:10]):
+            grown_from, restepped = own_year["prior"], step
+            step = 1.0
+            own_year["applied"] = True
+            notes.append(
+                f"the growth rate was struck on {years[0]}'s own filed periods, to "
+                f"{own_year['through']}, against the same periods a year before, so "
+                f"{years[0]} is the {grown_from:,.0f}mm reported for {years[0] - 1} grown "
+                f"once by it, {grown_from * (1.0 + growth):,.0f}mm. The base, re-dated to "
+                f"{inputs.get('base_period_end')}, holds those same quarters: grown by the "
+                f"rate for the {restepped:.2f} of a year left it would read "
+                f"{base_rev * (1.0 + growth) ** restepped:,.0f}mm, with part of the year's "
+                "growth counted twice")
         # With no ceiling stated, growth that would carry the approved business past
         # CEILING_RULE_MULTIPLE times its latest run rate is held there until a sourced
         # ceiling or a population build is entered (roadmap R5, audit W6-06). The layers
         # sit on top of it, as on a ceiling sized on the approved business alone: they
         # are population builds already.
-        rule_out = ceiling_rule(inputs, scalars, base_rev, growth, years, fade_years,
+        rule_out = ceiling_rule(inputs, scalars, grown_from, growth, years, fade_years,
                                 step, loe_ahead)
         if rule_out["status"] == "held":
             ceiling = rule_out["held_at"]
             notes.append(rule_out["note"])
         revenue = grown_revenue(
-            base_rev, growth, len(years),
+            grown_from, growth, len(years),
             fade_to=scalars.get("terminal_growth_pct"),
             fade_years=fade_years,
             ceiling=ceiling,
@@ -3560,6 +3610,7 @@ def _build_one(inputs: dict) -> dict:
         # to ``revenue``; and the marketed line's ceiling rule (ceiling_rule), None in the
         # other modes. Both for provenance.py (roadmap R5).
         "components": components, "ceiling_rule": rule_out,
+        "growth_own_year": own_year,
         # total is who started each year; treated is who is still on it, which is what
         # meets the price. They are the same series only for a one-time therapy.
         "patients": {"total": total_patients, "treated": treated,
