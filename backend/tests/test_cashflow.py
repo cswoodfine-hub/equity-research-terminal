@@ -135,3 +135,45 @@ def test_a_tagged_long_term_marketable_line_wins_over_the_register(tmp_path, mon
         ("MarketableSecuritiesNoncurrent", "instant", 2026, "2026-09-30", 50e6),
         ("LongTermInvestments", "instant", 2026, "2026-09-30", 50e6)]), "INCY")
     assert got["inputs"]["cash"] == 150e6
+
+
+def test_long_term_securities_that_cannot_fit_outside_current_assets_are_not_added(tmp_path, monkeypatch):
+    """Ionis's notes tag $560.9mm of its debt securities as non-current at 2026-09-30, and
+    its balance sheet (10-Q 0000874015-26-000271) shows them inside short-term investments:
+    total assets $2,912.6mm less current assets $2,361.5mm leaves $551.1mm, $162.1mm of it
+    plant. Added to the $1,587.6mm of short-term investments they were counted twice."""
+    monkeypatch.setattr(cashflow, "NO_BORROWINGS", tmp_path / "none.csv")
+    rows = [("Revenues", "FY", 2025, "2025-12-31", 900e6),
+            ("CashAndEquivalents", "instant", 2026, "2026-09-30", 296.303e6),
+            ("ShortTermInvestments", "instant", 2026, "2026-09-30", 1587.604e6),
+            ("MarketableSecuritiesNoncurrent", "instant", 2026, "2026-09-30", 560.9e6),
+            ("Assets", "instant", 2026, "2026-09-30", 2912.590e6),
+            ("TotalCurrentAssets", "instant", 2026, "2026-09-30", 2361.501e6),
+            ("PropertyPlantAndEquipmentNet", "instant", 2026, "2026-09-30", 162.059e6),
+            ("TotalDebt", "instant", 2026, "2026-09-30", 1324.263e6)]
+    got = cashflow.build_cashflow(_company(tmp_path, rows), "INCY")
+    assert got["inputs"]["cash"] == 296.303e6 + 1587.604e6
+    assert got["inputs"]["cash_lines"] == ["CashAndEquivalents", "ShortTermInvestments"]
+    assert got["inputs"]["long_term_securities_in_current_assets"] == 560.9e6
+
+
+def test_long_term_securities_on_the_balance_sheet_still_count(tmp_path, monkeypatch):
+    """Altimmune's $214.8mm of long-term investments at 2026-09-30 is a line of its own:
+    $219.9mm of its assets sit outside current assets. And where the totals are not on
+    file nothing is refused."""
+    monkeypatch.setattr(cashflow, "NO_BORROWINGS", tmp_path / "none.csv")
+    rows = [("Revenues", "FY", 2025, "2025-12-31", 1e6),
+            ("CashAndEquivalents", "instant", 2026, "2026-09-30", 60e6),
+            ("ShortTermInvestments", "instant", 2026, "2026-09-30", 200e6),
+            ("MarketableSecuritiesNoncurrent", "instant", 2026, "2026-09-30", 214.8e6),
+            ("TotalDebt", "instant", 2026, "2026-09-30", 35e6)]
+    (tmp_path / "bare").mkdir()
+    bare = cashflow.build_cashflow(_company(tmp_path / "bare", rows), "INCY")
+    assert bare["inputs"]["cash"] == 474.8e6
+    assert bare["inputs"]["long_term_securities_in_current_assets"] == 0.0
+    fitted = cashflow.build_cashflow(_company(tmp_path, rows + [
+        ("Assets", "instant", 2026, "2026-09-30", 496.0e6),
+        ("TotalCurrentAssets", "instant", 2026, "2026-09-30", 276.1e6),
+        ("PropertyPlantAndEquipmentNet", "instant", 2026, "2026-09-30", 0.1e6)]), "INCY")
+    assert fitted["inputs"]["cash"] == 474.8e6
+    assert "MarketableSecuritiesNoncurrent" in fitted["inputs"]["cash_lines"]

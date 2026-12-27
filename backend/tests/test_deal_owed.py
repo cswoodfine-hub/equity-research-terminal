@@ -86,3 +86,27 @@ def test_a_deferred_payment_is_owed_at_face_and_a_pending_deal_owes_nothing(tmp_
     whole = O.for_company("AAA", [LINE], "2025-12-31", payments_path=pay, ledger_path=ledger)
     assert [r["target"] for r in whole["rows"]] == ["Closed Co"]
     assert abs(whole["total_musd"] - 500.0 / 1.1 ** 2.5) < 1e-9
+
+
+def test_a_licences_milestones_are_listed_with_no_closed_deal_behind_them(tmp_path):
+    """company_events writes a licence's milestones with kind "licence". The register did
+    not know the kind and dropped the row, and the owed list kept only deals with a
+    completed row in the ledger, so Amgen's up to $6.35bn to Souffle Therapeutics reached no
+    page (audit BS-8). A licence has no closing to wait for: it is listed, and not valued
+    while it names no asset the book holds."""
+    payments = tmp_path / "deal_payments.csv"
+    payments.write_text(
+        "ticker,target,kind,amount_musd,amount_text,trigger,deadline,asset_id,event,phase,"
+        "region,sales_musd,source,quote,note\n"
+        'AAA,Licensor Inc,licence,6350,up to $6.35 billion,milestones,,,unstated,,,,src,"q",\n'
+        'AAA,Stranger Inc,milestone,100,$100 million,milestones,,,unstated,,,,src,"q",\n',
+        encoding="utf-8")
+    ledger = tmp_path / "acquisitions.csv"
+    ledger.write_text("ticker,target,status,event_date\n", encoding="utf-8")
+    import deal_payments
+    assert [r["kind"] for r in deal_payments.rows(payments)] == ["licence", "milestone"]
+    got = O.for_company("AAA", [LINE], "2025-12-31", payments, ledger)
+    (row,) = got["rows"]                       # the milestone of a deal not closed is not owed
+    assert (row["target"], row["kind"], row["status"]) == ("Licensor Inc", "licence", "listed")
+    assert row["reason"] == "rides on a programme the book does not hold"
+    assert got["total_musd"] is None

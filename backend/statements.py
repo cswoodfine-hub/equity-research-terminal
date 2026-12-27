@@ -158,14 +158,24 @@ _BALANCE = (
     # with put Intellia's liquidity at 135m against a real 376m, and its runway at four
     # months against twelve, which is the difference between a going-concern alarm and a
     # normal financing calendar.
+    #
+    # A line's total first, then the kinds of security it is made of. The candidate that
+    # reaches the newest balance sheet wins, so a part listed ahead of the total takes the
+    # line from it: Pfizer's face line is "Short-term investments", tagged
+    # OtherShortTermInvestments ($12,448mm at 2026-09-27), and its notes tag the
+    # available-for-sale debt securities inside it ($9,118mm), which read as the whole
+    # until the order was put right (audit BS-4, 2026-12-27). Incyte's marketable
+    # securities sit under the concept that leaves accrued interest out, $579mm at
+    # 2026-09-30 that no candidate read.
     Line("ShortTermInvestments", "Short-term investments", "balance", "instant",
          candidates=(
              ("us-gaap", "ShortTermInvestments"),
-             ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+             ("us-gaap", "OtherShortTermInvestments"),
              ("us-gaap", "MarketableSecuritiesCurrent"),
+             ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+             ("us-gaap", "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"),
              ("us-gaap", "AvailableForSaleSecuritiesCurrent"),
              ("us-gaap", "DebtSecuritiesAvailableForSaleCurrent"),
-             ("us-gaap", "OtherShortTermInvestments"),
              # Debt securities held to maturity, at amortised cost. uniQure moved its runway
              # into them in Q3 2026 and tags nothing else: reading only the tags above put
              # its cash at 98m against a filed 768m (10-Q 0001104659-26-122367).

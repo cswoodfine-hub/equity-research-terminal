@@ -395,3 +395,42 @@ def test_the_financing_concept_still_wins_where_a_filer_tags_it():
 def test_the_plain_dividends_tag_is_read_where_it_is_all_a_filer_tags():
     got = _dividends_paid({"DividendsPaid": [_year("2025-12-31", 51_763e6)]})
     assert got["2025-12-31"] == (51_763e6, "DividendsPaid")
+
+
+# --- short-term investments -----------------------------------------------------------------
+def _instants(taxonomy, concepts, end="2026-09-27"):
+    return {"facts": {taxonomy: {name: {"units": {"USD": [
+        {"end": end, "val": value, "form": "10-Q", "filed": "2026-11-03"}]}}
+        for name, value in concepts.items()}}}
+
+
+def _instant_line(payload, key, end="2026-09-27"):
+    entry = parse_statements(payload)["lines"][key]["periods"][(end, statements.INSTANT)]
+    return entry["val"], entry["concept"]
+
+
+def test_the_face_total_of_short_term_investments_wins_over_a_part_of_it():
+    """Pfizer's face line is "Short-term investments", tagged OtherShortTermInvestments,
+    $12,448mm at 2026-09-27. Its notes tag the available-for-sale debt securities inside
+    it, $9,118mm, and the held-to-maturity ones, and the part listed first took the line:
+    $3.3bn of its cash was missing (audit BS-4)."""
+    payload = _instants("us-gaap", {
+        "OtherShortTermInvestments": 12_448e6,
+        "AvailableForSaleSecuritiesDebtSecuritiesCurrent": 9_118e6,
+        "HeldToMaturitySecuritiesCurrent": 1_680e6})
+    assert _instant_line(payload, "ShortTermInvestments") == (
+        12_448e6, "OtherShortTermInvestments")
+    # A filer that tags only the kind of security is read from it, as before.
+    alone = _instants("us-gaap", {"AvailableForSaleSecuritiesDebtSecuritiesCurrent": 449e6})
+    assert _instant_line(alone, "ShortTermInvestments")[0] == 449e6
+
+
+def test_marketable_securities_tagged_without_accrued_interest_are_read():
+    """Incyte tags its marketable securities under the concept that leaves accrued interest
+    out, $578.7mm at 2026-09-30, and no candidate read it: its cash stood at $3,275.9mm
+    against the $3.9bn of cash and marketable securities its 10-Q states."""
+    payload = _instants("us-gaap", {
+        "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent": 578.7e6},
+        end="2026-09-30")
+    assert _instant_line(payload, "ShortTermInvestments", "2026-09-30") == (
+        578.7e6, "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent")

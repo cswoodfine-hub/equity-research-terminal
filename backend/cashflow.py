@@ -136,6 +136,39 @@ def _days_between(earlier: str | None, later: str | None) -> int:
         return 0
 
 
+# The other lines a balance sheet shows outside current assets that the book reads. What is
+# left of total assets after current assets and these is the most a non-current securities
+# line can be.
+_NONCURRENT_LINES = ("PropertyPlantAndEquipmentNet", "Goodwill", "IntangibleAssets")
+
+
+def _fits_outside_current_assets(conn, cid, balance_date: str, value: float) -> bool:
+    """Whether a long-term securities figure can be a line of its own on the balance sheet.
+
+    The long-term marketable securities line is read from tags, and a filer may tag the
+    securities it holds beyond a year in a note while its balance sheet shows every
+    security as a current asset. Ionis does: its notes tag $560.9mm of available-for-sale
+    debt securities as non-current at 2026-09-30, and its balance sheet has no such line:
+    total assets $2,912.6mm less current assets $2,361.5mm leaves $551.1mm, of which
+    $162.1mm is plant. The $560.9mm is inside the $1,587.6mm of short-term investments,
+    and adding it counted it twice (audit BS-4, 2026-12-27).
+
+    So a figure larger than everything the filer holds outside current assets, less its
+    plant, goodwill and intangibles, is not a line beside the current ones. A test of what
+    cannot be, not of what is: it never refuses a line the balance sheet does carry, and
+    where the totals are not on file it refuses nothing.
+    """
+    assets = _instant_at(conn, cid, "Assets", balance_date)
+    current = _instant_at(conn, cid, "TotalCurrentAssets", balance_date)
+    if assets is None or current is None:
+        return True
+    room = assets["value"] - current["value"]
+    for metric in _NONCURRENT_LINES:
+        row = _instant_at(conn, cid, metric, balance_date)
+        room -= (row["value"] or 0.0) if row else 0.0
+    return value <= room * 1.0005
+
+
 def _ratio(numerator, denominator):
     if numerator is None or denominator in (None, 0):
         return None
@@ -151,6 +184,7 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
         if company is None:
             return None
         cid = company["id"]
+        inside_current = 0.0
 
         revenue = _fy(conn, cid, "Revenues")
         net_income = _fy(conn, cid, "NetIncomeLoss")
@@ -179,6 +213,12 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
                     and long_term_as_cash(ticker, balance_date)):
                 cash_rows["LongTermInvestments"] = _instant_at(
                     conn, cid, "LongTermInvestments", balance_date)
+            held_long = cash_rows.get("MarketableSecuritiesNoncurrent")
+            if (held_long is not None and held_long["value"]
+                    and not _fits_outside_current_assets(conn, cid, balance_date,
+                                                         held_long["value"])):
+                inside_current = held_long["value"]
+                cash_rows["MarketableSecuritiesNoncurrent"] = None
         else:
             debt, cash_rows = None, {name: None for name in _CASH_LINES}
         rates = fx.latest_usd_rates(db_path)
@@ -300,6 +340,10 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
             "acquisitions_assets": assets_bought,
             "total_debt": debt_value, "cash": cash_value,
             "cash_lines": cash_lines_used,
+            # Long-term securities tagged in a note and held inside a current line of
+            # the balance sheet, so left out of cash here rather than counted twice
+            # (_fits_outside_current_assets). Nought where there are none.
+            "long_term_securities_in_current_assets": inside_current,
             "balance_sheet_as_of": balance_date,
             "debt_as_of": debt_as_of,
             "debt_basis": debt_basis,

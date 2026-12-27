@@ -92,3 +92,19 @@ def test_every_row_on_file_quotes_its_filing_and_is_a_whole_issue():
     assert summit["common_shares"] == 108_955_369 and summit["proceeds_usd"] == 2e9
     assert round(summit["proceeds_usd"] / summit["common_shares"], 4) == 18.3561
     assert not pathlib.Path(I.DATA).read_text(encoding="utf-8").count("—")
+
+
+def test_the_register_counts_penny_warrants_as_shares_and_dates_what_a_filer_counts():
+    """Two rows of the register itself (audit BS-7, BS-8). Vor's 2025 Warrants, $0.002 a
+    share with no expiry, are outside its weighted count and are shares in all but name:
+    counted as converted, its 2025 proceeds long in the balance sheet, where they were a
+    claim at the market's price.
+    Vaxcyte counts its pre-funded warrants in its weighted average from issue, so its row
+    ends at the closing like its common stock."""
+    vor = [r for r in I.for_company("VOR") if "2025 Warrants" in r["security"]]
+    assert len(vor) == 1 and vor[0]["common_shares"] == 31_172_260
+    assert vor[0]["in_count_from"] == "" and vor[0]["closed"] == "2025-06-27"
+    assert I.shares("VOR", "2026-09-30")["total"] == 31_172_260
+    assert I.cash("VOR", "2026-09-30")["total"] is None        # raised in 2025: in the sheet
+    assert I.shares("PCVX", "2026-09-30")["total"] == 8_984_375  # both rows, before the closing
+    assert I.shares("PCVX", "2026-12-31")["total"] is None       # and neither after it
