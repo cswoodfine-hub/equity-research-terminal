@@ -381,12 +381,24 @@ _CASHFLOW = (
              ("us-gaap", "ShareBasedCompensation"),
              ("ifrs-full", "ShareBasedPaymentsExpense"),
          )),
+    # What the shareholders were paid, which the sum of the parts takes off for the time
+    # since the balance sheet (forecast_view._dividends). An IFRS filer tags the line one
+    # of four ways. Read under the first alone, Novartis ($7,818mm in 2025), Sanofi
+    # (EUR 4,772mm) and GSK (GBP 2,564mm) had no dividend on file, and a value struck on
+    # their year-end balance sheets a year later still held it (audit BS-2, 2026-12-27).
+    # The parent's holders first, where a filer splits them from its minorities'; the
+    # plain DividendsPaid last, since a statement of changes in equity may carry the
+    # minorities' in it.
     Line("DividendsPaid", "Dividends paid", "cashflow", "duration", role="memo",
          note="Reported as a positive outflow.", candidates=(
              ("us-gaap", "PaymentsOfDividends"),
              ("us-gaap", "PaymentsOfOrdinaryDividends"),
              ("us-gaap", "PaymentsOfDividendsCommonStock"),
              ("ifrs-full", "DividendsPaidClassifiedAsFinancingActivities"),
+             ("ifrs-full",
+              "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"),
+             ("ifrs-full", "DividendsPaidClassifiedAsOperatingActivities"),
+             ("ifrs-full", "DividendsPaid"),
          )),
     Line("ShareRepurchases", "Buybacks", "cashflow", "duration", role="memo",
          note="Reported as a positive outflow.", candidates=(
