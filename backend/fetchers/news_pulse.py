@@ -71,7 +71,11 @@ def from_branch(dest=None, repo=None, run=subprocess.run) -> list[str]:
                    timeout=_GIT_TIMEOUT_S)
 
     try:
-        fetched = git("fetch", "-q", "origin", BRANCH)
+        # Into the branch's own tracking ref, which is what is read below, and without
+        # FETCH_HEAD: this runs in the app's checkout at every start, and FETCH_HEAD
+        # there belongs to whoever fetched last.
+        fetched = git("fetch", "-q", "--no-write-fetch-head", "origin",
+                      f"+refs/heads/{BRANCH}:refs/remotes/{ref}")
         if fetched.returncode:
             problems.append(f"pulse: could not fetch {BRANCH} "
                             f"({(fetched.stderr or '').strip()[:120]}); reading the copy"
