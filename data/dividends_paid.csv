@@ -1,0 +1,19 @@
+# Dividends a filer has paid to its own shareholders in a full year, where no structured source
+# carries the line. backend/balance_updates.py writes each as that year's DividendsPaid, insert-only,
+# so a year a fetcher carries is left alone.
+#
+# The sum of the parts takes off the dividends paid between a company's balance sheet and the close,
+# at the last full year's rate. A filer with no dividends line had nothing taken off. Roche is not an
+# SEC registrant and its Finance Information Tool workbook stops at free cash flow, so a value struck
+# on its 31 December 2025 balance sheet still held the dividend it paid in March 2026 (audit BS-2 of
+# the 2026-12-26 review). The dividends to Roche's own shareholders are read, not the cash flow
+# statement's total, which also holds what Chugai paid its minority (CHF 212mm in the first half of
+# 2025): that is the minority's, and the minority is a claim of its own. Roche pays one dividend a
+# year, after its annual general meeting in March, so the distribution the half-year report gives
+# for 2025 is the year's.
+#
+# Columns: ticker, period_end (the last day of the year the dividends were paid in), value_m
+# (millions, as printed, positive), unit, source (the document and page, with its address),
+# caption (as the document prints it), quote (the sentence or table row, word for word).
+ticker,period_end,value_m,unit,source,caption,quote
+ROG,2025-12-31,7731,CHF,"Roche Half-Year Report 2026, page 70 and note 15 on page 73 (https://assets.roche.com/f/176343/x/8a0b362d66/hy26e.pdf)",Dividends to Roche shareholders,"On 10 March 2026 the shareholders approved the distribution of a dividend of CHF 9.80 per share and non-voting equity security (2025: CHF 9.70) in respect of the 2025 business year. The distribution to holders of outstanding shares and non-voting equity securities totalled CHF 7,802 million (2025: CHF 7,731 million) ... Dividends paid in millions of CHF, Six months ended 30 June 2026 2025: Dividends to Roche shareholders (7,802) (7,731)"
