@@ -560,16 +560,18 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
         counted = (lambda name: freshness.counts(name, day, tiers_, muted_)) if tiers_ else None
     except Exception:                                              # noqa: BLE001
         counted = None
+    registers = register_renewal.health(db_path)
     health = run_health.summarise(
         started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
-        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path),
+        registers=registers, decisions=_stale_decisions(db_path),
         counted=counted, seeds=seeds)
     run_health.mark_failed_readers(health, outputs)
     if universe:
         # A courtesy read, like the gaps below: a failure is noted and never fails the run.
         try:
-            health["freshness"] = _freshness(db_path, run_id, started_at, sources)
+            health["freshness"] = _freshness(db_path, run_id, started_at, sources,
+                                             extra=freshness.sheet_checks(registers))
         except Exception as exc:                                   # noqa: BLE001
             health["freshness_error"] = f"{type(exc).__name__}: {exc}"[:300]
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
@@ -582,7 +584,7 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
     return health
 
 
-def _freshness(db_path, run_id: int, started_at, sources) -> dict:
+def _freshness(db_path, run_id: int, started_at, sources, extra=None) -> dict:
     """Each value input against its limit as this run leaves the book (``freshness``):
     the spells of failed or empty runs with this run as the newest, the ages of the
     newest prices, rates and lists, and how old the Mac's decisions were when the run
@@ -594,7 +596,7 @@ def _freshness(db_path, run_id: int, started_at, sources) -> dict:
         runs = [r for r in freshness.runs_from(conn) if r["id"] != run_id]
         runs.append({"id": run_id, "started_at": started_at, "sources": sources})
         doc = freshness.document(runs, conn, now=run_health.parse_utc(started_at),
-                                 mac_at=os.getenv("ER_MAC_EDITS_AT"))
+                                 mac_at=os.getenv("ER_MAC_EDITS_AT"), extra=extra)
     finally:
         conn.close()
     return {"line": doc["line"], "as_of": doc["as_of"], "breaches": doc["breaches"],

@@ -394,6 +394,24 @@ def travel_check(mac_at, now: dt.datetime | None = None) -> dict | None:
                           " news itself wherever the Mac had not"))}
 
 
+# --- the balance sheets (FR-2, from S2's register_renewal) --------------------------
+
+def sheet_checks(registers: dict | None) -> list[dict]:
+    """The companies valued on a balance sheet a filed report has overtaken, from
+    ``register_renewal.health``'s ``stale_sheets`` (S2). On 26 Dec ten companies, 34% of
+    the book's equity, were valued on sheets six or nine months old, and nothing checked
+    (accuracy swarm FR-2). No check where the register gives no list: a build before it."""
+    if not isinstance(registers, dict) or "stale_sheets" not in registers:
+        return []
+    stale = sorted(registers.get("stale_sheets") or [])
+    return [{"key": "balance_sheet", "tier": "A", "state": "breach" if stale else "ok",
+             "count": len(stale), "companies": stale,
+             "detail": (f"{len(stale)} compan{'y is' if len(stale) == 1 else 'ies are'} valued on a"
+                        f" balance sheet a filed report has overtaken: {', '.join(stale)}"
+                        " (python backend/register_renewal.py lists the filings to read)"
+                        if stale else "every company is valued on its newest balance sheet")}]
+
+
 # --- the document ------------------------------------------------------------------
 
 def runs_from(conn, limit: int = LOOK_BACK) -> list:
