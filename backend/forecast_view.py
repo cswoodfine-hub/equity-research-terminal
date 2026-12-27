@@ -705,12 +705,14 @@ def share_count_pick(conn, company_id: int):
     cover against 151.0mm weighted, which counts the 40.1mm warrants), it carries no
     option dilution, and it can be years old (Regeneron's is from 2012).
 
-    A nine-month or six-month average is read only where no quarter's ends on its day: it
-    is staler than the quarter that ends it. A filer that reports by the half year (a 6-K
-    filer: AstraZeneca, Sanofi, argenx) has no quarter's row, and its six months are newer
-    than its year's (argenx's first half of 2026, 64.41mm, against 66.03mm for 2025;
-    audit BS-5, 2026-12-27). A filer with no interim XBRL (GSK, Novo, Roche, Bayer) stays
-    on its year's.
+    A cumulative average is staler than the quarter that ends it, so a nine-month one is
+    never read: a quarterly filer has the quarter, and where that quarter is missing the
+    year stands. A six-month one is read only where no quarter ends on its day, which is a
+    filer that reports by the half year (a 6-K filer: AstraZeneca, Sanofi, argenx; Roche
+    from its workbook). It has no quarter's row, and its first half is newer than its year
+    (argenx's first half of 2026, 64.41mm, against 66.03mm for 2025; audit BS-5,
+    2026-12-27). A filer with no interim figures on file (GSK, Novo, Bayer) stays on its
+    year's.
 
     What the rule does not reach. An average over the quarter carries only part of the
     shares issued inside it: Cabaletta's warrants were exercised around 12 September
@@ -721,7 +723,7 @@ def share_count_pick(conn, company_id: int):
         """SELECT value, period_type, period_end FROM financials f
             WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares' AND value > 0
               AND (period_type IN ('FY', 'Q')
-                   OR (period_type = 'YTD' AND NOT EXISTS (
+                   OR (period_type = 'YTD' AND fiscal_period = '6M' AND NOT EXISTS (
                          SELECT 1 FROM financials q WHERE q.company_id = f.company_id
                             AND q.metric = f.metric AND q.period_type = 'Q'
                             AND q.period_end = f.period_end)))
