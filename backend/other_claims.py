@@ -17,7 +17,11 @@ Three rules keep this honest.
 A negative minority interest is taken as nil, not as a credit. GSK's non-controlling
 interests are minus £421mm, because the accounting puts ViiV's preferential dividend
 arrangement there, and reading that as £421mm of value for GSK's own shareholders would
-invert what the arrangement is: ViiV's minorities are owed money, not owing it.
+invert what the arrangement is: ViiV's minorities are owed money, not owing it. And a
+minority the register in data/minorities_at_value.csv names (Roche's Chugai: the owner's
+decision of 27 December 2026) is valued by the bridge at its share of the group's earnings
+applied to the group's equity, not at its carrying amount (``minority_at_value``), since the
+book values the subsidiary's products at 100%.
 
 An investment held at equity is taken at its carrying value, which is what the filer
 states and not what the stake is worth. Sanofi's 48.2% of Opella is carried at
@@ -44,6 +48,7 @@ import exchange_basis
 CACHE_DIR = pathlib.Path(__file__).resolve().parent / "cache"
 DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
 CURATED = DATA_DIR / "other_claims.csv"
+MINORITIES = DATA_DIR / "minorities_at_value.csv"
 ANNUAL_FORMS = ("10-K", "20-F")
 
 # Each item, the sign it carries into equity, and the concepts that hold it. Order is
@@ -265,6 +270,73 @@ def _share(text: str) -> float | None:
     except ValueError:
         return None
     return got if 0.0 < got < 1.0 else None
+
+
+def minorities(path=None) -> dict:
+    """{ticker: {item, share, minority_profit, group_profit, year, source, note}} from the
+    register of minorities taken at their share of the group's earnings
+    (data/minorities_at_value.csv)."""
+    source = pathlib.Path(path) if path else MINORITIES
+    if not source.exists():
+        return {}
+    with source.open(newline="", encoding="utf-8") as handle:
+        rows = [line for line in handle if not line.lstrip().startswith("#")]
+    out: dict = {}
+    for row in csv.DictReader(rows):
+        ticker = (row.get("ticker") or "").strip().upper()
+        try:
+            minority = float((row.get("minority_profit") or "").strip())
+            group = float((row.get("group_profit") or "").strip())
+        except ValueError:
+            continue
+        if not ticker or group <= 0 or not 0 <= minority < group:
+            continue
+        out[ticker] = {"item": (row.get("item") or "").strip() or "noncontrolling_interests",
+                       "share": minority / group, "minority_profit": minority,
+                       "group_profit": group, "year": (row.get("year") or "").strip(),
+                       "source": (row.get("source") or "").strip(),
+                       "note": (row.get("note") or "").strip()}
+    return out
+
+
+def minority_at_value(ticker: str, claims: dict, equity: float | None,
+                      path=None) -> dict | None:
+    """A minority the register names, valued at its share of the group's earnings applied to
+    the equity the sum of the parts gives the whole group, in place of its carrying amount.
+
+    ``claims`` is ``for_company``'s result and ``equity`` the parent's equity with the
+    minority deducted at its carrying amount. The group's equity is that equity with the
+    carrying amount put back, the minority's claim its share of it, and the parent's equity
+    what is left. Returns {equity, claims, carrying, value, share}, the claims with the
+    minority's line replaced, or None where the register does not name the company or the
+    group's equity is not above nil. Pure given the register."""
+    row = minorities(path).get((ticker or "").upper())
+    if row is None or equity is None:
+        return None
+    lines = [dict(line) for line in (claims or {}).get("lines") or []]
+    at = next((i for i, line in enumerate(lines) if line.get("item") == row["item"]), None)
+    held = lines[at] if at is not None else {}
+    carrying = (held.get("value") or 0.0) if held.get("sign") == -1 else 0.0
+    group = equity + carrying
+    if group <= 0:
+        return None
+    value = row["share"] * group
+    line = {"item": row["item"], "label": held.get("label") or "non-controlling interests",
+            "value": value, "sign": -1, "unit": held.get("unit"), "as_of": held.get("as_of"),
+            "basis": (f"{row['share']:.2%} of the group's equity, the minority's share of its "
+                      f"{row['year']} earnings ({row['minority_profit']:,.0f} of "
+                      f"{row['group_profit']:,.0f})"),
+            "source": row["source"],
+            "note": (f"in place of the carrying amount, {carrying:,.0f}mm"
+                     + (f"; {row['note']}" if row["note"] else ""))}
+    if at is None:
+        lines.append(line)
+    else:
+        lines[at] = line
+    total = sum(line["sign"] * line["value"] for line in lines)
+    return {"equity": group - value, "carrying": carrying, "value": value,
+            "share": row["share"],
+            "claims": {**(claims or {}), "lines": lines, "total": total, "reason": None}}
 
 
 def _lines(filing: dict | None, ticker: str, curated_rows: dict) -> list[dict]:

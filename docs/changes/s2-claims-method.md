@@ -19,3 +19,10 @@ For CLAUDE.md, under "The balance sheet registers are renewed each quarter".
   Johnson & Johnson's talc and opioid claims ($4.5bn) are still taken before tax.
 - **Bayer's net defined benefit asset** (EUR 1,139mm, note 20) is credited beside its pension
   provision, so its pension claim is the EUR 951mm net liability of note 22.
+- **A minority named in `data/minorities_at_value.csv` is valued at its share of the group's
+  earnings applied to the group's equity** (`other_claims.minority_at_value`, called in `_sotp`
+  after the equity is struck), in place of its carrying amount: Roche's Chugai (919 of 13,799 in
+  2025, 6.66%). The group's equity is the parent's with the carrying amount put back. Renew a row
+  when the year's results are filed. The rule values the subsidiary's profit at the group's own
+  multiple, so a row goes in only after its figure is set against a price from outside. For Chugai
+  it gives $25.2bn, against $28.0bn for the same 38.9% at Chugai's market value.
