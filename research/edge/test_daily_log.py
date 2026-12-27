@@ -94,3 +94,19 @@ def test_a_stale_book_skips_the_lenses_and_says_why(monkeypatch, tmp_path):
     [lens] = [s for s in got["steps"] if s["step"] == "step 6 lenses"]
     assert lens["skipped"] == "the book's closes stop at 2026-11-30"
     assert "(not current)" in (tmp_path / "research.log").read_text()
+
+
+def test_the_fetch_writes_no_fetch_head(monkeypatch, tmp_path):
+    """The run fetches main in the live checkout, where FETCH_HEAD once decided what the
+    watch's travel push was built on. It updates origin/main and leaves FETCH_HEAD alone."""
+    monkeypatch.setattr(D, "LOG", tmp_path / "research.log")
+    monkeypatch.setattr(D, "book_close_day", lambda: "2026-12-29")
+    calls = []
+
+    def runner(cmd, **kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+    D.run(dt.date(2026, 12, 30), runner=runner)
+    (fetch,) = [c for c in calls if c[:2] == ["git", "fetch"]]
+    assert "--no-write-fetch-head" in fetch and fetch[-2:] == ["origin", "main"]

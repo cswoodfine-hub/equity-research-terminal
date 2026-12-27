@@ -21,3 +21,6 @@ only: nothing the terminal values or shows reads them.
 - Both scorers report `logged_too_late`: resolved events with no row before their day.
 - The registered text already said "before the day of its result". The correction is
   recorded in `research/edge/PREREGISTRATION.md` with the amendment of the value call.
+- The daily research run (`research/edge/daily_log.py`, 10:40 from a login job) fetches main
+  in the live checkout with `--no-write-fetch-head`: it updates `origin/main`, which the value
+  call reads, and leaves `FETCH_HEAD` alone (S0's request, after the 26 December travel race).
