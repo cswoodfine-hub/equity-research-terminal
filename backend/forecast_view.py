@@ -3824,7 +3824,11 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     if not has_sales:
         ga_base, ga_how = sga, "all of the filed SG&A: nothing it sells is modelled"
     elif co.get("admin_only"):
-        ga_base = max(0.0, sga * coverage - ctx["ga_share"] * other_sga)
+        # The administration line the filer files: its whole SG&A where that is
+        # administration alone (Novo), its general and administrative half where it tags
+        # the two halves of SG&A apart (cost_structure.own_halves).
+        admin = co.get("admin") if co.get("admin") is not None else sga
+        ga_base = max(0.0, admin * coverage - ctx["ga_share"] * other_sga)
         ga_how = "the filer's own administration line" + (
             f", less {ctx['ga_share']:.1%} of the {other_sga:,.0f}mm of SG&A the lines that "
             "are not medicines carry in their own stack" if other_sga else "")

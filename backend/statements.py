@@ -431,6 +431,26 @@ _REFERENCE = (
          "reference", "duration", role="memo", candidates=(
              ("us-gaap", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"),
          )),
+    # Selling and marketing, and general and administrative, where a filer shows them on
+    # lines of their own. The SG&A line above is their sum where the filer tags no
+    # combined figure (companyfacts.sga_from_parts): BioNTech files EUR 110.0mm and
+    # EUR 514.4mm for 2025 and nothing combined, so it had no SG&A on file at all, and
+    # Lantheus's SG&A read its $275.1mm of general and administrative cost without its
+    # $178.7mm of sales and marketing (audit CR-6, 2026-12-27). Kept as lines so the
+    # filer's own split is on file beside the pooled one the cost stack uses.
+    Line("SellingAndMarketingExpense", "Selling and marketing", "reference", "duration",
+         role="memo", candidates=(
+             ("us-gaap", "SellingAndMarketingExpense"),
+             ("us-gaap", "SellingExpense"),
+             ("ifrs-full", "SalesAndMarketingExpense"),
+             ("ifrs-full", "SellingExpense"),
+         )),
+    Line("GeneralAndAdministrativeExpense", "General and administrative", "reference",
+         "duration", role="memo", candidates=(
+             ("us-gaap", "GeneralAndAdministrativeExpense"),
+             ("ifrs-full", "GeneralAndAdministrativeExpense"),
+             ("ifrs-full", "AdministrativeExpense"),
+         )),
     # The R&D line with acquired in-process R&D taken out wherever it sits inside it, for
     # every year, and for each year-to-date span whose in-process amount the filer tags (a
     # nil included), which is what the research budget's trailing twelve months is built

@@ -222,6 +222,28 @@ def _latest_fy_year(conn, company_id: int, metric: str, up_to: int | None) -> in
 
 
 _COMPANY: dict = {}
+# Millions within which a filer's two halves add up to its SG&A: the halves are read off the
+# same twelve months as the whole, so they add up exactly where the whole is their sum.
+_HALVES_TOLERANCE = 0.5
+
+
+def own_halves(conn, company_id: int, sga: dict) -> dict | None:
+    """{admin, selling, basis} where the trailing SG&A is the sum of the general and
+    administrative and the selling and marketing lines the filer tags apart, each read off
+    the same twelve months; else None."""
+    if sga.get("value") is None:
+        return None
+    admin = trailing(conn, company_id, "GeneralAndAdministrativeExpense")
+    selling = trailing(conn, company_id, "SellingAndMarketingExpense")
+    if admin["value"] is None or selling["value"] is None:
+        return None
+    if not (admin["basis"] == selling["basis"] == sga.get("basis")
+            and admin["as_of"] == selling["as_of"] == sga.get("as_of")):
+        return None
+    if abs(admin["value"] + selling["value"] - sga["value"]) > _HALVES_TOLERANCE:
+        return None
+    return {"admin": admin["value"], "selling": selling["value"],
+            "basis": f"the filer's own general and administrative line, {admin['basis']}"}
 
 
 def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict:
@@ -234,9 +256,11 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
       year-to-date span), as before: the anchor year's R&D less its expensed acquired
       IPR&D where it carried any, else the filed trailing twelve months. ``rd_trailing``
       stays the filed trailing twelve months, in-process R&D and all;
-    - ``sga``: SG&A over the trailing twelve months, and ``admin_only`` where the filed
-      line is administration alone because the filer tags selling apart (Novo: the seed's
-      SG&A carries the selling line, selling_costs.py);
+    - ``sga``: SG&A over the trailing twelve months, and ``admin_only`` where the company
+      carries an administration line of its own, ``admin``: the filed line where it is
+      administration alone because the filer tags selling apart (Novo: the seed's SG&A
+      carries the selling line, selling_costs.py), or the general and administrative half
+      where the SG&A is the sum of two halves the filer tags (own_halves);
     - ``revenue``, ``cogs``; ``mature`` where revenue covers cost of sales, R&D and SG&A,
       so that a selling ratio read off the filings describes a business at scale;
     - ``sbc_share``: stock pay over revenue across the three years to the anchor."""
@@ -297,18 +321,32 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
               AND s.source LIKE ? LIMIT 1""", (company_id, f"%{SELLING_MARKER}%")).fetchone()
     if seed_selling and seed_selling["value"] and rev and sga["value"] is not None:
         admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
+    admin = sga["value"] if admin_only else None
+    selling_own = ((1.0 - value("ga_share", 0.3)) * sga["value"] / rev
+                   if (rev and sga["value"] is not None and not admin_only) else None)
+    # A filer whose SG&A is the sum of the two halves it tags apart (BioNTech and Lantheus:
+    # companyfacts.sga_from_parts) files its own general and administrative line. The
+    # company carries that line and its products the selling rest, in place of the pooled
+    # share: decision D2, brought forward for these filers by the owner on 2026-12-27.
+    # Where the whole holds more than the halves (Axsome's carries $67mm beside them), what
+    # the rest is is not filed and the pooled share stays. Whether the business is at scale
+    # is still read on the whole SG&A (``mature`` above).
+    halves = own_halves(conn, company_id, sga)
+    if halves:
+        admin_only, admin = True, halves["admin"]
+        selling_own = halves["selling"] / rev if rev else None
     out = {"ticker": (ticker or "").upper(), "stack": reg.get("stack") or "own",
            "donor": reg.get("donor") or None, "cogs_rule": reg.get("cogs") or "seed",
            "domicile": reg.get("domicile") or None,
            "revenue": revenue["value"], "revenue_basis": revenue["basis"],
            "sga": sga["value"], "sga_basis": sga["basis"], "admin_only": admin_only,
+           "admin": admin, "admin_basis": (halves["basis"] if halves else
+                                           ("the filed SG&A, administration alone"
+                                            if admin_only else None)),
            "rd": rd["value"], "rd_basis": rd["basis"],
            "cogs": cogs["value"], "operating": operating["value"],
            "operating_basis": operating["basis"], "rd_trailing": rd_total["value"],
-           "mature": mature, "sbc_share": sbc_share,
-           "selling_own": ((1.0 - value("ga_share", 0.3)) * sga["value"] / rev
-                           if (rev and sga["value"] is not None and not admin_only)
-                           else None)}
+           "mature": mature, "sbc_share": sbc_share, "selling_own": selling_own}
     _COMPANY[key] = (time.time(), out)
     return out
 
@@ -389,7 +427,10 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
         elif not (is_marketed or co["mature"]):
             selling, how = launch, "the launch analogue (data/cost_structure.csv)"
         elif co["admin_only"] and co["revenue"]:
-            selling = max(0.0, seeded - (co["sga"] or 0.0) / co["revenue"])
+            admin = co.get("admin")
+            if admin is None:
+                admin = co.get("sga") or 0.0
+            selling = max(0.0, seeded - admin / co["revenue"])
             how = "the company's own SG&A less its own administration line"
         else:
             selling, how = (1.0 - g) * seeded, (f"the company's own SG&A less the "

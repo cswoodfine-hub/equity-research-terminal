@@ -434,3 +434,49 @@ def test_marketable_securities_tagged_without_accrued_interest_are_read():
         end="2026-09-30")
     assert _instant_line(payload, "ShortTermInvestments", "2026-09-30") == (
         578.7e6, "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent")
+
+
+# --- SG&A from its two halves --------------------------------------------------------------
+def _years(taxonomy, concepts):
+    def entry(value):
+        return {"start": "2025-01-01", "end": "2025-12-31", "val": value, "form": "10-K",
+                "filed": "2026-02-15"}
+    return {"facts": {taxonomy: {name: {"units": {"EUR": [entry(value)]}}
+                                 for name, value in concepts.items()}}}
+
+
+def _sga(payload):
+    entry = parse_statements(payload)["lines"]["SellingGeneralAndAdministrative"][
+        "periods"][("2025-12-31", statements.FY)]
+    return entry["val"], entry["concept"]
+
+
+def test_sga_is_the_sum_of_its_halves_where_no_combined_line_is_tagged():
+    """BioNTech files EUR 110.0mm of sales and marketing and EUR 514.4mm of general and
+    administrative cost for 2025 and no combined line, under two IFRS concepts the SG&A
+    line did not read: no SG&A on file, so nil G&A in its value and a business that read
+    as at scale (audit CR-6). Lantheus's SG&A read its general and administrative cost
+    without the $178.7mm of sales and marketing beside it."""
+    assert _sga(_years("ifrs-full", {"SalesAndMarketingExpense": 110.0e6,
+                                     "GeneralAndAdministrativeExpense": 514.4e6})) == (
+        624.4e6, "SalesAndMarketingExpense + GeneralAndAdministrativeExpense")
+    assert _sga(_years("us-gaap", {"SellingAndMarketingExpense": 178.7e6,
+                                   "GeneralAndAdministrativeExpense": 275.1e6}))[0] == 453.8e6
+
+
+def test_a_combined_sga_line_and_a_filer_with_no_selling_line_read_as_before():
+    # The combined figure is the filer's own total: its parts, tagged in a note, add nothing.
+    assert _sga(_years("us-gaap", {"SellingGeneralAndAdministrativeExpense": 1_376.2e6,
+                                   "SellingAndMarketingExpense": 900e6,
+                                   "GeneralAndAdministrativeExpense": 476.2e6})) == (
+        1_376.2e6, "SellingGeneralAndAdministrativeExpense")
+    # A company with nothing on sale has general and administrative cost alone.
+    assert _sga(_years("us-gaap", {"GeneralAndAdministrativeExpense": 65.0e6})) == (
+        65.0e6, "GeneralAndAdministrativeExpense")
+    # And both halves are on file as lines of their own, the filer's own split.
+    lines = parse_statements(_years("ifrs-full", {
+        "SalesAndMarketingExpense": 110.0e6, "GeneralAndAdministrativeExpense": 514.4e6}))["lines"]
+    assert lines["GeneralAndAdministrativeExpense"]["periods"][
+        ("2025-12-31", statements.FY)]["val"] == 514.4e6
+    assert lines["SellingAndMarketingExpense"]["periods"][
+        ("2025-12-31", statements.FY)]["val"] == 110.0e6
