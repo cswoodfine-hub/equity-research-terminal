@@ -2,7 +2,7 @@
 day stays quiet.
 
 The replay at the end is the proof the finding asked for (accuracy swarm 2026-12-26,
-FR-3): the run records of 4 November to 27 December 2026, through the rules as written.
+FR-3): the run records of 7 November to 27 December 2026, through the rules as written.
 """
 
 import datetime as dt
