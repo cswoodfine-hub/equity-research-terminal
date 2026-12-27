@@ -653,3 +653,117 @@ def test_the_reader_asks_the_same_words_in_every_process(tmp_path):
     assert f"\nDrug: {drugs}\n" in second
     for r in runs[1:]:
         assert r["asked"] == runs[0]["asked"]
+
+
+# --- across the morning swap ------------------------------------------------------------
+
+LATER = "Topline results from BRAVO-ONE (NCT07000002) are expected in the second half of 2027."
+
+
+def _read_once(path):
+    """The Mac's book after a reading pass: ARGX's two documents and BBBB's one read, the
+    ARGX study dated from them, the other two checked, all in the register in ``path``."""
+    conn = _two_companies(path)
+    _register(path)
+
+    def complete(system, user, max_tokens=1024, schema=None, **_):
+        items = ([{"catalyst_id": 1, "event": "topline", "period": "first half of 2027",
+                   "quote": QUOTE}] if "ARGX" in user else [])
+        return json.dumps({"items": items})
+
+    def ask(system, user, schema):
+        return json.dumps({"stated": True, "period": "first half of 2027", "quote": QUOTE})
+
+    assert T.extract(str(path / "book.db"), today=TODAY, complete=complete, ask=ask,
+                     fetch=lambda url: "", root=path)["docs"] == 3
+    return conn
+
+
+def _published(path):
+    """The book the scheduled run publishes: the same companies and documents, none of
+    them read, and one document filed since."""
+    conn = _two_companies(path)
+    conn.execute("INSERT INTO filing_sections (company_id, accession, form_type, filed_date,"
+                 " section, char_count, text) VALUES (2, 'B-2', '8-K', '2026-12-01',"
+                 " 'exhibit', ?, ?)", (len(LATER), LATER))
+    conn.commit()
+    return conn
+
+
+def _timing_rows(conn):
+    return [r for r in one_writer.registers(conn) if r["register"] == "readout_timing.csv"]
+
+
+def test_the_swap_carries_what_the_mac_read_so_the_next_pass_reads_only_what_is_new(tmp_path):
+    """The published book is built by a run that reads no timing, so it arrived with none
+    of it read. On 2026-12-25 the first pass after each swap read the Mac's 40 documents
+    again (ABBV's 27 and ALLO's 13, at 08:25 and again at 10:26, about 20 model calls
+    each time), every company after them waited, the statements stopped travelling up,
+    and the dates the Mac had read were off the book until a pass put them back."""
+    import shutil
+    mac_dir, new_dir, bare_dir = tmp_path / "mac", tmp_path / "new", tmp_path / "bare"
+    for d in (mac_dir, new_dir, bare_dir):
+        d.mkdir()
+    mac = _read_once(mac_dir)
+    new, bare = _published(new_dir), _published(bare_dir)   # bare: swapped in, nothing carried
+    shutil.copy(mac_dir / T.REGISTER, bare_dir / T.REGISTER)
+
+    got = T.carry(mac, new, root=mac_dir, today=TODAY)
+    new.commit()
+    assert (got["docs"], got["statements"]) == (3, 4)
+    # The statements travel up again, as they did from the Mac's own book.
+    assert len(_timing_rows(new)) == len(_timing_rows(mac)) == 4 and not _timing_rows(bare)
+    # The Mac's stated date is back on the readout at the swap, not at the next pass.
+    assert got["guided"] == 1
+    date = "SELECT guided_date, guided_basis FROM catalysts WHERE id = 1"
+    assert tuple(new.execute(date).fetchone()) == ("2027-06-30", "company")
+    assert bare.execute(date).fetchone()["guided_date"] is None
+
+    asked = {"new": [], "bare": []}
+
+    def counting(name):
+        def complete(system, user, max_tokens=1024, schema=None, **_):
+            asked[name].append(user)
+            return json.dumps({"items": []})
+        return complete
+
+    def no_second_read(system, user, schema):
+        raise AssertionError("nothing is stated, so nothing is read twice")
+
+    after = T.extract(str(new_dir / "book.db"), today=TODAY, complete=counting("new"),
+                      ask=no_second_read, fetch=lambda url: "", root=mac_dir)
+    before = T.extract(str(bare_dir / "book.db"), today=TODAY, complete=counting("bare"),
+                       ask=no_second_read, fetch=lambda url: "", root=bare_dir)
+    assert before["docs"] == 4 and len(asked["bare"]) == 4          # all read again
+    assert after["docs"] == 1 and len(asked["new"]) == 1            # only the new filing
+    assert "edgar:B-2" in asked["new"][0]
+
+
+def test_a_row_the_new_book_holds_stays_and_a_second_carry_adds_nothing(tmp_path):
+    mac_dir, new_dir = tmp_path / "mac", tmp_path / "new"
+    mac_dir.mkdir()
+    new_dir.mkdir()
+    mac = _read_once(mac_dir)
+    new = _published(new_dir)
+    key = mac.execute("SELECT doc_key FROM readout_timing_docs WHERE ticker = 'BBBB'"
+                      ).fetchone()["doc_key"]
+    new.execute("INSERT INTO readout_timing_docs (doc_key, ticker, source_url, source_date,"
+                " kind, items, read_at) VALUES (?, 'BBBB', 'edgar:B-1', '2026-11-05',"
+                " '10-Q mdna', 9, 'the new book')", (key,))
+    first = T.carry(mac, new, root=mac_dir, today=TODAY)
+    assert first["docs"] == 2                                        # the third it held
+    assert new.execute("SELECT items, read_at FROM readout_timing_docs WHERE doc_key = ?",
+                       (key,)).fetchone()["read_at"] == "the new book"
+    again = T.carry(mac, new, root=mac_dir, today=TODAY)
+    assert {k: again[k] for k in ("docs", "statements", "guided", "checked")} == \
+        {"docs": 0, "statements": 0, "guided": 0, "checked": 0}
+
+
+def test_a_book_without_the_reading_tables_carries_nothing_and_fails_nothing(tmp_path):
+    import sqlite3
+    old = sqlite3.connect(str(tmp_path / "old.db"))          # no migrations at all
+    new = _published(tmp_path)
+    got = T.carry(old, new, root=tmp_path, today=TODAY)
+    assert (got["docs"], got["statements"]) == (0, 0)
+    assert "no such table" in got["docs_error"] and "no such table" in got["statements_error"]
+    assert new.execute("SELECT COUNT(*) FROM readout_timing_docs").fetchone()[0] == 0

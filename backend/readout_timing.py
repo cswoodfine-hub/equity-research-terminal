@@ -61,6 +61,7 @@ import hashlib
 import json
 import pathlib
 import re
+import sqlite3
 
 import db
 import readout_dates
@@ -1118,6 +1119,54 @@ def held(conn, since: str | None = None) -> list:
         q += " AND read_at >= ?"
         args = (since,)
     return [dict(r) for r in conn.execute(q + " ORDER BY source_date DESC", args)]
+
+
+# --- across the morning swap ------------------------------------------------------------
+
+DOC_FIELDS = ("doc_key", "ticker", "source_url", "source_date", "kind", "items", "read_at")
+STATEMENT_FIELDS = ("read_key", "ticker", "catalyst_id", "nct_id", "doc_key", "source_url",
+                    "source_date", "event", "period", "quote", "guided_date", "width", "basis",
+                    "second_period", "status", "reason", "row_json", "read_at")
+
+
+def carry(src, dst, root: pathlib.Path | None = None, today: dt.date | None = None) -> dict:
+    """What the Mac read, onto the book that replaces its own at the morning swap
+    (local_edits.carry): the documents read and every statement read from them, by key,
+    and then the register put on the new book, as a reading pass ends.
+
+    The published book is built by the scheduled run, which reads no timing, so it arrived
+    with both tables empty. The first reading pass after each swap then read again what
+    the Mac had read in the book before: on 2026-12-25, ABBV's 27 documents and ALLO's 13
+    at 08:25, and the same 40 at 10:26 after the 10:10 swap, about 20 model calls each
+    time; with 40 documents a pass in ticker order, every company after them waited for
+    later passes. The statements are also what the hourly travel sends up
+    (one_writer.registers), so a swap that emptied them sent none: the push at 08:17 on
+    2026-12-26 carried no timing row. And the register reached the book only at the end
+    of a reading pass, which runs only when something new arrives: none ran after the swap
+    of 2026-12-26, and four dates the companies had stated were off the book.
+
+    A row the new book holds already stays as it is. Soft: a book without the tables adds
+    nothing, and a register that cannot be applied says why without undoing the rest.
+    Returns the rows added ("docs", "statements") and what the register changed
+    ("guided", "checked", "windows")."""
+    got = {"docs": 0, "statements": 0, "guided": 0, "checked": 0, "windows": 0}
+    for table, fields, name in (("readout_timing_docs", DOC_FIELDS, "docs"),
+                                ("readout_timing", STATEMENT_FIELDS, "statements")):
+        cols = ", ".join(fields)
+        try:
+            rows = [tuple(r) for r in src.execute(f"SELECT {cols} FROM {table}")]
+            got[name] = dst.executemany(
+                f"INSERT OR IGNORE INTO {table} ({cols}) VALUES ({', '.join('?' * len(fields))})",
+                rows).rowcount if rows else 0
+        except sqlite3.Error as exc:                       # a book before migration 132
+            got[f"{name}_error"] = f"{type(exc).__name__}: {exc}"[:200]
+    try:
+        applied = apply_register(dst, root, today)
+    except Exception as exc:                                        # noqa: BLE001
+        got["register_error"] = f"{type(exc).__name__}: {exc}"[:200]
+    else:
+        got.update({k: applied[k] for k in ("guided", "checked", "windows")})
+    return got
 
 
 # --- the command line: the whole pass, dry run first ------------------------------------
