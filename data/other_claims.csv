@@ -9,7 +9,9 @@
 #
 # Long-term investments are taken at carrying value where the balance sheet prints a line for them and
 # net cash does not hold it (added 2026-12-28): Pfizer, Lilly, AbbVie, AstraZeneca and GSK. Sanofi's are read
-# from its note D.7. Other filers fold theirs into other assets and state no total, so theirs are not counted.
+# from its note D.7, and Amgen's, Gilead's and Bristol Myers's from their investment notes (the
+# equity_method_investments rows at the foot). Other filers fold theirs into other assets and state no total,
+# so theirs are not counted.
 #
 # value is in the millions of the currency the filer reports in, the same unit net cash
 # is read in. kind is liability (deducted from equity) or asset (added).
@@ -105,3 +107,17 @@ LLY,long_term_investments,"long-term investments, not in net cash",asset,4013,20
 ABBV,long_term_investments,"long-term investments, not in net cash",asset,387,2026-09-30,"AbbVie 10-Q for the third quarter of 2026, accession 0001551152-26-000037, balance sheet: investments of $387 million",""
 AZN,long_term_investments,"long-term investments, not in net cash",asset,2223,2025-12-31,"AstraZeneca 20-F for 2025, accession 0001104659-26-019130, balance sheet: non-current other investments of $2,223m (Note 13)",""
 GSK,long_term_investments,"long-term investments, not in net cash",asset,1037,2025-12-31,"GSK 20-F for 2025, accession 0001131399-26-000004, balance sheet: other investments of GBP 1,037m",""
+#
+# Equity stakes and investments a filer holds outside its cash and securities lines, added at the
+# carrying amount it reports, on the owner's decision of 27 December 2026 (audit CR-7, task 5).
+# None of them is in a product line or in the cash sum (cashflow.build_cashflow reads cash,
+# short-term investments and long-term marketable securities, and these sit in other assets or
+# a long-term investments line it does not read for these filers). Each row is named
+# equity_method_investments so that it replaces the tagged equity-method line other_claims.py
+# reads from a filing, which it includes, and nothing is counted twice. A fair value is the
+# market's price of another company, not a calibration to the filer's own. Regeneron's equity
+# securities are inside its marketable securities, so it has no row. Lilly's noncurrent investments,
+# which the decision covers too, are the long_term_investments row above: one line, counted once.
+AMGN,equity_method_investments,"equity investments: BeOne about 17% at fair value 6,900, other listed 398, unlisted 314, limited partnerships 330",asset,7942,2026-09-30,"Amgen 10-Q for the quarter to 2026-09-30, accession 0000318154-26-000155, note 6 Investments: ""our ownership interest in BeOne was approximately 17 % and the fair values of our investment were $ 6.9 billion"", other publicly traded equity securities ""of $ 398 million"", ""$ 314 million in equity securities without readily determinable fair values"" and ""limited partnership investments of $ 330 million"", each ""included in Other noncurrent assets""","BeOne at the fair value Amgen reports, its quoted price; the others at their carrying amounts. BeOne's figure is given to a tenth of a billion"
+GILD,equity_method_investments,"equity stakes: Lakefront (formerly Galapagos) 501, Arcus 812, other equity method at fair value 149, other listed 28, unlisted stakes and funds 303",asset,1793,2026-09-30,"Gilead 10-Q for the quarter to 2026-09-30, accession 0000882095-26-000039, Equity Securities table: Lakefront 'fair value option 501', Arcus 'fair value option 812', 'Other equity method investments – fair value option 149' (mostly Assembly Biosciences), 'Other 53' and 'Other long-term assets 431', and equity method investments and other equity securities without readily determinable fair values 303; note 3 Fair Value Measurements: 'Publicly traded equity securities 1,490' and 'Deferred compensation plan 456' among the assets, and 'Deferred compensation plan 456' among the liabilities","the listed stakes (1,490) and the unlisted ones (303). The 53 and 431 of 'Other' hold the 456 the deferred compensation plan owns, which a liability of the same amount matches, so only the 28 of listed equity beside it is here. The money market funds the same table lists (4,465) are cash equivalents and already in cash"
+BMY,equity_method_investments,"equity investments: with readily determinable fair values 315, without 782, limited partnerships and other 845",asset,1942,2026-09-30,"Bristol-Myers Squibb 10-Q for the quarter to 2026-09-30, accession 0000014272-26-000024, note 9: 'Total equity investments $ 1,942' (with RDFV 315, without RDFV 782, limited partnerships and other investments 845), shown in other non-current assets as 'Equity investments (Note 9) $ 1,942'","at the carrying amounts the filer reports"

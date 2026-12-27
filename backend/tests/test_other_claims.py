@@ -142,3 +142,25 @@ def test_sanofis_claims_run_both_ways_and_none_is_charged_twice():
     assert rows["tax_losses"] == 1836
     assert rows["long_term_investments"] == 2200 + (389 - 90) + 230 + 86
     assert not [i for i in rows if "lease" in i or "restructuring" in i or "provision" in i]
+
+
+# --- the owner's method choices of 27 December 2026 (audit BS-6, CR-7) ---------------------
+
+def test_a_curated_stake_replaces_the_tagged_equity_method_line_it_includes(tmp_path, cache):
+    """A stake row is named equity_method_investments so that it stands in place of the
+    tagged line, which it includes: GSK tags 89mm, and a curated total of 500mm is the one
+    claim, not 589mm."""
+    path = str(tmp_path / "claims.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (ticker, name, cik) VALUES ('GSK', 'GSK', 1131399)")
+    conn.commit()
+    curated_path = tmp_path / "c.csv"
+    curated_path.write_text("ticker,item,label,kind,value,as_of,source,note\n"
+                            "GSK,equity_method_investments,stakes,asset,500,2025-12-31,20-F,\n")
+    OC.store(conn, cache, curated_path)
+    lines = [l for l in OC.for_company(conn, "GSK")["lines"]
+             if l["item"] == "equity_method_investments"]
+    assert len(lines) == 1 and lines[0]["value"] == 500.0
+    assert lines[0]["basis"] == "filed, curated"
+    conn.close()
