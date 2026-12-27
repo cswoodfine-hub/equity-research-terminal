@@ -378,3 +378,33 @@ def test_a_different_figure_on_the_same_application_is_still_two_launches(tmp_pa
     got = _read_twice_filer(tmp_path, monkeypatch, 120.0e6)
     assert got["launch_count"] == 2
     assert got["fresh_revenue"] == pytest.approx(766.0e6)
+
+
+def test_an_own_record_is_read_only_where_the_lines_cover_the_filer():
+    """Ionis: two own products against royalties and collaboration income."""
+    got = {"reported_coverage": 0.12, "fresh_revenue": 100.0, "partner_funded": []}
+    readable, why = FP.own_record(got)
+    assert readable is False and "under half" in why
+    assert FP.own_record({**got, "reported_coverage": 0.9}) == (True, None)
+
+
+def test_an_own_record_a_partner_mostly_funded_is_not_read():
+    """Regeneron: Dupixent is Sanofi's to fund and is left out of its launches, so two
+    small launches of its own must not be read as all its research bought."""
+    got = {"reported_coverage": 0.9, "fresh_revenue": 200.0,
+           "partner_funded": [{"name": "Dupixent", "revenue": 5884.0}]}
+    readable, why = FP.own_record(got)
+    assert readable is False and "partner" in why
+    assert FP.own_record({**got, "fresh_revenue": 6000.0}) == (True, None)
+
+
+def test_a_filer_whose_record_cannot_be_read_takes_the_pool(tmp_path, monkeypatch):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 30000e6))            # the lines are a corner of its revenue
+    conn.close()
+    monkeypatch.setattr(FP.fx, "latest_usd_rates", lambda *_: {})
+    out = FP.pooled(str(tmp_path / "fp.db"), refresh=True)
+    (filer,) = out["filers"]
+    assert filer["launches_on_file"] >= 1 and filer["launch_count"] == 0
+    assert filer["launch_revenues"] == [] and filer["own_record_unread"]
+    assert filer["credibility"] == 0.0

@@ -847,3 +847,23 @@ def test_an_own_stack_product_is_taxed_at_the_forward_rate_and_a_comparator_is_n
     out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
                                    name="testinib", is_marketed=True, anchor_year=2025)
     assert out["tax_rate"] == pytest.approx(cost_structure.statutory_rate("US")[0])
+
+
+def test_a_company_not_at_scale_carries_its_whole_cost_base():
+    """Arrowhead's first Redemplo row was 1.5% of a reported revenue that is collaboration
+    income, and the share of revenue modelled took its G&A and R&D down to 1.5% with it.
+    The share carves out unmodelled products' costs only where the filings show a
+    business at scale."""
+    medicine = _pipeline_part(launch=2026, pos=1.0, revenue=800.0)
+    medicine.update(is_marketed=True, base_revenue=15.0)
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": False,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, [medicine], _context(company=company, coverage=0.015))
+    assert got["coverage"]["share"] == pytest.approx(1.0)
+    assert got["coverage"]["applies"] is False
+    assert got["g_and_a"]["base"] == pytest.approx(0.407 * 100.0)
+    assert got["research"]["budget"]["base"] == pytest.approx(300.0)
+    at_scale = V.company_bridge(None, [medicine],
+                                _context(company={**company, "mature": True}, coverage=0.015))
+    assert at_scale["coverage"]["share"] == pytest.approx(0.015)
+    assert at_scale["coverage"]["applies"] is True

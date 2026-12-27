@@ -4045,11 +4045,25 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
                  + sum((p.get("base_revenue") or 0.0) for p in parts
                        if "line" in p and p.get("in_reported_revenue", True)))
     book_share = (book_base / co["revenue"]) if co.get("revenue") else None
-    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0)) if has_sales else 1.0)
+    #
+    # Only where the filings show a business at scale (cost_structure.company's ``mature``,
+    # the test the room cap and the own R&D share already use). The rule carves out the
+    # costs of products the book does not model. A company living on collaboration and
+    # licence income has no such business: its SG&A and R&D are the cost of the pipeline
+    # and the launch the book does model. Arrowhead's first Redemplo row ($6.6mm against
+    # $451mm of reported revenue) made the share 1.5%, its G&A base 82mm to 1mm and its
+    # financing nil; Ionis carried its costs at 21% (2026-12-27, S3's dated bases).
+    at_scale = bool(co.get("mature"))
+    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0))
+                if has_sales and at_scale else 1.0)
     out["coverage"] = {"share": coverage, "tagged": ctx["coverage"], "book": book_share,
+                       "applies": bool(has_sales and at_scale),
                        "basis": ("the larger of the tagged product rows' share of the "
                                  "reported revenue and the book's own anchor-year revenue "
-                                 "against the filed twelve months, at most the whole")}
+                                 "against the filed twelve months, at most the whole"
+                                 if has_sales and at_scale else
+                                 "the whole: its filings show no business at scale whose "
+                                 "unmodelled products would carry the rest")}
 
     # General and administrative, in real terms, while the company is going. A line that
     # is not a medicine (a device or crop business) keeps its own stack, its SG&A included
@@ -4137,7 +4151,6 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     # away 53% to 93% of what its research bought while the spend stayed charged. Eleven
     # of the 17 values below nil on 2026-12-26 were there for that alone (decided with the
     # analyst that day, AUDIT-2026-12-18/outputs/research_line_2026-12-26).
-    at_scale = bool(co.get("mature"))
     growth = ctx.get("growth") or {}
     research = {"value": None, "reason": None}
     if rate_used is None:
@@ -4164,6 +4177,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "rate": pool.get("rate"), "rate_used": rate_used,
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
+            "own_launches_on_file": (own.get("launches_on_file", own["launch_count"])
+                                     if own else 0),
+            "own_record_unread": own.get("own_record_unread") if own else None,
             "credibility": own["credibility"] if own else 0.0,
             "credibility_k": (pool.get("credibility") or {}).get("k"),
             "own_counted": bool(own and own["counted"]),
