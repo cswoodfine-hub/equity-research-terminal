@@ -336,6 +336,34 @@ def _ytd_less_expensed_iprd(us: dict, periods: dict, *, elsewhere: bool) -> dict
     return out
 
 
+# The concepts the SG&A line reads that are general and administrative cost alone.
+_GA_ALONE = ("GeneralAndAdministrativeExpense", "AdministrativeExpense")
+
+
+def sga_from_parts(lines: dict) -> dict:
+    """The SG&A line's periods with selling and marketing added where the filer shows it
+    apart, keyed like a line's periods.
+
+    A period is the sum of the two where the filer tags both and the SG&A line is either
+    absent for it or resolved to general and administrative cost alone, which is all a
+    filer with no combined figure gives it to resolve to. A period the combined concept
+    carries is left as filed, and so is one with no selling line beside it: a company
+    with nothing on sale has general and administrative cost and nothing else.
+    """
+    sga = (lines.get("SellingGeneralAndAdministrative") or {}).get("periods") or {}
+    selling = (lines.get("SellingAndMarketingExpense") or {}).get("periods") or {}
+    general = (lines.get("GeneralAndAdministrativeExpense") or {}).get("periods") or {}
+    out = dict(sga)
+    for key, sold in selling.items():
+        admin = general.get(key)
+        held = sga.get(key)
+        if admin is None or (held is not None and held.get("concept") not in _GA_ALONE):
+            continue
+        out[key] = dict(admin, val=admin["val"] + sold["val"],
+                        concept=f"{sold.get('concept')} + {admin.get('concept')}")
+    return out
+
+
 def pick_annual_series(facts: dict, candidates):
     """The fiscal-year series, keyed by year. Returns (unit, {year: {'val','end'}})."""
     unit, series = pick_kind_series(facts, candidates, statements.FY)
@@ -782,6 +810,13 @@ def parse_statements(payload: dict) -> dict:
                 periods.setdefault(key, entry)
         if periods:
             lines[line.key] = {"unit": unit, "periods": _trim(periods)}
+
+    whole = sga_from_parts(lines)
+    if whole:
+        parts = lines.get("SellingGeneralAndAdministrative") or lines.get(
+            "GeneralAndAdministrativeExpense") or {}
+        lines["SellingGeneralAndAdministrative"] = {"unit": parts.get("unit"),
+                                                    "periods": _trim(whole)}
 
     rd = lines.get("ResearchAndDevelopmentExpense")
     if rd:
