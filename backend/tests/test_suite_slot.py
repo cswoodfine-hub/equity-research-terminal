@@ -103,6 +103,31 @@ def test_the_slot_says_who_holds_it_and_keeps_the_commands_exit_code(tmp_path):
     assert nested.stdout.strip() == f"in {tmp_path / 'locks' / 'suite.lock'}"
 
 
+@needs_lockf
+def test_a_command_under_a_lockf_of_the_slot_taken_by_hand_does_not_wait_for_itself(tmp_path):
+    """Since the hook takes the slot, a push wrapped by hand in `lockf -k <the lock> git push`
+    with no ER_SUITE_SLOT reached tools/slot inside the hook while its own wrapper held the
+    lock, and waited for ever. tools/slot now sees the lockf above it and goes straight on;
+    a lockf of some other file above it is no reason to."""
+    env = _env(tmp_path)
+    lock = tmp_path / "locks" / "suite.lock"
+    lock.parent.mkdir(parents=True)
+    inner = f'"{TOOLS / "slot"}" sh -c "echo inside"'
+    ran = _run(["lockf", "-k", lock, "sh", "-c", inner], env, timeout=20)
+    assert (ran.returncode, ran.stdout.strip()) == (0, "inside")
+    # Under a lockf of another file, the slot is taken as usual (and is free here).
+    other = tmp_path / "other.lock"
+    ran = _run(["lockf", "-k", other, "sh", "-c", inner], env, timeout=20)
+    assert (ran.returncode, ran.stdout.strip()) == (0, "inside")
+    # And while someone else holds the slot, a command under that other lockf waits its turn.
+    held = subprocess.Popen(["lockf", "-k", str(lock), "sleep", "1.5"], env=env)
+    time.sleep(0.4)
+    start = time.time()
+    ran = _run(["lockf", "-k", other, "sh", "-c", inner], env, timeout=30)
+    assert ran.stdout.strip() == "inside" and time.time() - start > 0.8
+    assert held.wait(timeout=30) == 0
+
+
 def test_without_lockf_the_command_just_runs(tmp_path):
     """The GitHub runner has no lockf and the machine to itself."""
     env = _env(tmp_path, PATH=str(tmp_path / "empty"))
