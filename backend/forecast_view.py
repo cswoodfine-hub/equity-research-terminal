@@ -3568,6 +3568,51 @@ def _opening_nol(conn, company_id: int) -> dict:
     return {"value": abs(row["value"]) / 1e6, "as_of": row["period_end"]}
 
 
+TO_DATE_METRICS = ("Revenues", "OperatingIncomeLoss")
+TO_DATE_SPANS = {"12M": 12, "FY": 12, "9M": 9, "6M": 6, "3M": 3}
+
+
+def _filed_to_date(conn, company_id: int, from_year: int | None) -> dict:
+    """The company's filed revenue and operating result by fiscal year and span, in
+    millions, for the year-one check: {(metric, fiscal_year, months): value}, and under
+    ``"ends"`` the month and day each fiscal year ends on. Year-to-date spans as the filer tags
+    them (six and nine months), the first quarter as three, and the full year as twelve.
+    A filer with no interim rows (a 20-F filer until its interim statements are read)
+    has its full years and nothing else."""
+    out: dict = {"ends": {}}
+    for r in conn.execute(
+            """SELECT metric, period_type, fiscal_year, fiscal_period, period_end, value
+                 FROM financials
+                WHERE company_id = ? AND metric IN (?, ?) AND value IS NOT NULL
+                  AND fiscal_year >= ? AND period_type IN ('FY', 'YTD', 'Q')
+                ORDER BY period_end, period_type""",
+            (company_id, *TO_DATE_METRICS, (from_year or 0) - 1)):
+        months = TO_DATE_SPANS.get(str(r["fiscal_period"] or ""))
+        if r["period_type"] == "FY":
+            months = 12
+        end = str(r["period_end"] or "")
+        if r["period_type"] == "Q":
+            # A quarter is a span from the start of the year only where it is the first.
+            if months != 3 or end[5:7] not in ("01", "02", "03", "04"):
+                continue
+        if not months or r["fiscal_year"] is None:
+            continue
+        out[(r["metric"], int(r["fiscal_year"]), months)] = r["value"] / 1e6
+        if months == 12 and len(end) >= 10:
+            out["ends"][int(r["fiscal_year"])] = end[5:10]
+    return out
+
+
+def _calendar_year(ends_on: str | None) -> bool:
+    """Whether a fiscal year ending on this month and day is the calendar year the
+    forecast's years are: 31 December, or within a week of it for a filer on a 52 or 53
+    week year (Exelixis's 2025 ended on 2 January 2026). Not known reads as yes."""
+    if not ends_on:
+        return True
+    month, day = ends_on[:2], int(ends_on[3:5] or 0)
+    return (month == "12" and day >= 24) or (month == "01" and day <= 7)
+
+
 def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
                      balance: dict | None, ke, close_date, opening=None) -> dict:
     """What the company carries that no trial changes, read once: its filed cost lines,
@@ -3598,6 +3643,8 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "ticker": ticker.upper(), "anchor": anchor, "base_year": base_year,
         "company": co, "coverage": min(1.0, share) if share else 1.0,
         "coverage_reported": share,
+        # What the filer has reported of each year so far, for the year-one check.
+        "to_date": _filed_to_date(conn, company_id, base_year),
         "growth": growth_share(conn, ticker), "opening": opening,
         "long_run": long_run, "long_run_basis": long_run_basis,
         "pool": pool, "own": own, "bounds": bounds,
@@ -3979,13 +4026,58 @@ YEAR_ONE_REVENUE_TOLERANCE = 0.05     # W6-11: within 5% of what the company rep
 YEAR_ONE_RESULT_TOLERANCE = 0.25      # W4-05: an operating result within 25% of revenue
 
 
+SPAN_WORDS = {3: "three months", 6: "six months", 9: "nine months", 12: "twelve months"}
+
+
+def _to_date_basis(to_date: dict | None, year: int) -> dict | None:
+    """The longest span of ``year`` the filer has reported that it also reported a year
+    earlier, with that earlier year's full figure: {months, revenue, prior, prior_year,
+    share, operating}. ``share`` is the span's share of the earlier year's revenue, the
+    company's own seasonality. None where the year has nothing on file, the earlier year
+    lacks the same span or its full figure, or the fiscal year does not end in December
+    (the forecast's years are calendar years)."""
+    if not to_date:
+        return None
+    ends = to_date.get("ends") or {}
+    if not (_calendar_year(ends.get(year - 1)) and _calendar_year(ends.get(year))):
+        return None
+    full = to_date.get(("Revenues", year - 1, 12))
+    for months in (12, 9, 6, 3):
+        now = to_date.get(("Revenues", year, months))
+        before = to_date.get(("Revenues", year - 1, months))
+        if now is None or before is None or not full or full <= 0 or before <= 0:
+            continue
+        share = before / full
+        if not 0.02 < share <= 1.0 + 1e-9:
+            continue
+        return {"months": months, "revenue": now, "prior": before, "prior_year": full,
+                "share": share,
+                "operating": to_date.get(("OperatingIncomeLoss", year, months))}
+    return None
+
+
 def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, development: dict,
               development_rd: dict, other_lines: list, tax_flows: list) -> dict | None:
-    """The first full forecast year as the model costs it, beside the company's filed
-    trailing twelve months (audit W6-11 and the opinion's second test: a cost model whose
+    """The first full forecast year as the model costs it, beside what the company has
+    filed of that same year (audit W6-11 and the opinion's second test: a cost model whose
     implied P&L reconciles to the filed one). Shown, never charged. The modelled figures
     are the book's, so where the book models part of the company the filed ones are
-    scaled to the share it models before the gap is read."""
+    scaled to the share it models before the gap is read.
+
+    Like for like (swarm findings SC-3 and FC-6, 2026-12-26). The filed figure is the
+    forecast year itself at the pace of what has been reported of it: the months filed so
+    far over the same months a year earlier, times that earlier year, which is the
+    company's own seasonality. Until 2026-12-27 it was the trailing twelve months, a
+    quarter of a year's growth away from the calendar year the model forecasts (Lilly read
+    +10.7% and is -1.3% on its nine months), or the last full year for a filer with no
+    interim rows (argenx +57%). Where the year has nothing on file the older basis stands
+    and ``like_for_like`` is False: that gap holds growth and is flagged as such, not as
+    an error of the model.
+
+    A product on sale whose forecast opens a year later (Alnylam's Amvuttra) has no row in
+    the year read. ``revenue_gap`` takes its base out of the filed figure, as the model
+    opens; ``revenue_gap_gross`` counts it at its base on the model's side instead, so
+    the lines that open later are tested and not only set aside."""
     co = ctx["company"]
     selling_parts = [p for p in parts
                      if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
@@ -4011,29 +4103,68 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
              "rd": co.get("rd_trailing"), "operating": co.get("operating")}
     scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
-    against = (scaled["revenue"] - later_base) if scaled["revenue"] else None
+    span = _to_date_basis(ctx.get("to_date"), year)
+    if span:
+        # The year at the pace of its filed months: FY(year - 1) x months now / months then.
+        whole = span["revenue"] / span["share"]
+        operating = (span["operating"] / span["share"]
+                     if span["operating"] is not None else None)
+        words = SPAN_WORDS[span["months"]]
+        basis = (f"FY{year} as filed" if span["months"] == 12 else
+                 f"FY{year} at the pace of its first {words}: {span['revenue']:,.0f}mm "
+                 f"against {span['prior']:,.0f}mm a year earlier, on FY{year - 1} of "
+                 f"{span['prior_year']:,.0f}mm")
+        against_words = (f"FY{year} as filed" if span["months"] == 12
+                         else f"the filed {words} of {year}")
+    else:
+        whole, operating = filed["revenue"], filed["operating"]
+        basis = co.get("revenue_basis")
+        against_words = "the filed twelve months"
+    whole_scaled = whole * share if whole else None
+    operating_scaled = operating * share if operating is not None else None
+    against = (whole_scaled - later_base) if whole_scaled else None
     flags = []
+    gap = gross = result_gap = None
     if against and against > 0:
         gap = revenue / against - 1.0
+        gross = (revenue + later_base) / whole_scaled - 1.0
         if abs(gap) > YEAR_ONE_REVENUE_TOLERANCE:
-            flags.append(f"revenue {gap:+.0%} against the filed twelve months")
+            flags.append(f"revenue {gap:+.0%} against {against_words}"
+                         + (f" as the model opens ({gross:+.0%} with the lines that open "
+                            "later at their base)" if later else "")
+                         + ("" if span else
+                            f", which is not the year the model forecasts ({year})"))
     # The operating result is read only where every product on sale is in the year.
-    if (against and against > 0 and not later and scaled["operating"] is not None
+    if (against and against > 0 and not later and operating_scaled is not None
             and result is not None):
-        gap = (result - scaled["operating"]) / against
-        if abs(gap) > YEAR_ONE_RESULT_TOLERANCE:
-            flags.append(f"operating result {gap:+.0%} of revenue against the filed one")
+        result_gap = (result - operating_scaled) / against
+        if abs(result_gap) > YEAR_ONE_RESULT_TOLERANCE:
+            flags.append(f"operating result {result_gap:+.0%} of revenue against the "
+                         "filed one")
     return {"year": year, "coverage": share, "filed_revenue_compared": against,
+            "like_for_like": bool(span),
+            "revenue_gap": gap, "revenue_gap_gross": gross, "operating_gap": result_gap,
+            "to_date": ({"months": span["months"], "revenue": span["revenue"],
+                         "prior": span["prior"], "prior_year": span["prior_year"],
+                         "share": span["share"], "operating": span["operating"],
+                         "year_at_this_pace": whole} if span else None),
+            "opens_later_base": later_base,
             "opens_later": [{"name": p.get("name") or p.get("line"),
+                             "asset_id": p.get("asset_id"),
                              "first_year": min(p["dcf_years"]),
                              "base_revenue": p.get("base_revenue")} for p in later],
             "modelled": {"revenue": revenue, "cogs": cogs, "sga": selling + ga,
                          "selling": selling, "g_and_a": ga, "rd": rd,
                          "development": development.get(year, 0.0), "operating": result},
             "filed": filed, "filed_scaled": scaled,
-            "filed_basis": co.get("revenue_basis"), "flags": flags,
-            "basis": ("the first year the book models, against the filed trailing twelve "
-                      "months at the share of revenue the book models; shown, not charged")}
+            "filed_basis": basis, "flags": flags,
+            "basis": ("the first year the book models, against what the company has filed "
+                      "of that year carried to the full year at its own seasonality, at "
+                      "the share of revenue the book models; shown, not charged"
+                      if span else
+                      "the first year the book models, against the filed trailing twelve "
+                      "months at the share of revenue the book models, since nothing of "
+                      "that year is on file; shown, not charged")}
 
 
 def _financing(cash: dict, ctx: dict) -> dict:
