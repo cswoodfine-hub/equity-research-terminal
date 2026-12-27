@@ -128,12 +128,11 @@ def smile_counts(r: dict, same_day: list) -> bool:
 
 
 # --- scoring (registered: read at 30 resolved with both forecasts, 10 companies) -----------
-def _newest_before(rows: list, day: str) -> dict | None:
-    before = [r for r in rows if r["run"] < day[:10]]
-    return max(before, key=lambda r: r["run"]) if before else None
-
-
 def score() -> dict:
+    """Each resolved event on its newest row logged strictly before the day of the event,
+    as ``call_log`` dates it (``ledger_io.in_force``); the market's smile odds the same
+    way. Until 2026-12-27 the cut was the catalyst's last change, which a later edit
+    moves, so a row logged after the result could be scored as a forecast of it."""
     lines = [json.loads(l) for l in LEDGER.read_text().splitlines() if l.strip()] \
         if LEDGER.exists() else []
     by: dict = {}
@@ -147,21 +146,24 @@ def score() -> dict:
                 smile.setdefault(r["catalyst_id"], []).append(
                     {"run": r["read_on"], "q": r["q_smile"]})
     conn = db.get_connection()
-    status = {i: (s, d) for i, s, d in conn.execute(
-        "SELECT id, status, COALESCE(updated_at, expected_date) FROM catalysts")}
-    conn.close()
-    done = []
+    try:
+        outcomes = ledger_io.outcomes(conn)
+    finally:
+        conn.close()
+    done, too_late = [], 0
     for key, rows in by.items():
         cid = rows[-1]["catalyst_id"]
-        s, day = status.get(cid, (None, None))
-        if s not in ("met", "missed"):
+        outcome = outcomes.get(cid)
+        if outcome is None:
             continue
-        row = _newest_before(rows, str(day))
+        row = ledger_io.in_force(rows, outcome)
         if row is None:
-            continue                  # no forecast on file before the event: not scored
-        q = _newest_before(smile.get(cid, []), str(day))
-        done.append({**row, "y": 1 if s == "met" else 0, "q_smile": q["q"] if q else None})
-    out = {"logged": len(by), "resolved": len(done),
+            too_late += 1             # no forecast on file before the event: not scored
+            continue
+        q = ledger_io.in_force(smile.get(cid, []), outcome)
+        done.append({**row, "y": 1 if outcome["passed"] else 0,
+                     "event_date": outcome["date"], "q_smile": q["q"] if q else None})
+    out = {"logged": len(by), "resolved": len(done), "logged_too_late": too_late,
            "companies": len({r["ticker"] for r in done})}
     for name in ("p_book", "p_s0", "p_e1", "q_smile"):
         pts = [(r[name], r["y"]) for r in done if r.get(name) is not None]

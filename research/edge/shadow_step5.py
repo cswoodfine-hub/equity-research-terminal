@@ -188,7 +188,13 @@ def log() -> dict:
 
 
 def score() -> dict:
-    """Count the logged gates resolved after the registration; the scores come at 50."""
+    """Count the logged gates resolved after the registration; the scores come at 50.
+
+    A gate counts where its event fell after the registration day, and it is scored on
+    its newest row logged strictly before the day of the event (``ledger_io.in_force``).
+    ``too_late`` counts the resolved gates whose every row was logged on or after that
+    day: the book caught up with the result after the news, and a row written in between
+    is no forecast of it."""
     if not LEDGER.exists():
         return {"resolved": 0}
     logged: dict = {}
@@ -197,24 +203,29 @@ def score() -> dict:
             r = json.loads(line)
             logged.setdefault(r["catalyst_id"], []).append(r)
     conn = db.get_connection()
-    resolved = []
+    try:
+        outcomes = ledger_io.outcomes(conn)
+        kinds = {r["id"]: r["catalyst_type"] for r in conn.execute(
+            "SELECT id, catalyst_type FROM catalysts")}
+    finally:
+        conn.close()
+    resolved, too_late = [], 0
     for cid, rs in logged.items():
-        row = conn.execute("SELECT status, catalyst_type FROM catalysts WHERE id = ?",
-                           (cid,)).fetchone()
-        if row and row["status"] in ("met", "missed"):
-            res = conn.execute(
-                "SELECT outcome, resolved_at FROM catalyst_resolutions WHERE catalyst_id = ?"
-                " ORDER BY id DESC LIMIT 1", (cid,)).fetchone()
-            when = (res["resolved_at"] if res else None) or ""
-            if when > REGISTERED:
-                # The forecast in force: the newest row logged before the result.
-                before = [r for r in rs if r["run"] < when[:10]]
-                if before:
-                    resolved.append({"catalyst_id": cid, "status": row["status"],
-                                     "type": row["catalyst_type"], "logged": before[-1]})
-    conn.close()
+        outcome = outcomes.get(cid)
+        if outcome is None or outcome["date"] <= REGISTERED:
+            continue
+        # The forecast in force: the newest row logged before the day of the result.
+        row = ledger_io.in_force(rs, outcome)
+        if row is None:
+            too_late += 1
+            continue
+        resolved.append({"catalyst_id": cid,
+                         "status": "met" if outcome["passed"] else "missed",
+                         "event_date": outcome["date"], "type": kinds.get(cid),
+                         "logged": row})
     phase3 = [r for r in resolved if r["logged"]["gate"] == "p3_to_nda"]
     out = {"resolved": len(resolved), "phase3_resolved": len(phase3),
+           "logged_too_late": too_late,
            "next_look": next((n for n in SCORE_LOOKS if len(phase3) < n), None)}
     return out
 
