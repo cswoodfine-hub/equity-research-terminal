@@ -924,6 +924,36 @@ def no_programme(book: B.Book) -> dict:
     return out
 
 
+def _on_its_balance_sheet(book: B.Book) -> bool:
+    """Whether the company is valued by the no-programme register and not by a model:
+    its filings say no programme is left, and nothing is in the enterprise."""
+    return book.no_programme is not None and not book.sotp.get("enterprise")
+
+
+def headline(book: B.Book) -> dict | None:
+    """The one figure the company's page shows, or why it shows none: {value, reason,
+    basis}. None for an unknown ticker.
+
+    ``company`` reads the same three cases in the same order, and the record keeps this
+    figure (``valuation_history.record``), so the page and the record cannot say two
+    things. They did for nine companies with nothing modelled: the record kept the sum of
+    the parts' net cash as a call, +309% "upside" on Adaptimmune, where the page refused
+    seven of them and showed the register's liquidation figure for Caribou and Sangamo
+    (swarm findings SM-1 and OUT-7, 2026-12-26).
+
+    ``basis`` is ``sum of the parts``, or the register's ``net_cash``, ``liquidation`` or
+    ``none``; None on a refusal."""
+    if book.verdict is None:
+        return None
+    if not book.ok:
+        return {"value": None, "reason": book.reason, "basis": None}
+    if _on_its_balance_sheet(book):
+        shown = no_programme(book)
+        return {"value": shown["equity_per_share"], "reason": shown.get("reason"),
+                "basis": book.no_programme["value_on"]}
+    return {"value": book.equity, "reason": None, "basis": "sum of the parts"}
+
+
 def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_only: bool = False) -> dict | None:
     """Every lens for one company. None for an unknown ticker."""
     book = B.Book(db_path, ticker)
@@ -932,7 +962,7 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     if not book.ok:
         return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason,
                 "tier": reliability.grade(book.verdict["ticker"])}
-    if book.no_programme is not None and not book.sotp.get("enterprise"):
+    if _on_its_balance_sheet(book):
         return no_programme(book)
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
                **discount_range(book)}]

@@ -54,6 +54,10 @@ HISTORY_TABLES = [
     # falls through to the rebuild path, and the twelve-month clock would start again
     # from nothing.
     "valuation_snapshots",
+    # What a later run made of a price date that already had its call, and the companies
+    # a day's call log could not value (migration ``first_call_stands``). A call is written once and never
+    # replaced, so the rerun is kept beside it; no source hands either back.
+    "valuation_snapshot_revisions", "call_refusals",
     # What became of each catalyst (catalyst_outcomes.py). The same reason again: a
     # resolution is dated by an approval or an announcement and no source hands the
     # calendar's own record back, so it travels with the snapshots rather than living
@@ -126,6 +130,8 @@ SAME_ROW = {
     "model_calls": (("as_of", "ticker"), True),
     "gate_calls": (("as_of", "ticker", "catalyst_id"), True),
     "valuation_snapshots": (("company_id", "as_of"), True),
+    "valuation_snapshot_revisions": (("company_id", "as_of", "captured_at"), True),
+    "call_refusals": (("as_of", "ticker"), True),
     "catalyst_resolutions": (("catalyst_id", "outcome", "dedupe"), True),
     # A correction is named by what it corrects, never by a number (migration 115).
     "price_corrections": (("kind", "ref_key"), True),
@@ -144,7 +150,8 @@ SAME_ROW = {
 # the book is not a continuation of the files (``_Compared``).
 NEVER_DELETED = frozenset({"refresh_runs", "snapshots", "fx_rates", "model_calls",
                            "gate_calls", "valuation_snapshots", "price_corrections",
-                           "implied_moves"})
+                           "implied_moves", "valuation_snapshot_revisions",
+                           "call_refusals"})
 
 
 class Parted(Exception):

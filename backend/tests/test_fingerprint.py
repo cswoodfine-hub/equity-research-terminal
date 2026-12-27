@@ -1,6 +1,7 @@
 """Each day's value carries what made it: the code, uncommitted edits included, and the
 inputs it read (fingerprint.py, migration 136, roadmap R12 of the 2026-12-18 audit)."""
 
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -600,28 +601,34 @@ def test_a_book_without_the_columns_still_records_its_calls(tmp_path, monkeypatc
     assert [c["as_of"] for c in call_log.history(path, "AAA")] == ["2026-12-22", "2026-12-23"]
 
 
-def test_a_valuation_snapshot_carries_both_and_a_second_run_in_the_day_replaces_them(
-        tmp_path):
+def test_a_valuation_snapshot_carries_both_and_a_second_run_keeps_its_own(tmp_path):
+    """The call carries the fingerprints of the run that made it, and a later run under
+    the same price date carries its own on the revision it writes (migration ``first_call_stands``): the
+    first call's are never replaced, as the call is not."""
     path = _sotp_db(tmp_path)
 
-    def stored():
+    def stored(table):
         conn = db.get_connection(path)
         try:
             rows = [dict(r) for r in conn.execute(
                 "SELECT equity_per_share, code_fingerprint, inputs_fingerprint"
-                " FROM valuation_snapshots")]
+                f" FROM {table}")]
             return rows, fingerprint.Inputs(conn).of(conn, ticker="TST")
         finally:
             conn.close()
 
-    assert valuation_history.record(path) == {"written": 1, "refused": 0, "skipped": 0}
-    (first,), expected = stored()
+    assert valuation_history.record(path) == {
+        "written": 1, "revised": 0, "refused": 0, "skipped": 0}
+    (first,), expected = stored("valuation_snapshots")
     assert first["code_fingerprint"] == fingerprint.code()
     assert first["inputs_fingerprint"] == expected
     _write(path, "UPDATE assumptions SET value = 1100.0"
                  " WHERE asset_id = 1 AND key = 'base_revenue'")
-    valuation_history.record(path)
-    (second,), expected = stored()
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    assert valuation_history.record(path, now=later)["revised"] == 1
+    (still,), _ = stored("valuation_snapshots")
+    assert still == first
+    (second,), expected = stored("valuation_snapshot_revisions")
     assert second["equity_per_share"] != first["equity_per_share"]
     assert second["inputs_fingerprint"] == expected != first["inputs_fingerprint"]
 
