@@ -46,6 +46,11 @@ EDITS = DATA / "local_edits.csv"
 RESOLUTIONS = DATA / "local_resolutions.csv"
 # The writes a seed load makes, which the seed files carry already.
 SEEDED = ("initial_seed", "seed_correction", "seed_retraction")
+# The sources of an "unknown" a rule made from dates alone, with no result read: the
+# calendar's (no announced result and no registry move inside the window) and the Phase 1
+# backfill's hold of 2026-12-10. Where a book holds such a readout open, its dates have
+# moved since, and they stand (apply_resolutions).
+AUTOMATIC_UNKNOWN = ("calendar", "phase1:held")
 EDIT_FIELDS = ("ticker", "asset", "indication", "region", "scenario", "key", "year",
                "value", "text_value", "unit", "source", "note", "reason", "changed_by",
                "changed_at", "rationale",
@@ -357,6 +362,16 @@ def apply_resolutions(conn, path=None) -> dict:
         # it. A slip, a held or an ambiguous result leaves the catalyst pending here and
         # is not carried: the refresh reads its own.
         if row["outcome"] not in ("met", "missed", "unknown"):
+            held += 1
+            continue
+        # A rule's "unknown" from dates alone is not carried onto a readout this book
+        # holds pending. The rules read the same dates on both writers, so where this book
+        # holds it open its dates have moved since, and they stand. Carried, they closed 12
+        # readouts on the Mac each morning that the run had reopened, and the Mac's travel
+        # closed them again on the runner: the two books never met (SM-7). A result read,
+        # a stopped study or a person's ruling is still carried.
+        if (row["outcome"] == "unknown" and row.get("source") in AUTOMATIC_UNKNOWN
+                and (cat["status"] or "pending") == "pending"):
             held += 1
             continue
         # An unknown is the one close an observation overturns (catalyst_outcomes).
