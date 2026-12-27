@@ -77,6 +77,39 @@ def test_a_cliff_falls_on_its_day_and_a_bare_year_at_its_middle():
     assert F.cliff_instant(None) is None and F.cliff_instant("soon") is None
 
 
+def test_a_december_the_filer_states_is_december_and_not_the_year():
+    """Audit FC-5. A filer's "2026-12" and "2026" are both stored as 2026-12-31
+    (loe._period_end), the day a year alone is read at its middle. The record keeps the
+    period as stated, and a month alone falls on the day it is stored on."""
+    december = {"year": 2026, "date": "2026-12-31", "stated": "2026-12"}
+    year = {"year": 2026, "date": "2026-12-31", "stated": "2026"}
+    assert F.record_instant(december) == pytest.approx(2026 + 364 / 365)
+    assert F.record_instant(year) == 2026.5
+    # with nothing stated the date reads as it always did
+    assert F.record_instant({"year": 2026, "date": "2026-12-31"}) == 2026.5
+    assert F.record_instant({"year": 2028, "date": "2028-04-01"}) == F.cliff_instant("2028-04-01")
+    # every other month already fell on its last day, and still does
+    assert F.record_instant({"date": "2026-06-30", "stated": "2026-06"}) == pytest.approx(
+        F.cliff_instant("2026-06-30"))
+    assert F.record_instant(None) is None and F.record_instant({}) is None
+
+
+def test_a_line_keeps_the_year_before_a_december_loss():
+    """Pfizer states Vyndaqel's extension to December 2026. Read as the year 2026 the
+    cliff fell at its middle and half of 2026 took the year-one level; read as December
+    the year is whole and 2027 is the first year down."""
+    def line(stated):
+        inp = _product("2026-12-31", regions=[])
+        inp["loe"]["stated"] = stated
+        return F.build(inp)
+    as_year, as_december = line("2026"), line("2026-12")
+    at = as_year["years"].index(2026)
+    assert as_year["revenue_after_loe"][at] == pytest.approx(1000.0 * (1 - 0.71 / 2))
+    assert as_december["revenue_after_loe"][at] == pytest.approx(1000.0, rel=0.003)
+    assert as_december["revenue_after_loe"][at + 1] == pytest.approx(1000.0 * (1 - 0.71))
+    assert as_december["rnpv"] > as_year["rnpv"]
+
+
 def test_the_loe_year_takes_the_year_one_level_after_the_date():
     """Audit W3-14's test: revenue in the LOE year is the share of it before the date at
     the level before the cliff and the share after it at the year-one level."""
