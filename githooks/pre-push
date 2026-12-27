@@ -42,8 +42,19 @@ if [ "$only_mac" = 1 ]; then
     echo "pre-push: data/mac only, no code to test: suite skipped"
     exit 0
 fi
+# One full suite at a time on this Mac. Every worktree runs this file from the checkout
+# core.hooksPath names, so the slot is taken here, with the tools/slot beside this hook:
+# a branch cut before the slot existed, whose own Makefile knows nothing of it, queues
+# all the same. `tools/slot git push ...` takes it before git connects; the suite then
+# runs inside that hold.
 echo "pre-push: running the test suite"
-if ! make verify; then
+slot="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/tools/slot"
+if [ -x "$slot" ]; then
+    "$slot" make verify
+else
+    make verify
+fi
+if [ $? -ne 0 ]; then
     echo "pre-push: tests failed, nothing pushed. Use --no-verify to override." >&2
     exit 1
 fi
