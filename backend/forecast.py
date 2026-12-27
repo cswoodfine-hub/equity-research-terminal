@@ -1019,6 +1019,26 @@ def cliff_instant(value) -> float | None:
     return None
 
 
+def record_instant(loe: dict | None) -> float | None:
+    """When the loss on the record falls (``cliff_instant``), reading the period the
+    filer stated where the record keeps one.
+
+    ``loe._period_end`` stores a stated period on its last day, so "2026-12" and "2026"
+    are both 2026-12-31, the day ``cliff_instant`` reads as a year alone and puts at the
+    middle of the year. Pfizer states Vyndaqel's extension to December 2026 and Merck
+    Keytruda's compound patent to December 2028; read as years alone each lost half a
+    year of exclusivity it has (audit FC-5: Vyndaqel's 2026 was 4,505mm against 6,909mm
+    filed). A month alone falls on the day it is stored on, its last, as every other
+    month does; a year alone still falls at its middle."""
+    if not loe:
+        return None
+    date, stated = loe.get("date"), str(loe.get("stated") or "").strip()
+    if (date and len(stated) == 7 and stated[4] == "-" and stated[5:].isdigit()
+            and 1 <= int(stated[5:]) <= 12):
+        return year_fraction(date)
+    return cliff_instant(date)
+
+
 def _kept_between(start: float, end: float, shape: tuple) -> float:
     """The curve's level summed over ``start`` to ``end``, in years from the cliff.
 
@@ -2738,7 +2758,7 @@ def _build_one(inputs: dict) -> dict:
     # day (audit W3-14, W6-07). A statutory default and a bare year fall at its middle.
     record_cliff = None
     if record_year is not None:
-        dated = (cliff_instant(loe.get("date"))
+        dated = (record_instant(loe)
                  if loe.get("date") and default_note is None
                  and str(loe["date"])[:4] == str(record_year) else None)
         record_cliff = dated if dated is not None else record_year + 0.5

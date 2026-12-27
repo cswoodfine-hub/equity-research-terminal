@@ -720,7 +720,8 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     found = loe_module.for_assets(conn, [asset_id], exclude_orphan=True).get(asset_id)
     loe = ({"loe": found.get("date"), "basis": found["basis"],
             "observed": bool(found.get("observed")),
-            "past": bool(found.get("past"))} if found else {})
+            "past": bool(found.get("past")),
+            "stated": found.get("stated")} if found else {})
     loe_year = int(loe["loe"][:4]) if loe.get("loe") else None
     actuals = [dict(r) for r in conn.execute(
         "SELECT fiscal_year, period, value FROM asset_revenue"
@@ -874,8 +875,12 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # shape (forecast.build reads it as a cliff that happened).
         # The date itself goes with the year, so the cliff falls on its day
         # (forecast.cliff_instant) rather than at the end of its year.
+        # ``stated``: the period a filer gave the date as, where the date is that
+        # period's last day, so December alone is not read as a year alone
+        # (forecast.record_instant).
         "loe": ({"year": loe_year, "date": loe.get("loe"), "basis": loe.get("basis"),
-                 **({"observed": True} if loe.get("observed") else {})} if loe_year
+                 **({"observed": True} if loe.get("observed") else {}),
+                 **({"stated": loe["stated"]} if loe.get("stated") else {})} if loe_year
                 else {"year": None, "basis": loe.get("basis"), "in_base": True}
                 if loe.get("past") else None),
         "is_marketed": bool(asset["is_marketed"]) if asset else None,

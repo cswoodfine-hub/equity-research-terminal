@@ -86,7 +86,11 @@ CMS_DESELECTIONS = DATA_DIR / "cms_deselections.csv"
 def _period_end(stated: str) -> str:
     """The last day of the period a filing states: 2030 is 2030-12-31, 2026-12 is
     2026-12-31, a full date is itself. A table that gives a year has said the patent
-    runs into that year, not that it ends on the first of it."""
+    runs into that year, not that it ends on the first of it.
+
+    A year alone and a December alone are then the same day, so the record keeps the
+    period as stated beside the date (``stated``) and the forecast reads the two apart
+    (``forecast.record_instant``): the year at its middle, the month on its last day."""
     import calendar
     parts = stated.strip().split("-")
     if len(parts) == 1:
@@ -316,6 +320,8 @@ def generic_launches(conn) -> dict:
 def for_assets(conn, asset_ids=None, exclude_orphan: bool = False,
                _follow_links: bool = True) -> dict:
     """{asset_id: {date, basis, identifier, past}} on one rule, for every caller.
+    ``stated`` beside a date is the period a filer or CMS gave it as ("2026-12", "2028"),
+    where the date is the last day of that period and not a day anyone named.
 
     Computed in Python from the rows rather than as an aggregate, because the compound
     patent is a curated patent number joined to its own paediatric extension and SQL that
@@ -392,6 +398,9 @@ def for_assets(conn, asset_ids=None, exclude_orphan: bool = False,
                          "date": stated["date"], "identifier": None,
                          "past": stated["date"] is None or stated["date"] < today,
                          "basis": f"{stated['basis']} ({stated['stated']})",
+                         # The period as the filer gave it, so a month alone is known
+                         # from a year alone once both are stored on a last day.
+                         "stated": stated["stated"] if stated["date"] else None,
                          "note": stated["note"] or None}
 
     # CMS removing a drug from price negotiation is the payer stating that a generic or
@@ -409,6 +418,7 @@ def for_assets(conn, asset_ids=None, exclude_orphan: bool = False,
         out[asset_id] = {**known, "date": found["date"], "identifier": None,
                          "past": found["date"] < today, "observed": True,
                          "basis": f"{found['basis']} ({found['stated']})",
+                         "stated": found["stated"],
                          "note": found["note"] or None}
 
     # A generic on sale is the market opened, and like a deselection it can only pull a
@@ -427,7 +437,7 @@ def for_assets(conn, asset_ids=None, exclude_orphan: bool = False,
         if held and held <= launched:
             continue
         out[asset_id] = {**known, "date": launched, "identifier": None,
-                         "past": launched < today, "observed": True,
+                         "past": launched < today, "observed": True, "stated": None,
                          "basis": f"generic marketed ({launched}, FDA Paragraph IV list)"}
 
     # Two inferences from silence, run before links so a holder carries what they give.

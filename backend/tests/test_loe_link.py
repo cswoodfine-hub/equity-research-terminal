@@ -205,6 +205,10 @@ def test_a_filers_own_10k_date_sets_the_loe_over_the_books(tmp_path, monkeypatch
     assert got[51]["date"] == "2028-04-01"
     assert got[52]["date"] == "2033-12-31"          # a stated year runs to its end
     assert set(loe.curated_disclosed(conn)) == {50, 51, 52}
+    # A month alone and a year alone are stored on a last day, so the record keeps the
+    # period as stated: December 2026 is not the year 2026 (audit FC-5).
+    assert got[50]["stated"] == "2026-12" and got[52]["stated"] == "2033"
+    assert got[51]["stated"] == "2028-04-01"
 
 
 def test_a_filer_saying_generics_are_on_its_market_is_a_loss_with_no_year(tmp_path,
