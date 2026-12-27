@@ -35,18 +35,21 @@ permissions:
 jobs:
   suite:
     name: suite, ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          # What the live app runs: the Mac's own venv, listed by pip, on its Python.
+          # What the live app runs: the Mac's own venv, listed by pip, on its Python. Python
+          # 3.9 is built for Ubuntu 24.04 and not for 26.04, which ubuntu-latest became.
           - name: as the Mac runs it
+            os: ubuntu-24.04
             python: '3.9'
             requirements: backend/requirements-mac.lock
-          # What the scheduled refresh and the hosted app run.
+          # What the scheduled refresh and the hosted app run, on the refresh's runner.
           - name: as the scheduled run runs it
+            os: ubuntu-latest
             python: '3.11'
             requirements: backend/requirements.txt
     env:
@@ -123,10 +126,14 @@ jobs:
 
       - name: The pull request's own API
         # The page tests ask ER_API_BASE. Here that is this commit's API on this job's
-        # book, never anybody's live app.
+        # book, never anybody's live app. GITHUB_ACTIONS is taken out of its environment and
+        # the suite's: one_writer.on_runner() reads it, and with it set the app behaves as the
+        # scheduled run does (the readout reader reads nothing, the travel push never runs).
+        # The suite tests the app as the Mac runs it; a test of the runner's path sets the
+        # variable itself. GitHub sets it in every job and lets no job change it.
         run: |
           cd "$GITHUB_WORKSPACE"
-          nohup python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 \
+          env -u GITHUB_ACTIONS nohup python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 \
             > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 90); do
             if curl -fs http://127.0.0.1:8000/health > /dev/null; then
@@ -144,7 +151,7 @@ jobs:
         # test_refresh.py, whose tests go to the network.
         run: |
           cd backend
-          python -m pytest tests/ -q --ignore=tests/test_refresh.py -p no:cacheprovider \
+          env -u GITHUB_ACTIONS python -m pytest tests/ -q --ignore=tests/test_refresh.py -p no:cacheprovider \
             -o junit_family=xunit2 --junitxml="$RUNNER_TEMP/suite.xml" 2>&1 | tee "$RUNNER_TEMP/suite.log"
           exit "${PIPESTATUS[0]}"
 
