@@ -147,6 +147,15 @@ class FinancialsIrFetcher(BaseFetcher):
         book = openpyxl.load_workbook(io.BytesIO(raw[0]["bytes"]), data_only=True)
         records, notes = self.spec["reader"].read_book(book)
         self._notes.extend(notes)
+        if self.ticker == "ROG" and self.spec["products"] in book.sheetnames:
+            # Each product's quarters, proven against the sheet's own year to date
+            # (revenue_workbook.py, audit FR-1): Roche files no results release the
+            # earnings reader could read, so no Roche product had a quarter on file.
+            import revenue_workbook
+            quarters, notes = revenue_workbook.roche_quarters(
+                self.spec["reader"].cells(book[self.spec["products"]]))
+            self._notes.extend(notes)
+            records += [{**r, "kind": "product"} for r in quarters]
         interim = self.spec.get("interim")
         for item in raw[1:]:
             if not (item.get("interim") and item.get("bytes") and interim):
@@ -274,21 +283,26 @@ class FinancialsIrFetcher(BaseFetcher):
                     continue
                 if row["region"] is None:
                     period = row.get("period") or "FY"
+                    # A quarter carries its own last day, which the quarterly re-base and
+                    # the coverage check read (asset_rules.quarters, asset_revenue).
                     conn.execute(
                         """
                         INSERT INTO asset_revenue
-                            (asset_id, fiscal_year, period, value, unit, source, note,
-                             is_curated)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                            (asset_id, fiscal_year, period, period_end, value, unit, source,
+                             note, is_curated)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                         ON CONFLICT(asset_id, fiscal_year, period) DO UPDATE SET
+                            period_end=COALESCE(excluded.period_end, period_end),
                             value=excluded.value, unit=excluded.unit,
                             source=excluded.source, note=excluded.note,
                             updated_at=datetime('now')
                         """,
-                        (asset_id, row["fiscal_year"], period, row["value"], row["unit"],
+                        (asset_id, row["fiscal_year"], period, row.get("period_end"),
+                         row["value"], row["unit"],
                          row.get("note_source") or self.spec["note"],
                          f'{self.spec["products"]} sheet, {row["product"]} global sales'
-                         + ("" if period == "FY" else f", {period}")))
+                         + ("" if period == "FY" else f", {period}")
+                         + (f": {row['note']}" if row.get("note") else "")))
                     written += 1
                     continue
                 code, label = REGIONS.get(row["region"], (None, None))

@@ -198,13 +198,18 @@ def test_upsert_is_idempotent(tmp_path):
     path = _seeded(tmp_path)
     fetcher = FinancialsIrFetcher("ROG", path)
     rows = fetcher.normalise([{"bytes": _BOOK.read_bytes()}])
+    count = """SELECT COUNT(*) FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
+                WHERE a.brand_name='Ocrevus'"""
     fetcher.upsert(rows)
+    conn = db.get_connection(path)
+    once = conn.execute(count).fetchone()[0]
+    conn.close()
     fetcher.upsert(rows)
     conn = db.get_connection(path)
     try:
-        assert conn.execute(
-            """SELECT COUNT(*) FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
-                WHERE a.brand_name='Ocrevus'""").fetchone()[0] == 1
+        # the year and the six quarters the sheet proves, once each, however often written
+        assert once == 7 and conn.execute(count).fetchone()[0] == once
+        assert conn.execute(count + " AND r.period = 'FY'").fetchone()[0] == 1
     finally:
         conn.close()
 
