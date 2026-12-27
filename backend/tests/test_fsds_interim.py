@@ -2,9 +2,10 @@
 (fsds_interim.py), and the bridge's reading of a half year's balance sheet.
 
 What can go wrong: an amount in a second currency taken for the line, a period the API
-already carries written over, an old 6-K written beside a filer the API still serves, the
-income statement's spans moving a company's costs unmeasured, a figure a person read
-overwritten silently by a different one, and a half year's dividends taken off twice.
+already carries written over, an old 6-K written beside a filer the API still serves, a
+figure a person read overwritten silently by a different one, and a half year's dividends
+taken off twice. The income statement's half-year spans are written, so a half-year filer's
+trailing twelve months run to its June report as a 10-Q filer's run to its quarter.
 """
 
 import zipfile
@@ -87,7 +88,7 @@ def test_the_data_sets_are_read_into_the_shape_the_api_gives(tmp_path):
     assert dividends[0]["start"] == "2026-01-01" and dividends[0]["end"] == "2026-06-30"
 
 
-def test_only_the_bridges_lines_of_the_gap_are_written(tmp_path):
+def test_the_gaps_balance_sheet_bridge_flows_and_income_lines_are_written(tmp_path):
     found = FI.facts_by_cik(["222"], _archive(tmp_path, NUM))["222"]
     rows = {(r["metric"], r["period_end"], r["period_type"]): r
             for r in FI.rows_for(found, after="2025-12-31")}
@@ -97,9 +98,11 @@ def test_only_the_bridges_lines_of_the_gap_are_written(tmp_path):
     assert rows[("DividendsPaid", "2026-06-30", "YTD")]["fiscal_period"] == "6M"
     assert rows[("WeightedAverageDilutedShares", "2026-06-30", "YTD")]["value"] == 1915e6
     assert all(r["accession"] == SIX_K for r in rows.values())
-    # The income statement's spans move a company's trailing twelve months, so they are
-    # not written here; nor is anything dated on or before the API's newest sheet.
-    assert not any(metric == "Revenues" for metric, _, _ in rows)
+    # The half year's revenue, a six-month span: the trailing twelve months and the
+    # year-one check read it beside the API's first half of 2025.
+    revenue = rows[("Revenues", "2026-06-30", "YTD")]
+    assert (revenue["value"], revenue["fiscal_period"]) == (27521e6, "6M")
+    # Nothing dated on or before the API's newest sheet is written.
     assert not any(end <= "2025-12-31" for _, end, _ in rows)
 
 
