@@ -13,6 +13,13 @@
 # collided with other suites. Any other ref, or any file outside data/mac/, runs the
 # suite as before.
 #
+# A push with no ref to send runs nothing. git gives this hook one line for each ref it
+# is about to send, and none for a ref it has already refused (no fast-forward, a stale
+# lease) or one the remote already holds. Until 2026-12-27 no lines was read as "not a
+# data/mac push": on 2026-12-26 the watch's travel push was refused before the hook ran,
+# and the hook ran the whole suite inside the watch for 27 minutes, for a push that
+# could never be sent.
+#
 # Skip deliberately with `git push --no-verify` when you mean to.
 only_mac=1
 seen=0
@@ -27,7 +34,11 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         break
     fi
 done
-if [ "$seen" = 1 ] && [ "$only_mac" = 1 ]; then
+if [ "$seen" = 0 ]; then
+    echo "pre-push: no ref to send, nothing to test: suite skipped"
+    exit 0
+fi
+if [ "$only_mac" = 1 ]; then
     echo "pre-push: data/mac only, no code to test: suite skipped"
     exit 0
 fi
