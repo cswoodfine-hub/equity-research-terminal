@@ -107,6 +107,17 @@ def _in(text: str | None, doc: str) -> bool:
     return bool(text) and _norm(text) in _norm(doc)
 
 
+_NOT_COMMON = re.compile(r"warrant|convert|preferred|note|unit|right", re.I)
+
+
+def _is_common_stock(security: str | None) -> bool:
+    """Whether an issue is plain common or ordinary shares (depositary shares included),
+    with nothing in its name that makes it something to be converted or exercised."""
+    text = security or ""
+    return bool(re.search(r"common|ordinary|depositary|\bADS", text, re.I)
+                and not _NOT_COMMON.search(text))
+
+
 def build(ticker: str, reply: dict, document: str, source: str, day: str) -> tuple:
     """(register, row, None) or (register, row, why held) or (None, None, why nil)."""
     kind = reply.get("kind")
@@ -121,6 +132,14 @@ def build(ticker: str, reply: dict, document: str, source: str, day: str) -> tup
                "proceeds_usd": reply.get("gross_proceeds_usd"),
                "common_shares": reply.get("common_shares"), "in_count_from": "",
                "source": source, "quote": reply.get("quote"), "note": note}
+        # Common stock is in the filer's share count from the day it is issued, so the
+        # register stops adding it once a count ends on or after the closing. Left
+        # blank, as every row written here was until 2026-12-27, the shares would be
+        # added for ever and counted twice from the first such count (audit BS-8).
+        # Anything else (a convertible, a warrant) stays blank for a person to date:
+        # whether a filer counts it before it converts is for its own filing to say.
+        if _is_common_stock(row["security"]):
+            row["in_count_from"] = row["closed"]
         if not _in(reply.get("gross_proceeds_text"), document):
             return "issued_after_balance_sheet.csv", row, "the proceeds are not stated in the document"
         if not row["closed"] or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(row["closed"])):

@@ -194,7 +194,12 @@ def for_company(ticker: str, lines: list, anchor, payments_path=None,
     for t in deal_payments.rows(payments_path):
         if t["ticker"].upper() != (ticker or "").upper():
             continue
-        if not any(acquisitions.same_target(t["target"], c) for c in closed):
+        # A licence owes from the day it is signed and has no closing in the ledger to
+        # wait for, so its milestones are always in the list: valued where the register
+        # places them on an asset and an event the book holds, listed with the reason
+        # where it does not (audit BS-8).
+        if t["kind"] != "licence" and not any(
+                acquisitions.same_target(t["target"], c) for c in closed):
             continue
         rows.append(value_tranche(t, by_asset, anchor_year))
     owed = [r["pv_musd"] for r in rows if r["status"] == "owed" and r["pv_musd"]]

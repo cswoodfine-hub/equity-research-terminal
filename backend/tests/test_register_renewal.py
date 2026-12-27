@@ -52,7 +52,8 @@ def test_a_row_the_new_quarter_overtook_is_named_with_the_filing_to_read(tmp_pat
     assert by["AAA"]["filing"]["accession"] == "a-10q"
     assert by["CCC"]["state"] == "never" and by["CCC"]["filing"] is None
     assert work["lapsed"] == ["AAA"]
-    assert work["counts"] == {"lapsed": 1, "never": 1, "claims": 1, "stale_debt": 0}
+    assert work["counts"] == {"lapsed": 1, "never": 1, "claims": 1, "stale_debt": 0,
+                              "open_issues": 0}
     assert work["stale_debt"] == []                   # DDD's debt is its balance sheet's
 
 
@@ -129,3 +130,23 @@ def test_a_summary_with_no_register_check_reads_as_it_always_did():
 
 def test_a_book_that_cannot_be_read_costs_the_run_nothing(tmp_path):
     assert RR.health(str(tmp_path / "missing" / "nowhere.db")) is None
+
+
+def test_a_share_row_with_no_end_is_named_once_a_report_is_filed_after_it(tmp_path):
+    """Vor's 2025 Warrants are counted as shares with no in_count_from, and 14.7mm of them
+    were exercised in nine months: the number left is each report's to state (audit BS-8).
+    A row is named when a periodic report has been filed after the filing it quotes."""
+    path, register, claims = _book(tmp_path)
+    issues = tmp_path / "issued.csv"
+    head = "ticker,security,closed,proceeds_usd,common_shares,in_count_from,source,quote,note\n"
+    issues.write_text(
+        head + 'AAA,penny warrants,2025-06-27,,31172260,,a-old,"exercise price of $0.002",\n'
+        'BBB,common stock,2026-10-09,5,100,2026-10-09,x,"closed",\n'          # dated: has an end
+        'DDD,convertible preferred,2026-10-05,5,100,,d-none,"closed",\n',      # no report since
+        encoding="utf-8")
+    work = RR.worklist(path, register, claims, issues)
+    (row,) = work["open_issues"]
+    # AAA's row quotes the August 10-Q; its November 10-Q is the one to read
+    assert (row["ticker"], row["read_from"], row["read_on"]) == ("AAA", "a-old", "2026-08-04")
+    assert row["filing"]["accession"] == "a-10q" and row["common_shares"] == 31172260
+    assert work["counts"]["open_issues"] == 1

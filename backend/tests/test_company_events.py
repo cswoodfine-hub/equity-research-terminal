@@ -42,7 +42,8 @@ def _run(tmp_path, reply, agree=True):
 def test_a_closed_offering_is_written_to_the_register_with_its_quote(tmp_path):
     got, conn, text = _run(tmp_path, _reply())
     assert got["written"] == 1
-    assert "AAA,common stock,2026-12-05,150000000,10000000" in text and "automatically" in text
+    assert "AAA,common stock,2026-12-05,150000000,10000000,2026-12-05," in text
+    assert "automatically" in text
     assert conn.execute("SELECT status FROM input_changes").fetchone()[0] == "applied"
 
 
@@ -128,3 +129,16 @@ def test_an_amount_not_in_the_release_writes_no_price(tmp_path):
     got, conn, root = _acquire(tmp_path, reply)
     assert got["written"] == 1                              # the register row stands
     assert "Halo Bio" not in (root / "acquisitions.csv").read_text()
+
+
+def test_only_common_stock_is_dated_into_the_count_at_its_closing():
+    """Common stock is in the filer's count from the day it is issued. Written with no
+    in_count_from, as every offering was, its shares would be added for ever (audit BS-8).
+    A warrant or a convertible is left for a person: its own filing says when it counts."""
+    assert CE._is_common_stock("common stock")
+    assert CE._is_common_stock("American depositary shares")
+    assert CE._is_common_stock("ordinary shares")
+    for security in ("pre-funded warrants to purchase common stock",
+                     "Class A convertible preferred stock", "convertible senior notes",
+                     "units of common stock and warrants", ""):
+        assert not CE._is_common_stock(security)

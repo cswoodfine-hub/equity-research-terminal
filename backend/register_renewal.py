@@ -22,7 +22,14 @@ tag no borrowings the ladder can read goes on being valued on the old line. Ioni
 older than its cash, with the report to read: the row to write is the newer balance
 sheet's borrowings in ``data/balance_sheet_updates.csv``.
 
-``worklist`` names all three the day they happen. It reads and changes nothing: a row is
+A fourth is a share row with no end. ``data/issued_after_balance_sheet.csv`` adds a
+common-equivalent security's shares to the divisor until someone enters the day the
+filer's own count holds them, and for a warrant that is exercised over time the number
+left moves each quarter: Vor's 2025 Warrants went from 45.9mm to 31.2mm in the nine months
+to September 2026. ``open_issues`` lists every such row a periodic report has been filed
+after, with the report to read.
+
+``worklist`` names all four the day they happen. It reads and changes nothing: a row is
 a filer's own statement and somebody has to read the filing, since two of the companies
 whose rows lapsed in the third quarter of 2026 had borrowed by then (Viking, Autolus).
 The scheduled run puts the count in its health summary, so a lapse is a notice the next
@@ -73,7 +80,37 @@ def _filing(conn, company_id: int, balance_date: str) -> dict | None:
     return dict(row) if row else None
 
 
-def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
+def _open_issues(conn, issues_path=None) -> list:
+    """Every share row with no ``in_count_from`` that a periodic report has overtaken: the
+    row quotes one filing, and a report filed after it may state a different number
+    outstanding, or that the security has converted."""
+    import issued_after
+    marks = ",".join("?" * len(PERIODIC_FORMS))
+    out = []
+    for row in issued_after.rows(issues_path):
+        if row["in_count_from"] or not row["common_shares"]:
+            continue
+        company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
+                               (row["ticker"].upper(),)).fetchone()
+        if company is None:
+            continue
+        read = conn.execute("SELECT filed_date FROM filings WHERE company_id = ?"
+                            " AND accession = ?", (company["id"], row["source"])).fetchone()
+        since = (read["filed_date"] if read and read["filed_date"] else row["closed"])
+        newer = conn.execute(
+            f"""SELECT form_type, filed_date, accession, url FROM filings
+                 WHERE company_id = ? AND form_type IN ({marks}) AND filed_date > ?
+                 ORDER BY filed_date DESC, id DESC LIMIT 1""",
+            (company["id"], *PERIODIC_FORMS, since)).fetchone()
+        if newer is None:
+            continue
+        out.append({"ticker": row["ticker"].upper(), "security": row["security"],
+                    "common_shares": row["common_shares"], "read_from": row["source"],
+                    "read_on": since, "filing": dict(newer)})
+    return out
+
+
+def worklist(db_path=None, register_path=None, claims_path=None, issues_path=None) -> dict:
     """{"borrowings": [...], "claims": [...], "counts": {...}}.
 
     ``borrowings``: every company with cash on a balance sheet, no debt line within a
@@ -82,7 +119,8 @@ def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
     where none ever did. ``claims``: every curated claim dated before its company's
     balance sheet, to be read again against the newer filing. ``stale_debt``: every
     company whose debt line is older than its cash by more than
-    ``cashflow.DEBT_STALE_DAYS``.
+    ``cashflow.DEBT_STALE_DAYS``. ``open_issues``: every share row with no
+    ``in_count_from`` that a periodic report has been filed after (``_open_issues``).
     """
     rows = _register_rows(register_path)
     curated = other_claims.curated(claims_path)
@@ -120,13 +158,16 @@ def worklist(db_path=None, register_path=None, claims_path=None) -> dict:
                 "state": "lapsed" if earlier else "never",
                 "last_row": earlier[-1] if earlier else None,
                 "filing": _filing(conn, co["id"], balance)})
+        open_issues = _open_issues(conn, issues_path)
     finally:
         conn.close()
     lapsed = [b["ticker"] for b in borrowings if b["state"] == "lapsed"]
     return {"borrowings": borrowings, "claims": claims, "stale_debt": stale,
+            "open_issues": open_issues,
             "counts": {"lapsed": len(lapsed),
                        "never": sum(1 for b in borrowings if b["state"] == "never"),
-                       "claims": len(claims), "stale_debt": len(stale)},
+                       "claims": len(claims), "stale_debt": len(stale),
+                       "open_issues": len(open_issues)},
             "lapsed": lapsed}
 
 
@@ -168,7 +209,8 @@ def health(db_path=None) -> dict | None:
             "new": sorted(set(lapsed) - set(before or [])),
             "never": work["counts"]["never"],
             "claims_to_reread": sorted({c["ticker"] for c in work["claims"]}),
-            "stale_debt": sorted(s["ticker"] for s in work["stale_debt"])}
+            "stale_debt": sorted(s["ticker"] for s in work["stale_debt"]),
+            "open_issues": sorted({i["ticker"] for i in work["open_issues"]})}
 
 
 def _print(work: dict) -> None:
@@ -176,6 +218,10 @@ def _print(work: dict) -> None:
     print(f"register of borrowings: {counts['lapsed']} lapsed, {counts['never']} never "
           f"stated; claims older than their balance sheet: {counts['claims']}; debt "
           f"lines more than a quarter older than their cash: {counts['stale_debt']}")
+    for i in work["open_issues"]:
+        print(f"  {i['ticker']:6} shares {i['common_shares']:,.0f} of {i['security']}, read from "
+              f"{i['read_from']}: read again in {i['filing']['form_type']} "
+              f"{i['filing']['filed_date']} {i['filing'].get('url') or ''}".rstrip())
     for s in work["stale_debt"]:
         filing = s["filing"] or {}
         print(f"  {s['ticker']:6} debt   dated {s['debt_as_of']}, {s['days']} days before "
