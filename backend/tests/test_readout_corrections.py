@@ -214,9 +214,12 @@ def test_a_carried_correction_reaches_its_own_study_and_not_its_twin(tmp_path):
 def test_a_row_exported_before_the_registry_number_still_applies(tmp_path):
     pub = _book(str(tmp_path / "pub.db"), closed=False)
     res = tmp_path / "old.csv"
+    # A stopped study's "unknown": the calendar's own is no longer carried onto a readout
+    # the book holds open (local_edits.AUTOMATIC_UNKNOWN, SM-7).
     res.write_text("ticker,title,expected_date,outcome,status,event_date,resolved_at,source,"
                    "evidence,basis,event_id\n"
-                   "BMY,\"Phase 3, Sotyktu\",2026-11-18,unknown,unknown,,2026-12-01,calendar,,b,\n",
+                   "BMY,\"Phase 3, Sotyktu\",2026-11-18,unknown,unknown,,2026-12-01,"
+                   "registry:stopped,,b,\n",
                    encoding="utf-8")
     assert LE.apply_resolutions(pub, res)["closed"] == 1
     assert _status(pub)[SJS] == "unknown"
