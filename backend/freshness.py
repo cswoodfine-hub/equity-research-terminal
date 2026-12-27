@@ -404,12 +404,23 @@ def sheet_checks(registers: dict | None) -> list[dict]:
     if not isinstance(registers, dict) or "stale_sheets" not in registers:
         return []
     stale = sorted(registers.get("stale_sheets") or [])
-    return [{"key": "balance_sheet", "tier": "A", "state": "breach" if stale else "ok",
-             "count": len(stale), "companies": stale,
-             "detail": (f"{len(stale)} compan{'y is' if len(stale) == 1 else 'ies are'} valued on a"
-                        f" balance sheet a filed report has overtaken: {', '.join(stale)}"
-                        " (python backend/register_renewal.py lists the filings to read)"
-                        if stale else "every company is valued on its newest balance sheet")}]
+    out = [{"key": "balance_sheet", "tier": "A", "state": "breach" if stale else "ok",
+            "count": len(stale), "companies": stale,
+            "detail": (f"{len(stale)} compan{'y is' if len(stale) == 1 else 'ies are'} valued on a"
+                       f" balance sheet a filed report has overtaken: {', '.join(stale)}"
+                       " (python backend/register_renewal.py lists the filings to read)"
+                       if stale else "every company is valued on its newest balance sheet")}]
+    # A debt line more than 100 days older than the cash it is netted against: the bridge
+    # nets debt from an older report than the cash (S2, register_renewal.stale_debt).
+    if "stale_debt" in registers:
+        debt = sorted(registers.get("stale_debt") or [])
+        out.append({"key": "debt", "tier": "A", "state": "breach" if debt else "ok",
+                    "count": len(debt), "companies": debt,
+                    "detail": (f"{len(debt)} compan{'y nets' if len(debt) == 1 else 'ies net'} debt"
+                               " from a report more than 100 days older than the cash: "
+                               + ", ".join(debt) if debt
+                               else "every company's debt is as new as its cash")})
+    return out
 
 
 # --- the document ------------------------------------------------------------------

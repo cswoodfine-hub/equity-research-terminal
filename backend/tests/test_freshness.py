@@ -360,3 +360,11 @@ def test_a_balance_sheet_a_filed_report_has_overtaken_is_a_breach():
     doc = F.document([], now=dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc), tiers_={},
                      muted_={}, switches={}, extra=[check])
     assert doc["breaches"] == ["balance_sheet"]
+
+
+def test_debt_older_than_the_cash_it_is_netted_against_is_its_own_check():
+    checks = {c["key"]: c for c in F.sheet_checks({"stale_sheets": [], "stale_debt": ["NVS"]})}
+    assert checks["balance_sheet"]["state"] == "ok"
+    assert checks["debt"]["state"] == "breach" and checks["debt"]["detail"].startswith(
+        "1 company nets debt from a report more than 100 days older than the cash: NVS")
+    assert "debt" not in {c["key"] for c in F.sheet_checks({"stale_sheets": []})}

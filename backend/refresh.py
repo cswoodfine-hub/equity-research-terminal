@@ -560,7 +560,7 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
         counted = (lambda name: freshness.counts(name, day, tiers_, muted_)) if tiers_ else None
     except Exception:                                              # noqa: BLE001
         counted = None
-    registers = register_renewal.health(db_path)
+    registers = _newly_stale(db_path, run_id, register_renewal.health(db_path))
     health = run_health.summarise(
         started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
@@ -582,6 +582,40 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _newly_stale(db_path, run_id: int, registers):
+    """The balance sheets and debt lines gone stale since the last whole-universe run,
+    added to ``register_renewal.health`` as ``sheets_new`` and ``debt_new``. Diffed
+    against that run's health, since the register keeps no run state (S2). The first run
+    that carries the lists finds nothing new, so the companies already known do not make
+    it abnormal."""
+    if not isinstance(registers, dict) or "stale_sheets" not in registers:
+        return registers
+    before = None
+    conn = db.get_connection(db_path)
+    try:
+        for (detail,) in conn.execute(
+                "SELECT detail FROM refresh_runs WHERE id < ? AND detail IS NOT NULL"
+                " ORDER BY id DESC LIMIT 40", (run_id,)):
+            try:
+                got = json.loads(detail) or {}
+            except (TypeError, ValueError):
+                continue
+            if got.get("scope") == "all":
+                before = (got.get("health") or {}).get("registers")
+                break
+    finally:
+        conn.close()
+    out = dict(registers)
+    if not isinstance(before, dict) or "stale_sheets" not in before:
+        out["sheets_new"], out["debt_new"] = [], []
+        return out
+    out["sheets_new"] = sorted(set(registers.get("stale_sheets") or [])
+                               - set(before.get("stale_sheets") or []))
+    out["debt_new"] = sorted(set(registers.get("stale_debt") or [])
+                             - set(before.get("stale_debt") or []))
+    return out
 
 
 def _freshness(db_path, run_id: int, started_at, sources, extra=None) -> dict:

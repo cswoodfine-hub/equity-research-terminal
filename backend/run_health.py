@@ -185,6 +185,18 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             "no-borrowings row for it has not been read (data/no_borrowings.csv; "
             "backend/register_renewal.py lists the filings): " + ", ".join(newly))
 
+    sheets_new = sorted((registers or {}).get("sheets_new") or [])
+    if sheets_new:
+        reasons.append(
+            f"{len(sheets_new)} compan{'y is' if len(sheets_new) == 1 else 'ies are'} newly valued"
+            " on a balance sheet a filed report has overtaken (python"
+            " backend/register_renewal.py lists the filings): " + ", ".join(sheets_new))
+    debt_new = sorted((registers or {}).get("debt_new") or [])
+    if debt_new:
+        reasons.append(
+            f"{len(debt_new)} compan{'y newly nets' if len(debt_new) == 1 else 'ies newly net'}"
+            " debt from a report more than 100 days older than the cash: " + ", ".join(debt_new))
+
     if decisions:
         reasons.append(
             f"{len(decisions)} regulatory decision{'s' if len(decisions) != 1 else ''} "
