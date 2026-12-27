@@ -164,3 +164,22 @@ def test_a_curated_stake_replaces_the_tagged_equity_method_line_it_includes(tmp_
     assert len(lines) == 1 and lines[0]["value"] == 500.0
     assert lines[0]["basis"] == "filed, curated"
     conn.close()
+
+
+def test_a_claim_with_a_tax_shield_is_taken_after_it_and_keeps_the_filed_figure(tmp_path):
+    """Bayer's litigation provisions were deducted before tax while the model has Bayer
+    paying tax: the payments' deduction was lost. A row may carry the share its tax
+    relieves; the claim is taken after it, and the filed amount stays in the note."""
+    path = tmp_path / "c.csv"
+    path.write_text("ticker,item,label,kind,value,as_of,source,note,tax_shield\n"
+                    "BAYN,litigation_provisions,litigation,liability,10811,2025-12-31,AR note 23,"
+                    "as filed,0.25\n"
+                    "BAYN,pension_deficit,pension,liability,2090,2025-12-31,AR,,\n"
+                    "BAYN,odd,odd,liability,100,2025-12-31,AR,,1.5\n")
+    got = {r["item"]: r for r in OC.curated(path)["BAYN"]}
+    assert got["litigation_provisions"]["value"] == pytest.approx(8108.25)
+    assert got["litigation_provisions"]["basis"] == "filed, curated, after tax"
+    assert got["litigation_provisions"]["note"].startswith(
+        "filed at 10,811.0mm, taken after a 25% tax shield; as filed")
+    assert got["pension_deficit"]["value"] == 2090.0      # no shield, as before
+    assert got["odd"]["value"] == 100.0                   # a share outside (0, 1) is ignored

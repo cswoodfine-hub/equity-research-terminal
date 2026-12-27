@@ -243,12 +243,28 @@ def curated(path=None) -> dict:
         if not ticker or not (row.get("item") or "").strip():
             continue
         sign = -1 if (row.get("kind") or "").strip().lower() == "liability" else 1
+        note, basis = (row.get("note") or "").strip(), "filed, curated"
+        # A claim the company's tax relieves when it is paid is taken after that relief, its
+        # filed amount kept in the note (Bayer's litigation, owner, 2026-12-27).
+        shield = _share((row.get("tax_shield") or "").strip())
+        if shield:
+            note = (f"filed at {value:,.1f}mm, taken after a {shield:.0%} tax shield"
+                    + (f"; {note}" if note else ""))
+            value, basis = value * (1.0 - shield), "filed, curated, after tax"
         out.setdefault(ticker, []).append({
             "item": row["item"].strip(), "label": (row.get("label") or "").strip(),
             "value": value, "sign": sign, "as_of": (row.get("as_of") or "").strip(),
-            "source": (row.get("source") or "").strip(),
-            "note": (row.get("note") or "").strip(), "basis": "filed, curated"})
+            "source": (row.get("source") or "").strip(), "note": note, "basis": basis})
     return out
+
+
+def _share(text: str) -> float | None:
+    """A share strictly between nil and one, or None."""
+    try:
+        got = float(text)
+    except ValueError:
+        return None
+    return got if 0.0 < got < 1.0 else None
 
 
 def _lines(filing: dict | None, ticker: str, curated_rows: dict) -> list[dict]:

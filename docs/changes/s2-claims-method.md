@@ -10,3 +10,12 @@ For CLAUDE.md, under "The balance sheet registers are renewed each quarter".
   which it includes. Lilly's $4.0bn noncurrent investments line, which the decision covers too, went
   live on 2026-12-28 as its `long_term_investments` row, so it has no second one here. Regeneron's
   equity securities are inside its marketable securities and have no row.
+- **A curated claim may carry a `tax_shield`**: the value stays as filed and the claim is taken
+  at value x (1 - tax_shield), the filed figure kept in the note. Bayer's litigation provisions
+  and settlements carry 25%, which is Bayer's own figure: on its investor update of 17 February
+  2026 its chief financial officer said the settlements "are tax deductible in the United States"
+  and the benefit comes "eventually for the full rate in the U.S., approximately 25%", as losses
+  carry forward. In June 2020 he had expected about 15%, which would be worth $0.32 a share less.
+  Johnson & Johnson's talc and opioid claims ($4.5bn) are still taken before tax.
+- **Bayer's net defined benefit asset** (EUR 1,139mm, note 20) is credited beside its pension
+  provision, so its pension claim is the EUR 951mm net liability of note 22.
