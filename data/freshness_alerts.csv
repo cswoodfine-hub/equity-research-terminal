@@ -12,5 +12,6 @@ rates:*,no,no,,a rate series is past its age
 list:*,no,no,,a list behind loss of exclusivity has not been read inside its limit
 travel,no,no,,the Mac's decisions last travelled over twelve hours before the run
 travel_push,no,no,,the Mac's travel push has failed for two hours with no push in between
+sync,no,no,,the Mac's book is held for its code or was published over 26 hours ago
 balance_sheet,no,no,,a company is valued on a balance sheet older than a report it has filed
 product_quarters,no,no,,a company's newest product quarter is older than its newest results
