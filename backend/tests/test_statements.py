@@ -343,3 +343,55 @@ def test_debt_securities_held_to_maturity_count_as_runway():
     noncurrent = statements.LINES_BY_KEY["MarketableSecuritiesNoncurrent"].candidates
     assert companyfacts.select_instant(facts, current, "2026-09-30")[0] == 570.0e6
     assert companyfacts.select_instant(facts, noncurrent, "2026-09-30")[0] == 100.0e6
+
+
+# --- dividends paid, under IFRS ---------------------------------------------------------
+def _year(end, value, form="20-F"):
+    return {"start": f"{end[:4]}-01-01", "end": end, "val": value, "form": form,
+            "filed": f"{int(end[:4]) + 1}-02-15"}
+
+
+def _dividends_paid(concepts):
+    facts = {"facts": {"ifrs-full": {name: {"units": {"USD": entries}}
+                                     for name, entries in concepts.items()}}}
+    periods = parse_statements(facts)["lines"].get("DividendsPaid", {}).get("periods", {})
+    return {end: (entry["val"], entry["concept"]) for (end, kind), entry in periods.items()
+            if kind == statements.FY}
+
+
+def test_dividends_paid_to_the_parents_holders_are_read():
+    """Novartis and Sanofi tag dividends paid as paid to the equity holders of the parent
+    and tag nothing under the concept the line began with, so neither had a dividend on
+    file: $7,818mm and EUR 4,772mm of 2025 stayed in values struck on their year-end
+    balance sheets a year later (audit BS-2)."""
+    parent = "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"
+    got = _dividends_paid({parent: [_year("2024-12-31", 7_624e6), _year("2025-12-31", 7_818e6)],
+                           "DividendsPaid": [_year("2025-12-31", 7_818e6)]})
+    assert got["2025-12-31"] == (7_818e6, parent)
+    assert got["2024-12-31"] == (7_624e6, parent)
+
+
+def test_a_dividend_tag_a_filer_left_years_ago_does_not_stand_for_today():
+    """GSK tagged the financing concept until 2017 (and signed it as an outflow), and tags
+    the parent's holders now: GBP 2,564mm in 2025. The newest year is read from the tag
+    that reaches it."""
+    parent = "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"
+    got = _dividends_paid({
+        "DividendsPaidClassifiedAsFinancingActivities": [_year("2017-12-31", -3_906e6)],
+        parent: [_year("2024-12-31", 2_444e6), _year("2025-12-31", 2_564e6)],
+        "DividendsPaid": [_year("2024-12-31", 2_444e6), _year("2025-12-31", 2_564e6)]})
+    assert got["2025-12-31"] == (2_564e6, parent)
+    assert "2017-12-31" not in got           # the two tags disagree on no year: not merged
+
+
+def test_the_financing_concept_still_wins_where_a_filer_tags_it():
+    """AstraZeneca and Novo tag the concept the line began with, and read as before."""
+    got = _dividends_paid({
+        "DividendsPaidClassifiedAsFinancingActivities": [_year("2025-12-31", 4_971e6)],
+        "DividendsPaid": [_year("2025-12-31", 4_846e6)]})
+    assert got["2025-12-31"] == (4_971e6, "DividendsPaidClassifiedAsFinancingActivities")
+
+
+def test_the_plain_dividends_tag_is_read_where_it_is_all_a_filer_tags():
+    got = _dividends_paid({"DividendsPaid": [_year("2025-12-31", 51_763e6)]})
+    assert got["2025-12-31"] == (51_763e6, "DividendsPaid")
