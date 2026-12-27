@@ -299,6 +299,220 @@ def test_a_cohort_an_update_or_another_clause_does_not_date_the_study():
     assert D.parse_period("in November, 2026") == ("2026-11-30", "month")
 
 
+# --- a tie by the reader's choice, and a line tied by its block ---------------------------
+
+LUTI = {"drugs": ["Lutikizumab"], "names": [], "acronym": "", "asset_id": 1579,
+        "phase": "Phase 2", "title": "Phase 2"}
+HS2 = {**LUTI, "id": 591, "nct_id": "NCT05139602",
+       "trial_title": "Subcutaneous Lutikizumab in Hidradenitis Suppurativa"}
+UC2 = {**LUTI, "id": 608, "nct_id": "NCT06257875",
+       "trial_title": "Intravenous Lutikizumab in Ulcerative Colitis"}
+INTREPID = {"nct_id": "NCT06468228", "acronym": "Intrepid", "asset_id": 1579, "phase": "Phase 3",
+            "title": "Lutikizumab in Adult and Adolescent Hidradenitis Suppurativa"}
+EXTENSION = ("Additional data from this study, including results from a 36-week blinded "
+             "extension period, are expected next year and will be used to support regulatory "
+             "submissions for lutikizumab in HS in the second half of 2027.")
+# AbbVie's third-quarter release, 30 October 2026 (8-K exhibit, 0001551152-26-000033).
+ABBV_TEXT = (
+    "• AbbVie announced positive topline results from the Phase 3 INTREPID study evaluating "
+    "the safety and efficacy of lutikizumab in adults and adolescents with moderate to severe "
+    "hidradenitis suppurativa (HS). In the study, lutikizumab met the primary endpoint, "
+    "achieving a significantly higher response rate at Week 16 compared with placebo. "
+    "Lutikizumab was generally well tolerated, with no new safety concerns identified. These "
+    f"data will be presented at a future medical congress. {EXTENSION}\n"
+    "• At the American College of Gastroenterology meeting, AbbVie shared new Skyrizi data.")
+ABBV_DOC = {"key": "a", "url": "https://sec.gov/abbv", "date": "2026-10-30",
+            "kind": "8-K exhibit", "text": ABBV_TEXT}
+
+
+def test_a_choice_is_held_where_the_sentence_points_back_to_a_study_that_has_read_out():
+    """INTREPID read out in October 2026, so it is not among the pending studies the reader
+    chooses from. Four sentences after its top-line, "Additional data from this study ... are
+    expected next year" named only the drug, the reader chose the HS Phase 2, and the second
+    read, given that study, agreed (PR #71 held the two rows by hand)."""
+    item = {"catalyst_id": 591, "event": "results", "period": "next year", "quote": EXTENSION}
+    by_id = {s["id"]: s for s in (HS2, UC2)}
+    unseen = T.check(dict(item), ABBV_DOC, by_id, [HS2, UC2], TODAY)
+    assert unseen["status"] == "written" and unseen["by_choice"]    # the studies read out unknown
+    got = T.check(dict(item), ABBV_DOC, by_id, [HS2, UC2], TODAY, others=[INTREPID])
+    assert got["status"] == "held" and "Intrepid (NCT06468228)" in got["reason"]
+    # The same sentence naming the study it is about is the reader's to tie, and is held too.
+    named = EXTENSION.replace("this study", "INTREPID")
+    doc = {**ABBV_DOC, "text": ABBV_TEXT.replace(EXTENSION, named)}
+    got = T.check({**item, "quote": named}, doc, by_id, [HS2, UC2], TODAY, others=[INTREPID])
+    assert got["status"] == "held" and "Intrepid" in got["reason"]
+
+
+def test_a_choice_stands_where_the_sentence_says_which_study_it_means():
+    """Incyte, 29 October 2026: the bullet before names STOP-PN1 and STOP-PN2, the bullet
+    itself the asthma study it is about. And a sentence pointing back to a study its paragraph
+    introduced without a name may mean the one chosen."""
+    povo = {"drugs": ["povorcitinib"], "names": [], "acronym": "", "asset_id": 9,
+            "title": "Phase 2"}
+    asthma = {**povo, "id": 11, "nct_id": "NCT05851443", "phase": "Phase 2",
+              "trial_title": "Povorcitinib in Asthma"}
+    pn = [{**povo, "id": 12 + i, "nct_id": nct, "acronym": name, "names": [name],
+           "phase": "Phase 3", "trial_title": f"{name}: povorcitinib in prurigo nodularis"}
+          for i, (nct, name) in enumerate((("NCT06516952", "STOP-PN1"),
+                                           ("NCT06516965", "STOP-PN2")))]
+    items = [asthma, *pn]
+    by_id = {s["id"]: s for s in items}
+    quote = ("Topline data from the Phase 2 proof-of-concept trial for povorcitinib in patients "
+             "with asthma are anticipated by year-end 2026.")
+    text = ("• Data from the Phase 3 studies (STOP-PN1 and STOP-PN2) evaluating povorcitinib in "
+            "patients with moderate to severe prurigo nodularis (PN) are anticipated in the "
+            f"fourth quarter of 2026.\n• {quote}")
+    doc = {**ABBV_DOC, "date": "2026-10-29", "text": text}
+    got = T.check({"catalyst_id": 11, "event": "topline", "period": "by year-end 2026",
+                   "quote": quote}, doc, by_id, items, TODAY, others=[])
+    assert got["status"] == "written" and got["by_choice"] and got["study"] is asthma
+    started = ("INTREPID met its primary endpoint in HS. AbbVie has started a Phase 2 study of "
+               "lutikizumab in ulcerative colitis. Data from this study are expected in 2027.")
+    doc = {**ABBV_DOC, "text": started}
+    got = T.check({"catalyst_id": 608, "event": "results", "period": "2027",
+                   "quote": "Data from this study are expected in 2027."}, doc,
+                  {s["id"]: s for s in (HS2, UC2)}, [HS2, UC2], TODAY, others=[INTREPID])
+    assert got["status"] == "written" and got["study"] is UC2
+
+
+def _abbv_book(tmp_path):
+    path = str(tmp_path / "book.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (5, 'ABBV', 'AbbVie Inc')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES"
+                 " (1579, 5, 'Lutikizumab')")
+    for s in (HS2, UC2, INTREPID):
+        conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, title, phase,"
+                     " acronym) VALUES (?, 1579, 5, ?, ?, ?)",
+                     (s["nct_id"], s.get("trial_title") or s["title"], s["phase"],
+                      s["acronym"] or None))
+    for cid, nct, status, day in ((591, HS2["nct_id"], "pending", "2027-12-01"),
+                                  (608, UC2["nct_id"], "pending", "2027-09-01"),
+                                  (290, INTREPID["nct_id"], "met", "2026-10-01")):
+        conn.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type,"
+                     " expected_date, date_confidence, title, description, is_curated, status)"
+                     " VALUES (?, 5, 1579, 'data readout', ?, 'estimated', 'Readout', ?, 0, ?)",
+                     (cid, day, nct, status))
+    conn.execute("INSERT INTO filing_sections (company_id, accession, form_type, filed_date,"
+                 " section, char_count, text) VALUES (5, 'A-3', '8-K', '2026-10-30', 'exhibit',"
+                 " ?, ?)", (len(ABBV_TEXT), ABBV_TEXT))
+    conn.commit()
+    return conn
+
+
+def test_the_reader_knows_the_studies_that_have_read_out(tmp_path):
+    """read_company gives the check every study the company has on file, so the AbbVie
+    sentence is held before a second read is asked for, and no row is written."""
+    conn = _abbv_book(tmp_path)
+    assert {s["nct_id"] for s in T.company_studies(conn, 5)} == \
+        {HS2["nct_id"], UC2["nct_id"], INTREPID["nct_id"]}
+    asked = []
+
+    def complete(system, user, max_tokens=1024, schema=None, **_):
+        return json.dumps({"items": [{"catalyst_id": 591, "event": "results",
+                                      "period": "next year", "quote": EXTENSION}]})
+
+    def ask(system, user, schema):
+        asked.append(user)
+        return json.dumps({"stated": True, "period": "next year", "quote": EXTENSION})
+
+    got = T.read_company(conn, {"id": 5, "ticker": "ABBV", "name": "AbbVie Inc"}, TODAY,
+                         complete, ask, force=True)
+    assert got["docs"] == 1 and not got["rows"] and not asked
+    assert [h["nct_id"] for h in got["held"]] == [HS2["nct_id"]]
+    assert "Intrepid (NCT06468228)" in got["held"][0]["reason"]
+
+
+FREEDOM = {"id": 952, "nct_id": "NCT06667453", "acronym": "FREEDOM2-DM1",
+           "names": ["FREEDOM2-DM1"], "drugs": ["PGN-EDODM1"], "phase": "Phase 2",
+           "trial_title": "FREEDOM2-DM1", "title": "Phase 2"}
+COHORT = "Results from the 12.5 mg/kg cohort of FREEDOM2 are expected in the first half of 2027."
+# PepGen's second-quarter release, 6 August 2026 (8-K exhibit, 0001193125-26-336767): the
+# subheading names the study, and the line eighteen lines on is inside its block.
+PEPG_TEXT = "\n".join([
+    "– Results from 12.5 mg/kg FREEDOM2-DM1 cohort expected in 1H 2027 –",
+    "Recent Program Updates",
+    "o PepGen has fully enrolled the 10 mg/kg MAD cohort, with 7 of 8 participants dosed.",
+    "o The DSMB recommended advancing the trial into the third and highest dose cohort.",
+    "The DSMB also approved dose escalation in the OLE study from 5 mg/kg to 10 mg/kg.",
+    "Read the full release here.",
+    f"o {COHORT}"])
+
+
+@pytest.mark.parametrize("line,period,why", [
+    (COHORT, "first half of 2027", "cohort"),
+    ("o Clinical Data Update Expected Q4 2026", "Q4 2026", "update"),   # Allogene's ALPHA3
+    ("o 1H 2027: FREEDOM2 12.5 mg/kg clinical results expected", "1H 2027", "dose"),
+])
+def test_a_line_tied_by_its_block_is_held_for_a_cohort_or_an_update(line, period, why):
+    """Before, a block tie skipped quote_hold: the replay dated FREEDOM2-DM1 from its
+    12.5 mg/kg cohort, and the register holds Allogene's "Clinical Data Update Expected
+    Q4 2026" for ALPHA3, whose primary analysis is in mid-2028."""
+    quote = line.removeprefix("o ")
+    doc = {**ABBV_DOC, "date": "2026-08-06", "text": PEPG_TEXT.replace(COHORT, quote)}
+    item = {"catalyst_id": 952, "event": "results", "period": period, "quote": quote}
+    got = T.check(item, doc, {952: FREEDOM}, [FREEDOM], TODAY.replace(month=8, day=10))
+    assert item.get("block") and got["status"] == "held" and why in got["reason"]
+
+
+@pytest.mark.parametrize("quote,period", [
+    ("1H 2027: FREEDOM2 12.5 mg/kg clinical results expected", "1H 2027"),   # main's register
+    ("2H 2026: FREEDOM2 10 mg/kg clinical results", "2H 2026"),              # PepGen, May deck
+    ("Wave expects to deliver 3-month 400 mg data in 1Q 2026.", "1Q 2026"),
+    ("PepGen expects to report data from the 10 mg/kg dose in the second half of 2026.",
+     "second half of 2026"),
+])
+def test_a_result_named_for_one_dose_is_a_cohort(quote, period):
+    """PepGen's deck names its third dose cohort by the dose alone, so the cohort hold did
+    not see it and main's register dates FREEDOM2-DM1 to 1H 2027 from it."""
+    assert "dose" in T.quote_hold(quote, period, FREEDOM)
+
+
+def test_the_registrational_programme_to_come_does_not_make_a_cohort_the_study():
+    """PepGen's 10-Q: the cohort's sentence goes on to the registrational programme after
+    it, which is not this study's result; a pivotal cohort's primary readout still is."""
+    quote = ("Results from the 12.5 mg/kg cohort are expected in the first half of 2027, at "
+             "which time PepGen plans to engage with regulators in an end of Phase 2 meeting to "
+             "discuss plans for the registrational program.")
+    assert "cohort" in T.quote_hold(quote, "first half of 2027", FREEDOM)
+    assert T.quote_hold("Topline data from the registrational cohort are expected in 2027.",
+                        "2027", FREEDOM) is None
+
+
+@pytest.mark.parametrize("quote,period", [
+    ("Topline results from the RECLAIM Phase 2 trial evaluating the 2.4 mg dose of "
+     "pemvidutide are expected in 2027.", "2027"),
+    ("Two Phase 3 studies evaluating povorcitinib (30mg) will read out in 2027.", "2027"),
+    ("Registrational data for the 20 mg/kg dose are expected in 2027.", "2027"),
+    ("Phase 3 results in 300 patients are expected in 2027.", "2027"),
+])
+def test_a_dose_that_describes_the_study_does_not_hold_it(quote, period):
+    assert T.quote_hold(quote, period, {**FREEDOM, "phase": "Phase 3"}) is None
+
+
+def test_a_trials_appendix_block_still_dates_its_study():
+    """AstraZeneca's appendix: "Data anticipated: H1 2027" under the study's heading, with
+    the heading out of the two lines a bullet reads back. The line's clause need not name the
+    study, as the heading does; a cohort or an update is still held."""
+    text = "\n".join([
+        "Phase III ADVANCE-NEXT NCT06544499", "Efgartigimod IV", "Population: primary ITP",
+        "Design: randomised, placebo-controlled", "Primary endpoint: platelet response",
+        "Enrolment complete; Data anticipated: H1 2027",
+        "Phase II ADHERE+ NCT04280718", "Population: CIDP", "Design: open-label",
+        "Data anticipated: H2 2027"])
+    doc = {**DOC, "text": text}
+    item = _item(period="H1 2027", quote="Enrolment complete; Data anticipated: H1 2027")
+    got = T.check(item, doc, BY_ID, ITEMS, TODAY)
+    assert item.get("block") and got["status"] == "written" and got["study"] is STUDY
+    assert (got["guided_date"], got["width"]) == ("2027-06-30", "half")
+    assert T.quote_hold("Enrolment complete; Data anticipated: H1 2027", "H1 2027", STUDY) \
+        == "the period sits in a clause that does not name the study"
+    assert T.quote_hold("Data anticipated: H1 2027", "H1 2027", STUDY, block=True) is None
+    assert "cohort" in T.quote_hold("Cohort 2 data anticipated: H1 2027", "H1 2027", STUDY,
+                                    block=True)
+
+
 def test_a_date_held_to_the_month_or_the_year_is_read_as_its_period():
     got = D.basis({"catalyst_type": "data readout", "expected_date": "2026-10-15",
                    "guided_date": "2027-03", "guided_confidence": "company guidance"})
