@@ -16,6 +16,7 @@ pass over each reads every filing asked for. ``faces`` does that pass; the rest 
 
 from __future__ import annotations
 
+import collections
 import csv
 import datetime as dt
 import io
@@ -110,6 +111,14 @@ def faces(ciks, cache_dir: pathlib.Path = CACHE_DIR, archives=None) -> dict:
             if not rows[adsh]:
                 continue                      # a report with no balance sheet in it
             first = min(int(r["report"] or 0) for r in rows[adsh])
+            # The filing's own currency: argenx tags its cash at 30 June 2026 as $3,584mm
+            # and as EUR 188mm with no dimension between them, and the first one met is
+            # not the face's figure. Money is read in the currency most of the filing's
+            # facts are in.
+            money = collections.Counter(
+                f["unit"] for found in values[adsh].values() for f in found
+                if not f["segments"] and re.fullmatch(r"[A-Z]{3}", f["unit"] or ""))
+            main = money.most_common(1)[0][0] if money else None
             lines, seen = [], set()
             for row in sorted((r for r in rows[adsh] if int(r["report"] or 0) == first),
                               key=lambda r: int(r["line"] or 0)):
@@ -118,7 +127,9 @@ def faces(ciks, cache_dir: pathlib.Path = CACHE_DIR, archives=None) -> dict:
                     continue
                 seen.add(key)
                 found = values[adsh].get(key, [])
-                plain = next((f for f in found if not f["segments"]), None)
+                plain_facts = [f for f in found if not f["segments"]]
+                plain = next((f for f in plain_facts if f["unit"] == main),
+                             plain_facts[0] if plain_facts else None)
                 lines.append({
                     "tag": row["tag"], "version": row["version"], "label": row["plabel"],
                     "negating": row["negating"] == "1",
