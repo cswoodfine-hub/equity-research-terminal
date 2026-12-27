@@ -4410,6 +4410,14 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)
+    # A minority in a subsidiary whose products the book values at 100% holds a share of
+    # that value, not of the subsidiary's book: Roche's Chugai and GSK's ViiV are taken at
+    # their share of the group's earnings applied to the group's equity
+    # (other_claims.minority_at_value; the owner's decision of 2026-12-27, audit BS-6).
+    minority = other_claims.minority_at_value(ticker, claims, equity)
+    if minority:
+        equity, claims = minority["equity"], minority["claims"]
+        claims_total = claims["total"]
     # The share awards a loss-maker's own count leaves out (award_overhang), counted by
     # the treasury method at the model's own value. Every figure a share below is read
     # against the divisor that puts the headline there, so the bridge still ends on it.

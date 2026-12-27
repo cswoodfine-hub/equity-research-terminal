@@ -130,3 +130,104 @@ def test_the_committed_curated_file_sources_every_row():
         for line in lines:
             assert line["source"], f"{ticker} {line['item']} has no source"
             assert line["value"] > 0, "a claim is stored with its sign, not a negative value"
+
+
+# --- the owner's method choices of 27 December 2026 (audit BS-6, CR-7) ---------------------
+
+def test_a_claim_with_a_tax_shield_is_taken_after_it_and_keeps_the_filed_figure(tmp_path):
+    """Bayer's litigation provisions were deducted before tax while the model has Bayer
+    paying tax: the payments' deduction was lost. A row may carry the share its tax
+    relieves; the claim is taken after it, and the filed amount stays in the note."""
+    path = tmp_path / "c.csv"
+    path.write_text("ticker,item,label,kind,value,as_of,source,note,tax_shield\n"
+                    "BAYN,litigation_provisions,litigation,liability,10811,2025-12-31,AR note 23,"
+                    "as filed,0.25\n"
+                    "BAYN,pension_deficit,pension,liability,2090,2025-12-31,AR,,\n"
+                    "BAYN,odd,odd,liability,100,2025-12-31,AR,,1.5\n")
+    got = {r["item"]: r for r in OC.curated(path)["BAYN"]}
+    assert got["litigation_provisions"]["value"] == pytest.approx(8108.25)
+    assert got["litigation_provisions"]["basis"] == "filed, curated, after tax"
+    assert got["litigation_provisions"]["note"].startswith(
+        "filed at 10,811.0mm, taken after a 25% tax shield; as filed")
+    assert got["pension_deficit"]["value"] == 2090.0      # no shield, as before
+    assert got["odd"]["value"] == 100.0                   # a share outside (0, 1) is ignored
+
+
+def test_a_curated_stake_replaces_the_tagged_equity_method_line_it_includes(tmp_path, cache):
+    """A stake row is named equity_method_investments so that it stands in place of the
+    tagged line, which it includes: GSK tags 89mm, and a curated total of 500mm is the one
+    claim, not 589mm."""
+    path = str(tmp_path / "claims.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (ticker, name, cik) VALUES ('GSK', 'GSK', 1131399)")
+    conn.commit()
+    curated_path = tmp_path / "c.csv"
+    curated_path.write_text("ticker,item,label,kind,value,as_of,source,note\n"
+                            "GSK,equity_method_investments,stakes,asset,500,2025-12-31,20-F,\n")
+    OC.store(conn, cache, curated_path)
+    lines = [l for l in OC.for_company(conn, "GSK")["lines"]
+             if l["item"] == "equity_method_investments"]
+    assert len(lines) == 1 and lines[0]["value"] == 500.0
+    assert lines[0]["basis"] == "filed, curated"
+    conn.close()
+
+
+def _register(tmp_path):
+    path = tmp_path / "m.csv"
+    path.write_text("# note\nticker,item,minority_profit,group_profit,year,source,note\n"
+                    "ROG,noncontrolling_interests,919,13799,2025,workbook,Chugai\n"
+                    "GSK,noncontrolling_interests,573,6289,2025,20-F,\n"
+                    "BAD,noncontrolling_interests,900,800,2025,x,\n")
+    return path
+
+
+def test_a_minority_is_its_share_of_the_groups_earnings_applied_to_the_groups_equity(
+        tmp_path):
+    """Roche: CHF 919mm of CHF 13,799mm of 2025 earnings were the minority's. Its claim is
+    6.66% of the group's equity (the parent's 296,646 with the carrying 4,078 put back),
+    CHF 20,028mm, in place of the 4,078."""
+    register = _register(tmp_path)
+    claims = {"lines": [{"item": "noncontrolling_interests", "label": "nci", "value": 4078.0,
+                         "sign": -1, "unit": None, "as_of": "2025-12-31"},
+                        {"item": "pension_deficit", "label": "pension", "value": 100.0,
+                         "sign": -1, "unit": None, "as_of": "2025-12-31"}],
+              "total": -4178.0, "reason": None}
+    got = OC.minority_at_value("ROG", claims, 296_646.0, register)
+    share = 919.0 / 13_799.0
+    assert got["share"] == pytest.approx(share)
+    assert got["value"] == pytest.approx(share * 300_724.0)
+    assert got["equity"] == pytest.approx(300_724.0 * (1.0 - share))
+    line = next(l for l in got["claims"]["lines"] if l["item"] == "noncontrolling_interests")
+    assert line["value"] == pytest.approx(got["value"]) and line["sign"] == -1
+    assert "in place of the carrying amount, 4,078mm" in line["note"]
+    assert got["claims"]["total"] == pytest.approx(-got["value"] - 100.0)
+    assert claims["lines"][0]["value"] == 4078.0          # the caller's claims are not changed
+
+
+def test_a_minority_carried_at_nil_is_valued_and_the_rule_reaches_only_the_register(tmp_path):
+    """GSK carries ViiV's minorities at minus GBP 421mm, taken as nil: its claim becomes
+    9.11% of the group's equity. A company the register does not name, a register row that
+    cannot be a share, and a group with no equity above nil are left as they are."""
+    register = _register(tmp_path)
+    gsk = {"lines": [{"item": "noncontrolling_interests", "label": "nci", "value": 0.0,
+                      "sign": -1}], "total": 0.0, "reason": None}
+    got = OC.minority_at_value("GSK", gsk, 100_000.0, register)
+    assert got["carrying"] == 0.0
+    assert got["value"] == pytest.approx(100_000.0 * 573.0 / 6289.0)
+    # no claims on file at all: the line is added
+    none = OC.minority_at_value("GSK", {"lines": [], "total": 0.0, "reason": "none"}, 1000.0,
+                                register)
+    assert none["claims"]["reason"] is None and len(none["claims"]["lines"]) == 1
+    assert OC.minority_at_value("AZN", gsk, 100_000.0, register) is None
+    assert OC.minority_at_value("BAD", gsk, 100_000.0, register) is None
+    assert OC.minority_at_value("GSK", gsk, -5.0, register) is None
+    assert OC.minority_at_value("GSK", gsk, None, register) is None
+
+
+def test_the_committed_minorities_register_sources_every_row():
+    rows = OC.minorities()
+    assert set(rows) == {"ROG", "GSK"}
+    for ticker, row in rows.items():
+        assert row["source"] and row["year"], ticker
+        assert 0 < row["share"] < 0.5, ticker
