@@ -511,14 +511,34 @@ def test_a_deliberately_broken_source_makes_the_run_abnormal(
     def unreachable():
         raise RuntimeError("data.cms.gov did not answer")
 
-    _, run = _run(tmp_path, monkeypatch, payer=[_probe("partd_formulary", unreachable)])
+    # The drug codes are a value input: they place Medicare spending on an asset.
+    _, run = _run(tmp_path, monkeypatch, payer=[_probe("rxnav_codes", unreachable)])
     health = run["detail"]["health"]
     assert run["status"] == "partial"
     assert health["abnormal"] is True
-    assert health["sources_failed"] == ["partd_formulary"]
-    assert health["reasons"] == ["1 source fetched nothing and erred: partd_formulary"]
+    assert health["sources_failed"] == ["rxnav_codes"]
+    assert health["reasons"] == ["1 source fetched nothing and erred: rxnav_codes"]
     assert health["line"].startswith("abnormal: started 06:05 UTC")
+    assert "sources erred: rxnav_codes" in health["line"]
+
+
+def test_a_broken_display_source_is_named_and_does_not_make_the_run_abnormal(
+        tmp_path, monkeypatch, groq_only):
+    """Since 2026-12-27 only a source a value rests on counts (freshness.counts): the
+    Part D formulary is read by no valuation. Before, sources like it kept 19 of 20 runs
+    abnormal, and the FDA read that mattered went unseen in the same line."""
+    monkeypatch.setattr(llm, "_post", _retired_model)
+
+    def unreachable():
+        raise RuntimeError("data.cms.gov did not answer")
+
+    _, run = _run(tmp_path, monkeypatch, payer=[_probe("partd_formulary", unreachable)])
+    health = run["detail"]["health"]
+    assert run["status"] == "partial"
+    assert health["sources_failed"] == ["partd_formulary"]
+    assert not any("partd_formulary" in reason for reason in health["reasons"])
     assert "sources erred: partd_formulary" in health["line"]
+    assert health["line"].endswith("not counted (display only or muted): partd_formulary")
 
 
 def test_a_source_that_stopped_parsing_is_listed_at_once_and_abnormal_on_the_third_run(

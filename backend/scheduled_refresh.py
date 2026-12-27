@@ -198,6 +198,15 @@ def run(refresh_fn=None, db_path=None) -> int:
         health = detail.get("health") if isinstance(detail, dict) else None
         if isinstance(health, dict) and health.get("line"):
             _log(f"run {result.get('id')} health {health['line']}")
+        # Each value input against its limit (freshness.py), under the health line, and
+        # then every check that is past it.
+        fresh = health.get("freshness") if isinstance(health, dict) else None
+        if isinstance(fresh, dict) and fresh.get("line"):
+            _log(f"run {result.get('id')} {fresh['line']}")
+            for check in fresh.get("checks") or []:
+                if check.get("state") == "breach":
+                    _log(f"run {result.get('id')} freshness   {check.get('key')}: "
+                         f"{check.get('detail')}")
         # What the book leaves unvalued (book_gaps), on its own line under the health.
         gaps = health.get("gaps") if isinstance(health, dict) else None
         if isinstance(gaps, dict) and gaps.get("line"):

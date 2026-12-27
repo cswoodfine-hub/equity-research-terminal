@@ -458,15 +458,35 @@ def _read(calls: dict, name: str, reader, *args, **kwargs):
     return out
 
 
-def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) -> dict:
+def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
+            universe: bool = False) -> dict:
     """The run's health summary (``run_health``), with each reader whose every model
-    call failed marked on its own entry in the detail."""
+    call failed marked on its own entry in the detail. A whole-universe run carries the
+    freshness of its value inputs beside it (``freshness.document``)."""
+    import freshness
     import register_renewal
+    started_at = _started_at(db_path, run_id)
+    # Only a source a value rests on makes a run abnormal by failing or going quiet
+    # (freshness.counts: Tier A, or a mute that has lapsed). Where the registers cannot
+    # be read every source counts, as it did before.
+    try:
+        day = (run_health.parse_utc(started_at) or dt.datetime.now(dt.timezone.utc)).date()
+        tiers_, muted_ = freshness.tiers(), freshness.muted(day)
+        counted = (lambda name: freshness.counts(name, day, tiers_, muted_)) if tiers_ else None
+    except Exception:                                              # noqa: BLE001
+        counted = None
     health = run_health.summarise(
-        _started_at(db_path, run_id), sources, quiet, calls, llm.provider(),
+        started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
-        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path))
+        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path),
+        counted=counted)
     run_health.mark_failed_readers(health, outputs)
+    if universe:
+        # A courtesy read, like the gaps below: a failure is noted and never fails the run.
+        try:
+            health["freshness"] = _freshness(db_path, run_id, started_at, sources)
+        except Exception as exc:                                   # noqa: BLE001
+            health["freshness_error"] = f"{type(exc).__name__}: {exc}"[:300]
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
     # with no forecast, late-stage assets the engine refuses, anchors behind the latest
     # filed quarter. A courtesy read: a failure here is noted and never fails the run.
@@ -475,6 +495,27 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _freshness(db_path, run_id: int, started_at, sources) -> dict:
+    """Each value input against its limit as this run leaves the book (``freshness``):
+    the spells of failed or empty runs with this run as the newest, the ages of the
+    newest prices, rates and lists, and how old the Mac's decisions were when the run
+    read them (``ER_MAC_EDITS_AT``, which the workflow sets). The checks inside their
+    limits are counted, not listed."""
+    import freshness
+    conn = db.get_connection(db_path)
+    try:
+        runs = [r for r in freshness.runs_from(conn) if r["id"] != run_id]
+        runs.append({"id": run_id, "started_at": started_at, "sources": sources})
+        doc = freshness.document(runs, conn, now=run_health.parse_utc(started_at),
+                                 mac_at=os.getenv("ER_MAC_EDITS_AT"))
+    finally:
+        conn.close()
+    return {"line": doc["line"], "as_of": doc["as_of"], "breaches": doc["breaches"],
+            "alerting": doc["alerting"],
+            "inside": sum(1 for c in doc["checks"] if c["state"] == "ok"),
+            "checks": [c for c in doc["checks"] if c["state"] != "ok"]}
 
 
 def _stale_decisions(db_path) -> list | None:
@@ -1254,7 +1295,7 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     health = _health(db_path, run_id, list(by_source.values()), quiet, calls, {
         "pdufa": goals, "guidance": guided, "biologic_loe": bio_loe,
         "trial_readouts": trial_reads, "trial_readouts.reread": trial_reads["reread"],
-        "press_readouts": trial_reads["press"], "deals": deal_reads})
+        "press_readouts": trial_reads["press"], "deals": deal_reads}, universe=True)
     if health["readers_failed"]:
         status = "partial"
     detail = {"scope": "all", "companies": len(companies), "health": health,
