@@ -454,7 +454,7 @@ def size(db_path, event: dict, ask=None) -> dict:
             _record(conn, event, "*", "nil", None, None, out["nil"])
             conn.commit()
             return out
-        writes = []
+        writes, records = [], []
         for p in proposals:
             verdict, why, rows = check(conn, event, p, user)
             old = rows[0]["value"] if rows else None
@@ -470,10 +470,14 @@ def size(db_path, event: dict, ask=None) -> dict:
                 # One record a proposal, not a key: on 2026-12-08 a held proposal for
                 # Wilserdly's odds took the key, and the write made for the named
                 # indication beside it was never recorded, so no review list showed it.
-                _record(conn, event, p.get("key") or "?", "held" if verdict == "hold" else "nil",
-                        old, p.get("new_value"),
-                        f"{why}. The model's reasoning: {p.get('reasoning')}",
-                        suffix=f"|for:{p.get('indication') or 'unnamed'}")
+                records.append((p.get("key") or "?", "held" if verdict == "hold" else "nil",
+                                old, p.get("new_value"),
+                                f"{why}. The model's reasoning: {p.get('reasoning')}",
+                                f"|for:{p.get('indication') or 'unnamed'}"))
+        # Recorded once every second read is in: a record written before the next
+        # proposal's second read held the book's write lock through that model call.
+        for key, status, old, new, reason, suffix in records:
+            _record(conn, event, key, status, old, new, reason, suffix=suffix)
         _record(conn, event, "*", "sized", None, None,
                 f"{len(writes)} to write, {len(out['held'])} held, {len(out['refused'])} refused")
         conn.commit()

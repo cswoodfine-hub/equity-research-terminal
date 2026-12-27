@@ -1,0 +1,155 @@
+#!/bin/bash
+# A worktree of your own, outside iCloud Drive, with its own copy of the day's book.
+#
+#   tools/wt new <stream> <task> [<base>]   make one on a new branch, claude/<task>
+#   tools/wt book [--fresh]                 the day's read-only copy of the live book
+#   tools/wt list [--dirty]                 every worktree: merged or not, where, on what
+#
+# new
+# - The folder is ~/Library/Application Support/NovatalisLens/streams/<stream>/wt-<task>.
+#   Nothing is made under iCloud Drive: on 2026-12-26, 92 of 141 worktrees sat there
+#   with 10.5 GB of book files, and iCloud had left conflict copies inside .git.
+# - Nothing is fetched in the checkout the app runs from. The worktree is made first
+#   and the fetch runs inside it, where FETCH_HEAD is its own.
+# - The branch starts at <base>: origin/main as just fetched, unless you name another
+#   (a branch to stack on). It tracks nothing, so a bare `git push` cannot aim at main.
+# - backend/.venv links to the app's venv. Never install into it: it is the live app's,
+#   it is Python 3.9, and requirements.txt pins a Streamlit it cannot install.
+# - backend/er_tool.db is a clone (cp -c) of the day's book copy: yours to write, free
+#   until it changes, and never the live book. tools/verify refuses a link to that.
+#
+# book
+# - One consistent copy of the live book a day (sqlite's own backup, so a write in
+#   progress is never half copied), read-only, shared by every session:
+#   .../streams/books/book_raw_<UTC date and time>.db. Clone it for each run:
+#   cp -c "$(tools/wt book)" run.db. --fresh takes a new copy, after a swap or a
+#   live update.
+#
+# list
+# - "merged" means the worktree's commit is already in origin/main: nothing in it is
+#   waiting to land. It is a list to decide from, not a list to delete from: a merged
+#   worktree can still hold uncommitted files (--dirty counts them) and outputs.
+set -euo pipefail
+app="${ER_APP_DIR:-$HOME/Library/Application Support/NovatalisLens}"
+root="${ER_STREAMS_DIR:-$app/streams}"
+here="$(cd "$(dirname "$0")/.." && pwd)"
+
+die() { echo "wt: $*" >&2; exit 1; }
+
+live() {    # the checkout the app runs from; else this repository's first worktree
+    if [ -f "$app/repo_path" ]; then
+        cat "$app/repo_path"
+    else
+        git -C "$here" worktree list --porcelain | sed -n '1s/^worktree //p'
+    fi
+}
+
+todays() { ls -1 "$root/books"/book_raw_"$(date -u +%Y%m%d)"T*.db 2>/dev/null | tail -1 || true; }
+
+book_copy() {    # under the books lock: at most one copy is being made at a time
+    local fresh="${1:-}" src="$app/book/current.db" out tmp
+    if [ "$fresh" != "--fresh" ]; then
+        out="$(todays)"
+        if [ -n "$out" ]; then echo "$out"; return 0; fi
+    fi
+    [ -e "$src" ] || die "no live book at $src"
+    command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 is not installed"
+    out="$root/books/book_raw_$(date -u +%Y%m%dT%H%M%S).db"
+    tmp="$out.part"
+    rm -f "$tmp" "$tmp-shm" "$tmp-wal"
+    sqlite3 "$src" ".backup '$tmp'" >&2
+    [ "$(sqlite3 "$tmp" 'PRAGMA journal_mode=DELETE; PRAGMA quick_check;' | tail -1)" = "ok" ] \
+        || die "the copy at $tmp failed sqlite's check"
+    rm -f "$tmp-shm" "$tmp-wal"
+    chmod a-w "$tmp"
+    mv "$tmp" "$out"
+    echo "$out"
+}
+
+book() {
+    mkdir -p "$root/books" "$app/locks"
+    if command -v lockf >/dev/null 2>&1; then
+        lockf -k "$app/locks/book.lock" "$0" __book_copy "$@"
+    else
+        book_copy "$@"
+    fi
+}
+
+new() {
+    [ $# -ge 2 ] || die "usage: tools/wt new <stream> <task> [<base>]"
+    local stream="$1" task="$2" base="${3:-origin/main}" dir appdir copy
+    case "$stream$task" in
+        *[!A-Za-z0-9._-]*) die "a stream and a task are letters, digits, dot, dash or underscore" ;;
+    esac
+    dir="$root/$stream/wt-$task"
+    case "$dir" in *"Mobile Documents"*) die "$dir is under iCloud Drive" ;; esac
+    [ ! -e "$dir" ] || die "$dir is already there"
+    if git -C "$here" show-ref --verify --quiet "refs/heads/claude/$task"; then
+        die "the branch claude/$task is already there"
+    fi
+    mkdir -p "$root/$stream"
+    git -C "$here" worktree add --quiet --no-checkout --detach "$dir" HEAD
+    git -C "$dir" fetch --quiet --no-tags origin "+refs/heads/main:refs/remotes/origin/main" \
+        || echo "wt: could not fetch; origin/main is as last fetched" >&2
+    git -C "$dir" checkout --quiet --no-track -b "claude/$task" "$base"
+    appdir="$(live)"
+    if [ -e "$appdir/backend/.venv" ] && [ "$appdir" != "$dir" ]; then
+        ln -s "$appdir/backend/.venv" "$dir/backend/.venv"
+    else
+        echo "wt: no venv to link at $appdir/backend/.venv" >&2
+    fi
+    if [ -e "$app/book/current.db" ]; then
+        copy="$(book)"
+        cp -c "$copy" "$dir/backend/er_tool.db" 2>/dev/null || cp "$copy" "$dir/backend/er_tool.db"
+        chmod u+w "$dir/backend/er_tool.db"
+        echo "wt: book    $dir/backend/er_tool.db, a clone of $copy"
+    else
+        echo "wt: no live book at $app/book/current.db, so no book was cloned" >&2
+    fi
+    echo "wt: made    $dir"
+    echo "wt: branch  claude/$task at $(git -C "$dir" rev-parse --short=8 HEAD) ($base)"
+    echo "wt: suite   make verify   (takes the suite slot; log in this worktree's git folder)"
+    echo "wt: push    tools/slot git push origin claude/$task"
+}
+
+list() {
+    local dirty="${1:-}" appdir path="" head="" branch="" n=0 merged=0
+    appdir="$(live)"
+    printf "state\twhere\thead\tlast commit\tbook MB\tdirty\tbranch\tpath\n"
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "worktree "*) path="${line#worktree }"; head=""; branch="(detached)" ;;
+            "HEAD "*) head="${line#HEAD }" ;;
+            "branch "*) branch="${line#branch refs/heads/}" ;;
+            "")
+                [ -n "$path" ] || continue
+                local state where when mb="-" changed="-"
+                if [ "$path" = "$appdir" ]; then state="app"
+                elif [ ! -d "$path" ]; then state="gone"
+                elif git -C "$here" merge-base --is-ancestor "$head" origin/main 2>/dev/null; then
+                    state="merged"; merged=$((merged + 1))
+                else state="open"
+                fi
+                case "$path" in *"Mobile Documents"*) where="icloud" ;; *) where="local" ;; esac
+                when="$(git -C "$here" log -1 --format=%cs "$head" 2>/dev/null || echo "?")"
+                if [ -f "$path/backend/er_tool.db" ] && [ ! -L "$path/backend/er_tool.db" ]; then
+                    mb=$(( $(stat -c %s "$path/backend/er_tool.db" 2>/dev/null || stat -f %z "$path/backend/er_tool.db") / 1048576 ))
+                fi
+                if [ "$dirty" = "--dirty" ] && [ -d "$path" ] && [ "$state" != "app" ]; then
+                    changed="$(GIT_OPTIONAL_LOCKS=0 git -C "$path" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+                fi
+                printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$state" "$where" "${head:0:8}" "$when" "$mb" "$changed" "$branch" "$path"
+                n=$((n + 1)); path=""
+                ;;
+        esac
+    done < <(git -C "$here" worktree list --porcelain; echo)
+    echo "wt: $n worktrees, $merged of them at a commit already in origin/main" >&2
+}
+
+case "${1:-}" in
+    new) shift; new "$@" ;;
+    book) shift; book "$@" ;;
+    __book_copy) shift; book_copy "$@" ;;
+    list) shift; list "$@" ;;
+    *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+esac

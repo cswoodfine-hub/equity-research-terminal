@@ -258,6 +258,135 @@ def test_a_failed_push_logs_gits_own_words(tmp_path, monkeypatch):
     assert len(said) < OW.LINE_CHARS + 40
 
 
+HOOKS = pathlib.Path(__file__).resolve().parents[2] / "githooks"
+
+
+def _hooked(repo, tmp_path, monkeypatch):
+    """The repository's own pre-push hook on ``repo``, as on the Mac, with a `make` that
+    fails loudly: a test that reaches the suite fails on its words."""
+    subprocess.run(["git", "-C", str(repo), "config", "core.hooksPath", str(HOOKS)], check=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "make").write_text("#!/bin/sh\necho 'the suite would have run' >&2\nexit 3\n")
+    (bin_dir / "make").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    return bin_dir
+
+
+def test_another_fetch_in_the_checkout_does_not_move_the_parent(tmp_path, monkeypatch):
+    """2026-12-26, 20:33 UTC. The push fetched mac-edits and read its parent from
+    FETCH_HEAD; another fetch in the same checkout wrote main's tip there in between. The
+    commit was built on main, git refused it as no fast-forward before the hook ran, the
+    hook was handed no ref, read that as "not a data/mac push" and ran the whole suite
+    inside the watch for 27 minutes. mac-edits did not move for a day."""
+    monkeypatch.setattr(OW, "export", _travelling(lambda folder: None))
+    repo, remote = _repo(tmp_path)
+    subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", "HEAD:refs/heads/main"],
+                   check=True)
+    main = _git_out(repo, "rev-parse", "HEAD").strip()
+    first = OW.push(repo)
+    assert first["pushed"] is True
+    _hooked(repo, tmp_path, monkeypatch)
+    real = OW._git
+
+    def racing(where, *args, **kwargs):
+        out = real(where, *args, **kwargs)
+        if args[0] == "fetch":           # the other fetch lands straight after this one
+            subprocess.run(["git", "-C", str(where), "fetch", "-q", "origin", "main"], check=True)
+        return out
+    monkeypatch.setattr(OW, "_git", racing)
+    second = OW.push(repo)
+    # The race did happen: FETCH_HEAD names main, as it did that evening.
+    assert _git_out(repo, "rev-parse", "FETCH_HEAD").strip() == main
+    assert second["pushed"] is True
+    assert _git_out(remote, "rev-parse", "mac-edits").strip().decode() == second["commit"]
+    assert _git_out(remote, "rev-parse", "mac-edits^").strip().decode() == first["commit"]
+    # The push's own fetch leaves FETCH_HEAD to others: it holds what the last one wrote.
+    monkeypatch.setattr(OW, "_git", real)
+    third = OW.push(repo)
+    assert third["pushed"] is True
+    assert _git_out(repo, "rev-parse", "FETCH_HEAD").strip() == main
+    assert _git_out(remote, "rev-parse", "mac-edits^").strip().decode() == second["commit"]
+
+
+def test_a_remote_that_cannot_be_asked_builds_nothing(tmp_path, monkeypatch):
+    """A fetch that failed used to be read as "the branch does not exist yet", and the
+    answer was a commit with no parent, pushed at a branch that had one. No answer from
+    the remote is now no push: the hour is skipped and the line says why."""
+    monkeypatch.setattr(OW, "export", _travelling(lambda folder: None))
+    repo, remote = _repo(tmp_path)
+    first = OW.push(repo)
+    assert first["pushed"] is True
+    real, ran = OW._git, []
+
+    def deaf(where, *args, **kwargs):
+        ran.append(args[0])
+        if args[0] in ("ls-remote", "fetch"):
+            raise subprocess.CalledProcessError(
+                128, ["git", "-C", str(where), *args],
+                stderr=b"fatal: unable to access the remote\n")
+        return real(where, *args, **kwargs)
+    monkeypatch.setattr(OW, "_git", deaf)
+    with pytest.raises(subprocess.CalledProcessError):
+        OW.push(repo)
+    assert "commit-tree" not in ran and "push" not in ran
+    monkeypatch.setattr(OW, "travel_on", lambda: True)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    assert OW.maybe_push({}, 1e9, repo) == (
+        "travel: not pushed: git ls-remote exited 128: fatal: unable to access the remote")
+    assert _git_out(remote, "rev-parse", "mac-edits").strip().decode() == first["commit"]
+    # The remote answers again: the next push builds on what is there.
+    monkeypatch.setattr(OW, "_git", real)
+    again = OW.push(repo)
+    assert again["pushed"] is True
+    assert _git_out(remote, "rev-parse", "mac-edits^").strip().decode() == first["commit"]
+
+
+def test_a_branch_that_moved_is_refused_and_the_suite_is_not_run(tmp_path, monkeypatch):
+    """The push names the parent it built on. Where the branch moved after the fetch, the
+    remote keeps what it has, git hands the hook no ref, and the hook runs nothing."""
+    monkeypatch.setattr(OW, "export", _travelling(lambda folder: None))
+    repo, remote = _repo(tmp_path)
+    first = OW.push(repo)
+    _hooked(repo, tmp_path, monkeypatch)
+    real = OW._git
+
+    def overtaken(where, *args, **kwargs):
+        if args[0] == "push":            # another writer gets there first
+            tree = _git_out(remote, "rev-parse", "mac-edits^{tree}").strip().decode()
+            other = subprocess.run(
+                ["git", "-C", str(remote), "-c", "user.name=t", "-c", "user.email=t@example.test",
+                 "commit-tree", tree, "-p", first["commit"], "-m", "another writer"],
+                capture_output=True, check=True).stdout.strip().decode()
+            subprocess.run(["git", "-C", str(remote), "update-ref", "refs/heads/mac-edits",
+                            other], check=True)
+            overtaken.other = other
+        return real(where, *args, **kwargs)
+    monkeypatch.setattr(OW, "_git", overtaken)
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        OW.push(repo)
+    said = OW.failure(caught.value)
+    assert said.startswith("git push exited 1:") and "stale info" in said
+    assert "the suite would have run" not in said
+    assert _git_out(remote, "rev-parse", "mac-edits").strip().decode() == overtaken.other
+
+
+def test_the_hook_runs_nothing_when_git_sends_it_no_ref(tmp_path, monkeypatch):
+    """git calls the hook with no line where it has refused every ref itself or the remote
+    already holds them. Nothing will be sent, so there is nothing to test; any ref that
+    will be sent still runs the suite."""
+    repo, _ = _repo(tmp_path)
+    _hooked(repo, tmp_path, monkeypatch)
+    hook = str(HOOKS / "pre-push")
+    none = subprocess.run([hook, "origin", "x"], cwd=repo, input=b"", capture_output=True)
+    assert none.returncode == 0
+    assert b"no ref to send" in none.stdout and b"would have run" not in none.stderr
+    head = _git_out(repo, "rev-parse", "HEAD").strip().decode()
+    line = f"refs/heads/work {head} refs/heads/work {'0' * 40}\n".encode()
+    one = subprocess.run([hook, "origin", "x"], cwd=repo, input=line, capture_output=True)
+    assert one.returncode == 1 and b"the suite would have run" in one.stderr
+
+
 def test_the_macs_press_releases_travel_and_the_run_reads_them_only_while_fresh(tmp_path, monkeypatch):
     # 2026-12-09: 51 of 69 investor sites answered 403 to GitHub's servers while the
     # Mac's watch read them all. The run reads the Mac's copy, never a stale one.
@@ -365,3 +494,54 @@ def test_the_mac_carries_the_orange_book_reading_fda_at_most_daily(tmp_path):
     assert cache.read_bytes() == _orange_zip()
     # No copy and no answer: nothing travels.
     assert OW.carry_orange_book(tmp_path / "none", tmp_path / "missing.zip", get=refused) is False
+
+
+def test_the_macs_copy_of_fdas_feeds_travels_and_the_run_reads_it(tmp_path, monkeypatch):
+    # From 2026-12-10 fda.gov refused the scheduled run its three press feeds while the
+    # Mac read them, and the published book stored no FDA item for 17 runs.
+    import urllib.error
+    import conditional
+    from fetchers import news_fda as NF
+    from test_news_fda import BODIES, _answering, _refused, _seed
+    for name in ("ER_MAC_EDITS_DIR", "GITHUB_ACTIONS"):
+        monkeypatch.delenv(name, raising=False)
+    log = tmp_path / "logs" / "watch.ndjson"
+    monkeypatch.setenv("ER_TOOL_WATCH_LOG", str(log))
+    # The Mac reads the feeds, keeps them, and its export carries the copy.
+    _answering(monkeypatch, {name: BODIES[name] for name in NF.FEEDS})
+    mac_db = tmp_path / "mac.db"
+    _seed(mac_db)
+    NF.NewsFdaFetcher(mac_db).fetch()
+    monkeypatch.setattr(OW, "carry_orange_book", lambda folder, *a, **k: False)
+    mac_path, _ = _book(tmp_path / "mac")
+    folder = tmp_path / "travel"
+    assert OW.export(folder, mac_path)["fda_feeds"] == 3
+    assert json.loads((folder / OW.FDA_FEEDS).read_text()) == json.loads(
+        (log.parent / OW.FDA_FEEDS).read_text())
+    # The run, refused every feed, reads the copy that travelled.
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("ER_MAC_EDITS_DIR", str(folder))
+    _answering(monkeypatch, {name: _refused(name) for name in NF.FEEDS})
+    run_db = tmp_path / "run.db"
+    _seed(run_db)
+    result = NF.NewsFdaFetcher(run_db).run()
+    assert result.errors == [] and result.rows_fetched == 4
+    assert [n.split(":")[0] for n in result.notes] == list(NF.FEEDS)
+    assert all("so the Mac's copy of the feed, read " in n for n in result.notes)
+    # The runner's own export carries nothing of FDA's: its folder is not the Mac's.
+    assert OW.export(tmp_path / "runner_travel", mac_path)["fda_feeds"] == 0
+
+
+def test_only_fdas_three_feeds_with_a_body_travel(tmp_path):
+    cache, folder = tmp_path / "fda_feeds.json", tmp_path / "travel"
+    folder.mkdir()
+    assert OW.carry_fda_feeds(folder, cache) == 0                    # nothing kept yet
+    cache.write_text("not json")
+    assert OW.carry_fda_feeds(folder, cache) == 0
+    assert not (folder / OW.FDA_FEEDS).exists()
+    cache.write_text(json.dumps({
+        "fda_press": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": "<rss/>"},
+        "fda_drugs": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": ""},
+        "somewhere_else": {"url": "u", "read_at": "2026-12-26T08:16:02Z", "body": "<rss/>"}}))
+    assert OW.carry_fda_feeds(folder, cache) == 1
+    assert list(json.loads((folder / OW.FDA_FEEDS).read_text())) == ["fda_press"]

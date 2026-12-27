@@ -387,8 +387,13 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     ``apply_edits``, which logs each as the hand edit it is, so the guard still finds it
     on the next sync and ``make export-edits`` still exports it. Every readout resolution
     on this Mac goes with them through ``apply_resolutions``, which closes only what the
-    new book holds pending and reopens only what a person reopened here. Only the named
-    edits travel: the published book's own values stand everywhere else."""
+    new book holds pending and reopens only what a person reopened here. So does what the
+    Mac read, which the published book never holds: readout timing's documents and
+    statements, so the next reading pass reads only what is new and the statements keep
+    travelling, with the Mac's timing register put back on the readouts it dates
+    (``readout_timing.carry``), and the Mac's own model reads (``read_log.carry``). Only
+    the named edits travel and only the register's dates are put back: the published
+    book's own values stand everywhere else."""
     work = pathlib.Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
     edits_path, res_path = work / "carry_edits.csv", work / "carry_resolutions.csv"
@@ -414,12 +419,24 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
         local = db.get_connection(local_path)
         try:
             got["events"] = {"merged": events.merge(local, new)}
+            # And the items of FDA's and EMA's feeds the watch read here, which the run's
+            # own read may not hold: without them the first pass after a swap found them
+            # new again and ran every reader (news_fda.carry_feeds).
+            from fetchers import news_fda
+            got["feeds"] = news_fda.carry_feeds(local, new)
             got["reviews"] = review.apply_travelled(new, review.travelling(local))
             # And the acquired models written here, with any withdrawn since.
             import acquired_models
             with tempfile.TemporaryDirectory() as tmp:
                 acquired_models.export_into(pathlib.Path(tmp))
                 got["models"] = acquired_models.apply_folder(new, pathlib.Path(tmp))
+            # And what the Mac read: readout timing's documents and statements, then its
+            # register on the new book, and its own model reads. Both soft, so neither can
+            # cost the edits and resolutions above.
+            import read_log
+            import readout_timing
+            got["timing"] = readout_timing.carry(local, new)
+            got["model_reads"] = read_log.carry(local, new)
         finally:
             local.close()
         new.commit()

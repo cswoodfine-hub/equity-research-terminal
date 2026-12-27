@@ -1,5 +1,7 @@
 """Reading product revenue out of the MD&A table, and refusing the tables that are not."""
 
+from pathlib import Path
+
 import pytest
 
 import revenue_mdna
@@ -330,6 +332,89 @@ def test_a_spaced_minus_is_a_sign_and_not_a_nil():
     it is the minus on 38, and reading it as a nil left the row unable to prove itself."""
     assert revenue_mdna.read_row("643 1 044 - 38 1 475 - 29 ", spaced=True) == 643.0
     assert revenue_mdna.read_row("1 104 1 671 - 34 1 848 - 10 ", spaced=True) == 1104.0
+
+
+# --- a total is the sum of its parts to within their rounding, and no further ----------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+# Ultragenyx's Q2 2026 release (8-K exhibit 0001193125-26-332802), the revenue table.
+RARE_Q2 = (FIXTURES / "rare_8k_q2_selected_revenue.txt").read_text()
+# BioMarin's FY2024 10-K (0001048477-25-000007) and United Therapeutics's FY2025 10-K
+# (0001082554-26-000006): three years, then the change in dollars between them.
+BMRN_FY2024 = (FIXTURES / "bmrn_10k_fy2024_dollar_change.txt").read_text()
+UTHR_FY2025 = (FIXTURES / "uthr_10k_fy2025_dollar_change.txt").read_text()
+
+
+def test_the_rounding_bound_is_half_a_printed_unit_per_figure():
+    """Three figures printed to the unit can miss by one and a half, and three printed to
+    one decimal by fifteen hundredths. A nil carries no precision of its own and takes the
+    finest unit printed beside it, so it does not loosen a table printed to one decimal."""
+    def bound(run):
+        return revenue_mdna._rounding(revenue_mdna._numbers(run, spaced=False))
+    assert bound("10 9 17") == pytest.approx(1.5)
+    assert bound("342.6 146.8 489.4") == pytest.approx(0.15)
+    assert bound("11,467 1,676 1,190 14,334") == pytest.approx(2.0)
+    assert bound("0.4 — 0.9") == pytest.approx(0.15)
+
+
+def test_two_small_columns_are_not_the_total_beside_them():
+    """"Mepsevii 10 9 17 17" is three months of 2026 and of 2025, then six months of each.
+    Ten and nine make 19, which the old two-unit tolerance took for the 17 beside them,
+    and the half year was stored as the quarter."""
+    assert revenue_mdna.read_row("10 9 17 17 ", spaced=False) == 10.0
+    # Still a sum where the rounding allows it: Gilead's Biktarvy is one off in four.
+    assert revenue_mdna.read_row("$ 11,467 $ 1,676 $ 1,190 $ 14,334 ") == 14334.0
+    # And still not a patent year: 2036 and 7 are not 2035.
+    assert revenue_mdna.read_row("2036 (7) 2035") is None
+
+
+def test_the_half_year_beside_the_quarter_is_not_stored_as_the_quarter():
+    """The release, read as the results reader reads it: Mepsevii's second quarter is the
+    10 printed for it, not the six months' 17 two columns along."""
+    import revenue_earnings
+    found = revenue_earnings.parse(RARE_Q2, ["Mepsevii", "Dojolvi", "Evkeeza"])
+    assert found["Mepsevii"] == {"value": 10e6, "period": "Q2",
+                                 "period_end": "2026-06-30", "fiscal_year": 2026}
+    assert found["Dojolvi"]["value"] == 27e6
+    assert found["Evkeeza"]["value"] == 21e6
+
+
+def test_the_year_before_and_its_change_are_not_last_year_as_a_total():
+    """BioMarin prints 2024, 2023, 2022 and then the change in dollars. 2022's 663.8 and
+    the 38.8 change of 2024 make 702.6, which the old tolerance took for 2023's 701.0, and
+    a total printed before its parts was read: Vimizim's 2024 came back as 2023's.
+    Brineura's 154.3 and 7.2 make 161.5, which passed for its 161.9 the same way."""
+    found = revenue_mdna.parse(BMRN_FY2024, ["Vimizim", "Voxzogo", "Naglazyme", "Palynziq",
+                                             "Aldurazyme", "Brineura", "Kuvan", "Roctavian"])
+    assert found["Vimizim"] == pytest.approx(739.8e6)
+    assert found["Brineura"] == pytest.approx(169.1e6)
+    assert found["Voxzogo"] == pytest.approx(735.1e6)
+    assert found["Roctavian"] == pytest.approx(26.0e6)
+
+
+def test_a_bracketed_change_does_not_make_last_year_a_sum():
+    """United Therapeutics: "Nebulized Tyvaso 585.7 586.8 502.6 (1.1) 84.2 — % 17 %". The
+    bracket is dropped, so 502.6, 1.1 and 84.2 make 587.9, which the old tolerance took
+    for 2024's 586.8. Four figures printed to one decimal can miss by two tenths."""
+    brands = ["Remodulin", "Tyvaso Dpi", "Tyvaso", "Orenitram", "Unituxin", "Adcirca"]
+    found = revenue_mdna.parse(UTHR_FY2025, brands, 3_182.7e6)
+    assert found["Tyvaso"] == pytest.approx(585.7e6)
+    assert found["Tyvaso Dpi"] == pytest.approx(1_292.5e6)
+    assert found["Remodulin"] == pytest.approx(526.8e6)
+
+
+def test_an_en_dash_touching_its_figure_is_a_minus():
+    """Novartis prints its falls with an en dash: "Xolair 331 440 –25 –25 1,061 1,339 –21
+    –23" once the results reader closes up the narrow space after it. A sign the cell
+    pattern did not know ended the row at the first fall, and 331 and 440 alone are no
+    row. A dash standing alone is still a nil, and the minus sign is a minus too."""
+    assert [v for v, _r, _p in revenue_mdna._numbers("331 440 –25 –25", spaced=False)] == [
+        331.0, 440.0, -25.0, -25.0]
+    assert revenue_mdna.read_row("331 440 –25 –25 1,061 1,339 –21 –23 ", spaced=False) == 331.0
+    window = "USD m Xolair 331 440 –25 –25 1,061 1,339 –21 –23 "
+    assert revenue_mdna._parse_window(window, ["Xolair"], None) == {"Xolair": 331e6}
+    assert revenue_mdna.read_row("703 – 3 365 1 4 120 12 10 218 (6) (1) ", spaced=False) == 703.0
+    assert revenue_mdna._numbers("−7 %", spaced=False) == [(-7.0, "7", True)]
 
 
 # --- a filer that states the change instead of printing the comparative ---------

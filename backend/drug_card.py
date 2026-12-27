@@ -206,7 +206,7 @@ def _pool_path(conn, land: dict, ids: list) -> dict | None:
     except Exception:
         return None
     for m in members or []:
-        claims = pool_crowding.claimants(conn, m["id"])
+        claims = pool_crowding.group_claims(conn, m["id"])
         if not claims:
             continue
         mine = next((c for c in claims if c["asset_id"] in ids), None)

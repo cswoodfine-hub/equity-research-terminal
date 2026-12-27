@@ -252,3 +252,27 @@ def test_the_watch_reports_a_completed_deal(monkeypatch, tmp_path):
                    "closed_on": "2027-02-10", "accession": "a"}]})
     out = watch.run(str(tmp_path / "t.db"), pause=0, refresh_in_flight=lambda: False)
     assert "deal completed SNY buys Insmed Incorporated (2027-02-10)" in watch.sentence(out)
+
+
+def test_a_closing_found_is_committed_before_the_next_target_is_asked(tmp_path):
+    """A completion was inserted and left uncommitted while every later target's EDGAR
+    list was asked (30 seconds each at worst), the book's write lock held throughout. Each
+    completion is committed as it is found."""
+    from lockcheck import free
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    register = tmp_path / "pending.csv"
+    register.write_text("acquirer,asset,target,announced,terms,basis,target_cik\n"
+                        "AAA,Alpha Drug,Alpha Inc,2026-11-23,cash,8-K,1111\n"
+                        "SNY,Brinsupri,Insmed Incorporated,2026-11-23,$175 a share,8-K,1104506\n")
+    seen = []
+
+    def get(url):
+        seen.append((url.rsplit("/", 1)[-1], free(path)))
+        return INSMED if "CIK0000001111" in url else _subs(("10-Q", "2027-02-01", ""))
+
+    got = deal_closings.check(path, get=get, register_path=register)
+    assert [f["target"] for f in got["found"]] == ["Alpha Inc"]
+    assert [name for name, _ in seen] == ["CIK0000001111.json", "CIK0001104506.json"]
+    assert all(ok for _, ok in seen), seen
+    assert free(path)

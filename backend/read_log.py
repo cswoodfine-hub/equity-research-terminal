@@ -24,6 +24,11 @@ import threading
 import time
 
 _FRESH = threading.local()
+# How long the record waits for the book's write lock, in milliseconds. Not the book's 30
+# seconds: the record is soft, and a reader that asked the model while holding a write of
+# its own waited the whole 30 seconds for its own lock on every call, and lost the record
+# anyway (the watch's readout timing reader, 2026-12-25: ten minutes, one call on record).
+BUSY_TIMEOUT_MS = 2000
 
 
 def on() -> bool:
@@ -90,6 +95,7 @@ def record(model: str | None, prompt_hash: str, doc_hash: str, *, reply: str | N
     except Exception:                                            # noqa: BLE001
         return
     try:
+        conn.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_MS)}")
         conn.execute(
             """INSERT INTO model_reads (at, reader, provider, model_asked, model_reported,
                    prompt_hash, doc_hash, reply, input_tokens, output_tokens, latency_ms,
@@ -118,3 +124,39 @@ def summary(conn, since: str) -> dict:
         return {}
     return {r[0] or "unknown": {"calls": r[1], "failed": r[2], "input_tokens": r[3],
                                 "output_tokens": r[4], "models": r[5]} for r in rows}
+
+
+FIELDS = ("at", "reader", "provider", "model_asked", "model_reported", "prompt_hash",
+          "doc_hash", "reply", "input_tokens", "output_tokens", "latency_ms", "error")
+# What makes two rows one call: when it was made, by which reader, of which model, on what,
+# and how long it took. Not the id: see carry.
+SAME_CALL = ("at", "reader", "model_asked", "prompt_hash", "doc_hash", "latency_ms")
+
+
+def carry(src, dst) -> int:
+    """The Mac's reader calls onto the book that replaces its own at the morning swap
+    (local_edits.carry). The published book holds the scheduled run's calls and none of
+    the Mac's, so each swap dropped the Mac's record and its replies with it: the record
+    of every call the Mac made, and the cache that answers the same prompt and document
+    again for nothing.
+
+    A call the new book lacks is added, in the order it was made, with a new id. Calls
+    are matched by ``SAME_CALL``, never by id: both books number theirs from the same
+    published book, so one id names a different call in each (508 on 2026-12-26). Soft:
+    a book without migration 126 adds nothing. Returns the calls added."""
+    cols = ", ".join(FIELDS)
+    marks = ", ".join("?" * len(FIELDS))
+    added = 0
+    try:
+        have = {tuple(r) for r in dst.execute(f"SELECT {', '.join(SAME_CALL)} FROM model_reads")}
+        for row in src.execute(f"SELECT {cols} FROM model_reads ORDER BY id").fetchall():
+            values = dict(zip(FIELDS, row))
+            key = tuple(values[f] for f in SAME_CALL)
+            if key in have:
+                continue
+            dst.execute(f"INSERT INTO model_reads ({cols}) VALUES ({marks})", tuple(row))
+            have.add(key)
+            added += 1
+    except sqlite3.Error:
+        pass
+    return added

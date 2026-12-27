@@ -222,8 +222,9 @@ def _carry_here(local, part, pairs: list, log, python=None) -> dict | None:
 
 
 def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | None:
-    """Write this Mac's unpublished hand edits and its readout resolutions onto the
-    downloaded book, so the swap keeps them instead of being refused for them: on
+    """Write this Mac's unpublished hand edits and its readout resolutions, and what it
+    has read (readout timing, its model reads), onto the downloaded book, so the swap
+    keeps them instead of being refused for them or dropping them: on
     2026-12-08 two edits waiting on a pull request held the terminal on the 7th's book
     through a refresh and a pulse. The writing is ``local_edits.carry``, run under the
     backend's own interpreter, since this script has the standard library only. None
@@ -241,10 +242,22 @@ def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | Non
     if got is None:
         return None
     edits, res = got.get("edits") or {}, got.get("resolutions") or {}
-    log(f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
-        f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"
-        f" {res.get('reopened', 0)} reopened; "
-        f"{(got.get('events') or {}).get('merged', 0)} news event(s) kept by first sight")
+    line = (f"carried onto the published book: {edits.get('written', 0)} hand edit(s) written,"
+            f" {edits.get('same', 0)} already there; {res.get('closed', 0)} readout(s) closed,"
+            f" {res.get('reopened', 0)} reopened; "
+            f"{(got.get('events') or {}).get('merged', 0)} news event(s) kept by first sight")
+    # What the Mac read (readout_timing.carry, read_log.carry), where the API's code says.
+    timing = got.get("timing")
+    if isinstance(timing, dict):
+        line += (f"; {timing.get('docs', 0)} document(s) already read for readout timing and"
+                 f" {timing.get('statements', 0)} statement(s) kept,"
+                 f" {timing.get('guided', 0)} readout(s) dated from the Mac's register")
+    if "model_reads" in got:
+        line += f"; {got.get('model_reads') or 0} model read(s) kept"
+    # The regulators' feed items the watch read (news_fda.carry_feeds), where the API's code says.
+    if "feeds" in got:
+        line += f"; {got.get('feeds') or 0} item(s) from FDA's and EMA's feeds kept"
+    log(line)
     return got
 
 

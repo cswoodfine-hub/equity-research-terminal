@@ -37,8 +37,9 @@ try:                                    # the click component; the page draws wi
 except Exception:                       # pragma: no cover - a broken install only
     _uvboard = None
 
-# Bumped when the page's layout changes, for a server that holds the module in memory.
-REVISION = 2
+# Bumped when the page's layout changes, for a server that holds the module in memory. 4:
+# the class panel left the tab for the Comps tab's indication landscape (2026-12-26).
+REVISION = 4
 WINDOW_KEYS = {label: key for key, label in UC.WINDOWS}
 DEFAULT_WINDOW_LABEL = UC.WIN_LABEL["1y"]
 TABS = ("Key insights", "Catalysts", "Comps")

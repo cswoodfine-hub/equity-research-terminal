@@ -220,6 +220,9 @@ def test_a_clone_with_no_folder_copies_the_briefings_from_the_branch(tmp_path, m
     assert sorted(p.name for p in dest.iterdir()) == ["2026-10-30.json"]
     assert (dest / "2026-10-30.json").read_bytes() == \
         (FIXTURES / "2026-10-30.json").read_bytes()
+    # The fetch leaves FETCH_HEAD alone: in the app's checkout it runs at every start,
+    # beside whoever else is fetching there (the travel push read it until 2026-12-27).
+    assert not (clone / ".git" / "FETCH_HEAD").exists()
 
     # Read through the fetcher as a refresh would: no folder given, none in the repo.
     path, _ = _book(tmp_path)
@@ -230,6 +233,15 @@ def test_a_clone_with_no_folder_copies_the_briefings_from_the_branch(tmp_path, m
     fetcher = PulseNewsFetcher(path, today=TODAY)
     result = fetcher.upsert(fetcher.normalise(fetcher.fetch()))
     assert result.rows_fetched == 5
+
+    # A briefing committed since is read by the next fetch, from the branch's own ref.
+    _sh.copy(FIXTURES / "2026-10-30.json", work / "data" / "pulse" / "2026-10-31.json")
+    _git(work, "add", ".")
+    _git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "q")
+    _git(work, "push", "-q", str(origin), news_pulse.BRANCH)
+    assert news_pulse.from_branch(dest, repo=clone) == []
+    assert sorted(p.name for p in dest.iterdir()) == ["2026-10-30.json", "2026-10-31.json"]
+    assert not (clone / ".git" / "FETCH_HEAD").exists()
 
 
 def test_a_branch_that_cannot_be_reached_is_a_note_not_a_failure(tmp_path, monkeypatch):

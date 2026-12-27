@@ -341,6 +341,10 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      note="research owed: a sourced ceiling or a population build"
                      if held else None))
 
+    # 4c. This month's random audit: three companies drawn by a hash of the month, never
+    # by value or price (random_audit.py, R5; audit LEAD-02 and W5-17).
+    out.append(_random_audit_tile())
+
     # 5. The last full refresh's sources.
     src = sources(conn)
     rows = [r for f in src["families"] for r in f["sources"]]
@@ -384,6 +388,18 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                          note=f"pulse readouts and decisions of the last "
                               f"{results_check.LEAD_DAYS} days with nothing from the "
                               f"company's own sources within {results_check.CONFIRM_DAYS} days"))
+        # A study whose result the company's own 10-Q or 10-K says it announced, still a
+        # pending readout (filed_results.py): a lead to the company's release, which
+        # closes nothing. AbbVie's AFFIRM and CERVINO sat pending for months this way.
+        filed = check.get("filed") or {}
+        leads = filed.get("items") or []
+        out.append(_tile("filed", "results a 10-Q or 10-K states, readout still pending",
+                         len(leads), None, items=leads,
+                         complete=not leads and not filed.get("error"),
+                         note=(f"could not check: {filed['error']}" if filed.get("error")
+                               else "the MD&A of each filer's newest 10-K and the 10-Qs "
+                                    "after it; a lead to the company's release, which "
+                                    "closes nothing")))
         quiet, in_fact = check["quiet"], check.get("quiet_in_fact") or []
         out.append(_tile("feeds", "companies with a live press feed",
                          check["companies"] - len(quiet), check["companies"],
@@ -438,6 +454,41 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_review_tile(conn))
     out.append(_decisions_tile(conn))
     return out
+
+
+def _random_audit_tile(today=None, path=None, universe_path=None) -> dict:
+    """This month's random audit and whether each drawn company's audit is done, with any
+    earlier one still open (random_audit.py). Reads the register and the universe file only:
+    the tile shows no value, price or gap, since the draw is the one list the gap may not
+    reach. Amber until every audit of the month and before it is done."""
+    import random_audit
+    label = "this month's random audits done"
+    try:
+        got = random_audit.status(today, path=path, universe_path=universe_path)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("random_audit", label, None, None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    if not got["started"]:
+        return _tile("random_audit", label, None, None, complete=True,
+                     note=f"the first draw is {got['first_month']}")
+    words = {"open": "open", "not recorded": "drawn, not in the register yet"}
+    items = [{"ticker": c["ticker"],
+              "why": (f"{c['status']}: {c['findings']}" if c["findings"]
+                      else words.get(c["status"], c["status"]))}
+             for c in got["companies"]]
+    items += [{"ticker": e["ticker"], "why": f"{e['month']} draw, still open"}
+              for e in got["earlier_open"]]
+    if got["recorded"]:
+        note = (f"{got['month']}, seed {got['seed']}: the smallest SHA-256 of seed:ticker, "
+                "drawn without reference to value or price")
+    else:
+        note = (f"{got['month']} is not in the register: "
+                "python backend/random_audit.py draw")
+    if got["earlier_open"]:
+        note += f"; {len(got['earlier_open'])} from earlier months still open"
+    return _tile("random_audit", label, got["done"], got["whole"], items=items, note=note,
+                 complete=(got["recorded"] and got["done"] == got["whole"]
+                           and not got["earlier_open"]))
 
 
 def _decisions_tile(conn) -> dict:

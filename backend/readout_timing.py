@@ -23,9 +23,14 @@ parse_period``), as the last day of the period with its width.
 - the sentence names the study (registry number, acronym or a name in
   ``data/study_names.csv``), or names its drug where the company has exactly one pending
   late-stage readout of that drug;
-- the event is the result (topline or results). An interim analysis is held for a
-  person; a congress presentation counts only on a stated day inside that congress's
-  dates (``data/congress_dates.csv``);
+- where it names the drug of several pending studies and the reader chose one, it names
+  no other study of that drug, pending or not, and does not point back ("this study") to
+  one its paragraph named;
+- the event is the result (topline or results), not a cohort (named as one, or by its
+  dose: "12.5 mg/kg clinical results"), part or update of the study, whether the sentence
+  names the study or sits in its block. An interim analysis is held for a person; a
+  congress presentation counts only on a stated day inside that congress's dates
+  (``data/congress_dates.csv``);
 - an independent second read, by a different model given the document and the one study,
   states the same period.
 
@@ -56,6 +61,7 @@ import hashlib
 import json
 import pathlib
 import re
+import sqlite3
 
 import db
 import readout_dates
@@ -147,7 +153,8 @@ def studies(conn, company_id: int, today: dt.date | None = None,
     until = (today + dt.timedelta(days=horizon_days)).isoformat()
     curated = landed_readouts.curated_names()
     aliases: dict = {}
-    for r in conn.execute("SELECT asset_id, internal_code FROM asset_aliases"):
+    for r in conn.execute("SELECT asset_id, internal_code FROM asset_aliases"
+                          " ORDER BY internal_code"):
         aliases.setdefault(r[0], []).append(r[1])
     out = []
     for r in conn.execute(
@@ -173,8 +180,16 @@ def studies(conn, company_id: int, today: dt.date | None = None,
         row["names"] = landed_readouts.names_of(
             {"nct_id": row["nct_id"], "acronym": row["acronym"], "title": row["trial_title"]},
             curated)
-        row["drugs"] = [n for n in {row["brand_name"], row["generic_name"], row["internal_code"],
-                                    *aliases.get(row["asset_id"], [])} if n and len(n) >= 4]
+        # Each name once, in the same order in every process: the brand, the generic name,
+        # the code, then the aliases. The names are in both reads' prompts, and the model
+        # cache (read_log) is keyed on the prompt's hash. Taken from a set, their order
+        # followed the process's string hashing, so a re-read asked the model again
+        # wherever a study had two names: on 2026-12-26 a rerun of the evaluation on a
+        # book holding the first run's replies asked again for 21 first reads and 30
+        # second reads, and three cases moved.
+        row["drugs"] = [n for n in dict.fromkeys(
+            (row["brand_name"], row["generic_name"], row["internal_code"],
+             *aliases.get(row["asset_id"], []))) if n and len(n) >= 4]
         out.append(row)
     return out
 
@@ -232,16 +247,22 @@ def _parts(text: str) -> list:
             if p and len(p.strip()) > 3 and re.search(r"[A-Za-z]{3}", p)]
 
 
+def _quote_at(parts: list, quote: str) -> int | None:
+    """Where the quote starts among the document's sentences and lines."""
+    q = _norm(quote)
+    for i, p in enumerate(parts):
+        if q and (q in _norm(p) or _norm(p) in q and len(p) > 40):
+            return i
+    return None
+
+
 def context_before(text: str, quote: str, n: int = 2) -> str:
     """The ``n`` sentences or lines before the quote in the document: the drug a bullet
     under it is about ("Obudanersen, ..." / "Completed enrollment in REVEAL, with data
     expected in the second half of 2027")."""
     parts = _parts(text)
-    q = _norm(quote)
-    for i, p in enumerate(parts):
-        if q and (q in _norm(p) or _norm(p) in q and len(p) > 40):
-            return " ".join(parts[max(0, i - n):i])
-    return ""
+    i = _quote_at(parts, quote)
+    return "" if i is None else " ".join(parts[max(0, i - n):i])
 
 
 BLOCK_PARTS = 40      # a study's block in a trials appendix: its heading, then its lines
@@ -416,19 +437,136 @@ def tie(item: dict, by_id: dict, items: list, context: str = "") -> tuple:
                   "it does not say which")
 
 
+# A sentence that points back ("Additional data from this study ...") is about the study
+# its paragraph named before it, not about one the descriptive words after it pick out.
+_POINTS_BACK = re.compile(
+    r"\b(?:this|that|these|those|the)\s+(?:stud(?:y|ies)|trials?)\b(?!\s+(?:of|for|in|on|to|"
+    r"evaluating|investigating|assessing|testing|comparing|that|which)\b)", re.I)
+_A_STUDY = re.compile(r"\bstud(?:y|ies)\b|\btrials?\b", re.I)
+_BULLET = re.compile(r"^\s*(?:[•●▪◦■►➢*\-–—]|o(?=\s+[A-Z]))")
+LOOK_BACK = 6         # the sentences a pointing-back sentence is followed up, inside its bullet
+
+
+def company_studies(conn, company_id: int) -> list:
+    """Every registry study the company has on file, pending or not: its readouts in any
+    state, the registry's studies it sponsors, and those completed. The reader chooses only
+    among the pending; a sentence can be about any of them."""
+    out: dict = {}
+    for r in conn.execute(
+            """SELECT c.description AS nct_id, COALESCE(t.acronym, ct.acronym) AS acronym,
+                      COALESCE(t.title, ct.title) AS title,
+                      COALESCE(t.asset_id, ct.asset_id, c.asset_id) AS asset_id,
+                      COALESCE(t.phase, ct.phase) AS phase
+                 FROM catalysts c
+                 LEFT JOIN trials t ON t.nct_id = c.description
+                 LEFT JOIN completed_trials ct ON ct.nct_id = c.description
+                WHERE c.company_id = ? AND c.catalyst_type = 'data readout'
+                  AND c.description LIKE 'NCT%'
+               UNION ALL
+               SELECT nct_id, acronym, title, asset_id, phase FROM trials
+                WHERE sponsor_company_id = ?
+               UNION ALL
+               SELECT nct_id, acronym, title, asset_id, phase FROM completed_trials
+                WHERE sponsor_company_id = ?""", (company_id, company_id, company_id)):
+        out.setdefault(r["nct_id"], dict(r))
+    return list(out.values())
+
+
+def _same_drug(study: dict, other: dict) -> bool:
+    if other.get("asset_id") and other.get("asset_id") == study.get("asset_id"):
+        return True
+    return _drug_in(study, f"{other.get('trial_title') or ''} {other.get('title') or ''}")
+
+
+def drug_studies(study: dict, items: list, others: list | None) -> list:
+    """The company's other studies of the drug of ``study``, pending (``items``) or not
+    (``others``, from ``company_studies``), each with the names a release could use."""
+    import landed_readouts
+    curated = None
+    out, seen = [], {study["nct_id"]}
+    for s in [*items, *(others or [])]:
+        if s["nct_id"] in seen or not _same_drug(study, s):
+            continue
+        seen.add(s["nct_id"])
+        if "names" not in s:
+            curated = landed_readouts.curated_names() if curated is None else curated
+            s = {**s, "drugs": study["drugs"], "names": landed_readouts.names_of(
+                {"nct_id": s["nct_id"], "acronym": s.get("acronym"), "title": s.get("title")},
+                curated)}
+        out.append(s)
+    return out
+
+
+def named_elsewhere(text: str, quote: str, study: dict, items: list,
+                    others: list | None) -> list:
+    """The other studies of the drug a sentence the reader tied by its choice may be about:
+    those it names itself, and, where it points back ("this study"), the one its paragraph
+    last named. Empty where none.
+
+    AbbVie's release of 30 October 2026 gave INTREPID's top-line, then, four sentences on,
+    "Additional data from this study, including results from a 36-week blinded extension
+    period, are expected next year". INTREPID had read out, so it was not among the pending
+    studies the reader chose from; it chose a Phase 2 of lutikizumab in the same disease,
+    and the second read, given that study, found the same period and agreed.
+
+    A study named in the sentences before is not enough by itself: Incyte's "Topline data
+    from the Phase 2 proof-of-concept trial for povorcitinib in patients with asthma are
+    anticipated by year-end 2026" follows a sentence on STOP-PN1 and STOP-PN2, and is about
+    the asthma study it describes."""
+    siblings = drug_studies(study, items, others)
+    if not siblings:
+        return []
+    named = [s for s in siblings if names_study(s, quote, chosen=True)]
+    parts = _parts(text)
+    at = _quote_at(parts, quote)
+    if named or at is None or not _POINTS_BACK.search(quote) or _BULLET.match(parts[at]):
+        return named
+    for p in reversed(parts[max(0, at - LOOK_BACK):at]):
+        here = [s for s in siblings if names_study(s, p, chosen=True)]
+        if names_study(study, p, chosen=True):
+            return []                   # it points back to the study chosen
+        if here:
+            return here
+        if _A_STUDY.search(p) and not _POINTS_BACK.search(p):
+            return []                   # a study introduced without a name: it may be this one
+        if _BULLET.match(p):
+            return []                   # the paragraph starts here
+    return []
+
+
 _PART_OF = re.compile(r"\bcohort\b|\bdose group\b|\bsub-?study\b|\bpart [a-d1-3]\b", re.I)
-_WHOLE = re.compile(r"pivotal|primary (?:efficacy|endpoint|analysis)|registrational", re.I)
+# The study's own result, though a cohort is named: "Primary efficacy readout from pivotal
+# Cohort 4". Not the programme to come: PepGen's 12.5 mg/kg cohort "at which time PepGen
+# plans to engage with regulators ... to discuss plans for the registrational program".
+_WHOLE = re.compile(r"pivotal|primary (?:efficacy|endpoint|analysis)|registrational(?!\s+program)",
+                    re.I)
 _UPDATE = re.compile(r"\b(?:clinical|data) update\b", re.I)
+# A result named for one dose level is one cohort's, whether or not the sentence says
+# "cohort": PepGen's deck of 23 November 2026 lists "1H 2027: FREEDOM2 12.5 mg/kg clinical
+# results expected", its third dose cohort, and Wave's "3-month 400 mg data" is one cohort
+# of WVE-007's. A dose that only describes the study ("the RECLAIM Phase 2 trial evaluating
+# the 2.4 mg dose", "Phase 3 studies ... evaluating povorcitinib (30mg)") is not the result's.
+_DOSE = r"\d+(?:\.\d+)?\s?(?:mg/kg|mg|[µμ]g/kg|mcg/kg|[µμ]g|mcg)\b"
+_DOSE_PART = re.compile(
+    rf"{_DOSE}\s+(?:[A-Za-z-]+\s+){{0,2}}(?:results?|data|read-?outs?)\b"
+    rf"|\b(?:results?|data|read-?outs?)\s+(?:from|for|of|on|in)\s+(?:the\s+)?{_DOSE}", re.I)
 
 
-def quote_hold(quote: str, period: str, study: dict) -> str | None:
+def quote_hold(quote: str, period: str, study: dict, block: bool = False) -> str | None:
     """Why the words do not date this study's result, where they do not: a cohort or
-    part of the study (PepGen's dose cohorts of FREEDOM2-DM1), an update rather than the
-    result, or a period in a clause of its own that names another phase or not the study
+    part of the study (PepGen's dose cohorts of FREEDOM2-DM1), named as a cohort or by its
+    dose, an update rather than the result, or a period in a clause of its own that names
+    another phase or not the study
     ("Enrollment in KYSA-6 ... mid-2027; longer-term follow-up Phase 2 topline data
-    expected in Q3 2026")."""
+    expected in Q3 2026").
+
+    A line tied by the block it sits in (``block``) is held for a cohort, an update or
+    another phase as any line is. Only the clause need not name the study: the block's
+    heading does ("Data anticipated: H1 2027" under "Phase III TROPION-Lung15")."""
     if _PART_OF.search(quote) and not _WHOLE.search(quote):
         return "a cohort or part of the study, not the study's result"
+    if _DOSE_PART.search(quote) and not _WHOLE.search(quote):
+        return "one dose level's results, a cohort of the study, not the study's result"
     if _UPDATE.search(quote) and not re.search(r"top-?line|primary", quote, re.I):
         return "an update, not the study's result"
     clauses = [c for c in re.split(r";|\s+while\s+|\s+whereas\s+", quote) if c.strip()]
@@ -440,15 +578,17 @@ def quote_hold(quote: str, period: str, study: dict) -> str | None:
             if phase and not any(x in phase.group(0).upper().replace("III", "3").replace("II", "2")
                                  for x in re.findall(r"[1-3]", mine)):
                 return "the period's clause is about another phase"
-            if not names_study(study, own, chosen=True) and not _drug_in(study, own):
+            if not block and not names_study(study, own, chosen=True) and not _drug_in(study, own):
                 return "the period sits in a clause that does not name the study"
     return None
 
 
 def check(item: dict, doc: dict, by_id: dict, items: list, today: dt.date,
-          root: pathlib.Path | None = None) -> dict:
+          root: pathlib.Path | None = None, others: list | None = None) -> dict:
     """The statement put through every check but the second read. Returns
-    {status: written|held|nil, reason, study, guided_date, width, basis}."""
+    {status: written|held|nil, reason, study, guided_date, width, basis}. ``others`` are
+    the company's studies that are not pending (``company_studies``): a sentence tied by
+    the reader's choice that names one of the drug's, or points back to one, is held."""
     out = {"status": "nil", "reason": None, "study": None, "guided_date": None,
            "width": None, "basis": None}
     event = item.get("event")
@@ -476,7 +616,7 @@ def check(item: dict, doc: dict, by_id: dict, items: list, today: dt.date,
         out.update(status="held", reason=why)
         return out
     out["study"] = study
-    held_by = quote_hold(quote, period, study) if not item.get("block") else None
+    held_by = quote_hold(quote, period, study, block=bool(item.get("block")))
     if held_by:
         out.update(status="held", reason=held_by)
         return out
@@ -502,6 +642,15 @@ def check(item: dict, doc: dict, by_id: dict, items: list, today: dt.date,
         if len(said) > 1:
             out.update(status="held", reason="the row states several periods and does not "
                                              "name this study beside one")
+            return out
+    if item.get("by_choice"):
+        elsewhere = named_elsewhere(doc.get("text") or "", quote, study, items, others)
+        if elsewhere:
+            out.update(status="held", reason=(
+                "the reader chose this study, but the sentence names or points back to "
+                "another study of the drug: " + ", ".join(
+                    f"{s['acronym']} ({s['nct_id']})" if s.get("acronym") else s["nct_id"]
+                    for s in elsewhere)))
             return out
     if event == "interim":
         out.update(status="held", reason="an interim analysis: a person decides whether it is the gate")
@@ -706,7 +855,7 @@ def window_companies(conn, today: dt.date | None = None) -> list:
 # --- reading -------------------------------------------------------------------------
 
 def _record(conn, read_key: str, ticker: str, doc: dict, item: dict, res: dict,
-            second: dict | None, row: dict | None) -> None:
+            second: dict | None, row: dict | None, read_at: str | None = None) -> None:
     import events
     study = res.get("study") or {}
     conn.execute(
@@ -718,7 +867,7 @@ def _record(conn, read_key: str, ticker: str, doc: dict, item: dict, res: dict,
          doc["key"], doc["url"], doc.get("date"), item.get("event"), item.get("period"),
          item.get("quote"), res.get("guided_date"), res.get("width"), res.get("basis"),
          (second or {}).get("period"), res["status"], res.get("reason"),
-         json.dumps(row) if row else None, events.now()))
+         json.dumps(row) if row else None, read_at or events.now()))
 
 
 def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
@@ -727,7 +876,8 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
                  docs: list | None = None) -> dict:
     """Read one company's documents not yet read. Returns {"rows": register rows that
     passed, "held": [...], "docs": n, "items": n, "studies": [nct...], "read": [docs]}.
-    Writes the reads to the ledger tables; never the register (the caller decides)."""
+    Writes the reads to the ledger tables, together, once every read is made; never the
+    register (the caller decides)."""
     import events
     items = studies(conn, company["id"], today)
     got = {"rows": [], "held": [], "docs": 0, "items": 0,
@@ -735,6 +885,8 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
     if not items:
         return got
     by_id = {s["id"]: s for s in items}
+    pending = {s["nct_id"] for s in items}
+    others = [s for s in company_studies(conn, company["id"]) if s["nct_id"] not in pending]
     since = since or (today - dt.timedelta(days=LOOKBACK_DAYS)).isoformat()
     if docs is None:
         docs = documents(conn, company["id"], since, fetch=fetch)
@@ -747,6 +899,7 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
         f"id {s['id']}: {s['nct_id']}" + (f" {s['acronym']}" if s["acronym"] else "")
         + f" | {s['phase']} | drug: {', '.join(s['drugs']) or 'not named'}"
         + f" | {s['trial_title'] or s['title']}" for s in items)
+    statements, read_docs = [], []     # the ledger rows, written after the last read
     for doc in docs:
         if doc.get("fetch"):
             try:
@@ -769,7 +922,7 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
             doc_date = dt.date.fromisoformat(str(doc["date"])[:10]) if doc.get("date") else None
             for item in (reply or {}).get("items") or []:
                 n += 1
-                res = check(item, doc, by_id, items, today, root)
+                res = check(item, doc, by_id, items, today, root, others)
                 second = None
                 if res["status"] == "written":
                     try:
@@ -805,16 +958,27 @@ def read_company(conn, company: dict, today: dt.date, complete, ask, fetch=None,
                                         "nct_id": (res.get("study") or {}).get("nct_id")})
                 key = hashlib.sha256(f"{doc['key']}|{item.get('catalyst_id')}|"
                                      f"{item.get('quote')}".encode()).hexdigest()[:24]
-                _record(conn, key, company["ticker"], doc, item, res, second, row)
+                statements.append((key, company["ticker"], doc, item, res, second, row,
+                                   events.now()))
         if failed:
             continue
-        conn.execute("INSERT OR REPLACE INTO readout_timing_docs (doc_key, ticker, source_url,"
-                     " source_date, kind, items, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                     (doc["key"], company["ticker"], doc["url"], doc.get("date"), doc["kind"], n,
-                      events.now()))
+        read_docs.append((doc["key"], company["ticker"], doc["url"], doc.get("date"),
+                          doc["kind"], n, events.now()))
         got["docs"] += 1
         got["items"] += n
         got["read"].append({"url": doc["url"], "date": doc.get("date"), "kind": doc["kind"]})
+    # Every fetch and model call above is made with the book free, and the company's rows
+    # go in here, in one short transaction, each stamped when it was read. Written as they
+    # were read, the first row took the book's write lock and held it through every later
+    # read of the company: on 2026-12-25 ABBV's 27 documents held it for four and a half
+    # minutes, the editor's save waited its 30 seconds and answered 500, and each model
+    # call's own record (read_log) waited behind it and was dropped. The commit is where
+    # it was, so a pass that dies part way through a company still marks none of it read.
+    for args in statements:
+        _record(conn, *args)
+    conn.executemany("INSERT OR REPLACE INTO readout_timing_docs (doc_key, ticker, source_url,"
+                     " source_date, kind, items, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     read_docs)
     conn.commit()
     return got
 
@@ -898,6 +1062,9 @@ def extract(db_path=None, today: dt.date | None = None, complete=None, ask=None,
                 for row in checked_rows(company, got, dated, today):
                     if append(row, root):
                         record_checked(conn, row)
+            # Before the next company is read: left open, these rows held the book's write
+            # lock through that company's fetches and model calls.
+            conn.commit()
         applied = apply_register(conn, root, today)
         conn.commit()
         out["guided"] = applied["guided"]
@@ -952,6 +1119,54 @@ def held(conn, since: str | None = None) -> list:
         q += " AND read_at >= ?"
         args = (since,)
     return [dict(r) for r in conn.execute(q + " ORDER BY source_date DESC", args)]
+
+
+# --- across the morning swap ------------------------------------------------------------
+
+DOC_FIELDS = ("doc_key", "ticker", "source_url", "source_date", "kind", "items", "read_at")
+STATEMENT_FIELDS = ("read_key", "ticker", "catalyst_id", "nct_id", "doc_key", "source_url",
+                    "source_date", "event", "period", "quote", "guided_date", "width", "basis",
+                    "second_period", "status", "reason", "row_json", "read_at")
+
+
+def carry(src, dst, root: pathlib.Path | None = None, today: dt.date | None = None) -> dict:
+    """What the Mac read, onto the book that replaces its own at the morning swap
+    (local_edits.carry): the documents read and every statement read from them, by key,
+    and then the register put on the new book, as a reading pass ends.
+
+    The published book is built by the scheduled run, which reads no timing, so it arrived
+    with both tables empty. The first reading pass after each swap then read again what
+    the Mac had read in the book before: on 2026-12-25, ABBV's 27 documents and ALLO's 13
+    at 08:25, and the same 40 at 10:26 after the 10:10 swap, about 20 model calls each
+    time; with 40 documents a pass in ticker order, every company after them waited for
+    later passes. The statements are also what the hourly travel sends up
+    (one_writer.registers), so a swap that emptied them sent none: the push at 08:17 on
+    2026-12-26 carried no timing row. And the register reached the book only at the end
+    of a reading pass, which runs only when something new arrives: none ran after the swap
+    of 2026-12-26, and four dates the companies had stated were off the book.
+
+    A row the new book holds already stays as it is. Soft: a book without the tables adds
+    nothing, and a register that cannot be applied says why without undoing the rest.
+    Returns the rows added ("docs", "statements") and what the register changed
+    ("guided", "checked", "windows")."""
+    got = {"docs": 0, "statements": 0, "guided": 0, "checked": 0, "windows": 0}
+    for table, fields, name in (("readout_timing_docs", DOC_FIELDS, "docs"),
+                                ("readout_timing", STATEMENT_FIELDS, "statements")):
+        cols = ", ".join(fields)
+        try:
+            rows = [tuple(r) for r in src.execute(f"SELECT {cols} FROM {table}")]
+            got[name] = dst.executemany(
+                f"INSERT OR IGNORE INTO {table} ({cols}) VALUES ({', '.join('?' * len(fields))})",
+                rows).rowcount if rows else 0
+        except sqlite3.Error as exc:                       # a book before migration 132
+            got[f"{name}_error"] = f"{type(exc).__name__}: {exc}"[:200]
+    try:
+        applied = apply_register(dst, root, today)
+    except Exception as exc:                                        # noqa: BLE001
+        got["register_error"] = f"{type(exc).__name__}: {exc}"[:200]
+    else:
+        got.update({k: applied[k] for k in ("guided", "checked", "windows")})
+    return got
 
 
 # --- the command line: the whole pass, dry run first ------------------------------------

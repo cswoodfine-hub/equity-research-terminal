@@ -118,6 +118,25 @@ def test_quarter_label_heading():
     assert RE.read_heading("Q4 2025") == ("Q4", "2025-12-31", 2025)
 
 
+# AbbVie's Q3 2026 release (8-K exhibit 0001551152-26-000033), the quarter's product table
+# and the head of the nine months' beneath it.
+ABBV_Q3 = (Path(__file__).parent / "fixtures" / "abbv_8k_q3_quarter_ended.txt").read_text()
+
+
+def test_a_quarter_ended_on_a_day_is_a_quarter_heading():
+    """AbbVie heads its quarter "Quarter Ended September 30, 2026" and its year to date
+    "Nine Months Ended September 30, 2026". The first was no heading, so every row of the
+    quarter's table went unread; the second still heads nothing and fences."""
+    assert RE.read_heading("Quarter Ended September 30, 2026") == ("Q3", "2026-09-30", 2026)
+    found = RE.parse(ABBV_Q3, ["Skyrizi", "Rinvoq", "Humira", "Creon", "Linzess"])
+    assert found["Skyrizi"] == {"value": 5_776e6, "period": "Q3",
+                                "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Rinvoq"]["value"] == 2_706e6
+    assert found["Humira"]["value"] == 683e6
+    assert found["Creon"]["value"] == 361e6        # "Creon 361 — 361 (2.2) n/m ..."
+    assert found["Linzess"]["value"] == 339e6
+
+
 def test_extract_writes_quarters_and_is_idempotent(tmp_path):
     import db
 
@@ -225,6 +244,23 @@ def test_worldwide_row_drops_a_row_that_does_not_reconcile():
     """United States plus international must equal worldwide."""
     broken = "Eliquis (b)\n9,999 1,923 13% 8% 1,435 1,299 10% 731 624 17% 4%\n"
     assert RE.read_worldwide_rows(broken) == {}
+
+
+# Regeneron's Q3 2026 release (8-K exhibit 0000872589-26-000032), Table 5's three months.
+REGN_Q3 = (Path(__file__).parent / "fixtures" / "regn_8k_q3_us_row_total.txt").read_text()
+
+
+def test_a_row_of_regions_and_their_total_is_not_a_worldwide_row():
+    """Regeneron prints the United States, the rest of the world and the total, this
+    quarter and last: "Lynozyfic $ 18.6 $ 0.4 $ 19.0 $ 0.8 $ — $ 0.8". Read as Pfizer's
+    shape, 19.0 and 0.8 made the 18.6 in front within one and a half, and the United
+    States column passed for the product. Three figures printed to one decimal are good
+    to 0.15, and 19.8 is not 18.6."""
+    assert "Lynozyfic" not in RE.read_worldwide_rows(REGN_Q3)
+    # The table is still read, by the reader its shape belongs to, and the total taken.
+    found = RE.read_table(REGN_Q3, ["Lynozyfic", "Libtayo", "Praluent"])
+    assert found["Lynozyfic"] == pytest.approx(19.0e6)
+    assert found["Libtayo"] == pytest.approx(550.0e6)
 
 
 def test_read_table_only_returns_names_it_was_given():
@@ -497,6 +533,24 @@ def test_a_nil_printed_as_a_dash_does_not_end_the_row():
     """Ventolin 703 – 3 365: the dash is nil growth, and a pattern that stopped at it
     left a single bare 703, which is refused on its own."""
     assert _by_period(GSK, GSK_BRANDS)["FY"]["Ventolin"] == pytest.approx(703e6)
+
+
+# Novartis's Q3 2026 release (6-K exhibit_2 0001114448-26-000014), the appendix's quarter
+# table, narrow spaces as filed.
+NVS_Q3 = (Path(__file__).parent / "fixtures" / "nvs_6k_q3_en_dash_falls.txt").read_text()
+
+
+def test_a_fall_printed_with_an_en_dash_does_not_end_the_row():
+    """Novartis prints a fall as an en dash and a narrow space, "Xolair 2 331 440 –25 –25"
+    once the space is closed up. "–25" was no minus a reader knew, the row's cells ended
+    at it, and 331 and 440 alone are no row: Xolair's and Promacta's quarters went
+    unread. A dash standing alone is still a nil (Ventolin above)."""
+    found = RE.parse(NVS_Q3, ["Xolair", "Promacta", "Entresto", "Kesimpta"])
+    assert found["Xolair"] == {"value": 331e6, "period": "Q3",
+                               "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Promacta"]["value"] == 142e6     # "Promacta/Revolade 4 142 362 –61 –61"
+    assert found["Entresto"]["value"] == 1_165e6
+    assert found["Kesimpta"]["value"] == 1_484e6
 
 
 def test_two_growth_rates_do_not_add_up_to_a_total():

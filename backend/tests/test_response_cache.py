@@ -98,6 +98,23 @@ def test_a_changed_curated_file_counts_as_a_change_too(client):
     assert revalidated == ["/value?"]
 
 
+def test_marking_a_random_audit_done_moves_no_stamp(client):
+    """The random audit register is read by /book/data alone, which is never cached, so a
+    mark of done must not revalue the book (random_audit.py). A file of the same name in a
+    folder under data/ is not the register and still counts."""
+    c, _calls, revalidated, _db, data = client
+    (data / "random_audits.csv").write_text("month,ticker,status\n2026-12,AAA,open\n")
+    (data / "nested").mkdir()
+    (data / "nested" / "random_audits.csv").write_text("a\n")
+    c.get("/value")
+    (data / "random_audits.csv").write_text("month,ticker,status\n2026-12,AAA,done\n")
+    _bump(data / "random_audits.csv")
+    assert c.get("/value").headers["x-cache"] == "hit"
+    assert revalidated == []
+    _bump(data / "nested" / "random_audits.csv")
+    assert c.get("/value").headers["x-cache"] == "stale"
+
+
 def test_a_write_through_the_api_clears_everything(client):
     """An analyst who saves an assumption reads the new forecast on the next call, never
     the one from before the edit."""

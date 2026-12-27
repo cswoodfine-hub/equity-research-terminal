@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -71,6 +72,7 @@ import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
 import trial_report as trial_report_module
 import universe_command as universe_command_module
+import class_view as class_view_module
 import valuation as valuation_module
 import financials_view as financials_view_module
 import insights as insights_module
@@ -141,6 +143,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Pharma equity research terminal", version="0.2.0", lifespan=lifespan)
+
+BOOK_BUSY = "the book is busy, try again in a minute"
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def book_busy(request: Request, exc: sqlite3.OperationalError):
+    """A write that waited the whole busy timeout for another writer's lock answers 503
+    and says so, rather than 500. The book is one SQLite file with one write lock, shared
+    with the watch; on 2026-12-25 the editor's save met a watch pass holding it and
+    answered "Internal Server Error". Nothing was written: the transaction that waited
+    is rolled back. Any other database error is raised on, a 500 with its traceback."""
+    if not db.busy(exc):
+        raise exc
+    print(f"book busy: {request.method} {request.url.path} answered 503 after waiting "
+          f"{db.BUSY_TIMEOUT_MS / 1000:g}s for the write lock", flush=True)
+    return JSONResponse({"detail": BOOK_BUSY}, status_code=503,
+                        headers={"Retry-After": "60"})
 
 
 @app.middleware("http")
@@ -973,6 +992,20 @@ def indications_list(limit: int = 250) -> list:
     """The indications a landscape can be drawn for, most contested first: every one
     with a big pharma candidate that is marketed or in Phase 2 and later."""
     return landscape_module.indications(None, limit=limit)
+
+
+@app.get("/indications/{indication_id}/class")
+def indication_class(indication_id: int) -> dict:
+    """The class the indication's population belongs to, against that population
+    (backend/class_view.py): its revenue by year, the share of the population on drug,
+    and outside forecasts drawn beside it as a cross-check that never binds (roadmap R5,
+    audit W3-05). The Comps tab's indication landscape draws it as its Class view. 404
+    where the population has no class (only obesity has one)."""
+    out = class_view_module.for_indication(None, indication_id)
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no class for indication {indication_id}")
+    return out
 
 
 @app.get("/indications/{indication_id}/landscape")

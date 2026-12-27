@@ -695,3 +695,37 @@ def test_a_resolution_keyed_on_news_is_put_on_its_release_s_event(tmp_path):
     got = dict(conn.execute("SELECT catalyst_id, event_id FROM catalyst_resolutions").fetchall())
     assert got == {1: right, 2: right, 3: None}
     assert CO.rekey_release_events(conn) == 0            # once, and nothing else moves
+
+
+def test_a_page_is_fetched_with_the_book_free_and_kept_once_fetched(tmp_path, monkeypatch):
+    """The resolver holds one connection for the whole pass and wrote before it fetched:
+    a standing hold's INSERT OR IGNORE opens the write near the start of every call even
+    when it adds nothing, and each fetched page was cached and left uncommitted. So every
+    later fetch, from EDGAR or a company's page through the reader service (up to two
+    minutes), ran with the book's write lock held. announcement_text now commits what is
+    pending before it fetches and commits the page it keeps."""
+    import press_readouts
+    from lockcheck import free
+    path, conn = _book(tmp_path)
+    seen = []
+
+    def page(url):
+        seen.append((url, free(path)))
+        return f"<p>Release body at {url} naming NCT00000009.</p>"
+    monkeypatch.setattr(press_readouts, "_get", page)
+    # What the resolver has written before its first fetch: a hold it records again.
+    conn.execute("INSERT INTO annotations (ticker, entity_type, body) VALUES ('AAA', 'company', 'x')")
+    for n in (1, 2):
+        readout = {"accession": f"news:{n}", "company_id": 1, "quote": "met.",
+                   "source_url": f"https://x/r{n}", "source": "press", "event_date": "2026-10-01"}
+        assert "NCT00000009" in CO.announcement_text(conn, readout, True, None)
+    assert [ok for _, ok in seen] == [True, True], seen
+    assert not conn.in_transaction
+    other = db.get_connection(path)
+    try:
+        kept = other.execute("SELECT COUNT(*) FROM filing_sections WHERE accession LIKE 'news:%'"
+                             " AND section = 'readout'").fetchone()[0]
+        written = other.execute("SELECT COUNT(*) FROM annotations").fetchone()[0]
+    finally:
+        other.close()
+    assert kept == 2 and written == 1
