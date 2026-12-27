@@ -52,8 +52,8 @@ def test_a_row_the_new_quarter_overtook_is_named_with_the_filing_to_read(tmp_pat
     assert by["AAA"]["filing"]["accession"] == "a-10q"
     assert by["CCC"]["state"] == "never" and by["CCC"]["filing"] is None
     assert work["lapsed"] == ["AAA"]
-    assert work["counts"] == {"lapsed": 1, "never": 1, "claims": 1, "stale_debt": 0,
-                              "open_issues": 0}
+    assert {k: v for k, v in work["counts"].items() if k != "stale_sheets"} == {
+        "lapsed": 1, "never": 1, "claims": 1, "stale_debt": 0, "open_issues": 0}
     assert work["stale_debt"] == []                   # DDD's debt is its balance sheet's
 
 
@@ -150,3 +150,41 @@ def test_a_share_row_with_no_end_is_named_once_a_report_is_filed_after_it(tmp_pa
     assert (row["ticker"], row["read_from"], row["read_on"]) == ("AAA", "a-old", "2026-08-04")
     assert row["filing"]["accession"] == "a-10q" and row["common_shares"] == 31172260
     assert work["counts"]["open_issues"] == 1
+
+
+def test_a_balance_sheet_a_later_report_has_overtaken_is_named(tmp_path):
+    """Nine companies with a third of the book's equity were valued on balance sheets six to
+    twelve months old on 2026-12-26 and nothing said so (audit FR-2, BS-3). A sheet is
+    overtaken when a 10-Q, 10-K or 20-F was filed more than 100 days after it (the
+    report of the sheet itself comes sooner), or when it is more than 240 days old."""
+    import datetime as dt
+    path, register, claims = _book(tmp_path)
+    conn = db.get_connection(path)
+    # BBB: valued on its 2025 year end; its third-quarter 10-Q is on file
+    conn.execute("UPDATE financials SET period_end = '2025-12-31' WHERE company_id = 2"
+                 " AND metric = 'CashAndEquivalents'")
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, url)"
+                 " VALUES (2, '10-K', '2026-02-20', 'b-10k', 'u-b10k')")   # the sheet's own
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, url)"
+                 " VALUES (2, '10-Q', '2026-11-05', 'b-10q', 'u-b10q')")
+    # CCC: a 20-F filer valued on its year end with only 6-Ks since
+    conn.execute("UPDATE financials SET period_end = '2025-12-31' WHERE company_id = 3"
+                 " AND metric = 'CashAndEquivalents'")
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, url)"
+                 " VALUES (3, '6-K', '2026-07-29', 'c-6k', 'u-c6k')")
+    conn.commit()
+    conn.close()
+    sheets = {s["ticker"]: s for s in RR.worklist(
+        path, register, claims, today=dt.date(2026, 12, 27))["stale_sheets"]}
+    assert set(sheets) == {"BBB", "CCC"}       # AAA and DDD stand on their September sheets
+    assert sheets["BBB"]["filing"]["accession"] == "b-10q"
+    assert "later period" in sheets["BBB"]["why"]
+    assert sheets["CCC"]["filing"] is None and sheets["CCC"]["days"] == 361
+    # Seven months on, with no later report, a year-end sheet is not yet called stale.
+    early = RR.worklist(path, register, claims, today=dt.date(2026, 7, 20))["stale_sheets"]
+    assert [s["ticker"] for s in early] == []
+    # and a report filed in the last fifteen days is not yet expected to have been read:
+    # a week after the 10-Q, BBB is named for its age, not for the report
+    week = {s["ticker"]: s for s in RR.worklist(
+        path, register, claims, today=dt.date(2026, 11, 12))["stale_sheets"]}
+    assert week["BBB"]["filing"] is None and week["BBB"]["why"].startswith("the balance sheet is")
