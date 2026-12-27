@@ -1331,6 +1331,22 @@ streamlit run frontend/streamlit_app.py   # UI on 8501
   silently. A cookie is a session, not an API, and the account carrying it can be
   rate-limited or closed by the platform.
 
+## Change notes kept by train
+
+Each pull request writes its notes for this file as `docs/changes/<branch>.md`. Where the
+integrator does not fold one into the sections above, it is kept whole here, by the day its
+train merged. Read the ones for the code you touch.
+- 2026-12-27: [A rate struck on the forecast year's own periods implies that year (audit FC-4)](docs/changes/folded/2026-12-27/claude-growth-own-year.md)
+- 2026-12-27: [A December the filer states is December, not the year (audit FC-5)](docs/changes/folded/2026-12-27/claude-loe-december.md)
+- 2026-12-27: [A first forecast year struck on its own periods is charged once (audit FC-3)](docs/changes/folded/2026-12-27/claude-overlays-carried.md)
+- 2026-12-27: [Rows a parser derived are derived again when the parser is newer (audit FR-6)](docs/changes/folded/2026-12-27/claude-rederive.md)
+- 2026-12-27: [The first call under a price date stands (branch `claude/s1-first-write-wins`)](docs/changes/folded/2026-12-27/s1-first-write-wins.md)
+- 2026-12-27: [The year-one check reads the same year, like for like (branch `claude/s1-year-one-like-for-like`)](docs/changes/folded/2026-12-27/s1-year-one-like-for-like.md)
+- 2026-12-27: [Cash, three claims and two registers read as filed (stream S2, audit BS-4, BS-7, BS-8, 2026-12-27)](docs/changes/folded/2026-12-27/s2-cash-claims.md)
+- 2026-12-27: [Total debt is the filer's own borrowings lines (stream S2, audit BS-1, 2026-12-27)](docs/changes/folded/2026-12-27/s2-debt.md)
+- 2026-12-27: [Dividends paid are read for every IFRS filer and for Roche (stream S2, audit BS-2, 2026-12-27)](docs/changes/folded/2026-12-27/s2-dividends.md)
+- 2026-12-27: [SG&A from its two halves, and the filer's own G&A line (stream S2, critic CR-6, 2026-12-27)](docs/changes/folded/2026-12-27/s2-sga.md)
+
 ## House style for generated text and UI copy
 
 Applies to the note-generation prompt and any UI microcopy.
