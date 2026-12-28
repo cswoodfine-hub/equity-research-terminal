@@ -25,8 +25,10 @@ ER Tool/
   streamlit_cloud_app.py    # the API and the UI in one process, for Streamlit Cloud
   githooks/pre-push         # runs make verify, in the suite slot, before anything leaves the machine
   .github/workflows/refresh.yml   # the daily refresh, the weekday pulse pass and the news passes
+  .github/workflows/ci.yml  # the suite for every pull request and train, on GitHub's machines
   tools/                    # the shared Mac: slot (one suite at a time), verify (behind make
-                            # verify), wt (a worktree outside iCloud with its own book)
+                            # verify), wt (a worktree outside iCloud with its own book),
+                            # live_update.py (main taken live as one job)
   deploy/                   # trigger_refresh.py starts the GitHub refresh on time from the Mac;
                             # install_trigger.sh installs it. The older local-refresh plist is unused
   backend/
@@ -1304,9 +1306,10 @@ streamlit run frontend/streamlit_app.py   # UI on 8501
 ```
 
 - The app tests skip when the API is not on 8000, and the JavaScript tests skip when `node` is not installed. A green run with either missing has not tested that part.
-- One full suite runs at a time on this Mac. `make verify` and the pre-push hook take the suite slot themselves (`tools/slot`, a lockf lock on `~/Library/Application Support/NovatalisLens/locks/suite.lock` that goes when its process ends, so there is no stale lock to clear). `tools/slot git push origin claude/<branch>` queues before git connects, and `tools/slot --status` says who holds it. To stop a suite, stop pytest, not lockf. On 2026-12-26 this Mac ran 21 hook suites, two at once taking 21 to 27 minutes each against 13 to 16 alone.
+- One full suite runs at a time on this Mac. `make verify` and the pre-push hook take the suite slot themselves (`tools/slot`, a lockf lock on `~/Library/Application Support/NovatalisLens/locks/suite.lock` that goes when its process ends, so there is no stale lock to clear). `tools/slot git push origin claude/<branch>` queues before git connects, and `tools/slot --status` says who holds it. A command under a lockf of the slot's own lock goes straight on, as with `ER_SUITE_SLOT` set, so a push wrapped by hand cannot wait on itself. To stop a suite, stop pytest, not lockf. On 2026-12-26 this Mac ran 21 hook suites, two at once taking 21 to 27 minutes each against 13 to 16 alone.
 - `make verify` refuses to run in the checkout the app runs from, and in a worktree whose `backend/er_tool.db` links to the live book: the suite opens that book for writing. Its log is `<the worktree's git folder>/er_verify.log`, one for each worktree. Until 2026-12-27 every worktree wrote `/tmp/er_verify.log`, and two suites at once left one file holding parts of both.
 - Work in a worktree of your own. `tools/wt new <stream> <task> [<base>]` makes one outside iCloud Drive (`~/Library/Application Support/NovatalisLens/streams/<stream>/wt-<task>`), fetched inside itself, on a branch that tracks nothing, with the app's venv linked and `backend/er_tool.db` a clone of the day's shared, read-only book copy (`tools/wt book`). Never install into that venv: it is the live app's. `tools/wt list` says which worktrees sit at a commit already in main.
+- The suite also runs on GitHub for every pull request into main and every `train/**` branch (`.github/workflows/ci.yml`): on the book the last scheduled run published, with the pull request's seeds loaded and its own API started, once on the Mac's environment (`backend/requirements-mac.lock`, Python 3.9, Streamlit 1.50) and once on the scheduled run's (Python 3.11, Streamlit 1.68). It reads no secret and writes nothing. It does not gate a merge yet: it runs beside the hook until the two have agreed for a week. The repository is public, so standard runners cost nothing.
 - A refresh while a market is open no longer files an intraday price as that day's close: the daily price and benchmark fetchers hold back the bar of a session still trading (`backend/market_session.py`). Until 2026-11-23 they did not. Measured that day, 28 days of snapshots from 2026-07-24 to 2026-11-20 carry a mid-session price under the name of a close (1,232 company-days, median 1.2% from the settled close), and 382 of the 1,542 model calls were priced off one. That record is left as it was written. The scheduled run appends each such price and the close it settled at to `price_corrections` (`backend/price_record.py`), and `call_log.score` reports every horizon from the recorded price and from the settled close, side by side. The Refresh button on the Prices tab is not that refresh: it is the live read, which writes nothing and is safe at any hour.
 - `uvicorn --reload` restarts the API on any edit under `backend/`, which empties its caches; the first page after that is slow.
 
@@ -1314,6 +1317,7 @@ streamlit run frontend/streamlit_app.py   # UI on 8501
 
 - Work one piece of work per session. Use plan mode, get the plan agreed, then implement. (The build phases this rule was written for are in `archive/PRD.md` and ended in July 2026.)
 - One session, the integrator, merges to `main`, takes main live and loads seeds onto the live book, each on the owner's word. Every other session pushes only its own branch and hands its pull request to the integrator's train. A pull request that conflicts in the train goes back to its owner; nobody merges main into a branch to catch up unless the integrator asks.
+- Main goes live with `tools/live_update.py`, run from a clean worktree at the commit. `check <sha>` is read-only. `run <sha> --prs ... --go "<the owner's words>"` takes the suite slot and the watch's lock, fast-forwards the live checkout by commit (never `origin/main`), loads the seed rows that were reviewed and no others, restarts the app, recomputes the 76 values, compares them with the clean tree on a copy of the live book, and appends one line to `AUDIT-2026-12-18/LIVE_UPDATES.md`. A register row a pull request added (`announced_readouts.csv`, `curated_catalysts.csv`) reaches the live book at the next refresh and swap, not at the live update.
 - Never fetch, run a suite or run a script in the checkout the app runs from. Fetch in your own worktree: the object store is shared, so the live checkout can still fast-forward to the commit.
 - A pull request does not edit `CLAUDE.md`. It writes `docs/changes/<branch>.md`, and the integrator folds those in once a train. It opens with a label, `facts` or `model`, and measures all 76 companies before and after.
 - Snapshot before you mutate current-state tables, so a diff is always possible.
@@ -1346,6 +1350,18 @@ train merged. Read the ones for the code you touch.
 - 2026-12-27: [Total debt is the filer's own borrowings lines (stream S2, audit BS-1, 2026-12-27)](docs/changes/folded/2026-12-27/s2-debt.md)
 - 2026-12-27: [Dividends paid are read for every IFRS filer and for Roche (stream S2, audit BS-2, 2026-12-27)](docs/changes/folded/2026-12-27/s2-dividends.md)
 - 2026-12-27: [SG&A from its two halves, and the filer's own G&A line (stream S2, critic CR-6, 2026-12-27)](docs/changes/folded/2026-12-27/s2-sga.md)
+- 2026-12-28: [Botox's base is dated (audit FR-1, S3 task 8, first of the products with no revenue row)](docs/changes/folded/2026-12-28/claude-dated-bases.md)
+- 2026-12-28: [Product quarters: Johnson & Johnson read, five quarters of releases, Roche's own workbook, and a check (audit FR-1)](docs/changes/folded/2026-12-28/claude-quarter-coverage.md)
+- 2026-12-28: [claude/freshness-sheets](docs/changes/folded/2026-12-28/freshness-sheets.md)
+- 2026-12-28: [claude/freshness](docs/changes/folded/2026-12-28/freshness.md)
+- 2026-12-28: [claude/hand-seed-carry](docs/changes/folded/2026-12-28/hand-seed-carry.md)
+- 2026-12-28: [One identity for a model version (branch `claude/s1-engine-identity`)](docs/changes/folded/2026-12-28/s1-engine-identity.md)
+- 2026-12-28: [The research scorers cut at the day of the event (branch `claude/s1-event-day-cut`)](docs/changes/folded/2026-12-28/s1-event-day-cut.md)
+- 2026-12-28: [A half-year filer's trailing twelve months run to its June report (stream S2, 2026-12-27)](docs/changes/folded/2026-12-28/s2-interim-income.md)
+- 2026-12-28: [Interim balance sheets, IFRS diluted counts and the dividends after a half year (stream S2, audit BS-3, BS-5, FR-2, 2026-12-27)](docs/changes/folded/2026-12-28/s2-interim.md)
+- 2026-12-28: [claude/seed-visibility](docs/changes/folded/2026-12-28/seed-visibility.md)
+- 2026-12-28: [claude/sync-on-state](docs/changes/folded/2026-12-28/sync-on-state.md)
+- 2026-12-28: [claude/writers-converge](docs/changes/folded/2026-12-28/writers-converge.md)
 
 ## House style for generated text and UI copy
 
