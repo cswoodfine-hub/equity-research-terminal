@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import pathlib
+import re
 
 import db
 import fx
@@ -596,3 +597,116 @@ def build_universe_at_risk(db_path=None, horizon: int = HORIZON) -> dict:
             "note": ("shares are of each company's own tagged product revenue; USD "
                      "figures are converted at the ECB reference rate on fx_as_of, and "
                      "a company whose currency has no rate carries a null USD figure")}
+
+
+# --- quarters behind the filings (audit FR-1) ---------------------------------------------
+
+# A results filing is read as reporting the last calendar quarter that ended at least this
+# many days before it was filed. Filers report two to eight weeks after a quarter closes,
+# and a preliminary release a few days into January is not a quarter's results.
+REPORT_LAG_DAYS = 10
+# How long a filed results report may stand before its quarter is missing from the book.
+# The readers run daily; past this the quarter was not read, not merely not yet read.
+GRACE_DAYS = 10
+# A 6-K is a results report where its title says so ("3RD QUARTER RESULTS", "HALF-YEAR
+# RESULTS"), or where it carries no title of its own and a stored section is as long as a
+# results release (``revenue_earnings.RESULTS_BODY_MIN_CHARS``): Novo's, Novartis's and
+# Sanofi's third-quarter 6-Ks are titled "6-K". A trial's "positive phase III results" is
+# not one, though GSK's carries the word.
+_RESULTS_TITLE = re.compile(
+    r"\b(?:quarter|half[- ]year|full[- ]year|year[- ]end|interim|preliminary|annual)\b"
+    r"[^.]*\bresults\b|\bq[1-4]\b[^.]*\bresults\b|\bfinancial report\b", re.I)
+_BARE_TITLE = re.compile(r"^\s*(?:form\s+)?6-k\s*$", re.I)
+RESULTS_SECTION_MIN_CHARS = 40000
+
+
+def _results_report(conn, company_id: int, cutoff: str):
+    """The newest results report a company filed on or before ``cutoff``, or None."""
+    for row in conn.execute(
+            """SELECT f.form_type, f.filed_date, f.accession, f.title,
+                      (SELECT MAX(char_count) FROM filing_sections fs
+                        WHERE fs.accession = f.accession) AS longest
+                 FROM filings f
+                WHERE f.company_id = ? AND f.filed_date <= ?
+                  AND f.form_type IN ('10-Q', '8-K', '6-K')
+                ORDER BY f.filed_date DESC LIMIT 200""", (company_id, cutoff)):
+        title = row["title"] or ""
+        if row["form_type"] == "10-Q":
+            return row
+        if row["form_type"] == "8-K" and title == "Results of operations":
+            return row
+        if row["form_type"] == "6-K" and (
+                _RESULTS_TITLE.search(title)
+                or (_BARE_TITLE.match(title)
+                    and (row["longest"] or 0) >= RESULTS_SECTION_MIN_CHARS)):
+            return row
+    return None
+
+
+def reported_quarter(filed_on: str) -> str:
+    """The last day of the quarter a results filing filed on ``filed_on`` reports."""
+    day = dt.date.fromisoformat(str(filed_on)[:10]) - dt.timedelta(days=REPORT_LAG_DAYS)
+    ends = [dt.date(day.year, m, 30 if m in (6, 9) else 31) for m in (3, 6, 9, 12)]
+    past = [e for e in ends if e <= day]
+    return (past[-1] if past else dt.date(day.year - 1, 12, 31)).isoformat()
+
+
+def quarters_behind(conn, today: str | None = None) -> list[dict]:
+    """Companies whose newest product quarter on file is older than the quarter of a
+    results report they filed more than ``GRACE_DAYS`` ago (audit FR-1, 2026-12-27).
+    Roche and Bayer file nothing with the SEC, so nothing here dates their reports.
+
+    On the 2026-12-26 book only 185 of 395 selling products reached the third quarter of
+    2026, and twenty companies had none there although each one's third-quarter release
+    and 10-Q were in the book: nothing said so. A results report is an 8-K with Item 2.02
+    ("Results of operations"), a 10-Q, or a 6-K titled for its results. A selling product
+    is one with revenue on file for a year from the year before last. Each row carries the
+    company's newest product period, the quarter its newest such report covers, that
+    report, and how many of its selling products stop before that quarter. Read-only, for
+    the run's health and Book and data."""
+    today_d = dt.date.fromisoformat(today[:10]) if today else dt.date.today()
+    cutoff = (today_d - dt.timedelta(days=GRACE_DAYS)).isoformat()
+    first_year = today_d.year - 2
+    out = []
+    for company in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker").fetchall():
+        report = _results_report(conn, company["id"], cutoff)
+        if report is None:
+            continue
+        due = reported_quarter(report["filed_date"])
+        products = conn.execute(
+            """SELECT ar.asset_id,
+                      MAX(COALESCE(ar.period_end, CASE ar.period
+                          WHEN 'FY' THEN ar.fiscal_year || '-12-31'
+                          WHEN 'H1' THEN ar.fiscal_year || '-06-30'
+                          WHEN 'Q1' THEN ar.fiscal_year || '-03-31'
+                          WHEN 'Q2' THEN ar.fiscal_year || '-06-30'
+                          WHEN 'Q3' THEN ar.fiscal_year || '-09-30'
+                          WHEN 'Q4' THEN ar.fiscal_year || '-12-31' END)) AS newest
+                 FROM asset_revenue ar JOIN assets a ON a.id = ar.asset_id
+                WHERE a.owner_company_id = ? AND ar.value > 0
+                GROUP BY ar.asset_id
+               HAVING MAX(ar.fiscal_year) >= ?""", (company["id"], first_year)).fetchall()
+        if not products:
+            continue
+        newest = max(p["newest"] for p in products)
+        behind = [p for p in products if p["newest"] < due]
+        if not behind:
+            continue
+        out.append({"ticker": company["ticker"], "newest": newest, "due": due,
+                    "report": f"{report['form_type']} {report['accession']}, filed "
+                              f"{report['filed_date']}",
+                    "selling": len(products), "behind": len(behind),
+                    "company_behind": newest < due})
+    return out
+
+
+def quarters_behind_line(rows: list) -> str:
+    """One line for a run's health: the companies with no product at the quarter their
+    filed report covers, then the count with some products behind it."""
+    whole = [r["ticker"] for r in rows if r["company_behind"]]
+    part = [r for r in rows if not r["company_behind"]]
+    if not rows:
+        return "product quarters: every company's newest filed quarter is on file"
+    return (f"product quarters: {len(whole)} companies have no product at the quarter "
+            f"their filed results cover ({', '.join(whole) or 'none'}); {len(part)} more "
+            f"have some products behind it")

@@ -42,6 +42,14 @@ SOURCE = "earnings_exhibit"
 # A 6-K body shorter than this is a notice, not a results release.
 RESULTS_BODY_MIN_CHARS = 40000
 
+# How far back the results releases a run reads reach, beside the newest eight exhibits.
+# The eight are whatever the company filed last: Johnson & Johnson's three press releases
+# of July and December pushed its first and second quarter releases out of them, so a
+# reader that learned to read its table could reach only the third quarter, and four
+# quarters back to back, which the quarterly re-base waits for, never came. Five quarters
+# is the trailing year and the release before it.
+RESULTS_LOOKBACK_DAYS = 460
+
 # The heading a filer prints above a period's columns. Two shapes cover the filers that
 # state one at all: the sentence form every US filer uses, and the bare quarter label.
 _MONTHS = ("january february march april may june july august september october "
@@ -151,6 +159,20 @@ _CUMULATIVE = re.compile(
     r"[ \t\u200b]*$")
 _CUMULATIVE_MONTHS = {"H1": 6, "3M": 3, "6M": 6, "9M": 9, "12M": 12, "FY": 12}
 
+# A bare label on a line of its own with the year row a line or two below it, a change
+# column's title between them. Johnson & Johnson heads every page of its sales schedule
+# "THIRD QUARTER / % Change / 2026 2025 Reported Operational (1)" and the nine months the
+# same way, and with "% Change" between the label and the years neither the quarter nor
+# the span pattern reached the year, so none of its product tables had a heading and no
+# J&J product had a quarter on file (audit FR-1, 2026-12-27). The lines between are
+# short and carry no figure; with none between, the patterns above read it already.
+_STACKED_QUARTER = re.compile(
+    r"(?im)^[ \t]*(first|second|third|fourth)[ \t]+quarter[ \t]*\n"
+    r"(?:[^\n\d]{1,40}\n){1,2}[ \t]*((?:19|20)\d\d)[ \t]+(?:19|20)\d\d\b")
+_STACKED_SPAN = re.compile(
+    r"(?im)^[ \t]*(three|six|nine|twelve)[ \t]+months[ \t]*\n"
+    r"(?:[^\n\d]{1,40}\n){1,2}[ \t]*((?:19|20)\d\d)[ \t]+(?:19|20)\d\d\b")
+
 # A column header sits on a short line. A sentence that happens to name a period does not,
 # and Pfizer's exhibit carries several: a 418 character footnote explaining that its
 # international subsidiaries close a month early was being read as a table heading, and
@@ -250,6 +272,18 @@ def _span_years_head(m):
     return _calendar_span(_SPAN_WORDS[m.group(1).lower()], int(m.group(2)))
 
 
+def _stacked_quarter_head(m):
+    """(period, period_end, fiscal_year) for a quarter label over its year row."""
+    quarter, year = _ORDINALS[m.group(1).lower()], int(m.group(2))
+    month = quarter * 3
+    return f"Q{quarter}", dt.date(year, month, 30 if month in (6, 9) else 31).isoformat(), year
+
+
+def _stacked_span_head(m):
+    """(period, period_end, fiscal_year) for a span label over its year row."""
+    return _calendar_span(_SPAN_WORDS[m.group(1).lower()], int(m.group(2)))
+
+
 def _cumulative_head(m):
     """(period, period_end, fiscal_year) for a cumulative label: "9M 2026", "H1 2026"."""
     return _calendar_span(_CUMULATIVE_MONTHS[m.group("label").upper()],
@@ -267,7 +301,9 @@ def _calendar_span(months: int, year: int):
 
 # Every heading shape, each with the reader that turns a match into a period.
 _HEADING_READERS = ((_SPAN, _span_head), (_QUARTER, _quarter_head),
-                    (_SPAN_YEARS, _span_years_head), (_CUMULATIVE, _cumulative_head))
+                    (_SPAN_YEARS, _span_years_head), (_CUMULATIVE, _cumulative_head),
+                    (_STACKED_QUARTER, _stacked_quarter_head),
+                    (_STACKED_SPAN, _stacked_span_head))
 
 
 def read_heading(text: str):
@@ -576,6 +612,49 @@ def read_worldwide_rows(text: str) -> dict:
     return out
 
 
+# Johnson & Johnson prints each product as its name on a line of its own and three legs
+# under it, each leading with the period's figure: the United States, international and
+# worldwide.
+#
+#     DARZALEX
+#     US 2,528 2,088 21.1 21.1 -
+#     Intl 1,711 1,584 8.0 8.5 (0.5)
+#     WW 4,239 3,672 15.4 15.6 (0.2)
+#
+# The worldwide figure is kept only where the two legs add to it within their rounding,
+# which is what makes it safe to read a table whose column header is a page away.
+_SEGMENT_LEGS = (re.compile(r"^\s*(?:US|U\.S\.)\s+(.*)$"),
+                 re.compile(r"^\s*(?:Intl|International)\s+(.*)$"),
+                 re.compile(r"^\s*(?:WW|Worldwide)\s+(.*)$"))
+_SEGMENT_NAME = re.compile(r"^\s*([A-Z][A-Za-z0-9\u00ae\u2019'\-/ ]*?)\s*(?:\(\d\))?\s*$")
+
+
+def read_segment_blocks(text: str) -> dict:
+    """{name: worldwide} for a table printing each product's US, international and
+    worldwide legs under its name. Names as printed; the caller matches them."""
+    lines, out = text.split("\n"), {}
+    for index in range(len(lines) - 3):
+        name = _SEGMENT_NAME.match(lines[index])
+        if not name or not name.group(1).strip():
+            continue
+        legs = []
+        for offset, pattern in enumerate(_SEGMENT_LEGS, start=1):
+            leg = pattern.match(lines[index + offset])
+            figures = _figures(leg.group(1)) if leg and _FIGURES_ONLY.match(leg.group(1)) else []
+            if not figures:
+                break
+            legs.append(figures[0])
+        if len(legs) == 3 and abs(legs[0] + legs[1] - legs[2]) <= 1.5:
+            out[name.group(1).strip()] = legs[2]
+    return out
+
+
+def _folded(name: str) -> str:
+    """A brand as a table and the book can both print it: case, slashes and spacing
+    aside. J&J prints "RYBREVANT / LAZCLUZE" and "SIMPONI / SIMPONI ARIA"."""
+    return " ".join(name.replace("/", " ").casefold().split())
+
+
 def read_table(body: str, brands, company_revenue=None, period: str = None,
                heading_at: int = None) -> dict:
     """The products in one table, whichever of the three shapes it is printed in.
@@ -601,10 +680,19 @@ def read_table(body: str, brands, company_revenue=None, period: str = None,
     if found:
         return found
     known = set(brands)
-    for reader in (read_geography_blocks, read_worldwide_rows):
+    folded = {}
+    for brand in brands:
+        folded.setdefault(_folded(brand), brand)
+    for reader in (read_geography_blocks, read_worldwide_rows, read_segment_blocks):
         # A subtotal row is shaped exactly like a product row, so the brand list is the
         # only thing separating "Total HIV" from a drug. Same guard revenue_mdna applies.
-        got = {brand: value for brand, value in reader(body).items() if brand in known}
+        # The segment table prints its names in capitals, so it is matched on the folded
+        # name, and a name the book does not carry ("ONCOLOGY", a franchise) is dropped.
+        if reader is read_segment_blocks:
+            got = {folded[_folded(name)]: value for name, value in reader(body).items()
+                   if _folded(name) in folded}
+        else:
+            got = {brand: value for brand, value in reader(body).items() if brand in known}
         if got:
             # The table states its own scale. Both filers reading this way print
             # millions, but the statement is read rather than assumed.
@@ -897,6 +985,23 @@ def extract(db_path=None) -> dict:
                 "  WHERE company_id = ? AND form_type = '6-K' AND section = 'body'"
                 f"    AND char_count >= {RESULTS_BODY_MIN_CHARS}"
                 "  ORDER BY filed_date DESC LIMIT 8", (company["id"],)).fetchall()
+            # And every results release of the last five quarters the filing list names
+            # as one (an 8-K's Item 2.02, "Results of operations"; a 6-K titled for its
+            # results), wherever it falls among the company's filings. Read after the
+            # newest, so a figure the newest release states settles first, as before.
+            seen = {(r["accession"], r["section"]) for r in sections}
+            sections += [r for r in conn.execute(
+                "SELECT fs.text, fs.filed_date, fs.accession, fs.form_type, fs.section"
+                "  FROM filing_sections fs JOIN filings f ON f.accession = fs.accession"
+                "  WHERE fs.company_id = ? AND fs.form_type IN ('8-K', '6-K')"
+                "    AND (fs.section LIKE 'exhibit%' OR (fs.section = 'body'"
+                f"         AND fs.char_count >= {RESULTS_BODY_MIN_CHARS}))"
+                "    AND (f.title = 'Results of operations' OR UPPER(f.title) LIKE '%RESULTS%')"
+                "    AND fs.filed_date >= date((SELECT MAX(filed_date) FROM filing_sections"
+                "                               WHERE company_id = ?), ?)"
+                "  ORDER BY fs.filed_date DESC",
+                (company["id"], company["id"], f"-{RESULTS_LOOKBACK_DAYS} days")).fetchall()
+                if (r["accession"], r["section"]) not in seen]
             if not sections:
                 continue
             # Only products the database can identify by something other than a name: a
