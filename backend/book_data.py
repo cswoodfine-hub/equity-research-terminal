@@ -453,6 +453,7 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_latency_tile(conn))
     out.append(_review_tile(conn))
     out.append(_decisions_tile(conn))
+    out.append(_held_tile(conn))
     out.append(_silent_tile(conn))
     return out
 
@@ -509,6 +510,35 @@ def _decisions_tile(conn) -> dict:
                         for r in stale], note=note, complete=not stale)
 
 
+HELD_DAYS = 2            # a hold older than this has waited too long for its answer
+
+
+def _held_tile(conn, today=None) -> dict:
+    """How long the results held for a person have waited (catalyst_outcomes.held_queue;
+    audit OG-4). A hold is the reader finding a result and leaving the tie to a person,
+    so it is only as good as the day somebody answers it: tulisokibart's own study sat in
+    the queue for twelve days beside seventeen correct holds, and no view gave an age."""
+    import catalyst_outcomes
+    try:
+        queue = catalyst_outcomes.held_queue(conn, today)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("held_results", "held results answered", 0, 1,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    if not queue:
+        return _tile("held_results", "held results answered", 1, 1,
+                     note="no result is held for a person")
+    ages = sorted(r["age_days"] for r in queue)
+    late = [r for r in queue if r["age_days"] > HELD_DAYS]
+    median = ages[len(ages) // 2] if len(ages) % 2 else (
+        ages[len(ages) // 2 - 1] + ages[len(ages) // 2]) / 2
+    note = (f"{len(queue)} result(s) held for a person; the oldest has waited {ages[-1]} "
+            f"day(s), the median {median:g}; {len(late)} for more than {HELD_DAYS} days")
+    return _tile("held_results", "held results answered", len(queue) - len(late), len(queue),
+                 value=ages[-1], unit="days",
+                 items=[{"name": f"{r['ticker']} {r['name'] or ''}".strip(),
+                         "why": (f"held {r['held_at']}, {r['age_days']} day(s): "
+                                 f"{r['title']} (catalyst {r['catalyst_id']}); {r['basis']}")}
+                        for r in queue], note=note, complete=not late)
 def _silent_tile(conn) -> dict:
     """Readout windows that closed with nothing seen on a drug not yet approved, the ones
     at the drug's own gate counted (silent_windows.py; audit FR-8). The calendar reads
