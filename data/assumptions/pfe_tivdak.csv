@@ -12,9 +12,9 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 PFE,Tivdak,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 PFE,Tivdak,,US,base,base_revenue,,147.0,,mm USD,"PFE FY2025 reported product revenue, from the SEC financial statement data sets",the anchor
-PFE,Tivdak,,US,base,revenue_growth_pct,,0.122137,,"annual, near term","147 in FY2025 from the SEC financial statement data sets, against 131 in FY2024 from the same source",the last reported year over the one before it
+PFE,Tivdak,,US,base,revenue_growth_pct,,-0.078261,,"annual, near term","filed nine-month growth, the same months a year apart: 106.0mm in the nine months of 2026 against 115.0mm in the nine months of 2025 (USD m), -7.83%; 0000078003-26-000125: ""Talzenna 166 133 25% 24% 117 96 21% 49 37 34% 30% Tivdak 106 115 (8%) (8%) 105 106 (1%) 1 10 (90%) (90%)""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 PFE,Tivdak,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
-PFE,Tivdak,,US,base,growth_fade_years,,5,,years,"measured from 53 drugs that grew 10% to 25% a year: the median took 4.5 years of fading growth to reach its peak revenue (quartiles 2 to 8), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 20 of them censored because they are still near their best or lost exclusivity at their peak",
+PFE,Tivdak,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 PFE,Tivdak,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
 PFE,Tivdak,,US,base,forecast_years,,10,,years,"convention, and the horizon every marketed asset carries","no exclusivity on file, so nothing erodes the tail"
 PFE,Tivdak,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"

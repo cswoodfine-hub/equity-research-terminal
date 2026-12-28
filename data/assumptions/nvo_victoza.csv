@@ -9,9 +9,9 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 NVO,Victoza,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 NVO,Victoza,,US,base,base_revenue,,3020.0,,mm DKK,"NVO FY2025 reported product revenue, from the annual report product axis (sec_fsds)","Novo reports in Danish kroner. The figure is as filed, not converted."
-NVO,Victoza,,US,base,revenue_growth_pct,,-0.449106,,"annual, near term","the same product axis a year earlier: 3,020 against 5,482 a year before, both in DKK from the SEC financial statement data sets, tagged in the same filing",the last reported year over the one before it
+NVO,Victoza,,US,base,revenue_growth_pct,,-0.740000,,"annual, near term","filed nine-month growth as printed (-74.0%): 620.0mm in the nine months of 2026 against 2,384.6mm in the nine months of 2025 (DKK m), -74.00%; 0001628280-26-069805: ""Adjusted sales split per therapy 1 Q3 2026 Growth in DKK Growth at CER 9M 2026 Growth in DKK Growth at CER ... - Victoza® 105 (81%) (83%) 620 (74%) (74%)""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 NVO,Victoza,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
-NVO,Victoza,,US,base,growth_fade_years,,5,,years,convention: a recent rate describes next year,
+NVO,Victoza,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 NVO,Victoza,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
 NVO,Victoza,,US,base,forecast_years,,17,,years,set to run past the 2037 loss of exclusivity,
 NVO,Victoza,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"

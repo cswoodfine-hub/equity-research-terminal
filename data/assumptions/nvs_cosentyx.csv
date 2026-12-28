@@ -10,7 +10,7 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 NVS,Cosentyx,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 NVS,Cosentyx,,US,base,base_revenue,,6668.0,,mm USD,"NVS FY2025 reported product revenue, from the 10-K product axis (sec_fsds)",the anchor
-NVS,Cosentyx,,US,base,revenue_growth_pct,,0.085817,,"annual, near term","the same product axis a year earlier: $6,668mm in FY2025 against $6,141mm in FY2024, both from the SEC financial statement data sets. The comparative year is tagged in the same filing as the anchor",the last reported year over the one before it
+NVS,Cosentyx,,US,base,revenue_growth_pct,,0.079408,,"annual, near term","filed nine-month growth, the same months a year apart: 5,247.0mm in the nine months of 2026 against 4,861.0mm in the nine months of 2025 (USD m), +7.94%; 0001114448-26-000014: ""Total cardiovascular, renal and metabolic 5 163 7 358 – 30 – 31 Immunology Cosentyx 5 247 4 861 8 6""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 NVS,Cosentyx,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 NVS,Cosentyx,,US,base,growth_fade_years,,10,,years,"measured from 36 drugs that grew 0% to 10% a year: the median took 10 years of fading growth to reach its peak revenue (quartiles 2.5 to 17.5), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 14 of them censored because they are still near their best or lost exclusivity at their peak",
 NVS,Cosentyx,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,

@@ -12,7 +12,7 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 BMY,Pomalyst,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 BMY,Pomalyst,,US,base,base_revenue,,2733.0,,mm USD,"BMY FY2025 reported product revenue, from the quarterly earnings exhibit",the anchor
-BMY,Pomalyst,,US,base,revenue_growth_pct,,-0.229055,,"annual, near term","2,733 in FY2025 from the quarterly earnings exhibit, against 3,545 in FY2024 from the SEC financial statement data sets",the last reported year over the one before it
+BMY,Pomalyst,,US,base,revenue_growth_pct,,-0.585007,,"annual, near term","filed nine-month growth, the same months a year apart: 847.0mm in the nine months of 2026 against 2,041.0mm in the nine months of 2025 (USD m), -58.50%; 0000014272-26-000024: ""Pomalyst/Imnovid 130 675 (81) % 847 2,041 (59) % U.S. 72 596 (88) % 642 1,717 (63) % International & Other 58 79 (27) % 205 324 (37) %""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 BMY,Pomalyst,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 BMY,Pomalyst,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 BMY,Pomalyst,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,

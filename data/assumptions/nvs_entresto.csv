@@ -10,7 +10,7 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 NVS,Entresto,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 NVS,Entresto,,US,base,base_revenue,,7748.0,,mm USD,"NVS FY2025 reported product revenue, from the 10-K product axis (sec_fsds)",the anchor
-NVS,Entresto,,US,base,revenue_growth_pct,,-0.00946,,"annual, near term","the same product axis a year earlier: $7,748mm in FY2025 against $7,822mm in FY2024, both from the SEC financial statement data sets. The comparative year is tagged in the same filing as the anchor",the last reported year over the one before it
+NVS,Entresto,,US,base,revenue_growth_pct,,-0.437875,,"annual, near term","filed nine-month growth, the same months a year apart: 3,651.0mm in the nine months of 2026 against 6,495.0mm in the nine months of 2025 (USD m), -43.79%; 0001114448-26-000014: ""Net sales to third parties by core therapeutic area and established brands Nine months to September 30 9M 2026 USD m 9M 2025 USD m % change USD % change cc 1 Cardiovascular, renal and metabolic Entresto 3 651 6 495 – 44 – 45""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 NVS,Entresto,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 NVS,Entresto,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 NVS,Entresto,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
