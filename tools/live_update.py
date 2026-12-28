@@ -334,8 +334,23 @@ def moved(before: dict, after: dict) -> list:
 ROW = ("asset_id", "indication_id", "region", "scenario", "key", "year")
 
 
-def assumption_rows(path) -> dict:
-    conn = sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True)
+def assumption_rows(path, copy: bool = False) -> dict:
+    """The assumptions table of a book, read only.
+
+    ``copy`` is for this run's own copies of the live book. sqlite's backup keeps the live
+    book's WAL mode, and once the last connection to a copy closes its -shm file goes with
+    it; a WAL book with no -shm beside it cannot be opened read-only ("unable to open
+    database file", the first seed check on 28 Dec). A copy no process has open is read as
+    an immutable file instead. A -wal left beside it would hold pages that read would miss,
+    so that stops. The live book is never read this way: the app holds it open."""
+    path = pathlib.Path(path)
+    uri = f"file:{urllib.parse.quote(str(path))}?mode=ro"
+    if copy:
+        wal = path.with_name(path.name + "-wal")
+        if wal.exists() and wal.stat().st_size:
+            raise Stop(f"{wal} holds pages not yet in the copy: something still has it open")
+        uri += "&immutable=1"
+    conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
     try:
         return {tuple(r[k] for k in ROW): (r["value"], r["text_value"])
@@ -356,9 +371,9 @@ def row_changes(before: dict, after: dict) -> list:
 
 def seeds_on_copy(tree, work) -> list:
     clone = copy_book(work / "seed_check.db")
-    before = assumption_rows(clone)
+    before = assumption_rows(clone, copy=True)
     in_tree(tree, SEED, clone, work / "seed_check.json")
-    return row_changes(before, assumption_rows(clone))
+    return row_changes(before, assumption_rows(clone, copy=True))
 
 
 # --- the app ---------------------------------------------------------------------------
