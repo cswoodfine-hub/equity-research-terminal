@@ -23,6 +23,7 @@ import catalyst_scenarios
 import company_lines
 import db
 import discontinued
+import extension_studies
 import forecast
 import approved_indications
 import indication_layer
@@ -1186,9 +1187,24 @@ def _catalyst_trial(conn, row: dict) -> tuple:
     if not nct:
         return None, None
     trial = conn.execute(
-        "SELECT nct_id, asset_id, phase, primary_completion_date FROM trials"
-        " WHERE nct_id = ?", (nct,)).fetchone()
+        "SELECT nct_id, asset_id, phase, primary_completion_date, title, primary_outcome"
+        "  FROM trials WHERE nct_id = ?", (nct,)).fetchone()
     return nct, (dict(trial) if trial else None)
+
+
+NOT_REGISTRATIONAL = ("The study is an extension, a long-term follow-up or a safety study "
+                      "by its registry title and primary outcome. It does not test "
+                      "whether the drug works, so its readout is not the gate.")
+
+
+def _not_registrational(conn, row: dict) -> bool:
+    """Whether a catalyst's study cannot be a gate (extension_studies.not_registrational):
+    an extension, a rollover, a long-term follow-up or a safety study. On 2026-12-26 at
+    least twelve were priced as Phase 3 gates: efimosfermin's sat on a study of adverse
+    events dated five days ahead of the study of fibrosis, 9.25% of GSK's price."""
+    _nct, trial = _catalyst_trial(conn, row)
+    return bool(trial) and extension_studies.not_registrational(
+        trial.get("title"), trial.get("primary_outcome"))
 
 
 def _filing_in_model(conn, row: dict, gathered: dict) -> tuple:
@@ -1279,6 +1295,8 @@ def _gate_reason(conn, row: dict, state: dict) -> tuple:
                     "Phase 3 readout is ahead of the gate the model prices.", nct, trial)
         return ("not_gate_phase", f"A {phase} readout does not decide the asset's "
                 f"{label.lower()}.", nct, trial)
+    if extension_studies.not_registrational(trial.get("title"), trial.get("primary_outcome")):
+        return "not_a_gate", NOT_REGISTRATIONAL, nct, trial
     # A study an analyst has filed as a sub-population the forecast does not value is in
     # that sub-population, whatever broader descriptor the registry also gives it: the
     # chronic low back pain study of LY4065967 files 'Chronic Pain' too, and priced the
@@ -1613,6 +1631,11 @@ def _layer_gate(conn, rows: list, approved: set) -> tuple:
         if not pair_ids or any(p in approved or p in seen for p in pair_ids):
             continue
         decision = row.get("catalyst_type") in approval_tree.DECISION_TYPES
+        if not decision and _not_registrational(conn, row):
+            # Not the layer's gate, and it does not take the layer from the study that
+            # is: the next readout in the indication is asked.
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
+            continue
         legs = []
         for pair_id in pair_ids:
             pair = conn.execute(
@@ -1774,6 +1797,9 @@ def _lead_layer_gate(conn, rows: list, state: dict) -> tuple:
             continue
         gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
         if gate is None:
+            continue
+        if _not_registrational(conn, row):
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
             continue
         layer = indication_layer.build(conn, asset_id, pair["indication_id"])
         if not layer or not layer.get("ok") or not layer.get("npv"):

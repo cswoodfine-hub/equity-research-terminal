@@ -123,6 +123,47 @@ def has_own_part(title: str | None) -> bool:
     return bool(title and _OWN_PART_RE.search(title))
 
 
+# A study whose title names safety and nothing it would show the drug does: no efficacy,
+# comparison, immune response, drug level or clinical outcome. With a safety outcome
+# first and no earlier part named, it is a safety study.
+_SAFETY_TITLE_RE = re.compile(r"\bsafety\b|\btolerab", re.I)
+_ASKS_MORE_RE = re.compile(
+    r"effica|effective|\beffects?\b|\bversus\b|\bvs\.?\b|compar|superior|inferior"
+    r"|immunogen|immune response|pharmaco|\bPK\b|\boutcomes?\b|\bactivity\b|\bresponse\b"
+    r"|\bdose[- ]", re.I)
+# A first primary outcome that belongs to one part of a study with others to come
+# ("Part A: ...", "Safety Run-In: ...", "Phase 1b: ..."), or that is a dose-finding one.
+_PART_OUTCOME_RE = re.compile(
+    r"^\W*(?:part|phase|stage|cohort|arm|sub-?study|dose|safety (?:run|lead)|run-?in|lead-?in"
+    r"|mad|sad|both)\b[^:]{0,40}:|dose[- ]limiting|\bDLTs?\b", re.I)
+
+
+def is_safety_study(title: str | None, primary_outcome: str | None) -> bool:
+    """True for a study that sets out to count harm and nothing else: the title names
+    safety or tolerability and no efficacy, comparison, immune response or drug level,
+    and the first primary outcome on file is a safety one that is not one part of a
+    larger study. GSK's NCT07221188, "A Clinical Study to Investigate the Safety and
+    Tolerability of Efimosfermin Alfa Injection", randomised with 1,250 participants and
+    adverse events as its outcome, was priced as efimosfermin's Phase 3 gate five days
+    ahead of the study of fibrosis that is (NCT07221227). Title and field together, as
+    ``is_long_term_safety``: either alone takes in studies that do ask the question."""
+    if not (title and primary_outcome):
+        return False
+    return bool(_SAFETY_TITLE_RE.search(title) and not _ASKS_MORE_RE.search(title)
+                and _SAFETY_OUTCOME_RE.search(primary_outcome)
+                and not _PART_OUTCOME_RE.search(primary_outcome))
+
+
+def not_registrational(title: str | None, primary_outcome: str | None = None) -> bool:
+    """True for a study whose readout cannot be the gate a drug's odds turn on: one that
+    cannot carry the programme (``cannot_carry``: an extension, a rollover, a long-term
+    follow-up or long-term safety study) or a plain safety study (``is_safety_study``).
+    For choosing and pricing the gate (audit of 2026-12-26: at least twelve such studies
+    were priced as Phase 3 gates). ``cannot_carry`` is left as it was for the mixed
+    rule, which removes value and so errs toward counting a doubtful study."""
+    return cannot_carry(title, primary_outcome) or is_safety_study(title, primary_outcome)
+
+
 def cannot_carry(title: str | None, primary_outcome: str | None = None) -> bool:
     """True for a study that cannot answer for the programme if the study asking the
     efficacy question misses: an extension, a rollover, a long-term follow-up, or a

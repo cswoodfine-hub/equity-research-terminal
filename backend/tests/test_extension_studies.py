@@ -90,3 +90,50 @@ def test_a_plain_or_missing_title_is_counted():
 def test_the_pipeline_flag_is_the_same_title_rule():
     """One rule for a follow-up title, read by the Pipeline tab's flag and by the hold."""
     assert pipeline.is_follow_up is E.is_follow_up
+
+
+# --- a plain safety study, and what cannot be a gate (2026-12-28) -------------------------
+def test_a_study_that_sets_out_only_to_count_harm_is_a_safety_study():
+    """GSK's NCT07221188 was priced as efimosfermin's Phase 3 gate, five days ahead of
+    the study of fibrosis. Title and outcome together: either alone takes in studies
+    that do ask whether the drug works."""
+    safety = [("A Clinical Study to Investigate the Safety and Tolerability of XYZ-1234"
+               " Injection in Participants With Steatohepatitis", AE),
+              ("Open-Label Safety Study of XYZ-1234 in Subjects With Fibromyalgia",
+               "Long-term Safety"),
+              ("Study of the Safety of a 21-valent Vaccine in Healthy Infants",
+               "Presence of any immediate adverse events (AEs)")]
+    for title, outcome in safety:
+        assert E.is_safety_study(title, outcome), title
+        assert E.not_registrational(title, outcome) and not E.cannot_carry(title, outcome)
+    asks_more = [
+        # Efficacy, a comparison, an immune response or drug levels in the title.
+        ("A Phase 3 Study to Assess Efficacy Safety and Tolerability of XYZ-1234", AE),
+        ("A Study to Investigate the Safety and Efficacy of XYZ-1234 Compared With Placebo",
+         "Number of participants with adverse events (AEs)"),
+        ("Study of the Safety and Immunogenicity of Catch-up Vaccination With XYZ-1234", AE),
+        ("A Study to Assess Adverse Events and Change in Disease Activity of XYZ-1234", AE),
+        # A safety title over an outcome that is efficacy, or one part of a larger study.
+        ("A Safety and Tolerability Study of XYZ-1234", SRI4),
+        ("A Safety, Tolerability Study of XYZ-1234",
+         "Part A: Safety and Tolerability as Assessed by Number of Participants With "
+         "Adverse Events (AEs)"),
+        ("A Safety Study of XYZ-1234", "Safety Run-In: Number of Participants With Adverse "
+                                       "Events"),
+        ("A Safety Study of XYZ-1234", "Incidence of Dose-Limiting Toxicities (DLTs)"),
+        ("A Safety Study of XYZ-1234", None), (None, AE)]
+    for title, outcome in asks_more:
+        assert not E.is_safety_study(title, outcome), (title, outcome)
+
+
+def test_what_cannot_be_a_gate_is_an_extension_or_a_safety_study_and_nothing_looser():
+    assert E.not_registrational("A Long-Term Extension Study of XYZ-1234", SRI4)
+    assert E.not_registrational("Evaluation of the Long-term Safety and Effectiveness of "
+                                "XYZ-1234", AE)
+    # A long-term study of efficacy, and a controlled study with an extension period.
+    assert not E.not_registrational("A Study to Learn More About the Effects and Long-Term "
+                                    "Safety of XYZ-1234", SRI4)
+    assert not E.not_registrational(
+        "24 Weeks Double-blind Randomized Placebo-controlled Trial of XYZ-1234 Followed by "
+        "Optional 3 Years Open-label Extension", SRI4)
+    assert not E.not_registrational("A Study of XYZ-1234 in Adults", None)

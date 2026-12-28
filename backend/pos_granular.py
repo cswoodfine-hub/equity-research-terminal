@@ -1033,7 +1033,13 @@ def next_gate(conn, asset_id: int, placement: dict | None, modelled_mesh, today=
                     f"{first['nct_id']} passed primary completion but {blind}, so it "
                     f"cannot be matched to an indication the forecast values")
     rows = _trials(conn, asset_id, _GATE_PHASES[gate], mesh, spoken)
-    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES]
+    # An extension, a long-term follow-up or a safety study is open and dated like any
+    # other and is never the gate (extension_studies.not_registrational): efimosfermin's
+    # study of adverse events was dated five days ahead of its study of fibrosis and
+    # was named the gate.
+    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES
+                 and not extension_studies.not_registrational(t["title"],
+                                                              t["primary_outcome"])]
     # The day a study's result is expected: the company's date where it has given one,
     # else the registry's primary completion. The registry dates the last measurement
     # and the company dates the announcement, so a study past the first and short of
