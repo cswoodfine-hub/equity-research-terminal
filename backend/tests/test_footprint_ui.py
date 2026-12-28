@@ -22,6 +22,7 @@ import urllib.request
 import pytest
 
 import footprint
+from test_company_home import opens  # noqa: F401  (a fixture: the app, opened on a tab)
 from test_footprint import conn, page, path  # noqa: F401  (fixtures: the pilot's small book)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -145,18 +146,6 @@ def _api_up() -> bool:
 needs_api = pytest.mark.skipif(not _api_up(), reason="no API with this tab's read on 8000")
 
 
-def _open(ticker: str, **state):
-    from streamlit.testing.v1 import AppTest
-    test = AppTest.from_file(str(FRONTEND / "streamlit_app.py"), default_timeout=180)
-    test.query_params["ticker"] = ticker
-    test.session_state["company_panel"] = FP.TAB
-    for key, value in state.items():
-        test.session_state[key] = value
-    test.run()
-    assert not test.exception, test.exception
-    return test
-
-
 def _args(test) -> dict:
     found = [n for n in test.get("component_instance")
              if n.proto.component_name == "components.footprint.footprint"]
@@ -166,10 +155,11 @@ def _args(test) -> dict:
 
 
 @needs_api
-def test_the_tab_draws_the_open_company_beside_its_portfolio():
-    test = _open("BMRN")
-    labels = [t.label for t in test.tabs]
-    assert labels.index(FP.TAB) == labels.index("Portfolio") + 1
+def test_the_tab_draws_the_open_company_beside_its_portfolio(opens):  # noqa: F811
+    test = opens(FP.TAB, ticker="BMRN")
+    # The Portfolio tab holds tabs of its own, which count where every tab is drawn.
+    beside = [t.label for t in test.tabs if t.label in ("Portfolio", FP.TAB, "Catalysts")]
+    assert beside == ["Portfolio", FP.TAB, "Catalysts"]
     args = _args(test)
     assert args["page"]["ticker"] == "BMRN" and args["page"]["sites"]
     assert args["digest"] == frame.digest(args["page"])
@@ -178,16 +168,16 @@ def test_the_tab_draws_the_open_company_beside_its_portfolio():
 
 
 @needs_api
-def test_a_past_date_reads_the_registers_as_they_stood():
-    test = _open("BMRN", asof_date="2026-12-20")
+def test_a_past_date_reads_the_registers_as_they_stood(opens):  # noqa: F811
+    test = opens(FP.TAB, {"asof_date": "2026-12-20"}, ticker="BMRN")
     past = _args(test)["page"]
     assert past["past"] is True and past["as_of"] == "2026-12-20"
     assert any("HISTORICAL MODE" in m.value for m in test.markdown)
 
 
 @needs_api
-def test_a_click_on_a_shared_plants_company_opens_it():
-    test = _open("REGN")
+def test_a_click_on_a_shared_plants_company_opens_it(opens):  # noqa: F811
+    test = opens(FP.TAB, ticker="REGN")
     test.session_state["_uv_goto"] = {"ticker": "INCY", "tab": FP.TAB}
     test.run()
     assert not test.exception, test.exception

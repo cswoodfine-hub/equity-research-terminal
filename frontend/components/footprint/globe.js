@@ -37,7 +37,7 @@ export function mountMap(host, hooks) {
 
   let W = 0, H = 0, ratio = 1;
   let at = {lon: -30, lat: 25, k: 1, mode: "globe"};
-  let model = null, sets = [], sides = new Map(), nodes = new Map();
+  let model = null, sets = [], sides = new Map(), corners = new Map(), nodes = new Map();
   let coarse = null, fine = null, states = null, colours = null, hatch = null;
   let moving = false, resting = 0, frame = 0, flight = 0;
 
@@ -163,7 +163,12 @@ export function mountMap(host, hooks) {
       if (!on) continue;
       node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
       node.style.opacity = Math.min(1, facing * 7);
-      points.push({set, id: site.id, x, y, r: core.reach(mark) + (site.id === model.site ? 6 : 0), boxed: site.id === model.site, facing, badges: badgeBox(mark)});
+      points.push({set, id: site.id, x, y, mark, r: core.reach(mark) + (site.id === model.site ? 6 : 0), boxed: site.id === model.site, facing});
+    }
+    if (!moving) corners = core.badgeCorners(points);        // they hold still while the map turns
+    for (const q of points.filter((x) => x.mark.badges.length)) {
+      q.badges = core.badgeSpots(q.mark, corners.get(q.id));
+      nodes.get(q.id).querySelectorAll(".badge").forEach((b, i) => b.setAttribute("transform", `translate(${q.badges[i].map((v) => v.toFixed(1)).join(" ")})`));
     }
     for (const {site} of model.items.filter((i) => i.mark.dim)) {
       ids.add(site.id);
@@ -176,14 +181,6 @@ export function mountMap(host, hooks) {
     for (const [id, node] of nodes) if (!ids.has(id)) { node.remove(); nodes.delete(id); }
     if (!moving) hooks.rested(core.hidden(model.items, inSight));
     label(points);
-  }
-
-  /** Where a mark's letters stand, up and to the right of it. */
-  const badgeAt = (r, i) => [r * 0.75 + 7 + i * 15, -r * 0.75 - 6];
-  function badgeBox(mark) {
-    if (!mark.badges.length) return null;
-    const [x, y] = badgeAt(mark.r, 0);
-    return {x: x - 8, y: y - 8, w: 15 * mark.badges.length + 1, h: 16};
   }
 
   function label(points) {
@@ -235,9 +232,9 @@ export function mountMap(host, hooks) {
       h("path", {class: `mark-body is-${mark.fill}`, d: mark.rough ? outline(mark.shape, Math.max(2.5, r - 3)) : d, "data-tone": mark.tone}),
       mark.fill === "cross" && h("path", {class: "mark-cross", d: `M${-r * 0.5} ${-r * 0.5}L${r * 0.5} ${r * 0.5}M${r * 0.5} ${-r * 0.5}L${-r * 0.5} ${r * 0.5}`}),
       mark.glyph && h("path", {class: mark.fill === "none" ? "mark-glyph is-hollow" : "mark-glyph", d: GLYPHS[mark.glyph]}),
-      mark.badges.map((b, i) => h("g", {transform: `translate(${badgeAt(r, i).join(" ")})`, class: "badge", "data-tone": core.BADGES[b].tone},
-        h("rect", {x: -7, y: -7, width: 14, height: 14}), h("text", {y: 4.2, "text-anchor": "middle"}, core.BADGES[b].letter))),
-      on && h("path", {class: "mark-on", d: reticle(far + 5)}));
+      on && h("path", {class: "mark-on", d: reticle(far + 5)}),
+      mark.badges.map((b) => h("g", {class: "badge", "data-tone": core.BADGES[b].tone},
+        h("rect", {x: -7, y: -7, width: 14, height: 14}), h("text", {y: 4.2, "text-anchor": "middle"}, core.BADGES[b].letter))));
     return node;
   }
   /** Four corners about the mark being read. */

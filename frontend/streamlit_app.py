@@ -11975,6 +11975,7 @@ _cv_focus = _compsval_focus()
 engine = company_home.engine_for(
     companies, (_cv_focus, (st.session_state.get("_uv_goto") or {}).get("ticker"),
                 st.session_state.get("company_pick"), st.query_params.get("ticker")), engine)
+_new_list = st.session_state.get("engine", engine) != engine
 st.session_state["engine"] = engine
 if st.query_params.get("engine", engine) != engine:      # the address bar says the same
     if engine:
@@ -12061,6 +12062,12 @@ def _jump_to_search():
 # A button in the Universe tab's company dialog opens that company on another tab; the
 # company is applied here, before the selector reads its key.
 universe_page.apply_goto(tickers)
+
+# Krystal picked from the whole universe opens the cell and gene list. The Mac's Streamlit
+# takes a selector with another list for another selector, which would open on that list's
+# first company, so the pick is written back for it to read.
+if _new_list and st.session_state.get("company_pick") in tickers:
+    st.session_state["company_pick"] = st.session_state["company_pick"]
 
 # The chip's slice comes out of the name's column and nothing else: the search, the run
 # state and the refresh button keep the widths they had, so the bar reads as it did with

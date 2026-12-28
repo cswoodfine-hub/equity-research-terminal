@@ -139,6 +139,17 @@ test("sites too close to draw apart share a mark, but never across a tariff", ()
   assert.equal(core.groups(core.marks(P, at({product: "1"})), near, "plants", P).flatMap((g) => g.members).length, 2);   // dimmed ones are left out
 });
 
+test("a place is never split between two marks", () => {
+  // Along a line, in pixels: the large plant in Rivermouth goes into Northtown's mark, and the
+  // small one beside it, too far from Northtown to go there on its own, follows it.
+  const where = {north: 0, river: 26, river2: 32}, line = (a, b) => Math.abs(where[a.id] - where[b.id]);
+  const items = core.marks(P, at()).filter((i) => i.site.id in where);
+  const small = items.find((i) => i.site.id === "river2");
+  assert.ok(line({id: "north"}, {id: "river2"}) > core.reach(items[0].mark) + core.reach(small.mark) + 3);
+  assert.deepEqual(core.groups(items, line, "plants", P).map((g) => ids(g.members)), [["north", "river", "river2"]]);
+  assert.deepEqual(core.groups(items, (a, b) => 9 * line(a, b), "plants", P).map((g) => ids(g.members)), [["north"], ["river"], ["river2"]]);
+});
+
 test("the globe opens with the heaviest plant in sight and counts what it hides", () => {
   const items = core.marks(P, at()), open = core.opening(items), RAD = Math.PI / 180;
   assert.ok(core.angle(open, core.siteOf(P, "north")) <= 50 * RAD);
@@ -179,6 +190,23 @@ test("a label that fits nowhere falls back to its count, and one that fits keeps
   // The site being read has square corners about it, and a label off its corner clears them.
   const corner = (boxed) => core.spotOf({...free[0], r: 24, boxed}, "below right", 60, 30).x - 200;
   assert.ok(corner(true) >= 24 && corner(false) < 24);
+});
+
+test("a warning letter's mark covers no plant beside it", () => {
+  const at = (id, x, y, badges = []) => ({id, x, y, r: 12, mark: {r: 10, badges}});
+  const boxes = (p, corner) => core.badgeSpots(p.mark, corner).map(([x, y]) => ({x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}));
+  assert.deepEqual(core.badgeCorners([at("a", 100, 100, ["warning"]), at("b", 200, 100)]).get("a"), [1, -1]);
+  const near = [at("a", 100, 100, ["warning", "decision"]), at("b", 122, 82), at("c", 78, 82, ["decision"])];
+  const got = core.badgeCorners(near), a = boxes(near[0], got.get("a")), c = boxes(near[2], got.get("c"));
+  assert.deepEqual([...got.keys()], ["a", "c"]);
+  for (const box of a.concat(c)) for (const p of near) {
+    if ((a.includes(box) ? "a" : "c") !== p.id) assert.ok(!over(box, {x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}), `over ${p.id}`);
+  }
+  assert.ok(!a.some((x) => c.some((y) => over(x, y))), "the letters of two marks stand clear of each other");
+  // And no name is laid over them.
+  const [one] = [{...at("a", 100, 100, ["warning"]), badges: core.badgeSpots({r: 10, badges: ["warning"]}), w: 60, h: 16, short: 0}];
+  const name = boxOf(one, core.placeLabels([one, {id: "x", x: 124, y: 100, r: 6, w: 0, h: 16}, {id: "y", x: 76, y: 100, r: 6, w: 0, h: 16}], BOX, null).get("a"));
+  assert.ok(!over(name, boxes(one)[0]));
 });
 
 test("one of the heaviest plants stands its name off on a line before going without", () => {

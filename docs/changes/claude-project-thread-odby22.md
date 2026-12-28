@@ -17,6 +17,8 @@ payload was identical.
     first company on the next click, and the search box never found them.
   - The engine now follows the company in hand. Search reads the whole universe, exact tickers first.
   - The reader stays on the tab they are on when the next company has different tabs.
+  - Streamlit 1.50 takes a selector whose list has changed for a new one, which opens on its first
+    entry. So a pick that changes the engine is written back before the selector is drawn.
 - **Links that open a tab** used to look for Streamlit 1.50's tab markup, which 1.68 no longer has.
   `_uv_tab_click` now works on both. Three frames still look for the old markup, so on 1.68 (the
   hosted app and CI, not the Mac) their links do nothing: `components/covnav/index.html`,

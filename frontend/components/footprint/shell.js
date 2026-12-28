@@ -259,7 +259,6 @@ function key(items, lit) {
           h("circle", {class: "size-ring", cx: sizes[i] + 1, cy: high - sizes[i] - 1, r: sizes[i]})), core.money(v, page.revenue.total ? page.revenue.total.unit : "USD"))))));
     }
     if (has((m) => m.tone === "up" && m.fill === "none")) rows.push(line(shapeMark("circle", "up", false), "Lined up, allowed or for trials"));
-    if (has((m) => m.ring)) rows.push(line(h("span", {class: "ring-key", "aria-hidden": "true"}), "Its only plant for a medicine"));
   } else if (s.view === "fda") {
     for (const k of ["OAI", "VAI", "NAI", "none"]) if (has((m) => m.glyph === core.FDA[k].glyph)) rows.push(line(chip(core.FDA[k], 14), core.FDA[k].label));
     for (const [k, b] of Object.entries(core.BADGES)) if (has((m) => m.badges.includes(k))) rows.push(line(h("span", {class: "badge-tag", "data-tone": b.tone}, b.letter), b.label));
@@ -272,6 +271,7 @@ function key(items, lit) {
     for (const [k, text] of [["none", "Announced"], ["half", "Being built"], ["solid", "Built, approved or open"], ["cross", "Closing or dropped"]]) if (has((m) => m.fill === k)) rows.push(line(drawn_(k), text));
     if (items.length > lit.length) rows.push(line(h("span", {class: "dot-key", "aria-hidden": "true"}), "No project on file"));
   }
+  if (has((m) => m.ring)) rows.push(line(h("span", {class: "ring-key", "aria-hidden": "true"}), "Its only plant for a medicine"));
   const shapes = core.TYPES.filter((t) => has((m) => m.shape === t.shape));
   if (shapes.length > 1) rows.push(h("div", {class: "legend-shapes"}, shapes.map((t) => line(shapeMark(t.shape, "muted", false), t.label))));
   if (has((m) => m.rough)) rows.push(line(h("span", {class: "rough-key", "aria-hidden": "true"}), "Placed by town, not address"));

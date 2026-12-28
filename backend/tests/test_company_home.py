@@ -74,16 +74,39 @@ def _api_up() -> bool:
 needs_api = pytest.mark.skipif(not _api_up(), reason="API not running on 8000")
 
 
-def _open(**params):
-    """The app on the Financials tab, which asks for less than the front page does."""
+@pytest.fixture
+def opens(monkeypatch):
+    """Opens the app on one tab, with the address and the session keys a test gives.
+
+    The Mac's Streamlit draws every tab on every run. The Universe tab and the Comps
+    scorecard read the whole universe, which is most of the time a run takes there, and no
+    test that uses this looks at either, so both are left out."""
     from streamlit.testing.v1 import AppTest
-    test = AppTest.from_file(str(FRONTEND / "streamlit_app.py"), default_timeout=180)
-    for key, value in params.items():
-        test.query_params[key] = value
-    test.session_state["company_panel"] = "Financials"
-    test.run()
-    assert not test.exception, test.exception
-    return test
+    import universe_page
+    from test_comps_tab_ui import _patch_button_group_serialisation
+
+    read = urllib.request.urlopen
+
+    def answered(asked, *args, **kwargs):
+        if "/comps/valuation" in getattr(asked, "full_url", asked):
+            raise urllib.error.URLError("left out of this test")
+        return read(asked, *args, **kwargs)
+
+    _patch_button_group_serialisation()
+    monkeypatch.setattr(urllib.request, "urlopen", answered)
+    monkeypatch.setattr(universe_page, "render", lambda *args, **kwargs: True)
+
+    def go(tab: str, state: dict | None = None, **address):
+        test = AppTest.from_file(str(FRONTEND / "streamlit_app.py"), default_timeout=180)
+        for key, value in address.items():
+            test.query_params[key] = value
+        for key, value in {"company_panel": tab, **(state or {})}.items():
+            test.session_state[key] = value
+        test.run()
+        assert not test.exception, test.exception
+        return test
+
+    return go
 
 
 def _at(test) -> tuple:
@@ -95,8 +118,8 @@ def _at(test) -> tuple:
 
 
 @needs_api
-def test_a_company_on_no_engine_opens_from_a_link_and_stays_open():
-    test = _open(engine="pharma", ticker="BMRN")
+def test_a_company_on_no_engine_opens_from_a_link_and_stays_open(opens):
+    test = opens("Financials", engine="pharma", ticker="BMRN")
     assert _at(test) == ("BMRN", "", "BMRN", None)
     test.run()
     assert _at(test) == ("BMRN", "", "BMRN", None) and not test.exception
@@ -109,8 +132,8 @@ def test_a_company_on_no_engine_opens_from_a_link_and_stays_open():
 
 
 @needs_api
-def test_a_search_opens_it_on_the_tab_the_reader_is_on():
-    test = _open(engine="pharma", ticker="AZN")
+def test_a_search_opens_it_on_the_tab_the_reader_is_on(opens):
+    test = opens("Financials", engine="pharma", ticker="AZN")
     test.text_input(key="global_search").set_value("legend").run()
     assert not test.exception, test.exception
     assert _at(test) == ("LEGN", "", "LEGN", None)

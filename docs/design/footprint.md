@@ -36,7 +36,7 @@ companies again. `footprint/README.md` is the contract for the registers and the
   AstraZeneca's takes minutes: with none held it says so, and the medicine's Forecast is a click
   away.
 - **The latest FDA result** is the worst on the newest date, over the manufacturing project areas
-  only. "No record" is written as no record found, never as clean.
+  only. A plant with none reads "None listed", with a line saying that is not a clean record.
 - **A tariff** is the rate that applies to the country, beside the company's own agreement. It is
   never turned into a cost.
 - **On a past date** a row is used only where evidence for it had been published by then.
@@ -53,7 +53,9 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - The globe and a flat map are two drawings of the same marks. The table takes their place rather
   than sitting under them, so the page keeps to one screen.
 - Marks that would overlap are drawn as one with a count, except across tariff treatments. Clicking
-  it zooms in, and lists the plants once zooming no longer separates them.
+  it zooms in, and lists the plants once zooming no longer separates them. Plants in one place are
+  never split between two marks. A letter stands at a corner of its mark that covers no other plant.
+- The key explains every sign on the map in the view that is open, and no others.
 - A fact known only to the country shades the country. It is never a dot.
 - Colour always comes with a shape or a word: the FDA result and the tariff treatment are both.
 - Every fact in the sheet has its rating, its date and a link to its source.

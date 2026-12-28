@@ -278,16 +278,20 @@ export function marks(page, s) {
       || (b.site.group === "own") - (a.site.group === "own") || (a.site.name < b.site.name ? -1 : 1));
 }
 
+/** Two sites nearer than this, in pixels, are one place at the zoom in hand. */
+const ONE_PLACE = 8;
 /** Sites too close to draw apart, as one mark each. ``apart(a, b)`` is the distance between
- * two sites in pixels. In the tariff view a mark stands for one rate, and never for plants in
- * the US with plants outside it. */
+ * two sites in pixels. A place is never split: a small plant follows the large one beside it
+ * into that one's mark, or the map would name the town by the lesser of the two. In the tariff
+ * view a mark stands for one rate, and never for plants in the US with plants outside it. */
 export function groups(items, apart, view, page) {
   const out = [];
   const rate = (site) => (site.country === "US" ? "US" : (page.tariff.countries[site.country] || {}).rate);
   for (const item of items) {
     if (item.mark.dim) continue;
-    const home = out.find((g) => apart(g.lead.site, item.site) < Math.max(20, reach(g.lead.mark) + reach(item.mark) + 3)
-      && (view !== "supply" || rate(g.lead.site) === rate(item.site)));
+    const may = view === "supply" ? out.filter((g) => rate(g.lead.site) === rate(item.site)) : out;
+    const home = may.find((g) => g.members.some((m) => apart(m.site, item.site) < ONE_PLACE))
+      || may.find((g) => apart(g.lead.site, item.site) < Math.max(20, reach(g.lead.mark) + reach(item.mark) + 3));
     if (home) home.members.push(item); else out.push({lead: item, members: [item]});
   }
   return out;
@@ -345,6 +349,24 @@ export function hidden(items, inSight) {
 
 const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+const CORNERS = [[1, -1], [-1, -1], [1, 1], [-1, 1]];
+/** The middles of a mark's letters, out from one corner of it and measured from its own middle. */
+export const badgeSpots = (mark, [across, down] = CORNERS[0]) =>
+  mark.badges.map((_, i) => [across * (mark.r * 0.75 + 7 + 15 * i), down * (mark.r * 0.75 + 6)]);
+/** The corner each mark's letters stand at: up and to the right, or the first of the others
+ * where they cover no other mark and no other letters. */
+export function badgeCorners(points) {
+  const taken = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}));
+  const out = new Map();
+  for (const p of points.filter((q) => q.mark.badges.length)) {
+    const boxes = (corner) => badgeSpots(p.mark, corner).map(([x, y]) => ({id: p.id, x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}));
+    const corner = CORNERS.find((c) => boxes(c).every((b) => taken.every((t) => t.id === p.id || !hits(b, t)))) || CORNERS[0];
+    out.set(p.id, corner);
+    taken.push(...boxes(corner));
+  }
+  return out;
+}
+
 /** A side as up or down (-1, 0, 1) and left or right (-1, 0, 1). */
 export function sideOf(side) {
   return [side.startsWith("above") ? -1 : side.startsWith("below") ? 1 : 0,
@@ -382,7 +404,7 @@ const HEAVY = 4;                   // labels that may stand off their mark on a 
 export function placeLabels(points, box, held, covers = []) {
   const placed = covers.slice(), out = new Map();
   const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
-    .concat(points.filter((p) => p.badges).map((p) => ({id: "", x: p.x + p.badges.x, y: p.y + p.badges.y, w: p.badges.w, h: p.badges.h})));
+    .concat(points.flatMap((p) => (p.badges || []).map(([x, y]) => ({id: "", x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}))));
   const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
   const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
   const put = (p, w, h, short, reaches) => {
