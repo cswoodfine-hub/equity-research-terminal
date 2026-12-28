@@ -124,6 +124,81 @@ def hand_edits(conn) -> list:
     return [dict(r) for r in rows]
 
 
+def seed_loads(new, local_path) -> list:
+    """Seed loads made on this Mac that the new book does not hold, as rows to write.
+
+    A pull request's seeds reach the published book only at the next refresh, so a live
+    update loads them onto this Mac's book by hand. ``hand_edits`` leaves seed loads out,
+    since the seed files carry them, and the swap therefore dropped them: a book the run
+    published from a checkout taken before the merge, or a pulse pass that reseeds
+    nothing, put the new code on the old seeds until the next morning (accuracy swarm,
+    the verifier's missed item under SM-1).
+
+    A row comes across where its latest write here is a seed load, the new book reads it
+    differently, and the new book last wrote it before this Mac did. One the new book
+    wrote later is the new book's: an older seed must never undo a newer one. ``new`` is
+    a connection to the new book; this Mac's book is attached beside it."""
+    marks = ",".join("?" * len(SEEDED))
+    new.execute("ATTACH DATABASE ? AS here", (str(local_path),))
+    try:
+        rows = new.execute(
+            f"""WITH latest AS (
+                    SELECT e.*, ROW_NUMBER() OVER (
+                        PARTITION BY e.asset_id, IFNULL(e.indication_id, 0), e.region,
+                                     e.scenario, e.key, IFNULL(e.year, 0)
+                        ORDER BY e.changed_at DESC, e.id DESC) AS n
+                      FROM here.assumption_edits e),
+                mine AS (
+                    SELECT c.ticker, COALESCE(x.brand_name, x.generic_name) AS asset,
+                           i.name AS indication, a.region, a.scenario, a.key, a.year,
+                           a.value, a.text_value, a.unit, a.source, a.note, l.reason,
+                           l.changed_by, l.changed_at, l.rationale
+                      FROM latest l
+                      JOIN here.assumptions a ON a.asset_id = l.asset_id
+                       AND IFNULL(a.indication_id, 0) = IFNULL(l.indication_id, 0)
+                       AND a.region = l.region AND a.scenario = l.scenario
+                       AND a.key = l.key AND IFNULL(a.year, 0) = IFNULL(l.year, 0)
+                      JOIN here.assets x ON x.id = a.asset_id
+                      JOIN here.companies c ON c.id = x.owner_company_id
+                      LEFT JOIN here.indications i ON i.id = a.indication_id
+                     WHERE l.n = 1 AND l.op != 'delete'
+                       AND COALESCE(l.reason, '') IN ({marks}))
+                SELECT DISTINCT m.* FROM mine m
+                  JOIN main.companies c2 ON c2.ticker = m.ticker
+                  JOIN main.assets x2 ON x2.owner_company_id = c2.id
+                   AND (x2.brand_name = m.asset OR x2.generic_name = m.asset)
+                  LEFT JOIN main.indications i2 ON i2.name = m.indication
+                  LEFT JOIN main.assumptions a2 ON a2.asset_id = x2.id
+                   AND IFNULL(a2.indication_id, 0) = IFNULL(i2.id, 0)
+                   AND a2.region = m.region AND a2.scenario = m.scenario
+                   AND a2.key = m.key AND IFNULL(a2.year, 0) = IFNULL(m.year, 0)
+                 WHERE (m.indication IS NULL OR i2.id IS NOT NULL)
+                   AND NOT (a2.asset_id IS NOT NULL
+                            AND (a2.value IS m.value OR ABS(a2.value - m.value) < 1e-9)
+                            AND IFNULL(a2.text_value, '') = IFNULL(m.text_value, ''))
+                   AND IFNULL((SELECT MAX(e2.changed_at) FROM main.assumption_edits e2
+                                WHERE e2.asset_id = x2.id
+                                  AND IFNULL(e2.indication_id, 0) = IFNULL(i2.id, 0)
+                                  AND e2.region = m.region AND e2.scenario = m.scenario
+                                  AND e2.key = m.key
+                                  AND IFNULL(e2.year, 0) = IFNULL(m.year, 0)), '')
+                       < m.changed_at
+                 ORDER BY m.ticker, m.asset, m.key""", SEEDED).fetchall()
+    finally:
+        new.commit()
+        new.execute("DETACH DATABASE here")
+    out = []
+    for row in rows:
+        row = dict(row)
+        # Written back as the seed's own correction, so the reconcile still owns the row
+        # and a later change to the file reaches it.
+        row["reason"] = "seed_correction"
+        row["rationale"] = (f"a seed load on this Mac at {row['changed_at']}, carried at the"
+                            " swap: the new book last wrote this row before it")
+        out.append(row)
+    return out
+
+
 def resolutions(conn) -> list:
     """Each readout resolution here, by company, catalyst title and expected date."""
     query = """SELECT co.ticker, c.title, c.expected_date, r.outcome, c.status, r.event_date,
@@ -412,6 +487,12 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     new = db.get_connection(new_path)
     try:
         got = apply(new, edits_path, res_path)
+        # And the seed loads made here that the new book does not hold (seed_loads):
+        # a live update's hand-loaded seeds, which the guard does not name.
+        seeds_path = work / "carry_seeds.csv"
+        _write(seeds_path, EDIT_FIELDS, seed_loads(new, local_path))
+        got["seeds"] = apply_edits(new, seeds_path)
+        seeds_path.unlink()
         # Every event this book holds, whoever saw it: first sight survives the swap.
         # And every verdict given on the review list here, after the resolutions it may
         # name are carried (review.travelling).

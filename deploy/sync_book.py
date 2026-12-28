@@ -33,8 +33,10 @@ missing, those edits and every readout resolution on this Mac are first written 
 downloaded book (``_carry``, through ``backend/local_edits.py carry``), still logged as
 hand edits, so the Mac takes the day's refresh and pulse and keeps its own work until
 the published book carries it. Only if that cannot run, or leaves an edit missing, is
-the swap refused, with the log naming them, so nothing typed on this Mac is lost. Seed
-loads are not guarded: they come back from the files on the next load.
+the swap refused, with the log naming them, so nothing typed on this Mac is lost. A seed
+load made here (a live update loads a pull request's seeds by hand) is carried too where
+the new book reads the row differently and last wrote it before this Mac did
+(``local_edits.seed_loads``); it is not guarded, since the seed files carry it.
 
 Standard library only, the system Python, and the token trigger_refresh.py reads from
 the login keychain (it needs read access to the repository's contents for the
@@ -257,6 +259,10 @@ def _carry(local, part, missing: list, log, python=None, ask=None) -> dict | Non
     # The regulators' feed items the watch read (news_fda.carry_feeds), where the API's code says.
     if "feeds" in got:
         line += f"; {got.get('feeds') or 0} item(s) from FDA's and EMA's feeds kept"
+    # And the seed loads made here, a live update's, that the new book does not hold
+    # (local_edits.seed_loads): said only where one was kept.
+    if (got.get("seeds") or {}).get("written"):
+        line += f"; {got['seeds']['written']} seed load(s) made here kept"
     log(line)
     return got
 
