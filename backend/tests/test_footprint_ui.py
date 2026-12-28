@@ -106,7 +106,8 @@ def test_the_wrapper_sends_strict_json_and_a_digest_of_it():
     ({"action": "open", "ticker": "INCY", "nonce": "1"},
      {"ticker": "INCY", "tab": "Footprint", "set": {}}),
     ({"action": "goto", "ticker": "BMRN", "tab": "Forecast", "asset": 93, "nonce": "1"},
-     {"ticker": "BMRN", "tab": "Forecast", "set": {"fc_open_BMRN": {"asset": 93}}}),
+     {"ticker": "BMRN", "tab": "Forecast",
+      "set": {"fc_open_BMRN": {"asset": 93}, "fc_pick_BMRN": 93}}),
     ({"action": "goto", "ticker": "BMRN", "tab": "Portfolio", "asset": 93, "nonce": "1"},
      {"ticker": "BMRN", "tab": "Portfolio", "set": {"profile_asset": 93}}),
     ({"action": "goto", "ticker": "BMRN", "tab": "Holdings", "asset": 93, "nonce": "1"}, None),
@@ -121,6 +122,7 @@ def test_a_click_opens_one_place_once(value, want):
 def test_the_keys_a_click_sets_are_the_ones_the_app_reads():
     source = (FRONTEND / "streamlit_app.py").read_text(encoding="utf-8")
     assert 'return f"fc_open_{ticker}"' in source
+    assert 'pick_key = f"fc_pick_{ticker}"' in source
     assert 'st.session_state.get("profile_asset")' in source
 
 

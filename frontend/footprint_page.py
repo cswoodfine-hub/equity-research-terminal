@@ -52,7 +52,9 @@ def where_to(value, taken) -> dict | None:
     if value.get("action") == "open":
         return {"ticker": ticker, "tab": TAB, "set": {}}
     if value.get("action") == "goto" and value.get("tab") == "Forecast":
-        return {"ticker": ticker, "tab": "Forecast", "set": {f"fc_open_{ticker}": {"asset": asset}}}
+        # The card opens on the tab's own pick, so that is set with it, as its list does.
+        return {"ticker": ticker, "tab": "Forecast",
+                "set": {f"fc_open_{ticker}": {"asset": asset}, f"fc_pick_{ticker}": asset}}
     if value.get("action") == "goto" and value.get("tab") == "Portfolio":
         return {"ticker": ticker, "tab": "Portfolio", "set": {"profile_asset": asset}}
     return None
