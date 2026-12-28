@@ -8,13 +8,20 @@ agreement:KRYS,,krys-10k-2025,,,reported,may impact prices and availability of r
 agreement:LEGN,,legn-6k-2026q3,,,reported,we may face tariff exposure from certain pharmaceutical ingredients and processing materials that are imported from outside the U.S.,text,
 agreement:REGN,,regn-10q-2026q1,,,reported,"In April 2026, we announced agreements with the U.S. government",text,
 agreement:VKTX,,vktx-10q-2026q3,,,reported,,reader,Lists tariffs among general risks only
+area:azn-sales-all;area:azn-sales-us;area:azn-sales-cn;area:azn-sales-em;area:azn-sales-eu;area:azn-sales-row,,azn-6k-2026q3,,,reported,Table 6: Total Revenue by region,text,
+area:azn-staff-all,,azn-ar-2025,,,reported,"96,100 employees",text,
+area:bmrn-sales-all;area:bmrn-sales-us;area:bmrn-sales-eu;area:bmrn-sales-la;area:bmrn-sales-row;area:bmrn-sales-sanofi;area:bmrn-sales-cn,,bmrn-10q-2026q3,,,reported,"Rest of world 147,553 140,187 469,310 409,036",text,
+area:bmrn-staff-all;area:bmrn-staff-na;area:bmrn-staff-emea;area:bmrn-staff-la;area:bmrn-staff-apac;area:bmrn-staff-cn,,bmrn-10k-2025,,,reported,"As of December 31, 2025, we had 3,221 employees worldwide, of whom 1,518 were in operations",text,
+area:krys-sales-all;area:krys-sales-us;area:krys-sales-eu;area:krys-sales-jp;area:krys-sales-cn,,krys-10q-2026q3,,,reported,"Japan 8,762 — 25,259 — Total product revenue, net $ 127,341 $ 97,800 $ 362,920",text,
+area:krys-staff-all,,krys-10k-2025,,,reported,"As of February 11, 2026, we had 295 full-time employees",text,
+area:legn-sales-all;area:legn-sales-us;area:legn-sales-out,,legn-6k-2026q3,,,reported,Outside the United States of America 117.1 64.0 289.2 131.1,text,
+area:legn-sales-cn,,legn-20f-2025,,,reported,"If we launch cilta-cel in Greater China, we will lead commercialization efforts there",text,
+area:legn-staff-all,,legn-20f-2025,,,reported,"As of December 31, 2025, we had approximately 2,900 full-time employees",text,
+area:legn-staff-all-202611,,legn-6k-2026q3,,,reported,"Our team of approximately 3,300 employees in the United States, China and Europe",text,
+area:legn-staff-cn,,legn-6k-2026q3,,,reported,"Our team of approximately 3,300 employees in the United States, China and Europe",text,
 count:azn-operations,,azn-ar-2025,,,reported,"we employed 16,900 people at 31 Operations sites",text,
-count:azn-staff,,azn-ar-2025,,,reported,"96,100 employees",text,
 count:azn-us-sites,,azn-6k-20251124,,,reported,"home to 19 R&D, manufacturing and commercial sites",text,
 count:azn-us-sites,,azn-us-impact-2026,,,reported,,reader,"23 US sites, 12 of them manufacturing and supply"
-count:bmrn-staff,,bmrn-10k-2025,,,reported,"As of December 31, 2025, we had 3,221 employees worldwide, of whom 1,518 were in operations",text,
-count:krys-staff,,krys-10k-2025,,,reported,"As of February 11, 2026, we had 295 full-time employees",text,
-count:legn-staff,,legn-20f-2025,,,reported,"As of December 31, 2025, we had approximately 2,900 full-time employees",text,
 country:azn-ops-au,,azn-ar-2025,,,reported,"in the US, Sweden, France, Australia and the UK",text,
 country:azn-ops-br;country:azn-ops-id;country:azn-ops-mx,,azn-ar-2025,,,reported,"regional supply sites in Brazil, Indonesia and Mexico",text,
 country:azn-ops-eg;country:azn-ops-jp;country:azn-ops-ru,,azn-ar-2025,,,reported,"with local supply sites in Egypt, Japan and Russia",text,
@@ -25,6 +32,48 @@ country:azn-origin-flumist,,label-flumist,,,reported,Product of the United Kingd
 country:azn-origin-iressa,,label-iressa,,,reported,Product of Belgium,data,
 country:azn-origin-pulmicort-respules,,label-pulmicort-respules,,,reported,Product of Sweden,data,
 country:azn-origin-symbicort,,label-symbicort,,,reported,Product of France,data,
+country:krys-cleared-es,,krys-10q-2026q3,,,reported,We also expect a pricing decision in Spain before the end of the year.,text,
+country:krys-cleared-gb,,krys-10q-2026q3,,,reported,"in May 2026, received approval in the UK",text,
+country:krys-cleared-it,,krys-10q-2026q3,,,reported,now expect to launch VYJUVEK in Italy in early 2027,text,
+country:krys-sold-de,,krys-10q-2026q3,,,reported,"We launched VYJUVEK in the United States in 2023, in Germany in August 2025, and in France and Japan in October 2025.",text,
+country:krys-sold-fr,,krys-10q-2026q3,,,reported,"We launched VYJUVEK in the United States in 2023, in Germany in August 2025, and in France and Japan in October 2025.",text,
+country:krys-sold-jp,,krys-10q-2026q3,,,reported,"We launched VYJUVEK in the United States in 2023, in Germany in August 2025, and in France and Japan in October 2025.",text,
+country:krys-sold-us,,krys-10q-2026q3,,,reported,"We launched VYJUVEK in the United States in 2023, in Germany in August 2025, and in France and Japan in October 2025.",text,
+country:legn-cleared-cn,,legn-20f-2025,,,reported,"If we launch cilta-cel in Greater China, we will lead commercialization efforts there",text,
+country:legn-cleared-jp,,legn-20f-2025,,,reported,,reader,Approval by Japan's health ministry in 2022
+country:legn-sold-at,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-au,,legn-release-2026q1,,,reported,,reader,The release names the four launches
+country:legn-sold-be,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-br,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-ch,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-cz,,legn-release-2026q1,,,reported,,reader,The release names the four launches
+country:legn-sold-de,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-dk,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-es,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-gb,,legn-slides-2025q3,,,reported,,reader,Slide 18: approved for the private market
+country:legn-sold-ie,,legn-6k-2026q2,,,reported,"Launched CARVYKTI ® in Ireland, bringing availability to 348 global sites and 19 global markets.",text,
+country:legn-sold-il,,legn-slides-2025q3,,,reported,,reader,Slide 18: approved for the private market
+country:legn-sold-it,,legn-release-2026q1,,,reported,,reader,The release names the four launches
+country:legn-sold-lu,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-pl,,legn-release-2026q1,,,reported,,reader,The release names the four launches
+country:legn-sold-pt,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-sa,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-se,,legn-slides-2025q3,,,reported,,reader,Slide 18 lists the markets launched
+country:legn-sold-us,,label-carvykti,,,reported,,reader,"US label in force, first approved in 2022"
+country:legn-tie-genscript,,genscript-ar-2025,,,reported,,reader,GenScript held 47.18% at 31 December 2025
+country:legn-tie-genscript,,legn-20f-2025,,,reported,Genscript is currently our largest shareholder and three of the eleven members of our Board are employees of Genscript.,text,
+country:legn-tie-greater-china,,legn-20f-2025,,,reported,"where we assume 70% of development, production and commercialization costs and retain or bear 70% of pre-tax profits or losses",text,
+delivery:krys-vyjuvek-collect,,label-vyjuvek,,,reported,,reader,Description and dosage sections
+delivery:krys-vyjuvek-make,,krys-10k-2025,,,reported,"in addition to ANCORIS, where VYJUVEK is currently manufactured",text,
+delivery:krys-vyjuvek-ship,,krys-10k-2025,,,reported,"in 2024, our specialty pharmacy provider was affected by a cybersecurity incident that delayed reimbursement approvals and had a negative impact on our product revenue",text,
+delivery:krys-vyjuvek-ship,,label-vyjuvek,,,reported,Store the VYJUVEK carton in the pharmacy at -15°C to -25°C,text,
+delivery:krys-vyjuvek-treat,,krys-10q-2026q3,,,reported,,reader,Says the same of the US label
+delivery:krys-vyjuvek-treat,,label-vyjuvek,,,reported,"should be applied by a healthcare professional (HCP), patient, or caregiver either at a healthcare professional setting (e.g., clinic) or at a home setting",text,
+delivery:legn-carvykti-collect,,label-carvykti,,,reported,"CARVYKTI is prepared from the patient's peripheral blood mononuclear cells, which are obtained via a standard leukapheresis procedure.",text,
+delivery:legn-carvykti-make,,legn-6k-202601-deck,,,reported,97% Manufacturing Success Rate,text,"Same slide: <30-day median turnaround time, as of 21 December 2025"
+delivery:legn-carvykti-ship,,label-carvykti,,,reported,All sites approved for infusion will support required storage conditions for vapor phase of liquid nitrogen.,text,
+delivery:legn-carvykti-treat,,legn-6k-20260112,,,reported,bringing total availability to more than 279 sites across 14 global markets,text,
+delivery:legn-carvykti-treat,,legn-6k-2026q3,,,reported,CARVYKTI is now available across 373 treatment sites in 20 global markets.,text,
 event:azn-coppell-open,,azn-coppell-20251014,,,reported,,reader,$445m expansion unveiled
 event:catalent-warning-2025-11,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, read through a web page reader"
 event:catalent-warning-2025-11,,pharmamfg-bloomington-20260810,,,reported,,reader,On the April 2026 re-inspection
@@ -242,6 +291,9 @@ role:LEGN.morris-plains-novartis;link:morris-plains-novartis.carvykti.cells,,leg
 role:REGN.bloomington-novo;link:bloomington-novo.eylea-hd.fill,,regn-10q-2026q1,,,reported,"The Company resubmitted its application seeking FDA approval for filling of the EYLEA HD pre-filled syringe (""PFS"") at Catalent Indiana, where the FDA has recently conducted a site re-inspection.",text,
 role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden,,vktx-10k-2025,,,reported,"we entered into broad, multi-year manufacturing agreements, or the Manufacturing Agreements, with Corden Pharma Colorado, Inc. and its affiliates, or CordenPharma, covering both the active pharmaceutical ingredient, or API, and final finished product supply for VK2735",text,
 role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden;link:boulder-corden.vk2735.api;link:muttenz-corden.vk2735.api;link:plankstadt-corden.vk2735.fill;link:amadora-corden.vk2735.fill;link:caponago-corden.vk2735.fill,,vktx-10k-2025,,,judgement,,reader,The exhibit list names the Corden companies that signed each agreement. Matching company to plant and step is ours.
+rule:cn-biosecure,,biosecure-law,,,reported,,reader,
+rule:cn-biosecure,,eastwest-biosecure-20261221,,,reported,,reader,No list had been published by then
+rule:cn-fda-data,,cfr-314-106,,,reported,,reader,
 site:allentown-sharp,,fda-inspections,,2026-04-22,reported,,data,"FEI 3004161147: FDA has inspected this plant, most recently to 2026-04-22"
 site:allentown-sharp,,fda-register,"Sharp Packaging Services, LLC",,reported,"Sharp Packaging Services, LLC: LABEL; MANUFACTURE; PACK; RELABEL; REPACK; STERILIZE. Registered to 12/31/2027",data,FEI 3004161147
 site:amadora-corden,,fda-inspections,,2022-04-21,reported,,data,"FEI 3005026214: FDA has inspected this plant, most recently to 2022-04-21"
@@ -429,7 +481,7 @@ site:shanbally-biomarin;role:BMRN.shanbally-biomarin;link:shanbally-biomarin.vim
 site:shanghai-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 1,000 across Shanghai and Beijing"
 site:shanghai-azn-cell;project:azn-shanghai-cell,,azn-6k-20260129,,,reported,AstraZeneca will also become the first global biopharmaceutical leader with end-to-end cell therapy capabilities in China,text,
 site:shanghai-azn-cell;role:AZN.shanghai-azn-cell;project:azn-shanghai-cell,,fierce-shanghai-20260319,,,reported,,reader,
-site:shanghai-azn;role:AZN.shanghai-azn;count:azn-china-staff,,azn-6k-20260129,,,reported,"Headquartered in Shanghai, AstraZeneca employs over 17,000 people in China",text,
+site:shanghai-azn;role:AZN.shanghai-azn;area:azn-staff-cn,,azn-6k-20260129,,,reported,"Headquartered in Shanghai, AstraZeneca employs over 17,000 people in China",text,
 site:shepherdsville-azn;role:AZN.shepherdsville-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: MANUFACTURE. Registered to 12/31/2027,data,FEI 3014798309
 site:shijiazhuang-azn-cspc;role:AZN.shijiazhuang-azn-cspc;project:azn-cspc,,fierce-cspc-20260805,,,reported,,reader,
 site:singapore-azn,size;staff,edb-singapore-20241107,,,reported,,reader,"58 acres in Tuas South, and more than 800 jobs"

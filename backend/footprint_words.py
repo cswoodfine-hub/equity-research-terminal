@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 
+import footprint_trials as trial_sites
+
 LEADS = 0.10     # an only plant leads the page where this much of revenue rests on it
 SMALL = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
@@ -41,7 +43,7 @@ def _and(words: list) -> str:
 
 
 def _number(n: int) -> str:
-    return SMALL[n] if n < 10 else str(n)
+    return SMALL[n] if n < 10 else f"{n:,}"
 
 
 def _count(n: int, noun: str) -> str:
@@ -61,12 +63,23 @@ def _medicines(names: list) -> str:
     return _and(names) + "," if len(names) <= 3 else _count(len(names), "medicine")
 
 
+# Countries whose names want an article, the two everybody shortens among them.
+SPOKEN = {"United States": "the US", "United Kingdom": "the UK",
+          "United Arab Emirates": "the UAE", "Netherlands": "the Netherlands",
+          "Philippines": "the Philippines", "Dominican Republic": "the Dominican Republic"}
+
+
+def spoken(name: str) -> str:
+    """A country's name inside a sentence."""
+    return SPOKEN.get(name, name)
+
+
 def _by_country(sites: list) -> str:
     """Where a set of sites stands, the country with most first."""
     seen: dict = {}
     for site in sites:
         seen[site["country_name"]] = seen.get(site["country_name"], 0) + 1
-    return _and([f"{_number(n)} in {'the ' if name.startswith('United') else ''}{name}"
+    return _and([f"{_number(n)} in {spoken(name)}"
                  for name, n in sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))])
 
 
@@ -90,7 +103,9 @@ def answers(page: dict) -> dict:
     """What each view answers: its answer in one sentence, and what a reader should know
     beside it."""
     told = {"plants": plants(page), "fda": standing(page), "supply": supply(page),
-            "capacity": capacity(page)}
+            "capacity": capacity(page), "china": china(page), "trials": trials(page)}
+    if "patients" in page["views"]:
+        told["patients"] = patients(page)
     if page["sites"] and not page["researched"]:
         n = len(page["sites"])
         partial = (f"{page['name']} has not been researched yet. Its {_count(n, 'place')} on file "
@@ -246,3 +261,142 @@ def capacity(page: dict) -> tuple:
     if not dated:
         return f"{lead}.", "None has a date."
     return f"{lead}.", f"Next due: {dated[0]['name']}, {dated[0]['due_text'].lower()}."
+
+
+# ---- Where the evidence will come from ---------------------------------------------------------
+
+def _share(share: float) -> str:
+    return "under 1%" if 0 < share < 0.005 else f"{share:.0%}"
+
+
+def _mix(mix: dict, names: dict) -> str:
+    """The three countries with most sites. The US is always among them, because whether it
+    is there is what a reader of a trial wants to know first."""
+    total = sum(mix.values())
+    first = list(mix)[:3]
+    said = [f"{_share(mix[c] / total)} in {spoken(names[c][1])}" for c in first]
+    if "US" not in first:
+        said.append(f"{_share(mix['US'] / total)} in the US" if "US" in mix else "none in the US")
+    return _and(said)
+
+
+def trials(page: dict) -> tuple:
+    """Where will the evidence come from?"""
+    held, name = page["trials"], page["name"]
+    if held["note"]:
+        return held["note"], ""
+    late = [r for r in held["rows"] if r["late"]]
+    rows = late or held["rows"]
+    if not rows:
+        return f"No active trial is on file for {name}.", ""
+    kind, n = "late-stage trial" if late else "trial", len(rows)
+    mix, names = trial_sites.tally(rows), held["countries"]
+    whose = _owned(name) if late else "Its"
+    if n == 1:
+        drug = next((m["name"] for m in held["medicines"] if m["key"] == rows[0]["medicine"]), "")
+        lead = f"{whose} one {kind}, {rows[0]['name']}{f' ({drug})' if drug else ''}, lists"
+    else:
+        runs = {r.get("partner") for r in rows}
+        by = "" if len(runs) > 1 or None in runs else (
+            f", {'both' if n == 2 else 'all'} run by {next(iter(runs))},")
+        lead = f"{whose} {_number(n)} {kind}s{by} list"
+    listed = _count(sum(mix.values()), "site")
+    if not mix:
+        lead += " no site yet"
+    elif len(mix) == 1:
+        lead += f" {listed}{', all' if sum(mix.values()) > 1 else ''} in {spoken(names[next(iter(mix))][1])}"
+    else:
+        lead += f" {listed} in {_number(len(mix))} countries: {_mix(mix, names)}"
+    if not late:
+        lead = f"{name} has no late-stage trial. {lead}"
+    return f"{lead}.", _leaning(rows, names)
+
+
+def _leaning(rows: list, names: dict) -> str:
+    """Trials with no American site, and trials that rest on one country."""
+    if len({c for r in rows for c in r["mix"]}) < 2:
+        return ""
+    none = sum(trial_sites.no_us(r) for r in rows)
+    if len(rows) == 1:
+        return "It lists no US site." if none else ""
+    lean: dict = {}
+    for code in filter(None, map(trial_sites.leader, rows)):
+        lean[code] = lean.get(code, 0) + 1
+    said = [f"{_upper(_number(none))} {'lists' if none == 1 else 'list'} no US site." if none
+            else "Every one lists a US site."]
+    if not lean:
+        return f"{said[0]} None has most of its sites in one country."
+    n, top = sum(lean.values()), max(lean, key=lambda c: (lean[c], c))
+    where = spoken(names[top][1])
+    said.append(f"One has most of its sites in {where}." if n == 1 else
+                f"{_upper(_number(n))} have most of their sites in one country, "
+                f"{'all' if lean[top] == n else _number(lean[top])} of them in {where}.")
+    return " ".join(said)
+
+
+# ---- How much rests on China -------------------------------------------------------------------
+
+def china(page: dict) -> tuple:
+    """How much rests on China? The shares first, then what stands there, then who has a hold
+    on the company from there, then what was read and came to nothing."""
+    name, read = page["name"], page["china"]
+    bars = {b["key"]: b for b in read["bars"]}
+    kind = "late-stage trial" if read["late"] else "trial"
+    shares = [f"{'about ' if bars[k]['about'] else ''}{_share(bars[k]['share'])} of {{}} {words}"
+              for k, words in (("sales", "sales"), ("trials", f"{kind} sites"), ("staff", "staff"))
+              if bars[k]["share"]]
+    facts = []
+    if shares:
+        facts.append(f"China accounts for {_and([shares[0].format(_owned(name))] + [x.format('its') for x in shares[1:]])}.")
+    there = [s for s in page["sites"] if s["built"] and s["country"] == "CN"]
+    if there:
+        facts.append(_there(page, there))
+    facts += [c["text"].split(". ")[0].rstrip(".") + "." for c in page["countries"]
+              if c["code"] == "CN" and c["kind"] == "tie"][:1]
+    if read["only"]:
+        n = len(read["only"])
+        facts.append(f"{_upper(_number(n))} {kind}{'' if n == 1 else 's'} "
+                     f"{'runs' if n == 1 else 'run'} only there.")
+    nothing = [words for key, words in (("sales", "sales"), ("trials", f"{kind} sites"))
+               if bars[key]["share"] == 0]
+    if not page["researched"]:
+        unread = "Its sales, staff, plants and suppliers there have not been read yet."
+        if not facts:
+            facts.append(f"None of {_owned(name)} {kind} sites is in China." if nothing else
+                         f"Nothing has been read on what rests on China for {name}.")
+        return facts[0], " ".join(facts[1:2] + [unread])
+    if not facts:
+        facts.append(f"Nothing on file rests on China for {name}.")
+        nothing += ["plants", "suppliers"]
+    if nothing:
+        facts.append(f"It has no {_and(nothing).replace(' and ', ' or ')} there.")
+    return facts[0], " ".join(facts[1:3])
+
+
+def _there(page: dict, sites: list) -> str:
+    """Its plants and suppliers in China, and whether one is known to supply the US."""
+    name, read = page["name"], page["china"]
+    if len(sites) == 1 and sites[0]["group"] == "contract":
+        made = f", which makes {_and(read['made'])}" if read["made"] else ""
+        return f"One {name} supplier is in China: {sites[0]['operator']}{made}."
+    whole = sum(1 for s in page["sites"] if s["built"])
+    some = len(sites) < whole
+    lead = (f"{_upper(_number(len(sites)))} of {_owned(name)} {_number(whole)} plants on file "
+            f"{'is' if len(sites) == 1 else 'are'} in China" if some else
+            f"Every {name} plant on file is in China")
+    if read["to_us"]:
+        return f"{lead}, and {_and(read['to_us'])} made there {'is' if len(read['to_us']) == 1 else 'are'} sold in the US."
+    return f"{lead}, {'not' if len(sites) == 1 else 'none'} known to supply the US."
+
+
+# ---- Reaching patients -------------------------------------------------------------------------
+
+def patients(page: dict) -> tuple:
+    """Can the therapy be delivered? How it is given leads, and how it is made follows."""
+    chain = page["delivery"]
+    if not chain:
+        return (f"{page['name']} has no cell, gene or radioligand therapy on sale."
+                if page["researched"] else
+                f"How {_owned(page['name'])} therapies reach patients has not been read yet.", "")
+    first = {r["step"]: r["text"] for r in chain if r["product"] == chain[0]["product"]}
+    return first.get("treat", ""), first.get("make", "")

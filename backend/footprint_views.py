@@ -1,0 +1,108 @@
+"""What the later views of the Footprint tab read, worked out once from the rows on file.
+
+Three things: how much of a company rests on China, how a cell, gene or radioligand therapy
+gets to a patient, and which views a company is offered. The page draws these and works none
+of them out again, so a sentence, a bar and a mark on the map cannot disagree.
+
+Nothing is estimated. A share is one stated figure over another, and where a company does not
+give one the row says so and says where the figure is hidden, if that is known.
+"""
+
+from __future__ import annotations
+
+import footprint_trials as trials
+
+CHINA = "CN"            # the mainland; Hong Kong, Macau and Taiwan are counted apart
+
+
+# ---- How much rests on China? ------------------------------------------------------------------
+
+def china(page: dict) -> dict:
+    """Four shares side by side, and what stands behind them. ``None`` for a share means it
+    is not reported, which is not nought."""
+    rows = page["trials"]["rows"]
+    late = [r for r in rows if r["late"]]
+    read = late or rows
+    plants = [s for s in page["sites"] if s["built"]]
+    there = [s for s in plants if s["country"] == CHINA]
+    making = [l for s in there for l in s["links"] if l["mine"] and l["counted"]]
+    resting = [r for r in read if trials.share_in(r, CHINA) > trials.HALF]
+    return {
+        "bars": [_stated(page, "sales", "Sales"), _sites(page, read, bool(late)),
+                 _plants(page, plants, there), _stated(page, "staff", "Staff")],
+        "made": sorted({l["product"] for l in making}),
+        "to_us": sorted({l["product"] for l in making if {"US", "World"} & set(l["market"])}),
+        "late": bool(late),
+        "resting": [r["id"] for r in resting],
+        "only": [r["id"] for r in resting if set(r["mix"]) == {CHINA}]}
+
+
+def _bar(key: str, label: str, share, text: str, note: str = "", proof: dict | None = None,
+         about: bool = False) -> dict:
+    return {"key": key, "label": label, "share": share, "text": text, "note": note,
+            "about": about, **(proof or {"rating": None, "evidence": []})}
+
+
+def _stated(page: dict, what: str, label: str) -> dict:
+    """Sales or staff in China over the company's own total."""
+    rows = {r["id"]: r for r in page["by_country"] if r["what"] == what}
+    whole = next((r for r in rows.values() if r["area"] == "*"), None)
+    part = next((r for r in rows.values() if r["area"] == CHINA), None)
+    proof = part and {k: part[k] for k in ("rating", "evidence")}
+    if part is None or part["value"] is None:
+        if not page["researched"]:
+            text = "Not read yet"
+        elif whole is None and what == "sales":
+            text = "Nothing on sale yet"
+        else:
+            text = "Not reported"
+        return _bar(what, label, None, text, part["note"] if part else "", proof)
+    if not part["value"]:
+        return _bar(what, label, 0.0, "None", part["note"], proof)
+    return _bar(what, label, part["share"], part["figure"], part["note"], proof,
+                about=bool(part["stated"]))
+
+
+def _sites(page: dict, rows: list, late: bool) -> dict:
+    mix = trials.tally(rows)
+    total, there = sum(mix.values()), mix.get(CHINA, 0)
+    label = "Late-stage trial sites" if late else "Trial sites"
+    if not total:
+        return _bar("trials", label, None,
+                    page["trials"]["note"] or "No trial on file", proof=None)
+    return _bar("trials", label, there / total,
+                f"{there:,} of {total:,}" if there else f"None of {total:,}",
+                proof={k: page["trials"][k] for k in ("rating", "evidence")})
+
+
+def _plants(page: dict, plants: list, there: list) -> dict:
+    if not page["researched"]:
+        return _bar("plants", "Plants on file", None, "Not researched yet")
+    if not plants:
+        return _bar("plants", "Plants on file", None, "No plant on file")
+    return _bar("plants", "Plants on file", len(there) / len(plants),
+                f"{len(there)} of {len(plants)}" if there else f"None of {len(plants)}")
+
+
+# ---- Which views, and which one first -----------------------------------------------------------
+
+def offered(page: dict, engine: str | None) -> tuple:
+    """(the views this company is offered, the one its page opens on).
+
+    Reaching patients is offered where there is a delivery chain on file, or the company is a
+    cell and gene developer. A page opens on what matters most for the kind of company: how a
+    therapy reaches a patient where that is all it sells, the plants its sales rest on, or,
+    with nothing on sale or no site research yet, where its evidence will come from."""
+    ids = ["plants", "fda", "supply", "capacity", "china", "trials"]
+    chained = {r["product"] for r in page["delivery"]}
+    if chained or engine == "cellgene":
+        ids.append("patients")
+    sold = {p["name"] for p in page["products"]
+            if p["revenue"] or any(s["stage"] == "commercial" for s in p["sites"])}
+    if chained and sold <= chained:
+        first = "patients"
+    elif page["researched"] and (sold or not page["trials"]["rows"]):
+        first = "plants"
+    else:
+        first = "trials" if page["trials"]["rows"] else "plants"
+    return ids, first

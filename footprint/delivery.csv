@@ -1,0 +1,9 @@
+fact_id,ticker,asset_id,product,step,headline,text,as_of,from,until
+krys-vyjuvek-collect,KRYS,419,Vyjuvek,collect,Nothing to collect,Vyjuvek is a gene therapy gel for the skin. No cells are taken from the patient.,2026-10-21,,
+krys-vyjuvek-make,KRYS,419,Vyjuvek,make,"One plant, in Pittsburgh",Krystal makes it at its own plant in Pittsburgh. A second plant nearby is built and needs an FDA inspection before it can supply Vyjuvek.,2026-02-17,,
+krys-vyjuvek-ship,KRYS,419,Vyjuvek,ship,"Frozen, then mixed by a pharmacy",A limited number of specialty pharmacies store it frozen and mix it into the gel. In 2024 a cyber attack on Krystal's pharmacy provider delayed payment approvals and hurt sales.,2026-02-17,,
+krys-vyjuvek-treat,KRYS,419,Vyjuvek,treat,At home or in a clinic,"Vyjuvek is applied at home or in a clinic by a professional, a caregiver or the patient, so it needs no special treatment centre.",2026-10-21,,
+legn-carvykti-collect,LEGN,414,Carvykti,collect,From the patient's own blood,"White blood cells are taken from each patient by leukapheresis, a standard procedure that filters blood.",2025-10-16,,
+legn-carvykti-make,LEGN,414,Carvykti,make,"Under 30 days, 97% succeed","Each dose is made for one patient. Legend states a median turnaround of under 30 days and a 97% success rate, as of December 2025.",2025-12-21,,
+legn-carvykti-ship,LEGN,414,Carvykti,ship,Frozen below −120 °C,"It goes straight to the infusion centre in liquid nitrogen vapour, and every approved site must be able to store it that way.",2025-10-16,,
+legn-carvykti-treat,LEGN,414,Carvykti,treat,373 treatment sites,"Carvykti is available at 373 treatment sites in 20 markets, up from 279 in 14 markets in December 2025.",2026-11-10,,
