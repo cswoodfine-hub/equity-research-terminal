@@ -140,6 +140,40 @@ def test_the_rows_a_seed_load_wrote_are_compared_row_by_row(L):
     assert L.row_changes(before, before) == []
 
 
+def _wal_book(path):
+    conn = sqlite3.connect(str(path))
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("CREATE TABLE assumptions (asset_id, indication_id, region, scenario, key, year,"
+                 " value, text_value)")
+    conn.execute("INSERT INTO assumptions VALUES (1, NULL, 'US', 'base', 'pos', NULL, 0.5, NULL)")
+    conn.commit()
+    return conn
+
+
+def test_a_copy_of_a_wal_book_is_read_once_its_writer_has_closed(L, tmp_path, monkeypatch):
+    """The live book is in WAL mode and so is a backup of it. The first seed check on
+    28 Dec could not open its own copy read-only: the copy had no -shm beside it."""
+    live = _wal_book(tmp_path / "live.db")              # held open, as the app holds the book
+    monkeypatch.setattr(L, "book", lambda: tmp_path / "live.db")
+    copy = L.copy_book(tmp_path / "copy.db")
+    assert open(copy, "rb").read(20)[18:20] == b"\x02\x02"          # the copy is in WAL mode
+    want = {(1, None, "US", "base", "pos", None): (0.5, None)}
+    assert L.assumption_rows(copy, copy=True) == want
+    assert L.assumption_rows(tmp_path / "live.db") == want        # the live book, read as before
+    live.close()
+
+
+def test_a_copy_with_pages_still_in_its_wal_is_not_read(L, tmp_path):
+    writer = _wal_book(tmp_path / "copy.db")             # a writer that has not let go
+    writer.execute("PRAGMA wal_autocheckpoint = 0")
+    writer.execute("INSERT INTO assumptions VALUES (2, NULL, 'EU', 'base', 'pos', NULL, 0.4, NULL)")
+    writer.commit()
+    assert (tmp_path / "copy.db-wal").stat().st_size > 0
+    with pytest.raises(L.Stop, match="not yet in the copy"):
+        L.assumption_rows(tmp_path / "copy.db", copy=True)
+    writer.close()
+
+
 def test_the_update_is_one_job_and_one_line(L, world, monkeypatch):
     """Fast-forward by commit, local files kept, values read before and after, live
     compared with the clean tree, and the owner's words in the log."""
