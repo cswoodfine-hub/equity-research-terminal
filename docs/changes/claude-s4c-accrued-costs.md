@@ -38,8 +38,11 @@ $4,614.9bn (+$43.5bn, +1.0%). No call changes.
 | Owed on past deals | fact | -6.3 | 18.75 | nine companies, under 1% each |
 | Long-term investments | fact | +9.3 | 18.98 | LLY to 943.14, AZN to 194.83, GSK 54.46 to 55.07 |
 
-The check put partner-booked sales at -$1.22 on Pfizer. That matches the products on sale (-$1.32). The same higher
-rate falls on its company lines (-$0.78), its pipeline (-$0.46) and the launches its research buys (-$1.48).
+Partner-booked sales take $4.34 off Pfizer: products on sale -$1.32, company lines -$0.78, pipeline -$0.46, future launches
+-$1.48, rolling to today -$0.27 and other +$0.03. The check first said -$1.22, on one flat rate for tablets and biologics alike, and now
+gets about -$3.50. The first three parts agree within $0.05. It costs launches on the mix with partner-booked sales in it (26.6%
+against 28.0% here), which gives PFE 19.53, AZN 200.96 and BIIB 196.12. Not taken: partners book 1.6% of the revenue of the launches the
+research rate is measured on. On 2025 sales the modelled products' cost is within 0.1% of the filed rate at Pfizer and 0.3% at AstraZeneca.
 
 Regeneron's rise (+9.6%): 199ae154 took its accrued liabilities out of the cash, unpaid tax among them, and added back only
 the tax it paid. It incurred $3,719mm over three years and paid $2,866mm (2.0 points of sales). It also put $903mm into
