@@ -3295,7 +3295,8 @@ def tab(request):
 def test_the_live_call_reads_the_models_value_or_says_why_not(tab):
     page = tab["page"]
     assert not page["late"] and not page["failed"], (page["late"], page["failed"])
-    assert len(page["six"]) == 6 and all(x["v"] and x["k"] and x["tip"] for x in page["six"])
+    assert 6 <= len(page["figures"]) <= 12
+    assert all(x["v"] and x["k"] and x["tip"] for x in page["figures"])
     call = page["call"]
     rated = _get(f"/companies/{tab['ticker']}/fair-value").get("rating") or {}
     if rated.get("ok") and rated.get("forward_12m") is not None:

@@ -310,3 +310,13 @@ def test_an_expiry_says_what_protects_the_product_without_its_name_again():
     row, = IV.expiries([{"asset": "Drug", "when": "2031", "tip": "Drug \u00b7 drug substance patent"}], "")
     assert row["why"] == "Drug substance patent"
     assert IV.expiries([{"asset": "Drug", "kind": "patent"}], "")[0]["why"] == "Patent"
+
+
+def test_a_step_too_small_to_draw_still_counts_in_the_bridges_end():
+    steps = [{"label": "marketed", "value": 40.0}, {"label": "lines", "value": 0.0049},
+             {"label": "research", "value": -0.0031}, {"label": "net cash", "value": 10.0},
+             {"label": "today", "kind": "end"}]
+    got = IV.bridge({"ok": True, "steps": steps}, {"marketed": {"per_share": 40.0}}, 45.0)
+    assert [b["label"] for b in got["bars"]] == ["Marketed", "Cash", "Today"]
+    assert got["bars"][-1]["value"] == pytest.approx(50.0018)
+    assert sum(b["value"] for b in got["bars"][:-1]) == pytest.approx(got["bars"][-1]["value"], abs=1e-4)

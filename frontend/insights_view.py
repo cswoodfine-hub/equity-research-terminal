@@ -441,8 +441,11 @@ def bridge(got: dict | None, sotp: dict | None, close) -> dict:
     if "today" in ends:
         balance = total(_BALANCE)
         bars.append(("Cash" if balance >= 0 else "Debt", balance, ""))
+    run = sum(v for _, v, _ in bars if _num(v))
     bars = [{"label": k, "value": v, "kind": c} for k, v, c in bars if _num(v) and abs(v) >= 0.005]
-    run = sum(b["value"] for b in bars)
+    if bars:        # a step under half a cent is not drawn, and the largest bar carries it
+        widest = max(bars, key=lambda b: abs(b["value"]))
+        widest["value"] += run - sum(b["value"] for b in bars)
     bars.append({"label": "Today" if "today" in ends else "Before debt", "value": run, "end": True})
     if "12 months" in ends:
         bars += [{"label": "1 year", "value": held["a year on"], "kind": ""},
