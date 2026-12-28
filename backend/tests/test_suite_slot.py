@@ -204,7 +204,8 @@ def test_the_hook_takes_the_slot_with_the_tools_beside_it(tmp_path):
 def test_a_new_worktree_is_outside_the_app_with_its_own_branch_venv_link_and_book(tmp_path):
     repo = _checkout(tmp_path)
     origin = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    # main by name: git's default branch is a machine's setting (master on GitHub's runners).
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     _git(repo, "remote", "add", "origin", str(origin))
     _git(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
     # main moves on the remote after the app's checkout last looked.
