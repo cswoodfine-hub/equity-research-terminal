@@ -258,3 +258,49 @@ def test_a_disease_is_said_in_plain_words():
     assert IV.disease("type 2 diabetes mellitus") == "type 2 diabetes"
     assert IV.disease("or kidney transplant) dialysis, anemia") == "anemia"      # a cut bracket is left out
     assert IV.disease(None) == ""
+
+
+def _range(low, mid, high):
+    return {"low": low, "mid": mid, "high": high, "n": 100, "companies": 50}
+
+
+def _ranges():
+    like = {"pass": [{"ticker": "AAA", "announced": "2026-05-14", "phase": 3, "net_move": .12,
+                      "source_url": "https://example.com/a"}], "miss": []}
+    return {"inputs": {"vol_21d": .8, "why": None}, "options": None,
+            "by_phase": {"3": {"pass": _range(-.19, .02, .64), "miss": _range(-.71, -.31, .03),
+                               "typical": .17, "like": like}},
+            "record": {"tested": {"results": 414, "inside": .7995}}}
+
+
+def test_a_readout_carries_how_far_the_share_is_likely_to_move():
+    got = IV.share_moves(_ranges())
+    three = got["phases"]["3"]
+    assert (three["worksText"], three["failsText"]) == (f"{M}19% to +64%", f"{M}71% to +3.0%")
+    assert got["quiet"] == pytest.approx(.6745 * .8 * (2 / 252) ** .5, abs=1e-5)
+    assert "80% did" in got["past"] and got["why"] == ""
+    assert [(q["name"], q["won"]) for q in got["like"]] == [("AAA", True)]
+    listed = [{"date": "2027-03-01", "when": "Mar 2027", "asset": "Drug", "short": stage,
+               "pipeline": True} for stage in ("Ph 3", "Ph 2/3", "Ph 2", "PDUFA")]
+    for n, r in enumerate(listed):
+        r["date"] = f"2027-03-0{n + 1}"
+    rows = IV.coming({}, listed, dt.date(2026, 12, 28), got)
+    assert [r["phase"] for r in rows] == ["3", "3", "2", ""]
+    assert f"{M}71% to +3.0%" in rows[0]["card"]
+    assert "if it fails" not in rows[2]["card"] and "if it fails" not in rows[3]["card"]
+
+
+def test_no_share_range_says_why_and_is_never_guessed():
+    small = {"by_phase": {}, "inputs": {"why": "a market cap of $32mm", "vol_21d": None}}
+    got = IV.share_moves(small)
+    assert got["phases"] == {} and got["why"] == "No share price range: a market cap of $32mm."
+    assert IV.share_moves({}, "timed out")["why"] == "The share price ranges did not load: timed out."
+    assert IV.share_moves({})["why"] == ""
+
+
+def test_an_fda_date_listed_twice_is_one_decision():
+    fda = {"name": "Drug", "date": "2027-02-28", "stage": "FDA"}
+    one, = IV._one_decision([{**fda, "what": "", "up": 1.0}, {**fda, "what": "IgA nephropathy"}])
+    assert (one["what"], one["up"]) == ("IgA nephropathy", 1.0)
+    two = [{**fda, "what": "asthma", "up": 1.0}, {**fda, "what": "IgA nephropathy"}]
+    assert len(IV._one_decision(two)) == 2                     # another use of it stands

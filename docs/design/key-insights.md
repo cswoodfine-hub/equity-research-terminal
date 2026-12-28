@@ -4,14 +4,13 @@ Revision 6 (28 Dec 2026) puts back the structure and the density of the original
 
 ### R6.1 Layout
 
-Three columns (35, 35.5 and 29.5 parts) over a strip of news. Nothing sits behind a tab.
+Three columns (36.5, 35 and 28.5 parts). Nothing sits behind a tab.
 
 | Column | Panels, top to bottom |
 |---|---|
 | Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
-| Middle | the graph; key assets, marketed and pipeline together |
+| Middle | the graph; the four newest stories, two by two (six where there are one or two assets, ten where there are none): kind, day, source, the shares' move, two lines of headline; key assets, marketed and pipeline together |
 | Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
-| Foot | the four newest stories, five from 1650px: kind, day, source, the shares' move, two lines of headline |
 
 ### R6.2 Rules
 
@@ -19,7 +18,9 @@ Three columns (35, 35.5 and 29.5 parts) over a strip of news. Nothing sits behin
 - `heights()` shares each column out: every panel is given its least, then what it wants, and only then is anything left over. The graph and the value keep one height, 38.5% of the column, and give up to a twelfth of it for a third row of expiries and deals.
 - Key assets gives each kind half the rows, and what one does not need goes to the other.
 - An empty list is one line that says so beside its heading.
-- The readouts open with a strip of the next thirteen months, a block a readout; a month pressed starts the list there. A date is written once for the rows that share it.
+- The readouts open with a strip of the next thirteen months, a block a readout; a month pressed starts the list there. A row then says four things: what is due and when; the odds it works, as a figure over a bar split between the two outcomes; how far the share itself has moved on past results at similar companies, if it works and if it fails (`/readout-ranges`, the tenth to the ninetieth percentile, the tick the middle one); and what our own value would gain or lose, in its own column and under its own name. Where the next result has no odds of its own the drug's odds stand there and say "to approval". An FDA decision has no past record and says so. One line over the rows sets the middle move on a result beside the middle move over two ordinary days.
+- A list's button drops the whole list down over its own column, from the panel's top and up from there where it needs the room (`drop`, `ALL`): expiries with what protects each product, deals with what is paid and owed, peers with the best and the weakest. The button, a click outside or Escape shuts it. Where the panels stack it opens in the side panel.
+- The bridge hangs each step from where the last ended, over a shaded run of the total so far, with the price marked across it; pointing at a bar says what it is and the running total. A bar still starts where the last one ended, and nothing is scaled for looks.
 - Nothing is drawn on the price line but the price. Events are ticks in a row under it, on the Price tab lettered marks, and a tick pointed at names the event and draws a line to its day.
 - A story in the news is told once. An AI summary says that it is one. The shares' move is that session's and claims no cause.
 - Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.

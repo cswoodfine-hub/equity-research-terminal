@@ -10128,7 +10128,7 @@ _KI_READS = {
     "value": "fair-value?rating_only=true", "forecast": "forecast-verdict",
     "exclusivities": "exclusivities", "breakpoints": "breakpoints", "events": "comps-context",
     "programmes": "programmes", "trial costs": "development", "sales forecast": "forecast-board",
-    "readout odds": "catalysts/stakes", "recent sales": "sales-to-date", "deals": "acquisitions",
+    "readout odds": "catalysts/stakes", "share moves": "readout-ranges", "recent sales": "sales-to-date", "deals": "acquisitions",
     "China deals": "china-bd", "news": "news", "chart events": "price-events",
 }
 
@@ -10292,7 +10292,8 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
 
     year, held_sales = IV.sales_and_peaks(got["sales forecast"], got["recent sales"])
     rows = [r for r in got["news"].get("news") or []]
-    ahead = IV.coming(got["readout odds"], read_out(shown=10_000), today)
+    moves = IV.share_moves(got["share moves"], failed.get("share moves", ""))
+    ahead = IV.coming(got["readout odds"], read_out(shown=10_000), today, moves)
     close = sotp.get("close") if sotp.get("close") is not None else series.get("close")
     title = (f"Against {cohort['n']} {cohort['noun']}"
              if cohort.get("n") and cohort.get("noun") else "Against its cohort")
@@ -10318,7 +10319,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
         "assets": IV.assets(
             key_assets(shown=10_000), verdict, held_sales, year, ahead,
             empty=(f"The forecast did not load: {unread}." if fstate == "failed" else "")),
-        "next": ahead,
+        "next": ahead, "moves": moves,
         "nextFailed": "" if events_ok else "The dated events did not load. Reload in a minute.",
         "value": (IV.bridge(_ki_bridge(sotp, target if rated.get("ok") else None), sotp, close)
                   if modelled else {"bars": [], "steps": [],

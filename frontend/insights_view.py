@@ -14,6 +14,7 @@ import re
 import acquisitions_view as AQ
 import drivers as DRV
 import ki_cards as KC
+import share_range_view as SR
 
 MINUS = "\u2212"
 CURRENCY = {"USD": "$", "EUR": "€", "GBP": "£"}
@@ -299,7 +300,51 @@ def disease(text) -> str:
     return said
 
 
-def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
+def share_moves(ranges: dict | None, failed: str = "") -> dict:
+    """How far the share itself is likely to move on a result, by phase, from past results at
+    similar companies (``/readout-ranges``), beside its ordinary day and what options price.
+    Shares of the price, never our own value. ``why`` says what is missing where there is no
+    range; nothing is estimated here."""
+    r = ranges or {}
+    out = {"phases": {}, "quiet": None, "options": SR.options_words(r).strip(), "past": "",
+           "why": f"The share price ranges did not load: {failed}." if failed else "", "like": []}
+    for phase, got in (r.get("by_phase") or {}).items():
+        works, fails = got.get("pass"), got.get("miss")
+        if not works or not fails:
+            continue
+        out["phases"][phase] = {
+            "works": [works["low"], works["mid"], works["high"]], "worksText": SR.span_words(works),
+            "fails": [fails["low"], fails["mid"], fails["high"]], "failsText": SR.span_words(fails),
+            "typical": got.get("typical")}
+    if not out["phases"]:
+        if (r.get("inputs") or {}).get("why"):
+            out["why"] = f"No share price range: {r['inputs']['why']}."
+        return out
+    vol = (r.get("inputs") or {}).get("vol_21d")
+    # The middle size of a two-session move, to set beside a result's, which is one too.
+    out["quiet"] = round(0.6745 * vol * (2 / 252) ** 0.5, 5) if _num(vol) else None
+    nearest = (r["by_phase"].get("3") or r["by_phase"].get("2") or {}).get("like") or {}
+    out["like"] = [{"name": q["ticker"], "when": DRV.date_parts({"date": q["announced"]})[0],
+                    "phase": f"Ph {q['phase']}", "move": q["net_move"], "url": q.get("source_url") or "",
+                    "won": side == "pass"} for side in ("pass", "miss") for q in nearest.get(side) or []]
+    seen = r.get("record") or {}
+    tested = seen.get("tested") or {}
+    if _num(tested.get("inside")):
+        out["past"] = (f"Eight in ten results should land inside a range. Of {tested['results']} results it had "
+                       f"not seen, at companies of this size, {tested['inside']:.0%} did.")
+    return out
+
+
+def _with_moves(row: dict, card: dict, moves: dict | None) -> dict:
+    """``row`` with its phase and its card, the card saying the share's likely move too."""
+    found = re.fullmatch(r"Ph (?:2/)?([23])", str(row.get("stage") or ""))
+    row["phase"] = found.group(1) if found else ""
+    got = ((moves or {}).get("phases") or {}).get(row["phase"]) or {}
+    row["card"] = KC.readout_card({**card, "works": got.get("worksText"), "fails": got.get("failsText")})
+    return row
+
+
+def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None) -> list[dict]:
     """Every dated readout and decision ahead, soonest first. One the book has priced carries
     its odds and what a share gains or loses on each side of it (``/catalysts/stakes``)."""
     out, priced = [], set()
@@ -326,25 +371,39 @@ def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
         dated = {"when": when, "date_text": when, "guided": bool(s.get("guided_date")),
                  "estimated": said not in ("confirmed", "stated") and not s.get("guided_date"),
                  "guided_url": s.get("guided_source_url")}
-        out.append({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
+        out.append(_with_moves({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
                     "stage": _stage(s.get("gate_label")) or row.get("short") or "",
                     "what": disease(row.get("indication") or row.get("area")),
                     "pipeline": bool(row.get("pipeline", True)), "up": round(up, 2),
                     "down": round(down, 2) or 0.0, "odds": _point(shown) or f"{p:.0%}",
-                    "oddsTip": shown.get("display") or "",
-                    "card": KC.readout_card({
+                    "p": round(p, 4), "oddsTip": shown.get("display") or ""}, {
                         **{"asset": s.get("asset_name"), "event": s.get("gate_label"), "short": _stage(s.get("gate_label")),
                            "tip": f"{s.get('title') or ''} · {study}", "pipeline": True}, **row, **dated,
                         "odds": shown.get("display") or f"{p:.0%}", "up": up, "down": down,
-                        "note": (s.get("held") or {}).get("note")})})
+                        "note": (s.get("held") or {}).get("note")}, moves))
     for key, r in listed.items():
         if key in priced:
             continue
-        out.append({"date": str(r.get("date") or ""), "when": r.get("when") or "",
-                    "name": r.get("asset"), "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
-                    "what": disease(r.get("indication") or r.get("area")),
-                    "pipeline": bool(r.get("pipeline")), "card": KC.readout_card(r)})
-    return sorted(out, key=lambda r: (r["date"], str(r["name"])))
+        out.append(_with_moves({
+            "date": str(r.get("date") or ""), "when": r.get("when") or "", "name": r.get("asset"),
+            "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
+            "what": disease(r.get("indication") or r.get("area")),
+            "pipeline": bool(r.get("pipeline"))}, r, moves))
+    return sorted(_one_decision(out), key=lambda r: (r["date"], str(r["name"])))
+
+
+def _one_decision(rows: list) -> list[dict]:
+    """An FDA date the book prices and the calendar lists again for the same drug and day is
+    one decision: the priced row stands, with the disease the other names."""
+    priced = {(r["name"], r["date"]): r for r in rows if r["stage"] == "FDA" and "up" in r}
+    out = []
+    for r in rows:
+        held = priced.get((r["name"], r["date"])) if r["stage"] == "FDA" else None
+        if held is None or held is r or "up" in r or (held["what"] and r["what"] and held["what"] != r["what"]):
+            out.append(r)
+        else:
+            held["what"] = held["what"] or r["what"]
+    return out
 
 
 # ---- where the value comes from ----------------------------------------------------------
@@ -414,10 +473,17 @@ def set_by(sotp: dict | None) -> list[dict]:
 
 
 # ---- the lists behind the tabs -----------------------------------------------------------
+def _basis(r: dict) -> str:
+    """What protects the product until then, without its name again."""
+    said = str(r.get("tip") or r.get("kind") or "")
+    return said.split(" \u00b7 ", 1)[-1].strip()
+
+
 def expiries(rows: list, near: str) -> list[dict]:
     return [{"when": r.get("when"), "name": r.get("asset"), "share": r.get("share_text") or "",
              "value": money(r["value"], 2) if _num(r.get("value")) else "",
              "soon": bool(near and str(r.get("date") or "9999") < near),
+             "why": _basis(r),
              "card": KC.expiry_card(r)} for r in rows or []]
 
 
