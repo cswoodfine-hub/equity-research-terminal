@@ -1,0 +1,24 @@
+{
+ "id": "f15055b0",
+ "ticker": "MRK",
+ "opened_at": "2026-12-28T13:39:29Z",
+ "by": "S7 evidence, local_0f19d937",
+ "trigger": "source_restatement",
+ "trigger_ref": "Merck Q3 2026 results, 8-K 0001104659-26-119825 Table 3: Keytruda Qlex $830mm of $8,601mm, above the 8.41% plateau the franchise seeds hold",
+ "scope": "Keytruda and Keytruda Qlex: share_now, share_plateau",
+ "note": "chosen by the error budget (EB-2, product 4 of 30), not by the gap to price",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 137.82799077455664,
+  "price": 138.86000061035156,
+  "price_date": "2026-12-24",
+  "gap": -0.007432016644525308
+ },
+ "closed_at": "2026-12-28T13:43:09Z",
+ "before": 137.83,
+ "after": 138.34,
+ "direction": "up",
+ "change_pct": 0.0037002104041210515,
+ "change_ref": "claude/qlex-share",
+ "close_note": "measured on a clone of the 28 Dec 13:24Z copy of the live book, main ea28161d against the branch, each tree's own files loaded (4 rows corrected by the seed load): +0.37%, +$1.26bn; 1 of 76 moves"
+}
