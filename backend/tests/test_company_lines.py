@@ -521,3 +521,20 @@ def test_a_business_that_sells_no_medicine_holds_its_real_size_and_a_royalty_doe
     # VaxServe resells other companies' vaccines and has shrunk every year on file, so it is
     # held flat (Sanofi's audit, 2026-12-28).
     assert float(rows[("SNY", "VaxServe and manufacturing services")]["terminal_growth_pct"]) == 0.0
+
+
+def test_a_product_a_partner_makes_is_valued_at_what_the_partner_is_paid(tmp_path):
+    """Sanofi sells Aldurazyme and BioMarin makes it. The book's asset is BioMarin's, so
+    Sanofi's EUR 305mm sat in no line until 2026-12-28, and its file named an asset Sanofi
+    does not hold. It is a line now, and its cost of goods is BioMarin's 39.5% to 50%."""
+    path = str(tmp_path / "sny.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'SNY', 'Sanofi')")
+    company_lines.load_seeds(conn)
+    [line] = [e for e in company_lines.load(conn, 1) if e["line"] == "Aldurazyme"]
+    conn.close()
+    assert line["scalars"]["base_revenue"] == 305.0
+    assert 0.395 <= line["scalars"]["cogs_pct"] <= 0.50
+    assert line["scalars"]["rd_pct"] == 0.0            # a medicine: research is the company's
+    assert not (company_lines.DATA_DIR / "assumptions" / "sny_aldurazyme.csv").exists()
