@@ -28,6 +28,8 @@ import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
 import gate_calibration as gate_calibration_module
 import desk_chat
+import chart_drawings
+import chart_reads
 import desk_layout
 import event_calendar as event_calendar_module
 import holders as holders_module
@@ -350,6 +352,34 @@ def company_prices_live(ticker: str, fresh: int = Query(default=0)) -> dict:
     if company is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker}")
     return prices_live.read(ticker, yahoo_symbol(ticker), fresh=bool(fresh))
+
+
+@app.get("/companies/{ticker}/price-events")
+def company_price_events(ticker: str) -> dict:
+    """What the price chart marks: approvals, refusals, readouts, deals, results and lapsed
+    exclusivity, each dated and with the words behind it (chart_reads.py)."""
+    found = chart_reads.events(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
+
+
+@app.get("/companies/{ticker}/sales-to-date")
+def company_sales_to_date(ticker: str) -> dict:
+    """The newest quarters of each product with no recent full year on file, added up."""
+    found = chart_reads.sales_to_date(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
+
+
+@app.get("/benchmarks/{symbol}/closes")
+def benchmark_closes(symbol: str) -> dict:
+    """A benchmark's daily closing price, for a line beside a share price."""
+    found = chart_reads.closes(None, symbol)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"no closes on file for {symbol}")
+    return found
 
 
 @app.get("/companies/{ticker}/financials")
@@ -2634,6 +2664,27 @@ def desk_layouts_save(body: BoardIn) -> dict:
 @app.delete("/desk/layouts/{name}")
 def desk_layouts_delete(name: str) -> dict:
     out = desk_layout.remove(name)
+    if not out["ok"]:
+        raise HTTPException(status_code=422, detail=out["reason"])
+    return out
+
+
+class DrawingsIn(BaseModel):
+    drawings: list
+
+
+@app.get("/desk/drawings/{ticker}")
+def desk_drawings(ticker: str) -> dict:
+    """What the reader has drawn on a company's price chart. Kept on this machine, beside
+    the book and not in it (chart_drawings.py)."""
+    return chart_drawings.load(ticker)
+
+
+@app.put("/desk/drawings/{ticker}")
+def desk_drawings_save(ticker: str, body: DrawingsIn) -> dict:
+    """Keep one company's drawings. Changes nothing the book computes, so it clears no held
+    read (response_cache.QUIET_WRITES)."""
+    out = chart_drawings.save(ticker, body.drawings)
     if not out["ok"]:
         raise HTTPException(status_code=422, detail=out["reason"])
     return out

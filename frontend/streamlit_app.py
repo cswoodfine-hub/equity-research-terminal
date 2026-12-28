@@ -17,6 +17,7 @@ import html
 import importlib
 import json
 import re
+import socket
 import os
 import types
 from collections import Counter
@@ -34,6 +35,7 @@ import calendar_view
 import catalysts_page
 import forecast_board_view as FB
 import price_chart
+import price_tab_page
 import revenue_mix
 import scorecard_chart
 import treemap
@@ -210,25 +212,6 @@ PHASE_MERGE = {"Phase 1/2": "Phase 2", "Phase 2/3": "Phase 3"}
 POST_APPROVAL = ("Phase 4",)
 DISPLAY_PHASES = [p for p in PIPELINE_PHASES
                   if p not in PHASE_MERGE and p not in POST_APPROVAL]
-# Price chart windows, widest last. None means every session held. Windows wider than
-# the stored history are hidden rather than drawn short.
-PRICE_WINDOWS = [("1M", 31), ("3M", 92), ("6M", 183), ("1Y", 365), ("5Y", 1826),
-                 ("Max", None)]
-# The price chart's height. The component takes a fixed pixel height rather than sizing
-# itself, so this is set against what the tab has left once the heading, the one control
-# row, the window and figures row and the legend are drawn: enough that the chart is the
-# tab and low enough that it ends above the fold on a laptop.
-PRICE_CHART_HEIGHT = 430
-# Bar interval, coarsest ask first as a trader reads them. Each maps to (base series held
-# on the backend, pandas resample rule or None, is-intraday). 15m/30m resample from the
-# 5m base, 4H from the 60m base, 1W/1M from daily; the rest are a base as-is.
-PRICE_INTERVALS = ["5 min", "15 min", "30 min", "1H", "4H", "1D", "1W", "1M"]
-_INTERVAL_BASE = {
-    "5 min": ("5m", None, True), "15 min": ("5m", "15min", True),
-    "30 min": ("5m", "30min", True), "1H": ("60m", None, True),
-    "4H": ("60m", "4h", True), "1D": ("1d", None, False),
-    "1W": ("1d", "W", False), "1M": ("1d", "ME", False),
-}
 # Sessions in the Key insights sparkline. Trading sessions rather than calendar days,
 # so a bank holiday or a weekend does not silently shorten the line.
 SPARK_SESSIONS = 5
@@ -1004,7 +987,6 @@ def _profile_trials(api_base: str, ticker: str, prof: dict, aid, today) -> None:
                     '<div class="ps-none">No registered trial is open on this product. '
                     'Lifecycle work is a new indication, a formulation or a post-marketing '
                     'commitment, and not every product has one.</div>', unsafe_allow_html=True)
-
 
 
 def _render_product_profile(api_base, ticker, product, today) -> None:
@@ -6127,7 +6109,6 @@ def _curve_shaper(api_base: str, ticker: str, asset_id: int, scenario: str,
     return True
 
 
-
 # Six grades in three classes, mirroring backend/evidence.py. A test keeps the two in
 # step, the same bargain tokens.py and tokens.css already make: an ungraded row is an
 # assumption, because it is weak for a reason nobody has written down.
@@ -7859,298 +7840,11 @@ def _day(iso) -> str:
         return str(iso)[:10]
 
 
-# The span the Prices tab draws, mapped to the window the relative figure is measured
-# over, and only where the two are the same window. Mapping 5Y onto the one-year figure
-# put "-60.2% vs XLV" under a "5Y CHANGE" label, which is a one-year number wearing a
-# five-year heading. A span with no exact match shows nothing.
-_VS_SPANS = {"1M": "1m", "3M": "3m", "1Y": "1y"}
-
-
-def _vs_sector(api_base: str, ticker: str, span: str) -> str:
-    """The move against the sector, folded into the change cell rather than beside it.
-
-    A sixth stat in that strip wraps at the app's narrower width, and the Prices tab is
-    built to fit one screen. It also belongs here: a relative figure qualifies the
-    absolute move it sits next to and reads as noise on its own.
-
-    Absent rather than zero where the benchmark does not cover the window, because a
-    company that listed last year has no one-year relative move and saying nil would
-    be a claim.
-    """
-    want = _VS_SPANS.get((span or "").upper())
-    if not want:
-        return ""
-    try:
-        got = (api_get(api_base, f"/companies/{ticker}/relative")
-               .get("windows") or {}).get(want)
-    except Exception:
-        return ""
-    if not got or got.get("relative_pct") is None:
-        return ""
-    # A company that listed last year has no one-year relative move. The backend
-    # returns what it measured with the dates it used; printing it under the longer
-    # label is the caller's mistake to avoid, so it is avoided here.
-    if not got.get("covers_window"):
-        return ""
-    move = got["relative_pct"] * 100
-    tone = " risk" if move < 0 else ""
-    return (f'<span class="rel{tone}">{"+" if move > 0 else ""}'
-            f'{T.num(move, 1)}% vs XLV</span>')
-
-
 # How the two lanes read on the page. The key is the lane and the value is what it is
 # about, short enough to sit in a chip beside the date.
 _POLICY_LANES = {"bis_pharma": "Section 232 tariffs",
                  "cms_ira": "Medicare negotiation"}
 _POLICY_DAYS = 730
-
-
-def _china_bd(api_base: str, ticker: str) -> None:
-    """China-linked business development, counted and shown, with no direction claimed.
-
-    One cell rather than a section, because the answer is usually a small number and
-    the interesting part is the sentences behind it. The direction is deliberately
-    absent: a headline does not state it reliably, and two of the stored rows read as
-    agreements with a Chinese party while being the company licensing out and selling.
-
-    Folded, like the morning note above it: open, it put about 90 words of verbatim
-    headlines on Key insights' first screen for PFE at 1440 x 810, over 8.7's budget.
-    """
-    try:
-        got = api_get(api_base, f"/companies/{ticker}/china-bd")
-    except Exception:
-        return
-    if not got.get("count"):
-        return
-    with st.expander(f"China-linked business development · {got['count']} on file",
-                     expanded=False):
-        _china_bd_body(got)
-
-
-def _china_bd_body(got: dict) -> None:
-    """The deals behind ``_china_bd``'s fold: the two tiles, the rows, the method."""
-    total = got.get("announced_value_total")
-    st.markdown('<div class="byline">From the companies\' own words, direction not '
-                'claimed.</div>', unsafe_allow_html=True)
-    tiles = [
-        ("deals", str(got["count"]), "", None, "",
-         f"{got['priced']} state a figure" if got["priced"] else
-         "none states a figure"),
-        ("announced value", T.num(total / 1e6, 0) if total else None, "mm", None, "",
-         "summed only where every deal states one"),
-    ]
-    st.markdown(metric_tiles(tiles, one_row=True), unsafe_allow_html=True)
-    rows = ""
-    for deal in got["deals"][:6]:
-        rows += (f'<tr><td class="pol-d">{html_escape(deal.get("event_date") or "")}</td>'
-                 f'<td class="pol-l">{html_escape(deal.get("deal_type") or "")}</td>'
-                 f'<td class="pol-k">{html_escape(deal.get("evidence") or "")}</td>'
-                 f'<td class="pol-t">{html_escape((deal.get("quote") or "")[:220])}</td></tr>')
-    st.markdown(f'<table class="pol"><tbody>{rows}</tbody></table>',
-                unsafe_allow_html=True)
-    note("Counted from deals already stored, where the company's own quote or the "
-         "counterparty names China and the row is genuinely this company's: a filing "
-         "already is, and a headline has to name the company. Of twenty-one rows "
-         "mentioning China across the universe, six are about somebody else, including "
-         "two copies of one acquisition filed under BioMarin and Regenxbio. Two "
-         "headlines on one day about one company are one deal, and the priced one "
-         "survives. Which way the rights went is not claimed, because a headline does "
-         "not state it: Alnylam's agreement for commercialisation in China is Alnylam "
-         "licensing out, and Arrowhead's is Arrowhead selling, yet both read as "
-         "agreements with a Chinese party. The value is announced consideration, "
-         "milestones included, and is summed only where every deal on the list states "
-         "one, since a partial sum reads as a total and is not one.")
-
-
-def _acquisitions(api_base: str, ticker: str) -> None:
-    """The company's acquisitions on Key insights, under the key assets where the expiries
-    were, in the form of the expiries list: a row a deal with a bar for its size, solid for
-    what is paid and open for what is still to pay (acquisitions_view.py over
-    /companies/{ticker}/acquisitions). A row is the hit area: clicking it opens the deal.
-    The newest two, and a small triangle under them opens the rest. A company with no
-    deal on the ledger shows nothing."""
-    import acquisitions_view as AQ
-    try:
-        got = api_get(api_base, f"/companies/{ticker}/acquisitions")
-    except Exception:
-        return
-    deals = got.get("deals") or []
-    if not deals:
-        return
-    st.markdown(_ki_section_html("Acquisitions", "$ · click a deal to open it"),
-                unsafe_allow_html=True)
-    clicked = clicklist.click_list(AQ.rows(got, limit=2), tokens=_BOOK_TOKENS, selected=None,
-                                   css=AQ.ROW_CSS, key=f"acq_list_{ticker}")
-    st.markdown(AQ.key_html(), unsafe_allow_html=True)
-    # A click is acted on once: the nonce changes per click, so a rerun for any other
-    # reason does not reopen the deal the reader has closed.
-    if (isinstance(clicked, dict) and isinstance(clicked.get("id"), int)
-            and clicked.get("nonce") != st.session_state.get("acq_nonce")
-            and 0 <= clicked["id"] < len(deals)):
-        st.session_state["acq_nonce"] = clicked.get("nonce")
-        _deal_dialog(deals[clicked["id"]])
-
-
-def _ki_parts(parts: list) -> None:
-    """One Key insights column: markup runs joined into one block, and each list drawn as
-    a click list whose row opens its card. A list part is ("list", rows, key, items), items
-    mapping a row's id to (the row, its card builder, its title builder). A click is acted
-    on once (the nonce)."""
-    import ki_lists as KL
-    run = ""
-    for part in parts + [None]:
-        if isinstance(part, str):
-            run += part
-            continue
-        if run:
-            st.markdown(_ki_band_html([run], "c3e ki-solo"), unsafe_allow_html=True)
-            run = ""
-        if part is None:
-            break
-        _, rows, key, items = part[:4]
-        fit = part[4] if len(part) > 4 else None
-        css = KL.CSS + (_KI_FIT_ROW_CSS() if fit else "")
-        clicked = clicklist.click_list(rows, tokens=_BOOK_TOKENS, selected=None, css=css,
-                                       key=key, fit=fit)
-        seen = f"{key}_nonce"
-        if (isinstance(clicked, dict) and isinstance(clicked.get("id"), int)
-                and clicked.get("nonce") != st.session_state.get(seen)
-                and clicked["id"] in items):
-            st.session_state[seen] = clicked.get("nonce")
-            item, card, title = items[clicked["id"]]
-            _ki_card_dialog(title(item), card(item))
-
-
-def _ki_card_dialog(title: str, body: str) -> None:
-    @st.dialog(title, width="large")
-    def _body():
-        st.markdown(body, unsafe_allow_html=True)
-
-    _body()
-
-
-def _KI_FIT_ROW_CSS() -> str:
-    """The deal rows' own rules, for the fitted copy, whose acquisitions share the key
-    assets' frame."""
-    import acquisitions_view as AQ
-    import ki_lists as KL
-    return (AQ.ROW_CSS + KL.lift((".ki-aq-key",))
-            + "\n.ki-more .ki-aq:focus-visible{outline:2px solid var(--text);outline-offset:-2px}")
-
-
-def _ki_fit_deals(api_base: str, ticker: str) -> tuple:
-    """The acquisitions as rows of the fitted copy's middle list: a head, the deals in one
-    group (ids from 2000, a deal's place in the payload added) and the key to the bars.
-    Each row opens the deal's page. A company with no deal on the ledger gets nothing."""
-    import acquisitions_view as AQ
-    import ki_lists as KL
-    try:
-        got = api_get(api_base, f"/companies/{ticker}/acquisitions")
-    except Exception:
-        return [], {}
-    deals = got.get("deals") or []
-    if not deals:
-        return [], {}
-    largest = max([d["total_musd"] for d in deals
-                   if isinstance(d.get("total_musd"), (int, float))] or [0.0])
-    rows = [KL.plain(_ki_section_html("Acquisitions", "$ · click a deal to open it"))]
-    rows += KL.fit_listing([(2000 + i, AQ._row(d, i, largest)) for i, d in enumerate(deals)],
-                           2, "aq")
-    rows.append(KL.plain(AQ.key_html()))
-    title = lambda d: str(d.get("target") or "Deal")
-    return rows, {2000 + i: (d, AQ.dossier_html, title) for i, d in enumerate(deals)}
-
-
-def _ki_fit_note_buttons() -> None:
-    """The note's two buttons in the fitted copy, small, on the morning note's head line
-    at its right: a block of no height, so the column's spacing is what it was
-    (research.css, .st-key-ki_fit_notebtn). The tearsheet's result is said in the foot."""
-    with st.container(key="ki_fit_notebtn"):
-        b1, b2 = st.columns(2, gap="small")
-        with b1:
-            st.button("Rewrite note", key="gen_note_fit", width="stretch",
-                      help="Have the note model rewrite the morning note from the figures "
-                           "on this page")
-        with b2:
-            st.button("Tearsheet", key="gen_sheet_fit", width="stretch",
-                      help="Write a one-page tearsheet of this company to exports/")
-
-
-def _ki_fit_foot(api_base: str, ticker: str, name: str) -> None:
-    """The fitted copy's foot: News the full width, in two columns of three. The list
-    frames above leave room for it on screen (ki_lists.FIT["foot"] is this container's
-    key). The note's buttons are on the morning note's line (_ki_fit_note_buttons)."""
-    import ki_news as KN
-    import ki_lists as KL
-    shown = 6
-    with st.container(key=KL.FIT["foot"]):
-        try:
-            got = api_get(api_base, f"/companies/{ticker}/news")
-            rows, failed = KN.relevant(got, ticker, name), None
-        except Exception as exc:
-            rows, failed = [], str(exc)
-        st.markdown(_ki_section_html("News", KN.basis(rows, shown) if rows else ""),
-                    unsafe_allow_html=True)
-        write_sheet = bool(st.session_state.get("gen_sheet_fit"))
-        if failed:
-            st.markdown(f'<div class="ki-empty">The news did not load: {html_escape(failed)}. '
-                        'Reload in a minute.</div>', unsafe_allow_html=True)
-        elif rows:
-            st.markdown(KN.html_rows(rows, shown).replace(
-                'class="feed ki-changes ki-news"', 'class="feed ki-changes ki-news ki-news2"'),
-                unsafe_allow_html=True)
-        else:
-            st.markdown(f'<div class="ki-empty">Nothing on file names {html_escape(ticker)} '
-                        'in its own releases, filings or the daily pulse.</div>',
-                        unsafe_allow_html=True)
-        result = st.session_state.get("brief_result")
-        if isinstance(result, dict) and result.get("ticker") == ticker and result.get("error"):
-            st.markdown(f'<div class="byline">The rewrite did not run: '
-                        f'{html_escape(result["error"])}. The note above is the one built '
-                        'from the figures.</div>', unsafe_allow_html=True)
-        if write_sheet:
-            with st.spinner(f"Writing the {ticker} tearsheet"):
-                st.session_state["tearsheet"] = api_post(
-                    api_base, f"/companies/{ticker}/tearsheet")
-        made = st.session_state.get("tearsheet")
-        if made and made.get("ticker") == ticker:
-            st.markdown(f'<div class="byline">Tearsheet written to '
-                        f'<span class="mono">exports/{html_escape(made["filename"])}</span>. '
-                        'Open it and print to A4, or save as PDF.</div>',
-                        unsafe_allow_html=True)
-
-
-def _ki_news(api_base: str, ticker: str, name: str) -> None:
-    """The company's own news on Key insights, in the place What changed had: its
-    releases and filings, the FDA's items and the pulse items that name it near the start
-    of the headline, newest first, each opening its source (ki_news.py). The rest of what
-    names the company is on the Trading tab's news panel."""
-    import ki_news as KN
-    try:
-        got = api_get(api_base, f"/companies/{ticker}/news")
-    except Exception as exc:
-        section("News")
-        st.markdown(f'<div class="ki-empty">The news did not load: {html_escape(str(exc))}. '
-                    'Reload in a minute.</div>', unsafe_allow_html=True)
-        return
-    rows = KN.relevant(got, ticker, name)
-    section("News", basis=KN.basis(rows))
-    if rows:
-        st.markdown(KN.html_rows(rows), unsafe_allow_html=True)
-    else:
-        st.markdown(f'<div class="ki-empty">Nothing on file names {html_escape(ticker)} '
-                    'in its own releases, filings or the daily pulse.</div>',
-                    unsafe_allow_html=True)
-
-
-def _deal_dialog(deal: dict) -> None:
-    import acquisitions_view as AQ
-
-    @st.dialog(str(deal.get("target") or "Deal"), width="large")
-    def _body():
-        st.markdown(AQ.dossier_html(deal), unsafe_allow_html=True)
-
-    _body()
 
 
 # --- Key insights: the company on one page (company-scorecard.md 1.3 and 5.3) -------
@@ -8174,13 +7868,11 @@ _KI_EMPTY = "·"
 _KI_MINUS = "−"
 _KI_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
               "Nov", "Dec")
-_KI_FAILED = "The scorecard did not load: {error}."
 _KI_NO_CHANGES = "Nothing rated high in 30 days."
 # Revision 4 (docs/design/key-insights.md): the call beside the price, then three columns.
 _KI_BREAKS_SHOWN = 2
 _KI_NOT_MODELLED = ("Nothing is modelled for {T} yet, so there is no 12-month value. "
                     "Forecast starts one.")
-_KI_NO_BRIDGE = "The bridge does not add up here; Forecast has it in full."
 # The note's news, the kinds likeliest to bear on a price first. A slip is counted, not
 # listed: it moves a date far more often than a price.
 _KI_NEWS_ORDER = {"press_data_readout": 0, "press_deal": 1, "ira_selected": 1,
@@ -8226,16 +7918,6 @@ _KI_ASSETS_SHOWN = 5
 # into their place, and the tab still ends where it did.
 _KI_READOUTS_SHOWN = 3
 _KI_EXPIRIES_SHOWN = 3
-# How many of each the band draws above its triangle. Fewer than the lists hold, so the
-# tab's three columns end high enough for News to start on a 1191 x 875 window; the
-# note and the tests still read the full counts above.
-_KI_ASSETS_LISTED = 4
-# The window widths at which the fitted tab's price chart changes shape, so it stays the
-# call's height (_key_insights_tab, fit). Below the first the band is one column.
-_KI_FIT_BANDS = [1180, 1240, 1300, 1360, 1430, 1500, 1580, 1660, 1750, 1850, 1960,
-                 2080, 2220, 2380, 2560]
-_KI_READOUTS_LISTED = 2
-_KI_EXPIRIES_LISTED = 2
 _KI_STAGE_RANK = {"Phase 3": 0, "Phase 2/3": 1, "Phase 2": 2, "Phase 1/2": 3, "Phase 1": 4}
 _KI_PHASE_SHORT = {"Phase 1": "Ph 1", "Phase 1/2": "Ph 1/2", "Phase 2": "Ph 2",
                    "Phase 2/3": "Ph 2/3", "Phase 3": "Ph 3", "Phase 4": "Ph 4"}
@@ -8594,38 +8276,6 @@ def _ki_business_figures(record: dict, verdict: dict, company: dict, modelled: b
         out.append((_KI_EMPTY, "late-stage", "none", "no trials on file"))
         out.append((_KI_EMPTY, "in trials", "none", "no trials on file"))
     return out
-
-
-def _ki_call_html(call: dict, figures: list, business: list = None) -> str:
-    """The call: key, then the rating word, the value and the move on one baseline, the
-    range under them, then two rows of five figure cells, the market and the business.
-    Keeps the page's .pos class."""
-    word = (f'<span class="ki-word {call.get("word_tone") or "neutral"}" '
-            f'title="{_ki_attr(call.get("word_tip"))}">{html_escape(call["word"])}</span>'
-            if call.get("word") else "")
-    fig_cls = "ki-fig none" if call.get("value") == _KI_EMPTY else "ki-fig"
-    fig = (f'<span class="{fig_cls}" title="{_ki_attr(call.get("tip"))}">'
-           f'{html_escape(call["value"])}</span>' if call.get("value") else "")
-    move = (f'<span class="ki-move {call.get("move_tone") or ""}">'
-            f'{html_escape(call["move"])}</span>' if call.get("move") else "")
-    note = (f'<span class="ki-note-tag" title="{_ki_attr(call.get("note_tip"))}">'
-            f'{html_escape(call["note"])}</span>' if call.get("note") else "")
-    # With a value the sub line sits on the lead's baseline, which keeps the call level
-    # with the chart beside it; without one it is the lead.
-    sub_cls = "ki-sub" if call.get("value") else "ki-sub ki-sub-lead"
-    sub_tag = "span" if call.get("value") else "div"
-    sub = (f'<{sub_tag} class="{sub_cls}" title="{_ki_attr(call.get("tip"))}">'
-           f'{html_escape(call["sub"])}</{sub_tag}>' if call.get("sub") else "")
-    def cells(rows):
-        return "".join(
-            f'<div class="ki-f" title="{_ki_attr(tip)}"><span class="v {tone}">'
-            f'{html_escape(value)}</span><span class="k">{html_escape(key)}</span></div>'
-            for value, key, tone, tip in rows)
-    biz = f'<div class="ki-figs ki-biz">{cells(business)}</div>' if business else ""
-    return (f'<div class="pos ki-call"><div class="ki-k">{html_escape(call["key"])}</div>'
-            f'<div class="ki-lead">{word}{fig}{move}{note}'
-            f'{sub if sub_tag == "span" else ""}</div>{"" if sub_tag == "span" else sub}'
-            f'<div class="ki-figs">{cells(figures)}</div>{biz}</div>')
 
 
 def _ki_plural(n, one: str, many: str = None) -> str:
@@ -9792,22 +9442,6 @@ def _ki_business_line(business: list) -> str:
     return f"It {bits[0]}." if bits else ""
 
 
-def _ki_brief_html(brief: dict, label: str, model_body: str = None) -> str:
-    """The note as it opens: the rewrite where one matches today's figures, a paragraph a
-    line of it, else the briefing as built with its opening sentence in bold."""
-    if model_body:
-        paras = [html_escape(p.strip()) for p in re.split(r"\n+", model_body) if p.strip()]
-    else:
-        raw = (brief or {}).get("paragraphs") or []
-        lead = (brief or {}).get("lead") or ""
-        paras = [html_escape(p) for p in raw]
-        if paras and lead and raw[0].startswith(lead):
-            paras[0] = f"<b>{html_escape(lead)}</b>{html_escape(raw[0][len(lead):])}"
-    body = "".join(f"<p>{p}</p>" for p in paras)
-    return (_ki_section_html("Morning note", label)
-            + f'<div class="ki-brief">{body}</div>')
-
-
 def _ki_loe_text(iso, basis: str = "", day: bool = False) -> str:
     """An exclusivity date to the precision its source gave. A filing's or the statute's
     year ("U.S. compound patent (2031)", "statutory floor (12y)", "10-K disclosure") stands
@@ -10101,87 +9735,6 @@ def _ki_programme_rows(programmes: list, today) -> list:
     return rows
 
 
-def _ki_asset_head(title: str, value_head: str, meta_head: str) -> str:
-    return (f'<div class="ki-ka-h"><span>{html_escape(title)}</span><span></span>'
-            f'<span class="v">{html_escape(value_head)}</span>'
-            f'<span>{html_escape(meta_head)}</span></div>')
-
-
-def _ki_asset_heads(assets: dict, kind: str) -> tuple:
-    """(title, value head, date head) for one of the two tables."""
-    a = assets or {}
-    rows = (a.get(kind) or {}).get("rows") or []
-    valued = any(r.get("value") is not None for r in rows)
-    title = ("Marketed" if kind == "marketed" else
-             "Pipeline, risked" if a.get("modelled") and valued else "Pipeline")
-    value_head = ("value" if a.get("modelled") and valued else
-                  "" if not any(r.get("text") for r in rows) else
-                  "of revenue" if kind == "marketed" else "phase")
-    return title, value_head, ("LOE" if kind == "marketed" else "readout, est.")
-
-
-def _ki_asset_row(r: dict, top: float, kind: str) -> str:
-    """One product or compound as a row: the name, its bar on the shared scale (with the
-    whisker to its value if the next gate passes), the figure, the date it is decided."""
-    bar = ""
-    if r.get("value") is not None:
-        w = max(r["value"] / (top or 1.0) * 100, 1.5)
-        bar = f'<i class="{kind}" style="width:{w:.1f}%"></i>'
-        # A hairline from the bar's end to what the compound is worth if its next gate
-        # passes, in the row's own height.
-        if r.get("success") is not None and r["success"] > r["value"]:
-            end = min(r["success"] / (top or 1.0) * 100, 100.0)
-            bar += (f'<i class="whisker" style="left:{w:.1f}%;'
-                    f'width:{max(end - w, 0.5):.1f}%"></i>')
-    # The launch floor's flag underlines the figure; its words are in the tooltip.
-    text = _launch_flagged(html_escape(r.get("text") or ""), {"flag": r.get("flag")}, tip=False)
-    return (f'<div class="ki-ka" title="{_ki_attr(r.get("tip"))}">'
-            f'<span class="n {kind}">{html_escape(r["name"])}</span>'
-            f'<span class="b">{bar}</span>'
-            f'<span class="v">{text}</span>'
-            f'<span class="m">{html_escape(r.get("meta") or _KI_EMPTY)}</span></div>')
-
-
-def _ki_key_assets_html(assets: dict, failed: str = "") -> str:
-    """Two short tables on one scale: what each holds, and when it is decided. ``failed``
-    is the comps read's error, said in place of an empty product table."""
-    a = assets or {}
-    modelled = a.get("modelled")
-    top = a.get("top") or 1.0
-    out = []
-    for kind in ("marketed", "pipeline"):
-        part = a.get(kind) or {}
-        rows = part.get("rows") or []
-        valued = any(r.get("value") is not None for r in rows)
-        title = ("Marketed" if kind == "marketed" else
-                 "Pipeline, risked" if modelled and valued else "Pipeline")
-        if not rows:
-            none = (f"The scorecard did not load: {str(failed).rstrip('.')}."
-                    if failed and kind == "marketed" and not modelled else
-                    "No product revenue on file." if kind == "marketed"
-                    else "No compound in trials on file.")
-            out.append(f'<div class="ki-ka-h"><span>{html_escape(title)}</span></div>'
-                       f'<div class="ki-ka none">{html_escape(none)}</div>')
-            continue
-        value_head = ("value" if modelled and valued else
-                      "" if not any(r.get("text") for r in rows) else
-                      "of revenue" if kind == "marketed" else "phase")
-        meta_head = "LOE" if kind == "marketed" else "readout, est."
-        out.append(_ki_asset_head(title, value_head, meta_head))
-        out += [_ki_asset_row(r, top, kind) for r in rows]
-        if part.get("rest") is not None:
-            out.append(f'<div class="ki-ka more"><span class="n">rest of revenue</span>'
-                       f'<span class="b"></span><span class="v">{part["rest"]:.0%}</span>'
-                       f'<span class="m"></span></div>')
-        elif part.get("more_n"):
-            more = part.get("more_value")
-            more_text = "" if more is None else _ki_money(more)
-            out.append(f'<div class="ki-ka more"><span class="n">{part["more_n"]} more</span>'
-                       f'<span class="b"></span><span class="v">{more_text}</span>'
-                       f'<span class="m"></span></div>')
-    return '<div class="ki-assets">' + "".join(out) + "</div>"
-
-
 def _ki_readouts(items: list, today, prose=None, shown: int = _KI_READOUTS_SHOWN,
                  min_pct: float = 0.01, programmes: list = None) -> dict:
     """The dated events that can move the value, soonest first: regulatory dates, late-
@@ -10294,28 +9847,6 @@ def _ki_readouts(items: list, today, prose=None, shown: int = _KI_READOUTS_SHOWN
     return {"rows": rows[:shown], "more": max(0, len(rows) - shown), "total": len(rows)}
 
 
-def _ki_readout_row(r: dict) -> str:
-    """One readout as a row: the mark and date, the compound, the phase and indication."""
-    mark = "○" if r.get("estimated") else "●"
-    what = " · ".join(x for x in (r.get("short"), r.get("indication") or r.get("area")) if x)
-    return (f'<div class="ki-ro" title="{_ki_attr(r.get("tip"))}">'
-            f'<span class="d"><i>{mark}</i>{html_escape(r["when"])}</span>'
-            f'<span class="n{" pipeline" if r.get("pipeline") else ""}">'
-            f'{html_escape(r["asset"])}</span>'
-            f'<span class="w">{html_escape(what)}</span></div>')
-
-
-def _ki_readouts_html(readouts: dict) -> str:
-    rows = (readouts or {}).get("rows") or []
-    if not rows:
-        return ('<div class="ki-empty">No late-stage readout or regulatory date is on file '
-                'for the next 12 months.</div>')
-    out = [_ki_readout_row(r) for r in rows]
-    if (readouts or {}).get("more"):
-        out.append(f'<div class="ki-ro more">{readouts["more"]} more on Catalysts</div>')
-    return '<div class="ki-list">' + "".join(out) + "</div>"
-
-
 def _ki_expiry_kind(basis: str) -> str:
     """What an exclusivity date is, in two words: a patent, the 12-year biologic term, an
     orphan term, a settlement, or the model's own year."""
@@ -10420,32 +9951,6 @@ def _ki_expiry_near(today) -> str:
     return f"{today.year + 2}{today.isoformat()[4:]}" if today else ""
 
 
-def _ki_expiry_row(r: dict, near: str = "") -> str:
-    """One loss of exclusivity as a row: the date, the product, the basis and share, the
-    value a share."""
-    what = " · ".join(x for x in (r.get("kind"),
-                                  f"{r['share_text']} of revenue" if r.get("share_text")
-                                  else "") if x)
-    value = _ki_money(r["value"]) if r.get("value") is not None else ""
-    return (f'<div class="ki-ex" title="{_ki_attr(r.get("tip"))}">'
-            f'<span class="d{" near" if near and r.get("date", "") <= near else ""}">'
-            f'{html_escape(r["when"])}</span>'
-            f'<span class="n">{html_escape(r["asset"])}</span>'
-            f'<span class="w">{html_escape(what)}</span>'
-            f'<span class="v">{html_escape(value)}</span></div>')
-
-
-def _ki_expiries_html(expiries: dict, today=None) -> str:
-    rows = (expiries or {}).get("rows") or []
-    near = _ki_expiry_near(today)
-    if not rows:
-        return '<div class="ki-empty">No loss of exclusivity ahead is on file.</div>'
-    out = [_ki_expiry_row(r, near) for r in rows]
-    if (expiries or {}).get("more"):
-        out.append(f'<div class="ki-ex more">{expiries["more"]} more on Portfolio</div>')
-    return '<div class="ki-list">' + "".join(out) + "</div>"
-
-
 def _ki_cohort_table(board: dict, ticker: str, record: dict, verdict: dict) -> list:
     """The business against its cohort as one table, in three groups: each measure's value,
     its place, and every peer on a strip where right is better. [{"title", "rows"}]."""
@@ -10497,35 +10002,6 @@ def _ki_cohort_table(board: dict, ticker: str, record: dict, verdict: dict) -> l
     return out
 
 
-def _ki_cohort_html(groups: list, strips: dict) -> str:
-    """The table: a caps group label, then a row a measure, its strip from ``strips`` by id."""
-    out = []
-    for i, g in enumerate(groups or []):
-        sub = f'<i>{html_escape(g["sub"])}</i>' if g.get("sub") else ""
-        # Said once, at the top right of the table: the chip above has no room for it.
-        key = '<b class="rb">right is better</b>' if i == 0 else ""
-        out.append(f'<div class="ki-ct-g">{html_escape(g["title"])}{sub}{key}</div>')
-        if all(r.get("value") is None for r in g["rows"]):
-            # A group with no measure on file is one line saying why, not rows of dots.
-            out.append(f'<div class="ki-ct none">'
-                       f'{html_escape(g["rows"][0].get("reason") or "no value on file")}'
-                       f'</div>')
-            continue
-        for r in g["rows"]:
-            name = (f'<span class="l" title="{_ki_attr(r["full_label"])}">'
-                    f'{html_escape(r["label"])}</span>')
-            if r.get("value") is None:
-                out.append(f'<div class="ki-ct" title="{_ki_attr(r.get("reason"))}">{name}'
-                           f'<span class="s"></span><span class="v none">{_KI_EMPTY}</span>'
-                           f'<span class="p"></span></div>')
-                continue
-            out.append(f'<div class="ki-ct">{name}<span class="s">{strips.get(r["id"]) or ""}'
-                       f'</span><span class="v">{html_escape(r.get("text") or "")}</span>'
-                       f'<span class="p {r.get("tone") or ""}">'
-                       f'{html_escape(r.get("place_text") or "")}</span></div>')
-    return '<div class="ki-cohort">' + "".join(out) + "</div>"
-
-
 def _ki_forecast_state(verdict, error=None) -> str:
     """"modelled", "not_modelled" or "failed": a read that failed is never said to be a
     company with nothing modelled."""
@@ -10536,19 +10012,6 @@ def _ki_forecast_state(verdict, error=None) -> str:
             and ((v.get("sotp") or {}).get("marketed") or {}).get("per_share") is not None):
         return "modelled"
     return "not_modelled"
-
-
-def _ki_section_html(label: str, basis: str = "") -> str:
-    """The same markup section() writes, for a section inside a band."""
-    chip = f'<span class="sec-basis">{html_escape(basis)}</span>' if basis else ""
-    return f'<div class="sec ki-sec"><span class="sec-label">{html_escape(label)}</span>{chip}</div>'
-
-
-def _ki_band_html(cells: list, layout: str = "c2") -> str:
-    """A band: one grid, each cell its own block of markup. No blank lines, so markdown
-    cannot break the HTML."""
-    inner = "".join(f'<div class="ki-cell">{c}</div>' for c in cells)
-    return re.sub(r"\n\s*", "", f'<div class="ki-band {layout}">{inner}</div>')
 
 
 def _ki_changes(feed, ticker: str, today, levels: tuple = ("high",)) -> list:
@@ -10610,440 +10073,235 @@ def _ki_changes_basis(total: int) -> str:
     return f"{min(_KI_CHANGES_SHOWN, total)} of {total} in {_KI_CHANGE_DAYS} days"
 
 
-def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict,
-                      fit: bool = False) -> None:
-    """Key insights, the company on one screen (docs/design/key-insights.md, revision 4):
-    the call beside the price, with a market row and a business row of figures under it;
-    then three columns that end together, the morning note and the readouts and decisions
-    ahead, the key assets and their losses of exclusivity, the bridge to the 12-month value
-    and the business against its cohort; then what changed and the note's controls.
+def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict) -> None:
+    """Key insights, the company on one screen (docs/design/key-insights.md, revision 5):
+    the call and the morning note beside the price, then the key assets, what comes next
+    and one panel of tabs. Drawn by ``components/companypage``, which fits it to the window.
 
-    Each object is one the page or a neighbouring tab already reads through the same
-    cached call, read once here and passed down. Every read has its own try, so a failure
-    costs a module, never the tab, and says it did not load.
+    The figures are the tab's own builders' (``_ki_*``) over reads the neighbouring tabs
+    share; ``insights_view`` words and orders them. The reads run side by side and each may
+    fail alone, which costs its panel and says so. A read still being worked out after
+    ``QUICK_S`` is asked for again once the rest is on screen, and waited for."""
+    held = st.session_state.setdefault(f"insights_tab_{ticker}", {"wants": set(), "nonce": None})
 
-    ``fit`` draws the fitted copy (its own tab, "Key insights (fit)"): the page is sized
-    to the window and each part fills its box. The lists show as many rows as fit above
-    the foot (components/clicklist, ``fit``), the cohort's rows take the slack in their
-    column, the price chart is drawn to the call's height, and News runs the full width
-    in two columns with the note's buttons on its line. Every widget key carries
-    ``_fit`` so both tabs can be drawn on one run."""
+    @st.fragment
+    def tab():
+        _key_insights_frame(api_base, ticker, feed, prices, held)
+
+    tab()
+
+
+_KI_QUICK_S, _KI_PATIENT_S = 8, 120
+_KI_READS = {
+    "value": "fair-value?rating_only=true", "forecast": "forecast-verdict",
+    "exclusivities": "exclusivities", "breakpoints": "breakpoints", "events": "comps-context",
+    "programmes": "programmes", "trial costs": "development", "sales forecast": "forecast-board",
+    "readout odds": "catalysts/stakes", "recent sales": "sales-to-date", "deals": "acquisitions",
+    "China deals": "china-bd", "news": "news", "chart events": "price-events",
+}
+
+
+def _ki_read_all(api_base: str, ticker: str, wait: int) -> tuple:
+    """Every read of the page at once: ({name: answer}, {name: why it failed}, [names still
+    being worked out after ``wait`` seconds])."""
+    from concurrent.futures import ThreadPoolExecutor
+    paths = {name: f"/companies/{urllib.parse.quote(ticker)}/{path}"
+             for name, path in _KI_READS.items()}
+    paths["sector"] = "/benchmarks/XLV/closes"
+    got, failed, late = {}, {}, []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        asked = {name: pool.submit(api_get, api_base, path, wait) for name, path in paths.items()}
+    for name, answer in asked.items():
+        try:
+            got[name] = answer.result() or {}
+        except (OSError, ValueError) as exc:
+            got[name] = {}
+            # On Python 3.9 a socket's timeout is its own class.
+            if isinstance(getattr(exc, "reason", exc), (TimeoutError, socket.timeout)):
+                late.append(name)
+            else:
+                failed[name] = str(exc).rstrip(".")
+    return got, failed, late
+
+
+def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
+                        held: dict) -> None:
+    """One drawing of the Key insights page: the reads, the payload, the frame."""
+    import hashlib
+
     import drivers as DRV
-    sfx = "_fit" if fit else ""
-    if getattr(DRV, "REVISION", 0) < 4:
-        DRV = importlib.reload(DRV)
+    import insights_view as IV
+    import ki_news as KN
+    from components import companypage
+
+    key = f"insights_frame_{ticker}"
+    asked, want = st.session_state.get(key) or {}, None
+    if asked.get("nonce") != held["nonce"]:
+        held["nonce"], want = asked.get("nonce"), asked.get("want")
+        if want == "all":
+            held["wants"].add("all")
 
     problem = None
     try:
         payload = _comps_valuation_payload(api_base) or {}
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         payload, problem = {}, str(exc).rstrip(".")
     record = next((c for c in payload.get("companies") or []
                    if isinstance(c, dict) and c.get("ticker") == ticker), None) or {}
     board = payload.get("scorecard") if isinstance(payload.get("scorecard"), dict) else {}
-    company = (board.get("companies") or {}).get(ticker) if board else None
+    company = (board.get("companies") or {}).get(ticker)
     if problem is None and not isinstance(company, dict):
         problem = (str(board.get("error")).rstrip(".") if board.get("error")
                    else f"no record for {ticker}")
     company = company if isinstance(company, dict) else None
-    cohort = ((board.get("cohorts") or {}).get((company or {}).get("cohort")) or {}) \
-        if board else {}
+    cohort = (board.get("cohorts") or {}).get((company or {}).get("cohort")) or {}
+    today = dt.date.today()
+    try:
+        today = dt.date.fromisoformat(str(board.get("today"))[:10])
+    except (TypeError, ValueError):
+        pass
 
-    # Band 1. The call beside the price. A read that fails is said to have failed: falling
-    # back to the street there would print a street target beside the model's own bridge.
-    fv, fv_failed = {}, None
-    for _attempt in range(2):
-        try:
-            # The rating is the page's lead, and under a refresh it takes over a minute.
-            fv = api_get(api_base, f"/companies/{ticker}/fair-value?rating_only=true", timeout=120) or {}
-            fv_failed = None
-            break
-        except Exception as exc:  # noqa: BLE001
-            fv_failed = str(exc).rstrip(".")
+    got, failed, late = _ki_read_all(
+        api_base, ticker, _KI_PATIENT_S if "all" in held["wants"] else _KI_QUICK_S)
+
+    # The call. A value that did not load is said not to have loaded: falling back to the
+    # street there would print a street target beside the model's own bridge.
+    fv, missing = got["value"], failed.get("value") or ("value" in late and "still being worked out")
     rated = fv.get("rating") if isinstance(fv.get("rating"), dict) else {}
     series = _ki_year_series(prices.get("points") or [])
     street = ((record.get("street") or {}).get("price_target")
               if isinstance(record.get("street"), dict) else None)
-    call = (_ki_call_failed(fv_failed) if fv_failed
+    call = (_ki_call_failed(missing) if missing
             else _ki_call(rated, fv.get("reason"), series, street))
     momentum = _ki_metric(company, ("rel_1y",)) if company else None
     multiple = ((company or {}).get("facts") or {}).get("multiple")
     mplace = _ki_metric(company, ((multiple or {}).get("metric"),)) if company and multiple \
         else None
     figures = _ki_figures(series, call, momentum, street, multiple, mplace)
-    tone = call.get("word_tone") if call.get("source") == "model" else "neutral"
-    tier_label = _ki_tier(rated)["label"]
-    model_mark = ({"mid": rated.get("forward_12m"), "low": rated.get("forward_low"),
-                   "high": rated.get("forward_high"), "tone": tone,
-                   "tip": (f"Model in 12 months {_ki_money(rated.get('forward_12m'))}, "
-                           f"{_ki_money(rated.get('forward_low'))} to "
-                           f"{_ki_money(rated.get('forward_high'))}"
-                           + (f", {tier_label}" if tier_label else ""))}
-                  if call.get("source") == "model" else None)
-    street_mark = ({"value": street["value"],
-                    "tip": f"Street target {_ki_money(street['value'])}"}
-                   if isinstance(street, dict) and street.get("value") is not None else None)
-    money_fmt = (lambda v: f"{v:,.0f}") if (series.get("close") or 0) >= 100 else \
-        (lambda v: f"{v:,.2f}")
-    chart = CH.price_call(series["closes"], series["dates"], series.get("close"),
-                          model=model_mark, street=street_mark, width=800, height=196,
-                          value_fmt=money_fmt)
-    if chart and fit:
-        # The call beside the chart is about 200px tall at every width, and a chart drawn
-        # at one shape is as tall as its width allows, so one shape fits one width only.
-        # The chart is drawn once a band of window widths, each as tall as the call at the
-        # band's narrowest, and the page shows the band's own (_KI_FIT_BANDS). Across a
-        # band the chart grows by a few pixels and the call's rows spread to match.
-        shapes, rules = [], []
-        for i, (low, high) in enumerate(zip(_KI_FIT_BANDS, _KI_FIT_BANDS[1:] + [None])):
-            cell = 0.6 * low - 68                      # the chart's width at the band's low
-            tall = 198 if low < 1360 else 201          # the call's own height there
-            drawn = CH.price_call(series["closes"], series["dates"], series.get("close"),
-                                  model=model_mark, street=street_mark, width=800,
-                                  height=round(800 * tall / cell), value_fmt=money_fmt)
-            shapes.append(f'<div class="ki-fs ki-fs{i}">{drawn}</div>')
-            # The narrowest also serves below the bands, where the band is one column.
-            lo = "" if i == 0 else f"(min-width:{low}px)"
-            hi = f"(max-width:{high - 0.02}px)" if high else ""
-            when = " and ".join(x for x in (lo, hi) if x)
-            rules.append(f"@media {when}{{.ki-fs{i}{{display:block}}}}")
-        chart = ("<style>.ki-fs{display:none}" + "".join(rules) + "</style>"
-                 + "".join(shapes))
-    chart_cell = (f'<div class="chart-mount stretch ki-price">{chart}</div>' if chart else
-                  f'<div class="ki-empty" title="no price on file; Refresh on Prices">'
-                  f'{_KI_EMPTY}</div>')
 
-    # Show the rating and chart before computing breakpoints and trial costs.
-    verdict, verdict_error = None, None
-    try:
-        verdict = api_get(api_base, f"/companies/{ticker}/forecast-verdict")
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        verdict_error = str(exc).rstrip(".")
-    fstate = _ki_forecast_state(verdict, verdict_error)
+    verdict = got["forecast"] or None
+    unread = failed.get("forecast") or ("forecast" in late and "still being worked out") or None
+    fstate = _ki_forecast_state(verdict, unread)
     modelled = fstate == "modelled"
     sotp = (verdict or {}).get("sotp") or {} if modelled else {}
-    exclusivities, read_errors = [], {}
-    try:
-        exclusivities = (api_get(api_base, f"/companies/{ticker}/exclusivities") or {}).get(
-            "assets") or []
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        read_errors["exclusivities"] = str(exc).rstrip(".")
+    exclusivities = got["exclusivities"].get("assets") or []
     business = _ki_business_figures(record, verdict, company, modelled, exclusivities,
                                     failed=problem or "")
-    st.markdown(_ki_band_html([_ki_call_html(call, figures, business), chart_cell],
-                              "c2 ki-fit-top" if fit else "c2"),
-                unsafe_allow_html=True)
+    breaks = _ki_breaks(got["breakpoints"] or None) if modelled else {}
+    context = got["events"] or {"ticker": ticker, "error": failed.get("events") or "no answer"}
+    programmes = got["programmes"].get("programmes") or []
+    development = got["trial costs"] or None if modelled else None
 
-    bp = None
-    if modelled:
-        try:
-            bp = _breakpoints(api_base, ticker)
-        except Exception:  # noqa: BLE001
-            bp = None
-    breaks = _ki_breaks(bp) if modelled else {}
-    try:
-        context = _comps_context(api_base, ticker)
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        context = {"ticker": ticker, "error": str(exc)}
-    today = dt.date.today()
-    try:
-        today = dt.date.fromisoformat(str(board.get("today"))[:10])
-    except (TypeError, ValueError):
-        pass
-    programmes = []
-    try:
-        programmes = (api_get(api_base, f"/companies/{ticker}/programmes") or {}).get(
-            "programmes") or []
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        read_errors["programmes"] = str(exc).rstrip(".")
-    # The next gates' costs, for the one fact Key assets puts in a row's tooltip: a gate
-    # that costs more to reach than it is worth. Its own try, like the two reads above.
-    development = None
-    if modelled:
-        try:
-            development = api_get(api_base, f"/companies/{ticker}/development")
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            read_errors["trial costs"] = str(exc).rstrip(".")
-    assets = _ki_key_assets(verdict, record, programmes, exclusivities, today, modelled,
-                            development=development)
-    expiries = _ki_expiries(exclusivities, verdict, record,
-                            (company or {}).get("exclusivity_losses"), today, modelled)
     # When the events read fails the list says so and is not filled from the registry,
     # which would lead it with Phase 1 studies the events would have outranked.
     events_ok = DRV.context_error(context) is None
-    readout_items = ((context.get("catalysts") or {}).get("items") or []) if events_ok else []
-    readouts = _ki_readouts(readout_items, today, prose=DRV.indication_prose,
+    dated = ((context.get("catalysts") or {}).get("items") or []) if events_ok else []
+
+    def read_out(**shown):
+        return _ki_readouts(dated, today, prose=DRV.indication_prose,
                             min_pct=DRV.DRIVER_MIN_PCT,
-                            programmes=programmes if events_ok else None)
-    month_news = _ki_changes(feed, ticker, today, levels=("high", "medium", "low"))
+                            programmes=programmes if events_ok else None, **shown)["rows"]
+
+    def key_assets(**shown):
+        return _ki_key_assets(verdict, record, programmes, exclusivities, today, modelled,
+                              development=development, **shown)
+
+    expiries = _ki_expiries(exclusivities, verdict, record,
+                            (company or {}).get("exclusivity_losses"), today, modelled)
     rel_1m = (((record.get("detail") or {}).get("relative") or {}).get("1m")
               or {}).get("relative_pct")
     brief = _ki_brief(ticker, series, rated, call, _ki_metric(company, ("rel_3m",)),
-                      _ki_metric(company, ("rel_1y",)), month_news, sotp, assets, breaks,
-                      readouts["rows"], [], company, cohort, street, modelled,
-                      unrated=str(fv.get("reason") or ""), failed=verdict_error or "",
-                      rel_1m=rel_1m, expiries=expiries, rating_failed=fv_failed or "",
+                      momentum, _ki_changes(feed, ticker, today, levels=("high", "medium", "low")),
+                      sotp, key_assets(), breaks, read_out(), [], company, cohort, street,
+                      modelled, unrated=str(fv.get("reason") or ""), failed=unread or "",
+                      rel_1m=rel_1m, expiries=expiries, rating_failed=missing or "",
                       coverage=(verdict or {}).get("coverage") if modelled else None,
                       business=business)
 
-    # The note's rewrite: Rewrite note (in the foot) asks the note model to rewrite the
-    # briefing from exactly these facts; a rewrite is shown only while they still hold.
-    # The answer to the click is used as it comes back, since the read below is cached.
-    import hashlib
+    # Rewrite note asks the note model to rewrite the briefing from exactly these facts; a
+    # rewrite is shown only while they still hold.
     facts_hash = hashlib.sha1(brief["facts"].strip().encode("utf-8")).hexdigest()[:12]
-    if st.session_state.get("gen_note" + sfx):
-        with st.spinner(f"Writing the {ticker} note"):
-            try:
-                st.session_state["brief_result"] = dict(api_post_json(
-                    api_base, f"/companies/{ticker}/brief", {"facts": brief["facts"]},
-                    timeout=120), ticker=ticker)
-            except (urllib.error.URLError, OSError, ValueError) as exc:
-                st.session_state["brief_result"] = {"error": str(exc), "ticker": ticker}
-    written = {}
-    fresh = st.session_state.get("brief_result")
-    if isinstance(fresh, dict) and fresh.get("ticker") == ticker \
-            and fresh.get("hash") == facts_hash and fresh.get("body"):
-        written = fresh
-    else:
+    said, written = "", {}
+    if want == "note":
+        try:
+            written = api_post_json(api_base, f"/companies/{ticker}/brief",
+                                    {"facts": brief["facts"]}, timeout=120) or {}
+            said = str(written.get("error") or "")
+        except (OSError, ValueError) as exc:
+            said = str(exc).rstrip(".")
+        said = (f"The rewrite did not run: {said}. The note is the one built from the figures."
+                if said or not written.get("body") else "The note is rewritten.")
+    elif want == "sheet":
+        try:
+            made = api_post(api_base, f"/companies/{ticker}/tearsheet")
+            said = (f"Tearsheet written to exports/{made['filename']}. Open it and print to A4, "
+                    "or save as PDF.")
+        except (OSError, ValueError, KeyError) as exc:
+            said = f"The tearsheet was not written: {exc}."
+    if not (written.get("body") and written.get("hash") == facts_hash):
         try:
             written = api_get(api_base, f"/companies/{ticker}/brief?hash={facts_hash}") or {}
-        except (urllib.error.URLError, OSError, ValueError):
+        except (OSError, ValueError):
             written = {}
     if written.get("body"):
-        label = " · ".join(x for x in (written.get("model"),
-                                       _ki_day(written.get("generated_at")),
-                                       (written.get("generated_at") or "")[11:16]) if x)
+        stamp = str(written.get("generated_at") or "")
+        source = " · ".join(x for x in (written.get("model"), _ki_day(stamp), stamp[11:16]) if x)
+        note = {"lead": "", "source": source,
+                "paras": [p.strip() for p in re.split(r"\n+", written["body"]) if p.strip()]}
     else:
-        label = "from the figures on this page"
-    note_cell = _ki_brief_html(brief, label, written.get("body"))
-    # A short note leaves its column room for two more readouts, so the three columns end
-    # together rather than column one stopping a hundred pixels early.
-
-    # Band 2, three columns that end together. The note, then the dated events that can
-    # move the value. What the value rests on, asset by asset, then the exclusivity it
-    # loses next. Where the 12-month value comes from, then the business against its
-    # cohort. A read that failed says so, never that nothing is on file.
-    def did_not_load(what):
-        return (f'<div class="ki-empty">The {what} did not load: '
-                f'{html_escape(read_errors[what])}. Reload in a minute.</div>')
-
-    # Each list is a click list (ki_lists.py): its first rows, the rest under a small
-    # triangle, and a row opens its card (ki_cards.py). A column is a run of parts, markup
-    # or a list, drawn in order.
-    import ki_cards as KC
-    import ki_lists as KL
-    readouts_all = _ki_readouts(readout_items, today, prose=DRV.indication_prose,
-                                min_pct=DRV.DRIVER_MIN_PCT, shown=10_000,
-                                programmes=programmes if events_ok else None)["rows"]
-    # The readouts and the expiries share one click list under their two heads: two
-    # frames with a head between them made the column 45px taller than the block they
-    # replaced, and the column decides where the tab ends.
-    def lst(items, shown, row, start=0, group="g", noun="more"):
-        if not fit:
-            return KL.listing(items, shown, row, noun, start)
-        return KL.fit_listing([(start + i, row(it)) for i, it in enumerate(items)],
-                              shown, group, noun)
-
-    page_css = KL.PAGE_CSS
-    if fit:
-        page_css = (KL.PAGE_CSS.replace("ki_band3", "ki_band3_fit")
-                    + "<style>.st-key-ki_band3_fit [data-testid=\"stElementContainer\"]"
-                      ":has(> div .ki-band){margin-top:0}</style>")
-    col_a = [page_css + note_cell]
-    a_rows = [KL.plain(_ki_section_html("Readouts and decisions",
-                                        "soonest first · ○ estimated date"))]
-    a_items = {}
-    if readouts_all:
-        a_rows += lst(readouts_all, _KI_READOUTS_LISTED, _ki_readout_row, group="ro")
-        ro_title = lambda r: f"{r.get('asset')} · {r.get('date_text') or r.get('when')}"
-        a_items.update({i: (r, KC.readout_card, ro_title) for i, r in enumerate(readouts_all)})
-    else:
-        a_rows.append(KL.plain(_ki_readouts_html({})))
-    ctx_problem = DRV.context_error(context)
-    if ctx_problem is not None:
-        a_rows.append(KL.plain(f'<div class="ki-empty">'
-                               f'{html_escape(DRV.CONTEXT_FAILED.format(T=ticker, error=ctx_problem))}'
-                               '</div>'))
-    a_rows.append(KL.plain(_ki_section_html("Loss of exclusivity",
-                                            "soonest first · $ a share" if fit
-                                            else "next two · $ a share")))
-    expiries_all = (expiries or {}).get("all") or (expiries or {}).get("rows") or []
-    if "exclusivities" in read_errors:
-        a_rows.append(KL.plain(did_not_load("exclusivities")))
-    elif expiries_all:
-        near = _ki_expiry_near(today)
-        a_rows += lst(expiries_all, _KI_EXPIRIES_LISTED,
-                      lambda r: _ki_expiry_row(r, near), start=10_000, group="ex")
-        ex_title = lambda r: f"{r.get('asset')} · {r.get('when')}"
-        a_items.update({10_000 + i: (r, KC.expiry_card, ex_title)
-                        for i, r in enumerate(expiries_all)})
-    else:
-        a_rows.append(KL.plain(_ki_expiries_html({}, today)))
-    col_a.append(("list", a_rows, f"ki_ro_ex_{ticker}{sfx}", a_items,
-                  dict(KL.FIT, stretch=True) if fit else None))
-    chip = ("$ a share" if modelled else
-            "the forecast did not load" if fstate == "failed" else "not modelled")
-    col_b = [_ki_section_html("Key assets", chip)
-             + (did_not_load("programmes") if "programmes" in read_errors else "")
-             + (did_not_load("trial costs") if "trial costs" in read_errors else "")]
-    assets_all = _ki_key_assets(verdict, record, programmes, exclusivities, today, modelled,
-                                shown=10_000, development=development)
-    if not any((assets.get(k) or {}).get("rows") for k in ("marketed", "pipeline")):
-        col_b[0] += _ki_key_assets_html(assets, problem or "")
-    else:
-        # The head goes in the list's frame with the rows: a head in a block of its own
-        # overflowed that block and sat over the first row.
-        rows_, items_ = [KL.plain(col_b.pop(0))], {}
-        for n, kind in enumerate(("marketed", "pipeline")):
-            title, value_head, meta_head = _ki_asset_heads(assets, kind)
-            seen = (assets.get(kind) or {}).get("rows") or []
-            every = (assets_all.get(kind) or {}).get("rows") or seen
-            if not seen:
-                none = ("No product revenue on file." if kind == "marketed"
-                        else "No compound in trials on file.")
-                rows_ += [KL.plain(_ki_asset_head(title, "", "")),
-                          KL.plain(f'<div class="ki-ka none">{html_escape(none)}</div>')]
-                continue
-            start = n * 1000
-            items_.update({start + i: r for i, r in enumerate(every)})
-            part = lst(every, min(len(seen), _KI_ASSETS_LISTED),
-                       lambda r, k=kind: _ki_asset_row(r, assets.get("top") or 1.0, k),
-                       start=start, group=kind)
-            # In the fitted copy the rows shown change with the window, so a share for
-            # the rest would be true of one window only: the line is left out there.
-            rest = None if fit else (assets.get(kind) or {}).get("rest")
-            if rest is not None:
-                # The rows the band moves under the triangle count in the rest, so the
-                # shares above the line and the line still add to the whole.
-                rest += sum(r.get("share") or 0.0 for r in seen[_KI_ASSETS_LISTED:])
-                line = KL.plain(f'<div class="ki-ka more"><span class="n">rest of revenue</span>'
-                                f'<span class="b"></span><span class="v">{rest:.0%}</span>'
-                                f'<span class="m"></span></div>')
-                part = ([x for x in part if x["id"] is not None] + [line]
-                        + [x for x in part if x["id"] is None])
-            rows_ += [KL.plain(_ki_asset_head(title, value_head, meta_head))] + part
-        ka_title = lambda r: str(r.get("name") or "Asset")
-        col_b.append(("list", rows_, f"ki_ka_{ticker}{sfx}",
-                      {i: (r, KC.asset_card, ka_title) for i, r in items_.items()},
-                      KL.FIT if fit else None))
-    if fit:
-        # The fitted copy draws the acquisitions in the key assets' frame, under their own
-        # head: two frames in one column could not share its height between them.
-        deal_rows, deal_items = _ki_fit_deals(api_base, ticker)
-        if deal_rows:
-            if col_b and isinstance(col_b[-1], tuple):
-                col_b[-1][1].extend(deal_rows)
-                col_b[-1][3].update(deal_items)
-            else:
-                col_b.append(("list", deal_rows, f"ki_ka_{ticker}{sfx}", deal_items, KL.FIT))
-
-    if modelled:
-        bridge = _ki_bridge(sotp, rated.get("forward_12m") if rated.get("ok") else None)
-        end = _ki_money(bridge["end"]) if bridge.get("end") is not None else None
-        if bridge["ok"] and end:
-            # Built at the column's width with no axis margin, so its figures are drawn
-            # at their size. A price far above every bar is named in the chip, not drawn:
-            # on the bridge's scale it would crush the bars into the lower half.
-            level, tallest = 0.0, 0.0
-            for st_ in bridge["steps"]:
-                if st_.get("kind") == "start":
-                    level = st_.get("value") or 0.0
-                elif st_.get("kind") == "step" and st_.get("value") is not None:
-                    level += st_["value"]
-                tallest = max(tallest, level)
-            far = bool(sotp.get("close") and tallest and sotp["close"] > 1.4 * tallest)
-            svg = CH.waterfall(bridge["steps"], 430, 150 if fit else 176,
-                               value_fmt=lambda x: f"{x:,.2f}", pad_l=8,
-                               reference=({"label": None, "value": sotp["close"]}
-                                          if sotp.get("close") and not far else None))
-            top = (_ki_section_html(f"Where {end} comes from",
-                                    f"$ a share · price {_ki_money(sotp.get('close'))}, "
-                                    + ("above the chart" if far else "dashed")
-                                    + (f" · {tier_label}" if tier_label else ""))
-                   + f'<div class="chart-mount stretch ki-bridge">{svg}</div>')
+        paras, lead = list(brief.get("paragraphs") or []), brief.get("lead") or ""
+        if paras and lead and paras[0].startswith(lead):
+            paras[0] = paras[0][len(lead):].strip()
         else:
-            top = (_ki_section_html("Where the value comes from")
-                   + f'<div class="ki-empty">{html_escape(_KI_NO_BRIDGE)}</div>')
-    elif fstate == "failed":
-        top = (_ki_section_html("Where the value comes from")
-               + f'<div class="ki-empty">The forecast did not load: '
-                 f'{html_escape(verdict_error)}. Reload in a minute.</div>')
-    else:
-        expects = _ki_street_expects(record)
-        top = ""
-        if expects:
-            cells = "".join(f'<div class="ki-f"><span class="v">{html_escape(v)}</span>'
-                            f'<span class="k">{html_escape(k)}</span></div>'
-                            for v, k in expects)
-            top = (_ki_section_html("What the street expects")
-                   + f'<div class="ki-figs ki-expects">{cells}</div>')
-    if company is None:
-        cohort_html = (_ki_section_html("Against its cohort")
-                       + f'<div class="ki-empty">'
-                         f'{html_escape(_KI_FAILED.format(error=problem))}</div>')
-    else:
-        chip = (f"{_ki_ord(company['rank'])} of {company.get('ranked_of')}"
-                if company.get("rank") is not None else (company.get("reason_text") or ""))
-        title = (f"Against {cohort.get('n')} {cohort.get('noun')}"
-                 if cohort.get("n") and cohort.get("noun") else "Against its cohort")
-        groups = _ki_cohort_table(board, ticker, record,
-                                  verdict if isinstance(verdict, dict) else {})
-        strips = {r["id"]: CH.peer_dots(r["peers"], {"ticker": ticker, "value": r["value"],
-                                                     "text": r.get("text")},
-                                        better=r["better"], width=68, height=16,
-                                        median=r.get("median"), tone=r["tone"],
-                                        label=r["full_label"])
-                  for g in groups for r in g["rows"] if r.get("value") is not None}
-        cohort_html = _ki_section_html(title, chip) + _ki_cohort_html(groups, strips)
-    col_c = (f'<div class="ki-top">{top}</div>' if top else "") + cohort_html
-    if fit:
-        # The column of fixed parts: its cohort rows take the slack (components/clicklist).
-        col_c = f'<div class="{KL.FIT["right"]}">{col_c}</div>'
-    band = st.container(key="ki_band3" + sfx).columns([1.12, 1, 1], gap="large")
-    for n_, (slot, parts) in enumerate(zip(band, (col_a, col_b, [col_c]))):
-        with slot:
-            if fit and n_ == 0:
-                _ki_fit_note_buttons()
-            _ki_parts(parts)
-    if not fit:
-        with band[1]:
-            _acquisitions(api_base, ticker)
-    else:
-        _ki_fit_foot(api_base, ticker, (company or {}).get("name") or record.get("name") or "")
-        _china_bd(api_base, ticker)
-        return
+            lead = ""
+        note = {"lead": lead, "paras": paras, "source": "From the figures on this page"}
+    note["figures"] = [[str(k).split(" · ")[0], " · ".join([str(v)] + str(k).split(" · ")[1:]), tip]
+                       for v, k, _, tip in figures + business if v and v != _KI_EMPTY]
 
-    # Foot. The company's news, then the note's controls.
-    news_col, note_col = st.columns([7, 5], gap="medium")
-    with news_col:
-        _ki_news(api_base, ticker, (company or {}).get("name") or record.get("name") or "")
-    with note_col:
-        section("Note")
-        b1, b2, _pad = st.container(key="ki_note_buttons").columns([1.2, 1, 2], gap="small")
-        with b1:
-            st.button("Rewrite note", key="gen_note" + sfx, width="stretch",
-                      help="Have the note model rewrite the morning note from the figures "
-                           "on this page")
-        with b2:
-            write_sheet = st.button("Tearsheet", key="gen_sheet" + sfx, width="stretch")
-        result = st.session_state.get("brief_result")
-        if isinstance(result, dict) and result.get("ticker") == ticker and result.get("error"):
-            st.markdown(f'<div class="byline">The rewrite did not run: '
-                        f'{html_escape(result["error"])}. The note above is the one built '
-                        'from the figures.</div>', unsafe_allow_html=True)
-        if write_sheet:
-            with st.spinner(f"Writing the {ticker} tearsheet"):
-                st.session_state["tearsheet"] = api_post(
-                    api_base, f"/companies/{ticker}/tearsheet")
-        made = st.session_state.get("tearsheet")
-        if made and made.get("ticker") == ticker:
-            st.markdown(
-                f'<div class="byline">Tearsheet written to '
-                f'<span class="mono">exports/{html_escape(made["filename"])}</span>. '
-                'Open it and print to A4, or save as PDF.</div>',
-                unsafe_allow_html=True)
-
-    _china_bd(api_base, ticker)
+    year, held_sales = IV.sales_and_peaks(got["sales forecast"], got["recent sales"])
+    rows = [r for r in got["news"].get("news") or []]
+    ahead = IV.coming(got["readout odds"], read_out(shown=10_000), today)
+    close = sotp.get("close") if sotp.get("close") is not None else series.get("close")
+    title = (f"Against {cohort['n']} {cohort['noun']}"
+             if cohort.get("n") and cohort.get("noun") else "Against its cohort")
+    if (company or {}).get("rank") is not None:
+        title += f", {_ki_ord(company['rank'])} of {company.get('ranked_of')} overall"
+    tier = _ki_tier(rated)
+    target = got["value"] and rated.get("forward_12m")
+    data = {
+        "ticker": ticker, "late": late, "failed": failed, "said": said,
+        "call": IV.call(call, rated, sotp, close, reason=str(fv.get("reason") or "")),
+        "six": IV.six(rated, tier, figures, business), "note": note,
+        "tier": {"label": tier["label"], "grade": tier["grade"], "why": tier["why"],
+                 "audit": (rated.get("tier") or {}).get("audit") or "",
+                 "setBy": IV.set_by(sotp)},
+        "graph": {
+            "daily": [[p["as_of"][:10], round(p["close"], 4)] for p in prices.get("points") or []
+                      if p.get("close") is not None and p.get("as_of")],
+            "sector": got["sector"].get("points") or [],
+            "events": got["chart events"].get("events") or [],
+            "ours": target if call.get("source") == "model" else None,
+            "street": (street or {}).get("value") if isinstance(street, dict) else None},
+        "sales": IV.sales(got["sales forecast"]),
+        "assets": IV.assets(
+            key_assets(shown=10_000), verdict, held_sales, year, ahead,
+            empty=(f"The forecast did not load: {unread}." if fstate == "failed" else "")),
+        "next": ahead,
+        "nextFailed": "" if events_ok else "The dated events did not load. Reload in a minute.",
+        "value": (IV.bridge(_ki_bridge(sotp, target if rated.get("ok") else None), sotp, close)
+                  if modelled else {"bars": [], "steps": [],
+                                    "why": unread or "this company is not modelled"}),
+        "expects": [list(x) for x in _ki_street_expects(record)],
+        "peers": IV.peers(_ki_cohort_table(board, ticker, record, verdict or {})
+                          if company else [], title),
+        "peersFailed": problem or "",
+        "loe": IV.expiries((expiries or {}).get("all") or [], _ki_expiry_near(today)),
+        "deals": IV.deals(got["deals"]), "china": IV.china(got["China deals"]),
+        "news": IV.news(KN.relevant({"news": rows}, ticker,
+                                    (company or {}).get("name") or record.get("name") or ""),
+                        ticker),
+    }
+    companypage.show("insights", data, key=key)
 
 
 _PULSE_TIERS = {1: "T1", 2: "T2", 3: "T3"}
@@ -12734,342 +11992,13 @@ def _company_tabs():
             # cohort and what changed. The sparkline, What happened and Dated ahead are gone:
             # Prices owns the price, deals and readouts reach What changed through the feed,
             # and Next is the head of the Catalysts list.
-            # Drawn to fit the window (_key_insights_tab, fit): the lists fill their columns
-            # and News stays on screen. The unfitted layout is the same function without it.
-            _key_insights_tab(api_base, ticker, feed, prices, fit=True)
+            _key_insights_tab(api_base, ticker, feed, prices)
 
     # --- Prices ----------------------------------------------------------
     if not _lazy or prices_tab.open:
         with prices_tab:
-            # The tab keeps itself current. The stored series is the book's, as the last full
-            # refresh left it; over it goes Yahoo's live read (/companies/{t}/prices/live),
-            # which fetches the recent bars in a second or two and writes nothing, so reading
-            # it during a session cannot file an intraday price as a close.
-            def _live_prices(fresh: bool = False) -> dict:
-                """The live read, or the reason there is none. Never raises: an API that
-                does not answer leaves the stored chart standing with the reason said."""
-                path = (f"/companies/{urllib.parse.quote(ticker)}/prices/live"
-                        + ("?fresh=1" if fresh else ""))
-                try:
-                    return api_get(api_base, path, timeout=12)
-                except (urllib.error.URLError, OSError, ValueError) as exc:
-                    return {"ok": False, "reason": f"the API did not answer: {exc}",
-                            "bars": {}, "live_daily": None, "market": None,
-                            "fetched_at": None}
-
-            # A fragment's timer is fixed where the fragment is declared, so the market is
-            # asked once here for what the timer should be: a minute while the regular
-            # session is open, the time to the bell when it opens later today, and no timer
-            # at all when it is closed. The API holds the answer, so the read inside the
-            # fragment a moment later costs nothing.
-            _live_timer = price_chart.poll_seconds(_live_prices())
-
-            # A fragment: the timer, the Refresh button and every control here rerun this
-            # tab alone. The page renders every tab on every rerun, and a chart that reads
-            # again each minute must not take the other eleven with it. It reads `prices`,
-            # the stored daily series, from the page above it, which is right: that series
-            # moves only with a full refresh, and a full refresh reruns the page.
-            @st.fragment(run_every=_live_timer)
-            def _prices_tab():
-                # Everything above the chart on one line. The tab used to stack a heading, a
-                # refresh button, an interval row, a window row, a stats strip and a row of
-                # toggles before the chart began, which put the chart itself below the fold on
-                # the tab whose whole subject is the chart.
-                #
-                # The section rule is drawn last and placed first: it says when Yahoo was
-                # read, and the read waits on the button in the row beneath it.
-                head = st.container()
-                ctrl_int, ctrl_view, ctrl_events, ctrl_grid, ctrl_refresh = st.columns(
-                    [3.2, 1.3, 0.8, 0.7, 1.0], vertical_alignment="center")
-                with ctrl_events:
-                    show_events = st.toggle("Events", value=True, key=f"events_{ticker}")
-                with ctrl_grid:
-                    # Off by default: the price line is the subject and the gridlines sat on top
-                    # of it. The toggle stays, so a reader measuring a level can put them back.
-                    show_grid = st.toggle("Grid", value=False, key=f"grid_{ticker}")
-                with ctrl_refresh:
-                    # Reads Yahoo again now, past the minute the API holds an answer for.
-                    # It was the whole company refresh, seventeen sources to move one
-                    # series, and during a session that refresh filed the last trade as
-                    # the day's close. This writes nothing.
-                    reread = st.button(
-                        "Refresh", key="refresh_prices", width="stretch",
-                        help="Read Yahoo's prices again now. Nothing is written to the "
-                             "book; the stored history moves with Refresh all.")
-
-                # The bar interval and the line/candle view. The window radio comes after the base
-                # series loads, since which windows can be filled depends on how far it reaches.
-                with ctrl_int:
-                    interval = st.segmented_control(
-                        "Interval", PRICE_INTERVALS, default="1D", key="price_interval_v2",
-                        label_visibility="collapsed") or "1D"
-                with ctrl_view:
-                    view = st.segmented_control(
-                        "View", [price_chart.LINE, price_chart.CANDLE],
-                        default=price_chart.CANDLE, key="price_view",
-                        label_visibility="collapsed") or price_chart.CANDLE
-
-                live = _live_prices(fresh=reread)
-                # The timer was set when the fragment was declared and a run of the fragment
-                # alone cannot change it. So when this read finds the market in a different
-                # state from the one the timer was set for, at the bell or at the close, the
-                # page is rerun once to set it again. Not more than once in half a minute:
-                # a read that flickered between answers would otherwise rerun the page for
-                # as long as it did.
-                if (price_chart.poll_kind(price_chart.poll_seconds(live))
-                        != price_chart.poll_kind(_live_timer)
-                        and (dt.datetime.now().timestamp()
-                             - st.session_state.get("_live_timer_set", 0)) > 30):
-                    st.session_state["_live_timer_set"] = dt.datetime.now().timestamp()
-                    st.rerun()
-                with head:
-                    section("Price", html_escape(" · ".join(
-                        part for part in (prices.get("currency") or live.get("currency"),
-                                          price_chart.live_status(live)) if part)))
-
-                # 1D/1W/1M read the 5y daily already fetched; sub-daily reads the intraday base.
-                base, rule, intraday = _INTERVAL_BASE[interval]
-                base_resp = (prices if base == "1d" else
-                             api_get(api_base, f"/companies/{ticker}/prices?interval={base}"))
-                stored_points = base_resp.get("points") or []
-                # The live bars for this view. On the daily, weekly and monthly views that
-                # is the current session as one bar, unless the stored series already holds
-                # that day's finished close; on the intraday ones it is Yahoo's recent bars
-                # at the size the view is built from.
-                if base == "1d":
-                    live_points = ([live["live_daily"]] if price_chart.live_daily_applies(
-                        stored_points, live.get("live_daily"), base_resp.get("last_fetch_at"))
-                        else [])
-                else:
-                    live_points = (live.get("bars") or {}).get(base) or []
-                # Laid over the stored series by timestamp, the live bar winning, so the
-                # chart runs unbroken from the last full refresh to now. Where it cannot,
-                # because the refresh is older than the live read reaches, that is said in
-                # words under the chart.
-                base_points = price_chart.merge_live(stored_points, live_points)
-                live_warning = price_chart.live_gap_words(
-                    price_chart.live_gap(stored_points, live_points))
-                if live_points and not stored_points:
-                    live_warning = (f"No stored {interval} bars are on file, so only the "
-                                    "sessions Yahoo's live read reaches are drawn. Refresh "
-                                    "all, in the top bar, files the history.")
-                if not base_points:
-                    state(f"No {interval} history yet",
-                          "Refresh all, in the top bar, files the price history from Yahoo. "
-                          "The live read returned no bars to draw in the meantime: "
-                          f"{html_escape(str(live.get('reason') or 'no free data'))}."
-                          if base == "1d" else
-                          f"No {interval} bars on file yet. Intraday is a rolling window the free "
-                          "feed caps at about two months for minutes and two years for hours; "
-                          "Refresh all, in the top bar, fills it. The live read returned no "
-                          f"bars either: {html_escape(str(live.get('reason') or 'no free data'))}.")
-                else:
-                    frame = pd.DataFrame(base_points)
-                    frame["as_of"] = pd.to_datetime(frame["as_of"])
-                    # Resample the base into the asked bar: open first, high max, low min, close
-                    # last, volume sum. 5m, 1H and 1D pass through as their own base.
-                    if rule:
-                        agg = (frame.set_index("as_of").resample(rule)
-                               .agg({"open": "first", "high": "max", "low": "min",
-                                     "close": "last", "volume": "sum"})
-                               .dropna(subset=["close"]).reset_index())
-                        bar_frame = agg
-                        out = agg.copy()
-                        out["as_of"] = agg["as_of"].dt.strftime(
-                            "%Y-%m-%d %H:%M" if intraday else "%Y-%m-%d")
-                        chart_rows = out.to_dict("records")
-                    else:
-                        bar_frame = frame
-                        chart_rows = base_points
-                    held = (bar_frame["as_of"].max() - bar_frame["as_of"].min()).days
-
-                    # Only offer windows the loaded base can fill. The window sets the chart's
-                    # opening view; pan and zoom (two-finger scroll) refine it from there.
-                    choices = [(label, days) for label, days in PRICE_WINDOWS
-                               if days is None or days <= held + 45]
-                    labels = [label for label, _ in choices]
-                    # Open on 5Y rather than Max, so the daily chart does not start fully zoomed
-                    # out over ten years; Max and pan reach the older bars.
-                    default_win = labels.index("5Y") if "5Y" in labels else len(labels) - 1
-                    # The window picker and the figures it describes share a row. Stacked they
-                    # were two bands of chrome between the controls and the chart, and the
-                    # figures are a reading of the window rather than a separate subject.
-                    win_col, stat_col = st.columns([2.1, 3.4], vertical_alignment="center")
-                    with win_col:
-                        span = st.radio("Window", labels, index=default_win, horizontal=True,
-                                        key="price_window", label_visibility="collapsed")
-                    days = dict(choices)[span]
-
-                    windowed = (bar_frame if days is None else
-                                bar_frame[bar_frame["as_of"]
-                                          >= bar_frame["as_of"].max() - pd.Timedelta(days=days)])
-                    opened, latest_close = windowed["close"].iloc[0], windowed["close"].iloc[-1]
-                    change = (latest_close - opened) / opened * 100 if opened else None
-                    low, high = windowed["low"].min(), windowed["high"].max()
-                    low = windowed["close"].min() if pd.isna(low) else low
-                    high = windowed["close"].max() if pd.isna(high) else high
-                    with stat_col:
-                        st.markdown(
-                            '<div class="stats stats-tight">'
-                            f'<span class="stat"><span class="k">last</span>'
-                            f'<span class="v">{T.num(latest_close, 2)}</span></span>'
-                            f'<span class="stat"><span class="k">as of</span>'
-                            f'<span class="v">{str(chart_rows[-1]["as_of"])}</span></span>'
-                            f'<span class="stat"><span class="k">{span} change</span>'
-                            f'<span class="v {"risk" if (change or 0) < 0 else ""}">'
-                            f'{T.pct(change)}</span>{_vs_sector(api_base, ticker, span)}</span>'
-                            f'<span class="stat"><span class="k">{span} range</span>'
-                            f'<span class="v">{T.num(low, 2)} to {T.num(high, 2)}</span></span>'
-                            f'<span class="stat"><span class="k">bars</span>'
-                            f'<span class="v">{len(windowed)}</span></span></div>',
-                            unsafe_allow_html=True)
-
-                    # Major events on the chart, from the data rather than typed in: FDA approvals
-                    # (up arrow, below the bar) and any loss-of-exclusivity date inside the window
-                    # (down arrow, above it). Both come from the approvals endpoint. Future LOE
-                    # dates sit years past the price history, so they fall outside the window and
-                    # are left to the LOE tab.
-                    approvals = api_get(
-                        api_base, f"/companies/{ticker}/approvals").get("approvals") or []
-                    events = []
-                    for appr in approvals:
-                        name = appr.get("brand_name") or appr.get("generic_name")
-                        if appr.get("approval_date") and name:
-                            events.append({"date": appr["approval_date"], "label": name,
-                                           "kind": "approval"})
-                        if appr.get("loe") and name:
-                            events.append({"date": appr["loe"], "label": f"{name} LOE",
-                                           "kind": "loe"})
-
-                    # The fair value this book stated, day by day, against the close it was stated
-                    # against. A day the refresh did not run carries the last stated view flat and
-                    # is drawn muted, because the model did not change its mind on a day nobody
-                    # asked it. Nothing is carried backwards and nothing is recomputed: the line
-                    # is the record, and a company the book has never valued simply has no line.
-                    # Asked for the window on screen rather than the whole record: the price
-                    # history runs ten years and the fair value line is clipped to the bars
-                    # anyway, so fetching all of it moves thousands of points to draw dozens.
-                    _since = str(chart_rows[0]["as_of"])[:10] if chart_rows else None
-                    history = api_get(
-                        api_base, f"/companies/{ticker}/forecast-history"
-                                  + (f"?since={_since}" if _since else ""))
-                    fair = price_chart.forecast_series(
-                        history.get("points") or [], intraday,
-                        bars=chart_rows) if history.get("ok") else []
-
-                    # Why the line last moved, from the two most recent days the book stated a
-                    # view: what the market did, what the analyst changed and why, what the data
-                    # underneath did, and whether the engine itself changed. Fetched before the
-                    # chart draws, because the chart takes the height the tab has and would
-                    # otherwise push this under the fold, where the first version of it lived.
-                    _said = [pt["as_of"] for pt in (history.get("points") or [])
-                             if pt.get("stated")]
-                    _why = {}
-                    if len(_said) >= 2 and not intraday:
-                        try:
-                            _why = api_get(
-                                api_base, f"/companies/{ticker}/why-moved"
-                                          f"?start={_said[-2]}&end={_said[-1]}")
-                        except Exception:                                   # noqa: BLE001
-                            _why = {}
-                    _why_lines = _why.get("reading") or [] if _why.get("ok") else []
-                    # The analyst's own changes go on the chart beside the world's. The rest of
-                    # the feed stays on the change feed, where it already reads in full: a trial
-                    # slipping a month is not what a price chart is for.
-                    for moved in (history.get("events") or []):
-                        if moved.get("kind") == "model" and moved.get("headline"):
-                            events.append({"date": moved["date"], "kind": "model",
-                                           "label": moved["headline"]})
-
-                    # A lightweight-charts component with native two-finger zoom that stretches
-                    # the sticks and auto-fits the y-axis. Drawing trendlines on it is gone: it
-                    # did not work, and the toggle, its Clear button and the annotation
-                    # round-trip cost a control row on a tab that has to fit one screen.
-                    data = price_chart.series_data(chart_rows, view, intraday)
-                    # "rule" draws the chart's gridlines only, so it takes the faint token: a
-                    # price chart draws far more lines than a table draws borders, and at the
-                    # hairline weight the mesh competes with the series it is there to measure.
-                    theme = {"ground": TK.GROUND, "muted": TK.MUTED, "rule": TK.RULE_FAINT,
-                             "rule_strong": TK.RULE_STRONG, "up": TK.UP, "down": TK.DOWN,
-                             "flag": TK.FLAG}
-
-                    # Gridlines off is the background colour rather than a transparent value,
-                    # which the chart library would fall back to its own default for.
-                    theme = dict(theme, rule=TK.RULE_FAINT if show_grid else TK.GROUND)
-
-                    # Approval and LOE markers only when the toggle is on, so the price can be read
-                    # clean.
-                    markers = price_chart.event_markers(
-                        chart_rows, events if show_events else [], intraday)
-                    drawchart.draw_chart(
-                        data=data, markers=markers, fair=fair, mode=view, intraday=intraday,
-                        lines=[], draw_mode=False, theme=theme,
-                        gutter=56 + (46 if _why_lines else 0) + (20 if live_warning else 0),
-                        view_key=f"{ticker}|{interval}|{view}", height=PRICE_CHART_HEIGHT,
-                        key=f"drawchart_{ticker}")
-
-                    legend = ('<span style="color:var(--up)">▲</span> FDA approval'
-                              '&nbsp;&nbsp;<span style="color:var(--down)">▼</span> loss of '
-                              f'exclusivity &nbsp;·&nbsp; {len(markers)} on this view')
-                    # Which bars are live, in words. A forming bar and a finished one are
-                    # drawn alike, so the legend is the only place the difference can sit.
-                    _live_words = price_chart.live_bar_words(
-                        live, base, live_points, stored_points)
-                    if _live_words:
-                        legend += f' &nbsp;·&nbsp; {html_escape(_live_words)}'
-                    if fair:
-                        _said = history.get("stated_days", 0)
-                        _held = history.get("carried_days", 0)
-                        # The value's audit tier rides with the line (R11a).
-                        _tier = (history.get("tier") or {}).get("label") \
-                            if isinstance(history.get("tier"), dict) else None
-                        legend += ('&nbsp;&nbsp;<span style="color:var(--flag)">—</span> '
-                                   'fair value'
-                                   + (f' ({html_escape(_tier)})' if _tier else '')
-                                   + f', stated on {_said} of {_said + _held} days')
-                    detail = html_escape(price_chart.live_note(live))
-                    detail += ("Markers are read from the approvals and exclusivity data; a date "
-                               "outside the loaded window is not drawn. A day carrying several "
-                               "events shows the one that leads and counts the rest. ")
-                    if fair:
-                        detail += (
-                            "The fair value line is what this book stated on the day, from the "
-                            f"daily record that begins {history.get('begins')}; it was last "
-                            f"stated {history.get('last_stated')}. A day the refresh did not run "
-                            "holds the last stated figure flat and is drawn muted, rather than "
-                            "recomputing a past date with everything learnt since. ")
-                    elif intraday:
-                        detail += ("The fair value line is a daily figure and is left off an "
-                                   "intraday view. ")
-                    if intraday:
-                        detail += ("Intraday is a rolling window from the free feed: minutes "
-                                   "reach back about two months, hours about two years. Older "
-                                   "bars are unavailable, not missing.")
-                    # Legend visible, the caveats folded. Two stacked bylines under the chart were
-                    # sixty pixels of the height the chart wanted.
-                    st.markdown(f'<div class="byline chart-legend">{legend}</div>',
-                                unsafe_allow_html=True)
-                    if live_warning:
-                        st.markdown(f'<div class="byline">{html_escape(live_warning)}</div>',
-                                    unsafe_allow_html=True)
-                    note(detail)
-
-                    # The move itself on one line, the reasoning folded under it. The tab has to
-                    # fit a screen and the chart takes most of it, so this reads at a glance and
-                    # opens where a reader wants it, the same bargain the Universe bylines make.
-                    if _why_lines:
-                        _rest = "".join(
-                            f'<li class="warn">{html_escape(line)}</li>'
-                            if ("cannot be attributed" in line or "different books" in line)
-                            else f'<li>{html_escape(line)}</li>'
-                            for line in _why_lines[1:])
-                        st.markdown(
-                            f'<div class="whym-lead">{html_escape(_why_lines[0])}</div>'
-                            f'<details class="note-d"><summary>what moved it</summary>'
-                            f'<ul class="whym">{_rest}</ul></details>',
-                            unsafe_allow_html=True)
-
-            _prices_tab()
+            price_tab_page.render(api_base, ticker, (company or {}).get("name") or ticker,
+                                  prices, api_get)
 
     # --- Financials ------------------------------------------------------
     if not _lazy or financials_tab.open:
@@ -13373,7 +12302,6 @@ def _company_tabs():
                         # making it render short in a half-page column.
                         R.show(CH.heatmap_grid(list(grid["Ticker"]), DISPLAY_PHASES, cells,
                                                700, 600, highlight=ticker))
-
 
 
     # --- Portfolio -------------------------------------------------------
@@ -13815,7 +12743,6 @@ def _company_tabs():
                                 section("Medicare demand", len(_mc_book["brands"]),
                                         f"CMS calendar {_mc_book.get('latest_year')}")
                                 st.markdown(_mc_book_html, unsafe_allow_html=True)
-
 
 
                     with _products_col:
@@ -14305,7 +13232,7 @@ def _company_tabs():
         if active != "insights" and "insights" in seen and not st.session_state.get(_fc_open_key(ticker)):
             with insights_tab:
                 changes = api_get(api_base, f"/changes?ticker={urllib.parse.quote(ticker)}")
-                _key_insights_tab(api_base, ticker, changes, prices, fit=True)
+                _key_insights_tab(api_base, ticker, changes, prices)
         if active != "forecast" and "forecast" in seen and not st.session_state.get(_fc_open_key(ticker)):
             with forecast_tab:
                 _render_forecast_tab(api_base, ticker)

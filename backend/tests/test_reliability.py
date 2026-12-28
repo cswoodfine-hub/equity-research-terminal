@@ -501,9 +501,9 @@ def test_the_key_insights_call_names_the_tier_and_a_tier_3_is_not_rated(ki):
     assert prax["word"] == "" and prax["note"] == "not rated"
     assert prax["note_tip"].startswith("Not rated: Tier 3")
     assert prax["value"] == "107.00" and prax["move_tone"] == ""     # shown, not toned
-    text = _text(ki["_ki_call_html"](prax, []))
-    assert "Tier 3" in text and "not rated" in text and "Strong buy" not in text
-    _house(text)
+    for text in (prax["key"], prax["note"], prax["note_tip"]):
+        assert "Strong buy" not in text
+        _house(text)
     nbix = ki["_ki_call"](_rated_for("NBIX", 161.27, 160.06, 140.52, 187.62), None,
                           {"close": 160.06}, None)
     assert nbix["key"] == "12-month value · model · Tier 2" and nbix["word"] == "Hold"

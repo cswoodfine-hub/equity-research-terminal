@@ -27,6 +27,11 @@ def dollars(v) -> str:
     return f"${v:,.2f}" if _num(v) else NO_DATA
 
 
+def signed(v) -> str:
+    """A change in dollars a share: +$31.86, \u2212$21.20."""
+    return f"{'+' if v >= 0 else chr(0x2212)}${abs(v):,.2f}" if _num(v) else ""
+
+
 def pct(v) -> str:
     return f"{v:.0%}" if _num(v) else NO_DATA
 
@@ -65,13 +70,23 @@ def _more(where: str) -> str:
     return f'<p class="dq-meta">The whole record is on {esc(where)}.</p>'
 
 
+def _stated(url) -> str:
+    """Where the company gave the date, linked where the page is on file."""
+    said = "stated by the company"
+    return (f'<a href="{esc(url)}" target="_blank" rel="noopener">{said}</a>'
+            if str(url or "").startswith(("https://", "http://")) else said)
+
+
 def readout_card(r: dict) -> str:
     """A readout or a regulatory date."""
     if not r:
         return ""
     event = r.get("event") or "readout"
     about = r.get("indication") or r.get("area")
-    when = (f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
+    day = re.match(r"\d{1,2} ", str(r.get("when") or ""))
+    when = (f"expected {'on' if day else 'in'} {r.get('when')}, the company's own timing"
+            if r.get("guided")
+            else f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
             else f"on {r.get('when')}")
     lede = f"{r.get('asset')}: {event}{f' in {about}' if about else ''}, {when}."
     title = re.sub(r"\s*·\s*NCT\d{8}.*$", "", str(r.get("tip") or "")).strip()
@@ -80,13 +95,17 @@ def readout_card(r: dict) -> str:
             + _figs([("Date", r.get("date_text") or r.get("when")),
                      ("Event", r.get("short")),
                      ("Compound", "in the pipeline" if r.get("pipeline")
-                      else "approved, a new use")])
+                      else "approved, a new use"),
+                     ("Odds", r.get("odds") or ""),
+                     ("A share, if it works", signed(r.get("up"))),
+                     ("A share, if it fails", signed(r.get("down")))])
             + _rows("What is read out", [
                 ("Indication", esc(about) if about else ""),
                 ("Study", esc(title) if title else ""),
                 ("Registry", _trial(r.get("tip"))),
-                ("Date", "estimated from the registry" if r.get("estimated")
-                 else "confirmed")])
+                ("Date", _stated(r.get("guided_url")) if r.get("guided")
+                 else "estimated from the registry" if r.get("estimated") else "confirmed"),
+                ("A miss", esc(r["note"]) if r.get("note") else "")])
             + _more("Catalysts") + "</div>")
 
 
@@ -135,6 +154,7 @@ def asset_card(r: dict) -> str:
             ("If the gate passes", dollars(r["success"]) if _num(r.get("success")) else ""),
             ("If it fails", dollars(r["failure"]) if _num(r.get("failure")) else ""),
             ("Of revenue", pct(r["share"]) if _num(r.get("share")) else ""),
+            ("Sales", (r.get("sales") or ("",))[0]), ("Peak sales", (r.get("peak") or ("",))[0]),
             (when_label, r.get("meta") or "")]
     # The tooltip's parts the strip and the rows above already say are not said again.
     said = ("exclusivity:", "chance of approval", "next readout", "of revenue")
@@ -149,5 +169,7 @@ def asset_card(r: dict) -> str:
                 ("Exclusivity", esc(r.get("basis")) if r.get("basis") else ""),
                 ("Registry", _trial(r.get("nct") or r.get("tip"))),
                 ("Launch", esc(r.get("launch")) if r.get("launch") else ""),
+                ("Sales cover", esc(r["sales"][1]) if r.get("sales") else ""),
+                ("Peak sales", esc(r["peak"][1]) if r.get("peak") else ""),
                 ("Notes", esc(" · ".join(tip_parts)) if tip_parts else "")])
             + _more("Forecast" if pipeline else "Portfolio") + "</div>")

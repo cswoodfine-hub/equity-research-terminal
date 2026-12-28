@@ -1,3 +1,28 @@
+# Key insights, revision 5: everything on one screen, as built
+
+Revision 5 (28 Dec 2026) redraws the tab as one frame (`frontend/components/companypage`, `insights.js`). It keeps the format of panels and the colours, and every figure revision 4 worked out; it supersedes R4.1, R4.2 and the markup in the sections below. The user asked for: one screen with no scrolling; the chart at about a quarter of the page and the information the rest; the call and the morning note in one panel; sales and peak sales in the row without a click; "Marketed" and "Pipeline"; the dashed line from today's price to our 12-month value, labelled "Novatalis"; and a first screen that does not draw the eye to how much the model has moved lately.
+
+### R5.1 Layout
+
+A grid of 100 columns and two rows (57 to 43) that fills the window from 1000px wide. Narrower, the panels stack and the page scrolls.
+
+| Panel | Place | What it holds |
+|---|---|---|
+| The call and the note | row 1, columns 1 to 46 | the word, the 12-month value, one sentence against the price, what the price pays for pipeline and research, six figures, the note |
+| The graph | row 1, columns 47 to 100 | price with events and both 12-month targets, or sales by product, reported and forecast |
+| Key assets | row 2, columns 1 to 41 | value a share, sales, peak sales, protection; for the pipeline, odds and next readout |
+| What comes next | row 2, columns 42 to 71 | date, readout, what a share gains or loses, odds; biggest or soonest first |
+| Tabs | row 2, columns 72 to 100 | events, value, peers, exclusivity, deals, news |
+
+### R5.2 Rules
+
+- A list shows the whole rows its panel has room for. The rest opens in the side panel, as do each asset, readout and deal.
+- The note takes the largest type that fits. Where the smallest does not, it stops at a sentence and offers the rest.
+- A list too short to fill its panel is followed by the other kind of asset, or by the first row's own card.
+- Odds print to two significant figures; their sampling interval is in the tooltip and on the card.
+- A value is never shown without its audit tier: "Reliability" is one of the six figures, and opens to why.
+- With no value of ours the analysts' target leads and is named as theirs. With neither, the panel says so.
+
 # Key insights, revision 4: the note open, and one screen
 
 Revision 4 (2 to 5 Oct 2026) keeps revision 3's call and price chart and replaces everything below them. The user asked for four things:
