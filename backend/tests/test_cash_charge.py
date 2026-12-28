@@ -91,14 +91,20 @@ def test_a_partner_share_moves_cost_and_adds_none():
 def test_a_share_booked_elsewhere_leaves_cost_of_sales_alone():
     """Sanofi books Regeneron's share in other operating expenses, so it comes out of the
     other-costs charge, and the inputs of that charge carry it for every year."""
-    [row] = CS.partner_profits()["SNY"]
+    regeneron, astrazeneca = CS.partner_profits()["SNY"]
     assert CS.own_cost_of_sales("SNY", 0.2793) == 0.2793
-    assert row["products"] == ["dupixent", "kevzara"] and 0.25 < row["royalty"] < 0.5
-    assert set(cash_charge.inputs()["SNY"]["partner_profit"]) == {2023, 2024, 2025}
+    assert regeneron["products"] == ["dupixent", "kevzara"] and 0.25 < regeneron["royalty"] < 0.5
+    assert astrazeneca["products"] == ["beyfortus"] and 0.1 < astrazeneca["royalty"] < 0.25
+    out = cash_charge.inputs()["SNY"]["partner_profit"]
+    assert set(out) == {2023, 2024, 2025}
+    # Both partners' 2025 figures are out of the charge: Regeneron's net of what it paid back
+    # towards development, and the EUR 336mm for the others.
+    assert out[2025] == 5065 + float(astrazeneca["amount"])
 
 
 @pytest.mark.parametrize("ticker,brand,seed", [("PFE", "Comirnaty", 0.1266),
-                                               ("SNY", "Dupixent", 0.1388)])
+                                               ("SNY", "Dupixent", 0.1388),
+                                               ("SNY", "Beyfortus", 0.1388)])
 def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ticker, brand, seed):
     """Matched on the brand: the cost layer's ``name`` is the generic one, and matching on it
     left Comirnaty without the cost while every other product lost it."""
@@ -111,7 +117,8 @@ def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ti
         return CS.for_asset(None, 1, ticker, dict(scalars), modality=None, name="a generic name",
                             brand=name, is_marketed=True, anchor_year=2025)
     owed, other = costed(brand), costed("Another")
-    assert owed["royalty_pct"] == pytest.approx(CS.partner_profits()[ticker][0]["royalty"])
+    [share] = [r for r in CS.partner_profits()[ticker] if brand.lower() in r["products"]]
+    assert owed["royalty_pct"] == pytest.approx(share["royalty"])
     assert "royalty_pct" not in other
     assert owed["other_costs_pct"] == other["other_costs_pct"] == CS.cash_charges()[ticker]["charge"]
 
