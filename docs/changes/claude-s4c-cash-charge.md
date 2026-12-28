@@ -10,7 +10,7 @@ For CLAUDE.md, under the cost architecture:
   (`backend/cash_charge.py`; answers in `data/cash_charge.csv`, inputs in `data/cash_charge_inputs.csv`).
   Tax is added back as paid. Solved at the seeded rate, the charge held the tax a company paid above it, and
   the guided rate (part 1) then charged that tax twice. The window's cash is set against the window's own
-  cost lines. Interest received, licence purchases inside capital spending (Sanofi) and named non-cash
+  cost lines. Interest received, accrued liabilities a filer prints apart from payables, licence purchases inside capital spending (Sanofi) and named non-cash
   items (Pfizer's COVID write-offs) are out, and stock pay is in. Every line of a company takes the charge.
 - Run `python cash_charge.py` on a book when a filing adds a year to a window, and read the change row by row.
 - A partner's profit share is charged to the products that owe it, as a royalty, and leaves every other

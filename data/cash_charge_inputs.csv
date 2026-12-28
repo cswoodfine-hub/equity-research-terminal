@@ -1,6 +1,11 @@
 # What backend/cash_charge.py needs that the book does not hold, by company and fiscal year, in
 # millions of the reporting currency, from the annual report the accession names. item is one of:
-#   tax_paid                   income taxes paid, net of refunds, all of them: the charge is struck before tax
+#   tax_paid                   income taxes paid, net of refunds, all of them: the charge is struck before tax. The
+#                              current tax expense where other_current_items carries the change in tax owed
+#   other_current_items        the rest of working capital, as the cash flow statement signs it, where the book's
+#                              own rows stop at receivables, stock and trade payables: accrued liabilities,
+#                              rebates among them. Most filers print these with payables, where they count already
+#   lease_repayments           principal paid on leases under financing, which IFRS leaves out of operating cash
 #   interest_received          interest received in operating cash flow, or interest income where the filing
 #                              prints no cash figure. A filer that books it under investing has no row
 #   stock_pay                  share-based payments, where the book's own row is missing or short
@@ -122,9 +127,9 @@ REGN,2025,tax_paid,1253,USD,0000872589-26-000008,"income taxes paid, net of refu
 REGN,2023,interest_received,495.9,USD,0000872589-26-000008,interest income; the filing does not print the cash received
 REGN,2024,interest_received,711.4,USD,0000872589-26-000008,interest income; the filing does not print the cash received
 REGN,2025,interest_received,716.8,USD,0000872589-26-000008,interest income; the filing does not print the cash received
-SNY,2023,tax_paid,2623,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
-SNY,2024,tax_paid,3291,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
-SNY,2025,tax_paid,2885,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
+SNY,2023,tax_paid,2251,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
+SNY,2024,tax_paid,2152,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
+SNY,2025,tax_paid,3437,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
 SNY,2023,interest_received,547,EUR,0001628280-26-008403,interest received inside operating cash flow
 SNY,2024,interest_received,447,EUR,0001628280-26-008403,interest received inside operating cash flow
 SNY,2025,interest_received,331,EUR,0001628280-26-008403,interest received inside operating cash flow
@@ -150,3 +155,21 @@ MRK,2023,cost_line_items,5500,USD,0000310158-26-000063,charge to research and de
 SNY,2023,partner_profit,3196,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
 SNY,2024,partner_profit,3947,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
 SNY,2025,partner_profit,5065,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
+SNY,2023,other_current_items,1493,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
+SNY,2024,other_current_items,-899,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
+SNY,2025,other_current_items,2638,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
+MRK,2023,other_current_items,1783,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
+MRK,2024,other_current_items,-2328,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
+MRK,2025,other_current_items,-1841,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
+SNY,2023,lease_repayments,253,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
+SNY,2024,lease_repayments,282,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
+SNY,2025,lease_repayments,333,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
+AZN,2023,lease_repayments,268,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
+AZN,2024,lease_repayments,316,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
+AZN,2025,lease_repayments,372,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
+GSK,2023,lease_repayments,197,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
+GSK,2024,lease_repayments,226,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
+GSK,2025,lease_repayments,241,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
+NVS,2023,lease_repayments,258,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
+NVS,2024,lease_repayments,262,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
+NVS,2025,lease_repayments,281,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
