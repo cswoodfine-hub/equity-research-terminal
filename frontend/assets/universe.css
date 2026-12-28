@@ -875,3 +875,16 @@ div[role="dialog"]:has(.uv-dg) [data-testid="stHorizontalBlock"]:has(button) {
 .uw-fda .fl i { font-style: normal; font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); }
 .uw-fda .fl.ahead { color: var(--fda); }
 .uw-fda .fl b { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; }
+
+/* ---------------------------------------------------------------------------------- */
+/* The board on one screen (components/universeboard, 2026-12-28)                      */
+/* ---------------------------------------------------------------------------------- */
+/* The view switch sits over the start of the frame's own control row, which measures it
+   and starts after it, so the page opens on one line. */
+[role="tabpanel"]:has(.st-key-universeboard) { position: relative; }
+[role="tabpanel"]:has(.st-key-universeboard) .st-key-universe_view {
+  position: absolute; top: 6px; left: 0; width: auto; z-index: 3; }
+.st-key-universeboard iframe { display: block; }
+/* A rerun dims what it has not drawn again yet. The board stays as it is, and so does the
+   card over it while its own figures are read. */
+.st-key-universeboard, .st-key-universeboard[data-stale] { opacity: 1 !important; }

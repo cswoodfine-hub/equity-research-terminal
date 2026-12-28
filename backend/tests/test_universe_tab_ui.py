@@ -61,6 +61,13 @@ EM_DASH = "—"
 HEX = re.compile(r"#[0-9A-Fa-f]{3,8}\b")
 
 
+@pytest.fixture(autouse=True)
+def the_older_page(monkeypatch):
+    """The board on one screen took the tab on 2026-12-28 (test_universe_board_page.py).
+    This page stands behind it, drawn with this set and where the board cannot be."""
+    monkeypatch.setenv("ER_UNIVERSE_BOARD", "0")
+
+
 @pytest.fixture(scope="module")
 def payload():
     return json.loads(FIXTURE.read_text())
@@ -880,7 +887,7 @@ def test_every_other_company_keeps_todays_overview_called_as_before():
     block = source[source.index('if _view == "Markets":'):]
     block = " ".join(block[:block.index("with insights_tab:")].split())
     assert ('_universe_redesigned(ticker, _view, (company or {}).get("engine"))' in block
-            and "universe_page.render(api_base, ticker)" in block)
+            and "universe_page.render(api_base, ticker, engine)" in block)
     assert ("_universe_overview(api_base, engine, _engine_name, _covered, "
             "_all_changes, universe_feed)") in block
     # The evidence queue panel was removed on 2026-10-30. Every assumption already
