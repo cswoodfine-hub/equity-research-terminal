@@ -400,7 +400,7 @@ function openNote() {
 /* Every list in full: [heading, the line under it, the rows, the rows' own class]. It drops
    down over its column, and on a phone it opens in the side panel. */
 const ends = (p) => { const all = [[A.ticker, p.value], ...p.peers].sort((a, b) => (p.lower ? a[1] - b[1] : b[1] - a[1])); return `${p.full === p.label ? "" : `${p.full}. `}${p.place[0].toUpperCase()}${p.place.slice(1)}. Best ${all[0][0]}, weakest ${all[all.length - 1][0]}`; };
-const deep = (row, why) => `${row}${why ? `<p class="why m s">${esc(why)}</p>` : ""}`;
+const deep = (row, why) => `${row}${why ? `<p class="why m s" title="${esc(why)}">${esc(why)}</p>` : ""}`;
 const ALL = {
   value: () => (A.value.steps.length ? [`Where ${A.value.end} comes from`, "$ a share, from what is sold today to the value in twelve months", A.value.steps.map((s) => `<div class="step ${s.end ? "eq" : ""}"><div class="row pair"><span>${esc(s.label)}</span><span class="r">${esc(s.value)}</span></div>${s.tip ? `<p class="m s">${esc(s.tip)}.</p>` : ""}</div>`).join("") + (A.value.price == null ? "" : pair("The price", num(A.value.price))), "t-steps"] : ["Where the value comes from", "", none(`${A.value.why}.`), ""]),
   assets: () => ["Key assets", A.assets.modelled ? "$ a share. A pipeline drug is counted at the odds shown." : "Each product\u2019s share of revenue.", ["marketed", "pipeline"].filter((k) => A.assets[k].length).map((k, j) => assetHead(k, j > 0) + A.assets[k].map((a, i) => assetRow(a, i, k)).join("")).join(""), "as"],

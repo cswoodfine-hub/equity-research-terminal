@@ -162,7 +162,7 @@ svg text { font: 400 max(10px, .88rem) var(--ui); fill: var(--muted); }
 .h .dd { height: 1.5rem; padding: 0 .3rem 0 .55rem; border-radius: 5px; background: var(--rule); color: var(--soft); } .h .dd:hover { background: var(--rule2); color: var(--text); }
 .insights .drop { position: absolute; left: 0; right: 0; z-index: 4; background: #152227; border-color: var(--rule2); border-radius: 6px; box-shadow: 0 18px 50px #04080acc; } .drop .about { flex: none; margin: 0 0 .4rem; }
 .drop .fill { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule2) transparent; padding-right: .4rem; } .drop .row { width: 100%; margin: 0; --rh: 1.75rem; } .drop.nx .row:not(.hd) { height: 3rem; }
-.drop .why { margin: -.2rem 0 .45rem; padding: 0 .4rem; line-height: 1.25rem; } .drop h3 { font-weight: 600; margin: 1rem 0 .2rem; } .drop h3 ~ .why { margin-top: .5rem; padding: 0; color: var(--soft); }
+.drop .why { margin: -.2rem 0 .45rem; padding: 0 .4rem; line-height: 1.25rem; } .drop .row + .why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .drop h3 { font-weight: 600; margin: 1rem 0 .2rem; } .drop h3 ~ .why { margin-top: .5rem; padding: 0; color: var(--soft); }
 .drop .t-news { display: block; } .drop .story { border-top: 1px solid var(--rule); padding: .5rem 0 0; margin: .5rem 0 0; } .drop .hl2 { display: block; min-height: 0; } .drop .again { display: block; padding: .15rem 0 0 .9rem; color: var(--soft); }
 .drop .pair { grid-template-columns: minmax(0, 1fr) auto; } .drop .step p { padding: 0 .4rem; } .drop .step .row { border: 0 !important; }
 @media (prefers-reduced-motion: no-preference) { .drop { animation: drop-in .18s cubic-bezier(.2, .8, .3, 1) both; } }
