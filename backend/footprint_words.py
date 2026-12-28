@@ -70,6 +70,13 @@ def _by_country(sites: list) -> str:
                  for name, n in sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))])
 
 
+def _built(page: dict) -> tuple:
+    """The plants that stand, and what to call them where some are still on paper."""
+    plants = [s for s in page["sites"] if s["group"] and s["status"] != "closed"]
+    made = [s for s in plants if s["built"]]
+    return made, "plant" if len(made) == len(plants) else "built plant"
+
+
 def _nothing(page: dict) -> str:
     """Why a view has nothing to say: nobody has looked, or somebody has and found none."""
     if page["researched"]:
@@ -127,21 +134,21 @@ def plants(page: dict) -> str:
 
 def standing(page: dict) -> str:
     """Could an inspection stop a drug?"""
-    made = [s for s in page["sites"] if s["fda"] and s["status"] != "closed"]
+    made, noun = _built(page)
     if not made:
         return _nothing(page)
     of: dict = {}
     for site in made:
         state = site["fda"]["state"]
         of.setdefault("none" if state == "unknown" else state, []).append(site)
-    whose = f"{_owned(page['name'])} {_count(len(made), 'plant')} on file"
+    whose = f"{_owned(page['name'])} {_count(len(made), noun)} on file"
     blank, official = len(of.get("none", [])), of.get("OAI", [])
     if blank == len(made):
         return f"FDA lists no manufacturing inspection of {whose}."
     lead = (f"{_upper(_number(len(official))) if official else 'None'} of {whose} had official "
             "action indicated at FDA's latest inspection")
     if len(made) == 1:
-        lead = (f"{_owned(page['name'])} one plant on file had {'' if official else 'no '}official "
+        lead = (f"{_owned(page['name'])} one {noun} on file had {'' if official else 'no '}official "
                 "action indicated at FDA's latest inspection")
     if official:
         lead += f": {_and([s['place'] for s in official])}"
@@ -155,7 +162,7 @@ def standing(page: dict) -> str:
 def supply(page: dict) -> str:
     """Where is each US product made, and what tariff would it meet?"""
     deal, name, rates = page["tariff"], page["name"], page["tariff"]["countries"]
-    made = [s for s in page["sites"] if s["group"] and s["status"] != "closed"]
+    made, noun = _built(page)
     if not made:
         return _nothing(page)
     if any(s["country"] not in rates for s in made):
@@ -178,12 +185,12 @@ def supply(page: dict) -> str:
     where = ["in the US" if rate < 0 else f"where the rate is {rate:.0f}%"
              for rate in sorted(groups)]
     if len(made) == 1:
-        return f"{lead} Its one plant on file is {where[0]}."
+        return f"{lead} Its one {noun} on file is {where[0]}."
     if len(groups) == 1:
-        return f"{lead} All {_number(len(made))} of its plants on file are {where[0]}."
+        return f"{lead} All {_number(len(made))} of its {noun}s on file are {where[0]}."
     parts = [f"{_number(len(groups[rate]))} {'is' if len(groups[rate]) == 1 else 'are'} {words}"
              for rate, words in zip(sorted(groups), where)]
-    return f"{lead} Of its {_count(len(made), 'plant')} on file, {_and(parts)}."
+    return f"{lead} Of its {_count(len(made), noun)} on file, {_and(parts)}."
 
 
 def capacity(page: dict) -> str:

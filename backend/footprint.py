@@ -67,6 +67,8 @@ PROJECT_STATUS = {"announced": "Announced", "construction": "Under construction"
                   "closing": "Closing", "closed": "Closed", "paused": "Paused",
                   "cancelled": "Cancelled"}
 AHEAD = ("announced", "construction", "built", "approved")   # capacity still to come
+# A plant that has been built. One still on paper has no inspection to read and ships nothing.
+BUILT = ("operating", "built", "closing")
 SOLE = {"only": "Only plant, by the company's own account",
         "own_only": "The company's only plant of its own for this",
         "one_of_two": "One of two plants, by the company's own account"}
@@ -519,6 +521,7 @@ class Reading:
                "role": how if ticker else None, "uses": role["uses"] if role else "",
                "group": (None if not ticker or not making else
                          "own" if how in ("owned", "leased") else "contract"),
+               "built": making and row["status"] in BUILT,
                "users": users, "links": links, "fda": self.fda(row) if making else None,
                "events": sorted((self.event(e) for e in self.events if e["site_id"] == site_id),
                                 key=lambda e: e["date"], reverse=True),
