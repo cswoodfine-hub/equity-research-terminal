@@ -1,0 +1,24 @@
+{
+ "id": "688a6cc4",
+ "ticker": "NVS",
+ "opened_at": "2026-12-28T09:29:58Z",
+ "by": "S7 evidence, local_0f19d937",
+ "trigger": "audit_finding",
+ "trigger_ref": "accuracy swarm 2026-12-26, SM-2 (system-map F2): nvs_tour006_20_mg.csv never loads",
+ "scope": "asset Pacibekitug: 24 seed rows that had never loaded, renamed to the book's asset",
+ "note": "chosen by the error budget's list of unloaded seed files, not by the gap to price",
+ "book": {
+  "as_of": "2026-12-27",
+  "fair_value": 136.38150870627447,
+  "price": 152.5500030517578,
+  "price_date": "2026-12-24",
+  "gap": -0.10598816140303602
+ },
+ "closed_at": null,
+ "before": null,
+ "after": null,
+ "direction": null,
+ "change_pct": null,
+ "change_ref": null,
+ "close_note": null
+}
