@@ -1288,3 +1288,17 @@ def test_a_guided_study_takes_its_place_among_the_upcoming_by_the_companys_date(
     got = PG.next_gate(conn, 7, placement, gathered["modelled_mesh"], TODAY)
     assert got["trial"]["nct_id"] == "NCT1" and got["date"] == "2026-12-31" and not got["due"]
     conn.close()
+
+
+def test_kibart_is_an_antibody_stem_not_a_small_molecules():
+    """-bart is the WHO's stem for an artificial antibody and -kibart one against a
+    cytokine. It sat in the small-molecule pattern, so tulisokibart, afimkibart,
+    zigakibart, dazukibart, eltrekibart and zumilokibart took the Small molecule cut."""
+    for name in ("tulisokibart", "Afimkibart", "zigakibart", "dazukibart", "eltrekibart",
+                 "zumilokibart"):
+        assert PG.modality_of(name)[0] == "Monoclonal antibody", name
+    # The small-molecule stems beside it are untouched, and a -bart with no cut before
+    # has none now.
+    assert PG.modality_of("sotorasib")[0] == "Small molecule"
+    assert PG.modality_of("olaparib")[0] == "Small molecule"
+    assert PG.modality_of("empasiprubart")[0] is None
