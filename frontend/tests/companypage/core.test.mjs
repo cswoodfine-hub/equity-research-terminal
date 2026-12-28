@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as C from "../../components/companypage/core.js";
-import {eventLabels} from "../../components/companypage/events.js";
+import {eventWords, lane} from "../../components/companypage/events.js";
 
 const {returns, smooth} = C;
 
@@ -85,12 +85,13 @@ test("a smoothed line never leaves the range of its points", () => {
   assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= 10);
 });
 
-test("event labels never cross, and one with no room keeps only its dot", () => {
-  const mark = (x, kind, label) => ({e: {kind, label}, x, y: 50});
-  const one = eventLabels([mark(100, "readout", "Alpha Phase 3 met"), mark(130, "readout", "Beta Phase 3 met"), mark(400, "deal", "Gamma, $1bn")], {r: 12, left: 0}, 600, 1);
-  const spans = [...one.matchAll(/<text[^>]*>([^<]*)/g)].map((m) => m[1]);
-  assert.ok(spans.includes("Gamma, $1bn"));
-  assert.ok(!spans.includes("Alpha Phase 3 met"));     // it would run through Beta's stem
-  const three = eventLabels([mark(300, "readout", "Alpha Phase 3 met"), mark(330, "readout", "Beta Phase 3 met")], {r: 12, left: 0}, 600, 3);
-  assert.equal([...three.matchAll(/<text/g)].length, 2);
+test("days too close to tell apart share one mark, the one that matters most first", () => {
+  const mark = (x, kind, label) => ({e: {kind, label, date: "2026-12-07", text: "", url: ""}, x});
+  const got = lane([mark(130, "readout", "Beta met"), mark(125, "results", "Q3 results"), mark(400, "deal", "Gamma")], 20);
+  assert.deepEqual(got.map((c) => c.all.map((m) => m.e.label)), [["Beta met", "Q3 results"], ["Gamma"]]);
+  assert.equal(got[0].x, 127.5);
+  assert.equal(lane([mark(100, "deal", "a"), mark(115, "deal", "b"), mark(130, "deal", "c")], 20).length, 2);   // no run-on
+  const many = eventWords(Array.from({length: 7}, (_, i) => mark(i, "deal", `D${i}`)), () => [0.021, true]);
+  assert.ok(many.includes("D4") && !many.includes("D5") && many.includes("and 2 more"));
+  assert.ok(eventWords(got[1].all, () => [-0.03, false]).includes("next session"));
 });

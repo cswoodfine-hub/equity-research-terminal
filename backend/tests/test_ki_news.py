@@ -54,3 +54,11 @@ def test_a_row_is_one_line_with_its_source_and_the_whole_headline_on_hover():
     assert "…" in markup and 'title="Novartis: long words' in markup
     assert K.basis(rows) == "1 of 1, newest first" and K.basis([]) == ""
     assert K.html_rows(rows, shown=0).endswith('<div class="feed ki-changes ki-news"></div>')
+
+
+def test_another_companys_news_that_moved_this_ones_shares_is_kept():
+    title = "AbbVie (ABBV) licenses Raynovent's Phase 3 GLP-1/GIP agonist RAY1225 for $150m upfront; Viking (VKTX) -21%"
+    got = K.relevant(_payload(("pulse", title, "https://x/1", "2026-12-21")), "VKTX", "Viking Therapeutics")
+    assert [r["title"] for r in got] == [title]
+    named = title.replace(" -21%", " watches")
+    assert K.relevant(_payload(("pulse", named, "https://x/1", "2026-12-21")), "VKTX", "Viking Therapeutics") == []

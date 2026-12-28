@@ -64,6 +64,16 @@ def test_a_readout_card_says_what_and_when_and_links_the_registry():
     assert KC.readout_card({}) == ""
 
 
+def test_an_asset_cards_next_gate_is_words_and_never_the_record():
+    def said(gate):
+        return _visible(KC.asset_card({"name": "Beta", "kind": "pipeline", "value": 2.0,
+                                       "pos": 0.5, "gate": gate}))
+    assert "FDA decision" in said({"label": "FDA decision", "month": ""})
+    assert "Phase 3 readout, Jun 2027" in said({"label": "Phase 3 readout", "month": "2027-06"})
+    assert "{" not in said({"label": "FDA decision", "month": ""})
+    assert "Next gate" not in said(None)
+
+
 def test_an_asset_card_states_only_the_rows_figures():
     card = KC.asset_card({"name": "Retatrutide", "kind": "pipeline", "value": 21.07,
                           "text": "21.07", "pos": 0.62, "success": 30.0, "failure": 2.0,

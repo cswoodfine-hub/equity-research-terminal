@@ -62,18 +62,31 @@ def test_with_no_value_of_ours_the_analysts_target_is_named_as_theirs():
     assert (none["word"], none["value"], none["why"]) == ("No value", "", "why")
 
 
-def test_the_six_figures_lead_with_our_value_only_where_there_is_one():
-    figures = [("1,349.81", "close", "", ""), ("+25.3%", "1 year · 9th", "up", ""),
-               ("26.7×", "P/E NTM", "", "median 15×")]
-    business = [("$1,205.9bn", "market cap", "", "shares × price"), ("3", "late-stage", "", "")]
+def test_the_figures_lead_with_our_value_only_where_there_is_one():
+    market = [("1,349.81", "close", "", ""), ("+1.5%", "24 hours", "up", ""),
+              ("+25.3%", "1 year · +7 points vs XLV", "up", ""),
+              ("1,593.55", "street target", "", "22 buy"),
+              ("26.7×", "P/E NTM · median 15×", "", "2nd worst")]
+    business = [("$1,205.9bn", "market cap", "", "shares × price"),
+                ("$65.2bn", "FY2025 revenue · +44.7%", "", "as filed"),
+                ("13", "products on sale", "", ""), ("3", "late-stage", "", "")]
     rated = {"ok": True, "forward_12m": 989.4, "value_today": 922.75, "forward_low": 882.0,
              "forward_high": 1124.0}
-    out = IV.six(rated, {"label": "Tier 2", "grade": "restricted"}, figures, business)
+    out = IV.figures(rated, {"label": "Tier 2", "grade": "restricted"}, market, business)
     assert [(x["v"], x["k"]) for x in out] == [
         ("922.75", "Worth today"), ("882 to 1,124", "12-month range"), ("Tier 2", "Reliability"),
-        ("26.7×", "Price to earnings"), ("$1,205.9bn", "Market cap"), ("+25.3%", "One year")]
-    none = IV.six({"ok": False, "value_today": 0.1}, {}, figures, business)
+        ("1,593.55", "Analysts\u2019 target"), ("26.7×", "P/E"), ("+25.3%", "One year"),
+        ("+1.5%", "24 hours"), ("$1,205.9bn", "Market cap"), ("$65.2bn", "FY2025 sales, +44.7%"),
+        ("13", "Marketed"), ("3", "Late-stage")]
+    assert "median 15×" in out[4]["tip"] and "+7 points vs XLV" in out[5]["tip"]
+    none = IV.figures({"ok": False, "value_today": 0.1}, {}, market, business)
     assert "Worth today" not in [x["k"] for x in none]
+
+
+def test_a_figure_not_on_file_is_left_out_and_a_foreign_year_keeps_a_short_name():
+    out = IV.figures({}, {}, [("·", "street target", "", "")],
+                     [("309.1bn", "FY2025 revenue DKK · +6.4%", "", "as filed, in DKK")])
+    assert [(x["v"], x["k"]) for x in out] == [("309.1bn", "FY2025 DKK, +6.4%")]
 
 
 BOARD = {"ok": True, "currency": "USD",
@@ -208,7 +221,8 @@ def test_the_bars_meet_though_each_is_a_fraction_of_a_cent_over():
 def test_the_lists_keep_what_is_on_file_and_drop_what_is_not():
     rows = [{"title": "Lilly (LLY): FDA approves it", "url": "javascript:alert(1)",
              "published_at": "2026-12-16T10:00:00"}]
-    assert IV.news(rows, "LLY") == [{"when": "16 Dec 2026", "title": "FDA approves it", "url": ""}]
+    line, = IV.news(rows, "LLY")
+    assert (line["when"], line["title"], line["url"], line["kind"]) == ("16 Dec 2026", "FDA approves it", "", "Approval")
     groups = [{"title": "Financials", "rows": [
         {"label": "Growth", "value": 0.4, "text": "40%", "place_text": "best of 18",
          "peers": [{"ticker": "PFE", "value": 0.1}]}, {"label": "Runway", "value": None}]}]
@@ -216,3 +230,93 @@ def test_the_lists_keep_what_is_on_file_and_drop_what_is_not():
     assert IV.china({"count": 0, "deals": [{}]}) == [] and IV.deals(None) == []
     shares = {"provenance": {"operating_shares": {"A": 0.64, "C": 0.15, "E": 0.001}}}
     assert [(s["k"], s["share"]) for s in IV.set_by(shares)] == [("A", 0.64), ("C", 0.15)]
+
+
+def test_one_story_told_twice_is_one_line_led_by_the_companys_own_release():
+    def row(source, title, day, url="https://x"):
+        return {"source": source, "title": title, "published_at": day, "url": url}
+    got = IV.news([
+        row("press_ir", "Merck's LIPFENDRA (enlicitide) Met Primary and Key Secondary Endpoints in Phase 3 CORALreef", "2026-12-16"),
+        row("pulse", "Merck (MRK): tulisokibart (TL1A) hits Phase 3 ATLAS-UC but underwhelms", "2026-12-15"),
+        row("press_ir", "Merck's Tulisokibart Met Primary and Ranked Secondary Endpoints in Phase 3 ATLAS-UC Study", "2026-12-15"),
+        row("press_ir", "Merck to Present at the J.P. Morgan Healthcare Conference", "2026-12-14"),
+        row("edgar_8k", "8-K: Director or officer change", "2026-12-04"),
+        row("pulse", "Merck (MRK) / Moderna (MRNA): FDA accepts the intismeran BLA with priority review", "2026-12-03"),
+        row("press_ir", "Merck Receives Positive EU CHMP Opinion for LIPFENDRA", "2026-12-02")], "MRK")
+    # two trials reported a day apart stay two stories; the pulse item joins its own
+    assert [(r["kind"], r["from"], len(r["also"])) for r in got] == [
+        ("Trial", "Release", 0), ("Trial", "Release", 1), ("Diary", "Release", 0), ("Filing", "Filing", 0),
+        ("Regulatory", "Pulse", 0), ("Regulatory", "Release", 0)]      # an opinion is not an approval
+    assert got[1]["also"][0]["title"].startswith("tulisokibart (TL1A)")
+    assert [r["diary"] for r in got] == [False, False, True, True, False, False]
+    assert got[4]["title"].startswith("FDA accepts the intismeran")
+
+
+def test_a_disease_is_said_in_plain_words():
+    assert IV.disease("non-small-cell lung carcinoma, breast neoplasms") == "NSCLC, breast cancer"
+    assert IV.disease("small cell lung carcinoma") == "small-cell lung cancer"
+    assert IV.disease("type 2 diabetes mellitus") == "type 2 diabetes"
+    assert IV.disease("or kidney transplant) dialysis, anemia") == "anemia"      # a cut bracket is left out
+    assert IV.disease(None) == ""
+
+
+def _range(low, mid, high):
+    return {"low": low, "mid": mid, "high": high, "n": 100, "companies": 50}
+
+
+def _ranges():
+    like = {"pass": [{"ticker": "AAA", "announced": "2026-05-14", "phase": 3, "net_move": .12,
+                      "source_url": "https://example.com/a"}], "miss": []}
+    return {"inputs": {"vol_21d": .8, "why": None}, "options": None,
+            "by_phase": {"3": {"pass": _range(-.19, .02, .64), "miss": _range(-.71, -.31, .03),
+                               "typical": .17, "like": like}},
+            "record": {"tested": {"results": 414, "inside": .7995}}}
+
+
+def test_a_readout_carries_how_far_the_share_is_likely_to_move():
+    got = IV.share_moves(_ranges())
+    three = got["phases"]["3"]
+    assert (three["worksText"], three["failsText"]) == (f"{M}19% to +64%", f"{M}71% to +3.0%")
+    assert got["quiet"] == pytest.approx(.6745 * .8 * (2 / 252) ** .5, abs=1e-5)
+    assert "80% did" in got["past"] and got["why"] == ""
+    assert [(q["name"], q["won"]) for q in got["like"]] == [("AAA", True)]
+    listed = [{"date": "2027-03-01", "when": "Mar 2027", "asset": "Drug", "short": stage,
+               "pipeline": True} for stage in ("Ph 3", "Ph 2/3", "Ph 2", "PDUFA")]
+    for n, r in enumerate(listed):
+        r["date"] = f"2027-03-0{n + 1}"
+    rows = IV.coming({}, listed, dt.date(2026, 12, 28), got)
+    assert [r["phase"] for r in rows] == ["3", "3", "2", ""]
+    assert f"{M}71% to +3.0%" in rows[0]["card"]
+    assert "if it fails" not in rows[2]["card"] and "if it fails" not in rows[3]["card"]
+
+
+def test_no_share_range_says_why_and_is_never_guessed():
+    small = {"by_phase": {}, "inputs": {"why": "a market cap of $32mm", "vol_21d": None}}
+    got = IV.share_moves(small)
+    assert got["phases"] == {} and got["why"] == "No share price range: a market cap of $32mm."
+    assert IV.share_moves({}, "timed out")["why"] == "The share price ranges did not load: timed out."
+    assert IV.share_moves({})["why"] == ""
+
+
+def test_an_fda_date_listed_twice_is_one_decision():
+    fda = {"name": "Drug", "date": "2027-02-28", "stage": "FDA"}
+    one, = IV._one_decision([{**fda, "what": "", "up": 1.0}, {**fda, "what": "IgA nephropathy"}])
+    assert (one["what"], one["up"]) == ("IgA nephropathy", 1.0)
+    two = [{**fda, "what": "asthma", "up": 1.0}, {**fda, "what": "IgA nephropathy"}]
+    assert len(IV._one_decision(two)) == 2                     # another use of it stands
+
+
+def test_an_expiry_says_what_protects_the_product_without_its_name_again():
+    row, = IV.expiries([{"asset": "Drug", "when": "2031", "tip": "Drug \u00b7 drug substance patent"}], "")
+    assert row["why"] == "Drug substance patent"
+    assert IV.expiries([{"asset": "Drug", "kind": "patent"}], "")[0]["why"] == "Patent"
+
+
+def test_a_step_too_small_to_draw_still_counts_in_the_bridges_end():
+    steps = [{"label": "marketed", "value": 40.0}, {"label": "lines", "value": 0.0049},
+             {"label": "research", "value": -0.0031}, {"label": "net cash", "value": 10.0},
+             {"label": "today", "kind": "end"}]
+    got = IV.bridge({"ok": True, "steps": steps}, {"marketed": {"per_share": 40.0}}, 45.0)
+    assert [b["label"] for b in got["bars"]] == ["Marketed", "Cash", "Today"]
+    assert got["bars"][-1]["value"] == pytest.approx(50.0018)
+    assert sum(b["value"] for b in got["bars"][:-1]) == pytest.approx(got["bars"][-1]["value"], abs=1e-4)

@@ -2,7 +2,7 @@
 // the two targets ahead, or the company's sales by product, reported and forecast. Both are
 // read by pointer or by the arrow keys; the Price and Forecast tabs hold the full versions.
 import * as C from "./core.js";
-import {EVENTS, eventLabels} from "./events.js";
+import {EVENTS, eventWords, lane} from "./events.js";
 import {$, rem} from "./frame.js";
 
 const {esc, num, pct, price, dayWords, returns, smooth} = C;
@@ -24,9 +24,11 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
   const W = el.clientWidth, H = el.clientHeight, r = rem(), n = rows.length;
   if (W < 80 || H < 90 || n < 2) { el.innerHTML = n < 2 ? '<p class="none">No price history on file.</p>' : ""; return null; }
   const small = W < 430, aims = [["ours", ours], ["street", street]].filter((a) => a[1] != null);
-  const left = small ? 6 : 3.6 * r, foot = 2 * r, top = (small ? 1.4 : 2.6) * r, said = (v) => num(v, Math.abs(v) >= 100 ? 0 : 2);
-  const ahead = (small ? 7.6 : 11.9 + 0.64 * Math.max(4, ...aims.map((a) => said(a[1]).length))) * r;
+  const left = small ? 6 : 3.6 * r, top = 1.4 * r, said = (v) => num(v, Math.abs(v) >= 100 ? 0 : 2);
+  const ahead = (small ? 7.6 : 11.9 + 0.68 * Math.max(4, ...aims.map((a) => said(a[1]).length))) * r;
   const x1 = W - ahead, x12 = x1 + (small ? 2.4 : 6.2) * r, X = (i) => left + (i / (n - 1)) * (x1 - left);
+  const marks = events.filter((e) => e.date >= rows[0][0] && e.date <= rows[n - 1][0]).map((e) => { const j = rows.findIndex((p) => p[0] >= e.date); return {e, j, x: X(j)}; });
+  const happened = lane(marks, 5.5), foot = (marks.length ? 3.7 : 2) * r;
   const now = rows[n - 1][1], all = [...rows.map((p) => p[1]), ...aims.map((a) => a[1])];
   let hi = Math.max(...all), lo = Math.min(...all);
   const pad = (hi - lo) * 0.07 || hi * 0.02 || 1;
@@ -49,10 +51,10 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
 
   const floor = lo < 0 ? y(0) : H - foot, path = "M" + rows.map((p, i) => at(X(i), p[1])).join("L");
   o += `<path class="fd" d="${path}L${x1} ${floor}L${left} ${floor}Z" fill="url(#gr)"/><path class="fd" d="${path}" fill="none" stroke="#7BE0B4" stroke-width="5" opacity=".42" filter="url(#gl)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#F1F6F3" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  o += `<line x1="${x1}" x2="${x1}" y1="${top - 0.8 * r}" y2="${H - foot}" stroke="var(--muted)" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
+  o += `<line x1="${x1}" x2="${x1}" y1="${top - 0.8 * r}" y2="${H - 2 * r}" stroke="var(--muted)" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
 
   /* today's price in its tag, then each target's label moved clear of it and of the other */
-  const words = price(now), tagW = (words.length * 0.56 + 0.7) * r, tagX = small ? W - tagW - 2 : x1 + 0.55 * r, yNow = y(now);
+  const words = price(now), tagW = (words.length * 0.6 + 0.6) * r, tagX = small ? W - tagW - 2 : x1 + 0.55 * r, yNow = y(now);
   const placed = [];
   for (const [k, v] of aims.sort((p, q) => Math.abs(p[1] - now) - Math.abs(q[1] - now))) {
     const c = k === "ours" ? OURS : STREET, dir = v < now ? 1 : -1;
@@ -63,22 +65,17 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
     o += `<path class="fd" d="M${at(x1, now)}L${at(x12, v)}" stroke="${c}" stroke-width="2.5" stroke-dasharray=".5 6" stroke-linecap="round"/><circle class="fd" cx="${x12}" cy="${y(v)}" r="5.3" fill="${k === "ours" ? c : "var(--panel)"}" stroke="${c}" stroke-width="2"/>`;
     const figure = said(v), ink = k === "ours" ? c : "var(--text)";
     o += small ? `<text class="hl" x="${x12 - 0.5 * r}" y="${ty + dir * 1.4 * r}" text-anchor="end" style="font-weight:600;fill:${ink}">${figure}</text>`
-      : `<text class="hl" x="${x12 + 0.9 * r}" y="${ty + 4}"><tspan style="font-weight:600;font-size:1.12rem;fill:${ink}">${figure}</tspan><tspan dx=".4rem" style="fill:var(--soft)">${k === "ours" ? "Novatalis" : "analysts"}</tspan></text>`;
+      : `<text class="hl" x="${x12 + 0.9 * r}" y="${ty + 4}"><tspan style="font-weight:600;font-size:1.12rem;fill:${ink}">${figure}</tspan><tspan dx=".4rem" style="fill:var(--soft);font-family:var(--ui)">${k === "ours" ? "Novatalis" : "analysts"}</tspan></text>`;
   }
   o += `<line x1="${left}" x2="${x1}" y1="${yNow}" y2="${yNow}" stroke="#E8EDEA" stroke-opacity=".3" stroke-dasharray="1 4"/>`;
 
-  const marks = [];
-  for (const e of events) {
-    if (e.date < rows[0][0] || e.date > rows[n - 1][0]) continue;
-    const j = rows.findIndex((p) => p[0] >= e.date);
-    marks.push({e, j, x: X(j), y: y(rows[j][1]) - marks.filter((m) => m.j === j).length * 11});
-  }
-  if (!small) o += eventLabels(marks, {r, left}, x1, 1);
-  marks.forEach((m) => { o += `<circle class="fd" cx="${m.x}" cy="${m.y}" r="4.6" fill="${EVENTS[m.e.kind][0]}" stroke="var(--panel)" stroke-width="1.8"/>`; });
+  /* what happened, in a row of its own under the line: a tick a day, one block an event */
+  const tick = Math.round(0.42 * r), base = H - 2.15 * r;
+  for (const m of happened) m.all.slice(0, 3).forEach(({e}, i) => { o += `<rect class="fd" x="${(m.x - 1.9).toFixed(1)}" y="${(base - (i + 1) * tick - i).toFixed(1)}" width="3.8" height="${tick}" rx="1" fill="${EVENTS[e.kind][0]}"/>`; });
   o += `<circle class="pulse" cx="${x1}" cy="${yNow}" r="5" fill="#F1F6F3" opacity=".5"/><circle cx="${x1}" cy="${yNow}" r="5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/>`;
   const clash = aims.some((a) => Math.abs(y(a[1]) - yNow) < 1.5 * r) && !small, tagY = clash ? yNow - 1.6 * r : yNow;
   o += `<rect x="${tagX}" y="${tagY - 0.85 * r}" width="${tagW}" height="${1.7 * r}" rx="5" fill="#E8EDEA"/><text x="${tagX + tagW / 2}" y="${tagY + 4}" text-anchor="middle" style="fill:#0C1417;font-weight:600">${words}</text>`;
-  o += `<g class="cu" visibility="hidden" pointer-events="none"><rect class="ms" y="${top - 0.6 * r}" height="${H - foot - top + 0.6 * r}" fill="#A9C4C9" opacity=".12" width="0"/><line y1="${top - 0.6 * r}" y2="${H - foot}" stroke="#E8EDEA" stroke-opacity=".5"/><circle r="4.5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/></g><circle class="hr" r="9.5" fill="none" stroke="#fff" stroke-width="1.5" visibility="hidden" pointer-events="none"/>`;
+  o += `<g class="cu" visibility="hidden" pointer-events="none"><rect class="ms" y="${top - 0.6 * r}" height="${H - foot - top + 0.6 * r}" fill="#A9C4C9" opacity=".12" width="0"/><line y1="${top - 0.6 * r}" y2="${H - foot}" stroke="#E8EDEA" stroke-opacity=".5"/><circle r="4.5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/></g><g class="hr" visibility="hidden" pointer-events="none"><line y1="${base}" stroke="#E8EDEA" stroke-opacity=".55"/><circle r="4.5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/></g>`;
   el.innerHTML = `<svg class="${animate ? "an" : ""}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${esc(name)} share price, ${dayWords(rows[0][0])} to ${dayWords(rows[n - 1][0])}. Last ${words}${ours == null ? "" : `, Novatalis ${num(ours)} in 12 months`}${street == null ? "" : `, analysts ${num(street)}`}. Arrow keys read each day.">${o}</svg><div class="tip" hidden></div>`;
 
   const svg = $("svg", el), cursor = $(".cu", el), ring = $(".hr", el), band = $(".ms", el);
@@ -96,29 +93,31 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
     const got = returns(rows.slice(a, b + 1)), change = got && `<span class="${got.own < 0 ? "down" : "up"}">${pct(got.own)}</span>`;
     tipAt(el, x, y(p[1]) - 2.4 * r, dragged
       ? `<b>${dayWords(rows[a][0])} to ${dayWords(rows[b][0])}</b><div class="g2"><span>Shares</span>${change}${got.sector == null ? "" : `<span>Sector</span><span>${pct(got.sector)}</span>`}</div>`
-      : `<b>${dayWords(p[0])}</b><div class="g2"><span>Price</span><span>${price(p[1])}</span>${i ? `<span>Day</span><span class="${p[1] < rows[i - 1][1] ? "down" : "up"}">${pct(p[1] / rows[i - 1][1] - 1)}</span>` : ""}${got ? `<span>Since ${dayWords(rows[0][0])}</span>${change}` : ""}</div>`);
+      : `<b>${dayWords(p[0])}</b><div class="g2"><span>Price</span><span>${price(p[1])}</span>${i ? `<span>Day</span><span class="${p[1] < rows[i - 1][1] ? "down" : "up"}">${pct(p[1] / rows[i - 1][1] - 1)}</span>` : ""}${got ? `<span>Since ${dayWords(rows[0][0])}</span>${change}` : ""}</div>${marks.filter((m) => m.j === i).slice(0, 2).map((m) => `<div><i style="background:${EVENTS[m.e.kind][0]}"></i>${esc(m.e.label)}</div>`).join("")}`);
   };
-  const show = (e) => {
-    const m = marks.find((q) => q.e === e);
-    if (!m) return clear();
+  const moveOf = (e) => { const j = rows.findIndex((p) => p[0] >= e.date); return [j > 0 ? rows[j][1] / rows[j - 1][1] - 1 : null, rows[j]?.[0] === e.date]; };
+  const tell = (all) => {
     clear();
-    ring.setAttribute("cx", m.x); ring.setAttribute("cy", m.y); ring.setAttribute("visibility", "visible");
-    const move = m.j ? rows[m.j][1] / rows[m.j - 1][1] - 1 : null;
-    tipAt(el, m.x, m.y + 12, `<span style="color:${EVENTS[e.kind][0]}">${EVENTS[e.kind][1]}</span> <span class="m">${dayWords(e.date)}</span><br><b>${esc(e.label)}</b><br>${esc(e.text)}${move == null ? "" : `<br><span class="m">Shares ${rows[m.j][0] === e.date ? "that day" : "next session"}</span> <b class="${move < 0 ? "down" : "up"}">${pct(move)}</b>`}`);
+    const m = all[0], q = y(rows[m.j][1]);
+    $("line", ring).setAttribute("x1", m.x); $("line", ring).setAttribute("x2", m.x); $("line", ring).setAttribute("y2", q);
+    $("circle", ring).setAttribute("cx", m.x); $("circle", ring).setAttribute("cy", q);
+    ring.setAttribute("visibility", "visible");
+    tipAt(el, m.x, top, eventWords(all, moveOf));
   };
+  const show = (e) => { const m = marks.find((q) => q.e === e); if (m) tell([m]); else clear(); };
   const place = (e) => { const b = svg.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const near = (x) => Math.max(0, Math.min(n - 1, Math.round(((x - left) / (x1 - left)) * (n - 1))));
-  const hit = ([x, q]) => marks.map((m) => [Math.hypot(m.x - x, m.y - q), m]).filter((m) => m[0] < 12).sort((p, q2) => p[0] - q2[0])[0]?.[1];
+  const hit = ([x, q]) => (q < H - foot || q > H - 1.6 * r ? null : happened.map((m) => [Math.abs(m.x - x), m.all]).filter((m) => m[0] < 7).sort((p, q2) => p[0] - q2[0])[0]?.[1]);
   svg.onpointermove = (e) => {
     const p = place(e), m = from == null && hit(p);
-    if (m) return show(m.e);
+    if (m) return tell(m);
     if (p[0] > x1 + 5 && from == null) return clear();
     read(near(p[0]));
   };
   svg.onpointerdown = (e) => { if (e.pointerType === "mouse" && !hit(place(e))) { from = near(place(e)[0]); svg.setPointerCapture(e.pointerId); } };
   svg.onpointerup = () => { from = null; };
   svg.onpointerleave = () => { from = null; band.setAttribute("width", 0); clear(); };
-  svg.onclick = (e) => { const m = hit(place(e)); if (m?.e.url) window.open(m.e.url, "_blank", "noopener"); };
+  svg.onclick = (e) => { const m = hit(place(e)); if (m?.[0].e.url) window.open(m[0].e.url, "_blank", "noopener"); };
   svg.onkeydown = (e) => { const s = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (s) { e.preventDefault(); read(Math.max(0, Math.min(n - 1, on + s * (e.shiftKey ? 20 : 1)))); } };
   svg.onblur = clear;
   return {show, clear};
@@ -152,7 +151,7 @@ export function salesChart(el, {name, sales, last, animate}) {
   o += `<path class="fd" d="M${smooth(pts(run))}" fill="none" stroke="#7BE0B4" stroke-width="6" opacity=".35" filter="url(#gl)"/>`;
   for (const b of bands) o += `<path class="fd" d="M${smooth(pts(b.hi))}L${smooth(pts(b.lo).reverse())}Z" fill="url(#b-${b.k})" stroke="var(--panel)" stroke-width="1.5"/>`;
   const at = run.indexOf(peak), end = X(at) > W - 6 * r ? "end" : X(at) < left + 5 * r ? "start" : "middle";
-  o += `<text class="fd hl" x="${X(at)}" y="${y(peak) - 0.7 * r}" text-anchor="${end}"><tspan style="font-weight:600;font-size:1.12rem;fill:${INK}">${said(peak)}</tspan><tspan dx=".4rem" style="fill:var(--soft)">peak, ${years[at]}</tspan></text>`;
+  o += `<text class="fd hl" x="${X(at)}" y="${y(peak) - 0.7 * r}" text-anchor="${end}"><tspan style="font-weight:600;font-size:1.12rem;fill:${INK}">${said(peak)}</tspan><tspan dx=".4rem" style="fill:var(--soft);font-family:var(--ui)">peak, ${years[at]}</tspan></text>`;
   /* a band is named inside itself, where it is tallest and tall enough to hold the words */
   for (const b of small ? [] : bands) {
     const w = (b.name.length * 0.3 + 0.4) * r;

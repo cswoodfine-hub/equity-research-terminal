@@ -1,3 +1,30 @@
+# Key insights, revision 6: revision 4's page inside revision 5's frame
+
+Revision 6 (28 Dec 2026) puts back the structure and the density of the original page. The user found revision 5 too large and missed what its tabs hid: "more like the original with our changes ... more informative". Everything R5.2 says still holds, and so do the call and the note in one panel, the graph with both 12-month targets, sales and peak sales in the row, and one screen with no scrolling.
+
+### R6.1 Layout
+
+Three columns (36.5, 35 and 28.5 parts). Nothing sits behind a tab.
+
+| Column | Panels, top to bottom |
+|---|---|
+| Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
+| Middle | the graph; the four newest stories, two by two (six where there are one or two assets, ten where there are none): kind, day, source, the shares' move, two lines of headline; key assets, marketed and pipeline together |
+| Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
+
+### R6.2 Rules
+
+- Type is 11 to 15px with the window (11.65px at 1440 by 790), the size the rest of the terminal is set in; figures are IBM Plex Mono and headings Archivo capitals, as on every other tab. The Price tab shares the scale.
+- `heights()` shares each column out: every panel is given its least, then what it wants, and only then is anything left over. The graph and the value keep one height, 38.5% of the column, and give up to a twelfth of it for a third row of expiries and deals.
+- Key assets gives each kind half the rows, and what one does not need goes to the other.
+- An empty list is one line that says so beside its heading.
+- The readouts open with a strip of the next thirteen months, a block a readout; a month pressed starts the list there. A row then says four things: what is due and when; the odds it works, as a figure over a bar split between the two outcomes; how far the share itself has moved on past results at similar companies, if it works and if it fails (`/readout-ranges`, the tenth to the ninetieth percentile, the tick the middle one); and what our own value would gain or lose, in its own column and under its own name. Where the next result has no odds of its own the drug's odds stand there and say "to approval". An FDA decision has no past record and says so. One line over the rows sets the middle move on a result beside the middle move over two ordinary days.
+- A list's button drops the whole list down over its own column, from the panel's top and up from there where it needs the room (`drop`, `ALL`): expiries with what protects each product, deals with what is paid and owed, peers with the best and the weakest. The button, a click outside or Escape shuts it. Where the panels stack it opens in the side panel.
+- The bridge hangs each step from where the last ended, over a shaded run of the total so far, with the price marked across it; pointing at a bar says what it is and the running total. A bar still starts where the last one ended, and nothing is scaled for looks.
+- Nothing is drawn on the price line but the price. Events are ticks in a row under it, on the Price tab lettered marks, and a tick pointed at names the event and draws a line to its day.
+- A story in the news is told once. An AI summary says that it is one. The shares' move is that session's and claims no cause.
+- Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.
+
 # Key insights, revision 5: everything on one screen, as built
 
 Revision 5 (28 Dec 2026) redraws the tab as one frame (`frontend/components/companypage`, `insights.js`). It keeps the format of panels and the colours, and every figure revision 4 worked out; it supersedes R4.1, R4.2 and the markup in the sections below. The user asked for: one screen with no scrolling; the chart at about a quarter of the page and the information the rest; the call and the morning note in one panel; sales and peak sales in the row without a click; "Marketed" and "Pipeline"; the dashed line from today's price to our 12-month value, labelled "Novatalis"; and a first screen that does not draw the eye to how much the model has moved lately.

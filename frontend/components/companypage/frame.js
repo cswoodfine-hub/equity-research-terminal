@@ -21,7 +21,7 @@ function copyFonts() {
     for (const sheet of window.parent.document.styleSheets) {
       let list;
       try { list = sheet.cssRules; } catch (e) { continue; }
-      for (const r of list || []) if (r instanceof window.parent.CSSFontFaceRule && /Archivo/.test(r.cssText)) rules.push(r.cssText);
+      for (const r of list || []) if (r instanceof window.parent.CSSFontFaceRule && /Archivo|IBM Plex Mono/.test(r.cssText)) rules.push(r.cssText);
     }
     if (rules.length) { $("#font-faces").textContent = rules.join("\n"); return true; }
   } catch (e) { /* another origin: the system face stands */ }
@@ -48,11 +48,12 @@ function measure(stacked) {
 
 export const STACK_BELOW = 1000;
 export const stacked = () => window.innerWidth < STACK_BELOW;
-/* Type follows the window, as the panels do, between 13 and 19 pixels. */
+/* Type follows the window, as the panels do, between 11 and 15 pixels: the size the rest of
+   the terminal is set in, so a page holds as much as it did before it had panels. */
 function scale() {
   let tall = 900;
   try { tall = window.parent.innerHeight; } catch (e) { /* as above */ }
-  const px = stacked() ? 14 : Math.max(13, Math.min(19, 0.0097 * window.innerWidth, 0.0175 * tall));
+  const px = stacked() ? 13 : Math.max(11, Math.min(15, 0.0083 * window.innerWidth, 0.0149 * tall));
   document.documentElement.style.fontSize = px.toFixed(2) + "px";
   document.body.classList.toggle("stacked", stacked());
 }

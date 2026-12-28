@@ -8,11 +8,13 @@ only what the page draws as one bar. A figure not on file is left out or said to
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 import acquisitions_view as AQ
 import drivers as DRV
 import ki_cards as KC
+import share_range_view as SR
 
 MINUS = "\u2212"
 CURRENCY = {"USD": "$", "EUR": "€", "GBP": "£"}
@@ -110,18 +112,18 @@ def call(got: dict, rated: dict, sotp: dict | None, close, reason: str = "") -> 
                      "move": "", "rest": ""}, "asks": ""}
 
 
-_LONGER = {"P/E NTM": "Price to earnings", "EV/Sales NTM": "Value to sales"}
+_LONGER = {"P/E NTM": "P/E", "EV/Sales NTM": "Value to sales",
+           "Market cap to sales": "Price to sales", "Market cap to cash": "Price to cash"}
 
 
-def six(rated: dict, tier: dict, figures: list, business: list) -> list[dict]:
-    """The six figures under the call: worth today, the range, the audit tier, the multiple,
-    the market cap and the year. A company with no value of ours fills the row from what is
-    on file for it instead. ``figures`` and ``business`` are the tab's own rows of
-    (value, name, tone, tip)."""
+def figures(rated: dict, tier: dict, market: list, business: list) -> list[dict]:
+    """The twelve figures under the call, in two rows of six: what we and the analysts say
+    and how the shares stand, then the size of the business. One not on file is left out.
+    ``market`` and ``business`` are the tab's own rows of (value, name, tone, tip)."""
     rated, out = rated or {}, []
 
     def add(value, name, tip="", go="", tone=""):
-        if value and value != "·" and len(out) < 6:
+        if value and value != "·":
             out.append({"v": value, "k": name, "tip": tip, "go": go, "tone": tone})
 
     def named(row):
@@ -132,25 +134,39 @@ def six(rated: dict, tier: dict, figures: list, business: list) -> list[dict]:
             "value")
         low, high = rated.get("forward_low"), rated.get("forward_high")
         if _num(low) and _num(high):
-            places = 0 if min(abs(low), abs(high)) >= 100 else 2
+            size = min(abs(low), abs(high))
+            places = 0 if size >= 100 else 1 if size >= 10 else 2
             add(f"{money(low, places)} to {money(high, places)}", "12-month range",
                 "Our value in 12 months at the ends of the range the model spans", "value")
         add((tier or {}).get("label"), "Reliability", (tier or {}).get("grade") or "", "tier")
-    rows = {named(r): r for r in figures or []}
-    year = rows.pop("1 year", None)
-    rest = [r for k, r in rows.items() if k not in ("close", "24 hours", "street target")]
-    if rest:
-        value, name, _, tip = rest[-1]
-        parts = str(name).split(" · ")
-        add(value, _LONGER.get(parts[0], parts[0]), ". ".join(p for p in (*parts[1:], tip) if p),
-            "peers")
+    rows = {named(r): r for r in market or []}
     held = {named(r): r for r in business or []}
-    if held.get("market cap"):
-        add(held["market cap"][0], "Market cap", held["market cap"][3])
+
+    def row(source, key, name, go="", grows=False):
+        r = source.pop(key, None)
+        if r is None:
+            return
+        more = str(r[1]).split(" · ")[1:]
+        add(r[0], f"{name}, {more[-1]}" if grows and more and more[-1].endswith("%") else name,
+            ". ".join(p for p in (*more, r[3]) if p), go, r[2] or "")
+
+    row(rows, "street target", "Analysts\u2019 target")
+    year, day = rows.pop("1 year", None), rows.pop("24 hours", None)
+    rows.pop("close", None)
+    for key in list(rows):
+        row(rows, key, _LONGER.get(key, key), "peers")
     if year:
-        add(year[0], "One year", "The share price over a year, dividends left out", "", year[2])
-    for r in rest[:-1] + [r for k, r in held.items() if k != "market cap"]:
-        add(r[0], named(r)[:1].upper() + named(r)[1:], r[3])
+        add(year[0], "One year", ". ".join(
+            p for p in ("The share price over a year, dividends left out",
+                        *str(year[1]).split(" · ")[1:], year[3]) if p), "", year[2] or "")
+    if day:
+        add(day[0], "24 hours", day[3], "", day[2] or "")
+    row(held, "market cap", "Market cap")
+    for key in list(held):
+        words = key if key[:2].isupper() else key[:1].upper() + key[1:]
+        words = re.sub(r" revenue(?= [A-Z]{3}$)", "", words)     # "FY2025 DKK", as the assets say
+        row(held, key, words.replace(" revenue", " sales").replace("Products on sale", "Marketed"),
+            grows="revenue" in key)
     return out
 
 
@@ -261,7 +277,74 @@ def _stage(label) -> str:
     return f"Ph {phase.group(1)}" if phase else "FDA" if "FDA" in label else label
 
 
-def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
+# The registry's words for a disease, in the ones a reader would use. Display only.
+_SAY = ((r"non-small[- ]cell lung (carcinoma|cancer)", "NSCLC"), (r"small cell lung carcinoma", "small-cell lung cancer"),
+        (r"B-cell chronic lymphocytic leukemia", "CLL"), (r"transitional cell carcinoma", "urothelial cancer"),
+        (r"prostatic neoplasms", "prostate cancer"), (r" neoplasms", " cancer"), (r"(type [12] diabetes) mellitus", r"\1"),
+        (r"IGA glomerulonephritis", "IgA nephropathy"), (r"human influenza", "influenza"),
+        (r"chronic inflammatory demyelinating polyradiculoneuropathy", "CIDP"),
+        (r"chronic obstructive pulmonary disease", "COPD"), (r"respiratory syncytial virus infections", "RSV"),
+        (r"sleep initiation and maintenance disorders", "insomnia"), (r"idiopathic thrombocytopenic purpura", "ITP"),
+        (r"chronic renal insufficiency", "chronic kidney disease"), (r"sickle cell anemia", "sickle cell disease"),
+        (r"transthyretin-related hereditary amyloidosis", "ATTR amyloidosis"), (r"papillomavirus infections", "HPV"),
+        (r"systemic lupus erythematosus", "lupus"), (r"hereditary angioedemas", "hereditary angioedema"),
+        (r"diabetic neuropathies", "diabetic neuropathy"), (r"diffuse large B-cell lymphoma", "DLBCL"))
+
+
+def disease(text) -> str:
+    """A study's diseases in plain words. A piece cut from inside a bracket is left out."""
+    parts = [p.strip() for p in str(text or "").split(", ")]
+    said = ", ".join(p for p in parts if p and p.count("(") == p.count(")"))
+    for old, new in _SAY:
+        said = re.sub(old, new, said, flags=re.I)
+    return said
+
+
+def share_moves(ranges: dict | None, failed: str = "") -> dict:
+    """How far the share itself is likely to move on a result, by phase, from past results at
+    similar companies (``/readout-ranges``), beside its ordinary day and what options price.
+    Shares of the price, never our own value. ``why`` says what is missing where there is no
+    range; nothing is estimated here."""
+    r = ranges or {}
+    out = {"phases": {}, "quiet": None, "options": SR.options_words(r).strip(), "past": "",
+           "why": f"The share price ranges did not load: {failed}." if failed else "", "like": []}
+    for phase, got in (r.get("by_phase") or {}).items():
+        works, fails = got.get("pass"), got.get("miss")
+        if not works or not fails:
+            continue
+        out["phases"][phase] = {
+            "works": [works["low"], works["mid"], works["high"]], "worksText": SR.span_words(works),
+            "fails": [fails["low"], fails["mid"], fails["high"]], "failsText": SR.span_words(fails),
+            "typical": got.get("typical")}
+    if not out["phases"]:
+        if (r.get("inputs") or {}).get("why"):
+            out["why"] = f"No share price range: {r['inputs']['why']}."
+        return out
+    vol = (r.get("inputs") or {}).get("vol_21d")
+    # The middle size of a two-session move, to set beside a result's, which is one too.
+    out["quiet"] = round(0.6745 * vol * (2 / 252) ** 0.5, 5) if _num(vol) else None
+    nearest = (r["by_phase"].get("3") or r["by_phase"].get("2") or {}).get("like") or {}
+    out["like"] = [{"name": q["ticker"], "when": DRV.date_parts({"date": q["announced"]})[0],
+                    "phase": f"Ph {q['phase']}", "move": q["net_move"], "url": q.get("source_url") or "",
+                    "won": side == "pass"} for side in ("pass", "miss") for q in nearest.get(side) or []]
+    seen = r.get("record") or {}
+    tested = seen.get("tested") or {}
+    if _num(tested.get("inside")):
+        out["past"] = (f"Eight in ten results should land inside a range. Of {tested['results']} results it had "
+                       f"not seen, at companies of this size, {tested['inside']:.0%} did.")
+    return out
+
+
+def _with_moves(row: dict, card: dict, moves: dict | None) -> dict:
+    """``row`` with its phase and its card, the card saying the share's likely move too."""
+    found = re.fullmatch(r"Ph (?:2/)?([23])", str(row.get("stage") or ""))
+    row["phase"] = found.group(1) if found else ""
+    got = ((moves or {}).get("phases") or {}).get(row["phase"]) or {}
+    row["card"] = KC.readout_card({**card, "works": got.get("worksText"), "fails": got.get("failsText")})
+    return row
+
+
+def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None) -> list[dict]:
     """Every dated readout and decision ahead, soonest first. One the book has priced carries
     its odds and what a share gains or loses on each side of it (``/catalysts/stakes``)."""
     out, priced = [], set()
@@ -288,25 +371,39 @@ def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
         dated = {"when": when, "date_text": when, "guided": bool(s.get("guided_date")),
                  "estimated": said not in ("confirmed", "stated") and not s.get("guided_date"),
                  "guided_url": s.get("guided_source_url")}
-        out.append({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
+        out.append(_with_moves({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
                     "stage": _stage(s.get("gate_label")) or row.get("short") or "",
-                    "what": row.get("indication") or row.get("area") or "",
+                    "what": disease(row.get("indication") or row.get("area")),
                     "pipeline": bool(row.get("pipeline", True)), "up": round(up, 2),
                     "down": round(down, 2) or 0.0, "odds": _point(shown) or f"{p:.0%}",
-                    "oddsTip": shown.get("display") or "",
-                    "card": KC.readout_card({
+                    "p": round(p, 4), "oddsTip": shown.get("display") or ""}, {
                         **{"asset": s.get("asset_name"), "event": s.get("gate_label"), "short": _stage(s.get("gate_label")),
                            "tip": f"{s.get('title') or ''} · {study}", "pipeline": True}, **row, **dated,
                         "odds": shown.get("display") or f"{p:.0%}", "up": up, "down": down,
-                        "note": (s.get("held") or {}).get("note")})})
+                        "note": (s.get("held") or {}).get("note")}, moves))
     for key, r in listed.items():
         if key in priced:
             continue
-        out.append({"date": str(r.get("date") or ""), "when": r.get("when") or "",
-                    "name": r.get("asset"), "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
-                    "what": r.get("indication") or r.get("area") or "",
-                    "pipeline": bool(r.get("pipeline")), "card": KC.readout_card(r)})
-    return sorted(out, key=lambda r: (r["date"], str(r["name"])))
+        out.append(_with_moves({
+            "date": str(r.get("date") or ""), "when": r.get("when") or "", "name": r.get("asset"),
+            "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
+            "what": disease(r.get("indication") or r.get("area")),
+            "pipeline": bool(r.get("pipeline"))}, r, moves))
+    return sorted(_one_decision(out), key=lambda r: (r["date"], str(r["name"])))
+
+
+def _one_decision(rows: list) -> list[dict]:
+    """An FDA date the book prices and the calendar lists again for the same drug and day is
+    one decision: the priced row stands, with the disease the other names."""
+    priced = {(r["name"], r["date"]): r for r in rows if r["stage"] == "FDA" and "up" in r}
+    out = []
+    for r in rows:
+        held = priced.get((r["name"], r["date"])) if r["stage"] == "FDA" else None
+        if held is None or held is r or "up" in r or (held["what"] and r["what"] and held["what"] != r["what"]):
+            out.append(r)
+        else:
+            held["what"] = held["what"] or r["what"]
+    return out
 
 
 # ---- where the value comes from ----------------------------------------------------------
@@ -344,8 +441,11 @@ def bridge(got: dict | None, sotp: dict | None, close) -> dict:
     if "today" in ends:
         balance = total(_BALANCE)
         bars.append(("Cash" if balance >= 0 else "Debt", balance, ""))
+    run = sum(v for _, v, _ in bars if _num(v))
     bars = [{"label": k, "value": v, "kind": c} for k, v, c in bars if _num(v) and abs(v) >= 0.005]
-    run = sum(b["value"] for b in bars)
+    if bars:        # a step under half a cent is not drawn, and the largest bar carries it
+        widest = max(bars, key=lambda b: abs(b["value"]))
+        widest["value"] += run - sum(b["value"] for b in bars)
     bars.append({"label": "Today" if "today" in ends else "Before debt", "value": run, "end": True})
     if "12 months" in ends:
         bars += [{"label": "1 year", "value": held["a year on"], "kind": ""},
@@ -376,10 +476,18 @@ def set_by(sotp: dict | None) -> list[dict]:
 
 
 # ---- the lists behind the tabs -----------------------------------------------------------
+def _basis(r: dict) -> str:
+    """What protects the product until then, without its name again."""
+    said = str(r.get("tip") or r.get("kind") or "")
+    said = said.split(" \u00b7 ", 1)[-1].strip()
+    return said[:1].upper() + said[1:]
+
+
 def expiries(rows: list, near: str) -> list[dict]:
     return [{"when": r.get("when"), "name": r.get("asset"), "share": r.get("share_text") or "",
              "value": money(r["value"], 2) if _num(r.get("value")) else "",
              "soon": bool(near and str(r.get("date") or "9999") < near),
+             "why": _basis(r),
              "card": KC.expiry_card(r)} for r in rows or []]
 
 
@@ -399,15 +507,81 @@ def deals(payload: dict | None) -> list[dict]:
     return out
 
 
+# What a headline is about, the first that fits. A line with no news in it (an appearance at a
+# conference, the date of the next results, a bare filing) is kept in the full list alone.
+_DIARY = re.compile(
+    r"\bto (present|participate|report|host|webcast|announce|attend|release|hold|showcase)\b|"
+    r"conference call|investor (conference|day|event)s?\b|healthcare conference|"
+    r"^(8-K|6-K)(/A)?:|declares .*dividend|inducement (grant|award)|annual general meeting", re.I)
+_KINDS = (
+    ("Turned down", "bad", r"complete response letter|\bCRL\b|\brejects?\b|refus|negative opinion|declin(es|ed) to approve|not approv"),
+    ("Results", "", r"(first|second|third|fourth)[- ]quarter|full[- ]year|\bQ[1-4]\b.*(result|earning|beat|miss|sales|revenue)|half[- ]year|"
+                    r"\b(falls?|fell|rises?|rose|drops?)\b.*after Q[1-4]|results of operations|sales and revenue|nine months"),
+    ("Deal", "deal", r"\bacqui|\bbuys?\b|licens(es|ing|e agreement)|collaborat|\bmerger\b|\bpartner(s|ship)\b|\bdivest"),
+    ("Regulatory", "", r"accepts?\b|accepted|\bCHMP\b|(positive|negative) opinion|recommend|extends?\b.*review|\blabel|\bseeks?\b|validat|priority review|submits?\b|submission|PDUFA|target action date|breakthrough|fast track|orphan"),
+    ("Approval", "good", r"\bapprov(es|ed|als?)\b"),
+    ("Trial", "trial", r"phase \d|\btrial\b|\bstudy\b|\bdata\b|topline|top-line|endpoint|clinical|first patient|dosed"),
+    ("Pricing", "", r"\bpric(e|es|ing)\b|medicare|medicaid|tariff|\bIRA\b"),
+    ("Safety", "bad", r"safety|recall|warning|\bdeaths?\b"),
+    ("People", "", r"appoint|\bCEO\b|\bCFO\b|director|officer|steps down|retire|layoff|\broles\b|\bjobs\b"),
+    ("Legal", "", r"lawsuit|court|patent|settle|litigation|jury"),
+    ("Shares", "", r"offering|share repurchase|buyback|\bstock\b|\bshares\b"),
+)
+_FROM = {"press_ir": "Release", "press_page": "Release", "edgar_8k": "Filing", "fda_press": "FDA",
+         "fda_drugs": "FDA", "fda_safety": "FDA", "pulse": "Pulse"}
+_PLAIN_WORDS = {"announces", "announced", "patients", "positive", "results", "clinical", "study",
+                "phase", "trial", "treatment", "adults", "disease", "update", "company", "topline",
+                "secondary", "moderately", "severely", "active", "presents", "present", "approval", "approves", "approved", "agreement", "quarter",
+                "global", "primary", "endpoint", "endpoints", "demonstrating", "therapy", "medicine",
+                "therapeutics", "pharmaceuticals", "biotech", "accepts", "application", "review"}
+
+
+def _tokens(title: str, ticker: str) -> set:
+    """The words that tell one story from another: a drug, a study, a target's name."""
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9/-]{4,}", title.lower())
+            if w not in _PLAIN_WORDS and w != ticker.lower()}
+
+
 def news(rows: list, ticker: str) -> list[dict]:
-    """The company's own lines, without its name and ticker opening each headline."""
+    """The company's own lines as stories, newest first. A headline is the source's own, less
+    the name and ticker a pulse item opens with. Lines of one kind within three days that share
+    two telling words are one story, led by the company's own release where there is one."""
     out = []
     for r in rows or []:
-        title = re.sub(rf"^[^:]{{2,60}}\({re.escape(ticker)}\)\s*:\s*", "", str(r.get("title") or ""))
-        url = str(r.get("url") or "")
-        out.append({"when": _due(str(r.get("published_at") or "")[:10]), "title": title,
-                    "url": url if re.match(r"^https?://", url, re.I) else ""})
-    return out
+        title = re.sub(rf"^[^:]{{2,60}}\({re.escape(ticker)}\)[^:]{{0,40}}:\s*", "", str(r.get("title") or ""))
+        url, day = str(r.get("url") or ""), str(r.get("published_at") or "")[:10]
+        diary = bool(_DIARY.search(title))
+        kind, tone = ("Diary", "") if diary else next(
+            ((k, t) for k, t, words in _KINDS if re.search(words, title, re.I)), ("News", ""))
+        source = str(r.get("source") or "")
+        if source == "edgar_8k":
+            kind, tone = "Filing", ""
+        row = {"date": day, "when": _due(day), "title": title, "kind": kind, "tone": tone, "diary": diary,
+               "from": _FROM.get(source, "Source"), "url": url if re.match(r"^https?://", url, re.I) else "",
+               "also": []}
+        words = _tokens(title, ticker)
+        # A company puts out one release a story, so two releases are two stories.
+        same = [t for t in out if not diary and t["row"]["kind"] == kind
+                and _days(t["row"]["date"], day) <= 3 and len(words & t["words"]) >= 2
+                and "Pulse" in (row["from"], t["row"]["from"])]
+        if not same:
+            out.append({"row": row, "words": words})
+            continue
+        told = max(same, key=lambda t: len(words & t["words"]))
+        lead = told["row"]
+        if row["from"] != "Pulse":
+            row["also"], lead["also"] = [lead] + lead["also"], []
+            told.update(row=row, words=words)
+        else:
+            lead["also"].append(row)
+    return [t["row"] for t in out]
+
+
+def _days(a: str, b: str) -> int:
+    try:
+        return abs((dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days)
+    except ValueError:
+        return 99
 
 
 def china(payload: dict | None) -> list[dict]:

@@ -8,6 +8,7 @@ list did not already hold, and says "not on file" where the row has none.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import re
 
@@ -97,8 +98,10 @@ def readout_card(r: dict) -> str:
                      ("Compound", "in the pipeline" if r.get("pipeline")
                       else "approved, a new use"),
                      ("Odds", r.get("odds") or ""),
-                     ("A share, if it works", signed(r.get("up"))),
-                     ("A share, if it fails", signed(r.get("down")))])
+                     ("Shares, if it works", r.get("works") or ""),
+                     ("Shares, if it fails", r.get("fails") or ""),
+                     ("Our value, if it works", signed(r.get("up"))),
+                     ("Our value, if it fails", signed(r.get("down")))])
             + _rows("What is read out", [
                 ("Indication", esc(about) if about else ""),
                 ("Study", esc(title) if title else ""),
@@ -126,6 +129,18 @@ def expiry_card(r: dict) -> str:
                 ("Value", "" if _num(r.get("value")) else
                  "the model holds no separate value for this product")])
             + _more("Portfolio") + "</div>")
+
+
+def _gate(gate) -> str:
+    """The event an asset waits on, "Phase 3 readout, Jun 2027": the tab hands it over as
+    its name and its month, and either can be missing."""
+    if not isinstance(gate, dict):
+        return str(gate or "")
+    try:
+        month = dt.date.fromisoformat(f"{gate.get('month')}-01").strftime("%b %Y")
+    except ValueError:
+        month = ""
+    return ", ".join(p for p in (str(gate.get("label") or ""), month) if p)
 
 
 def asset_card(r: dict) -> str:
@@ -165,7 +180,7 @@ def asset_card(r: dict) -> str:
             f'<p class="dq-lede">{esc(lede)}</p>'
             + _figs(figs)
             + _rows("What the value rests on", [
-                ("Next gate", esc(r.get("gate")) if r.get("gate") else ""),
+                ("Next gate", esc(_gate(r.get("gate")))),
                 ("Exclusivity", esc(r.get("basis")) if r.get("basis") else ""),
                 ("Registry", _trial(r.get("nct") or r.get("tip"))),
                 ("Launch", esc(r.get("launch")) if r.get("launch") else ""),
