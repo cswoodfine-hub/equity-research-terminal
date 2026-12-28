@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": -0.13735048197190836
  },
- "closed_at": null,
- "before": null,
- "after": null,
- "direction": null,
- "change_pct": null,
- "change_ref": null,
- "close_note": null
+ "closed_at": "2026-12-28T13:31:23Z",
+ "before": 412.25,
+ "after": 414.68,
+ "direction": "up",
+ "change_pct": 0.005894481503941895,
+ "change_ref": "claude/seed-triage",
+ "close_note": "measured on a clone of the 28 Dec 13:24Z copy of the live book, main ea28161d against the branch, each tree's own files loaded: +0.59%, +$1.33bn; 3 of 76 move (AMGN, NVS, and LLY by $1mm through the pool pacibekitug shares with clazakizumab)"
 }

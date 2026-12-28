@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": -0.10598816140303602
  },
- "closed_at": null,
- "before": null,
- "after": null,
- "direction": null,
- "change_pct": null,
- "change_ref": null,
- "close_note": null
+ "closed_at": "2026-12-28T13:31:23Z",
+ "before": 129.89,
+ "after": 130.1,
+ "direction": "up",
+ "change_pct": 0.0016167526368466856,
+ "change_ref": "claude/seed-triage",
+ "close_note": "same measure: +0.16%, +$0.41bn; the 24 pacibekitug rows load for the first time"
 }
