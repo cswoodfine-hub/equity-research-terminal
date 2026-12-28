@@ -1,0 +1,13 @@
+event_id,site_id,ticker,asset_id,product,kind,date,agency,title,detail
+azn-bangalore-closed,bangalore-azn,AZN,,,change,2025-05,AstraZeneca,Production stopped at the Bangalore tablet plant,
+azn-coppell-open,coppell-azn,AZN,55,Lokelma,change,2025-10-14,AstraZeneca,Coppell expansion opened,
+azn-kendall-open,cambridge-ma-azn,AZN,,,change,2026-10-05,AstraZeneca,Kendall Square R&D centre opened,
+catalent-warning-2025-11,bloomington-novo,NVO,,,warning_letter,2025-11-20,FDA,FDA warning letter to Catalent Indiana,It follows the inspection that ended on 14 July 2025. FDA came back in April 2026 and again found that official action was indicated.
+eylea-hd-syringe-rejection,bloomington-novo,REGN,491,Eylea HD,rejection,2025-10,FDA,FDA rejected the Eylea HD prefilled syringe,Regeneron puts it down to inspection findings at an outside filling plant. Trade press names this plant. Regeneron now aims for approval through several fillers.
+genzyme-warning-2026-06,waterford-genzyme,SNY,,,warning_letter,2026-06-22,FDA,FDA warning letter to Genzyme Ireland,"It follows an inspection that ended on 20 January 2026. The letter names Thymoglobulin and Altuviiio. It does not name Aldurazyme, which this plant releases for sale in the EU."
+legend-ghent-tech-lane,ghent-technologiepark,LEGN,414,Carvykti,change,2025-11-12,European Commission,"EU approval for Carvykti made at Tech Lane, Ghent","The date is when Legend announced it. Which Ghent address this is, is not stated."
+legend-raritan-done,raritan-legend,LEGN,414,Carvykti,change,2026-01-12,Legend Biotech,Raritan expansion finished,The date is when Legend announced it.
+legend-raritan-lease,raritan-legend,LEGN,414,Carvykti,change,2026-02-02,Legend Biotech,Legend took over the lease of the Raritan plant from Johnson & Johnson,
+voxzogo-full-approval,novato-biomarin,BMRN,93,Voxzogo,decision,2027-02-28,FDA,FDA decision due on full approval of Voxzogo in achondroplasia,
+voxzogo-hypochondroplasia,novato-biomarin,BMRN,93,Voxzogo,decision,2027-05-30,FDA,FDA decision due on Voxzogo in hypochondroplasia,
+zynyz-lung-rejection,bloomington-novo,INCY,654,Zynyz,rejection,2026-02-27,FDA,FDA rejected Zynyz in lung cancer,"Incyte says findings at this plant, not specific to Zynyz, were the only issue."

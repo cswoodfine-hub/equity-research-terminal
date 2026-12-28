@@ -1,0 +1,786 @@
+"""Where a company's medicines are made, and what rests on each place.
+
+Display only. The Footprint tab reads this module, and nothing in it reaches a forecast, a
+value, a probability or a rating. The registers sit in ``footprint/`` at the top of the
+repository rather than under ``data/``: the response cache stamps every valuation against
+the newest file under ``data/``, and a corrected address should not revalue 76 companies.
+
+One row is one fact, and ``evidence.csv`` says why each row is believed. ``footprint/README.md``
+describes every file. The rules that matter to a reader are held here:
+
+1. "The only plant on file" is not "the only plant". ``sole`` is set only where a source
+   says so in words, and the check refuses it without them.
+2. An inspection that is not listed is not a clean record. FDA's data set leaves out
+   inspections before approval, those made by states, and any whose result is not final.
+3. A product's revenue is shown in full at every plant known to make it, because no filing
+   splits it. So plants are never added together, and a product allowed at a plant (a US
+   trade zone permission) or only planned there counts for nothing.
+4. A tariff is described and never turned into a cost.
+
+A fact is rated on who vouches for it and how lately (``rate``). Two documents that repeat
+one company's statement are one source, whoever published them.
+
+The sentence at the top of each view is written in ``footprint_words``, and the checks on
+the registers are in ``footprint_check``.
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import pathlib
+import re
+import threading
+
+import asset_revenue
+import db
+import footprint_words as words
+from pending_acquisitions import short_name
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REGISTERS = ROOT / "footprint"
+
+KEYS = {"sources": "source_id", "sites": "site_id", "roles": "role_id", "links": "link_id",
+        "inspections": "inspection_id", "events": "event_id", "projects": "project_id",
+        "countries": "fact_id", "tariffs": "rule_id", "agreements": "ticker",
+        "counts": "count_id", "coverage": "ticker", "gaps": "gap_id"}
+
+SITE_KINDS = {"manufacturing": "Manufacturing", "rnd": "R&D centre",
+              "headquarters": "Headquarters", "distribution": "Release or distribution",
+              "treatment": "Treatment centre"}
+ROLES = {"owned": "Owned", "leased": "Leased", "contract": "Contract", "partner": "Partner"}
+STEPS = {"api": "Active ingredient", "biologic": "Biologic drug substance",
+         "vector": "Vector", "cells": "Cell processing", "fill": "Filling or finishing",
+         "device": "Device assembly", "pack": "Packaging", "test": "Testing",
+         "release": "Batch release"}
+# The steps that make the medicine. Packing, testing and signing off a batch do not, so a
+# product's revenue is never put on a site for them.
+MAKING = ("api", "biologic", "vector", "cells", "fill", "device")
+STAGES = {"commercial": "On sale", "clinical": "Trials only", "planned": "Planned",
+          "authorised": "Allowed, not shown to happen", "ended": "Ended",
+          "unstated": "Use not confirmed"}
+SITE_STATUS = {"operating": "Operating", "built": "Built, not yet approved or open",
+               "construction": "Being built", "announced": "Announced",
+               "closing": "Closing", "closed": "Closed or sold"}
+PROJECT_STATUS = {"announced": "Announced", "construction": "Under construction",
+                  "built": "Built", "approved": "Approved", "operating": "Open",
+                  "closing": "Closing", "closed": "Closed", "paused": "Paused",
+                  "cancelled": "Cancelled"}
+AHEAD = ("announced", "construction", "built", "approved")   # capacity still to come
+SOLE = {"only": "Only plant, by the company's own account",
+        "own_only": "The company's only plant of its own for this",
+        "one_of_two": "One of two plants, by the company's own account"}
+RESULTS = {"NAI": "No action", "VAI": "Voluntary action", "OAI": "Official action"}
+WORST = ("NAI", "VAI", "OAI")
+# FDA areas that look at how a product is made. Trial inspections (Bioresearch Monitoring),
+# animal drugs and food are other subjects, and an official action there says nothing about
+# whether a medicine can ship.
+MAKING_AREAS = ("Drug Quality Assurance", "Human Cellular, Tissue, and Gene Therapies",
+                "Vaccines and Allergenic Products", "Blood and Blood Products",
+                "Compliance: Devices")
+SOURCE_KINDS = ("regulator", "register", "label", "law", "filing", "company", "government",
+                "press", "gazetteer")
+OFFICIAL = ("regulator", "register", "label", "law", "filing")
+RATINGS = {"A": "A regulator or filing from the last 18 months, and a second source with "
+                "its own knowledge",
+           "B": "One regulator or filing from the last two years, or a company source that "
+                "another source confirms",
+           "C": "The company alone, or nothing newer than two years",
+           "D": "Trade press only"}
+DECISIONS = ("PDUFA", "regulatory decision")
+
+# ISO code to the outline's number and the name a page prints. A country new to the
+# registers is added here, and the check says so.
+COUNTRIES = {
+    "AR": ("032", "Argentina"), "AT": ("040", "Austria"), "AU": ("036", "Australia"),
+    "BE": ("056", "Belgium"), "BG": ("100", "Bulgaria"), "BR": ("076", "Brazil"),
+    "CA": ("124", "Canada"), "CH": ("756", "Switzerland"), "CN": ("156", "China"),
+    "CY": ("196", "Cyprus"), "CZ": ("203", "Czechia"), "DE": ("276", "Germany"),
+    "DK": ("208", "Denmark"), "EE": ("233", "Estonia"), "EG": ("818", "Egypt"),
+    "ES": ("724", "Spain"), "FI": ("246", "Finland"), "FR": ("250", "France"),
+    "GB": ("826", "United Kingdom"), "GR": ("300", "Greece"), "HR": ("191", "Croatia"),
+    "HU": ("348", "Hungary"), "ID": ("360", "Indonesia"), "IE": ("372", "Ireland"),
+    "IL": ("376", "Israel"), "IN": ("356", "India"), "IT": ("380", "Italy"),
+    "JP": ("392", "Japan"), "KR": ("410", "South Korea"), "LI": ("438", "Liechtenstein"),
+    "LT": ("440", "Lithuania"), "LU": ("442", "Luxembourg"), "LV": ("428", "Latvia"),
+    "MT": ("470", "Malta"), "MX": ("484", "Mexico"), "NL": ("528", "Netherlands"),
+    "NO": ("578", "Norway"), "PL": ("616", "Poland"), "PR": ("630", "Puerto Rico"),
+    "PT": ("620", "Portugal"), "RO": ("642", "Romania"), "RU": ("643", "Russia"),
+    "SE": ("752", "Sweden"), "SG": ("702", "Singapore"), "SI": ("705", "Slovenia"),
+    "SK": ("703", "Slovakia"), "TR": ("792", "Turkey"), "TW": ("158", "Taiwan"),
+    "US": ("840", "United States"), "ZA": ("710", "South Africa")}
+
+LIMITS = (
+    "A ring marks an only plant, and it is drawn only where a source says so. The only "
+    "plant on file is not the same thing.",
+    "FDA's list leaves out inspections before approval, those made by states, and any "
+    "whose result is not final. None listed does not mean none happened.",
+    "A product's sales are shown in full at every plant known to make it, because no "
+    "filing splits them. Do not add plants together.",
+    "The tariff shown is the rate for the country and the company's agreement. Which rate "
+    "a given product pays is not worked out here.")
+PAST_LIMIT = ("The registers were first filled on 28 December 2026. An earlier date shows "
+              "today's record less whatever was not yet published or read by then, with sales "
+              "for the last year that had ended 90 days before it.")
+REPORTED_AFTER = 90     # days from a year's end to the report a past date can be read from
+
+
+_lock = threading.Lock()
+_held: dict = {}
+
+
+# ---- Reading the registers ------------------------------------------------------------------
+
+def _stamp(root: pathlib.Path) -> tuple:
+    out = []
+    for name in list(KEYS) + ["evidence"]:
+        path = root / f"{name}.csv"
+        found = path.stat() if path.exists() else None
+        out.append((name, found.st_mtime_ns if found else 0, found.st_size if found else 0))
+    return tuple(out)
+
+
+def load(root=None) -> dict:
+    """Every register as rows, read again only when a file has changed."""
+    root = pathlib.Path(root or REGISTERS)
+    stamp = _stamp(root)
+    with _lock:
+        held = _held.get(str(root))
+        if held and held[0] == stamp:
+            return held[1]
+    book = {}
+    for name in list(KEYS) + ["evidence"]:
+        path = root / f"{name}.csv"
+        if not path.exists():
+            book[name] = []
+            continue
+        with open(path, newline="", encoding="utf-8") as handle:
+            book[name] = [{k: (v or "").strip() for k, v in row.items()}
+                          for row in csv.DictReader(handle)]
+    with _lock:
+        _held[str(root)] = (stamp, book)
+    return book
+
+
+def day(text: str, end: bool = False):
+    """A date from YYYY, YYYY-MM or YYYY-MM-DD: the period's first day, or its last."""
+    text = (text or "").strip()
+    if re.fullmatch(r"\d{4}", text):
+        return dt.date(int(text), 12, 31) if end else dt.date(int(text), 1, 1)
+    if re.fullmatch(r"\d{4}-\d{2}", text):
+        year, month = int(text[:4]), int(text[5:])
+        if not end:
+            return dt.date(year, month, 1)
+        following = dt.date(year + (month == 12), month % 12 + 1, 1)
+        return following - dt.timedelta(days=1)
+    return dt.date.fromisoformat(text) if text else None
+
+
+def _months_before(today: dt.date, months: int) -> dt.date:
+    index = today.year * 12 + today.month - 1 - months
+    year, month = divmod(index, 12)
+    last = (dt.date(year + (month == 11), (month + 1) % 12 + 1, 1) - dt.timedelta(days=1)).day
+    return dt.date(year, month + 1, min(today.day, last))
+
+
+def _when(row: dict, source: dict, end: bool = False):
+    """The day a piece of evidence speaks for. A page that is kept up to date speaks for the
+    day it was read, unless the row gives a day of its own (the last inspection, say)."""
+    if row["dated"]:
+        return day(row["dated"], end)
+    if source["standing"] == "living":
+        return day(source["retrieved"], end)
+    return day(source["dated"], end)
+
+
+def rate(rows: list, sources: dict, today: dt.date) -> str:
+    """A to D for the evidence behind one fact, as the plan approved on 2026-12-28 set it.
+
+    ``origin`` is who knows the thing, not who printed it. A US label speaks for the firm
+    that registered it and a trade paper quoting a release speaks for the company, so
+    neither makes a second source beside that company's own filing."""
+    fresh, recent = _months_before(today, 18), _months_before(today, 24)
+    seen = []
+    for row in rows:
+        source = sources.get(row["source_id"])
+        if source is None or source["kind"] == "gazetteer":
+            continue
+        seen.append((source["kind"], row["origin"] or source["origin"], _when(row, source)))
+    if not seen:
+        return "D"
+    if all(kind == "press" for kind, _, _ in seen):
+        return "D"
+    live = [(kind, who) for kind, who, when in seen if when and when >= recent]
+    voices = {who for _, who in live}
+    if any(kind in OFFICIAL and when and when >= fresh and voices - {who}
+           for kind, who, when in seen):
+        return "A"
+    if any(kind in OFFICIAL for kind, _ in live):
+        return "B"
+    if any(kind == "company" and voices - {who} for kind, who in live):
+        return "B"
+    return "C"
+
+
+class Reading:
+    """The registers as they stood on one day, tied to the book's products and revenue."""
+
+    def __init__(self, conn, as_of: str | None = None, root=None):
+        self.today = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
+        self.past = bool(as_of)
+        self.conn = conn
+        book = load(root)
+        self.sources = {r["source_id"]: r for r in book["sources"]}
+        self.evidence: dict = {}
+        for row in book["evidence"]:
+            source = self.sources[row["source_id"]]
+            known = _when(row, source, end=True) or day(source["retrieved"])
+            if self.past and known > self.today:
+                continue
+            for subject in row["subject"].split(";"):
+                self.evidence.setdefault(subject, []).append(row)
+        self.sites = {r["site_id"]: r for r in self._open(book, "sites", "site")}
+        self.roles = {(r["ticker"], r["site_id"]): r for r in self._open(book, "roles", "role")
+                      if r["site_id"] in self.sites}
+        self.links = [r for r in self._open(book, "links", "link") if r["site_id"] in self.sites]
+        self.events = [r for r in self._open(book, "events", "event")
+                       if r["site_id"] in self.sites]
+        self.projects = [r for r in self._open(book, "projects", "project")
+                         if r["site_id"] in self.sites]
+        self.countries = self._open(book, "countries", "country")
+        self.counts = self._open(book, "counts", "count")
+        self.agreements = {r["ticker"]: r for r in self._open(book, "agreements", "agreement")}
+        self.tariffs = [r for r in book["tariffs"] if self._stands(r)]
+        self.tariff_from = next((r["from"] for r in book["tariffs"] if r["code"] == "*"), "")
+        self.coverage = {r["ticker"]: r for r in book["coverage"]}
+        self.gaps = book["gaps"]
+        self.inspections: dict = {}
+        for row in book["inspections"]:
+            if day(row["ended"]) <= self.today:
+                self.inspections.setdefault(row["fei"], []).append(row)
+        self.used: set = set()
+        self._totals: dict = {}
+        self.names, self.assets = self._book_names()
+        self.revenue = self._revenue()
+
+    def _stands(self, row: dict) -> bool:
+        start, stop = day(row.get("from") or ""), day(row.get("until") or "", end=True)
+        return not ((start and start > self.today) or (stop and stop < self.today))
+
+    def _open(self, book: dict, table: str, kind: str) -> list:
+        """The table's rows that stood on the day and that something published by then backs."""
+        key = KEYS[table]
+        return [r for r in book[table]
+                if self._stands(r) and self.backing(f"{kind}:{r[key]}")]
+
+    # ---- Evidence
+
+    def backing(self, subject: str, field: str = "") -> list:
+        """The evidence for a whole row, or for one optional field of it."""
+        out = []
+        for row in self.evidence.get(subject, []):
+            fields = [f for f in row["fields"].split(";") if f]
+            if (field in fields) if field else not fields:
+                out.append(row)
+        return out
+
+    def proof(self, rows: list) -> dict:
+        """A rating and the sources behind it, newest first."""
+        listed = []
+        for row in rows:
+            source = self.sources[row["source_id"]]
+            self.used.add(row["source_id"])
+            when = _when(row, source)
+            mark = ("judgement" if row["basis"] == "judgement" else
+                    "estimated" if row["basis"] == "estimated" else
+                    "filed" if source["kind"] in OFFICIAL else "published")
+            listed.append({"source": row["source_id"], "origin": row["origin"] or source["origin"],
+                           "dated": when.isoformat() if when else None,
+                           "shown": row["dated"] or source["dated"] or source["retrieved"],
+                           "mark": mark, "quote": row["quote"], "checked": row["checked"],
+                           "note": row["note"]})
+        listed.sort(key=lambda e: e["dated"] or "", reverse=True)
+        return {"rating": rate(rows, self.sources, self.today), "evidence": listed}
+
+    # ---- What the book knows
+
+    def _book_names(self) -> tuple:
+        names = {r["ticker"]: (short_name(r["name"]) or r["ticker"]).replace(" A/S", "")
+                 for r in self.conn.execute("SELECT ticker, name FROM companies")}
+        assets = {r["id"]: {"ticker": r["ticker"], "name": r["name"]} for r in self.conn.execute(
+            "SELECT a.id, c.ticker, COALESCE(a.brand_name, a.generic_name, a.internal_code) AS name"
+            "  FROM assets a JOIN companies c ON c.id = a.owner_company_id")}
+        return names, assets
+
+    def _reported(self, year: int) -> bool:
+        """Whether a full year's figures were out by the day."""
+        wait = REPORTED_AFTER if self.past else 0
+        return dt.date(year, 12, 31) + dt.timedelta(days=wait) <= self.today
+
+    def _revenue(self) -> dict:
+        """{asset id: its newest full year on file}. A product with no row of its own takes
+        the base its forecast starts from: all of Krystal's revenue is Vyjuvek and is tagged
+        to no product, and Galafold's 2025 sales are in Amicus's report."""
+        ids = sorted({int(r["asset_id"]) for r in self.links if r["asset_id"]})
+        out: dict = {}
+        if not ids:
+            return out
+        marks = ",".join("?" * len(ids))
+        for r in self.conn.execute(
+                f"SELECT asset_id, fiscal_year, value, unit FROM asset_revenue"
+                f" WHERE period = 'FY' AND value IS NOT NULL AND asset_id IN ({marks})"
+                f" ORDER BY fiscal_year", ids):
+            if self._reported(r["fiscal_year"]):
+                out[r["asset_id"]] = {"value": r["value"], "unit": r["unit"],
+                                      "year": r["fiscal_year"], "basis": "reported"}
+        for r in self.conn.execute(
+                f"SELECT asset_id, value, unit, source FROM assumptions"
+                f" WHERE key = 'base_revenue' AND scenario = 'base' AND value IS NOT NULL"
+                f"   AND asset_id IN ({marks})", ids):
+            year = re.search(r"FY ?(20\d\d)", r["source"] or "")
+            unit = re.fullmatch(r"mm ([A-Z]{3})", (r["unit"] or "").strip())
+            if r["asset_id"] in out or not year or not unit:
+                continue
+            if self._reported(int(year.group(1))):
+                out[r["asset_id"]] = {"value": r["value"] * 1e6, "unit": unit.group(1),
+                                      "year": int(year.group(1)), "basis": "forecast base"}
+        return out
+
+    def total(self, ticker: str):
+        """The company's own newest full year of revenue, and whether products are filed
+        inside it. Where they are, a product with no row that year was not in it."""
+        if ticker in self._totals:
+            return self._totals[ticker]
+        out = None
+        for row in self.conn.execute(
+                "SELECT f.company_id, f.value, f.unit, f.fiscal_year FROM financials f"
+                "  JOIN companies c ON c.id = f.company_id"
+                " WHERE c.ticker = ? AND f.metric = 'Revenues' AND f.period_type = 'FY'"
+                "   AND f.value IS NOT NULL ORDER BY f.period_end DESC", (ticker,)):
+            if self._reported(row["fiscal_year"]):
+                rows = asset_revenue.fy_product_rows(self.conn, row["company_id"],
+                                                     row["fiscal_year"])
+                out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
+                       "rows": [{"asset_id": r["asset_id"], "name": r["name"],
+                                 "value": r["value"], "unit": r["unit"]} for r in rows]}
+                break
+        self._totals[ticker] = out
+        return out
+
+    def inside(self, sales: dict | None, owner: str, ticker: str) -> bool:
+        """Whether a product's figure is part of the company's own total: its product, the
+        same year and currency, and reported by it rather than by whoever sold it then."""
+        total = self.total(ticker)
+        return bool(sales and total and total["value"] and owner == ticker
+                    and sales["year"] == total["year"] and sales["unit"] == total["unit"]
+                    and (sales["basis"] == "reported" or not total["rows"]))
+
+    def owner(self, link: dict) -> str:
+        asset = self.assets.get(int(link["asset_id"])) if link["asset_id"] else None
+        return asset["ticker"] if asset else link["ticker"]
+
+    def mine(self, link: dict, ticker: str) -> bool:
+        return link["ticker"] == ticker or self.owner(link) == ticker
+
+    # ---- One site
+
+    def fda(self, site: dict) -> dict:
+        """The plant's latest manufacturing inspection. Two areas on one day read as the
+        worse of the two."""
+        fei = site["fei"]
+        if not fei:
+            return {"state": "unknown", "text": "No FDA plant number on file", "history": []}
+        rows = sorted(self.inspections.get(fei, []), key=lambda r: r["ended"], reverse=True)
+        if not rows:
+            return {"state": "none", "text": "None listed", "history": []}
+        latest = [r for r in rows if r["ended"] == rows[0]["ended"]]
+        worst = max(latest, key=lambda r: WORST.index(r["result"]))
+        history = [{"ended": r["ended"], "result": r["result"], "area": r["area"],
+                    "citations": [c for c in r["citations"].split(" | ") if c]} for r in rows]
+        self.used.add("fda-inspections")
+        return {"state": worst["result"], "text": RESULTS[worst["result"]],
+                "ended": worst["ended"], "area": worst["area"], "history": history}
+
+    def tariff(self, code: str) -> dict | None:
+        """The rate on a patented medicine made in a country, before any company agreement.
+        None before the tariff began."""
+        rules = {r["code"]: r for r in self.tariffs if r["scope"] == "country"}
+        rule = rules.get(code) or rules.get("*")
+        return self._rule(rule) if rule else None
+
+    def _rule(self, row: dict) -> dict:
+        return {"scope": row["scope"], "code": row["code"], "label": row["label"],
+                "rate": float(row["rate_pct"]), "from": row["from"], "until": row["until"],
+                "basis": row["basis"], "note": row["note"],
+                **self.proof(self.backing(f"tariff:{row['rule_id']}"))}
+
+    def link(self, row: dict, ticker: str | None = None) -> dict:
+        owner = self.owner(row)
+        money = self.revenue.get(int(row["asset_id"])) if row["asset_id"] else None
+        counted = row["stage"] == "commercial" and row["step"] in MAKING
+        return {"id": row["link_id"], "asset_id": int(row["asset_id"]) if row["asset_id"] else None,
+                "product": row["product"], "step": row["step"], "stage": row["stage"],
+                "market": [m for m in row["market"].split(";") if m], "sole": row["sole"],
+                "sole_text": SOLE.get(row["sole"], ""), "note": row["note"],
+                "owner": owner, "owner_name": self.names.get(owner, owner),
+                "mine": ticker is None or self.mine(row, ticker), "counted": counted,
+                "revenue": money, **self.proof(self.backing(f"link:{row['link_id']}"))}
+
+    def at_stake(self, links: list, ticker: str) -> dict:
+        """What rests on one site for one company: each product made there counted once.
+
+        ``value`` is products in the company's own reported revenue, so ``share`` is a share
+        of something. A product a partner books is given at the partner's figure with no
+        share. ``others`` are made there too and stand outside that total: an older year, or
+        a year when another company sold the product. ``size`` is what the marker is drawn at."""
+        made: dict = {}
+        for row in links:
+            if not (row["counted"] and row["mine"] and row["revenue"]):
+                continue
+            have = made.setdefault(row["asset_id"], {
+                "name": row["product"], **row["revenue"], "owner": row["owner"], "sole": "",
+                "inside": self.inside(row["revenue"], row["owner"], ticker)})
+            have["sole"] = row["sole"] or have["sole"]
+        rows = sorted(made.values(), key=lambda m: -m["value"])
+        booked = [m for m in rows if m["owner"] != ticker]
+        now = [m for m in rows if m["inside"]] or booked
+        value, only = sum(m["value"] for m in now), [m for m in now
+                                                     if m["sole"] in ("only", "own_only")]
+        others = [{k: m[k] for k in ("name", "value", "unit", "year", "basis")}
+                  for m in rows if m not in now]
+        total = self.total(ticker)
+        share = total and now and now[0]["inside"]
+        return {"value": value, "unit": now[0]["unit"] if now else None,
+                "year": now[0]["year"] if now else None, "products": [m["name"] for m in now],
+                "booked_by": self.names.get(now[0]["owner"]) if now and not share else None,
+                "share": value / total["value"] if share else None,
+                "only": sum(m["value"] for m in only), "only_products": [m["name"] for m in only],
+                "only_share": sum(m["value"] for m in only) / total["value"] if share else None,
+                "others": others, "size": value or sum(m["value"] for m in others)}
+
+    def event(self, row: dict) -> dict:
+        return {"id": row["event_id"], "site": row["site_id"], "ticker": row["ticker"],
+                "company": self.names.get(row["ticker"], row["ticker"]), "kind": row["kind"],
+                "product": row["product"], "date": row["date"], "agency": row["agency"],
+                "title": row["title"], "detail": row["detail"],
+                "ahead": day(row["date"], end=True) >= self.today and row["kind"] == "decision",
+                **self.proof(self.backing(f"event:{row['event_id']}"))}
+
+    def project(self, row: dict) -> dict:
+        twin = next((p for p in self.projects if p["project_id"] == row["shared_with"]), None)
+        return {"id": row["project_id"], "site": row["site_id"], "ticker": row["ticker"],
+                "name": row["name"], "status": row["status"],
+                "status_text": PROJECT_STATUS[row["status"]], "ahead": row["status"] in AHEAD,
+                "announced": row["announced"],
+                "amount": float(row["amount"]) if row["amount"] else None,
+                "currency": row["currency"], "shared_with": row["shared_with"],
+                "shared_name": twin["name"] if twin else "", "due": row["due"],
+                "due_text": row["due_text"], "jobs": int(row["jobs"]) if row["jobs"] else None,
+                "purpose": row["purpose"],
+                "place": self.place(self.sites[row["site_id"]]),
+                **self.proof(self.backing(f"project:{row['project_id']}"))}
+
+    def place(self, site: dict) -> str:
+        """The town and what a reader needs to find it."""
+        parts = [site["city"]]
+        if site["country"] == "US" and site["region"]:
+            parts.append(site["region"])
+        elif COUNTRIES[site["country"]][1] != site["city"]:
+            parts.append(COUNTRIES[site["country"]][1])
+        return ", ".join(parts)
+
+    def site(self, site_id: str, ticker: str | None = None) -> dict:
+        """One place, in full. With a ticker, revenue and role are that company's."""
+        row = self.sites[site_id]
+        links = [self.link(l, ticker) for l in self.links if l["site_id"] == site_id]
+        links.sort(key=lambda l: (not l["mine"], not l["counted"],
+                                  -(l["revenue"] or {}).get("value", 0), l["product"],
+                                  list(STEPS).index(l["step"])))
+        users = [{"ticker": t, "name": self.names.get(t, t), "role": r["role"], "uses": r["uses"]}
+                 for (t, s), r in self.roles.items() if s == site_id]
+        users.sort(key=lambda u: (u["role"] not in ("owned", "leased"), u["name"]))
+        role = self.roles.get((ticker, site_id)) if ticker else None
+        how = role["role"] if role else "partner"
+        making = "manufacturing" in row["kind"].split(";")
+        code = row["country"]
+        facts = {f: {"text": row[f], **self.proof(self.backing(f"site:{site_id}", f))}
+                 for f in ("since", "size", "staff", "capacity", "hazard")
+                 if row[f] and self.backing(f"site:{site_id}", f)}
+        out = {"id": site_id, "name": row["name"], "operator": row["operator"],
+               "owner": ({"ticker": row["owner_ticker"],
+                          "name": self.names.get(row["owner_ticker"], row["owner_ticker"])}
+                         if row["owner_ticker"] else None),
+               "kinds": row["kind"].split(";"), "address": row["address"], "city": row["city"],
+               "region": row["region"], "postcode": row["postcode"], "country": code,
+               "country_id": COUNTRIES[code][0], "country_name": COUNTRIES[code][1],
+               "place": self.place(row), "lat": float(row["lat"]), "lon": float(row["lon"]),
+               "precision": row["precision"], "fei": row["fei"], "status": row["status"],
+               "status_text": SITE_STATUS[row["status"]], "note": row["note"], "facts": facts,
+               "role": how if ticker else None, "uses": role["uses"] if role else "",
+               "group": (None if not ticker or not making else
+                         "own" if how in ("owned", "leased") else "contract"),
+               "users": users, "links": links, "fda": self.fda(row) if making else None,
+               "events": sorted((self.event(e) for e in self.events if e["site_id"] == site_id),
+                                key=lambda e: e["date"], reverse=True),
+               "projects": [self.project(p) for p in self.projects if p["site_id"] == site_id],
+               **self.proof(self.backing(f"site:{site_id}"))}
+        self.used.add(row["geo_source"])
+        out["geo_source"] = row["geo_source"]
+        out["revenue"] = self.at_stake(links, ticker) if ticker else None
+        return out
+
+    # ---- One company
+
+    def decisions(self, ticker: str, asset_ids: set) -> list:
+        """The calendar's pending regulator dates for products with a site on file. A date
+        the registers hold themselves is dropped by the caller."""
+        if not asset_ids or self.past:      # the calendar holds today's pending dates only
+            return []
+        marks, kinds = ",".join("?" * len(asset_ids)), ",".join("?" * len(DECISIONS))
+        return [dict(r) for r in self.conn.execute(
+            f"SELECT k.asset_id, COALESCE(k.guided_date, k.expected_date) AS date, k.title,"
+            f"       k.catalyst_type AS kind"
+            f"  FROM catalysts k JOIN companies c ON c.id = k.company_id"
+            f" WHERE c.ticker = ? AND k.status = 'pending' AND k.catalyst_type IN ({kinds})"
+            f"   AND k.asset_id IN ({marks})"
+            f"   AND COALESCE(k.guided_date, k.expected_date) >= ?"
+            f" ORDER BY 2", (ticker, *DECISIONS, *sorted(asset_ids), self.today.isoformat()))]
+
+    def products(self, ticker: str, sites: list) -> tuple:
+        """Each product of the company's once, with where it is made; and the products it
+        sells that no source read ties to a plant."""
+        total = self.total(ticker)
+        found: dict = {}
+        for site in sites:
+            for link in site["links"]:
+                if not link["mine"]:
+                    continue
+                key = link["asset_id"] or link["product"]
+                have = found.setdefault(key, {
+                    "key": str(key), "asset_id": link["asset_id"], "name": link["product"],
+                    "revenue": link["revenue"], "owner": link["owner"],
+                    "owner_name": link["owner_name"], "sites": []})
+                have["sites"].append({"site": site["id"], "step": link["step"],
+                                      "stage": link["stage"], "market": link["market"],
+                                      "sole": link["sole"], "counted": link["counted"]})
+        out = []
+        for have in found.values():
+            made = [s for s in have["sites"] if s["counted"]]
+            have["placed"] = bool(made)
+            have["inside"] = self.inside(have["revenue"], have["owner"], ticker)
+            have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
+            # Where a US source (a US label, a filing) names a plant, and where only the EU
+            # register does. The second does not say what is shipped to the US.
+            have["us_named"] = sorted({s["site"] for s in made
+                                       if {"US", "World"} & set(s["market"])})
+            have["eu_only"] = sorted({s["site"] for s in made if s["market"] == ["EU"]}
+                                     - set(have["us_named"]))
+            have["allowed"] = sorted({s["site"] for s in have["sites"]
+                                      if s["stage"] == "authorised"})
+            have["origin"] = sorted({c["country"] for c in self.countries
+                                     if c["ticker"] == ticker and c["kind"] == "origin"
+                                     and c["asset_id"] == str(have["asset_id"])})
+            out.append(have)
+        out.sort(key=lambda p: (-(p["revenue"] or {}).get("value", 0), p["name"]))
+        placed = {p["asset_id"] for p in out if p["placed"]}
+        unplaced = [{**r, "year": total["year"], "share": r["value"] / total["value"]}
+                    for r in (total["rows"] if total else [])
+                    if r["asset_id"] not in placed and r["value"] > 0]
+        return out, unplaced
+
+    def company(self, ticker: str) -> dict:
+        known = {s for t, s in self.roles if t == ticker}
+        known |= {l["site_id"] for l in self.links if self.mine(l, ticker)}
+        sites = [self.site(s, ticker) for s in sorted(known)]
+        products, unplaced = self.products(ticker, sites)
+        total = self.total(ticker)
+        placed = [p for p in products if p["placed"] and p["inside"]]
+        ids = {p["asset_id"] for p in products if p["asset_id"]}
+        dated = self._ahead(ticker, sites, ids)
+        for site in sites:
+            site["next"] = next((d for d in dated if site["id"] in d["sites"]), None)
+        name = self.names.get(ticker, ticker)
+        found = self.coverage.get(ticker)
+        out = {
+            "ticker": ticker, "name": name, "as_of": self.today.isoformat(), "past": self.past,
+            "researched": {"on": found["researched_on"], "note": found["note"]} if found else None,
+            "researched_companies": [{"ticker": t, "name": self.names.get(t, t)}
+                                     for t in sorted(self.coverage)],
+            "revenue": {"total": total and {k: total[k] for k in ("value", "unit", "year")},
+                        "placed": sum(p["revenue"]["value"] for p in placed),
+                        "placed_share": sum(p["share"] for p in placed) if placed else None,
+                        "unplaced": unplaced},
+            "products": products, "sites": sites,
+            "projects": sorted((self.project(p) for p in self.projects if p["site_id"] in known
+                                and p["ticker"] == ticker), key=self._project_order),
+            "countries": [{"code": c["country"], "id": COUNTRIES[c["country"]][0],
+                           "name": COUNTRIES[c["country"]][1], "kind": c["kind"],
+                           "product": c["product"], "text": c["text"],
+                           **self.proof(self.backing(f"country:{c['fact_id']}"))}
+                          for c in self.countries if c["ticker"] == ticker],
+            "tariff": self._company_tariff(ticker, sites),
+            "counts": [{"what": c["what"], "stated": c["stated"], "as_of": c["as_of"],
+                        "note": c["note"], **self.proof(self.backing(f"count:{c['count_id']}"))}
+                       for c in self.counts if c["ticker"] == ticker],
+            "gaps": [g["text"] for g in self.gaps if g["ticker"] == ticker] if found else [],
+            "changed": self._changed(sites, ticker), "due": dated,
+            "limits": list(LIMITS) + ([PAST_LIMIT] if self.past else []),
+            "ratings": RATINGS}
+        out["matters"] = self._matters(sites)
+        out["answers"] = words.answers(out)
+        out["sources"] = self._sources()
+        return out
+
+    def _sources(self) -> dict:
+        return {k: {f: self.sources[k][f] for f in
+                    ("kind", "publisher", "title", "dated", "standing", "url", "retrieved")}
+                for k in sorted(self.used)}
+
+    @staticmethod
+    def _project_order(row: dict) -> tuple:
+        return (not row["ahead"], row["due"] or "9999", -(row["amount"] or 0), row["name"])
+
+    def _company_tariff(self, ticker: str, sites: list) -> dict:
+        """The company's own agreement, the rate where each of its plants stands, and the
+        rules for whole classes of product. Nothing here is turned into a cost."""
+        codes = {s["country"] for s in sites if s["group"]}
+        codes |= {c["country"] for c in self.countries if c["ticker"] == ticker}
+        row = self.agreements.get(ticker)
+        out = {"status": "unread", "summary": "Not checked for this company.", "rate": None,
+               "until": "", "rating": None, "evidence": []}
+        if row is not None:
+            out = {"status": row["status"], "summary": row["summary"],
+                   "rate": float(row["rate_pct"]) if row["rate_pct"] else None,
+                   "until": row["until"], **self.proof(self.backing(f"agreement:{ticker}"))}
+        out["countries"] = {code: rule for code in sorted(codes)
+                            for rule in [self.tariff(code)] if rule}
+        out["rules"] = [self._rule(r) for r in self.tariffs if r["scope"] != "country"]
+        out["from"] = self.tariff_from      # the day it reached every company
+        return out
+
+    def _ahead(self, ticker: str, sites: list, asset_ids: set) -> list:
+        """What is due next at a site on file: decisions first by date, then openings."""
+        where: dict = {}
+        for site in sites:
+            for link in site["links"]:
+                if link["mine"] and link["asset_id"] and link["step"] in MAKING:
+                    where.setdefault(link["asset_id"], set()).add(site["id"])
+        out, held = [], set()
+        for row in self.events:
+            if (row["kind"] != "decision" or row["ticker"] != ticker
+                    or day(row["date"], end=True) < self.today):
+                continue
+            held.add((row["asset_id"], row["date"]))
+            spots = where.get(int(row["asset_id"]), set()) if row["asset_id"] else set()
+            out.append({"date": row["date"], "title": row["title"], "kind": "decision",
+                        "product": row["product"], "sites": sorted(spots | {row["site_id"]}),
+                        "from": "register",
+                        **self.proof(self.backing(f"event:{row['event_id']}"))})
+        for row in self.decisions(ticker, asset_ids):
+            if (str(row["asset_id"]), row["date"]) in held or row["asset_id"] not in where:
+                continue
+            out.append({"date": row["date"], "title": row["title"], "kind": "decision",
+                        "product": self.assets[row["asset_id"]]["name"],
+                        "sites": sorted(where[row["asset_id"]]), "from": "calendar"})
+        for row in self.projects:
+            if (row["ticker"] == ticker and row["status"] in AHEAD and row["due"]
+                    and day(row["due"], end=True) >= self.today):
+                out.append({"date": row["due"], "title": f"{row['name']} due", "kind": "project",
+                            "product": "", "sites": [row["site_id"]], "from": "register",
+                            "when": row["due_text"]})
+        return sorted(out, key=lambda d: (day(d["date"], end=True), d["title"]))
+
+    def _changed(self, sites: list, ticker: str) -> list:
+        """The last twelve months at the company's sites, newest first."""
+        since = self.today - dt.timedelta(days=365)
+        out = []
+        for site in sites:
+            for event in site["events"]:
+                when = day(event["date"], end=True)
+                if event["kind"] != "decision" and since <= when and day(event["date"]) <= self.today:
+                    out.append({"date": event["date"], "site": site["id"], "kind": event["kind"],
+                                "title": event["title"], "place": site["place"]})
+            fda = site["fda"] or {}
+            if fda.get("state") == "OAI" and day(fda["ended"]) >= since:
+                out.append({"date": fda["ended"], "site": site["id"], "kind": "inspection",
+                            "title": f"FDA inspection of {site['name']}: official action indicated",
+                            "place": site["place"]})
+            for project in site["projects"]:
+                told = day(project["announced"]) if len(project["announced"]) == 10 else None
+                if (told and since <= told <= self.today and project["ticker"] == ticker
+                        and project["status"] != "operating"):
+                    out.append({"date": project["announced"], "site": site["id"],
+                                "kind": "project", "title": f"{project['name']} announced",
+                                "place": site["place"]})
+        return sorted(out, key=lambda c: c["date"], reverse=True)
+
+    @staticmethod
+    def _matters(sites: list) -> list:
+        """The three plants with most resting on them. Where nothing is sold, the plants
+        lined up for what will be."""
+        def firm(site):
+            return (site["group"] != "own", site["rating"],
+                    -len({e["origin"] for e in site["evidence"]}), site["name"])
+        selling = [s for s in sites if s["revenue"]["size"]]
+        if selling:
+            picked = sorted(selling, key=lambda s: (-s["revenue"]["value"],
+                                                    -s["revenue"]["size"], *firm(s)))
+        else:
+            picked = sorted((s for s in sites if any(l["mine"] and l["stage"] == "planned"
+                                                     for l in s["links"])),
+                            key=lambda s: (s["status"] != "operating",
+                                           min(list(STEPS).index(l["step"]) for l in s["links"]
+                                               if l["mine"]), *firm(s)))
+        return [s["id"] for s in picked[:3]]
+
+
+# ---- The routes' two reads ----------------------------------------------------------------------
+
+def for_company(conn, ticker: str, as_of: str | None = None, root=None,
+                verdict: dict | None = None) -> dict | None:
+    """The Footprint tab for one company, or None where the ticker is not covered.
+
+    ``verdict`` is the company's valuation as it was last computed, passed in so that a
+    product can show the value the terminal already gives it. None is computed here."""
+    own = conn is None
+    conn = conn or db.get_connection()
+    try:
+        ticker = ticker.strip().upper()
+        if not conn.execute("SELECT 1 FROM companies WHERE ticker = ?", (ticker,)).fetchone():
+            return None
+        page = Reading(conn, as_of, root).company(ticker)
+        page["values"] = _values(conn, ticker, None if as_of else verdict)
+        return page
+    finally:
+        if own:
+            conn.close()
+
+
+def _values(conn, ticker: str, verdict: dict | None) -> dict:
+    """{asset id: the company's share of its rNPV} from the last valuation, in the currency
+    the book keeps the company in."""
+    if not verdict or not verdict.get("modelled"):
+        return {"loaded": False, "unit": None, "rows": {}}
+    unit = conn.execute("SELECT reporting_currency FROM companies WHERE ticker = ?",
+                        (ticker,)).fetchone()["reporting_currency"]
+    return {"loaded": True, "unit": unit or "USD",
+            "rows": {str(m["asset_id"]): {"value": m["rnpv_share"] * 1e6,
+                                          "counted": bool(m.get("counted"))}
+                     for m in verdict["modelled"] if m.get("rnpv_share") is not None}}
+
+
+def for_site(conn, site_id: str, as_of: str | None = None, root=None) -> dict | None:
+    """One site with every company and product tied to it, or None where it is not on file."""
+    own = conn is None
+    conn = conn or db.get_connection()
+    try:
+        reading = Reading(conn, as_of, root)
+        if site_id not in reading.sites:
+            return None
+        site = reading.site(site_id)
+        rule = reading.tariff(site["country"]) if site["fda"] else None
+        return {"as_of": reading.today.isoformat(), "site": site, "tariff": rule,
+                "ratings": RATINGS, "sources": reading._sources()}
+    finally:
+        if own:
+            conn.close()

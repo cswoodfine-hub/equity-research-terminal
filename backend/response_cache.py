@@ -76,13 +76,18 @@ NEVER_PATHS = ("/health", "/runs/latest", "/as-of", "/book/revision", "/news/val
                "/desk/",
                # The Strategy lab's drafts and tries are files beside the book that no
                # stamp covers, and a test is a measurement, not a read to hold.
-               "/lab/")
+               "/lab/",
+               # The Footprint registers sit outside data/, so no stamp covers them, and
+               # a read of them takes milliseconds.
+               "/sites/")
 # The positioning read is short interest and an options chain, which move with the market
 # and not with the book, so no stamp of the book can say when it is out of date.
 # The live price read is Yahoo's bars as they stand this minute. It keeps its own hold
 # of about a minute (prices_live.py), and stored here it would be served for as long as
 # the book did not change, which is the opposite of what it is for.
-NEVER_SUFFIXES = ("/note", "/intraday", "/tearsheet", "/positioning", "/prices/live")
+# The footprint read is left out for the same reason as /sites/ above.
+NEVER_SUFFIXES = ("/note", "/intraday", "/tearsheet", "/positioning", "/prices/live",
+                  "/footprint")
 # Writes that change nothing a cached read is computed from. A thesis is appended to a
 # ledger beside the book (thesis_log.py); clearing every valuation for it would cost
 # minutes of recomputation to protect reads it cannot have changed.

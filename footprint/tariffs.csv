@@ -1,0 +1,40 @@
+rule_id,scope,code,label,rate_pct,from,until,basis,note
+class-generic,class,generic,Generics and biosimilars,0,2026-09-29,,Clause (5),
+class-research,class,research,Material for trials and research,0,2026-09-29,,Customs heading 9903.04.70,
+class-specialty,class,specialty,"Orphan-only drugs, cell and gene therapies, antibody drug conjugates and other listed types",0,2026-09-23,,Specialty product notice,Only from 19 listed trading partners or on urgent US need. Whether a product qualifies is not decided here
+company-agreement,company,agreement,Company with a pricing agreement,0,2026-07-31,2029-01-20,Annex II of the proclamation,
+company-onshoring,company,onshoring,Company with an approved US building plan only,20,2026-09-29,2030-04-02,Clause (3),Rises to 100% on 2 April 2030
+country-at,country,AT,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-be,country,BE,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-bg,country,BG,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-ch,country,CH,Switzerland,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-cy,country,CY,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-cz,country,CZ,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-de,country,DE,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-dk,country,DK,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-ee,country,EE,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-es,country,ES,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-fi,country,FI,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-fr,country,FR,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-gb,country,GB,United Kingdom,0,2026-07-31,,UK agreement,Cut from 10% to nothing
+country-gr,country,GR,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-hr,country,HR,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-hu,country,HU,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-ie,country,IE,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-it,country,IT,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-jp,country,JP,Japan,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-kr,country,KR,South Korea,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-li,country,LI,Liechtenstein,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-lt,country,LT,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-lu,country,LU,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-lv,country,LV,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-mt,country,MT,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-nl,country,NL,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-other,country,*,Every other country,100,2026-09-29,,Standard rate for patented drugs,
+country-pl,country,PL,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-pt,country,PT,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-ro,country,RO,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-se,country,SE,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-si,country,SI,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-sk,country,SK,European Union,15,2026-09-29,,Trade agreement rate,The 15% includes the normal duty
+country-us,country,US,Made in the US,0,2026-07-31,,Goods of US origin are exempt,Puerto Rico included
