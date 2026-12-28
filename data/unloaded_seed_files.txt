@@ -56,6 +56,17 @@
 # bepirovirsen to the FDA's own name, Bepirovirsen Sodium with the brand Hibsago, and
 # gsk_bepirovirsen.csv still named the row as it had been. Its 27 rows were already in
 # the book and stayed there; the file now names the brand.
+#
+# Triage, 2026-12-28 (audit SM-2), ten to six. Off the list: amgn_be_one.csv, deleted, its
+# $266mm back in Amgen's Other revenues line, which had held it out for an asset
+# data/not_a_product.csv bars; pfe_pfizer_centre_one.csv, deleted, a business and not a
+# product; uthr_tyvaso_ipf.csv, deleted, since Tyvaso carries the fibrosis layer itself and
+# this file would have counted it twice; nvs_tour006_20_mg.csv, renamed nvs_pacibekitug.csv
+# and its brand to the asset the book holds, so its 24 rows load. What is left: the Symtuza
+# revenue share and Aldurazyme are real revenue of Gilead's and Sanofi's that belongs in a
+# company line; biib_salanersen needs the asset, which sits on Ionis as a product on sale
+# with Biogen's three Phase 3 studies mapped to nothing; bmy_pumitamig is to be rebuilt as
+# Bristol's half of BioNTech's patient build; efinopegdutide and BLU-808 have no asset yet.
 biib_salanersen.csv
 bmy_pumitamig.csv
 gild_symtuza_revenue_share.csv
