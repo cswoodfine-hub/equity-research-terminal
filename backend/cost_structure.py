@@ -207,21 +207,35 @@ def partner_profits() -> dict:
 
 @functools.lru_cache(maxsize=1)
 def partner_booked() -> dict:
-    """{ticker: {"lift": how much more the sales that carry a cost of sales carry once a partner's
-    carry none, "free": {product or line: the share of its sales a partner books}}} from
-    data/partner_booked_sales.csv. The lift leaves the company's first-year total where it was."""
-    held: dict = {}
+    """The products whose cost of sales is not the company's rate (data/partner_booked_sales.csv), by
+    ticker. ``free`` is the share of a product's sales a partner books, which costs the company
+    nothing, and ``lift`` how much more everything the company makes then carries. ``own`` is a
+    product's own rate where the filings show or imply one, ``why`` its source, and ``rest`` how
+    much more the other products on sale then carry. Both moves leave the company's total for the
+    year where it was."""
+    grouped: dict = {}
     for row in _rows(PARTNER_BOOKED):
-        held.setdefault(row["ticker"].upper(), []).append(row)
+        grouped.setdefault(row["ticker"].upper(), []).append(row)
     out = {}
-    for ticker, rows in held.items():
+    for ticker, rows in grouped.items():
         cut = sum(r["cut"] for r in partner_profits().get(ticker, []))
+        known = [r for r in rows if r["own_rate"]]
+        shared = [r for r in rows if not r["own_rate"]]
+
+        def held(group):
+            return sum((float(r["cost_rate"]) - cut) * float(r["amount"]) for r in group)
         whole = (float(rows[0]["company_rate"]) - cut) * float(rows[0]["company_revenue"])
-        moved = sum((float(r["cost_rate"]) - cut) * float(r["amount"]) for r in rows)
+        lift = whole / (whole - held(shared))
         out[ticker] = {
-            "lift": whole / (whole - moved),
+            "lift": lift,
+            "rest": ((whole - sum(float(r["own_rate"]) * float(r["amount"]) for r in known))
+                     / (whole - lift * held(known))),
             "free": {name.strip().lower(): min(1.0, float(r["amount"]) / float(r["product_sales"]))
-                     for r in rows for name in r["products"].split(";")}}
+                     for r in shared for name in r["products"].split(";")},
+            "own": {name.strip().lower(): float(r["own_rate"])
+                    for r in known for name in r["products"].split(";")},
+            "why": {name.strip().lower(): r["source"]
+                    for r in known for name in r["products"].split(";")}}
     return out
 
 
@@ -231,10 +245,11 @@ def partner_booked_share(ticker: str | None, name: str | None) -> float:
     return booked["free"].get((name or "").strip().lower(), 0.0)
 
 
-def own_cost_of_sales(ticker: str | None, cogs: float | None, name: str | None = None
-                      ) -> float | None:
-    """The cost of sales a product or line carries: the company's without the profit it hands a
-    partner, over the revenue that has one, on the part of ``name``'s sales it makes itself."""
+def usual_cost_of_sales(ticker: str | None, cogs: float | None, name: str | None = None
+                        ) -> float | None:
+    """The cost of sales a product carries where nothing of its own is known: the company's without
+    the profit it hands a partner, over the revenue that has one, on the part of ``name``'s sales
+    it makes itself. A product not sold yet and a launch still to be found take this."""
     if cogs is None:
         return None
     ticker = (ticker or "").upper()
@@ -243,6 +258,18 @@ def own_cost_of_sales(ticker: str | None, cogs: float | None, name: str | None =
     if booked is None:
         return own
     return own * booked["lift"] * (1.0 - partner_booked_share(ticker, name))
+
+
+def own_cost_of_sales(ticker: str | None, cogs: float | None, name: str | None = None
+                      ) -> float | None:
+    """The cost of sales a product or line on sale carries: its own where the register has one, and
+    otherwise the usual one with what those products do not carry on top, since the company's
+    filed cost is made up of what it sells."""
+    usual = usual_cost_of_sales(ticker, cogs, name)
+    booked = partner_booked().get((ticker or "").upper())
+    if usual is None or booked is None:
+        return usual
+    return booked["own"].get((name or "").strip().lower(), usual * booked["rest"])
 
 
 @functools.lru_cache(maxsize=1)
@@ -575,6 +602,15 @@ def clear_cache() -> None:
 COST_KEYS = ("cogs_pct", "sga_pct", "rd_pct", "other_costs_pct", "tax_rate")
 
 
+def _still_to_be_bought(ticker: str | None, name: str | None) -> bool:
+    """Whether the product is one the company has agreed to buy (data/pending_acquisitions.csv): on
+    sale, and in none of the cost lines the company has filed."""
+    import pending_acquisitions
+    return any((r["acquirer"].upper(), r["asset"].lower())
+               == ((ticker or "").upper(), (name or "").strip().lower())
+               for r in pending_acquisitions.rows(include_closed=True))
+
+
 def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *,
               modality: str | None, name: str | None, is_marketed: bool | None,
               anchor_year: int | None, brand: str | None = None) -> dict:
@@ -648,16 +684,28 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
         shared = partner_profits().get((ticker or "").upper(), [])
-        cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"), brand)
+        booked = partner_booked().get((ticker or "").upper()) or {"free": {}, "own": {}}
+        usual = cogs = usual_cost_of_sales(ticker, scalars.get("cogs_pct"), brand)
+        if mode == "marketed" and not _still_to_be_bought(ticker, brand):
+            cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"), brand)
         if cogs != scalars.get("cogs_pct"):
             out["cogs_pct"] = cogs
             handed = [r["partner"] for r in shared if r["cut"]]
-            basis["cogs"] = ("the company's own cost of sales"
-                             + (f" without the profit it hands {' and '.join(handed)}" if handed else "")
-                             + (", over the revenue that carries one and on the sales it makes itself: "
-                                "a partner's sales it only shares in have none "
-                                "(data/partner_booked_sales.csv)"
-                                if (ticker or "").upper() in partner_booked() else ""))
+            if (brand or "").strip().lower() in booked["own"]:
+                basis["cogs"] = (f"{cogs:.1%} of sales, its own (data/partner_booked_sales.csv): "
+                                 + booked["why"][brand.strip().lower()])
+            else:
+                basis["cogs"] = (
+                    "the company's own cost of sales"
+                    + (f" without the profit it hands {' and '.join(handed)}" if handed else "")
+                    + (", over the revenue that carries one and on the sales it makes itself: "
+                       "a partner's sales it only shares in have none "
+                       "(data/partner_booked_sales.csv)" if booked["free"] else "")
+                    + (f", with what {', '.join(n.title() for n in booked['own'])} do not carry "
+                       "on top, so that the filed total holds "
+                       "(data/partner_booked_sales.csv)" if booked["own"] else ""))
+        if cogs != usual:
+            out["cogs_usual"] = usual
         if partner_booked_share(ticker, brand):
             out["partner_booked"] = partner_booked_share(ticker, brand)
         for r in shared:

@@ -165,8 +165,12 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
             entry["scalars"]["other_costs_pct"] = charge
             entry["scalars"]["other_costs_basis"] = why
         if entry["scalars"].get("cogs_pct") is not None:
+            usual = cost_structure.usual_cost_of_sales(
+                ticker, entry["scalars"]["cogs_pct"], entry["line"])
             entry["scalars"]["cogs_pct"] = cost_structure.own_cost_of_sales(
                 ticker, entry["scalars"]["cogs_pct"], entry["line"])
+            if entry["scalars"]["cogs_pct"] != usual:
+                entry["scalars"]["cogs_usual"] = usual
             if cost_structure.partner_booked_share(ticker, entry["line"]):
                 entry["scalars"]["partner_booked"] = cost_structure.partner_booked_share(
                     ticker, entry["line"])

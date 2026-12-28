@@ -2571,7 +2571,7 @@ def _shared_company_read(build):
 
 
 COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct", "partner_booked",
-                  "other_costs_pct", "tax_rate", "rd_pct")
+                  "cogs_usual", "other_costs_pct", "tax_rate", "rd_pct")
 
 
 def cost_rates(scalars: dict) -> dict:
@@ -3939,7 +3939,9 @@ def _cost_ratios(parts: list) -> dict:
     together, as a launch carries it at peak), and the tax rate. The launches the research
     buys are costed on these. They are the company's own to make, so cost of sales is taken over
     the revenue that carries one: a partner's sales it only shares in (``partner_booked``) have
-    none and would make the next launch look cheaper."""
+    none and would make the next launch look cheaper. And it is taken at the usual rate
+    (``cogs_usual``) where products on sale carry one of their own: that moves cost between them
+    and says nothing of the next one."""
     totals = {"revenue": 0.0, "made": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
               "tax_w": 0.0, "tax": 0.0}
     for part in parts:
@@ -3951,6 +3953,9 @@ def _cost_ratios(parts: list) -> dict:
         totals["revenue"] += revenue
         totals["made"] += revenue * (1.0 - (rates.get("partner_booked") or 0.0))
         for key in ("cogs", "royalty", "other"):
+            if key == "cogs" and rates.get("cogs_usual") is not None:
+                totals[key] += rates["cogs_usual"] * revenue
+                continue
             totals[key] += sum((r.get(key) or 0.0) for r in part.get("pnl_share") or []) * odds
         selling = rates.get("selling_pct")
         if selling is None:
