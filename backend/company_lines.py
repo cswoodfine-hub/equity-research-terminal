@@ -53,12 +53,32 @@ KEYS = ("therapy_mode", "base_revenue", "revenue_growth_pct", "terminal_growth_p
         # line: Sanofi's and Novartis's other revenues sit beside net sales, not in
         # them, so counting them in coverage would read past 100%. Absent means 1.
         "in_reported_revenue",
-        # Text: the brand name of the asset whose reported revenue is this line's. GSK's
-        # Seretide/Advair row is written to its Advair Diskus 500/50 asset for the launch
-        # record (data/product_revenue.csv) and valued here, so coverage counted it once
-        # as a stream and again as a product valued at nothing. Coverage leaves that
-        # asset's row to the line (forecast_view._revenue_coverage); nothing else reads it.
+        # Text: the asset whose reported revenue is this line's, named as its own seed file
+        # names it, with ";" between two. GSK's Seretide/Advair row is written to its
+        # Advair Diskus 500/50 asset for the launch record (data/product_revenue.csv) and
+        # valued here, so coverage counted it once as a stream and again as a product
+        # valued at nothing. Coverage leaves that asset's row to the line
+        # (forecast_view._revenue_coverage), and a product built from patients leaves its
+        # approved business to it (carrier, forecast._risk_patient_layers).
         "carries_product")
+
+
+def carried(text) -> set:
+    """The products a ``carries_product`` value names, lower-cased."""
+    return {name.strip().lower() for name in str(text or "").split(";")} - {""}
+
+
+def carrier(conn, company_id: int, *names) -> str | None:
+    """The company line whose reported revenue already holds a product, asked by any of
+    the product's own names, or None."""
+    wanted = {(name or "").strip().lower() for name in names} - {""}
+    for row in conn.execute(
+            "SELECT line, text_value FROM company_lines WHERE company_id = ?"
+            " AND scenario = 'base' AND key = 'carries_product' ORDER BY line",
+            (company_id,)):
+        if wanted & carried(row["text_value"]):
+            return row["line"]
+    return None
 
 
 def rows(conn, company_id: int, scenario: str = "base") -> list[dict]:

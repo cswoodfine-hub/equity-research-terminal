@@ -442,6 +442,22 @@ def test_the_carried_product_reaches_coverage_from_the_seeded_line(tmp_path):
     assert v["coverage"]["untagged_revenue"] == pytest.approx(1_000 * MM)
 
 
+def test_a_line_names_the_products_it_carries(tmp_path):
+    """The line's own seed names them as their seed files do, ";" between two, by brand or
+    by generic name; a product it does not name is not its."""
+    path = _seed(tmp_path, reported=12_000, stream=False)
+    conn = db.get_connection(path)
+    company_lines.save(conn, 1, "Vaccines other", [
+        {"key": "carries_product", "text_value": "Fluzone, Fluzone High Dose; Flublok",
+         "source": "test"}])
+    assert company_lines.carrier(conn, 1, "fluzone, fluzone high dose", None) == "Vaccines other"
+    assert company_lines.carrier(conn, 1, None, "Flublok ") == "Vaccines other"
+    assert company_lines.carrier(conn, 1, "Fluzone") is None
+    assert company_lines.carrier(conn, 2, "Flublok") is None
+    assert company_lines.carrier(conn, 1, None, "") is None
+    conn.close()
+
+
 def test_a_nil_year_is_not_revenue_carried_at_nothing(tmp_path):
     """Merck files Remicade's 2025 as a dash: the rights went back to Johnson & Johnson
     in 2024. A nil row is no revenue, so it is not listed as revenue valued at nothing."""

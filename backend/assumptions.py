@@ -16,6 +16,7 @@ import pathlib
 import re
 
 import assumption_log
+import company_lines
 import db
 import dev_costs as dev_costs_module
 import dose_route
@@ -949,6 +950,13 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
                 else {"year": None, "basis": loe.get("basis"), "in_base": True}
                 if loe.get("past") else None),
         "is_marketed": bool(asset["is_marketed"]) if asset else None,
+        # The company line whose reported revenue already holds what this product sells,
+        # so a build from patients does not count it a second time
+        # (forecast._risk_patient_layers).
+        "carried_by_line": (company_lines.carrier(conn, asset["owner_company_id"],
+                                                  asset["brand_name"],
+                                                  asset["generic_name"])
+                            if asset else None),
         # Whether a generic or biosimilar is selling against it in the United States,
         # and since when: a cliff behind a product with a competitor on the market goes
         # on falling, where one with nothing copying it holds (competitors.selling).

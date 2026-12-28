@@ -585,8 +585,20 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
     that states ``base_pool_overlap_pct``. An indication with no overlap stated is left
     as it was, because on these products the label test misses approvals often (Icotyde's
     own psoriasis reads as unapproved where the book holds no label), and an unmarked row
-    is the product's business. Where every indication would count as a layer the marking
-    cannot be right, since a selling product sells something, and nothing is changed.
+    is the product's business.
+
+    Where every indication built is marked, the overlap says which is which. A pool wholly
+    inside the business already sold to is that business, with nothing else on file for the
+    product to be selling (Augtyro's ROS1 lung cancer, Lipfendra's cholesterol), and is
+    left whole. A pool outside it is a use the product does not sell into, and is risked
+    like any other layer. Until 2026-12-28 one marked row made the rule stand aside for
+    all of them, so Balversa's bladder implant and Veopoz's eye disease, each the only use
+    on file and each stated as outside the label, were in the value at certainty.
+
+    ``carried_by_line`` names the company line whose reported revenue already holds what
+    the product sells (``company_lines.carrier``). Its approved business is then the
+    line's, and only what a layer adds beyond it is priced here: US flu vaccine was in
+    Sanofi's vaccine line at what it reports and again as Fluzone, built from patients.
 
     A product not yet approved holds a layer the same way, but only where the research
     says so with ``pos_given_lead``: the odds the indication is approved once the asset's
@@ -638,7 +650,17 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
             if row and row.get("pos") is not None and row["pos"] < lead:
                 layers[name] = {"base_pool_overlap_pct": 0.0,
                                 "pos_given_lead": row["pos"] / lead, "auto_phase": phase}
-    if not layers or len(layers) == len(per_indication):
+    line = inputs.get("carried_by_line") if marketed else None
+    if line:
+        for name in per_indication:
+            if name not in layers:
+                per_indication[name]["used"] = [0.0] * len(per_indication[name]["used"])
+        notes.append(f"what it sells today is on the company line {line}, at the revenue "
+                     "the company reports, so it is not built again from patients")
+    elif len(layers) == len(per_indication):
+        layers = {name: own for name, own in layers.items()
+                  if marketed and own["base_pool_overlap_pct"] < 1.0}
+    if not layers:
         return
     fda = fda_step(inputs)
     for name, own in layers.items():

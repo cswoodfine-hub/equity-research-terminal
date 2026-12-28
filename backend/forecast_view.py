@@ -3220,8 +3220,8 @@ def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
     # A product row whose revenue a company line carries is the line's, named on the
     # line (company_lines "carries_product"): counted once, as the stream, and not listed
     # as revenue valued at nothing beside the line that values it.
-    carried = {s["carries_product"].strip().lower() for s in (streams or [])
-               if isinstance(s.get("carries_product"), str)} - {""}
+    carried = {name for s in (streams or [])
+               for name in company_lines.carried(s.get("carries_product"))}
     rows = [r for r in rows if r["id"] not in twice
             and (r["brand_name"] or "").strip().lower() not in carried]
     tagged = sum(r["value"] for r in rows)
