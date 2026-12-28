@@ -181,7 +181,7 @@ document.addEventListener("mousemove", (e) => {
   } else if (!q("#ihit")) notip();
 });
 document.addEventListener("mouseover", (e) => {
-  if (pinned || !e.target.closest) return;
+  if (pinned || !$("dr").hidden || !e.target.closest) return;
   const b = e.target.closest("main [data-w]");
   clearTimeout(wait);
   if (!b) { if (from) wait = setTimeout(unpop, 60); return; }

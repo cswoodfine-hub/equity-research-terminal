@@ -295,6 +295,19 @@ def _figure(item: dict, feed: dict, tickers: list) -> tuple[str, str]:
     return fig, "to go" if item.get("kind") == "binary" else str(feed.get("sub") or "")
 
 
+_SOURCES = (("options record", "Our calendar, with the options market's price a day late"),
+            ("/markets", "Market data"), ("/catalysts", "Our calendar"),
+            ("prices", "Daily closes"), ("(deal)", "Our deal record"),
+            ("readout", "Our trial record"), ("/", "Our change record"))
+
+
+def source_words(src: str | None) -> str:
+    """Where a story came from, for a reader: the feed names the read it was made from."""
+    text = src or ""
+    return next((words for sign, words in _SOURCES
+                 if sign in text and (sign != "/" or text.startswith("/"))), text)
+
+
 def sector(p) -> list[dict]:
     return [{"d": i.get("pulse_date"), "tier": i.get("tier"), "k": i.get("kind") or "",
              "h": _trimmed(UC.pulse_brief(i.get("headline"), i.get("kind"))),
@@ -325,7 +338,7 @@ def stories(p, names: dict, wider: list) -> list[dict]:
                     "tk": tickers, "d": item.get("date"), "kw": word, "tone": tone,
                     "fig": fig, "sub": sub, "x": brief,
                     "rows": [[k, _renamed(v, tickers, names)] for k, v in rows[:8]],
-                    "src": feed.get("src") or "", "url": feed.get("url")})
+                    "src": source_words(feed.get("src")), "url": feed.get("url")})
     told, parties = {s["b"] for s in out}, [set(s["tk"]) for s in out if s["tk"]]
     for i, x in enumerate(wider):
         if x["h"] in told or (x["tk"] and set(x["tk"]) in parties):

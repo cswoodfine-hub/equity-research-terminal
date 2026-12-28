@@ -123,6 +123,13 @@ def test_a_total_under_its_own_upfront_gives_way_to_the_upfront():
     assert BV._figure({"kind": "deal"}, {"fig": "3"}, ["ABBV"]) == ("", "")
 
 
+def test_a_storys_source_is_worded_and_never_a_route(board):
+    assert board["stories"] and not [s for s in board["stories"] if "/" in s["src"]]
+    assert BV.source_words("/headlines (deal)") == "Our deal record"
+    assert BV.source_words("Daily pulse (AI summary)") == "Daily pulse (AI summary)"
+    assert BV.source_words(None) == ""
+
+
 def test_a_read_still_being_valued_says_how_many_are_ready(read):
     p = copy.deepcopy(read)
     p["complete"] = False
