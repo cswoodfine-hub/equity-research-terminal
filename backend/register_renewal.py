@@ -29,7 +29,13 @@ left moves each quarter: Vor's 2025 Warrants went from 45.9mm to 31.2mm in the n
 to September 2026. ``open_issues`` lists every such row a periodic report has been filed
 after, with the report to read.
 
-``worklist`` names all four the day they happen. It reads and changes nothing: a row is
+A fifth is the balance sheet itself. A company valued on a balance sheet older than a
+report it has filed is valued on cash and debt that have moved: on 2026-12-26 nine
+companies with a third of the book's equity stood on sheets six to twelve months old
+(audit FR-2, BS-3). ``stale_sheets`` names each, with the report to read where the
+filing list shows one.
+
+``worklist`` names all five the day they happen. It reads and changes nothing: a row is
 a filer's own statement and somebody has to read the filing, since two of the companies
 whose rows lapsed in the third quarter of 2026 had borrowed by then (Viking, Autolus).
 The scheduled run puts the count in its health summary, so a lapse is a notice the next
@@ -80,6 +86,62 @@ def _filing(conn, company_id: int, balance_date: str) -> dict | None:
     return dict(row) if row else None
 
 
+# A periodic report filed this long after a balance sheet is a later period's: every
+# filer in the book files the report of a balance sheet within 100 days of it (a 10-K
+# within 90, the 20-Fs read in 2026 within 80). And a balance sheet this old is
+# overtaken whatever the filing list says: a half year's report comes out within about
+# 220 days of the year end before it, and a year's within about 220 of the half year.
+OWN_REPORT_DAYS = 100
+SHEET_STALE_DAYS = 240
+# How long a report has been on file before the book is expected to have read it.
+REPORT_SETTLE_DAYS = 15
+# Forms that are always a periodic report. A 6-K is a press release as often as a
+# results report, so the filing list cannot say which a 6-K is.
+REPORT_FORMS = ("10-Q", "10-K", "20-F", "40-F")
+
+
+def stale_sheets(conn, today=None) -> list:
+    """Every company valued on a balance sheet a filed report has overtaken: one whose
+    filing list holds a 10-Q, 10-K, 20-F or 40-F filed more than ``OWN_REPORT_DAYS`` after
+    the balance sheet and more than ``REPORT_SETTLE_DAYS`` ago, or whose balance sheet is
+    more than ``SHEET_STALE_DAYS`` old. ``today`` is a date; the clock where it is None.
+
+    A company whose interim reports are 6-Ks with no XBRL (GSK, Novo) or a workbook
+    (Bayer) is caught by its age alone: the remedy there is the report's balance sheet,
+    read into data/balance_sheet_updates.csv.
+    """
+    import datetime as dt
+    today = today or dt.date.today()
+    marks = ",".join("?" * len(REPORT_FORMS))
+    out = []
+    for co in conn.execute("SELECT id, ticker FROM companies ORDER BY ticker"):
+        anchor = cashflow._instant(conn, co["id"], "CashAndEquivalents")
+        if not anchor:
+            continue
+        sheet = anchor["period_end"]
+        try:
+            days = (today - dt.date.fromisoformat(str(sheet)[:10])).days
+        except ValueError:
+            continue
+        newer = conn.execute(
+            f"""SELECT form_type, filed_date, accession, url FROM filings
+                 WHERE company_id = ? AND form_type IN ({marks})
+                   AND filed_date > date(?, '+{OWN_REPORT_DAYS} days')
+                   AND filed_date <= date(?, '-{REPORT_SETTLE_DAYS} days')
+                 ORDER BY filed_date DESC, id DESC LIMIT 1""",
+            (co["id"], *REPORT_FORMS, sheet, today.isoformat())).fetchone()
+        if newer is not None:
+            why = (f"its {newer['form_type']} filed {newer['filed_date']} is for a later "
+                   "period")
+        elif days > SHEET_STALE_DAYS:
+            why = f"the balance sheet is {days} days old"
+        else:
+            continue
+        out.append({"ticker": (co["ticker"] or "").upper(), "balance_date": sheet,
+                    "days": days, "why": why, "filing": dict(newer) if newer else None})
+    return out
+
+
 def _open_issues(conn, issues_path=None) -> list:
     """Every share row with no ``in_count_from`` that a periodic report has overtaken: the
     row quotes one filing, and a report filed after it may state a different number
@@ -110,7 +172,8 @@ def _open_issues(conn, issues_path=None) -> list:
     return out
 
 
-def worklist(db_path=None, register_path=None, claims_path=None, issues_path=None) -> dict:
+def worklist(db_path=None, register_path=None, claims_path=None, issues_path=None,
+             today=None) -> dict:
     """{"borrowings": [...], "claims": [...], "counts": {...}}.
 
     ``borrowings``: every company with cash on a balance sheet, no debt line within a
@@ -121,6 +184,8 @@ def worklist(db_path=None, register_path=None, claims_path=None, issues_path=Non
     company whose debt line is older than its cash by more than
     ``cashflow.DEBT_STALE_DAYS``. ``open_issues``: every share row with no
     ``in_count_from`` that a periodic report has been filed after (``_open_issues``).
+    ``stale_sheets``: every company on a balance sheet a filed report has overtaken
+    (``stale_sheets``), dated by ``today`` where given.
     """
     rows = _register_rows(register_path)
     curated = other_claims.curated(claims_path)
@@ -159,15 +224,16 @@ def worklist(db_path=None, register_path=None, claims_path=None, issues_path=Non
                 "last_row": earlier[-1] if earlier else None,
                 "filing": _filing(conn, co["id"], balance)})
         open_issues = _open_issues(conn, issues_path)
+        sheets = stale_sheets(conn, today)
     finally:
         conn.close()
     lapsed = [b["ticker"] for b in borrowings if b["state"] == "lapsed"]
     return {"borrowings": borrowings, "claims": claims, "stale_debt": stale,
-            "open_issues": open_issues,
+            "open_issues": open_issues, "stale_sheets": sheets,
             "counts": {"lapsed": len(lapsed),
                        "never": sum(1 for b in borrowings if b["state"] == "never"),
                        "claims": len(claims), "stale_debt": len(stale),
-                       "open_issues": len(open_issues)},
+                       "open_issues": len(open_issues), "stale_sheets": len(sheets)},
             "lapsed": lapsed}
 
 
@@ -210,7 +276,9 @@ def health(db_path=None) -> dict | None:
             "never": work["counts"]["never"],
             "claims_to_reread": sorted({c["ticker"] for c in work["claims"]}),
             "stale_debt": sorted(s["ticker"] for s in work["stale_debt"]),
-            "open_issues": sorted({i["ticker"] for i in work["open_issues"]})}
+            "open_issues": sorted({i["ticker"] for i in work["open_issues"]}),
+            # The scorecard's "companies on a balance sheet older than a filed report".
+            "stale_sheets": sorted(s["ticker"] for s in work["stale_sheets"])}
 
 
 def _print(work: dict) -> None:
@@ -218,6 +286,10 @@ def _print(work: dict) -> None:
     print(f"register of borrowings: {counts['lapsed']} lapsed, {counts['never']} never "
           f"stated; claims older than their balance sheet: {counts['claims']}; debt "
           f"lines more than a quarter older than their cash: {counts['stale_debt']}")
+    for sh in work["stale_sheets"]:
+        filing = sh["filing"] or {}
+        print(f"  {sh['ticker']:6} sheet  {sh['balance_date']}: {sh['why']}"
+              + (f"  read: {filing.get('url') or filing.get('accession')}" if filing else ""))
     for i in work["open_issues"]:
         print(f"  {i['ticker']:6} shares {i['common_shares']:,.0f} of {i['security']}, read from "
               f"{i['read_from']}: read again in {i['filing']['form_type']} "

@@ -138,11 +138,17 @@ _INCOME = (
              ("us-gaap", "EarningsPerShareDiluted"),
              ("ifrs-full", "DilutedEarningsLossPerShare"),
          )),
+    # The IFRS element is AdjustedWeightedAverageShares, the weighted average adjusted
+    # for the effects of dilutive potential shares (IAS 33). The name this line read
+    # before 2026-12-27, WeightedAverageNumberOfDilutedOrdinarySharesOutstanding, is in
+    # no release of the taxonomy, so every IFRS filer fell to its cover count or to net
+    # income over earnings per share: argenx's divisor was its 61.88mm shares in issue
+    # against 66.03mm diluted, GSK's its 4,315mm in issue, treasury shares included,
+    # against 4,117mm (audit BS-5).
     Line("WeightedAverageDilutedShares", "Diluted shares", "income", "duration",
          role="memo", additive=False, candidates=(
              ("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"),
-             ("ifrs-full",
-              "WeightedAverageNumberOfDilutedOrdinarySharesOutstanding"),
+             ("ifrs-full", "AdjustedWeightedAverageShares"),
          )),
 )
 

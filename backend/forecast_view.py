@@ -705,9 +705,14 @@ def share_count_pick(conn, company_id: int):
     cover against 151.0mm weighted, which counts the 40.1mm warrants), it carries no
     option dilution, and it can be years old (Regeneron's is from 2012).
 
-    A nine-month or six-month average is never read: it is staler than the quarter that
-    ends it. A filer with no quarterly XBRL (a 20-F filer, Roche, Bayer) has no
-    quarter's row and stays on what it had.
+    A cumulative average is staler than the quarter that ends it, so a nine-month one is
+    never read: a quarterly filer has the quarter, and where that quarter is missing the
+    year stands. A six-month one is read only where no quarter ends on its day, which is a
+    filer that reports by the half year (a 6-K filer: AstraZeneca, Sanofi, argenx; Roche
+    from its workbook). It has no quarter's row, and its first half is newer than its year
+    (argenx's first half of 2026, 64.41mm, against 66.03mm for 2025; audit BS-5,
+    2026-12-27). A filer with no interim figures on file (GSK, Novo, Bayer) stays on its
+    year's.
 
     What the rule does not reach. An average over the quarter carries only part of the
     shares issued inside it: Cabaletta's warrants were exercised around 12 September
@@ -715,11 +720,15 @@ def share_count_pick(conn, company_id: int):
     10-K until the first quarter's 10-Q the newest period is the year again.
     """
     weighted = conn.execute(
-        """SELECT value, period_type, period_end FROM financials
-            WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares'
-              AND period_type IN ('FY', 'Q') AND value > 0
+        """SELECT value, period_type, period_end FROM financials f
+            WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares' AND value > 0
+              AND (period_type IN ('FY', 'Q')
+                   OR (period_type = 'YTD' AND fiscal_period = '6M' AND NOT EXISTS (
+                         SELECT 1 FROM financials q WHERE q.company_id = f.company_id
+                            AND q.metric = f.metric AND q.period_type = 'Q'
+                            AND q.period_end = f.period_end)))
             ORDER BY period_end DESC,
-                     CASE period_type WHEN 'Q' THEN 0 ELSE 1 END LIMIT 1""",
+                     CASE period_type WHEN 'Q' THEN 0 WHEN 'FY' THEN 1 ELSE 2 END LIMIT 1""",
         (company_id,)).fetchone()
     outstanding = conn.execute(
         """SELECT value, period_type, period_end FROM financials
@@ -3455,6 +3464,38 @@ def _dividends(conn, company_id: int):
     return abs(row["value"]) / 1e6, row["fiscal_year"]
 
 
+def _dividends_after(conn, company_id: int, yearly, sheet_date, close_date) -> float:
+    """The dividends paid between the balance sheet and the close, in millions.
+
+    The last full year's dividends for every year between the two dates, as the rule has
+    always been, except on a half year's balance sheet with the half year's payments on
+    file. Then what is still to come this year is the year's dividends less what the half
+    year paid, never below nil and never more than the time rule gives, and every year
+    after this one is taken at the full rate. Novartis, Sanofi and Roche pay the year's
+    dividend in March and AstraZeneca two-thirds of its own then: on a 30 June 2026
+    balance sheet the time rule would have taken half a year's dividend off again,
+    $3.8bn for Novartis that its June net debt already holds (audit BS-2 and BS-3,
+    2026-12-27). A quarterly payer reports nine months on its September balance sheet and
+    keeps the time rule.
+    """
+    if not yearly or not (sheet_date and close_date):
+        return 0.0
+    years = _years_between(sheet_date, close_date)
+    if years <= 0:
+        return 0.0
+    paid = conn.execute(
+        """SELECT value FROM financials WHERE company_id = ? AND metric = 'DividendsPaid'
+            AND period_type = 'YTD' AND fiscal_period = '6M' AND period_end = ?
+            AND value IS NOT NULL""", (company_id, str(sheet_date)[:10])).fetchone()
+    if paid is None:
+        return yearly * years
+    year_end = f"{str(sheet_date)[:4]}-12-31"
+    rest_of_year = max(0.0, yearly - abs(paid["value"]) / 1e6)
+    if str(close_date)[:10] <= year_end:
+        return min(rest_of_year, yearly * years)
+    return rest_of_year + yearly * _years_between(year_end, close_date)
+
+
 def _valuation_anchor(conn):
     """The date every rNPV stands at: 31 December of the valuation year, the same year
     assumptions.load hands the engine as its valuation base (assumptions.valuation_year,
@@ -4500,8 +4541,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # and the price no longer holds them, at the last full year's rate. A 20-F filer
     # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
     dividends, div_year = _dividends(conn, company_id)
-    paid_out = ((dividends or 0.0) * _years_between(sheet_date, close_date)
-                if dividends else 0.0)
+    paid_out = _dividends_after(conn, company_id, dividends, sheet_date, close_date)
     equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)

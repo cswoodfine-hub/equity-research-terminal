@@ -127,3 +127,25 @@ def test_every_curated_dividend_names_a_company_a_year_end_and_its_source():
         assert row["value"] > 0 and row["unit"] in ("USD", "EUR", "GBP", "CHF", "DKK")
         assert row["source"] and row["caption"] and row["quote"]
     assert ("ROG", "2025-12-31") in {(r["ticker"], r["period_end"]) for r in rows}
+
+
+def test_a_quarters_share_count_is_written_as_the_quarters_figure(tmp_path):
+    """BioNTech's interim reports carry no XBRL, so its newest diluted count on file was
+    2025's average, which holds few of the shares it issued for CureVac. Its third quarter's
+    weighted average is read off its results: a figure for the three months, not an
+    instant."""
+    conn = _db(tmp_path)
+    path = tmp_path / "updates.csv"
+    path.write_text("# a comment\nticker,period_end,metric,value_musd,unit,accession,caption,"
+                    "quote,period\n"
+                    "BIIB,2026-09-30,WeightedAverageDilutedShares,251,shares,acc,cap,q,3M\n"
+                    "BIIB,2026-09-30,TotalDebt,168.2,EUR,acc,cap,q,\n"
+                    "BIIB,2026-09-30,TotalDebt,1,EUR,acc,cap,q,2W\n", encoding="utf-8")
+    assert balance_updates.load(conn, path) == {"written": 2, "skipped": 0}
+    rows = {r["metric"]: r for r in conn.execute(
+        "SELECT metric, period_type, fiscal_period, value FROM financials")}
+    assert (rows["WeightedAverageDilutedShares"]["period_type"],
+            rows["WeightedAverageDilutedShares"]["fiscal_period"],
+            rows["WeightedAverageDilutedShares"]["value"]) == ("Q", "3M", 251e6)
+    assert rows["TotalDebt"]["period_type"] == "instant"      # the span it cannot read: out
+    conn.close()
