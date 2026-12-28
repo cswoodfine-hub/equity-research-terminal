@@ -5,7 +5,7 @@ Label: model. Top of the version of the cost fix without the research change (cl
 For CLAUDE.md, under the cost architecture:
 
 - `data/ga_split.csv` holds each large company's administration apart from its selling, as its own
-  report shows it: AstraZeneca (20%, amortisation out), Bayer, Roche, Gilead; Merck, Pfizer and Sanofi
+  report shows it: AstraZeneca (20%, amortisation out: $4.1bn of its $7.4bn), Bayer, Roche, Gilead; Merck, Pfizer and Sanofi
   from what their commercial units do not spend. Sanofi last printed it for 2022, and it is a floor.
 - A company with over $20bn of revenue that shows no split takes the mean of the eight that do
   (27.2%), not the 40.7% of eighteen filers of which two sell over $5bn: ABBV, AMGN, BMY, GSK, JNJ, LLY,

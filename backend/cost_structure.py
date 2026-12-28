@@ -92,12 +92,16 @@ def ga_splits() -> dict:
         except (KeyError, ValueError):
             continue
         noncash = float(row.get("amortisation") or 0.0)
-        cash = admin - noncash
+        outside = float(row.get("distribution") or 0.0)
+        cash, sold = admin - noncash, selling + outside
         if row.get("ticker") and cash > 0 and selling > 0:
             out[row["ticker"].upper()] = {
                 **row, "administration": admin, "selling": selling, "amortisation": noncash,
-                "share": cash / (cash + selling),
-                "cash_share": (cash + selling) / (admin + selling),
+                "share": cash / (cash + sold),
+                # Of the products' seeds, which carry the distribution line, and of the
+                # filed SG&A, which does not.
+                "cash_share": (cash + sold) / (admin + sold),
+                "filed_share": (cash + sold) / (admin + selling),
                 "credit": noncash / float(row["revenue"]) if noncash else 0.0}
     return out
 
@@ -442,7 +446,9 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
         admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
     admin = sga["value"] if admin_only else None
     filed_sga = sga["value"]
-    sga = {**sga, "value": cash_costs(ticker, sga["value"], None)[0]}
+    split = ga_splits().get((ticker or "").upper())
+    if split and split["amortisation"] and filed_sga is not None:
+        sga = {**sga, "value": filed_sga * split["filed_share"]}
     selling_own = ((1.0 - ga_share_for(ticker)[0]) * sga["value"] / rev
                    if (rev and sga["value"] is not None and not admin_only) else None)
     # A filer whose SG&A is the sum of the two halves it tags apart (BioNTech and Lantheus:

@@ -992,3 +992,16 @@ def test_amortisation_booked_as_administration_is_neither_charged_nor_credited()
     before = 20512.0 / 58739.0 - 0.047173
     assert sga + other == pytest.approx(before)
     assert cost_structure.cash_costs("LLY", 0.3, 0.01) == (0.3, 0.01)
+    # On the filed year the company's own line is the filed administration less amortisation.
+    split = cost_structure.ga_splits()["AZN"]
+    assert 19933.0 * split["filed_share"] * share == pytest.approx(3345.0)
+
+
+def test_every_overhead_split_adds_to_the_sga_the_book_stores():
+    """The halves of the three newest years on file, against the filed total they split."""
+    stored = {"AZN": 19933.0, "BAYN": 14709.0, "GILD": 5774.0, "PFE": 13794.0}
+    for ticker, total in stored.items():
+        row = cost_structure.ga_splits()[ticker]
+        assert row["administration"] + row["selling"] == pytest.approx(total), ticker
+    merck = cost_structure.ga_splits()["MRK"]
+    assert merck["administration"] + merck["selling"] == pytest.approx(10733.0 - 1125.0)
