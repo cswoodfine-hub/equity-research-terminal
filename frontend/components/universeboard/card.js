@@ -486,7 +486,10 @@ function sales(x, W, H) {
   };
   if (fc.length)
     s += `<rect x="${(from - y0) * bw}" y="0" width="${W - (from - y0) * bw}" height="${b}" fill="#1A272D" opacity=".55"/>`;
-  rv.forEach((r) => bar(r[0], [[r[1], "#6E858D"]], r === lr && !x.latest ? bm(r[1]) : ""));
+  // With a forecast beside it the last filed year's figure ends at its own bar, clear of the next.
+  rv.forEach((r) => bar(r[0], [[r[1], "#6E858D"]], r === lr && !x.latest && !fc.length ? bm(r[1]) : ""));
+  if (lr && !x.latest && fc.length)
+    s += tx((lr[0] - y0) * bw + bw * 0.87, b - Y(lr[1]) - 4, bm(lr[1]), 'text-anchor="end" class="hl" style="fill:#E8EDEA;font-size:10.5px"');
   if (x.latest) {
     bar(x.latest.year, [[x.latest.v, "#93A9B0"]], "");
     const X1 = (x.latest.year - y0) * bw + bw * 0.87;
