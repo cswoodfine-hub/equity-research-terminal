@@ -707,7 +707,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
 
     asset = conn.execute(
         "SELECT a.modality, a.brand_name, a.generic_name, a.owner_company_id,"
-        "       a.is_marketed, c.ticker"
+        "       a.is_marketed, c.ticker, c.reporting_currency"
         "  FROM assets a LEFT JOIN companies c ON c.id = a.owner_company_id"
         " WHERE a.id = ?", (asset_id,)).fetchone()
 
@@ -745,7 +745,21 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # currency's forward rates make of the dollar rate (roadmap R9; cost_of_debt.py,
     # currency_rates.py). Read once here, so a trial that rebuilds the product keeps them.
     regions = regional_loe.for_asset(conn, asset_id) if asset else []
+    # Every reported figure, and every price typed from dollars, at the exchange rates the
+    # value is read in dollars at (exchange_basis, 2026-12-28): the base over the months it
+    # covers, growth with the rates between its two periods taken out, prices and peaks
+    # from the rate they were typed at, and each region's share as those rates leave it.
+    exchange = sold_where = None
     if asset is not None:
+        import exchange_basis
+        sold_where, said = exchange_basis.mix_of(
+            regions, asset["ticker"], (asset["brand_name"], asset["generic_name"]))
+        exchange = exchange_basis.restate(
+            conn, reported=asset["reporting_currency"], scalars=scalars,
+            words={(row["indication_id"], key): (row["source"], row["note"])
+                   for (_ind, _region, key, year), row in merged.items() if year is None},
+            mix=sold_where, said=said, indications=list(indications.values()),
+            regions=regions)
         import cost_of_debt
         import currency_rates
         scalars = cost_of_debt.issuer(conn, asset["owner_company_id"], scalars)
@@ -795,6 +809,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # Actuals are stored in dollars; assumptions and the workbook run in millions.
     for row in actuals:
         row["value"] = row["value"] / 1e6 if row["value"] is not None else None
+    # Each at today's rates like the base it is set against, with what was filed beside it.
+    if asset is not None:
+        exchange_basis.restate_actuals(conn, actuals, sold_where, asset["reporting_currency"])
     phase = conn.execute(
         """SELECT phase FROM asset_indications WHERE asset_id = ?
             ORDER BY CASE phase WHEN 'Phase 4' THEN 6 WHEN 'Phase 3' THEN 5
@@ -974,6 +991,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "price_step": _price_step(conn, asset_id, regions) if asset else None,
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
+        # What the exchange rates moved among the inputs, and why (exchange_basis); None
+        # where nothing did, which is every filer of dollars that splits out no currency.
+        "exchange": exchange,
         "valuation_year": base_year,
         # The last day of the revenue the product is grown from, so the first forecast
         # year is grown from where the base stands and not a whole year past it

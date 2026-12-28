@@ -98,7 +98,11 @@ def rows(conn, company_id: int, scenario: str = "base") -> list[dict]:
 
 
 def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
-    """[{line, scalars, unsourced}] for every line the company has, scenario over base."""
+    """[{line, scalars, unsourced}] for every line the company has, scenario over base.
+
+    The scalars stand at the exchange rates the value is read in dollars at
+    (exchange_basis): ``base_revenue_reported`` keeps the base as filed, and ``exchange``
+    says what moved."""
     merged: dict = {}
     for row in rows(conn, company_id, "base") + (
             rows(conn, company_id, scenario) if scenario != "base" else []):
@@ -130,10 +134,22 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     valuation_year = assumptions_module.valuation_year(conn)
     import cost_of_debt
     import cost_structure
-    owner = conn.execute("SELECT ticker FROM companies WHERE id = ?", (company_id,)).fetchone()
-    ticker = owner[0] if owner else None
+    owner = conn.execute("SELECT ticker, reporting_currency FROM companies WHERE id = ?",
+                         (company_id,)).fetchone()
+    ticker, reporting = (owner[0], owner[1]) if owner else (None, None)
     general, _ = cost_structure.ga_share_for(ticker)
+    import exchange_basis
     for entry in lines.values():
+        # The line's own reported figures at today's rates, as a product's are.
+        entry["base_revenue_reported"] = entry["scalars"].get("base_revenue")
+        sold_where, said = exchange_basis.mix_of(
+            (), ticker, (entry["line"],),
+            medicine=entry["scalars"].get("buys_launches", 1) != 0)
+        entry["exchange"] = exchange_basis.restate(
+            conn, reported=reporting, scalars=entry["scalars"],
+            words={(None, key): (row["source"], row["note"])
+                   for (line, key), row in merged.items() if line == entry["line"]},
+            mix=sold_where, said=said)
         # A line pays the company's tax like the products beside it: the guided rate where
         # its filings give one, never below the floor (cost_structure.tax_rate_for).
         taxed, why = cost_structure.tax_rate_for(ticker, entry["scalars"].get("tax_rate"))
@@ -187,9 +203,10 @@ def reported(conn, company_id: int, scenario: str = "base") -> list[dict]:
     product carried as a single anonymous wedge. The wedge is not anonymous any more, and
     naming it is the whole point of writing the lines down.
 
-    ``base_revenue`` is the last completed year, which is the year before the forecast
-    starts. A line with no start year cannot be placed against a fiscal year, so it is
-    returned with ``base_year`` None and the caller leaves it out rather than guessing.
+    ``base_revenue`` is the last completed year as the filer reported it, which is the year
+    before the forecast starts. A line with no start year cannot be placed against a
+    fiscal year, so it is returned with ``base_year`` None and the caller leaves it out
+    rather than guessing.
     """
     detail = {}
     for row in rows(conn, company_id, "base") + (
@@ -197,7 +214,7 @@ def reported(conn, company_id: int, scenario: str = "base") -> list[dict]:
         detail[(row["line"], row["key"])] = row
     out = []
     for entry in load(conn, company_id, scenario):
-        base = entry["scalars"].get("base_revenue")
+        base = entry["base_revenue_reported"]
         if base is None:
             continue
         start = entry["scalars"].get("forecast_start_year")
@@ -218,6 +235,7 @@ def build(entry: dict) -> dict:
                                  "loe": None, "actuals": [], "phase": None,
                                  "erosion_defaults": assumptions_module.erosion_defaults(),
                                  "growth_investment": entry.get("growth_investment"),
+                                 "exchange": entry.get("exchange"),
                                  "valuation_year": entry.get("valuation_year")})
 
     except forecast.ForecastError as err:

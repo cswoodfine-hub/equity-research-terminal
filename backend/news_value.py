@@ -105,6 +105,7 @@ def live_effect(conn, ticker, row: dict, divisors: dict, cache: dict) -> dict | 
     import copy
 
     import assumptions as assumptions_module
+    import exchange_basis
     import forecast
     if row.get("old_value") is None or row.get("new_value") is None or row.get("year") is not None:
         return None
@@ -129,7 +130,9 @@ def live_effect(conn, ticker, row: dict, divisors: dict, cache: dict) -> dict | 
                            if i.get("indication_id") == row["indication_id"]), None)
         if target is None:
             return None
-        target[row["key"]] = row["old_value"]
+        # The ledger holds the value as it was stored; the inputs stand at today's rates.
+        target[row["key"]] = exchange_basis.as_loaded(inputs, row.get("indication_id"),
+                                                      row["key"], row["old_value"])
         without = forecast.build(trial)["rnpv"]
         part = None
         if row["key"] == "pos" and row.get("indication_id") is not None:

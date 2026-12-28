@@ -427,11 +427,47 @@ def first_growth_step(base_end, first_year) -> float:
 
 
 
+def resolved_growth(scalars: dict, ceiling: float):
+    """The growth rate that reaches ``ceiling`` by the end of the fade, where the product's
+    own rate was solved to reach its stated ceiling that way; None where it was not.
+
+    A launch product's growth is not observed. It is the rate that carries its run rate
+    to a published peak by a year, fading to nought as it arrives (Kisunla, Foundayo). A
+    higher ceiling alone moves nothing there, since the path stops growing exactly at the
+    old one, so asking what peak the price needs has to move the rate with it. A product
+    whose growth is read off its filings (Mounjaro) keeps its rate, and the ceiling binds
+    or does not."""
+    base, growth = scalars.get("base_revenue"), scalars.get("revenue_growth_pct")
+    old, fade_to = scalars.get("revenue_ceiling_musd"), scalars.get("terminal_growth_pct")
+    fade = int(scalars.get("growth_fade_years") or 5)
+    if None in (base, growth, old, fade_to) or not base or old <= base or ceiling <= 0:
+        return None
+    reach = grown_revenue(base, growth, fade, fade_to=fade_to, fade_years=fade)[-1]
+    if abs(reach / old - 1.0) > 0.005:
+        return None
+    lo, hi = -0.99, 10.0
+    for _ in range(80):
+        mid = (lo + hi) / 2.0
+        got = grown_revenue(base, mid, fade, fade_to=fade_to, fade_years=fade)[-1]
+        lo, hi = (mid, hi) if got < ceiling else (lo, mid)
+    return (lo + hi) / 2.0
+
+
+def _year_before(inputs: dict, first_year) -> dict | None:
+    """The full year before ``first_year`` as the product reported it, None where it is
+    not on file."""
+    return next((a for a in inputs.get("actuals") or []
+                 if a.get("period") == "FY" and a.get("value")
+                 and a.get("fiscal_year") is not None
+                 and int(a["fiscal_year"]) == int(first_year) - 1), None)
+
+
 def growth_own_year(inputs: dict, first_year) -> dict | None:
     """Where the growth rate was struck on the first forecast year's own filed periods
     (``inputs["growth_period_end"]``, read by ``assumptions.growth_period_end``):
     ``through`` the last day of those periods, ``prior`` the year before as filed (the
-    full-year row of ``actuals``; None where none is on file). None for any other rate.
+    full-year row of ``actuals``, at the exchange rates the forecast stands at; None where
+    none is on file). None for any other rate.
 
     Such a rate is the first forecast year over the year before it, so the year it
     implies is the year before, as filed, grown once by it. Lilly's Mounjaro: +74.4% is
@@ -440,11 +476,8 @@ def growth_own_year(inputs: dict, first_year) -> dict | None:
     through = inputs.get("growth_period_end")
     if not through or first_year is None or str(through)[:4] != str(int(first_year)):
         return None
-    prior = next((a.get("value") for a in inputs.get("actuals") or []
-                  if a.get("period") == "FY" and a.get("value")
-                  and a.get("fiscal_year") is not None
-                  and int(a["fiscal_year"]) == int(first_year) - 1), None)
-    return {"through": str(through)[:10], "prior": prior}
+    prior = _year_before(inputs, first_year)
+    return {"through": str(through)[:10], "prior": prior["value"] if prior else None}
 
 
 def share_path(now: float, plateau: float, ramp: float, years: int) -> list:
@@ -1771,6 +1804,15 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
 _PERIOD_ORDER = {"Q1": 1, "H1": 2, "Q2": 2, "Q3": 3, "Q4": 4}
 
 
+def filed_figure(row: dict) -> str:
+    """A reported period's figure in words: what the filer printed and, where the engine
+    reads it at other exchange rates (exchange_basis), what that comes to."""
+    filed = row.get("reported")
+    if filed is None:
+        return f"{row['value']:,.0f}mm"
+    return f"{filed:,.0f}mm as filed, {row['value']:,.0f}mm at today's exchange rates"
+
+
 def latest_run_rate(actuals) -> tuple:
     """(annualised revenue, label) from the latest reported quarter, or the latest half
     where no quarter is on file. (None, None) where neither is. A quarter is taken over
@@ -1783,7 +1825,7 @@ def latest_run_rate(actuals) -> tuple:
                                          a["period"].startswith("Q")))
     factor = 2 if latest["period"] == "H1" else 4
     return (latest["value"] * factor,
-            f"{latest['period']} {latest['fiscal_year']} of {latest['value']:,.0f}mm, "
+            f"{latest['period']} {latest['fiscal_year']} of {filed_figure(latest)}, "
             f"annualised")
 
 
@@ -1821,12 +1863,12 @@ def rule_run_rate(actuals) -> tuple:
     if earlier and latest["value"] < RUN_RATE_DROP * earlier[-1]["value"]:
         chosen = earlier[-1]
         note = (f"the latest period on file, {latest['period']} {latest['fiscal_year']} "
-                f"of {latest['value']:,.0f}mm, is under half the one before it, so it "
+                f"of {filed_figure(latest)}, is under half the one before it, so it "
                 f"reads as partial or mis-tagged and {chosen['period']} "
                 f"{chosen['fiscal_year']} is read instead")
     factor = 2 if chosen["period"] == "H1" else 4
     return (chosen["value"] * factor,
-            f"{chosen['period']} {chosen['fiscal_year']} of {chosen['value']:,.0f}mm, "
+            f"{chosen['period']} {chosen['fiscal_year']} of {filed_figure(chosen)}, "
             "annualised", note)
 
 
@@ -2394,7 +2436,9 @@ def _build_one(inputs: dict) -> dict:
     "modality": str | None, "pos_granular": {...} | None}.
     """
     scalars = inputs.get("scalars") or {}
-    notes: list[str] = []
+    # What today's exchange rates moved among the inputs, first, since the figures the
+    # notes below quote stand at them (exchange_basis).
+    notes: list[str] = list((inputs.get("exchange") or {}).get("notes") or [])
 
     # Where other modelled drugs draw on the same population, the pool identity below
     # would otherwise give this one a private copy of it. What was kept is said aloud,
@@ -2585,8 +2629,9 @@ def _build_one(inputs: dict) -> dict:
             notes.append(
                 f"the growth rate was struck on {years[0]}'s own filed periods, to "
                 f"{own_year['through']}, against the same periods a year before, so "
-                f"{years[0]} is the {grown_from:,.0f}mm reported for {years[0] - 1} grown "
-                f"once by it, {grown_from * (1.0 + growth):,.0f}mm. The base, re-dated to "
+                f"{years[0]} is the {filed_figure(_year_before(inputs, years[0]))} reported "
+                f"for {years[0] - 1} grown once by it, {grown_from * (1.0 + growth):,.0f}mm. "
+                "The base, re-dated to "
                 f"{inputs.get('base_period_end')}, holds those same quarters: grown by the "
                 f"rate for the {restepped:.2f} of a year left it would read "
                 f"{base_rev * (1.0 + growth) ** restepped:,.0f}mm, with part of the year's "
@@ -2629,9 +2674,12 @@ def _build_one(inputs: dict) -> dict:
         per_indication = {}
         treated = total_patients = [None] * len(years)
         fade = scalars.get("terminal_growth_pct")
+        at_rates = any(m["key"] == "base_revenue" for m in
+                       (inputs.get("exchange") or {}).get("moved") or [])
         notes.append(
-            f"marketed mode: revenue grown from a reported {base_rev:,.0f}mm at "
-            f"{growth:+.1%}"
+            f"marketed mode: revenue grown from a reported {base_rev:,.0f}mm"
+            + (" at today's exchange rates" if at_rates else "")
+            + f" at {growth:+.1%}"
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
@@ -3810,8 +3858,11 @@ def _build_one(inputs: dict) -> dict:
             continue
         modelled = modelled_by_year[year]
         reported = actual.get("value")
-        row = {"year": year, "period": actual.get("period"),
-               "modelled": modelled, "reported": reported}
+        # As filed, and read against the model at the exchange rates the model stands at.
+        row = {"year": year, "period": actual.get("period"), "modelled": modelled,
+               "reported": actual.get("reported", reported)}
+        if "reported" in actual:
+            row["at_today"] = reported
         if actual.get("period") == "FY" and reported:
             row["variance_pct"] = (modelled - reported) / reported
         calibration.append(row)

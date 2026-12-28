@@ -1,0 +1,24 @@
+{
+ "id": "2970af9f",
+ "ticker": "GILD",
+ "opened_at": "2026-12-28T22:32:10Z",
+ "by": "Sanofi audit thread",
+ "trigger": "model_change",
+ "trigger_ref": "fix 2 of the independent Sanofi audit, 28 December 2026: filed figures read at one exchange rate",
+ "scope": "one exchange rate from base to value: the sales mix by currency (data/sales_currency_mix.csv)",
+ "note": "Found on Sanofi and applied to every filer by one rule; the direction for each company was not known when the rule was written",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 94.1056785076627,
+  "price": 163.3300018310547,
+  "price_date": "2026-12-24",
+  "gap": -0.4238310325557717
+ },
+ "closed_at": null,
+ "before": null,
+ "after": null,
+ "direction": null,
+ "change_pct": null,
+ "change_ref": null,
+ "close_note": null
+}

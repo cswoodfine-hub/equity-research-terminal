@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 import statistics
 import time
 import threading
@@ -40,6 +41,7 @@ import pathlib
 
 import breakpoints as B
 import db
+import exchange_basis
 import forecast
 import forecast_view as V
 import growth_analogues as GA
@@ -121,6 +123,25 @@ def guidance(conn, company_id: int, year: int, prior_revenue: float | None,
             "basis": "revenue as guided"}
 
 
+_AT_CLOSING = re.compile(r"\bclosing rates on ([A-Z][a-z]+) \d{1,2}, (\d{4})")
+_MONTHS = {name: i for i, name in enumerate(
+    ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+     "October", "November", "December"), 1)}
+
+
+def guide_rates(conn, company_id: int, year: int, guided: dict) -> tuple:
+    """(multiplier, months): what a guide in the filer's own currency comes to at the rates
+    the book's revenue stands at (exchange_basis). A guide struck at the closing rates of a
+    day is read at that month's average; any other at the average of the guided year's
+    months on file. One for a filer whose sales have no currency on file."""
+    found = _AT_CLOSING.search(guided.get("note") or "")
+    if found and found.group(1) in _MONTHS:
+        months = [(int(found.group(2)), _MONTHS[found.group(1)])]
+    else:
+        months = exchange_basis.months_on_file(conn, year)
+    return exchange_basis.company_multiplier(conn, company_id, months), months
+
+
 def model_revenue(book: B.Book, year: int) -> dict:
     """The modelled book's revenue in a year, millions of the reporting currency.
 
@@ -193,13 +214,24 @@ def revenue_split(book: B.Book, year: int = GUIDED_YEAR) -> dict:
             (book.company_id, year - 1)).fetchone()
         guided = guidance(conn, book.company_id, year, prior["value"] if prior else None,
                           prior["unit"] if prior else None)
+        if "reason" in guided:
+            return {"ok": False, "reason": guided["reason"]}
+        # The guide and the revenue no product carries are the filer's own figures; the
+        # book's revenue stands at today's exchange rates, so both are read there.
+        of, struck = guide_rates(conn, book.company_id, year, guided)
+        carried_at = exchange_basis.company_multiplier(
+            conn, book.company_id, exchange_basis.year_months(year - 1))
+        if abs(of - 1.0) > 1e-9:
+            guided = {**guided, "stated_mid": guided["mid"],
+                      **{key: guided[key] * of for key in ("mid", "low", "high")},
+                      "basis": (f"{guided['basis']}, {guided['mid']:,.0f}mm at the rates of "
+                                f"{exchange_basis.said_months(struck)} and "
+                                f"{guided['mid'] * of:,.0f}mm at today's")}
     finally:
         conn.close()
-    if "reason" in guided:
-        return {"ok": False, "reason": guided["reason"]}
     modelled = model_revenue(book, year)
     coverage = book.verdict.get("coverage") or {}
-    unmodelled = max(0.0, (coverage.get("untagged_revenue") or 0.0) / 1e6)
+    unmodelled = max(0.0, (coverage.get("untagged_revenue") or 0.0) / 1e6) * carried_at
     if not modelled["total"]:
         return {"ok": False, "reason": f"no modelled revenue in {year}"}
 
@@ -524,26 +556,39 @@ def translation_range(book) -> dict | None:
     None for a dollar filer, which has no translation to vary, and that is most of the
     universe: this lens reaches Novo, Sanofi and GSK.
 
-    Exact rather than measured, and it is the only lens here that can be. The rate is
-    folded into the divisor as ``shares / rate``, so equity per share is value times
-    rate over shares, linear in the rate, and nothing else in the valuation touches it.
-    The business is unchanged in its own currency; only the dollars it is read in move.
+    Worked out rather than measured. The rate is folded into the divisor as ``shares /
+    rate``, so whatever the filer sells and owes in its own currency is worth 5% more or
+    less in dollars. What it sells in other currencies is not: a dollar sale is read at the
+    same day's rate and is the same dollar whatever the euro does (exchange_basis,
+    2026-12-28). Until then the whole value moved one for one, dollar sales with it. The
+    share of the value that stands still is taken as the share of its sales made in other
+    currencies. Held to a run of the whole valuation that day, a reporting currency 5%
+    stronger: Sanofi 2.1% here against 2.0%, GSK 0.1% against 0.1%, Bayer 1.9% against
+    1.9%, Novo 1.5% against 1.3%, Roche 0.8% against 0.3%.
     """
-    fx_used = (book.sotp or {}).get("fx") or {}
+    sotp = book.sotp or {}
+    fx_used = sotp.get("fx") or {}
     if fx_used.get("currency") in (None, "USD") or not fx_used.get("rate"):
         return None
     if book.equity is None:
         return None
+    elsewhere = fx_used.get("elsewhere") or 0.0
+    still = elsewhere * (sotp.get("enterprise_today_per_share") or 0.0)
+    swing = TRANSLATION_SHIFT * (book.equity - still)
     return {"lens": f"the {fx_used['currency']} translation ±5%",
             "key": "translation",
-            "low": book.equity * (1.0 - TRANSLATION_SHIFT),
+            "low": book.equity - abs(swing),
             "mid": book.equity,
-            "high": book.equity * (1.0 + TRANSLATION_SHIFT),
+            "high": book.equity + abs(swing),
             "basis": (f"the reference rate {TRANSLATION_SHIFT:.0%} stronger and weaker, "
                       f"the business unchanged: {fx_used['currency']} at "
                       f"{fx_used['rate']:.4f} USD on {fx_used['as_of']}, folded into "
-                      "the per-share divisor, so dollar value per share moves with it "
-                      "one for one")}
+                      "the per-share divisor"
+                      + (f". {elsewhere:.0%} of its sales are made in other currencies and "
+                         "stand at the same day's rates, so that share of the business is "
+                         "worth the same in dollars and the rest moves one for one"
+                         if elsewhere else
+                         ", so dollar value per share moves with it one for one"))}
 
 
 def cached_universe(db_path=None) -> list[dict]:

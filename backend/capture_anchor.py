@@ -106,6 +106,32 @@ def usd_per_unit(conn, asset_id: int) -> float | None:
     return rate["rate"] if rate else None
 
 
+def price_rate(conn, asset_id: int) -> float | None:
+    """What one unit of the asset's price currency was worth in dollars when the price was
+    turned into it, as the price's own words state it, and today's rate where they state
+    none (exchange_basis, 2026-12-28).
+
+    The price began as dollars and Zepbound's revenue is in dollars, so what the kroner
+    has done since is no part of the measurement: CagriSema's row, turned at 0.1526 dollars
+    and read back at 0.1431, measured 3.63% where every dollar row measured 3.39%.
+    """
+    import exchange_basis
+    now = usd_per_unit(conn, asset_id)
+    if now is None or now == 1.0:
+        return now
+    owner = conn.execute(
+        "SELECT c.reporting_currency FROM assets a JOIN companies c"
+        "  ON c.id = a.owner_company_id WHERE a.id = ?", (asset_id,)).fetchone()
+    rows = {r["key"]: r for r in conn.execute(
+        "SELECT key, source, note FROM assumptions WHERE asset_id = ? AND scenario = 'base'"
+        "   AND year IS NULL AND indication_id IS NULL AND value IS NOT NULL"
+        "   AND key IN ('list_price_per_patient', 'net_price_per_patient')", (asset_id,))}
+    row = rows.get("net_price_per_patient") or rows.get("list_price_per_patient")
+    stated = row and exchange_basis.stated_rate(row["source"], row["note"],
+                                                owner["reporting_currency"], now)
+    return stated or now
+
+
 def zepbound_id(conn) -> int | None:
     """Zepbound's asset id in this database, or None where it is not held.
 
@@ -164,7 +190,7 @@ def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "sha
     if zepbound is None:
         return None
     local = net_price(conn, asset_id)
-    rate = usd_per_unit(conn, asset_id)
+    rate = price_rate(conn, asset_id)
     if not local or not rate:
         return None
     price = local * rate        # dollars, the unit Zepbound's revenue is in

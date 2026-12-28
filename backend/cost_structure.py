@@ -526,8 +526,9 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
                                            ("the filed SG&A, administration alone"
                                             if admin_only else None)),
            "rd": rd["value"], "rd_basis": rd["basis"],
-           "cogs": cogs["value"], "operating": operating["value"],
-           "operating_basis": operating["basis"], "rd_trailing": rd_total["value"],
+           "cogs": cogs["value"], "cogs_basis": cogs["basis"],
+           "operating": operating["value"], "operating_basis": operating["basis"],
+           "rd_trailing": rd_total["value"], "rd_trailing_basis": rd_total["basis"],
            "mature": mature, "sbc_share": sbc_share, "selling_own": selling_own}
     _COMPANY[key] = (time.time(), out)
     return out
