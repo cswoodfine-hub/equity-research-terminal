@@ -1,6 +1,6 @@
-# claude/s4b-pending-at-price
+# claude/s4c-pending-at-price
 
-Label: model. Part 6 of 8 of the cost fix (accuracy plan D1 to D5), to land as one change. Sits on claude/s4b-line-growth.
+Label: model. Part 5 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. Sits on claude/s4c-line-growth.
 
 Decision D5 ("At price, both sides").
 
@@ -11,6 +11,5 @@ For CLAUDE.md, replacing the rule that a priced pending deal counts in the headl
   them at the book's own figure is `with_pending_per_share`.
 - A company agreed to be bought for cash is carried at the cash, the contingent right left out, and
   is not rated. Its own sum is `stand_alone_per_share`, and every trial is of that sum.
-- What happens on the day a deal closes is not changed: the assets then come in at the book's value.
 
-Measured on top of part 5: 4 move, +$35.1bn. SNY $56.00 to $66.06, AZN +2.0%, BMY +1.0%, LNTH to $102.50.
+Measured on top of part 4: 4 move, +$34.5bn: SNY +$24.2bn, AZN +$4.3bn, BMY +$1.6bn, LNTH to $102.50.

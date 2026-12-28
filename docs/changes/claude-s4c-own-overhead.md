@@ -1,6 +1,7 @@
 # claude/s4c-own-overhead
 
-Label: model. Top of the version of the cost fix without the research change (claude/s4c-*).
+Label: model. Part 7 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. The top of the stack; sits on
+claude/s4c-after-close. The research change (D1) is held back and is in no branch of this stack.
 
 For CLAUDE.md, under the cost architecture:
 
@@ -13,3 +14,8 @@ For CLAUDE.md, under the cost architecture:
 - Amortisation booked inside administration is out of the overhead and out of the other-costs credit
   that offset it (`cost_structure.cash_costs`), so the first year's margin holds. Only AstraZeneca has a row.
 - Two tests that pinned seeded tax rates at Amgen and Vertex now read the guided ones.
+
+Measured on top of part 6: 13 move, +$65.8bn.
+
+The whole stack on main cc09f3ea, the 28 Dec 16:51Z copy of the live book with each tree's files loaded:
+40 of 76 move, book $4,354.8bn to $4,441.1bn (+$86.3bn, +2.0%), 11 to 12 below nil (Iovance, -$0.02).

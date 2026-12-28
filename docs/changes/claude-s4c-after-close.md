@@ -1,6 +1,6 @@
-# claude/s4b-after-close
+# claude/s4c-after-close
 
-Label: model. Part 10 of the cost fix. Sits on claude/s4b-discovery-share.
+Label: model. Part 6 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. Sits on claude/s4c-pending-at-price.
 
 The owner's answer of 2026-12-28 to the first open question: a company just bought keeps the price
 paid until the first real evidence after closing. No value moves today (no registered deal has closed).

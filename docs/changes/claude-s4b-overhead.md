@@ -1,6 +1,6 @@
 # claude/s4b-overhead
 
-Label: model. Part 3 of 8 of the cost fix (accuracy plan D1 to D5), to land as one change. Sits on claude/s4b-record-coverage-guards.
+Label: model. Part 3 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. Sits on claude/s4b-record-coverage-guards.
 
 Decision D2 ("0.4 both ways", and a company's own split where it prints one).
 
@@ -20,5 +20,7 @@ Measured on top of part 2: 40 move, +$111.6bn. BAYN $2.63 to $11.66, PFE +37.9%,
 +5.6%, BMY +6.6%, SNY +8.1%, GSK +7.7%; LLY -0.7%. Against S4's lab: Alnylam's G&A is $7.5bn at present
 value, not $16.3bn, because Amvuttra opens in 2027 and the lab read its arrival as growth.
 
-The 0.4 was measured on filers above $1bn of revenue. It is also applied to companies launching a
-first product, where it raises overhead (IONS, AXSM, ABEO, CRSP, RARE): a reach beyond the evidence.
+The 0.4 was measured on filers above $1bn of revenue. It also holds, loosely, below that: the SEC data
+sets' filers with $20mm to $1bn of revenue that print administration apart from selling moved 0.26 to
+0.41 over two to five years (20 to 45 firms, AUDIT-2026-12-18/outputs/s4b/scripts/ga_small.py). Under $20mm
+it is untested (ABEO, CRSP, RVMD), and there it raises overhead.

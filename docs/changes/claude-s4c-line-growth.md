@@ -1,6 +1,6 @@
-# claude/s4b-line-growth
+# claude/s4c-line-growth
 
-Label: model. Part 5 of 8 of the cost fix (accuracy plan D1 to D5), to land as one change. Sits on claude/s4b-research-neutral.
+Label: model. Part 4 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. Sits on claude/s4b-overhead.
 
 Decision D4 ("Non-medicines only"). Data: four rows in `data/company_lines/`.
 
@@ -10,5 +10,5 @@ Decision D4 ("Non-medicines only"). Data: four rows in `data/company_lines/`.
 - The owner's decision replaces Crop Science's seed note, which refused inflation as an acceleration.
 - MedTech and Animal Health still hold August's 2.32%. One dated rate for all six is a follow-up.
 
-Measured on top of part 4: 3 move, +$23.7bn. BAYN +39.2%, SNY +1.5%, ROG +0.2%. Company lines reach the live book at
+Measured on top of part 3: 3 move, +$23.6bn. BAYN $11.66 to $17.04, SNY and ROG up. Company lines reach the live book at
 the next refresh, not at the live update, so Bayer moves in two steps.

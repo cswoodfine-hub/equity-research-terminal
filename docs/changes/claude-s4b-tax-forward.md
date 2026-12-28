@@ -1,6 +1,6 @@
 # claude/s4b-tax-forward
 
-Label: model. Part 1 of 8 of the cost fix (accuracy plan D1 to D5), to land as one change. The bottom of the stack.
+Label: model. Part 1 of 7 of the cost fix (accuracy plan D2 to D5), to land as one change. The bottom of the stack.
 
 Re-measured on main cc09f3ea (28 Dec, after the growth re-base), the 28 Dec 16:51Z copy of the live
 book: 23 move, book $4,353.5bn to $4,203.2bn (-$150.3bn, -3.5%). AZN -8.2%, LLY -2.8%, ABBV -5.7%, SNY
