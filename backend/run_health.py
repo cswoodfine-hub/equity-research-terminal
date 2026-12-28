@@ -98,7 +98,7 @@ def _source_rows(sources) -> list[dict]:
 
 def summarise(started_at, sources, quiet=None, readers=None, model=None,
               job_started_at=None, no_model=None, registers=None, decisions=None,
-              counted=None, seeds=None) -> dict:
+              counted=None, seeds=None, quarters=None) -> dict:
     """The health summary for one finished run.
 
     ``sources`` is the run's source list as it goes into the detail. ``quiet`` is what
@@ -185,6 +185,11 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             "no-borrowings row for it has not been read (data/no_borrowings.csv; "
             "backend/register_renewal.py lists the filings): " + ", ".join(newly))
 
+    quarters_new = sorted((quarters or {}).get("new") or [])
+    if quarters_new:
+        reasons.append(
+            f"{len(quarters_new)} compan{'y has' if len(quarters_new) == 1 else 'ies have'} newly"
+            " no product at the quarter their filed results cover: " + ", ".join(quarters_new))
     sheets_new = sorted((registers or {}).get("sheets_new") or [])
     if sheets_new:
         reasons.append(
@@ -255,6 +260,10 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
         out["decisions"] = decisions
     if seeds:
         out["seeds"] = seeds
+    if quarters is not None:
+        # The list, not the rows: what the next run diffs against (refresh._quarters_behind).
+        out["quarters"] = {"company_behind": quarters.get("company_behind") or [],
+                           "new": quarters.get("new") or []}
     return out
 
 

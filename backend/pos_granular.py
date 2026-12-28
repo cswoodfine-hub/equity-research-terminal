@@ -135,12 +135,20 @@ _STEMS = (
     (re.compile(r"(mig|xizumab)$"), "Monoclonal antibody",
      "a bispecific antibody by its stem, folded into the report's antibody class"),
     (re.compile(r"(mab)$"), "Monoclonal antibody", "a monoclonal antibody by its stem"),
+    # -bart is the WHO's stem for an artificial antibody (the 2021 scheme that replaced
+    # -mab), and -kibart one against an interleukin or cytokine: tulisokibart and
+    # afimkibart bind TL1A, zigakibart APRIL, dazukibart interferon beta. Until
+    # 2026-12-28 "kibart" sat in the small-molecule pattern below, so six antibodies
+    # took the Small molecule cut. Only -kibart is read here: the other -bart names on
+    # the book (empasiprubart, riliprubart) had no cut and are left as they were.
+    (re.compile(r"(kibart)$"), "Monoclonal antibody",
+     "a monoclonal antibody by its stem"),
     (re.compile(r"(siran)$"), "siRNA/RNAi", "an siRNA by its stem"),
     (re.compile(r"(rsen|nersen)$"), "Antisense", "an antisense oligonucleotide by its stem"),
     (re.compile(r"(cept)$"), "Protein", "a fusion protein by its stem"),
     (re.compile(r"(tide|glutide|relin|pressin)$"), "Peptide", "a peptide by its stem"),
     (re.compile(r"autogene|(cel)$"), "Gene therapy", "a gene or cell therapy by its stem"),
-    (re.compile(r"(nib|mib|ciclib|lisib|stat|sib|domide|rasib|kibart|parib|degib|"
+    (re.compile(r"(nib|mib|ciclib|lisib|stat|sib|domide|rasib|parib|degib|"
                 r"tinib|ostat|vir|prazole|sartan|gliptin|gliflozin|lutamide)$"),
      "Small molecule", "a small molecule by its stem"),
 )
@@ -1033,7 +1041,13 @@ def next_gate(conn, asset_id: int, placement: dict | None, modelled_mesh, today=
                     f"{first['nct_id']} passed primary completion but {blind}, so it "
                     f"cannot be matched to an indication the forecast values")
     rows = _trials(conn, asset_id, _GATE_PHASES[gate], mesh, spoken)
-    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES]
+    # An extension, a long-term follow-up or a safety study is open and dated like any
+    # other and is never the gate (extension_studies.not_registrational): efimosfermin's
+    # study of adverse events was dated five days ahead of its study of fibrosis and
+    # was named the gate.
+    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES
+                 and not extension_studies.not_registrational(t["title"],
+                                                              t["primary_outcome"])]
     # The day a study's result is expected: the company's date where it has given one,
     # else the registry's primary completion. The registry dates the last measurement
     # and the company dates the announcement, so a study past the first and short of

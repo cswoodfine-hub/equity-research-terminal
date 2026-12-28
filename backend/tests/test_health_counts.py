@@ -94,3 +94,34 @@ def test_a_register_without_the_lists_is_passed_through_untouched(tmp_path):
     db.init(path)
     assert refresh._newly_stale(path, 1, {"lapsed": [], "new": []}) == {"lapsed": [], "new": []}
     assert refresh._newly_stale(path, 1, None) is None
+
+
+def test_a_company_newly_behind_its_filed_quarter_makes_the_run_abnormal(tmp_path, monkeypatch):
+    import asset_revenue
+    path = str(tmp_path / "quarters.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO refresh_runs (id, started_at, status) VALUES (7,"
+                 " '2026-12-29 06:01:00', 'running')")
+    conn.commit()
+    rows = [{"ticker": "JNJ", "company_behind": True}, {"ticker": "LLY", "company_behind": False}]
+    monkeypatch.setattr(asset_revenue, "quarters_behind", lambda conn, today=None: rows)
+    # The first run that carries the list finds nothing new.
+    first = refresh._quarters_behind(path, 7, "2026-12-29 06:01:00")
+    assert first["company_behind"] == ["JNJ"] and first["new"] == []
+    conn.execute("INSERT INTO refresh_runs (id, started_at, status, detail) VALUES (6,"
+                 " '2026-12-28 06:01:00', 'partial', ?)",
+                 (json.dumps({"scope": "all", "health": {"quarters": {"company_behind": []}}}),))
+    conn.commit()
+    conn.close()
+    later = refresh._quarters_behind(path, 7, "2026-12-29 06:01:00")
+    assert later["new"] == ["JNJ"]
+    health = run_health.summarise("2026-12-29 06:01:00", [], [], {}, "anthropic", quarters=later)
+    assert health["abnormal"] is True
+    assert health["reasons"] == ["1 company has newly no product at the quarter their filed"
+                                 " results cover: JNJ"]
+    assert health["quarters"] == {"company_behind": ["JNJ"], "new": ["JNJ"]}
+    # A read that fails is no reason and no block.
+    monkeypatch.setattr(asset_revenue, "quarters_behind",
+                        lambda conn, today=None: (_ for _ in ()).throw(RuntimeError("x")))
+    assert refresh._quarters_behind(path, 7, "2026-12-29 06:01:00") is None

@@ -23,6 +23,7 @@ import catalyst_scenarios
 import company_lines
 import db
 import discontinued
+import extension_studies
 import forecast
 import approved_indications
 import indication_layer
@@ -32,6 +33,7 @@ import other_claims
 import loe_link
 import odds_display
 import pos_granular
+import product_areas
 import settled_readouts
 
 _log = logging.getLogger(__name__)
@@ -1185,9 +1187,24 @@ def _catalyst_trial(conn, row: dict) -> tuple:
     if not nct:
         return None, None
     trial = conn.execute(
-        "SELECT nct_id, asset_id, phase, primary_completion_date FROM trials"
-        " WHERE nct_id = ?", (nct,)).fetchone()
+        "SELECT nct_id, asset_id, phase, primary_completion_date, title, primary_outcome"
+        "  FROM trials WHERE nct_id = ?", (nct,)).fetchone()
     return nct, (dict(trial) if trial else None)
+
+
+NOT_REGISTRATIONAL = ("The study is an extension, a long-term follow-up or a safety study "
+                      "by its registry title and primary outcome. It does not test "
+                      "whether the drug works, so its readout is not the gate.")
+
+
+def _not_registrational(conn, row: dict) -> bool:
+    """Whether a catalyst's study cannot be a gate (extension_studies.not_registrational):
+    an extension, a rollover, a long-term follow-up or a safety study. On 2026-12-26 at
+    least twelve were priced as Phase 3 gates: efimosfermin's sat on a study of adverse
+    events dated five days ahead of the study of fibrosis, 9.25% of GSK's price."""
+    _nct, trial = _catalyst_trial(conn, row)
+    return bool(trial) and extension_studies.not_registrational(
+        trial.get("title"), trial.get("primary_outcome"))
 
 
 def _filing_in_model(conn, row: dict, gathered: dict) -> tuple:
@@ -1278,6 +1295,8 @@ def _gate_reason(conn, row: dict, state: dict) -> tuple:
                     "Phase 3 readout is ahead of the gate the model prices.", nct, trial)
         return ("not_gate_phase", f"A {phase} readout does not decide the asset's "
                 f"{label.lower()}.", nct, trial)
+    if extension_studies.not_registrational(trial.get("title"), trial.get("primary_outcome")):
+        return "not_a_gate", NOT_REGISTRATIONAL, nct, trial
     # A study an analyst has filed as a sub-population the forecast does not value is in
     # that sub-population, whatever broader descriptor the registry also gives it: the
     # chronic low back pain study of LY4065967 files 'Chronic Pain' too, and priced the
@@ -1472,6 +1491,9 @@ def _published_odds(table: dict, gate: str, area) -> tuple | None:
     every transition between it and approval. Shared by the two places that risk a
     marketed product's expansion, because an indication layer and a scenario are the
     same bet at the same gate and must not be risked two different ways.
+
+    ``area`` is the report's name for it (``_report_area``); a missing one reads the
+    All indications rows.
     """
     ahead = pos_granular.CHAIN[pos_granular.CHAIN.index(gate):]
     odds = [(table.get(("area", area, step))
@@ -1485,23 +1507,121 @@ def _published_odds(table: dict, gate: str, area) -> tuple | None:
     return odds[0], after
 
 
-def _layer_gate(conn, rows: list, approved: set) -> list:
-    """[(row, priced)] for readouts that decide an unapproved indication on a product
-    that already sells something else.
+def _report_area(conn, asset_id: int):
+    """The published table's area for an asset, or None where the book states none or
+    the report has no such cut. The table is keyed by the report's names ("Autoimmune"),
+    the book by its own ("Immunology and inflammation"); ``indications.therapeutic_area``
+    is empty on every row, so the asset's own area is the one on file (audit OG-3)."""
+    try:
+        area = product_areas.area_for(conn, asset_id)
+    except Exception:                                      # noqa: BLE001 no area, no cut
+        return None
+    return pos_granular.AREA_TO_REPORT.get(area or "")
 
-    The expansion is valued as its own bottom-up build (``indication_layer``) and the
-    odds are the published transitions, taken the way any pipeline asset's are: the
-    chain ahead of the indication's phase. A Phase 3 readout leaves the FDA decision, so
-    the success leg is that transition alone and the failure leg is nil, which is the
-    convention the derived legs already use everywhere else.
 
-    One readout per indication. Several studies can read out in the same disease and
-    the layer is worth what it is worth once; the earliest decides it and the rest are
-    left for the caller to refuse as it refuses any other same-gate repeat.
+# How close a layer's odds must sit to a published chain to be read as that chain: the
+# research writes them to three places (0.439 for 0.477 x 0.92 = 0.43884).
+_CHAIN_TOL = 1e-3
+# How close to a published filing rate to be read as one.
+_FILED_TOL = 5e-4
+
+
+def _layer_chain(table: dict, gate: str, odds: float, area) -> tuple | None:
+    """(the report area read, the gate's published rate, everything after the gate) for
+    an indication layer the value carries at ``odds``.
+
+    The layer's odds are the research's, written against the disease's own cut of the
+    published table, which need not be the product's: Sunosi's binge-eating layer is
+    risked on the Psychiatry rows and Wayrilz's haemolytic anaemia on the Hematology
+    ones. So the chain is the one whose product from this gate is those odds, the
+    product's own area asked first, then All indications, then the rest in name order.
+    Where none makes them (a judgement set below the chain, a patient-weighted mix) the
+    product's own area gives what is left after the gate."""
+    areas = sorted({group for (cut, group, _step) in table if cut == "area"})
+    order = [a for a in (area, "All indications") if a] + [
+        a for a in areas if a not in (area, "All indications")]
+    for group in order:
+        got = _published_odds(table, gate, group)
+        if got and ("area", group, gate) in table \
+                and abs(got[0] * got[1] - odds) <= _CHAIN_TOL:
+            return group, got[0], got[1]
+    got = _published_odds(table, gate, area)
+    if got is None:
+        return None
+    named = area if ("area", area, gate) in table else "All indications"
+    return named, got[0], got[1]
+
+
+def _layer_past(table: dict, odds: float, after: float) -> bool:
+    """Whether the value already carries a layer at or past what its gate would leave:
+    at the success leg or above it, or at any area's published filing rate (the layer
+    has read out and is risked at the regulator's step alone)."""
+    if odds >= after - 1e-6:
+        return True
+    return any(cut == "area" and step == "nda_to_approval" and row.get("pos") is not None
+               and abs(odds - row["pos"]) <= _FILED_TOL
+               for (cut, _group, step), row in table.items())
+
+
+def _layer_value_odds(loaded: dict, indication_id: int) -> tuple:
+    """(the odds the value carries an unapproved indication of a selling product at,
+    None, None) or (None, why it carries none, the keys that would add it).
+
+    The same three tests the forecast applies before it adds a layer to the line
+    (``forecast._indication_layers``, ``forecast._risk_patient_layers``): the label does
+    not cover the indication, the share of its pool already inside the business is
+    stated, and so are its odds. A gate may stake only what the value holds, at the odds
+    the value holds it (audit OG-3)."""
+    entry = next((e for e in (loaded or {}).get("indications") or []
+                  if e.get("indication_id") == indication_id), None)
+    if entry is None:
+        return None, "The indication carries no assumptions of its own.", ["pos"]
+    own = entry.get("scalars") or {}
+    if entry.get("approved") is not False:
+        return None, ("The forecast reads this indication as inside the label, so it "
+                      "adds no layer for the setting this study is in and the value "
+                      "holds nothing the readout could move."), []
+    lacking = [key for key in ("base_pool_overlap_pct",) if own.get(key) is None]
+    odds = forecast.layer_pos(own, True)
+    if odds is None:
+        lacking.append("pos")
+    if lacking:
+        return None, ("The forecast adds an unapproved indication to the line only once "
+                      "its odds and the share of its pool already inside the business "
+                      "are stated, so the value holds nothing here for the readout to "
+                      "move."), lacking
+    return float(odds), None, None
+
+
+def _layer_gate(conn, rows: list, approved: set) -> tuple:
+    """([(row, priced)], [(row, reason, why, missing)]) for readouts and decisions on an
+    unapproved indication of a product that already sells something else.
+
+    The expansion is valued as its own bottom-up build (``indication_layer``) and staked
+    at the odds the value carries it at, the layer's own ``pos`` (``forecast.layer_pos``),
+    never at a table row the value does not use: until audit OG-3 every layer gate read
+    the All indications rows, so 71 of 95 priced odds the value did not hold, and eight
+    priced a pending Phase 3 on a layer that had read out, been filed or been approved.
+
+    - A readout: the success leg is what the published chain leaves after the gate
+      (``_layer_chain``), the failure leg nil, because an indication that misses its
+      pivotal readout does not launch, and the gate's own odds are the ones the two
+      imply.
+    - A regulator's decision: the approval tree's legs (R7), approval on the first cycle
+      against the odds after a complete response letter. The layer's value is linear in
+      its odds, so the later launch a letter brings is not in the failure leg.
+    - A layer the value holds nothing for (no odds stated, or read as inside the label)
+      is not staked, and one the value already carries at or past the gate has no gate
+      left. Both are handed back with their reason.
+
+    One gate per indication. Several studies can read out in the same disease and the
+    layer is worth what it is worth once; the earliest decides it and the rest are left
+    for the caller to refuse as it refuses any other same-gate repeat.
     """
     table = pos_granular.transitions()
     area = None
-    priced, seen = [], set()
+    loaded: dict = {}
+    priced, turned, seen = [], [], set()
     for row in sorted(rows, key=lambda r: r.get("expected_date") or ""):
         # One pair where the catalyst names a disease, several where one randomised
         # population covers several of them. Every leg has to clear every test: the
@@ -1510,15 +1630,21 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
                     else _one_population_legs(conn, row))
         if not pair_ids or any(p in approved or p in seen for p in pair_ids):
             continue
+        decision = row.get("catalyst_type") in approval_tree.DECISION_TYPES
+        if not decision and _not_registrational(conn, row):
+            # Not the layer's gate, and it does not take the layer from the study that
+            # is: the next readout in the indication is asked.
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
+            continue
         legs = []
         for pair_id in pair_ids:
             pair = conn.execute(
-                "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-                "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
-                " WHERE ai.id = ?", (pair_id,)).fetchone()
+                "SELECT ai.asset_id, ai.indication_id, ai.phase"
+                "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
             if pair is None:
                 break
-            leg_gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
+            leg_gate = ("nda_to_approval" if decision
+                        else _LAYER_GATE_PHASES.get(pair["phase"] or ""))
             if leg_gate is None:
                 break
             built = indication_layer.build(conn, pair["asset_id"], pair["indication_id"])
@@ -1533,40 +1659,82 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
         if len(gates) != 1:
             continue
         pair, gate, built = legs[0]
+        asset_id = pair["asset_id"]
+        if asset_id not in loaded:
+            loaded[asset_id] = assumptions_module.load(conn, asset_id)
+        held = [_layer_value_odds(loaded[asset_id], p["indication_id"])
+                for p, _g, _b in legs]
+        if any(odds is None for odds, _why, _keys in held):
+            why = next(w for odds, w, _keys in held if odds is None)
+            keys = sorted({k for odds, _w, ks in held if odds is None for k in ks})
+            turned.append((row, "needs_layer", why, keys))
+            continue
         npv = sum(b["npv"] for _p, _g, b in legs)
         peak = sum((b.get("peak_revenue") or 0.0) for _p, _g, b in legs) or None
         binds = any(b.get("ceiling_binds") for _p, _g, b in legs)
+        # One event, so one figure: the legs' own odds weighted by what each is worth.
+        value_odds = sum(b["npv"] * odds for (_p, _g, b), (odds, _w, _k)
+                         in zip(legs, held)) / npv
         if area is None:
-            area = pair["therapeutic_area"] or _asset_area(conn, pair["asset_id"])
-        odds = _published_odds(table, gate, area)
-        if odds is None:
-            continue
-        p_gate, after = odds
+            area = _report_area(conn, asset_id)
+        label = pos_granular.GATE_LABELS.get(gate)
+        several = len(legs) > 1
+        what = (f"{len(legs)} unapproved indications of a marketed product that one "
+                f"randomised population covers, each valued bottom-up over its own pool"
+                if several else
+                "an unapproved indication on a marketed product, valued bottom-up over "
+                "its own pool")
+        if decision:
+            if value_odds >= 1.0 - 1e-6:
+                turned.append((row, "past_gate",
+                               "The value already carries this indication as approved, "
+                               "so no decision is left for it to turn on.", []))
+                continue
+            share = approval_tree.FIRST_CYCLE_SHARE
+            p_gate = approval_tree.first_cycle(value_odds, share)
+            success, failure = 1.0, approval_tree.after_crl(value_odds, share)
+            published = None
+            basis = (f"{what} and carried in the value at {value_odds:.1%}; a "
+                     f"regulator's decision, so the legs are the approval tree's: "
+                     f"approval on the first cycle ({share:.1%} of eventual approvals) "
+                     f"against the odds after a complete response letter")
+        else:
+            chain = _layer_chain(table, gate, value_odds, area)
+            if chain is None:
+                continue
+            named, published, after = chain
+            if _layer_past(table, value_odds, after):
+                turned.append((row, "past_gate",
+                               f"The value already carries this indication at "
+                               f"{value_odds:.1%}, at or past the {after:.1%} a positive "
+                               f"readout at this gate would leave, so the readout "
+                               f"decides nothing the value does not already hold.", []))
+                continue
+            p_gate = value_odds / after
+            success, failure = after, 0.0
+            basis = (f"{what} and risked at the odds the value carries it at, "
+                     f"{value_odds:.1%}; a positive readout leaves the published "
+                     f"{named} transitions after the gate")
         seen.update(pair_ids)
         priced.append((row, {
-            "npv": npv, "pos_now": p_gate * after,
+            "npv": npv, "pos_now": value_odds,
             # The gate passing leaves what is still ahead of it; failing leaves nothing,
-            # because an indication that misses its pivotal readout does not launch.
-            "pos_success": after, "pos_failure": 0.0,
+            # because an indication that misses its pivotal readout does not launch. A
+            # decision's legs are the approval tree's.
+            "pos_success": success, "pos_failure": failure,
             "card": {
                 "legs_basis": "indication layer",
-                "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
-                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
-                "basis": ((f"{len(legs)} unapproved indications of a marketed product "
-                           f"that one randomised population covers, each valued "
-                           f"bottom-up over its own pool and risked together at the "
-                           f"published {area or 'All indications'} transitions")
-                          if len(legs) > 1 else
-                          (f"an unapproved indication on a marketed product, valued "
-                           f"bottom-up over its own pool and risked at the published "
-                           f"{area or 'All indications'} transitions")),
+                "gate": gate, "gate_label": label,
+                "p_gate": p_gate, "p_gate_published": published, "held": None,
+                "basis": basis,
+                "layer_value_odds": value_odds,
                 "layer_peak_revenue": peak,
                 "layer_ceiling_binds": binds,
                 "resolvable": False,
-                "resolve_note": ("The layer is derived, so there is no stated "
-                                 "probability to step."),
+                "resolve_note": ("The layer's odds are its own row, which a result on "
+                                 "its own study steps (asset_rules), not this button."),
             }}))
-    return priced
+    return priced, turned
 
 
 def _lead_layers(conn, asset_id: int) -> dict:
@@ -1586,8 +1754,9 @@ def _lead_layers(conn, asset_id: int) -> dict:
             and keys["base_pool_overlap_pct"] < 1.0}
 
 
-def _lead_layer_gate(conn, rows: list, state: dict) -> list:
-    """[(row, priced)] for readouts in a layer on an asset not yet approved.
+def _lead_layer_gate(conn, rows: list, state: dict) -> tuple:
+    """([(row, priced)], [(row, reason, why, missing)]) for readouts in a layer on an
+    asset not yet approved.
 
     The forecast carries such a layer at its odds given the lead's approval times the
     asset's own odds (``forecast._risk_patient_layers``), so the readout is a gate of its
@@ -1597,44 +1766,58 @@ def _lead_layer_gate(conn, rows: list, state: dict) -> list:
     date and staked nothing, though it decides a pool twenty times the lead's.
 
     One readout per layer; a later one in the same layer is the same gate again.
+
+    The value carries the layer at its stated odds given the lead. Where those are at or
+    past what the gate would leave (relutrigine's broad DEE layer is stated at 1.0: one
+    study carries both), a success leg below the odds in force would pay less than
+    nothing is at stake, so there is no gate to price and the row says so (audit OG-3).
     """
     asset_id, built = state["asset_id"], state["built"]
     if built is None or built.get("pos") is None:
-        return []
+        return [], []
     asset = conn.execute("SELECT is_marketed FROM assets WHERE id = ?",
                          (asset_id,)).fetchone()
     if asset is None or asset["is_marketed"]:
-        return []
+        return [], []
     marked = _lead_layers(conn, asset_id)
     if not marked:
-        return []
+        return [], []
     table = pos_granular.transitions()
     lead_pos = built["pos"]
-    priced, seen = [], set()
+    priced, turned, seen = [], [], set()
     for row in sorted(rows, key=lambda r: (r.get("expected_date") or "", r["id"])):
         pair_id = row.get("asset_indication_id")
         if not pair_id or pair_id in seen:
             continue
         pair = conn.execute(
-            "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-            "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
-            " WHERE ai.id = ?", (pair_id,)).fetchone()
+            "SELECT ai.asset_id, ai.indication_id, ai.phase"
+            "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
         if pair is None or pair["asset_id"] != asset_id \
                 or pair["indication_id"] not in marked:
             continue
         gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
         if gate is None:
             continue
+        if _not_registrational(conn, row):
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
+            continue
         layer = indication_layer.build(conn, asset_id, pair["indication_id"])
         if not layer or not layer.get("ok") or not layer.get("npv"):
             continue
-        area = (pair["therapeutic_area"] or pos_granular.AREA_TO_REPORT.get(
-            assumptions_module.load(conn, asset_id).get("therapeutic_area") or ""))
-        odds = _published_odds(table, gate, area)
-        if odds is None:
-            continue
-        p_gate, after = odds
+        area = pos_granular.AREA_TO_REPORT.get(
+            assumptions_module.load(conn, asset_id).get("therapeutic_area") or "")
         given = marked[pair["indication_id"]]
+        chain = _layer_chain(table, gate, given, area)
+        if chain is None:
+            continue
+        area, published, after = chain
+        if _layer_past(table, given, after):
+            turned.append((row, "past_gate",
+                           f"The value already carries this layer at {given:.1%} once "
+                           f"the lead is approved, at or past the {after:.1%} a positive "
+                           f"readout at this gate would leave, so the readout decides "
+                           f"nothing the value does not already hold.", []))
+            continue
         seen.add(pair_id)
         priced.append((row, {
             "npv": layer["npv"], "pos_now": given * lead_pos,
@@ -1642,28 +1825,20 @@ def _lead_layer_gate(conn, rows: list, state: dict) -> list:
             "card": {
                 "legs_basis": "indication layer",
                 "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
-                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
+                "p_gate": given / after, "p_gate_published": published, "held": None,
                 "basis": (f"an indication layered on an asset not yet approved, valued "
                           f"bottom-up over its own pool at {given:.1%} odds given the "
                           f"lead's approval and the asset's own {lead_pos:.1%} on top; the "
                           f"legs are the published {area or 'All indications'} "
                           f"transitions after the gate, times the asset's own odds"),
+                "layer_value_odds": given * lead_pos,
                 "layer_peak_revenue": layer.get("peak_revenue"),
                 "layer_ceiling_binds": layer.get("ceiling_binds"),
                 "resolvable": False,
-                "resolve_note": ("The layer is derived, so there is no stated "
-                                 "probability to step."),
+                "resolve_note": ("The layer's odds are its own row, which a result on "
+                                 "its own study steps (asset_rules), not this button."),
             }}))
-    return priced
-
-
-def _asset_area(conn, asset_id: int):
-    row = conn.execute(
-        "SELECT i.therapeutic_area FROM asset_indications ai"
-        "  JOIN indications i ON i.id = ai.indication_id"
-        " WHERE ai.asset_id = ? AND i.therapeutic_area IS NOT NULL LIMIT 1",
-        (asset_id,)).fetchone()
-    return row["therapeutic_area"] if row else None
+    return priced, turned
 
 
 def _scenario_stake(conn, row: dict, state: dict, named: dict, pair) -> dict | None:
@@ -1695,7 +1870,7 @@ def _scenario_stake(conn, row: dict, state: dict, named: dict, pair) -> dict | N
         # A Phase 4 study has no regulatory gate ahead of it and so no published
         # transition to risk the case at. The scenario stands; the odds do not.
         return None
-    area = pair["therapeutic_area"] or _asset_area(conn, asset_id)
+    area = _report_area(conn, asset_id)
     odds = _published_odds(pos_granular.transitions(), gate, area)
     if odds is None:
         return None
@@ -1863,7 +2038,14 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
 
     # A layer on an asset not yet approved is its own gate, whatever prices the lead:
     # the stated legs are one event's answer and the layer is another event.
-    led = _lead_layer_gate(conn, rows, state)
+    led, led_past = _lead_layer_gate(conn, rows, state)
+    if led_past:
+        for row, reason, why, keys in led_past:
+            refuse(row, reason, why, keys)
+        done = {r["id"] for r, *_ in led_past}
+        rows = [r for r in rows if r["id"] not in done]
+        if not rows:
+            return priced, unpriced
     if led:
         for row, got in led:
             priced.append({**out(row), "priced": True, **money(
@@ -1933,7 +2115,21 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                 stopped.append(row["id"])
         if stopped:
             rows = [r for r in rows if r["id"] not in stopped]
-        layered = _layer_gate(conn, rows, approved)
+        # Only a product on sale has a selling line for an expansion to be a layer on.
+        # Before audit OG-3 any asset without legs fell in here, and a pipeline asset
+        # the book values at nil or at its own odds was staked as a layer at the table's
+        # (camlipixant, [18F]PI-2620, VGA039).
+        selling = bool(asset_id and conn.execute(
+            "SELECT is_marketed FROM assets WHERE id = ?", (asset_id,)).fetchone()[0])
+        layered, turned = _layer_gate(conn, rows, approved) if selling else ([], [])
+        if turned:
+            # Not staked, with the reason: the value holds nothing for the layer, or
+            # holds it at or past the gate. A later catalyst on the same indication is
+            # still asked (a decision after a readout the value has already taken).
+            for row, reason, why, keys in turned:
+                refuse(row, reason, why, keys)
+            done = {id(r) for r, *_ in turned}
+            rows = [r for r in rows if id(r) not in done]
         if layered:
             for row, got in layered:
                 priced.append({**out(row), "priced": True, **money(
@@ -1973,16 +2169,18 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                 continue
             if pair_id not in layers:
                 pair = conn.execute(
-                    "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-                    "  FROM asset_indications ai"
-                    "  JOIN indications i ON i.id = ai.indication_id"
-                    " WHERE ai.id = ?", (pair_id,)).fetchone()
+                    "SELECT ai.asset_id, ai.indication_id, ai.phase"
+                    "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
                 pairs[pair_id] = pair
                 layers[pair_id] = (indication_layer.build(conn, pair["asset_id"],
                                                           pair["indication_id"])
                                    if pair else None)
             layer = layers[pair_id]
             gaps = list((layer or {}).get("missing") or [])
+            if not selling and layer is not None and layer.get("ok"):
+                # A pipeline asset whose own pool builds: it is not a layer on anything
+                # and is left to the reason an asset without legs gets.
+                continue
             if layer is not None and not gaps:
                 # The layer refused on the evidence rather than for want of a seed: the
                 # research has already said this indication is the product's own

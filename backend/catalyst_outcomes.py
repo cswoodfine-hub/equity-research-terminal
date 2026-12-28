@@ -395,6 +395,56 @@ def standing(alias: str = "res") -> str:
             f"{alias}.catalyst_id AND o_.outcome = '{REOPENED}' AND o_.id > {alias}.id)")
 
 
+def held_queue(conn, today=None) -> list:
+    """Results held for a person that nobody has answered, the oldest first.
+
+    A hold is a result the reader found and would not tie to the gate by itself. It is
+    answered when the catalyst is later closed met or missed or reopened, when a person
+    marks it on the review list, or when the release it came from has since been read
+    study by study (``review._read_per_study``). On 2026-12-26 the queue held 21 rows, 18
+    of them more than two weeks old, and one was the gated study's own result
+    (tulisokibart's ATLAS-UC, held 2026-12-16): nothing showed how long any had waited.
+    Each row: {id, ticker, catalyst_id, title, basis, held_at, age_days}."""
+    import datetime as dt
+
+    import review
+    today = today or dt.datetime.utcnow().date()
+    out = []
+    try:
+        rows = conn.execute(
+            f"""SELECT res.id, res.catalyst_id, res.basis, res.evidence, res.resolved_at,
+                       res.event_date, co.ticker, c.title, c.description,
+                       COALESCE(a.brand_name, a.generic_name) AS name
+                  FROM catalyst_resolutions res JOIN catalysts c ON c.id = res.catalyst_id
+                  JOIN companies co ON co.id = c.company_id
+                  LEFT JOIN assets a ON a.id = c.asset_id
+                 WHERE res.outcome = '{HELD}'
+                   AND NOT EXISTS (SELECT 1 FROM catalyst_resolutions o
+                                    WHERE o.catalyst_id = res.catalyst_id AND o.id > res.id
+                                      AND o.outcome IN ('met', 'missed', '{REOPENED}'))
+                 ORDER BY res.resolved_at, res.id""").fetchall()
+    except sqlite3.Error:
+        return []
+    for r in rows:
+        try:
+            if conn.execute("SELECT 1 FROM reviews WHERE item_key = ?",
+                            (f"resolution:{r['id']}",)).fetchone():
+                continue
+            if review._read_per_study(conn, r):
+                continue
+        except sqlite3.Error:
+            pass
+        try:
+            held = dt.date.fromisoformat(str(r["resolved_at"])[:10])
+        except ValueError:
+            continue
+        out.append({"id": r["id"], "ticker": r["ticker"], "catalyst_id": r["catalyst_id"],
+                    "name": r["name"], "title": r["title"], "basis": r["basis"],
+                    "event_date": r["event_date"], "held_at": str(r["resolved_at"])[:10],
+                    "age_days": (today - held).days})
+    return out
+
+
 def held_open(conn, catalyst_id: int, event_date: str | None) -> bool:
     """True where a person reopened this catalyst and a rule now offers a result dated on
     or before the one they overturned. A result with no day (unknown, a slip) is not held:

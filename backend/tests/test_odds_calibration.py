@@ -195,7 +195,11 @@ def test_with_nothing_resolved_the_line_still_says_not_an_edge(book):
 
 @pytest.mark.parametrize("row, odds, how", [
     ({"gate": "p2_to_p3", "p": 0.4}, 0.289, "named gate"),
-    ({"gate": None, "catalyst_type": "PDUFA", "p": 0.12}, 0.906, "FDA decision"),
+    # A decision resolves on its first cycle: 0.906 at CDER's 193 of 238 (audit OG-5).
+    ({"gate": None, "catalyst_type": "PDUFA", "p": 0.12}, 0.906 * 193 / 238,
+     "FDA decision, first cycle"),
+    ({"gate": "nda_to_approval", "catalyst_type": "regulatory decision", "p": 0.7},
+     0.906 * 193 / 238, "FDA decision, first cycle"),
     ({"gate": None, "catalyst_type": "data readout", "title": "Phase 3, X", "p": 0.7},
      0.578, "phase in the title"),
     ({"gate": None, "catalyst_type": "data readout", "title": "Phase 1/2, X", "p": 0.7},
@@ -210,3 +214,111 @@ def test_the_scores_route_serves_the_report(book):
     out = call_log.score(book)
     assert out["odds_calibration"]["n"] == 2
     assert out["odds_calibration"]["edge_shown"] is False
+
+
+# --- by basis, and the windows that closed with nothing seen (audit OG-5) ------------------
+
+def _honest_book(path):
+    """Seven scored gates of four kinds (the seventh closed silent and then met, so it is
+    scored and not silent), and three called gates whose window closed silent, one of
+    them on an extension study."""
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed)"
+                 " VALUES (1, 3, 'Onsale', 1), (2, 3, 'Pipeline', 0)")
+    scored = [  # id, kind, asset, p_gate (None: stated legs), outcome
+        (1, "PDUFA", 2, 0.72, "met"), (2, "PDUFA", 2, 0.72, "missed"),
+        (3, "data readout", 2, None, "met"),
+        (4, "data readout", 1, 0.578, "met"), (5, "data readout", 1, 0.65, "met"),
+        (6, "data readout", 2, 0.45, "missed")]
+    for cid, kind, asset, p, outcome in scored:
+        _catalyst(conn, cid, 3, f"NCT000000{cid:02d}", status=outcome, kind=kind,
+                  title="Phase 3, X")
+        conn.execute("UPDATE catalysts SET asset_id = ? WHERE id = ?", (asset, cid))
+        _resolve(conn, cid, outcome, "2026-12-10")
+        if p is None:
+            conn.execute("INSERT INTO gate_calls (as_of, ticker, catalyst_id, asset_name,"
+                         " pos_now, pos_success, pos_failure, price) VALUES"
+                         " ('2026-12-01', 'AAA', ?, 'Drug', 0.6, 0.9, 0.1, 10)", (cid,))
+        else:
+            _call(conn, "2026-12-01", "AAA", cid, f"NCT000000{cid:02d}", p,
+                  gate="nda_to_approval" if kind == "PDUFA" else "p3_to_nda")
+    silent = [(7, "A Study of the Efficacy and Safety of X", "calendar"),
+              (8, "A Study of the Efficacy of X", "phase1:held"),
+              (9, "A Long-term Extension Study of X", "calendar")]
+    for cid, title, source in silent:
+        nct = f"NCT000000{cid:02d}"
+        _catalyst(conn, cid, 3, nct, status="unknown", title="Phase 3, X")
+        conn.execute("UPDATE catalysts SET asset_id = 2 WHERE id = ?", (cid,))
+        conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, title, phase,"
+                     " primary_outcome) VALUES (?, 2, 3, ?, 'Phase 3', 'A response')",
+                     (nct, title))
+        conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, resolved_at,"
+                     " source, dedupe) VALUES (?, 'unknown', '2026-12-09 06:00:00', ?, ?)",
+                     (cid, source, f"u{cid}"))
+        _call(conn, "2026-12-01", "AAA", cid, nct, 0.6)
+        _call(conn, "2026-12-09", "AAA", cid, nct, 0.1)     # on the closing day: too late
+    # Called, closed silent, then met after all: scored, and nowhere as silent.
+    _catalyst(conn, 10, 3, "NCT00000010", status="unknown", title="Phase 3, X")
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, resolved_at,"
+                 " source, dedupe) VALUES (10, 'unknown', '2026-12-09', 'calendar', 'u10')")
+    _resolve(conn, 10, "met", "2026-12-12")
+    _call(conn, "2026-12-01", "AAA", 10, "NCT00000010", 0.6)
+    conn.commit()
+    conn.close()
+
+
+def test_the_report_splits_the_score_by_what_the_odds_rest_on(book):
+    _honest_book(book)
+    got = OC.report(book)
+    assert got["n"] == 7
+    by = got["by_basis"]
+    assert {k: v["n"] for k, v in by.items()} == {"decision": 2, "stated": 1, "layer": 2,
+                                                  "derived": 2}
+    assert by["decision"]["passed"] == 1 and by["layer"]["pass_rate"] == 1.0
+    assert by["layer"]["brier"]["book"] == pytest.approx(((1 - 0.578) ** 2 + 0.35 ** 2) / 2)
+    # A layer gate at the all-indications rate is the table against itself.
+    assert by["layer"]["table_equal"] == 1 and by["derived"]["table_equal"] == 0
+    rows = {r["gate_catalyst_id"]: r for r in got["rows"]}
+    assert rows[4]["basis"] == "layer" and rows[4]["table_equal"] is True
+    assert rows[3]["basis"] == "stated" and rows[6]["basis"] == "derived"
+    # A decision is set against the table's first-cycle odds, not the eventual rate.
+    assert rows[1]["table_odds"] == pytest.approx(0.906 * 193 / 238)
+    assert got["table_basis"]["FDA decision, first cycle"] == 2
+    assert "sampling error" in got["interval_basis"]
+
+
+def test_called_gates_that_closed_with_nothing_seen_are_counted_and_scored_both_ways(book):
+    """Failures are announced less often than wins, so a score over announced outcomes
+    alone flatters the odds. Fourteen Phase 3 windows closed silent between 2026-10-09
+    and 2026-12-26 against thirty-two announced."""
+    _honest_book(book)
+    got = OC.report(book)
+    quiet = got["silent"]
+    assert (quiet["n"], quiet["not_registrational"], quiet["counted"]) == (3, 1, 2)
+    assert {r["gate_catalyst_id"]: r["registrational"] for r in quiet["rows"]} == {
+        7: True, 8: True, 9: False}
+    # On the last call before the day the window closed, never the one made on it.
+    assert all(r["called_on"] == "2026-12-01" and r["p"] == pytest.approx(0.6)
+               for r in quiet["rows"])
+    failed, passed = quiet["if_all_failed"], quiet["if_all_passed"]
+    assert failed["n"] == passed["n"] == 9
+    assert failed["pass_rate"] == pytest.approx(5 / 9)
+    assert passed["pass_rate"] == pytest.approx(7 / 9)
+    assert failed["brier"]["book"] > got["brier"]["book"] > passed["brier"]["book"]
+    assert failed["brier"]["constant"] == pytest.approx(5 / 9 * 4 / 9)
+    assert got["line"].endswith("2 more called gates closed with nothing seen and are not "
+                                "in the score.")
+    assert OC.summary(book)["line"] == got["line"]
+
+
+def test_an_edge_must_hold_whichever_way_the_silent_windows_went():
+    shown = {"n": 40, "brier": {"book": 0.10, "constant": 0.20},
+             "difference": {"constant": {"low": -0.15, "high": -0.05}}}
+    assert OC.edge_shown(shown) is True
+    both = {"if_all_failed": {"brier": {"book": 0.15, "constant": 0.22}},
+            "if_all_passed": {"brier": {"book": 0.12, "constant": 0.18}}}
+    assert OC.edge_shown({**shown, "silent": both}) is True
+    one = {**both, "if_all_failed": {"brier": {"book": 0.26, "constant": 0.24}}}
+    assert OC.edge_shown({**shown, "silent": one}) is False
+    assert OC.edge_shown({**shown, "silent": {"if_all_failed": None,
+                                              "if_all_passed": None}}) is True

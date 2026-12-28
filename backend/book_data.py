@@ -457,6 +457,8 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_latency_tile(conn))
     out.append(_review_tile(conn))
     out.append(_decisions_tile(conn))
+    out.append(_held_tile(conn))
+    out.append(_silent_tile(conn))
     return out
 
 
@@ -538,6 +540,62 @@ def _decisions_tile(conn) -> dict:
     return _tile("decisions", "decisions reached the odds", 0 if stale else 1, 1,
                  items=[{"name": f"{r['ticker']} {r['name']}", "why": r["why"]}
                         for r in stale], note=note, complete=not stale)
+
+
+HELD_DAYS = 2            # a hold older than this has waited too long for its answer
+
+
+def _held_tile(conn, today=None) -> dict:
+    """How long the results held for a person have waited (catalyst_outcomes.held_queue;
+    audit OG-4). A hold is the reader finding a result and leaving the tie to a person,
+    so it is only as good as the day somebody answers it: tulisokibart's own study sat in
+    the queue for twelve days beside seventeen correct holds, and no view gave an age."""
+    import catalyst_outcomes
+    try:
+        queue = catalyst_outcomes.held_queue(conn, today)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("held_results", "held results answered", 0, 1,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    if not queue:
+        return _tile("held_results", "held results answered", 1, 1,
+                     note="no result is held for a person")
+    ages = sorted(r["age_days"] for r in queue)
+    late = [r for r in queue if r["age_days"] > HELD_DAYS]
+    median = ages[len(ages) // 2] if len(ages) % 2 else (
+        ages[len(ages) // 2 - 1] + ages[len(ages) // 2]) / 2
+    note = (f"{len(queue)} result(s) held for a person; the oldest has waited {ages[-1]} "
+            f"day(s), the median {median:g}; {len(late)} for more than {HELD_DAYS} days")
+    return _tile("held_results", "held results answered", len(queue) - len(late), len(queue),
+                 value=ages[-1], unit="days",
+                 items=[{"name": f"{r['ticker']} {r['name'] or ''}".strip(),
+                         "why": (f"held {r['held_at']}, {r['age_days']} day(s): "
+                                 f"{r['title']} (catalyst {r['catalyst_id']}); {r['basis']}")}
+                        for r in queue], note=note, complete=not late)
+def _silent_tile(conn) -> dict:
+    """Readout windows that closed with nothing seen on a drug not yet approved, the ones
+    at the drug's own gate counted (silent_windows.py; audit FR-8). The calendar reads
+    silence as no result and the odds stay where they were; until 2026-12-28 nobody was
+    asked. Each item carries the value on the drug's odds and any sentence the company
+    has since filed that states a result for the drug."""
+    try:
+        import silent_windows
+        got = silent_windows.build(conn)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("silent_windows", "readout windows closed with nothing seen", None,
+                     None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    items = got["items"]
+    led = sum(1 for i in items if i["leads"])
+    note = (f"{len(items)} window(s) on {got['drugs']} unapproved drug(s) closed silently and "
+            f"are unanswered; {got['at_gate']} at the drug's own gate; {led} where a filing "
+            "since states a result for the drug" if items
+            else "no readout window on an unapproved drug has closed unanswered")
+    return _tile("silent_windows", "readout windows closed with nothing seen",
+                 got["at_gate"], None, complete=not got["at_gate"], note=note,
+                 items=[{"name": f"{i['ticker']} {i['name']}", "why": i["why"],
+                         "url": (i["leads"][0]["url"] if i["leads"] else None)}
+                        for i in sorted(items, key=lambda i: (not (i["at_gate"] and i["pivotal"]),
+                                                              -(i["rnpv"] or 0.0)))])
 
 
 def _review_tile(conn) -> dict:
