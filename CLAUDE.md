@@ -1362,6 +1362,13 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [claude/seed-visibility](docs/changes/folded/2026-12-28/seed-visibility.md)
 - 2026-12-28: [claude/sync-on-state](docs/changes/folded/2026-12-28/sync-on-state.md)
 - 2026-12-28: [claude/writers-converge](docs/changes/folded/2026-12-28/writers-converge.md)
+- 2026-12-28: [A study that is not registrational is never the gate](docs/changes/folded/2026-12-28/claude-gate-studies.md)
+- 2026-12-28: [-kibart is an antibody stem](docs/changes/folded/2026-12-28/claude-kibart-stem.md)
+- 2026-12-28: [A layer gate stakes what the value holds, at the odds the value holds it (audit OG-3)](docs/changes/folded/2026-12-28/claude-layer-gate-odds.md)
+- 2026-12-28: [A result on a layer's own study steps that layer's odds (audit OG-4)](docs/changes/folded/2026-12-28/claude-layer-step.md)
+- 2026-12-28: [The calibration report says what it rests on and what it leaves out (audit OG-5)](docs/changes/folded/2026-12-28/claude-odds-calibration.md)
+- 2026-12-28: [A readout window that closes with nothing seen asks a person (audit FR-8)](docs/changes/folded/2026-12-28/claude-silent-windows.md)
+- 2026-12-28: [claude/freshness-quarters](docs/changes/folded/2026-12-28/freshness-quarters.md)
 
 ## House style for generated text and UI copy
 
