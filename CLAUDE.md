@@ -1388,6 +1388,8 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [claude/s4c-pending-at-price](docs/changes/folded/2026-12-28/claude-s4c-pending-at-price.md)
 - 2026-12-28: [claude/dupixent-cap (model)](docs/changes/folded/2026-12-28/dupixent-cap.md)
 - 2026-12-28: [The live update reads its own book copies as immutable files](docs/changes/folded/2026-12-28/live-update-wal.md)
+- 2026-12-28: [claude/s4c-accrued-costs](docs/changes/folded/2026-12-28/claude-s4c-accrued-costs.md)
+- 2026-12-28: [s1-prereg-registers.md](docs/changes/folded/2026-12-28/s1-prereg-registers.md)
 
 ## House style for generated text and UI copy
 
