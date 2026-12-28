@@ -8,6 +8,7 @@ their sources: BioMarin's Novato plant and Novo Nordisk's Bloomington plant.
 import csv
 import datetime as dt
 import shutil
+import sqlite3
 
 import pytest
 
@@ -119,6 +120,7 @@ def _planted(tmp_path, table, key, edits, extra=None):
      "is not in United States"),
     ("sites", "novato-biomarin", {"lon": "122.534498"}, None, "is not in United States"),
     ("sites", "novato-biomarin", {}, {"site_id": "novato-again"}, "has the FDA number of"),
+    ("sites", "novato-biomarin", {"fei": "1;3005949964"}, None, "has the FDA number of"),
     ("sites", "novato-biomarin", {"country": "XX"}, None, "country is XX"),
     ("sites", "novato-biomarin", {"since": "a while ago"}, None, "since is not a date"),
     ("sites", "novato-biomarin", {"owner_ticker": "ZZZZ"}, None, "ZZZZ is not covered"),
@@ -148,6 +150,17 @@ def test_an_only_plant_needs_the_sources_words(tmp_path):
     (root / "evidence.csv").write_text(text, encoding="utf-8")
     assert any("called an only plant, and no quote says so" in line
                for line in footprint_check.problems(footprint.load(root)))
+
+
+def test_a_products_name_is_read_however_it_is_spaced():
+    book = sqlite3.connect(":memory:")
+    book.row_factory = sqlite3.Row
+    book.execute("CREATE TABLE assets (id, brand_name, generic_name, internal_code)")
+    book.execute("INSERT INTO assets VALUES (754, 'Novo Rapid And Novo Log', NULL, NULL)")
+    rows = {t: [] for t in ("links", "events", "countries", "delivery")}
+    for name, faults in (("NovoRapid / NovoLog", 0), ("Novo Rapid", 0), ("Ozempic", 1)):
+        rows["links"] = [{"link_id": "one", "asset_id": "754", "product": name}]
+        assert len(footprint_check._products(rows, book)) == faults
 
 
 def test_the_registers_hold_no_contact_details():
@@ -309,6 +322,30 @@ def test_two_areas_on_one_day_read_as_the_worse(conn):
         {"ended": "2026-01-01", "result": r, "area": a, "citations": ""}
         for r, a in (("NAI", "Drug Quality Assurance"), ("OAI", "Blood and Blood Products"))]
     assert reading.fda({"fei": "1"})["state"] == "OAI"
+
+
+def test_a_plant_under_two_fda_numbers_is_read_under_both(conn):
+    reading = footprint.Reading(conn, TODAY)
+    for number, ended, result in (("1", "2026-01-01", "NAI"), ("2", "2026-05-01", "VAI")):
+        reading.inspections[number] = [{"ended": ended, "result": result, "citations": "",
+                                        "area": "Drug Quality Assurance"}]
+    got = reading.fda({"fei": "1;2"})
+    assert (got["state"], got["ended"], len(got["history"])) == ("VAI", "2026-05-01", 2)
+    assert reading.fda({"fei": "1"})["state"] == "NAI"
+
+
+def test_a_medicine_two_companies_sell_is_listed_once_on_each_page(conn):
+    """Dupixent is Sanofi's asset and Regeneron's, so a plant has a row for each of them."""
+    reading = footprint.Reading(conn, TODAY)
+    row = next(l for l in reading.links
+               if l["site_id"] == "bloomington-novo" and l["ticker"] == "REGN")
+    reading.links.append({**row, "ticker": "NVO", "asset_id": ""})
+
+    def rows(ticker=None):
+        return [l["mine"] for l in reading.site("bloomington-novo", ticker)["links"]
+                if (l["product"], l["step"]) == (row["product"], row["step"])]
+    assert rows("REGN") == rows("NVO") == [True]
+    assert len(rows()) == 2 and rows("INCY") == [False, False]
 
 
 # --- tariffs and projects --------------------------------------------------------------------

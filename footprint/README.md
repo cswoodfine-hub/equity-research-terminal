@@ -37,7 +37,9 @@ file under `data/`, so a corrected address there would make the terminal value 7
 2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
    `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
    `one_of_two` one of two.
-3. **A place appears once.** If two companies use it, it has two rows in `roles.csv`.
+3. **A place appears once.** If two companies use it, it has two rows in `roles.csv`. If FDA holds it
+   under two numbers, `fei` lists both with a semicolon between them. A medicine two covered companies
+   both sell has a row in `links.csv` for each, under its own `asset_id`, and a company's page shows its own.
 4. **A fact known only to the country goes in `countries.csv`.** `precision` says whether a point is
    the address, the postcode or the town.
 5. **`stage` says whether the product is made there now.** Only `commercial` counts towards the

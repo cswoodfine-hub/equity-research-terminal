@@ -215,6 +215,12 @@ def rate(rows: list, sources: dict, today: dt.date) -> str:
     return "C"
 
 
+def numbers(site: dict) -> list:
+    """FDA's numbers for a plant. It holds some plants under more than one, and the sites
+    register writes those with a semicolon between them."""
+    return [n for n in site["fei"].split(";") if n]
+
+
 def _brand(name: str | None) -> str | None:
     """A brand as a sentence writes it: the book has some in the capitals FDA's register uses."""
     return name.capitalize() if name and name.isalpha() and name.isupper() and len(name) > 4 \
@@ -390,11 +396,12 @@ class Reading:
 
     def fda(self, site: dict) -> dict:
         """The plant's latest manufacturing inspection. Two areas on one day read as the
-        worse of the two."""
-        fei = site["fei"]
-        if not fei:
+        worse of the two, and a plant FDA holds under several numbers is read under them all."""
+        held = numbers(site)
+        if not held:
             return {"state": "unknown", "text": "No FDA plant number on file", "history": []}
-        rows = sorted(self.inspections.get(fei, []), key=lambda r: r["ended"], reverse=True)
+        rows = sorted((r for n in held for r in self.inspections.get(n, [])),
+                      key=lambda r: r["ended"], reverse=True)
         if not rows:
             return {"state": "none", "text": "None listed", "history": []}
         latest = [r for r in rows if r["ended"] == rows[0]["ended"]]
@@ -497,6 +504,9 @@ class Reading:
         """One place, in full. With a ticker, revenue and role are that company's."""
         row = self.sites[site_id]
         links = [self.link(l, ticker) for l in self.links if l["site_id"] == site_id]
+        # A medicine two covered companies sell has a row for each, and a company reads its own.
+        own = {(l["product"], l["step"]) for l in links if ticker and l["mine"]}
+        links = [l for l in links if l["mine"] or (l["product"], l["step"]) not in own]
         links.sort(key=lambda l: (not l["mine"], not l["counted"],
                                   -(l["revenue"] or {}).get("value", 0), l["product"],
                                   list(STEPS).index(l["step"])))
@@ -518,7 +528,8 @@ class Reading:
                "region": row["region"], "postcode": row["postcode"], "country": code,
                "country_id": COUNTRIES[code][0], "country_name": COUNTRIES[code][1],
                "place": self.place(row), "lat": float(row["lat"]), "lon": float(row["lon"]),
-               "precision": row["precision"], "fei": row["fei"], "status": row["status"],
+               "precision": row["precision"], "fei": ", ".join(numbers(row)),
+               "status": row["status"],
                "status_text": SITE_STATUS[row["status"]], "note": row["note"], "facts": facts,
                "role": how if ticker else None, "uses": role["uses"] if role else "",
                "group": (None if not ticker or not making else

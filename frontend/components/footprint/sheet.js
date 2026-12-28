@@ -177,7 +177,7 @@ function site(page, x, near, act, view) {
     block("site", "Site", placeLine(x), [FACTS.filter(([k]) => x.facts[k]).map(([k, label]) => fact(label, k === "since" ? dateText(x.facts[k].text) : x.facts[k].text, x.facts[k])),
       x.built && tariffOn(x.country, x.country_name),
       fact("Address", [[x.address, x.city, x.region, x.postcode, x.country_name].filter(Boolean).join(", "), h("span", {class: "dated-more"}, PLACED[x.precision])], null),
-      x.fei && fact("FDA number", h("span", {class: "num"}, x.fei), null), x.uses && fact("Used for", x.uses, null), x.note && fact("Note", x.note, null)], {least: 2, weight: 2}),
+      x.fei && fact(x.fei.includes(",") ? "FDA numbers" : "FDA number", h("span", {class: "num"}, x.fei), null), x.uses && fact("Used for", x.uses, null), x.note && fact("Note", x.note, null)], {least: 2, weight: 2}),
     block("users", "Also used by", list(users.map((u) => u.name)), users.map((u) => fact(
       act.opens(u.ticker) ? h("button", {class: "link", type: "button", onclick: () => act.open(u.ticker)}, u.name) : u.name,
       [{owned: "Owns it", leased: "Leases it", contract: "Has medicines made here", partner: "Works here with a partner"}[u.role],

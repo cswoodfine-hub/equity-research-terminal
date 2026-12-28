@@ -21,7 +21,7 @@ import db
 import footprint_registry as registry
 from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, OFFICIAL,
                        PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
-                       SOLE, SOURCE_KINDS, STAGES, STEPS, day, for_company, load)
+                       SOLE, SOURCE_KINDS, STAGES, STEPS, day, for_company, load, numbers)
 from footprint_words import money
 
 SEED = ROOT / "data" / "companies_seed.csv"
@@ -175,15 +175,16 @@ def _shape(book: dict, ids: dict) -> list:
 
 def _places(book: dict, outlines=None) -> list:
     """One row a plant, each inside the country it names."""
-    out, numbers, points = [], {}, {}
+    out, held, points = [], {}, {}
     path = outlines or OUTLINES
     shapes = rings(path) if path.exists() else {}
     for row in book["sites"]:
         name = _name("sites", row)
         if not set(row["kind"].split(";")) <= set(SITE_KINDS):
             out.append(f"{name}: kind is {row['kind'] or 'blank'}")
-        if row["fei"] and numbers.setdefault(row["fei"], row["site_id"]) != row["site_id"]:
-            out.append(f"{name}: has the FDA number of {numbers[row['fei']]}")
+        for number in numbers(row):
+            if held.setdefault(number, row["site_id"]) != row["site_id"]:
+                out.append(f"{name}: has the FDA number of {held[number]}")
         where = (row["operator"].lower(), row["address"].lower(), row["city"].lower())
         if row["address"] and points.setdefault(where, row["site_id"]) != row["site_id"]:
             out.append(f"{name}: the same firm and address as {points[where]}")
@@ -202,7 +203,7 @@ def _tied(book: dict, ids: dict) -> list:
     with a role there."""
     out = []
     roles = {(r["ticker"], r["site_id"]) for r in book["roles"]}
-    numbers = {r["fei"] for r in book["sites"] if r["fei"]}
+    held = {n for r in book["sites"] for n in numbers(r)}
     for table in ("roles", "links", "events", "projects"):
         out += [f"{_name(table, r)}: no site {r['site_id']}" for r in book[table]
                 if r["site_id"] not in ids["sites"]]
@@ -215,7 +216,7 @@ def _tied(book: dict, ids: dict) -> list:
         if not markets <= {"US", "EU", "World"} or (not markets and row["stage"] != "planned"):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
     for row in book["inspections"]:
-        if row["fei"] not in numbers or row["source_id"] not in ids["sources"]:
+        if row["fei"] not in held or row["source_id"] not in ids["sources"]:
             out.append(f"{_name('inspections', row)}: no site or no source")
     for row in book["projects"]:
         if bool(row["amount"]) != bool(row["currency"]):
@@ -313,12 +314,17 @@ def _products(book: dict, conn) -> list:
     """The book's asset is the product named. Skipped without a book to ask."""
     if conn is None:
         return []
-    names = {str(r["id"]): " ".join(x for x in tuple(r)[1:] if x).lower() for r in conn.execute(
+    names = {str(r["id"]): _bare("".join(x for x in tuple(r)[1:] if x)) for r in conn.execute(
         "SELECT id, brand_name, generic_name, internal_code FROM assets")}
     return [f"{_name(table, row)}: asset {row['asset_id']} is not {row['product']}"
             for table in ("links", "events", "countries", "delivery") for row in book[table]
             if row["asset_id"]
-            and row["product"].lower().split()[0] not in names.get(row["asset_id"], "")]
+            and _bare(row["product"].split()[0]) not in names.get(row["asset_id"], "")]
+
+
+def _bare(name: str) -> str:
+    """A name with nothing but its letters and figures, as filers space them differently."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def _evidence(book: dict, ids: dict) -> list:
