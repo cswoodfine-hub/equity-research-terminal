@@ -48,6 +48,8 @@ companies again. `footprint/README.md` is the contract for the registers and the
   sections close to one line that still gives the answer: "FDA inspections: voluntary action, 9 Jun
   2026". Which section closes first follows the view, and what the reader opens stays open while
   something else gives way. Only a list the reader asks for whole scrolls, inside the sheet.
+- In a frame under 860 pixels wide the sheet stands under the map, shortened to about a screen, and
+  the page scrolls. The key starts closed there. Under 560 the views sit two by two.
 - One sentence answers the view, with a second line for what is missing. The filters are one row,
   with the rarer ones behind Options.
 - The globe and a flat map are two drawings of the same marks. The table takes their place rather

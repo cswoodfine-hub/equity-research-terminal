@@ -25,7 +25,7 @@ a:hover { text-decoration-color: var(--text); }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- The answer and the controls ---- */
-.head { display: grid; gap: 12px; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .told { min-height: 46px; }
 .answer { font-size: 18px; line-height: 25px; font-weight: 500; text-wrap: pretty; }
 .answer-more { font-size: 15px; line-height: 21px; color: var(--muted); text-wrap: pretty; }
@@ -323,10 +323,30 @@ button.grade:hover, .grade[aria-expanded="true"] { border-color: var(--text); }
   .bar-row { padding-bottom: 3px; }
   .dated { padding: 3px 0; }
 }
+/* A narrow window: the sheet stands under the map at its full height, and the page scrolls. */
 @media (max-width: 860px) {
-  .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 55%) minmax(0, 1fr); }
-  .sheet { border-left: 0; border-top: 1px solid var(--rule); padding-left: 2px; }
-  .menu { width: 320px; }
+  html, body, #app { height: auto; }
+  .body { flex: none; display: block; }
+  .stage { height: clamp(330px, 62vw, 480px); }
+  .sheet { overflow: visible; border-left: 0; border-top: 1px solid var(--rule); padding: 16px 2px; }
+  .credits { max-width: 58%; text-align: right; }
+}
+@media (max-width: 560px) {
+  .controls > .seg:first-child { width: 100%; display: grid; grid-template-columns: 1fr 1fr; padding: 0 0 1px 1px; }
+  .controls > .seg:first-child > button { margin: 0 0 -1px -1px; border-radius: 0; padding: 0 6px; text-align: center; }
+  .controls > .seg:last-child { margin-left: 0; width: 100%; }
+  .controls > .seg:last-child > button { flex: 1; text-align: center; }
+  .controls { position: relative; }
+  .options { position: static; }
+  .options .menu { top: auto; right: 0; width: auto; margin-top: 6px; }
   .menu-cols { grid-template-columns: 1fr; }
+  .zoom { bottom: 48px; }
+}
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .seg > button, .btn, .pick { height: 36px; }
+  .icon-btn { width: 36px; height: 36px; }
+  .menu { top: 42px; }
+  .tick { min-height: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

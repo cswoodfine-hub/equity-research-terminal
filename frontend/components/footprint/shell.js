@@ -15,10 +15,12 @@ import {refit, renderSheet} from "./sheet.js";
 import {renderTable} from "./table.js";
 
 const LEAST_H = 560, GAP = 16, FALLBACK_H = 760;
+const narrow = window.matchMedia("(max-width: 860px)");       // as in styles.css: the sheet goes under the map
 const HINT_MS = 1800;
 const el = {};
 let args = {}, page = null, s = core.start(), sort = null, trail = [], map = null;
-let drawn = "", tall = 0, hint = 0, keyOpen = true;
+let drawn = "", tall = 0, hint = 0, under = false;
+let keyOpen = null;                  // open where there is room for it, until the reader says
 
 // ---------------------------------------------------------------------------------------------
 // Streamlit
@@ -47,8 +49,12 @@ function copyFonts() {
   into.textContent = faces;
   if (faces && document.fonts) document.fonts.ready.then(() => { if (map) { map.repaint(); refit(el.sheet); } });
 }
-const main = () => { try { return window.parent.document.querySelector('[data-testid="stMain"]'); } catch (e) { return null; } };
-/** As tall as the window leaves under the terminal's own bar, so the page never scrolls. */
+/** What scrolls the page this frame is in: Streamlit's own pane, or the page itself. */
+const main = () => {
+  try { const d = window.parent.document; return d.querySelector('[data-testid="stMain"]') || d.scrollingElement; } catch (e) { return null; }
+};
+/** As tall as the window leaves under the terminal's own bar, so the page never scrolls. In a
+ * narrow window it is as tall as what it holds, and the page scrolls. */
 function fitFrame() {
   let height = FALLBACK_H;
   try {
@@ -57,6 +63,7 @@ function fitFrame() {
     const scroller = main();
     if (box) height = window.parent.innerHeight - box.top - (scroller ? scroller.scrollTop : 0) - GAP;
   } catch (e) { /* another origin: keep the fallback */ }
+  if (narrow.matches) height = document.getElementById("app").offsetHeight + GAP;
   height = Math.max(LEAST_H, Math.round(height));
   if (Math.abs(height - tall) < 2) return;
   tall = height;
@@ -70,7 +77,11 @@ function watchWindow() {
     above.addEventListener("resize", again);
     window.addEventListener("pagehide", () => { try { above.removeEventListener("resize", again); } catch (e) { /* gone */ } });
   } catch (e) { /* another origin */ }
-  window.addEventListener("resize", () => requestAnimationFrame(fitFrame));
+  // A media query's own change event does not come to a frame that started out hidden.
+  window.addEventListener("resize", () => requestAnimationFrame(() => {
+    if (page && under !== narrow.matches) render();
+    fitFrame();
+  }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -143,7 +154,7 @@ function build() {
     h("header", {class: "head"}, h("div", {class: "told"}, el.answer, el.more), h("div", {class: "controls"}, el.views, h("span", {class: "pick"}, el.product, icon("down")),
       h("div", {class: "options"}, el.options, el.menu), el.reset, el.maps)),
     h("main", {class: "body"}, el.stage, el.sheet), el.said);
-  new ResizeObserver(() => refit(el.sheet)).observe(el.sheet);
+  new ResizeObserver(() => { refit(el.sheet); if (narrow.matches) fitFrame(); }).observe(el.sheet);
   map = mountMap(el.map, {
     pick: (at) => { if (at || s.at) act.pick(at); },
     rested: away,
@@ -173,6 +184,7 @@ function say(text, stays) {
 // ---------------------------------------------------------------------------------------------
 
 function render() {
+  under = narrow.matches;
   const items = core.marks(page, s), lit = items.filter((i) => !i.mark.dim);
   const table = s.map === "table";
   const told = page.answers[s.view];
@@ -276,9 +288,10 @@ function key(items, lit) {
   if (shapes.length > 1) rows.push(h("div", {class: "legend-shapes"}, shapes.map((t) => line(shapeMark(t.shape, "muted", false), t.label))));
   if (has((m) => m.rough)) rows.push(line(h("span", {class: "rough-key", "aria-hidden": "true"}), "Placed by town, not address"));
   if (s.view === "plants" && !s.product && page.countries.some((c) => c.kind === "operations")) rows.push(line(h("span", {class: "swatch is-hatched", "aria-hidden": "true"}), "Works here, address not given"));
+  const open = keyOpen === null ? !under : keyOpen;
   const shown = `${lit.length === page.sites.length ? "" : `${lit.length} of `}${core.count(page.sites.length, "site")}`;
-  fill(el.key, h("button", {class: "legend-head", type: "button", "aria-expanded": String(keyOpen), onclick: () => { keyOpen = !keyOpen; key(items, lit); }}, h("span", null, "Key"), h("span", {class: "soft"}, shown), icon("down")),
-    keyOpen && h("div", {class: "legend-body"}, rows));
+  fill(el.key, h("button", {class: "legend-head", type: "button", "aria-expanded": String(open), onclick: () => { keyOpen = !open; key(items, lit); }}, h("span", null, "Key"), h("span", {class: "soft"}, shown), icon("down")),
+    open && h("div", {class: "legend-body"}, rows));
   el.key.hidden = !lit.length;
 }
 

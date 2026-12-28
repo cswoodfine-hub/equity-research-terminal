@@ -4,11 +4,15 @@
  * its answer. A click gives either back, and what is less important gives way to it. What the
  * reader has asked for is kept in ``opened``, a set of keys, for as long as the panel is on
  * one thing.
+ *
+ * In a narrow window the sheet stands under the map at its full height and the page scrolls. It
+ * is shortened there too, to about a screen, so that what matters is not far apart.
  */
 
 import {h, icon} from "./dom.js";
 
 const LINE = 28;                    // the height of the line that says how many are held back
+const UNDER = 900;                  // the height a sheet under the map is shortened to
 
 /** Rows that may be held back, down to ``least`` of them. A list with twice the ``weight`` of
  * another stays about twice as long. */
@@ -53,7 +57,8 @@ function show(button, box, open) { box.hidden = !open; button.setAttribute("aria
 /** Make the sheet fit its room: lists shorten first, the longest before the others, and then
  * sections close, the least important before the others and what the reader opened last. */
 export function foldTo(host, opened) {
-  const over = () => host.clientHeight > 0 && host.scrollHeight > host.clientHeight + 1;
+  const under = getComputedStyle(host).overflowY === "visible";
+  const over = () => host.clientHeight > 0 && host.scrollHeight > (under ? UNDER : host.clientHeight) + 1;
   const asked = [...opened];
   const parts = [...host.querySelectorAll(".is-part")].map((box) => {
     const at = asked.indexOf(`part:${box.dataset.key}`);
