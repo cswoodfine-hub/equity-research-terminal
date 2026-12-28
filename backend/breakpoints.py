@@ -232,7 +232,11 @@ class Book:
         # options' strike brings them in as the headline would.
         self.shares_filed = sotp.get("diluted_shares_filed") or self.shares
         self.awards = sotp.get("award_overhang")
-        self.equity, ev = sotp.get("equity_per_share"), sotp.get("enterprise")
+        # Under an agreed cash bid the page's figure is the bid (``headline``); every trial
+        # is of the company's own sum, the value left if the deal breaks.
+        self.headline, ev = sotp.get("equity_per_share"), sotp.get("enterprise")
+        self.equity = (sotp["stand_alone_per_share"]
+                       if sotp.get("stand_alone_per_share") is not None else self.headline)
         # A company whose own filings say no programme is left (no_programme_left.py)
         # is worth what its balance sheet holds, so a nil enterprise value is its value
         # rather than a gap. Anywhere else a nil one is refused: it is a pipeline the
@@ -265,11 +269,8 @@ class Book:
         # Filed claims outside cash and debt, already in the equity above. A trial that
         # rebuilds equity has to carry them too or every break-point moves by their size.
         # So are the contingent payments owed on closed deals (deal_owed.py), which the
-        # equity takes off as a claim of its own. And so is the price of a deal agreed
-        # and not closed, whose assets are already among the parts: left out, every
-        # trial on Sanofi valued Insmed as a free purchase, $72.61 a share with nothing
-        # changed against the $55.80 stated, and its discount-rate lens read a low above
-        # its middle.
+        # equity takes off as a claim of its own. A deal agreed and not closed is carried
+        # at its price on both sides, so neither its assets nor its price is in a trial.
         # And the model's own cash flow between the valuation anchor and the balance
         # sheet, which net cash already holds, and the dividends paid since that sheet:
         # both off the headline's equity, so both off every trial's. The company's own
@@ -280,7 +281,7 @@ class Book:
         # at the base book's launch date (audit W2-02, W7-08).
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
                              - (sotp.get("owed_on_deals") or 0.0)
-                             - ((sotp.get("pending") or {}).get("price_local") or 0.0)
+                             - (sotp.get("pending_price") or 0.0)
                              - (sotp.get("realised_since_anchor") or 0.0)
                              - (sotp.get("paid_out_since_balance_sheet") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]

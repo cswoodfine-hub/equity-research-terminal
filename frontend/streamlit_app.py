@@ -2587,7 +2587,9 @@ def _book_row(m: dict, top_ps: float, selected) -> str:
     width = (max(ps, 0.0) / top_ps * 100.0) if (top_ps and ps) else 0.0
     classes = ("bk" + (" pipe" if pipe else "") + ("" if counted else " off")
                + (" sel" if m.get("asset_id") == selected else ""))
-    if not counted:
+    if m.get("held_at_price"):
+        meta = "at the deal price"
+    elif not counted:
         meta = "placeholder"
     elif pipe:
         meta = f"PoS {OT.sig2(m['pos'])}" if m.get("pos") is not None else "pipeline"
@@ -4112,10 +4114,15 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("paid_out_per_share"):
             steps.append({"label": "dividends since", "value": s["paid_out_per_share"],
                           "kind": "step"})
+        # A company that has agreed to be bought is carried at the cash agreed.
+        if s.get("agreed_bid_per_share") is not None:
+            steps.append({"label": "to the agreed bid", "value": s["agreed_bid_per_share"],
+                          "kind": "step"})
         steps.append({"label": "equity", "kind": "end"})
     else:
         steps.append({"label": "net cash", "value": None, "kind": "null"})
-    if s.get("forward_12m") is not None and s.get("equity_per_share") is not None:
+    if (s.get("forward_12m") is not None and s.get("equity_per_share") is not None
+            and s.get("agreed_bid_per_share") is None):
         ke = s.get("cost_of_equity") or 0.0
         steps.append({"label": f"+{ke * 100:.1f}%", "value": s["equity_per_share"] * ke,
                       "kind": "step"})
@@ -4691,7 +4698,12 @@ def _book(api_base: str, ticker: str, selected):
         bits.append(f"{coverage['outside_reported_revenue'] / 1e6:,.0f}mm is earned "
                     f"outside the reported total ({names}), so it is valued and drawn "
                     "but is not coverage of it.")
-    if any(not m.get("counted", True) for m in modelled):
+    held = [m for m in modelled if m.get("held_at_price")]
+    if held:
+        bits.append(f"{', '.join(m['name'] for m in held)}: bought in a deal agreed and not "
+                    "closed, so held at the deal's price and hatched. The price paid and "
+                    "what it buys cancel until the deal closes.")
+    if any(not m.get("counted", True) and not m.get("held_at_price") for m in modelled):
         bits.append("Hatched bands run on a placeholder curve and are left out of the "
                     "per-share figure.")
     if bits:
@@ -8798,13 +8810,19 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": "dividends paid between the balance sheet and the close, at "
                              "the last full year's rate"})
         run += paid_out
+    to_bid = s.get("agreed_bid_per_share")
+    if to_bid is not None:
+        steps.append({"label": "to the bid", "value": to_bid, "kind": "step",
+                      "tip": "from the company's own sum to the cash it has agreed to be "
+                             "bought for, at which it is carried until the deal closes"})
+        run += to_bid
     steps.append({"label": "today", "kind": "end"})
     eq = s.get("equity_per_share")
     if eq is None or abs(run - eq) > 0.01:
         return {"ok": False, "steps": [], "end": None, "reason": "today does not reconcile"}
     fwd = s.get("forward_12m")
     coe, dps = s.get("cost_of_equity"), s.get("dps") or 0.0
-    if fwd is None or coe is None:
+    if fwd is None or coe is None or to_bid is not None:
         return {"ok": True, "steps": steps, "end": eq, "reason": None}
     year = eq * coe - dps
     if abs(eq + year - fwd) > 0.01 or (forward_check is not None

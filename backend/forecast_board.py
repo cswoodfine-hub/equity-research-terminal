@@ -489,6 +489,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
         return {
             "asset_id": part["id"], "name": part["name"], "kind": part["kind"],
             "counted": part["counted"],
+            "held_at_price": (part.get("row") or {}).get("held_at_price"),
             "pos": part["pos"], "per_share": row.get("per_share"),
             # The chance as a page prints it, beside the float (odds_display, R7).
             "pos_odds": row.get("pos_odds"), "pos_display": row.get("pos_display"),
@@ -538,7 +539,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
              ("Owed on deals", sotp.get("owed_on_deals_per_share") or None),
              ("Price of deals agreed", sotp.get("pending_price_per_share") or None),
              ("Cost of raising the shortfall", sotp.get("financing_per_share") or None),
-             ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None)]
+             ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None),
+             ("To the agreed bid", sotp.get("agreed_bid_per_share"))]
     close, equity = verdict.get("close"), sotp.get("equity_per_share")
     coverage = verdict.get("coverage") or {}
     return {

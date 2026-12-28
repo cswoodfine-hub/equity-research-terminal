@@ -66,8 +66,9 @@ def sentence(entry: dict, acquirer_name: str | None = None) -> str:
     return (f"{entry['asset']} is held in {who}'s book, but {who} has not completed its "
             f"acquisition of {entry['target']}: the deal was agreed on "
             f"{entry['announced']} for {entry['terms']}, and no completion has been "
-            f"filed. The company's value counts the asset and takes the price off, and "
-            f"states its value without the deal beside it.")
+            f"filed. Until it closes the company's value holds the deal at its price on "
+            f"both sides, so it adds and takes nothing; what the book makes of the assets "
+            f"is stated beside it.")
 
 
 _FORMS = {"inc", "incorporated", "corp", "corporation", "co", "company", "plc", "ag",

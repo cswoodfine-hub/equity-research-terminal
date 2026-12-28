@@ -293,8 +293,8 @@ def _in_value(deal: dict) -> str:
 
 
 def _with_deal(deal: dict) -> str:
-    """For a deal agreed and not completed: the value as the book states it, with the
-    deal counted, and the value without it, side by side."""
+    """For a deal agreed and not completed: the value as the book states it, the deal held
+    at its price, and the value with its assets at the book's own figure, side by side."""
     got = deal.get("with_deal")
     if not got or not _num(got.get("without")) or not _num(got.get("with")):
         return ""
@@ -315,12 +315,12 @@ def _with_deal(deal: dict) -> str:
         parts.append(f"the price takes {ps(got['price'])}{rate}")
     both = "; ".join(parts)
     both = f" {both[:1].upper()}{both[1:]}." if both else ""
-    several = (" The headline counts every deal the company has agreed."
+    several = (" That counts every deal the company has agreed."
                if got.get("several") else "")
-    return (f'<div class="dq-net"><b>{esc(ps(got["with"]))} a share with the deal, '
-            f'{esc(ps(got["without"]))} without it.</b> The headline counts the deal '
-            f'before it closes: the company\'s value is the business it will own, less '
-            f'what it has agreed to pay.{esc(both)}'
+    return (f'<div class="dq-net"><b>{esc(ps(got["without"]))} a share, with the deal '
+            f'held at its price until it closes.</b> At the book\'s own value of what it '
+            f'buys, less the price, the company would be worth {esc(ps(got["with"]))}.'
+            f'{esc(both)}'
             f'{esc(several)}</div>')
 
 
