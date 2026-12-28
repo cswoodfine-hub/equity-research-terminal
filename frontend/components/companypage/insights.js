@@ -155,7 +155,7 @@ function graph() {
   $(".bar0").innerHTML = seg("view", [["price", "Price"], ["sales", "Sales", can ? "" : A.sales.why]], st.view, "What the graph shows")
     + (priced && got ? `<span class="ret n" title="Price only, dividends left out"><b class="${got.own < 0 ? "down" : "up"}">${pct(got.own)}</b>${got.sector == null ? "" : ` <span class="m">sector ${pct(got.sector)}</span>`}</span>` : '<span class="ret"></span>')
     + (priced ? seg("range", spans().map((k) => [k, k]), st.range, "Range") : lasts.length > 1 ? seg("last", lasts.map((q) => [q, `to ${q}`]), st.last, "Years shown") : "")
-    + (priced && events().length ? `<button class="all dd" data-drop="events" aria-expanded="false">All ${events().length} events</button>` : "") + `<button class="all" data-go="${priced ? "Price" : "Forecast"}">Bigger graph</button>`;
+    + (priced && events().length ? `<button class="all dd" data-drop="events" aria-expanded="false">${events().length} events</button>` : "") + `<button class="all" data-go="${priced ? "Price" : "Forecast"}">Bigger graph</button>`;
   const el = $(".plot"), animate = st.fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   st.fresh = false;
   chart = priced ? priceChart(el, {name: A.ticker, rows: seen, events: events(), ours: A.graph.ours, street: A.graph.street, animate})
