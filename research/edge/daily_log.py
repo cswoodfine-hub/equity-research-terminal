@@ -3,8 +3,11 @@
 Each forecaster has to be on its ledger before its readout or month end, so the logging
 runs every day on this Mac, where the LSE store is. In order:
 
-1. ``git fetch origin main``, so the scripts read the record the scheduled run
-   committed this morning (``ledger_io.history``).
+1. ``git fetch --no-write-fetch-head origin main``, so the scripts read the record the
+   scheduled run committed this morning (``ledger_io.history``). It runs in the live
+   checkout, where the watch's travel push once read ``FETCH_HEAD`` and a fetch between its
+   two steps built the travel commit on main (26 December). The travel push no longer reads
+   it, and this fetch no longer writes it; ``origin/main`` is still updated.
 2. The registry model's shadow predictions (``research/pos_science/shadow.py``), which
    step 5's S3 reads.
 3. Step 5's shadow odds, step 4's overlay factors and step 3's legs, each appending a row
@@ -91,7 +94,8 @@ def run(today: dt.date | None = None, runner=subprocess.run) -> dict:
     today = today or dt.date.today()
     out = {"day": today.isoformat(), "steps": []}
     try:
-        got = runner(["git", "fetch", "--quiet", "origin", "main"], cwd=ROOT,
+        got = runner(["git", "fetch", "--quiet", "--no-write-fetch-head", "origin", "main"],
+                     cwd=ROOT,
                      capture_output=True, text=True, timeout=300)
         out["fetch"] = "ok" if got.returncode == 0 else (got.stderr or "failed").strip()[:200]
     except (OSError, subprocess.SubprocessError) as exc:
