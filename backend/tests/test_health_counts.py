@@ -1,6 +1,8 @@
 """A run is abnormal only on a source a value rests on, and a whole-universe run carries
 the freshness of its value inputs (freshness.py) beside its health."""
 
+import json
+
 import db
 import refresh
 import run_health
@@ -54,3 +56,41 @@ def test_a_whole_universe_run_carries_the_freshness_of_its_inputs(tmp_path, monk
     assert not any("consensus_nasdaq" in reason for reason in health["reasons"])
     # One company's refresh carries none.
     assert "freshness" not in refresh._health(path, 7, sources, [], {}, {})
+
+
+def _run_with_registers(conn, run_id, registers):
+    conn.execute("INSERT INTO refresh_runs (id, started_at, status, detail) VALUES (?,"
+                 " '2026-12-26 06:01:36', 'partial', ?)",
+                 (run_id, json.dumps({"scope": "all", "health": {"registers": registers}})))
+    conn.commit()
+
+
+def test_a_sheet_gone_stale_since_the_last_run_makes_this_one_abnormal(tmp_path):
+    path = str(tmp_path / "stale.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    now = {"lapsed": [], "new": [], "stale_sheets": ["AZN", "NVO"], "stale_debt": ["NVS"]}
+    # The first run that carries the lists finds nothing new: the known ones are known.
+    first = refresh._newly_stale(path, 7, now)
+    assert first["sheets_new"] == [] and first["debt_new"] == []
+    _run_with_registers(conn, 6, {"lapsed": [], "stale_sheets": ["AZN"], "stale_debt": []})
+    later = refresh._newly_stale(path, 7, now)
+    conn.close()
+    assert later["sheets_new"] == ["NVO"] and later["debt_new"] == ["NVS"]
+    health = run_health.summarise("2026-12-27 06:01:13", [], [], {}, "anthropic", registers=later)
+    assert health["abnormal"] is True
+    assert health["reasons"] == [
+        "1 company is newly valued on a balance sheet a filed report has overtaken (python"
+        " backend/register_renewal.py lists the filings): NVO",
+        "1 company newly nets debt from a report more than 100 days older than the cash: NVS"]
+    # Nothing new, nothing abnormal: the stale ones stay in the freshness block, not the reasons.
+    same = dict(now, sheets_new=[], debt_new=[])
+    assert run_health.summarise("2026-12-27 06:01:13", [], [], {}, "anthropic",
+                                registers=same)["abnormal"] is False
+
+
+def test_a_register_without_the_lists_is_passed_through_untouched(tmp_path):
+    path = str(tmp_path / "old.db")
+    db.init(path)
+    assert refresh._newly_stale(path, 1, {"lapsed": [], "new": []}) == {"lapsed": [], "new": []}
+    assert refresh._newly_stale(path, 1, None) is None

@@ -345,3 +345,26 @@ def test_december_replayed_names_each_stall_on_the_day_it_became_one():
 def test_the_five_weeks_before_it_replayed_name_nothing():
     opened, by_run = _replay(126, 162)
     assert opened == {} and len(by_run) == 37
+
+
+def test_a_balance_sheet_a_filed_report_has_overtaken_is_a_breach():
+    """FR-2, through S2's register_renewal.health: the 26 Dec book valued AZN, NVO and six
+    more on balance sheets nine months old."""
+    assert F.sheet_checks(None) == [] and F.sheet_checks({"lapsed": []}) == []
+    (ok,) = F.sheet_checks({"stale_sheets": []})
+    assert ok["state"] == "ok"
+    (check,) = F.sheet_checks({"stale_sheets": ["NVO", "AZN"]})
+    assert check["key"] == "balance_sheet" and check["state"] == "breach" and check["count"] == 2
+    assert check["detail"].startswith("2 companies are valued on a balance sheet a filed report"
+                                      " has overtaken: AZN, NVO")
+    doc = F.document([], now=dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc), tiers_={},
+                     muted_={}, switches={}, extra=[check])
+    assert doc["breaches"] == ["balance_sheet"]
+
+
+def test_debt_older_than_the_cash_it_is_netted_against_is_its_own_check():
+    checks = {c["key"]: c for c in F.sheet_checks({"stale_sheets": [], "stale_debt": ["NVS"]})}
+    assert checks["balance_sheet"]["state"] == "ok"
+    assert checks["debt"]["state"] == "breach" and checks["debt"]["detail"].startswith(
+        "1 company nets debt from a report more than 100 days older than the cash: NVS")
+    assert "debt" not in {c["key"] for c in F.sheet_checks({"stale_sheets": []})}

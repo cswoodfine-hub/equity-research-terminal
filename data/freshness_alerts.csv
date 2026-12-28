@@ -14,4 +14,5 @@ travel,no,no,,the Mac's decisions last travelled over twelve hours before the ru
 travel_push,no,no,,the Mac's travel push has failed for two hours with no push in between
 sync,no,no,,the Mac's book is held for its code or was published over 26 hours ago
 balance_sheet,no,no,,a company is valued on a balance sheet older than a report it has filed
+debt,no,no,,a company nets debt from a report more than 100 days older than its cash
 product_quarters,no,no,,a company's newest product quarter is older than its newest results
