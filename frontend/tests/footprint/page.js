@@ -1,0 +1,72 @@
+// A small page of the shape GET /companies/{ticker}/footprint sends, for the tests here. Every
+// company, plant, medicine and figure in it is invented.
+
+const SITE = {
+  operator: "Testco", owner: "TEST", kinds: ["manufacturing"], city: "", place: "", country: "US",
+  country_id: "840", country_name: "United States", lat: 40, lon: -80, precision: "address",
+  status: "operating", status_text: "Operating", facts: {}, role: "owned", group: "own", built: true,
+  users: [], links: [], fda: {state: "none", text: "None listed", ended: null, area: "", history: []},
+  events: [], projects: [], rating: "B", evidence: [], next: null,
+};
+const NOTHING = {value: 0, unit: null, year: null, products: [], booked_by: null, share: null, only: 0,
+  only_products: [], only_share: null, others: [], size: 0};
+const YEAR = {unit: "USD", year: 2025};
+
+const link = (site, asset, product, step, more = {}) => ({id: `${site}.${product}.${step}`, asset_id: asset, product, step,
+  stage: "commercial", market: ["US"], sole: "", sole_text: "", owner: "TEST", owner_name: "Testco", mine: true,
+  counted: ["api", "biologic", "vector", "cells", "fill", "device"].includes(step) && (more.stage || "commercial") === "commercial",
+  revenue: null, rating: "B", evidence: [], ...more});
+const site = (id, name, town, more = {}) => ({...SITE, id, name, city: town, place: `${town}, ${more.region || "Ohio"}`,
+  revenue: {...NOTHING, ...(more.sales ? {value: more.sales, size: more.sales, ...YEAR} : {})}, ...more});
+const fda = (state, ended) => ({state, text: "", ended, area: "Drug Quality Assurance", history: ended ? [{ended, result: state, area: "", citations: []}] : []});
+const sales = (value) => ({value, ...YEAR, basis: "forecast base"});
+
+/**
+ * Alphamab (1, $2.0bn) is made at Northtown alone and released at Dockside. Betazol (2, $500m)
+ * is made at Northtown and at the contract plant in Rivermouth, Ireland. Gammavec (3) is for
+ * trials. A second contract plant stands beside the first, one is being built, and one shut.
+ */
+export function page() {
+  const north = {asset: 1, revenue: sales(2.0e9)}, beta = {revenue: sales(0.5e9)};
+  const sites = [
+    site("north", "Northtown", "Northtown", {sales: 2.5e9, rating: "A", fda: fda("VAI", "2026-03-01"),
+      links: [link("north", 1, "Alphamab", "biologic", {revenue: north.revenue, sole: "only", sole_text: "The only plant"}),
+        link("north", 1, "Alphamab", "fill", {revenue: north.revenue}), link("north", 2, "Betazol", "api", beta)],
+      revenue: {...NOTHING, value: 2.5e9, size: 2.5e9, ...YEAR, only: 2.0e9, only_products: ["Alphamab"]}}),
+    site("dock", "Dockside", "Dockside", {kinds: ["distribution"], group: null, lat: 51, lon: 4, country: "NL", country_id: "528", country_name: "Netherlands",
+      links: [link("dock", 1, "Alphamab", "release")]}),
+    site("river", "Makewell, Rivermouth", "Rivermouth", {group: "contract", role: "contract", operator: "Makewell", owner: null, sales: 0.5e9,
+      lat: 53, lon: -7, country: "IE", country_id: "372", country_name: "Ireland", fda: fda("OAI", "2026-01-20"),
+      events: [{kind: "warning_letter", date: "2026-06-22", title: "Warning letter", ahead: false}],
+      links: [link("river", 2, "Betazol", "api", beta), link("river", 9, "Deltacin", "fill", {mine: false, owner: "OTHR", owner_name: "Otherco"})]}),
+    site("river2", "Fillwell, Rivermouth", "Rivermouth", {group: "contract", role: "contract", operator: "Fillwell", owner: null, precision: "city",
+      lat: 53.01, lon: -7.01, country: "IE", country_id: "372", country_name: "Ireland", rating: "C",
+      links: [link("river2", 2, "Betazol", "fill", {stage: "authorised", revenue: beta.revenue})]}),
+    site("lab", "Hilltop laboratory", "Hilltop", {kinds: ["rnd"], group: null, lat: 47, lon: 8, country: "CH", country_id: "756", country_name: "Switzerland", rating: "C"}),
+    site("next", "Southtown", "Southtown", {built: false, status: "construction", status_text: "Being built", lat: 33, lon: -84,
+      links: [link("next", 3, "Gammavec", "vector", {stage: "planned"})],
+      projects: [{id: "p1", name: "Vector plant", site: "next", status: "construction", status_text: "Being built", amount: 3e8, currency: "USD", due: "2028", due_text: "2028", ahead: true}]}),
+    site("shut", "Oldtown", "Oldtown", {built: false, status: "closed", status_text: "Closed", lat: 42, lon: -71,
+      projects: [{id: "p2", name: "Oldtown closed", site: "shut", status: "closed", status_text: "Closed", amount: null, currency: null, due: "2025-06-30", due_text: "", ahead: false}]}),
+  ];
+  const at = (id, step, more = {}) => ({site: id, step, stage: "commercial", market: ["US"], sole: "", counted: true, ...more});
+  const product = (key, name, value, places, more = {}) => ({key: String(key), asset_id: key, name, revenue: value ? sales(value) : null, owner: "TEST",
+    owner_name: "Testco", sites: places, placed: value > 0, inside: true, share: value / 4e9, us_named: [], eu_only: [], allowed: [], origin: [], ...more});
+  return {
+    ticker: "TEST", name: "Testco", as_of: "2026-12-28", past: false, researched: {on: "2026-12-28", note: "A test"}, researched_companies: [],
+    revenue: {total: {value: 4e9, ...YEAR}, placed: 2.5e9, placed_share: 0.625, unplaced: []}, sites,
+    products: [
+      product(1, "Alphamab", 2.0e9, [at("north", "biologic", {sole: "only"}), at("north", "fill"), at("dock", "release", {counted: false, market: ["EU"]})], {us_named: ["north"]}),
+      product(2, "Betazol", 0.5e9, [at("north", "api"), at("river", "api"), at("river2", "fill", {stage: "authorised", counted: false})],
+        {us_named: ["north"], eu_only: ["river"], allowed: ["river2"], origin: ["IE"]}),
+      product(3, "Gammavec", 0, [at("next", "vector", {stage: "planned", counted: false})])],
+    projects: [], countries: [{code: "BR", id: "076", name: "Brazil", kind: "operations", product: null, text: "Works here", rating: "C", evidence: []},
+      {code: "IE", id: "372", name: "Ireland", kind: "origin", product: "Betazol", text: "Product of Ireland", rating: "B", evidence: []}],
+    tariff: {status: "agreement", summary: "", rate: 0, until: "2029-01-20", rating: "B", evidence: [], from: "", rules: [],
+      countries: {US: {rate: 0}, IE: {rate: 15}, NL: {rate: 15}, CH: {rate: 15}, CN: {rate: 100}}},
+    counts: [], gaps: [], changed: [], limits: [], ratings: {A: "", B: "", C: "", D: ""}, matters: ["north", "river"],
+    due: [{date: "2027-02-28", title: "Betazol decision", kind: "decision", product: "Betazol", sites: ["river"], from: "calendar"}],
+    answers: {plants: {lead: "", more: ""}, fda: {lead: "", more: ""}, supply: {lead: "", more: ""}, capacity: {lead: "", more: ""}},
+    sources: {}, values: {loaded: false, unit: null, rows: {}},
+  };
+}

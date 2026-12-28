@@ -109,7 +109,7 @@ const more = (label, ...kids) => h("details", {class: "more"}, h("summary", null
 const ALONE = new Set(["only", "own_only"]);
 const HOW = {owned: "own plant", leased: "leased plant"};
 function what(page, x) {
-  if (x.group === "own") return `${page.name}\u2019s ${HOW[x.role]}`;
+  if (x.group === "own") return `${page.name}'s ${HOW[x.role]}`;
   if (x.group) return `${x.role === "contract" ? "Contract" : "Partner"} plant run by ${x.operator}`;
   return core.typeText(x);
 }
@@ -119,11 +119,11 @@ const PLACED = {address: "Placed by its street address", postcode: "Placed by it
 function rests(page, x) {
   const r = x.revenue;
   if (r.value) {
-    const of = r.share ? `${percent(r.share)} of ${page.name}\u2019s ${r.year} revenue is from medicines made here.`
+    const of = r.share ? `${percent(r.share)} of ${page.name}'s ${r.year} revenue is from medicines made here.`
       : `${r.year} sales of ${list(r.products)}, booked by ${r.booked_by}.`;
     return h("div", {class: "hero"}, h("div", {class: "hero-figure"}, money(r.value, r.unit)),
       h("p", null, of, r.only > 0 && h("span", {class: "hero-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}),
-        `Only plant for ${money(r.only, r.unit)} of it, by the company\u2019s own account.`)));
+        `Only plant for ${money(r.only, r.unit)} of it, by the company's own account.`)));
   }
   if (r.others.length) {
     return h("div", {class: "hero"}, h("div", {class: "hero-figure"}, money(r.size, r.others[0].unit)),
@@ -135,14 +135,14 @@ function rests(page, x) {
   return x.group ? h("p", {class: "lead"}, "No source read ties a medicine on sale to a manufacturing step here.") : null;
 }
 
-function medicines(page, x) {
+function medicines(page, x, act) {
   const rows = core.made(page, x);
   if (!rows.length) return null;
   const year = rows.map((m) => m.revenue && m.revenue.year).find(Boolean);
   const valued = page.values.loaded;
   return h("section", {class: "part"}, h("div", {class: valued ? "meds is-valued" : "meds"},
     h("div", {class: "meds-head"}, h("span", null, "Medicines"), h("span", null, year ? `${year} sales` : "Sales"),
-      valued && h("span", {title: "The value the terminal\u2019s own model gives this medicine"}, "Our value"), h("span")),
+      valued && h("span", {title: "The value the terminal's own model gives this medicine"}, "Our value"), h("span")),
     rows.map((m) => {
       const lead = m.rows.slice().sort((a, b) => (a.rating < b.rating ? -1 : 1))[0];
       const [button, box] = proof({rating: lead.rating, evidence: unique(m.rows.flatMap((r) => r.evidence))});
@@ -150,7 +150,7 @@ function medicines(page, x) {
       const elsewhere = m.sole ? null : !m.counted ? null
         : m.others.length ? `Also made at ${list(m.others.map(core.called))}` : "No other plant on file, which does not mean there is none";
       return h("div", {class: "med"}, h("div", {class: "med-row"},
-        h("span", {class: "med-name"}, m.name), h("span", {class: "num"}, m.counted && m.revenue ? money(m.revenue.value, m.revenue.unit) : core.MISSING),
+        h("span", {class: "med-name"}, h("button", {class: "link", type: "button", onclick: () => act.product(m.key, true)}, m.name)), h("span", {class: "num"}, m.counted && m.revenue ? money(m.revenue.value, m.revenue.unit) : core.MISSING),
         valued && h("span", {class: "num"}, worth(m.asset_id) || core.MISSING), button || h("span")),
       h("div", {class: "med-sub"}, m.steps.map(core.stepLabel).join(", "), stage && ` (${stage})`),
       m.sole && h("div", {class: ALONE.has(m.sole) ? "med-sub is-only" : "med-sub"}, ALONE.has(m.sole) && h("span", {class: "ring-key", "aria-hidden": "true"}), m.sole_text),
@@ -167,7 +167,7 @@ function inspections(x) {
   const f = x.fda, state = core.FDA[f.state] || core.FDA.none;
   if (!f.history.length) {
     return section("FDA inspections", h("p", {class: "result"}, chip(state), h("strong", null, f.state === "unknown" ? "No FDA plant number on file" : "None listed")),
-      quiet("FDA\u2019s list leaves out inspections before approval, those made by states, and any whose result is not final. This is not a clean record."));
+      quiet("FDA's list leaves out inspections before approval, those made by states, and any whose result is not final. This is not a clean record."));
   }
   const old = f.history.slice(1);
   const line = (r) => h("div", {class: "past"}, chip(core.FDA[r.result], 14), h("span", {class: "past-when"}, dateText(r.ended)), h("span", null, core.FDA[r.result].label), h("span", {class: "past-area"}, r.area));
@@ -192,7 +192,7 @@ function rule(page, code, place) {
   if (!r) return null;
   const deal = page.tariff.status === "agreement";
   const text = code === "US" ? "Made in the US, so none" : `${r.rate}% on a patented medicine made in ${place}`;
-  return fact("US tariff", [text, deal && code !== "US" && h("span", {class: "dated-more"}, `${page.name}\u2019s own agreement sets it to nothing until ${dateText(page.tariff.until)}`)], r);
+  return fact("US tariff", [text, deal && code !== "US" && h("span", {class: "dated-more"}, `${page.name}'s own agreement sets it to nothing until ${dateText(page.tariff.until)}`)], r);
 }
 
 const FACTS = [["since", "Since"], ["size", "Size"], ["staff", "Staff"], ["capacity", "Capacity"], ["hazard", "Named hazard"]];
@@ -216,9 +216,9 @@ function site(page, x, near, act) {
   const events = x.events.filter((e) => !e.ahead);
   return [
     head(x.name, `${what(page, x)} \u00b7 ${x.place} \u00b7 ${x.status_text}`, act, grade), box, closeBy(page, x, near, act),
-    rests(page, x), medicines(page, x), inspections(x),
+    rests(page, x), medicines(page, x, act), inspections(x),
     section("On the record", events.map((e) => dated(dateText(e.date), e.title, [e.company !== page.name && `${e.company}. `, e.detail], e, core.BADGES[e.kind] && badge(e.kind)))),
-    section("Due next", due.map((d) => dated(core.brief(d.when) || dateText(d.date), d.title, d.from === "calendar" && "From the terminal\u2019s calendar", d, d.kind === "decision" && badge("decision")))),
+    section("Due next", due.map((d) => dated(core.brief(d.when) || dateText(d.date), d.title, d.from === "calendar" && "From the terminal's calendar", d, d.kind === "decision" && badge("decision")))),
     x.projects.length > 0 && section("Capacity", projects(x.projects)),
     section("Site", FACTS.filter(([k]) => x.facts[k]).map(([k, label]) => fact(label, k === "since" ? dateText(x.facts[k].text) : x.facts[k].text, x.facts[k])),
       x.built && rule(page, x.country, x.country_name),
@@ -265,7 +265,7 @@ function product(page, p, act) {
   return [head(p.name, p.owner === page.ticker ? `Sold by ${page.name}` : `Sold by ${p.owner_name}`, act),
     h("div", {class: "pair"}, h("div", null, h("div", {class: "hero-figure"}, p.revenue ? money(p.revenue.value, p.revenue.unit) : core.MISSING),
       h("p", null, p.revenue ? `${p.revenue.year} sales${p.share ? `, ${percent(p.share)} of the total` : ""}` : "No sales on file")),
-    h("div", null, h("div", {class: "hero-figure"}, value || core.MISSING), h("p", null, value ? "Value in the terminal\u2019s model" : page.values.loaded ? "Not valued in the terminal" : "Value not worked out yet in this session"))),
+    h("div", null, h("div", {class: "hero-figure"}, value || core.MISSING), h("p", null, value ? "Value in the terminal's model" : page.values.loaded ? "Not valued in the terminal" : "Value not worked out yet in this session"))),
     p.asset_id && p.owner === page.ticker && h("div", {class: "links"}, h("button", {class: "btn", type: "button", onclick: () => act.goto("Portfolio", p.asset_id)}, "Open in Portfolio"),
       h("button", {class: "btn", type: "button", onclick: () => act.goto("Forecast", p.asset_id)}, "Open in Forecast")),
     steps.length ? steps.map((t) => section(t.label, h("div", {class: "rows"}, t.at.map((x) => {
@@ -332,7 +332,7 @@ function standing(page, act) {
       x.fda.state === "OAI" && dated(dateText(x.fda.ended), "Official action indicated", x.fda.area, null, chip(core.FDA.OAI, 14)),
       x.events.filter((e) => e.kind === "warning_letter" || e.kind === "rejection").map((e) => dated(dateText(e.date), e.title, null, e, badge(e.kind)))))),
     next(page, act, "decision"),
-    quiet("FDA\u2019s list leaves out inspections before approval, those made by states, and any whose result is not final. None listed does not mean none happened.")];
+    quiet("FDA's list leaves out inspections before approval, those made by states, and any whose result is not final. None listed does not mean none happened.")];
 }
 
 function supply(page, act) {

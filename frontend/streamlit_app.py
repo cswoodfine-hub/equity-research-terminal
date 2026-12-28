@@ -33,6 +33,7 @@ import class_panel_view as CPV
 import calendar_view
 import catalysts_page
 import company_home
+import footprint_page
 import forecast_board_view as FB
 import price_chart
 import revenue_mix
@@ -12555,6 +12556,8 @@ def _company_tabs():
     # was offered only where something was sold, because it held marketed products alone
     # and drew three empty charts for a developer. It opens on the pipeline there now.
     _wanted.append(("portfolio", "Portfolio"))
+    # Where those medicines are made and what rests on each plant, on a globe.
+    _wanted.append(("footprint", footprint_page.TAB))
     _wanted.append(("catalysts", "Catalysts"))
     _wanted.append(("forecast", "Forecast"))
     # Themes reads coverage by modality rather than by ticker, which is the question the
@@ -14082,6 +14085,14 @@ def _company_tabs():
             if getattr(holdings_view, "REVISION", 0) < 3:
                 holdings_view = importlib.reload(holdings_view)
             holdings_view.render(api_base)
+
+    # --- Footprint: where the medicines are made, and what rests on each place ------
+    if not _lazy or _panels["footprint"].open:
+        with _panels["footprint"]:
+            _problem = footprint_page.render(api_base, ticker, [c["ticker"] for c in universe],
+                                             as_of=(asof_state or {}).get("as_of"))
+            if _problem:
+                state("The company's sites did not load", html_escape(_problem), error=True)
 
     # --- Themes: the universe read by modality rather than by ticker ------
     # Absent on big pharma: see the tab list above.

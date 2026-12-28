@@ -14,7 +14,7 @@ import {mountMap} from "./globe.js";
 import {renderSheet} from "./sheet.js";
 import {renderTable} from "./table.js";
 
-const LEAST_H = 560, GAP = 12, FALLBACK_H = 760;
+const LEAST_H = 560, GAP = 16, FALLBACK_H = 760;
 const HINT_MS = 1800;
 const el = {};
 let args = {}, page = null, s = core.start(), sort = null, trail = [], map = null;
@@ -84,10 +84,13 @@ function load() {
 }
 function change(next) { s = {...s, ...next}; save(); render(); }
 
+/** What the panel is on, for Back to return to. */
+const leave = () => { if (s.at || s.product) trail.push({at: s.at, product: s.product}); };
+
 const act = {
-  /** Read a place. From the panel the map turns to it, and Back returns to the list it was on. */
+  /** Read a place. From the panel the map turns to it, and Back returns to what it was on. */
   pick(at, turn) {
-    if (turn && s.at) trail.push(s.at); else if (!turn) trail = [];
+    if (turn) leave(); else trail = [];
     if (at && at.kind === "site" && s.map !== "table" && !core.marks(page, s).some((i) => i.site.id === at.id && !i.mark.dim)) {
       s = {...s, types: null, steps: null, statuses: null, sure: false};
     }
@@ -96,11 +99,11 @@ const act = {
     if (x && turn && s.map !== "table") map.see(x);
     el.said.textContent = x ? `Fact sheet: ${x.name}` : "";
   },
-  back() { change({at: trail.pop() || null}); },
+  back() { change(trail.pop() || {at: null}); },
   hasTrail: () => trail.length > 0,
   /** Shut what is open: a place first, and the medicine once no place is open. */
   close() { trail = []; change(s.at ? {at: null} : {product: ""}); },
-  product(key) { trail = []; change({product: key, at: null}); },
+  product(key, turn) { if (turn) leave(); else trail = []; change({product: key, at: null}); },
   sort(by) { sort = by; render(); },
   opens: (ticker) => ticker !== page.ticker && (args.openable || []).includes(ticker),
   open: (ticker) => tell({action: "open", ticker}),
@@ -280,7 +283,7 @@ function key(items, lit) {
 
 function note() {
   const deal = s.view === "supply" && page.tariff.status === "agreement";
-  fill(el.note, deal && `The rates on the map are what would apply without ${page.name}\u2019s agreement, which runs to ${core.dateText(page.tariff.until)}.`);
+  fill(el.note, deal && `The rates on the map are what would apply without ${page.name}'s agreement, which runs to ${core.dateText(page.tariff.until)}.`);
   el.note.hidden = !deal;
 }
 function empty() {
