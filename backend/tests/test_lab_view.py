@@ -278,7 +278,7 @@ def test_the_market_list_says_what_the_options_price_and_what_the_book_holds():
          "state": "not_valued"}]}
     out = LV.market_html(market)
     assert "options price 55.0% for the event itself, 60.0% by 2026-12-18 in all" in out
-    assert "+2.5% on success" in out and "22.0 times its larger leg for the event" in out
+    assert "our value would change by +2.5% of the price on success" in out and "22.0 times its larger leg for the event" in out
     assert "no more than the share's ordinary moves" in out.replace("&#x27;", "'")
     assert "g=AAA-3" in out
     assert "the book has no value for the company" in out
@@ -319,7 +319,7 @@ def test_each_signed_readout_keeps_the_three_measures_apart():
          "implied_move": None}]}
     text = _visible(LV.calibration_html(cal))
     assert "ivonescimab Phase 3 met its endpoint: the share moved +91.5%" in text
-    assert "the book\'s stake on that outcome was +2.90% (recorded 2026-11-27)" in text.replace("&#x27;", "\'")
+    assert "our value was to change by +2.90% of the price (recorded 2026-11-27)" in text.replace("&#x27;", "\'")
     assert "options had priced ±31.0% (read 2026-11-27)" in text
     assert "the reaction is not measured yet" in text
     assert "the book had no value for the company" in text

@@ -207,7 +207,7 @@ def _readout_dialog(ticker: str, p: dict, ev_id) -> None:
 
 
 def _more_dialog(ticker: str, p: dict, key: str, area=None) -> None:
-    @st.dialog(CR.more_title(key, area), width="large" if key == "cal" else "medium",
+    @st.dialog(CR.more_title(key, area), width="large" if key in ("cal", "rng") else "medium",
                on_dismiss=lambda: _close(ticker))
     def _body():
         _show(CR.more_dialog_html(p, key, area))

@@ -38,9 +38,10 @@ import re
 
 import catalysts_view as CV
 import odds_text as OT
+import share_range_view as SR
 from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon
 
-REVISION = 6
+REVISION = 7
 
 # --------------------------------------------------------------------------- layout
 BAR_W = 300          # the bar column, drawn 1:1, its zero at the middle
@@ -95,7 +96,8 @@ REASON_LONG = {
 PANES = ("Legs and odds", "Cost to reach", "Studies and dates", "Market and evidence")
 MORE_TITLES = {"cal": "Calendar, 24 months", "slip": "Date slips", "loe": "Exclusivity",
                "rec": "Results on file", "reg": "Undated regulatory", "pool": "Crowding",
-               "unp": "Why readouts carry no price"}
+               "unp": "Why readouts carry no price",
+               "rng": "Likely share move on a result"}
 RECORD_WHERE = "Record the outcome under the tabs"
 
 
@@ -397,8 +399,8 @@ def axis_svg(sc) -> str:
 # ------------------------------------------------------------------------ the header
 def header_html(p, t) -> str:
     close = t["close"]
-    kick = (f"$ a share against the {usd(close)} close on {dmy(p.get('close_date'))} · "
-            f"click a row for its card" if close else "$ a share · click a row for its card")
+    kick = (f"change in our value, $ a share, against the {usd(close)} close on {dmy(p.get('close_date'))} · "
+            f"click a row for its card" if close else "change in our value, $ a share · click a row for its card")
     if t["n_gates"]:
         gp = f" · {pct(t['gain'] / close, 1)} of price" if close else ""
         lone = t["risk"] - t["held"]
@@ -501,7 +503,7 @@ def top_html(rows, close) -> str:
             f'<a class="cr-tm {name or ""}" data-gate="{g["asset_id"]}" title="{esc(_gate_tip(g))}">'
             f'<span class="d" title="{esc(r["drug"])}">{esc(r["drug"])}</span>'
             f'<span class="w m">{r["when"]}</span><span class="v">{gain}{risk}</span>{of}</a>')
-    return (f'<div class="cr-top"><span class="h">Biggest moves</span>'
+    return (f'<div class="cr-top"><span class="h">Biggest changes in our value</span>'
             f'<div class="cr-tms">{"".join(cells)}</div></div>')
 
 
@@ -543,7 +545,7 @@ def row_html(r, sc) -> str:
     if name in ("major", "notable") and not r["later"]:
         said = f", {pct(share, 1)} of the share price" if share is not None else ""
         shown = pct(share, 1) if share is not None else CV.ordinal(rank)
-        tag = (f'<i class="cr-tg {name} m" title="{name.capitalize()}: {CV.ordinal(rank)} largest move '
+        tag = (f'<i class="cr-tg {name} m" title="{name.capitalize()}: {CV.ordinal(rank)} largest change in our value '
                f'of {of} priced readouts{said}">{shown}</i>')
     n = r["n"]
     pts = f'{n:,}' if isinstance(n, (int, float)) and n else f'<span class="mu">{NO_DATA}</span>'
@@ -839,10 +841,12 @@ def lead_html(rows, t) -> str:
     one = n == 1
     win = [r for r in rows if r["gate"] is not None and not r["later"]]
     gain, risk = _leg_sum(win, "gain"), _leg_sum(win, "risk")
-    up = (f'<b class="up-t m">{_sgn_usd(gain)}</b> to gain' if gain is not None
-          else f'{NO_DATA} on what a pass adds')
-    dn = (f'<b class="dn-t m">{_sgn_usd(-risk)}</b> at risk' if risk is not None
-          else f'{NO_DATA} on what a miss takes')
+    # The change in our own value, and said to be: how far the share is likely to move is the
+    # panel beside this sentence (share_range_view), from past results and not from here.
+    up = (f'our value changes by <b class="up-t m">{_sgn_usd(gain)}</b> a share'
+          if gain is not None else f'{NO_DATA} on what a pass adds to our value')
+    dn = (f'<b class="dn-t m">{_sgn_usd(-risk)}</b>' if risk is not None
+          else f'{NO_DATA} on what a miss takes from it')
     close = t["close"]
     out = [f'{CV._plural(n, "priced readout")} in the next 24 months: {up} if '
            f'{"it passes" if one else "every one passes"}, {dn} if '
@@ -874,7 +878,7 @@ def lead_html(rows, t) -> str:
         elif by_gain:
             out.append(f'{who} is {usd(named["gate"]["gain"])} of that gain: {esc(tail(named))}.')
         else:
-            out.append(f'The largest single move is {who}: {esc(tail(named))}.')
+            out.append(f'The largest single change is {who}: {esc(tail(named))}.')
     rest = t["n_overdue"] - (1 if named is not None and named["group"] == GROUP_OVERDUE else 0)
     which = ("registry date, or the company's own where it gave one,"
              if any(r.get("guided") for r in rows if r["group"] == GROUP_OVERDUE)
@@ -927,8 +931,8 @@ def top_rows_html(rows, t) -> str:
                 f'decide a priced gate">{CV._plural(len(rest), "more priced readout")}, '
                 f'{up} and {dn} between them</a>')
     said = (f"the {len(top)} largest of {len(priced)} priced" if len(priced) > len(top)
-            else f"every priced readout, {len(top)}") + ", each by the larger of its two moves"
-    return (f'<div class="cs-blk"><div class="ca-sec"><span class="h">The largest moves</span>'
+            else f"every priced readout, {len(top)}") + ", $ a share, by the larger of the two"
+    return (f'<div class="cs-blk"><div class="ca-sec"><span class="h">The largest changes in our value</span>'
             f'<span class="c">{said} · click a row for its card</span></div>'
             f'{head}{"".join(out)}{more}</div>')
 
@@ -1077,7 +1081,7 @@ def strip_html(rows, p) -> str:
             labels.append(f'<em style="left:{x:.2f}%">Q{q}{f" {year}" if (q == 1 or first) else ""}</em>')
             first = False
     if priced and vmax:
-        cap = (f"Up is what a pass adds and down what a miss takes, a share, on one scale: "
+        cap = (f"Up is what a pass adds to our value and down what a miss takes, a share, on one scale: "
                f"the tallest is {usd(vmax)}.")
     elif priced:
         cap = f"The marks are the priced readouts; their moves have {NO_DATA}."
@@ -1091,7 +1095,7 @@ def strip_html(rows, p) -> str:
                 "company's.")
     if unpriced and priced:
         cap += (f" The small ticks are the {CV._plural(len(unpriced), 'readout')} with no "
-                f"price move.")
+                f"value on file.")
     elif unpriced:
         one = len(unpriced) == 1
         cap = (f"The {'tick is' if one else 'ticks are'} the "
@@ -1128,7 +1132,8 @@ def links_html(p, rows) -> str:
 
 def summary_html(p, rows, t) -> str:
     top = top_rows_html(rows, t)
-    return (f'<div class="cs-sum">{lead_html(rows, t)}'
+    return (f'<div class="cs-sum"><div class="cs-top">{lead_html(rows, t)}'
+            f'{SR.panel_html(p.get("ranges"))}</div>'
             f'{top or next_rows_html(rows)}{caveat_html(p) if top else ""}'
             f'{strip_html(rows, p)}{links_html(p, rows)}</div>')
 
@@ -1172,6 +1177,11 @@ def _facts(rows) -> str:
     return "".join(out)
 
 
+def _gate_phase(r):
+    """The phase the gate's study is in, or None for a regulator's decision."""
+    return {"p2": 2, "p3": 3}.get(str(r.get("gate") or "")[:2])
+
+
 def gate_dialog(p, gid, facts_rows=None, cost_html="", ladder_html="", studies_html="",
                 can_record=None) -> tuple:
     """The gate's full detail as (top, panes): the head and a band of three pictures (the
@@ -1188,11 +1198,11 @@ def gate_dialog(p, gid, facts_rows=None, cost_html="", ladder_html="", studies_h
         CV._kv("Chance", CV.gate_odds(r)) + CV._kv("Today", usd(r["now"]))
         + CV._kv("If it passes", usd(r["success"])))
     band = (f'<div class="gd-band"><div class="gd-p"><div class="gd-h">If it passes, if it misses '
-            f'<span>$ a share</span></div>{CV.fork_svg(r, close)}</div>'
+            f'<span>our value, $ a share</span></div>{CV.fork_svg(r, close)}</div>'
             f'<div class="gd-p"><div class="gd-h">Dates <span>studies sized by patients</span></div>'
             f'{CV.dates_svg(r, today)}</div>'
             f'<div class="gd-p gd-f"><div class="gd-h">The gate <span>Forecast tab figures</span></div>'
-            f'{facts}</div></div>')
+            f'{facts}</div></div>{SR.phase_line_html(p.get("ranges"), _gate_phase(r))}')
     top = f'<div class="cx cx-dlg gd">{d["head"]}{band}</div>'
     two = lambda a, b: f'<div class="cx cx-dlg gd"><div class="gd-2"><div>{a}</div><div>{b}</div></div></div>'  # noqa: E731
     sources = f'<div class="cx-dh2">Sources</div><div class="cx-p mut">{esc(CV.notes_text(p))}</div>'
@@ -1285,7 +1295,9 @@ def readout_card(p, ev_id) -> tuple:
     head = (f'<div class="rd-hd"><span class="rd-a">{esc(e.get("area") or NO_AREA)}</span>{ph}'
             f'<span>{esc(when)}{", primary completion" if t and not said else ""}</span>'
             f'<span class="rd-np">no priced gate</span></div>')
-    return (f'<div class="cx cx-dlg rd">{head}<div class="gd-2">'
+    m = re.match(r"Phase (?:2/)?([1-4])", str(e.get("phase") or ""))
+    line = SR.phase_line_html(p.get("ranges"), int(m.group(1)) if m else None, e.get("id"))
+    return (f'<div class="cx cx-dlg rd">{head}{line}<div class="gd-2">'
             f'<div><div class="cx-dh2">The trial</div>{"".join(left)}</div>'
             f'<div><div class="cx-dh2">Why it carries no price</div>{"".join(right)}</div></div></div>',
             offer)
@@ -1298,6 +1310,8 @@ def more_dialog_html(p, key, area=None) -> str:
         return calendar_html(p, area)
     if key == "unp":
         return f'<div class="cx cx-dlg md">{CV.unpriced_html(p)}</div>'
+    if key == "rng":
+        return SR.dialog_html(p.get("ranges"))
     for k, _kicker, fig, sub, vis, body in CV.risk_cards(p):
         if k == key:
             return (f'<div class="cx cx-dlg md"><div class="md-hd"><span class="f m">{fig}</span>'

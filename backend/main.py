@@ -2366,6 +2366,22 @@ def company_calendar(ticker: str,
     return got
 
 
+@app.get("/companies/{ticker}/readout-ranges")
+def company_readout_ranges(ticker: str) -> dict:
+    """How far the share is likely to move on a Phase 2 or 3 result, one range if it passes
+    and one if it misses, from past results at similar companies (readout_moves.py), with
+    those results, the inputs and how the method has tested. Reads no valuation."""
+    import readout_moves
+    conn = db.get_connection()
+    try:
+        got = readout_moves.for_company(conn, ticker.strip())
+    finally:
+        conn.close()
+    if got is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return got
+
+
 @app.get("/companies/{ticker}/implied")
 def company_implied(ticker: str) -> dict:
     """The move the options priced for each of a company's events, by the day it was
@@ -2536,6 +2552,14 @@ def lab_gates_calibration(since: str = Query(default=gate_calibration_module.SIN
     for it beforehand: how far apart they are, and whether the legs or the asset's size
     is the reason."""
     return gate_calibration_module.build(None, since=since)
+
+
+@app.get("/lab/readout-ranges/score")
+def lab_readout_ranges_score() -> dict:
+    """Each result since the call log began beside what was on file before it: the pass or
+    miss range, the options' price of the event, and the change in the model's own value."""
+    import readout_range_log
+    return readout_range_log.score()
 
 
 @app.get("/lab/gates/{ticker}/{asset_id}")

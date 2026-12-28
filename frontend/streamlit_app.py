@@ -85,12 +85,12 @@ if getattr(strategy_view, "REVISION", 0) < 3:
     strategy_view = importlib.reload(strategy_view)
 if not hasattr(CH, "legs_line"):
     CH = importlib.reload(CH)
-if getattr(lab_view, "REVISION", 0) < 2:
+if getattr(lab_view, "REVISION", 0) < 6:
     lab_view = importlib.reload(lab_view)
-if getattr(strategy_page, "REVISION", 0) < 4:
+if getattr(strategy_page, "REVISION", 0) < 6:
     strategy_page = importlib.reload(strategy_page)
 import catalysts_readouts as _CR
-if getattr(_CR, "REVISION", 0) < 5:
+if getattr(_CR, "REVISION", 0) < 7:
     importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)

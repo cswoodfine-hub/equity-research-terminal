@@ -203,6 +203,7 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
     import loe
     import pipeline
     import product_areas
+    import readout_moves
     import trial_readouts
     import whatchanged
 
@@ -269,6 +270,12 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
         ids |= {m.get("asset_id") for m in (verdict or {}).get("modelled") or []}
         ids |= {a.get("asset_id") for a in src["exclusivities"]}
         ids |= {r.get("asset_id") for r in src["trials"].values()}
+        # How far the share is likely to move on a pass and on a miss, from past results.
+        # It reads no value and no value reads it.
+        try:
+            src["ranges"] = readout_moves.for_company(conn, t)
+        except Exception as exc:  # noqa: BLE001  one block of the page, never the page
+            src["ranges"] = {"by_phase": {}, "why": f"the ranges did not read: {exc}"}
         src["areas"] = {aid: product_areas.area_for(conn, aid) for aid in ids if aid}
         known = {a["id"] for a in src["assets"]}
         extra = sorted(i for i in ids if i and i not in known)
@@ -694,6 +701,7 @@ def assemble(src: dict) -> dict:
         "crowding": _crowding(src.get("competition") or {}),
         "unpriced_reasons": reasons, "repeat_dates": repeats,
         "calibration": src.get("calibration"),
+        "ranges": src.get("ranges"),
     }
 
 

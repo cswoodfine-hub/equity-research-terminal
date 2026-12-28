@@ -162,10 +162,10 @@ def test_the_record_appends_once_a_day_and_invents_nothing(tmp_path):
                                         "move": 0.27, "spot": 10.0}}
 
     got = IR.record(path, today=today, moves_fn=moves)
-    lag = (dt.date(2026, 12, 20) + dt.timedelta(days=IR.TOPLINE_LAG_DAYS)).isoformat()
+    lag = (dt.date(2026, 12, 20) + dt.timedelta(days=IR.REGISTRY_LAG_DAYS)).isoformat()
     assert sorted(asked) == [("AAA", "2026-12-15"), ("AAA", lag)]   # registry dates lag
     assert got == {"as_of": "2026-12-01", "events": 2, "written": 1, "kept": 0, "no_chain": 1,
-                   "asked_today": 0}
+                   "asked_today": 0, "repeated": 0, "left_out": 0}
     again = IR.record(path, today=today, moves_fn=lambda r: {
         ("AAA", "2026-12-15"): {"expiry": "2026-12-18", "iv": 9.9, "years": 0.05,
                                 "move": 2.2, "spot": 10.0}})
@@ -284,4 +284,110 @@ def test_the_record_travels_with_the_history_and_keeps_the_tab_s_lag():
     assert "implied_moves" in history.HISTORY_TABLES
     assert history.SAME_ROW["implied_moves"] == (
         ("as_of", "ticker", "title", "options_from"), True)
-    assert IR.TOPLINE_LAG_DAYS == universe_command.TOPLINE_LAG_DAYS
+    # The tab reads the live chain from the day the record does, by the record's own rule.
+    assert not hasattr(universe_command, "TOPLINE_LAG_DAYS")
+
+
+# --- which contract is read (2026-12-28) ----------------------------------------------------
+def test_an_expiry_is_sought_from_the_day_the_result_is_likely_not_months_after():
+    """Until 2026-12-28 every registry date was read 120 days on, so nine reads in ten priced
+    an expiry a median 134 sessions out. The middle result of 229 came 59 days after."""
+    today, day = dt.date(2026, 12, 28), dt.date(2027, 2, 1)
+    assert IR.options_from(day, False, today) == day                     # a stated day is the day
+    assert IR.options_from(day, True, today) == dt.date(2027, 4, 2)      # the registry's, 60 on
+    late = dt.date(2026, 10, 1)                                          # 88 days past completion
+    assert IR.options_from(late, True, today) == late + dt.timedelta(days=120)
+    assert IR.options_from(dt.date(2026, 8, 1), True, today) is None     # past every window
+    assert IR.options_from(dt.date(2026, 12, 27), False, today) is None
+
+
+def _studies(tmp_path):
+    path = str(tmp_path / "s.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name, reporting_currency)"
+                 " VALUES (1, 'AAA', 'AAA', 'USD')")
+    trial = ("INSERT INTO trials (nct_id, title, phase, primary_outcome) VALUES (?, ?, ?, ?)")
+    conn.execute(trial, ("NCT00000001", "Wonderdrug in Asthma", "Phase 3", "FEV1 at week 52"))
+    conn.execute(trial, ("NCT00000002", "Long-term Extension of Wonderdrug", "Phase 3",
+                         "Number of participants with adverse events"))
+    conn.execute(trial, ("NCT00000003", "Wonderdrug Dose Finding", "Phase 1", "Safety"))
+    cat = ("INSERT INTO catalysts (company_id, catalyst_type, expected_date, guided_date,"
+           " date_confidence, title, description, status, is_curated)"
+           " VALUES (1, 'data readout', ?, ?, 'estimated', ?, ?, 'pending', 0)")
+    conn.execute(cat, ("2027-02-01", "2027-06-30", "Phase 3, Asthma", "NCT00000001"))
+    conn.execute(cat, ("2027-02-01", None, "Phase 3, Extension", "NCT00000002"))
+    conn.execute(cat, ("2027-02-01", None, "Phase 1, Dose", "NCT00000003"))
+    conn.commit()
+    return conn
+
+
+def test_the_company_s_date_is_used_and_studies_that_move_no_share_are_left_out(tmp_path):
+    conn = _studies(tmp_path)
+    events, left = IR.calendar(conn, dt.date(2026, 12, 28))
+    conn.close()
+    assert [(e["title"], e["expected_date"], e["options_from"]) for e in events] == [
+        ("Phase 3, Asthma", "2027-06-30", "2027-06-30")]
+    assert left == {"an extension, follow-up or safety study": 1, "a Phase 1 or Phase 4 study": 1}
+
+
+def test_a_registry_date_is_not_read_at_a_large_company(tmp_path, monkeypatch):
+    import readout_moves
+    path = _calendar(tmp_path)
+    monkeypatch.setattr(readout_moves, "company_inputs",
+                        lambda conn, cid, ticker: {"market_cap_musd": 90_000.0})
+    conn = db.get_connection(path)
+    events, left = IR.calendar(conn, dt.date(2026, 12, 1))
+    conn.close()
+    assert [e["title"] for e in events] == ["Wonderdrug Phase 3 topline"]     # the curated day
+    assert left == {"a registry date at a company of $25bn or more": 1}
+
+
+def test_a_quote_already_on_file_is_not_filed_again_as_another_day_s(tmp_path):
+    path = _calendar(tmp_path)
+    chain = {("AAA", "2026-12-15"): {"expiry": "2026-12-18", "iv": 1.2, "years": 0.05,
+                                     "move": 0.27, "spot": 10.0,
+                                     "quoted_at": "2026-11-27T16:00:00"}}
+    first = IR.record(path, today=dt.date(2026, 11, 29), moves_fn=lambda r: chain)
+    second = IR.record(path, today=dt.date(2026, 11, 30), moves_fn=lambda r: chain)
+    assert (first["written"], second["written"], second["repeated"]) == (1, 0, 1)
+    conn = db.get_connection(path)
+    assert conn.execute("SELECT COUNT(*) FROM implied_moves").fetchone()[0] == 1
+    conn.close()
+
+
+def test_a_stale_read_or_a_closed_event_is_not_what_the_market_prices_now(tmp_path):
+    conn = db.get_connection(_calendar(tmp_path))
+    add = ("INSERT INTO implied_moves (as_of, ticker, symbol, title, catalyst_id, expected_date,"
+           " options_from, expiry, iv, years, move, quoted_at) VALUES (?, 'AAA', 'AAA', ?, ?, ?,"
+           " ?, ?, 1.0, 0.05, 0.3, '2026-12-01')")
+    done = conn.execute("SELECT id FROM catalysts WHERE status = 'met'").fetchone()[0]
+    ahead = "2027-01-10"
+    conn.execute(add, ("2026-12-01", "One", None, ahead, ahead, "2027-01-15"))
+    conn.execute(add, ("2026-12-01", "Two", None, ahead, ahead, "2027-01-15"))
+    conn.execute(add, ("2026-10-01", "Stale", None, ahead, ahead, "2027-01-15"))
+    conn.execute(add, ("2026-12-01", "Closed", done, ahead, ahead, "2027-01-15"))
+    conn.execute(add, ("2026-12-01", "Past", None, "2026-12-01", "2026-12-01", "2026-12-04"))
+    conn.commit()
+    got = G.market(conn, today=dt.date(2026, 12, 5))["rows"]
+    price = IR.nearest_price(conn, "AAA", dt.date(2026, 12, 5))
+    conn.close()
+    assert {r["title"] for r in got} == {"One", "Two"}
+    assert {r["shared"] for r in got} == {2}            # the one price, said on both lines
+    assert price["events"] == 2 and price["expiry"] == "2027-01-15"
+
+
+def test_a_price_that_expires_before_the_company_s_own_date_is_not_shown(tmp_path):
+    """Elsunersen, 28 December 2026: read to 21 May 2027 on the registry's date, for a result
+    Praxis puts in 2027."""
+    conn = db.get_connection(_calendar(tmp_path))
+    cid = conn.execute("SELECT id FROM catalysts WHERE COALESCE(status, 'pending') = 'pending'").fetchone()[0]
+    conn.execute("INSERT INTO implied_moves (as_of, ticker, symbol, title, catalyst_id, expected_date,"
+                 " options_from, expiry, iv, years, move, quoted_at) VALUES ('2026-12-01', 'AAA', 'AAA',"
+                 " 'Moved', ?, '2026-12', '2027-04-30', '2027-05-21', 1.0, 0.05, 0.3, '2026-12-01')", (cid,))
+    today = dt.date(2026, 12, 5)
+    conn.execute("UPDATE catalysts SET guided_date = '2027-03-31' WHERE id = ?", (cid,))
+    assert [m["title"] for m in IR.current(conn, today, "AAA")] == ["Moved"]
+    conn.execute("UPDATE catalysts SET guided_date = '2027-12-31' WHERE id = ?", (cid,))
+    assert IR.current(conn, today, "AAA") == []
+    conn.close()

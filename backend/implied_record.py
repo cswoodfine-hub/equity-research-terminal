@@ -20,10 +20,28 @@ every script since 2026-11-30 (bot protection, not a missing listing). Where
 first, with the events the budget did not reach counted in the result. Each row says
 which source it came from and when its quote was made (migration 121).
 
-A registry-derived readout is dated by its study's primary completion, and a topline
-follows that by months, so its options are read from ``TOPLINE_LAG_DAYS`` later, the rule
-the Universe tab uses (``universe_command.TOPLINE_LAG_DAYS``). A curated date and a
-regulatory date are read from the day itself.
+From which day. An expiry covers an event only if it falls after it, and every week it falls
+later adds ordinary days to the price. ``options_from`` says where to look:
+
+- a regulator's date, a date the company has stated and a date entered by hand are read from
+  the day, or the last day of the period, itself;
+- a registry date is the study's primary completion, and the result follows it. Over 229
+  results the middle one came 59 days after, and the first expiry past 60 days covered 78% of
+  them, so it is read from ``REGISTRY_LAG_DAYS`` after. Once that has passed with no result it
+  is read from the day the result is owed by (``readout_dates.RESULT_DAYS`` after), and past
+  that it is not read at all.
+
+Until 2026-12-28 every registry date was read 120 days on and a company's own date was not
+looked at. Of the 1,815 registry rows then on file 44% showed no move for the event, half ran
+134 sessions or more to the expiry, and a study whose completion had passed was not read,
+though its result was the nearest of all.
+
+Which events. A credit goes only where the price can say something about the event
+(``_wanted``). Left out are a Phase 1 or 4 study, an extension, follow-up or safety study, and
+a trial at a company of $25bn or more that has only a registry date: a result there moves the
+share a median 1.4%, less than its ordinary days to the expiry. One price can still cover
+several events, and ``shared`` counts them. A quote already on file for the event is not
+stored again: over a weekend and a holiday the source gives the same one each day.
 
 Whose turn it is. The documented source charges a credit a contract and its free plan
 reaches about a tenth of the calendar a day, so ``order`` spends the day's credits in
@@ -47,9 +65,11 @@ from __future__ import annotations
 import datetime as dt
 
 import db
+import readout_dates
 
-HORIZON_DAYS = 180
-TOPLINE_LAG_DAYS = 120          # universe_command's own figure; a test holds them equal
+HORIZON_DAYS = 270              # a first-half date stated in the autumn is inside it
+REGISTRY_LAG_DAYS = 60          # from a primary completion to the day an expiry is sought from
+CURRENT_DAYS = 45               # a read older than this no longer says what the market prices
 NEAR_SHARE = 0.5                # of the day's credits, kept for the events nearest their date
 WANTED_PARTS = 7                # an event wants reading once for each seventh of the time left
 CONTRACTS = 4                   # options_marketdata asks two strikes, each with two sides
@@ -70,27 +90,79 @@ def _day(text: str | None) -> dt.date | None:
     return None
 
 
-def due(conn, today: dt.date) -> list:
-    """The pending events inside the horizon at companies whose options can be read."""
+def options_from(day: dt.date, registry: bool, today: dt.date) -> dt.date | None:
+    """The day an expiry has to reach to cover an event dated ``day``, or None where the
+    event is past. ``registry`` says the date is a study's primary completion."""
+    if not registry:
+        return day if day >= today else None
+    for lag in (REGISTRY_LAG_DAYS, readout_dates.RESULT_DAYS):
+        at = day + dt.timedelta(days=lag)
+        if at >= today:
+            return at
+    return None
+
+
+def _wanted(conn, r, registry: bool, large) -> str | None:
+    """Why an event's price is not asked for, or None where it is. ``large`` is asked only
+    when the answer turns on it."""
+    if (r["catalyst_type"] or "") != "data readout":
+        return None
+    import extension_studies
+    import readout_moves
+    study = readout_moves.study_of(conn, r["nct_id"], r["description"])
+    title = study.get("title") or r["title"]
+    if (study.get("phase") or "") in ("Phase 1", "Phase 4"):
+        return "a Phase 1 or Phase 4 study"
+    if extension_studies.not_registrational(title, study.get("primary_outcome")):
+        return "an extension, follow-up or safety study"
+    if registry and large():
+        return "a registry date at a company of $25bn or more"
+    return None
+
+
+def calendar(conn, today: dt.date) -> tuple:
+    """(the pending events whose options are read, {why: how many are not}) inside the
+    horizon."""
+    import readout_moves
     end = today + dt.timedelta(days=HORIZON_DAYS)
-    out = []
+    out, left, size = [], {}, {}
+
+    def large(cid, ticker):
+        if cid not in size:
+            cap = readout_moves.company_inputs(conn, cid, ticker)["market_cap_musd"]
+            size[cid] = (cap or 0) >= readout_moves.LARGE_MUSD
+        return size[cid]
     for r in conn.execute(
-            """SELECT cat.id, c.ticker, COALESCE(NULLIF(c.us_adr_ticker, ''), c.ticker) AS symbol,
-                      cat.title, cat.catalyst_type, cat.expected_date, cat.is_curated
+            """SELECT cat.id, c.id AS company_id, c.ticker,
+                      COALESCE(NULLIF(c.us_adr_ticker, ''), c.ticker) AS symbol,
+                      cat.title, cat.catalyst_type, cat.expected_date, cat.guided_date,
+                      cat.is_curated, cat.nct_id, cat.description
                  FROM catalysts cat JOIN companies c ON c.id = cat.company_id
                 WHERE COALESCE(cat.status, 'pending') = 'pending'
                   AND cat.title IS NOT NULL AND cat.title <> ''
-                ORDER BY c.ticker, cat.expected_date, cat.id"""):
-        day = _day(r["expected_date"])
-        if day is None or not (today <= day <= end):
+                ORDER BY c.ticker, cat.expected_date, cat.id""").fetchall():
+        readout = (r["catalyst_type"] or "") == "data readout"
+        stated = r["guided_date"] if readout else None
+        registry = readout and not stated and not r["is_curated"]
+        day = _day(stated or r["expected_date"])
+        start = options_from(day, registry, today) if day is not None else None
+        if start is None or day > end:
             continue
-        registry = (r["catalyst_type"] or "") == "data readout" and not r["is_curated"]
-        start = day + dt.timedelta(days=TOPLINE_LAG_DAYS) if registry else day
+        why = _wanted(conn, r, registry,
+                      lambda r=r: large(r["company_id"], r["ticker"]))
+        if why:
+            left[why] = left.get(why, 0) + 1
+            continue
         out.append({"catalyst_id": r["id"], "ticker": r["ticker"], "symbol": r["symbol"],
                     "title": r["title"], "catalyst_type": r["catalyst_type"],
-                    "expected_date": r["expected_date"],
+                    "expected_date": stated or r["expected_date"],
                     "options_from": start.isoformat()})
-    return out
+    return out, left
+
+
+def due(conn, today: dt.date) -> list:
+    """The pending events inside the horizon whose options are read."""
+    return calendar(conn, today)[0]
 
 
 def _name(e: dict) -> tuple:
@@ -154,17 +226,19 @@ def order(events: list, last: dict, today: dt.date, budget: int) -> list:
 
 def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
            moves_fn=None) -> dict:
-    """Append the day's implied moves. {"as_of", "events", "written", "kept", "no_chain"},
+    """Append the day's implied moves. {"as_of", "events", "written", "kept", "repeated",
+    "no_chain", "left_out"}, ``repeated`` counting the quotes already on file for the event,
     and ``asked_today`` for the events an earlier run the same day already asked for,
     which are not asked for again. ``moves_fn`` stands in for
     ``market_reads.implied_moves`` in tests."""
     today = today or dt.datetime.now(dt.timezone.utc).date()
     as_of = as_of or today.isoformat()
     conn = db.get_connection(db_path)
-    out = {"as_of": as_of, "events": 0, "written": 0, "kept": 0, "no_chain": 0,
-           "asked_today": 0}
+    out = {"as_of": as_of, "events": 0, "written": 0, "kept": 0, "repeated": 0,
+           "no_chain": 0, "asked_today": 0, "left_out": 0}
     try:
-        events = due(conn, today)
+        events, left = calendar(conn, today)
+        out["left_out"] = sum(left.values())
         out["events"] = len(events)
         last = asked(conn)
         done = [e for e in events if last.get(_name(e)) == as_of]
@@ -203,6 +277,13 @@ def record(db_path=None, as_of: str | None = None, today: dt.date | None = None,
                      out.get("source"), "move" if got else "none"))
             if not got:
                 out["no_chain"] += 1
+                continue
+            if move.get("quoted_at") and conn.execute(
+                    "SELECT 1 FROM implied_moves WHERE ticker = ? AND title = ?"
+                    " AND expiry = ? AND quoted_at = ?",
+                    (e["ticker"], e["title"], move.get("expiry"),
+                     move["quoted_at"])).fetchone():
+                out["repeated"] += 1
                 continue
             cur = conn.execute(
                 """INSERT OR IGNORE INTO implied_moves
@@ -249,6 +330,57 @@ def latest(conn) -> dict:
     return {(r["ticker"], r["title"]): dict(r) for r in rows}
 
 
+def current(conn, today: dt.date | None = None, ticker: str | None = None) -> list:
+    """What the market prices now: each event's newest read, where it is no older than
+    ``CURRENT_DAYS``, its expiry has not passed, and the event is still pending and ahead. A
+    registry date is a study's completion, so a study past it with no result yet is ahead
+    until the day its options are read from. A read made on the registry's date for a result
+    the company has since put after the expiry prices nothing of it, and is left out."""
+    today = today or dt.date.today()
+    floor = (today - dt.timedelta(days=CURRENT_DAYS)).isoformat()
+    closed = {r[0] for r in conn.execute(
+        "SELECT id FROM catalysts WHERE COALESCE(status, 'pending') <> 'pending'")}
+    stated = {r[0]: r[1] for r in conn.execute(
+        "SELECT id, guided_date FROM catalysts WHERE guided_date IS NOT NULL")}
+
+    def ahead(m) -> bool:
+        days = [_day(m.get(k)) for k in ("expected_date", "options_from")]
+        days = [d for d in days if d is not None]
+        return (m["as_of"] >= floor and m["expiry"] >= today.isoformat()
+                and m.get("catalyst_id") not in closed
+                and (stated.get(m.get("catalyst_id")) or "") <= m["expiry"]
+                and (not days or max(days) >= today))
+    return [m for m in latest(conn).values()
+            if (ticker is None or m["ticker"] == ticker) and ahead(m)]
+
+
+def nearest_price(conn, ticker: str, today: dt.date | None = None) -> dict | None:
+    """The move the options price over the company's next event: the current read with the
+    soonest expiry, its event's own part, and how many of the events ahead share that one
+    price. None where nothing current is on file."""
+    rows = current(conn, today, ticker)
+    if not rows:
+        return None
+    # The soonest expiry, and of those the chain quoted last.
+    soonest = min(r["expiry"] for r in rows)
+    m = max((r for r in rows if r["expiry"] == soonest), key=lambda r: r.get("quoted_at") or r["as_of"])
+    own = event_only(m, closes(conn, ticker))
+    return {"move": m["move"], "event_move": own["event_move"], "why": own["why"],
+            "expiry": m["expiry"], "as_of": m["as_of"], "quoted_at": m.get("quoted_at"),
+            "title": m["title"], "events": shared(rows)[(ticker, m["expiry"], m.get("quoted_at"))]}
+
+
+def shared(rows: list) -> dict:
+    """{(ticker, expiry, quoted_at): how many of ``rows`` rest on that one price}. A chain
+    prices the share to a date, so every event before the expiry reads the same figure and
+    none of them can claim it."""
+    out: dict = {}
+    for r in rows:
+        key = (r["ticker"], r["expiry"], r.get("quoted_at"))
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
 def series(conn, ticker: str) -> list:
     """Every event on file for a company, each with its reads in day order: how the
     move the options priced for it changed as it drew near. An event is its title and
@@ -275,13 +407,13 @@ def coverage(conn, today: dt.date | None = None) -> dict:
     """How much of the calendar ahead the record holds a figure for, and what the last
     day's read did. Counts only: which event is whose turn is ``order``'s to say."""
     today = today or dt.datetime.now(dt.timezone.utc).date()
-    events = due(conn, today)
+    events, left = calendar(conn, today)
     last = asked(conn)
     held = set()
     if _exists(conn):
         held = {(r["ticker"], r["title"], r["options_from"]) for r in conn.execute(
             "SELECT DISTINCT ticker, title, options_from FROM implied_moves")}
-    out = {"events": len(events),
+    out = {"events": len(events), "left_out": left,
            "with_figure": sum(1 for e in events if _name(e) in held),
            "never_asked": [{"ticker": e["ticker"], "name": e["title"],
                             "why": f"due {e['expected_date']}, not asked for yet"}
