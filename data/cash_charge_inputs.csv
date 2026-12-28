@@ -1,174 +1,157 @@
 # What backend/cash_charge.py needs that the book does not hold, by company and fiscal year, in
 # millions of the reporting currency, from the annual report the accession names. item is one of:
-#   tax_paid                   income taxes paid, net of refunds, all of them: the charge is struck before tax. The
-#                              current tax expense where other_current_items carries the change in tax owed
-#   other_current_items        the rest of working capital, as the cash flow statement signs it, where the book's
-#                              own rows stop at receivables, stock and trade payables: accrued liabilities,
-#                              rebates among them. Most filers print these with payables, where they count already
-#   lease_repayments           principal paid on leases under financing, which IFRS leaves out of operating cash
+#   working_capital            every change in assets and liabilities the operating section shows, summed, tax
+#                              among them. An increase in cash is positive
+#   current_tax                the year's current tax: the charge is struck before tax
 #   interest_received          interest received in operating cash flow, or interest income where the filing
 #                              prints no cash figure. A filer that books it under investing has no row
-#   stock_pay                  share-based payments, where the book's own row is missing or short
+#   dividends_received         dividends in operating cash flow from a stake since sold
+#   stock_pay                  share-based payments, where the book's own row is missing
 #   licences_in_capex          licence purchases inside the line the book holds as capital spending
 #   operating_cash_continuing  operating cash flow without a business the revenue leaves out
 #   noncash_revenue            a non-cash item inside filed revenue, signed as revenue carries it
+#   cost_line_items            a non-cash item inside the filed cost lines
+#   deal_charge                a deal's charge inside the filed cost lines, out of them and of the cash alike
 #   partner_profit             a partner's profit share outside the filed cost lines, charged to its products
 #                              by data/partner_profit_share.csv
-#   cost_line_items            a non-cash or deal item inside the filed cost lines
 #   own_line_income            other operating income valued as a company line of its own, so taken out of the cash
-# Bristol Myers and Johnson & Johnson have no rows: see the module. Lilly's 2025 interest income is not
-# printed in its annual report, so that year has no row, which flatters its charge by about a tenth of a point. Vertex and Lantheus have none: Vertex stays at its
-# floor, and Lantheus is held at the price it has agreed to be bought for.
+#   lease_repayments           principal paid on leases under financing, which IFRS leaves out of operating cash
+# Lilly's 2025 interest income is not printed in its annual report, so that year has no row, which flatters
+# its charge by about a tenth of a point.
 ticker,fiscal_year,item,amount,unit,accession,note
-ABBV,2025,tax_paid,3626,USD,0001551152-26-000008,"income taxes paid, net of refunds"
+ABBV,2023,current_tax,4266,USD,0001551152-26-000008,income tax expense less the deferred tax line of the cash flow statement
+ABBV,2024,current_tax,879,USD,0001551152-26-000008,income tax expense less the deferred tax line of the cash flow statement
+ABBV,2025,current_tax,2856,USD,0001551152-26-000008,income tax expense less the deferred tax line of the cash flow statement
 ABBV,2025,interest_received,266,USD,0001551152-26-000008,interest income; the filing does not print the cash received
-AMGN,2023,tax_paid,3400,USD,0000318154-26-000010,"income taxes paid, net of refunds"
-AMGN,2024,tax_paid,2900,USD,0000318154-26-000010,"income taxes paid, net of refunds"
-AMGN,2025,tax_paid,4300,USD,0000318154-26-000010,"income taxes paid, net of refunds"
+ABBV,2023,working_capital,3813,USD,0001551152-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+ABBV,2024,working_capital,-2782,USD,0001551152-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+ABBV,2025,working_capital,-2362,USD,0001551152-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+AMGN,2023,current_tax,2411,USD,0000318154-26-000010,income tax expense less the deferred tax line of the cash flow statement
+AMGN,2024,current_tax,1747,USD,0000318154-26-000010,income tax expense less the deferred tax line of the cash flow statement
+AMGN,2025,current_tax,1986,USD,0000318154-26-000010,income tax expense less the deferred tax line of the cash flow statement
 AMGN,2023,interest_received,1200,USD,0000318154-26-000010,interest income; the filing does not print the cash received
 AMGN,2024,interest_received,510,USD,0000318154-26-000010,interest income; the filing does not print the cash received
 AMGN,2025,interest_received,408,USD,0000318154-26-000010,interest income; the filing does not print the cash received
-AZN,2023,tax_paid,2366,USD,0001104659-26-019130,"income taxes paid, net of refunds"
-AZN,2024,tax_paid,2750,USD,0001104659-26-019130,"income taxes paid, net of refunds"
-AZN,2025,tax_paid,2845,USD,0001104659-26-019130,"income taxes paid, net of refunds"
+AMGN,2023,working_capital,-484,USD,0000318154-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+AMGN,2024,working_capital,2365,USD,0000318154-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+AMGN,2025,working_capital,-1978,USD,0000318154-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+AZN,2023,current_tax,2366,USD,0001104659-26-019130,tax paid: the statement starts from profit before tax
+AZN,2024,current_tax,2750,USD,0001104659-26-019130,tax paid: the statement starts from profit before tax
+AZN,2025,current_tax,2845,USD,0001104659-26-019130,tax paid: the statement starts from profit before tax
+AZN,2023,lease_repayments,268,USD,0001104659-26-019130,repayment of obligations under leases (cash flow statement)
+AZN,2024,lease_repayments,316,USD,0001104659-26-019130,repayment of obligations under leases (cash flow statement)
+AZN,2025,lease_repayments,372,USD,0001104659-26-019130,repayment of obligations under leases (cash flow statement)
 AZN,2023,stock_pay,579,USD,0001104659-26-019130,share-based payments added back in operating cash flow
 AZN,2024,stock_pay,660,USD,0001104659-26-019130,share-based payments added back in operating cash flow
 AZN,2025,stock_pay,719,USD,0001104659-26-019130,share-based payments added back in operating cash flow
-BIIB,2023,tax_paid,740.7,USD,0000875045-26-000013,"income taxes paid, net of refunds"
-BIIB,2024,tax_paid,355.1,USD,0000875045-26-000013,"income taxes paid, net of refunds"
-BIIB,2025,tax_paid,864,USD,0000875045-26-000013,"income taxes paid, net of refunds"
+AZN,2023,working_capital,300,USD,0001104659-26-019130,"changes in receivables, inventories, and payables and provisions; tax paid is a line of its own"
+AZN,2024,working_capital,-893,USD,0001104659-26-019130,"changes in receivables, inventories, and payables and provisions; tax paid is a line of its own"
+AZN,2025,working_capital,-1137,USD,0001104659-26-019130,"changes in receivables, inventories, and payables and provisions; tax paid is a line of its own"
+BIIB,2023,current_tax,441.1,USD,0000875045-26-000013,income tax expense less the deferred tax line of the cash flow statement
+BIIB,2024,current_tax,431.9,USD,0000875045-26-000013,income tax expense less the deferred tax line of the cash flow statement
+BIIB,2025,current_tax,-98.0,USD,0000875045-26-000013,income tax expense less the deferred tax line of the cash flow statement
 BIIB,2023,interest_received,276.5,USD,0000875045-26-000013,interest income; the filing does not print the cash received
 BIIB,2024,interest_received,67.6,USD,0000875045-26-000013,interest income; the filing does not print the cash received
 BIIB,2025,interest_received,125,USD,0000875045-26-000013,interest income; the filing does not print the cash received
-BMRN,2023,tax_paid,73.3,USD,0001048477-26-000004,"income taxes paid, net of refunds"
-BMRN,2024,tax_paid,57.3,USD,0001048477-26-000004,"income taxes paid, net of refunds"
-BMRN,2025,tax_paid,96.2,USD,0001048477-26-000004,"income taxes paid, net of refunds"
-BMRN,2023,interest_received,58.3,USD,0001048477-26-000004,interest income; the filing does not print the cash received
-BMRN,2024,interest_received,74.9,USD,0001048477-26-000004,interest income; the filing does not print the cash received
-BMRN,2025,interest_received,74.9,USD,0001048477-26-000004,interest income; the filing does not print the cash received
-GILD,2023,tax_paid,3990,USD,0000882095-26-000006,"income taxes paid, net of refunds"
-GILD,2024,tax_paid,2779,USD,0000882095-26-000006,"income taxes paid, net of refunds"
-GILD,2025,tax_paid,3215,USD,0000882095-26-000006,"income taxes paid, net of refunds"
+BIIB,2023,working_capital,-648.7,USD,0000875045-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+BIIB,2024,working_capital,-155.2,USD,0000875045-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+BIIB,2025,working_capital,-1057.6,USD,0000875045-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+GILD,2023,current_tax,2209,USD,0000882095-26-000006,income tax expense less the deferred tax line of the cash flow statement
+GILD,2024,current_tax,2055,USD,0000882095-26-000006,income tax expense less the deferred tax line of the cash flow statement
+GILD,2025,current_tax,1126,USD,0000882095-26-000006,income tax expense less the deferred tax line of the cash flow statement
 GILD,2023,interest_received,376,USD,0000882095-26-000006,interest income; the filing does not print the cash received
 GILD,2024,interest_received,281,USD,0000882095-26-000006,interest income; the filing does not print the cash received
 GILD,2025,interest_received,349,USD,0000882095-26-000006,interest income; the filing does not print the cash received
-GSK,2023,tax_paid,1328,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
-GSK,2024,tax_paid,1307,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
-GSK,2025,tax_paid,1202,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
-GSK,2023,stock_pay,307,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
-GSK,2024,stock_pay,344,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
-GSK,2025,stock_pay,374,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
-INCY,2023,tax_paid,378.2,USD,0000879169-26-000010,"income taxes paid, net of refunds"
-INCY,2024,tax_paid,373.1,USD,0000879169-26-000010,"income taxes paid, net of refunds"
-INCY,2025,tax_paid,212.2,USD,0000879169-26-000010,"income taxes paid, net of refunds"
+GILD,2023,working_capital,-2303,USD,0000882095-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+GILD,2024,working_capital,-880,USD,0000882095-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+GILD,2025,working_capital,-3948,USD,0000882095-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+INCY,2023,current_tax,395.5,USD,0000879169-26-000010,income tax expense less the deferred tax line of the cash flow statement
+INCY,2024,current_tax,369.6,USD,0000879169-26-000010,income tax expense less the deferred tax line of the cash flow statement
+INCY,2025,current_tax,130.1,USD,0000879169-26-000010,income tax expense less the deferred tax line of the cash flow statement
 INCY,2023,interest_received,158.4,USD,0000879169-26-000010,interest income; the filing does not print the cash received
 INCY,2024,interest_received,128.7,USD,0000879169-26-000010,interest income; the filing does not print the cash received
 INCY,2025,interest_received,105.6,USD,0000879169-26-000010,interest income; the filing does not print the cash received
-LLY,2018,tax_paid,1076.7,USD,0000059478-21-000083,"income taxes paid, net of refunds"
-LLY,2019,tax_paid,1180.5,USD,0000059478-22-000068,"income taxes paid, net of refunds"
-LLY,2020,tax_paid,954.6,USD,0000059478-23-000082,"income taxes paid, net of refunds"
-LLY,2021,tax_paid,1598.8,USD,0000059478-24-000065,"income taxes paid, net of refunds"
-LLY,2022,tax_paid,2672.9,USD,0000059478-25-000067,"income taxes paid, net of refunds"
-LLY,2023,tax_paid,5558.8,USD,0000059478-26-000013,"income taxes paid, net of refunds"
-LLY,2024,tax_paid,6562.1,USD,0000059478-26-000013,"income taxes paid, net of refunds"
-LLY,2025,tax_paid,10814,USD,0000059478-26-000013,"income taxes paid, net of refunds"
-LLY,2018,interest_received,159.3,USD,0000059478-21-000083,interest income; the filing does not print the cash received
-LLY,2019,interest_received,80.4,USD,0000059478-22-000068,interest income; the filing does not print the cash received
-LLY,2020,interest_received,33,USD,0000059478-23-000082,interest income; the filing does not print the cash received
-LLY,2021,interest_received,25.4,USD,0000059478-24-000065,interest income; the filing does not print the cash received
-LLY,2022,interest_received,62.8,USD,0000059478-25-000067,interest income; the filing does not print the cash received
+INCY,2023,working_capital,-248.7,USD,0000879169-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+INCY,2024,working_capital,138.2,USD,0000879169-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+INCY,2025,working_capital,-527.2,USD,0000879169-26-000010,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+LLY,2023,current_tax,3655,USD,0000059478-26-000013,income tax expense less the deferred tax line of the cash flow statement
+LLY,2024,current_tax,4773,USD,0000059478-26-000013,income tax expense less the deferred tax line of the cash flow statement
+LLY,2025,current_tax,6798,USD,0000059478-26-000013,income tax expense less the deferred tax line of the cash flow statement
 LLY,2023,interest_received,173.6,USD,0000059478-26-000013,interest income; the filing does not print the cash received
 LLY,2024,interest_received,175.2,USD,0000059478-26-000013,interest income; the filing does not print the cash received
-LLY,2018,stock_pay,279.5,USD,0000059478-21-000083,share-based payments added back in operating cash flow
-LLY,2019,stock_pay,312.4,USD,0000059478-22-000068,share-based payments added back in operating cash flow
-LLY,2020,stock_pay,308.1,USD,0000059478-23-000082,share-based payments added back in operating cash flow
-LLY,2021,stock_pay,342.8,USD,0000059478-24-000065,share-based payments added back in operating cash flow
-LLY,2022,stock_pay,371.1,USD,0000059478-25-000067,share-based payments added back in operating cash flow
 LLY,2023,stock_pay,629,USD,0000059478-26-000013,share-based payments added back in operating cash flow
 LLY,2024,stock_pay,646,USD,0000059478-26-000013,share-based payments added back in operating cash flow
 LLY,2025,stock_pay,626,USD,0000059478-26-000013,share-based payments added back in operating cash flow
-MRK,2023,tax_paid,4338,USD,0000310158-26-000063,"income taxes paid, net of refunds"
-MRK,2024,tax_paid,3928,USD,0000310158-26-000063,"income taxes paid, net of refunds"
-MRK,2025,tax_paid,6086,USD,0000310158-26-000063,"income taxes paid, net of refunds"
+LLY,2023,working_capital,-3055,USD,0000059478-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+LLY,2024,working_capital,-5384,USD,0000059478-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+LLY,2025,working_capital,-8093,USD,0000059478-26-000013,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+MRK,2023,current_tax,3411,USD,0000310158-26-000063,income tax expense less the deferred tax line of the cash flow statement
+MRK,2024,current_tax,4052,USD,0000310158-26-000063,income tax expense less the deferred tax line of the cash flow statement
+MRK,2025,current_tax,4475,USD,0000310158-26-000063,income tax expense less the deferred tax line of the cash flow statement
+MRK,2023,deal_charge,5500,USD,0000310158-26-000063,charge to research and development for the Daiichi Sankyo collaboration: $4.0 billion upfront and $1.5 billion of continuation payments (Note 4)
 MRK,2023,interest_received,365,USD,0000310158-26-000063,interest income; the filing does not print the cash received
 MRK,2024,interest_received,415,USD,0000310158-26-000063,interest income; the filing does not print the cash received
 MRK,2025,interest_received,343,USD,0000310158-26-000063,interest income; the filing does not print the cash received
-NVO,2023,tax_paid,25897,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
-NVO,2024,tax_paid,29636,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
-NVO,2025,tax_paid,32014,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
-NVO,2023,interest_received,1072,DKK,0000353278-26-000012,interest received inside operating cash flow
-NVO,2024,interest_received,1884,DKK,0000353278-26-000012,interest received inside operating cash flow
-NVO,2025,interest_received,1398,DKK,0000353278-26-000012,interest received inside operating cash flow
-NVO,2023,stock_pay,2149,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
-NVO,2024,stock_pay,2289,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
-NVO,2025,stock_pay,1435,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
-NVS,2023,tax_paid,2787,USD,0001114448-26-000004,"income taxes paid, net of refunds"
-NVS,2024,tax_paid,2258,USD,0001114448-26-000004,"income taxes paid, net of refunds"
-NVS,2025,tax_paid,2562,USD,0001114448-26-000004,"income taxes paid, net of refunds"
-NVS,2023,interest_received,645,USD,0001114448-26-000004,interest received inside operating cash flow
-NVS,2024,interest_received,489,USD,0001114448-26-000004,interest received inside operating cash flow
-NVS,2025,interest_received,310,USD,0001114448-26-000004,interest received inside operating cash flow
-NVS,2023,stock_pay,865,USD,0001114448-26-000004,share-based payments added back in operating cash flow
-NVS,2024,stock_pay,1044,USD,0001114448-26-000004,share-based payments added back in operating cash flow
-NVS,2025,stock_pay,1096,USD,0001114448-26-000004,share-based payments added back in operating cash flow
-PFE,2023,tax_paid,3147,USD,0000078003-26-000026,"income taxes paid, net of refunds"
-PFE,2024,tax_paid,3605,USD,0000078003-26-000026,"income taxes paid, net of refunds"
-PFE,2025,tax_paid,4688,USD,0000078003-26-000026,"income taxes paid, net of refunds"
+MRK,2023,working_capital,-2205,USD,0000310158-26-000063,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+MRK,2024,working_capital,-3667,USD,0000310158-26-000063,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+MRK,2025,working_capital,-6976,USD,0000310158-26-000063,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+PFE,2023,cost_line_items,6199,USD,0000078003-26-000026,"inventory write-offs and related charges associated with COVID-19 products, in cost of sales (cash flow statement)"
+PFE,2023,current_tax,2327,USD,0000078003-26-000026,income tax expense less the deferred tax line of the cash flow statement
+PFE,2024,current_tax,2074,USD,0000078003-26-000026,income tax expense less the deferred tax line of the cash flow statement
+PFE,2025,current_tax,1867,USD,0000078003-26-000026,income tax expense less the deferred tax line of the cash flow statement
+PFE,2023,dividends_received,265,USD,0000078003-26-000026,"dividend income from ViiV (Note 17), whose stake Pfizer sold in 2026 for $1,875 million (10-Q 0000078003-26-000127), now in net debt"
+PFE,2024,dividends_received,272,USD,0000078003-26-000026,"dividend income from ViiV (Note 17), whose stake Pfizer sold in 2026 for $1,875 million (10-Q 0000078003-26-000127), now in net debt"
+PFE,2025,dividends_received,265,USD,0000078003-26-000026,"dividend income from ViiV (Note 17), whose stake Pfizer sold in 2026 for $1,875 million (10-Q 0000078003-26-000127), now in net debt"
 PFE,2023,interest_received,1624,USD,0000078003-26-000026,interest income; the filing does not print the cash received
 PFE,2024,interest_received,545,USD,0000078003-26-000026,interest income; the filing does not print the cash received
 PFE,2025,interest_received,603,USD,0000078003-26-000026,interest income; the filing does not print the cash received
-REGN,2023,tax_paid,870.3,USD,0000872589-26-000008,"income taxes paid, net of refunds"
-REGN,2024,tax_paid,743,USD,0000872589-26-000008,"income taxes paid, net of refunds"
-REGN,2025,tax_paid,1253,USD,0000872589-26-000008,"income taxes paid, net of refunds"
+PFE,2023,noncash_revenue,-3500,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
+PFE,2024,noncash_revenue,771,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
+PFE,2023,working_capital,-2172,USD,0000078003-26-000026,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+PFE,2024,working_capital,-3066,USD,0000078003-26-000026,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+PFE,2025,working_capital,-5354,USD,0000078003-26-000026,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+REGN,2023,current_tax,1083.5,USD,0000872589-26-000008,income tax expense less the deferred tax line of the cash flow statement
+REGN,2024,current_tax,1124.6,USD,0000872589-26-000008,income tax expense less the deferred tax line of the cash flow statement
+REGN,2025,current_tax,1511.2,USD,0000872589-26-000008,income tax expense less the deferred tax line of the cash flow statement
 REGN,2023,interest_received,495.9,USD,0000872589-26-000008,interest income; the filing does not print the cash received
 REGN,2024,interest_received,711.4,USD,0000872589-26-000008,interest income; the filing does not print the cash received
 REGN,2025,interest_received,716.8,USD,0000872589-26-000008,interest income; the filing does not print the cash received
-SNY,2023,tax_paid,2251,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
-SNY,2024,tax_paid,2152,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
-SNY,2025,tax_paid,3437,EUR,0001628280-26-008403,"current tax expense (Note D.30), not tax paid: the change in tax owed is inside other_current_items, which is taken out"
+REGN,2023,working_capital,-94.1,USD,0000872589-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+REGN,2024,working_capital,-618.3,USD,0000872589-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+REGN,2025,working_capital,532.6,USD,0000872589-26-000008,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+SNY,2023,current_tax,2251,EUR,0001628280-26-008403,current tax expense (Note D.30)
+SNY,2024,current_tax,2152,EUR,0001628280-26-008403,current tax expense (Note D.30)
+SNY,2025,current_tax,3437,EUR,0001628280-26-008403,current tax expense (Note D.30)
 SNY,2023,interest_received,547,EUR,0001628280-26-008403,interest received inside operating cash flow
 SNY,2024,interest_received,447,EUR,0001628280-26-008403,interest received inside operating cash flow
 SNY,2025,interest_received,331,EUR,0001628280-26-008403,interest received inside operating cash flow
-SNY,2023,stock_pay,260,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
-SNY,2024,stock_pay,278,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
-SNY,2025,stock_pay,313,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
-UTHR,2023,tax_paid,332.5,USD,0001082554-26-000006,"income taxes paid, net of refunds"
-UTHR,2024,tax_paid,400.6,USD,0001082554-26-000006,"income taxes paid, net of refunds"
-UTHR,2025,tax_paid,313.3,USD,0001082554-26-000006,"income taxes paid, net of refunds"
-UTHR,2023,interest_received,162.7,USD,0001082554-26-000006,interest income; the filing does not print the cash received
-UTHR,2024,interest_received,199.1,USD,0001082554-26-000006,interest income; the filing does not print the cash received
-UTHR,2025,interest_received,192,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+SNY,2023,lease_repayments,253,EUR,0001628280-26-008403,repayments of lease liabilities (cash flow statement)
+SNY,2024,lease_repayments,282,EUR,0001628280-26-008403,repayments of lease liabilities (cash flow statement)
+SNY,2025,lease_repayments,333,EUR,0001628280-26-008403,repayments of lease liabilities (cash flow statement)
 SNY,2023,licences_in_capex,1287,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
 SNY,2024,licences_in_capex,1462,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
 SNY,2025,licences_in_capex,1776,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
 SNY,2023,operating_cash_continuing,9271,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
 SNY,2024,operating_cash_continuing,8607,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
 SNY,2025,operating_cash_continuing,10561,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
-PFE,2023,noncash_revenue,-3500,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
-PFE,2024,noncash_revenue,771,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
-PFE,2023,cost_line_items,6199,USD,0000078003-26-000026,"inventory write-offs and related charges associated with COVID-19 products, in cost of sales (cash flow statement)"
-MRK,2023,cost_line_items,5500,USD,0000310158-26-000063,charge to research and development for the Daiichi Sankyo collaboration: $4.0 billion upfront and $1.5 billion of continuation payments (Note 4). The payments are in data/cash_one_offs.csv
-SNY,2023,partner_profit,3216,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,196, and expenses for the other pharmaceutical partners, 20, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
-SNY,2024,partner_profit,4139,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,947, and expenses for the other pharmaceutical partners, 192, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
-SNY,2025,partner_profit,5401,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 5,065, and expenses for the other pharmaceutical partners, 336, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
-SNY,2023,other_current_items,1493,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
-SNY,2024,other_current_items,-899,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
-SNY,2025,other_current_items,2638,EUR,0001628280-26-008403,"net change in other current assets and other current liabilities (cash flow statement)"
-MRK,2023,other_current_items,1783,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
-MRK,2024,other_current_items,-2328,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
-MRK,2025,other_current_items,-1841,USD,0000310158-26-000063,"net change in accrued and other current liabilities (cash flow statement); income taxes payable is a line of its own"
-SNY,2023,lease_repayments,253,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
-SNY,2024,lease_repayments,282,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
-SNY,2025,lease_repayments,333,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
 SNY,2023,own_line_income,102,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
 SNY,2024,own_line_income,186,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
 SNY,2025,own_line_income,475,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
-AZN,2023,lease_repayments,268,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
-AZN,2024,lease_repayments,316,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
-AZN,2025,lease_repayments,372,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
-GSK,2023,lease_repayments,197,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
-GSK,2024,lease_repayments,226,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
-GSK,2025,lease_repayments,241,GBP,0001131399-26-000004,"repayment of lease liabilities (cash flow statement)"
-NVS,2023,lease_repayments,258,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
-NVS,2024,lease_repayments,262,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
-NVS,2025,lease_repayments,281,USD,0001114448-26-000004,"payments of lease liabilities (cash flow statement)"
+SNY,2023,partner_profit,3216,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,196, and expenses for the other pharmaceutical partners, 20, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
+SNY,2024,partner_profit,4139,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,947, and expenses for the other pharmaceutical partners, 192, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
+SNY,2025,partner_profit,5401,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 5,065, and expenses for the other pharmaceutical partners, 336, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
+SNY,2023,stock_pay,260,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+SNY,2024,stock_pay,278,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+SNY,2025,stock_pay,313,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+SNY,2023,working_capital,413,EUR,0001628280-26-008403,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+SNY,2024,working_capital,-615,EUR,0001628280-26-008403,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+SNY,2025,working_capital,1795,EUR,0001628280-26-008403,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+UTHR,2023,current_tax,353.9,USD,0001082554-26-000006,income tax expense less the deferred tax line of the cash flow statement
+UTHR,2024,current_tax,408.0,USD,0001082554-26-000006,income tax expense less the deferred tax line of the cash flow statement
+UTHR,2025,current_tax,281.5,USD,0001082554-26-000006,income tax expense less the deferred tax line of the cash flow statement
+UTHR,2023,interest_received,162.7,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+UTHR,2024,interest_received,199.1,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+UTHR,2025,interest_received,192,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+UTHR,2023,working_capital,-33.4,USD,0001082554-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+UTHR,2024,working_capital,3.9,USD,0001082554-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"
+UTHR,2025,working_capital,-106.5,USD,0001082554-26-000006,"the changes in assets and liabilities in operating cash flow, summed, tax lines among them; an increase in cash is positive"

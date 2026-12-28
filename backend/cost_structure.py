@@ -47,6 +47,7 @@ TAX_FORWARD = DATA_DIR / "tax_forward.csv"
 GA_SPLIT = DATA_DIR / "ga_split.csv"
 CASH_CHARGE = DATA_DIR / "cash_charge.csv"
 PARTNER_PROFIT = DATA_DIR / "partner_profit_share.csv"
+PARTNER_BOOKED = DATA_DIR / "partner_booked_sales.csv"
 SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
 PEPTIDE = re.compile(r"tide\b", re.I)
 _PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
@@ -204,11 +205,44 @@ def partner_profits() -> dict:
     return out
 
 
-def own_cost_of_sales(ticker: str | None, cogs: float | None) -> float | None:
-    """The company's cost of sales without the profit it hands a partner on one product."""
+@functools.lru_cache(maxsize=1)
+def partner_booked() -> dict:
+    """{ticker: {"lift": how much more the sales that carry a cost of sales carry once a partner's
+    carry none, "free": {product or line: the share of its sales a partner books}}} from
+    data/partner_booked_sales.csv. The lift leaves the company's first-year total where it was."""
+    held: dict = {}
+    for row in _rows(PARTNER_BOOKED):
+        held.setdefault(row["ticker"].upper(), []).append(row)
+    out = {}
+    for ticker, rows in held.items():
+        cut = sum(r["cut"] for r in partner_profits().get(ticker, []))
+        whole = (float(rows[0]["company_rate"]) - cut) * float(rows[0]["company_revenue"])
+        moved = sum((float(r["cost_rate"]) - cut) * float(r["amount"]) for r in rows)
+        out[ticker] = {
+            "lift": whole / (whole - moved),
+            "free": {name.strip().lower(): min(1.0, float(r["amount"]) / float(r["product_sales"]))
+                     for r in rows for name in r["products"].split(";")}}
+    return out
+
+
+def partner_booked_share(ticker: str | None, name: str | None) -> float:
+    """The share of a product's or line's sales that a partner makes and books."""
+    booked = partner_booked().get((ticker or "").upper()) or {"free": {}}
+    return booked["free"].get((name or "").strip().lower(), 0.0)
+
+
+def own_cost_of_sales(ticker: str | None, cogs: float | None, name: str | None = None
+                      ) -> float | None:
+    """The cost of sales a product or line carries: the company's without the profit it hands a
+    partner, over the revenue that has one, on the part of ``name``'s sales it makes itself."""
     if cogs is None:
         return None
-    return max(0.0, cogs - sum(r["cut"] for r in partner_profits().get((ticker or "").upper(), [])))
+    ticker = (ticker or "").upper()
+    own = max(0.0, cogs - sum(r["cut"] for r in partner_profits().get(ticker, [])))
+    booked = partner_booked().get(ticker)
+    if booked is None:
+        return own
+    return own * booked["lift"] * (1.0 - partner_booked_share(ticker, name))
 
 
 @functools.lru_cache(maxsize=1)
@@ -614,11 +648,18 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
         shared = partner_profits().get((ticker or "").upper(), [])
-        cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"))
+        cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"), brand)
         if cogs != scalars.get("cogs_pct"):
             out["cogs_pct"] = cogs
-            basis["cogs"] = ("the company's own cost of sales without the profit it hands "
-                             + " and ".join(r["partner"] for r in shared if r["cut"]))
+            handed = [r["partner"] for r in shared if r["cut"]]
+            basis["cogs"] = ("the company's own cost of sales"
+                             + (f" without the profit it hands {' and '.join(handed)}" if handed else "")
+                             + (", over the revenue that carries one and on the sales it makes itself: "
+                                "a partner's sales it only shares in have none "
+                                "(data/partner_booked_sales.csv)"
+                                if (ticker or "").upper() in partner_booked() else ""))
+        if partner_booked_share(ticker, brand):
+            out["partner_booked"] = partner_booked_share(ticker, brand)
         for r in shared:
             if (brand or "").strip().lower() in r["products"]:
                 out["royalty_pct"] = (scalars.get("royalty_pct") or 0.0) + r["royalty"]

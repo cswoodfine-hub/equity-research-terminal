@@ -2570,7 +2570,7 @@ def _shared_company_read(build):
     return read
 
 
-COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct",
+COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct", "partner_booked",
                   "other_costs_pct", "tax_rate", "rd_pct")
 
 
@@ -3937,8 +3937,10 @@ def _cost_ratios(parts: list) -> dict:
     at its probability over its forecast: cost of sales, royalties and the other-costs
     charge as the rows carry them, selling at its rate at the base (fixed and variable
     together, as a launch carries it at peak), and the tax rate. The launches the research
-    buys are costed on these."""
-    totals = {"revenue": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
+    buys are costed on these. They are the company's own to make, so cost of sales is taken over
+    the revenue that carries one: a partner's sales it only shares in (``partner_booked``) have
+    none and would make the next launch look cheaper."""
+    totals = {"revenue": 0.0, "made": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
               "tax_w": 0.0, "tax": 0.0}
     for part in parts:
         odds = part.get("pos") if part.get("pos") is not None else 1.0
@@ -3947,6 +3949,7 @@ def _cost_ratios(parts: list) -> dict:
         if revenue <= 0:
             continue
         totals["revenue"] += revenue
+        totals["made"] += revenue * (1.0 - (rates.get("partner_booked") or 0.0))
         for key in ("cogs", "royalty", "other"):
             totals[key] += sum((r.get(key) or 0.0) for r in part.get("pnl_share") or []) * odds
         selling = rates.get("selling_pct")
@@ -3960,7 +3963,7 @@ def _cost_ratios(parts: list) -> dict:
     if not revenue:
         return {"cogs": 0.0, "sga": 0.0, "royalty": 0.0, "other": 0.0, "tax": 0.0,
                 "rd": 0.0}
-    return {"cogs": totals["cogs"] / revenue, "sga": totals["sga"] / revenue,
+    return {"cogs": totals["cogs"] / (totals["made"] or revenue), "sga": totals["sga"] / revenue,
             "royalty": max(0.0, totals["royalty"] / revenue),
             "other": totals["other"] / revenue,
             "tax": (totals["tax"] / totals["tax_w"]) if totals["tax_w"] else 0.0, "rd": 0.0}
