@@ -527,8 +527,45 @@ def due(told: dict, doc: dict, now: dt.datetime) -> list[dict]:
     return out
 
 
+BOOK_DIR = pathlib.Path.home() / "Library" / "Application Support" / "NovatalisLens" / "book"
+BOOK_HOURS = 26               # a book published every morning; past this, none has been taken
+
+
+def sync_checks(now: dt.datetime, book_dir: pathlib.Path | None = None) -> list[dict]:
+    """The Mac's book against the published one (FR-4): held for its code, or older than
+    BOOK_HOURS. Read from the sync's own files; nothing where it has never synced."""
+    folder = pathlib.Path(book_dir or BOOK_DIR)
+    out = []
+    try:
+        held = json.loads((folder / "sync_held.json").read_text())
+    except (OSError, ValueError):
+        held = None
+    if held:
+        out.append({"key": "sync", "tier": "A", "state": "breach",
+                    "detail": (f"the book published {held.get('asset_updated_at')} is held: "
+                               f"{held.get('why')}. Fast-forward the live checkout first")})
+        return out
+    try:
+        state = json.loads((folder / "sync.json").read_text())
+    except (OSError, ValueError):
+        return out
+    published = _instant(state.get("asset_updated_at"))
+    if published is None:
+        return out
+    hours = (now - published).total_seconds() / 3600
+    ok = hours <= BOOK_HOURS
+    out.append({"key": "sync", "tier": "A", "state": "ok" if ok else "breach",
+                "newest": published.strftime(_STAMP), "age": round(hours, 1),
+                "limit": BOOK_HOURS, "unit": "hours",
+                "detail": (f"this Mac's book was published {hours:.0f} hours ago"
+                           + ("" if ok else f" (limit {BOOK_HOURS}): no newer book has been"
+                              " taken"))})
+    return out
+
+
 def watch_tick(state: dict, db_path=None, now: float | None = None, send=None,
-               log_dir: pathlib.Path | None = None) -> list[str]:
+               log_dir: pathlib.Path | None = None,
+               book_dir: pathlib.Path | None = None) -> list[str]:
     """Once an hour from the watch loop: the document for this Mac's book, a
     notification for each alerting breach that is due (``due``), and a line for the
     log when the set of breaches changes. Lines for the log; never raises."""
@@ -550,7 +587,7 @@ def watch_tick(state: dict, db_path=None, now: float | None = None, send=None,
     at = dt.datetime.fromtimestamp(now, dt.timezone.utc)
     conn = db.get_connection(db_path)
     try:
-        extra = [c for c in [push_check(state, now)] if c]
+        extra = [c for c in [push_check(state, now)] if c] + sync_checks(at, book_dir)
         doc = document(runs_from(conn), conn, now=at, extra=extra)
     finally:
         conn.close()

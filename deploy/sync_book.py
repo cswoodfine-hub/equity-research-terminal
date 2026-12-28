@@ -11,6 +11,11 @@ of the Nuvalent or Kite studies, and a local run stuck as "running" since the 1s
     sync_book.py --wait     first wait for today's run of --kind to finish (up to six
                             hours, for the launchd job that starts the run at 06:00)
     sync_book.py --kind pulse --wait    the same after the 10:00 pulse pass
+    sync_book.py --if-newer the watch's half-hourly look: says nothing and records
+                            nothing where no newer book is published, and waits for a
+                            suite or a live update that holds the suite slot
+    add --any-code to take a book whose run's code the live checkout lacks (held by
+    default: the line says to fast-forward first)
     add --dry-run to check the token, the release and the guard, and change nothing
     add --no-rewarm to skip recomputing each company's value on the running API
     add --accept-published to take the published values over local hand edits the
@@ -69,6 +74,17 @@ STATE = BOOK_DIR / "sync.json"
 TAG, ASSET = "data-latest", "er_tool.db.gz"
 KEEP = 2
 WAIT_S, POLL_S = 6 * 3600, 600
+# The live checkout's HEAD, which the watch writes outside iCloud Drive (backend/watch.py):
+# the 06:00 and 10:00 jobs may not read inside it, so they cannot ask git themselves.
+LIVE_HEAD = APP_DIR / "live_head.json"
+SYNC_LOCK = BOOK_DIR / "sync.lock"
+SUITE_LOCK = APP_DIR / "locks" / "suite.lock"
+# Paths in backend/ and data/ a published book's run may have that this checkout lacks
+# without the two meaning different things: the run commits the day's history after it.
+CODE_PATHS = ("backend/", "data/")
+NOT_CODE = ("data/history/",)
+HELD = 8                        # the exit status of a book held for its code
+HELD_STATE = BOOK_DIR / "sync_held.json"   # the book last held, and the head it was held on
 SEEDED = ("initial_seed", "seed_correction", "seed_retraction")
 
 
@@ -341,25 +357,128 @@ def _state() -> dict:
 
 
 def _wait_for_run(kind: str, token: str, log, now) -> bool:
-    """Wait until today's run of ``kind`` is finished. True where it succeeded."""
+    """Wait until today's run of ``kind`` has published a book. True where the release
+    holds one published since today's run began and newer than the book held here.
+
+    The swap needs the book, not the whole workflow. Until 2026-12-27 this waited for
+    the run to finish in success, and so for steps after the publish that say nothing
+    about the book: the deployed app's saved reads (up to an hour), the history commit,
+    a freshness check. That day run #280 published at 11:40:15Z, was killed in its last
+    step at 12:00Z, and the Mac kept the 26 Dec book. On an ordinary morning the swap
+    waited 43 minutes after the publish for the same reason."""
     deadline = time.monotonic() + WAIT_S
     today = f"{now():%Y-%m-%d}"
+    held = _state().get("asset_updated_at")
     while True:
         status, body = T.request("GET", f"/repos/{T.REPO}/actions/workflows/{T.WORKFLOW}"
                                  f"/runs?per_page=30", token)
         runs = [r for r in ((body or {}).get("workflow_runs") or []) if status == 200
                 and r.get("display_title") == T.TITLES[kind]
                 and str(r.get("created_at") or "")[:10] == today]
-        if any(r.get("status") == "completed" and r.get("conclusion") == "success" for r in runs):
-            return True
-        if runs and all(r.get("status") == "completed" for r in runs):
-            log(f"today's {T.TITLES[kind].lower()} finished without success; not syncing")
-            return False
+        if runs:
+            began = min(str(r.get("created_at") or "") for r in runs)
+            stamp = str((_release(token) or {}).get("updated_at") or "")
+            if stamp and stamp >= began and stamp != held:
+                return True
+            if all(r.get("status") == "completed" for r in runs):
+                ends = ", ".join(sorted({str(r.get("conclusion")) for r in runs}))
+                log(f"today's {T.TITLES[kind].lower()} ended ({ends}) without publishing a "
+                    "newer book; not syncing")
+                return False
         if time.monotonic() > deadline:
-            log(f"today's {T.TITLES[kind].lower()} was not done within "
+            log(f"today's {T.TITLES[kind].lower()} published no book within "
                 f"{WAIT_S // 3600} hours; not syncing")
             return False
         time.sleep(POLL_S)
+
+
+def _run_code(path) -> str | None:
+    """The commit the newest whole-universe refresh in a book was valued with, as its
+    health records it (``fingerprint.report``, 12 characters). None where it has none."""
+    conn = sqlite3.connect(str(pathlib.Path(path).resolve()))
+    try:
+        for (detail,) in conn.execute(
+                "SELECT detail FROM refresh_runs WHERE detail IS NOT NULL ORDER BY id DESC"
+                " LIMIT 40"):
+            try:
+                got = json.loads(detail) or {}
+            except ValueError:
+                continue
+            if got.get("scope") == "all":
+                code = ((got.get("health") or {}).get("code") or {}).get("fingerprint")
+                return str(code)[:40] if code else None
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+    return None
+
+
+def _live_head(path: pathlib.Path | None = None) -> str | None:
+    """The live checkout's HEAD as the watch last wrote it."""
+    try:
+        return str(json.loads((path or LIVE_HEAD).read_text()).get("head") or "") or None
+    except (OSError, ValueError):
+        return None
+
+
+def _code_ahead(run: str, head: str, token: str) -> list | None:
+    """The files in backend/ and data/ that the run's commit changed and the live HEAD
+    lacks, from GitHub's comparison of the two. None where GitHub cannot say."""
+    status, body = T.request("GET", f"/repos/{T.REPO}/compare/{head}...{run}", token)
+    if status != 200 or not isinstance(body, dict):
+        return None
+    if body.get("status") in ("identical", "behind"):
+        return []
+    return sorted(f["filename"] for f in body.get("files") or []
+                  if str(f.get("filename") or "").startswith(CODE_PATHS)
+                  and not str(f.get("filename") or "").startswith(NOT_CODE))
+
+
+def _held_for_code(part, token, head_path=None, compare=None) -> str | None:
+    """Why the downloaded book must wait for a fast-forward, or None.
+
+    A book carries the seeds and the derived rows of the code its run checked out. Where
+    that code has changes in backend/ or data/ the live checkout lacks, swapping it in
+    puts new seeds under old code: on 2026-12-26 that state was -$11.7bn against what the
+    PR intended for ten GLP-1 companies, VKTX -7.2% (accuracy swarm SM-1). So the old
+    book stays, and the line says to fast-forward first. The other way round (the live
+    checkout ahead, after a live update) the swap goes ahead: the code reads the files it
+    has, and the carry keeps the seeds loaded here by hand (local_edits.seed_loads)."""
+    run = _run_code(part)
+    if not run:
+        return None                     # a book with no stamp: nothing to compare, as before
+    head = _live_head(head_path)
+    if not head:
+        return None                     # no head on file yet: the watch writes it
+    if head.startswith(run) or run.startswith(head[:len(run)]):
+        return None
+    ahead = (compare or _code_ahead)(run, head, token)
+    if ahead is None:
+        return (f"the published book was valued by {run} and the live checkout is at "
+                f"{head[:12]}, and GitHub could not compare them")
+    if not ahead:
+        return None
+    shown = ", ".join(ahead[:6]) + (f" and {len(ahead) - 6} more" if len(ahead) > 6 else "")
+    return (f"the published book was valued by {run}, which changed {len(ahead)} file(s) in "
+            f"backend/ and data/ that the live checkout ({head[:12]}) lacks: {shown}")
+
+
+def _lock(path: pathlib.Path):
+    """An exclusive lock on ``path`` (flock, which /usr/bin/lockf also takes), or None
+    where another process holds it."""
+    import fcntl
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle = path.open("a")
+    except OSError:
+        return None
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return handle
+    except OSError:
+        handle.close()
+        return None
 
 
 def adopt(repo_db: pathlib.Path, log) -> int:
@@ -431,6 +550,8 @@ def record(argv: list, out=print) -> int:
         lines.append(msg)
         out(msg)
     code = main(argv, out=keep)
+    if code == QUIET:
+        return 0                        # the watch's look found nothing newer: no record
     if "--dry-run" not in argv and "--adopt" not in argv:
         try:
             BOOK_DIR.mkdir(parents=True, exist_ok=True)
@@ -439,6 +560,7 @@ def record(argv: list, out=print) -> int:
                 "kind": argv[argv.index("--kind") + 1] if "--kind" in argv else "refresh",
                 "code": code, "swapped": any(" now on the book published " in f" {x}"
                                              for x in lines),
+                "held": code == HELD,
                 "line": lines[-1] if lines else None}))
         except OSError:
             pass
@@ -471,8 +593,49 @@ def main(argv: list, *, now=None, out=print) -> int:
         return 3
     held = _state().get("asset_updated_at")
     if held == asset.get("updated_at"):
+        if "--if-newer" in argv:
+            return QUIET                # the watch's half-hourly look: nothing to say
         log(f"already on the book published {held}; nothing to do")
         return 0
+    # A book held for its code is looked at again once the release or the live checkout
+    # has moved, not downloaded every half hour to be held again.
+    if "--if-newer" in argv and _still_held(asset):
+        return QUIET
+    # One sync at a time: the 06:00 and 10:00 jobs and the watch's look can meet.
+    mine = None if dry else _lock(SYNC_LOCK)
+    if not dry and mine is None:
+        log("another sync is running; nothing done")
+        return 0
+    # And never across a live update, which holds the suite slot while the app restarts
+    # (AUDIT-2026-12-18/STREAMS.md). The watch's look tries again in half an hour.
+    slot = None if dry or "--if-newer" not in argv else _lock(SUITE_LOCK)
+    if not dry and "--if-newer" in argv and slot is None:
+        log(f"a newer book is published ({asset.get('updated_at')}) and the suite slot is "
+            "busy (a suite or a live update); trying again later")
+        mine.close()
+        return 0
+    try:
+        return _fetch_and_swap(argv, asset, held, token, dry, log, now)
+    finally:
+        for handle in (slot, mine):
+            if handle is not None:
+                handle.close()
+
+
+QUIET = 9                               # nothing newer, said to nobody (--if-newer)
+
+
+def _still_held(asset: dict, path: pathlib.Path | None = None) -> bool:
+    """Whether this release was held for its code against the live head as it stands."""
+    try:
+        got = json.loads((path or HELD_STATE).read_text())
+    except (OSError, ValueError):
+        return False
+    return (got.get("asset_updated_at") == asset.get("updated_at")
+            and got.get("head") == _live_head())
+
+
+def _fetch_and_swap(argv, asset, held, token, dry, log, now) -> int:
     if dry:
         log(f"dry run: would download the book published {asset.get('updated_at')} "
             f"({asset.get('size', 0) / 1e6:,.0f} MB) over the one from {held or 'before syncing'}")
@@ -491,6 +654,17 @@ def main(argv: list, *, now=None, out=print) -> int:
         part.unlink()
         log(f"the published book was not used: {why}")
         return 5
+    if "--any-code" not in argv and (why := _held_for_code(part, token)):
+        part.unlink()
+        try:
+            HELD_STATE.write_text(json.dumps({"asset_updated_at": asset.get("updated_at"),
+                                              "head": _live_head(), "why": why}))
+        except OSError:
+            pass
+        log(f"held on the book published {held or 'before syncing'}: {why}. Fast-forward the "
+            "live checkout first, then sync again (--any-code takes the book as it is)")
+        return HELD
+    HELD_STATE.unlink(missing_ok=True)
     quiet = _watch_lock(log)
     try:
         return _swap(argv, asset, part, target, log, now)

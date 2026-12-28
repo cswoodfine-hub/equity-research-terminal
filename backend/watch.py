@@ -653,6 +653,15 @@ def loop(db_path=None, every_minutes: float | None = None, first_after: float = 
                 _say(line)
         except Exception as exc:                                     # noqa: BLE001
             _say(f"freshness: {type(exc).__name__}: {exc}"[:200])
+        # The book follows the published one on state: the live head where the sync can
+        # read it, and a quiet look for a newer book every half hour (sync_watch.py).
+        try:
+            import sync_watch
+            sync_watch.keep_head(state)
+            for line in sync_watch.look(state, time.time()):
+                _say(line)
+        except Exception as exc:                                     # noqa: BLE001
+            _say(f"sync look: {type(exc).__name__}: {exc}"[:200])
         done += 1
         if code_stamp() > started:
             print("watch: the backend's code changed; stopping for a fresh start",
