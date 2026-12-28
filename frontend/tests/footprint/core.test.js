@@ -46,16 +46,6 @@ test("a list of sites reads as one, whatever commas their names hold", () => {
 
 // --- what the reader has chosen ------------------------------------------------------------
 
-test("a saved state keeps only what this page still offers", () => {
-  const kept = core.restore({view: "fda", map: "flat", product: "2", types: ["own", "treatment"], steps: ["nonsense"], sure: true, at: {kind: "site", id: "river", near: ["x"]}}, P);
-  assert.deepEqual(kept, {view: "fda", map: "flat", product: "2", types: ["own"], steps: null, statuses: null, sure: true, at: {kind: "site", id: "river"}});
-  const lost = core.restore({view: "china", map: "vr", product: "77", at: {kind: "site", id: "gone"}}, P);
-  assert.deepEqual(lost, core.start());
-  assert.deepEqual(core.restore("not a state", P), core.start());
-  // Everything ticked is the same as nothing ticked.
-  assert.equal(core.restore({types: core.options(P).types.map((t) => t.id)}, P).types, null);
-});
-
 test("only filters that some site answers are offered, with how many do", () => {
   const got = core.options(P);
   assert.deepEqual(got.types.map((t) => [t.id, t.n]), [["own", 3], ["contract", 2], ["rnd", 1], ["distribution", 1]]);

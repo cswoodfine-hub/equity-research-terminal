@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import * as core from "../../components/footprint/core.js";
+import * as trials from "../../components/footprint/trials.js";
+import * as views from "../../components/footprint/views.js";
 
 const pages = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const flat = (a, b) => 4 * Math.hypot(a.lat - b.lat, a.lon - b.lon);
@@ -14,7 +16,7 @@ let states = 0;
 function check(name, page, s) {
   states += 1;
   const say = (what) => `${name}: ${what} (${JSON.stringify(s)})`;
-  const items = core.marks(page, s), lit = items.filter((i) => !i.mark.dim), most = core.largest(page);
+  const scene = views.scene(page, s), {items} = scene, lit = items.filter((i) => !i.mark.dim), most = core.largest(page);
   for (const {site, mark} of items) {
     assert.ok(Number.isFinite(site.lat) && Number.isFinite(site.lon), say(`${site.id} has no place`));
     assert.ok(mark.r >= core.SMALL_R && mark.r <= core.LARGE_R, say(`${site.id} is drawn at ${mark.r}`));
@@ -25,24 +27,58 @@ function check(name, page, s) {
   assert.equal(sets.reduce((n, g) => n + g.members.length, 0), lit.length, say("a site is lost or drawn twice"));
   const seen = new Set();
   for (const g of sets) assert.ok(!/undefined|NaN|null/.test(core.spoken(g, s.view) + JSON.stringify(core.labelFor(g, s.view, page, seen))), say(core.spoken(g, s.view)));
-  const rows = core.table(page, s, {by: "sales", down: true});
-  assert.equal(rows.length, lit.length, say("the table and the map differ"));
+  if (s.view === "trials") towns(page, s, scene, say);
+  else assert.equal(core.table(page, s, {by: "sales", down: true}).length, lit.length, say("the table and the map differ"));
   for (const x of core.matters(page, s)) assert.ok(x, say("the summary names a site that is not on the page"));
-  const open = core.opening(items);
+  for (const d of scene.dots) assert.ok(d.n > 0 && Number.isFinite(d.lat) && Number.isFinite(d.lon), say(`${d.name} has no place`));
+  for (const {site, mark} of scene.points) assert.ok(site.country_name && !/undefined|NaN/.test(mark.figure) && Number.isFinite(site.lat + site.lon), say(`${site.country} is not placed`));
+  for (const [id, c] of scene.countries) assert.ok(id && c.code && c.name, say(`country ${id} has no name`));
+  const open = core.opening([...items, ...scene.points]);
   assert.ok([open.lon, open.lat, open.k].every(Number.isFinite), say("the globe has nowhere to open"));
-  core.countries(page, s, items); core.hidden(items, () => false);
+  core.hidden([...items, ...scene.points], () => false);
+}
+
+/** The towns drawn hold every site being read, and the table lists the same trials. */
+function towns(page, s, scene, say) {
+  const read = trials.focus(page, s), placed = scene.dots.filter((d) => d.lit).reduce((n, d) => n + d.n, 0);
+  assert.equal(placed + trials.unplaced(page, read), scene.tested, say("the towns and the count of sites differ"));
+  assert.equal(trials.tally(page, read).reduce((n, c) => n + c.n, 0), scene.tested, say("the countries and the count of sites differ"));
+  if (s.at) return;
+  const rows = trials.table(page, s, {by: "sites", down: true});
+  assert.equal(rows.length, read.length, say("the table and the map differ"));
+  for (const r of rows) assert.ok(r.name && !/undefined|NaN|null/.test(`${r.name} ${r.medicine} ${r.reads}`), say(`${r.id} reads ${r.name}, ${r.medicine}, ${r.reads}`));
 }
 
 for (const [name, page] of Object.entries(pages)) {
   const offered = core.options(page);
-  for (const {id: view} of core.VIEWS) {
-    const base = {...core.start(), view};
-    check(name, page, base);
-    for (const p of page.products) check(name, page, {...base, product: p.key});
-    for (const kind of ["types", "steps", "statuses"]) for (const t of offered[kind]) check(name, page, {...base, [kind]: [t.id]});
-    check(name, page, {...base, sure: true});
+  assert.ok(page.views.includes(page.opens), `${name} opens on a view it does not offer`);
+  for (const view of page.views) {
+    const base = {...core.start(page), view}, names = (s) => views.medicines(page, s).flatMap((g) => g.of.map((m) => m.key));
+    assert.ok(core.VIEWS.some((v) => v.id === view), `${name}: no view is called ${view}`);
     assert.ok(page.answers[view].lead, `${name}: the ${view} view has no answer`);
+    for (const s of view === "trials" ? [base, {...base, all: true}, {...base, plants: true}] : [base]) {
+      check(name, page, s);
+      for (const key of names(s)) check(name, page, {...s, product: key});
+    }
+    if (core.ofSites(view)) {
+      for (const kind of ["types", "steps", "statuses"]) for (const t of offered[kind]) check(name, page, {...base, [kind]: [t.id]});
+      check(name, page, {...base, sure: true});
+    }
+    if (view === "trials") {
+      const wide = {...base, all: true}, options = trials.options(page, wide);
+      for (const kind of ["phases", "states", "rests"]) for (const t of options[kind]) check(name, page, {...wide, [kind]: [t.id]});
+      for (const r of page.trials.rows) check(name, page, {...wide, at: {kind: "trial", id: r.id}});
+    }
   }
+  // A trial's sites are the same number by country and by town, and its countries run from the most.
+  for (const r of page.trials.rows) {
+    const mix = Object.values(r.mix), sum = (list) => list.reduce((n, x) => n + x, 0);
+    assert.deepEqual([sum(mix), sum(trials.towns(r).map((t) => t[1]))], [r.sites, r.sites], `${name}: ${r.id} does not add up`);
+    assert.ok(mix.every((n, i) => !i || n <= mix[i - 1]), `${name}: ${r.id} lists its countries out of order`);
+    assert.ok(!r.medicine || trials.medicineOf(page, r), `${name}: ${r.id} is for a medicine with no name`);
+  }
+  for (const code of Object.keys(page.trials.countries)) core.countryOf(page, code);
+  assert.equal(views.chinaTrials(page).length, page.china.resting.length, `${name}: a trial that rests on China is not on the page`);
   for (const x of page.sites) {
     for (const m of core.made(page, x)) assert.ok(core.productOf(page, m.key), `${name}: ${m.name} at ${x.name} opens nothing`);
     core.row(page, x); core.others(x); core.countryOf(page, x.country);

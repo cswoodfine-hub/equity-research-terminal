@@ -90,8 +90,9 @@ export function foldTo(host, opened) {
     const list = can.reduce((a, b) => (b.n / b.weight > a.n / a.weight ? b : a));
     cut(host, list, list.n - step(list), opened);
   }
-  const queue = parts.filter((p) => p.open).sort((a, b) => b.rank - a.rank);
-  while (over() && queue.length > 1) queue.shift().box.turn(false);
+  // One section stays open, unless the panel has its answer above them (``data-lead``).
+  const queue = parts.filter((p) => p.open).sort((a, b) => b.rank - a.rank), last = host.querySelector("[data-lead]") ? 0 : 1;
+  while (over() && queue.length > last) queue.shift().box.turn(false);
   // The last cut can free more than was needed: give back what fits, where it matters most.
   for (const list of lists.filter((l) => l.more).sort((a, b) => a.rank - b.rank || b.weight - a.weight)) {
     while (!over() && list.n < list.rows.length) {

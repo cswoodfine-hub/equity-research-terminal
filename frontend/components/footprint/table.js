@@ -1,37 +1,51 @@
 /**
- * table.js: every site in the view as rows, in the space the map holds. The same filters
- * apply, a heading sorts, and a row opens the site's fact sheet.
+ * table.js: every site, or every trial, in the view as rows, in the space the map holds. The
+ * same choices apply, a heading sorts, and a row opens its fact sheet.
  */
 
 import * as core from "./core.js";
+import * as trials from "./trials.js";
 import {h, fill, chip, icon, shapeMark} from "./dom.js";
 
 export function renderTable(host, page, s, sort, act) {
-  const rows = core.table(page, s, sort);
   const top = host.scrollTop;
-  const heading = (c) => {
-    const on = sort && sort.by === c.id;
-    return h("th", {scope: "col", class: c.num ? "is-num" : null, "aria-sort": on ? (sort.down ? "descending" : "ascending") : null},
-      h("button", {type: "button", onclick: () => act.sort(next(c, sort))}, c.label, on && h("span", {class: sort.down ? "sort is-down" : "sort"}, icon("down"))));
-  };
-  fill(host, h("table", {class: "sites"},
-    h("caption", null, `${core.count(rows.length, "site")}${rows.length < page.sites.length ? ` of ${page.sites.length}` : ""}`),
-    h("thead", null, h("tr", null, core.COLUMNS.map(heading))),
-    h("tbody", null, rows.map((r) => line(r, s, act)))));
+  const of = s.view === "trials"
+    ? {columns: trials.COLUMNS, rows: trials.table(page, s, sort), line: test, all: trials.under(page, s).length, noun: "trial"}
+    : {columns: core.COLUMNS, rows: core.table(page, s, sort), line: site, all: page.sites.length, noun: "site"};
+  const by = (c) => h("button", {type: "button", class: sort && sort.by === c.id ? "is-on" : null, onclick: () => act.sort(next(c, sort))},
+    c.label, sort && sort.by === c.id && h("span", {class: sort.down ? "sort is-down" : "sort"}, icon("down")));
+  const heading = (c) => h("th", {scope: "col", class: c.num ? "is-num" : null, "aria-sort": sort && [c, c.then].some((x) => x && x.id === sort.by) ? (sort.down ? "descending" : "ascending") : null},
+    by(c), c.then && h("div", null, by(c.then)));
+  fill(host, h("table", {class: of.noun === "trial" ? "sites is-trials" : "sites"},
+    h("caption", null, `${core.count(of.rows.length, of.noun)}${of.rows.length < of.all ? ` of ${of.all.toLocaleString("en-GB")}` : ""}`),
+    h("thead", null, h("tr", null, of.columns.map(heading))),
+    h("tbody", null, of.rows.map((r) => of.line(r, s, act)))));
   host.scrollTop = top;
 }
 
 /** A first click sorts figures from the top and words from A, and a second turns it round. */
+const TOP_FIRST = new Set(["fda", "products", "top"]);
 function next(column, sort) {
-  const first = Boolean(column.num) || column.id === "fda" || column.id === "products";
+  const first = Boolean(column.num) || TOP_FIRST.has(column.id);
   return {by: column.id, down: sort && sort.by === column.id ? !sort.down : first};
 }
+const none = () => h("span", {class: "none"}, core.MISSING);
+const two = (first, second) => [h("div", null, first), second && h("div", {class: "soft"}, second)];
+const figure = (n) => h("td", {class: "is-num"}, n === null || n === undefined ? none() : n.toLocaleString("en-GB"));
 
-function line(r, s, act) {
+function test(r, s, act) {
+  const on = Boolean(s.at && s.at.kind === "trial" && s.at.id === r.id);
+  return h("tr", {class: on ? "is-on" : null, "data-id": r.id, title: r.title, onclick: () => act.trial(r.id, false)},
+    h("th", {scope: "row"}, h("button", {type: "button", class: "is-line", "aria-pressed": String(on)}, r.name),
+      h("div", {class: "soft is-line"}, [r.medicine, r.partner && `run by ${r.partner}`].filter(Boolean).join(", ") || core.MISSING)),
+    h("td", null, two(r.phase, trials.stateLabel(r.state))), figure(r.patients), figure(r.sites),
+    h("td", {class: "is-num"}, r.us === null ? none() : r.us ? core.percent(r.us) : "None"),
+    h("td", null, r.top ? `${r.top.name} ${core.percent(r.top.share)}` : none()), h("td", null, r.reads === core.MISSING ? none() : r.reads));
+}
+
+function site(r, s, act) {
   const on = s.at && s.at.kind === "site" && s.at.id === r.id;
-  const none = () => h("span", {class: "none"}, core.MISSING);
   const p = r.project, type = core.TYPES.find((t) => t.id === r.types[0]);
-  const two = (first, second) => [h("div", null, first), second && h("div", {class: "soft"}, second)];
   return h("tr", {class: on ? "is-on" : null, "data-id": r.id, onclick: () => act.pick({kind: "site", id: r.id})},
     h("th", {scope: "row"}, h("div", {class: "site-cell"}, type && shapeMark(type.shape, r.sales ? "up" : "muted", Boolean(r.sales)),
       h("div", null, h("button", {type: "button", "aria-pressed": String(Boolean(on))}, r.name), h("div", {class: "soft"}, r.type)))),

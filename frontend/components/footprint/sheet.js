@@ -1,12 +1,17 @@
 /**
  * sheet.js: the fact sheet on the right. What it shows follows what the reader picked: a site,
- * a few sites close together, a country, a medicine, or nothing, which is the view's own
- * summary. Every fact carries its rating, and the rating opens the sources behind it.
+ * a few sites close together, a country, a medicine, a trial, or nothing, which is the view's
+ * own summary. Every fact carries its rating, and the rating opens the sources behind it.
+ * Trials, China and reaching patients have files of their own.
  */
 
 import * as core from "./core.js";
-import {h, add, chip, shapeMark, icon} from "./dom.js";
+import {h, add, chip} from "./dom.js";
 import {disclose, folding, foldTo, part} from "./fold.js";
+import {badge, cap, dated, fact, head, more, proof, quiet, read, said, section, siteRow, tariffOn, worth} from "./pieces.js";
+import {china} from "./sheet_china.js";
+import {patients} from "./sheet_patients.js";
+import {here, trial, trials} from "./sheet_trials.js";
 
 const {dateText, money, percent, count, list} = core;
 let opened = new Set();             // lists the reader has asked for in full, on this panel
@@ -19,96 +24,21 @@ export function renderSheet(host, page, s, act) {
   const now = JSON.stringify([page.ticker, s.view, s.at, s.product]);
   if (was !== now) opened = new Set();                 // before the panel is built, which reads it
   host.textContent = "";
-  const at = s.at || (s.product ? {kind: "product", key: s.product} : null);
-  const body = at && at.kind === "site" ? site(page, core.siteOf(page, at.id), at.near || [], act, s.view)
-    : at && at.kind === "group" ? group(page, at.ids.map((id) => core.siteOf(page, id)).filter(Boolean), s, act)
-      : at && at.kind === "country" ? country(page, core.countryOf(page, at.code), act)
-        : at && at.kind === "product" ? product(page, core.productOf(page, at.key), act)
-          : overview(page, s, act);
-  add(host, [body]);
+  read(page);
+  const at = s.at || (s.product && core.ofSites(s.view) ? {kind: "product", key: s.product} : {});
+  const body = {
+    site: () => site(page, core.siteOf(page, at.id), at.near || [], act, s.view),
+    group: () => group(page, at.ids.map((id) => core.siteOf(page, id)).filter(Boolean), s, act),
+    country: () => country(page, core.countryOf(page, at.code), s, act),
+    product: () => product(page, core.productOf(page, at.key), act),
+    trial: () => trial(page, s, act, opened),
+  }[at.kind] || (() => overview(page, s, act));
+  add(host, [body()]);
   host.dataset.at = now;
+  host.dataset.view = s.view;
   foldTo(host, opened);
   host.scrollTop = was === now ? top : 0;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Pieces
-// ---------------------------------------------------------------------------------------------
-
-const cap = (text, note) => h("h3", {class: "cap"}, text, note && h("span", {class: "cap-note"}, note));
-const quiet = (...text) => h("p", {class: "quiet"}, text);
-function section(title, ...kids) {
-  const body = kids.flat(Infinity).filter(Boolean);
-  return body.length ? h("section", {class: "part"}, typeof title === "string" ? cap(title) : title, body) : null;
-}
-/** The panel's heading. ``act`` gives it a way out: back to the list the reader came from,
- * or closed, which is the view's summary again. */
-function head(title, line, act, extra) {
-  const from = act && act.hasTrail();
-  return h("header", {class: "top"},
-    h("div", {class: "top-row"}, from && h("button", {class: "icon-btn", type: "button", "aria-label": "Back", title: "Back", onclick: act.back}, icon("back")),
-      h("h2", {tabindex: -1}, title), extra,
-      act && h("button", {class: "icon-btn", type: "button", "aria-label": "Close", title: "Close", onclick: act.close}, icon("close"))),
-    line && h("p", {class: "top-line"}, line));
-}
-
-let page_ = null;                   // the payload being drawn, for the sources every fact reads
-let serial = 0;
-/** A fact's rating as a button, and the sources it opens. */
-function proof(item) {
-  if (!item || !item.rating) return [null, null];
-  serial += 1;
-  const id = `src-${serial}`;
-  const box = h("div", {class: "sources", id, hidden: true});
-  const n = item.evidence.length;
-  const button = h("button", {class: `grade is-${item.rating}`, type: "button", "aria-expanded": "false", "aria-controls": id,
-    "aria-label": `Rated ${item.rating}. ${count(n, "source")}`, title: `${item.rating}: ${page_.ratings[item.rating]}. ${count(n, "source")}`,
-    onclick: () => {
-      const open = box.hidden;
-      if (open && !box.childNodes.length) add(box, item.evidence.map(source));
-      box.hidden = !open;
-      button.setAttribute("aria-expanded", String(open));
-    }}, item.rating);
-  return [button, box];
-}
-function source(e) {
-  const from = page_.sources[e.source];
-  return h("div", {class: "source"},
-    h("div", {class: "source-line"}, h("span", {class: `kind is-${e.mark}`}, core.MARKS[e.mark]),
-      h("a", {href: from.url, target: "_blank", rel: "noopener noreferrer"}, from.title, icon("out"))),
-    h("div", {class: "source-by"}, [from.publisher, from.standing === "living" ? `kept up to date, read ${dateText(from.retrieved)}` : dateText(from.dated),
-      from.standing !== "living" && `read ${dateText(from.retrieved)}`].filter(Boolean).join(" \u00b7 ")),
-    e.quote && h("blockquote", null, `\u201c${e.quote}\u201d`),
-    e.note && h("div", {class: "source-by"}, e.note));
-}
-/** A labelled fact with its rating at the end of the line. */
-function fact(label, value, item) {
-  const [button, box] = proof(item);
-  return h("div", {class: "fact"}, h("div", {class: "fact-row"}, h("span", {class: "fact-label"}, label), h("span", {class: "fact-value"}, value), button), box);
-}
-/** Something that happened or is due: its day, what it was, and its rating. */
-function dated(when, title, detail, item, mark, go) {
-  const [button, box] = proof(item);
-  const text = go ? h("button", {class: "link", type: "button", onclick: go}, title) : title;
-  return h("div", {class: "dated"}, h("div", {class: "dated-row"}, h("span", {class: "dated-when"}, when), h("span", {class: "dated-what"}, mark, h("span", null, text, detail && h("span", {class: "dated-more"}, detail))), button), box);
-}
-const badge = (kind) => h("span", {class: "badge-tag", "data-tone": core.BADGES[kind].tone}, core.BADGES[kind].letter);
-/** What a closed section says: its answer, with the date or the label it goes by before it. */
-const said = (key, text) => [key && h("span", {class: "brief-key"}, key), text];
-/** A site as a line to click, with the mark it has on the key plants map. */
-function siteRow(x, figure, act, note) {
-  const mark = core.markOf(page_, x, core.start(), core.largest(page_));
-  return h("button", {class: "row", type: "button", onclick: () => act.pick({kind: "site", id: x.id}, true)},
-    shapeMark(mark.shape, mark.tone, mark.fill === "solid"),
-    h("span", {class: "row-main"}, h("span", {class: "row-name"}, x.name), h("span", {class: "row-sub"}, note || x.place)),
-    h("span", {class: "row-figure"}, figure));
-}
-/** The terminal's own value for a product, where the last valuation holds one. */
-function worth(id) {
-  const v = page_.values.rows[String(id)];
-  return v ? money(v.value, page_.values.unit) : null;
-}
-const more = (label, ...kids) => h("details", {class: "more"}, h("summary", null, icon("down"), label), kids);
 
 // ---------------------------------------------------------------------------------------------
 // One site
@@ -129,12 +59,12 @@ function rests(page, x) {
   if (r.value) {
     const of = r.share ? `Medicines made here are ${percent(r.share)} of ${page.name}'s ${r.year} revenue.`
       : `${r.year} sales of ${list(r.products)}, booked by ${r.booked_by}.`;
-    return h("div", {class: "hero"}, h("div", {class: "hero-figure"}, money(r.value, r.unit)),
+    return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.value, r.unit)),
       h("p", null, of, r.only > 0 && h("span", {class: "hero-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}),
         `${core.alone(page, x)} for ${money(r.only, r.unit)} of it, by the company's own account.`)));
   }
   if (r.others.length) {
-    return h("div", {class: "hero"}, h("div", {class: "hero-figure"}, money(r.size, r.others[0].unit)),
+    return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.size, r.others[0].unit)),
       h("p", null, `${r.others[0].year} sales of ${list(r.others.map((o) => o.name))}, which ${page.name} did not book itself that year.`));
   }
   const planned = core.made(page, x).filter((m) => m.stages.has("planned"));
@@ -163,7 +93,7 @@ function medicines(page, x, act, rank) {
       m.sole && h("div", {class: ALONE.has(m.sole) ? "med-sub is-only" : "med-sub"}, ALONE.has(m.sole) && h("span", {class: "ring-key", "aria-hidden": "true"}), m.sole_text),
       elsewhere && h("div", {class: "med-sub"}, elsewhere),
       m.rows.map((r) => r.note).filter(Boolean).map((n) => h("div", {class: "med-sub"}, n)), box);
-    }), {least: 2, weight: 2})),
+    }), {weight: 2})),
   rows.some((m) => m.counted) && quiet("Sales are counted in full at each plant. Do not add plants up.")],
   h("span", {class: "cap-cols"}, h("span", null, year ? `${year} sales` : "Sales"),
     valued && h("span", {title: "The value the terminal's own model gives this medicine"}, "Our value")));
@@ -197,14 +127,6 @@ function projects(rows) {
   });
 }
 
-function rule(page, code, place) {
-  const r = page.tariff.countries[code];
-  if (!r) return null;
-  const deal = page.tariff.status === "agreement";
-  const text = code === "US" ? "Made in the US, so none" : `${r.rate}% on a patented medicine made in ${place}`;
-  return fact("US tariff", [text, deal && code !== "US" && h("span", {class: "dated-more"}, `${page.name}'s own agreement sets it to nothing until ${dateText(page.tariff.until)}`)], r);
-}
-
 const FACTS = [["since", "Since"], ["size", "Size"], ["staff", "Staff"], ["capacity", "Capacity"], ["hazard", "Named hazard"]];
 
 /** The sites a mark also stood for when it was picked, so none of them is lost behind it. */
@@ -223,6 +145,9 @@ const RANK = {
   fda: ["fda", "events", "due", "medicines", "capacity", "site", "users"],
   supply: ["medicines", "site", "fda", "due", "capacity", "events", "users"],
   capacity: ["capacity", "due", "medicines", "site", "events", "fda", "users"],
+  china: ["medicines", "capacity", "events", "fda", "site", "due", "users"],
+  trials: ["medicines", "due", "capacity", "site", "fda", "events", "users"],
+  patients: ["medicines", "fda", "events", "due", "capacity", "site", "users"],
 };
 /** The one thing worth saying about the place itself: a hazard its company names, else the
  * first of its staff, size, capacity or start that is on file, else its address. */
@@ -234,7 +159,6 @@ function placeLine(x) {
 }
 
 function site(page, x, near, act, view) {
-  page_ = page;
   const rank = (key) => RANK[view].indexOf(key);
   const block = (key, title, brief, rows, how) => rows.length > 0 && part(key, title, rank(key), opened, brief, folding(key, rows, how));
   const due = page.due.filter((d) => d.sites.includes(x.id));
@@ -251,7 +175,7 @@ function site(page, x, near, act, view) {
       due.map((d) => dated(core.brief(d.when) || dateText(d.date), d.title, d.from === "calendar" && "From the terminal's calendar", d, d.kind === "decision" && badge("decision")))),
     block("capacity", "Capacity", x.projects.length > 1 ? `${x.projects.length} projects` : x.projects.map((p) => said(p.status_text, p.name)), projects(x.projects)),
     block("site", "Site", placeLine(x), [FACTS.filter(([k]) => x.facts[k]).map(([k, label]) => fact(label, k === "since" ? dateText(x.facts[k].text) : x.facts[k].text, x.facts[k])),
-      x.built && rule(page, x.country, x.country_name),
+      x.built && tariffOn(x.country, x.country_name),
       fact("Address", [[x.address, x.city, x.region, x.postcode, x.country_name].filter(Boolean).join(", "), h("span", {class: "dated-more"}, PLACED[x.precision])], null),
       x.fei && fact("FDA number", h("span", {class: "num"}, x.fei), null), x.uses && fact("Used for", x.uses, null), x.note && fact("Note", x.note, null)], {least: 2, weight: 2}),
     block("users", "Also used by", list(users.map((u) => u.name)), users.map((u) => fact(
@@ -273,22 +197,28 @@ function figureFor(page, x, s) {
   return x.revenue.size ? money(x.revenue.size, x.revenue.unit || (x.revenue.others[0] || {}).unit) : "";
 }
 function group(page, sites, s, act) {
-  page_ = page;
   const places = new Set(sites.map((x) => x.country_name));
   return [head(`${sites.length} sites close together`, list([...places].slice(0, 4)), act),
     h("section", {class: "part"}, folding("sites", sites.map((x) => siteRow(x, figureFor(page, x, s), act)), {least: 3, cls: "rows"}))];
 }
 
-function country(page, c, act) {
-  page_ = page;
+const TIES = {origin: "Made there", operations: "Works there", tie: "Tie", sold: "On sale", cleared: "Approved"};
+/** A country on its own: what the company earns, employs, makes and tests there. */
+function country(page, c, s, act) {
+  const small = (text) => text && text[0].toLowerCase() + text.slice(1);
+  const share = (r) => [r.figure, r.share !== null && h("span", {class: "dated-more"}, [`${percent(r.share)} of all ${r.what}`, small(r.period)].filter(Boolean).join(", ")), r.note && h("span", {class: "dated-more"}, r.note)];
+  const rule = c.rule && c.sites.some((x) => x.built) && tariffOn(c.code, c.name), first = s.view === "trials";
+  const earns = (c.areas.length > 0 || rule) && part("earns", c.areas.length ? "Business there" : "Tariff", 1, opened,
+    c.areas.map((r) => `${r.what === "sales" ? "Sales" : "Staff"} ${r.share === null ? r.figure : percent(r.share)}`).join(", ") || `${c.rule.rate}%`, [c.areas.map((r) => fact(r.what === "sales" ? "Sales" : "Staff", share(r), r)), rule]);
+  const tests = here(page, s, c, act, first ? 0 : 3, opened);
   return [head(c.name, c.sites.length ? `${count(c.sites.length, "site")} on file for ${page.name}` : `No site with an address is on file for ${page.name}`, act),
-    section(null, c.rule && c.sites.some((x) => x.built) && [rule(page, c.code, c.name)]),
-    section("Sites", folding("sites", c.sites.map((x) => siteRow(x, x.revenue.size ? money(x.revenue.size, x.revenue.unit) : "", act, x.place)), {least: 3, weight: 3, cls: "rows"})),
-    section("Known only to the country", folding("facts", c.facts.map((f) => fact(f.product || "Site", f.text, f))))];
+    first && tests, earns,
+    c.sites.length > 0 && part("sites", "Sites", 2, opened, list(c.sites.slice(0, 2).map((x) => x.name)), folding("sites", c.sites.map((x) => siteRow(x, x.revenue.size ? money(x.revenue.size, x.revenue.unit) : "", act, x.place)), {least: 2, weight: 2, cls: "rows"})),
+    c.facts.length > 0 && part("facts", "Known by country only", 4, opened, c.facts[0].text, folding("facts", c.facts.map((f) => fact(f.product || TIES[f.kind], f.text, f)))),
+    !first && tests];
 }
 
 function product(page, p, act) {
-  page_ = page;
   const value = p.asset_id && worth(p.asset_id);
   const steps = core.STEPS.map((t) => ({...t, at: p.sites.filter((x) => x.step === t.id)})).filter((t) => t.at.length);
   const named = p.us_named.length, eu = p.eu_only.length;
@@ -312,7 +242,8 @@ function product(page, p, act) {
 // ---------------------------------------------------------------------------------------------
 
 function overview(page, s, act) {
-  page_ = page;
+  const own = {trials, china, patients}[s.view];
+  if (own) return [own(page, s, act, opened), s.view !== "trials" && page.researched && foot(page)];
   if (!page.researched) {
     return [head(page.name, "Not researched yet"),
     page.sites.length > 0 && section("On the map", h("div", {class: "rows"}, page.sites.map((x) => siteRow(x, x.revenue.size ? money(x.revenue.size, x.revenue.unit) : "", act)))),
@@ -333,15 +264,22 @@ function foot(page) {
   return h("section", {class: "part"}, h("div", {class: "foot"}, gaps && gaps.button, how.button), gaps && gaps.box, how.box);
 }
 const go = (act, id) => id && (() => act.pick({kind: "site", id}, true));
-const recent = (page, act) => section("What changed", folding("changed", page.changed.slice(0, 5).map((c) => dated(dateText(c.date), c.title, null, null, core.BADGES[c.kind] && badge(c.kind), go(act, c.site)))));
-const next = (page, act, kind) => section("Due next", folding("due", page.due.filter((d) => !kind || d.kind === kind).slice(0, 5)
-  .map((d) => dated(core.brief(d.when) || dateText(d.date), d.title, null, d, d.kind === "decision" && badge("decision"), go(act, d.sites[0])))));
+function recent(page, act) {
+  const rows = page.changed.slice(0, 5);
+  return rows.length > 0 && part("changed", "What changed", 2, opened, said(dateText(rows[0].date), rows[0].title),
+    folding("changed", rows.map((c) => dated(dateText(c.date), c.title, null, null, core.BADGES[c.kind] && badge(c.kind), go(act, c.site)))));
+}
+function next(page, act, kind) {
+  const rows = page.due.filter((d) => !kind || d.kind === kind).slice(0, 5), when = (d) => core.brief(d.when) || dateText(d.date);
+  return rows.length > 0 && part("due", "Due next", 1, opened, said(when(rows[0]), rows[0].title),
+    folding("due", rows.map((d) => dated(when(d), d.title, null, d, d.kind === "decision" && badge("decision"), go(act, d.sites[0])))));
+}
 
 function plants(page, act, s) {
   const total = page.revenue.total, top = core.matters(page, s), left = page.revenue.unplaced;
   const some = core.filtersOn(s) > 0;
   return [head(some ? "Most rests on these" : "Plants that matter most", some ? `Of the ${count(core.shown(page, s).length, "site")} your options leave` : null),
-    top.length > 0 && h("section", {class: "part"}, folding("top", top.map((x) => {
+    top.length > 0 && h("section", {class: "part", "data-lead": ""}, folding("top", top.map((x) => {
       const r = x.revenue, share = r.share || 0;
       const planned = r.size ? [] : core.made(page, x);
       return h("div", {class: "bar-row"}, siteRow(x, r.size ? money(r.size, r.unit || r.others[0].unit) : "", act,
@@ -360,11 +298,11 @@ function standing(page, act) {
   const n = core.fdaCounts(page), all = Object.values(n).reduce((a, b) => a + b, 0);
   const trouble = page.sites.filter((x) => x.built && (x.fda.state === "OAI" || x.events.some((e) => e.kind === "warning_letter" || e.kind === "rejection")));
   return [head("Latest FDA result", `${count(all, "plant")} on file`),
-    all > 0 && h("section", {class: "part"}, h("div", {class: "split", "aria-hidden": "true"}, ["OAI", "VAI", "NAI", "none"].filter((k) => n[k]).map((k) => h("i", {"data-tone": core.FDA[k].tone, style: `flex:${n[k]}`}))),
+    all > 0 && h("section", {class: "part", "data-lead": ""}, h("div", {class: "split", "aria-hidden": "true"}, ["OAI", "VAI", "NAI", "none"].filter((k) => n[k]).map((k) => h("i", {"data-tone": core.FDA[k].tone, style: `flex:${n[k]}`}))),
       ["OAI", "VAI", "NAI", "none"].map((k) => h("div", {class: "tally"}, chip(core.FDA[k]), h("span", null, core.FDA[k].label), h("span", {class: "num"}, String(n[k]))))),
-    section("Needs attention", folding("trouble", trouble.map((x) => h("div", {class: "trouble"}, h("button", {class: "link", type: "button", onclick: go(act, x.id)}, x.name),
+    trouble.length > 0 && part("trouble", "Needs attention", 0, opened, list(trouble.slice(0, 2).map((x) => x.name)), folding("trouble", trouble.map((x) => h("div", {class: "trouble"}, h("button", {class: "link", type: "button", onclick: go(act, x.id)}, x.name),
       x.fda.state === "OAI" && dated(dateText(x.fda.ended), "Official action indicated", x.fda.area, null, chip(core.FDA.OAI, 14)),
-      x.events.filter((e) => e.kind === "warning_letter" || e.kind === "rejection").map((e) => dated(dateText(e.date), e.title, null, e, badge(e.kind))))), {least: 2, weight: 2})),
+      x.events.filter((e) => e.kind === "warning_letter" || e.kind === "rejection").map((e) => dated(dateText(e.date), e.title, null, e, badge(e.kind))))), {weight: 2})),
     next(page, act, "decision"),
     quiet("FDA's list leaves out inspections before approval, by states, or without a final result. None listed does not mean none happened.")];
 }
@@ -382,7 +320,7 @@ function supply(page, act) {
       p.named.length > 0 && h("div", {class: "med-sub"}, "Named by a US source: ", p.named.map(spot)),
       p.eu.length > 0 && h("div", {class: "med-sub"}, "Named only for the EU: ", p.eu.map(spot)),
       p.origin.length > 0 && h("div", {class: "med-sub"}, "US label says it comes from: ", p.origin.map(rate)),
-      p.allowed.length > 0 && h("div", {class: "med-sub"}, "Allowed in the US, not shown to happen: ", p.allowed.map(spot)))), {least: 3, weight: 3})),
+      p.allowed.length > 0 && h("div", {class: "med-sub"}, "Allowed in the US, not shown to happen: ", p.allowed.map(spot)))), {least: 2, weight: 3})),
     t.rules.length > 0 && more("Rules for whole classes of medicine", t.rules.map((r) => fact(r.label, [`${r.rate}%`, h("span", {class: "dated-more"}, [r.basis, r.note].filter(Boolean).join(". "))], r))),
     quiet("The rate is the one for the country. Which rate a given medicine pays is not worked out here, and no cost is taken from any value.")];
 }

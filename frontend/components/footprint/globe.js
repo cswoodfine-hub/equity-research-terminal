@@ -1,7 +1,7 @@
 /**
- * globe.js: the map. One view, {lon, lat, k, mode}, drawn as a globe or flat: land and borders
- * on a canvas, sites as marks above it that a keyboard can reach. d3-geo and topojson-client
- * are globals from ./vendor.
+ * globe.js: the map. One view, {lon, lat, k, mode}, drawn as a globe or flat: land, borders and
+ * the towns with trial sites on a canvas, and the company's own sites as marks above it that a
+ * keyboard can reach. d3-geo and topojson-client are globals from ./vendor.
  *
  * The outlines are Natural Earth's at two sizes: the coarse one while the map moves and the
  * fine one once it rests, cut to what is in sight so that a close view stays quick.
@@ -9,12 +9,16 @@
 
 import * as core from "./core.js";
 import {h, fill, outline, GLYPHS} from "./dom.js";
+import {sizer} from "./trials.js";
 
 const RAD = Math.PI / 180;
 const NEAREST = 40;                 // the closest zoom: about a town
 const PARTING = 14;                 // as close as a click goes to pull a group apart
 const REST_MS = 140;                // still for this long is at rest
 const WAY_UP = 80;                  // the poles stay off centre, so north is always up
+const TOWNS = 2.6;                  // from this close, towns with trial sites go by name
+const REACH = 8;                    // how near a pointer has to be to a small dot
+const PLAIN = 40;                   // up to this many towns, a country's name stands clear of every one
 
 /** Two colours mixed, as #rrggbb. */
 function mix(a, b, t) {
@@ -39,7 +43,9 @@ export function mountMap(host, hooks) {
   let at = {lon: -30, lat: 25, k: 1, mode: "globe"};
   let model = null, sets = [], sides = new Map(), corners = new Map(), nodes = new Map();
   let coarse = null, fine = null, states = null, colours = null, hatch = null;
+  let early = false;                // opened before the outlines came, on the marks alone
   let moving = false, resting = 0, frame = 0, flight = 0;
+  let lights = [], over = null;     // the lit towns in sight and where they stand, and the one under the pointer
 
   // ---- Outlines
 
@@ -49,7 +55,7 @@ export function mountMap(host, hooks) {
       countries: topojson.feature(topo, topo.objects.countries).features};
   }
   const read = (name) => fetch(`./vendor/${name}.json`).then((r) => { if (!r.ok) throw new Error(name); return r.json(); });
-  read("countries-110m").then((t) => { coarse = shapes(t); draw(); }).catch(() => hooks.failed());
+  read("countries-110m").then((t) => { coarse = shapes(t); if (early) { early = false; Object.assign(at, opens()); } draw(); }).catch(() => hooks.failed());
   read("countries-50m").then((t) => { fine = shapes(t); draw(); }).catch(() => {});
   read("states-10m").then((t) => { states = topojson.mesh(t, t.objects.states, (a, b) => a !== b); draw(); }).catch(() => {});
 
@@ -59,7 +65,7 @@ export function mountMap(host, hooks) {
     const [ground, panel, faint, rule, strong, muted] = ["ground", "panel", "rule-faint", "rule", "rule-strong", "muted"].map(t);
     colours = {ground, sea: mix(ground, panel, 0.9), grid: mix(ground, faint, 0.9), land: mix(panel, strong, 0.45),
       lit: mix(rule, strong, 1), border: mix(ground, panel, 0.55), coast: mix(strong, muted, 0.18), rim: strong, state: mix(strong, muted, 0.22),
-      up: t("up"), flag: t("flag"), down: t("down"), muted};
+      up: t("up"), flag: t("flag"), down: t("down"), text: t("text"), muted};
     const tile = document.createElement("canvas");
     tile.width = tile.height = 6 * ratio;
     const pen = tile.getContext("2d");
@@ -72,15 +78,17 @@ export function mountMap(host, hooks) {
   // ---- Projection
 
   const globeR = () => Math.max(60, Math.min(W, H) / 2 - 18);
-  const FOOT = 104;                 // room under the flat map for its key
-  const midY = () => (at.mode === "flat" ? (H - FOOT) / 2 : H / 2);
+  /** The map's size against the one the dots are drawn for, at most one. */
+  const room = () => (W && H ? Math.max(0.5, Math.min(1, at.mode === "globe" ? globeR() / 280 : W / 900)) : 1);
+  const FOOT = 104, HEAD = 40;      // room under the flat map for its key, and over it for the tools
+  const midY = () => (at.mode === "flat" ? (HEAD + H - FOOT) / 2 : H / 2);
   function projection(cut) {
     if (at.mode === "globe") {
       const reach = Math.hypot(W, H) / 2 / (globeR() * at.k);
       return d3.geoOrthographic().translate([W / 2, H / 2]).scale(globeR() * at.k).rotate([-at.lon, -at.lat])
         .clipAngle(cut && reach < 1 ? Math.min(90, Math.asin(reach) / RAD + 4) : 90).precision(moving ? 0.8 : 0.3);
     }
-    const p = d3.geoEqualEarth().fitExtent([[12, 12], [W - 12, H - FOOT - 12]], {type: "Sphere"});
+    const p = d3.geoEqualEarth().fitExtent([[12, HEAD + 12], [W - 12, H - FOOT - 12]], {type: "Sphere"});
     p.scale(p.scale() * at.k).translate([W / 2, midY()]).rotate([-at.lon, 0]).center([0, at.lat]).precision(moving ? 0.8 : 0.3);
     return cut && at.k > 1.4 ? p.clipExtent([[-20, -20], [W + 20, H + 20]]) : p;
   }
@@ -140,9 +148,32 @@ export function mountMap(host, hooks) {
     }
     if (model && model.country && set) {
       const f = set.countries.find((x) => String(x.id).padStart(3, "0") === model.country);
-      if (f) line(f, getComputedStyle(document.documentElement).getPropertyValue("--text").trim(), 1.2);
+      if (f) line(f, colours.text, 1.2);
     }
+    towns(whole);
     line(ball, colours.rim, 1, whole);
+  }
+
+  /** A dot for each town with trial sites, its area by how many. They overlap where hospitals
+   * crowd together, and it is the crowding that shows where the evidence comes from. */
+  function towns(p) {
+    lights = [];
+    if (!model || !model.dots.length) return;
+    const size = sizer(model.dots.filter((d) => d.lit), room()), grow = 1 + 0.2 * Math.log2(at.k);
+    const facing = at.mode === "globe" ? core.unit(at) : null;
+    for (const d of model.dots) {
+      const v = d.at || (d.at = core.unit(d));
+      const front = facing ? v[0] * facing[0] + v[1] * facing[1] + v[2] * facing[2] : 1;
+      if (front < 0.03) continue;
+      const [x, y] = p([d.lon, d.lat]);
+      if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+      const r = d.lit ? size(d.n) * grow : 1.2;
+      ctx.globalAlpha = (d.lit ? (model.tone === "up" ? 0.75 : 0.55) : 0.3) * Math.min(1, front * 6);
+      ctx.fillStyle = d.lit ? colours[model.tone] : colours.muted;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+      if (d.lit) lights.push({dot: d, x, y, r, facing: front});
+    }
+    ctx.globalAlpha = 1;
   }
 
   function marks() {
@@ -179,27 +210,47 @@ export function mountMap(host, hooks) {
       if (on) node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     }
     for (const [id, node] of nodes) if (!ids.has(id)) { node.remove(); nodes.delete(id); }
-    if (!moving) hooks.rested(core.hidden(model.items, inSight));
-    label(points);
+    if (!moving) hooks.rested(core.hidden(model.points.length ? model.points : model.items, inSight));
+    label([...naming(p), ...points]);
   }
 
-  function label(points) {
-    const wide = (text, mono) => { ctx.font = mono ? "500 12px 'IBM Plex Mono', monospace" : "600 12px Archivo, sans-serif"; return ctx.measureText(text).width; };
-    const seen = new Set(), most = Math.round(9 + 5 * at.k);
-    const wanted = points.filter((q) => q.facing > 0.22).map((q, i) => {
-      const text = core.labelFor(q.set, model.view, model.page, seen);
-      const chosen = q.id === model.site, more = q.set.members.length - 1;
-      const tail = more ? wide(` +${more}`, true) : 0;
-      return {...q, ...text, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, true) : 0) + 2 : 0, h: text.figure ? 30 : 16};
+  /** What the dots go by: from afar the countries they stand in, and up close their towns. */
+  function naming(p) {
+    if (!model.points.length) return [];
+    if (at.k >= TOWNS) {
+      return lights.filter((q) => q.x > 0 && q.y > 0 && q.x < W && q.y < H).slice(0, 60)
+        .map((q) => ({id: `town-${q.dot.id}`, x: q.x, y: q.y, r: q.r, facing: q.facing, title: q.dot.name, figure: q.dot.n.toLocaleString("en-GB")}));
+    }
+    return model.points.map(({site, mark}) => {
+      const lead = lights.length <= PLAIN && lights.find((q) => q.dot.country === site.country);      // the busiest come first
+      if (lead) return {id: site.id, x: lead.x, y: lead.y, r: lead.r, facing: lead.facing, title: mark.title, figure: mark.figure};
+      const [x, y] = p([site.lon, site.lat]);
+      return {id: site.id, x, y, r: 0, facing: at.mode === "globe" ? depth(site) : 1, title: mark.title, figure: mark.figure, over: true};
     });
-    if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, hooks.covers());
+  }
+  /** What a label keeps out of besides the marks: what lies over the map, and a few towns. */
+  const clear = () => hooks.covers().concat(lights.length <= PLAIN ? lights.map((q) => ({x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r})) : []);
+
+  function label(points) {
+    const FONT = {title: "600 12px Archivo, sans-serif", figure: "500 12px 'IBM Plex Mono', monospace", words: "500 12px Archivo, sans-serif"};
+    const wide = (text, as = "title") => { ctx.font = FONT[as]; return ctx.measureText(text).width; };
+    const seen = new Set(), most = Math.round(9 + 5 * at.k);
+    // The heaviest go first, and then the only plants, which are what a reader looks for.
+    const order = points.filter((q) => q.facing > 0.22), only = (q, i) => i > 3 && Boolean(q.mark && q.mark.ring);
+    const wanted = [...order.slice(0, 4), ...order.filter(only), ...order.slice(4).filter((q) => !only(q, 4))].map((q, i) => {
+      const text = q.set ? core.labelFor(q.set, model.view, model.page, seen) : q;
+      const chosen = q.id === model.site, more = q.set ? q.set.members.length - 1 : 0;
+      const tail = more ? wide(` +${more}`, "figure") : 0, as = text.worded ? "words" : "figure";
+      return {...q, title: text.title, figure: text.figure, as, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, as) : 0) + 2 : 0, h: text.figure ? 30 : 16};
+    });
+    if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, clear());
     fill(names, wanted.filter((q) => sides.has(q.id)).map((q) => {
       const {side, short, far} = sides.get(q.id), across = core.sideOf(side)[1];
       const spot = core.spotOf(q, side, short ? q.short : q.w, short ? 16 : q.h, far), at_ = far && core.tie(q, spot);
       const x = across > 0 ? spot.x : across < 0 ? spot.x + spot.w : q.x;
       const line = (name, n, text) => h("tspan", {class: name, x: x.toFixed(1), y: (spot.y + n).toFixed(1)}, text);
       return h("g", null, at_ && h("line", {class: "name-tie", ...at_}), h("text", {"text-anchor": across > 0 ? "start" : across < 0 ? "end" : "middle", class: "name"},
-        short ? line("name-more", 12, `+${q.more}`) : [line("name-title", 12, q.title), q.more > 0 && h("tspan", {class: "name-more"}, ` +${q.more}`), q.figure && line("name-figure", 27, q.figure)]));
+        short ? line("name-more", 12, `+${q.more}`) : [line("name-title", 12, q.title), q.more > 0 && h("tspan", {class: "name-more"}, ` +${q.more}`), q.figure && line(`name-${q.as}`, 27, q.figure)]));
     }));
   }
 
@@ -253,11 +304,28 @@ export function mountMap(host, hooks) {
     return node;
   }
   function hover(node) {
+    over = null;
     for (const n of nodes.values()) if (n.classList) n.classList.toggle("is-over", n === node);
     if (!node) { hooks.tip(null); return; }
     if (dragging) return;
     const box = node.getBoundingClientRect(), to = host.getBoundingClientRect();
     hooks.tip(node.set, {x: box.left - to.left + box.width / 2, y: box.top - to.top, r: box.height}, {w: W, h: H});
+  }
+  /** The town under the pointer, which a small dot makes easy to miss: the nearest within reach. */
+  function pointed(e) {
+    if (held.size || dragging || e.pointerType === "touch") return;
+    if (e.target.closest(".mark")) return;               // a site's own note is up
+    const box = host.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    let near = null, least = Infinity;
+    if (!e.target.closest("button, a, .legend")) {
+      for (const q of lights) {
+        const away = Math.hypot(q.x - x, q.y - y);
+        if (away <= Math.max(REACH, q.r) && away < least) { least = away; near = q; }
+      }
+    }
+    if ((near && near.dot) === over) return;
+    over = near && near.dot;
+    hooks.tip(near && {dot: near.dot}, near && {x: near.x, y: near.y - near.r, r: 2 * near.r}, {w: W, h: H});
   }
 
   // ---- Moving
@@ -353,6 +421,8 @@ export function mountMap(host, hooks) {
     };
     flight = requestAnimationFrame(coast);
   }
+  host.addEventListener("pointermove", pointed);
+  host.addEventListener("pointerleave", () => { if (over) hover(null); });
   window.addEventListener("pointerup", release);
   window.addEventListener("pointercancel", release);
   host.addEventListener("wheel", (e) => {
@@ -404,10 +474,22 @@ export function mountMap(host, hooks) {
   }
   /** Turn a site into plain sight where it is near the rim or behind. */
   function see(site) { if (at.mode === "globe" ? depth(site) < 0.6 : !inSight(site)) fly({lon: site.lon, lat: site.lat}); }
-  function home() {
-    const to = core.opening(model.items);
-    fly(at.mode === "globe" ? to : {lon: 10, lat: 0, k: 1});
+  const FLAT = {lon: 10, lat: 0, k: 1};
+  /** Where a view opens: on a side of its own, or the middle of what it draws, with the
+   * countries it asks to be taken in (``wide``) as marks at theirs. */
+  function opens() {
+    if (at.mode === "flat") return FLAT;
+    if (model.facing) return model.facing;
+    const more = (coarse ? coarse.countries : []).filter((f) => model.wide.has(String(f.id).padStart(3, "0")))
+      .map((f) => { const [lon, lat] = d3.geoCentroid(f); return {site: {lon, lat}, mark: {dim: false, rank: 4}}; });
+    return core.opening([...(model.points.length ? model.points : model.items), ...more], {front: more.length > 0, lean: model.points.length ? 32 : 50});
   }
+  /** Turn to the trial sites being read, where most of them are out of sight. */
+  function frameUp() {
+    const all = (some) => some.reduce((n, {mark}) => n + mark.n, 0);
+    if (all(model.points.filter(({site}) => inSight(site) && (at.mode === "flat" || depth(site) > 0.3))) < 0.6 * all(model.points)) home();
+  }
+  function home() { fly(opens()); }
 
   // ---- What the frame calls
 
@@ -423,16 +505,17 @@ export function mountMap(host, hooks) {
   watch.observe(host);
 
   return {
-    /** Draw a view: its sites with their marks, its countries, and what is being read. */
+    /** Draw a view: its sites with their marks, its trial sites, its countries, and what is
+     * being read. A view with a side of the globe of its own turns to it, and leaving that view
+     * turns back. */
     show(next) {
-      const first = !model || model.ticker !== next.ticker;
-      const turned = at.mode !== next.mode;
+      const first = !model || model.ticker !== next.ticker || at.mode !== next.mode, was = model;
       model = next;
-      if (first) at = {...at, ...core.opening(next.items), mode: next.mode};
-      if (first || turned) { at.mode = next.mode; if (next.mode === "flat") Object.assign(at, {lon: 10, lat: 0, k: 1}); else Object.assign(at, core.opening(next.items)); sides = new Map(); }
-      draw();
+      if (first) { halt(); at.mode = next.mode; early = !coarse; Object.assign(at, opens()); sides = new Map(); }
+      else if (was.facing !== next.facing && at.mode === "globe") home();
+      hover(null); draw();
     },
-    fly, home, see,
+    fly, home, see, frameUp, room,
     zoom(factor) { fly({k: at.k * factor}); },
     repaint() { colours = null; draw(); },
     where: () => ({...at}),
