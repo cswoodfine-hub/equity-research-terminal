@@ -9,7 +9,7 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 AZN,Koselugo,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 AZN,Koselugo,,US,base,base_revenue,,662.0,,mm USD,"AZN FY2025 reported product revenue, from the 20-F product axis (sec_fsds)",the anchor
-AZN,Koselugo,,US,base,revenue_growth_pct,,0.246704,,"annual, near term","the same product axis a year earlier: $662mm in FY2025 against $531mm in FY2024, both from the SEC financial statement data sets",the last reported year over the one before it
+AZN,Koselugo,,US,base,revenue_growth_pct,,0.170000,,"annual, near term","filed nine-month growth as printed (+17.0%): 585.0mm in the nine months of 2026 against 500.0mm in the nine months of 2025 (USD m), +17.00%; 0001654954-26-009256: ""Koselugo 585 1 17 15 238 1 6 9""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 AZN,Koselugo,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 AZN,Koselugo,,US,base,growth_fade_years,,5,,years,"measured from 53 drugs that grew 10% to 25% a year: the median took 4.5 years of fading growth to reach its peak revenue (quartiles 2 to 8), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 20 of them censored because they are still near their best or lost exclusivity at their peak",
 AZN,Koselugo,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
