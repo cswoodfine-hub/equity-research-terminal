@@ -1258,10 +1258,15 @@ def test_a_layer_on_an_asset_not_yet_approved_is_its_own_gate(tmp_path):
     area = PG.AREA_TO_REPORT.get(A.load(conn, 7).get("therapeutic_area") or "")
     conn.close()
     p_gate, after = V._published_odds(PG.transitions(), "p3_to_nda", area)
-    assert layer["p_gate"] == pytest.approx(p_gate)
+    # The gate's own odds are the ones the value's odds and the success leg imply
+    # (audit OG-3): the layer is carried at 0.5 given the lead, so the gate pays 0.5 over
+    # what a positive readout leaves, and the published rate is named beside it.
+    assert layer["p_gate"] == pytest.approx(0.5 / after)
+    assert layer["p_gate_published"] == pytest.approx(p_gate)
     assert layer["pos_now"] == pytest.approx(0.5 * 0.8)
     assert layer["pos_success"] == pytest.approx(after * 0.8)
     assert layer["pos_failure"] == 0.0
+    assert layer["p_gate"] * layer["pos_success"] == pytest.approx(layer["pos_now"])
     assert layer["swing"] > 0
     _house_style(layer["basis"])
     assert got[42]["reason"] == "same_gate_later" and got[42]["priced_on"] == 41
@@ -1277,3 +1282,174 @@ def test_the_lead_decision_carries_the_layer_at_its_odds(tmp_path):
     conn.commit(); conn.close()
     without = _by_id(V.catalyst_stakes(path, "ABBV"))[40]["swing"]
     assert with_layer > without
+
+
+def test_a_layer_already_certain_given_the_lead_has_no_gate(tmp_path):
+    """Relutrigine's broad DEE layer is stated at 1.0 given the lead: one study carries
+    both. The readout was staked with a success leg (the published steps after it, times
+    the lead's odds) below the odds in force, so the record held odds above one for it.
+    The value holds nothing the readout could add, and the row says so (audit OG-3)."""
+    path = _lead_layer_book(tmp_path)
+    conn = db.get_connection(path)
+    conn.execute("UPDATE assumptions SET value = 1.0 WHERE key = 'pos_given_lead'")
+    conn.commit(); conn.close()
+    got = _by_id(V.catalyst_stakes(path, "ABBV"))
+    assert got[40]["priced"]
+    assert not got[41]["priced"] and got[41]["reason"] == "past_gate"
+    _house_style(got[41]["why"])
+
+
+# --- a layer gate stakes what the value holds, at the odds the value holds it (OG-3) --
+
+def _layer_book(tmp_path, pos, *, kind="data readout", phase="Phase 3", overlap=0.0,
+                label=None):
+    """Saphnelo with one unapproved disease carried as a layer at ``pos`` and one
+    catalyst on it."""
+    path = _spanning_book(tmp_path, ["Dermatomyositis"], seed_both=False,
+                          phases=(phase, "Phase 3"))
+    conn = db.get_connection(path)
+    conn.execute("DELETE FROM catalysts")
+    conn.execute("INSERT INTO catalysts (id, company_id, asset_id, asset_indication_id,"
+                 " catalyst_type, expected_date, title, description, status)"
+                 " VALUES (30, 1, 1, 10, ?, date('now', '+200 days'), 'Saphnelo',"
+                 "  'An event', 'pending')", (kind,))
+    if pos is None:
+        conn.execute("DELETE FROM assumptions WHERE indication_id = 1 AND key = 'pos'")
+    else:
+        conn.execute("UPDATE assumptions SET value = ? WHERE indication_id = 1"
+                     " AND key = 'pos'", (pos,))
+    if overlap is None:
+        conn.execute("DELETE FROM assumptions WHERE indication_id = 1"
+                     " AND key = 'base_pool_overlap_pct'")
+    if label:
+        conn.execute("UPDATE labels SET indications_text = ?", (label,))
+    conn.commit(); conn.close()
+    return path
+
+
+def _value_odds(path, asset_id=1, indication_id=1):
+    """The odds the forecast itself carries the layer at."""
+    import forecast
+    conn = db.get_connection(path)
+    loaded = A.load(conn, asset_id)
+    conn.close()
+    entry = next(e for e in loaded["indications"] if e["indication_id"] == indication_id)
+    return forecast.layer_pos(entry["scalars"], True)
+
+
+def test_a_layer_gate_is_staked_at_the_odds_the_value_carries(tmp_path):
+    """Every layer gate read the All indications rows (0.578 x 0.906) whatever the value
+    held: 71 of 95 disagreed with it on 2026-12-26. The gate's odds are the layer's own,
+    the success leg is what the published chain leaves after the readout, and the gate's
+    rate is the one the two imply."""
+    path = _layer_book(tmp_path, 0.614473)            # the Autoimmune chain, 0.653 x 0.941
+    row = V.catalyst_stakes(path, "AZN")["priced"][0]
+    assert row["legs_basis"] == "indication layer" and row["gate"] == "p3_to_nda"
+    assert row["pos_now"] == pytest.approx(_value_odds(path)) == pytest.approx(0.614473)
+    assert row["layer_value_odds"] == row["pos_now"]
+    table = PG.transitions()
+    nda = table[("area", "Autoimmune", "nda_to_approval")]["pos"]
+    assert row["pos_success"] == pytest.approx(nda) and row["pos_failure"] == 0.0
+    assert row["p_gate"] == pytest.approx(0.614473 / nda)
+    assert row["p_gate_published"] == table[("area", "Autoimmune", "p3_to_nda")]["pos"]
+    assert row["p_gate"] * row["pos_success"] == pytest.approx(row["pos_now"])
+    assert row["rnpv_now"] == pytest.approx(row["rnpv_success"] * row["p_gate"])
+    # Printed as the published rate it is a rounding from, with that row's interval.
+    assert row["p_gate_odds"]["kind"] == "published" and row["p_gate_odds"]["interval"]
+    _house_style(row["basis"])
+
+
+def test_a_judgement_below_the_chain_keeps_the_products_own_steps(tmp_path):
+    """Odds no published chain makes are the research's own: the gate still carries
+    them, over what the product's own area leaves after the readout."""
+    path = _layer_book(tmp_path, 0.35)
+    row = V.catalyst_stakes(path, "AZN")["priced"][0]
+    assert row["pos_now"] == pytest.approx(0.35)
+    assert 0.0 < row["p_gate"] < 1.0
+    assert row["p_gate"] * row["pos_success"] == pytest.approx(0.35)
+    assert row["p_gate_odds"]["kind"] == "judgement"
+
+
+@pytest.mark.parametrize("pos", [0.941, 0.875, 1.0])
+def test_a_layer_at_or_past_its_readout_has_no_gate(tmp_path, pos):
+    """Eight layers the value carried at a filing rate or as approved were priced as
+    Phase 3 readouts still to come (Icotyde in psoriatic arthritis at 0.941, Foundayo in
+    type 2 diabetes at 1.0). 0.875 is the Metabolic filing rate on an Autoimmune
+    product: any area's filing rate reads as past the readout."""
+    path = _layer_book(tmp_path, pos)
+    out = V.catalyst_stakes(path, "AZN")
+    assert out["priced"] == []
+    row = out["unpriced"][0]
+    assert row["reason"] == "past_gate" and row["missing"] == []
+    _house_style(row["why"])
+
+
+def test_a_decision_on_a_layer_is_priced_through_the_approval_tree(tmp_path):
+    """Redemplo's hypertriglyceridaemia decision was priced as a Phase 3 readout, legs
+    [0, 0.906] at 0.524, 19% of Arrowhead's price. The value carries the layer at the
+    filing rate, and a decision's legs are the approval tree's (R7): approval against
+    the odds after a complete response letter."""
+    import approval_tree
+    path = _layer_book(tmp_path, 0.875, kind="PDUFA")
+    row = V.catalyst_stakes(path, "AZN")["priced"][0]
+    share = approval_tree.FIRST_CYCLE_SHARE
+    assert row["gate"] == "nda_to_approval"
+    assert row["pos_now"] == pytest.approx(0.875)
+    assert row["pos_success"] == 1.0
+    assert row["pos_failure"] == pytest.approx(approval_tree.after_crl(0.875, share))
+    assert row["p_gate"] == pytest.approx(0.875 * share)
+    assert (row["p_gate"] * row["pos_success"] + (1 - row["p_gate"]) * row["pos_failure"]
+            ) == pytest.approx(row["pos_now"])
+    assert row["p_gate_odds"]["kind"] == "published" and row["p_gate_odds"]["interval"]
+    _house_style(row["basis"])
+    # Approved already: no decision is left.
+    (tmp_path / "done").mkdir()
+    out = V.catalyst_stakes(_layer_book(tmp_path / "done", 1.0, kind="PDUFA"), "AZN")
+    assert out["priced"] == [] and out["unpriced"][0]["reason"] == "past_gate"
+
+
+@pytest.mark.parametrize("pos, overlap, lacking", [(None, 0.0, ["pos"]),
+                                                   (None, None, None)])
+def test_a_layer_the_value_leaves_out_is_not_staked(tmp_path, pos, overlap, lacking):
+    """The forecast adds a layer only once its odds and its overlap are stated. Eight
+    layers with a pool and no odds were staked at 0.524 while the value held nothing for
+    them (Veopoz in PNH at 1.8% of Regeneron's price)."""
+    path = _layer_book(tmp_path, pos, overlap=overlap)
+    out = V.catalyst_stakes(path, "AZN")
+    assert out["priced"] == []
+    row = out["unpriced"][0]
+    assert row["reason"] == "needs_layer"
+    if lacking is not None:
+        assert row["missing"] == lacking
+    _house_style(row["why"])
+
+
+def test_one_population_is_staked_at_the_layers_own_odds_weighted(tmp_path):
+    """Saphnelo's myositis readout decides two layers; the event carries their own odds,
+    weighted by what each is worth, and nothing where the value holds only one."""
+    path = _spanning_book(tmp_path, ["Polymyositis, Dermatomyositis"])
+    conn = db.get_connection(path)
+    conn.execute("UPDATE assumptions SET value = 0.4 WHERE indication_id = 2"
+                 " AND key = 'pos'")
+    conn.commit(); conn.close()
+    row = V.catalyst_stakes(path, "AZN")["priced"][0]
+    assert row["pos_now"] == pytest.approx(0.5)        # two equal pools at 0.6 and 0.4
+    conn = db.get_connection(path)
+    conn.execute("DELETE FROM assumptions WHERE indication_id = 2 AND key = 'pos'")
+    conn.commit(); conn.close()
+    out = V.catalyst_stakes(path, "AZN")
+    assert out["priced"] == [] and out["unpriced"][0]["reason"] == "needs_layer"
+
+
+def test_a_pipeline_asset_without_legs_is_not_a_layer(tmp_path):
+    """Only a product on sale has a line for an expansion to be a layer on. A pipeline
+    asset with a pool and no legs was staked as a layer at the table's odds whatever the
+    book valued it at (VGA039 at 0.715 staked at 0.524, 8.4% of Incyte's price)."""
+    path = _layer_book(tmp_path, 0.6)
+    conn = db.get_connection(path)
+    conn.execute("UPDATE assets SET is_marketed = 0")
+    conn.execute("DELETE FROM labels")
+    conn.commit(); conn.close()
+    out = V.catalyst_stakes(path, "AZN")
+    assert out["priced"] == []
+    assert out["unpriced"][0]["reason"] in ("no_gate", "no_forecast", "nil")
