@@ -14,18 +14,38 @@ For CLAUDE.md, under the cost architecture, in place of the paragraph on how the
 Also: Vyndaqel and Vyndamax lose US exclusivity in June 2031, when generic companies that settled may launch, not in
 December 2026 (`data/disclosed_loe.csv`; Form 10-Q for the third quarter of 2026, 0000078003-26-000127).
 
-Measured on top of 199ae154, on main cc09f3ea and the 28 Dec 16:51Z copy: 7 move, book $4,571.4bn to
-$4,635.9bn (+$64.5bn, +1.4%). Pfizer goes from Sell to Hold; no other call changes.
+Three smaller points from the same check, each by one rule for every company it applies to:
 
-| Step | What it is | Book, $bn | Moves |
-|---|---|---:|---|
-| Vyndaqel's date | fact | +7.9 | PFE 18.93 to 20.29 |
-| One working-capital and tax rule, three years | consistency | +38.0 | PFE to 21.23, ABBV 159.70 to 166.10, REGN 1,134.66 to 1,241.30, LLY 923.97 to 933.26, BIIB 195.12 to 213.50, MRK 150.22 to 149.82 |
-| Middle of three years and two | judgement | +18.6 | PFE to 23.50, LLY to 938.64, BIIB to 216.35, REGN to 1,243.89, SNY 63.17 to 63.34, MRK to 149.67 |
+- Sales a partner makes and books carry no cost of sales, and the company's cost falls on the rest
+  (`data/partner_booked_sales.csv`: Pfizer, AstraZeneca, Biogen; Merck's were seeded at nil). The first year's total
+  stays. Launches the research buys are costed as the company's own products.
+- Payments owed on past deals are deducted at the balance sheet's fair value where XBRL tags only the fair-value
+  table: PFE, AZN, SNY, JNJ, BMY, NVS, GILD, BIIB, AMGN (`data/other_claims.csv`, loaded at the refresh). AbbVie's
+  and GSK's long-term part are left out, because what they pay already runs through the other-costs charge.
+- Long-term investments with a line of their own on the balance sheet are added at carrying value: PFE, LLY,
+  ABBV, AZN, GSK (same file).
+
+Measured on top of 199ae154, on main cc09f3ea and the 28 Dec 16:51Z copy: 14 move, book $4,571.4bn to
+$4,614.9bn (+$43.5bn, +1.0%). No call changes.
+
+| Step | What it is | Book, $bn | PFE | Others that move most |
+|---|---|---:|---:|---|
+| Handed in | | | 18.93 | |
+| Vyndaqel's date | fact | +7.9 | 20.29 | |
+| One working-capital and tax rule, three years | consistency | +38.0 | 21.23 | ABBV 159.70 to 166.10, REGN 1,134.66 to 1,241.30, LLY 923.97 to 933.26, BIIB 195.12 to 213.50 |
+| Middle of three years and two | judgement | +18.6 | 23.50 | LLY to 938.64, BIIB to 216.35 |
+| Partner-booked sales | fact in kind, spread by rule | -24.0 | 19.16 | BIIB to 193.80, AZN 191.05 to 193.76 |
+| Owed on past deals | fact | -6.3 | 18.75 | nine companies, under 1% each |
+| Long-term investments | fact | +9.3 | 18.98 | LLY to 943.14, AZN to 194.83, GSK 54.46 to 55.07 |
+
+The check put partner-booked sales at -$1.22 on Pfizer. That matches the products on sale (-$1.32). The same higher
+rate falls on its company lines (-$0.78), its pipeline (-$0.46) and the launches its research buys (-$1.48).
+
+Regeneron's rise (+9.6%): 199ae154 took its accrued liabilities out of the cash, unpaid tax among them, and added back only
+the tax it paid. It incurred $3,719mm over three years and paid $2,866mm (2.0 points of sales). It also put $903mm into
+prepaid and other assets, less $214mm of deferred revenue (1.7 points). With both out, the business earns 30.3% of
+sales over 2023 to 2025. Its reported operating income plus acquired research is 28.9%, and 29.8% with plant at replacement.
 
 Every working-capital sum was checked against its statement: operating cash less the sum equals net income and
-the adjustments above it. Pfizer's charge is 8.6% on three years and 5.1% on two, so 6.9%. The check that prompted
-this put it at 6.4%, before counting the ViiV dividends (0.4 points), whose stake has since been sold.
-
-Left out, from the same check: $2,381mm still owed on past deals (-$0.41 a share), long-term investments (+$0.25)
-and production cost charged to sales a partner books (-$1.22, estimated).
+the adjustments above it. Pfizer's charge is 8.6% on three years and 5.1% on two, so 6.9%. The check put it at 6.4%,
+before counting the ViiV dividends (0.4 points), whose stake has since been sold.
