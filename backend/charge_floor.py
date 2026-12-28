@@ -76,7 +76,11 @@ def _weighted(conn, company_id: int) -> dict:
     """The book's own cost ratios, weighted by what each part sells. A company that costs
     its segments apart (Johnson & Johnson) has no single ratio to read, and a company
     whose filed lines miss a cost its seeds carry (Novo's selling expense, which the
-    companyfacts API has no tag for) cannot be rebuilt from the filed lines at all."""
+    companyfacts API has no tag for) cannot be rebuilt from the filed lines at all.
+
+    A line with no cost ratio above nil is income and not a business (the royalty Alnylam
+    pays Sanofi): it says nothing of the margin the products earn, and its cash is out of
+    the window it would be read against (cash_charge, ``own_line_income``)."""
     rows = conn.execute(
         """SELECT a.key, a.value, COALESCE((SELECT MAX(r.value) FROM asset_revenue r
                     WHERE r.asset_id = a.asset_id AND r.period = 'FY'), 0) AS revenue
@@ -89,7 +93,11 @@ def _weighted(conn, company_id: int) -> dict:
                     WHERE b.company_id = cl.company_id AND b.line = cl.line
                       AND b.scenario = cl.scenario AND b.key = 'base_revenue'), 0) AS revenue
              FROM company_lines cl WHERE cl.company_id = ? AND cl.scenario = 'base'
-              AND cl.key IN ('cogs_pct', 'sga_pct', 'rd_pct')""", (company_id,)).fetchall()
+              AND cl.key IN ('cogs_pct', 'sga_pct', 'rd_pct')
+              AND EXISTS (SELECT 1 FROM company_lines c WHERE c.company_id = cl.company_id
+                    AND c.line = cl.line AND c.scenario = cl.scenario AND c.value > 0
+                    AND c.key IN ('cogs_pct', 'sga_pct', 'rd_pct'))""",
+        (company_id,)).fetchall()
     out = {}
     for key in ("cogs_pct", "sga_pct", "rd_pct"):
         weights = [(r["revenue"], r["value"]) for r in list(rows) + list(lines)

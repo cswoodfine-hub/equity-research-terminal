@@ -538,3 +538,62 @@ def test_a_product_a_partner_makes_is_valued_at_what_the_partner_is_paid(tmp_pat
     assert 0.395 <= line["scalars"]["cogs_pct"] <= 0.50
     assert line["scalars"]["rd_pct"] == 0.0            # a medicine: research is the company's
     assert not (company_lines.DATA_DIR / "assumptions" / "sny_aldurazyme.csv").exists()
+
+
+def test_a_royalty_on_a_product_its_seller_means_to_replace_carries_the_chance_of_it():
+    """Alnylam pays Sanofi on Amvuttra and nothing on nucresiran, the drug it plans next. The
+    line is the expectation: whole if the newer drug fails, falling as Onpattro fell if not."""
+    import forecast as F
+    scalars = {"therapy_mode": "marketed", "base_revenue": 1000.0, "revenue_growth_pct": 0.0,
+               "terminal_growth_pct": 0.0, "forecast_start_year": 2027, "forecast_years": 12,
+               "pos": 1.0, "cogs_pct": 0.0, "sga_pct": 0.0, "rd_pct": 0.0, "tax_rate": 0.2,
+               "wacc": 0.08, "loe_year": 2036, "erosion_year1_pct": 1.0,
+               "erosion_decay_pct": 0.0}
+    switch = {"successor_year": 2030, "successor_year1_pct": 0.364,
+              "successor_decay_pct": 0.413}
+
+    def path(**over):
+        built = company_lines.build({"line": "Royalty", "scalars": {**scalars, **over}})
+        assert built["ok"], built
+        return dict(zip(built["result"]["years"], built["result"]["revenue_after_loe"]))
+    alone, planned = path(), path(**switch, successor_odds=0.4554)
+    certain = path(**switch, successor_odds=1.0)
+    assert path(**switch, successor_odds=0.0) == alone
+    assert planned[2029] == alone[2029] == 1000.0
+    for year in range(2030, 2036):
+        kept = F.kept(year, 2030.5, 0.364, 0.413)
+        assert certain[year] == pytest.approx(1000.0 * kept)
+        assert planned[year] == pytest.approx(1000.0 * (1.0 - 0.4554 * (1.0 - kept)))
+    assert certain[2031] == pytest.approx(636.0)          # the whole first-year drop
+    assert certain[2032] == pytest.approx(636.0 * 0.587)
+    assert planned[2038] == 0.0                           # the term ends either way
+
+
+def test_sanofis_amvuttra_royalty_follows_the_terminals_own_forecast_of_the_product():
+    """One product, two companies: what Alnylam is forecast to sell is what Sanofi is paid
+    on, by the tiers Alnylam files (10-Q 0001178670-26-000076). A change to Alnylam's file
+    asks for a change to Sanofi's."""
+    tiers = ((150.0, 0.15), (300.0, 0.175), (500.0, 0.20), (1500.0, 0.25),
+             (float("inf"), 0.30))
+
+    def royalty(sales):
+        paid = low = 0.0
+        for top, rate in tiers:
+            paid += rate * max(0.0, min(sales, top) - low)
+            low = top
+        return paid
+    line = {r["key"]: r for r in _seed_rows("company_lines")
+            if r["ticker"] == "SNY" and r["line"] == "Amvuttra royalty"}
+    product = {r["key"]: r for r in _seed_rows("assumptions")
+               if r["file"] == "alny_amvuttra.csv" and not r.get("indication")}
+    assert royalty(7500.0) == pytest.approx(2138.75)
+    assert float(line["revenue_ceiling_musd"]["value"]) == pytest.approx(
+        royalty(float(product["revenue_ceiling_musd"]["value"])) / 1.0695, rel=1e-3)
+    # Sanofi's own 2026 figures against the tiers on Alnylam's: within 1% at $1.150 a euro,
+    # the average the third quarter was booked at (6-K 0001121404-26-000009).
+    assert float(line["base_revenue"]["value"]) == pytest.approx(
+        royalty(float(product["base_revenue"]["value"])) / 1.150, rel=0.01)
+    for key in ("growth_fade_years", "forecast_start_year", "forecast_years"):
+        assert float(line[key]["value"]) == float(product[key]["value"]), key
+    assert float(line["loe_year"]["value"]) == 2036
+    assert line["revenue_class"]["text_value"] == "C"

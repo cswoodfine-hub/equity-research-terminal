@@ -15,6 +15,7 @@
 #   partner_profit             a partner's profit share outside the filed cost lines, charged to its products
 #                              by data/partner_profit_share.csv
 #   cost_line_items            a non-cash or deal item inside the filed cost lines
+#   own_line_income            other operating income valued as a company line of its own, so taken out of the cash
 # Bristol Myers and Johnson & Johnson have no rows: see the module. Lilly's 2025 interest income is not
 # printed in its annual report, so that year has no row, which flatters its charge by about a tenth of a point. Vertex and Lantheus have none: Vertex stays at its
 # floor, and Lantheus is held at the price it has agreed to be bought for.
@@ -159,6 +160,9 @@ MRK,2025,other_current_items,-1841,USD,0000310158-26-000063,"net change in accru
 SNY,2023,lease_repayments,253,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
 SNY,2024,lease_repayments,282,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
 SNY,2025,lease_repayments,333,EUR,0001628280-26-008403,"repayments of lease liabilities (cash flow statement)"
+SNY,2023,own_line_income,102,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
+SNY,2024,own_line_income,186,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
+SNY,2025,own_line_income,475,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
 AZN,2023,lease_repayments,268,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
 AZN,2024,lease_repayments,316,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"
 AZN,2025,lease_repayments,372,USD,0001104659-26-019130,"repayment of obligations under leases (cash flow statement)"

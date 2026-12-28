@@ -347,13 +347,15 @@ def line_mix(line_parts: list) -> dict:
 
 def split(lines: list, *, streams_today: float, research_today: float,
           costs_today: float, enterprise_today: float, equity: float | None,
-          per_share: float | None) -> dict:
+          per_share: float | None, streams_c: list | tuple = ()) -> dict:
     """A company's value by class at the price date.
 
     ``lines`` are [(line, contribution_today, development_today)] for the counted lines,
-    each line carrying its ``provenance`` parts. Company lines are D, the research
-    programme E, and the company's own costs (G&A, growth, the tax adjustment) a bucket of
-    their own; they add up with development to ``enterprise_today``, which is checked.
+    each line carrying its ``provenance`` parts. Company lines are D, except the ones in
+    ``streams_c``, [(name, value today)] inside ``streams_today``, whose level a broker's or
+    an aggregator's figure sets (company_lines ``revenue_class``). The research programme is
+    E, and the company's own costs (G&A, growth, the tax adjustment) a bucket of their own;
+    they add up with development to ``enterprise_today``, which is checked.
     ``per_share`` turns the filer's millions into the price's units a share."""
     by = {c: 0.0 for c in CLASSES}
     development = 0.0
@@ -374,7 +376,11 @@ def split(lines: list, *, streams_today: float, research_today: float,
                 parts_c.append({"asset_id": line.get("asset_id"), "name": line.get("name"),
                                 "part": p["part"], "why": p.get("why"),
                                 "value": contribution * p["weight"] / weighted})
-    by["D"] += streams_today
+    for name, value in streams_c:
+        by["C"] += value
+        parts_c.append({"asset_id": None, "name": name, "part": "base",
+                        "why": "the line's own file says so", "value": value})
+    by["D"] += streams_today - sum(value for _, value in streams_c)
     by["E"] += research_today
     total = sum(by.values()) + development + costs_today
     c_value = by["C"]
@@ -400,7 +406,8 @@ def split(lines: list, *, streams_today: float, research_today: float,
         "basis": ("each counted line's risked contribution (its rNPV with its own "
                   "development added back) carried to the price date at its own rate, "
                   "divided among its parts by the present value of each part's revenue; "
-                  "company lines are extrapolation and the research programme a proxy; "
+                  "company lines are extrapolation unless their file says a broker's or an "
+                  "aggregator's figure sets them, and the research programme a proxy; "
                   "the share is the C value over the size of equity"),
     }
 

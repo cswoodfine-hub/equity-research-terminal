@@ -33,6 +33,14 @@ KEYS = ("therapy_mode", "base_revenue", "revenue_growth_pct", "terminal_growth_p
         "tax_rate", "wacc", "risk_free", "erp", "beta", "cost_of_debt", "debt_weight",
         "forecast_start_year", "forecast_years", "pos",
         "loe_year", "erosion_year1_pct", "erosion_decay_pct",
+        # A royalty on a product its own seller means to replace (forecast.succeeded): the year
+        # the newer drug is launched, the chance it is approved, and how fast the old one
+        # falls if it is. Alnylam's nucresiran pays Sanofi nothing; its Amvuttra does.
+        "successor_year", "successor_odds", "successor_year1_pct", "successor_decay_pct",
+        # Text: C where a broker's, an aggregator's or the consensus's figure sets the
+        # line's level (provenance.py). A line without it is read as its own reported
+        # revenue carried on.
+        "revenue_class",
         # 0 for revenue that is not a medicine the filer sells or co-sells: royalties,
         # and profit or revenue shares on a medicine another company sells; contract
         # manufacturing; distribution and other services; devices (Johnson & Johnson's

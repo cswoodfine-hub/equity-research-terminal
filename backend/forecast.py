@@ -377,6 +377,31 @@ def pool_kept(revenue: list, years: list, kept, notes: list | None = None) -> li
     return out
 
 
+def succeeded(revenue: list, years: list, scalars: dict, notes: list | None = None) -> list:
+    """Revenue on a product whose own seller means to move its patients to a newer one.
+
+    Alnylam pays Sanofi a royalty on Amvuttra and none on nucresiran, the drug it plans to
+    launch in the same disease. ``successor_year`` is the year the newer drug is launched and
+    ``successor_odds`` the chance it is approved. Where it is, the line falls from the middle
+    of that year on the erosion curve's form (``kept``), by ``successor_year1_pct`` and then
+    ``successor_decay_pct`` a year; where it is not, nothing changes. The line carries the
+    expectation over the two. A loss of exclusivity is apart, on its own date."""
+    year, odds = scalars.get("successor_year"), scalars.get("successor_odds")
+    if not year or not odds:
+        return revenue
+    first, later = scalars.get("successor_year1_pct"), scalars.get("successor_decay_pct")
+    if first is None:
+        return revenue
+    odds = min(1.0, max(0.0, float(odds)))
+    if notes is not None:
+        notes.append(f"its seller plans a newer drug for {int(year)}, at {odds:.0%} odds: if it "
+                     f"is approved the line falls {first:.0%} in the first full year and "
+                     f"{later or 0.0:.0%} a year after, and the forecast carries the "
+                     "expectation")
+    return [value * (1.0 - odds * (1.0 - kept(y, int(year) + 0.5, first, later)))
+            for y, value in zip(years, revenue)]
+
+
 def first_growth_step(base_end, first_year) -> float:
     """How much of a year the base is grown by into the first forecast year.
 
@@ -2595,6 +2620,7 @@ def _build_one(inputs: dict) -> dict:
         bind_year = next((years[i] for i, r in enumerate(revenue)
                           if ceiling is not None and r >= ceiling - 1e-9), None)
         revenue = pool_kept(revenue, years, inputs.get("pool_kept"), notes)
+        revenue = succeeded(revenue, years, scalars, notes)
         components = [{"part": "base", "kind": "approved", "revenue": list(revenue)}]
         for name, series in layers.items():
             components.append({"part": name, "kind": "layer", "revenue": list(series)})

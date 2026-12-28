@@ -2750,6 +2750,7 @@ def company_rollup(db_path, ticker: str):
                         "in_reported_revenue":
                             entry["scalars"].get("in_reported_revenue", 1) != 0,
                         "carries_product": entry["scalars"].get("carries_product"),
+                        "revenue_class": entry["scalars"].get("revenue_class"),
                         "loe_year": entry["scalars"].get("loe_year"),
                         "terminal_tail": result.get("terminal_tail"),
                         "years": result["years"], "revenue": result["revenue_after_loe"],
@@ -4835,7 +4836,10 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     equity_ps = per_share(equity)
     import provenance as provenance_module
     provenance = provenance_module.split(
-        provenance_lines, streams_today=streams_today, research_today=research_today,
+        provenance_lines, streams_today=streams_today,
+        streams_c=[(s["line"], today) for s, today in zip(streams, after_lines)
+                   if s.get("revenue_class") == "C"],
+        research_today=research_today,
         costs_today=sum(company_costs_today), enterprise_today=enterprise_today,
         equity=equity, per_share=per_share(1.0))
     # The value with the deals agreed: the whole sum again with their assets at the book's

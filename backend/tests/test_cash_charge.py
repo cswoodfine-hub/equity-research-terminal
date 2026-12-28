@@ -150,3 +150,20 @@ def test_the_cash_is_before_tax_so_nothing_added_to_it_is_grossed_up(monkeypatch
     # 200 - 50 + 30 - 4 + 6 + (1% + 2% + 2%) of 1000 - 10
     assert got["cash"] == pytest.approx(0.222)
     assert got["charge"] == pytest.approx(0.078)
+    # Income valued as a line of its own is not the products' cash.
+    apart = cash_charge.measure(Book(), "TST", {"TST": {"tax_paid": {2025: 30.0},
+                                                        "interest_received": {2025: 4.0},
+                                                        "own_line_income": {2025: 12.0}}})
+    assert apart["cash"] == pytest.approx(0.210)
+    assert apart["charge"] == pytest.approx(0.090)
+
+
+def test_income_taken_out_of_the_charge_is_valued_as_a_line():
+    """The two sides of one figure: Alnylam's royalty leaves Sanofi's charge only because a
+    company line carries it."""
+    taken = {t for t, items in cash_charge.inputs().items() if items.get("own_line_income")}
+    assert taken == {"SNY"}
+    assert set(cash_charge.inputs()["SNY"]["own_line_income"]) == {2023, 2024, 2025}
+    with (DATA / "company_lines" / "sny.csv").open(newline="", encoding="utf-8") as handle:
+        lines = {r["line"] for r in csv.DictReader(l for l in handle if not l.startswith("#"))}
+    assert "Amvuttra royalty" in lines

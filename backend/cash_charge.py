@@ -21,6 +21,10 @@ wrong in these ways:
   Paxlovid revenue reversal, Merck's Daiichi Sankyo charge.
 - **A partner's profit share** on named products, which those products now carry
   (data/partner_profit_share.csv): Sanofi paid Regeneron EUR 12.2bn over the three years.
+- **Income valued as a line of its own.** Sanofi books Alnylam's royalty on Amvuttra as other
+  operating income, so EUR 763mm of it over the three years stood against its costs and lowered
+  the charge on every product. The royalty has its own line (data/company_lines/sny.csv), and
+  what it paid in the window comes out here, once.
 - **The rest of working capital.** The seeds took out receivables, stock and payables. Where a filer
   prints accrued liabilities apart from payables, the cash they lent the window stayed in: EUR 3.2bn at
   Sanofi, rebates owed and not yet paid among it. Found by an independent valuation of Sanofi.
@@ -137,6 +141,7 @@ def measure(conn, ticker: str, given: dict | None = None) -> dict:
             + sum(item("partner_profit").values())
             - sum(item("other_current_items").values())
             - sum(item("lease_repayments").values())
+            - sum(item("own_line_income").values())
             + (one_off.get("deals") or 0.0) + (one_off.get("settlements") or 0.0)
             + restated - sum(stock.values()))
     out = solve(book=base["book"], margins=margins, revenue=revenue, cash=cash,
