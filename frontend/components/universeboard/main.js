@@ -54,7 +54,7 @@ function draw() {
     panel("3/1/4/4", "Readouts ahead", (late ? `<span class="flag">still reading ${late} of ${O.length}</span>` : "change in our value, % of share price") +
       sw("yrs", [[1, "1 year"], [2, "2 years"]]), P.sky) +
     (fda ? `<section class="strip" style="grid-row:4"><div class="lab"><h2>FDA approvals ${G.today.slice(0, 4)}</h2><p>${G.approvals.length} this year</p><p><span style="color:#5B9BE6">●</span> drug <span style="color:#4FB3BF">◆</span> biologic</p></div><div class="f" id="fda"></div></section>` : "") +
-    `<section class="strip" style="grid-row:${fda ? 5 : 4}"><div class="lab"><h2>Cheap to expensive</h2><p>${big ? "Novatalis, 12 months ahead" : "our 12 months, grey: not rated"}</p></div><div class="cells">${cells()}</div></section>`;
+    `<section class="strip" style="grid-row:${fda ? 5 : 4}"><div class="lab"><h2>Cheap to expensive</h2><p>${O.every((t) => C[t].call) ? "Novatalis, 12 months ahead" : "our 12 months, grey: not rated"}</p></div><div class="cells">${cells()}</div></section>`;
 
   const L = G.lead[{m1: "1m", m3: "3m", y: "1y"}[S.w]], f = (v) => `<b class="${cl(v)}">${pc(v)}</b>`;
   const rank = O.filter((t) => mv(C[t]) != null).sort((p, q) => mv(C[q]) - mv(C[p])), at = rank.indexOf(G.focus);
