@@ -1373,6 +1373,21 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [claude/qlex-share (S7, facts)](docs/changes/folded/2026-12-28/qlex-share.md)
 - 2026-12-28: [The value call's amendment (branch `claude/s1-prereg-amendment`)](docs/changes/folded/2026-12-28/s1-prereg-amendment.md)
 - 2026-12-28: [claude/seed-triage (S7, facts)](docs/changes/folded/2026-12-28/seed-triage.md)
+- 2026-12-28: [claude/project-thread-966gy7: Key insights and Price, each one screen](docs/changes/folded/2026-12-28/claude-project-thread-966gy7.md)
+- 2026-12-28: [claude/project-thread-odby22](docs/changes/folded/2026-12-28/claude-project-thread-odby22.md)
+- 2026-12-28: [claude/project-thread-tt0rmu](docs/changes/folded/2026-12-28/claude-project-thread-tt0rmu.md)
+- 2026-12-28: [claude/s4-record-coverage-guards](docs/changes/folded/2026-12-28/claude-s4-record-coverage-guards.md)
+- 2026-12-28: [claude/s4-tax-forward](docs/changes/folded/2026-12-28/claude-s4-tax-forward.md)
+- 2026-12-28: [claude/s4b-overhead](docs/changes/folded/2026-12-28/claude-s4b-overhead.md)
+- 2026-12-28: [claude/s4b-record-coverage-guards](docs/changes/folded/2026-12-28/claude-s4b-record-coverage-guards.md)
+- 2026-12-28: [claude/s4b-tax-forward](docs/changes/folded/2026-12-28/claude-s4b-tax-forward.md)
+- 2026-12-28: [claude/s4c-after-close](docs/changes/folded/2026-12-28/claude-s4c-after-close.md)
+- 2026-12-28: [claude/s4c-cash-charge](docs/changes/folded/2026-12-28/claude-s4c-cash-charge.md)
+- 2026-12-28: [claude/s4c-line-growth](docs/changes/folded/2026-12-28/claude-s4c-line-growth.md)
+- 2026-12-28: [claude/s4c-own-overhead](docs/changes/folded/2026-12-28/claude-s4c-own-overhead.md)
+- 2026-12-28: [claude/s4c-pending-at-price](docs/changes/folded/2026-12-28/claude-s4c-pending-at-price.md)
+- 2026-12-28: [claude/dupixent-cap (model)](docs/changes/folded/2026-12-28/dupixent-cap.md)
+- 2026-12-28: [The live update reads its own book copies as immutable files](docs/changes/folded/2026-12-28/live-update-wal.md)
 
 ## House style for generated text and UI copy
 
