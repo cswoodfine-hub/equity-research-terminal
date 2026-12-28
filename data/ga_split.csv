@@ -5,7 +5,9 @@
 # the pooled ga_share (cost_structure.csv), for the company's products, its lines and its own
 # general and administrative cost alike. A filer that tags the two halves in its SEC data
 # (BioNTech, Lantheus) is read from there instead (cost_structure.own_halves) and has no row.
+# Gilead prints the halves in its management discussion and tags only the total.
 # Amounts are millions of the reporting currency. Renew a row with each annual report.
 ticker,administration,selling,currency,period,source,url
 BAYN,2160,12549,EUR,FY2025,"Bayer Annual Report 2025, consolidated income statements: selling expenses and general administration expenses",https://reports.bayer.com/annual-report-2025/en/_assets/downloads/entire-bayer-ar25.xlsx
 ROG,6187,8656,CHF,FY2025,"Roche group financial data workbook, sheet Group IFRS CHF: marketing and distribution, and administration; business taxes and other general items (CHF 318mm) are in neither. The first half of 2026 gives the same share (2,762 against 3,873)",https://assets.roche.com/f/176343/x/bb0cb9f7bc/roche-group-financial-data.xlsx
+GILD,2252,3522,USD,FY2025,"Gilead Form 10-K for 2025, management discussion: selling and marketing expenses, and general and administrative expenses (0000882095-26-000006); 2024 gives 43.3% and the first nine months of 2026, with integration costs, 43.0%",https://www.sec.gov/Archives/edgar/data/882095/000088209526000006/
