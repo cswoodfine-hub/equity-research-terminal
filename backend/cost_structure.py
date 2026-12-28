@@ -44,6 +44,7 @@ STACKS = DATA_DIR / "cost_stacks.csv"
 COGS = DATA_DIR / "cogs_by_modality.csv"
 TAX = DATA_DIR / "statutory_tax.csv"
 TAX_FORWARD = DATA_DIR / "tax_forward.csv"
+GA_SPLIT = DATA_DIR / "ga_split.csv"
 SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
 PEPTIDE = re.compile(r"tide\b", re.I)
 _PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
@@ -75,6 +76,41 @@ def params() -> dict:
 def value(key: str, default: float | None = None) -> float | None:
     got = params().get(key)
     return got["value"] if got else default
+
+
+@functools.lru_cache(maxsize=1)
+def ga_splits() -> dict:
+    """{ticker: {share, administration, selling, currency, period, ...}}: the general and
+    administrative share of SG&A at a company that prints both halves in a report the book
+    stores only the total of, from data/ga_split.csv. The share is worked out here from the
+    two filed lines, never typed."""
+    out = {}
+    for row in _rows(GA_SPLIT):
+        try:
+            admin, selling = float(row["administration"]), float(row["selling"])
+        except (KeyError, ValueError):
+            continue
+        if row.get("ticker") and admin > 0 and selling > 0:
+            out[row["ticker"].upper()] = {**row, "administration": admin, "selling": selling,
+                                          "share": admin / (admin + selling)}
+    return out
+
+
+def ga_share_for(ticker: str | None) -> tuple:
+    """(share, basis): the general and administrative share of a company's SG&A, its own
+    where it prints the split (accuracy plan D2, decided 2026-12-27), else the pooled share
+    of the filers that do.
+
+    It is a share, not the filed line itself. Bayer's administration is the group's, crop
+    and consumer businesses included, and those lines carry their own SG&A in their own
+    stack: the filed 2,160mm less the pooled share of their 6,386mm would be below nil."""
+    got = ga_splits().get((ticker or "").upper())
+    if got:
+        return got["share"], (f"the company's own split, {got['period']}: administration "
+                              f"{got['currency']} {got['administration']:,.0f}mm against "
+                              f"selling {got['selling']:,.0f}mm ({got['source']})")
+    return value("ga_share", 0.407), ("the share measured on the filers that report it "
+                                      "apart")
 
 
 @functools.lru_cache(maxsize=1)
@@ -365,7 +401,7 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
     if seed_selling and seed_selling["value"] and rev and sga["value"] is not None:
         admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
     admin = sga["value"] if admin_only else None
-    selling_own = ((1.0 - value("ga_share", 0.3)) * sga["value"] / rev
+    selling_own = ((1.0 - ga_share_for(ticker)[0]) * sga["value"] / rev
                    if (rev and sga["value"] is not None and not admin_only) else None)
     # A filer whose SG&A is the sum of the two halves it tags apart (BioNTech and Lantheus:
     # companyfacts.sga_from_parts) files its own general and administrative line. The
@@ -419,7 +455,7 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
         out["cost_basis"] = {"rule": "not a medicine: its own stack, R&D included"}
         return out
     co = company(conn, company_id, ticker or "", anchor_year)
-    g = value("ga_share", 0.3)
+    g = ga_share_for(ticker)[0]
     v = value("variable_selling_pct", 0.08)
     launch = value("launch_selling_pct", 0.18)
     out["rd_pct"] = 0.0

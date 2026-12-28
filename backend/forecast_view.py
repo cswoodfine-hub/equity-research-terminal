@@ -3893,7 +3893,9 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "net_cash": (balance or {}).get("net_cash"),
         "sheet_date": (balance or {}).get("as_of"),
         "ke": ke, "close_date": close_date,
-        "ga_share": CS.value("ga_share", 0.407),
+        "ga_share": CS.ga_share_for(ticker)[0],
+        "ga_share_basis": CS.ga_share_for(ticker)[1],
+        "ga_elasticity": CS.value("ga_elasticity", 0.0),
         "hold_years": int(CS.value("envelope_hold_years", 5)),
         "blend_years": int(CS.value("envelope_blend_years", 5)),
         "rd_intensity_median": CS.value("rd_intensity_median", 0.2012),
@@ -3993,8 +3995,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
 
     - **General and administrative**: the filed SG&A less selling, the share
       ``ga_share`` (all of it where nothing sells; the filer's own administration line
-      where it files one), at the share of revenue the book models, held in real terms and
-      at the chance the company is still spending. After tax as deducted.
+      where it files one), at the share of revenue the book models, moving ``ga_elasticity``
+      with the company's real revenue and at the chance the company is still spending.
+      After tax as deducted.
     - **The research programme**: the filed R&D run-rate, the named pipeline's development
       taken out of it, buys the launches beyond the named pipeline (future_pipeline.
       programme). Reported net, launches less spend, with both beside it. The launches are
@@ -4087,22 +4090,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "are not medicines carry in their own stack" if other_sga else "")
     else:
         ga_base = ctx["ga_share"] * max(0.0, sga * coverage - other_sga)
-        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, the general and "
-                  "administrative share measured on the filers that report it apart")
-    ga_flows, ga_pv = [], 0.0
-    for y in span:
-        cost = ga_base * (1.0 + inflation) ** (y - first) * going[y]
-        after = cost * (1.0 - tax_rate)
-        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
-        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
-    out["g_and_a"] = {
-        "value": ga_pv, "base": ga_base, "basis": (
-            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
-            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
-               and coverage < 1.0 else "")
-            + ", held in real terms at expected inflation"
-            + ("" if has_sales else ", at the chance a programme is still alive")),
-        "flows": ga_flows}
+        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, "
+                  + (ctx.get("ga_share_basis")
+                     or "the share measured on the filers that report it apart"))
 
     # The research budget: the filed R&D run-rate, real to the end of the visible
     # pipeline, then the company's own share of revenue; less the named development.
@@ -4216,6 +4206,51 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "flows": [f for f in got["flows"] if f["revenue"] or f["spend"]][:60]}
     out["research"] = research
     flows_by_year = {f["year"]: f for f in research.get("flows") or []}
+
+    # The general and administrative cost follows the company's size (accuracy plan D2,
+    # decided 2026-12-27). Over five years the filers' G&A has moved about 0.4 with their
+    # real revenue, up and down (AUDIT-2026-12-18/outputs/s4), so each year's cost is the
+    # base times that year's real revenue over the first year's, to the power 0.4. Held
+    # flat in real terms it was charged for sixty years to a company whose revenue halves.
+    # The revenue is the medicines' risked path with its tails plus the launches the
+    # research buys: on the named products alone G&A would run off with them while the
+    # company goes on. A company with nothing on sale has no size to follow: its cost runs
+    # at the chance a programme is alive.
+    elasticity = ctx.get("ga_elasticity") or 0.0
+    size = {}
+    if has_sales and elasticity and book:
+        # A product on sale whose forecast opens a year late (Alnylam's Amvuttra) is in the
+        # company from the start: at its base until its rows begin, or the year it opens
+        # would read as the company growing by it.
+        waiting = {y: sum((p.get("base_revenue") or 0.0) for p in medicines
+                          if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")
+                          and y < min(p["dcf_years"])) for y in span}
+        path = {y: book.get(y, 0.0) + waiting[y]
+                + ((flows_by_year.get(y) or {}).get("revenue") or 0.0) for y in span}
+        opens = next((y for y in span if path[y] > 0), None)
+        for y in span:
+            if opens is not None and y > opens:
+                real = path[y] / (1.0 + inflation) ** (y - opens)
+                size[y] = max(0.0, real / path[opens]) ** elasticity
+    ga_flows, ga_pv = [], 0.0
+    for y in span:
+        cost = (ga_base * (1.0 + inflation) ** (y - first) * going[y]
+                * size.get(y, 1.0))
+        after = cost * (1.0 - tax_rate)
+        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
+        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
+    out["g_and_a"] = {
+        "value": ga_pv, "base": ga_base, "elasticity": elasticity if size else None,
+        # The cost against its base in real terms ten and twenty-five years out.
+        "size_10y": size.get(first + 9), "size_25y": size.get(first + 24), "basis": (
+            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
+            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
+               and coverage < 1.0 else "")
+            + ", grown at expected inflation"
+            + (f" and moving {elasticity:g} with the company's real revenue, up and down"
+               if size else ", held in real terms")
+            + ("" if has_sales else ", at the chance a programme is still alive")),
+        "flows": ga_flows}
 
     # The capital the book's own growth takes.
     charged = growth_charge(parts, anchor, wacc, growth, ctx.get("opening"))

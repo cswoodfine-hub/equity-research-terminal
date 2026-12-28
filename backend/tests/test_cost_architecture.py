@@ -867,3 +867,93 @@ def test_a_company_not_at_scale_carries_its_whole_cost_base():
                                 _context(company={**company, "mature": True}, coverage=0.015))
     assert at_scale["coverage"]["share"] == pytest.approx(0.015)
     assert at_scale["coverage"]["applies"] is True
+
+
+# --- general and administrative cost: its own share and its size (accuracy plan D2) ----
+
+def _franchise(revenue, base=1000.0, opens=2026, asset_id=1, loe=None):
+    """A medicine on sale with ``revenue(year)``, held flat past its forecast."""
+    years = list(range(opens, 2041))
+    rows = [{"revenue": revenue(y), "cogs": 0.0, "royalty": 0.0, "sga": 0.0, "rd": 0.0,
+             "other": 0.0, "ebit": revenue(y), "tax": 0.0, "fcff": revenue(y)} for y in years]
+    return {"asset_id": asset_id, "is_marketed": True, "pos": 1.0, "wacc": 0.1,
+            "dcf_years": years, "pnl_share": rows, "rnpv_share": 100.0,
+            "base_revenue": base, "loe_year": loe, "development": None,
+            "cost_rates": {"tax_rate": 0.0}, "buys_launches": True}
+
+
+def _sized(parts, **over):
+    company = {"sga": 1000.0, "rd": 0.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, parts, _context(
+        **{"company": company, "long_run": 0.0, "ga_elasticity": 0.4, **over}))["g_and_a"]
+    return got, {f["year"]: f["cost"] for f in got["flows"]}
+
+
+def test_g_and_a_moves_four_tenths_with_real_revenue_both_ways():
+    falls, cost = _sized([_franchise(lambda y: 1000.0 if y < 2030 else 500.0)])
+    assert cost[2026] == pytest.approx(407.0) and cost[2029] == pytest.approx(407.0)
+    assert cost[2035] == pytest.approx(407.0 * 0.5 ** 0.4)
+    rises, cost = _sized([_franchise(lambda y: 1000.0 if y < 2030 else 2000.0)])
+    assert cost[2035] == pytest.approx(407.0 * 2.0 ** 0.4)
+    flat, _ = _sized([_franchise(lambda y: 1000.0)])
+    assert falls["value"] < flat["value"] < rises["value"]
+
+
+def test_g_and_a_follows_real_revenue_not_inflation():
+    """Revenue that only keeps up with prices is a company the same size."""
+    got, cost = _sized([_franchise(lambda y: 1000.0 * 1.02 ** (y - 2026))], long_run=0.02)
+    assert got["size_10y"] == pytest.approx(1.0)
+    assert cost[2036] == pytest.approx(407.0 * 1.02 ** 10)
+
+
+def test_the_launches_the_research_buys_are_part_of_the_size():
+    """On the named products alone G&A would run off with them while the company goes on."""
+    company = {"sga": 1000.0, "rd": 400.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    fading = [_franchise(lambda y: 1000.0 * 0.8 ** (y - 2026))]
+    alone, _ = _sized(fading)
+    renewed, _ = _sized(fading, company=company)
+    assert renewed["size_25y"] > alone["size_25y"]
+
+
+def test_a_product_that_opens_late_is_not_growth_in_g_and_a():
+    """Alnylam's Amvuttra opens in 2027: counted only from there, the company would read
+    as several times larger in its second year."""
+    now = _franchise(lambda y: 100.0, base=100.0)
+    later = _franchise(lambda y: 900.0, base=900.0, opens=2027, asset_id=2)
+    _, cost = _sized([now, later])
+    assert cost[2027] == pytest.approx(cost[2026]) and cost[2035] == pytest.approx(cost[2026])
+
+
+def test_a_company_with_nothing_on_sale_has_no_size_to_follow():
+    part = _pipeline_part(launch=2028, pos=0.5)
+    with_rule = V.company_bridge(None, [part], _context(ga_elasticity=0.4))["g_and_a"]
+    without = V.company_bridge(None, [part], _context())["g_and_a"]
+    assert with_rule["value"] == without["value"] and with_rule["elasticity"] is None
+
+
+def test_a_company_that_prints_the_split_uses_its_own_share():
+    bayer, why = cost_structure.ga_share_for("BAYN")
+    assert bayer == pytest.approx(2160.0 / 14709.0) and "2,160" in why
+    assert cost_structure.ga_share_for("ROG")[0] == pytest.approx(0.4168, abs=1e-4)
+    assert cost_structure.ga_share_for("PFE")[0] == cost_structure.value("ga_share")
+    for ticker, row in cost_structure.ga_splits().items():
+        assert row["source"] and row["url"].startswith("https://"), ticker
+
+
+def test_the_split_ties_to_the_workbooks_the_book_reads():
+    openpyxl = pytest.importorskip("openpyxl")
+    fixtures = pathlib.Path(__file__).parent / "fixtures"
+
+    def lines(name, sheet, column):
+        book = openpyxl.load_workbook(fixtures / name, data_only=True)
+        return {str(r[0]).strip(): r[column] for r in book[sheet].iter_rows(values_only=True)
+                if r[0]}
+    split = cost_structure.ga_splits()
+    bayer = lines("bayer_annual_report_tables.xlsx", "cfs-income-statement", 3)
+    assert -bayer["General administration expenses"] == split["BAYN"]["administration"]
+    assert -bayer["Selling expenses"] == split["BAYN"]["selling"]
+    roche = lines("roche_group_financial_data.xlsx", "Group IFRS CHF", 12)
+    assert -roche["Administration"] == split["ROG"]["administration"]
+    assert -roche["Marketing and distribution"] == split["ROG"]["selling"]

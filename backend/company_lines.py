@@ -102,9 +102,9 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     valuation_year = assumptions_module.valuation_year(conn)
     import cost_of_debt
     import cost_structure
-    general = cost_structure.value("ga_share", 0.407)
     owner = conn.execute("SELECT ticker FROM companies WHERE id = ?", (company_id,)).fetchone()
     ticker = owner[0] if owner else None
+    general, _ = cost_structure.ga_share_for(ticker)
     for entry in lines.values():
         # A line pays the company's tax like the products beside it: the guided rate where
         # its filings give one, never below the floor (cost_structure.tax_rate_for).

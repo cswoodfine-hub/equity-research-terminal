@@ -1,0 +1,11 @@
+# General administration apart from selling at a company whose own report prints both and whose
+# stored SG&A line is their total (accuracy plan D2, decided with the analyst on 2026-12-27).
+#
+# cost_structure.ga_share_for works the share out from the two lines and uses it in place of
+# the pooled ga_share (cost_structure.csv), for the company's products, its lines and its own
+# general and administrative cost alike. A filer that tags the two halves in its SEC data
+# (BioNTech, Lantheus) is read from there instead (cost_structure.own_halves) and has no row.
+# Amounts are millions of the reporting currency. Renew a row with each annual report.
+ticker,administration,selling,currency,period,source,url
+BAYN,2160,12549,EUR,FY2025,"Bayer Annual Report 2025, consolidated income statements: selling expenses and general administration expenses",https://reports.bayer.com/annual-report-2025/en/_assets/downloads/entire-bayer-ar25.xlsx
+ROG,6187,8656,CHF,FY2025,"Roche group financial data workbook, sheet Group IFRS CHF: marketing and distribution, and administration; business taxes and other general items (CHF 318mm) are in neither. The first half of 2026 gives the same share (2,762 against 3,873)",https://assets.roche.com/f/176343/x/bb0cb9f7bc/roche-group-financial-data.xlsx
