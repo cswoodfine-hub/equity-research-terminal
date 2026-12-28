@@ -43,8 +43,28 @@ if [ $# -eq 0 ]; then
     echo "usage: tools/slot <command> [args...] | --status" >&2
     exit 64
 fi
-# Already inside the slot: the hook under `tools/slot git push`, make verify under the hook.
-if [ -n "${ER_SUITE_SLOT:-}" ] || ! have_lockf; then
+# Whether a process above this one is a lockf holding this slot's lock. lockf runs its
+# command only once it holds the lock, so an ancestor lockf on this file means the slot is
+# already ours. Without this, a push wrapped in `lockf -k <the lock> git push` and no
+# ER_SUITE_SLOT waited in the hook for the lock its own wrapper held, for ever, and every
+# suite on the Mac waited behind it.
+held_above() {
+    pid=$PPID
+    hops=0
+    while [ "${pid:-0}" -gt 1 ] && [ "$hops" -lt 30 ]; do
+        line=$(ps -o args= -p "$pid" 2>/dev/null) || return 1
+        case "$line" in
+            *lockf*"$lock"*) return 0 ;;
+        esac
+        pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+        hops=$((hops + 1))
+    done
+    return 1
+}
+
+# Already inside the slot: the hook under `tools/slot git push`, make verify under the hook,
+# or anything under a lockf of this lock taken by hand.
+if [ -n "${ER_SUITE_SLOT:-}" ] || ! have_lockf || held_above; then
     exec "$@"
 fi
 mkdir -p "$dir" || exit 1
