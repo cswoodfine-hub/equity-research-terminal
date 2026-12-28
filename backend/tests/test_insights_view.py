@@ -62,18 +62,31 @@ def test_with_no_value_of_ours_the_analysts_target_is_named_as_theirs():
     assert (none["word"], none["value"], none["why"]) == ("No value", "", "why")
 
 
-def test_the_six_figures_lead_with_our_value_only_where_there_is_one():
-    figures = [("1,349.81", "close", "", ""), ("+25.3%", "1 year · 9th", "up", ""),
-               ("26.7×", "P/E NTM", "", "median 15×")]
-    business = [("$1,205.9bn", "market cap", "", "shares × price"), ("3", "late-stage", "", "")]
+def test_the_figures_lead_with_our_value_only_where_there_is_one():
+    market = [("1,349.81", "close", "", ""), ("+1.5%", "24 hours", "up", ""),
+              ("+25.3%", "1 year · +7 points vs XLV", "up", ""),
+              ("1,593.55", "street target", "", "22 buy"),
+              ("26.7×", "P/E NTM · median 15×", "", "2nd worst")]
+    business = [("$1,205.9bn", "market cap", "", "shares × price"),
+                ("$65.2bn", "FY2025 revenue · +44.7%", "", "as filed"),
+                ("13", "products on sale", "", ""), ("3", "late-stage", "", "")]
     rated = {"ok": True, "forward_12m": 989.4, "value_today": 922.75, "forward_low": 882.0,
              "forward_high": 1124.0}
-    out = IV.six(rated, {"label": "Tier 2", "grade": "restricted"}, figures, business)
+    out = IV.figures(rated, {"label": "Tier 2", "grade": "restricted"}, market, business)
     assert [(x["v"], x["k"]) for x in out] == [
         ("922.75", "Worth today"), ("882 to 1,124", "12-month range"), ("Tier 2", "Reliability"),
-        ("26.7×", "Price to earnings"), ("$1,205.9bn", "Market cap"), ("+25.3%", "One year")]
-    none = IV.six({"ok": False, "value_today": 0.1}, {}, figures, business)
+        ("1,593.55", "Analysts\u2019 target"), ("26.7×", "P/E"), ("+25.3%", "One year"),
+        ("+1.5%", "24 hours"), ("$1,205.9bn", "Market cap"), ("$65.2bn", "FY2025 sales, +44.7%"),
+        ("13", "Marketed"), ("3", "Late-stage")]
+    assert "median 15×" in out[4]["tip"] and "+7 points vs XLV" in out[5]["tip"]
+    none = IV.figures({"ok": False, "value_today": 0.1}, {}, market, business)
     assert "Worth today" not in [x["k"] for x in none]
+
+
+def test_a_figure_not_on_file_is_left_out_and_a_foreign_year_keeps_a_short_name():
+    out = IV.figures({}, {}, [("·", "street target", "", "")],
+                     [("309.1bn", "FY2025 revenue DKK · +6.4%", "", "as filed, in DKK")])
+    assert [(x["v"], x["k"]) for x in out] == [("309.1bn", "FY2025 DKK, +6.4%")]
 
 
 BOARD = {"ok": True, "currency": "USD",

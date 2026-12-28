@@ -25,7 +25,7 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
   if (W < 80 || H < 90 || n < 2) { el.innerHTML = n < 2 ? '<p class="none">No price history on file.</p>' : ""; return null; }
   const small = W < 430, aims = [["ours", ours], ["street", street]].filter((a) => a[1] != null);
   const left = small ? 6 : 3.6 * r, foot = 2 * r, top = (small ? 1.4 : 2.6) * r, said = (v) => num(v, Math.abs(v) >= 100 ? 0 : 2);
-  const ahead = (small ? 7.6 : 11.9 + 0.64 * Math.max(4, ...aims.map((a) => said(a[1]).length))) * r;
+  const ahead = (small ? 7.6 : 11.9 + 0.68 * Math.max(4, ...aims.map((a) => said(a[1]).length))) * r;
   const x1 = W - ahead, x12 = x1 + (small ? 2.4 : 6.2) * r, X = (i) => left + (i / (n - 1)) * (x1 - left);
   const now = rows[n - 1][1], all = [...rows.map((p) => p[1]), ...aims.map((a) => a[1])];
   let hi = Math.max(...all), lo = Math.min(...all);
@@ -52,7 +52,7 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
   o += `<line x1="${x1}" x2="${x1}" y1="${top - 0.8 * r}" y2="${H - foot}" stroke="var(--muted)" stroke-opacity=".45" stroke-dasharray="2 4"/>`;
 
   /* today's price in its tag, then each target's label moved clear of it and of the other */
-  const words = price(now), tagW = (words.length * 0.56 + 0.7) * r, tagX = small ? W - tagW - 2 : x1 + 0.55 * r, yNow = y(now);
+  const words = price(now), tagW = (words.length * 0.6 + 0.6) * r, tagX = small ? W - tagW - 2 : x1 + 0.55 * r, yNow = y(now);
   const placed = [];
   for (const [k, v] of aims.sort((p, q) => Math.abs(p[1] - now) - Math.abs(q[1] - now))) {
     const c = k === "ours" ? OURS : STREET, dir = v < now ? 1 : -1;
@@ -63,7 +63,7 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
     o += `<path class="fd" d="M${at(x1, now)}L${at(x12, v)}" stroke="${c}" stroke-width="2.5" stroke-dasharray=".5 6" stroke-linecap="round"/><circle class="fd" cx="${x12}" cy="${y(v)}" r="5.3" fill="${k === "ours" ? c : "var(--panel)"}" stroke="${c}" stroke-width="2"/>`;
     const figure = said(v), ink = k === "ours" ? c : "var(--text)";
     o += small ? `<text class="hl" x="${x12 - 0.5 * r}" y="${ty + dir * 1.4 * r}" text-anchor="end" style="font-weight:600;fill:${ink}">${figure}</text>`
-      : `<text class="hl" x="${x12 + 0.9 * r}" y="${ty + 4}"><tspan style="font-weight:600;font-size:1.12rem;fill:${ink}">${figure}</tspan><tspan dx=".4rem" style="fill:var(--soft)">${k === "ours" ? "Novatalis" : "analysts"}</tspan></text>`;
+      : `<text class="hl" x="${x12 + 0.9 * r}" y="${ty + 4}"><tspan style="font-weight:600;font-size:1.12rem;fill:${ink}">${figure}</tspan><tspan dx=".4rem" style="fill:var(--soft);font-family:var(--ui)">${k === "ours" ? "Novatalis" : "analysts"}</tspan></text>`;
   }
   o += `<line x1="${left}" x2="${x1}" y1="${yNow}" y2="${yNow}" stroke="#E8EDEA" stroke-opacity=".3" stroke-dasharray="1 4"/>`;
 
@@ -152,7 +152,7 @@ export function salesChart(el, {name, sales, last, animate}) {
   o += `<path class="fd" d="M${smooth(pts(run))}" fill="none" stroke="#7BE0B4" stroke-width="6" opacity=".35" filter="url(#gl)"/>`;
   for (const b of bands) o += `<path class="fd" d="M${smooth(pts(b.hi))}L${smooth(pts(b.lo).reverse())}Z" fill="url(#b-${b.k})" stroke="var(--panel)" stroke-width="1.5"/>`;
   const at = run.indexOf(peak), end = X(at) > W - 6 * r ? "end" : X(at) < left + 5 * r ? "start" : "middle";
-  o += `<text class="fd hl" x="${X(at)}" y="${y(peak) - 0.7 * r}" text-anchor="${end}"><tspan style="font-weight:600;font-size:1.12rem;fill:${INK}">${said(peak)}</tspan><tspan dx=".4rem" style="fill:var(--soft)">peak, ${years[at]}</tspan></text>`;
+  o += `<text class="fd hl" x="${X(at)}" y="${y(peak) - 0.7 * r}" text-anchor="${end}"><tspan style="font-weight:600;font-size:1.12rem;fill:${INK}">${said(peak)}</tspan><tspan dx=".4rem" style="fill:var(--soft);font-family:var(--ui)">peak, ${years[at]}</tspan></text>`;
   /* a band is named inside itself, where it is tallest and tall enough to hold the words */
   for (const b of small ? [] : bands) {
     const w = (b.name.length * 0.3 + 0.4) * r;

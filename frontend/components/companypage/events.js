@@ -28,7 +28,7 @@ export function eventLabels(marks, g, stop, rows = 3) {
     if (!spot) continue;
     placed.push(spot);
     const ty = 1.25 * g.r + spot.q * row, c = EVENTS[m.e.kind][0];
-    out.push(`<line class="fd" x1="${m.x}" x2="${m.x}" y1="${ty - 0.75 * g.r}" y2="${m.y - 7}" stroke="${c}" stroke-opacity=".55"/><text class="fd" x="${m.x + spot.side * 0.45 * g.r}" y="${ty}" text-anchor="${spot.side > 0 ? "start" : "end"}" style="fill:${c}">${esc(m.e.label)}</text>`);
+    out.push(`<line class="fd" x1="${m.x}" x2="${m.x}" y1="${ty - 0.75 * g.r}" y2="${m.y - 7}" stroke="${c}" stroke-opacity=".55"/><text class="fd w" x="${m.x + spot.side * 0.45 * g.r}" y="${ty}" text-anchor="${spot.side > 0 ? "start" : "end"}" style="fill:${c}">${esc(m.e.label)}</text>`);
   }
   return out.join("");
 }

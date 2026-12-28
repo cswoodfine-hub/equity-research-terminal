@@ -1,6 +1,7 @@
 // Key insights: the company on one screen. The call and the morning note, the price beside
-// them, the assets, what comes next, and one panel of tabs. Every list shows the rows its
-// panel has room for and the rest open in the side panel, so the page never scrolls.
+// them, the assets, the readouts, the value, the peers, the expiries, the deals and the news.
+// Every list shows the rows its panel has room for and the rest open in the side panel, so
+// the page never scrolls.
 import * as C from "./core.js";
 import {EVENTS} from "./events.js";
 import {$, drawer, rem, say, seg, stacked} from "./frame.js";
@@ -8,8 +9,7 @@ import {priceChart, salesChart} from "./smallcharts.js";
 
 const {dayWords, esc, num, pct, returns} = C;
 let A = null, rows = [], chart = null, asked = "";
-const st = {view: "price", range: "1Y", last: 2045, assets: "marketed", next: "size", tab: "events", fresh: true};
-const TABS = [["events", "Events"], ["value", "Value"], ["peers", "Peers"], ["loe", "Exclusivity"], ["deals", "Deals"], ["news", "News"]];
+const st = {view: "price", range: "1Y", last: 2045, next: "date", fresh: true};
 const SPANS = {"3M": 92, "1Y": 366, "5Y": 1827, "10Y": 3653};
 
 /* ---- data ---- */
@@ -19,8 +19,6 @@ export function render(args) {
   const near = C.withSector(A.graph.daily.map(([d, c]) => ({d, c})), A.graph.sector);
   rows = near.map((b) => [b.d, b.c, b.s]);
   if (first) {
-    st.assets = A.assets.marketed.length ? "marketed" : "pipeline";
-    st.next = A.next.some((r) => r.up != null) ? "size" : "date";
     st.range = spans().includes("1Y") ? "1Y" : spans()[0];
     st.fresh = true;
     page();
@@ -43,13 +41,16 @@ const shownRows = () => {
 const movedOn = (day) => { const i = rows.findIndex((p) => p[0] >= day); return i > 0 ? rows[i][1] / rows[i - 1][1] - 1 : null; };
 
 /* ---- the page ---- */
-const panel = (cls, title, list, more = "") => `<section class="p ${cls}"><div class="h"><h2>${title}</h2><span class="pick"></span><button class="all" data-open="${list}">${more}</button></div><div class="fill" data-list="${list}"></div></section>`;
+/* Three columns, as the page always had: the call with its figures and note over the
+   readouts, the price over the assets, and the value over the peers, the expiries and the
+   deals. The news runs along the foot. */
+const panel = (cls, title, list) => `<section class="p ${cls}"><div class="h"><h2>${title}</h2><span class="m s el sub"></span><button class="all" data-open="${list}"></button></div><div class="fill t-${list}" data-list="${list}"></div></section>`;
 function page() {
   $("#page").className = "insights";
-  $("#page").innerHTML = `<section class="p lead"><div class="call"></div><div class="h"><h2>Morning note</h2><span class="m s src el"></span><button class="all" data-open="note">All figures</button></div><div class="fill note"></div></section>
-    <section class="p graph"><div class="bar0"></div><div class="plot"></div></section>
-    ${panel("as", "Key assets", "assets")}${panel("nx", "What comes next", "next")}
-    <section class="p side"><div class="h tabs" role="tablist"></div><div class="fill" data-list="side"></div><button class="all foot"></button></section>`;
+  $("#page").innerHTML = `<div class="col"><section class="p lead"><div class="call"></div><div class="h"><h2>Morning note</h2><span class="m s src el sub"></span><button class="all" data-open="note">Rewrite or tearsheet</button></div><div class="fill note"></div></section>${panel("nx", "Readouts and decisions", "next")}${panel("ev", "Latest events", "events")}</div>
+    <div class="col"><section class="p graph"><div class="bar0"></div><div class="plot"></div></section>${panel("as", "Key assets", "assets")}</div>
+    <div class="col">${panel("vl", "Where the value comes from", "value")}${panel("pe", "Peers", "peers")}${panel("lo", "Loss of exclusivity", "loe")}${panel("de", "Acquisitions", "deals")}</div>
+    <section class="p strip"><div class="h"><h2>News</h2><button class="all" data-open="news"></button></div><div class="fill t-news" data-list="news"></div></section>`;
   const el = $("#page");
   el.onclick = click;
   $("#drawer").onclick = click;
@@ -57,40 +58,89 @@ function page() {
   el.onpointerout = (e) => { if (e.target.closest("[data-event]")) chart?.clear(); };
 }
 
+/* Heights down a column, in pixels. Each panel is given its least, then what it wants in
+   the order listed, and what nobody asked for goes by `more`. */
+function stack(col, parts) {
+  const gap = parseFloat(getComputedStyle(col).rowGap) || 0;
+  let left = col.clientHeight - gap * (parts.length - 1) - parts.reduce((n, p) => n + p.least, 0);
+  for (const p of parts) { const got = Math.max(0, Math.min(left, (p.want ?? p.least) - p.least)); p.h = p.least + got; left -= got; }
+  if (left > 0) for (const p of parts) p.h += left * (p.more || 0);
+  parts.forEach((p) => { $(p.el).style.height = `${Math.floor(p.h)}px`; });
+}
+const HEAD = 3.1, ROW = 1.62;              // a panel's own heading with its padding, and a row, in rem
+const forRows = (n, extra = 0) => (n ? HEAD + extra + n * ROW : HEAD) * rem();
+function heights() {
+  const cols = document.querySelectorAll(".col"), r = rem(), H = cols[0].clientHeight, big = Math.round(H * 0.385);
+  const m = A.assets.marketed.length, p = A.assets.pipeline.length, n = {next: A.next.length, peers: A.peers.rows.length, loe: A.loe.length, deals: A.deals.length};
+  $(".strip").hidden = !A.news.length && !A.failed.news;
+  $(".ev").hidden = true;
+  if (stacked()) { document.querySelectorAll(".col > .p").forEach((q) => { q.style.height = ""; }); return; }
+  /* the note first, then the readouts; where both are short the latest events fill the column */
+  const said = $(".call").offsetHeight + $(".lead .h").offsetHeight + 1.6 * r + noteHeight();
+  const next = forRows(n.next || 1, 1.4), spare = H - said - next - r, more = spare > forRows(4) && events().length > 2;
+  $(".ev").hidden = !more;
+  const five = forRows(Math.min(n.next || 1, 5), 1.4), one = [{el: ".lead", least: Math.min(said, H - five - r), want: said, more: more ? 0.15 : 0.5}, {el: ".nx", least: five, want: next, more: more ? 0.1 : 0.5}];
+  stack(cols[0], more ? [...one, {el: ".ev", least: forRows(4), more: 0.75}] : one);
+  /* the value and the graph keep one height, and give a little for a third row in the lists */
+  const groups = new Set(A.peers.rows.map((q) => q.group)).size, tight = (k) => (k ? 3.13 + k * 1.39 : HEAD) * r;
+  const under = (k) => tight(n.peers) + tight(Math.min(n.loe, k)) + tight(Math.min(n.deals, k)) + 2.2 * r;
+  let k = 6;
+  while (k > 1 && H - under(k) < (k > 3 ? big : big * 0.92)) k -= 1;
+  const top = Math.max(7 * r, Math.min(big, H - under(k)));
+  const want = Math.min(H - top - r, forRows(m + p || 1, m && p ? 3.4 : 1.4));
+  stack(cols[1], [{el: ".graph", least: Math.max(top, Math.min(H * 0.5, H - want - r))}, {el: ".as", least: 0, more: 1}]);
+  stack(cols[2], [{el: ".vl", least: top, more: n.peers ? 0.45 : 1}, {el: ".pe", least: tight(n.peers), want: forRows(n.peers, groups * 1.25), more: n.peers ? 0.55 : 0},
+    {el: ".lo", least: tight(Math.min(n.loe, k)), want: forRows(n.loe)}, {el: ".de", least: tight(Math.min(n.deals, k)), want: forRows(n.deals)}]);
+  /* the last two share what is left rather than the first taking it all */
+  if (n.loe && n.deals) {
+    const lo = $(".lo"), de = $(".de"), room = lo.offsetHeight + de.offsetHeight, a = Math.min(forRows(n.loe), Math.max(room / 2, room - forRows(n.deals)));
+    lo.style.height = `${Math.floor(a)}px`;
+    de.style.height = `${Math.floor(room - a)}px`;
+  }
+}
+
 export function layout() {
   if (!A || !$(".lead")) return;
   lead();
+  heights();
+  note();
   graph();
   assets();
   next();
-  side();
+  bridge($("[data-list=value]"));
+  peers();
+  listed("loe", A.loe, loeRow, A.failed.exclusivities ? "did not load, reload in a minute" : "none ahead on file");
+  listed("deals", A.deals, dealRow, A.failed.deals ? "did not load, reload in a minute" : "none on the ledger");
+  latest();
+  news();
 }
 
 function lead() {
   const c = A.call, l = c.line;
   $(".call").innerHTML = `<div class="top"><button class="w ${c.tone}" data-open="tier"${c.why ? ` title="${esc(c.why)}"` : ""}>${esc(c.word)}</button>${c.value ? `<button class="big" data-open="${c.ours ? "value" : "note"}" title="${esc(c.tip)}">${esc(c.value)}</button>` : ""}
-    <p class="say"><b>${esc(l.lead)}${l.move ? `<span class="${c.moveTone}">${esc(l.move)}</span>` : ""}${esc(l.rest)}</b>${c.asks ? `<br>${esc(c.asks)}` : ""}</p></div>
-    <div class="six">${A.six.map((x) => `<${x.go ? `button data-open="${x.go}"` : "div"} title="${esc(x.tip)}"><b class="${x.tone || ""}">${esc(x.v)}</b><span>${esc(x.k)}</span></${x.go ? "button" : "div"}>`).join("")}</div>`;
+    <p class="say"><b>${esc(l.lead)}${l.move ? `<span class="${c.moveTone}">${esc(l.move)}</span>` : ""}${esc(l.rest)}</b>${c.asks ? ` ${esc(c.asks)}` : ""}</p></div>
+    <div class="figs">${A.figures.map((x) => `<${x.go ? `button data-open="${x.go}"` : "div"} title="${esc(x.tip)}"><b class="${x.tone || ""}">${esc(x.v)}</b><span class="el">${esc(x.k)}</span></${x.go ? "button" : "div"}>`).join("")}</div>`;
   $(".lead .src").textContent = A.note.lead ? "" : A.note.source;
-  note();
 }
 const paras = () => A.note.paras.map((p, i) => [i === 0 && A.note.lead ? `<b>${esc(A.note.lead)}</b> ` : "", p]);
-/* The note at the largest size that fits. Where the smallest does not, whole sentences go
-   from the end and a link opens the rest. */
+const whole = () => paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join("");
+const writeNote = (size, lines, html) => { const el = $(".note"); el.innerHTML = `<div class="tx" style="font-size:max(10.5px,${size}rem);line-height:${lines}">${html}</div>`; return el.firstChild.offsetHeight; };
+const noteHeight = () => { writeNote(1, 1.42, whole()); return $(".note").firstChild.offsetHeight; };
+/* The note at the largest size that fills its box. Where the smallest does not fit, whole
+   sentences go from the end and a link opens the rest. */
 function note() {
   const el = $(".note"), all = paras();
-  if (stacked()) { el.innerHTML = `<div class="tx">${all.map(([b, p]) => `<p>${b}${esc(p)}</p>`).join("")}</div>`; return; }
-  const write = (size, lines, html) => { el.innerHTML = `<div class="tx" style="font-size:max(12px,${size}rem);line-height:${lines}">${html}</div>`; return el.firstChild.offsetHeight <= el.clientHeight; };
-  const whole = all.map(([b, p]) => `<p>${b}${esc(p)}</p>`).join("");
-  for (let size = 1.14; size > 0.85; size -= 0.03) if (write(size, 1.52, whole)) return;
-  if (write(0.86, 1.42, whole)) return;
+  if (stacked()) { el.innerHTML = `<div class="tx">${whole()}</div>`; return; }
+  const fits = (size, lines, html) => writeNote(size, lines, html) <= el.clientHeight;
+  for (let size = 1.1; size > 0.96; size -= 0.02) if (fits(size, 1.46, whole())) return;
+  if (fits(0.96, 1.36, whole())) return;
   const said = all.map(([b, p]) => [b, p.split(/(?<=[.;])(?<!\best\.) (?=[A-Z])/)]);
   let left = said.reduce((n, p) => n + p[1].length, 0);
   while (left > 1) {
     left -= 1;
     let room = left;
     const html = said.map(([b, p]) => { const kept = p.slice(0, Math.max(0, room)); room -= p.length; return kept.length ? `<p>${b}${esc(kept.join(" ").replace(/;$/, "."))}</p>` : ""; }).join("");
-    if (write(0.86, 1.42, html + '<button class="lk m" data-open="note">Read the rest</button>')) return;
+    if (fits(0.96, 1.36, html + '<button class="lk m" data-open="note">Read the rest</button>')) return;
   }
 }
 
@@ -103,7 +153,7 @@ function graph() {
   $(".bar0").innerHTML = seg("view", [["price", "Price"], ["sales", "Sales", can ? "" : A.sales.why]], st.view, "What the graph shows")
     + (priced && got ? `<span class="ret n" title="Price only, dividends left out"><b class="${got.own < 0 ? "down" : "up"}">${pct(got.own)}</b>${got.sector == null ? "" : ` <span class="m">sector ${pct(got.sector)}</span>`}</span>` : '<span class="ret"></span>')
     + (priced ? seg("range", spans().map((k) => [k, k]), st.range, "Range") : lasts.length > 1 ? seg("last", lasts.map((q) => [q, `to ${q}`]), st.last, "Years shown") : "")
-    + `<button class="all" data-go="${priced ? "Price" : "Forecast"}">Bigger graph</button>`;
+    + (priced && events().length ? `<button class="all" data-open="events">All ${events().length} events</button>` : "") + `<button class="all" data-go="${priced ? "Price" : "Forecast"}">Bigger graph</button>`;
   const el = $(".plot"), animate = st.fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   st.fresh = false;
   chart = priced ? priceChart(el, {name: A.ticker, rows: seen, events: events(), ours: A.graph.ours, street: A.graph.street, animate})
@@ -112,18 +162,28 @@ function graph() {
 const events = () => A.graph.events;
 
 /* ---- lists ---- */
-/* As many whole rows as the box holds, the slack shared among them. */
-function fit(el, count, head = 1.6) {
-  const r = rem(), least = Math.max(1.86 * r, 23);
-  if (stacked()) { el.style.setProperty("--rh", `${2.1 * r}px`); return Math.min(count, 8); }
-  const room = el.clientHeight - head * r - 2, n = Math.max(1, Math.min(count, Math.floor(room / least)));
-  el.style.setProperty("--rh", `${Math.min(2.5 * r, room / n)}px`);
+/* As many whole rows as the box holds under `head` rem of headings, the slack shared. */
+function fit(el, count, head = 1.4) {
+  const r = rem(), least = 1.38 * r;
+  if (stacked()) { el.style.setProperty("--rh", `${1.9 * r}px`); return Math.min(count, 8); }
+  const room = el.clientHeight - head * r - 1, n = Math.max(1, Math.min(count, Math.floor(room / least)));
+  el.style.setProperty("--rh", `${Math.min(2.2 * r, room / n).toFixed(2)}px`);
   return n;
 }
-/* Rows of uneven height: drop from the end until they fit. */
-function trim(el) { if (!stacked()) while (el.scrollHeight > el.clientHeight + 1 && el.children.length > 1) el.lastChild.remove(); }
 const none = (words) => `<p class="none">${esc(words)}</p>`;
 const cell = (v, tip) => (v ? `<span class="r n" title="${esc(tip || "")}">${esc(v)}</span>` : '<span class="r n m">not held</span>');
+/** Say how many there are where the panel shows fewer, or what is missing beside the heading. */
+function count(cls, all, empty) {
+  const b = $(`.${cls} .all`), s = $(`.${cls} .sub`);
+  b.hidden = !all;
+  b.textContent = `All ${all}`;
+  if (s && empty != null) s.textContent = all ? "" : empty;
+}
+function listed(key, rows, row, empty) {
+  const el = $(`[data-list=${key}]`);
+  count(key === "loe" ? "lo" : "de", rows.length, empty);
+  el.innerHTML = rows.slice(0, rows.length ? fit(el, rows.length, 0) : 0).map(row).join("");
+}
 
 /* A filer that reports in kroner or francs has its currency in the heading, not on every row. */
 const CODE = /^(\u2212?)([A-Z]{3}) /;
@@ -134,29 +194,24 @@ function assetRow(a, i, kind) {
   const pipe = kind === "pipeline";
   a = {...a, sales: bare(a.sales), peak: bare(a.peak)};
   /* a drug in trials that carries no value of its own says its stage and nothing it cannot */
-  if (pipe && A.assets.modelled && !a.peak && /^[A-Za-z]/.test(a.value)) return `<button class="row pipe" data-card="assets/${kind}/${i}"><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="m s">${esc(a.value)}</span><span></span><span></span><span class="r s m">not valued</span><span class="m s r el">${esc(a.when)}</span></button>`;
+  if (pipe && A.assets.modelled && !a.peak && /^[A-Za-z]/.test(a.value)) return `<button class="row pipe" data-card="assets/${kind}/${i}"><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="m s">${esc(a.value)}</span><span class="r s m no">not valued</span><span class="m s r el">${esc(a.when)}</span></button>`;
   const sales = a.sales && / ytd$/.test(a.sales[0]) ? `<span class="r n m" title="${esc(a.sales[1])}">${esc(a.sales[0])}</span>` : cell(a.sales?.[0], a.sales?.[1]);
   return `<button class="row ${pipe ? "pipe" : ""}" data-card="assets/${kind}/${i}"><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="b"><i style="width:${a.bar}%"></i></span><span class="r ${a.value.startsWith("\u2212") ? "down" : ""}">${esc(a.value)}</span>${
     pipe ? `<span class="r n" title="${esc(a.odds[1])}">${esc(a.odds[0])}</span>` : sales}${a.peak || A.assets.modelled ? cell(a.peak?.[0], a.peak?.[1]) : "<span></span>"}<span class="m s r el">${esc(a.when)}</span></button>`;
 }
-const assetHead = (kind, second) => `<div class="row hd ${kind === "pipeline" ? "pipe" : ""}${second ? " second" : ""}"><span>${second ? (kind === "pipeline" ? "Pipeline" : "Marketed") : ""}</span><span></span><span class="r">${kind === "pipeline" && !A.assets.modelled ? "Stage" : esc(A.assets.unit)}</span><span class="r">${kind === "pipeline" ? "Odds" : `${A.assets.year || "Last year"} ${code() || "sales"}`}</span><span class="r">${A.assets.modelled ? `Peak ${code() || "sales"}` : ""}</span><span class="r">${kind === "pipeline" ? "Next readout" : "Protected to"}</span></div>`;
+const assetHead = (kind, second) => `<div class="row hd ${kind === "pipeline" ? "pipe" : ""}${second ? " second" : ""}"><span class="kd">${kind === "pipeline" ? "Pipeline" : "Marketed"}</span><span></span><span class="r">${kind === "pipeline" && !A.assets.modelled ? "Stage" : esc(A.assets.unit)}</span><span class="r">${kind === "pipeline" ? "Odds" : `${A.assets.year || "Last year"} ${code() || "sales"}`}</span><span class="r">${A.assets.modelled ? `Peak ${code() || "sales"}` : ""}</span><span class="r">${kind === "pipeline" ? "Next readout" : "Protected to"}</span></div>`;
 function assets() {
-  const el = $("[data-list=assets]"), list = A.assets[st.assets], n = A.assets.marketed.length + A.assets.pipeline.length;
-  $(".as .pick").innerHTML = seg("assets", [["marketed", "Marketed"], ["pipeline", "Pipeline"]], st.assets, "Which assets");
-  const all = $(".as .all");
-  all.hidden = !n;
-  all.textContent = `All ${n}`;
-  if (!list.length) { el.innerHTML = none(A.assets.empty || (st.assets === "marketed" ? "No product on sale is on file." : "No drug in trials is on file.")); return; }
-  /* a short list leaves room, and the other kind takes it under its own headings */
-  const other = st.assets === "marketed" ? "pipeline" : "marketed", spare = A.assets[other];
-  const r = rem(), room = stacked() ? 0 : Math.floor((el.clientHeight - 3.9 * r) / Math.max(1.86 * r, 23)) - list.length;
-  const rest = room >= 2 ? spare.slice(0, room) : [];
-  const n1 = rest.length ? list.length : fit(el, list.length);
-  if (rest.length) fit(el, list.length + rest.length, 3.9);
-  el.innerHTML = assetHead(st.assets) + list.slice(0, n1).map((a, i) => assetRow(a, i, st.assets)).join("")
-    + (rest.length ? assetHead(other, true) + rest.map((a, i) => assetRow(a, i, other)).join("") : "");
-  if (!rest.length) filled(el, n1, list[0].card);
+  const el = $("[data-list=assets]"), m = A.assets.marketed, p = A.assets.pipeline, n = m.length + p.length, r = rem();
+  count("as", n);
+  $(".as .sub").textContent = n && A.assets.modelled ? "$ a share, the pipeline at its odds" : "";
+  if (!n) { el.innerHTML = none(A.assets.empty || "No product on sale and no drug in trials is on file."); return; }
+  const kinds = [["marketed", m], ["pipeline", p]].filter(([, l]) => l.length), room = fit(el, n, kinds.length > 1 ? 3.4 : 1.4);
+  /* half each, and what one kind does not need goes to the other */
+  const half = Math.ceil(room / 2), first = kinds.length < 2 ? room : Math.min(m.length, Math.max(half, room - p.length));
+  el.innerHTML = kinds.map(([k, l], j) => assetHead(k, j > 0) + l.slice(0, j ? room - first : first).map((a, i) => assetRow(a, i, k)).join("")).join("");
+  if (kinds.length < 2) filled(el, l1(kinds), kinds[0][1][0].card);
 }
+const l1 = (kinds) => kinds[0][1].length;
 
 /* One drug or one readout would leave its panel empty, so the first one's own card fills it. */
 function filled(el, shown, html) {
@@ -174,86 +229,83 @@ function filled(el, shown, html) {
 
 let widest = 1;
 const nextRow = (r, i) => {
-  const lead = `<span class="m s n">${esc(r.when)}</span><span class="el" title="${esc(r.name)}"><span class="name">${esc(r.name)}</span> <span class="m s ph">${esc(r.stage)}</span></span>`;
-  if (r.up == null) return `<button class="row two ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="m s el">${esc(r.what)}</span></button>`;
+  const lead = `<span class="m s n mo">${esc(r.when)}</span><span class="name el" title="${esc(r.name)}">${esc(r.name)}</span><span class="m s el" title="${esc(r.what)}">${esc([r.stage, r.what].filter(Boolean).join(" "))}</span>`;
+  if (r.up == null) return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span></span><span></span></button>`;
   const w = (v) => (Math.abs(v) / widest).toFixed(3), words = (v) => Math.abs(v) < 0.005 ? "&lt;0.01" : (v > 0 ? "+" : "") + num(v, Math.abs(v) < 0.095 ? 2 : Math.abs(v) < 100 ? 1 : 0);
   return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="bar"><i class="l" style="--w:${w(r.down)}"></i><i class="g" style="--w:${w(r.up)}"></i><span class="a" style="--w:${w(r.down)}">${words(r.down)}</span><span class="z" style="--w:${w(r.up)}">${words(r.up)}</span></span><span class="r s od" title="${esc(r.oddsTip)}">${esc(r.odds)}</span></button>`;
 };
-const nextHead = '<div class="row hd"><span>Due</span><span>Readout</span><span class="bar"><span class="a" style="--w:0">fails</span><span class="z" style="--w:0">works</span></span><span class="r od">Odds</span></div>';
+const nextHead = '<div class="row hd"><span>Due</span><span>Drug</span><span>Study</span><span class="bar"><span class="a" style="--w:0">fails</span><span class="z" style="--w:0">works</span></span><span class="r od">Odds</span></div>';
 function next() {
   const el = $("[data-list=next]"), list = A.next.map((r, i) => [r, i]), priced = list.filter(([r]) => r.up != null);
-  $(".nx .pick").innerHTML = priced.length ? seg("next", [["size", "Biggest"], ["date", "Soonest"]], st.next, "Order") : "";
-  const all = $(".nx .all");
-  all.hidden = !list.length;
-  all.textContent = `All ${list.length}`;
+  count("nx", list.length);
+  $(".nx .sub").innerHTML = priced.length ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "";
   if (!list.length) { el.innerHTML = none(A.nextFailed || "No dated readout or decision is on file."); return; }
   const size = ([r]) => r.up - r.down;
   let show = list;
   if (st.next === "size" && priced.length) show = [...priced].sort((p, q) => size(q) - size(p)).concat(list.filter(([r]) => r.up == null));
   show = show.slice(0, fit(el, show.length));
   widest = Math.max(1e-9, ...show.filter(([r]) => r.up != null).flatMap(([r]) => [r.up, -r.down]));
-  el.innerHTML = (show.some(([r]) => r.up != null) ? nextHead : '<div class="row hd two"><span>Due</span><span>Readout</span><span></span></div>') + show.map(([r, i]) => nextRow(r, i)).join("");
+  $(".nx").classList.toggle("plain", show.every(([r]) => r.up == null));
+  el.innerHTML = (show.some(([r]) => r.up != null) ? nextHead : '<div class="row hd"><span>Due</span><span>Drug</span><span>Study</span></div>') + show.map(([r, i]) => nextRow(r, i)).join("");
   filled(el, show.length, show[0][0].card);
 }
 
-/* ---- the panel of tabs ---- */
+/* ---- peers, expiries, deals and news ---- */
 const peerDots = (p) => {
   const all = [...p.peers.map((q) => q[1]), p.value], spread = Math.max(...all) - Math.min(...all) || Math.abs(all[0]) || 1;
   const lo = Math.min(...all) - spread * 0.05, x = (v) => { const q = (v - lo) / (spread * 1.1); return (4 + (p.lower ? 1 - q : q) * 92).toFixed(1); };
   return `<svg class="dots" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true"><line x1="2" x2="98" y1="8" y2="8" stroke="var(--rule2)" vector-effect="non-scaling-stroke"/>${p.peers.map((q) => `<path class="d" d="M${x(q[1])} 8h0"/>`).join("")}<path class="me ${p.tone === "neutral" ? "" : p.tone}" d="M${x(p.value)} 8h0"/></svg>`;
 };
 const peerRow = (p) => `<div class="row" title="${esc(p.full)}, ${esc(p.place)}. Right is better. Each dot is a company."><span class="el">${esc(p.label)}</span>${peerDots(p)}<span class="r n">${esc(p.text)}</span><span class="s el ${p.tone === "neutral" ? "m" : p.tone}">${esc(p.place.replace(/ of \d+$/, ""))}</span></div>`;
-const loeRow = (r, i) => `<button class="row" data-card="loe/${i}"><span class="s n ${r.soon ? "down" : "m"}">${esc(r.when)}</span><span class="name el">${esc(r.name)}</span><span class="m s r n">${esc(r.share)}</span><span class="r">${esc(r.value)}</span></button>`;
+const loeRow = (r, i) => `<button class="row" data-card="loe/${i}"><span class="s n mo ${r.soon ? "down" : "m"}">${esc(r.when)}</span><span class="name el">${esc(r.name)}</span><span class="m s r n">${esc(r.share)}</span><span class="r">${esc(r.value)}</span></button>`;
 const loeHead = () => `<div class="row hd"><span>Protected to</span><span>Product</span><span class="r">Of revenue</span><span class="r n">${A.assets.modelled ? "$ a share" : ""}</span></div>`;
-const dealRow = (r, i) => `<button class="row" data-card="deals/${i}" title="${esc(r.tip)}"><span class="s n ${r.open ? "flag" : "m"}">${esc(r.when.replace(/^\d+ (?=[A-Z])/, ""))}</span><span class="name el">${esc(r.name.replace(/,? (Inc\.?|Ltd\.?|AG|plc|Limited|Corp\.?|Corporation)$/, ""))}</span><span class="b">${r.bar.map(([k, w]) => `<i class="${k}" style="width:${w}%"></i>`).join("")}</span><span class="r n">${esc(r.value)}</span></button>`;
-const newsRow = (r) => (r.url ? `<a class="row" href="${esc(r.url)}" target="_blank" rel="noopener">` : '<div class="row">') + `<span class="m s n">${esc(r.when.replace(/ \d{4}$/, ""))}</span><span>${esc(r.title)}</span>` + (r.url ? "</a>" : "</div>");
-const eventRow = (e, i, long) => { const m = movedOn(e.date), y = rows.length ? rows[rows.length - 1][0].slice(0, 4) : ""; return `<button class="row" data-event="${i}"${long ? ` data-link="${esc(e.url || "")}"` : ""}><span class="m s n">${long ? dayWords(e.date) : e.date.slice(0, 4) === y ? dayWords(e.date, false) : dayWords(e.date.slice(0, 7))}</span><i style="background:${EVENTS[e.kind][0]}"></i><span class="${long ? "" : "el"}">${esc(e.label)}</span><span class="r n ${long ? (m < 0 ? "down" : "up") : "m"}">${m == null ? "" : `<span class="sh">shares </span>${pct(m)}`}</span></button>`; };
+const dealRow = (r, i) => `<button class="row" data-card="deals/${i}" title="${esc(r.tip)}"><span class="s n mo ${r.open ? "flag" : "m"}">${esc(r.when.replace(/^\d+ (?=[A-Z])/, ""))}</span><span class="name el">${esc(r.name.replace(/,? (Inc\.?|Ltd\.?|AG|plc|Limited|Corp\.?|Corporation)$/, ""))}</span><span class="b">${r.bar.map(([k, w]) => `<i class="${k}" style="width:${w}%"></i>`).join("")}</span><span class="r n">${esc(r.value)}</span></button>`;
+const newsRow = (r) => (r.url ? `<a class="row" href="${esc(r.url)}" target="_blank" rel="noopener">` : '<div class="row">') + `<span class="m s n mo">${esc(r.when.replace(/ \d{4}$/, ""))}</span><span class="el" title="${esc(r.title)}">${esc(r.title)}</span>` + (r.url ? "</a>" : "</div>");
+const eventRow = (e, i, long = true) => { const m = movedOn(e.date), y = rows.length ? rows[rows.length - 1][0].slice(0, 4) : ""; return `<button class="row" data-event="${i}"${long ? ` data-link="${esc(e.url || "")}"` : ""}><span class="m s n mo">${long ? dayWords(e.date) : e.date.slice(0, 4) === y ? dayWords(e.date, false) : dayWords(e.date.slice(0, 7))}</span><i style="background:${EVENTS[e.kind][0]}"></i><span class="${long ? "" : "el"}">${esc(e.label)}</span><span class="r n ${long ? (m < 0 ? "down" : "up") : "m"}">${m == null ? "" : `${pct(m)}`}</span></button>`; };
 
-const LISTS = {
-  events(el) {
-    const list = events().map((e, i) => [e, i]).reverse();
-    if (!list.length) return none("No dated event is on file.");
-    return list.slice(0, stacked() ? 10 : fit(el, list.length, 0)).map(([e, i]) => eventRow(e, i)).join("");
-  },
-  value: () => "",
-  peers(el) { return A.peers.rows.length ? `<div class="row hd one">${esc(A.peers.title)}</div>` + A.peers.rows.slice(0, fit(el, A.peers.rows.length)).map(peerRow).join("") : none(A.peersFailed ? `The comparison did not load: ${A.peersFailed}.` : "No comparison on file."); },
-  loe(el) { return A.loe.length ? loeHead() + A.loe.slice(0, fit(el, A.loe.length)).map(loeRow).join("") : none(A.failed.exclusivities ? "Exclusivity did not load. Reload in a minute." : "No loss of exclusivity ahead is on file."); },
-  deals(el) { return A.deals.length ? '<div class="row hd one">Solid is paid, outline still to pay, <span class="flag">gold</span> not closed</div>' + A.deals.slice(0, fit(el, A.deals.length)).map(dealRow).join("") : none(A.failed.deals ? "The deals did not load. Reload in a minute." : "No acquisition is on the ledger."); },
-  news: () => (A.news.length ? A.news.slice(0, 12).map(newsRow).join("") : none(A.failed.news ? "The news did not load. Reload in a minute." : "Nothing on file names this company in its own releases, filings or the daily pulse.")),
-};
-const MORE = {
-  events: () => [events().length, "events", "All"], value: () => [A.value.steps.length, "value", "How it adds up"], peers: () => [0],
-  loe: () => [A.loe.length, "loe", "All"], deals: () => [A.deals.length + A.china.length, "deals", "All"], news: () => [A.news.length, "news", "All"],
-};
-function side() {
-  const el = $("[data-list=side]");
-  $(".side .tabs").innerHTML = TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${k === st.tab}">${n}</button>`).join("");
-  const [n, list, words] = MORE[st.tab](), foot = $(".side .foot");
-  foot.hidden = !n;
-  foot.dataset.open = list || "";
-  foot.textContent = words === "All" ? `All ${n}` : words || "";
-  el.className = `fill t-${st.tab}`;
-  el.style.removeProperty("--rh");
-  if (st.tab === "value") return bridge(el);
-  el.innerHTML = LISTS[st.tab](el);
-  if (st.tab === "news") trim(el);
+function peers() {
+  const el = $("[data-list=peers]"), all = A.peers.rows, r = rem();
+  $(".pe h2").textContent = A.peers.title.split(", ")[0];
+  count("pe", all.length, A.peersFailed ? `did not load: ${A.peersFailed}` : "no comparison on file");
+  if (all.length) $(".pe .sub").textContent = A.peers.title.split(", ").slice(1).join(", ").replace(" overall", "");
+  if (!all.length) { el.innerHTML = ""; return; }
+  const names = [...new Set(all.map((p) => p.group))], grouped = stacked() || el.clientHeight >= (names.length * 1.25 + all.length * 1.38) * r;
+  const n = grouped ? all.length : fit(el, all.length, 0);
+  if (grouped && !stacked()) el.style.setProperty("--rh", `${Math.min(2.3 * r, (el.clientHeight - names.length * 1.25 * r - 1) / all.length).toFixed(2)}px`);
+  el.innerHTML = grouped ? names.map((g) => `<div class="row hd one">${esc(g)}</div>` + all.filter((p) => p.group === g).map(peerRow).join("")).join("") : all.slice(0, n).map(peerRow).join("");
+}
+function latest() {
+  if ($(".ev").hidden) return;
+  const el = $("[data-list=events]"), all = events().map((e, i) => [e, i]).reverse();
+  count("ev", all.length);
+  $(".ev .sub").textContent = "with the shares\u2019 move";
+  el.innerHTML = all.slice(0, fit(el, all.length, 0)).map(([e, i]) => eventRow(e, i, false)).join("");
+}
+function news() {
+  const el = $("[data-list=news]");
+  $(".strip .all").textContent = A.news.length ? `All ${A.news.length}` : "";
+  el.innerHTML = A.news.length ? A.news.slice(0, 6).map(newsRow).join("") : none("The news did not load. Reload in a minute.");
 }
 const SHORT = {Marketed: "Mktd", Pipeline: "Pipe", Research: "Rsch", "To date": "Date", "Before debt": "EV", Today: "Now", "1 year": "1 yr", "12 mths": "12m"};
 function bridge(el) {
   const v = A.value, r = rem();
+  $(".vl h2").textContent = v.end ? `Where ${v.end} comes from` : "Where the value comes from";
+  $(".vl .sub").innerHTML = v.bars.length ? `$ a share${v.price == null ? "" : `, <span class="flag">price ${num(v.price, v.price < 100 ? 2 : 0)} dashed</span>`}` : "";
+  count("vl", v.steps.length);
+  $(".vl .all").textContent = "Every step";
   if (!v.bars.length) { el.innerHTML = none(`No bridge: ${v.why}.`) + A.expects.map((x) => `<p class="exp"><b>${esc(x[0])}</b> <span class="m">${esc(x[1])}</span></p>`).join(""); return; }
-  const W = el.clientWidth, H = stacked() ? 260 : el.clientHeight, n = v.bars.length, bw = W / n, top = 1.9 * r, foot = 1.8 * r;
+  const W = el.clientWidth, H = stacked() ? 260 : el.clientHeight, n = v.bars.length, bw = W / n, top = 1.5 * r, foot = 1.7 * r;
   let run = 0;
   const bars = v.bars.map((b) => { const from = b.end ? 0 : run, to = b.end ? b.value : run + b.value; run = to; return {...b, from, to}; });
   const ends = bars.flatMap((b) => [b.from, b.to]), tall = Math.max(...ends), far = v.price > 1.6 * tall && tall > 0;
   const hi = Math.max(tall, far || v.price == null ? 0 : v.price) * 1.04 || 1, lo = Math.min(0, ...ends) * 1.1;
   const y = (q) => top + ((hi - q) / (hi - lo)) * (H - top - foot), places = Math.max(Math.abs(hi), Math.abs(lo)) < 20 ? 1 : 0;
   let o = lo < 0 ? `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--rule2)"/>` : "";
-  if (v.price != null) o += far ? `<text class="fl" x="0" y="${0.9 * r}">price ${num(v.price, 0)}, above the chart</text>` : `<line x1="0" x2="${W}" y1="${y(v.price)}" y2="${y(v.price)}" stroke="var(--flag)" stroke-dasharray="3 4"/><text class="fl hl" x="0" y="${y(v.price) - 6}">price ${num(v.price, v.price < 20 ? 2 : 0)}</text>`;
+  if (v.price != null) o += far ? `<text class="fl" x="0" y="${0.9 * r}">price above the chart</text>` : `<line x1="0" x2="${W}" y1="${y(v.price)}" y2="${y(v.price)}" stroke="var(--flag)" stroke-dasharray="3 4"/>`;
   bars.forEach((b, i) => {
     const t = y(Math.max(b.from, b.to)), h = Math.max(2.5, Math.abs(y(b.from) - y(b.to))), mid = i * bw + bw / 2;
     const c = b.end ? "#62757D" : b.value < 0 ? "var(--down)" : b.kind === "pipeline" ? "var(--pipe)" : "var(--up)";
-    o += `<rect x="${i * bw + bw * 0.12}" y="${t}" width="${bw * 0.76}" height="${h}" rx="3" fill="${c}"/><text class="hl ${b.end ? "tb" : b.value < 0 ? "dn" : b.kind === "pipeline" ? "pp" : "gn"}" x="${mid}" y="${t - 6}" text-anchor="middle">${num(b.value, places)}</text><text x="${mid}" y="${H - 5}" text-anchor="middle" class="${b.end ? "tb" : ""}">${bw < b.label.length * 0.5 * r + 3 ? SHORT[b.label] || b.label : b.label}</text>`;
+    o += `<rect x="${i * bw + bw * 0.12}" y="${t}" width="${bw * 0.76}" height="${h}" rx="3" fill="${c}"/><text class="hl ${b.end ? "tb" : b.value < 0 ? "dn" : b.kind === "pipeline" ? "pp" : "gn"}" x="${mid}" y="${t - 6}" text-anchor="middle">${num(b.value, places)}</text><text x="${mid}" y="${H - 5}" text-anchor="middle" class="lb ${b.end ? "tb" : ""}">${bw < b.label.length * 0.4 * r ? SHORT[b.label] || b.label : b.label}</text>`;
   });
   el.innerHTML = `<button class="chartb" data-open="value" aria-label="How the value adds up"><svg width="${W}" height="${H}" role="img" aria-label="${esc(bars.map((b) => `${b.label} ${num(b.value, 2)}`).join(", "))}">${o}</svg></button>`;
 }
@@ -283,7 +335,7 @@ const OPEN = {
   },
   next() {
     widest = Math.max(1e-9, ...A.next.filter((r) => r.up != null).flatMap((r) => [r.up, -r.down]));
-    drawer(list("What comes next", "Soonest first. The bars are $ a share if it fails and if it works. Most dates are registry estimates.", A.next.map(nextRow).join(""), "nx"));
+    drawer(list("Readouts and decisions", "Soonest first. The bars are $ a share if it fails and if it works. Most dates are registry estimates.", A.next.map(nextRow).join(""), "nx"));
   },
   events() { drawer(list("Events", "Newest first, with the share price\u2019s move that day or at the next session.", events().map((e, i) => eventRow(e, i, true)).reverse().join(""), "t-events")); },
   loe() { drawer(list("Loss of exclusivity", "Soonest first.", loeHead() + A.loe.map(loeRow).join(""), "t-loe")); },
@@ -311,8 +363,8 @@ function click(e) {
   const d = b.dataset;
   if (d.set) {
     st[d.set] = d.set === "last" ? +d.v : d.v;
-    if (d.set === "assets") assets(); else if (d.set === "next") next(); else { st.fresh = true; graph(); }
-  } else if (d.tab) { st.tab = d.tab; side(); }
+    if (d.set === "next") next(); else { st.fresh = true; graph(); }
+  }
   else if (d.open) { st.open = d.open; OPEN[d.open](); }
   else if (d.card) card(d.card);
   else if (d.go) goTo(d.go);

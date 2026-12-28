@@ -8,6 +8,7 @@ list did not already hold, and says "not on file" where the row has none.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import re
 
@@ -128,6 +129,18 @@ def expiry_card(r: dict) -> str:
             + _more("Portfolio") + "</div>")
 
 
+def _gate(gate) -> str:
+    """The event an asset waits on, "Phase 3 readout, Jun 2027": the tab hands it over as
+    its name and its month, and either can be missing."""
+    if not isinstance(gate, dict):
+        return str(gate or "")
+    try:
+        month = dt.date.fromisoformat(f"{gate.get('month')}-01").strftime("%b %Y")
+    except ValueError:
+        month = ""
+    return ", ".join(p for p in (str(gate.get("label") or ""), month) if p)
+
+
 def asset_card(r: dict) -> str:
     """A key asset: a marketed product or a compound in trials."""
     if not r:
@@ -165,7 +178,7 @@ def asset_card(r: dict) -> str:
             f'<p class="dq-lede">{esc(lede)}</p>'
             + _figs(figs)
             + _rows("What the value rests on", [
-                ("Next gate", esc(r.get("gate")) if r.get("gate") else ""),
+                ("Next gate", esc(_gate(r.get("gate")))),
                 ("Exclusivity", esc(r.get("basis")) if r.get("basis") else ""),
                 ("Registry", _trial(r.get("nct") or r.get("tip"))),
                 ("Launch", esc(r.get("launch")) if r.get("launch") else ""),

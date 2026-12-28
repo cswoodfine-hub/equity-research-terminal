@@ -110,18 +110,18 @@ def call(got: dict, rated: dict, sotp: dict | None, close, reason: str = "") -> 
                      "move": "", "rest": ""}, "asks": ""}
 
 
-_LONGER = {"P/E NTM": "Price to earnings", "EV/Sales NTM": "Value to sales"}
+_LONGER = {"P/E NTM": "P/E", "EV/Sales NTM": "Value to sales",
+           "Market cap to sales": "Price to sales", "Market cap to cash": "Price to cash"}
 
 
-def six(rated: dict, tier: dict, figures: list, business: list) -> list[dict]:
-    """The six figures under the call: worth today, the range, the audit tier, the multiple,
-    the market cap and the year. A company with no value of ours fills the row from what is
-    on file for it instead. ``figures`` and ``business`` are the tab's own rows of
-    (value, name, tone, tip)."""
+def figures(rated: dict, tier: dict, market: list, business: list) -> list[dict]:
+    """The twelve figures under the call, in two rows of six: what we and the analysts say
+    and how the shares stand, then the size of the business. One not on file is left out.
+    ``market`` and ``business`` are the tab's own rows of (value, name, tone, tip)."""
     rated, out = rated or {}, []
 
     def add(value, name, tip="", go="", tone=""):
-        if value and value != "·" and len(out) < 6:
+        if value and value != "·":
             out.append({"v": value, "k": name, "tip": tip, "go": go, "tone": tone})
 
     def named(row):
@@ -132,25 +132,39 @@ def six(rated: dict, tier: dict, figures: list, business: list) -> list[dict]:
             "value")
         low, high = rated.get("forward_low"), rated.get("forward_high")
         if _num(low) and _num(high):
-            places = 0 if min(abs(low), abs(high)) >= 100 else 2
+            size = min(abs(low), abs(high))
+            places = 0 if size >= 100 else 1 if size >= 10 else 2
             add(f"{money(low, places)} to {money(high, places)}", "12-month range",
                 "Our value in 12 months at the ends of the range the model spans", "value")
         add((tier or {}).get("label"), "Reliability", (tier or {}).get("grade") or "", "tier")
-    rows = {named(r): r for r in figures or []}
-    year = rows.pop("1 year", None)
-    rest = [r for k, r in rows.items() if k not in ("close", "24 hours", "street target")]
-    if rest:
-        value, name, _, tip = rest[-1]
-        parts = str(name).split(" · ")
-        add(value, _LONGER.get(parts[0], parts[0]), ". ".join(p for p in (*parts[1:], tip) if p),
-            "peers")
+    rows = {named(r): r for r in market or []}
     held = {named(r): r for r in business or []}
-    if held.get("market cap"):
-        add(held["market cap"][0], "Market cap", held["market cap"][3])
+
+    def row(source, key, name, go="", grows=False):
+        r = source.pop(key, None)
+        if r is None:
+            return
+        more = str(r[1]).split(" · ")[1:]
+        add(r[0], f"{name}, {more[-1]}" if grows and more and more[-1].endswith("%") else name,
+            ". ".join(p for p in (*more, r[3]) if p), go, r[2] or "")
+
+    row(rows, "street target", "Analysts\u2019 target")
+    year, day = rows.pop("1 year", None), rows.pop("24 hours", None)
+    rows.pop("close", None)
+    for key in list(rows):
+        row(rows, key, _LONGER.get(key, key), "peers")
     if year:
-        add(year[0], "One year", "The share price over a year, dividends left out", "", year[2])
-    for r in rest[:-1] + [r for k, r in held.items() if k != "market cap"]:
-        add(r[0], named(r)[:1].upper() + named(r)[1:], r[3])
+        add(year[0], "One year", ". ".join(
+            p for p in ("The share price over a year, dividends left out",
+                        *str(year[1]).split(" · ")[1:], year[3]) if p), "", year[2] or "")
+    if day:
+        add(day[0], "24 hours", day[3], "", day[2] or "")
+    row(held, "market cap", "Market cap")
+    for key in list(held):
+        words = key if key[:2].isupper() else key[:1].upper() + key[1:]
+        words = re.sub(r" revenue(?= [A-Z]{3}$)", "", words)     # "FY2025 DKK", as the assets say
+        row(held, key, words.replace(" revenue", " sales").replace("Products on sale", "Marketed"),
+            grows="revenue" in key)
     return out
 
 

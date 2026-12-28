@@ -1,3 +1,26 @@
+# Key insights, revision 6: revision 4's page inside revision 5's frame
+
+Revision 6 (28 Dec 2026) puts back the structure and the density of the original page. The user found revision 5 too large and missed what its tabs hid: "more like the original with our changes ... more informative". Everything R5.2 says still holds, and so do the call and the note in one panel, the graph with both 12-month targets, sales and peak sales in the row, and one screen with no scrolling.
+
+### R6.1 Layout
+
+Three columns (35, 35.5 and 29.5 parts) over a strip of news. Nothing sits behind a tab.
+
+| Column | Panels, top to bottom |
+|---|---|
+| Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
+| Middle | the graph; key assets, marketed and pipeline together |
+| Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
+| Foot | the six newest headlines |
+
+### R6.2 Rules
+
+- Type is 11 to 15px with the window (11.65px at 1440 by 790), the size the rest of the terminal is set in; figures are IBM Plex Mono and headings Archivo capitals, as on every other tab. The Price tab shares the scale.
+- `heights()` shares each column out: every panel is given its least, then what it wants, and only then is anything left over. The graph and the value keep one height, 38.5% of the column, and give up to a twelfth of it for a third row of expiries and deals.
+- Key assets gives each kind half the rows, and what one does not need goes to the other.
+- An empty list is one line that says so beside its heading.
+- Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.
+
 # Key insights, revision 5: everything on one screen, as built
 
 Revision 5 (28 Dec 2026) redraws the tab as one frame (`frontend/components/companypage`, `insights.js`). It keeps the format of panels and the colours, and every figure revision 4 worked out; it supersedes R4.1, R4.2 and the markup in the sections below. The user asked for: one screen with no scrolling; the chart at about a quarter of the page and the information the rest; the call and the morning note in one panel; sales and peak sales in the row without a click; "Marketed" and "Pipeline"; the dashed line from today's price to our 12-month value, labelled "Novatalis"; and a first screen that does not draw the eye to how much the model has moved lately.

@@ -10303,7 +10303,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     data = {
         "ticker": ticker, "late": late, "failed": failed, "said": said,
         "call": IV.call(call, rated, sotp, close, reason=str(fv.get("reason") or "")),
-        "six": IV.six(rated, tier, figures, business), "note": note,
+        "figures": IV.figures(rated, tier, figures, business), "note": note,
         "tier": {"label": tier["label"], "grade": tier["grade"], "why": tier["why"],
                  "audit": (rated.get("tier") or {}).get("audit") or "",
                  "setBy": IV.set_by(sotp)},
