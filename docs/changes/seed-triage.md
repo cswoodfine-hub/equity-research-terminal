@@ -18,3 +18,8 @@
   pumitamig (to be rebuilt from patients for the February cut), and two with no asset yet.
 - Before any change to a company's inputs a revisit is opened (`ledger/revisits/`); two are in
   this change, Amgen and Novartis.
+- `backend/tests/test_seed_check.py` (S6's seed visibility, merged 28 Dec) pins the number of
+  known orphan files; it is 6 now, with the reason beside it.
+- Tyvaso's fibrosis rows (`uthr_nebulized_tyvaso.csv`) cite `uthr_tyvaso_ipf.csv` for their
+  solved penetration and ramp. The file is gone from the tree; its derivation stays in git
+  history at its last commit before this change.
