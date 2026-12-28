@@ -282,6 +282,7 @@ class Book:
         self.other_claims = ((sotp.get("other_claims_total") or 0.0)
                              - (sotp.get("owed_on_deals") or 0.0)
                              - (sotp.get("pending_price") or 0.0)
+                             + ((sotp.get("bought_at_price") or {}).get("price_local") or 0.0)
                              - (sotp.get("realised_since_anchor") or 0.0)
                              - (sotp.get("paid_out_since_balance_sheet") or 0.0))
         self.counted = [l for l in verdict["modelled"] if l.get("counted", True)]

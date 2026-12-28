@@ -4095,6 +4095,10 @@ def _sotp_bridge(s: dict) -> None:
         if s.get("pending_price_per_share"):
             steps.append({"label": "price agreed", "value": s["pending_price_per_share"],
                           "kind": "step"})
+        # A company just bought stands at the price paid until there is evidence of it.
+        if s.get("bought_at_price_per_share"):
+            steps.append({"label": "bought, at cost", "value": s["bought_at_price_per_share"],
+                          "kind": "step"})
         # Pensions, minorities, deal instalments owed and stakes held at equity. The
         # equity figure counts them, so a bridge without them ended above the headline:
         # AstraZeneca's bars summed to 175.93 against the 175.38 printed over them.
@@ -4700,9 +4704,9 @@ def _book(api_base: str, ticker: str, selected):
                     "but is not coverage of it.")
     held = [m for m in modelled if m.get("held_at_price")]
     if held:
-        bits.append(f"{', '.join(m['name'] for m in held)}: bought in a deal agreed and not "
-                    "closed, so held at the deal's price and hatched. The price paid and "
-                    "what it buys cancel until the deal closes.")
+        bits.append(f"{', '.join(m['name'] for m in held)}: bought in a deal, so held at the "
+                    "deal's price and hatched until the first result, decision or year of "
+                    "sales after it closes.")
     if any(not m.get("counted", True) and not m.get("held_at_price") for m in modelled):
         bits.append("Hatched bands run on a placeholder curve and are left out of the "
                     "per-share figure.")
@@ -8791,6 +8795,14 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                       "tip": f"price of deals agreed and not closed, whose assets are "
                              f"counted: {names}"})
         run += agreed
+    at_cost = s.get("bought_at_price_per_share")
+    if at_cost:
+        names = ", ".join(d.get("target") or ""
+                          for d in (s.get("bought_at_price") or {}).get("deals") or [])
+        steps.append({"label": "bought, at cost", "value": at_cost, "kind": "step",
+                      "tip": f"held at the price paid until the first result, decision or "
+                             f"year of sales after closing: {names}"})
+        run += at_cost
     if owed:
         valued = [r for r in s.get("owed_rows") or [] if r.get("status") == "owed"]
         names = ", ".join(r.get("target") or "" for r in valued)

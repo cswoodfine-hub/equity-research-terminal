@@ -3546,7 +3546,10 @@ def _pending_deals(ticker: str, lines: list) -> dict:
     ledger = acquisitions.rows()
     deals: dict = {}
     import acquired_models
+    import deal_carry
     for r in rows:
+        if deal_carry.ledger_row(ticker, r["target"], r["announced"], ledger):
+            continue        # closed on the ledger: held at the price paid (deal_carry)
         line = by_name.get(r["asset"].strip().lower())
         if line is None:
             # The register names the asset as the release does, 'ofirnoflast (HT-6184)',
@@ -4615,6 +4618,14 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     pending = _pending_deals(ticker, counted)
     out_ids = {a["asset_id"] for d in pending["deals"]
                if not count_pending or d["price_musd"] is None for a in d["assets"]}
+    # A deal that has closed keeps the price paid until there is evidence of its own
+    # (deal_carry, decided 2026-12-28): the cash has left the balance sheet, and what it
+    # bought stands at that cash in place of the book's own value of it.
+    import deal_carry
+    bought_at_price = [d for d in deal_carry.closed_deals(conn, ticker, counted, close_date)
+                       if d["evidence"] is None]
+    if not count_pending:
+        out_ids |= {a["asset_id"] for d in bought_at_price for a in d["assets"]}
     counted = [l for l in counted if l.get("asset_id") not in out_ids]
     # And a deal none of whose assets the book models is left out too: its price would
     # come off the equity with nothing beside it (Halia, 2026-12-10, before ofirnoflast
@@ -4785,6 +4796,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     pending_view = _pending_view(conn, db_path, {**pending, "deals": at_price},
                                  balance.get("currency") if balance else "USD")
     pending_price = (pending_view["price_local"] or 0.0) if count_pending else 0.0
+    paid_view = _pending_view(conn, db_path, {"deals": bought_at_price},
+                              balance.get("currency") if balance else "USD")
+    paid_held = (paid_view["price_local"] or 0.0) if not count_pending else 0.0
     # The cost of raising what the expected cash path runs short of (_financing). The
     # spend itself is in the parts' development, G&A and research above; until
     # 2026-12-23 a clinical-stage company's spend was one trailing burn to its first
@@ -4796,7 +4810,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
     dividends, div_year = _dividends(conn, company_id)
     paid_out = _dividends_after(conn, company_id, dividends, sheet_date, close_date)
-    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price + paid_held
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)
     # The share awards a loss-maker's own count leaves out (award_overhang), counted by
@@ -4825,12 +4839,14 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # debt are not added: the book does not hold its balance sheet, and the price is the
     # equity value the filing states.
     with_deals = None
-    if (at_price and not count_pending and equity is not None
-            and pending_view["price_local"] is not None):
+    if ((at_price or bought_at_price) and not count_pending and equity is not None
+            and (not at_price or pending_view["price_local"] is not None)):
         with_deals = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
                            close, reported_revenue, coverage, close_date=close_date,
                            count_pending=True)
-    pending_view["value"] = ((with_deals["equity"] + pending_view["price_local"] - equity)
+    # What the book makes of the assets of every deal held at its price, agreed or closed.
+    pending_view["value"] = ((with_deals["equity"] + (pending_view["price_local"] or 0.0)
+                              + paid_held - equity)
                              if with_deals and with_deals.get("equity") is not None
                              else None)
     # A company that has itself agreed to be bought for cash is carried at that cash until
@@ -4994,6 +5010,10 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "financing": financing,
         "financing_per_share": per_share(-launch_cost) if launch_cost else None,
         "pending_price": pending_price or None,
+        # Deals closed and still held at the price paid: the price, a step of its own after
+        # net cash, which it has left.
+        "bought_at_price": {"deals": bought_at_price, "price_local": paid_held or None},
+        "bought_at_price_per_share": per_share(paid_held) if paid_held else None,
         "without_pending_per_share": equity_ps if with_deals else None,
         "with_pending_per_share": with_deals["equity_per_share"] if with_deals else None,
         # Under an agreed cash bid the equity below is the bid; the company's own sum, which
@@ -5081,11 +5101,18 @@ def company_verdict(db_path, ticker: str):
     finally:
         conn.close()
 
-    # An asset held for a deal agreed and not closed is carried at the deal's price, not at
-    # the book's value of it (_sotp), so it is shown and not counted until the deal closes.
+    # An asset held for a deal at the deal's price, not at the book's value of it (_sotp), is
+    # shown and not counted: until the deal closes, and then until there is evidence of it.
+    import deal_carry
+    real = [l for l in rollup["lines"] if l.get("counted", True)]
+    conn = db.get_connection(db_path)
+    try:
+        closed = [d for d in deal_carry.closed_deals(conn, rollup["ticker"], real, close_date)
+                  if d["evidence"] is None]
+    finally:
+        conn.close()
     held = {a["asset_id"]: d["target"]
-            for d in _pending_deals(rollup["ticker"], [l for l in rollup["lines"]
-                                                       if l.get("counted", True)])["deals"]
+            for d in _pending_deals(rollup["ticker"], real)["deals"] + closed
             for a in d["assets"]}
     total = rollup["rnpv_total"] - sum(l["rnpv_share"] or 0.0 for l in rollup["lines"]
                                        if l["asset_id"] in held)

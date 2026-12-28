@@ -538,6 +538,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
              ("Other claims", sotp.get("other_claims_per_share") or None),
              ("Owed on deals", sotp.get("owed_on_deals_per_share") or None),
              ("Price of deals agreed", sotp.get("pending_price_per_share") or None),
+             ("Companies just bought, at the price paid",
+              sotp.get("bought_at_price_per_share") or None),
              ("Cost of raising the shortfall", sotp.get("financing_per_share") or None),
              ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None),
              ("To the agreed bid", sotp.get("agreed_bid_per_share"))]
