@@ -13,7 +13,7 @@ For CLAUDE.md, under the cost architecture:
   not model counts in the size, held in real terms. A company with nothing on sale is unchanged.
 - The share of SG&A that is administration is the company's own where its report prints both halves
   (`data/ga_split.csv`, `cost_structure.ga_share_for`): Bayer 14.7%, Roche 41.7%, both FY2025. Bayer's
-  medicines then carry EUR 1,207mm and its other lines 939mm, against the 2,160mm it files. Never send
+  medicines then carry EUR 1,207mm and its other lines 938mm, against the 2,160mm it files. Never send
   Bayer through the own-administration-line rule: its base would be below nil.
 
 Measured on top of part 2: 40 move, +$111.6bn. BAYN $2.63 to $11.66, PFE +37.9%, ABBV +6.0%, JNJ +3.3%, NVS
