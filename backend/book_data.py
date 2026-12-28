@@ -457,6 +457,7 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_latency_tile(conn))
     out.append(_review_tile(conn))
     out.append(_decisions_tile(conn))
+    out.append(_silent_tile(conn))
     return out
 
 
@@ -538,6 +539,33 @@ def _decisions_tile(conn) -> dict:
     return _tile("decisions", "decisions reached the odds", 0 if stale else 1, 1,
                  items=[{"name": f"{r['ticker']} {r['name']}", "why": r["why"]}
                         for r in stale], note=note, complete=not stale)
+
+
+def _silent_tile(conn) -> dict:
+    """Readout windows that closed with nothing seen on a drug not yet approved, the ones
+    at the drug's own gate counted (silent_windows.py; audit FR-8). The calendar reads
+    silence as no result and the odds stay where they were; until 2026-12-28 nobody was
+    asked. Each item carries the value on the drug's odds and any sentence the company
+    has since filed that states a result for the drug."""
+    try:
+        import silent_windows
+        got = silent_windows.build(conn)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("silent_windows", "readout windows closed with nothing seen", None,
+                     None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    items = got["items"]
+    led = sum(1 for i in items if i["leads"])
+    note = (f"{len(items)} window(s) on {got['drugs']} unapproved drug(s) closed silently and "
+            f"are unanswered; {got['at_gate']} at the drug's own gate; {led} where a filing "
+            "since states a result for the drug" if items
+            else "no readout window on an unapproved drug has closed unanswered")
+    return _tile("silent_windows", "readout windows closed with nothing seen",
+                 got["at_gate"], None, complete=not got["at_gate"], note=note,
+                 items=[{"name": f"{i['ticker']} {i['name']}", "why": i["why"],
+                         "url": (i["leads"][0]["url"] if i["leads"] else None)}
+                        for i in sorted(items, key=lambda i: (not (i["at_gate"] and i["pivotal"]),
+                                                              -(i["rnpv"] or 0.0)))])
 
 
 def _review_tile(conn) -> dict:

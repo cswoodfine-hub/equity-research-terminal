@@ -6,7 +6,9 @@ an automatic write asked anyone to look. Now:
 
 - ``unreviewed`` lists every automatic close (a met or missed the resolver or the
   landing made) and every step a rule applied (``input_changes``) since ``SINCE`` that
-  no person has marked. Book and data shows the count; the watch notifies on each.
+  no person has marked. Book and data shows the count; the watch notifies on each. It
+  also lists, whatever their date, the readout windows that closed with nothing seen on
+  a drug not yet approved (``silent_windows``), which closed without asking anyone.
 - ``mark`` records a person's verdict: it stands, or it was reversed.
 - ``record`` is each rule's tally: applied, reviewed, reversed. A rule reversed at
   least ``DEMOTE_AT`` times and in more than ``DEMOTE_RATE`` of its reviewed writes is
@@ -90,7 +92,24 @@ def unreviewed(conn, since: str = SINCE) -> list:
                         "at": r["resolved_at"]})
     except sqlite3.Error:
         return []
-    return out
+    return out + _silent(conn)
+
+
+def _silent(conn) -> list:
+    """Readout windows that closed with nothing seen on a drug not yet approved
+    (silent_windows.py; audit FR-8), each with the value on the drug's odds and any
+    sentence a filing has since stated. Whatever their date: nobody was asked when they
+    closed. Those at the drug's own gate first. A failure here must not take the list of
+    automatic writes down with it."""
+    try:
+        import silent_windows
+        got = silent_windows.build(conn)["items"]
+    except Exception:                                              # noqa: BLE001
+        return []
+    got.sort(key=lambda i: (not (i["at_gate"] and i["pivotal"]), -(i["rnpv"] or 0.0)))
+    return [{"key": i["key"], "kind": "silent", "ticker": i["ticker"],
+             "catalyst_id": i["catalyst_id"], "rule": i["source"],
+             "what": f"{i['name']}: {i['why']}", "at": i["closed"]} for i in got]
 
 
 def mark(conn, key: str, verdict: str, by: str | None = None, note: str | None = None) -> None:
