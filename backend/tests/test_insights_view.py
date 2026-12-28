@@ -304,3 +304,9 @@ def test_an_fda_date_listed_twice_is_one_decision():
     assert (one["what"], one["up"]) == ("IgA nephropathy", 1.0)
     two = [{**fda, "what": "asthma", "up": 1.0}, {**fda, "what": "IgA nephropathy"}]
     assert len(IV._one_decision(two)) == 2                     # another use of it stands
+
+
+def test_an_expiry_says_what_protects_the_product_without_its_name_again():
+    row, = IV.expiries([{"asset": "Drug", "when": "2031", "tip": "Drug \u00b7 drug substance patent"}], "")
+    assert row["why"] == "Drug substance patent"
+    assert IV.expiries([{"asset": "Drug", "kind": "patent"}], "")[0]["why"] == "Patent"

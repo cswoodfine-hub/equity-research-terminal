@@ -476,7 +476,8 @@ def set_by(sotp: dict | None) -> list[dict]:
 def _basis(r: dict) -> str:
     """What protects the product until then, without its name again."""
     said = str(r.get("tip") or r.get("kind") or "")
-    return said.split(" \u00b7 ", 1)[-1].strip()
+    said = said.split(" \u00b7 ", 1)[-1].strip()
+    return said[:1].upper() + said[1:]
 
 
 def expiries(rows: list, near: str) -> list[dict]:
