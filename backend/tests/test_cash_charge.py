@@ -137,15 +137,48 @@ def test_the_rebuilt_charge_replaces_only_the_seed_it_was_worked_out_against():
     assert CS.charge_for("KRYS", 0.05) == (0.05, None)
 
 
-def test_a_partner_share_moves_cost_and_adds_none():
-    """BioNTech's share leaves every Pfizer product's cost of sales and lands on Comirnaty."""
-    [row] = CS.partner_profits()["PFE"]
-    revenue, sales = float(row["company_revenue"]), float(row["product_sales"])
-    left = (0.2567 - CS.own_cost_of_sales("PFE", 0.2567)) * revenue
-    assert left == pytest.approx(row["royalty"] * sales)
-    assert row["royalty"] < 0.5          # an equal share of gross profit is under half of sales
-    assert CS.own_cost_of_sales("MRK", 0.25) == 0.25
+@pytest.mark.parametrize("ticker", ["PFE", "AZN", "BIIB"])
+def test_moving_cost_between_products_adds_none(ticker):
+    """A company's cost of sales, product by product, is what it was: none on the sales partners
+    book, a partner's profit share on its own product, the rest over what is left."""
+    rows = [r for r in _rows("partner_booked_sales.csv") if r["ticker"] == ticker]
+    revenue, rate = float(rows[0]["company_revenue"]), float(rows[0]["company_rate"])
+    held = [(r["products"].split(";")[0], float(r["product_sales"]), float(r["cost_rate"]))
+            for r in rows]
+    left = revenue - sum(sales for _, sales, _ in held)
+    before = rate * revenue
+    held.append(("Everything else", left, (before - sum(s * c for _, s, c in held)) / left))
+    after = sum(CS.own_cost_of_sales(ticker, c, name) * sales for name, sales, c in held)
+    after += sum(float(r["amount"]) for r in _rows("partner_profit_share.csv")
+                 if r["ticker"] == ticker and r["booked_in"] == "cost_of_sales")
+    assert after == pytest.approx(before, rel=1e-6)
+
+
+def test_launches_are_costed_as_the_company_s_own():
+    import forecast_view as V
+    part = lambda revenue, cogs, booked: {                                        # noqa: E731
+        "pos": 1.0, "pnl_share": [{"revenue": revenue, "cogs": cogs}],
+        "cost_rates": {"partner_booked": booked}}
+    own = V._cost_ratios([part(100.0, 25.0, None)])["cogs"]
+    assert V._cost_ratios([part(100.0, 25.0, None), part(50.0, 0.0, 1.0)])["cogs"] == own
+    assert V._cost_ratios([part(100.0, 25.0, None), part(50.0, 5.0, 0.6)])["cogs"] == own
+
+
+def test_a_partner_s_sales_carry_no_cost_and_the_rest_carry_it_all():
+    assert CS.own_cost_of_sales("BIIB", 0.24, "Ocrevus royalty") == pytest.approx(0.0, abs=1e-9)
+    assert CS.own_cost_of_sales("BIIB", 0.24, "Spinraza") > 0.24
+    enhertu, tagrisso = (CS.own_cost_of_sales("AZN", 0.18, n) for n in ("Enhertu", "Tagrisso"))
+    assert 0 < enhertu < 0.18 < tagrisso < 0.20
+    assert CS.partner_booked_share("AZN", "Datroway") == CS.partner_booked_share("AZN", "Enhertu") > 0.6
+    assert CS.own_cost_of_sales("MRK", 0.25, "Lynparza") == 0.25       # seeded at nil already
     assert CS.own_cost_of_sales("PFE", None) is None
+
+
+def test_partner_booked_rows_hold_together():
+    for row in _rows("partner_booked_sales.csv"):
+        assert 0 < float(row["amount"]) <= float(row["product_sales"]) < float(row["company_revenue"])
+        assert row["accession"] and row["source"]
+    assert all(1.0 < got["lift"] < 1.5 for got in CS.partner_booked().values())
 
 
 def test_a_share_booked_elsewhere_leaves_cost_of_sales_alone():
