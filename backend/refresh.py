@@ -561,17 +561,20 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
     except Exception:                                              # noqa: BLE001
         counted = None
     registers = _newly_stale(db_path, run_id, register_renewal.health(db_path))
+    quarters = _quarters_behind(db_path, run_id, started_at)
     health = run_health.summarise(
         started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
         registers=registers, decisions=_stale_decisions(db_path),
-        counted=counted, seeds=seeds)
+        counted=counted, seeds=seeds, quarters=quarters)
     run_health.mark_failed_readers(health, outputs)
     if universe:
         # A courtesy read, like the gaps below: a failure is noted and never fails the run.
         try:
             health["freshness"] = _freshness(db_path, run_id, started_at, sources,
-                                             extra=freshness.sheet_checks(registers))
+                                             extra=freshness.sheet_checks(registers)
+                                             + freshness.quarter_checks(
+                                                 (quarters or {}).get("rows")))
         except Exception as exc:                                   # noqa: BLE001
             health["freshness_error"] = f"{type(exc).__name__}: {exc}"[:300]
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
@@ -582,6 +585,39 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _quarters_behind(db_path, run_id: int, started_at) -> dict | None:
+    """The companies whose product quarters lag their filed results
+    (``asset_revenue.quarters_behind``, S3), and which of the companies with no product at
+    that quarter were not so on the last whole-universe run (``new``). The first run that
+    carries the list finds nothing new. None where it cannot be worked out: a courtesy
+    read, never a reason for the run to fail."""
+    try:
+        import asset_revenue
+        day = (run_health.parse_utc(started_at) or dt.datetime.now(dt.timezone.utc)).date()
+        conn = db.get_connection(db_path)
+        try:
+            rows = asset_revenue.quarters_behind(conn, day.isoformat())
+            before = None
+            for (detail,) in conn.execute(
+                    "SELECT detail FROM refresh_runs WHERE id < ? AND detail IS NOT NULL"
+                    " ORDER BY id DESC LIMIT 40", (run_id,)):
+                try:
+                    got = json.loads(detail) or {}
+                except (TypeError, ValueError):
+                    continue
+                if got.get("scope") == "all":
+                    before = (got.get("health") or {}).get("quarters")
+                    break
+        finally:
+            conn.close()
+    except Exception:                                              # noqa: BLE001
+        return None
+    whole = sorted(r["ticker"] for r in rows if r.get("company_behind"))
+    new = ([] if not isinstance(before, dict) or "company_behind" not in before
+           else sorted(set(whole) - set(before.get("company_behind") or [])))
+    return {"company_behind": whole, "new": new, "rows": rows}
 
 
 def _newly_stale(db_path, run_id: int, registers):
