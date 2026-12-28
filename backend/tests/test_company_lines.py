@@ -195,6 +195,30 @@ def test_seeds_bootstrap_and_the_file_corrects_a_row_it_disagrees_with(tmp_path)
     conn.close()
 
 
+def test_a_line_taken_out_of_its_file_leaves_the_book(tmp_path):
+    """Sanofi's launches line held two products that have models of their own. The loader
+    only ever wrote, so a book that held the line went on valuing it after it left the
+    file. A company the files do not name keeps what it holds."""
+    path = _seed(tmp_path, reported=12_000)
+    seeds = tmp_path / "seeds"
+    seeds.mkdir()
+    header = "ticker,line,scenario,key,value,text_value,unit,source,note\n"
+    kept = "VRTX,Royalties,base,base_revenue,999,,mm USD,seed,\n"
+    (seeds / "vrtx.csv").write_text(
+        header + kept + "VRTX,Launches,base,base_revenue,16,,mm USD,seed,\n")
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (99, 'OTHR', 'Other')")
+    company_lines.save(conn, 99, "Royalties", [{"key": "base_revenue", "value": 5}])
+    company_lines.load_seeds(conn, seeds)
+    assert "Launches" in {e["line"] for e in company_lines.load(conn, 1)}
+    (seeds / "vrtx.csv").write_text(header + kept)
+    got = company_lines.load_seeds(conn, seeds)
+    assert got["retracted"] == 1 and got["written"] == 0
+    assert {e["line"] for e in company_lines.load(conn, 1)} == {"Royalties"}
+    assert [e["line"] for e in company_lines.load(conn, 99)] == ["Royalties"]
+    conn.close()
+
+
 # --- what a line reports, for the portfolio rather than the forecast -------
 
 def test_reported_names_the_line_and_the_year_it_earned_in(tmp_path):
@@ -385,7 +409,7 @@ _HELD_WITHOUT_A_DECLINE = {
     ("LLY", "Other immunology"), ("LLY", "Other oncology"),
     ("MRK", "Other Pharmaceutical"), ("NVO", "Rare blood disorders not broken out"),
     ("NVO", "Rare endocrine disorders"), ("PFE", "All other Specialty Care"),
-    ("PFE", "Oncology biosimilars"), ("SNY", "Launches")}
+    ("PFE", "Oncology biosimilars")}
 
 
 def test_a_line_held_flat_for_ever_is_one_whose_filings_show_no_decline():

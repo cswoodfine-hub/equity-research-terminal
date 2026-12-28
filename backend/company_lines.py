@@ -255,13 +255,20 @@ def load_seeds(conn, directory=None) -> dict:
     run restores yesterday's book, so Lilly's five lines sat on their first-half anchors
     for as long as the file said otherwise. A row whose value, text, unit, source or note
     differs from the file's is now brought into line with it; the evidence grade and its
-    review flag are left alone, since those are the reviewer's. Returns counts, with
-    ``corrected`` for the rows moved.
+    review flag are left alone, since those are the reviewer's.
+
+    A row the file no longer states comes out of the book too, for each company the files
+    name. Until 2026-12-28 a line taken out of its file stayed in every book that already
+    held it, so Sanofi's launches line, which repeated two products with models of their
+    own, could be deleted here and go on being valued. A company no file names is left as
+    it stands. Returns counts, with ``corrected`` for the rows moved and ``retracted`` for
+    the rows taken out.
     """
     source_dir = pathlib.Path(directory) if directory else SEED_DIR
-    written = skipped = corrected = 0
+    written = skipped = corrected = retracted = 0
+    stated_rows: dict = {}
     if not source_dir.exists():
-        return {"written": 0, "skipped": 0, "corrected": 0}
+        return {"written": 0, "skipped": 0, "corrected": 0, "retracted": 0}
     for path in sorted(source_dir.glob("*.csv")):
         with path.open(newline="", encoding="utf-8") as handle:
             lines = [line for line in handle if not line.lstrip().startswith("#")]
@@ -275,6 +282,7 @@ def load_seeds(conn, directory=None) -> dict:
                 continue
             scenario = (row.get("scenario") or "base").strip() or "base"
             value = (row.get("value") or "").strip()
+            stated_rows.setdefault(company["id"], set()).add((line, scenario, key))
             held = conn.execute(
                 "SELECT value, text_value, unit, source, note FROM company_lines"
                 " WHERE company_id = ? AND line = ? AND scenario = ? AND key = ?",
@@ -307,5 +315,15 @@ def load_seeds(conn, directory=None) -> dict:
                  stated or evidence.grade(row.get("source"), row.get("note"), key),
                  1 if stated else 0))
             written += 1
+    for company_id, rows in stated_rows.items():
+        for r in conn.execute("SELECT line, scenario, key FROM company_lines"
+                              " WHERE company_id = ?", (company_id,)).fetchall():
+            if (r["line"], r["scenario"], r["key"]) in rows:
+                continue
+            conn.execute("DELETE FROM company_lines WHERE company_id = ? AND line = ?"
+                         "  AND scenario = ? AND key = ?",
+                         (company_id, r["line"], r["scenario"], r["key"]))
+            retracted += 1
     conn.commit()
-    return {"written": written, "skipped": skipped, "corrected": corrected}
+    return {"written": written, "skipped": skipped, "corrected": corrected,
+            "retracted": retracted}
