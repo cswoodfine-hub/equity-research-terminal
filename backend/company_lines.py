@@ -113,6 +113,13 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
             entry["scalars"]["tax_rate_seed"] = entry["scalars"]["tax_rate"]
             entry["scalars"]["tax_rate"] = taxed
             entry["scalars"]["tax_basis"] = why
+        # The other-costs charge is the company's, so every line of it takes the rebuilt one
+        # (cost_structure.charge_for), a line that sells no medicine included.
+        charge, why = cost_structure.charge_for(ticker, entry["scalars"].get("other_costs_pct"))
+        if why:
+            entry["scalars"]["other_costs_pct_seed"] = entry["scalars"]["other_costs_pct"]
+            entry["scalars"]["other_costs_pct"] = charge
+            entry["scalars"]["other_costs_basis"] = why
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
@@ -134,6 +141,9 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
                 scalars["rd_pct"] = 0.0
             cash_sga, charge = cost_structure.cash_costs(
                 ticker, scalars.get("sga_pct"), scalars.get("other_costs_pct"))
+            if scalars.get("cogs_pct") is not None:
+                scalars["cogs_pct"] = cost_structure.own_cost_of_sales(
+                    ticker, scalars["cogs_pct"])
             if cash_sga is not None:
                 scalars["sga_pct"] = (1.0 - general) * cash_sga
             if charge is not None:

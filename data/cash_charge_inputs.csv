@@ -1,0 +1,147 @@
+# What backend/cash_charge.py needs that the book does not hold, by company and fiscal year, in
+# millions of the reporting currency, from the annual report the accession names. item is one of:
+#   tax_paid                   income taxes paid, net of refunds, all of them: the charge is struck before tax
+#   interest_received          interest received in operating cash flow, or interest income where the filing
+#                              prints no cash figure. A filer that books it under investing has no row
+#   stock_pay                  share-based payments, where the book's own row is missing or short
+#   licences_in_capex          licence purchases inside the line the book holds as capital spending
+#   operating_cash_continuing  operating cash flow without a business the revenue leaves out
+#   noncash_revenue            a non-cash item inside filed revenue, signed as revenue carries it
+#   cost_line_items            a non-cash or deal item inside the filed cost lines
+# Bristol Myers has no rows: see the module. Vertex and Lantheus have none: Vertex stays at its
+# floor, and Lantheus is held at the price it has agreed to be bought for.
+ticker,fiscal_year,item,amount,unit,accession,note
+ABBV,2025,tax_paid,3626,USD,0001551152-26-000008,"income taxes paid, net of refunds"
+ABBV,2025,interest_received,266,USD,0001551152-26-000008,interest income; the filing does not print the cash received
+AMGN,2023,tax_paid,3400,USD,0000318154-26-000010,"income taxes paid, net of refunds"
+AMGN,2024,tax_paid,2900,USD,0000318154-26-000010,"income taxes paid, net of refunds"
+AMGN,2025,tax_paid,4300,USD,0000318154-26-000010,"income taxes paid, net of refunds"
+AMGN,2023,interest_received,1200,USD,0000318154-26-000010,interest income; the filing does not print the cash received
+AMGN,2024,interest_received,510,USD,0000318154-26-000010,interest income; the filing does not print the cash received
+AMGN,2025,interest_received,408,USD,0000318154-26-000010,interest income; the filing does not print the cash received
+AZN,2023,tax_paid,2366,USD,0001104659-26-019130,"income taxes paid, net of refunds"
+AZN,2024,tax_paid,2750,USD,0001104659-26-019130,"income taxes paid, net of refunds"
+AZN,2025,tax_paid,2845,USD,0001104659-26-019130,"income taxes paid, net of refunds"
+AZN,2023,stock_pay,579,USD,0001104659-26-019130,share-based payments added back in operating cash flow
+AZN,2024,stock_pay,660,USD,0001104659-26-019130,share-based payments added back in operating cash flow
+AZN,2025,stock_pay,719,USD,0001104659-26-019130,share-based payments added back in operating cash flow
+BIIB,2023,tax_paid,740.7,USD,0000875045-26-000013,"income taxes paid, net of refunds"
+BIIB,2024,tax_paid,355.1,USD,0000875045-26-000013,"income taxes paid, net of refunds"
+BIIB,2025,tax_paid,864,USD,0000875045-26-000013,"income taxes paid, net of refunds"
+BIIB,2023,interest_received,276.5,USD,0000875045-26-000013,interest income; the filing does not print the cash received
+BIIB,2024,interest_received,67.6,USD,0000875045-26-000013,interest income; the filing does not print the cash received
+BIIB,2025,interest_received,125,USD,0000875045-26-000013,interest income; the filing does not print the cash received
+BMRN,2023,tax_paid,73.3,USD,0001048477-26-000004,"income taxes paid, net of refunds"
+BMRN,2024,tax_paid,57.3,USD,0001048477-26-000004,"income taxes paid, net of refunds"
+BMRN,2025,tax_paid,96.2,USD,0001048477-26-000004,"income taxes paid, net of refunds"
+BMRN,2023,interest_received,58.3,USD,0001048477-26-000004,interest income; the filing does not print the cash received
+BMRN,2024,interest_received,74.9,USD,0001048477-26-000004,interest income; the filing does not print the cash received
+BMRN,2025,interest_received,74.9,USD,0001048477-26-000004,interest income; the filing does not print the cash received
+GILD,2023,tax_paid,3990,USD,0000882095-26-000006,"income taxes paid, net of refunds"
+GILD,2024,tax_paid,2779,USD,0000882095-26-000006,"income taxes paid, net of refunds"
+GILD,2025,tax_paid,3215,USD,0000882095-26-000006,"income taxes paid, net of refunds"
+GILD,2023,interest_received,376,USD,0000882095-26-000006,interest income; the filing does not print the cash received
+GILD,2024,interest_received,281,USD,0000882095-26-000006,interest income; the filing does not print the cash received
+GILD,2025,interest_received,349,USD,0000882095-26-000006,interest income; the filing does not print the cash received
+GSK,2023,tax_paid,1328,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
+GSK,2024,tax_paid,1307,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
+GSK,2025,tax_paid,1202,GBP,0001131399-26-000004,"income taxes paid, net of refunds"
+GSK,2023,stock_pay,307,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
+GSK,2024,stock_pay,344,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
+GSK,2025,stock_pay,374,GBP,0001131399-26-000004,share-based payments added back in operating cash flow
+INCY,2023,tax_paid,378.2,USD,0000879169-26-000010,"income taxes paid, net of refunds"
+INCY,2024,tax_paid,373.1,USD,0000879169-26-000010,"income taxes paid, net of refunds"
+INCY,2025,tax_paid,212.2,USD,0000879169-26-000010,"income taxes paid, net of refunds"
+INCY,2023,interest_received,158.4,USD,0000879169-26-000010,interest income; the filing does not print the cash received
+INCY,2024,interest_received,128.7,USD,0000879169-26-000010,interest income; the filing does not print the cash received
+INCY,2025,interest_received,105.6,USD,0000879169-26-000010,interest income; the filing does not print the cash received
+JNJ,2023,tax_paid,8574,USD,0000200406-26-000016,"income taxes paid, net of refunds"
+JNJ,2024,tax_paid,6714,USD,0000200406-26-000016,"income taxes paid, net of refunds"
+JNJ,2025,tax_paid,6539,USD,0000200406-26-000016,"income taxes paid, net of refunds"
+JNJ,2023,interest_received,1261,USD,0000200406-26-000016,interest income; the filing does not print the cash received
+JNJ,2024,interest_received,1332,USD,0000200406-26-000016,interest income; the filing does not print the cash received
+JNJ,2025,interest_received,1056,USD,0000200406-26-000016,interest income; the filing does not print the cash received
+LLY,2018,tax_paid,1076.7,USD,0000059478-21-000083,"income taxes paid, net of refunds"
+LLY,2019,tax_paid,1180.5,USD,0000059478-22-000068,"income taxes paid, net of refunds"
+LLY,2020,tax_paid,954.6,USD,0000059478-23-000082,"income taxes paid, net of refunds"
+LLY,2021,tax_paid,1598.8,USD,0000059478-24-000065,"income taxes paid, net of refunds"
+LLY,2022,tax_paid,2672.9,USD,0000059478-25-000067,"income taxes paid, net of refunds"
+LLY,2023,tax_paid,5558.8,USD,0000059478-26-000013,"income taxes paid, net of refunds"
+LLY,2024,tax_paid,6562.1,USD,0000059478-26-000013,"income taxes paid, net of refunds"
+LLY,2025,tax_paid,10814,USD,0000059478-26-000013,"income taxes paid, net of refunds"
+LLY,2018,interest_received,159.3,USD,0000059478-21-000083,interest income; the filing does not print the cash received
+LLY,2019,interest_received,80.4,USD,0000059478-22-000068,interest income; the filing does not print the cash received
+LLY,2020,interest_received,33,USD,0000059478-23-000082,interest income; the filing does not print the cash received
+LLY,2021,interest_received,25.4,USD,0000059478-24-000065,interest income; the filing does not print the cash received
+LLY,2022,interest_received,62.8,USD,0000059478-25-000067,interest income; the filing does not print the cash received
+LLY,2023,interest_received,173.6,USD,0000059478-26-000013,interest income; the filing does not print the cash received
+LLY,2024,interest_received,175.2,USD,0000059478-26-000013,interest income; the filing does not print the cash received
+LLY,2018,stock_pay,279.5,USD,0000059478-21-000083,share-based payments added back in operating cash flow
+LLY,2019,stock_pay,312.4,USD,0000059478-22-000068,share-based payments added back in operating cash flow
+LLY,2020,stock_pay,308.1,USD,0000059478-23-000082,share-based payments added back in operating cash flow
+LLY,2021,stock_pay,342.8,USD,0000059478-24-000065,share-based payments added back in operating cash flow
+LLY,2022,stock_pay,371.1,USD,0000059478-25-000067,share-based payments added back in operating cash flow
+LLY,2023,stock_pay,629,USD,0000059478-26-000013,share-based payments added back in operating cash flow
+LLY,2024,stock_pay,646,USD,0000059478-26-000013,share-based payments added back in operating cash flow
+LLY,2025,stock_pay,626,USD,0000059478-26-000013,share-based payments added back in operating cash flow
+MRK,2023,tax_paid,4338,USD,0000310158-26-000063,"income taxes paid, net of refunds"
+MRK,2024,tax_paid,3928,USD,0000310158-26-000063,"income taxes paid, net of refunds"
+MRK,2025,tax_paid,6086,USD,0000310158-26-000063,"income taxes paid, net of refunds"
+MRK,2023,interest_received,365,USD,0000310158-26-000063,interest income; the filing does not print the cash received
+MRK,2024,interest_received,415,USD,0000310158-26-000063,interest income; the filing does not print the cash received
+MRK,2025,interest_received,343,USD,0000310158-26-000063,interest income; the filing does not print the cash received
+NVO,2023,tax_paid,25897,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
+NVO,2024,tax_paid,29636,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
+NVO,2025,tax_paid,32014,DKK,0000353278-26-000012,"income taxes paid, net of refunds"
+NVO,2023,interest_received,1072,DKK,0000353278-26-000012,interest received inside operating cash flow
+NVO,2024,interest_received,1884,DKK,0000353278-26-000012,interest received inside operating cash flow
+NVO,2025,interest_received,1398,DKK,0000353278-26-000012,interest received inside operating cash flow
+NVO,2023,stock_pay,2149,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
+NVO,2024,stock_pay,2289,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
+NVO,2025,stock_pay,1435,DKK,0000353278-26-000012,share-based payments added back in operating cash flow
+NVS,2023,tax_paid,2787,USD,0001114448-26-000004,"income taxes paid, net of refunds"
+NVS,2024,tax_paid,2258,USD,0001114448-26-000004,"income taxes paid, net of refunds"
+NVS,2025,tax_paid,2562,USD,0001114448-26-000004,"income taxes paid, net of refunds"
+NVS,2023,interest_received,645,USD,0001114448-26-000004,interest received inside operating cash flow
+NVS,2024,interest_received,489,USD,0001114448-26-000004,interest received inside operating cash flow
+NVS,2025,interest_received,310,USD,0001114448-26-000004,interest received inside operating cash flow
+NVS,2023,stock_pay,865,USD,0001114448-26-000004,share-based payments added back in operating cash flow
+NVS,2024,stock_pay,1044,USD,0001114448-26-000004,share-based payments added back in operating cash flow
+NVS,2025,stock_pay,1096,USD,0001114448-26-000004,share-based payments added back in operating cash flow
+PFE,2023,tax_paid,3147,USD,0000078003-26-000026,"income taxes paid, net of refunds"
+PFE,2024,tax_paid,3605,USD,0000078003-26-000026,"income taxes paid, net of refunds"
+PFE,2025,tax_paid,4688,USD,0000078003-26-000026,"income taxes paid, net of refunds"
+PFE,2023,interest_received,1624,USD,0000078003-26-000026,interest income; the filing does not print the cash received
+PFE,2024,interest_received,545,USD,0000078003-26-000026,interest income; the filing does not print the cash received
+PFE,2025,interest_received,603,USD,0000078003-26-000026,interest income; the filing does not print the cash received
+REGN,2023,tax_paid,870.3,USD,0000872589-26-000008,"income taxes paid, net of refunds"
+REGN,2024,tax_paid,743,USD,0000872589-26-000008,"income taxes paid, net of refunds"
+REGN,2025,tax_paid,1253,USD,0000872589-26-000008,"income taxes paid, net of refunds"
+REGN,2023,interest_received,495.9,USD,0000872589-26-000008,interest income; the filing does not print the cash received
+REGN,2024,interest_received,711.4,USD,0000872589-26-000008,interest income; the filing does not print the cash received
+REGN,2025,interest_received,716.8,USD,0000872589-26-000008,interest income; the filing does not print the cash received
+SNY,2023,tax_paid,2623,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
+SNY,2024,tax_paid,3291,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
+SNY,2025,tax_paid,2885,EUR,0001628280-26-008403,"income taxes paid, net of refunds"
+SNY,2023,interest_received,547,EUR,0001628280-26-008403,interest received inside operating cash flow
+SNY,2024,interest_received,447,EUR,0001628280-26-008403,interest received inside operating cash flow
+SNY,2025,interest_received,331,EUR,0001628280-26-008403,interest received inside operating cash flow
+SNY,2023,stock_pay,260,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+SNY,2024,stock_pay,278,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+SNY,2025,stock_pay,313,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
+UTHR,2023,tax_paid,332.5,USD,0001082554-26-000006,"income taxes paid, net of refunds"
+UTHR,2024,tax_paid,400.6,USD,0001082554-26-000006,"income taxes paid, net of refunds"
+UTHR,2025,tax_paid,313.3,USD,0001082554-26-000006,"income taxes paid, net of refunds"
+UTHR,2023,interest_received,162.7,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+UTHR,2024,interest_received,199.1,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+UTHR,2025,interest_received,192,USD,0001082554-26-000006,interest income; the filing does not print the cash received
+SNY,2023,licences_in_capex,1287,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
+SNY,2024,licences_in_capex,1462,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
+SNY,2025,licences_in_capex,1776,EUR,0001628280-26-008403,"acquisitions of intangible assets, inside the line the book holds as capital spending (Item 5, liquidity)"
+SNY,2023,operating_cash_continuing,9271,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
+SNY,2024,operating_cash_continuing,8607,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
+SNY,2025,operating_cash_continuing,10561,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
+PFE,2023,noncash_revenue,-3500,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
+PFE,2024,noncash_revenue,771,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
+PFE,2023,cost_line_items,6199,USD,0000078003-26-000026,"inventory write-offs and related charges associated with COVID-19 products, in cost of sales (cash flow statement)"
+MRK,2023,cost_line_items,5500,USD,0000310158-26-000063,charge to research and development for the Daiichi Sankyo collaboration: $4.0 billion upfront and $1.5 billion of continuation payments (Note 4). The payments are in data/cash_one_offs.csv

@@ -45,6 +45,8 @@ COGS = DATA_DIR / "cogs_by_modality.csv"
 TAX = DATA_DIR / "statutory_tax.csv"
 TAX_FORWARD = DATA_DIR / "tax_forward.csv"
 GA_SPLIT = DATA_DIR / "ga_split.csv"
+CASH_CHARGE = DATA_DIR / "cash_charge.csv"
+PARTNER_PROFIT = DATA_DIR / "partner_profit_share.csv"
 SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
 PEPTIDE = re.compile(r"tide\b", re.I)
 _PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
@@ -155,6 +157,55 @@ def cash_costs(ticker: str | None, sga: float | None, other: float | None) -> tu
         return sga, other
     return (sga * got["cash_share"] if sga is not None else None,
             other + got["credit"] if other is not None else None)
+
+
+@functools.lru_cache(maxsize=1)
+def cash_charges() -> dict:
+    """{ticker: {charge, replaces, ...}} from data/cash_charge.csv, worked out by cash_charge.py."""
+    out = {}
+    for row in _rows(CASH_CHARGE):
+        try:
+            out[row["ticker"].upper()] = {
+                **row, "charge": float(row["charge"]),
+                "replaces": tuple(float(v) for v in row["replaces"].split(";"))}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def charge_for(ticker: str | None, seeded: float | None) -> tuple:
+    """(other-costs charge, basis): the one solved on matching years and on the business's own
+    pre-tax cash, stock pay in it, where the seed is one it was worked out to replace.
+    ``basis`` is None where the seed stands."""
+    got = cash_charges().get((ticker or "").upper())
+    if got is None or seeded is None or not any(abs(seeded - v) < 1e-3 for v in got["replaces"]):
+        return seeded, None
+    span = got["first"] if got["first"] == got["last"] else f"{got['first']} to {got['last']}"
+    return got["charge"], (
+        f"{got['charge']:.2%}: what the company's cost lines over {span} leave, less the pre-tax "
+        f"cash its business made in the same years, stock pay counted as a cost, in place of the "
+        f"seeded {seeded:.2%} (data/cash_charge.csv)"
+        + (f"; {got['note']}" if got.get("note") else ""))
+
+
+@functools.lru_cache(maxsize=1)
+def partner_profits() -> dict:
+    """{ticker: [{product, partner, cut, royalty}]} from data/partner_profit_share.csv: ``cut`` is
+    the share of company revenue that leaves cost of sales, ``royalty`` the product's own."""
+    out: dict = {}
+    for row in _rows(PARTNER_PROFIT):
+        amount = float(row["amount"])
+        out.setdefault(row["ticker"].upper(), []).append(
+            {**row, "cut": amount / float(row["company_revenue"]),
+             "royalty": amount / float(row["product_sales"])})
+    return out
+
+
+def own_cost_of_sales(ticker: str | None, cogs: float | None) -> float | None:
+    """The company's cost of sales without the profit it hands a partner on one product."""
+    if cogs is None:
+        return None
+    return max(0.0, cogs - sum(r["cut"] for r in partner_profits().get((ticker or "").upper(), [])))
 
 
 @functools.lru_cache(maxsize=1)
@@ -540,13 +591,17 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                 how += (", struck on the product's own peak: the company is still "
                         "launching, so its filed ratio is a launch's")
     else:
-        cash_sga, charge = cash_costs(ticker, scalars.get("sga_pct"),
-                                      scalars.get("other_costs_pct"))
-        if charge != scalars.get("other_costs_pct"):
+        solved, rebuilt = charge_for(ticker, scalars.get("other_costs_pct"))
+        cash_sga, charge = cash_costs(ticker, scalars.get("sga_pct"), solved)
+        if rebuilt:
             out["other_costs_pct"] = charge
-            basis["other"] = ("the company's own charge less its credit for amortisation booked "
-                              "in administration, which is out of the overhead too")
-        if (charge is not None and not scalars.get("other_costs_floored")
+            basis["other"] = rebuilt
+        if charge != solved:
+            out["other_costs_pct"] = charge
+            basis["other"] = ((basis["other"] + ". " if rebuilt else "")
+                              + "Less the company's credit for amortisation booked in "
+                              "administration, which is out of the overhead too")
+        if (charge is not None and not rebuilt and not scalars.get("other_costs_floored")
                 and co["sbc_share"]):
             out["other_costs_pct"] = charge + co["sbc_share"]
             basis["other"] = (f"the company's own charge plus stock pay, "
@@ -554,6 +609,18 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               f"the anchor: the charge was solved on operating cash flow, "
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
+        cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"))
+        if cogs != scalars.get("cogs_pct"):
+            out["cogs_pct"] = cogs
+            shared = partner_profits()[(ticker or "").upper()]
+            basis["cogs"] = ("the company's own cost of sales without the profit it shares on "
+                             + ", ".join(f"{r['product']} with {r['partner']}" for r in shared))
+            for r in shared:
+                if (name or "").strip().lower() == r["product"].lower():
+                    out["royalty_pct"] = (scalars.get("royalty_pct") or 0.0) + r["royalty"]
+                    basis["royalty"] = (f"{r['partner']}'s share of the profit, {r['royalty']:.1%} "
+                                        f"of the product's {r['fiscal_year']} sales "
+                                        f"({r['accession']})")
         rate, why = tax_rate_for(ticker, scalars.get("tax_rate"))
         if why:
             out["tax_rate"] = rate
