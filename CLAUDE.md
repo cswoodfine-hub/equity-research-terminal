@@ -1390,6 +1390,8 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [The live update reads its own book copies as immutable files](docs/changes/folded/2026-12-28/live-update-wal.md)
 - 2026-12-28: [claude/s4c-accrued-costs](docs/changes/folded/2026-12-28/claude-s4c-accrued-costs.md)
 - 2026-12-28: [s1-prereg-registers.md](docs/changes/folded/2026-12-28/s1-prereg-registers.md)
+- 2026-12-28: [claude/project-thread-966gy7: Key insights at the original's density](docs/changes/folded/2026-12-28/claude-project-thread-966gy7-2.md)
+- 2026-12-28: [claude/project-thread-nw47rn: the Universe tab on one screen, and a company card over it](docs/changes/folded/2026-12-28/claude-project-thread-nw47rn.md)
 
 ## House style for generated text and UI copy
 
