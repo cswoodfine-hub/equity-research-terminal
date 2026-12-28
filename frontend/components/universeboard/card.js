@@ -257,8 +257,8 @@ function tiles(t, c, x, here = true) {
     nx
       ? kpi(
           "Next up",
-          `<q>${E(cut(nx.w.replace(/^PDUFA /, ""), 21))}</q>`,
-          `${E(nx.d)}${nx.fda ? ", FDA decision" : ""}`,
+          `<q>${E(cut(nx.w.replace(/^(PDUFA|FDA|Ph \d(\/\d)?) /, ""), 21))}</q>`,
+          `${E(nx.d)}${nx.fda ? ", FDA decision" : /^Ph \d/.test(nx.w) ? `, ${nx.w.match(/^Ph [\d/]+/)[0]} readout` : ""}`,
           {c: "#D9B26B"},
         )
       : s
