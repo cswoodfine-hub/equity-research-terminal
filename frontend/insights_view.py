@@ -361,10 +361,10 @@ def bridge(got: dict | None, sotp: dict | None, close) -> dict:
         tip = str(x.get("tip") or "")
         listed.append({"label": _SAID.get(x["label"], x["label"]), "value": money(x["value"], 2),
                        "tip": tip[:1].upper() + tip[1:]})
-    for b in bars:
-        b["value"] = round(b["value"], 2)
-    return {"bars": bars, "steps": listed, "price": close, "why": "",
-            "end": money(bars[-1]["value"], 2)}
+    end = money(bars[-1]["value"], 2)
+    for b in bars:                      # past the cent, so each bar starts where the last ended
+        b["value"] = round(b["value"], 4)
+    return {"bars": bars, "steps": listed, "price": close, "why": "", "end": end}
 
 
 def set_by(sotp: dict | None) -> list[dict]:

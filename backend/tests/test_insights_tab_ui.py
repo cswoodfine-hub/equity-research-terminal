@@ -3320,7 +3320,7 @@ def test_the_live_bridge_ends_on_the_calls_own_value(tab, view):
     run = 0.0
     for b in bars:                    # each bar starts where the last one ended
         if b.get("end"):
-            assert b["value"] == pytest.approx(run, abs=0.01)
+            assert b["value"] == pytest.approx(run, abs=0.002)
         run = b["value"] if b.get("end") else run + b["value"]
 
 

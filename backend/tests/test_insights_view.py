@@ -196,6 +196,15 @@ def test_the_bridge_ends_where_its_steps_do_or_says_why_it_is_not_drawn():
         "it does not add up")
 
 
+def test_the_bars_meet_though_each_is_a_fraction_of_a_cent_over():
+    """Six parts rounded to the cent each came to 190.28 beside AstraZeneca's 190.29."""
+    steps = [{"label": k, "value": 10.004} for k in ("marketed", "pipeline", "lines", "research")]
+    got = IV.bridge({"ok": True, "steps": [*steps, {"label": "today", "kind": "end"}]},
+                    {"marketed": {"per_share": 10.004}, "pipeline": {"per_share": 10.004}}, 33.0)
+    *parts, end = [b["value"] for b in got["bars"]]
+    assert sum(parts) == pytest.approx(end) and got["end"] == "40.02"
+
+
 def test_the_lists_keep_what_is_on_file_and_drop_what_is_not():
     rows = [{"title": "Lilly (LLY): FDA approves it", "url": "javascript:alert(1)",
              "published_at": "2026-12-16T10:00:00"}]
