@@ -128,6 +128,7 @@ from fetchers.pharmacology import PharmacologyFetcher
 from fetchers.trial_results import TrialResultsFetcher
 from fetchers.trials_completed import TrialsCompletedFetcher
 from fetchers.trials_ctgov import TrialsFetcher
+from fetchers.base import RefreshResult
 
 DEFAULT_TICKER = "LLY"
 
@@ -212,6 +213,90 @@ def _heartbeat(progress: _Progress, stop: threading.Event, every_s: float, say=_
             say(progress.line())
         except Exception:                 # a line that cannot be printed never costs the run
             pass
+
+
+# How many companies a muted source is still asked for on each run. A source in
+# data/muted_sources.csv is known to be dead, and asking it for every company costs the
+# run its timeouts: from 2026-12-18 the two Nasdaq pages timed out for all 76 companies on
+# every run, 96 seconds each, about 59 minutes of the run's wall time. So a run asks the
+# first MUTED_PROBES companies. If none gets an answer the rest are not asked. If one
+# does, the source is back: every company is asked as usual, and freshness asks for the
+# mute to be taken out. A mute that has lapsed is no mute, and its source is asked in full.
+MUTED_PROBES = 3
+MUTED_WAIT_S = 900.0     # the longest a worker waits on the probes before leaving it alone
+
+
+class _Muted:
+    """A muted source on one run: asked for a few companies, then for all or for none."""
+
+    def __init__(self, until, probes: int = MUTED_PROBES, wait_s: float = MUTED_WAIT_S):
+        self.until = until
+        self._probes, self._wait_s = probes, wait_s
+        self._turn = threading.Condition()
+        self._begun = self._ended = 0
+        self._alive = False
+
+    def ask(self) -> bool:
+        """Whether this company's fetch should run. A worker that arrives while the
+        probes are out waits for what they find."""
+        deadline = time.monotonic() + self._wait_s
+        with self._turn:
+            while True:
+                if self._alive:
+                    return True
+                if self._begun < self._probes:
+                    self._begun += 1
+                    return True
+                if self._ended >= self._probes:
+                    return False
+                left = deadline - time.monotonic()
+                if left <= 0 or not self._turn.wait(timeout=left):
+                    return False
+
+    def answered(self, result) -> None:
+        """A fetch this run asked for has come back."""
+        with self._turn:
+            if result.skipped_ttl:
+                self._begun -= 1        # it did not ask, so it proved nothing: the turn goes back
+            else:
+                self._ended += 1
+                if result.rows_fetched > 0 or not result.errors:
+                    self._alive = True
+            self._turn.notify_all()
+
+    def left_alone(self, fetcher) -> RefreshResult:
+        """The record of a company that was not asked: a continuity snapshot, as a TTL
+        skip writes, and a note that says why."""
+        try:
+            fetcher._snapshot_cache()
+        except Exception:                                          # noqa: BLE001
+            pass
+        return RefreshResult(fetcher.source, 0, [], True, 0, notes=[
+            f"not asked: muted until {self.until} and the {self._probes} companies asked"
+            " on this run got no answer"])
+
+
+def _muted_gates(day=None) -> dict:
+    """{source: _Muted} for the mutes in force on ``day`` (data/muted_sources.csv)."""
+    try:
+        import freshness
+        return {source: _Muted(mute["until"]) for source, mute in freshness.muted(day).items()
+                if not mute["lapsed"]}
+    except Exception:                                              # noqa: BLE001
+        return {}
+
+
+def _fetch(fetcher, gates: dict) -> RefreshResult:
+    """Run one company's fetcher, unless its source is muted and this run's probes have
+    found it still dead."""
+    gate = gates.get(fetcher.source)
+    if gate is None:
+        return fetcher.run()
+    if not gate.ask():
+        return gate.left_alone(fetcher)
+    result = fetcher.run()
+    gate.answered(result)
+    return result
 
 
 # The progress of the universe refresh a thread is running, for ``_run_refresh_all`` and
@@ -458,15 +543,35 @@ def _read(calls: dict, name: str, reader, *args, **kwargs):
     return out
 
 
-def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) -> dict:
+def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
+            universe: bool = False) -> dict:
     """The run's health summary (``run_health``), with each reader whose every model
-    call failed marked on its own entry in the detail."""
+    call failed marked on its own entry in the detail. A whole-universe run carries the
+    freshness of its value inputs beside it (``freshness.document``)."""
+    import freshness
     import register_renewal
+    started_at = _started_at(db_path, run_id)
+    # Only a source a value rests on makes a run abnormal by failing or going quiet
+    # (freshness.counts: Tier A, or a mute that has lapsed). Where the registers cannot
+    # be read every source counts, as it did before.
+    try:
+        day = (run_health.parse_utc(started_at) or dt.datetime.now(dt.timezone.utc)).date()
+        tiers_, muted_ = freshness.tiers(), freshness.muted(day)
+        counted = (lambda name: freshness.counts(name, day, tiers_, muted_)) if tiers_ else None
+    except Exception:                                              # noqa: BLE001
+        counted = None
     health = run_health.summarise(
-        _started_at(db_path, run_id), sources, quiet, calls, llm.provider(),
+        started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
-        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path))
+        registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path),
+        counted=counted)
     run_health.mark_failed_readers(health, outputs)
+    if universe:
+        # A courtesy read, like the gaps below: a failure is noted and never fails the run.
+        try:
+            health["freshness"] = _freshness(db_path, run_id, started_at, sources)
+        except Exception as exc:                                   # noqa: BLE001
+            health["freshness_error"] = f"{type(exc).__name__}: {exc}"[:300]
     # What the book leaves unvalued, measured on every run (book_gaps): bought assets
     # with no forecast, late-stage assets the engine refuses, anchors behind the latest
     # filed quarter. A courtesy read: a failure here is noted and never fails the run.
@@ -475,6 +580,27 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict) ->
     except Exception as exc:                                       # noqa: BLE001
         health["gaps_error"] = f"{type(exc).__name__}: {exc}"[:300]
     return health
+
+
+def _freshness(db_path, run_id: int, started_at, sources) -> dict:
+    """Each value input against its limit as this run leaves the book (``freshness``):
+    the spells of failed or empty runs with this run as the newest, the ages of the
+    newest prices, rates and lists, and how old the Mac's decisions were when the run
+    read them (``ER_MAC_EDITS_AT``, which the workflow sets). The checks inside their
+    limits are counted, not listed."""
+    import freshness
+    conn = db.get_connection(db_path)
+    try:
+        runs = [r for r in freshness.runs_from(conn) if r["id"] != run_id]
+        runs.append({"id": run_id, "started_at": started_at, "sources": sources})
+        doc = freshness.document(runs, conn, now=run_health.parse_utc(started_at),
+                                 mac_at=os.getenv("ER_MAC_EDITS_AT"))
+    finally:
+        conn.close()
+    return {"line": doc["line"], "as_of": doc["as_of"], "breaches": doc["breaches"],
+            "alerting": doc["alerting"],
+            "inside": sum(1 for c in doc["checks"] if c["state"] == "ok"),
+            "checks": [c for c in doc["checks"] if c["state"] != "ok"]}
 
 
 def _stale_decisions(db_path) -> list | None:
@@ -973,13 +1099,16 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
         record(fetcher.run(), fetcher.entity_key)
     progress.end()
 
-    # Companies run in parallel; each company's own fetchers stay sequential.
+    # Companies run in parallel; each company's own fetchers stay sequential. A muted
+    # source is asked for a few companies and then for all or for none (_Muted).
+    gates = _muted_gates()
+
     def run_company(company):
         for fetcher in _company_fetchers(company, db_path):
             fetcher.refresh_run_id = run_id
             fetcher.force = force
             progress.begin(company["ticker"], fetcher.source)
-            record(fetcher.run(), company["ticker"])
+            record(_fetch(fetcher, gates), company["ticker"])
         progress.end(company=True)
 
     # Model calls are counted reader by reader (``_read``); the label reader runs inside
@@ -1264,7 +1393,7 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     health = _health(db_path, run_id, list(by_source.values()), quiet, calls, {
         "pdufa": goals, "guidance": guided, "biologic_loe": bio_loe,
         "trial_readouts": trial_reads, "trial_readouts.reread": trial_reads["reread"],
-        "press_readouts": trial_reads["press"], "deals": deal_reads})
+        "press_readouts": trial_reads["press"], "deals": deal_reads}, universe=True)
     if health["readers_failed"]:
         status = "partial"
     detail = {"scope": "all", "companies": len(companies), "health": health,

@@ -1,0 +1,16 @@
+# Which freshness checks may send an alert (backend/freshness.py), on each channel. mac: a notification on the Mac
+# from the watch, once and then once a day while the breach lasts. github: a red "Check freshness" step at the end of
+# the daily refresh, so GitHub emails the owner on a day the Mac is off. Every check is worked out, printed and shown
+# whether or not its alert is on. The owner switches each on. A check ending in * covers every check that begins
+# with it. Switch github on only once the Mac's sync takes a published book whatever the workflow's last steps did.
+check,mac,github,since,why
+source:*,no,no,,a value input that erred or returned nothing on two asked runs in a row
+mute:*,no,no,,a mute that has lapsed while its source still says nothing
+prices,no,no,,the newest close is over three business days old or a company has no close for it
+fx,no,no,,the newest exchange rate is over five business days old
+rates:*,no,no,,a rate series is past its age
+list:*,no,no,,a list behind loss of exclusivity has not been read inside its limit
+travel,no,no,,the Mac's decisions last travelled over twelve hours before the run
+travel_push,no,no,,the Mac's travel push has failed for two hours with no push in between
+balance_sheet,no,no,,a company is valued on a balance sheet older than a report it has filed
+product_quarters,no,no,,a company's newest product quarter is older than its newest results

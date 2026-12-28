@@ -1,0 +1,51 @@
+# Which sources a value rests on (backend/freshness.py). Tier A: a valuation reads the source's table, or the table of
+# a reader that reads it. Tier B: display only. Traced on 2026-12-27, not guessed: the tables company_verdict names for
+# all 76 companies (42 of them), against the tables each fetcher writes. A source in no row counts as Tier A.
+# quiet_runs: asked runs in a row that may return nothing before it counts; blank where an empty run is ordinary.
+# after_business_day: yes counts an empty run only where the day before it was a weekday.
+source,tier,quiet_runs,after_business_day,why
+prices,A,2,,the value reads prices (the close); 61 of 61 runs returned rows
+benchmark,A,2,,the value reads benchmark_prices (beta.py); 61 of 61
+fx,A,2,,the value reads fx_rates; 61 of 61
+fred,A,2,,the value reads market_rates (the discount rate); 58 of 61 and three refused
+financials,A,2,,the value reads financials; 61 of 61
+financials_ir,A,2,,the value reads financials and asset_revenue (Roche and Bayer workbooks); 61 of 61
+product_revenue,A,2,,the value reads asset_revenue and assets; 61 of 61
+product_revenue_history,A,2,,the value reads asset_revenue; 35 of 35
+approvals,A,2,,the value reads approvals and assets; 61 of 61
+labels,A,2,,the value reads labels; 61 of 61
+trials,A,2,,the value reads trials; 61 of 61
+trials_completed,A,2,,the value reads completed_trials; 61 of 61
+filings,A,2,,readers of filings write trial_readouts regulatory_events catalysts deal_closings and financings which the value reads; 61 of 61
+filing_text,A,,,readers of filing sections write asset_revenue and company_themes which the value reads; empty on 16 of 61 runs with no new filing
+press_ir,A,,,the press reader writes trial_readouts and catalyst_resolutions which the value reads; on the runner it is the Mac's travelled press and the travel check answers for it
+press_page,A,,,as press_ir for the companies with no feed; empty on 24 of 61 runs
+regulatory_news,A,2,yes,readers of FDA's feeds write regulatory_events and catalysts which the value reads; rows are new items so a Sunday and a Monday morning are empty every week
+ema,A,2,yes,readers of EMA's feed write regulatory_events which the value reads; 18 of 18
+exclusivities,A,2,,the value reads exclusivities orange_book_listings and biosimilar_licences; weekly
+paragraph_iv,A,2,,the value reads paragraph_iv_list (loe.generic_launches); weekly
+pte,A,2,,the value reads patent_term_extensions; weekly and 9 of 9
+ndc_marketing,A,,,the value reads ndc_products; weekly
+cms_mfp,A,,,the value reads negotiated_prices; holds a release guard so an empty run is no new release
+demand,A,,,the value reads drug_demand; holds a release guard
+rxnav_codes,A,,,the drug codes that place drug_demand on an asset; monthly and empty between new codes
+eu_medicines,A,,,the value reads eu_medicines; weekly
+jp_approvals,A,,,the value reads jp_approvals; holds a release guard
+adcomm,A,,,writes catalysts which the value reads; 60 of 61
+consensus_nasdaq,B,,,consensus_estimates is read by the lenses and the rating page only never by the value
+consensus_fmp,B,,,as consensus_nasdaq
+earnings_nasdaq,B,,,earnings_surprises is read by no valuation
+holders_13f,B,,,institutional_holdings is read by no valuation
+insiders,B,,,insider_transactions is read by no valuation
+pharmacology,B,,,asset_pharmacology is read by the landscape and class views and by no valuation
+prices_5m,B,,,intraday_bars is read by the Prices tab only
+prices_60m,B,,,intraday_bars is read by the Prices tab only
+prices_intraday,B,,,intraday_bars is read by the Prices tab only
+policy,B,,,policy_items is read by no valuation
+trial_results,B,,,trial_result tables are read by the landscape and by no valuation
+deals_news,B,,,deals and reported_deals are read by the Deals tab; the value reads deal_closings from EDGAR
+pulse,B,,,a lead never a source; its rows in changes are not the ones the value reads
+partd_formulary,B,,,Part D formulary tables are read by no valuation
+partd_prescribers,B,,,Part D prescriber tables are read by no valuation
+medicaid_sdud,B,,,medicaid_utilization is read by no valuation
+ob_use_codes,B,,,patent_use_codes is read by no valuation
