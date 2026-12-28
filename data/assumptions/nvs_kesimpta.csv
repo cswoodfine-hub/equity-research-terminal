@@ -10,7 +10,7 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 NVS,Kesimpta,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 NVS,Kesimpta,,US,base,base_revenue,,4426.0,,mm USD,"NVS FY2025 reported product revenue, from the 10-K product axis (sec_fsds)",the anchor
-NVS,Kesimpta,,US,base,revenue_growth_pct,,0.372829,,"annual, near term","the same product axis a year earlier: $4,426mm in FY2025 against $3,224mm in FY2024, both from the SEC financial statement data sets. The comparative year is tagged in the same filing as the anchor",the last reported year over the one before it
+NVS,Kesimpta,,US,base,revenue_growth_pct,,0.273296,,"annual, near term","filed nine-month growth, the same months a year apart: 4,072.0mm in the nine months of 2026 against 3,198.0mm in the nine months of 2025 (USD m), +27.33%; 0001114448-26-000014: ""Total immunology 8 126 7 569 7 6 Neuroscience Kesimpta 4 072 3 198 27 26""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 NVS,Kesimpta,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 NVS,Kesimpta,,US,base,growth_fade_years,,5,,years,"measured from 52 drugs that grew 25% to 50% a year: the median took 4.5 years of fading growth to reach its peak revenue (quartiles 2.5 to 8), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 22 of them censored because they are still near their best or lost exclusivity at their peak",
 NVS,Kesimpta,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,

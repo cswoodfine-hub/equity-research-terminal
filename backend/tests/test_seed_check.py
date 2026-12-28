@@ -125,7 +125,9 @@ def test_the_check_refuses_the_live_book(tmp_path, monkeypatch, capsys):
 
 
 def test_the_registers_list_what_the_book_left_out_on_27_december():
-    assert len(S.known_orphans()) == 10
+    # ten on 27 December; six from 28 December, when the seed triage (audit SM-2) settled
+    # amgn_be_one, nvs_tour006_20_mg, pfe_pfizer_centre_one and uthr_tyvaso_ipf
+    assert len(S.known_orphans()) == 6
     assert len(S.known_withheld()) == 7
     assert {k[0] for k in S.known_withheld()} == {"JNJ", "ROG"}
 
