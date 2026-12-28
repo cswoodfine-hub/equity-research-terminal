@@ -130,3 +130,15 @@ def test_the_committed_curated_file_sources_every_row():
         for line in lines:
             assert line["source"], f"{ticker} {line['item']} has no source"
             assert line["value"] > 0, "a claim is stored with its sign, not a negative value"
+
+
+def test_sanofis_claims_run_both_ways_and_none_is_charged_twice():
+    """Its 20-F for 2025 owes Sobi a royalty on Beyfortus and tax on past years, and holds tax losses and
+    stakes; none of them is in net cash. Its leases and its provisions are, by way of the yearly charge
+    (cash_charge.py takes lease repayments out of the cash), so they get no row here."""
+    rows = {r["item"]: r["sign"] * r["value"] for r in OC.curated()["SNY"]}
+    assert rows["royalty_payable"] == -(1560 + 147)
+    assert rows["uncertain_tax"] == -(2081 - 550)
+    assert rows["tax_losses"] == 1836
+    assert rows["long_term_investments"] == 2200 + (389 - 90) + 230 + 86
+    assert not [i for i in rows if "lease" in i or "restructuring" in i or "provision" in i]
