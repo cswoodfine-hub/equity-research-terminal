@@ -517,5 +517,7 @@ def test_a_business_that_sells_no_medicine_holds_its_real_size_and_a_royalty_doe
         elif growth > 0:
             assert 0.015 < growth < 0.03, (ticker, line)
             seen.add((ticker, line))
-    assert {("BAYN", "Crop Science"), ("BAYN", "Consumer Health"), ("ROG", "Diagnostics"),
-            ("SNY", "VaxServe and manufacturing services")} <= seen
+    assert {("BAYN", "Crop Science"), ("BAYN", "Consumer Health"), ("ROG", "Diagnostics")} <= seen
+    # VaxServe resells other companies' vaccines and has shrunk every year on file, so it is
+    # held flat (Sanofi's audit, 2026-12-28).
+    assert float(rows[("SNY", "VaxServe and manufacturing services")]["terminal_growth_pct"]) == 0.0
