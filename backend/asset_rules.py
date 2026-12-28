@@ -31,6 +31,17 @@ sizes them (docs/plans/2026-12-08-news-to-valuation.md, the event catalogue):
   letter, and a letter before 2026-12-24 is not stepped (those were answered by hand).
   The sizer then reads what the letter adds. ``stale_decisions`` names every decision
   the odds have not caught up with, on Book and data and in the run's health.
+- **A result on an indication layer's own study** (``rule:layer_step``; audit OG-4,
+  2026-12-28). An unapproved indication of a product on sale is carried in the value at
+  its own odds, the indication's ``pos`` row. A met Phase 3 on that indication's own
+  study moves them to what the published chain leaves after the readout (the filing
+  rate of the chain the odds were written from), a met Phase 2 to the Phase 3 chain,
+  and a miss to nil. Never downward on a met or upward on a miss, never where a person
+  or a seed restated the layer after the news, and held for a person where another
+  study at the same gate in the same indication has still to read out, or where the
+  study is an extension or a safety study. Rhapsido's two hidradenitis studies both met
+  on 2026-11-30 and the layer stood at its pre-readout 0.614 a month later: a layer had
+  no route from its own resolution, only the sizer or a person.
 
 Every write goes through ``forecast_view.save_assumptions`` (``assumptions.save``, which
 runs ``validate.refuse_if_bad`` for a rule), with its ``rule_id``, the event and the
@@ -81,16 +92,18 @@ def decided(conn, event_id: str, rule_id: str | None = None) -> bool:
     return conn.execute(sql, args).fetchone() is not None
 
 
-def _record(conn, ev: dict, rule_id: str, key: str, status: str, old, new, reason: str) -> None:
+def _record(conn, ev: dict, rule_id: str, key: str, status: str, old, new, reason: str,
+            mark: str | None = None) -> None:
     """One decision in input_changes. A nil carries key '*' so the feed reads it as the
-    reason nothing moved and the review list leaves it out; the marker keeps the input."""
+    reason nothing moved and the review list leaves it out; the marker keeps the input.
+    ``mark`` is the marker's own key where one input is decided per indication."""
     conn.execute(
         """INSERT OR IGNORE INTO input_changes (change_key, event_id, rule_id, rule_version,
                ticker, asset_name, catalyst_id, key, old_value, new_value, status, reason,
                created_at, decided_at, decided_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rule')""",
-        (_marker(ev["event_id"], rule_id, ev["ticker"], ev["asset_id"], key), ev["event_id"],
-         rule_id, VERSION, ev["ticker"], ev.get("asset_name"), ev.get("catalyst_id"),
+        (_marker(ev["event_id"], rule_id, ev["ticker"], ev["asset_id"], mark or key),
+         ev["event_id"], rule_id, VERSION, ev["ticker"], ev.get("asset_name"), ev.get("catalyst_id"),
          "*" if status == "nil" else key, old, new, status, (reason or "")[:900],
          events.now(), events.now()))
 
@@ -109,14 +122,17 @@ def _row(conn, asset_id: int, key: str) -> dict | None:
     return dict(got) if got else None
 
 
-def person_since(conn, asset_id: int, key: str, day: str | None) -> str | None:
-    """The day a person last set this input, where that is on or after ``day``."""
+def person_since(conn, asset_id: int, key: str, day: str | None,
+                 indication_id: int | None = None) -> str | None:
+    """The day a person last set this input, where that is on or after ``day``: the
+    drug-level row, or one indication's."""
     if not day:
         return None
     last = conn.execute(
         """SELECT changed_at, reason, COALESCE(origin, 'person') AS origin FROM assumption_edits
-            WHERE asset_id = ? AND key = ? AND scenario = 'base' AND indication_id IS NULL
-              AND year IS NULL ORDER BY id DESC LIMIT 1""", (asset_id, key)).fetchone()
+            WHERE asset_id = ? AND key = ? AND scenario = 'base' AND indication_id IS ?
+              AND year IS NULL ORDER BY id DESC LIMIT 1""",
+        (asset_id, key, indication_id)).fetchone()
     if (last is not None and last["origin"] == "person" and last["reason"] not in SEED_REASONS
             and str(last["changed_at"] or "")[:10] >= str(day)[:10]):
         return str(last["changed_at"])[:10]
@@ -141,12 +157,16 @@ def _mode(conn, asset_id: int) -> str:
 
 def decide(db_path, conn, ev: dict, rule_id: str, key: str, old, new, *, reason: str,
            why: str, source: str, unit: str | None, region: str | None,
-           person_after: str | None, out: dict) -> None:
+           person_after: str | None, out: dict, indication_id: int | None = None,
+           mark: str | None = None) -> None:
     """Hold, or write and record, one proposal the rule has checked. ``conn`` is closed
-    by the caller after this returns; the write opens its own."""
+    by the caller after this returns; the write opens its own. ``indication_id`` writes
+    one indication's row (a layer's odds), with ``mark`` as its marker key."""
+    import functools
     import review
+    record = functools.partial(_record, mark=mark)
     held = None
-    who = person_since(conn, ev["asset_id"], key, person_after)
+    who = person_since(conn, ev["asset_id"], key, person_after, indication_id)
     if who:
         held = (f"a person set {key} on {who}, after the news; their value stands. "
                 f"The rule would set {old} to {new}: {why}")
@@ -154,7 +174,7 @@ def decide(db_path, conn, ev: dict, rule_id: str, key: str, old, new, *, reason:
         held = (f"this rule is demoted: a person reversed too many of its writes. "
                 f"It would set {key} {old} to {new}: {why}")
     if held:
-        _record(conn, ev, rule_id, key, "held", old, new, held)
+        record(conn, ev, rule_id, key, "held", old, new, held)
         conn.commit()
         out["held"] += 1
         return
@@ -164,26 +184,26 @@ def decide(db_path, conn, ev: dict, rule_id: str, key: str, old, new, *, reason:
     try:
         saved = forecast_view.save_assumptions(
             db_path, ev["ticker"], ev["asset_id"],
-            [{"indication_id": None, "region": region or "US", "scenario": "base",
+            [{"indication_id": indication_id, "region": region or "US", "scenario": "base",
               "key": key, "year": None, "value": new, "unit": unit or "",
               "source": source[:600], "note": why[:600]}],
             reason=reason, rationale=why, changed_by="rule", event_id=ev["event_id"],
             rule_id=rule_id)
     except validate.Refused as exc:
-        _record(conn, ev, rule_id, key, "nil", old, new, f"refused by the checks: {exc}")
+        record(conn, ev, rule_id, key, "nil", old, new, f"refused by the checks: {exc}")
         conn.commit()
         out["nil"] += 1
         return
     if saved is None:
-        _record(conn, ev, rule_id, key, "nil", old, new,
-                "the asset is not the company's to write, so nothing was written")
+        record(conn, ev, rule_id, key, "nil", old, new,
+               "the asset is not the company's to write, so nothing was written")
         conn.commit()
         out["nil"] += 1
         return
     effect = ""
     if saved.get("rnpv_before") is not None and saved.get("rnpv_after") is not None:
         effect = f"; rNPV {saved['rnpv_before']:,.0f} to {saved['rnpv_after']:,.0f}"
-    _record(conn, ev, rule_id, key, "applied", old, new, why + effect)
+    record(conn, ev, rule_id, key, "applied", old, new, why + effect)
     events.mark_applied(conn, ev["event_id"])
     conn.commit()
     out["applied"] += 1
@@ -193,8 +213,8 @@ def decide(db_path, conn, ev: dict, rule_id: str, key: str, old, new, *, reason:
                         f"{new:g} ({rule_id})")
 
 
-def _nil(conn, ev, rule_id, key, why, out, old=None, new=None) -> None:
-    _record(conn, ev, rule_id, key, "nil", old, new, why)
+def _nil(conn, ev, rule_id, key, why, out, old=None, new=None, mark=None) -> None:
+    _record(conn, ev, rule_id, key, "nil", old, new, why, mark=mark)
     conn.commit()
     out["nil"] += 1
 
@@ -688,7 +708,7 @@ def _stamp(text) -> str:
 
 
 def answered_since(conn, asset_id: int, key: str, day: str | None,
-                   known_at: str | None = None) -> str | None:
+                   known_at: str | None = None, indication_id: int | None = None) -> str | None:
     """Who answered this input after the news: a person, or a seed file restated after
     it. A rule's own writes do not answer it. Relutrigine's letter of 2026-12-16 was
     answered by the seed correction of 2026-12-19; stepping the letter again from 0.46
@@ -699,8 +719,9 @@ def answered_since(conn, asset_id: int, key: str, day: str | None,
         return None
     last = conn.execute(
         """SELECT changed_at, reason, COALESCE(origin, 'person') AS origin FROM assumption_edits
-            WHERE asset_id = ? AND key = ? AND scenario = 'base' AND indication_id IS NULL
-              AND year IS NULL ORDER BY id DESC LIMIT 1""", (asset_id, key)).fetchone()
+            WHERE asset_id = ? AND key = ? AND scenario = 'base' AND indication_id IS ?
+              AND year IS NULL ORDER BY id DESC LIMIT 1""",
+        (asset_id, key, indication_id)).fetchone()
     if last is None:
         return None
     when = _stamp(last["changed_at"])
@@ -877,6 +898,259 @@ def _approval_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
            person_after=ev["event_date"], out=out)
 
 
+# --------------------------------------------------------------------------- layer results
+LAYER = "rule:layer_step"
+# The resolution ledger's first day. A result that happened since then on a layer's own
+# study is owed its step: Rhapsido's hidradenitis studies met on 2026-11-30. An older
+# result recorded late (a backfill) is not: the research wrote the layer's odds knowing
+# it. Imfinzi's ovarian layer is a judgement of 0.35 that cites DUO-O's 2023 result, and
+# stepping it to the filing rate on a close made by hand in November would undo it.
+LAYER_FROM = "2026-11-08"
+# The gate a study of this phase decides (forecast_view._LAYER_GATE_PHASES).
+_STUDY_GATES = {"Phase 3": "p3_to_nda", "Phase 2/3": "p3_to_nda", "Phase 2": "p2_to_p3"}
+def not_pivotal(title: str | None, primary_outcome: str | None = None) -> bool:
+    """Whether a study passes or fails nothing: an extension, a rollover, a long-term
+    follow-up or a safety study, by its registry title and first primary outcome
+    (``extension_studies.not_registrational``, the one test of it)."""
+    import extension_studies
+    return extension_studies.not_registrational(title, primary_outcome)
+
+
+def _layer_row(conn, asset_id: int, indication_id: int) -> dict | None:
+    """One indication's base ``pos`` row: the odds the value carries the layer at."""
+    got = conn.execute(
+        """SELECT * FROM assumptions WHERE asset_id = ? AND indication_id = ? AND key = 'pos'
+             AND scenario = 'base' AND year IS NULL""", (asset_id, indication_id)).fetchone()
+    return dict(got) if got else None
+
+
+def layer_events(conn, since: str = LAYER_FROM) -> list:
+    """Standing met and missed closes of a data readout on an unapproved indication the
+    value carries as a layer (the indication has its own ``pos`` row), one event for each
+    indication the readout decides, dated by the result. Only results that happened on or
+    after ``since``: an older one recorded late was known when the odds were written."""
+    import catalyst_outcomes
+    import forecast_view
+    out = []
+    for r in conn.execute(
+            f"""SELECT res.id, res.catalyst_id, res.outcome, res.event_id, res.event_date,
+                       res.resolved_at, res.source, c.asset_id, c.asset_indication_id,
+                       c.title, c.description, c.source_url, co.ticker
+                  FROM catalyst_resolutions res JOIN catalysts c ON c.id = res.catalyst_id
+                  JOIN companies co ON co.id = c.company_id
+                 WHERE res.outcome IN ('met', 'missed') AND c.status = res.outcome
+                   AND c.asset_id IS NOT NULL AND c.catalyst_type = 'data readout'
+                   AND res.resolved_at >= ? AND {catalyst_outcomes.standing('res')}
+                   AND substr(COALESCE(res.event_date, res.resolved_at), 1, 10) >= ?
+                 ORDER BY res.id""", (since, since)).fetchall():
+        row = dict(r)
+        pairs = ([row["asset_indication_id"]] if row["asset_indication_id"]
+                 else forecast_view._one_population_legs(conn, row))
+        nct, trial = forecast_view._catalyst_trial(conn, row)
+        for pair_id in pairs:
+            pair = conn.execute("SELECT asset_id, indication_id, phase FROM asset_indications"
+                                " WHERE id = ?", (pair_id,)).fetchone()
+            if pair is None or pair["asset_id"] != row["asset_id"] \
+                    or _layer_row(conn, pair["asset_id"], pair["indication_id"]) is None:
+                continue
+            name = conn.execute("SELECT name FROM indications WHERE id = ?",
+                                (pair["indication_id"],)).fetchone()
+            out.append({
+                "event_id": row["event_id"] or f"resolution:{row['id']}",
+                "ticker": row["ticker"], "asset_id": row["asset_id"],
+                "catalyst_id": row["catalyst_id"], "outcome": row["outcome"],
+                "indication_id": pair["indication_id"], "pair_id": pair_id,
+                "indication": name[0] if name else None, "nct": nct,
+                "study_phase": (trial or {}).get("phase") or pair["phase"],
+                "layer_phase": pair["phase"],
+                "study_title": (trial or {}).get("title") or row["title"],
+                "study_outcome": (trial or {}).get("primary_outcome"),
+                "event_date": str(row["event_date"] or row["resolved_at"])[:10],
+                "known_at": row["resolved_at"],
+                "what": (f"{row['title']}" + (f" ({nct})" if nct else "")
+                         + f" closed {row['outcome']} ({row['source']})")})
+    return out
+
+
+def _others_open(conn, ev: dict, gate: str) -> list:
+    """Other pending readouts at the same gate in the same indication, by catalyst id:
+    a second pivotal study the first one's result does not settle."""
+    import forecast_view
+    out = []
+    for r in conn.execute(
+            """SELECT c.id, c.asset_id, c.asset_indication_id, c.title, c.description,
+                      c.source_url FROM catalysts c
+                WHERE c.asset_indication_id = ? AND c.status = 'pending'
+                  AND c.catalyst_type = 'data readout' AND c.id != ?""",
+            (ev["pair_id"], ev["catalyst_id"])).fetchall():
+        _nct, trial = forecast_view._catalyst_trial(conn, dict(r))
+        if not_pivotal((trial or {}).get("title") or r["title"],
+                       (trial or {}).get("primary_outcome")):
+            continue
+        phase = (trial or {}).get("phase") or (r["title"] or "").split(",")[0].strip()
+        if _STUDY_GATES.get(phase) == gate:
+            out.append(r["id"])
+    return out
+
+
+def layer_step(db_path=None, since: str = LAYER_FROM) -> dict:
+    """A met or missed result on an indication layer's own study steps that layer's odds."""
+    out = _tally()
+    conn = db.get_connection(db_path)
+    try:
+        todo = []
+        for ev in layer_events(conn, min(since, LAYER_FROM)):
+            asset = _asset(conn, ev["asset_id"])
+            if asset is None:
+                continue
+            ev.setdefault("asset_name", asset["name"])
+            if not _seen(conn, ev, LAYER, f"pos@{ev['indication_id']}"):
+                todo.append((ev, asset))
+    finally:
+        conn.close()
+    for ev, asset in todo:
+        out["events"] += 1
+        conn = db.get_connection(db_path)
+        try:
+            _layer_one(db_path, conn, ev, asset, out)
+        except Exception as exc:                                     # noqa: BLE001
+            out["errors"].append(
+                f"{ev['ticker']} {ev['asset_name']}: {type(exc).__name__}: {exc}"[:200])
+        finally:
+            conn.close()
+    return out
+
+
+def _layer_written_since(conn, ev: dict) -> str | None:
+    """Who wrote the layer's odds after the result, other than this rule: a person, a seed
+    file, the sizer or a backfill. Any of them wrote knowing the result (Icotyde's Crohn's
+    layer was stepped by the Phase 1 backfill on the result's own sentence), so the rule
+    has nothing to add. A write on the day of the result counts only after the book read
+    it, as for a decision (``answered_since``)."""
+    last = conn.execute(
+        """SELECT changed_at, reason, COALESCE(origin, 'person') AS origin, changed_by, rule_id
+             FROM assumption_edits
+            WHERE asset_id = ? AND key = 'pos' AND scenario = 'base' AND indication_id = ?
+              AND year IS NULL ORDER BY id DESC LIMIT 1""",
+        (ev["asset_id"], ev["indication_id"])).fetchone()
+    if last is None or last["rule_id"] == LAYER:
+        return None
+    when, day = _stamp(last["changed_at"]), str(ev["event_date"])[:10]
+    if when[:10] < day:
+        return None
+    if when[:10] == day and not (ev.get("known_at") and when >= _stamp(ev["known_at"])):
+        return None
+    who = ("the seed file" if last["reason"] in SEED_REASONS
+           else "a person" if last["origin"] == "person"
+           else (last["changed_by"] or last["origin"]))
+    return f"{who}, on {when[:10]}"
+
+
+def _layer_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
+    import assumptions as assumptions_module
+    import forecast_view
+    import pos_granular
+    mark = f"pos@{ev['indication_id']}"
+    where = f"{asset['name']} in {ev['indication'] or 'this indication'}"
+
+    def nil(why, old=None, new=None):
+        _nil(conn, ev, LAYER, "pos", f"{ev['what']}; {why}", out, old=old, new=new, mark=mark)
+
+    def hold(why, old, new):
+        _record(conn, ev, LAYER, "pos", "held", old, new,
+                f"{ev['what']}; {why}", mark=mark)
+        conn.commit()
+        out["held"] += 1
+
+    if not _on_sale(conn, ev, asset):
+        nil(f"{asset['name']} is not on sale: a layer on a drug not yet approved is carried "
+            "at its odds given the lead, which are the research's to restate")
+        return
+    row = _layer_row(conn, ev["asset_id"], ev["indication_id"])
+    # The same test the forecast applies before it adds a layer: the label does not
+    # cover the indication, and its overlap and its odds are stated. An indication the
+    # label covers carries a pos of one for its approved business, which no study's
+    # result steps.
+    p_now, why_not, _keys = forecast_view._layer_value_odds(
+        assumptions_module.load(conn, ev["asset_id"]), ev["indication_id"])
+    if row is None or p_now is None:
+        nil(f"the value carries no unapproved layer for {where}: {why_not}")
+        return
+    if p_now >= 1.0 - 1e-9:
+        nil(f"{where} is carried at odds of one, as approved business, which no study's "
+            "result steps", old=p_now)
+        return
+    who = _layer_written_since(conn, ev)
+    if who:
+        nil(f"the layer's odds were written after it by {who}, so the result is already "
+            "in them", old=p_now)
+        return
+    gate = _STUDY_GATES.get(ev.get("study_phase") or "")
+    if gate is None:
+        nil(f"a {ev.get('study_phase') or 'study of no stated phase'} result decides no "
+            "gate of the layer", old=p_now)
+        return
+    table = pos_granular.transitions()
+    chain = forecast_view._layer_chain(table, gate, p_now,
+                                       forecast_view._report_area(conn, ev["asset_id"]))
+    if chain is None:
+        nil("the published table has no chain for this gate", old=p_now)
+        return
+    named, _rate, after = chain
+    past = forecast_view._layer_past(table, p_now, after)
+    if ev["outcome"] == "met":
+        new = round(after, 6)
+        if past:
+            nil(f"the layer is already at {p_now:g}, at or past the {after:g} a positive "
+                "readout leaves", old=p_now, new=new)
+            return
+        why = (f"{ev['what']}: the layer's own study met, so {where} moves from {p_now:g} "
+               f"to {new:g}, what the published {named} chain leaves after the readout")
+    else:
+        new = 0.0
+        if p_now <= 1e-9:
+            nil("the layer is already at nil", old=p_now, new=new)
+            return
+        why = (f"{ev['what']}: the layer's own study missed, so {where} moves from "
+               f"{p_now:g} to nil: an indication that misses its pivotal readout does not "
+               "launch")
+    # From here the result would move the odds. Each doubt the rule cannot settle waits
+    # for a person with the step it would make, and shows on the review list.
+    waits = f"the step from {p_now:g} to {new:g} waits for a person"
+    if ev["outcome"] == "met" and p_now <= 1e-9:
+        hold(f"the research wrote this layer to nil, and a result does not revive it by "
+             f"rule; {waits}", p_now, new)
+        return
+    if ev["outcome"] == "missed" and past:
+        hold(f"the layer is already past this gate on an earlier result, so a miss in "
+             f"another study does not take it to nil by rule; {waits}", p_now, new)
+        return
+    if (ev.get("study_phase") or "") == "Phase 2/3":
+        hold(f"a Phase 2/3 study reads out in parts, and the close does not say which part "
+             f"this is; {waits}", p_now, new)
+        return
+    if _STUDY_GATES.get(ev.get("layer_phase") or "") != gate:
+        hold(f"the study is {ev.get('study_phase')} and the layer is carried as "
+             f"{ev.get('layer_phase') or 'no stated phase'}; {waits}", p_now, new)
+        return
+    if not_pivotal(ev.get("study_title"), ev.get("study_outcome")):
+        hold("the study reads as an extension, a long-term follow-up or a safety study, "
+             f"which passes or fails nothing; {waits}", p_now, new)
+        return
+    others = _others_open(conn, ev, gate)
+    if others:
+        hold(f"another study at the same gate in {ev['indication'] or 'the indication'} has "
+             f"still to read out (catalyst {', '.join(str(i) for i in others)}); {waits}",
+             p_now, new)
+        return
+    decide(db_path, conn, ev, LAYER, "pos", round(p_now, 6), new, reason="readout",
+           why=why, source=f"{ev['what']} ({ev['event_id']}); the published {named} "
+                           f"transitions (data/pos_transitions.csv); rule:layer_step",
+           unit=row.get("unit") or "probability", region=row.get("region"),
+           person_after=ev["event_date"], out=out, indication_id=ev["indication_id"],
+           mark=mark)
+
+
 def stale_decisions(conn, today: dt.date | None = None, grace_days: int = 1) -> list:
     """Unlaunched drugs whose decision gate closed more than ``grace_days`` ago and whose
     odds were not written after it: by this book's rules, a person or a seed. The audit's
@@ -949,7 +1223,7 @@ def run(db_path=None, since: str = STEP_FROM) -> dict:
     parts = {}
     for name, rule in (("revenue_rebase", revenue_rebase), ("launch_delay", launch_delay),
                        ("loe", loss_of_exclusivity), ("crl_branch", crl_branch),
-                       ("approval_step", approval_step)):
+                       ("approval_step", approval_step), ("layer_step", layer_step)):
         try:
             parts[name] = rule(db_path, since)
         except Exception as exc:                                     # noqa: BLE001
