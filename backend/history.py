@@ -72,6 +72,10 @@ HISTORY_TABLES = [
     # the market expected a month ago, so the record travels with the calls it is read
     # beside.
     "implied_moves",
+    # The share move the record of past results gave for each company's readouts, on the day
+    # it was worked out (readout_range_log.py). A result is scored against the row from
+    # before it, so the rows travel with the results they are scored on.
+    "readout_range_calls",
     # Every change to an analyst assumption (assumption_log.py). The assumptions table
     # itself reseeds from data/assumptions/*.csv, so the seeds and this ledger together
     # carry the model through a rebuild; the ledger alone carries what the seeds cannot,
@@ -138,6 +142,7 @@ SAME_ROW = {
     # An implied move is named by its event's company, title and day, never by the
     # catalyst's number, which the two books give apart (migration 119).
     "implied_moves": (("as_of", "ticker", "title", "options_from"), True),
+    "readout_range_calls": (("as_of", "ticker", "phase"), True),
     "trial_readouts": (("accession",), True),
     "consensus_estimates": (("company_id", "metric", "period", "as_of"), True),
 }
@@ -151,7 +156,7 @@ SAME_ROW = {
 NEVER_DELETED = frozenset({"refresh_runs", "snapshots", "fx_rates", "model_calls",
                            "gate_calls", "valuation_snapshots", "price_corrections",
                            "implied_moves", "valuation_snapshot_revisions",
-                           "call_refusals"})
+                           "call_refusals", "readout_range_calls"})
 
 
 class Parted(Exception):

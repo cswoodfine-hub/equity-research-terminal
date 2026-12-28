@@ -107,8 +107,10 @@ COLUMNS = ("code_fingerprint", "inputs_fingerprint", "engine_fingerprint")
 CODE_SCOPE = ("backend", "data")
 # The random audit register is a record like the history: nothing valued reads it, and a
 # mark of done left uncommitted on the Mac would otherwise stamp every value made there as
-# made by an edited checkout (random_audit.py).
-CODE_LEFT_OUT = ("backend/tests", "data/history", "data/random_audits.csv")
+# made by an edited checkout (random_audit.py). The record of past readouts and their share
+# moves is read by the ranges alone (readout_moves.py), and no value reads a range.
+CODE_LEFT_OUT = ("backend/tests", "data/history", "data/random_audits.csv",
+                 "data/readout_moves.csv")
 # Git's repository variables. A hook started from a linked worktree exports GIT_DIR, and
 # every `git -C <path>` would then answer for that repository rather than this one.
 _GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
@@ -330,8 +332,9 @@ BOOK_TABLES = (
 
 # Under data/ and not an input: the record the calls are written to, the compressed copy
 # of the book the deployed app reads, whose rows are the tables above, and the random
-# audit register, which no value reads (random_audit.py).
-FILES_LEFT_OUT = ("history", "er_tool.db.gz", "random_audits.csv")
+# audit register and the record of past readouts' share moves, which no value reads
+# (random_audit.py, readout_moves.py).
+FILES_LEFT_OUT = ("history", "er_tool.db.gz", "random_audits.csv", "readout_moves.csv")
 
 # A company's own rows, table by table: the column that makes a row the company's, what
 # that column holds (its id, its ticker, one of its assets' ids or one of their

@@ -83,24 +83,21 @@ def _recorded(db_path, ticker: str) -> dict:
     for when the live chain gives nothing. A different read from the comparison the live
     chain makes: the share's whole priced move to the first expiry after the event, as
     quoted on the day shown, and not set against the model's legs."""
-    import datetime as dt
-
     import implied_record
     try:
         conn = db.get_connection(db_path)
         try:
             events = implied_record.series(conn, ticker)
+            now = {(m["title"], m["as_of"]) for m in implied_record.current(conn, None, ticker)}
         finally:
             conn.close()
     except Exception as exc:
         return {"ok": False, "reason": f"the options record could not be read: {exc}"}
-    today = dt.date.today()
     rows = []
     for e in events:
-        due = implied_record._day(e.get("expected_date"))
-        if due is not None and due < today:
-            continue
         m = e["rows"][-1]
+        if (e["title"], m["as_of"]) not in now:
+            continue
         rows.append({"event": e["title"], "expected_date": e.get("expected_date"),
                      "expiry": m["expiry"], "implied_move": round(m["move"], 4),
                      "iv": round(m["iv"], 4), "read": m["as_of"],

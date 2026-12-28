@@ -267,13 +267,11 @@ def market(conn, today=None) -> dict:
     today = today or dt.date.today()
     last_call = conn.execute("SELECT MAX(as_of) FROM gate_calls").fetchone()[0]
     rows = []
-    latest = implied_record.latest(conn)
-    events = {(m["ticker"], m["title"]): m for m in implied_record.with_event_only(
-        conn, list(latest.values()))}
+    latest = implied_record.current(conn, today)
+    same = implied_record.shared(latest)
+    events = {(m["ticker"], m["title"]): m
+              for m in implied_record.with_event_only(conn, latest)}
     for (ticker, title), m in events.items():
-        due = implied_record._day(m.get("expected_date"))
-        if due is not None and due < today:
-            continue
         calls = [dict(r) for r in conn.execute(
             "SELECT * FROM gate_calls WHERE ticker = ? AND as_of = ?", (ticker, last_call))]
         valued = conn.execute("SELECT 1 FROM model_calls WHERE ticker = ? AND as_of = ?",
@@ -291,6 +289,8 @@ def market(conn, today=None) -> dict:
                "event_move": None if m["event_move"] is None else round(m["event_move"], 4),
                "ordinary_vol": None if m["ordinary_vol"] is None else round(m["ordinary_vol"], 4),
                "event_why": m["why"],
+               # How many of the events on this list rest on the one price.
+               "shared": same[(ticker, m["expiry"], m.get("quoted_at"))],
                "quoted_at": m.get("quoted_at"), "source": m.get("source"),
                "asset_id": None, "book_up": None, "book_down": None, "ratio": None,
                "state": "priced" if on_event else "no_gate" if valued else "not_valued"}

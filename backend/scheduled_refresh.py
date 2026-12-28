@@ -146,6 +146,20 @@ def _record_implied(db_path) -> None:
         _log(f"implied moves not recorded: {type(exc).__name__}: {exc}")
 
 
+def _record_ranges(db_path) -> None:
+    """How far each share is likely to move on its next Phase 2 or 3 result, a pass and a
+    miss apart, appended before the results come (readout_range_log.py). Logged and never
+    fatal."""
+    try:
+        import call_log
+        import readout_range_log
+        if not call_log.enabled():          # the suite's switch, as for the calls
+            return
+        _log(f"readout ranges: {json.dumps(readout_range_log.record(db_path))}")
+    except Exception as exc:
+        _log(f"readout ranges not recorded: {type(exc).__name__}: {exc}")
+
+
 def force_mode(env=None, today=None):
     """True (fetch every source) or "daily" (fetch what is due daily, let slower sources
     skip inside their TTL), from ``ER_REFRESH_FORCE``.
@@ -220,6 +234,7 @@ def run(refresh_fn=None, db_path=None) -> int:
             _record_calls(db_path, result.get("id"))
             _record_corrections(db_path)
             _record_implied(db_path)
+            _record_ranges(db_path)
         return 0 if status in ("complete", "partial") else 1
     except Exception as exc:                       # a hard failure to run at all
         _log(f"failed: {type(exc).__name__}: {exc}")

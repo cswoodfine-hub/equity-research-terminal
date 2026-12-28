@@ -285,10 +285,12 @@ def test_a_second_run_the_same_day_spends_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "read", lambda *a, **k: pytest.fail("the chain was paid for twice"))
     again = IR.record(path, today=dt.date(2026, 12, 1))
     assert again["asked_today"] == 1 and again["written"] == 0 and "note" not in again
-    # The next day it is asked for again.
+    # The next day it is asked for again. The provider's answer is the quote already on file,
+    # so it is counted and not filed as another day's read.
     monkeypatch.setattr(M, "read",
                         lambda requests, **kw: real(requests, get=_serve([]), **kw))
-    assert IR.record(path, today=dt.date(2026, 12, 2))["written"] == 1
+    next_day = IR.record(path, today=dt.date(2026, 12, 2))
+    assert (next_day["asked_today"], next_day["written"], next_day["repeated"]) == (0, 0, 1)
 
 
 def _moves(path, *rows):
