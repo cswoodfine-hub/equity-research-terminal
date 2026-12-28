@@ -15,8 +15,9 @@ refresh already caches them (fetchers/product_revenue_sec.py). ``store`` turns e
 filer's facts in them into the shape the API gives and runs the parser the API's answer
 goes through (companyfacts.parse_statements), so a line read here is read by the same
 rules as every other: the same debt ladder, the same cash lines, the same dividends and
-share counts. Only the periods of the 6-K reports themselves are written, and never over
-a row the API supplied.
+share counts, and the income lines a company's trailing twelve months are built from. Only
+the periods of the 6-K reports themselves are written, and never over a row the API
+supplied.
 
 The data sets come a quarter in arrears (a report filed in July is in the file published
 in October), so this closes the gap to months, not days. Reading a 6-K's own XBRL on the
@@ -49,11 +50,17 @@ _TAXONOMY = {"ifrs": "ifrs-full", "us-gaap": "us-gaap", "dei": "dei"}
 # exist, as they do over a row a person read (balance_updates.py).
 _KEEP = "edgar_companyfacts"
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
-# What is written: the balance sheet, and the two flows the step from enterprise value to a
-# share reads at the balance sheet's date (the dividends paid by it, the diluted count of
-# the period ending on it). The income statement's interim spans move each company's
-# trailing twelve months (cost_structure.trailing) and are measured and written apart.
+# What is written: the balance sheet, the two flows the step from enterprise value to a share
+# reads at the balance sheet's date (the dividends paid by it, the diluted count of the
+# period ending on it), and the income statement lines a company's trailing twelve months
+# are built from (cost_structure.trailing). With them a half-year filer's twelve months run
+# to its June report, as a 10-Q filer's run to its latest quarter: until 2026-12-27 they
+# stopped at the year before, though the year's first half was filed. The year-one check
+# reads the same revenue rows (forecast_view._year_one).
 BRIDGE_FLOWS = ("DividendsPaid", "WeightedAverageDilutedShares")
+INCOME_FLOWS = ("Revenues", "CostOfRevenue", "ResearchAndDevelopmentExpense",
+                "ResearchLessExpensedIprd", "SellingGeneralAndAdministrative",
+                "OperatingIncomeLoss")
 
 
 def _iso(day: str) -> str:
@@ -185,7 +192,8 @@ def rows_for(found: dict, after: str | None = None) -> list[dict]:
                  if not after or f["period"] > after}
     rows = []
     for row in companyfacts.financial_rows(parsed):
-        if row["period_type"] != statements.INSTANT and row["metric"] not in BRIDGE_FLOWS:
+        if (row["period_type"] != statements.INSTANT
+                and row["metric"] not in BRIDGE_FLOWS + INCOME_FLOWS):
             continue
         if row["metric"] == "SharesOutstanding":
             continue                  # the cover count is an annual report's, never a 6-K's
