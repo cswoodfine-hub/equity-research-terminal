@@ -32,6 +32,7 @@ import chart_drawings
 import chart_reads
 import desk_layout
 import event_calendar as event_calendar_module
+import footprint as footprint_module
 import holders as holders_module
 import insiders as insiders_module
 import positioning as positioning_module
@@ -2440,6 +2441,34 @@ def company_holders(ticker: str, top: int = Query(default=15, ge=1, le=50)) -> d
     if not out["available"] and out["reason"] == holders_module.NOT_IN_UNIVERSE:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return out
+
+
+@app.get("/companies/{ticker}/footprint")
+def company_footprint(ticker: str, as_of: Optional[str] = Query(default=None)) -> dict:
+    """Where the company's medicines are made and what rests on each place, every fact with
+    its sources and a rating (backend/footprint.py). Display only: the value beside a
+    product is the last valuation computed, and none is computed here. ``as_of`` reads the
+    registers as they stood on a past day."""
+    verdict = response_cache.cached_json(f"/companies/{ticker.upper()}/forecast-verdict")
+    try:
+        built = footprint_module.for_company(None, ticker, as_of=as_of, verdict=verdict)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"not an ISO date: {as_of}")
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return built
+
+
+@app.get("/sites/{site_id}")
+def footprint_site(site_id: str, as_of: Optional[str] = Query(default=None)) -> dict:
+    """One plant, laboratory or office with every covered company and product tied to it."""
+    try:
+        built = footprint_module.for_site(None, site_id, as_of=as_of)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"not an ISO date: {as_of}")
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"no site {site_id} on file")
+    return built
 
 
 @app.get("/strategy")

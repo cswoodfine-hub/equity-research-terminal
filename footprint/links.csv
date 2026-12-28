@@ -1,0 +1,171 @@
+link_id,ticker,asset_id,product,site_id,step,market,sole,stage,from,until,note
+allentown-sharp.beyfortus.pack,AZN,785,Beyfortus,allentown-sharp,pack,US,,commercial,,,
+amadora-corden.vk2735.fill,VKTX,3275,VK2735,amadora-corden,fill,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
+amsterdam-krystal.vyjuvek.release,KRYS,419,Vyjuvek,amsterdam-krystal,release,EU,,commercial,,,
+anagni-catalent.beyfortus.fill,AZN,785,Beyfortus,anagni-catalent,fill,US,,commercial,,,
+aprilia-abbvie.synagis.release,AZN,973,Synagis,aprilia-abbvie,release,EU,,commercial,,,
+athlone-alexion.kanuma.biologic,AZN,,Kanuma,athlone-alexion,biologic,EU,,commercial,,,
+bern-janssen.carvykti.api,LEGN,414,Carvykti,bern-janssen,api,US,,commercial,,,The label does not say what this plant makes. Legend says Johnson & Johnson supplies the viral vector.
+biberach-boehringer.imfinzi.biologic,AZN,516,Imfinzi,biberach-boehringer,biologic,EU,,commercial,,,
+biberach-boehringer.imjudo.biologic,AZN,517,Imjudo,biberach-boehringer,biologic,EU,,commercial,,,
+biberach-boehringer.synagis.biologic,AZN,973,Synagis,biberach-boehringer,biologic,EU,,commercial,,,
+bloomington-novo.eylea-hd.fill,REGN,491,Eylea HD,bloomington-novo,fill,US,,planned,,,"The prefilled syringe only, which FDA has not approved. The vial is on sale and its filler is not on file."
+bloomington-novo.zynyz.fill,INCY,654,Zynyz,bloomington-novo,fill,US,,unstated,,,The rejected application in lung cancer names this plant. Whether it fills the Zynyz on sale now is not confirmed.
+boulder-corden.vk2735.api,VKTX,3275,VK2735,boulder-corden,api,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
+canovanas-ipr.farxiga.fill,AZN,210,Farxiga,canovanas-ipr,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+caponago-corden.vk2735.fill,VKTX,3275,VK2735,caponago-corden,fill,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
+charles-city-cambrex.etcamah.api,AZN,207,Etcamah,charles-city-cambrex,api,US,,commercial,,,
+coppell-azn.lokelma.api,AZN,55,Lokelma,coppell-azn,api,World,only,commercial,,,"FDA's register lists active ingredient manufacture and testing here, and not packing."
+coraopolis-krystal.vyjuvek.vector,KRYS,419,Vyjuvek,coraopolis-krystal,vector,,,planned,,,FDA must inspect ASTRA before Vyjuvek made there can be sold. Krystal gives no date.
+craigavon-almac.kanuma.release,AZN,,Kanuma,craigavon-almac,release,EU,,commercial,,,
+craigavon-almac.soliris.release,AZN,971,Soliris,craigavon-almac,release,EU,,commercial,,,
+craigavon-almac.ultomiris.release,AZN,974,Ultomiris,craigavon-almac,release,EU,,commercial,,,
+dublin-alexion.andexxa.release,AZN,395,Andexxa,dublin-alexion,release,EU,,commercial,,,Sold in the EU as Ondexxya.
+dublin-alexion.kanuma.release,AZN,,Kanuma,dublin-alexion,release,EU,,commercial,,,
+dublin-alexion.klygefa.release,AZN,,Klygefa,dublin-alexion,release,EU,,commercial,,,
+dublin-alexion.soliris.biologic,AZN,971,Soliris,dublin-alexion,biologic,EU,,commercial,,,
+dublin-alexion.soliris.release,AZN,971,Soliris,dublin-alexion,release,EU,,commercial,,,
+dublin-alexion.strensiq.biologic,AZN,972,Strensiq,dublin-alexion,biologic,EU,,commercial,,,
+dublin-alexion.strensiq.release,AZN,972,Strensiq,dublin-alexion,release,EU,,commercial,,,
+dublin-alexion.ultomiris.biologic,AZN,974,Ultomiris,dublin-alexion,biologic,EU,,commercial,,,
+dublin-alexion.ultomiris.release,AZN,974,Ultomiris,dublin-alexion,release,EU,,commercial,,,
+dublin-alexion.voydeya.release,AZN,4476,Voydeya,dublin-alexion,release,EU,,commercial,,,
+dundalk-almac.brineura.pack,BMRN,463,Brineura,dundalk-almac,pack,US,,commercial,,,
+dundalk-almac.galafold.release,BMRN,3433,Galafold,dundalk-almac,release,EU,,commercial,,,
+dundalk-almac.ultomiris.release,AZN,974,Ultomiris,dundalk-almac,release,EU,,commercial,,,
+dunkerque-azn.airsupra.fill,AZN,1,Airsupra,dunkerque-azn,fill,US,,commercial,,,
+dunkerque-azn.bevespi.release,AZN,2,Bevespi,dunkerque-azn,release,EU,,commercial,,,
+dunkerque-azn.breztri.fill,AZN,4038,Breztri,dunkerque-azn,fill,US,,commercial,,,
+dunkerque-azn.breztri.release,AZN,4038,Breztri,dunkerque-azn,release,EU,,commercial,,,Sold in the EU as Riltrava Aerosphere and Trixeo Aerosphere.
+dunkerque-azn.symbicort.fill,AZN,920,Symbicort,dunkerque-azn,fill,US,,commercial,,,From the US label of July 2019.
+feucht-excella.kuvan.release,BMRN,51,Kuvan,feucht-excella,release,EU,,commercial,,,
+frederick-azn.beyfortus.biologic,AZN,785,Beyfortus,frederick-azn,biologic,US;EU,,commercial,,,
+frederick-azn.fasenra.biologic,AZN,493,Fasenra,frederick-azn,biologic,EU,,commercial,,,
+frederick-azn.imfinzi.biologic,AZN,516,Imfinzi,frederick-azn,biologic,EU,,commercial,,,
+frederick-azn.saphnelo.biologic,AZN,601,Saphnelo,frederick-azn,biologic,EU,,commercial,,,
+frederick-azn.synagis.biologic,AZN,973,Synagis,frederick-azn,biologic,EU,,commercial,,,
+ghent-tassierstraat.carvykti.cells,LEGN,414,Carvykti,ghent-tassierstraat,cells,EU,,commercial,,,
+ghent-tassierstraat.carvykti.release,LEGN,414,Carvykti,ghent-tassierstraat,release,EU,,commercial,,,
+ghent-technologiepark.carvykti.cells,LEGN,414,Carvykti,ghent-technologiepark,cells,EU,,commercial,,,
+ghent-technologiepark.carvykti.release,LEGN,414,Carvykti,ghent-technologiepark,release,EU,,commercial,,,
+greenville-patheon.beyfortus.fill,AZN,785,Beyfortus,greenville-patheon,fill,US,,commercial,,,
+heerenveen-mpf.opfolda.release,BMRN,3434,Opfolda,heerenveen-mpf,release,EU,,commercial,,,
+heerenveen-mpf.pombiliti.release,BMRN,3435,Pombiliti,heerenveen-mpf,release,EU,,commercial,,,
+hillerod-fujifilm.klygefa.biologic,AZN,,Klygefa,hillerod-fujifilm,biologic,EU,,commercial,,,
+incheon-samsung.beyfortus.biologic,AZN,785,Beyfortus,incheon-samsung,biologic,EU,,commercial,,,
+incheon-samsung.beyfortus.fill,AZN,785,Beyfortus,incheon-samsung,fill,US,,commercial,,,
+incheon-samsung.imfinzi.biologic,AZN,516,Imfinzi,incheon-samsung,biologic,EU,,commercial,,,
+incheon-samsung.saphnelo.biologic,AZN,601,Saphnelo,incheon-samsung,biologic,US;EU,,commercial,,,
+kagamiishi-nipro.iressa.fill,AZN,919,Iressa,kagamiishi-nipro,fill,US,,commercial,,,
+kawagoe-bushu.beyfortus.test,AZN,785,Beyfortus,kawagoe-bushu,test,US,,commercial,,,
+lancaster-eurofins.carvykti.test,LEGN,414,Carvykti,lancaster-eurofins,test,US,,commercial,,,
+lee-sharp-sterile.vyjuvek.fill,KRYS,419,Vyjuvek,lee-sharp-sterile,fill,US,,unstated,,,"The gel that Vyjuvek is mixed with, not the gene therapy itself. FDA named this plant in 2023. Krystal says an outside firm makes the gel and does not name it."
+leiden-janssen.carvykti.release,LEGN,414,Carvykti,leiden-janssen,release,EU,,commercial,,,
+leiden-janssen.carvykti.test,LEGN,414,Carvykti,leiden-janssen,test,US,,commercial,,,
+macclesfield-azn.farxiga.release,AZN,210,Farxiga,macclesfield-azn,release,EU,,commercial,,,Sold in the EU as Edistride and Forxiga.
+macclesfield-azn.iressa.release,AZN,919,Iressa,macclesfield-azn,release,EU,,commercial,,,
+macclesfield-azn.komboglyze.release,AZN,,Komboglyze,macclesfield-azn,release,EU,,commercial,,,
+macclesfield-azn.onglyza.release,AZN,,Onglyza,macclesfield-azn,release,EU,,commercial,,,
+malvern-charles-river.beyfortus.test,AZN,785,Beyfortus,malvern-charles-river,test,US,,commercial,,,
+malvern-janssen.carvykti.test,LEGN,414,Carvykti,malvern-janssen,test,US,,commercial,,,
+morris-plains-novartis.carvykti.cells,LEGN,414,Carvykti,morris-plains-novartis,cells,US,,commercial,,,
+morris-plains-novartis.carvykti.pack,LEGN,414,Carvykti,morris-plains-novartis,pack,US,,commercial,,,
+mount-vernon-azn.brilinta.fill,AZN,190,Brilinta,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.calquence.fill,AZN,12,Calquence,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.crestor.fill,AZN,961,Crestor,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.farxiga.fill,AZN,210,Farxiga,mount-vernon-azn,fill,World,,commercial,,,"A local magazine, quoting the plant's director, in January 2025."
+mount-vernon-azn.komboglyze.fill,AZN,,Komboglyze,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.lynparza.fill,AZN,245,Lynparza,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.onglyza.fill,AZN,,Onglyza,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.qtern.fill,AZN,,Qtern,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.tagrisso.fill,AZN,290,Tagrisso,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+mount-vernon-azn.xigduo-xr.fill,AZN,168,Xigduo Xr,mount-vernon-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+muttenz-corden.vk2735.api,VKTX,3275,VK2735,muttenz-corden,api,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
+newark-azn.brilinta.fill,AZN,190,Brilinta,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.calquence.fill,AZN,12,Calquence,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.crestor.fill,AZN,961,Crestor,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.farxiga.fill,AZN,210,Farxiga,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.komboglyze.fill,AZN,,Komboglyze,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.lynparza.fill,AZN,245,Lynparza,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.onglyza.fill,AZN,,Onglyza,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.qtern.fill,AZN,,Qtern,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.tagrisso.fill,AZN,290,Tagrisso,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-azn.xigduo-xr.fill,AZN,168,Xigduo Xr,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+nijmegen-azn.fasenra.release,AZN,493,Fasenra,nijmegen-azn,release,EU,,commercial,,,
+nijmegen-azn.flumist.release,AZN,788,Flumist,nijmegen-azn,release,EU,,commercial,,,Sold in the EU as Fluenz.
+northwood-namsa.kanuma.test,AZN,,Kanuma,northwood-namsa,test,US,,commercial,,,
+novato-biomarin.aldurazyme.biologic,BMRN,441,Aldurazyme,novato-biomarin,biologic,EU;World,only,commercial,,,
+novato-biomarin.brineura.biologic,BMRN,463,Brineura,novato-biomarin,biologic,EU,,commercial,,,
+novato-biomarin.naglazyme.biologic,BMRN,543,Naglazyme,novato-biomarin,biologic,EU;World,only,commercial,,,
+novato-biomarin.palynziq.biologic,BMRN,572,Palynziq,novato-biomarin,biologic,EU;World,own_only,commercial,,,"BioMarin calls this its only plant for Palynziq. The EU register also names Boehringer Ingelheim in Vienna, and BioMarin says outside firms make some of the active ingredient."
+novato-biomarin.roctavian.vector,BMRN,408,Roctavian,novato-biomarin,vector,EU,,ended,,,
+novato-biomarin.vimizim.biologic,BMRN,638,Vimizim,novato-biomarin,biologic,EU;World,one_of_two,commercial,,,
+novato-biomarin.voxzogo.biologic,BMRN,93,Voxzogo,novato-biomarin,biologic,EU;World,only,commercial,,,
+onahama-daiichi.datroway.biologic,AZN,781,Datroway,onahama-daiichi,biologic,EU,,commercial,,,
+pfaffenhofen-daiichi.datroway.release,AZN,781,Datroway,pfaffenhofen-daiichi,release,EU,,commercial,,,
+pfaffenhofen-daiichi.enhertu.release,AZN,970,Enhertu,pfaffenhofen-daiichi,release,EU,,commercial,,,
+philadelphia-pci.beyfortus.pack,AZN,785,Beyfortus,philadelphia-pci,pack,US,,commercial,,,
+pittsburgh-krystal.vyjuvek.fill,KRYS,419,Vyjuvek,pittsburgh-krystal,fill,US,,commercial,,,
+pittsburgh-krystal.vyjuvek.vector,KRYS,419,Vyjuvek,pittsburgh-krystal,vector,US;EU;World,,commercial,,,
+plankstadt-corden.daliresp.release,AZN,926,Daliresp,plankstadt-corden,release,EU,,commercial,,,Sold in the EU as Daxas.
+plankstadt-corden.vk2735.fill,VKTX,3275,VK2735,plankstadt-corden,fill,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
+porrino-lonza.andexxa.biologic,AZN,395,Andexxa,porrino-lonza,biologic,EU,,commercial,,,Sold in the EU as Ondexxya.
+porrino-lonza.soliris.biologic,AZN,971,Soliris,porrino-lonza,biologic,EU,,commercial,,,
+porrino-lonza.ultomiris.biologic,AZN,974,Ultomiris,porrino-lonza,biologic,EU,,commercial,,,
+portsmouth-lonza.strensiq.biologic,AZN,972,Strensiq,portsmouth-lonza,biologic,EU,,commercial,,,
+raritan-janssen.carvykti.cells,LEGN,414,Carvykti,raritan-janssen,cells,US,,commercial,,,The label lists manufacture here. No other source read says which step.
+raritan-legend.carvykti.cells,LEGN,414,Carvykti,raritan-legend,cells,US;EU;World,,commercial,,,
+raritan-legend.carvykti.pack,LEGN,414,Carvykti,raritan-legend,pack,US,,commercial,,,
+ravensburg-vetter.faslodex.fill,AZN,924,Faslodex,ravensburg-vetter,fill,US,,commercial,,,From the US label of September 2020.
+ridgefield-patheon.beyfortus.fill,AZN,785,Beyfortus,ridgefield-patheon,fill,US,,commercial,,,
+rockville-bioreliance.carvykti.test,LEGN,414,Carvykti,rockville-bioreliance,test,US,,commercial,,,
+shanbally-biomarin.brineura.biologic,BMRN,463,Brineura,shanbally-biomarin,biologic,EU;World,,commercial,,,BioMarin's annual report gives Shanbally as the plant. The EU register names Novato as well.
+shanbally-biomarin.brineura.release,BMRN,463,Brineura,shanbally-biomarin,release,EU,,commercial,,,
+shanbally-biomarin.kuvan.release,BMRN,51,Kuvan,shanbally-biomarin,release,EU,,commercial,,,
+shanbally-biomarin.naglazyme.release,BMRN,543,Naglazyme,shanbally-biomarin,release,EU,,commercial,,,
+shanbally-biomarin.palynziq.pack,BMRN,572,Palynziq,shanbally-biomarin,pack,World,,commercial,,,
+shanbally-biomarin.palynziq.release,BMRN,572,Palynziq,shanbally-biomarin,release,EU,,commercial,,,
+shanbally-biomarin.roctavian.release,BMRN,408,Roctavian,shanbally-biomarin,release,EU,,ended,,,
+shanbally-biomarin.vimizim.biologic,BMRN,638,Vimizim,shanbally-biomarin,biologic,EU;World,one_of_two,commercial,,,
+shanbally-biomarin.vimizim.release,BMRN,638,Vimizim,shanbally-biomarin,release,EU,,commercial,,,
+shanbally-biomarin.voxzogo.pack,BMRN,93,Voxzogo,shanbally-biomarin,pack,World,,commercial,,,
+shanbally-biomarin.voxzogo.release,BMRN,93,Voxzogo,shanbally-biomarin,release,EU,,commercial,,,
+sodertalje-gartuna-azn.beyfortus.release,AZN,785,Beyfortus,sodertalje-gartuna-azn,release,EU,,commercial,,,"The EU register gives Karlebyhusentrén, Astraallén, in the same postcode as Gärtuna. Reading them as one campus is ours."
+sodertalje-gartuna-azn.brilinta.release,AZN,190,Brilinta,sodertalje-gartuna-azn,release,EU,,commercial,,,Sold in the EU as Brilique.
+sodertalje-gartuna-azn.calquence.fill,AZN,12,Calquence,sodertalje-gartuna-azn,fill,US,,commercial,,,The label says Södertälje. Reading that as the Gärtuna plant is our inference: the EU register names Gärtuna for the same product.
+sodertalje-gartuna-azn.calquence.release,AZN,12,Calquence,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.etcamah.release,AZN,207,Etcamah,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.farxiga.release,AZN,210,Farxiga,sodertalje-gartuna-azn,release,EU,,commercial,,,Sold in the EU as Edistride and Forxiga.
+sodertalje-gartuna-azn.fasenra.fill,AZN,493,Fasenra,sodertalje-gartuna-azn,fill,US,,commercial,,,
+sodertalje-gartuna-azn.fasenra.release,AZN,493,Fasenra,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.faslodex.release,AZN,924,Faslodex,sodertalje-gartuna-azn,release,EU,,commercial,,,"The EU register gives Karlebyhusentrén, Astraallén, in the same postcode as Gärtuna. Reading them as one campus is ours."
+sodertalje-gartuna-azn.imfinzi.release,AZN,516,Imfinzi,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.imjudo.release,AZN,517,Imjudo,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.iressa.release,AZN,919,Iressa,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.kavigale.release,AZN,,Kavigale,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.komboglyze.release,AZN,,Komboglyze,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.koselugo.release,AZN,26,Koselugo,sodertalje-gartuna-azn,release,EU,,commercial,,,"The EU register gives Karlebyhusentrén, Astraallén, in the same postcode as Gärtuna. Reading them as one campus is ours."
+sodertalje-gartuna-azn.lokelma.release,AZN,55,Lokelma,sodertalje-gartuna-azn,release,EU,,commercial,,,"The EU register gives Karlebyhusentrén, Astraallén, in the same postcode as Gärtuna. Reading them as one campus is ours."
+sodertalje-gartuna-azn.lynparza.release,AZN,245,Lynparza,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.onglyza.release,AZN,,Onglyza,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.qtern.release,AZN,,Qtern,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.saphnelo.release,AZN,601,Saphnelo,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.tagrisso.release,AZN,290,Tagrisso,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.tezspire.release,AZN,622,Tezspire,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.truqap.release,AZN,294,Truqap,sodertalje-gartuna-azn,release,EU,,commercial,,,
+sodertalje-gartuna-azn.wainua-autoinjector.release,AZN,135,Wainua (Autoinjector),sodertalje-gartuna-azn,release,EU,,commercial,,,Sold in the EU as Wainzua.
+sodertalje-gartuna-azn.xigduo-xr.release,AZN,168,Xigduo Xr,sodertalje-gartuna-azn,release,EU,,commercial,,,Sold in the EU as Ebymect and Xigduo.
+speke-azn.fasenra.release,AZN,493,Fasenra,speke-azn,release,EU,,commercial,,,
+speke-azn.flumist.biologic,AZN,788,Flumist,speke-azn,biologic,EU,,commercial,,,Sold in the EU as Fluenz.
+swiftwater-sanofi.beyfortus.fill,AZN,785,Beyfortus,swiftwater-sanofi,fill,US,,commercial,,,
+swiftwater-sanofi.beyfortus.pack,AZN,785,Beyfortus,swiftwater-sanofi,pack,US,,commercial,,,
+thousand-oaks-amgen.tezspire.biologic,AZN,622,Tezspire,thousand-oaks-amgen,biologic,US;EU,,commercial,,,
+toronto-sanofi.beyfortus.fill,AZN,785,Beyfortus,toronto-sanofi,fill,US,,commercial,,,
+tuas-lonza.soliris.biologic,AZN,971,Soliris,tuas-lonza,biologic,EU,,commercial,,,
+vienna-boehringer.palynziq.biologic,BMRN,572,Palynziq,vienna-boehringer,biologic,EU,,commercial,,,
+visp-lonza.datroway.biologic,AZN,781,Datroway,visp-lonza,biologic,EU,,commercial,,,
+visp-lonza.enhertu.biologic,AZN,970,Enhertu,visp-lonza,biologic,EU,,commercial,,,
+waterford-genzyme.aldurazyme.release,BMRN,441,Aldurazyme,waterford-genzyme,release,EU,,commercial,,,
+west-greenwich-amgen.tezspire.biologic,AZN,622,Tezspire,west-greenwich-amgen,biologic,EU,,commercial,,,
+wuxi-wuxi-biologics.kavigale.biologic,AZN,,Kavigale,wuxi-wuxi-biologics,biologic,EU,,commercial,,,
+wuxi-wuxi-biologics.pombiliti.biologic,BMRN,3435,Pombiliti,wuxi-wuxi-biologics,biologic,EU,,commercial,,,

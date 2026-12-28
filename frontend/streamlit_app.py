@@ -33,6 +33,8 @@ import areas_view as AV
 import class_panel_view as CPV
 import calendar_view
 import catalysts_page
+import company_home
+import footprint_page
 import forecast_board_view as FB
 import price_chart
 import price_tab_page
@@ -11187,6 +11189,10 @@ if not engine and st.session_state.get("engine") in ENGINES:
     engine = st.session_state["engine"]
 
 if not engine and not (st.query_params.get("ticker") or ""):
+    # Nothing is in hand at the front door, so the engine picked there opens on its own
+    # first company and its first tab, not on what the reader has just left.
+    st.session_state.pop("company_pick", None)
+    st.session_state.pop("company_panel", None)
     # Names only. The front door selects an engine and shows no figures, so it has no
     # reason to compute three cohorts to render a poster.
     catalogue = _landing or api_get(api_base, "/engines/catalogue")["engines"]
@@ -11219,29 +11225,25 @@ if not engine and not (st.query_params.get("ticker") or ""):
             st.rerun()
     st.stop()
 
-# A shared ?ticker= link names no engine, so it adopts the company's own. Without this the
-# page opened on the whole universe while the sidebar called it big pharma, and the tabs
-# were decided by a stage test the engines were built to replace.
-_shared = (st.query_params.get("ticker") or "").upper()
-if not engine and _shared:
-    engine = next((c.get("engine") for c in companies
-                   if c["ticker"] == _shared and c.get("engine") in ENGINES), "")
-
-# The Comps valuation view can make any company in the universe focal, since a peer may
-# come from another engine. The picker below lists only the open engine's companies, so a
-# focal company from another engine opens its own engine first, the way a shared link
-# does, and the hook before the picker then selects it.
+# The engine follows the company in hand (company_home.py). That is a company another page
+# has just asked for (a peer made focal in Comps, a link in a dialog or on the globe),
+# then the one the picker holds, then the one a shared ?ticker= link names. A company on
+# no engine is read with none open, and stays open.
 _cv_focus = _compsval_focus()
-if engine and _cv_focus:
-    _cv_home = next((c.get("engine") for c in companies if c["ticker"] == _cv_focus), None)
-    if _cv_home in ENGINES and _cv_home != engine:
-        engine = _cv_home
-        st.query_params["engine"] = _cv_home
-
-st.session_state["engine"] = engine or st.session_state.get("engine") or "pharma"
+engine = company_home.engine_for(
+    companies, (_cv_focus, (st.session_state.get("_uv_goto") or {}).get("ticker"),
+                st.session_state.get("company_pick"), st.query_params.get("ticker")), engine)
+_new_list = st.session_state.get("engine", engine) != engine
+st.session_state["engine"] = engine
+if st.query_params.get("engine", engine) != engine:      # the address bar says the same
+    if engine:
+        st.query_params["engine"] = engine
+    else:
+        del st.query_params["engine"]
 # An engine narrows the picker to the companies it covers. Search is the escape hatch and
 # still reaches everything, so narrowing costs nothing that cannot be undone. The home
 # engine arrives on the company list, so this needs no second request.
+universe = companies
 if engine:
     companies = [c for c in companies if c.get("engine") == engine] or companies
 
@@ -11309,11 +11311,7 @@ if (isinstance(_appr, dict) and _appr.get("key")
 
 
 def _jump_to_search():
-    wanted = (st.session_state.get("global_search") or "").strip().upper()
-    if not wanted:
-        return
-    match = (next((t for t in tickers if t == wanted or t.startswith(wanted)), None)
-             or next((t for t in tickers if wanted in names[t].upper()), None))
+    match = company_home.find(universe, engine, st.session_state.get("global_search"))
     if match:
         st.session_state["company_pick"] = match
         st.session_state["global_search"] = ""
@@ -11322,6 +11320,12 @@ def _jump_to_search():
 # A button in the Universe tab's company dialog opens that company on another tab; the
 # company is applied here, before the selector reads its key.
 universe_page.apply_goto(tickers)
+
+# Krystal picked from the whole universe opens the cell and gene list. The Mac's Streamlit
+# takes a selector with another list for another selector, which would open on that list's
+# first company, so the pick is written back for it to read.
+if _new_list and st.session_state.get("company_pick") in tickers:
+    st.session_state["company_pick"] = st.session_state["company_pick"]
 
 # The chip's slice comes out of the name's column and nothing else: the search, the run
 # state and the refresh button keep the widths they had, so the bar reads as it did with
@@ -11817,6 +11821,8 @@ def _company_tabs():
     # was offered only where something was sold, because it held marketed products alone
     # and drew three empty charts for a developer. It opens on the pipeline there now.
     _wanted.append(("portfolio", "Portfolio"))
+    # Where those medicines are made and what rests on each plant, on a globe.
+    _wanted.append(("footprint", footprint_page.TAB))
     _wanted.append(("catalysts", "Catalysts"))
     _wanted.append(("forecast", "Forecast"))
     # Themes reads coverage by modality rather than by ticker, which is the question the
@@ -11840,8 +11846,11 @@ def _company_tabs():
     _labels = [label for _, label in _wanted]
     _lazy = "on_change" in inspect.signature(st.tabs).parameters
     if _lazy:
-        if st.session_state.get("company_panel", _labels[0]) not in _labels:
-            st.session_state.pop("company_panel", None)
+        # A link names the tab it opens (universe_page.apply_goto). Otherwise the reader stays
+        # on the one they are on: a company with other tabs is a new strip, and a new strip
+        # would open on its first.
+        _on = st.session_state.pop("_uv_tab_click", None) or st.session_state.get("company_panel")
+        st.session_state["company_panel"] = _on if _on in _labels else _labels[0]
         _tabs = st.tabs(_labels, key="company_panel", on_change="rerun")
     else:
         _tabs = st.tabs(_labels)
@@ -13010,6 +13019,14 @@ def _company_tabs():
             if getattr(holdings_view, "REVISION", 0) < 3:
                 holdings_view = importlib.reload(holdings_view)
             holdings_view.render(api_base)
+
+    # --- Footprint: where the medicines are made, and what rests on each place ------
+    if not _lazy or _panels["footprint"].open:
+        with _panels["footprint"]:
+            _problem = footprint_page.render(api_base, ticker, [c["ticker"] for c in universe],
+                                             as_of=(asof_state or {}).get("as_of"))
+            if _problem:
+                state("The company's sites did not load", html_escape(_problem), error=True)
 
     # --- Themes: the universe read by modality rather than by ticker ------
     # Absent on big pharma: see the tab list above.

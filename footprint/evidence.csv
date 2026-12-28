@@ -1,0 +1,486 @@
+subject,fields,source_id,origin,dated,basis,quote,checked,note
+agreement:ABBV;agreement:AMGN;agreement:AZN;agreement:BMY;agreement:LLY;agreement:GILD;agreement:MRK;agreement:NVS;agreement:NVO;agreement:SNY;agreement:ROG,,proclamation-11020,,,reported,the company-specific tariff agreements listed in Annex II to this proclamation,reader,
+agreement:AZN,,azn-6k-20251013,,,reported,AstraZeneca has also reached an agreement with the US Department of Commerce to delay Section 232 tariffs for three years,text,
+agreement:AZN,,azn-ar-2025,,,reported,"of Section 232 tariffs on medicines imported to the US, enabling the Group to onshore medicines manufacturing",text,
+agreement:BMRN,,bmrn-10q-2026q3,,,reported,the import of our products into the United States is subject to tariffs,text,
+agreement:GSK;agreement:JNJ;agreement:PFE;agreement:REGN,,proclamation-11020,,,reported,for the companies listed in Annex III to this proclamation,reader,
+agreement:KRYS,,krys-10k-2025,,,reported,may impact prices and availability of raw material and other components used in the manufacture of VYJUVEK,text,
+agreement:LEGN,,legn-6k-2026q3,,,reported,we may face tariff exposure from certain pharmaceutical ingredients and processing materials that are imported from outside the U.S.,text,
+agreement:REGN,,regn-10q-2026q1,,,reported,"In April 2026, we announced agreements with the U.S. government",text,
+agreement:VKTX,,vktx-10q-2026q3,,,reported,,reader,Lists tariffs among general risks only
+count:azn-operations,,azn-ar-2025,,,reported,"we employed 16,900 people at 31 Operations sites",text,
+count:azn-staff,,azn-ar-2025,,,reported,"96,100 employees",text,
+count:azn-us-sites,,azn-6k-20251124,,,reported,"home to 19 R&D, manufacturing and commercial sites",text,
+count:azn-us-sites,,azn-us-impact-2026,,,reported,,reader,"23 US sites, 12 of them manufacturing and supply"
+count:bmrn-staff,,bmrn-10k-2025,,,reported,"As of December 31, 2025, we had 3,221 employees worldwide, of whom 1,518 were in operations",text,
+count:krys-staff,,krys-10k-2025,,,reported,"As of February 11, 2026, we had 295 full-time employees",text,
+count:legn-staff,,legn-20f-2025,,,reported,"As of December 31, 2025, we had approximately 2,900 full-time employees",text,
+country:azn-ops-au,,azn-ar-2025,,,reported,"in the US, Sweden, France, Australia and the UK",text,
+country:azn-ops-br;country:azn-ops-id;country:azn-ops-mx,,azn-ar-2025,,,reported,"regional supply sites in Brazil, Indonesia and Mexico",text,
+country:azn-ops-eg;country:azn-ops-jp;country:azn-ops-ru,,azn-ar-2025,,,reported,"with local supply sites in Egypt, Japan and Russia",text,
+country:azn-origin-andexxa,,label-andexxa,,,reported,Product of Spain,data,
+country:azn-origin-calquence,,label-calquence,,,reported,Product of Switzerland,data,
+country:azn-origin-crestor,,label-crestor,,,reported,Product of Switzerland,data,
+country:azn-origin-flumist,,label-flumist,,,reported,Product of the United Kingdom,data,
+country:azn-origin-iressa,,label-iressa,,,reported,Product of Belgium,data,
+country:azn-origin-pulmicort-respules,,label-pulmicort-respules,,,reported,Product of Sweden,data,
+country:azn-origin-symbicort,,label-symbicort,,,reported,Product of France,data,
+event:azn-coppell-open,,azn-coppell-20251014,,,reported,,reader,$445m expansion unveiled
+event:catalent-warning-2025-11,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, read through a web page reader"
+event:catalent-warning-2025-11,,pharmamfg-bloomington-20260810,,,reported,,reader,On the April 2026 re-inspection
+event:eylea-hd-syringe-rejection,,fierce-regn-20251028,,,reported,"the Indiana plant of its manufacturing partner, Novo Nordisk",reader,
+event:eylea-hd-syringe-rejection,,regn-10q-2026q3,,,reported,and the October 2025 CRL concerning our regulatory application seeking approval of the EYLEA HD pre-filled syringe,text,
+event:genzyme-warning-2026-06,,fda-wl-genzyme-2026,,,reported,,reader,"Letter CBER 26-728681, read through a web page reader"
+event:legend-ghent-tech-lane,,legn-6k-2025q3,,,reported,"initiated commercial production of CARVYKTI ® at the Tech Lane facility in Ghent, Belgium",text,
+event:legend-raritan-done,,legn-6k-20260112,,,reported,Completed physical expansion of the Raritan facility,text,
+event:legend-raritan-lease,,legn-20f-2025,,,reported,"This lease became effective on February 2, 2026.",text,
+event:voxzogo-full-approval,,bmrn-10q-2026q3,,,reported,"the FDA accepted our sNDA for full approval of VOXZOGO in children with achondroplasia, with a PDUFA target action date of February 28, 2027",text,
+event:voxzogo-hypochondroplasia,,bmrn-10q-2026q3,,,reported,"target action date of May 30, 2027 for supplemental New Drug Application (sNDA) to expand the use of VOXZOGO for the treatment of hypochondroplasia",text,
+event:zynyz-lung-rejection,,incy-8k-20260227,,,reported,as the sole approvability issue,reader,
+link:allentown-sharp.beyfortus.pack;site:allentown-sharp;role:AZN.allentown-sharp,,label-beyfortus,,,reported,,data,The label lists this plant for packing and labelling
+link:amsterdam-krystal.vyjuvek.release;site:amsterdam-krystal;role:KRYS.amsterdam-krystal,,ema-vyjuvek,,,reported,Krystal Biotech Switzerland GMBH Atrium Gebouw Strawinskylaan 3051 Amsterdam 1077 ZX Netherlands,text,Named for batch release in the EU
+link:anagni-catalent.beyfortus.fill;site:anagni-catalent;role:AZN.anagni-catalent,,label-beyfortus,,,reported,,data,The label lists this plant for manufacture and testing
+link:aprilia-abbvie.synagis.release;site:aprilia-abbvie;role:AZN.aprilia-abbvie,,ema-synagis,,,reported,AbbVie S.r.l. 04011 Campoverde di Aprilia (LT) Italy,text,Named for batch release in the EU
+link:athlone-alexion.kanuma.biologic;site:athlone-alexion;role:AZN.athlone-alexion,,ema-kanuma,,,reported,Alexion Pharma International Operations Limited (APIOL) Alexion Athlone Manufacturing Facility (AAMF) Monksland Industrial Estate Monksland Athlone Roscommon N37 DH79 IRELAND,text,Named for making the active substance
+link:bern-janssen.carvykti.api;site:bern-janssen;role:LEGN.bern-janssen,,label-carvykti,,,reported,,data,The label lists this plant for making the active ingredient and manufacture
+link:biberach-boehringer.imfinzi.biologic;site:biberach-boehringer;role:AZN.biberach-boehringer,,ema-imfinzi,,,reported,Boehringer Ingelheim Pharma GmbH & Co. KG Birkendorfer Strasse 65 88397 Biberach An Der Riss Germany,text,Named for making the active substance
+link:biberach-boehringer.imjudo.biologic;site:biberach-boehringer;role:AZN.biberach-boehringer,,ema-imjudo,,,reported,"Boehringer Ingelheim Pharma GmBH & Co. KG Birkendorfer Strasse 65 88397, Biberach An Der Riss Germany",text,Named for making the active substance
+link:biberach-boehringer.synagis.biologic;site:biberach-boehringer;role:AZN.biberach-boehringer,,ema-synagis,,,reported,Boehringer Ingelheim Pharma GmbH & Co. KG D-88397 Biberach an der Riss Germany,text,Named for making the active substance
+link:boulder-corden.vk2735.api;link:muttenz-corden.vk2735.api,,corden-viking-20250311,,,reported,CordenPharma provides large-scale peptide manufacturing,text,For the drug substance of VK2735
+link:canovanas-ipr.farxiga.fill,,ftz-canovanas-notice-2021,,,reported,,reader,Products the company applied to make here
+link:canovanas-ipr.farxiga.fill;role:AZN.canovanas-ipr;site:canovanas-ipr,,ftz-canovanas-2021,,,reported,"for its facility within FTZ 7, in Canovanas, Puerto Rico",reader,
+link:charles-city-cambrex.etcamah.api;site:charles-city-cambrex;role:AZN.charles-city-cambrex,,label-etcamah,,,reported,,data,The label lists this plant for making the active ingredient
+link:coppell-azn.lokelma.api,sole,azn-coppell-20251014,,,reported,the sole global manufacturing facility of Lokelma,reader,
+link:craigavon-almac.kanuma.release;site:craigavon-almac;role:AZN.craigavon-almac,,ema-kanuma,,,reported,Almac Pharma Services Ltd. Seagoe Industrial Estate Craigavon Co Armagh BT63 5UA United Kingdom,text,Named for batch release in the EU
+link:craigavon-almac.soliris.release;site:craigavon-almac;role:AZN.craigavon-almac,,ema-soliris,,,reported,Almac Pharma Services Limited Seagoe Industrial Estate Craigavon BT63 5UA United Kingdom,text,Named for batch release in the EU
+link:craigavon-almac.ultomiris.release;site:craigavon-almac;role:AZN.craigavon-almac,,ema-ultomiris,,,reported,"Almac Pharma Services Limited 22 Seagoe Industrial Estate Craigavon, Armagh BT63 5QD UNITED KINGDOM",text,Named for batch release in the EU
+link:dublin-alexion.andexxa.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-ondexxya,,,reported,Alexion Pharma International Operations Limited Alexion Dublin Manufacturing Facility College Business and Technology Park Blanchardstown Rd North Dublin D15 R925 Ireland,text,Named for batch release in the EU
+link:dublin-alexion.kanuma.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-kanuma,,,reported,Alexion Pharma International Operations Limited College Business and Technology Park Blanchardstown Road North Dublin 15 D15 R925 Ireland,text,Named for batch release in the EU
+link:dublin-alexion.klygefa.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-klygefa,,,reported,"Alexion Pharma International Operations Limited College Business and Technology Park Blanchardstown Road North Dublin 15 D15 R925, Ireland",text,Named for batch release in the EU
+link:dublin-alexion.soliris.biologic;site:dublin-alexion;role:AZN.dublin-alexion,,ema-soliris,,,reported,"Alexion Pharma International Operations Limited College Business and Technology Park Blanchardstown Road North, Dublin 15 D15 R925 Ireland",text,Named for making the active substance
+link:dublin-alexion.soliris.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-soliris,,,reported,"Alexion Pharma International Operations Limited College Business and Technology Park Blanchardstown Road North, Dublin 15 D15 R925 Ireland",text,Named for batch release in the EU
+link:dublin-alexion.strensiq.biologic;site:dublin-alexion;role:AZN.dublin-alexion,,ema-strensiq,,,reported,"Alexion Pharma International Operations Limited College Business and Technology Park, Blanchardstown Dublin 15 Ireland",text,Named for making the active substance
+link:dublin-alexion.strensiq.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-strensiq,,,reported,"Alexion Pharma International Operations Limited College Business and Technology Park, Blanchardstown Dublin 15 Ireland",text,Named for batch release in the EU
+link:dublin-alexion.ultomiris.biologic;site:dublin-alexion;role:AZN.dublin-alexion,,ema-ultomiris,,,reported,"Alexion Pharma International Operations Limited Alexion Dublin Manufacturing Facility (ADMF) College Business and Technology Park Blanchardstown Road North Dublin 15, D15 R925 IRELAND",text,Named for making the active substance
+link:dublin-alexion.ultomiris.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-ultomiris,,,reported,"Alexion Pharma International Operations Limited Alexion Dublin Manufacturing Facility (ADMF) College Business and Technology Park Blanchardstown Road North Dublin 15, D15 R925 IRELAND",text,Named for batch release in the EU
+link:dublin-alexion.voydeya.release;site:dublin-alexion;role:AZN.dublin-alexion,,ema-voydeya,,,reported,Alexion Pharma International Operations Limited College Business and Technology Park Blanchardstown Road North Dublin 15 D15 R925 Ireland,text,Named for batch release in the EU
+link:dundalk-almac.brineura.pack;site:dundalk-almac;role:BMRN.dundalk-almac,,label-brineura,,,reported,,data,The label lists this plant for packing and labelling
+link:dundalk-almac.galafold.release;site:dundalk-almac;role:BMRN.dundalk-almac,,ema-galafold,,,reported,"Almac Pharma Services (Ireland) Limited Finnabair Industrial Estate Dundalk, Co. Louth A91 P9KD Ireland",text,Named for batch release in the EU
+link:dundalk-almac.ultomiris.release;site:dundalk-almac;role:AZN.dundalk-almac,,ema-ultomiris,,,reported,Almac Pharma Services (Ireland) Limited Finnabair Industrial Estate Dundalk Co. Louth A91 P9KD IRELAND,text,Named for batch release in the EU
+link:dunkerque-azn.airsupra.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,label-airsupra,,,reported,"Manufactured by: AstraZeneca Dunkerque Production (AZDP), Dunkerque, France",data,
+link:dunkerque-azn.bevespi.release;site:dunkerque-azn;role:AZN.dunkerque-azn,,ema-bevespi-aerosphere,,,reported,AstraZeneca Dunkerque Production 224 Avenue de la Dordogne 59640 Dunkerque France,text,Named for batch release in the EU
+link:dunkerque-azn.breztri.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,label-breztri,,,reported,"Manufactured by: AstraZeneca Dunkerque Production (AZDP), Dunkerque, France",data,
+link:dunkerque-azn.breztri.release;site:dunkerque-azn;role:AZN.dunkerque-azn,,ema-riltrava-aerosphere,,,reported,AstraZeneca Dunkerque Production 224 Avenue de la Dordogne 59640 Dunkerque France,text,Named for batch release in the EU
+link:dunkerque-azn.breztri.release;site:dunkerque-azn;role:AZN.dunkerque-azn,,ema-trixeo-aerosphere,,,reported,AstraZeneca Dunkerque Production 224 Avenue de la Dordogne 59640 Dunkerque France,text,Named for batch release in the EU
+link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,label-symbicort,,,reported,"By: AstraZeneca Dunkerque Production, Dunkerque, France",data,
+link:feucht-excella.kuvan.release;site:feucht-excella;role:BMRN.feucht-excella,,ema-kuvan,,,reported,Excella GmbH & Co. KG Nürnberger Strasse 12 Feucht 90537 Germany,text,Named for batch release in the EU
+link:frederick-azn.beyfortus.biologic;site:frederick-azn;role:AZN.frederick-azn,,ema-beyfortus,,,reported,"AstraZeneca Pharmaceuticals LP Frederick Manufacturing Center (FMC) 633 Research Court Frederick, Maryland 21703 United States",text,Named for making the active substance
+link:frederick-azn.beyfortus.biologic;site:frederick-azn;role:AZN.frederick-azn,,label-beyfortus,,,reported,,data,The label lists this plant for making the active ingredient and testing
+link:frederick-azn.beyfortus.biologic;site:frederick-azn;role:AZN.frederick-azn,,label-beyfortus,,,reported,"At: AstraZeneca Pharmaceuticals LP, Frederick, MD 21703 USA",data,
+link:frederick-azn.fasenra.biologic;site:frederick-azn;role:AZN.frederick-azn,,ema-fasenra,,,reported,"AstraZeneca Pharmaceuticals LP Frederick Manufacturing Center (FMC) 633 Research Court Frederick, Maryland 21703 United States",text,Named for making the active substance
+link:frederick-azn.imfinzi.biologic;site:frederick-azn;role:AZN.frederick-azn,,ema-imfinzi,,,reported,"AstraZeneca Pharmaceuticals LP Frederick Manufacturing Center (FMC) 633 Research Court Frederick, Maryland 21703 United States",text,Named for making the active substance
+link:frederick-azn.saphnelo.biologic;site:frederick-azn;role:AZN.frederick-azn,,ema-saphnelo,,,reported,"AstraZeneca Pharmaceuticals LP Frederick Manufacturing Center (FMC) 633 Research Court Frederick, Maryland 21703 United States",text,Named for making the active substance
+link:frederick-azn.synagis.biologic;site:frederick-azn;role:AZN.frederick-azn,,ema-synagis,,,reported,"AstraZeneca Pharmaceuticals Limited Partnership (AZPLP) 660 MedImmune Court / 633 Research Court, Frederick, Maryland, USA",text,Named for making the active substance
+link:ghent-tassierstraat.carvykti.cells;site:ghent-tassierstraat;role:LEGN.ghent-tassierstraat,,ema-carvykti,,,reported,"Janssen Pharmaceutica NV Suzanne Tassierstraat 8 9052, Ghent Belgium",text,Named for making the active substance
+link:ghent-tassierstraat.carvykti.release;site:ghent-tassierstraat;role:LEGN.ghent-tassierstraat,,ema-carvykti,,,reported,"Janssen Pharmaceutica NV Suzanne Tassierstraat 8 9052, Ghent Belgium",text,Named for batch release in the EU
+link:ghent-technologiepark.carvykti.cells;link:ghent-tassierstraat.carvykti.cells,,legn-6k-2024q3,,,reported,"commercial production of CARVYKTI ® at the new Obelisc site in Ghent, Belgium",text,One of the two Ghent plants. Which address is Obelisc is not stated
+link:ghent-technologiepark.carvykti.cells;site:ghent-technologiepark;role:LEGN.ghent-technologiepark,,ema-carvykti,,,reported,"Janssen Pharmaceutica NV Technologiepark-Zwijnaarde 73 9052, Ghent Belgium",text,Named for making the active substance
+link:ghent-technologiepark.carvykti.release;site:ghent-technologiepark;role:LEGN.ghent-technologiepark,,ema-carvykti,,,reported,"Janssen Pharmaceutica NV Technologiepark-Zwijnaarde 73 9052, Ghent Belgium",text,Named for batch release in the EU
+link:greenville-patheon.beyfortus.fill;site:greenville-patheon;role:AZN.greenville-patheon,,label-beyfortus,,,reported,,data,The label lists this plant for manufacture and testing
+link:heerenveen-mpf.opfolda.release;site:heerenveen-mpf;role:BMRN.heerenveen-mpf,,ema-opfolda,,,reported,"Manufacturing Packaging Farmaca Neptunus 12, Heerenveen, Netherlands, 8448CN",text,Named for batch release in the EU
+link:heerenveen-mpf.pombiliti.release;site:heerenveen-mpf;role:BMRN.heerenveen-mpf,,ema-pombiliti,,,reported,"Manufacturing Packaging Farmaca (MPF) B.V. Neptunus 12, Heerenveen, 8448CN, Netherlands",text,Named for batch release in the EU
+link:hillerod-fujifilm.klygefa.biologic;site:hillerod-fujifilm;role:AZN.hillerod-fujifilm,,ema-klygefa,,,reported,FUJIFILM Diosynth Biotechnologies Denmark ApS Biotek Allé 1 3400 Hillerød Denmark,text,Named for making the active substance
+link:incheon-samsung.beyfortus.biologic;site:incheon-samsung;role:AZN.incheon-samsung,,ema-beyfortus,,,reported,"Samsung Biologics Co. Ltd 300, Songdo bio-daero, Yeonsu-gu, Incheon, 21987, Republic of Korea",text,Named for making the active substance
+link:incheon-samsung.beyfortus.fill;site:incheon-samsung;role:AZN.incheon-samsung,,label-beyfortus,,,reported,,data,The label lists this plant for manufacture and testing
+link:incheon-samsung.imfinzi.biologic;site:incheon-samsung;role:AZN.incheon-samsung,,ema-imfinzi,,,reported,"Samsung Biologics Co. Ltd 300, Songdo bio-daero Yeonsu-gu, Incheon, 21987 Korea, Republic of",text,Named for making the active substance
+link:incheon-samsung.saphnelo.biologic;site:incheon-samsung;role:AZN.incheon-samsung,,ema-saphnelo,,,reported,"Samsung Biologics Co. Ltd 300, Songdo bio-daero Yeonsu-gu Incheon, 21987 Republic of Korea",text,Named for making the active substance
+link:incheon-samsung.saphnelo.biologic;site:incheon-samsung;role:AZN.incheon-samsung,,label-saphnelo,,,reported,,data,The label lists this plant for making the active ingredient and testing
+link:kagamiishi-nipro.iressa.fill;site:kagamiishi-nipro;role:AZN.kagamiishi-nipro,,label-iressa,,,reported,"By: Kagamiishi Plant, Nipro Pharma Corp. Fukushima, Japan",data,
+link:kawagoe-bushu.beyfortus.test;site:kawagoe-bushu;role:AZN.kawagoe-bushu,,label-beyfortus,,,reported,,data,The label lists this plant for testing
+link:lancaster-eurofins.carvykti.test;site:lancaster-eurofins;role:LEGN.lancaster-eurofins,,label-carvykti,,,reported,,data,The label lists this plant for testing
+link:leiden-janssen.carvykti.release;site:leiden-janssen;role:LEGN.leiden-janssen,,ema-carvykti,,,reported,Janssen Biologics B.V. Einsteinweg 101 2333 CB Leiden The Netherlands,text,Named for batch release in the EU
+link:leiden-janssen.carvykti.test;site:leiden-janssen;role:LEGN.leiden-janssen,,label-carvykti,,,reported,,data,The label lists this plant for testing
+link:macclesfield-azn.farxiga.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-edistride,,,reported,AstraZeneca UK Limited Silk Road Business Park Macclesfield SK10 2NA United Kingdom,text,Named for batch release in the EU
+link:macclesfield-azn.farxiga.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-forxiga,,,reported,AstraZeneca UK Limited Silk Road Business Park Macclesfield SK10 2NA United Kingdom,text,Named for batch release in the EU
+link:macclesfield-azn.iressa.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-iressa,,,reported,AstraZeneca UK Limited Macclesfield Cheshire SK10 2NA United Kingdom,text,Named for batch release in the EU
+link:macclesfield-azn.komboglyze.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-komboglyze,,,reported,AstraZeneca UK Limited Silk Road Business Park Macclesfield Cheshire SK10 2NA United Kingdom,text,Named for batch release in the EU
+link:macclesfield-azn.onglyza.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-onglyza,,,reported,AstraZeneca UK Limited Silk Road Business Park Macclesfield Cheshire SK10 2NA United Kingdom,text,Named for batch release in the EU
+link:malvern-charles-river.beyfortus.test;site:malvern-charles-river;role:AZN.malvern-charles-river,,label-beyfortus,,,reported,,data,The label lists this plant for testing
+link:malvern-janssen.carvykti.test;site:malvern-janssen;role:LEGN.malvern-janssen,,label-carvykti,,,reported,,data,The label lists this plant for testing
+link:morris-plains-novartis.carvykti.cells;link:ghent-technologiepark.carvykti.cells;link:ghent-tassierstraat.carvykti.cells,,legn-6k-202601-deck,,,reported,,reader,"The January 2026 slides list Raritan, both Ghent plants and Morris Plains as online"
+link:morris-plains-novartis.carvykti.cells;site:morris-plains-novartis;role:LEGN.morris-plains-novartis,,label-carvykti,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
+link:morris-plains-novartis.carvykti.pack;site:morris-plains-novartis;role:LEGN.morris-plains-novartis,,label-carvykti,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
+link:mount-vernon-azn.brilinta.fill;link:mount-vernon-azn.crestor.fill;link:mount-vernon-azn.lynparza.fill,,ftz-mount-vernon-notice-2022,,,reported,,reader,Products the company applied to make here
+link:mount-vernon-azn.brilinta.fill;link:mount-vernon-azn.crestor.fill;link:mount-vernon-azn.lynparza.fill;role:AZN.mount-vernon-azn;site:mount-vernon-azn,,ftz-mount-vernon-2022,,,reported,The production activity described in the notification was authorized,reader,
+link:mount-vernon-azn.calquence.fill;link:mount-vernon-azn.farxiga.fill;link:mount-vernon-azn.tagrisso.fill;link:mount-vernon-azn.xigduo-xr.fill;link:mount-vernon-azn.onglyza.fill;link:mount-vernon-azn.qtern.fill;link:mount-vernon-azn.komboglyze.fill,,ftz-mount-vernon-notice-2021,,,reported,,reader,Products the company applied to make here
+link:mount-vernon-azn.calquence.fill;link:mount-vernon-azn.farxiga.fill;link:mount-vernon-azn.tagrisso.fill;link:mount-vernon-azn.xigduo-xr.fill;link:mount-vernon-azn.onglyza.fill;link:mount-vernon-azn.qtern.fill;link:mount-vernon-azn.komboglyze.fill;role:AZN.mount-vernon-azn;site:mount-vernon-azn,,ftz-mount-vernon-2021,,,reported,The production activity described in the notification was authorized,reader,
+link:newark-azn.brilinta.fill;link:newark-azn.lynparza.fill,,ftz-newark-notice-2022,,,reported,,reader,Products the company applied to make here
+link:newark-azn.brilinta.fill;link:newark-azn.lynparza.fill;role:AZN.newark-azn;site:newark-azn,,ftz-newark-2022,,,reported,"for its facility within Subzone 99D, in Newark, Delaware",reader,
+link:newark-azn.calquence.fill;link:newark-azn.farxiga.fill;link:newark-azn.tagrisso.fill;link:newark-azn.xigduo-xr.fill;link:newark-azn.onglyza.fill;link:newark-azn.qtern.fill;link:newark-azn.komboglyze.fill;link:newark-azn.crestor.fill,,ftz-newark-notice-2021,,,reported,,reader,Products the company applied to make here
+link:newark-azn.calquence.fill;link:newark-azn.farxiga.fill;link:newark-azn.tagrisso.fill;link:newark-azn.xigduo-xr.fill;link:newark-azn.onglyza.fill;link:newark-azn.qtern.fill;link:newark-azn.komboglyze.fill;link:newark-azn.crestor.fill;role:AZN.newark-azn;site:newark-azn,,ftz-newark-2021,,,reported,The production activity described in the notification was authorized,reader,
+link:nijmegen-azn.fasenra.release;site:nijmegen-azn;role:AZN.nijmegen-azn,,ema-fasenra,,,reported,"AstraZeneca Nijmegen B.V., Nijmegen Lagelandseweg 78 Nijmegen, 6545CG Netherlands",text,Named for batch release in the EU
+link:nijmegen-azn.flumist.release;site:nijmegen-azn;role:AZN.nijmegen-azn,,ema-fluenz,,,reported,"AstraZeneca Nijmegen B.V. Lagelandseweg 78 Nijmegen, 6545CG Netherlands",text,Named for batch release in the EU
+link:northwood-namsa.kanuma.test;site:northwood-namsa;role:AZN.northwood-namsa,,label-kanuma,,,reported,,data,The label lists this plant for testing
+link:novato-biomarin.aldurazyme.biologic;link:novato-biomarin.naglazyme.biologic;link:novato-biomarin.palynziq.biologic;link:novato-biomarin.voxzogo.biologic,,bmrn-10k-2025,,,reported,"We manufacture the active pharmaceutical ingredients (API) for ALDURAZYME, NAGLAZYME, PALYNZIQ and VOXZOGO in our production facilities located in Novato, California.",text,
+link:novato-biomarin.aldurazyme.biologic;link:novato-biomarin.naglazyme.biologic;link:novato-biomarin.voxzogo.biologic;link:novato-biomarin.palynziq.biologic;link:novato-biomarin.vimizim.biologic,sole,bmrn-10q-2026q3,,,reported,"is currently our only manufacturing facility for ALDURAZYME, NAGLAZYME, VOXZOGO and PALYNZIQ and is one of two manufacturing facilities for VIMIZIM",text,
+link:novato-biomarin.aldurazyme.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-aldurazyme,,,reported,"BioMarin Pharmaceutical Inc Galli Drive Facility, 46 Galli Drive, Novato, CA 94949, USA",text,Named for making the active substance
+link:novato-biomarin.aldurazyme.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,label-aldurazyme,,,reported,"ALDURAZYME is manufactured by: BioMarin Pharmaceutical Inc.Novato, CA 94949",data,
+link:novato-biomarin.brineura.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-brineura,,,reported,"BioMarin Pharmaceutical Inc. Galli Drive Facility 46 Galli Drive, Novato 94949 United States",text,Named for making the active substance
+link:novato-biomarin.naglazyme.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-naglazyme,,,reported,"BioMarin Pharmaceutical Inc. 46 Galli Drive, Novato, CA 94949 United States of America",text,Named for making the active substance
+link:novato-biomarin.naglazyme.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,label-naglazyme,,,reported,"NAGLAZYME is manufactured and distributed by: BioMarin Pharmaceutical Inc. Novato, CA 94949",data,
+link:novato-biomarin.palynziq.biologic,,bmrn-10k-2025,,,reported,We contract with third parties to manufacture PALYNZIQ and KUVAN API.,text,Supports the caveat
+link:novato-biomarin.palynziq.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-palynziq,,,reported,BioMarin Pharmaceutical Inc. Galli Drive Facility 46 Galli Drive Novato CA 94949 United States,text,Named for making the active substance
+link:novato-biomarin.palynziq.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,label-palynziq,,,reported,"Manufactured by: BioMarin Pharmaceutical Inc. Novato, CA 94949",data,
+link:novato-biomarin.roctavian.vector;link:shanbally-biomarin.roctavian.release,,bmrn-10q-2026q3,,,reported,"In 2026, we announced that we will no longer market ROCTAVIAN.",text,Why these rows read as ended
+link:novato-biomarin.roctavian.vector;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-roctavian,,,reported,"BioMarin Pharmaceutical Inc. Novato Campus 46 Galli Drive Novato, CA 94949 USA",text,Named for making the active substance
+link:novato-biomarin.vimizim.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-vimizim,,,reported,"BioMarin Pharmaceutical, Inc. Galli Drive Facility 46 Galli Drive Novato, CA 94949 USA",text,Named for making the active substance
+link:novato-biomarin.voxzogo.biologic;site:novato-biomarin;role:BMRN.novato-biomarin,,ema-voxzogo,,,reported,"BioMarin Pharmaceutical Inc. Novato Campus 46 Galli Drive Novato, CA 94949 USA",text,Named for making the active substance
+link:onahama-daiichi.datroway.biologic;site:onahama-daiichi;role:AZN.onahama-daiichi,,ema-datroway,,,reported,"Daiichi Sankyo Co. Ltd. Onahama Plant 389-4 Aza Otsurugi, Izumimachi Shimogawa, Iwaki Fukushima 971-8183 Japan",text,Named for making the active substance
+link:pfaffenhofen-daiichi.datroway.release;site:pfaffenhofen-daiichi;role:AZN.pfaffenhofen-daiichi,,ema-datroway,,,reported,Daiichi Sankyo Europe GmbH Luitpoldstrasse 1 85276 Pfaffenhofen Germany,text,Named for batch release in the EU
+link:pfaffenhofen-daiichi.enhertu.release;site:pfaffenhofen-daiichi;role:AZN.pfaffenhofen-daiichi,,ema-enhertu,,,reported,Daiichi Sankyo Europe GmbH Luitpoldstrasse 1 85276 Pfaffenhofen Germany,text,Named for batch release in the EU
+link:philadelphia-pci.beyfortus.pack;site:philadelphia-pci;role:AZN.philadelphia-pci,,label-beyfortus,,,reported,,data,The label lists this plant for packing and labelling
+link:pittsburgh-krystal.vyjuvek.fill;link:pittsburgh-krystal.vyjuvek.vector,,fda-vyjuvek-review-2023,,,reported,"are manufactured at Krystal Biotech’s Ancoris facility (Pittsburgh, PA)",text,
+link:pittsburgh-krystal.vyjuvek.vector;site:pittsburgh-krystal;role:KRYS.pittsburgh-krystal,,ema-vyjuvek,,,reported,"Krystal Biotech, Inc. 2100 Wharton Street, Suite 701 Pittsburgh, PA 15203 USA",text,Named for making the active substance
+link:pittsburgh-krystal.vyjuvek.vector;site:pittsburgh-krystal;role:KRYS.pittsburgh-krystal,,label-vyjuvek,,,reported,,data,The label lists this plant for manufacture
+link:pittsburgh-krystal.vyjuvek.vector;site:pittsburgh-krystal;role:KRYS.pittsburgh-krystal,,label-vyjuvek,,,reported,"Manufactured by: Krystal Biotech, Inc. 2100 Wharton Street, Suite 701 Pittsburgh, PA 15203",data,
+link:plankstadt-corden.daliresp.release;site:plankstadt-corden;role:AZN.plankstadt-corden,,ema-daxas,,,reported,Corden Pharma GmbH Otto-Hahn-Strasse 1 68723 Plankstadt Germany,text,Named for batch release in the EU
+link:porrino-lonza.andexxa.biologic;site:porrino-lonza;role:AZN.porrino-lonza,,ema-ondexxya,,,reported,"Lonza Biologics Porrino, S.L. C/ La Relba s/n Porrino Pontevedra 36410 Spain",text,Named for making the active substance
+link:porrino-lonza.soliris.biologic;site:porrino-lonza;role:AZN.porrino-lonza,,ema-soliris,,,reported,"Lonza Biologics Porriño, S.L. C/ La Relba, s/n. Porriño Pontevedra 36400 Spain",text,Named for making the active substance
+link:porrino-lonza.ultomiris.biologic;site:porrino-lonza;role:AZN.porrino-lonza,,ema-ultomiris,,,reported,"Lonza Biologics Porriño, S.L. C/ La Relba, s/n. Porriño Pontevedra 36400 SPAIN",text,Named for making the active substance
+link:portsmouth-lonza.strensiq.biologic;site:portsmouth-lonza;role:AZN.portsmouth-lonza,,ema-strensiq,,,reported,Lonza Biologics 101 International Drive Pease International Tradeport 03801 Portsmouth United States,text,Named for making the active substance
+link:raritan-janssen.carvykti.cells;site:raritan-janssen;role:LEGN.raritan-janssen,,label-carvykti,,,reported,,data,The label lists this plant for manufacture and testing
+link:raritan-legend.carvykti.cells,,legn-20f-2025,,,reported,"Our manufacturing facility in the United States that we operate with Janssen currently supplies CARVYKTI for mainly the United States, Latin America and the EU markets",text,
+link:raritan-legend.carvykti.cells;site:raritan-legend;role:LEGN.raritan-legend,,ema-carvykti,,,reported,"Legend Biotech USA, Inc. 1002 US Highway 202 Raritan, New Jersey 08869, US",text,Named for making the active substance
+link:raritan-legend.carvykti.cells;site:raritan-legend;role:LEGN.raritan-legend,,label-carvykti,,,reported,,data,"The label lists this plant for manufacture, testing and packing"
+link:raritan-legend.carvykti.pack;site:raritan-legend;role:LEGN.raritan-legend,,label-carvykti,,,reported,,data,"The label lists this plant for manufacture, testing and packing"
+link:ravensburg-vetter.faslodex.fill;site:ravensburg-vetter;role:AZN.ravensburg-vetter,,label-faslodex,,,reported,"By: Vetter Pharma-Fertigung GMBH & Co. KG Ravensburg, Germany",data,
+link:ridgefield-patheon.beyfortus.fill;site:ridgefield-patheon;role:AZN.ridgefield-patheon,,label-beyfortus,,,reported,,data,The label lists this plant for manufacture and testing
+link:rockville-bioreliance.carvykti.test;site:rockville-bioreliance;role:LEGN.rockville-bioreliance,,label-carvykti,,,reported,,data,The label lists this plant for testing
+link:shanbally-biomarin.brineura.biologic;link:shanbally-biomarin.vimizim.biologic,,bmrn-10k-2025,,,reported,"We manufacture the API for BRINEURA and VIMIZIM in our manufacturing facility in Shanbally, Cork, Ireland.",text,
+link:shanbally-biomarin.brineura.biologic;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-brineura,,,reported,BioMarin International Limited Shanbally Ringaskiddy Cork Co. Cork Ireland,text,Named for making the active substance
+link:shanbally-biomarin.brineura.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-brineura,,,reported,BioMarin International Limited Shanbally Ringaskiddy Cork Co. Cork Ireland,text,Named for batch release in the EU
+link:shanbally-biomarin.kuvan.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-kuvan,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy County Cork Ireland",text,Named for batch release in the EU
+link:shanbally-biomarin.naglazyme.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-naglazyme,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy County Cork, P43 R298 Ireland",text,Named for batch release in the EU
+link:shanbally-biomarin.palynziq.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-palynziq,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy County Cork Ireland",text,Named for batch release in the EU
+link:shanbally-biomarin.roctavian.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-roctavian,,,reported,"BioMarin International Ltd. Shanbally, Ringaskiddy County Cork P43 R298 Ireland",text,Named for batch release in the EU
+link:shanbally-biomarin.vimizim.biologic,sole,bmrn-10q-2026q3,,,reported,one of two manufacturing facilities for VIMIZIM,text,
+link:shanbally-biomarin.vimizim.biologic;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-vimizim,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy, Co. Cork Ireland P43 R298",text,Named for making the active substance
+link:shanbally-biomarin.vimizim.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-vimizim,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy, Co. Cork Ireland P43 R298",text,Named for batch release in the EU
+link:shanbally-biomarin.voxzogo.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-voxzogo,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy County Cork P43 R298 Ireland",text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.beyfortus.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-beyfortus,,,reported,"AstraZeneca AB Karlebyhusentren, Astraallen 152 57 Södertälje Sweden",text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.brilinta.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-brilique,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.calquence.fill;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,label-calquence,,,reported,By: AstraZeneca AB SE-151 85 Södertälje Sweden,data,
+link:sodertalje-gartuna-azn.calquence.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-calquence,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.etcamah.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-etcamah,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.farxiga.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-edistride,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.farxiga.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-forxiga,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.fasenra.fill;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,label-fasenra,,,reported,,data,The label lists this plant for manufacture
+link:sodertalje-gartuna-azn.fasenra.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-fasenra,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.faslodex.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-faslodex,,,reported,AstraZeneca AB Karlebyhusentrén Astraallén SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.imfinzi.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-imfinzi,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.imjudo.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-imjudo,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.iressa.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-iressa,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.kavigale.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-kavigale,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.komboglyze.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-komboglyze,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.koselugo.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-koselugo,,,reported,"AstraZeneca AB Karlebyhusentrén Astraallén SE-152 57, Södertälje Sweden",text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.koselugo.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-koselugo,,,reported,"AstraZeneca AB Gärtunavägen 152 57, Södertälje Sweden",text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.lokelma.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-lokelma,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.lokelma.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-lokelma,,,reported,"AstraZeneca AB Karlebyhusentren Astraallen, SE-152 57 Södertälje Sweden",text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.lynparza.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-lynparza,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.onglyza.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-onglyza,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.qtern.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-qtern,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.saphnelo.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-saphnelo,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.tagrisso.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-tagrisso,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje SWEDEN,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.tezspire.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-tezspire,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.truqap.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-truqap,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.wainua-autoinjector.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-wainzua,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.xigduo-xr.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-ebymect,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:sodertalje-gartuna-azn.xigduo-xr.release;site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,ema-xigduo,,,reported,AstraZeneca AB Gärtunavägen SE-152 57 Södertälje Sweden,text,Named for batch release in the EU
+link:speke-azn.fasenra.release;site:speke-azn;role:AZN.speke-azn,,ema-fasenra,,,reported,"MedImmune UK Ltd 6 Renaissance Way Liverpool, L24 9JW United Kingdom",text,Named for batch release in the EU
+link:speke-azn.flumist.biologic;site:speke-azn;role:AZN.speke-azn,,ema-fluenz,,,reported,"MedImmune, UK Limited Plot 6, Renaissance Way Boulevard Industry Park Speke Liverpool L24 9JW United Kingdom",text,Named for making the active substance
+link:swiftwater-sanofi.beyfortus.fill;site:swiftwater-sanofi;role:AZN.swiftwater-sanofi,,label-beyfortus,,,reported,,data,"The label lists this plant for manufacture, packing and labelling"
+link:swiftwater-sanofi.beyfortus.pack;site:swiftwater-sanofi;role:AZN.swiftwater-sanofi,,label-beyfortus,,,reported,,data,"The label lists this plant for manufacture, packing and labelling"
+link:thousand-oaks-amgen.tezspire.biologic;site:thousand-oaks-amgen;role:AZN.thousand-oaks-amgen,,ema-tezspire,,,reported,Amgen Inc. (Amgen Thousand Oaks or ATO) One Amgen Centre Drive Thousand Oaks California 91320 United States,text,Named for making the active substance
+link:thousand-oaks-amgen.tezspire.biologic;site:thousand-oaks-amgen;role:AZN.thousand-oaks-amgen,,label-tezspire,,,reported,"At: Amgen Inc., One Amgen Center Drive, Thousand Oaks, CA 91320-1799",data,
+link:toronto-sanofi.beyfortus.fill;site:toronto-sanofi;role:AZN.toronto-sanofi,,label-beyfortus,,,reported,,data,The label lists this plant for manufacture
+link:tuas-lonza.soliris.biologic;site:tuas-lonza;role:AZN.tuas-lonza,,ema-soliris,,,reported,Lonza Biologics Tuas Pte Ltd. 35 Tuas South Avenue 6 Singapore 637377,text,Named for making the active substance
+link:vienna-boehringer.palynziq.biologic;site:vienna-boehringer;role:BMRN.vienna-boehringer,,ema-palynziq,,,reported,"Boehringer Ingelheim RCV GmbH & Co KG Dr. Boehringer Gasse 5-11 Vienna, A1121 Austria",text,Named for making the active substance
+link:visp-lonza.datroway.biologic;site:visp-lonza;role:AZN.visp-lonza,,ema-datroway,,,reported,Lonza AG Lonzastrasse 3930 Visp Switzerland,text,Named for making the active substance
+link:visp-lonza.enhertu.biologic;site:visp-lonza;role:AZN.visp-lonza,,ema-enhertu,,,reported,Lonza AG Lonzastrasse 3930 Visp Switzerland,text,Named for making the active substance
+link:waterford-genzyme.aldurazyme.release;site:waterford-genzyme;role:BMRN.waterford-genzyme,,ema-aldurazyme,,,reported,"Genzyme Ireland Ltd IDA Industrial Park, Old Kilmeaden Road, Waterford, Ireland",text,Named for batch release in the EU
+link:west-greenwich-amgen.tezspire.biologic;site:west-greenwich-amgen;role:AZN.west-greenwich-amgen,,ema-tezspire,,,reported,Immunex Rhode Island Corporation (referred to as Amgen Rhode Island or ARI) 40 Technology Way West Greenwich Rhode Island 02817 United States,text,Named for making the active substance
+link:wuxi-wuxi-biologics.kavigale.biologic;site:wuxi-wuxi-biologics;role:AZN.wuxi-wuxi-biologics,,ema-kavigale,,,reported,"Wuxi Biologics Co. Ltd. 108 Meiliang Road, Binhu, Wuxi, Jiangsu 214092, China",text,Named for making the active substance
+link:wuxi-wuxi-biologics.pombiliti.biologic;site:wuxi-wuxi-biologics;role:BMRN.wuxi-wuxi-biologics,,ema-pombiliti,,,reported,"WuXi Biologics Co., Ltd. 108 Meiliang Road, Mashan, Binhu District, WuXi, 214092, China",text,Named for making the active substance
+project:azn-beijing-vaccine,,azn-6k-20250321,,,reported,"This will be AstraZeneca's first and only vaccine manufacturing facility in China, which will be located in the Beijing BioPark.",text,
+project:azn-cambridge-uk;project:azn-macclesfield;site:macclesfield-azn,,fierce-uk-20260429,,,reported,is now back on track,reader,
+project:azn-coppell,,azn-6k-20250722,,,reported,"Specialty manufacturing expansion in Coppell, Texas",text,
+project:azn-frederick,,azn-6k-20251124,,,reported,"The planned expansion will nearly double commercial manufacturing capacity, enabling increased supply of existing medicines and, for the first time, production across the Company's rare disease portfolio.",text,
+project:azn-frederick;project:azn-gaithersburg-clinical,,gov-maryland-20251121,,,reported,,reader,The Governor's release on the same $2bn
+project:azn-gaithersburg-clinical,,azn-6k-20251124,,,reported,"The facility, which will be fully operational by 2029, will create an additional 100 jobs",text,
+project:azn-kendall,,azn-6k-20251013,,,reported,"its second major R&D centre in Cambridge, Massachusetts will open in late 2026",text,
+project:azn-mount-vernon;site:mount-vernon-azn;role:AZN.mount-vernon-azn,,azn-6k-20250722,,,reported,"Continuous manufacturing expansion in Mount Vernon, Indiana",text,
+project:azn-qingdao;site:qingdao-azn,,fierce-qingdao-20251105,,,reported,predicting the site would come online in 2028,reader,$886m in all after $136m was added
+project:azn-rockville,,azn-6k-20251013,,,reported,"AstraZeneca will open a cell therapy manufacturing facility in Rockville, Maryland early next year",text,
+project:azn-singapore,,edb-singapore-20241107,,,reported,,reader,The board gives 2029 as the target
+project:azn-sodertalje,,azn-sodertalje-20240826,,,reported,,reader,"SEK 1,475m, 2,700 square metres, in use from the fourth quarter of 2027"
+project:azn-speke,,fierce-speke-20250131,,,reported,we are no longer pursuing our planned investment at Speke,reader,
+project:azn-virginia,,azn-virginia-20251009,,,reported,expected to be operational in the next four to five years,reader,
+project:azn-virginia;site:charlottesville-azn,,gov-virginia-20251009,,,reported,AstraZeneca will invest $4.5 billion,reader,The Governor says two plants in Albemarle County
+project:azn-wuxi,,xinhua-wuxi-20250509,,,reported,,reader,"Ground broken 8 May 2025, $475m, to finish in 2028"
+project:bmrn-shanbally-filling,,bmrn-10k-2025,,,reported,"We also have installed aseptic filling and drug product packaging capabilities at the Shanbally site, which received EU approval in 2024. Additional regulatory inspections of this new drug product filling facility are planned and/or anticipated over the coming months.",text,
+project:corden-boulder,,corden-basel-20250305,,,reported,,reader,Work has begun on the existing lines and a new production area at Boulder
+project:krys-astra;link:coraopolis-krystal.vyjuvek.vector,,krys-10k-2025,,,reported,This process may be time consuming and will require an FDA inspection of ASTRA.,text,
+project:legn-ghent-expansion,,belga-legend-2025,,,reported,divided between the Obelisc and Tech Lane sites,reader,
+project:legn-ghent-expansion,,fierce-legend-20250312,,,reported,,reader,"About $150m more for the two Ghent plants, to finish in 2028"
+project:legn-tech-lane,,legn-6k-2025q3,,,reported,"initiated commercial production of CARVYKTI ® at the Tech Lane facility in Ghent, Belgium",text,
+role:ABBV.aprilia-abbvie,,ema-synagis,,,reported,AbbVie S.r.l. 04011 Campoverde di Aprilia (LT) Italy,text,
+role:BMRN.waterford-genzyme,,bmrn-10k-2025,,,reported,"Sanofi has the exclusive right to distribute, market and sell ALDURAZYME globally and is required to purchase its requirements exclusively from us.",text,
+role:BMRN.wuxi-wuxi-biologics;role:BMRN.heerenveen-mpf;role:BMRN.dundalk-almac,,bmrn-10q-2026q3,,,reported,"We acquired two commercial products, GALAFOLD and POMBILITI + OPFOLDA, in connection with the acquisition of Amicus on April 27, 2026.",text,
+role:INCY.bloomington-novo;link:bloomington-novo.zynyz.fill,,incy-8k-20260227,,,reported,as the sole approvability issue,reader,"The filing names Catalent Indiana, LLC"
+role:KRYS.lee-sharp-sterile;link:lee-sharp-sterile.vyjuvek.fill,,krys-10k-2025,,,reported,we use a third-party to manufacture the sterile gel that is mixed with our in-house produced vector for VYJUVEK,text,
+role:LEGN.morris-plains-novartis;link:morris-plains-novartis.carvykti.cells,,legn-20f-2025,,,reported,We have established Novartis as our CMO in the United States for US commercial manufacturing and supply.,text,
+role:REGN.bloomington-novo;link:bloomington-novo.eylea-hd.fill,,regn-10q-2026q1,,,reported,"The Company resubmitted its application seeking FDA approval for filling of the EYLEA HD pre-filled syringe (""PFS"") at Catalent Indiana, where the FDA has recently conducted a site re-inspection.",text,
+role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden,,vktx-10k-2025,,,reported,"we entered into broad, multi-year manufacturing agreements, or the Manufacturing Agreements, with Corden Pharma Colorado, Inc. and its affiliates, or CordenPharma, covering both the active pharmaceutical ingredient, or API, and final finished product supply for VK2735",text,
+role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden;link:boulder-corden.vk2735.api;link:muttenz-corden.vk2735.api;link:plankstadt-corden.vk2735.fill;link:amadora-corden.vk2735.fill;link:caponago-corden.vk2735.fill,,vktx-10k-2025,,,judgement,,reader,The exhibit list names the Corden companies that signed each agreement. Matching company to plant and step is ours.
+site:allentown-sharp,,fda-inspections,,2026-04-22,reported,,data,"FEI 3004161147: FDA has inspected this plant, most recently to 2026-04-22"
+site:allentown-sharp,,fda-register,"Sharp Packaging Services, LLC",,reported,"Sharp Packaging Services, LLC: LABEL; MANUFACTURE; PACK; RELABEL; REPACK; STERILIZE. Registered to 12/31/2027",data,FEI 3004161147
+site:amadora-corden,,fda-inspections,,2022-04-21,reported,,data,"FEI 3005026214: FDA has inspected this plant, most recently to 2022-04-21"
+site:amadora-corden,,fda-register,CordenPharma,,reported,"Corden Pharma Lisbon, S.A.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3005026214
+site:anagni-catalent,,fda-inspections,,2026-01-20,reported,,data,"FEI 3002806546: FDA has inspected this plant, most recently to 2026-01-20"
+site:anagni-catalent;role:NVO.anagni-catalent,,fda-register,Novo Nordisk,,reported,Catalent Anagni S.R.L.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002806546
+site:athlone-alexion,,fda-inspections,,2024-05-17,reported,,data,"FEI 3011532960: FDA has inspected this plant, most recently to 2024-05-17"
+site:athlone-alexion;role:AZN.athlone-alexion,,fda-register,AstraZeneca,,reported,Alexion Pharma International Operations Limited: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 3011532960
+site:bangalore-azn,,fierce-india-20250903,,,reported,,reader,On AstraZeneca leaving manufacturing in India
+site:bangalore-azn;role:AZN.bangalore-azn;project:azn-bangalore;event:azn-bangalore-closed,,azn-ar-2025,,,reported,"In May 2025, manufacturing ceased at our tablet facility in Bangalore, India.",text,
+site:beijing-azn-rnd,since,azn-ar-2025,,,reported,with the opening of our Beijing R&D centre in 2025,text,
+site:beijing-azn-rnd,staff,azn-rnd-centres,,,reported,,reader,"More than 1,000 across Shanghai and Beijing"
+site:beijing-azn-rnd;role:AZN.beijing-azn-rnd,,azn-6k-20250321,,,reported,in the Beijing International Pharmaceutical Innovation Park (BioPark),text,
+site:bensalem-azn;role:AZN.bensalem-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: MANUFACTURE. Registered to 12/31/2027,data,FEI 3014292925
+site:bern-janssen,,fda-inspections,,2012-12-07,reported,,data,"FEI 3012991344: FDA has inspected this plant, most recently to 2012-12-07"
+site:bern-janssen;role:JNJ.bern-janssen,,fda-register,Johnson & Johnson,,reported,"Janssen Vaccines, Zweigniederlassung der Cilag GmbH International: API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3012991344
+site:biberach-boehringer,,fda-inspections,,2022-07-22,reported,,data,"FEI 3002806518: FDA has inspected this plant, most recently to 2022-07-22"
+site:biberach-boehringer,,fda-register,Boehringer Ingelheim Pharma GmbH and Co. KG,,reported,Boehringer Ingelheim Pharma GmbH and Co. KG: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002806518
+site:bloomington-novo,,fda-inspections,,2026-04-24,reported,,data,"FEI 3005949964: FDA has inspected this plant, most recently to 2026-04-24"
+site:bloomington-novo,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, FEI 3005949964, for the inspection of 23 June to 14 July 2025"
+site:bloomington-novo;role:NVO.bloomington-novo,,fda-register,Novo Nordisk,,reported,"Novo Nordisk Production Indiana, LLC: LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3005949964
+site:bloomington-novo;role:NVO.bloomington-novo,,fda-register,Novo Nordisk,,reported,"Novo Nordisk Production Indiana, LLC: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3005949964
+site:bloomington-novo;role:NVO.bloomington-novo,,novo-holdings-20241218,,,reported,,reader,"The plants passing to Novo Nordisk are Anagni, Bloomington and Brussels"
+site:bogart-alexion,,fda-inspections,,2023-11-16,reported,,data,"FEI 3011263308: FDA has inspected this plant, most recently to 2023-11-16"
+site:bogart-alexion;role:AZN.bogart-alexion,,fda-register,AstraZeneca,,reported,Alexion Pharmaceuticals Inc.: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3011263308
+site:boulder-corden,capacity,corden-basel-20250305,,,reported,,reader,"More than 42,000 litres of reactor capacity by 2028"
+site:boulder-corden,,fda-inspections,,2025-11-14,reported,,data,"FEI 1710165: FDA has inspected this plant, most recently to 2025-11-14"
+site:boulder-corden,,fda-register,CordenPharma,,reported,"Corden Pharma Colorado, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 1710165
+site:bridgewater-legend,size,legn-20f-2025,,,reported,"a 57,000 square feet office facility at 77 Corporate Drive",text,
+site:bridgewater-legend;role:LEGN.bridgewater-legend,,legn-20f-2025,,,reported,"an agreement to lease a 57,000 square feet office facility at 77 Corporate Drive in Bridgewater, New Jersey",text,
+site:bridgewater-legend;role:LEGN.bridgewater-legend,,legn-6k-20261214,,,reported,77 Corporate Drive,text,Given as the head office on the cover
+site:cambridge-ma-azn,since;size,azn-kendall-20261005,,,reported,,reader,"Opened on 5 October 2026, 570,000 sq ft"
+site:cambridge-ma-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 1,800 at Kendall Square"
+site:cambridge-ma-azn;role:AZN.cambridge-ma-azn,,cra-binney,,,reported,The building is occupied by AstraZeneca and Alexion,reader,
+site:cambridge-ma-azn;role:AZN.cambridge-ma-azn;project:azn-kendall;event:azn-kendall-open,,azn-kendall-20261005,,,reported,"The 570,000 square foot, 18 story site at 290 Binney Street",reader,
+site:cambridge-uk-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 2,000 researchers at Cambridge"
+site:cambridge-uk-azn;role:AZN.cambridge-uk-azn,,azn-6k-20261222,,,reported,1 Francis Crick Avenue,text,
+site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn,,azn-rnd-centres,,,reported,,reader,
+site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn;role:AZN.cambridge-uk-azn;role:AZN.cambridge-ma-azn;role:AZN.beijing-azn-rnd;role:AZN.gothenburg-azn;role:AZN.gaithersburg-azn;role:AZN.shanghai-azn,,azn-ar-2025,,,reported,We have six Strategic R&D centres,text,"Page 27 names Cambridge, Boston, Beijing, Gothenburg, Gaithersburg and Shanghai"
+site:canovanas-ipr,,fda-inspections,,2025-05-12,reported,,data,"FEI 3003009422: FDA has inspected this plant, most recently to 2025-05-12"
+site:canovanas-ipr;role:AZN.canovanas-ipr,,fda-register,AstraZeneca,,reported,"IPR Pharmaceuticals, Inc: ANALYSIS; MANUFACTURE; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3003009422
+site:caponago-corden,,fda-inspections,,2025-03-28,reported,,data,"FEI 3002880938: FDA has inspected this plant, most recently to 2025-03-28"
+site:caponago-corden,,fda-register,CordenPharma,,reported,CORDEN PHARMA SPA: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002880938
+site:charles-city-cambrex,,fda-inspections,,2025-03-07,reported,,data,"FEI 1000119390: FDA has inspected this plant, most recently to 2025-03-07"
+site:charles-city-cambrex,,fda-register,Cambrex Corporation,,reported,"Cambrex Charles City, Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 1000119390
+site:charlottesville-azn,staff,azn-virginia-20251009,,,reported,,reader,600 skilled jobs
+site:charlottesville-azn;project:azn-virginia,,azn-ar-2025,,,reported,"we announced our intention to invest in a $4.5 billion new manufacturing facility in Charlottesville, Virginia",text,
+site:charlottesville-azn;role:AZN.charlottesville-azn;project:azn-virginia,,azn-6k-20251013,,,reported,the Company broke ground yesterday in Virginia,text,
+site:coppell-azn,staff;capacity,azn-coppell-20251014,,,reported,,reader,"More than 250 staff, and output of Lokelma to double"
+site:coppell-azn,,fda-inspections,,2026-04-03,reported,,data,"FEI 3010199915: FDA has inspected this plant, most recently to 2026-04-03"
+site:coppell-azn;link:coppell-azn.lokelma.api;project:azn-coppell,,azn-coppell-20251014,,,reported,the sole global manufacturing facility of Lokelma,reader,
+site:coppell-azn;project:azn-coppell,,azn-6k-20251013,,,reported,"a newly expanded manufacturing facility in Coppell, Texas, will officially open next week",text,
+site:coppell-azn;role:AZN.coppell-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3010199915
+site:coraopolis-krystal,since,krys-10k-2025,,,reported,ASTRA was completed and validated in 2023.,text,
+site:coraopolis-krystal,size,krys-10k-2025,,,reported,"Astra is an approximately 155,000 sq. ft., state-of-the-art CGMP manufacturing facility",text,
+site:coraopolis-krystal,,krys-8k-2023q3,,,reported,"In August, the Company began research and development operations in its second commercial scale CGMP biologics manufacturing facility, ASTRA",text,
+site:coraopolis-krystal,,krys-manufacturing,,,reported,Operational in H1 2023,reader,
+site:coraopolis-krystal;role:KRYS.coraopolis-krystal,,fda-register,Krystal,,reported,"Krystal Biotech, Inc.: API MANUFACTURE; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3020862986
+site:coraopolis-krystal;role:KRYS.coraopolis-krystal;link:coraopolis-krystal.vyjuvek.vector;project:krys-astra,,krys-10k-2025,,,reported,"We plan to complete a technical transfer process to allow us to commercially manufacture VYJUVEK at ASTRA, our recently completed and qualified state-of-the-art CGMP manufacturing facility",text,
+site:craigavon-almac,,fda-inspections,,2025-11-28,reported,,data,"FEI 3004444888: FDA has inspected this plant, most recently to 2025-11-28"
+site:craigavon-almac,,fda-register,Almac Pharma Services Limited,,reported,Almac Pharma Services Limited: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3004444888
+site:dublin-alexion,,fda-inspections,,2026-07-23,reported,,data,"FEI 3012889718: FDA has inspected this plant, most recently to 2026-07-23"
+site:dublin-alexion;role:AZN.dublin-alexion,,fda-register,AstraZeneca,,reported,Alexion Pharma International Operations Limited: ANALYSIS; API MANUFACTURE; LABEL; PACK. Registered to 12/31/2027,data,FEI 3012889718
+site:dublin-legend,size,legn-20f-2025,,,reported,"where we lease approximately 8,300 square feet",text,
+site:dublin-legend;role:LEGN.dublin-legend,,legn-20f-2025,,,reported,"We have a research and administrative facility located in Dublin, Ireland, where we lease approximately 8,300 square feet.",text,
+site:dundalk-almac,,fda-inspections,,2023-11-10,reported,,data,"FEI 3015528193: FDA has inspected this plant, most recently to 2023-11-10"
+site:dundalk-almac,,fda-register,Almac Pharma Services (Ireland) Limited,,reported,Almac Pharma Services (Ireland) Limited: ANALYSIS; LABEL; PACK; RELABEL; REPACK. Registered to 12/31/2027,data,FEI 3015528193
+site:dunkerque-azn,,fda-inspections,,2022-02-03,reported,,data,"FEI 3003063819: FDA has inspected this plant, most recently to 2022-02-03"
+site:dunkerque-azn;role:AZN.dunkerque-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Dunkerque Production: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003063819
+site:feucht-excella,,fda-inspections,,2022-10-19,reported,,data,"FEI 3000242652: FDA has inspected this plant, most recently to 2022-10-19"
+site:feucht-excella,,fda-register,Excella GmbH & Co. KG,,reported,Excella GmbH & Co. KG: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3000242652
+site:frederick-azn,,fda-inspections,,2023-01-19,reported,,data,"FEI 3002617771: FDA has inspected this plant, most recently to 2023-01-19"
+site:frederick-azn;role:AZN.frederick-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; API MANUFACTURE; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002617771
+site:frederick-azn;role:AZN.frederick-azn;project:azn-frederick,,azn-ar-2025,,,reported,Our investment in our existing Frederick Biologics facility will double capacity.,text,
+site:gaithersburg-azn,staff,azn-rnd-centres,,,reported,,reader,"6,000 staff at Gaithersburg"
+site:gaithersburg-azn,staff;size,azn-us-impact-2026,,,reported,,reader,"More than 4,600 staff and 1.3 million sq ft"
+site:gaithersburg-azn,,fda-inspections,,2024-05-31,reported,,data,"FEI 1000198729: FDA has inspected this plant, most recently to 2024-05-31"
+site:gaithersburg-azn;role:AZN.gaithersburg-azn;project:azn-gaithersburg-clinical,,azn-ar-2025,,,reported,"we will build a new facility in Gaithersburg, US, to produce medicines for clinical supply",text,
+site:ghent-technologiepark;site:ghent-tassierstraat;role:LEGN.ghent-technologiepark;role:LEGN.ghent-tassierstraat;role:JNJ.ghent-technologiepark;role:JNJ.ghent-tassierstraat;link:ghent-technologiepark.carvykti.cells;link:ghent-tassierstraat.carvykti.cells,,legn-20f-2025,,,reported,"Janssen currently leases two facilities in Ghent, Belgium that are or will be used primarily for GMP clinical and commercial manufacturing of cilta-cel and CARVYKTI, respectively.",text,
+site:gothenburg-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 3,000 at Gothenburg"
+site:greenville-patheon,,fda-inspections,,2026-06-30,reported,,data,"FEI 1018495: FDA has inspected this plant, most recently to 2026-06-30"
+site:greenville-patheon,,fda-register,Patheon Manufacturing Services LLC,,reported,Patheon Manufacturing Services LLC: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 1018495
+site:heerenveen-mpf,,fda-register,Manufacturing Packaging Farmaca (MPF)B.V.,,reported,Manufacturing Packaging Farmaca (MPF)B.V.: LABEL; PACK. Registered to 12/31/2027,data,FEI 3033284248
+site:hillerod-fujifilm,,fda-inspections,,2023-06-30,reported,,data,"FEI 3006339887: FDA has inspected this plant, most recently to 2023-06-30"
+site:hillerod-fujifilm,,fda-register,FUJIFILM Corporation,,reported,FUJIFILM Diosynth Biotechnologies Denmark ApS: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006339887
+site:incheon-samsung,,fda-inspections,,2023-09-01,reported,,data,"FEI 3010479596: FDA has inspected this plant, most recently to 2023-09-01"
+site:incheon-samsung,,fda-register,"Samsung Biologics Co., Ltd.",,reported,"Samsung Biologics Co., Ltd.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3010479596
+site:kagamiishi-nipro,,fda-inspections,,2025-08-29,reported,,data,"FEI 3010317053: FDA has inspected this plant, most recently to 2025-08-29"
+site:kagamiishi-nipro,,fda-register,Nipro Pharma Corporation,,reported,Nipro Pharma Corporation: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3010317053
+site:kawagoe-bushu,,fda-inspections,,2026-08-03,reported,,data,"FEI 3005709762: FDA has inspected this plant, most recently to 2026-08-03"
+site:kawagoe-bushu,,fda-register,"Bushu Pharmaceuticals, Ltd.",,reported,"Bushu Pharmaceuticals, Ltd.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3005709762
+site:lancaster-eurofins,,fda-inspections,,2025-09-23,reported,,data,"FEI 2513291: FDA has inspected this plant, most recently to 2025-09-23"
+site:lancaster-eurofins,,fda-register,"Eurofins Lancaster Laboratories, LLC",,reported,"Eurofins Lancaster Laboratories, LLC: ANALYSIS. Registered to 12/31/2027",data,FEI 2513291
+site:lee-sharp-sterile,,fda-inspections,,2026-03-05,reported,,data,"FEI 3012144557: FDA has inspected this plant, most recently to 2026-03-05"
+site:lee-sharp-sterile,,fda-register,"Sharp Sterile Manufacturing, LLC",,reported,"Sharp Sterile Manufacturing, LLC: ANALYSIS; LABEL; MANUFACTURE; PACK; STERILIZE. Registered to 12/31/2027",data,FEI 3012144557
+site:lee-sharp-sterile;role:KRYS.lee-sharp-sterile;link:lee-sharp-sterile.vyjuvek.fill,,fda-vyjuvek-review-2023,,,reported,"HPMC Gel is manufactured for Krystal Biotech, Inc. by Berkshire Sterile Manufacturing (BSM).",text,
+site:leiden-janssen,,fda-inspections,,2023-06-01,reported,,data,"FEI 3002806632: FDA has inspected this plant, most recently to 2023-06-01"
+site:leiden-janssen;role:JNJ.leiden-janssen,,fda-register,Johnson & Johnson,,reported,Janssen Biologics B.V.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002806632
+site:macclesfield-azn,,fda-inspections,,2023-04-27,reported,,data,"FEI 3002850317: FDA has inspected this plant, most recently to 2023-04-27"
+site:macclesfield-azn;role:AZN.macclesfield-azn,,fda-register,AstraZeneca,,reported,AstraZeneca UK Ltd: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002850317
+site:malvern-charles-river,,fda-inspections,,2026-01-20,reported,,data,"FEI 1000121235: FDA has inspected this plant, most recently to 2026-01-20"
+site:malvern-charles-river,,fda-register,"Charles River Laboratories, Inc.",,reported,"Charles River Laboratories, Inc.: ANALYSIS. Registered to 12/31/2027",data,FEI 1000121235
+site:malvern-janssen,,fda-inspections,,2025-07-29,reported,,data,"FEI 3001610451: FDA has inspected this plant, most recently to 2025-07-29"
+site:malvern-janssen;role:JNJ.malvern-janssen,,fda-register,Johnson & Johnson,,reported,"Janssen Biotech, Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3001610451
+site:morris-plains-novartis,,fda-inspections,,2026-02-06,reported,,data,"FEI 3010353512: FDA has inspected this plant, most recently to 2026-02-06"
+site:morris-plains-novartis;role:NVS.morris-plains-novartis,,fda-register,Novartis,,reported,Novartis Pharmaceuticals Corporation: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3010353512
+site:mount-vernon-azn,capacity,evansville-living-20250128,AstraZeneca,,reported,slated to generate 4.4 billion tablets of Farxiga in 2025,reader,
+site:mount-vernon-azn,staff,evansville-living-20250128,AstraZeneca,,reported,,reader,"800 employees, a figure from the plant's director"
+site:mount-vernon-azn,,fda-inspections,,2023-09-19,reported,,data,"FEI 1825662: FDA has inspected this plant, most recently to 2023-09-19"
+site:mount-vernon-azn;link:mount-vernon-azn.farxiga.fill,,evansville-living-20250128,AstraZeneca,,reported,slated to generate 4.4 billion tablets of Farxiga in 2025,reader,
+site:mount-vernon-azn;role:AZN.mount-vernon-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 1825662
+site:muttenz-corden,capacity,corden-basel-20250305,,,reported,,reader,"More than 5,000 litres of reactor capacity"
+site:muttenz-corden;project:corden-muttenz,,corden-basel-20250305,,,reported,will invest >€500m to construct a greenfield site,text,
+site:nanjing-legend,size;since,legn-20f-2025,,,reported,"which has a gross floor area of approximately 21,000 square meters",text,
+site:nanjing-legend-labs,size,legn-20f-2025,,,reported,"with an aggregate gross floor area of approximately 21,000 square meters",text,
+site:nanjing-legend-labs;role:LEGN.nanjing-legend-labs,,legn-20f-2025,,,reported,"we lease the following 12 properties in Nanjing, Beijing and Shanghai primarily for office premise, laboratory and warehouse",text,
+site:nanjing-legend;role:LEGN.nanjing-legend,,legn-20f-2025,,,reported,We completed the construction of a GMP manufacturing facility on this land and obtained an immovable property right certificate in April 2024,text,
+site:nanjing-legend;site:somerset-legend,,legn-20f-2025,,,reported,"We also have manufacturing facilities in the United States, Belgium and China which are currently supplying cilta-cel for our clinical trials.",text,
+site:newark-azn,,fda-inspections,,2026-06-26,reported,,data,"FEI 2517100: FDA has inspected this plant, most recently to 2026-06-26"
+site:newark-azn;role:AZN.newark-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2517100
+site:nijmegen-azn,,fda-inspections,,2024-04-10,reported,,data,"FEI 3003000472: FDA has inspected this plant, most recently to 2024-04-10"
+site:nijmegen-azn,staff,oostnl-nijmegen,,,reported,,reader,From about 100 staff to about 130
+site:nijmegen-azn;project:azn-nijmegen,,oostnl-nijmegen,,,reported,The expansion will add a second fill line to the site.,reader,
+site:nijmegen-azn;role:AZN.nijmegen-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Nijmegen B.V.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003000472
+site:northwood-namsa,,fda-inspections,,2024-04-26,reported,,data,"FEI 1521876: FDA has inspected this plant, most recently to 2024-04-26"
+site:northwood-namsa,,fda-register,"North American Science Associates, LLC",,reported,"North American Science Associates, LLC: ANALYSIS. Registered to 12/31/2027",data,FEI 1521876
+site:novato-biomarin,hazard,bmrn-10q-2026q3,,,reported,This facility is located in the San Francisco Bay Area near known earthquake fault zones and are vulnerable to significant damage from earthquakes.,text,
+site:novato-biomarin,,fda-inspections,,2026-06-09,reported,,data,"FEI 3004079983: FDA has inspected this plant, most recently to 2026-06-09"
+site:novato-biomarin;role:BMRN.novato-biomarin,,fda-register,BioMarin,,reported,BioMarin Pharmaceutical Inc.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE. Registered to 12/31/2027,data,FEI 3004079983
+site:novato-biomarin;role:BMRN.novato-biomarin;link:novato-biomarin.aldurazyme.biologic;link:novato-biomarin.naglazyme.biologic;link:novato-biomarin.voxzogo.biologic;link:novato-biomarin.palynziq.biologic;link:novato-biomarin.vimizim.biologic,,bmrn-10q-2026q3,,,reported,"Our Galli Drive facility, located in Novato, California, is currently our only manufacturing facility for ALDURAZYME, NAGLAZYME, VOXZOGO and PALYNZIQ and is one of two manufacturing facilities for VIMIZIM.",text,
+site:onahama-daiichi,,fda-inspections,,2023-12-22,reported,,data,"FEI 3002808054: FDA has inspected this plant, most recently to 2023-12-22"
+site:onahama-daiichi,,fda-register,"Daiichi Sankyo Co., Ltd",,reported,"Daiichi Sankyo Co., Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3002808054
+site:pfaffenhofen-daiichi,,fda-inspections,,2025-07-18,reported,,data,"FEI 3003282622: FDA has inspected this plant, most recently to 2025-07-18"
+site:pfaffenhofen-daiichi,,fda-register,Daiichi Sankyo Europe GmbH,,reported,Daiichi Sankyo Europe GmbH: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003282622
+site:philadelphia-azn,,fda-inspections,,2025-06-24,reported,,data,"FEI 3004829714: FDA has inspected this plant, most recently to 2025-06-24"
+site:philadelphia-azn;role:AZN.philadelphia-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3004829714
+site:philadelphia-legend,size,legn-20f-2025,,,reported,"approximately 31,000 square feet at 2300 Market Street",text,
+site:philadelphia-legend,since;staff,legn-philadelphia-20251113,,,reported,,reader,"Opened on 13 November 2025, with about 55 staff"
+site:philadelphia-legend;role:LEGN.philadelphia-legend,,legn-20f-2025,,,reported,"approximately 31,000 square feet at 2300 Market Street, Philadelphia, Pennsylvania as a research facility",text,
+site:philadelphia-pci,,fda-inspections,,2025-01-31,reported,,data,"FEI 1000522077: FDA has inspected this plant, most recently to 2025-01-31"
+site:philadelphia-pci,,fda-register,"Packaging Coordinators, LLC",,reported,"Packaging Coordinators, LLC: LABEL; PACK; REPACK; STERILIZE. Registered to 12/31/2027",data,FEI 1000522077
+site:piscataway-legend,size,legn-20f-2025,,,reported,"where we lease approximately 8,930 square feet from a subsidiary of Genscript",text,
+site:piscataway-legend;role:LEGN.piscataway-legend,,legn-20f-2025,,,reported,"This lease is expected to terminate on June 30, 2026.",text,
+site:pittsburgh-krystal,,fda-inspections,,2025-01-30,reported,,data,"FEI 3013498720: FDA has inspected this plant, most recently to 2025-01-30"
+site:pittsburgh-krystal,,fda-register,Krystal,,reported,"Krystal Biotech, Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3013498720
+site:pittsburgh-krystal,,krys-10k-2025,,,reported,"our corporate headquarters in Pittsburgh, Pennsylvania",text,
+site:pittsburgh-krystal,size,krys-10k-2025,,,reported,"approximately 67,000 square feet of office, lab, manufacturing, and warehouse space",text,
+site:pittsburgh-krystal;role:KRYS.pittsburgh-krystal,,krys-10k-2025,,,reported,"The Wharton Lease currently consists of approximately 67,000 square feet of office, lab, manufacturing, and warehouse space, including our commercial scale CGMP-compliant manufacturing facility (“ANCORIS”) for a term ending on October 31, 2031.",text,
+site:pittsburgh-krystal;role:KRYS.pittsburgh-krystal;link:pittsburgh-krystal.vyjuvek.vector,,krys-10k-2025,,,reported,"in addition to ANCORIS, where VYJUVEK is currently manufactured",text,
+site:plankstadt-corden,,fda-inspections,,2025-10-15,reported,,data,"FEI 3007014398: FDA has inspected this plant, most recently to 2025-10-15"
+site:plankstadt-corden,,fda-register,CordenPharma,,reported,Corden Pharma GmbH: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3007014398
+site:plankstadt-corden;site:caponago-corden;site:boulder-corden;site:amadora-corden;link:boulder-corden.vk2735.api;link:plankstadt-corden.vk2735.fill;link:amadora-corden.vk2735.fill;link:caponago-corden.vk2735.fill,,corden-facilities,,,reported,,reader,"What each CordenPharma plant makes, from its facilities page"
+site:porrino-lonza,,fda-inspections,,2025-04-07,reported,,data,"FEI 3006067169: FDA has inspected this plant, most recently to 2025-04-07"
+site:porrino-lonza,,fda-register,Lonza Biologics Inc,,reported,Lonza Biologics Porrino SL: ANALYSIS; API MANUFACTURE. Registered to 12/31/2026,data,FEI 3006067169
+site:portsmouth-lonza,,fda-inspections,,2026-02-06,reported,,data,"FEI 3001451441: FDA has inspected this plant, most recently to 2026-02-06"
+site:portsmouth-lonza,,fda-register,Lonza Biologics Inc,,reported,"Lonza Biologics, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2026",data,FEI 3001451441
+site:raritan-janssen,,fda-inspections,,2026-10-16,reported,,data,"FEI 2211100: FDA has inspected this plant, most recently to 2026-10-16"
+site:raritan-janssen;role:JNJ.raritan-janssen,,fda-register,Johnson & Johnson,,reported,Janssen Pharmaceuticals Inc.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2211100
+site:raritan-legend,,fda-register,Legend,,reported,LEGEND BIOTECH USA INC.: ANALYSIS; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3038148685
+site:raritan-legend,size,legn-20f-2025,,,reported,"approximately 140,000 square foot GMP manufacturing facility from Janssen",text,
+site:raritan-legend,capacity,legn-6k-20260112,,,reported,"providing installed capacity to support treatment of up to 10,000 patients annually",text,
+site:raritan-legend;project:legn-raritan,,legn-6k-20260112,,,reported,"Completed physical expansion of the Raritan facility, marking the largest cell therapy manufacturing facility in the U.S. and providing installed capacity to support treatment of up to 10,000 patients annually.",text,
+site:raritan-legend;role:LEGN.raritan-legend,,legn-20f-2025,,,reported,"we lease an approximately 140,000 square foot GMP manufacturing facility from Janssen located in Raritan, New Jersey. This lease became effective on February 2, 2026.",text,
+site:raritan-legend;site:morris-plains-novartis;role:LEGN.raritan-legend;role:LEGN.morris-plains-novartis;link:raritan-legend.carvykti.cells;link:morris-plains-novartis.carvykti.cells,,legn-6k-2026q3,,,reported,the U.S. CARVYKTI supply is domestically produced at the Raritan site in New Jersey,text,
+site:redwood-city-azn,,fda-inspections,,2021-10-25,reported,,data,"FEI 3011389428: FDA has inspected this plant, most recently to 2021-10-25"
+site:redwood-city-azn;role:AZN.redwood-city-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; API MANUFACTURE; PARTICLE SIZE REDUCTION. Registered to 12/31/2027,data,FEI 3011389428
+site:ridgefield-patheon,,fda-inspections,,2026-05-19,reported,,data,"FEI 2246315: FDA has inspected this plant, most recently to 2026-05-19"
+site:ridgefield-patheon,,fda-register,Patheon Manufacturing Services LLC,,reported,Patheon Manufacturing Services LLC: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2246315
+site:rockville-azn,,azn-us-impact-2026,,,reported,set to produce CAR-T cell therapies,reader,
+site:rockville-azn,size;staff,gov-maryland-20250505,,,reported,,reader,"84,000 sq ft and more than 150 jobs"
+site:rockville-azn;project:azn-rockville,,gov-maryland-20250505,,,reported,AstraZeneca has completed its $300 million state-of-the-art cell therapy facility in Rockville,reader,
+site:rockville-azn;site:tarzana-azn;role:AZN.rockville-azn;role:AZN.tarzana-azn;project:azn-rockville;project:azn-tarzana,,azn-6k-20250722,,,reported,"Next-generation manufacturing facilities for cell therapy in Rockville, Maryland and Tarzana, California",text,
+site:rockville-bioreliance,,fda-inspections,,2024-11-22,reported,,data,"FEI 1122041: FDA has inspected this plant, most recently to 2024-11-22"
+site:rockville-bioreliance,,fda-register,Sigma-Aldrich Corporation,,reported,Bioreliance Corporation: ANALYSIS. Registered to 12/31/2027,data,FEI 1122041
+site:san-diego-viking,since,vktx-10q-2026q3,,,reported,"took possession of the New Premises (as defined below) commencing on April 8, 2026",text,
+site:san-diego-viking,size,vktx-10q-2026q3,,,reported,"approximately 25,062 rentable square feet of space located at 9920 Pacific Heights Blvd, Suite 500, San Diego, California 92121",text,
+site:san-diego-viking;role:VKTX.san-diego-viking,,vktx-10q-2026q3,,,reported,The New Premises are now the Company's corporate headquarters.,text,
+site:san-rafael-biomarin,,bmrn-10k-2025,,,reported,"Our principal executive offices are located at 770 Lindaro Street, San Rafael, California 94901",text,
+site:san-rafael-biomarin,size,bmrn-10k-2025,,,reported,"San Rafael facility, San Rafael, California | 407,200",text,
+site:san-rafael-biomarin;role:BMRN.san-rafael-biomarin,,bmrn-10k-2025,,,reported,"San Rafael facility, San Rafael, California | 407,200 | Corporate headquarters, laboratory and office | Owned property",text,
+site:shanbally-biomarin,size,bmrn-10k-2025,,,reported,"Shanbally facility, Cork, Ireland | 260,700 | Manufacturing, laboratory and office | Owned property",text,
+site:shanbally-biomarin,,fda-inspections,,2025-09-12,reported,,data,"FEI 3010085632: FDA has inspected this plant, most recently to 2025-09-12"
+site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,fda-register,BioMarin,,reported,BioMarin International Limited: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3010085632
+site:shanbally-biomarin;role:BMRN.shanbally-biomarin;link:shanbally-biomarin.vimizim.biologic;link:shanbally-biomarin.brineura.biologic;link:shanbally-biomarin.voxzogo.pack;link:shanbally-biomarin.palynziq.pack,,bmrn-10q-2026q3,,,reported,"Our manufacturing facility in Shanbally, Cork, Ireland is licensed for the manufacture of VIMIZIM and BRINEURA and packaging operations for VOXZOGO and PALYNZIQ.",text,
+site:shanghai-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 1,000 across Shanghai and Beijing"
+site:shanghai-azn-cell;project:azn-shanghai-cell,,azn-6k-20260129,,,reported,AstraZeneca will also become the first global biopharmaceutical leader with end-to-end cell therapy capabilities in China,text,
+site:shanghai-azn-cell;role:AZN.shanghai-azn-cell;project:azn-shanghai-cell,,fierce-shanghai-20260319,,,reported,,reader,
+site:shanghai-azn;role:AZN.shanghai-azn;count:azn-china-staff,,azn-6k-20260129,,,reported,"Headquartered in Shanghai, AstraZeneca employs over 17,000 people in China",text,
+site:shepherdsville-azn;role:AZN.shepherdsville-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: MANUFACTURE. Registered to 12/31/2027,data,FEI 3014798309
+site:shijiazhuang-azn-cspc;role:AZN.shijiazhuang-azn-cspc;project:azn-cspc,,fierce-cspc-20260805,,,reported,,reader,
+site:singapore-azn,size;staff,edb-singapore-20241107,,,reported,,reader,"58 acres in Tuas South, and more than 800 jobs"
+site:singapore-azn;project:azn-singapore,,edb-singapore-20241107,,,reported,marking the official start of construction,reader,
+site:singapore-azn;role:AZN.singapore-azn;project:azn-singapore,,azn-6k-20240520,,,reported,AstraZeneca intends to build a $1.5 billion manufacturing facility in Singapore for antibody drug conjugates (ADCs),text,
+site:sodertalje-gartuna-azn,capacity,azn-sodertalje,,,reported,,reader,11 to 12 billion tablets and capsules a year
+site:sodertalje-gartuna-azn,,fda-inspections,,2025-12-12,reported,,data,"FEI 3003342394: FDA has inspected this plant, most recently to 2025-12-12"
+site:sodertalje-gartuna-azn;role:AZN.sodertalje-gartuna-azn,,fda-register,AstraZeneca,,reported,AstraZeneca AB: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003342394
+site:sodertalje-gartuna-azn;site:sodertalje-snackviken-azn,staff,azn-sodertalje,,,reported,4 500 medarbetare,reader,
+site:sodertalje-snackviken-azn,,fda-inspections,,2026-03-19,reported,,data,"FEI 3002806411: FDA has inspected this plant, most recently to 2026-03-19"
+site:sodertalje-snackviken-azn;role:AZN.sodertalje-snackviken-azn,,fda-register,AstraZeneca,,reported,AstraZeneca AB: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK; RELABEL. Registered to 12/31/2027,data,FEI 3002806411
+site:somerset-legend,size,legn-20f-2025,,,reported,"owns an approximately 85,371 square foot facility",text,
+site:somerset-legend;role:LEGN.somerset-legend,,legn-20f-2025,,,reported,"owns an approximately 85,371 square foot facility, including approximately 32,039 square feet of office space and 53,332 square feet of mixed use GMP manufacturing space and lab technical development activity space",text,
+site:speke-azn,,fda-inspections,,2024-05-16,reported,,data,"FEI 3004066112: FDA has inspected this plant, most recently to 2024-05-16"
+site:speke-azn;role:AZN.speke-azn,,fda-register,AstraZeneca,,reported,MedImmune UK Limited: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3004066112
+site:swiftwater-sanofi,,fda-inspections,,2024-08-02,reported,,data,"FEI 2518760: FDA has inspected this plant, most recently to 2024-08-02"
+site:swiftwater-sanofi;role:SNY.swiftwater-sanofi,,fda-register,Sanofi,,reported,Sanofi Vaccines US Inc.: LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2518760
+site:thousand-oaks-amgen,,fda-inspections,,2025-03-13,reported,,data,"FEI 2026154: FDA has inspected this plant, most recently to 2025-03-13"
+site:thousand-oaks-amgen;role:AMGN.thousand-oaks-amgen,,fda-register,Amgen,,reported,"Amgen, Inc: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 2026154
+site:toronto-sanofi,,fda-inspections,,2025-03-18,reported,,data,"FEI 3002888623: FDA has inspected this plant, most recently to 2025-03-18"
+site:toronto-sanofi;role:SNY.toronto-sanofi,,fda-register,Sanofi,,reported,Sanofi Vaccines Canada Ltd.: MANUFACTURE. Registered to 12/31/2027,data,FEI 3002888623
+site:tuas-lonza,,fda-inspections,,2023-06-27,reported,,data,"FEI 3009725845: FDA has inspected this plant, most recently to 2023-06-27"
+site:tuas-lonza,,fda-register,Lonza Biologics Inc,,reported,LONZA BIOLOGICS TUAS PTE. LTD.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2026,data,FEI 3009725845
+site:vienna-boehringer,,fda-inspections,,2025-07-04,reported,,data,"FEI 3003433722: FDA has inspected this plant, most recently to 2025-07-04"
+site:vienna-boehringer,,fda-register,Boehringer Ingelheim RCV GmbH & Co KG,,reported,Boehringer Ingelheim RCV GmbH & Co KG: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3003433722
+site:visp-lonza,,fda-inspections,,2023-03-28,reported,,data,"FEI 3002930340: FDA has inspected this plant, most recently to 2023-03-28"
+site:visp-lonza,,fda-register,Lonza Biologics Inc,,reported,Lonza AG: ANALYSIS; API MANUFACTURE. Registered to 12/31/2026,data,FEI 3002930340
+site:waterford-genzyme,,fda-inspections,,2026-01-20,reported,,data,"FEI 3003809840: FDA has inspected this plant, most recently to 2026-01-20"
+site:waterford-genzyme;role:SNY.waterford-genzyme,,fda-register,Sanofi,,reported,Genzyme Ireland Limited: ANALYSIS; LABEL; MANUFACTURE; PACK; RELABEL; REPACK; STERILIZE. Registered to 12/31/2027,data,FEI 3003809840
+site:west-greenwich-amgen,,fda-inspections,,2026-06-03,reported,,data,"FEI 3003359885: FDA has inspected this plant, most recently to 2026-06-03"
+site:west-greenwich-amgen;role:AMGN.west-greenwich-amgen,,fda-register,Amgen,,reported,Immunex Rhode Island Corporation: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 3003359885
+site:wilmington-azn,staff,azn-us-impact-2026,,,reported,,reader,"More than 1,100 staff"
+site:wilmington-azn;role:AZN.wilmington-azn,,azn-us-impact-2026,,,reported,,reader,US commercial headquarters
+site:wuxi-azn;site:taizhou-azn;site:qingdao-azn;site:beijing-azn-plant,,azn-parliament-china,,,reported,,reader,AstraZeneca's evidence to the UK Parliament on its China sites
+site:wuxi-azn;site:taizhou-azn;site:qingdao-azn;site:beijing-azn-plant;role:AZN.wuxi-azn;role:AZN.taizhou-azn;role:AZN.qingdao-azn;role:AZN.beijing-azn-plant,,azn-6k-20260129,,,reported,"The Company will also develop its existing manufacturing facilities in Wuxi, Taizhou, Qingdao, and Beijing",text,
+site:wuxi-wuxi-biologics,,fda-inspections,,2026-07-03,reported,,data,"FEI 3010606982: FDA has inspected this plant, most recently to 2026-07-03"
+site:wuxi-wuxi-biologics,,fda-register,"WuXi Biologics Co., Ltd.",,reported,"WuXi Biologics Co., Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3010606982
+tariff:class-generic,,cbp-guidance,,,reported,,reader,Heading 9903.04.67
+tariff:class-generic,,proclamation-11020,,,reported,Generic pharmaceuticals and their associated ingredients shall not be subject to tariffs,reader,
+tariff:class-research,,cbp-guidance,,,reported,,reader,Heading 9903.04.70
+tariff:class-specialty,,cbp-guidance,,,reported,,reader,Heading 9903.04.66
+tariff:class-specialty,,specialty-notice,,,reported,,reader,Lists the types and 19 trading partners
+tariff:company-agreement,,cbp-guidance,,,reported,,reader,Heading 9903.04.65 expires on 20 January 2029
+tariff:company-agreement,,proclamation-11020,,,reported,"shall be zero until January 20, 2029",reader,
+tariff:company-onshoring,,cbp-guidance,,,reported,,reader,Heading 9903.04.64
+tariff:company-onshoring,,proclamation-11020,,,reported,"shall increase to 100 percent on April 2, 2030",reader,
+tariff:country-at;tariff:country-be;tariff:country-bg;tariff:country-hr;tariff:country-cy;tariff:country-cz;tariff:country-dk;tariff:country-ee;tariff:country-fi;tariff:country-fr;tariff:country-de;tariff:country-gr;tariff:country-hu;tariff:country-ie;tariff:country-it;tariff:country-lv;tariff:country-lt;tariff:country-lu;tariff:country-mt;tariff:country-nl;tariff:country-pl;tariff:country-pt;tariff:country-ro;tariff:country-sk;tariff:country-si;tariff:country-es;tariff:country-se;tariff:country-ch;tariff:country-li;tariff:country-jp;tariff:country-kr,,cbp-guidance,,,reported,,reader,"Heading 9903.04.62, 15%"
+tariff:country-at;tariff:country-be;tariff:country-bg;tariff:country-hr;tariff:country-cy;tariff:country-cz;tariff:country-dk;tariff:country-ee;tariff:country-fi;tariff:country-fr;tariff:country-de;tariff:country-gr;tariff:country-hu;tariff:country-ie;tariff:country-it;tariff:country-lv;tariff:country-lt;tariff:country-lu;tariff:country-mt;tariff:country-nl;tariff:country-pl;tariff:country-pt;tariff:country-ro;tariff:country-sk;tariff:country-si;tariff:country-es;tariff:country-se;tariff:country-ch;tariff:country-li;tariff:country-jp;tariff:country-kr,,proclamation-11020,,,reported,,reader,"Names Japan, the EU, South Korea, Switzerland and Liechtenstein"
+tariff:country-gb,,cbp-guidance,,,reported,,reader,Heading 9903.04.63
+tariff:country-gb,,uk-rate-notice,,,reported,,reader,From 10% to 0% from 31 July 2026
+tariff:country-other,,cbp-guidance,,,reported,,reader,Heading 9903.04.60
+tariff:country-other;tariff:company-onshoring,,proclamation-11020,,,reported,will be subject to a 100 percent ad valorem duty rate,reader,
+tariff:country-us,,cbp-guidance,,,reported,,reader,Heading 9903.04.68
+tariff:country-us,,proclamation-11020,,,reported,Imports of United States-origin pharmaceutical products shall not be subject to the tariffs,reader,

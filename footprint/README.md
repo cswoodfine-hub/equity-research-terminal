@@ -1,0 +1,76 @@
+# Footprint registers
+
+Where each company's medicines are made, and why each row is believed. The Footprint tab reads
+these files through `backend/footprint.py`. Nothing here reaches a forecast or a value.
+
+They sit outside `data/` on purpose. The response cache stamps every valuation against the newest
+file under `data/`, so a corrected address there would make the terminal value 76 companies again.
+
+## The files
+
+| File | One row is |
+|---|---|
+| `sites.csv` | A place, once, whoever uses it |
+| `roles.csv` | A company at a place: owned, leased, contract or partner |
+| `links.csv` | A product, a manufacturing step and a place |
+| `inspections.csv` | An FDA inspection of a plant, by its FDA number (`fei`) |
+| `events.csv` | A warning letter, a rejection, a decision ahead or a change |
+| `projects.csv` | Capacity announced, being built, opened, closed or dropped |
+| `countries.csv` | A fact known only to the country. It never becomes a point on the map |
+| `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
+| `counts.csv` | Staff and site counts as the company states them |
+| `coverage.csv` | A company that has been researched, and when |
+| `gaps.csv` | What is not known, in plain words |
+| `sources.csv` | A document or data set |
+| `evidence.csv` | Why a row is believed: the source, the words, and how it was checked |
+
+## Rules
+
+1. **Every row has evidence.** So does every size, staff count, capacity, hazard, opening date and
+   "only plant", each on a row of its own with that field named in `fields`.
+2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
+   `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
+   `one_of_two` one of two.
+3. **A place appears once.** If two companies use it, it has two rows in `roles.csv`.
+4. **A fact known only to the country goes in `countries.csv`.** `precision` says whether a point is
+   the address, the postcode or the town.
+5. **`stage` says whether the product is made there now.** Only `commercial` counts towards the
+   sales resting on a plant. `authorised` is a US trade zone permission, which does not show use.
+6. **`origin` is who knows the thing, not who printed it.** A trade paper quoting a release speaks for
+   the company. Two rows with one origin are one source.
+7. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
+   may carry one sentence.
+8. **No people.** FDA's registration file holds contact names and emails. None is copied here.
+9. **Nothing licensed.** The repository is public.
+
+## Ratings
+
+| Rating | Rule |
+|---|---|
+| A | A regulator or filing from the last 18 months, and a second source with its own knowledge |
+| B | One regulator or filing from the last two years, or a company source that another confirms |
+| C | The company alone, or nothing newer than two years |
+| D | Trade press only |
+
+A page kept up to date (`standing` is `living`) counts from the day it was read. A dated document
+counts from its own date.
+
+## Adding or changing a row
+
+Edit the CSV files, then run the checks from the repository's root:
+
+```bash
+backend/.venv/bin/python backend/footprint_check.py              # one line a fault
+backend/.venv/bin/python backend/footprint_check.py quotes       # quotes against the filings held
+backend/.venv/bin/python backend/footprint_check.py show BMRN    # what the tab will say
+```
+
+The check refuses a point outside its country, a plant listed twice, a row with no evidence, an
+unknown product or company, and an "only plant" with no words behind it. A row that stops being true
+gets an `until` date rather than being deleted, so an earlier date still reads as it did.
+
+## Credits
+
+Town and postcode points are from [GeoNames](https://www.geonames.org), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). US street addresses were placed with the
+US Census Bureau's geocoder. The Footprint tab prints both.

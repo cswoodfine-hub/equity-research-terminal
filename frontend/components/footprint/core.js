@@ -1,0 +1,605 @@
+/**
+ * core.js: what the Footprint tab shows, worked out from the payload of
+ * GET /companies/{ticker}/footprint. No page and no map library here, so the node tests in
+ * frontend/tests/footprint cover every rule a reader depends on.
+ *
+ * Nothing is valued or estimated. A figure on the page is a figure in the payload, and a
+ * missing one stays missing.
+ */
+
+// ---------------------------------------------------------------------------------------------
+// Words and lists
+// ---------------------------------------------------------------------------------------------
+
+export const VIEWS = [
+  {id: "plants", label: "Key plants", asks: "What depends on one place?"},
+  {id: "fda", label: "Regulatory standing", asks: "Could an inspection stop a drug?"},
+  {id: "supply", label: "US supply and tariffs", asks: "Where is each US product made?"},
+  {id: "capacity", label: "New capacity", asks: "Is growth being built, and when?"},
+];
+export const MAPS = [
+  {id: "globe", label: "Globe"}, {id: "flat", label: "Flat map"}, {id: "table", label: "Table"},
+];
+export const TYPES = [
+  {id: "own", label: "Own plant", shape: "circle"},
+  {id: "contract", label: "Contract or partner plant", shape: "diamond"},
+  {id: "rnd", label: "R&D centre", shape: "triangle"},
+  {id: "headquarters", label: "Headquarters", shape: "square"},
+  {id: "distribution", label: "Release or distribution", shape: "bar"},
+  {id: "treatment", label: "Treatment centre", shape: "plus"},
+];
+export const STEPS = [
+  {id: "api", label: "Active ingredient"}, {id: "biologic", label: "Biologic drug substance"},
+  {id: "vector", label: "Vector"}, {id: "cells", label: "Cell processing"},
+  {id: "fill", label: "Filling or finishing"}, {id: "device", label: "Device assembly"},
+  {id: "pack", label: "Packaging"}, {id: "test", label: "Testing"},
+  {id: "release", label: "Batch release"},
+];
+export const STATUSES = [
+  {id: "open", label: "Operating", of: ["operating"]},
+  {id: "building", label: "Being built", of: ["construction", "built"]},
+  {id: "announced", label: "Announced", of: ["announced"]},
+  {id: "gone", label: "Closed, closing or sold", of: ["closing", "closed"]},
+];
+export const FDA = {
+  OAI: {label: "Official action", glyph: "bang", tone: "down", rank: 4},
+  VAI: {label: "Voluntary action", glyph: "dash", tone: "flag", rank: 2},
+  none: {label: "None listed", glyph: "query", tone: "muted", rank: 1},
+  NAI: {label: "No action", glyph: "check", tone: "up", rank: 0},
+};
+export const BADGES = {
+  warning_letter: {letter: "W", label: "Warning letter", tone: "down"},
+  rejection: {letter: "R", label: "Rejection", tone: "down"},
+  decision: {letter: "D", label: "Decision ahead", tone: "fda"},
+};
+// A project's stage as a fill: an outline is a plan, a half is a building site, a solid mark
+// is a finished building, and a cross is one that will not add anything.
+export const PROJECT_FILL = {announced: "none", construction: "half", built: "solid",
+  approved: "solid", operating: "solid", closing: "cross", closed: "cross", paused: "cross",
+  cancelled: "cross"};
+export const STAGES = {commercial: "", clinical: "for trials", planned: "planned",
+  authorised: "allowed only", ended: "ended", unstated: "use not confirmed"};
+export const MARKS = {filed: "Filed", published: "Published", judgement: "Judgement",
+  estimated: "Estimated"};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MISSING = "\u2013";
+
+/** 24 Dec 2026, Dec 2026 or 2026: as much of a date as the source gives. */
+export function dateText(iso) {
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(iso || "");
+  if (!m) return "";
+  const month = m[2] ? MONTHS[Number(m[2]) - 1] : "";
+  return [m[3] ? String(Number(m[3])) : "", month, m[1]].filter(Boolean).join(" ");
+}
+
+/** A stated period as short as the terminal writes it: Q4 2027, H1 2028. */
+export function brief(when) {
+  return (when || "").replace(/^(First|Second|Third|Fourth) (quarter|half) of (\d{4})$/,
+    (all, n, part, year) => `${part === "half" ? "H" : "Q"}${["First", "Second", "Third", "Fourth"].indexOf(n) + 1} ${year}`);
+}
+
+const SIGNS = {USD: "$", GBP: "\u00a3", EUR: "\u20ac"};
+export function money(value, unit) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return MISSING;
+  const sign = SIGNS[unit || "USD"] || `${unit} `;
+  const size = Math.abs(value);
+  const text = size >= 9.995e8 ? `${(size / 1e9).toFixed(2)}bn` : `${Math.round(size / 1e6).toLocaleString("en-GB")}m`;
+  return `${value < 0 ? "\u2212" : ""}${sign}${text}`;
+}
+export function percent(share) {
+  if (share === null || share === undefined || !Number.isFinite(share)) return MISSING;
+  const p = share * 100;
+  return p > 0 && p < 1 ? "under 1%" : `${Math.round(p)}%`;
+}
+export function count(n, noun) { return `${n.toLocaleString("en-GB")} ${noun}${n === 1 ? "" : "s"}`; }
+export function list(words) {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+const labelOf = (table, id) => (table.find((t) => t.id === id) || {label: id}).label;
+export const stepLabel = (id) => labelOf(STEPS, id);
+
+// ---------------------------------------------------------------------------------------------
+// State and filters
+// ---------------------------------------------------------------------------------------------
+
+/** What the reader has chosen. A null set is "everything". */
+export function start() {
+  return {view: "plants", map: "globe", product: "", types: null, steps: null, statuses: null,
+    sure: false, at: null};
+}
+
+/** A saved state read back: only choices this page still offers survive. */
+export function restore(saved, page) {
+  const s = start();
+  if (!saved || typeof saved !== "object") return s;
+  if (VIEWS.some((v) => v.id === saved.view)) s.view = saved.view;
+  if (MAPS.some((m) => m.id === saved.map)) s.map = saved.map;
+  if (page.products.some((p) => p.key === saved.product)) s.product = saved.product;
+  const offered = options(page);
+  for (const [key, table] of [["types", offered.types], ["steps", offered.steps], ["statuses", offered.statuses]]) {
+    if (!Array.isArray(saved[key])) continue;
+    const kept = saved[key].filter((id) => table.some((t) => t.id === id));
+    if (kept.length && kept.length < table.length) s[key] = kept;
+  }
+  s.sure = saved.sure === true && offered.sure > 0;
+  const at = saved.at;
+  if (at && at.kind === "site" && page.sites.some((x) => x.id === at.id)) s.at = {kind: "site", id: at.id};
+  return s;
+}
+
+/** What a site is, first what it mainly is. */
+export function typesOf(site) {
+  return (site.group ? [site.group] : []).concat(site.kinds.filter((k) => k !== "manufacturing"));
+}
+/** Its types as one phrase: "Own plant, release or distribution". */
+export function typeText(site) {
+  return typesOf(site).map((t) => labelOf(TYPES, t)).map((t, i) => (i && t !== "R&D centre" ? t[0].toLowerCase() + t.slice(1) : t)).join(", ");
+}
+const bucketOf = (site) => (STATUSES.find((b) => b.of.includes(site.status)) || {}).id;
+const stepsOf = (site) => new Set(site.links.filter((l) => l.mine).map((l) => l.step));
+
+/** The filters worth offering: only values that some site here has, each with its count. */
+export function options(page) {
+  const tally = (table, of) => table
+    .map((t) => ({...t, n: page.sites.filter((s) => of(s).includes(t.id)).length}))
+    .filter((t) => t.n);
+  return {
+    types: tally(TYPES, typesOf),
+    steps: tally(STEPS, (s) => [...stepsOf(s)]),
+    statuses: tally(STATUSES, (s) => [bucketOf(s)]),
+    sure: page.sites.filter((s) => s.rating === "A" || s.rating === "B").length,
+  };
+}
+
+export function filtersOn(s) {
+  return ["types", "steps", "statuses"].filter((k) => s[k]).length + (s.sure ? 1 : 0);
+}
+
+/** The sites a view and the filters leave. Inspections and tariffs are read only for plants
+ * that stand: one on paper has nothing to inspect and ships nothing. */
+export function shown(page, s) {
+  return page.sites.filter((site) => {
+    if ((s.view === "fda" || s.view === "supply") && !site.built) return false;
+    if (s.types && !typesOf(site).some((t) => s.types.includes(t))) return false;
+    if (s.steps && ![...stepsOf(site)].some((t) => s.steps.includes(t))) return false;
+    if (s.statuses && !s.statuses.includes(bucketOf(site))) return false;
+    return !s.sure || site.rating === "A" || site.rating === "B";
+  });
+}
+
+export function productOf(page, key) { return page.products.find((p) => p.key === key) || null; }
+export function siteOf(page, id) { return page.sites.find((x) => x.id === id) || null; }
+const makes = (site, product) => product.sites.some((x) => x.site === site.id);
+
+// ---------------------------------------------------------------------------------------------
+// Marks
+// ---------------------------------------------------------------------------------------------
+
+export const SMALL_R = 5;
+export const LARGE_R = 17;
+
+/** The sales a mark is drawn at: the site's, or one product's where it is made there. */
+export function sizeOf(site, product) {
+  if (!product) return site.revenue.size;
+  const here = product.sites.some((x) => x.site === site.id && x.counted);
+  return here && product.revenue ? product.revenue.value : 0;
+}
+/** Area follows sales, so twice the sales reads as twice the mark. */
+export function radius(value, most) {
+  if (!(value > 0) || !(most > 0)) return SMALL_R;
+  return SMALL_R + (LARGE_R - SMALL_R) * Math.sqrt(Math.min(1, value / most));
+}
+// How far each shape's furthest point stands from its middle, for a radius of one. The shapes
+// cover the same area, so a diamond reaches further than a circle.
+export const REACH = {circle: 1, diamond: 1.25, triangle: 1.35, square: 0.89, bar: 1.2, plus: 1.1};
+export const reach = (mark) => mark.r * REACH[mark.shape] + (mark.ring ? 4 : 0);
+/** The largest sales at one site, over every site, so a filter never rescales the marks. */
+export function largest(page) { return Math.max(0, ...page.sites.map((s) => s.revenue.size)); }
+
+export function badgesOf(page, site) {
+  const out = [];
+  for (const kind of ["warning_letter", "rejection"]) {
+    if (site.events.some((e) => e.kind === kind)) out.push(kind);
+  }
+  if (page.due.some((d) => d.kind === "decision" && d.sites.includes(site.id))) out.push("decision");
+  return out;
+}
+/** The project that says most about a site: what is still to come, and of that the largest. */
+export function mainProject(site) {
+  const own = site.projects.slice().sort((a, b) => (b.ahead - a.ahead) || (b.amount || 0) - (a.amount || 0));
+  return own[0] || null;
+}
+/** Whose only plant a site is for some medicines sold from it. A company that says "our only
+ * plant" has not said that nobody else makes the medicine, and a register sometimes names who
+ * does. */
+export function alone(page, site) {
+  if (!site.revenue.only_products.length) return "";
+  const own = site.links.some((l) => l.mine && l.counted && l.sole === "own_only");
+  return own ? `${page.name}'s only plant` : "Only plant";
+}
+/** A site's name inside a sentence that lists several: "Lonza (Visp)", because many names hold
+ * a comma of their own. */
+export const called = (site) => site.name.replace(/^([^,]+), (.+)$/, "$1 ($2)");
+/** What a map calls a site: its town, or its own name where the town is not part of it, as
+ * BioMarin's Shanbally plant stands in Ringaskiddy. */
+export function town(site) {
+  const at = site.place.split(",")[0];
+  return site.group === "own" && !site.name.toLowerCase().includes(at.toLowerCase()) ? site.name.split(",")[0] : at;
+}
+
+/** One site as the view draws it. ``rank`` says which of several sites close together
+ * stands for the group: the largest, or in the regulatory view the one in most trouble. */
+export function markOf(page, site, s, most) {
+  const product = s.product ? productOf(page, s.product) : null;
+  const type = typesOf(site)[0];
+  const size = sizeOf(site, product);
+  const planned = site.links.some((l) => l.mine && ["planned", "clinical", "authorised"].includes(l.stage));
+  const mark = {
+    shape: (TYPES.find((t) => t.id === type) || {shape: "circle"}).shape,
+    tone: "muted", fill: "none", glyph: "", badges: [], r: radius(size, most),
+    ring: site.revenue.only > 0 || site.links.some((l) => l.mine && l.counted && l.sole === "only"),
+    rough: site.precision === "city", dim: !!product && !makes(site, product),
+    title: town(site), figure: "", rank: size / (most || 1),
+  };
+  if (s.view === "plants") {
+    if (size > 0) { mark.tone = "up"; mark.fill = "solid"; mark.figure = money(size, page.revenue.total ? page.revenue.total.unit : "USD"); }
+    else if (site.group && planned) { mark.tone = "up"; mark.rank += 0.001; }
+  } else if (s.view === "fda") {
+    const state = FDA[site.fda.state] || FDA.none;
+    mark.tone = state.tone; mark.glyph = state.glyph; mark.fill = state === FDA.none ? "none" : "solid";
+    mark.badges = badgesOf(page, site);
+    mark.r = Math.max(8, mark.r);
+    mark.rank = Math.max(state.rank, mark.badges.some((b) => b !== "decision") ? 3 : 0) + Math.min(0.9, mark.rank);
+    mark.figure = site.fda.ended ? dateText(site.fda.ended) : "";
+  } else if (s.view === "supply") {
+    // Small marks: the colour under them, which is the country's rate, is what this view says.
+    mark.tone = "text"; mark.fill = size > 0 ? "solid" : "none"; mark.r = SMALL_R + (mark.r - SMALL_R) * 0.4;
+  } else {
+    const project = mainProject(site);
+    if (!project) mark.dim = true;
+    else {
+      const fill = PROJECT_FILL[project.status];
+      mark.tone = fill === "cross" ? "muted" : "up"; mark.fill = fill; mark.r = 9;
+      mark.rank = (project.ahead ? 2 : fill === "cross" ? 0 : 1) + Math.min(0.9, (project.amount || 0) / 1e11);
+      mark.figure = [project.amount ? money(project.amount, project.currency) : "", dateText(project.due)].filter(Boolean).join(", ");
+    }
+    mark.ring = false;
+  }
+  return mark;
+}
+
+/** Every site in the view with its mark, lit ones first and the heaviest first of those. Of
+ * two that weigh the same the company's own plant leads. */
+export function marks(page, s) {
+  const most = largest(page);
+  return shown(page, s).map((site) => ({site, mark: markOf(page, site, s, most)}))
+    .sort((a, b) => (a.mark.dim - b.mark.dim) || b.mark.rank - a.mark.rank
+      || (b.site.group === "own") - (a.site.group === "own") || (a.site.name < b.site.name ? -1 : 1));
+}
+
+/** Two sites nearer than this, in pixels, are one place at the zoom in hand. */
+const ONE_PLACE = 8;
+/** Sites too close to draw apart, as one mark each. ``apart(a, b)`` is the distance between
+ * two sites in pixels. A place is never split: a small plant follows the large one beside it
+ * into that one's mark, or the map would name the town by the lesser of the two. In the tariff
+ * view a mark stands for one rate, and never for plants in the US with plants outside it. */
+export function groups(items, apart, view, page) {
+  const out = [];
+  const rate = (site) => (site.country === "US" ? "US" : (page.tariff.countries[site.country] || {}).rate);
+  for (const item of items) {
+    if (item.mark.dim) continue;
+    const may = view === "supply" ? out.filter((g) => rate(g.lead.site) === rate(item.site)) : out;
+    const home = may.find((g) => g.members.some((m) => apart(m.site, item.site) < ONE_PLACE))
+      || may.find((g) => apart(g.lead.site, item.site) < Math.max(20, reach(g.lead.mark) + reach(item.mark) + 3));
+    if (home) home.members.push(item); else out.push({lead: item, members: [item]});
+  }
+  return out;
+}
+
+const RAD = Math.PI / 180;
+/** Angle between two places on the sphere, in radians. */
+export function angle(a, b) {
+  const p = Math.sin((b.lat - a.lat) * RAD / 2), q = Math.sin((b.lon - a.lon) * RAD / 2);
+  const h = p * p + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * q * q;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+const MOST_TILT = 34;              // degrees the opening leans from the equator
+const unit = ({lon, lat}) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
+const back = ([x, y, z]) => ({lon: Math.atan2(y, x) / RAD, lat: Math.atan2(z, Math.hypot(x, y)) / RAD});
+/** The middle of some places on the sphere, each pulling by its weight. */
+export function middle(places, weigh = () => 1) {
+  const sum = [0, 0, 0];
+  for (const p of places) unit(p).forEach((v, i) => { sum[i] += v * weigh(p); });
+  return back(sum);
+}
+/** Where the globe opens: the middle of the lit sites by weight, turned if it must be so
+ * that the heaviest one is in plain sight. */
+export function opening(items) {
+  const lit = items.filter((i) => !i.mark.dim);
+  if (!lit.length) return {lon: -30, lat: 25, k: 1};
+  const weight = new Map(lit.map(({site, mark}) => [site, 0.2 + Math.sqrt(Math.max(0, mark.rank))]));
+  let at = middle([...weight.keys()], (site) => weight.get(site));
+  at.lat = Math.max(-MOST_TILT, Math.min(MOST_TILT, at.lat));
+  const top = lit[0].site;
+  for (let i = 0; i < 20 && angle(at, top) > 50 * RAD; i += 1) {
+    const a = unit(at), b = unit(top);
+    at = back(a.map((v, j) => v + 0.15 * b[j]));
+  }
+  const spread = Math.max(...lit.map(({site}) => angle(at, site)));
+  const k = spread < 0.5 ? Math.min(2.4, 0.7 / Math.max(0.12, Math.sin(spread) + 0.1)) : 1;
+  return {lon: at.lon, lat: Math.max(-MOST_TILT, Math.min(MOST_TILT, at.lat)), k: Math.max(1, k)};
+}
+
+/** Lit sites a globe hides behind itself, by country and most first. */
+export function hidden(items, inSight) {
+  const by = new Map();
+  for (const {site, mark} of items) {
+    if (mark.dim || inSight(site)) continue;
+    const have = by.get(site.country) || {code: site.country, name: site.country_name, n: 0, lon: site.lon, lat: site.lat};
+    have.n += 1; by.set(site.country, have);
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Labels
+// ---------------------------------------------------------------------------------------------
+
+const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+const CORNERS = [[1, -1], [-1, -1], [1, 1], [-1, 1]];
+/** The middles of a mark's letters, out from one corner of it and measured from its own middle. */
+export const badgeSpots = (mark, [across, down] = CORNERS[0]) =>
+  mark.badges.map((_, i) => [across * (mark.r * 0.75 + 7 + 15 * i), down * (mark.r * 0.75 + 6)]);
+/** The corner each mark's letters stand at: up and to the right, or the first of the others
+ * where they cover no other mark and no other letters. */
+export function badgeCorners(points) {
+  const taken = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}));
+  const out = new Map();
+  for (const p of points.filter((q) => q.mark.badges.length)) {
+    const boxes = (corner) => badgeSpots(p.mark, corner).map(([x, y]) => ({id: p.id, x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}));
+    const corner = CORNERS.find((c) => boxes(c).every((b) => taken.every((t) => t.id === p.id || !hits(b, t)))) || CORNERS[0];
+    out.set(p.id, corner);
+    taken.push(...boxes(corner));
+  }
+  return out;
+}
+
+/** A side as up or down (-1, 0, 1) and left or right (-1, 0, 1). */
+export function sideOf(side) {
+  return [side.startsWith("above") ? -1 : side.startsWith("below") ? 1 : 0,
+    side.endsWith("right") ? 1 : side.endsWith("left") ? -1 : 0];
+}
+/** The box of a label on one side of its mark, ``far`` pixels further out than it need be. The
+ * site being read has square corners drawn about it (``boxed``), so its label clears those. */
+export function spotOf(p, side, w, h, far = 0) {
+  const [up, across] = sideOf(side);
+  const off = far + (!up || !across ? p.r + 6 : p.boxed ? p.r + 2 : p.r * 0.7 + 3);
+  return {x: across > 0 ? p.x + off : across < 0 ? p.x - off - w : p.x - w / 2,
+    y: up < 0 ? p.y - off - h : up > 0 ? p.y + off : p.y - h / 2, w, h};
+}
+/** The line that ties a label set further out to its mark, edge to edge. */
+export function tie(p, box) {
+  const x2 = Math.max(box.x, Math.min(p.x, box.x + box.w)), y2 = Math.max(box.y, Math.min(p.y, box.y + box.h));
+  const at = (p.r + 1) / (Math.hypot(x2 - p.x, y2 - p.y) || 1);
+  return {x1: p.x + (x2 - p.x) * at, y1: p.y + (y2 - p.y) * at, x2, y2};
+}
+/** A line as small boxes along it, to hold against marks and labels. */
+function beads({x1, y1, x2, y2}) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
+  return Array.from({length: n}, (_, i) => ({x: x1 + (x2 - x1) * (i / n) - 1.5, y: y1 + (y2 - y1) * (i / n) - 1.5, w: 3, h: 3}));
+}
+
+const SIDES = ["right", "left", "above", "below", "above right", "above left", "below right", "below left"];
+const FURTHER = [0, 18, 34, 52];
+const HEAVY = 4;                   // labels that may stand off their mark on a line of their own
+
+/** A side for each label, heaviest first, that covers no mark, badge or label, stays inside the
+ * box and out from under what lies over the map (``covers``). One of the heaviest that fits
+ * nowhere close stands further out, tied to its mark by a line. Any other is left off, down to
+ * how many sites its mark stands for (``short``, its width), and hovering the mark still says
+ * it. ``held`` keeps the side a label had, so labels do not hop as the map turns. */
+export function placeLabels(points, box, held, covers = []) {
+  const placed = covers.slice(), out = new Map();
+  const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
+    .concat(points.flatMap((p) => (p.badges || []).map(([x, y]) => ({id: "", x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}))));
+  const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
+  const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
+  const put = (p, w, h, short, reaches) => {
+    const was = (held && held.get(p.id)) || {side: "", far: 0};
+    const tries = reaches.flatMap((far) => SIDES.map((side) => ({side, far})))
+      .sort((a, b) => (b.side === was.side && b.far === (was.far || 0)) - (a.side === was.side && a.far === (was.far || 0)));
+    for (const {side, far} of tries) {
+      const spot = spotOf(p, side, w, h, far), line = far ? beads(tie(p, spot)) : [];
+      if (!inside(spot) || !free(p, spot) || !line.every((q) => free(p, q))) continue;
+      placed.push(spot, ...line);
+      out.set(p.id, {side, short, far});
+      return;
+    }
+  };
+  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY ? FURTHER : [0]); });
+  for (const p of points) if (p.short && !out.has(p.id)) put(p, p.short, 16, true, [0]);
+  return out;
+}
+
+/** What a group's label says. In the tariff view it is the country and its rate, once a
+ * country (``seen`` remembers), because the rate is the country's and not the plant's. */
+export function labelFor(set, view, page, seen) {
+  const {site, mark} = set.lead;
+  if (view !== "supply") return {title: mark.title, figure: mark.figure};
+  const rule = page.tariff.countries[site.country];
+  if (seen.has(site.country) || !rule) return {title: mark.title, figure: ""};
+  seen.add(site.country);
+  return {title: site.country_name, figure: `${rule.rate}%`};
+}
+
+/** A group in words, for a reader who cannot see the map. */
+export function spoken(set, view) {
+  const {site, mark} = set.lead;
+  const more = set.members.length - 1;
+  const said = view === "fda" ? [`FDA: ${(FDA[site.fda.state] || FDA.none).label.toLowerCase()}`, ...mark.badges.map((b) => BADGES[b].label.toLowerCase())]
+    : view === "capacity" ? [(mainProject(site) || {status_text: ""}).status_text.toLowerCase(), mark.figure]
+      : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
+  return [site.name, site.place, ...said].filter(Boolean).join(", ") + (more ? `, and ${count(more, "more site")} close by` : "");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Countries
+// ---------------------------------------------------------------------------------------------
+
+export function rateTone(rate) { return rate <= 0 ? "up" : rate <= 25 ? "flag" : "down"; }
+
+/** What a country is drawn as: the tariff on what is made there, a place the company says it
+ * works in without giving an address, or simply one with a site. */
+export function countries(page, s, items) {
+  const out = new Map();
+  const put = (id, value) => out.set(id, {...(out.get(id) || {}), ...value});
+  for (const {site, mark} of items) {
+    if (mark.dim) continue;
+    put(site.country_id, {code: site.country, name: site.country_name, sites: true});
+    const rule = page.tariff.countries[site.country];
+    if (s.view === "supply" && rule) put(site.country_id, {rate: rule.rate, tone: rateTone(rule.rate)});
+  }
+  if (s.view === "plants" && !s.product) {
+    for (const c of page.countries) if (c.kind === "operations" && !out.has(c.id)) put(c.id, {code: c.code, name: c.name, stated: true});
+  }
+  return out;
+}
+
+/** Everything on file about one country, for its panel. */
+export function countryOf(page, code) {
+  const sites = page.sites.filter((x) => x.country === code);
+  const facts = page.countries.filter((c) => c.code === code);
+  const name = sites.length ? sites[0].country_name : facts.length ? facts[0].name : code;
+  return {code, name, sites: sites.sort((a, b) => b.revenue.size - a.revenue.size || (a.name < b.name ? -1 : 1)),
+    facts, rule: page.tariff.countries[code] || null};
+}
+
+// ---------------------------------------------------------------------------------------------
+// The table
+// ---------------------------------------------------------------------------------------------
+
+export const COLUMNS = [
+  {id: "name", label: "Site"}, {id: "country", label: "Country"},
+  {id: "products", label: "Medicines on sale made there"},
+  {id: "sales", label: "Their sales, $m", num: true}, {id: "fda", label: "Latest FDA result"},
+  {id: "rate", label: "US tariff", num: true}, {id: "project", label: "New capacity"},
+  {id: "rating", label: "Rating"},
+];
+const LAST = "\uffff";
+
+export function row(page, site) {
+  const made = [...new Set(site.links.filter((l) => l.mine && l.counted).map((l) => l.product))];
+  const rule = page.tariff.countries[site.country];
+  const project = mainProject(site);
+  const state = site.fda ? FDA[site.fda.state] || FDA.none : null;
+  return {
+    id: site.id, name: site.name, country: site.country_name, town: site.city, types: typesOf(site),
+    type: typeText(site),
+    products: made, sales: site.revenue.size || null,
+    fda: state && site.built ? {...state, when: site.fda.ended || ""} : null,
+    rate: site.built && rule ? rule.rate : null,
+    project: project ? {status: project.status_text, amount: project.amount, currency: project.currency, due: project.due} : null,
+    rating: site.rating,
+  };
+}
+const KEY = {
+  name: (r) => r.name, country: (r) => r.country,
+  products: (r) => r.products.length || null, sales: (r) => r.sales,
+  fda: (r) => (r.fda ? r.fda.rank * 1e8 + Number((r.fda.when || "0").replace(/-/g, "")) : null),
+  rate: (r) => r.rate, project: (r) => (r.project ? r.project.due || LAST : null), rating: (r) => r.rating,
+};
+/** Rows in the order asked for. A blank is always last, whichever way the column runs. */
+export function table(page, s, sort) {
+  const lit = marks(page, s).filter((i) => !i.mark.dim).map((i) => row(page, i.site));
+  if (!sort || !KEY[sort.by]) return lit;
+  const key = KEY[sort.by], way = sort.down ? -1 : 1;
+  return lit.map((r, i) => ({r, i, k: key(r)})).sort((a, b) => {
+    if (a.k === null || b.k === null) return (a.k === null) - (b.k === null) || a.i - b.i;
+    return (a.k < b.k ? -way : a.k > b.k ? way : 0) || a.i - b.i;
+  }).map((x) => x.r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The panel's facts
+// ---------------------------------------------------------------------------------------------
+
+/** The medicines tied to a site, one line each with its steps, most sales first. */
+export function made(page, site) {
+  const out = new Map();
+  for (const l of site.links) {
+    if (!l.mine) continue;
+    const key = String(l.asset_id || l.product);
+    const have = out.get(key) || {key, asset_id: l.asset_id, name: l.product, revenue: l.revenue, steps: [],
+      counted: false, sole: "", sole_text: "", stages: new Set(), markets: new Set(), rows: []};
+    if (!have.steps.includes(l.step)) have.steps.push(l.step);
+    have.counted = have.counted || l.counted;
+    if (l.sole) { have.sole = l.sole; have.sole_text = l.sole_text; }
+    have.stages.add(l.stage);
+    l.market.forEach((m) => have.markets.add(m));
+    have.rows.push(l);
+    out.set(key, have);
+  }
+  return [...out.values()].map((m) => ({...m, others: elsewhere(page, site, m)}))
+    .sort((a, b) => (b.counted - a.counted) || ((b.revenue || {}).value || 0) - ((a.revenue || {}).value || 0)
+      || (a.name < b.name ? -1 : 1));
+}
+
+/** Whether another site on file does any of the same steps for the same medicine. */
+function elsewhere(page, site, m) {
+  const product = page.products.find((p) => p.key === m.key);
+  if (!product) return [];
+  const ids = new Set(product.sites.filter((x) => x.site !== site.id && x.stage === "commercial" && m.steps.includes(x.step)).map((x) => x.site));
+  return [...ids].map((id) => siteOf(page, id)).filter(Boolean);
+}
+
+/** Products made by others at a shared plant, one line each. */
+export function others(site) {
+  const out = new Map();
+  for (const l of site.links) if (!l.mine) out.set(`${l.owner} ${l.product}`, {owner: l.owner, owner_name: l.owner_name, name: l.product});
+  return [...out.values()];
+}
+
+/** The sites the summary lists: the three the page names, or with a filter on, the first three
+ * of what the filter leaves. */
+export function matters(page, s) {
+  if (!filtersOn(s)) return page.matters.map((id) => siteOf(page, id));
+  const own = {...s, view: "plants", product: ""}, lit = marks(page, own).map((i) => i.site);
+  return (lit.some((x) => x.revenue.size) ? lit.filter((x) => x.revenue.size) : lit).slice(0, 3);
+}
+
+export function fdaCounts(page) {
+  const out = {OAI: 0, VAI: 0, NAI: 0, none: 0};
+  for (const x of page.sites) if (x.built) out[FDA[x.fda.state] ? x.fda.state : "none"] += 1;
+  return out;
+}
+
+/** Each product on sale with where it is made for the US and the rate that country meets.
+ * ``named`` are plants a US source names, ``eu`` plants only the EU register does. Plants in
+ * one town are one place, with how many there are. */
+export function supply(page) {
+  const rate = (code) => (page.tariff.countries[code] || {}).rate;
+  const places = (ids) => {
+    const out = new Map();
+    for (const x of ids.map((id) => siteOf(page, id)).filter(Boolean)) {
+      const key = `${town(x)}|${x.country}`;
+      if (out.has(key)) out.get(key).ids.push(x.id);
+      else out.set(key, {ids: [x.id], town: town(x), country: x.country, rate: rate(x.country)});
+    }
+    return [...out.values()];
+  };
+  return page.products.filter((p) => p.revenue && (p.us_named.length || p.eu_only.length || p.origin.length || p.allowed.length))
+    .map((p) => ({key: p.key, name: p.name, revenue: p.revenue,
+      named: places(p.us_named), eu: places(p.eu_only), allowed: places(p.allowed),
+      origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))}));
+}
+
+/** Two round figures to show how large a mark is. */
+export function scaleSteps(most) {
+  if (!(most > 0)) return [];
+  const nice = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [5, 2, 1].map((m) => m * p).find((x) => x <= v) || p; };
+  const top = nice(most);
+  return [top, nice(top / 8)];
+}

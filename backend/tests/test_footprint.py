@@ -1,0 +1,394 @@
+"""The Footprint registers and the reading of them.
+
+The committed registers are read against a small book holding the real figures the pilot
+companies filed for 2025, so the two examples the tab was approved on are reproduced from
+their sources: BioMarin's Novato plant and Novo Nordisk's Bloomington plant.
+"""
+
+import csv
+import datetime as dt
+import shutil
+
+import pytest
+
+import db
+import footprint
+import footprint_check
+import footprint_words as words
+import response_cache
+
+TODAY = "2026-12-28"
+BMRN = {93: ("Voxzogo", 926.923), 638: ("Vimizim", 792.051), 543: ("Naglazyme", 485.4),
+        572: ("Palynziq", 433.31), 463: ("Brineura", 186.397), 441: ("Aldurazyme", 208.508),
+        51: ("Kuvan", 99.53), 408: ("Roctavian", 35.64), 3433: ("Galafold", None),
+        3435: ("Pombiliti", None)}
+OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "VK2735", None),
+          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351)}
+COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc.", 3221.253),
+             (53, "KRYS", "Krystal Biotech, Inc.", 389.13),
+             (19, "LEGN", "Legend Biotech Corporation", 1028.9),
+             (6, "JNJ", "Johnson & Johnson", 94193.0), (35, "VKTX", "Viking Therapeutics, Inc.", 0.0),
+             (16, "REGN", "Regeneron Pharmaceuticals Inc", 14342.9),
+             (45, "INCY", "Incyte Corporation", 5141.242), (2, "NVO", "Novo Nordisk A/S", None),
+             (12, "SNY", "Sanofi", None), (99, "LLY", "Eli Lilly and Company", None)]
+
+
+@pytest.fixture(scope="module")
+def path(tmp_path_factory):
+    """A book of the pilot companies' filed 2025 figures, in millions of dollars above."""
+    path = tmp_path_factory.mktemp("footprint") / "book.db"
+    db.init(path)
+    out = db.get_connection(path)
+    for key, ticker, name, total in COMPANIES:
+        out.execute("INSERT INTO companies (id, ticker, name, reporting_currency)"
+                    " VALUES (?, ?, ?, 'USD')", (key, ticker, name))
+        if total is not None:
+            out.execute("INSERT INTO financials (company_id, period_end, period_type, metric, value,"
+                        " unit, fiscal_year) VALUES (?, '2025-12-31', 'FY', 'Revenues', ?, 'USD',"
+                        " 2025)", (key, total * 1e6))
+    assets = {k: (43, *v) for k, v in BMRN.items()}
+    assets.update(OTHERS)
+    for key, (owner, name, sales) in assets.items():
+        out.execute("INSERT INTO assets (id, owner_company_id, brand_name) VALUES (?, ?, ?)",
+                    (key, owner, name))
+        if sales is not None:
+            out.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit)"
+                        " VALUES (?, 2025, 'FY', ?, 'USD')", (key, sales * 1e6))
+    # Two products with no row of their own: Vyjuvek is all of Krystal's revenue, and
+    # Pombiliti's 2025 sales are in the report of the company that sold it then.
+    for key, value, source in ((419, 389.13, "KRYS FY2025 10-K"), (3435, 112.508, "Amicus FY2025 10-K")):
+        out.execute("INSERT INTO assumptions (asset_id, scenario, key, value, unit, source)"
+                    " VALUES (?, 'base', 'base_revenue', ?, 'mm USD', ?)", (key, value, source))
+    out.commit()
+    out.close()
+    return path
+
+
+@pytest.fixture(scope="module")
+def conn(path):
+    out = db.get_connection(path)
+    yield out
+    out.close()
+
+
+@pytest.fixture
+def page(conn, monkeypatch):
+    class Day(dt.date):
+        @classmethod
+        def today(cls):
+            return cls.fromisoformat(TODAY)
+    monkeypatch.setattr(footprint.dt, "date", Day)
+    return lambda ticker, **kw: footprint.for_company(conn, ticker, **kw)
+
+
+def _site(page, site_id):
+    return next(s for s in page["sites"] if s["id"] == site_id)
+
+
+# --- the registers themselves ----------------------------------------------------------------
+
+def test_the_registers_pass_their_own_checks():
+    assert footprint_check.problems() == []
+
+
+def test_every_product_named_is_the_books_product(book):
+    assert footprint_check.problems(conn=book) == []
+
+
+def _planted(tmp_path, table, key, edits, extra=None):
+    """The checks' answer to a copy of the registers with one row changed."""
+    root = tmp_path / "footprint"
+    shutil.copytree(footprint.REGISTERS, root)
+    path = root / f"{table}.csv"
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    found = [r for r in rows if r[footprint.KEYS.get(table, "subject")] == key]
+    assert found, f"no {table} row {key}"
+    found[0].update(edits)
+    if extra:
+        rows.append({**found[0], **extra})
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    return footprint_check.problems(footprint.load(root))
+
+
+@pytest.mark.parametrize("table,key,edits,extra,said", [
+    ("sites", "novato-biomarin", {"lat": "-122.534498", "lon": "38.07206"}, None,
+     "is not in United States"),
+    ("sites", "novato-biomarin", {"lon": "122.534498"}, None, "is not in United States"),
+    ("sites", "novato-biomarin", {}, {"site_id": "novato-again"}, "has the FDA number of"),
+    ("sites", "novato-biomarin", {"country": "XX"}, None, "country is XX"),
+    ("sites", "novato-biomarin", {"since": "a while ago"}, None, "since is not a date"),
+    ("sites", "novato-biomarin", {"owner_ticker": "ZZZZ"}, None, "ZZZZ is not covered"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"step": "mixing"}, None, "step is mixing"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"site_id": "nowhere"}, None, "no site nowhere"),
+    ("links", "novato-biomarin.voxzogo.biologic", {}, {"link_id": "made-up"}, "nothing backs it"),
+    ("projects", "krys-astra", {"amount": "5000000"}, None, "an amount and its currency"),
+    ("projects", "krys-astra", {"name": "ASTRA \u2014 second plant"}, None, "a dash in name"),
+    ("inspections", None, {"result": "FAIL"}, None, "result is FAIL"),
+])
+def test_a_planted_fault_is_caught(tmp_path, table, key, edits, extra, said):
+    if key is None:
+        key = footprint.load()[table][0][footprint.KEYS[table]]
+    assert any(said in line for line in _planted(tmp_path, table, key, edits, extra))
+
+
+def test_an_only_plant_needs_the_sources_words(tmp_path):
+    book = footprint.load()
+    row = next(r for r in book["evidence"] if r["fields"] == "sole")
+    said = _planted(tmp_path, "evidence", row["subject"], {})
+    assert said == []
+    root = tmp_path / "bare"
+    shutil.copytree(footprint.REGISTERS, root)
+    text = (root / "evidence.csv").read_text(encoding="utf-8")
+    for quote in {r["quote"] for r in book["evidence"] if r["fields"] == "sole"}:
+        text = text.replace(quote.replace('"', '""'), "It makes our products")
+    (root / "evidence.csv").write_text(text, encoding="utf-8")
+    assert any("called an only plant, and no quote says so" in line
+               for line in footprint_check.problems(footprint.load(root)))
+
+
+def test_the_registers_hold_no_contact_details():
+    """FDA's registration file carries names and emails. None may reach the repository."""
+    for path in footprint.REGISTERS.glob("*.csv"):
+        assert "@" not in path.read_text(encoding="utf-8"), path.name
+
+
+# --- dates and ratings -----------------------------------------------------------------------
+
+def test_a_part_date_is_a_period():
+    assert footprint.day("2027") == dt.date(2027, 1, 1)
+    assert footprint.day("2027", end=True) == dt.date(2027, 12, 31)
+    assert footprint.day("2028-02", end=True) == dt.date(2028, 2, 29)
+    assert footprint.day("2025-12", end=True) == words.last_day("2025-12") == dt.date(2025, 12, 31)
+    assert footprint.day("") is None
+    with pytest.raises(ValueError):
+        footprint.day("Q4 2027")
+
+
+SOURCES = {"filing": {"kind": "filing", "origin": "BioMarin", "standing": "dated",
+                      "dated": "2026-10-28", "retrieved": TODAY},
+           "old": {"kind": "filing", "origin": "BioMarin", "standing": "dated",
+                   "dated": "2024-06-01", "retrieved": TODAY},
+           "older-than-18": {"kind": "filing", "origin": "BioMarin", "standing": "dated",
+                             "dated": "2025-03-01", "retrieved": TODAY},
+           "fda": {"kind": "register", "origin": "FDA", "standing": "living", "dated": "",
+                   "retrieved": TODAY},
+           "label": {"kind": "label", "origin": "BioMarin", "standing": "living", "dated": "",
+                     "retrieved": TODAY},
+           "site": {"kind": "company", "origin": "BioMarin", "standing": "living", "dated": "",
+                    "retrieved": TODAY},
+           "paper": {"kind": "press", "origin": "Fierce", "standing": "dated",
+                     "dated": "2026-11-01", "retrieved": TODAY},
+           "reprint": {"kind": "press", "origin": "BioMarin", "standing": "dated",
+                       "dated": "2026-11-01", "retrieved": TODAY},
+           "map": {"kind": "gazetteer", "origin": "GeoNames", "standing": "living", "dated": "",
+                   "retrieved": TODAY}}
+
+
+@pytest.mark.parametrize("sources,rating", [
+    (["filing", "fda"], "A"),              # a filing, and a regulator that looked for itself
+    (["filing", "paper"], "A"),
+    (["filing"], "B"),
+    (["filing", "label"], "B"),            # one company's word in two documents is one source
+    (["filing", "reprint"], "B"),
+    (["older-than-18", "paper"], "B"),     # official, but not in the last 18 months
+    (["site", "paper"], "B"),
+    (["site"], "C"),
+    (["site", "reprint"], "C"),
+    (["old"], "C"),
+    (["old", "paper"], "C"),
+    (["paper"], "D"),
+    (["map"], "D"),                        # where a town is says nothing about the plant
+    ([], "D"),
+])
+def test_a_rating_follows_the_rule_the_plan_set(sources, rating):
+    rows = [{"source_id": s, "origin": "", "dated": ""} for s in sources]
+    assert footprint.rate(rows, SOURCES, dt.date.fromisoformat(TODAY)) == rating
+
+
+# --- what rests on a plant -------------------------------------------------------------------
+
+def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
+    got = page("BMRN")
+    novato = _site(got, "novato-biomarin")["revenue"]
+    assert sorted(novato["only_products"]) == ["Aldurazyme", "Naglazyme", "Palynziq", "Voxzogo"]
+    assert novato["only"] == pytest.approx(2_054.141e6)
+    assert novato["only_share"] == pytest.approx(0.638, abs=0.001)
+    assert got["answers"]["plants"]["lead"] == (
+        "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
+        "BioMarin plant: Novato, California.")
+    assert got["answers"]["plants"]["more"].startswith(
+        "Plants are on file for medicines that made 94% of 2025 revenue.")
+    assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
+
+
+def test_each_product_counts_once_at_a_plant_however_many_steps_it_has_there(page):
+    novato = _site(page("BMRN"), "novato-biomarin")
+    steps = [l for l in novato["links"] if l["product"] == "Voxzogo"]
+    assert len({l["step"] for l in steps}) == len(steps)
+    assert novato["revenue"]["products"].count("Voxzogo") == 1
+    assert novato["revenue"]["value"] <= 3_221.253e6
+
+
+def test_sales_another_company_booked_are_shown_apart_and_not_in_the_share(page):
+    """Amicus reported Pombiliti's 2025 sales. BioMarin bought it in April 2026."""
+    got = page("BMRN")
+    pombiliti = next(p for p in got["products"] if p["name"] == "Pombiliti")
+    assert pombiliti["revenue"]["basis"] == "forecast base" and not pombiliti["inside"]
+    assert pombiliti["share"] is None
+    placed = sum(v[1] for k, v in BMRN.items() if v[1] and k not in (51, 408))
+    assert got["revenue"]["placed_share"] == pytest.approx(placed / 3221.253, abs=1e-6)
+    assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Kuvan", "Roctavian"]
+
+
+def test_a_product_filed_nowhere_by_line_takes_the_base_its_forecast_starts_from(page):
+    pittsburgh = _site(page("KRYS"), "pittsburgh-krystal")["revenue"]
+    assert pittsburgh["value"] == pytest.approx(389.13e6) and pittsburgh["share"] == 1.0
+
+
+def test_a_partners_sales_carry_no_share_of_the_companys_own(page):
+    raritan = _site(page("LEGN"), "raritan-legend")["revenue"]
+    assert raritan["value"] == pytest.approx(1_887e6)
+    assert raritan["booked_by"] == "Johnson & Johnson" and raritan["share"] is None
+
+
+def test_packing_testing_and_release_put_no_sales_on_a_plant(page):
+    sites = {s["id"]: s for s in page("LEGN")["sites"]}
+    for name in ("lancaster-eurofins", "rockville-bioreliance", "leiden-janssen"):
+        assert sites[name]["revenue"]["size"] == 0, name
+        assert not any(l["counted"] for l in sites[name]["links"]), name
+
+
+def test_only_a_product_on_sale_counts(page):
+    """Planned, trial and allowed uses are shown and never sized."""
+    book = footprint.load()
+    for row in book["links"]:
+        if row["stage"] != "commercial":
+            assert footprint.STAGES[row["stage"]]
+    viking = page("VKTX")
+    assert all(s["revenue"]["size"] == 0 for s in viking["sites"])
+    assert viking["matters"] and viking["answers"]["plants"]["lead"].startswith("Viking has nothing on sale")
+
+
+def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_makes_it(page):
+    """Krystal's second plant is built and makes nothing for sale, so it carries no revenue and
+    the answer still says it is there."""
+    got = page("KRYS")
+    assert got["answers"]["plants"]["lead"].endswith("comes from Vyjuvek, made in Pittsburgh, Pennsylvania.")
+    assert got["answers"]["plants"]["more"].startswith("One more plant is lined up: ASTRA, Coraopolis.")
+    assert _site(got, "coraopolis-krystal")["revenue"]["size"] == 0
+
+
+# --- regulators ------------------------------------------------------------------------------
+
+def test_one_plant_reaches_three_covered_companies(page):
+    """Bloomington: two official action results, a warning letter and two rejections."""
+    seen = [_site(page(t), "bloomington-novo") for t in ("NVO", "REGN", "INCY")]
+    for site in seen:
+        assert {u["ticker"] for u in site["users"]} == {"NVO", "REGN", "INCY"}
+        assert site["fda"]["state"] == "OAI" and site["fda"]["ended"] == "2026-04-24"
+        assert "2025-07-14" in {h["ended"] for h in site["fda"]["history"] if h["result"] == "OAI"}
+        kinds = [e["kind"] for e in site["events"]]
+        assert kinds.count("rejection") == 2 and kinds.count("warning_letter") == 1
+
+
+def test_no_inspection_listed_is_never_a_clean_record(page):
+    for ticker in ("BMRN", "KRYS", "LEGN", "VKTX"):
+        for site in page(ticker)["sites"]:
+            if site["fda"] and not site["fda"]["history"]:
+                assert site["fda"]["state"] in ("none", "unknown")
+                assert "no action" not in site["fda"]["text"].lower()
+
+
+def test_two_areas_on_one_day_read_as_the_worse(conn):
+    reading = footprint.Reading(conn, TODAY)
+    reading.inspections["1"] = [
+        {"ended": "2026-01-01", "result": r, "area": a, "citations": ""}
+        for r, a in (("NAI", "Drug Quality Assurance"), ("OAI", "Blood and Blood Products"))]
+    assert reading.fda({"fei": "1"})["state"] == "OAI"
+
+
+# --- tariffs and projects --------------------------------------------------------------------
+
+def test_a_tariff_is_a_rate_and_never_an_amount(page):
+    got = page("BMRN")["tariff"]
+    assert got["status"] == "none" and got["countries"]["IE"]["rate"] == 15.0
+    assert got["countries"]["US"]["rate"] == 0.0
+    text = " ".join([got["summary"], *page("BMRN")["answers"]["supply"].values()])
+    assert "$" not in text
+
+
+def test_an_amount_printed_for_two_sites_is_counted_once():
+    shared = {"ahead": True, "amount": 2e9, "currency": "USD", "due": "2029", "due_text": "2029"}
+    got, _ = words.capacity({"name": "A", "researched": {}, "projects": [
+        {**shared, "id": "one", "name": "One", "shared_with": "two"},
+        {**shared, "id": "two", "name": "Two", "shared_with": "one"},
+        {"ahead": True, "amount": 5e8, "currency": "USD", "due": "", "due_text": "", "id": "three",
+         "name": "Three", "shared_with": ""}]})
+    assert "$2.50bn announced" in got and got.startswith("Three projects")
+
+
+# --- an earlier date, and the routes ---------------------------------------------------------
+
+def test_an_earlier_date_knows_nothing_published_after_it(page):
+    was = page("BMRN", as_of="2025-12-31")
+    assert was["past"] and footprint.PAST_LIMIT in was["limits"]
+    for site in was["sites"]:
+        for entry in site["evidence"]:
+            assert entry["dated"] <= "2025-12-31"
+        for entry in (site["fda"] or {"history": []})["history"]:
+            assert entry["ended"] <= "2025-12-31"
+    assert was["revenue"]["total"] is None          # 2025's figures were not out yet
+    assert not was["values"]["loaded"]
+    assert "after this date" in was["answers"]["supply"]["lead"]
+
+
+def test_a_company_nobody_has_researched_says_so(page):
+    lilly = page("LLY")
+    assert lilly["researched"] is None and lilly["sites"] == []
+    assert {told["lead"] for told in lilly["answers"].values()} == {
+        "No site research has been done for Eli Lilly yet."}
+    novo = page("NVO")
+    assert novo["researched"] is None and novo["sites"]
+    assert "came up while others were researched" in novo["answers"]["plants"]["more"]
+    # A result on a plant that came up by the way is told, and so is that it is not all of them.
+    regeneron = page("REGN")["answers"]["fda"]
+    assert "Bloomington, Indiana" in regeneron["lead"] or "official action" in regeneron["lead"]
+    assert "has not been researched yet" in regeneron["more"]
+
+
+def test_every_sentence_keeps_the_house_style(page):
+    for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "LLY"):
+        said = page(ticker)["answers"].values()
+        for text in [t["lead"] for t in said] + [t["more"] for t in said if t["more"]]:
+            assert text.endswith(".") and "\u2014" not in text and "  " not in text
+            assert not any(w in text.lower() for w in ("additionally", "highlight", "pivotal"))
+
+
+def test_the_routes_answer_and_are_never_cached(path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import main
+    monkeypatch.setattr(db, "DB_PATH", path)
+    client = TestClient(main.app)
+    assert client.get("/companies/bmrn/footprint").json()["ticker"] == "BMRN"
+    assert client.get("/companies/ZZZZ/footprint").status_code == 404
+    assert client.get("/companies/BMRN/footprint?as_of=soon").status_code == 400
+    site = client.get("/sites/bloomington-novo").json()
+    assert {u["ticker"] for u in site["site"]["users"]} == {"NVO", "REGN", "INCY"}
+    assert client.get("/sites/atlantis").status_code == 404
+    assert not response_cache.cacheable("/companies/BMRN/footprint", "")
+    assert not response_cache.cacheable("/sites/bloomington-novo", "")
+
+
+def test_a_corrected_site_revalues_nothing():
+    """The registers sit outside the folder whose newest file stamps every valuation, and
+    no module but the API's reads them."""
+    assert response_cache.DATA_DIR not in footprint.REGISTERS.parents
+    readers = [p.name for p in db.BACKEND_DIR.glob("*.py")
+               if "import footprint" in p.read_text(encoding="utf-8")
+               or "from footprint" in p.read_text(encoding="utf-8")]
+    assert sorted(readers) == ["footprint.py", "footprint_check.py", "main.py"]
