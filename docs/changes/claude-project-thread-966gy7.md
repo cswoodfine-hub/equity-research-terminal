@@ -20,6 +20,10 @@ book published on 2026-12-28. The engine fingerprint moves, because files under 
     Price tab, off until asked for.
   - A drug's next readout is the soonest the page's own calendar expects. The registry goes on dating a
     study that has read out (VDPHL01's said December 2026 with its result announced in November).
+  - A priced readout is dated by the catalyst's own best date, at its precision: the company's words where
+    it has given any ("H1 2027", linked to the page that says so), else the registry's month. The Catalysts
+    tab's context (`comps-context`) still carries the registry's date alone: Datroway's NCT05687266 is
+    November 2027 there and the first half of 2027 in AstraZeneca's own appendix.
   - A read that takes over 8 seconds does not hold the page: it is drawn without it and the frame asks
     again (`{want: "all"}`, up to 120 seconds). A panel whose read failed says so.
 - **Price** (`price_tab_view.py`, `price_tab_page.py`). Candles and volume on arrival, nothing else on.
