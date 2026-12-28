@@ -163,7 +163,7 @@ export function mountMap(host, hooks) {
       if (!on) continue;
       node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
       node.style.opacity = Math.min(1, facing * 7);
-      points.push({set, id: site.id, x, y, r: core.reach(mark) + (site.id === model.site ? 6 : 0), facing, badges: badgeBox(mark)});
+      points.push({set, id: site.id, x, y, r: core.reach(mark) + (site.id === model.site ? 6 : 0), boxed: site.id === model.site, facing, badges: badgeBox(mark)});
     }
     for (const {site} of model.items.filter((i) => i.mark.dim)) {
       ids.add(site.id);
@@ -197,12 +197,12 @@ export function mountMap(host, hooks) {
     });
     if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, hooks.covers());
     fill(names, wanted.filter((q) => sides.has(q.id)).map((q) => {
-      const {side, short} = sides.get(q.id), tall = short ? 16 : q.h;
-      const [up, across] = core.sideOf(side), gap = up && across ? q.r * 0.7 + 3 : q.r + 6;
-      const x = q.x + across * gap, top = up < 0 ? q.y - gap - tall : up > 0 ? q.y + gap : q.y - tall / 2;
-      const line = (name, n, text) => h("tspan", {class: name, x: x.toFixed(1), y: (top + n).toFixed(1)}, text);
-      return h("text", {"text-anchor": across > 0 ? "start" : across < 0 ? "end" : "middle", class: "name"},
-        short ? line("name-more", 12, `+${q.more}`) : [line("name-title", 12, q.title), q.more > 0 && h("tspan", {class: "name-more"}, ` +${q.more}`), q.figure && line("name-figure", 27, q.figure)]);
+      const {side, short, far} = sides.get(q.id), across = core.sideOf(side)[1];
+      const spot = core.spotOf(q, side, short ? q.short : q.w, short ? 16 : q.h, far), at_ = far && core.tie(q, spot);
+      const x = across > 0 ? spot.x : across < 0 ? spot.x + spot.w : q.x;
+      const line = (name, n, text) => h("tspan", {class: name, x: x.toFixed(1), y: (spot.y + n).toFixed(1)}, text);
+      return h("g", null, at_ && h("line", {class: "name-tie", ...at_}), h("text", {"text-anchor": across > 0 ? "start" : across < 0 ? "end" : "middle", class: "name"},
+        short ? line("name-more", 12, `+${q.more}`) : [line("name-title", 12, q.title), q.more > 0 && h("tspan", {class: "name-more"}, ` +${q.more}`), q.figure && line("name-figure", 27, q.figure)]));
     }));
   }
 

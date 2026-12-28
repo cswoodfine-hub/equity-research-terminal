@@ -11,7 +11,7 @@
 import * as core from "./core.js";
 import {h, fill, chip, shapeMark, icon, outline} from "./dom.js";
 import {mountMap} from "./globe.js";
-import {renderSheet} from "./sheet.js";
+import {refit, renderSheet} from "./sheet.js";
 import {renderTable} from "./table.js";
 
 const LEAST_H = 560, GAP = 16, FALLBACK_H = 760;
@@ -45,7 +45,7 @@ function copyFonts() {
     }
   } catch (e) { return; }
   into.textContent = faces;
-  if (faces && document.fonts) document.fonts.ready.then(() => map && map.repaint());
+  if (faces && document.fonts) document.fonts.ready.then(() => { if (map) { map.repaint(); refit(el.sheet); } });
 }
 const main = () => { try { return window.parent.document.querySelector('[data-testid="stMain"]'); } catch (e) { return null; } };
 /** As tall as the window leaves under the terminal's own bar, so the page never scrolls. */
@@ -143,6 +143,7 @@ function build() {
     h("header", {class: "head"}, h("div", {class: "told"}, el.answer, el.more), h("div", {class: "controls"}, el.views, h("span", {class: "pick"}, el.product, icon("down")),
       h("div", {class: "options"}, el.options, el.menu), el.reset, el.maps)),
     h("main", {class: "body"}, el.stage, el.sheet), el.said);
+  new ResizeObserver(() => refit(el.sheet)).observe(el.sheet);
   map = mountMap(el.map, {
     pick: (at) => { if (at || s.at) act.pick(at); },
     rested: away,
@@ -258,11 +259,11 @@ function key(items, lit) {
           h("circle", {class: "size-ring", cx: sizes[i] + 1, cy: high - sizes[i] - 1, r: sizes[i]})), core.money(v, page.revenue.total ? page.revenue.total.unit : "USD"))))));
     }
     if (has((m) => m.tone === "up" && m.fill === "none")) rows.push(line(shapeMark("circle", "up", false), "Lined up, allowed or for trials"));
-    if (has((m) => m.ring)) rows.push(line(h("span", {class: "ring-key", "aria-hidden": "true"}), "Only plant for a medicine"));
+    if (has((m) => m.ring)) rows.push(line(h("span", {class: "ring-key", "aria-hidden": "true"}), "Its only plant for a medicine"));
   } else if (s.view === "fda") {
     for (const k of ["OAI", "VAI", "NAI", "none"]) if (has((m) => m.glyph === core.FDA[k].glyph)) rows.push(line(chip(core.FDA[k], 14), core.FDA[k].label));
     for (const [k, b] of Object.entries(core.BADGES)) if (has((m) => m.badges.includes(k))) rows.push(line(h("span", {class: "badge-tag", "data-tone": b.tone}, b.letter), b.label));
-    if (has((m) => m.r > 8)) rows.push(h("div", {class: "soft"}, "Larger marks have more sales behind them"));
+    if (has((m) => m.r > 8)) rows.push(h("div", {class: "soft"}, "Larger marks, more sales"));
   } else if (s.view === "supply") {
     const rates = [...new Set(lit.map(({site}) => (page.tariff.countries[site.country] || {}).rate).filter((r) => r !== undefined))].sort((a, b) => a - b);
     if (rates.length) rows.push(h("div", null, "US tariff by country"));
@@ -315,7 +316,7 @@ function tip(set, at, box) {
   const lines = {
     plants: [mark.figure && h("div", {class: "tip-figure"}, mark.figure),
       makes.length ? `${makes.slice(0, 3).join(", ")}${makes.length > 3 ? ` and ${makes.length - 3} more` : ""}` : null,
-      r.only > 0 && `Only plant for ${core.money(r.only, r.unit)} of it`],
+      r.only > 0 && `${core.alone(page, x)} for ${core.money(r.only, r.unit)} of it`],
     fda: [x.fda && h("div", {class: "tip-state"}, chip(core.FDA[x.fda.state] || core.FDA.none), (core.FDA[x.fda.state] || core.FDA.none).label), x.fda && x.fda.ended && core.dateText(x.fda.ended),
       mark.badges.map((b) => h("div", {class: "tip-state"}, h("span", {class: "badge-tag", "data-tone": core.BADGES[b].tone}, core.BADGES[b].letter), core.BADGES[b].label))],
     supply: [rule && h("div", {class: "tip-figure"}, x.country === "US" ? "No tariff" : `${rule.rate}%`), rule && `on medicines made in ${x.country_name}`],

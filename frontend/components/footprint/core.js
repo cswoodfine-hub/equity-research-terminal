@@ -210,6 +210,14 @@ export function mainProject(site) {
   const own = site.projects.slice().sort((a, b) => (b.ahead - a.ahead) || (b.amount || 0) - (a.amount || 0));
   return own[0] || null;
 }
+/** Whose only plant a site is for some medicines sold from it. A company that says "our only
+ * plant" has not said that nobody else makes the medicine, and a register sometimes names who
+ * does. */
+export function alone(page, site) {
+  if (!site.revenue.only_products.length) return "";
+  const own = site.links.some((l) => l.mine && l.counted && l.sole === "own_only");
+  return own ? `${page.name}'s only plant` : "Only plant";
+}
 /** A site's name inside a sentence that lists several: "Lonza (Visp)", because many names hold
  * a comma of their own. */
 export const called = (site) => site.name.replace(/^([^,]+), (.+)$/, "$1 ($2)");
@@ -337,40 +345,61 @@ export function hidden(items, inSight) {
 
 const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** A side for each label, heaviest first, that covers no mark, badge or label, stays inside the
- * box and out from under what lies over the map (``covers``). One that fits nowhere is left
- * off, down to how many sites its mark stands for (``short``, its width), and hovering the
- * mark still says it. ``held`` keeps the side a label had, so labels do not hop as the map
- * turns. */
-export function placeLabels(points, box, held, covers = []) {
-  const placed = covers.slice(), out = new Map();
-  const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
-    .concat(points.filter((p) => p.badges).map((p) => ({id: "", x: p.x + p.badges.x, y: p.y + p.badges.y, w: p.badges.w, h: p.badges.h})));
-  const put = (p, w, h, short) => {
-    const gap = p.r + 6, near = p.r * 0.7 + 3;
-    const at = {
-      right: {x: p.x + gap, y: p.y - h / 2}, left: {x: p.x - gap - w, y: p.y - h / 2},
-      above: {x: p.x - w / 2, y: p.y - gap - h}, below: {x: p.x - w / 2, y: p.y + gap},
-      "above right": {x: p.x + near, y: p.y - near - h}, "above left": {x: p.x - near - w, y: p.y - near - h},
-      "below right": {x: p.x + near, y: p.y + near}, "below left": {x: p.x - near - w, y: p.y + near},
-    };
-    const first = held && held.has(p.id) ? held.get(p.id).side : "";
-    const side = Object.keys(at).sort((a, b) => (b === first) - (a === first)).find((name) => {
-      const spot = {...at[name], w, h};
-      return spot.x >= box.x && spot.y >= box.y && spot.x + w <= box.x + box.w && spot.y + h <= box.y + box.h
-        && !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
-    });
-    if (side) { placed.push({...at[side], w, h}); out.set(p.id, {side, short}); }
-  };
-  for (const p of points) if (p.w) put(p, p.w, p.h, false);
-  for (const p of points) if (p.short && !out.has(p.id)) put(p, p.short, 16, true);
-  return out;
-}
-
 /** A side as up or down (-1, 0, 1) and left or right (-1, 0, 1). */
 export function sideOf(side) {
   return [side.startsWith("above") ? -1 : side.startsWith("below") ? 1 : 0,
     side.endsWith("right") ? 1 : side.endsWith("left") ? -1 : 0];
+}
+/** The box of a label on one side of its mark, ``far`` pixels further out than it need be. The
+ * site being read has square corners drawn about it (``boxed``), so its label clears those. */
+export function spotOf(p, side, w, h, far = 0) {
+  const [up, across] = sideOf(side);
+  const off = far + (!up || !across ? p.r + 6 : p.boxed ? p.r + 2 : p.r * 0.7 + 3);
+  return {x: across > 0 ? p.x + off : across < 0 ? p.x - off - w : p.x - w / 2,
+    y: up < 0 ? p.y - off - h : up > 0 ? p.y + off : p.y - h / 2, w, h};
+}
+/** The line that ties a label set further out to its mark, edge to edge. */
+export function tie(p, box) {
+  const x2 = Math.max(box.x, Math.min(p.x, box.x + box.w)), y2 = Math.max(box.y, Math.min(p.y, box.y + box.h));
+  const at = (p.r + 1) / (Math.hypot(x2 - p.x, y2 - p.y) || 1);
+  return {x1: p.x + (x2 - p.x) * at, y1: p.y + (y2 - p.y) * at, x2, y2};
+}
+/** A line as small boxes along it, to hold against marks and labels. */
+function beads({x1, y1, x2, y2}) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
+  return Array.from({length: n}, (_, i) => ({x: x1 + (x2 - x1) * (i / n) - 1.5, y: y1 + (y2 - y1) * (i / n) - 1.5, w: 3, h: 3}));
+}
+
+const SIDES = ["right", "left", "above", "below", "above right", "above left", "below right", "below left"];
+const FURTHER = [0, 18, 34, 52];
+const HEAVY = 4;                   // labels that may stand off their mark on a line of their own
+
+/** A side for each label, heaviest first, that covers no mark, badge or label, stays inside the
+ * box and out from under what lies over the map (``covers``). One of the heaviest that fits
+ * nowhere close stands further out, tied to its mark by a line. Any other is left off, down to
+ * how many sites its mark stands for (``short``, its width), and hovering the mark still says
+ * it. ``held`` keeps the side a label had, so labels do not hop as the map turns. */
+export function placeLabels(points, box, held, covers = []) {
+  const placed = covers.slice(), out = new Map();
+  const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
+    .concat(points.filter((p) => p.badges).map((p) => ({id: "", x: p.x + p.badges.x, y: p.y + p.badges.y, w: p.badges.w, h: p.badges.h})));
+  const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
+  const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
+  const put = (p, w, h, short, reaches) => {
+    const was = (held && held.get(p.id)) || {side: "", far: 0};
+    const tries = reaches.flatMap((far) => SIDES.map((side) => ({side, far})))
+      .sort((a, b) => (b.side === was.side && b.far === (was.far || 0)) - (a.side === was.side && a.far === (was.far || 0)));
+    for (const {side, far} of tries) {
+      const spot = spotOf(p, side, w, h, far), line = far ? beads(tie(p, spot)) : [];
+      if (!inside(spot) || !free(p, spot) || !line.every((q) => free(p, q))) continue;
+      placed.push(spot, ...line);
+      out.set(p.id, {side, short, far});
+      return;
+    }
+  };
+  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY ? FURTHER : [0]); });
+  for (const p of points) if (p.short && !out.has(p.id)) put(p, p.short, 16, true, [0]);
+  return out;
 }
 
 /** What a group's label says. In the tariff view it is the country and its rate, once a
@@ -390,7 +419,7 @@ export function spoken(set, view) {
   const more = set.members.length - 1;
   const said = view === "fda" ? [`FDA: ${(FDA[site.fda.state] || FDA.none).label.toLowerCase()}`, ...mark.badges.map((b) => BADGES[b].label.toLowerCase())]
     : view === "capacity" ? [(mainProject(site) || {status_text: ""}).status_text.toLowerCase(), mark.figure]
-      : [mark.figure && `${mark.figure} of sales`, mark.ring && "only plant for some of them"];
+      : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
   return [site.name, site.place, ...said].filter(Boolean).join(", ") + (more ? `, and ${count(more, "more site")} close by` : "");
 }
 

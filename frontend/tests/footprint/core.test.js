@@ -90,6 +90,13 @@ test("key plants are drawn at the sales made there, and only a source makes one 
   assert.deepEqual([next.fill, next.tone], ["none", "up"]);
 });
 
+test("a company's only plant is not called the only one anywhere", () => {
+  const north = core.siteOf(P, "north"), says = (sole) => core.alone(P, {...north, links: north.links.map((l) => (l.sole ? {...l, sole} : l))});
+  assert.equal(says("only"), "Only plant");
+  assert.equal(says("own_only"), "Testco's only plant");
+  assert.equal(core.alone(P, core.siteOf(P, "river")), "");
+});
+
 test("a medicine lights its own plants at its own sales and rescales nothing", () => {
   const north = mark("north", {product: "2"}), lab = mark("lab", {product: "2"});
   assert.equal(north.figure, "$500m");
@@ -145,13 +152,8 @@ test("the globe opens with the heaviest plant in sight and counts what it hides"
 
 const BOX = {x: 0, y: 0, w: 400, h: 300};
 const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-/** Where a label was put, as a box, from the side it was given. */
-function boxOf(p, {side, short}) {
-  const w = short ? p.short : p.w, h = short ? 16 : p.h, [up, across] = core.sideOf(side), gap = p.r + 6, near = p.r * 0.7 + 3;
-  if (!up) return {x: across > 0 ? p.x + gap : p.x - gap - w, y: p.y - h / 2, w, h};
-  if (!across) return {x: p.x - w / 2, y: up < 0 ? p.y - gap - h : p.y + gap, w, h};
-  return {x: across > 0 ? p.x + near : p.x - near - w, y: up < 0 ? p.y - near - h : p.y + near, w, h};
-}
+/** Where a label was put, as a box. */
+const boxOf = (p, {side, short, far}) => core.spotOf(p, side, short ? p.short : p.w, short ? 16 : p.h, far);
 
 test("no label covers a mark, another label or what lies over the map", () => {
   const points = [];
@@ -174,6 +176,26 @@ test("a label that fits nowhere falls back to its count, and one that fits keeps
   const free = [{id: "a", x: 200, y: 150, r: 8, w: 60, h: 30, short: 0}];
   assert.equal(core.placeLabels(free, BOX, null).get("a").side, "right");
   assert.equal(core.placeLabels(free, BOX, new Map([["a", {side: "below left"}]])).get("a").side, "below left");
+  // The site being read has square corners about it, and a label off its corner clears them.
+  const corner = (boxed) => core.spotOf({...free[0], r: 24, boxed}, "below right", 60, 30).x - 200;
+  assert.ok(corner(true) >= 24 && corner(false) < 24);
+});
+
+test("one of the heaviest plants stands its name off on a line before going without", () => {
+  // Eight marks round the middle one, with gaps between them for a line and none for its name.
+  const ring = Array.from({length: 8}, (_, i) => (i + 0.5) * Math.PI / 4).map((a) => [36 * Math.cos(a), 36 * Math.sin(a)]);
+  const points = [{id: "mid", x: 200, y: 150, r: 16, w: 80, h: 30, short: 0}, ...ring.map(([x, y], i) => ({id: `n${i}`, x: 200 + x, y: 150 + y, r: 4, w: 0, h: 16, short: 0}))];
+  const got = core.placeLabels(points, BOX, null).get("mid");
+  assert.ok(got.far > 0, "it stands off");
+  const line = core.tie(points[0], boxOf(points[0], got));
+  assert.ok(Math.abs(Math.hypot(line.x1 - 200, line.y1 - 150) - 17) < 1e-9, "the line starts at the mark's edge");
+  for (const n of points.slice(1)) for (let i = 0; i <= 20; i += 1) {
+    const x = line.x1 + (line.x2 - line.x1) * i / 20, y = line.y1 + (line.y2 - line.y1) * i / 20;
+    assert.ok(Math.hypot(x - n.x, y - n.y) > n.r - 1, `the line crosses ${n.id}`);
+  }
+  // A lighter one in the same place goes without.
+  const light = [...Array(4).keys()].map((i) => ({id: `h${i}`, x: 40 + 90 * i, y: 280, r: 6, w: 20, h: 16, short: 0}));
+  assert.equal(core.placeLabels([...light, ...points], BOX, null).has("mid"), false);
 });
 
 test("in the tariff view a label gives the country's rate once, then the town", () => {
