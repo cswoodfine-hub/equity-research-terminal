@@ -18,7 +18,7 @@ For CLAUDE.md, under the cost architecture:
   in Pfizer's cost of sales. Regeneron's share of Dupixent and Kevzara was in Sanofi's other-costs charge.
 
 Measured on top of part 7, on main cc09f3ea and the 28 Dec 16:51Z copy: 11 move, book $4,441.1bn to
-$4,607.9bn (+$166.7bn, +3.8%). PFE 10.92 to 19.04, LLY +5.2%, MRK +8.3%, AZN +9.3%, SNY 61.99 to 71.97,
+$4,603.7bn (+$162.5bn, +3.7%). PFE 10.92 to 19.04, LLY +5.2%, MRK +12.9%, AZN +9.3%, SNY 61.99 to 63.84,
 REGN -9.4%, BIIB +22.2%, JNJ +1.0%, ABBV +1.2%, INCY +2.2%, LEGN +0.9%. Solved on 2025 alone or on 2024 and
 2025, each charge lands within 3.1 points of the one used, Pfizer's 2024 to 2025 figure the furthest (6.2%
 against 9.2%). The seven others rebuilt stay at their floor.
