@@ -400,13 +400,13 @@ KI_LABELS = (
     "revenue", "products on sale", "approved products", "product on sale", "approved product",
     "late-stage", "in trials",
     # the panels, their switches and their column heads
-    "Morning note", "Key assets", "What comes next", "Marketed", "Pipeline", "Biggest",
+    "Morning note", "Key assets", "Readouts and decisions", "Marketed", "Pipeline", "Biggest",
     "Soonest", "Price", "Sales", "Bigger graph", "in 12 months",
     "$ a share", "Of revenue", "Odds", "Peak", "Next readout", "Protected to", "Due",
     "Readout", "fails", "works",
     # the panel of tabs, and what opens beside the page
     "Events", "Value", "Peers", "Exclusivity", "Deals", "News", "All figures",
-    "Loss of exclusivity", "How it adds up",
+    "Loss of exclusivity", "Where the value comes from",
     # what an exclusivity date is
     "patent", "12y biologic", "orphan", "settlement", "model year", "exclusivity",
     # the note's own actions
