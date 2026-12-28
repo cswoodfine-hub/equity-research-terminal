@@ -458,6 +458,31 @@ def test_g_and_a_leaves_out_the_lines_that_carry_their_own_stack():
     assert budget["intensity"] == pytest.approx(290.0 / 800.0)
 
 
+def test_a_line_outside_reported_revenue_does_not_shrink_the_revenue_research_is_read_on():
+    """Sanofi and Novartis report other revenues beside net sales. Taken out of net sales
+    too, they read Sanofi's R&D share at 18.1% where its filings give 16.9%."""
+    years = list(range(2026, 2041))
+    medicine = _pipeline_part(launch=2026, pos=1.0, revenue=800.0)
+    medicine["is_marketed"] = True
+
+    def line(inside, rd=10.0):
+        return {"line": "VaxServe", "buys_launches": False, "in_reported_revenue": inside,
+                "wacc": 0.1, "dcf_years": years, "pos": 1.0,
+                "pnl_share": [{"revenue": 200.0, "cogs": 100.0, "royalty": 0.0, "sga": 30.0,
+                               "rd": rd, "other": 0.0, "ebit": 60.0, "tax": 15.0,
+                               "fcff": 45.0} for _ in years],
+                "cost_rates": {"tax_rate": 0.25, "sga_pct": 0.15}}
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+
+    def share(*lines):
+        got = V.company_bridge(None, [medicine, *lines], _context(company=company))
+        return got["research"]["budget"]["intensity"]
+    assert share(line(True)) == pytest.approx(290.0 / 800.0)
+    assert share(line(False)) == pytest.approx(290.0 / 1000.0)
+    assert share(line(False, rd=0.0)) == share() == pytest.approx(0.30)
+
+
 def test_costs_follow_the_revenue_the_book_carries_not_only_the_tagged_rows():
     """AbbVie's tagged product rows held 78% of its revenue while its book sold all of it,
     so its G&A and R&D were scaled to 78%. The book's own anchor-year revenue is read

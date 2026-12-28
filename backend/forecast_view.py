@@ -4101,8 +4101,12 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     # pipeline, then the company's own share of revenue; less the named development.
     other_rd = sum((rows[0].get("rd") or 0.0) for rows in
                    ((p.get("pnl_share") or []) for p in other_lines) if rows)
+    # Only a line the filed revenue holds comes out of it. Sanofi and Novartis report other
+    # revenues beside net sales, so taking those lines out of net sales as well read
+    # Sanofi's R&D share at 18.1% where its filings give 16.9% (2026-12-28).
     other_revenue = sum((rows[0].get("revenue") or 0.0) for rows in
-                        ((p.get("pnl_share") or []) for p in other_lines) if rows)
+                        ((p.get("pnl_share") or []) for p in other_lines
+                         if p.get("in_reported_revenue", True)) if rows)
     rd_base = max(0.0, (co.get("rd") or 0.0) * coverage - other_rd)
     # The medicines' own R&D share: the group's less what its other lines carry, on the
     # group's revenue less theirs (Johnson & Johnson's MedTech spends 9% of its sales on
