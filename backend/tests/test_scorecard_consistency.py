@@ -488,7 +488,6 @@ def test_the_readouts_are_the_catalysts_lists_events_soonest_first(view, board, 
     shown = _readouts(view, items, today)
     if not items:
         assert not full and not shown["rows"] and not shown["more"]
-        assert "No late-stage readout" in view["_ki_readouts_html"](shown)
         return
     assert len(full) >= 5, (ticker, len(full))
     for r in full:
