@@ -368,3 +368,17 @@ def test_debt_older_than_the_cash_it_is_netted_against_is_its_own_check():
     assert checks["debt"]["state"] == "breach" and checks["debt"]["detail"].startswith(
         "1 company nets debt from a report more than 100 days older than the cash: NVS")
     assert "debt" not in {c["key"] for c in F.sheet_checks({"stale_sheets": []})}
+
+
+def test_a_company_with_no_product_at_its_filed_quarter_is_a_breach():
+    """FR-1, through S3's asset_revenue.quarters_behind: on 26 Dec twenty companies had no
+    product at Q3 2026 though each one's Q3 release was in the book."""
+    assert F.quarter_checks(None) == []
+    (ok,) = F.quarter_checks([])
+    assert ok["state"] == "ok"
+    rows = [{"ticker": "JNJ", "company_behind": True}, {"ticker": "ABBV", "company_behind": True},
+            {"ticker": "LLY", "company_behind": False}]
+    (check,) = F.quarter_checks(rows)
+    assert check["key"] == "product_quarters" and check["state"] == "breach"
+    assert check["detail"] == ("2 companies have no product at the quarter their filed results"
+                               " cover: ABBV, JNJ; 1 more have some products behind it")

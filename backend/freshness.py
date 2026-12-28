@@ -423,6 +423,28 @@ def sheet_checks(registers: dict | None) -> list[dict]:
     return out
 
 
+# --- the product quarters (FR-1, from S3's asset_revenue) ---------------------------
+
+def quarter_checks(rows: list | None) -> list[dict]:
+    """The companies whose newest product quarter is older than the quarter of a results
+    report they filed more than ten days ago, from ``asset_revenue.quarters_behind`` (S3,
+    #100). On 26 Dec only 185 of 395 selling products reached Q3 2026 and twenty
+    companies had none there, with each one's Q3 release in the book (FR-1). A breach
+    names the companies with no product at that quarter; those with only some products
+    behind are counted in the detail. No check where the run could not work it out."""
+    if rows is None:
+        return []
+    whole = sorted(r["ticker"] for r in rows if r.get("company_behind"))
+    part = sorted(r["ticker"] for r in rows if not r.get("company_behind"))
+    detail = (f"{len(whole)} compan{'y has' if len(whole) == 1 else 'ies have'} no product at the"
+              f" quarter their filed results cover: {', '.join(whole)}" if whole
+              else "every company has a product at the quarter its filed results cover")
+    if part:
+        detail += f"; {len(part)} more have some products behind it"
+    return [{"key": "product_quarters", "tier": "A", "state": "breach" if whole else "ok",
+             "count": len(whole), "companies": whole, "partly": part, "detail": detail}]
+
+
 # --- the document ------------------------------------------------------------------
 
 def runs_from(conn, limit: int = LOOK_BACK) -> list:
