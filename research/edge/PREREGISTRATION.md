@@ -680,6 +680,15 @@ same days. That is on the changing code: known, and not a read of this test.
   event. Edits a rule made from an event (a readout, a regulator's decision) stay. Each
   line carries the count of edits reversed and their effect on the company's value. A day
   on which that effect exceeds 0.1% of any company's value is marked.
+- **Data files a refresh loads** (added on 28 December 2026, before any month of P was
+  read). The product revenue, regional sales and claims rows a person keeps in the tag's
+  data files are put back each day as the book held them at the cut, with the tag's own
+  files loaded over them. The rows put back count towards the day's reversed total and
+  its effect. Rows a fetcher or a parser wrote are filed facts and flow in. Measured on
+  28 December 2026 with January's queued changes: without this 67 of 76 values of the
+  scored version would have moved, with it none. What can still reach a scored version is
+  a rule's write from an event, whatever version of the rule wrote it, and a change to
+  the code that parses filings: each day's run line lists the changes it detects.
 - **The version in force** at a month end is the newest scored tag cut at least one day
   before that month end. A version is cut at most once a month. A defect found in a
   scored version is written on a register against it, with its effect measured on a copy
