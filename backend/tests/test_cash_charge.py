@@ -114,3 +114,32 @@ def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ti
     assert owed["royalty_pct"] == pytest.approx(CS.partner_profits()[ticker][0]["royalty"])
     assert "royalty_pct" not in other
     assert owed["other_costs_pct"] == other["other_costs_pct"] == CS.cash_charges()[ticker]["charge"]
+
+
+def test_the_cash_is_before_tax_so_nothing_added_to_it_is_grossed_up(monkeypatch):
+    """The capital-spending and working-capital restatements carry a ``cut`` grossed up for tax, made
+    for a charge solved after tax. Taken here it understated Sanofi's and Lilly's charges."""
+    filed = {"Revenues": 1000.0, "CashFlowOperating": 200.0, "CapitalExpenditure": 50.0,
+             "ShareBasedCompensation": 10.0, "CostOfRevenue": 300.0,
+             "SellingGeneralAndAdministrative": 200.0, "ResearchAndDevelopmentExpense": 200.0}
+
+    class Book:
+        def execute(self, *_):
+            return self
+
+        def fetchone(self):
+            return {"id": 1}
+    monkeypatch.setitem(cash_charge.IA.WINDOWS, "TST", (2025, 2025))
+    monkeypatch.setattr(cash_charge.IA, "fy_series", lambda c, i, m, a, b: (
+        {2025: {"value": filed[m] * 1e6, "unit": "USD"}} if m in filed else {}))
+    monkeypatch.setattr(cash_charge.CF, "measure", lambda *a: {"book": 0.30, "floor": 0.0})
+    monkeypatch.setattr(cash_charge.CF, "_modal", lambda *a: 0.10)
+    monkeypatch.setattr(cash_charge.OC, "measure", lambda *a: {"deals": 5.0, "settlements": 1.0})
+    monkeypatch.setattr(cash_charge.IA, "measure", lambda *a: {"share": 0.01})
+    for module in (cash_charge.RC, cash_charge.WC):
+        monkeypatch.setattr(module, "measure", lambda *a: {"share": 0.02, "cut": 0.025})
+    got = cash_charge.measure(Book(), "TST", {"TST": {"tax_paid": {2025: 30.0},
+                                                      "interest_received": {2025: 4.0}}})
+    # 200 - 50 + 30 - 4 + 6 + (1% + 2% + 2%) of 1000 - 10
+    assert got["cash"] == pytest.approx(0.222)
+    assert got["charge"] == pytest.approx(0.078)

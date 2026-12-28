@@ -15,7 +15,8 @@
 #   partner_profit             a partner's profit share outside the filed cost lines, charged to its products
 #                              by data/partner_profit_share.csv
 #   cost_line_items            a non-cash or deal item inside the filed cost lines
-# Bristol Myers has no rows: see the module. Vertex and Lantheus have none: Vertex stays at its
+# Bristol Myers and Johnson & Johnson have no rows: see the module. Lilly's 2025 interest income is not
+# printed in its annual report, so that year has no row, which flatters its charge by about a tenth of a point. Vertex and Lantheus have none: Vertex stays at its
 # floor, and Lantheus is held at the price it has agreed to be bought for.
 ticker,fiscal_year,item,amount,unit,accession,note
 ABBV,2025,tax_paid,3626,USD,0001551152-26-000008,"income taxes paid, net of refunds"
@@ -62,12 +63,6 @@ INCY,2025,tax_paid,212.2,USD,0000879169-26-000010,"income taxes paid, net of ref
 INCY,2023,interest_received,158.4,USD,0000879169-26-000010,interest income; the filing does not print the cash received
 INCY,2024,interest_received,128.7,USD,0000879169-26-000010,interest income; the filing does not print the cash received
 INCY,2025,interest_received,105.6,USD,0000879169-26-000010,interest income; the filing does not print the cash received
-JNJ,2023,tax_paid,8574,USD,0000200406-26-000016,"income taxes paid, net of refunds"
-JNJ,2024,tax_paid,6714,USD,0000200406-26-000016,"income taxes paid, net of refunds"
-JNJ,2025,tax_paid,6539,USD,0000200406-26-000016,"income taxes paid, net of refunds"
-JNJ,2023,interest_received,1261,USD,0000200406-26-000016,interest income; the filing does not print the cash received
-JNJ,2024,interest_received,1332,USD,0000200406-26-000016,interest income; the filing does not print the cash received
-JNJ,2025,interest_received,1056,USD,0000200406-26-000016,interest income; the filing does not print the cash received
 LLY,2018,tax_paid,1076.7,USD,0000059478-21-000083,"income taxes paid, net of refunds"
 LLY,2019,tax_paid,1180.5,USD,0000059478-22-000068,"income taxes paid, net of refunds"
 LLY,2020,tax_paid,954.6,USD,0000059478-23-000082,"income taxes paid, net of refunds"

@@ -33,6 +33,8 @@ The answers are in ``data/cash_charge.csv``, which the engine reads (cost_struct
 ``python cash_charge.py`` rewrites that file from the book. A company whose rebuilt charge is the
 one on file, at its floor or at nil, has no row. Bristol Myers has none because its seeds leave
 Pfizer's share of Eliquis out of cost of sales, so its filed lines do not rebuild its book.
+Johnson & Johnson has none because its 2023 cash flow statement still holds Kenvue, whose sales
+its revenue leaves out.
 """
 
 from __future__ import annotations
@@ -126,8 +128,10 @@ def measure(conn, ticker: str, given: dict | None = None) -> dict:
     margins = {y: 1.0 - (sales_cost[y] + selling[y] + research[y]
                          - item("cost_line_items").get(y, 0.0)) / revenue[y] for y in years}
     one_off = OC.measure(conn, ticker)
-    restated = sum((module.measure(conn, ticker).get(key) or 0.0) * reported
-                   for module, key in ((IA, "share"), (RC, "cut"), (WC, "cut")))
+    # Each as a plain share of revenue. Their ``cut`` is grossed up for tax, for a charge solved on
+    # cash after tax; this cash is already before it.
+    restated = sum((module.measure(conn, ticker).get("share") or 0.0) * reported
+                   for module in (IA, RC, WC))
     cash = (sum(operating.values()) - sum(plant.values()) + sum(item("licences_in_capex").values())
             + sum(tax.values()) - sum(item("interest_received").values())
             + sum(item("partner_profit").values())
