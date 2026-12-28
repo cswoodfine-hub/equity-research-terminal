@@ -12,6 +12,10 @@ rate by `growth_analogues`' own rule (`for_growth`, `fade_source`). A line is le
 seed where the nine months compared held under 55% of its 2025 (a launch still ramping, or a
 product sold mostly late in the year, such as a flu vaccine), or where the filer does not
 print the product on its own. Roche and Bayer are not re-based: their reports are not stored.
+Two more stay on their seeds: 16 rows `assumptions.reconcile_seeds` will not correct (their
+latest ledger entry was written under another asset before a fold or renumbering, so the row
+is never the file's), and Tyvaso, whose January 2026 cliff inside the nine months makes its
+value fall as growth rises under `forecast.shown_from` (`test_sensitivity_axis`).
 Figures and quotes: `AUDIT-2026-12-18/outputs/s3_growth_rebase_2026-12-28/`.
 
 **`growth_check.lines_off(conn)`: the year-one check by line.** Every marketed line whose
