@@ -84,9 +84,8 @@ def options_words(rng) -> str:
     else:
         size = move(o["event_move"]).lstrip("+")
         said = f"{size} either way by {dmy(o['expiry'])}, beyond the share's ordinary days"
-    many = (f" That one price covers {o['events']} events." if (o.get("events") or 1) > 1 else "")
-    named = f" The next event read: {o['title']}." if o.get("title") else ""
-    return f"Options price {said} (quoted {day}).{many}{named}"
+    named = f" It covers everything due by then, and was read for: {o['title']}." if o.get("title") else ""
+    return f"Options price {said} (quoted {day}).{named}"
 
 
 def tested_words(rng) -> str:

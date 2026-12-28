@@ -332,19 +332,23 @@ def latest(conn) -> dict:
 
 def current(conn, today: dt.date | None = None, ticker: str | None = None) -> list:
     """What the market prices now: each event's newest read, where it is no older than
-    ``CURRENT_DAYS``, its expiry has not passed and the event is still pending and ahead. A registry date is a
-    study's completion, so a study past it with no result yet is ahead until the day its
-    options are read from."""
+    ``CURRENT_DAYS``, its expiry has not passed, and the event is still pending and ahead. A
+    registry date is a study's completion, so a study past it with no result yet is ahead
+    until the day its options are read from. A read made on the registry's date for a result
+    the company has since put after the expiry prices nothing of it, and is left out."""
     today = today or dt.date.today()
     floor = (today - dt.timedelta(days=CURRENT_DAYS)).isoformat()
     closed = {r[0] for r in conn.execute(
         "SELECT id FROM catalysts WHERE COALESCE(status, 'pending') <> 'pending'")}
+    stated = {r[0]: r[1] for r in conn.execute(
+        "SELECT id, guided_date FROM catalysts WHERE guided_date IS NOT NULL")}
 
     def ahead(m) -> bool:
         days = [_day(m.get(k)) for k in ("expected_date", "options_from")]
         days = [d for d in days if d is not None]
         return (m["as_of"] >= floor and m["expiry"] >= today.isoformat()
                 and m.get("catalyst_id") not in closed
+                and (stated.get(m.get("catalyst_id")) or "") <= m["expiry"]
                 and (not days or max(days) >= today))
     return [m for m in latest(conn).values()
             if (ticker is None or m["ticker"] == ticker) and ahead(m)]

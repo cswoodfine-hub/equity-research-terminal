@@ -243,7 +243,7 @@ def test_the_options_sentence_says_what_the_one_price_covers():
     o = {"move": .3, "event_move": .22, "expiry": "2027-02-19", "as_of": "2026-12-27",
          "quoted_at": "2026-12-23T16:00:00", "title": "Drug PDUFA", "events": 3}
     said = SR.options_words({"options": o})
-    assert "Options price 22% either way by 19 Feb 2027" in said and "covers 3 events" in said
+    assert "Options price 22% either way by 19 Feb 2027" in said and "covers everything due by then" in said
     assert "no more than the share's ordinary days" in SR.options_words(
         {"options": {**o, "event_move": 0.0}})
     assert SR.options_words({"options": {**o, "event_move": None}}) == ""

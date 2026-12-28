@@ -375,3 +375,19 @@ def test_a_stale_read_or_a_closed_event_is_not_what_the_market_prices_now(tmp_pa
     assert {r["title"] for r in got} == {"One", "Two"}
     assert {r["shared"] for r in got} == {2}            # the one price, said on both lines
     assert price["events"] == 2 and price["expiry"] == "2027-01-15"
+
+
+def test_a_price_that_expires_before_the_company_s_own_date_is_not_shown(tmp_path):
+    """Elsunersen, 28 December 2026: read to 21 May 2027 on the registry's date, for a result
+    Praxis puts in 2027."""
+    conn = db.get_connection(_calendar(tmp_path))
+    cid = conn.execute("SELECT id FROM catalysts WHERE COALESCE(status, 'pending') = 'pending'").fetchone()[0]
+    conn.execute("INSERT INTO implied_moves (as_of, ticker, symbol, title, catalyst_id, expected_date,"
+                 " options_from, expiry, iv, years, move, quoted_at) VALUES ('2026-12-01', 'AAA', 'AAA',"
+                 " 'Moved', ?, '2026-12', '2027-04-30', '2027-05-21', 1.0, 0.05, 0.3, '2026-12-01')", (cid,))
+    today = dt.date(2026, 12, 5)
+    conn.execute("UPDATE catalysts SET guided_date = '2027-03-31' WHERE id = ?", (cid,))
+    assert [m["title"] for m in IR.current(conn, today, "AAA")] == ["Moved"]
+    conn.execute("UPDATE catalysts SET guided_date = '2027-12-31' WHERE id = ?", (cid,))
+    assert IR.current(conn, today, "AAA") == []
+    conn.close()
