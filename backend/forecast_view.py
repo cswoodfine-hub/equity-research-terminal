@@ -4228,10 +4228,18 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
         path = {y: book.get(y, 0.0) + waiting[y]
                 + ((flows_by_year.get(y) or {}).get("revenue") or 0.0) for y in span}
         opens = next((y for y in span if path[y] > 0), None)
+        # A company not at scale carries its whole cost base (``coverage`` above), and much
+        # of what it earns can be partners' money the book does not model. That income is
+        # part of the size the cost base was read at, held in real terms: measured on its
+        # first product alone, Arrowhead ($6.6mm against $451mm reported) read as growing
+        # nine hundredfold and its G&A as fifteen times today's.
+        unmodelled = (max(0.0, (co.get("revenue") or 0.0) - path[opens])
+                      if opens is not None and not at_scale else 0.0)
         for y in span:
             if opens is not None and y > opens:
                 real = path[y] / (1.0 + inflation) ** (y - opens)
-                size[y] = max(0.0, real / path[opens]) ** elasticity
+                size[y] = max(0.0, (real + unmodelled)
+                              / (path[opens] + unmodelled)) ** elasticity
     ga_flows, ga_pv = [], 0.0
     for y in span:
         cost = (ga_base * (1.0 + inflation) ** (y - first) * going[y]

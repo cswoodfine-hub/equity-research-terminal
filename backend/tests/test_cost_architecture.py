@@ -926,6 +926,15 @@ def test_a_product_that_opens_late_is_not_growth_in_g_and_a():
     assert cost[2027] == pytest.approx(cost[2026]) and cost[2035] == pytest.approx(cost[2026])
 
 
+def test_partner_income_is_part_of_the_size_of_a_company_not_at_scale():
+    """Arrowhead: a first product of $6.6mm beside $451mm of collaboration income."""
+    company = {"sga": 100.0, "rd": 0.0, "revenue": 450.0, "mature": False,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    first = [_franchise(lambda y: 10.0 if y < 2030 else 890.0, base=0.0)]
+    _, cost = _sized(first, company=company)
+    assert cost[2035] == pytest.approx(40.7 * ((890.0 + 440.0) / 450.0) ** 0.4)
+
+
 def test_a_company_with_nothing_on_sale_has_no_size_to_follow():
     part = _pipeline_part(launch=2028, pos=0.5)
     with_rule = V.company_bridge(None, [part], _context(ga_elasticity=0.4))["g_and_a"]
