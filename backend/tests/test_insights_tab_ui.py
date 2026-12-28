@@ -3413,7 +3413,7 @@ def test_the_live_readouts_are_every_dated_event_ahead_soonest_first(tab):
     for r in rows:
         assert r["date"][:7] >= today[:7] and r["name"] and r["when"] and r["card"]
         if "up" in r:                 # priced: it gains if it works, and its odds are said
-            assert r["up"] - r["down"] != 0 and r["odds"].endswith("%") and "(" not in r["odds"]
+            assert r["up"] >= 0 >= r["down"] and r["odds"].endswith("%") and "(" not in r["odds"]
 
 
 @live

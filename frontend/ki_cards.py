@@ -70,13 +70,23 @@ def _more(where: str) -> str:
     return f'<p class="dq-meta">The whole record is on {esc(where)}.</p>'
 
 
+def _stated(url) -> str:
+    """Where the company gave the date, linked where the page is on file."""
+    said = "stated by the company"
+    return (f'<a href="{esc(url)}" target="_blank" rel="noopener">{said}</a>'
+            if str(url or "").startswith(("https://", "http://")) else said)
+
+
 def readout_card(r: dict) -> str:
     """A readout or a regulatory date."""
     if not r:
         return ""
     event = r.get("event") or "readout"
     about = r.get("indication") or r.get("area")
-    when = (f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
+    day = re.match(r"\d{1,2} ", str(r.get("when") or ""))
+    when = (f"expected {'on' if day else 'in'} {r.get('when')}, the company's own timing"
+            if r.get("guided")
+            else f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
             else f"on {r.get('when')}")
     lede = f"{r.get('asset')}: {event}{f' in {about}' if about else ''}, {when}."
     title = re.sub(r"\s*·\s*NCT\d{8}.*$", "", str(r.get("tip") or "")).strip()
@@ -93,8 +103,8 @@ def readout_card(r: dict) -> str:
                 ("Indication", esc(about) if about else ""),
                 ("Study", esc(title) if title else ""),
                 ("Registry", _trial(r.get("tip"))),
-                ("Date", "estimated from the registry" if r.get("estimated")
-                 else "confirmed"),
+                ("Date", _stated(r.get("guided_url")) if r.get("guided")
+                 else "estimated from the registry" if r.get("estimated") else "confirmed"),
                 ("A miss", esc(r["note"]) if r.get("note") else "")])
             + _more("Catalysts") + "</div>")
 

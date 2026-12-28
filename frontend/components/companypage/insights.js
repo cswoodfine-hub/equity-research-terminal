@@ -176,8 +176,8 @@ let widest = 1;
 const nextRow = (r, i) => {
   const lead = `<span class="m s n">${esc(r.when)}</span><span class="el" title="${esc(r.name)}"><span class="name">${esc(r.name)}</span> <span class="m s ph">${esc(r.stage)}</span></span>`;
   if (r.up == null) return `<button class="row two ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="m s el">${esc(r.what)}</span></button>`;
-  const w = (v) => (Math.abs(v) / widest).toFixed(3), words = (v) => num(v, Math.abs(v) < 0.095 ? 2 : Math.abs(v) < 100 ? 1 : 0);
-  return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="bar"><i class="l" style="--w:${w(r.down)}"></i><i class="g" style="--w:${w(r.up)}"></i><span class="a" style="--w:${w(r.down)}">${words(r.down)}</span><span class="z" style="--w:${w(r.up)}">+${words(r.up)}</span></span><span class="r s od" title="${esc(r.oddsTip)}">${esc(r.odds)}</span></button>`;
+  const w = (v) => (Math.abs(v) / widest).toFixed(3), words = (v) => Math.abs(v) < 0.005 ? "&lt;0.01" : (v > 0 ? "+" : "") + num(v, Math.abs(v) < 0.095 ? 2 : Math.abs(v) < 100 ? 1 : 0);
+  return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="bar"><i class="l" style="--w:${w(r.down)}"></i><i class="g" style="--w:${w(r.up)}"></i><span class="a" style="--w:${w(r.down)}">${words(r.down)}</span><span class="z" style="--w:${w(r.up)}">${words(r.up)}</span></span><span class="r s od" title="${esc(r.oddsTip)}">${esc(r.odds)}</span></button>`;
 };
 const nextHead = '<div class="row hd"><span>Due</span><span>Readout</span><span class="bar"><span class="a" style="--w:0">fails</span><span class="z" style="--w:0">works</span></span><span class="r od">Odds</span></div>';
 function next() {

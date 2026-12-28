@@ -163,6 +163,24 @@ def test_a_priced_readout_gains_and_loses_what_its_odds_make_even():
     assert "up" not in out[0] and out[0]["stage"] == "FDA"
 
 
+def test_a_readout_is_dated_in_the_companys_words_where_it_has_given_any():
+    """The company guides to the first half of 2027 and the registry's own date is November:
+    the row says the half, never its last day and never the registry's month."""
+    stake = {"asset_name": "Gamma", "p_gate": 0.6, "per_share": 5.0, "trial": "NCT00000001",
+             "expected_date": "2027-06-30", "date_confidence": "half", "guided_date": "2027-06-30",
+             "guided_source_url": "https://example.com/q3.pdf"}
+    listed = [{"asset": "Gamma", "date": "2027-11-01", "when": "Nov 2027", "short": "Ph 3",
+               "tip": "registry NCT00000001", "estimated": True}]
+    today = dt.date(2026, 12, 28)
+    row, = IV.coming({"priced": [stake]}, listed, today)
+    assert (row["when"], row["date"]) == ("H1 2027", "2027-06-30")
+    assert "the company&#x27;s own timing" in row["card"] and "q3.pdf" in row["card"]
+    for said, words in (("quarter", "Q2 2027"), ("year", "2027"), ("estimated", "Jun 2027"),
+                        ("month", "Jun 2027"), ("confirmed", "30 Jun 2027")):
+        got, = IV.coming({"priced": [dict(stake, date_confidence=said, guided_date=None)]}, [], today)
+        assert got["when"] == words
+
+
 def test_the_bridge_ends_where_its_steps_do_or_says_why_it_is_not_drawn():
     steps = [{"label": "marketed", "value": 40.0}, {"label": "pipeline", "value": 5.0},
              {"label": "research", "value": 3.0}, {"label": "G&A", "value": -8.0},

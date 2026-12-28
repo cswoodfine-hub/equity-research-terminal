@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 import acquisitions_view as AQ
+import drivers as DRV
 import ki_cards as KC
 
 MINUS = "\u2212"
@@ -240,6 +241,9 @@ def _point(odds: dict | None) -> str:
     return ((odds or {}).get("short") or "").split(" (")[0]
 
 
+_SPANS = ("month", "quarter", "half", "mid", "year")
+
+
 def _due(text) -> str:
     """A catalyst's date at the precision it is held: 27 Jan 2027, Jan 2027 or 2027."""
     parts = str(text or "")[:10].split("-")
@@ -275,17 +279,24 @@ def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
         priced.add(study)
         shown = s.get("p_gate_odds") or {}
         up, down = swing * (1 - p), -swing * p
-        when = row.get("when") or _due(date)
+        # The book's best date: the company's own words where it has given any, else the
+        # registry's month. The calendar's row beside it carries the registry's date alone.
+        said = str(s.get("date_confidence") or "").lower()
+        when = DRV.date_parts({"date": date, "date_confidence": said, "date_precision":
+                               "month" if said == "estimated" else
+                               said if said in _SPANS else None})[0].replace("est. ", "")
+        dated = {"when": when, "date_text": when, "guided": bool(s.get("guided_date")),
+                 "estimated": said not in ("confirmed", "stated") and not s.get("guided_date"),
+                 "guided_url": s.get("guided_source_url")}
         out.append({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
                     "stage": _stage(s.get("gate_label")) or row.get("short") or "",
                     "what": row.get("indication") or row.get("area") or "",
                     "pipeline": bool(row.get("pipeline", True)), "up": round(up, 2),
-                    "down": round(down, 2), "odds": _point(shown) or f"{p:.0%}",
+                    "down": round(down, 2) or 0.0, "odds": _point(shown) or f"{p:.0%}",
                     "oddsTip": shown.get("display") or "",
                     "card": KC.readout_card({
-                        **{"asset": s.get("asset_name"), "when": when, "estimated": True,
-                           "event": s.get("gate_label"), "short": _stage(s.get("gate_label")),
-                           "tip": f"{s.get('title') or ''} · {study}", "pipeline": True}, **row,
+                        **{"asset": s.get("asset_name"), "event": s.get("gate_label"), "short": _stage(s.get("gate_label")),
+                           "tip": f"{s.get('title') or ''} · {study}", "pipeline": True}, **row, **dated,
                         "odds": shown.get("display") or f"{p:.0%}", "up": up, "down": down,
                         "note": (s.get("held") or {}).get("note")})})
     for key, r in listed.items():

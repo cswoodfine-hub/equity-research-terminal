@@ -689,6 +689,14 @@ def _markdown(block) -> list:
     return [str(e.value) for e in _walk(block) if getattr(e, "type", "") == "markdown"]
 
 
+def _insights(block) -> dict:
+    """What Key insights gave its frame (components/companypage), which draws all of it."""
+    found = [e.proto for e in _walk(block) if getattr(e, "type", "") == "component_instance"
+             and "companypage" in e.proto.component_name]
+    assert len(found) == 1, "Key insights is one frame"
+    return json.loads(found[0].json_args or "{}")
+
+
 def _full_args(app) -> dict:
     """The full compsval frame's args, parsed strictly: the payload the frame draws from."""
     def fail(constant):
@@ -727,7 +735,7 @@ def page(request, tmp_path_factory):
                          "views": {ticker: list(PICKS[ticker])}}, tmp)["views"]
     return {"ticker": ticker, "args": args, "sc": args["payload"]["scorecard"],
             "frame": frame_views[ticker],
-            "ki": _markdown(_tab(app, "Key insights")),
+            "ki": _insights(_tab(app, "Key insights")),
             "cat": _markdown(_tab(app, "Catalysts"))}
 
 
@@ -746,35 +754,20 @@ def test_live_every_surface_prints_the_payloads_scorecard(page):
                 f"{rec['score']}" + (f", value {rec['value']}" if rec.get("value") is not None
                                      else ""))
         assert f'aria-label="{aria}"' in page["args"]["chart_svg"], aria
-    # Key insights: every measure of the table against the cohort, its figure the
-    # scorecard's and its place beside it, and the rank in the table's chip.
-    body = "\n".join(page["ki"])
-    view = _builders()
+    # Key insights: every measure of the Peers panel, its figure the scorecard's and its
+    # place beside it, and the rank in the panel's title.
+    view, peers = _builders(), page["ki"]["peers"]
     ki = _ki_from_builders(view, sc, ticker)
     _check_key_insights(ki, sc, ticker)
+    shown = {(r["group"], r["full"]): (r["text"], r["place"], r["tone"]) for r in peers["rows"]}
     for g in view["_ki_cohort_table"](sc, ticker, {}, {}):
         for r in g["rows"]:
             if r.get("value") is not None:
-                cell = (f'<span class="v">{html.escape(r["text"], quote=False)}</span>'
-                        f'<span class="p {r.get("tone") or ""}">'
-                        f'{html.escape(r["place_text"], quote=False)}</span>')
-                assert cell in body, (r["id"], cell)
-    # The rank is said in the note's sentence, "7th of 18 big pharma", and "right is
-    # better" once over the table (Key insights on one screen, 2026-10-05).
+                assert (r["text"], r["place_text"], r.get("tone") or "") in shown.values(), r["id"]
     if rec.get("rank") is not None:
-        assert f"{CS.ordinal(rec['rank'])} of {rec['ranked_of']}" in body
-        assert "right is better" in body
+        assert f"{CS.ordinal(rec['rank'])} of {rec['ranked_of']}" in peers["title"]
 
 
-# Readouts and decisions and Loss of exclusivity, as the tab draws their rows. An expiry's
-# middle cell is "kind · 5.6% of revenue", the share left out where none is on file.
-KI_READOUT = re.compile(
-    r'<div class="ki-ro" title="([^"]*)"><span class="d"><i>([●○])</i>([^<]*)</span>'
-    r'<span class="n(?: pipeline)?">([^<]*)</span><span class="w">([^<]*)</span></div>')
-KI_EXPIRY = re.compile(
-    r'<div class="ki-ex" title="([^"]*)"><span class="d(?: near)?">([^<]*)</span>'
-    r'<span class="n">([^<]*)</span><span class="w">([^<]*)</span>'
-    r'<span class="v">([^<]*)</span></div>')
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -816,11 +809,6 @@ def _soonest_first(texts: list) -> bool:
     return all(b[1] >= a[0] for a, b in zip(spans, spans[1:]))
 
 
-def _share_part(middle: str) -> str:
-    """The "5.6% of revenue" part of an expiry's middle cell, or ""."""
-    return next((p for p in middle.split(" · ") if p.endswith(" of revenue")), "")
-
-
 def _get(path: str) -> dict:
     with urllib.request.urlopen(_api() + path, timeout=300) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -828,13 +816,10 @@ def _get(path: str) -> dict:
 
 @live
 def test_live_the_readouts_name_catalyst_assets_soonest_first(page):
-    """Every row of Readouts and decisions names an asset the Catalysts tab ranks or the
-    context carries a catalyst for, except a row marked as the registry's estimate, which
-    is a programme's next readout past the catalysts; at most five, soonest first."""
+    """Every row of What comes next names an asset the Catalysts tab ranks, the context
+    carries a catalyst for, or whose readout the book prices, soonest first."""
     ticker = page["ticker"]
-    body = "\n".join(page["ki"])
-    rows = [(html.unescape(tip), mark, html.unescape(when), html.unescape(name))
-            for tip, mark, when, name, _what in KI_READOUT.findall(body)]
+    rows = page["ki"]["next"]
     drawn = {text.split(" · ")[0] for kind, _lead, text in _dr_rows("".join(page["cat"]))
              if kind == "driver"}
     items = [it for it in (_get(f"/companies/{ticker}/comps-context").get("catalysts")
@@ -842,35 +827,29 @@ def test_live_the_readouts_name_catalyst_assets_soonest_first(page):
     assets = {D.product_name((it.get("asset") or {}).get("name")) for it in items} - {""}
     titles = [re.sub(r"^Phase [0-9/]+,\s*", "", str(it.get("title") or "")) for it in items
               if not it.get("asset")]
-    programmes = {D.product_name(p.get("name")) for p in
-                  _get(f"/companies/{ticker}/programmes").get("programmes") or []}
-    for tip, mark, when, name in rows:
-        if tip.endswith("registry estimate"):
-            assert mark == "○" and name in programmes, (ticker, name, tip)
-        else:
-            assert (name in drawn or name in assets
-                    or any(t.startswith(name) for t in titles)), (ticker, name, sorted(drawn))
-    assert len(rows) <= 5, (ticker, [r[3] for r in rows])
-    assert _soonest_first([when for _tip, _mark, when, _name in rows]), \
-        (ticker, [r[2] for r in rows])
-    if not rows:
-        assert "No late-stage readout or regulatory date is on file" in body
+    known = {D.product_name(p.get("name")) for p in
+             _get(f"/companies/{ticker}/programmes").get("programmes") or []}
+    known |= {p.get("asset_name") for p in
+              _get(f"/companies/{ticker}/catalysts/stakes").get("priced") or []}
+    drawn, assets, known = ({str(n).lower() for n in names} for names in (drawn, assets, known))
+    for row in rows:
+        name = row["name"].lower()
+        assert (name in drawn or name in assets or name in known
+                or any(t.lower().startswith(name) for t in titles)), (ticker, name, sorted(drawn))
+    assert _soonest_first([r["when"] for r in rows]), (ticker, [r["when"] for r in rows])
 
 
 def _expiry_rows(page) -> list:
-    """(product, date, date text, share text) of every Loss of exclusivity row on the page;
-    the share text is "5.6% of revenue", or "" where none is on file."""
-    return [(html.unescape(name), _when(html.unescape(when)), html.unescape(when),
-             _share_part(html.unescape(middle)))
-            for _tip, when, name, middle, _value in KI_EXPIRY.findall("\n".join(page["ki"]))]
+    """(product, date, date text, share text) of every row of the Exclusivity panel; the
+    share text is "5.6%", or "" where none is on file."""
+    return [(r["name"], _when(r["when"]), r["when"], r["share"]) for r in page["ki"]["loe"]]
 
 
 @live
 def test_live_the_first_exclusivity_risk_is_a_patent_expiry(page):
     """The scorecard's next exclusivity loss heads Risks on Catalysts and is a row of Loss
     of exclusivity, with the same share of revenue and the same date at its source's
-    precision (the year, where the filer gave only a year), unless five sooner losses fill
-    the list. An orphan term is never listed as a product's loss."""
+    precision (the year, where the filer gave only a year). An orphan term is never listed as a product's loss."""
     sc, ticker = page["sc"], page["ticker"]
     rec = sc["companies"][ticker]
     risks = [text for kind, _lead, text in _dr_rows("".join(page["cat"]))
@@ -891,10 +870,8 @@ def test_live_the_first_exclusivity_risk_is_a_patent_expiry(page):
             (ticker, first["asset"])
         return
     hit = [r for r in rows if r[0].lower() == first["asset"].lower()]
-    if not hit and len(rows) == 5 and rows[-1][1] <= dt.date.fromisoformat(first["date"]):
-        return                                  # five sooner losses fill the list
     assert hit, (ticker, first["asset"], rows)
-    assert hit[0][3] == f"{first['share_text']} of revenue", (ticker, hit[0])
+    assert hit[0][3] == first["share_text"], (ticker, hit[0])
     assert hit[0][2] == _loe_when(_builders(), first["date"], first.get("basis")), \
         (ticker, hit[0], first["date"], first.get("basis"))
 
@@ -918,7 +895,7 @@ def test_live_patent_expiries_leave_out_no_earlier_scorecard_loss(page):
         if "orphan" in str(loss.get("basis") or "").lower():
             continue
         if not any(r[0].lower() == loss["asset"].lower()
-                   or (r[3] == f"{loss['share_text']} of revenue"
+                   or (r[3] == loss["share_text"]
                        and r[1].year == int(loss["date"][:4]))
                    for r in rows):
             missing.append(loss["line"])
