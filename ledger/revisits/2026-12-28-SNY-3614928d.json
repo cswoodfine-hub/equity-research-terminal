@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": -0.25633048453961127
  },
- "closed_at": null,
- "before": null,
- "after": null,
- "direction": null,
- "change_pct": null,
- "change_ref": null,
- "close_note": null
+ "closed_at": "2026-12-28T23:39:39Z",
+ "before": 59.92,
+ "after": 62.69,
+ "direction": "up",
+ "change_pct": 0.04622830440587444,
+ "change_ref": "claude/project-thread-g2jakx",
+ "close_note": "All 14 fixes, plus one bug found on the way. Insmed at its agreed price; at our own estimate of it 51.51 to 56.71. Before is main 4ce3cd79 (with PR 130), after is this branch, both on the published book of 28 December 22:53Z with every curated row loaded as the refresh loads it"
 }

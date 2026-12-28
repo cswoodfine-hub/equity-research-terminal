@@ -1,0 +1,150 @@
+# claude/project-thread-g2jakx: the 14 fixes of the Sanofi audit
+
+Label: model. It holds facts too, marked row by row below. Asked for by the owner on 2026-12-28 ("All 14 fixes"), after
+the independent audit of that day: https://claude.ai/artifact/T2FhPBRZbeWmZAPC5DJJca. It sits on PR 130, which merged
+the same evening.
+
+For CLAUDE.md.
+
+Under the cost architecture:
+
+- **A product can carry a cost of goods of its own** (`own_rate` in `data/partner_booked_sales.csv`,
+  `cost_structure.own_cost_of_sales`). Dupixent was charged the group's 28% of sales and then Regeneron's 38%. The two
+  companies' accounts for 2025 leave 11.2%, an estimate. The company's filed cost for the year holds, so what these
+  products do not carry falls on the others it sold that year. A product with no sales on file, one still to be bought
+  and the launches the research buys take the average of what the company makes (`usual_cost_of_sales`, `cogs_usual`).
+- A partner's profit share is charged to the product that owes it (`data/partner_profit_share.csv`), and Beyfortus now
+  has its row: EUR 336mm in 2025, 18.9% of its sales.
+- Income valued as a line of its own comes out of the other-costs charge (`own_line_income` in
+  `data/cash_charge_inputs.csv`): Alnylam's royalty on Amvuttra had lowered the charge on every Sanofi product.
+- A line outside reported revenue does not shrink the revenue the research share is read on. Sanofi and Novartis hold
+  other revenues beside net sales, and `company_bridge` took them out of net sales as well.
+
+Under company lines:
+
+- A row or a line taken out of its file leaves the book at the next load (`company_lines.load_seeds`, `retracted`), for each
+  company the files name. Until now the loader only wrote, so a deleted line went on being valued.
+- `carries_product` names every product whose sales a line holds, split by ";". A product built from patients then prices
+  only what a layer adds beyond the line (`company_lines.carrier`). US flu vaccine had been counted twice.
+- `successor_year`, `successor_odds`, `successor_year1_pct` and `successor_decay_pct` state a planned replacement by the
+  product's own seller (`forecast.succeeded`): the line carries the expectation over the two.
+- `revenue_class` C marks a line whose level a broker's or an aggregator's figure sets, for the provenance gate.
+
+Under an unlaunched drug, the layers: where every use on file is marked as a layer, one stated as wholly outside the
+label is risked like any other, and one stated as wholly inside is the product's own business. The rule had stood aside for
+all of them, which left Balversa's unapproved bladder implant at certainty.
+
+Under LOE: a pending patent term extension is taken once the FDA has determined its length, never on an application alone
+(`data/disclosed_loe.csv`, Brinsupri).
+
+A new section, **every reported figure stands at one exchange rate** (`exchange_basis.py`):
+
+- A figure sold in one currency and reported in another is read at the exchange rates the value is turned into dollars at:
+  the base over the months it covers, growth with the rates between its two periods taken out, a dollar price, peak or
+  ceiling from the rate it was typed at, each region's share, the filed costs, the guide, the Medicare step and the obesity
+  anchor. Until 2026-12-28 every dollar of Sanofi's 2025 US sales came back as 95 cents.
+- Rates printed at constant exchange rates, solved to a peak, held or judged are left alone. Where the restated growth sits
+  in another band of `growth_analogues`, the fade years are read again for that band.
+- Averages are the Federal Reserve's (`data/exchange_rate_averages.csv`), and the book's own daily rates past its last month.
+  Splits are `asset_revenue_regions` and `data/sales_currency_mix.csv`. A region or product with no currency on file stays
+  as filed, and so does the one international lump most dollar filers report.
+- Bayer's and Roche's growth rows now carry the constant-rate growth each company prints.
+- What a filer sells abroad does not move with its own currency any more. The translation lens and the currency sentence say
+  so. A currency 5% stronger moved Sanofi 5.2% before and 2.0% now, measured on whole runs.
+
+## What each fix does
+
+Dollars a share, each step on top of the one before, on main 9d4ba4c5 and the published book of 28 Dec. All 76 companies
+were valued at every step, with no errors. Sanofi is shown with Insmed at its agreed price, then at our own estimate of it.
+
+| Fix | Kind | SNY, at price | SNY, our estimate | Others that move |
+|---|---|---:|---:|---|
+| Start (PRs 123 to 128) | | 60.01 | 51.60 | |
+| 4. US flu vaccine counted once | code error | 57.90 | 49.47 | JNJ 176.92 to 176.79 |
+| 12. Launches line, which repeated Wayrilz and Qfitlia | double count | 57.69 | 49.26 | |
+| 12. Wayrilz and Qfitlia on the measured launch path | judgement | 58.03 | 49.59 | |
+| 3. Toujeo's patents, to May 2031 | fact | 55.07 | 46.60 | |
+| 5. Brinsupri: patent to July 2039 (fact), royalty 11% (estimate) | both | 55.07 | 48.87 | |
+| 14. Riliprubart's odds, 46% to 33% | judgement | 54.98 | 48.79 | |
+| 10. Efdoralprin: filing 2027 (fact), odds 20% to 73% (judgement) | both | 55.22 | 49.02 | BEAM -5.11 to -6.10, PRME 0.08 to -0.03 |
+| 8. AstraZeneca's share of Beyfortus | fact | 55.10 | 49.01 | |
+| 6. VaxServe held flat | judgement | 53.86 | 47.77 | |
+| 9. Aldurazyme's sales | fact | 54.20 | 48.11 | |
+| Not on the list: other revenues and the research share | code error | 54.65 | 48.54 | NVS 120.55 to 121.02 |
+| 7. Amvuttra royalty as a line, at 46% odds of replacement | fact and judgement | 56.67 | 50.44 | |
+| 11. Claims owed and assets held | fact | 57.29 | 51.06 | |
+| 2. One exchange rate, the code | code error | 61.79 | 55.79 | ROG 52.06 to 59.71, NVO 51.77 to 56.67, BAYN 17.04 to 19.22, GSK 54.46 to 56.71, AZN 191.05 to 185.45, GILD 115.89 to 113.45, BNTX 50.31 to 50.42; VKTX, GPCR, AMGN, LLY, REGN by 0.12% or less |
+| 2. Bayer's and Roche's printed growth | fact | 61.79 | 55.79 | ROG to 61.99, BAYN to 20.60 |
+| PR 130, not this branch | | 61.75 | 55.77 | as its own note |
+| 1. Own cost of goods for Dupixent, Kevzara and Beyfortus | estimate (Beyfortus: fact) | 62.69 | 56.71 | |
+| 13. June 2026 balance sheet | fact | at the refresh | | main already reads it |
+
+## What main's values do when it merges
+
+Main 4ce3cd79 (PR 130 and PR 131 in it) against this branch, both on the published book of 28 Dec 22:53Z with every curated
+row loaded as the refresh loads it. 17 of 76 move, and the book goes from $4,602.2bn to $4,701.8bn (+$99.6bn, +2.2%). The
+exchange rate is +$103.5bn of that. Nothing here was set against a market price.
+
+| | Before | After | Change | $bn | What moves it |
+|---|---:|---:|---:|---:|---|
+| Roche | 52.06 | 61.99 | +19.1% | +63.8 | one exchange rate (+7.65), its printed growth (+2.28) |
+| Bayer | 17.04 | 20.60 | +20.9% | +14.0 | one exchange rate (+2.18), its printed growth (+1.38) |
+| Novo Nordisk | 51.77 | 56.67 | +9.5% | +21.8 | one exchange rate |
+| Sanofi, Insmed at its price | 59.92 | 62.69 | +4.6% | +6.7 | all of the table above |
+| Sanofi, Insmed at our estimate | 51.51 | 56.71 | +10.1% | | the same, and Brinsupri |
+| GSK | 55.07 | 57.32 | +4.1% | +4.9 | one exchange rate |
+| AstraZeneca | 194.83 | 189.18 | -2.9% | -8.8 | one exchange rate |
+| Gilead | 115.67 | 113.23 | -2.1% | -3.1 | one exchange rate |
+| Novartis | 120.23 | 120.71 | +0.4% | +0.9 | other revenues and the research share |
+| BioNTech | 50.31 | 50.42 | +0.2% | +0.03 | one exchange rate |
+| Johnson & Johnson | 176.61 | 176.49 | -0.1% | -0.3 | Balversa's unapproved use at its odds |
+| Beam | -5.11 | -6.10 | | -0.1 | efdoralprin shares its patients |
+| Prime Medicine | 0.08 | -0.03 | | -0.02 | efdoralprin shares its patients |
+| Viking, Structure, Amgen, Lilly, Regeneron | | | -0.12% to -0.00% | -0.1 | the obesity anchor at one exchange rate |
+
+One shown call changes: Bayer, Hold to Strong buy (20.60 against a close of 15.00). The model's own call goes from Hold to Buy
+on Roche and from Buy to Strong buy on Bayer and Sanofi; both Roche and Sanofi are still shown as Hold.
+
+VaxServe reverses, for one line, the rule the owner set on 27 December (`claude-s4c-line-growth.md`). Crop Science,
+Consumer Health, Diagnostics, MedTech and Animal Health keep it.
+
+## The exchange rate held to what the companies say
+
+Modelled 2026 over 2025, the same products both years:
+
+| | Before | After | The company |
+|---|---:|---:|---|
+| Sanofi | +11.7% | +14.3% | low teens at constant rates (6-K of 30 Oct 2026) |
+| Roche | +0.5% | +5.2% | mid single digit; +6% in nine months (22 Oct 2026) |
+| GSK | +3.1% | +4.1% | 3% to 5% (Q3 2026) |
+| Bayer | -2.0% | +1.5% | 0 to +3% |
+| AstraZeneca | +8.8% | +8.0% | mid to high single digit (Q3 2026) |
+| Novo Nordisk | +1.4% | +3.8% | -2% to +2% adjusted (Q3 2026) |
+| Gilead | +9.3% | +8.8% | not looked up |
+
+Novo stands about two points above the top of its own range. It stood inside before, on growth read in kroner.
+
+## Dupixent's cost of goods, worked
+
+All 2025. Regeneron's share of the profit on Dupixent and Kevzara was EUR 5,455mm on sales of EUR 16,221mm, 33.6%
+(Sanofi 20-F 0001628280-26-008403, note D.26). It takes half the US profit and 35% to 45% elsewhere, rising with sales (note
+C.1), and 73.8% of sales are in the United States (Regeneron 10-K 0000872589-26-000008). So the profit before the split was
+69.1% of sales and the cost 30.9%. Less 4.3 points of Regeneron's own selling, already in its share here, and the 15.4%
+selling every Sanofi product carries: 11.2%. At 40% outside the US it is 9.3%. Nine months of 2026 give 10.1%. The floor is
+3.5%, what Regeneron is paid for making its part. The rest of Sanofi then costs 38% of sales. Its last segment figures, for
+2022, put vaccines at 46% of their revenue and medicines at 24%, with Dupixent's cheap sales in the second.
+
+## Found and not changed
+
+- Sanofi paid Regeneron $1.0bn in October 2026 for the changed alliance, with up to $7.0bn more on milestones (Regeneron
+  8-K of 6 October 2026). It is in neither company's cash here: about -$0.41 on Sanofi, and up to +$9 on Regeneron before tax.
+- Regeneron's ceiling on Dupixent carries the nine months' exchange rate. On today's it is about $11,465mm, not $11,714mm.
+- Interest on leases is added back as interest although leases are in no debt here: about EUR 55mm a year at Sanofi, and
+  every IFRS filer. Pension tax relief, the vaccine venture above its book value and Sobi's tax relief are judgements, not built.
+- Uncertain tax and tax losses are counted for Sanofi only.
+- The royalty's line opens in 2027, so 2026's own royalty (about EUR 835mm after tax, $0.37) waits for the balance sheet.
+- Vaccines and VaxServe probably cost more than 38% and other medicines less; no filing after 2022 splits them.
+- 13 other seeds take the lowest tier of a filed royalty range. Pending patent extensions elsewhere are untouched (Talzenna,
+  Tukysa, Litfulo, Cobenfy, Fabhalta, Beyfortus, Nexviazyme and others). Four other drugs sit in the stage riliprubart did.
+- The obesity capture anchor reads 3.3998%, 0.16% above the 23 seeds written against it. Too small to rebase.
+- Net cash and debt held in other currencies are as filed.

@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": -0.4238310325557717
  },
- "closed_at": null,
- "before": null,
- "after": null,
- "direction": null,
- "change_pct": null,
- "change_ref": null,
- "close_note": null
+ "closed_at": "2026-12-28T23:39:39Z",
+ "before": 115.67,
+ "after": 113.23,
+ "direction": "down",
+ "change_pct": -0.02109449295409349,
+ "change_ref": "claude/project-thread-g2jakx",
+ "close_note": "Before is main 4ce3cd79 (with PR 130), after is this branch, both on the published book of 28 December 22:53Z with every curated row loaded as the refresh loads it"
 }
