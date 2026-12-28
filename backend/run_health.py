@@ -98,7 +98,7 @@ def _source_rows(sources) -> list[dict]:
 
 def summarise(started_at, sources, quiet=None, readers=None, model=None,
               job_started_at=None, no_model=None, registers=None, decisions=None,
-              counted=None) -> dict:
+              counted=None, seeds=None) -> dict:
     """The health summary for one finished run.
 
     ``sources`` is the run's source list as it goes into the detail. ``quiet`` is what
@@ -116,6 +116,9 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     makes the run abnormal (R7: a decision reaches the odds the same day).
     ``counted`` says whether a fault at a source may make the run abnormal (a source's
     name in, True or False out); left out, every source counts, as before.
+    ``seeds`` is ``seed_check.summary``: the seed files that load nothing and the
+    corrections the book keeps. Only one its register does not list makes the run
+    abnormal; the counts are in the line while any is left out.
     """
     counted = counted or (lambda _source: True)
     started = parse_utc(started_at)
@@ -190,6 +193,24 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
                         + (", held for a person" if d.get("held") else "") + ")"
                         for d in decisions))
 
+    seeds = seeds or {}
+
+    def _n(count, one, many):
+        return f"{count} {one if count == 1 else many}"
+    if seeds.get("new_orphans"):
+        reasons.append(
+            _n(len(seeds["new_orphans"]), "seed file loads", "seed files load")
+            + " nothing that data/unloaded_seed_files.txt does not list: "
+            + ", ".join(seeds["new_orphans"]))
+    if seeds.get("new_withheld"):
+        reasons.append(
+            _n(len(seeds["new_withheld"]), "seed correction is", "seed corrections are")
+            + " withheld that data/withheld_seed_rows.csv does not list: "
+            + ", ".join(seeds["new_withheld"]))
+    left_out = (f"; seeds left out: {_n(len(seeds.get('orphans') or []), 'file', 'files')}, "
+                f"{_n(len(seeds.get('withheld') or []), 'correction', 'corrections')}"
+                if seeds.get("orphans") or seeds.get("withheld") else "")
+
     abnormal = bool(reasons)
     where = {True: "inside", False: "outside"}.get(session)
     line = (f"{'abnormal' if abnormal else 'normal'}: started {clock} UTC"
@@ -202,6 +223,7 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             + f"; readers failing every call: {', '.join(readers_failed) or 'none'}"
             + ("" if model else "; readers did not run: no model")
             + (f"; register rows lapsed: {len(lapsed)}" if lapsed else "")
+            + left_out
             + (f"; not counted (display only or muted): {', '.join(not_counted)}"
                if not_counted else ""))
     out = {"abnormal": abnormal, "line": line, "reasons": reasons,
@@ -219,6 +241,8 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
         out["registers"] = registers
     if decisions is not None:
         out["decisions"] = decisions
+    if seeds:
+        out["seeds"] = seeds
     return out
 
 

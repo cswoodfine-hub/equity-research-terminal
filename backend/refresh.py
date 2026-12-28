@@ -544,7 +544,7 @@ def _read(calls: dict, name: str, reader, *args, **kwargs):
 
 
 def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
-            universe: bool = False) -> dict:
+            universe: bool = False, seeds: dict | None = None) -> dict:
     """The run's health summary (``run_health``), with each reader whose every model
     call failed marked on its own entry in the detail. A whole-universe run carries the
     freshness of its value inputs beside it (``freshness.document``)."""
@@ -564,7 +564,7 @@ def _health(db_path, run_id: int, sources, quiet, calls: dict, outputs: dict,
         started_at, sources, quiet, calls, llm.provider(),
         job_started_at=os.getenv("ER_JOB_STARTED_AT"), no_model=llm.reader_gap(),
         registers=register_renewal.health(db_path), decisions=_stale_decisions(db_path),
-        counted=counted)
+        counted=counted, seeds=seeds)
     run_health.mark_failed_readers(health, outputs)
     if universe:
         # A courtesy read, like the gaps below: a failure is noted and never fails the run.
@@ -601,6 +601,16 @@ def _freshness(db_path, run_id: int, started_at, sources) -> dict:
             "alerting": doc["alerting"],
             "inside": sum(1 for c in doc["checks"] if c["state"] == "ok"),
             "checks": [c for c in doc["checks"] if c["state"] != "ok"]}
+
+
+def _seeds_found(conn, seeded: dict) -> dict:
+    """The seed files that load nothing and the corrections withheld, against their
+    registers (``seed_check``). A failure is noted and never fails the run."""
+    try:
+        import seed_check
+        return seed_check.summary(seed_check.compare(conn, seeded))
+    except Exception as exc:                                       # noqa: BLE001
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 def _stale_decisions(db_path) -> list | None:
@@ -758,7 +768,11 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     # and an analyst's live edit is never overwritten by the file it started from.
     conn = db.get_connection(db_path)
     try:
-        mapped["assumption_seeds"] = assumptions_module.load_seeds(conn)["written"]
+        seeded = assumptions_module.load_seeds(conn)
+        mapped["assumption_seeds"] = seeded["written"]
+        # The files that load nothing and the corrections the book keeps, named against
+        # their registers (seed_check.py). The written count alone hid them (SM-2).
+        seeds_found = _seeds_found(conn, seeded)
         # The analyst's hand edits and readout resolutions from the Mac, which the seeds
         # do not carry (local_edits.py): written only where this book differs.
         mapped["local_edits"] = local_edits.apply(conn)
@@ -943,7 +957,7 @@ def _run_refresh(db_path, ticker: str, run_id: int) -> dict:
     health = _health(db_path, run_id, sources, [], calls, {
         "pdufa": goals, "guidance": guided, "biologic_loe": bio_loe,
         "trial_readouts": trial_reads, "trial_readouts.reread": trial_reads["reread"],
-        "press_readouts": trial_reads["press"], "deals": deal_reads})
+        "press_readouts": trial_reads["press"], "deals": deal_reads}, seeds=seeds_found)
     if health["readers_failed"]:
         status = "partial"             # a reader that read nothing is not a clean run
     detail = {"ticker": ticker, "health": health, "sources": sources,
@@ -1202,7 +1216,11 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     # and an analyst's live edit is never overwritten by the file it started from.
     conn = db.get_connection(db_path)
     try:
-        mapped["assumption_seeds"] = assumptions_module.load_seeds(conn)["written"]
+        seeded = assumptions_module.load_seeds(conn)
+        mapped["assumption_seeds"] = seeded["written"]
+        # The files that load nothing and the corrections the book keeps, named against
+        # their registers (seed_check.py). The written count alone hid them (SM-2).
+        seeds_found = _seeds_found(conn, seeded)
         # The analyst's hand edits and readout resolutions from the Mac, which the seeds
         # do not carry (local_edits.py): written only where this book differs.
         mapped["local_edits"] = local_edits.apply(conn)
@@ -1393,7 +1411,8 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     health = _health(db_path, run_id, list(by_source.values()), quiet, calls, {
         "pdufa": goals, "guidance": guided, "biologic_loe": bio_loe,
         "trial_readouts": trial_reads, "trial_readouts.reread": trial_reads["reread"],
-        "press_readouts": trial_reads["press"], "deals": deal_reads}, universe=True)
+        "press_readouts": trial_reads["press"], "deals": deal_reads}, universe=True,
+        seeds=seeds_found)
     if health["readers_failed"]:
         status = "partial"
     detail = {"scope": "all", "companies": len(companies), "health": health,
