@@ -80,37 +80,77 @@ def value(key: str, default: float | None = None) -> float | None:
 
 @functools.lru_cache(maxsize=1)
 def ga_splits() -> dict:
-    """{ticker: {share, administration, selling, currency, period, ...}}: the general and
-    administrative share of SG&A at a company that prints both halves in a report the book
-    stores only the total of, from data/ga_split.csv. The share is worked out here from the
-    two filed lines, never typed."""
+    """{ticker: {share, administration, selling, amortisation, cash_share, basis, ...}}: the
+    general and administrative share of SG&A at a company whose own report shows it, from
+    data/ga_split.csv. The share is worked out here from the filed lines, never typed, and on
+    cash cost: amortisation of acquired intangibles booked inside administration is not
+    overhead. ``cash_share`` is the SG&A left once it is out."""
     out = {}
     for row in _rows(GA_SPLIT):
         try:
             admin, selling = float(row["administration"]), float(row["selling"])
         except (KeyError, ValueError):
             continue
-        if row.get("ticker") and admin > 0 and selling > 0:
-            out[row["ticker"].upper()] = {**row, "administration": admin, "selling": selling,
-                                          "share": admin / (admin + selling)}
+        noncash = float(row.get("amortisation") or 0.0)
+        cash = admin - noncash
+        if row.get("ticker") and cash > 0 and selling > 0:
+            out[row["ticker"].upper()] = {
+                **row, "administration": admin, "selling": selling, "amortisation": noncash,
+                "share": cash / (cash + selling),
+                "cash_share": (cash + selling) / (admin + selling),
+                "credit": noncash / float(row["revenue"]) if noncash else 0.0}
     return out
 
 
+@functools.lru_cache(maxsize=1)
+def ga_large() -> tuple:
+    """(share, the companies that take it, the companies it is measured on). The mean share of
+    the large companies that show one, for the large companies that do not: the pooled
+    ``ga_share`` is measured on eighteen filers of which two sell over $5bn a year."""
+    shown = ga_splits()
+    takes = {r["ticker"].upper() for r in _rows(GA_SPLIT) if r.get("basis") == "pool"}
+    if not shown:
+        return None, takes, []
+    return sum(r["share"] for r in shown.values()) / len(shown), takes, sorted(shown)
+
+
 def ga_share_for(ticker: str | None) -> tuple:
-    """(share, basis): the general and administrative share of a company's SG&A, its own
-    where it prints the split (accuracy plan D2, decided 2026-12-27), else the pooled share
-    of the filers that do.
+    """(share, basis): the general and administrative share of a company's SG&A: its own
+    where its report shows the split (accuracy plan D2, decided 2026-12-27), else the large
+    companies' mean where it is one of them, else the share of the mid-size filers that
+    report it apart.
 
     It is a share, not the filed line itself. Bayer's administration is the group's, crop
     and consumer businesses included, and those lines carry their own SG&A in their own
     stack: the filed 2,160mm less the pooled share of their 6,386mm would be below nil."""
-    got = ga_splits().get((ticker or "").upper())
-    if got:
-        return got["share"], (f"the company's own split, {got['period']}: administration "
-                              f"{got['currency']} {got['administration']:,.0f}mm against "
-                              f"selling {got['selling']:,.0f}mm ({got['source']})")
+    ticker = (ticker or "").upper()
+    got = ga_splits().get(ticker)
+    if got and got["basis"] != "read":
+        what = ("the company's own split" if got["basis"] == "own" else
+                "what its commercial units do not spend")
+        return got["share"], (f"{what}, {got['period']}: administration "
+                              f"{got['currency']} {got['administration']:,.0f}mm"
+                              + (f", {got['amortisation']:,.0f}mm of it amortisation left out,"
+                                 if got["amortisation"] else "")
+                              + f" against selling {got['selling']:,.0f}mm ({got['source']})")
+    share, takes, measured = ga_large()
+    if ticker in takes and share is not None:
+        return share, (f"the mean of the {len(measured)} large companies whose reports show "
+                       f"it ({', '.join(measured)})")
     return value("ga_share", 0.407), ("the share measured on the filers that report it "
                                       "apart")
+
+
+def cash_costs(ticker: str | None, sga: float | None, other: float | None) -> tuple:
+    """(SG&A, other-costs charge) with the amortisation booked inside administration taken
+    out of both. AstraZeneca books $4.1bn a year there. As SG&A it was carried for sixty
+    years as overhead, while the credit that offset it (charge_floor.py) sat on the products
+    and faded with them."""
+    got = ga_splits().get((ticker or "").upper())
+    if not got or not got["amortisation"]:
+        return sga, other
+    return (sga * got["cash_share"] if sga is not None else None,
+            other + got["credit"] if other is not None else None)
 
 
 @functools.lru_cache(maxsize=1)
@@ -401,6 +441,8 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
     if seed_selling and seed_selling["value"] and rev and sga["value"] is not None:
         admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
     admin = sga["value"] if admin_only else None
+    filed_sga = sga["value"]
+    sga = {**sga, "value": cash_costs(ticker, sga["value"], None)[0]}
     selling_own = ((1.0 - ga_share_for(ticker)[0]) * sga["value"] / rev
                    if (rev and sga["value"] is not None and not admin_only) else None)
     # A filer whose SG&A is the sum of the two halves it tags apart (BioNTech and Lantheus:
@@ -418,7 +460,8 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
            "donor": reg.get("donor") or None, "cogs_rule": reg.get("cogs") or "seed",
            "domicile": reg.get("domicile") or None,
            "revenue": revenue["value"], "revenue_basis": revenue["basis"],
-           "sga": sga["value"], "sga_basis": sga["basis"], "admin_only": admin_only,
+           "sga": sga["value"], "sga_filed": filed_sga,
+           "sga_basis": sga["basis"], "admin_only": admin_only,
            "admin": admin, "admin_basis": (halves["basis"] if halves else
                                            ("the filed SG&A, administration alone"
                                             if admin_only else None)),
@@ -491,7 +534,12 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                 how += (", struck on the product's own peak: the company is still "
                         "launching, so its filed ratio is a launch's")
     else:
-        charge = scalars.get("other_costs_pct")
+        cash_sga, charge = cash_costs(ticker, scalars.get("sga_pct"),
+                                      scalars.get("other_costs_pct"))
+        if charge != scalars.get("other_costs_pct"):
+            out["other_costs_pct"] = charge
+            basis["other"] = ("the company's own charge less its credit for amortisation booked "
+                              "in administration, which is out of the overhead too")
         if (charge is not None and not scalars.get("other_costs_floored")
                 and co["sbc_share"]):
             out["other_costs_pct"] = charge + co["sbc_share"]
@@ -504,7 +552,7 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
         if why:
             out["tax_rate"] = rate
             basis["tax"] = why
-        seeded = scalars.get("sga_pct")
+        seeded = cash_sga
         if seeded is None:
             selling, how = None, None
         elif not (is_marketed or co["mature"]):

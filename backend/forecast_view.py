@@ -4405,7 +4405,8 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
           + _by_year(other_lines, "rd").get(year, 0.0))
     result = next((f["ebit"] for f in tax_flows if f["year"] == year), None)
     share = ctx.get("coverage") or 1.0
-    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
+    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"),
+             "sga": co["sga_filed"] if co.get("sga_filed") is not None else co.get("sga"),
              "rd": co.get("rd_trailing"), "operating": co.get("operating")}
     scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
     span = _to_date_basis(ctx.get("to_date"), year)

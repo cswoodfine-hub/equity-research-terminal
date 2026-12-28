@@ -132,8 +132,12 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
                     scalars[f"{key}_seed"] = scalars[key]
             if scalars.get("rd_pct") is not None:
                 scalars["rd_pct"] = 0.0
-            if scalars.get("sga_pct") is not None:
-                scalars["sga_pct"] = (1.0 - general) * scalars["sga_pct"]
+            cash_sga, charge = cost_structure.cash_costs(
+                ticker, scalars.get("sga_pct"), scalars.get("other_costs_pct"))
+            if cash_sga is not None:
+                scalars["sga_pct"] = (1.0 - general) * cash_sga
+            if charge is not None:
+                scalars["other_costs_pct"] = charge
     return list(lines.values())
 
 

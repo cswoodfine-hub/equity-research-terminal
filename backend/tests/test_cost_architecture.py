@@ -946,7 +946,8 @@ def test_a_company_that_prints_the_split_uses_its_own_share():
     bayer, why = cost_structure.ga_share_for("BAYN")
     assert bayer == pytest.approx(2160.0 / 14709.0) and "2,160" in why
     assert cost_structure.ga_share_for("ROG")[0] == pytest.approx(0.4168, abs=1e-4)
-    assert cost_structure.ga_share_for("PFE")[0] == cost_structure.value("ga_share")
+    assert cost_structure.ga_share_for("PFE")[0] == pytest.approx(4157.0 / 13794.0)
+    assert cost_structure.ga_share_for("AXSM")[0] == cost_structure.value("ga_share")
     for ticker, row in cost_structure.ga_splits().items():
         assert row["source"] and row["url"].startswith("https://"), ticker
 
@@ -966,3 +967,28 @@ def test_the_split_ties_to_the_workbooks_the_book_reads():
     roche = lines("roche_group_financial_data.xlsx", "Group IFRS CHF", 12)
     assert -roche["Administration"] == split["ROG"]["administration"]
     assert -roche["Marketing and distribution"] == split["ROG"]["selling"]
+
+
+def test_a_large_company_that_prints_no_split_takes_the_mean_of_those_that_do():
+    share, takes, measured = cost_structure.ga_large()
+    assert {"LLY", "ABBV", "JNJ", "NVS"} <= takes and not takes & set(measured)
+    assert len(measured) == 8 and 0.2 < share < 0.35
+    for ticker in takes:
+        assert cost_structure.ga_share_for(ticker)[0] == share
+    # Novo's own split is read from its seeds; it is in the mean and not overridden here.
+    assert "NVO" in measured
+    assert cost_structure.ga_share_for("NVO")[0] == cost_structure.value("ga_share")
+
+
+def test_amortisation_booked_as_administration_is_neither_charged_nor_credited():
+    """AstraZeneca: $4,059mm of its $7,404mm of administration is amortisation. Out of the
+    overhead for ever, and out of the credit its products carried for it."""
+    share, why = cost_structure.ga_share_for("AZN")
+    assert share == pytest.approx(3345.0 / 16453.0) and "amortisation" in why
+    sga, other = cost_structure.cash_costs("AZN", 20512.0 / 58739.0, -0.047173)
+    assert sga == pytest.approx(16453.0 / 58739.0)
+    assert other == pytest.approx(-0.047173 + 4059.0 / 58739.0)
+    # The first year's margin is what it was: the same cost, off both sides.
+    before = 20512.0 / 58739.0 - 0.047173
+    assert sga + other == pytest.approx(before)
+    assert cost_structure.cash_costs("LLY", 0.3, 0.01) == (0.3, 0.01)
