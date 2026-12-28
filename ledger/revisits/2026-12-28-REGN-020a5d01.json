@@ -1,0 +1,24 @@
+{
+ "id": "020a5d01",
+ "ticker": "REGN",
+ "opened_at": "2026-12-28T16:31:01Z",
+ "by": "Dupixent cap thread, taking over from S7",
+ "trigger": "audit_finding",
+ "trigger_ref": "S7 evidence ledger 29:3",
+ "scope": "Dupixent: revenue_ceiling_musd at Sanofi's EUR 25bn, and the misread Q4 2025 revenue row",
+ "note": "opened after the rows were drafted and before they were committed; chosen because the two halves of one drug disagreed, not by the gap to price",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 1329.5839685917992,
+  "price": 1049.510009765625,
+  "price_date": "2026-12-24",
+  "gap": 0.26686163659241324
+ },
+ "closed_at": "2026-12-28T17:00:55Z",
+ "before": 1333.0558,
+ "after": 1213.5403,
+ "direction": "down",
+ "change_pct": -0.08965528674793677,
+ "change_ref": "claude/dupixent-cap",
+ "close_note": "same measure: -8.97%, -$12.62bn; arrives with the refresh that loads the Q4 2025 row"
+}
