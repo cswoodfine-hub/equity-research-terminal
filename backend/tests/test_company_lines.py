@@ -452,3 +452,30 @@ def test_a_nil_year_is_not_revenue_carried_at_nothing(tmp_path):
     got = forecast_view._revenue_coverage(conn, 1, [1], [])
     assert got["unmodelled"] == []
     conn.close()
+
+
+def test_a_business_that_sells_no_medicine_holds_its_real_size_and_a_royalty_does_not():
+    """Accuracy plan D4 (2026-12-27): expected inflation on the lines that are businesses of
+    their own; royalties, profit shares and collaboration income stay at nil, since each
+    rests on another company's product."""
+    import csv
+    import re
+
+    income = re.compile(r"royalt|profit shar|collaborat|licens|milestone|other revenues", re.I)
+    rows: dict = {}
+    for path in company_lines.SEED_DIR.glob("*.csv"):
+        with path.open(newline="", encoding="utf-8") as handle:
+            for r in csv.DictReader(l for l in handle if not l.lstrip().startswith("#")):
+                rows.setdefault((r["ticker"], r["line"]), {})[r["key"]] = r["value"]
+    seen = set()
+    for (ticker, line), keys in rows.items():
+        if keys.get("buys_launches") not in ("0", "0.0"):
+            continue
+        growth = float(keys.get("terminal_growth_pct") or 0.0)
+        if income.search(line):
+            assert growth <= 0.0, (ticker, line)
+        elif growth > 0:
+            assert 0.015 < growth < 0.03, (ticker, line)
+            seen.add((ticker, line))
+    assert {("BAYN", "Crop Science"), ("BAYN", "Consumer Health"), ("ROG", "Diagnostics"),
+            ("SNY", "VaxServe and manufacturing services")} <= seen
