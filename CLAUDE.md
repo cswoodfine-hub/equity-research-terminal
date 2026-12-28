@@ -1369,6 +1369,10 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [The calibration report says what it rests on and what it leaves out (audit OG-5)](docs/changes/folded/2026-12-28/claude-odds-calibration.md)
 - 2026-12-28: [A readout window that closes with nothing seen asks a person (audit FR-8)](docs/changes/folded/2026-12-28/claude-silent-windows.md)
 - 2026-12-28: [claude/freshness-quarters](docs/changes/folded/2026-12-28/freshness-quarters.md)
+- 2026-12-28: [claude/growth-rebase (S3 task 7, FC-1; model, on the owner's "4 ship now")](docs/changes/folded/2026-12-28/claude-growth-rebase.md)
+- 2026-12-28: [claude/qlex-share (S7, facts)](docs/changes/folded/2026-12-28/qlex-share.md)
+- 2026-12-28: [The value call's amendment (branch `claude/s1-prereg-amendment`)](docs/changes/folded/2026-12-28/s1-prereg-amendment.md)
+- 2026-12-28: [claude/seed-triage (S7, facts)](docs/changes/folded/2026-12-28/seed-triage.md)
 
 ## House style for generated text and UI copy
 
