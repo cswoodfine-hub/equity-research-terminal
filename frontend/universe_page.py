@@ -1,4 +1,13 @@
-"""The redesigned Universe tab, drawn: one read, the builders, a fragment and a dialog.
+"""The Universe tab, drawn: the board on one screen, and a company's card over it.
+
+``universe_board_view`` turns the terminal's own reads into the board's payload and
+``company_card_view`` one company's into its card; ``components/universeboard`` draws both.
+This module fetches and passes them on. A company's own reads (its forecast, its sales, its
+cash) are made when its card is opened, so the page itself waits for none of them, and a
+company whose stakes have not answered in time is named on the board and asked again.
+
+Below that stands the page the board replaced on 2026-12-28, drawn with
+``ER_UNIVERSE_BOARD=0`` and wherever the board cannot be built. What follows describes it.
 
 ``universe_cc`` builds every block as a string from the payload of ``GET /universe/command``;
 this module is the Streamlit glue around it, kept out of streamlit_app.py so the change
@@ -20,14 +29,20 @@ Every figure on the page comes from the payload; nothing here computes one.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
+import company_card_view as CV
 import revision
+import universe_board_view as BV
 
 import universe_cc as UC
 from components import tokens as TK
@@ -38,8 +53,9 @@ except Exception:                       # pragma: no cover - a broken install on
     _uvboard = None
 
 # Bumped when the page's layout changes, for a server that holds the module in memory. 4:
-# the class panel left the tab for the Comps tab's indication landscape (2026-12-26).
-REVISION = 4
+# the class panel left the tab for the Comps tab's indication landscape (2026-12-26). 5: the
+# board on one screen (2026-12-28).
+REVISION = 5
 WINDOW_KEYS = {label: key for key, label in UC.WINDOWS}
 DEFAULT_WINDOW_LABEL = UC.WIN_LABEL["1y"]
 TABS = ("Key insights", "Catalysts", "Comps")
@@ -229,7 +245,116 @@ def _pill_picked() -> None:
                                               "nonce": f"pill-{n}"}
 
 
-def render(api_base: str, ticker: str) -> bool:
+# ------------------------------------------------------------------------- the board
+STAKES_S = 8         # what a page load waits for the companies' readouts
+CARD_S = 60          # what an opened card waits for its own figures
+AGAIN_S = 15         # how soon a board still missing some asks again
+CARD_READS = {"verdict": "forecast-verdict", "forecast": "forecast", "revenue": "revenue",
+              "financials": "financials", "runway": "runway", "at_risk": "revenue-at-risk"}
+
+
+def board_on() -> bool:
+    return os.getenv("ER_UNIVERSE_BOARD", "1") != "0"
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _get(api_base: str, path: str, revision=None):
+    with urllib.request.urlopen(api_base.rstrip("/") + path, timeout=CARD_S) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _together(api_base: str, paths: dict, seconds: float) -> dict:
+    """{name: answer} for the reads that came back within ``seconds``. A read that failed
+    is None; one still running is left out, and its answer is held for the next ask."""
+    from concurrent.futures import ThreadPoolExecutor, wait
+    from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
+    context, book = get_script_run_ctx(), revision.current(api_base)
+
+    def one(path):
+        add_script_run_ctx(ctx=context)
+        try:
+            return _get(api_base, path, book)
+        except (urllib.error.URLError, OSError, ValueError):
+            return None
+
+    pool = ThreadPoolExecutor(max_workers=6)
+    asked = {pool.submit(one, path): name for name, path in paths.items()}
+    done, _ = wait(asked, timeout=seconds)
+    pool.shutdown(wait=False, cancel_futures=True)
+    return {asked[f]: f.result() for f in done}
+
+
+def _company_path(ticker: str, read: str) -> str:
+    return f"/companies/{urllib.parse.quote(ticker)}/{read}"
+
+
+def board_payload(api_base: str, p: dict, engine: str) -> dict:
+    """The board's payload: the group's read, each company's stakes and every runway."""
+    names = [t for t in p.get("tickers") or [] if t in p["companies"]]
+    stakes = _together(api_base, {t: _company_path(t, "catalysts/stakes") for t in names},
+                       STAKES_S)
+    runways = _together(api_base, {"all": "/runway"}, STAKES_S).get("all")
+    return BV.board(p, stakes, runways if isinstance(runways, list) else [], engine=engine,
+                    waiting=[t for t in names if stakes.get(t) is None])
+
+
+def card_payload(api_base: str, ticker: str) -> dict:
+    """One company's card, or ``failed`` where the value itself could not be read."""
+    try:
+        focal = fetch(api_base, ticker, "focal")
+        got = _together(api_base, {k: _company_path(ticker, v) for k, v in CARD_READS.items()},
+                        CARD_S)
+        if got.get("verdict") is None:
+            return {"t": ticker, "failed": True}
+        if not (got["verdict"].get("modelled") or []):
+            got.update(_together(api_base, {"trials": _company_path(ticker, "trials")}, CARD_S))
+        return CV.card(ticker, focal, got)
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
+        return {"t": ticker, "failed": True}
+
+
+def _buildable(p: dict, engine: str) -> bool:
+    """Whether the group's read makes a board. One that does not is written to the log, and
+    the older page is drawn in its place."""
+    try:
+        BV.board(p, {}, [], engine=engine)
+        return True
+    except Exception:
+        traceback.print_exc()
+        return False
+
+
+def _board(api_base: str, p: dict, engine: str) -> None:
+    from components import universeboard
+    if not st.session_state.pop("_uv_read_now", False) and not p.get("complete", True):
+        try:                                      # the timer's turn: the group again too
+            p = fetch(api_base, p["ticker"], "all")
+        except (urllib.error.URLError, OSError, ValueError):
+            pass
+    payload = board_payload(api_base, p, engine)
+    stamp = hashlib.sha1(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    held = st.session_state.get("_uv_card") or {}
+    asked = universeboard.show(payload, held.get("card") if held.get("stamp") == stamp else None,
+                               stamp=stamp, key="universeboard")
+    if (isinstance(asked, dict) and asked.get("card") in payload["cos"]
+            and asked.get("nonce") != st.session_state.get("_uv_card_nonce")):
+        # The board has been handed back already, so it stays lit while the card is read.
+        st.session_state["_uv_card_nonce"] = asked.get("nonce")
+        st.session_state["_uv_card"] = {"stamp": stamp,
+                                        "card": card_payload(api_base, asked["card"])}
+        try:
+            st.rerun(scope="fragment")
+        except StreamlitAPIException:            # clicked before the page had finished
+            st.rerun()
+    # A first load after the API restarts can outrun some companies' readouts. The page then
+    # asks again on a timer, which only a whole run can start or stop.
+    waiting = bool(payload["waiting"]) or not p.get("complete", True)
+    if waiting != bool(st.session_state.get("_uv_waiting")):
+        st.session_state["_uv_waiting"] = waiting
+        st.rerun()
+
+
+def render(api_base: str, ticker: str, engine: str = "pharma") -> bool:
     """Draw the tab for ``ticker``. False when the payload cannot be read, so the caller
     can draw today's overview instead of an empty tab."""
     try:
@@ -238,5 +363,11 @@ def render(api_base: str, ticker: str) -> bool:
         return False
     if not p or not p.get("companies"):
         return False
+    if board_on() and _buildable(p, engine):
+        # A board still missing some companies' readouts asks for them again on a timer.
+        waiting = st.session_state.get("_uv_waiting")
+        st.session_state["_uv_read_now"] = True
+        st.fragment(_board, run_every=AGAIN_S if waiting else None)(api_base, p, engine)
+        return True
     _command(api_base, p)
     return True

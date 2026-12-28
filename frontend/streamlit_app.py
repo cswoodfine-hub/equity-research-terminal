@@ -96,7 +96,7 @@ if getattr(_CR, "REVISION", 0) < 7:
     importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
-if getattr(universe_page, "REVISION", 0) < 4:
+if getattr(universe_page, "REVISION", 0) < 5:
     universe_page = importlib.reload(universe_page)
 if getattr(T, "REVISION", 0) < 2:
     T = importlib.reload(T)
@@ -12010,7 +12010,7 @@ def _company_tabs():
             elif _view == "Book and data":
                 _book_data_view(api_base)
             elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
-                  and universe_page.render(api_base, ticker)):
+                  and universe_page.render(api_base, ticker, engine)):
                 _ranked_above = True
             else:
                 _universe_overview(api_base, engine, _engine_name, _covered,
