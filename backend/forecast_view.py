@@ -4230,9 +4230,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
         opens = next((y for y in span if path[y] > 0), None)
         # A company not at scale carries its whole cost base (``coverage`` above), and much
         # of what it earns can be partners' money the book does not model. That income is
-        # part of the size the cost base was read at, held in real terms: measured on its
-        # first product alone, Arrowhead ($6.6mm against $451mm reported) read as growing
-        # nine hundredfold and its G&A as fifteen times today's.
+        # part of the size the cost base was read at, held in real terms. Measured on its
+        # modelled products alone, Arrowhead's G&A came to $4.3bn at present value against
+        # $1.0bn this way, on collaboration income of about $450mm the book does not carry.
         unmodelled = (max(0.0, (co.get("revenue") or 0.0) - path[opens])
                       if opens is not None and not at_scale else 0.0)
         for y in span:
