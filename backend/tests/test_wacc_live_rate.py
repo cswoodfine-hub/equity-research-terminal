@@ -10,6 +10,7 @@ import pytest
 
 import assumptions
 import company_lines
+import cost_structure
 import db
 import forecast
 from fetchers import rates_fred
@@ -90,7 +91,9 @@ def test_the_fetched_rate_replaces_the_seeded_one_and_dates_itself(tmp_path):
 
     rate, basis = forecast.wacc(scalars)
     ke = 0.0501 + 0.69 * 0.0414
-    kd = 0.0559 * (1 - 0.16)
+    # Amgen's debt is sheltered at the rate it guides, not the seeded 16% (tax_rate_for).
+    assert scalars["tax_rate"] == cost_structure.forward_tax()["AMGN"]["rate"]
+    kd = 0.0559 * (1 - scalars["tax_rate"])
     assert rate == pytest.approx(0.95 * ke + 0.05 * kd)
     assert "risk-free DGS10 2026-09-18" in basis
     assert "cost of debt BAMLC0A3CAEY 2026-09-18" in basis

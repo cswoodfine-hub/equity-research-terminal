@@ -245,7 +245,8 @@ def test_a_brand_still_wins_over_a_compound_of_the_same_name(tmp_path):
         "VRTX,Casgevy,,US,base,tax_rate,,0.15,,,workbook,\n", encoding="utf-8")
     A.load_seeds(conn, directory)
 
-    assert A.load(conn, 1)["scalars"].get("tax_rate") == 0.15   # the marketed row
+    # The marketed row: the seed's 0.15 is on it, taxed at the rate Vertex guides.
+    assert A.load(conn, 1)["scalars"].get("tax_rate_seed") == 0.15
     assert not A.load(conn, 3)["scalars"]
     conn.close()
 
