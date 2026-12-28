@@ -217,9 +217,11 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
     assert sorted(novato["only_products"]) == ["Aldurazyme", "Naglazyme", "Palynziq", "Voxzogo"]
     assert novato["only"] == pytest.approx(2_054.141e6)
     assert novato["only_share"] == pytest.approx(0.638, abs=0.001)
-    assert got["answers"]["plants"] == (
+    assert got["answers"]["plants"]["lead"] == (
         "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
         "BioMarin plant: Novato, California.")
+    assert got["answers"]["plants"]["more"].startswith(
+        "Plants are on file for medicines that made 94% of 2025 revenue.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
 
 
@@ -268,7 +270,16 @@ def test_only_a_product_on_sale_counts(page):
             assert footprint.STAGES[row["stage"]]
     viking = page("VKTX")
     assert all(s["revenue"]["size"] == 0 for s in viking["sites"])
-    assert viking["matters"] and viking["answers"]["plants"].startswith("Viking has nothing on sale")
+    assert viking["matters"] and viking["answers"]["plants"]["lead"].startswith("Viking has nothing on sale")
+
+
+def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_makes_it(page):
+    """Krystal's second plant is built and makes nothing for sale, so it carries no revenue and
+    the answer still says it is there."""
+    got = page("KRYS")
+    assert got["answers"]["plants"]["lead"].endswith("comes from Vyjuvek, made in Pittsburgh, Pennsylvania.")
+    assert got["answers"]["plants"]["more"].startswith("One more plant is lined up: ASTRA, Coraopolis.")
+    assert _site(got, "coraopolis-krystal")["revenue"]["size"] == 0
 
 
 # --- regulators ------------------------------------------------------------------------------
@@ -306,13 +317,13 @@ def test_a_tariff_is_a_rate_and_never_an_amount(page):
     got = page("BMRN")["tariff"]
     assert got["status"] == "none" and got["countries"]["IE"]["rate"] == 15.0
     assert got["countries"]["US"]["rate"] == 0.0
-    text = " ".join([got["summary"], page("BMRN")["answers"]["supply"]])
+    text = " ".join([got["summary"], *page("BMRN")["answers"]["supply"].values()])
     assert "$" not in text
 
 
 def test_an_amount_printed_for_two_sites_is_counted_once():
     shared = {"ahead": True, "amount": 2e9, "currency": "USD", "due": "2029", "due_text": "2029"}
-    got = words.capacity({"name": "A", "researched": {}, "projects": [
+    got, _ = words.capacity({"name": "A", "researched": {}, "projects": [
         {**shared, "id": "one", "name": "One", "shared_with": "two"},
         {**shared, "id": "two", "name": "Two", "shared_with": "one"},
         {"ahead": True, "amount": 5e8, "currency": "USD", "due": "", "due_text": "", "id": "three",
@@ -332,22 +343,27 @@ def test_an_earlier_date_knows_nothing_published_after_it(page):
             assert entry["ended"] <= "2025-12-31"
     assert was["revenue"]["total"] is None          # 2025's figures were not out yet
     assert not was["values"]["loaded"]
-    assert "after this date" in was["answers"]["supply"]
+    assert "after this date" in was["answers"]["supply"]["lead"]
 
 
 def test_a_company_nobody_has_researched_says_so(page):
     lilly = page("LLY")
     assert lilly["researched"] is None and lilly["sites"] == []
-    assert set(lilly["answers"].values()) == {
+    assert {told["lead"] for told in lilly["answers"].values()} == {
         "No site research has been done for Eli Lilly yet."}
     novo = page("NVO")
     assert novo["researched"] is None and novo["sites"]
-    assert "came up while others were researched" in novo["answers"]["plants"]
+    assert "came up while others were researched" in novo["answers"]["plants"]["more"]
+    # A result on a plant that came up by the way is told, and so is that it is not all of them.
+    regeneron = page("REGN")["answers"]["fda"]
+    assert "Bloomington, Indiana" in regeneron["lead"] or "official action" in regeneron["lead"]
+    assert "has not been researched yet" in regeneron["more"]
 
 
 def test_every_sentence_keeps_the_house_style(page):
     for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "LLY"):
-        for text in page(ticker)["answers"].values():
+        said = page(ticker)["answers"].values()
+        for text in [t["lead"] for t in said] + [t["more"] for t in said if t["more"]]:
             assert text.endswith(".") and "\u2014" not in text and "  " not in text
             assert not any(w in text.lower() for w in ("additionally", "highlight", "pivotal"))
 

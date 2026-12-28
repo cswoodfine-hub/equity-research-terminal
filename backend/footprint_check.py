@@ -318,7 +318,7 @@ def _show(conn, ticker: str) -> None:
         return
     print(f"\n{page['name']}: {len(page['sites'])} sites")
     for view, words in page["answers"].items():
-        print(f"  {view}: {words}")
+        print(f"  {view}: {words['lead']} {words['more']}".rstrip())
     for site in (s for i in page["matters"] for s in page["sites"] if s["id"] == i):
         rests = site["revenue"]
         print(f"  {site['name']} ({site['rating']}), {site['place']}: "
