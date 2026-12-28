@@ -19,7 +19,7 @@ from components import charts as CH
 from components import tokens as TK
 
 # Bumped when a builder the page calls is added, for a server running from a worktree.
-REVISION = 5
+REVISION = 6
 
 TABS = ("portfolio", "hunt", "draft", "gates", "record", "ma")
 TAB_LABELS = {"portfolio": "Portfolio", "hunt": "Hunt", "draft": "Draft",
@@ -250,8 +250,8 @@ def market_html(market: dict | None, limit: int = 12) -> str:
     out = ['<div class="lb-rows">']
     for r in rows:
         if r.get("state") == "priced":
-            book = (f'the book\'s stake is {pct(r.get("book_up"))} on success and '
-                    f'{pct(r.get("book_down"))} on failure')
+            book = (f'our value would change by {pct(r.get("book_up"))} of the price on success '
+                    f'and {pct(r.get("book_down"))} on failure')
             if _num(r.get("ratio")):
                 book += (f', so the options price {r["ratio"]:,.1f} times its larger leg '
                          'for the event')
@@ -263,9 +263,17 @@ def market_html(market: dict | None, limit: int = 12) -> str:
             f'<div class="lb-row"><span class="lb-day">{esc(r.get("expected_date") or NO_DATA)}'
             f'</span>{ticker_link(r.get("ticker"))}'
             f'<span class="lb-words">{esc(short(r.get("title"), 90))}: {event_words(r)}</span>'
-            f'<span class="lb-meta">{esc(book)}{link}; {esc(quoted_words(r))}</span></div>')
+            f'<span class="lb-meta">{shared_words(r)}{esc(book)}{link}; '
+            f'{esc(quoted_words(r))}</span></div>')
     out.append("</div>")
     return "".join(out)
+
+
+def shared_words(r: dict) -> str:
+    """A chain prices the share to a date, so where several events fall before the expiry
+    the line says how many the one price covers."""
+    many = r.get("shared")
+    return f"one price covers {many} events; " if _num(many) and many > 1 else ""
 
 
 def quoted_words(row: dict) -> str:
@@ -302,7 +310,7 @@ def calibration_html(cal: dict | None, limit: int | None = None) -> str:
         did = (f'the share moved {pct(r.get("reaction"))}' if _num(r.get("reaction"))
                else "the reaction is not measured yet")
         if r.get("state") == "priced":
-            book = (f'the book\'s stake on that outcome was {pct(r.get("book_move"), decimals=2)}'
+            book = (f'our value was to change by {pct(r.get("book_move"), decimals=2)} of the price'
                     f' (recorded {esc(r.get("call_date"))})')
         else:
             book = esc(CALIBRATION_STATES.get(r.get("state"), NO_DATA))
@@ -325,6 +333,81 @@ def calibration_html(cal: dict | None, limit: int | None = None) -> str:
     return "".join(out)
 
 
+def score_line(score: dict | None) -> str:
+    """How the three things on file before each result have done, a sentence each: the pass
+    and miss ranges, the options' price of the event, and the change in our own value."""
+    s = (score or {}).get("summary") or {}
+    if not s.get("results"):
+        return ""
+    ranged, priced, booked = s.get("range") or {}, s.get("options") or {}, s.get("book") or {}
+    n = ranged.get("results") or 0
+    words = [f"Likely share moves are recorded before each result"
+             + (f" from {esc(score['ranges_from'])}" if score.get("ranges_from") else "")
+             + (f": {ranged['inside']} of {n} {'result' if n == 1 else 'results'} fell inside, "
+                f"against a target of 8 in 10." if n else ", and no result has landed since.")]
+    if priced.get("results"):
+        words.append(f"Options priced a median {pct(priced['median_said'], signed=False)} for the "
+                     f"event against {pct(priced['median_actual'], signed=False)} actual "
+                     f"({priced['results']} results).")
+    if booked.get("results"):
+        words.append(f"The change in our value was a median "
+                     f"{pct(booked['median_said'], signed=False, decimals=2)} of the price against "
+                     f"{pct(booked['median_actual'], signed=False)} actual ({booked['results']} "
+                     f"results), so it is not a forecast of the share.")
+    return f'<div class="lb-warn">{" ".join(words)}</div>'
+
+
+def score_html(score: dict | None) -> str:
+    """Each result as a line: what the share did, then the three figures from before it."""
+    rows = (score or {}).get("rows") or []
+    if not rows:
+        return ""
+    out = ['<div class="lb-rows">']
+    for r in rows:
+        said, opts, book = r.get("range"), r.get("options") or {}, r.get("book")
+        kind = {"pass": "passed", "miss": "missed"}.get(r.get("outcome"), "one passed and one missed")
+        many = len(r.get("studies") or [])
+        what = f"Phase {r.get('phase')} {kind}" + (f", {many} studies" if many > 1 else "")
+        did = (f'the share moved {pct(r["move"])} against {esc(r.get("benchmark"))}'
+               if _num(r.get("move")) else "the two sessions have not closed yet")
+        if said:
+            where = "" if r.get("inside") is None else (", inside" if r["inside"] else ", outside")
+            first = (f'likely {pct(said["low"])} to {pct(said["high"])}{where} '
+                     f'(recorded {esc(said["as_of"])})')
+        else:
+            first = ("not scored, the share had both results to answer to"
+                     if r.get("outcome") == "mixed" else "no range was on file before it")
+        second = (f'options {pct(opts["event_move"], signed=False)} for the event '
+                  f'(read {esc(opts["as_of"])})' if _num(opts.get("event_move"))
+                  else "no options read before it")
+        third = (f'our value {pct(book["move"], decimals=2)} of the price' if book
+                 else "no change in our value on file")
+        out.append(f'<div class="lb-row"><span class="lb-day">{esc(r.get("event_date"))}</span>'
+                   f'{ticker_link(r.get("ticker"))}<span class="lb-words">{what}: {did}</span>'
+                   f'<span class="lb-meta">{first}; {second}; {third}</span></div>')
+    out.append("</div>")
+    return "".join(out)
+
+
+def ranges_line(rng: dict | None) -> str:
+    """The open gate's company, in a sentence: how far its share is likely to move on a pass
+    and on a miss, which the breakeven odds do not say."""
+    got = (rng or {}).get("by_phase") or {}
+    if not got:
+        why = (rng or {}).get("why")
+        return f'<div class="byline">No likely share move: {esc(why)}.</div>' if why else ""
+    parts = []
+    for phase in (rng.get("ahead") or sorted(got, reverse=True)):
+        g = got.get(str(phase)) or {}
+        if g.get("pass") and g.get("miss"):
+            words = tuple(f'{pct(g[o]["low"])} to {pct(g[o]["high"])}' for o in ("pass", "miss"))
+            parts.append(f"on a Phase {phase} pass {words[0]}, on a miss {words[1]}")
+    if not parts:
+        return ""
+    return ('<div class="byline">Likely move in the share itself over two sessions, from past '
+            f'results at similar companies: {"; ".join(parts)}.</div>')
+
+
 def history_option(row: dict) -> str:
     """A priced event as one line in the history picker."""
     return (f'{row.get("ticker")} · {row.get("expected_date") or "undated"} · '
@@ -332,9 +415,10 @@ def history_option(row: dict) -> str:
 
 
 def history_event(payload: dict | None, title: str | None) -> dict | None:
-    """The event of that title in a company's series, the nearest where two share it."""
+    """The event of that title in a company's series, the one read last where two share it."""
     found = [e for e in (payload or {}).get("events") or [] if e.get("title") == title]
-    return found[0] if found else None
+    return max(found, key=lambda e: str((e.get("rows") or [{}])[-1].get("as_of") or ""),
+               default=None)
 
 
 def history_svg(event: dict | None, width: int = 760) -> str:

@@ -38,7 +38,7 @@ import strategy_view as SV
 import trading_page
 
 # Bumped when the page's calls change, for a server running from a worktree.
-REVISION = 5
+REVISION = 6
 
 HOLD_SECONDS = 60
 FAIL_HOLD_S = 30
@@ -340,7 +340,8 @@ def _market(api_base: str, kit, market: dict | None) -> None:
     kit.section("Sized by the market", count=len(rows),
                 basis="events ahead, largest options-implied move first")
     cal, _problem = read(api_base, "/lab/gates/calibration")
-    _html(LV.calibration_line(cal))
+    score, _problem = read(api_base, "/lab/readout-ranges/score")
+    _html(LV.score_line(score) or LV.calibration_line(cal))
     if rows:
         _html(LV.market_html(market))
         _history(api_base, rows)
@@ -350,8 +351,11 @@ def _market(api_base: str, kit, market: dict | None) -> None:
     # Since the call log began: before it the book had recorded no stake to set a
     # readout against, and the options record is younger still.
     readouts = [r for r in (cal or {}).get("rows") or [] if r.get("state") != "before_log"]
+    if (score or {}).get("rows"):
+        _fold(f"Each result against what was on file before it ({len(score['rows'])})",
+              LV.score_html(score))
     if readouts:
-        _fold(f"Each signed readout against what was priced before it ({len(readouts)})",
+        _fold(f"Each signed readout against the gate priced on its drug ({len(readouts)})",
               LV.calibration_html({"rows": readouts}))
 
 
@@ -439,6 +443,9 @@ def _gates(api_base: str, kit) -> None:
             cockpit = base
     with left:
         _html(LV.cockpit_head_html(base))
+        rng, _problem = read(api_base, f'/companies/{urllib.parse.quote(str(row["ticker"]))}'
+                                       "/readout-ranges")
+        _html(LV.ranges_line(rng))
         _figure(LV.legs_figure(base))
         if base.get("reason"):
             kit.state("Nothing to move", SV.esc(base["reason"]))

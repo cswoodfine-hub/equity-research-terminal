@@ -549,7 +549,8 @@ def test_the_readout_builders_touch_no_streamlit_network_or_clock():
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
     assert names <= {"__future__", "datetime", "re", "json", "catalysts_view",
-                     "odds_text"}, names
+                     "odds_text", "share_range_view"}, names
+    assert _imports(FRONTEND / "share_range_view.py") <= {"__future__", "catalysts_view"}
     for call in ("date.today(", "datetime.now(", "time.time(", "open("):
         assert call not in READOUTS.read_text(), call
 
@@ -1349,8 +1350,8 @@ def test_the_lead_sentence_is_the_totals_in_words(payload):
     t = CR.totals(rows, payload)
     text = _said(CR.lead_html(rows, t))
     assert text.startswith(f"{t['n_gates']} priced readouts in the next 24 months:")
-    assert f"{CR._sgn_usd(t['gain'])} to gain if every one passes" in text
-    assert f"{CR._sgn_usd(-t['risk'])} at risk if every one fails" in text
+    assert f"our value changes by {CR._sgn_usd(t['gain'])} a share if every one passes" in text
+    assert f"{CR._sgn_usd(-t['risk'])} if every one fails" in text
     assert f"against a {CV.usd(t['close'])} share" in text
     assert f"A lone study miss takes {CV.usd(t['risk'] - t['held'])}" in text
     # it is the page's opening words
@@ -1369,7 +1370,7 @@ def test_the_lead_names_one_readout_only_where_it_is_half_of_the_total():
     assert "past the registry date" not in text
     even = [_sum_row(1, 2.0, 3.0), _sum_row(2, 2.0, 3.0), _sum_row(3, 2.0, 2.9, when="12 Feb", day=12)]
     text = _said(CR.lead_html(even, _sum_totals(even)))
-    assert "The largest single move is Drug 1: Phase 3, Obesity, in Mar 2027." in text
+    assert "The largest single change is Drug 1: Phase 3, Obesity, in Mar 2027." in text
     assert "of that risk" not in text and "of that gain" not in text
     gain = [_sum_row(1, 9.0, 1.0, when="<i>est.</i> 30 Sep", day=30), _sum_row(2, 1.0, 1.0),
             _sum_row(3, 1.0, 1.0)]
@@ -1533,7 +1534,7 @@ def test_the_strip_has_one_mark_a_priced_readout_at_its_date(payload):
     text = _visible(strip)
     assert f"the tallest is {CV.usd(vmax)}" in text
     unpriced = sum(1 for r in rows if r["gate"] is None and not r["later"])
-    assert f"The small ticks are the {unpriced} readouts with no price move." in text
+    assert f"The small ticks are the {unpriced} readouts with no value on file." in text
     assert "today" in text and "Q1 2027" in text
 
 
