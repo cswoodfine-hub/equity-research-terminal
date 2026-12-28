@@ -86,3 +86,31 @@ def test_a_partner_share_moves_cost_and_adds_none():
     assert row["royalty"] < 0.5          # an equal share of gross profit is under half of sales
     assert CS.own_cost_of_sales("MRK", 0.25) == 0.25
     assert CS.own_cost_of_sales("PFE", None) is None
+
+
+def test_a_share_booked_elsewhere_leaves_cost_of_sales_alone():
+    """Sanofi books Regeneron's share in other operating expenses, so it comes out of the
+    other-costs charge, and the inputs of that charge carry it for every year."""
+    [row] = CS.partner_profits()["SNY"]
+    assert CS.own_cost_of_sales("SNY", 0.2793) == 0.2793
+    assert row["products"] == ["dupixent", "kevzara"] and 0.25 < row["royalty"] < 0.5
+    assert set(cash_charge.inputs()["SNY"]["partner_profit"]) == {2023, 2024, 2025}
+
+
+@pytest.mark.parametrize("ticker,brand,seed", [("PFE", "Comirnaty", 0.1266),
+                                               ("SNY", "Dupixent", 0.1388)])
+def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ticker, brand, seed):
+    """Matched on the brand: the cost layer's ``name`` is the generic one, and matching on it
+    left Comirnaty without the cost while every other product lost it."""
+    monkeypatch.setattr(CS, "company", lambda *a, **k: {
+        "stack": "own", "sbc_share": 0.01, "mature": True, "admin_only": False, "revenue": 1.0,
+        "selling_own": 0.2})
+    scalars = {"cogs_pct": 0.26, "sga_pct": 0.22, "other_costs_pct": seed, "tax_rate": 0.2}
+
+    def costed(name):
+        return CS.for_asset(None, 1, ticker, dict(scalars), modality=None, name="a generic name",
+                            brand=name, is_marketed=True, anchor_year=2025)
+    owed, other = costed(brand), costed("Another")
+    assert owed["royalty_pct"] == pytest.approx(CS.partner_profits()[ticker][0]["royalty"])
+    assert "royalty_pct" not in other
+    assert owed["other_costs_pct"] == other["other_costs_pct"] == CS.cash_charges()[ticker]["charge"]

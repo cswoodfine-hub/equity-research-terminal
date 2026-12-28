@@ -1,7 +1,7 @@
 """The other-costs charge, rebuilt on one set of years and on cash that is only the business's.
 
 Each company's ``other_costs_pct`` is what is left when the cash it made is taken from the
-margin its filed cost lines leave. Solved as the seeds solved it, five things that are not
+margin its filed cost lines leave. Solved as the seeds solved it, six things that are not
 other costs were inside it:
 
 - **Tax paid above the seeded rate.** Free cash flow was grossed up at the seeded rate, so tax
@@ -19,6 +19,9 @@ other costs were inside it:
   capital allocation, neither charged nor credited (data/acquired_launches.csv).
 - **Named non-cash and deal items** inside the filed lines: Pfizer's COVID write-offs and its
   Paxlovid revenue reversal, Merck's Daiichi Sankyo charge.
+
+- **A partner's profit share** on named products, which those products now carry
+  (data/partner_profit_share.csv): Sanofi paid Regeneron EUR 12.2bn over the three years.
 
 Stock pay is taken out of the cash, so it stays a cost, once. The floor is charge_floor.py's.
 
@@ -124,6 +127,7 @@ def measure(conn, ticker: str, given: dict | None = None) -> dict:
                    for module, key in ((IA, "share"), (RC, "cut"), (WC, "cut")))
     cash = (sum(operating.values()) - sum(plant.values()) + sum(item("licences_in_capex").values())
             + sum(tax.values()) - sum(item("interest_received").values())
+            + sum(item("partner_profit").values())
             + (one_off.get("deals") or 0.0) + (one_off.get("settlements") or 0.0)
             + restated - sum(stock.values()))
     out = solve(book=base["book"], margins=margins, revenue=revenue, cash=cash,

@@ -7,6 +7,8 @@
 #   licences_in_capex          licence purchases inside the line the book holds as capital spending
 #   operating_cash_continuing  operating cash flow without a business the revenue leaves out
 #   noncash_revenue            a non-cash item inside filed revenue, signed as revenue carries it
+#   partner_profit             a partner's profit share outside the filed cost lines, charged to its products
+#                              by data/partner_profit_share.csv
 #   cost_line_items            a non-cash or deal item inside the filed cost lines
 # Bristol Myers has no rows: see the module. Vertex and Lantheus have none: Vertex stays at its
 # floor, and Lantheus is held at the price it has agreed to be bought for.
@@ -145,3 +147,6 @@ PFE,2023,noncash_revenue,-3500,USD,0000078003-26-000026,the non-cash Paxlovid re
 PFE,2024,noncash_revenue,771,USD,0000078003-26-000026,the non-cash Paxlovid revenue reversal of $3.5 billion in 2023 and the $771 million adjustment to it in 2024 (Note 17C)
 PFE,2023,cost_line_items,6199,USD,0000078003-26-000026,"inventory write-offs and related charges associated with COVID-19 products, in cost of sales (cash flow statement)"
 MRK,2023,cost_line_items,5500,USD,0000310158-26-000063,charge to research and development for the Daiichi Sankyo collaboration: $4.0 billion upfront and $1.5 billion of continuation payments (Note 4). The payments are in data/cash_one_offs.csv
+SNY,2023,partner_profit,3196,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
+SNY,2024,partner_profit,3947,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
+SNY,2025,partner_profit,5065,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"

@@ -190,14 +190,17 @@ def charge_for(ticker: str | None, seeded: float | None) -> tuple:
 
 @functools.lru_cache(maxsize=1)
 def partner_profits() -> dict:
-    """{ticker: [{product, partner, cut, royalty}]} from data/partner_profit_share.csv: ``cut`` is
-    the share of company revenue that leaves cost of sales, ``royalty`` the product's own."""
+    """{ticker: [{products, partner, cut, royalty}]} from data/partner_profit_share.csv: ``royalty``
+    is the share of the products' sales the partner takes from here on, and ``cut`` the share of
+    company revenue that leaves cost of sales. Where the company books it on another line it was
+    in the other-costs charge, and cash_charge.py has it out."""
     out: dict = {}
     for row in _rows(PARTNER_PROFIT):
-        amount = float(row["amount"])
+        in_cogs = row["booked_in"] == "cost_of_sales"
         out.setdefault(row["ticker"].upper(), []).append(
-            {**row, "cut": amount / float(row["company_revenue"]),
-             "royalty": amount / float(row["product_sales"])})
+            {**row, "products": [p.strip().lower() for p in row["products"].split(";")],
+             "cut": float(row["amount"]) / float(row["company_revenue"]) if in_cogs else 0.0,
+             "royalty": float(row["amount"]) / float(row["product_sales"])})
     return out
 
 
@@ -539,7 +542,7 @@ COST_KEYS = ("cogs_pct", "sga_pct", "rd_pct", "other_costs_pct", "tax_rate")
 
 def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *,
               modality: str | None, name: str | None, is_marketed: bool | None,
-              anchor_year: int | None) -> dict:
+              anchor_year: int | None, brand: str | None = None) -> dict:
     """The scalars the engine costs the product on, with ``cost_basis`` saying what was
     done. The seed's own figures are kept under ``<key>_seed`` for the record."""
     if company_id is None or not any(scalars.get(k) is not None for k in COST_KEYS):
@@ -609,18 +612,17 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               f"the anchor: the charge was solved on operating cash flow, "
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
+        shared = partner_profits().get((ticker or "").upper(), [])
         cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"))
         if cogs != scalars.get("cogs_pct"):
             out["cogs_pct"] = cogs
-            shared = partner_profits()[(ticker or "").upper()]
-            basis["cogs"] = ("the company's own cost of sales without the profit it shares on "
-                             + ", ".join(f"{r['product']} with {r['partner']}" for r in shared))
-            for r in shared:
-                if (name or "").strip().lower() == r["product"].lower():
-                    out["royalty_pct"] = (scalars.get("royalty_pct") or 0.0) + r["royalty"]
-                    basis["royalty"] = (f"{r['partner']}'s share of the profit, {r['royalty']:.1%} "
-                                        f"of the product's {r['fiscal_year']} sales "
-                                        f"({r['accession']})")
+            basis["cogs"] = ("the company's own cost of sales without the profit it hands "
+                             + " and ".join(r["partner"] for r in shared if r["cut"]))
+        for r in shared:
+            if (brand or "").strip().lower() in r["products"]:
+                out["royalty_pct"] = (scalars.get("royalty_pct") or 0.0) + r["royalty"]
+                basis["royalty"] = (f"{r['partner']}'s share of the profit, {r['royalty']:.1%} of "
+                                    f"sales ({r['source']})")
         rate, why = tax_rate_for(ticker, scalars.get("tax_rate"))
         if why:
             out["tax_rate"] = rate
