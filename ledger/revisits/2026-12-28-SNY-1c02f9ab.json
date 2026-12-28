@@ -1,0 +1,24 @@
+{
+ "id": "1c02f9ab",
+ "ticker": "SNY",
+ "opened_at": "2026-12-28T16:31:01Z",
+ "by": "Dupixent cap thread, taking over from S7",
+ "trigger": "audit_finding",
+ "trigger_ref": "S7 evidence ledger 29:3",
+ "scope": "Dupixent: revenue_ceiling_musd at Sanofi's EUR 25bn",
+ "note": "opened after the rows were drafted and before they were committed; chosen because the two halves of one drug disagreed, not by the gap to price",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 40.2994500215238,
+  "price": 54.189998626708984,
+  "price_date": "2026-12-24",
+  "gap": -0.25633048453961127
+ },
+ "closed_at": "2026-12-28T17:00:55Z",
+ "before": 48.2717,
+ "after": 39.8785,
+ "direction": "down",
+ "change_pct": -0.1738741332913487,
+ "change_ref": "claude/dupixent-cap",
+ "close_note": "all 76 on main cc09f3ea, live book of 28 Dec 16:50Z: -17.39%, -$20.47bn"
+}
