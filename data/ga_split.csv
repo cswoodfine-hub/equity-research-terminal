@@ -1,0 +1,41 @@
+# General administration apart from selling at a company whose own report prints both and whose
+# stored SG&A line is their total (accuracy plan D2, decided with the analyst on 2026-12-27;
+# widened to the other large companies on 2026-12-28).
+#
+# cost_structure.ga_share_for works the share out from the two lines and uses it in place of
+# the pooled ga_share (cost_structure.csv), for the company's products, its lines and its own
+# general and administrative cost alike. A filer that tags the two halves in its SEC data
+# (BioNTech, Lantheus) is read from there instead (cost_structure.own_halves) and has no row.
+# Amounts are millions of the reporting currency. Renew a row with each annual report.
+#
+# basis    own      the company prints both halves
+#          central  the company prints what its commercial units spend, and the rest is central
+#          read     read elsewhere (Novo's seeds carry its split); here for the pool only
+#          pool     a company with over $20bn of revenue that prints no split: it takes the
+#                   mean of the shares above, not the share of the mid-size filers
+# amortisation   non-cash amortisation of acquired intangibles inside ``administration``. It is
+#                taken out of the overhead, and out of the credit the other-costs charge gave for
+#                it (charge_floor.py), so it is neither charged nor credited. ``revenue`` is the
+#                same year's, which that credit was a share of.
+# distribution   a distribution line filed outside SG&A that the products' seeds carry in it
+#                (selling_costs.py); selling cost here.
+#
+# The lines are not one definition. Bayer's, Roche's, Gilead's, Novo's and AstraZeneca's are the
+# administration each prints. Merck's, Pfizer's and Sanofi's are the cost outside their
+# commercial units, which can hold restructuring and leaves out administration inside the units.
+ticker,basis,administration,selling,amortisation,distribution,revenue,currency,period,source,url
+AZN,own,7404,12529,4059,579,58739,USD,FY2025,"AstraZeneca Form 20-F for 2025, page F-13, the 2025 income statement as IFRS 18 will present it: selling and marketing 12,529, general and administrative 7,404, together the 19,933 it files; page F-15: 4,059 of the administration is amortisation and impairment of intangibles (the intangibles note puts 4,073 of amortisation in SG&A)",https://www.sec.gov/Archives/edgar/data/901832/000110465926019130/azn-20251231x20f.htm
+BAYN,own,2160,12549,,,,EUR,FY2025,"Bayer Annual Report 2025, consolidated income statements: selling expenses and general administration expenses",https://reports.bayer.com/annual-report-2025/en/_assets/downloads/entire-bayer-ar25.xlsx
+GILD,own,2252,3522,,,,USD,FY2025,"Gilead Form 10-K for 2025, page 94, segment note, and the management discussion: selling and marketing expenses, and general and administrative expenses (0000882095-26-000006). 2024 gives 43.3%, and the first nine months of 2026, with the cost of integrating three acquisitions, 43.0%",https://www.sec.gov/Archives/edgar/data/882095/000088209526000006/
+ROG,own,6187,8656,,,,CHF,FY2025,"Roche group financial data workbook, sheet Group IFRS CHF, rows 30 and 31: marketing and distribution, and administration; business taxes and other general items (CHF 318mm) are in neither. The first half of 2026 gives the same share (2,762 against 3,873)",https://assets.roche.com/f/176343/x/bb0cb9f7bc/roche-group-financial-data.xlsx
+MRK,central,3734,5874,,,,USD,FY2025,"Merck Form 10-K for 2025, page 133, segment note (0000310158-26-000063): SG&A 10,733, of which the pharmaceutical segment 5,874 and animal health 1,125 (left out of both here). The rest is general and administrative cost the segments do not incur",https://www.sec.gov/Archives/edgar/data/310158/000031015826000063/
+PFE,central,4157,9637,,,,USD,FY2025,"Pfizer Form 10-K for 2025, page 101, segment note (0000078003-26-000026): SI&A 13,794, of which the biopharma segment 9,637. The rest is corporate enabling functions and other costs no segment carries, with the small contract business",https://www.sec.gov/Archives/edgar/data/78003/000007800326000026/
+SNY,central,2221,6793,,,,EUR,FY2022,"Sanofi fourth-quarter 2022 release, page 20, business net income statement: selling and general expenses of pharmaceuticals 5,923 and vaccines 870, and 2,221 in Other, the global support functions; consumer healthcare (1,478), since sold, left out. The last year it printed the table, and a floor: overhead inside the units is not in it",https://echanges.dila.gouv.fr/OPENDATA/AMF/MKW/2023/02/FCMKW110523_20230203.pdf
+NVO,read,5969,64310,,,,DKK,FY2025,"Novo Nordisk Form 20-F for 2025 (0000353278-26-000012), income statement: administrative costs, and sales and distribution costs",https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/
+ABBV,pool,,,,,,USD,,no split printed,https://www.sec.gov/Archives/edgar/data/1551152/000155115226000008/
+AMGN,pool,,,,,,USD,,no split printed,https://www.sec.gov/Archives/edgar/data/318154/000031815426000010/
+BMY,pool,,,,,,USD,,no split printed,https://www.sec.gov/Archives/edgar/data/14272/000001427226000004/
+GSK,pool,,,,,,GBP,,no split printed,https://www.sec.gov/Archives/edgar/data/1131399/000113139926000004/gsk-20251231.htm
+JNJ,pool,,,,,,USD,,"no split printed: its segments carry their own administration, so the 4% outside them is not its overhead",https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/
+LLY,pool,,,,,,USD,,no split printed,https://www.sec.gov/Archives/edgar/data/59478/000005947826000013/
+NVS,pool,,,,,,USD,,"no split printed; 30% of its commercial and administrative staff are administration (Form 20-F for 2025, item 6.D)",https://www.sec.gov/Archives/edgar/data/1114448/000111444826000004/nvs-20251231.htm

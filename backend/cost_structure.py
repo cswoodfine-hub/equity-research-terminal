@@ -43,6 +43,10 @@ PARAMS = DATA_DIR / "cost_structure.csv"
 STACKS = DATA_DIR / "cost_stacks.csv"
 COGS = DATA_DIR / "cogs_by_modality.csv"
 TAX = DATA_DIR / "statutory_tax.csv"
+TAX_FORWARD = DATA_DIR / "tax_forward.csv"
+GA_SPLIT = DATA_DIR / "ga_split.csv"
+CASH_CHARGE = DATA_DIR / "cash_charge.csv"
+PARTNER_PROFIT = DATA_DIR / "partner_profit_share.csv"
 SELLING_MARKER = "with selling costs"           # selling_costs.MARKER
 PEPTIDE = re.compile(r"tide\b", re.I)
 _PARTIALS = {"3M": 3, "6M": 6, "9M": 9}
@@ -74,6 +78,137 @@ def params() -> dict:
 def value(key: str, default: float | None = None) -> float | None:
     got = params().get(key)
     return got["value"] if got else default
+
+
+@functools.lru_cache(maxsize=1)
+def ga_splits() -> dict:
+    """{ticker: {share, administration, selling, amortisation, cash_share, basis, ...}}: the
+    general and administrative share of SG&A at a company whose own report shows it, from
+    data/ga_split.csv. The share is worked out here from the filed lines, never typed, and on
+    cash cost: amortisation of acquired intangibles booked inside administration is not
+    overhead. ``cash_share`` is the SG&A left once it is out."""
+    out = {}
+    for row in _rows(GA_SPLIT):
+        try:
+            admin, selling = float(row["administration"]), float(row["selling"])
+        except (KeyError, ValueError):
+            continue
+        noncash = float(row.get("amortisation") or 0.0)
+        outside = float(row.get("distribution") or 0.0)
+        cash, sold = admin - noncash, selling + outside
+        if row.get("ticker") and cash > 0 and selling > 0:
+            out[row["ticker"].upper()] = {
+                **row, "administration": admin, "selling": selling, "amortisation": noncash,
+                "share": cash / (cash + sold),
+                # Of the products' seeds, which carry the distribution line, and of the
+                # filed SG&A, which does not.
+                "cash_share": (cash + sold) / (admin + sold),
+                "filed_share": (cash + sold) / (admin + selling),
+                "credit": noncash / float(row["revenue"]) if noncash else 0.0}
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def ga_large() -> tuple:
+    """(share, the companies that take it, the companies it is measured on). The mean share of
+    the large companies that show one, for the large companies that do not: the pooled
+    ``ga_share`` is measured on eighteen filers of which two sell over $5bn a year."""
+    shown = ga_splits()
+    takes = {r["ticker"].upper() for r in _rows(GA_SPLIT) if r.get("basis") == "pool"}
+    if not shown:
+        return None, takes, []
+    return sum(r["share"] for r in shown.values()) / len(shown), takes, sorted(shown)
+
+
+def ga_share_for(ticker: str | None) -> tuple:
+    """(share, basis): the general and administrative share of a company's SG&A: its own
+    where its report shows the split (accuracy plan D2, decided 2026-12-27), else the large
+    companies' mean where it is one of them, else the share of the mid-size filers that
+    report it apart.
+
+    It is a share, not the filed line itself. Bayer's administration is the group's, crop
+    and consumer businesses included, and those lines carry their own SG&A in their own
+    stack: the filed 2,160mm less the pooled share of their 6,386mm would be below nil."""
+    ticker = (ticker or "").upper()
+    got = ga_splits().get(ticker)
+    if got and got["basis"] != "read":
+        what = ("the company's own split" if got["basis"] == "own" else
+                "what its commercial units do not spend")
+        return got["share"], (f"{what}, {got['period']}: administration "
+                              f"{got['currency']} {got['administration']:,.0f}mm"
+                              + (f", {got['amortisation']:,.0f}mm of it amortisation left out,"
+                                 if got["amortisation"] else "")
+                              + f" against selling {got['selling']:,.0f}mm ({got['source']})")
+    share, takes, measured = ga_large()
+    if ticker in takes and share is not None:
+        return share, (f"the mean of the {len(measured)} large companies whose reports show "
+                       f"it ({', '.join(measured)})")
+    return value("ga_share", 0.407), ("the share measured on the filers that report it "
+                                      "apart")
+
+
+def cash_costs(ticker: str | None, sga: float | None, other: float | None) -> tuple:
+    """(SG&A, other-costs charge) with the amortisation booked inside administration taken
+    out of both. AstraZeneca books $4.1bn a year there. As SG&A it was carried for sixty
+    years as overhead, while the credit that offset it (charge_floor.py) sat on the products
+    and faded with them."""
+    got = ga_splits().get((ticker or "").upper())
+    if not got or not got["amortisation"]:
+        return sga, other
+    return (sga * got["cash_share"] if sga is not None else None,
+            other + got["credit"] if other is not None else None)
+
+
+@functools.lru_cache(maxsize=1)
+def cash_charges() -> dict:
+    """{ticker: {charge, replaces, ...}} from data/cash_charge.csv, worked out by cash_charge.py."""
+    out = {}
+    for row in _rows(CASH_CHARGE):
+        try:
+            out[row["ticker"].upper()] = {
+                **row, "charge": float(row["charge"]),
+                "replaces": tuple(float(v) for v in row["replaces"].split(";"))}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def charge_for(ticker: str | None, seeded: float | None) -> tuple:
+    """(other-costs charge, basis): the one solved on matching years and on the business's own
+    pre-tax cash, stock pay in it, where the seed is one it was worked out to replace.
+    ``basis`` is None where the seed stands."""
+    got = cash_charges().get((ticker or "").upper())
+    if got is None or seeded is None or not any(abs(seeded - v) < 1e-3 for v in got["replaces"]):
+        return seeded, None
+    span = got["first"] if got["first"] == got["last"] else f"{got['first']} to {got['last']}"
+    return got["charge"], (
+        f"{got['charge']:.2%}: what the company's cost lines over {span} leave, less the pre-tax "
+        f"cash its business made in the same years, stock pay counted as a cost, in place of the "
+        f"seeded {seeded:.2%} (data/cash_charge.csv)"
+        + (f"; {got['note']}" if got.get("note") else ""))
+
+
+@functools.lru_cache(maxsize=1)
+def partner_profits() -> dict:
+    """{ticker: [{products, partner, cut, royalty}]} from data/partner_profit_share.csv: ``royalty``
+    is the share of the products' sales the partner takes from here on, and ``cut`` the share of
+    company revenue that leaves cost of sales. Where the company books it on another line it was
+    in the other-costs charge, and cash_charge.py has it out."""
+    out: dict = {}
+    for row in _rows(PARTNER_PROFIT):
+        in_cogs = row["booked_in"] == "cost_of_sales"
+        out.setdefault(row["ticker"].upper(), []).append(
+            {**row, "products": [p.strip().lower() for p in row["products"].split(";")],
+             "cut": float(row["amount"]) / float(row["company_revenue"]) if in_cogs else 0.0,
+             "royalty": float(row["amount"]) / float(row["product_sales"])})
+    return out
+
+
+def own_cost_of_sales(ticker: str | None, cogs: float | None) -> float | None:
+    """The company's cost of sales without the profit it hands a partner on one product."""
+    if cogs is None:
+        return None
+    return max(0.0, cogs - sum(r["cut"] for r in partner_profits().get((ticker or "").upper(), [])))
 
 
 @functools.lru_cache(maxsize=1)
@@ -140,6 +275,48 @@ def statutory_rate(domicile: str | None) -> tuple:
         return None, None
     return got["value"], (f"the {(domicile or 'US').upper()} combined statutory rate, "
                           f"{got['value']:.1%} ({got['year']}): {got['source']}")
+
+
+@functools.lru_cache(maxsize=1)
+def forward_tax() -> dict:
+    """{ticker: {rate, low, high, kind, guided_for, form, filed, accession, quote}}: the
+    effective tax rate each company guides, from data/tax_forward.csv."""
+    out = {}
+    for row in _rows(TAX_FORWARD):
+        try:
+            rate = float(row["rate"])
+        except (KeyError, ValueError):
+            continue
+        if row.get("ticker") and 0.0 < rate < 1.0:
+            out[row["ticker"].upper()] = {**row, "rate": rate}
+    return out
+
+
+def tax_rate_for(ticker: str | None, seeded: float | None) -> tuple:
+    """(rate, basis) a company's own products and lines are taxed at (accuracy plan D3,
+    decided 2026-12-27): the rate it guides where its filings give one, else the seeded
+    rate, and never below the floor.
+
+    The seeds are aggregates of four to six past years and nothing renews them: on the
+    2026-12-27 book they read 2.9% for Alnylam, 5.0% for Pfizer and 10.4% for GSK, held
+    for the life of every product, against guided rates of about 15% and 17.5% and a 15%
+    minimum the filers' own reports describe. ``basis`` is None where the seed stands."""
+    if seeded is None:
+        return None, None
+    floor = value("tax_floor")
+    guided = forward_tax().get((ticker or "").upper())
+    rate, basis = seeded, None
+    if guided is not None:
+        rate = guided["rate"]
+        basis = (f"the {guided.get('kind') or 'effective'} tax rate the company guides for "
+                 f"{guided.get('guided_for') or 'the year'}, {rate:.1%} ({guided.get('form')} "
+                 f"{guided.get('accession')}, filed {guided.get('filed')}: "
+                 f"\"{guided.get('quote')}\"), in place of the seeded {seeded:.1%}")
+    if floor is not None and rate < floor:
+        basis = ((basis + "; " if basis else f"the seeded {seeded:.1%} ")
+                 + f"raised to the {floor:.0%} minimum (data/cost_structure.csv, tax_floor)")
+        rate = floor
+    return rate, basis
 
 
 def _db_path(conn) -> str:
@@ -322,7 +499,11 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
     if seed_selling and seed_selling["value"] and rev and sga["value"] is not None:
         admin_only = sga["value"] < 0.5 * seed_selling["value"] * rev
     admin = sga["value"] if admin_only else None
-    selling_own = ((1.0 - value("ga_share", 0.3)) * sga["value"] / rev
+    filed_sga = sga["value"]
+    split = ga_splits().get((ticker or "").upper())
+    if split and split["amortisation"] and filed_sga is not None:
+        sga = {**sga, "value": filed_sga * split["filed_share"]}
+    selling_own = ((1.0 - ga_share_for(ticker)[0]) * sga["value"] / rev
                    if (rev and sga["value"] is not None and not admin_only) else None)
     # A filer whose SG&A is the sum of the two halves it tags apart (BioNTech and Lantheus:
     # companyfacts.sga_from_parts) files its own general and administrative line. The
@@ -339,7 +520,8 @@ def company(conn, company_id: int, ticker: str, anchor_year: int | None) -> dict
            "donor": reg.get("donor") or None, "cogs_rule": reg.get("cogs") or "seed",
            "domicile": reg.get("domicile") or None,
            "revenue": revenue["value"], "revenue_basis": revenue["basis"],
-           "sga": sga["value"], "sga_basis": sga["basis"], "admin_only": admin_only,
+           "sga": sga["value"], "sga_filed": filed_sga,
+           "sga_basis": sga["basis"], "admin_only": admin_only,
            "admin": admin, "admin_basis": (halves["basis"] if halves else
                                            ("the filed SG&A, administration alone"
                                             if admin_only else None)),
@@ -360,7 +542,7 @@ COST_KEYS = ("cogs_pct", "sga_pct", "rd_pct", "other_costs_pct", "tax_rate")
 
 def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *,
               modality: str | None, name: str | None, is_marketed: bool | None,
-              anchor_year: int | None) -> dict:
+              anchor_year: int | None, brand: str | None = None) -> dict:
     """The scalars the engine costs the product on, with ``cost_basis`` saying what was
     done. The seed's own figures are kept under ``<key>_seed`` for the record."""
     if company_id is None or not any(scalars.get(k) is not None for k in COST_KEYS):
@@ -376,7 +558,7 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
         out["cost_basis"] = {"rule": "not a medicine: its own stack, R&D included"}
         return out
     co = company(conn, company_id, ticker or "", anchor_year)
-    g = value("ga_share", 0.3)
+    g = ga_share_for(ticker)[0]
     v = value("variable_selling_pct", 0.08)
     launch = value("launch_selling_pct", 0.18)
     out["rd_pct"] = 0.0
@@ -412,8 +594,17 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                 how += (", struck on the product's own peak: the company is still "
                         "launching, so its filed ratio is a launch's")
     else:
-        charge = scalars.get("other_costs_pct")
-        if (charge is not None and not scalars.get("other_costs_floored")
+        solved, rebuilt = charge_for(ticker, scalars.get("other_costs_pct"))
+        cash_sga, charge = cash_costs(ticker, scalars.get("sga_pct"), solved)
+        if rebuilt:
+            out["other_costs_pct"] = charge
+            basis["other"] = rebuilt
+        if charge != solved:
+            out["other_costs_pct"] = charge
+            basis["other"] = ((basis["other"] + ". " if rebuilt else "")
+                              + "Less the company's credit for amortisation booked in "
+                              "administration, which is out of the overhead too")
+        if (charge is not None and not rebuilt and not scalars.get("other_costs_floored")
                 and co["sbc_share"]):
             out["other_costs_pct"] = charge + co["sbc_share"]
             basis["other"] = (f"the company's own charge plus stock pay, "
@@ -421,7 +612,22 @@ def for_asset(conn, company_id: int | None, ticker: str | None, scalars: dict, *
                               f"the anchor: the charge was solved on operating cash flow, "
                               "which adds stock pay back, and was not floored (audit "
                               "W4-12)")
-        seeded = scalars.get("sga_pct")
+        shared = partner_profits().get((ticker or "").upper(), [])
+        cogs = own_cost_of_sales(ticker, scalars.get("cogs_pct"))
+        if cogs != scalars.get("cogs_pct"):
+            out["cogs_pct"] = cogs
+            basis["cogs"] = ("the company's own cost of sales without the profit it hands "
+                             + " and ".join(r["partner"] for r in shared if r["cut"]))
+        for r in shared:
+            if (brand or "").strip().lower() in r["products"]:
+                out["royalty_pct"] = (scalars.get("royalty_pct") or 0.0) + r["royalty"]
+                basis["royalty"] = (f"{r['partner']}'s share of the profit, {r['royalty']:.1%} of "
+                                    f"sales ({r['source']})")
+        rate, why = tax_rate_for(ticker, scalars.get("tax_rate"))
+        if why:
+            out["tax_rate"] = rate
+            basis["tax"] = why
+        seeded = cash_sga
         if seeded is None:
             selling, how = None, None
         elif not (is_marketed or co["mature"]):

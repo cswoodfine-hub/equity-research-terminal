@@ -3343,25 +3343,23 @@ def test_the_bridge_reconciles_for_every_modelled_company(view):
     assert checked >= 15 and not failed, failed
 
 
-def test_a_deal_agreed_is_a_step_of_its_own_and_the_bridge_still_adds_up(view):
-    """Since 2026-12-04 a deal agreed and not completed counts in the headline: its
-    assets in the acquired bar and its price a step after net cash. Read off the book
-    in-process, so the test needs no API."""
+@pytest.mark.parametrize("ticker, step", [("SNY", None), ("LNTH", "to the bid")])
+def test_a_deal_agreed_leaves_a_bridge_that_still_adds_up(view, ticker, step):
+    """Accuracy plan D5 (2026-12-28): an acquirer's deal is held at its price on both
+    sides, so it is no step; a company agreed to be bought ends on the cash agreed. Read
+    off the book in-process, so the test needs no API."""
     import db as db_
     import forecast_view as fv
-    v = json.loads(json.dumps(fv.company_verdict(str(db_.DB_PATH), "SNY"), default=str))
+    v = json.loads(json.dumps(fv.company_verdict(str(db_.DB_PATH), ticker), default=str))
     s = (v or {}).get("sotp") or {}
-    if not s.get("pending_price_per_share"):
-        pytest.skip("no deal agreed and counted for Sanofi on this machine's book")
+    if s.get("with_pending_per_share") is None and s.get("agreed_bid_per_share") is None:
+        pytest.skip(f"no deal agreed for {ticker} on this machine's book")
     b = view["_ki_bridge"](s)
     assert b["ok"], b["reason"]
     labels = [st["label"] for st in b["steps"]]
-    assert "acquired" in labels and "price agreed" in labels
-    agreed = next(st for st in b["steps"] if st["label"] == "price agreed")
-    assert agreed["value"] == pytest.approx(s["pending_price_per_share"])
-    assert "Insmed" in agreed["tip"]
-    acquired = next(st for st in b["steps"] if st["label"] == "acquired")
-    assert "agreed, not closed" in acquired["tip"]
+    assert "price agreed" not in labels
+    if step:
+        assert step in labels and b["end"] == pytest.approx(s["equity_per_share"])
 
 
 @live

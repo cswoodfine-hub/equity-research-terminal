@@ -125,6 +125,8 @@ def value_tranche(t: dict, lines: dict, anchor_year: int) -> dict:
     line = lines.get(t["asset_id"])
     if line is None:
         return listed("the asset is not valued in the book")
+    if line.get("held_at_price"):
+        return listed("the deal has not closed, so it is carried at its price")
     if not line.get("counted", True):
         return listed("the asset's model is a placeholder and is not counted")
     probability = line.get("pos") if line.get("pos") is not None else 1.0

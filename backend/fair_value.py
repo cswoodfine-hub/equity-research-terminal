@@ -941,7 +941,8 @@ def headline(book: B.Book) -> dict | None:
     seven of them and showed the register's liquidation figure for Caribou and Sangamo
     (swarm findings SM-1 and OUT-7, 2026-12-26).
 
-    ``basis`` is ``sum of the parts``, or the register's ``net_cash``, ``liquidation`` or
+    ``basis`` is ``sum of the parts``, ``agreed bid`` for a company that has agreed to be
+    bought for cash (accuracy plan D5), or the register's ``net_cash``, ``liquidation`` or
     ``none``; None on a refusal."""
     if book.verdict is None:
         return None
@@ -951,7 +952,9 @@ def headline(book: B.Book) -> dict | None:
         shown = no_programme(book)
         return {"value": shown["equity_per_share"], "reason": shown.get("reason"),
                 "basis": book.no_programme["value_on"]}
-    return {"value": book.equity, "reason": None, "basis": "sum of the parts"}
+    under_bid = book.sotp.get("stand_alone_per_share") is not None
+    return {"value": book.headline, "reason": None,
+            "basis": "agreed bid" if under_bid else "sum of the parts"}
 
 
 def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_only: bool = False) -> dict | None:
@@ -1012,13 +1015,19 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
                 lens["not_comparison"] = f"Not a comparison: {gate}."
     # The value is labelled with its audit tier wherever it is shown, and the call is the
     # one the tier and the value's provenance allow (reliability.py, roadmaps R11a and R5).
-    # No figure here moves.
+    # No figure here moves. A company under an agreed cash bid is carried at the bid and
+    # not rated: its price is the bid less the chance it fails, and every lens but the bid
+    # is of the value left if it does.
+    alone = sotp.get("stand_alone_per_share")
+    call = (rating(book.equity, book.close, sotp.get("cost_of_equity"), sotp.get("dps"),
+                   lenses) if alone is None else
+            {"ok": False, "reason": "not rated: it has agreed to be bought for "
+                                    f"{book.headline:,.2f} a share in cash, and is carried "
+                                    "at that until the deal closes"})
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
-            "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
+            "price_date": sotp.get("price_date"), "equity_per_share": book.headline,
+            "stand_alone_per_share": alone,
             "revenue_split": split, "lenses": lenses,
             "tier": reliability.grade(book.ticker),
             "provenance": provenance_view(book),
-            "rating": reliability.shown(rating(book.equity, book.close,
-                                               sotp.get("cost_of_equity"),
-                                               sotp.get("dps"), lenses), book.ticker,
-                                        provenance=prov)}
+            "rating": reliability.shown(call, book.ticker, provenance=prov)}

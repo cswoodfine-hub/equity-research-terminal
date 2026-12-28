@@ -1,0 +1,13 @@
+# A partner's share of the profit on named products, where the company books it as a cost of its own.
+# Spread over every product, it charged the ones the partner has no part in, launches not yet
+# made included, and undercharged the ones it does. It is charged here to the products that owe
+# it, as a royalty is (Bristol's Eliquis is seeded that way).
+#
+# booked_in says where the company files it. cost_of_sales: cost_structure.py takes amount over
+# company_revenue out of every product's cost of sales. other: it was in the other-costs charge,
+# which cash_charge.py solves without it (item partner_profit in cash_charge_inputs.csv).
+# amount over product_sales is the rate. amount, product_sales and company_revenue are millions
+# in one currency for one fiscal year; products are brand names, split by semicolons.
+ticker,products,partner,fiscal_year,amount,product_sales,company_revenue,booked_in,accession,source
+PFE,Comirnaty,BioNTech,2025,1810.3,4367,62579,cost_of_sales,0001776985-26-000017,"BioNTech Form 20-F for 2025, Note 6.1: revenues from Pfizer EUR 1,602.0mm, at its average rate of 1.1300 dollars (page F-67). It describes its COVID-19 vaccine revenues as mainly its share of the partner's gross profit. Pfizer's Form 10-K for 2025 (0000078003-26-000026) says the two share gross profit equally and that the split is in its cost of sales, without the amount"
+SNY,Dupixent;Kevzara,Regeneron,2025,6154,16221,46716,other,0001628280-26-008403,"Sanofi Form 20-F for 2025, other operating income and expenses: EUR 5,455mm of profit shared under the Monoclonal Antibody Alliance and EUR 699mm of Regeneron's selling expenses reimbursed, on sales of EUR 15,714mm and 507mm. The EUR 1,089mm Regeneron paid back towards development is left out of the rate: EUR 0.5bn of that commitment was left at the end of 2025"

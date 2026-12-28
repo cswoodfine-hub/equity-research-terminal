@@ -3546,7 +3546,10 @@ def _pending_deals(ticker: str, lines: list) -> dict:
     ledger = acquisitions.rows()
     deals: dict = {}
     import acquired_models
+    import deal_carry
     for r in rows:
+        if deal_carry.ledger_row(ticker, r["target"], r["announced"], ledger):
+            continue        # closed on the ledger: held at the price paid (deal_carry)
         line = by_name.get(r["asset"].strip().lower())
         if line is None:
             # The register names the asset as the release does, 'ofirnoflast (HT-6184)',
@@ -3893,7 +3896,9 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "net_cash": (balance or {}).get("net_cash"),
         "sheet_date": (balance or {}).get("as_of"),
         "ke": ke, "close_date": close_date,
-        "ga_share": CS.value("ga_share", 0.407),
+        "ga_share": CS.ga_share_for(ticker)[0],
+        "ga_share_basis": CS.ga_share_for(ticker)[1],
+        "ga_elasticity": CS.value("ga_elasticity", 0.0),
         "hold_years": int(CS.value("envelope_hold_years", 5)),
         "blend_years": int(CS.value("envelope_blend_years", 5)),
         "rd_intensity_median": CS.value("rd_intensity_median", 0.2012),
@@ -3993,8 +3998,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
 
     - **General and administrative**: the filed SG&A less selling, the share
       ``ga_share`` (all of it where nothing sells; the filer's own administration line
-      where it files one), at the share of revenue the book models, held in real terms and
-      at the chance the company is still spending. After tax as deducted.
+      where it files one), at the share of revenue the book models, moving ``ga_elasticity``
+      with the company's real revenue and at the chance the company is still spending.
+      After tax as deducted.
     - **The research programme**: the filed R&D run-rate, the named pipeline's development
       taken out of it, buys the launches beyond the named pipeline (future_pipeline.
       programme). Reported net, launches less spend, with both beside it. The launches are
@@ -4045,11 +4051,25 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
                  + sum((p.get("base_revenue") or 0.0) for p in parts
                        if "line" in p and p.get("in_reported_revenue", True)))
     book_share = (book_base / co["revenue"]) if co.get("revenue") else None
-    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0)) if has_sales else 1.0)
+    #
+    # Only where the filings show a business at scale (cost_structure.company's ``mature``,
+    # the test the room cap and the own R&D share already use). The rule carves out the
+    # costs of products the book does not model. A company living on collaboration and
+    # licence income has no such business: its SG&A and R&D are the cost of the pipeline
+    # and the launch the book does model. Arrowhead's first Redemplo row ($6.6mm against
+    # $451mm of reported revenue) made the share 1.5%, its G&A base 82mm to 1mm and its
+    # financing nil; Ionis carried its costs at 21% (2026-12-27, S3's dated bases).
+    at_scale = bool(co.get("mature"))
+    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0))
+                if has_sales and at_scale else 1.0)
     out["coverage"] = {"share": coverage, "tagged": ctx["coverage"], "book": book_share,
+                       "applies": bool(has_sales and at_scale),
                        "basis": ("the larger of the tagged product rows' share of the "
                                  "reported revenue and the book's own anchor-year revenue "
-                                 "against the filed twelve months, at most the whole")}
+                                 "against the filed twelve months, at most the whole"
+                                 if has_sales and at_scale else
+                                 "the whole: its filings show no business at scale whose "
+                                 "unmodelled products would carry the rest")}
 
     # General and administrative, in real terms, while the company is going. A line that
     # is not a medicine (a device or crop business) keeps its own stack, its SG&A included
@@ -4073,22 +4093,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "are not medicines carry in their own stack" if other_sga else "")
     else:
         ga_base = ctx["ga_share"] * max(0.0, sga * coverage - other_sga)
-        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, the general and "
-                  "administrative share measured on the filers that report it apart")
-    ga_flows, ga_pv = [], 0.0
-    for y in span:
-        cost = ga_base * (1.0 + inflation) ** (y - first) * going[y]
-        after = cost * (1.0 - tax_rate)
-        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
-        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
-    out["g_and_a"] = {
-        "value": ga_pv, "base": ga_base, "basis": (
-            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
-            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
-               and coverage < 1.0 else "")
-            + ", held in real terms at expected inflation"
-            + ("" if has_sales else ", at the chance a programme is still alive")),
-        "flows": ga_flows}
+        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, "
+                  + (ctx.get("ga_share_basis")
+                     or "the share measured on the filers that report it apart"))
 
     # The research budget: the filed R&D run-rate, real to the end of the visible
     # pipeline, then the company's own share of revenue; less the named development.
@@ -4137,7 +4144,6 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     # away 53% to 93% of what its research bought while the spend stayed charged. Eleven
     # of the 17 values below nil on 2026-12-26 were there for that alone (decided with the
     # analyst that day, AUDIT-2026-12-18/outputs/research_line_2026-12-26).
-    at_scale = bool(co.get("mature"))
     growth = ctx.get("growth") or {}
     research = {"value": None, "reason": None}
     if rate_used is None:
@@ -4164,6 +4170,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "rate": pool.get("rate"), "rate_used": rate_used,
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
+            "own_launches_on_file": (own.get("launches_on_file", own["launch_count"])
+                                     if own else 0),
+            "own_record_unread": own.get("own_record_unread") if own else None,
             "credibility": own["credibility"] if own else 0.0,
             "credibility_k": (pool.get("credibility") or {}).get("k"),
             "own_counted": bool(own and own["counted"]),
@@ -4200,6 +4209,59 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "flows": [f for f in got["flows"] if f["revenue"] or f["spend"]][:60]}
     out["research"] = research
     flows_by_year = {f["year"]: f for f in research.get("flows") or []}
+
+    # The general and administrative cost follows the company's size (accuracy plan D2,
+    # decided 2026-12-27). Over five years the filers' G&A has moved about 0.4 with their
+    # real revenue, up and down (AUDIT-2026-12-18/outputs/s4), so each year's cost is the
+    # base times that year's real revenue over the first year's, to the power 0.4. Held
+    # flat in real terms it was charged for sixty years to a company whose revenue halves.
+    # The revenue is the medicines' risked path with its tails plus the launches the
+    # research buys: on the named products alone G&A would run off with them while the
+    # company goes on. A company with nothing on sale has no size to follow: its cost runs
+    # at the chance a programme is alive.
+    elasticity = ctx.get("ga_elasticity") or 0.0
+    size = {}
+    if has_sales and elasticity and book:
+        # A product on sale whose forecast opens a year late (Alnylam's Amvuttra) is in the
+        # company from the start: at its base until its rows begin, or the year it opens
+        # would read as the company growing by it.
+        waiting = {y: sum((p.get("base_revenue") or 0.0) for p in medicines
+                          if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")
+                          and y < min(p["dcf_years"])) for y in span}
+        path = {y: book.get(y, 0.0) + waiting[y]
+                + ((flows_by_year.get(y) or {}).get("revenue") or 0.0) for y in span}
+        opens = next((y for y in span if path[y] > 0), None)
+        # A company not at scale carries its whole cost base (``coverage`` above), and much
+        # of what it earns can be partners' money the book does not model. That income is
+        # part of the size the cost base was read at, held in real terms. Measured on its
+        # modelled products alone, Arrowhead's G&A came to $4.3bn at present value against
+        # $1.0bn this way, on collaboration income of about $450mm the book does not carry.
+        unmodelled = (max(0.0, (co.get("revenue") or 0.0) - path[opens])
+                      if opens is not None and not at_scale else 0.0)
+        for y in span:
+            if opens is not None and y > opens:
+                real = path[y] / (1.0 + inflation) ** (y - opens)
+                size[y] = max(0.0, (real + unmodelled)
+                              / (path[opens] + unmodelled)) ** elasticity
+    ga_flows, ga_pv = [], 0.0
+    for y in span:
+        cost = (ga_base * (1.0 + inflation) ** (y - first) * going[y]
+                * size.get(y, 1.0))
+        after = cost * (1.0 - tax_rate)
+        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
+        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
+    out["g_and_a"] = {
+        "value": ga_pv, "base": ga_base, "elasticity": elasticity if size else None,
+        # The cost against its base in real terms ten and twenty-five years out.
+        "size_10y": size.get(first + 9), "size_25y": size.get(first + 24), "basis": (
+            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
+            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
+               and coverage < 1.0 else "")
+            + ", grown at expected inflation"
+            + (f" and moving {elasticity:g} with the company's real revenue, up and down"
+               if size else ", held in real terms")
+            + ("" if has_sales else ", at the chance a programme is still alive")),
+        "flows": ga_flows}
 
     # The capital the book's own growth takes.
     charged = growth_charge(parts, anchor, wacc, growth, ctx.get("opening"))
@@ -4343,7 +4405,8 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
           + _by_year(other_lines, "rd").get(year, 0.0))
     result = next((f["ebit"] for f in tax_flows if f["year"] == year), None)
     share = ctx.get("coverage") or 1.0
-    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
+    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"),
+             "sga": co["sga_filed"] if co.get("sga_filed") is not None else co.get("sga"),
              "rd": co.get("rd_trailing"), "operating": co.get("operating")}
     scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
     span = _to_date_basis(ctx.get("to_date"), year)
@@ -4527,7 +4590,7 @@ def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
 
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
           shares, close, reported_revenue: list, coverage, close_date=None,
-          count_pending: bool = True):
+          count_pending: bool = False):
     """The sum of the parts, and the twelve-month value it rolls to.
 
     Marketed products count at their rNPV, which for an approved product is its NPV.
@@ -4546,22 +4609,30 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     counted = [l for l in lines if l.get("counted", True)]
-    # A deal agreed and not completed counts in the headline: its assets, held in this
-    # company's name, are valued as the company's, and the price agreed comes off the
-    # equity as a claim of its own (pending_price below), so the value is the business
-    # the company will own and not the business plus a free purchase. The value without
-    # the deal is stated beside it. A deal whose price the ledger does not state is left
-    # out altogether, since its assets cannot be counted without the price.
+    # A deal agreed and not completed is carried at its price on both sides until it
+    # closes (accuracy plan D5, decided 2026-12-27): what the company will own is held at
+    # what it has agreed to pay, so the two cancel, and the headline is the company
+    # without the deal. Counted at the book's own value of the target instead, a purchase
+    # was a loss or a gain the day it was signed: Insmed took 21% off Sanofi, at 0.41 times
+    # its price. That sum, the assets at the book's value less the price, is
+    # ``count_pending`` and is stated beside the headline.
     pending = _pending_deals(ticker, counted)
     out_ids = {a["asset_id"] for d in pending["deals"]
                if not count_pending or d["price_musd"] is None for a in d["assets"]}
+    # A deal that has closed keeps the price paid until there is evidence of its own
+    # (deal_carry, decided 2026-12-28): the cash has left the balance sheet, and what it
+    # bought stands at that cash in place of the book's own value of it.
+    import deal_carry
+    bought_at_price = [d for d in deal_carry.closed_deals(conn, ticker, counted, close_date)
+                       if d["evidence"] is None]
+    if not count_pending:
+        out_ids |= {a["asset_id"] for d in bought_at_price for a in d["assets"]}
     counted = [l for l in counted if l.get("asset_id") not in out_ids]
     # And a deal none of whose assets the book models is left out too: its price would
     # come off the equity with nothing beside it (Halia, 2026-12-10, before ofirnoflast
     # had a seed). It is listed in ``left_out`` until an asset is modelled.
-    priced = {**pending, "deals": [d for d in pending["deals"]
-                                   if count_pending and d["price_musd"] is not None
-                                   and d["assets"]]}
+    at_price = [d for d in pending["deals"] if d["price_musd"] is not None and d["assets"]]
+    priced = {**pending, "deals": at_price if count_pending else []}
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]
@@ -4722,13 +4793,13 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # The price of the deals counted, in the reporting currency at the rate the netting
     # uses, off the equity like the upfront of a deal closed after the balance sheet. A
     # price that cannot be turned into the reporting currency (no rate on file) cannot be
-    # taken off, so the sum is the one without the deal.
-    pending_view = _pending_view(conn, db_path, priced,
+    # taken off, so no sum with the deal is stated.
+    pending_view = _pending_view(conn, db_path, {**pending, "deals": at_price},
                                  balance.get("currency") if balance else "USD")
-    if priced["deals"] and pending_view["price_local"] is None:
-        return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
-                     reported_revenue, coverage, close_date=close_date, count_pending=False)
-    pending_price = pending_view["price_local"] or 0.0
+    pending_price = (pending_view["price_local"] or 0.0) if count_pending else 0.0
+    paid_view = _pending_view(conn, db_path, {"deals": bought_at_price},
+                              balance.get("currency") if balance else "USD")
+    paid_held = (paid_view["price_local"] or 0.0) if not count_pending else 0.0
     # The cost of raising what the expected cash path runs short of (_financing). The
     # spend itself is in the parts' development, G&A and research above; until
     # 2026-12-23 a clinical-stage company's spend was one trailing burn to its first
@@ -4740,7 +4811,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
     dividends, div_year = _dividends(conn, company_id)
     paid_out = _dividends_after(conn, company_id, dividends, sheet_date, close_date)
-    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price + paid_held
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)
     # The share awards a loss-maker's own count leaves out (award_overhang), counted by
@@ -4763,22 +4834,40 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         provenance_lines, streams_today=streams_today, research_today=research_today,
         costs_today=sum(company_costs_today), enterprise_today=enterprise_today,
         equity=equity, per_share=per_share(1.0))
-    # The value without the deals agreed: the whole sum again with their assets left out
-    # and no price. The whole sum, not the assets' rNPV taken off: the bought products
-    # also size the book's future pipeline and its growth charge, so on 2026-12-04
-    # Insmed's three assets are 5.21 a Sanofi share at their rNPV and 6.97 of the sum.
-    # The target's own cash and debt are not added: the book does not hold its balance
-    # sheet, and the price is the equity value the filing states.
-    without = None
-    if priced["deals"] and equity is not None:
-        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
-                        close, reported_revenue, coverage, close_date=close_date,
-                        count_pending=False).get("equity")
-    pending_view["value"] = ((equity + pending_price - without)
-                             if without is not None else None)
+    # The value with the deals agreed: the whole sum again with their assets at the book's
+    # own value and the price off. The whole sum, not the assets' rNPV added on: the bought
+    # products also size the book's G&A, tax and growth charge. The target's own cash and
+    # debt are not added: the book does not hold its balance sheet, and the price is the
+    # equity value the filing states.
+    with_deals = None
+    if ((at_price or bought_at_price) and not count_pending and equity is not None
+            and (not at_price or pending_view["price_local"] is not None)):
+        with_deals = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
+                           close, reported_revenue, coverage, close_date=close_date,
+                           count_pending=True)
+    # What the book makes of the assets of every deal held at its price, agreed or closed.
+    pending_view["value"] = ((with_deals["equity"] + (pending_view["price_local"] or 0.0)
+                              + paid_held - equity)
+                             if with_deals and with_deals.get("equity") is not None
+                             else None)
+    # A company that has itself agreed to be bought for cash is carried at that cash until
+    # the deal closes, the other side of the same rule. What its own business is worth, the
+    # value a holder keeps if the deal breaks, is the sum above and stays beside it. The
+    # contingent right is left out, as an acquirer's is. Only where the bid is in the
+    # currency the company is valued in.
+    alone = bid_step = None
+    bid = _takeover_bid(ticker, close, None) if equity_ps is not None else None
+    if bid and (bid.get("currency") or "USD").upper() == (
+            (price_unit_rate(conn, company_id) or {}).get("currency") or "USD").upper():
+        alone = {"equity": equity, "per_share": equity_ps}
+        bid_step = bid["cash_per_share"] - equity_ps
+        equity_ps = bid["cash_per_share"]
+        equity = equity_ps * shares / 1e6
     dps = per_share(dividends)
     forward = None
-    if equity_ps is not None and ke is not None:
+    if alone is not None:
+        forward = equity_ps                 # the cash agreed: it earns nothing on the way
+    elif equity_ps is not None and ke is not None:
         forward = equity_ps * (1.0 + ke) - (dps or 0.0)
 
     # Revenue by year, split the same way, for the next three years beside the last
@@ -4903,17 +4992,17 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash_filed_per_share": (per_share(net_cash + paid)
                                      if net_cash is not None else None),
         "paid_after_per_share": per_share(-paid) if paid else None,
-        # Deals agreed and not completed, counted: their assets in the value (and in the
-        # acquired bar), their price a step of its own after net cash, and the value
-        # without them beside it. A deal with no price on the ledger is listed in
-        # ``left_out`` and not counted.
-        "pending": {**pending_view, "deals": priced["deals"],
+        # Deals agreed and not completed: carried at their price on both sides, so nothing
+        # of them is in the value above. ``value`` is what the book makes of the assets,
+        # and ``with_pending_per_share`` the company's value were they counted at that and
+        # the price taken off. A deal with no price on the ledger is in ``left_out``.
+        "pending": {**pending_view, "deals": at_price, "counted": count_pending,
                     "left_out": [d["target"] for d in pending["deals"]
-                                 if d not in priced["deals"]],
+                                 if d not in at_price],
                     "value_per_share": per_share(pending_view["value"])
                     if pending_view["value"] is not None else None,
                     "assets_per_share": per_share(pending_view["assets_rnpv"])
-                    if priced["deals"] else None,
+                    if at_price else None,
                     "price_per_share": per_share(pending_view["price_local"])
                     if pending_view["price_local"] is not None else None},
         "pending_price_per_share": per_share(-pending_price) if pending_price else None,
@@ -4921,7 +5010,18 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         # own after net cash (_financing), with each raise.
         "financing": financing,
         "financing_per_share": per_share(-launch_cost) if launch_cost else None,
-        "without_pending_per_share": per_share(without) if without is not None else None,
+        "pending_price": pending_price or None,
+        # Deals closed and still held at the price paid: the price, a step of its own after
+        # net cash, which it has left.
+        "bought_at_price": {"deals": bought_at_price, "price_local": paid_held or None},
+        "bought_at_price_per_share": per_share(paid_held) if paid_held else None,
+        "without_pending_per_share": equity_ps if with_deals else None,
+        "with_pending_per_share": with_deals["equity_per_share"] if with_deals else None,
+        # Under an agreed cash bid the equity below is the bid; the company's own sum, which
+        # every step above adds to, and the step from it to the bid.
+        "stand_alone_equity": alone["equity"] if alone else None,
+        "stand_alone_per_share": alone["per_share"] if alone else None,
+        "agreed_bid_per_share": bid_step,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],
@@ -5002,7 +5102,22 @@ def company_verdict(db_path, ticker: str):
     finally:
         conn.close()
 
-    per_share = rollup.get("rnpv_per_share")
+    # An asset held for a deal at the deal's price, not at the book's value of it (_sotp), is
+    # shown and not counted: until the deal closes, and then until there is evidence of it.
+    import deal_carry
+    real = [l for l in rollup["lines"] if l.get("counted", True)]
+    conn = db.get_connection(db_path)
+    try:
+        closed = [d for d in deal_carry.closed_deals(conn, rollup["ticker"], real, close_date)
+                  if d["evidence"] is None]
+    finally:
+        conn.close()
+    held = {a["asset_id"]: d["target"]
+            for d in _pending_deals(rollup["ticker"], real)["deals"] + closed
+            for a in d["assets"]}
+    total = rollup["rnpv_total"] - sum(l["rnpv_share"] or 0.0 for l in rollup["lines"]
+                                       if l["asset_id"] in held)
+    per_share = (total * 1e6 / shares) if shares else None
     lines = []
     for line in rollup["lines"]:
         gate = line.get("gate") or {}
@@ -5045,8 +5160,10 @@ def company_verdict(db_path, ticker: str):
     return {
         "ok": True, "ticker": rollup["ticker"], "name": company["name"],
         "sotp": sotp,
-        "modelled": lines, "refused": rollup.get("refused") or [],
-        "rnpv_total": rollup["rnpv_total"], "per_share": per_share,
+        "modelled": [{**l, "counted": False, "held_at_price": held[l["asset_id"]]}
+                     if l["asset_id"] in held else l for l in lines],
+        "refused": rollup.get("refused") or [],
+        "rnpv_total": total, "per_share": per_share,
         # The divisor the headline is read against, the awards a loss kept out of the
         # filed count included (award_overhang); the filed count beside it.
         "diluted_shares": ((sotp or {}).get("diluted_shares") or shares),

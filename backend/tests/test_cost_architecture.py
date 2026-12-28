@@ -792,3 +792,216 @@ def test_every_growing_company_pays_for_its_growth():
             assert (got.get("value") or 0.0) > 0, ticker
     finally:
         conn.close()
+
+
+# --- the forward tax rate and its floor (accuracy plan D3) -----------------------------
+
+def test_every_guided_tax_rate_cites_the_filing_it_is_read_from():
+    rows = cost_structure.forward_tax()
+    assert rows, "data/tax_forward.csv is empty"
+    for ticker, row in rows.items():
+        assert row["form"] and row["filed"] and row["accession"] and row["quote"], ticker
+        assert float(row["low"]) <= row["rate"] <= float(row["high"]), ticker
+        assert 0.10 <= row["rate"] <= 0.35, ticker
+
+
+def test_a_guided_rate_replaces_the_seeded_one_up_or_down(monkeypatch):
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {
+        "UP": {"rate": 0.18, "kind": "core", "guided_for": "2026", "form": "6-K",
+               "accession": "x", "filed": "2026-10-30", "quote": "18%"},
+        "DOWN": {"rate": 0.20, "kind": "non-GAAP", "guided_for": "2026", "form": "8-K",
+                 "accession": "y", "filed": "2026-05-07", "quote": "~20%"}})
+    rate, why = cost_structure.tax_rate_for("UP", 0.1037)
+    assert rate == pytest.approx(0.18) and "in place of the seeded 10.4%" in why
+    rate, _ = cost_structure.tax_rate_for("DOWN", 0.231)
+    assert rate == pytest.approx(0.20)
+
+
+def test_no_rate_is_below_the_floor_and_a_seed_above_it_stands(monkeypatch):
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {
+        "LOW": {"rate": 0.12, "kind": "GAAP", "guided_for": "2026", "form": "8-K",
+                "accession": "z", "filed": "2026-01-01", "quote": "12%"}})
+    floor = cost_structure.value("tax_floor")
+    assert floor == pytest.approx(0.15)
+    rate, why = cost_structure.tax_rate_for("NONE", 0.0291)
+    assert rate == pytest.approx(floor) and "minimum" in why
+    rate, why = cost_structure.tax_rate_for("LOW", 0.20)
+    assert rate == pytest.approx(floor) and "minimum" in why
+    assert cost_structure.tax_rate_for("NONE", 0.187) == (0.187, None)
+    assert cost_structure.tax_rate_for("NONE", None) == (None, None)
+
+
+def test_an_own_stack_product_is_taxed_at_the_forward_rate_and_a_comparator_is_not(monkeypatch):
+    own = {"stack": "own", "cogs_rule": "seed", "donor": None, "domicile": None,
+           "selling_own": 0.1, "mature": True, "admin_only": False, "revenue": 1000.0,
+           "sga": 200.0, "sbc_share": 0.0}
+    seeded = {"cogs_pct": 0.3, "sga_pct": 0.2, "rd_pct": 0.2, "other_costs_pct": 0.05,
+              "tax_rate": 0.0501}
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: own)
+    monkeypatch.setattr(cost_structure, "forward_tax", lambda: {})
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["tax_rate"] == pytest.approx(0.15) and out["tax_rate_seed"] == 0.0501
+    assert "minimum" in out["cost_basis"]["tax"]
+    monkeypatch.setattr(cost_structure, "company", lambda *a, **k: _launching())
+    out = cost_structure.for_asset(None, 1, "TEST", seeded, modality="small molecule",
+                                   name="testinib", is_marketed=True, anchor_year=2025)
+    assert out["tax_rate"] == pytest.approx(cost_structure.statutory_rate("US")[0])
+
+
+def test_a_company_not_at_scale_carries_its_whole_cost_base():
+    """Arrowhead's first Redemplo row was 1.5% of a reported revenue that is collaboration
+    income, and the share of revenue modelled took its G&A and R&D down to 1.5% with it.
+    The share carves out unmodelled products' costs only where the filings show a
+    business at scale."""
+    medicine = _pipeline_part(launch=2026, pos=1.0, revenue=800.0)
+    medicine.update(is_marketed=True, base_revenue=15.0)
+    company = {"sga": 100.0, "rd": 300.0, "revenue": 1000.0, "mature": False,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, [medicine], _context(company=company, coverage=0.015))
+    assert got["coverage"]["share"] == pytest.approx(1.0)
+    assert got["coverage"]["applies"] is False
+    assert got["g_and_a"]["base"] == pytest.approx(0.407 * 100.0)
+    assert got["research"]["budget"]["base"] == pytest.approx(300.0)
+    at_scale = V.company_bridge(None, [medicine],
+                                _context(company={**company, "mature": True}, coverage=0.015))
+    assert at_scale["coverage"]["share"] == pytest.approx(0.015)
+    assert at_scale["coverage"]["applies"] is True
+
+
+# --- general and administrative cost: its own share and its size (accuracy plan D2) ----
+
+def _franchise(revenue, base=1000.0, opens=2026, asset_id=1, loe=None):
+    """A medicine on sale with ``revenue(year)``, held flat past its forecast."""
+    years = list(range(opens, 2041))
+    rows = [{"revenue": revenue(y), "cogs": 0.0, "royalty": 0.0, "sga": 0.0, "rd": 0.0,
+             "other": 0.0, "ebit": revenue(y), "tax": 0.0, "fcff": revenue(y)} for y in years]
+    return {"asset_id": asset_id, "is_marketed": True, "pos": 1.0, "wacc": 0.1,
+            "dcf_years": years, "pnl_share": rows, "rnpv_share": 100.0,
+            "base_revenue": base, "loe_year": loe, "development": None,
+            "cost_rates": {"tax_rate": 0.0}, "buys_launches": True}
+
+
+def _sized(parts, **over):
+    company = {"sga": 1000.0, "rd": 0.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    got = V.company_bridge(None, parts, _context(
+        **{"company": company, "long_run": 0.0, "ga_elasticity": 0.4, **over}))["g_and_a"]
+    return got, {f["year"]: f["cost"] for f in got["flows"]}
+
+
+def test_g_and_a_moves_four_tenths_with_real_revenue_both_ways():
+    falls, cost = _sized([_franchise(lambda y: 1000.0 if y < 2030 else 500.0)])
+    assert cost[2026] == pytest.approx(407.0) and cost[2029] == pytest.approx(407.0)
+    assert cost[2035] == pytest.approx(407.0 * 0.5 ** 0.4)
+    rises, cost = _sized([_franchise(lambda y: 1000.0 if y < 2030 else 2000.0)])
+    assert cost[2035] == pytest.approx(407.0 * 2.0 ** 0.4)
+    flat, _ = _sized([_franchise(lambda y: 1000.0)])
+    assert falls["value"] < flat["value"] < rises["value"]
+
+
+def test_g_and_a_follows_real_revenue_not_inflation():
+    """Revenue that only keeps up with prices is a company the same size."""
+    got, cost = _sized([_franchise(lambda y: 1000.0 * 1.02 ** (y - 2026))], long_run=0.02)
+    assert got["size_10y"] == pytest.approx(1.0)
+    assert cost[2036] == pytest.approx(407.0 * 1.02 ** 10)
+
+
+def test_the_launches_the_research_buys_are_part_of_the_size():
+    """On the named products alone G&A would run off with them while the company goes on."""
+    company = {"sga": 1000.0, "rd": 400.0, "revenue": 1000.0, "mature": True,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    fading = [_franchise(lambda y: 1000.0 * 0.8 ** (y - 2026))]
+    alone, _ = _sized(fading)
+    renewed, _ = _sized(fading, company=company)
+    assert renewed["size_25y"] > alone["size_25y"]
+
+
+def test_a_product_that_opens_late_is_not_growth_in_g_and_a():
+    """Alnylam's Amvuttra opens in 2027: counted only from there, the company would read
+    as several times larger in its second year."""
+    now = _franchise(lambda y: 100.0, base=100.0)
+    later = _franchise(lambda y: 900.0, base=900.0, opens=2027, asset_id=2)
+    _, cost = _sized([now, later])
+    assert cost[2027] == pytest.approx(cost[2026]) and cost[2035] == pytest.approx(cost[2026])
+
+
+def test_partner_income_is_part_of_the_size_of_a_company_not_at_scale():
+    """Arrowhead: a first product of $6.6mm beside $451mm of collaboration income."""
+    company = {"sga": 100.0, "rd": 0.0, "revenue": 450.0, "mature": False,
+               "admin_only": False, "sga_basis": "FY2025", "rd_basis": "FY2025"}
+    first = [_franchise(lambda y: 10.0 if y < 2030 else 890.0, base=0.0)]
+    _, cost = _sized(first, company=company)
+    assert cost[2035] == pytest.approx(40.7 * ((890.0 + 440.0) / 450.0) ** 0.4)
+
+
+def test_a_company_with_nothing_on_sale_has_no_size_to_follow():
+    part = _pipeline_part(launch=2028, pos=0.5)
+    with_rule = V.company_bridge(None, [part], _context(ga_elasticity=0.4))["g_and_a"]
+    without = V.company_bridge(None, [part], _context())["g_and_a"]
+    assert with_rule["value"] == without["value"] and with_rule["elasticity"] is None
+
+
+def test_a_company_that_prints_the_split_uses_its_own_share():
+    bayer, why = cost_structure.ga_share_for("BAYN")
+    assert bayer == pytest.approx(2160.0 / 14709.0) and "2,160" in why
+    assert cost_structure.ga_share_for("ROG")[0] == pytest.approx(0.4168, abs=1e-4)
+    assert cost_structure.ga_share_for("PFE")[0] == pytest.approx(4157.0 / 13794.0)
+    assert cost_structure.ga_share_for("AXSM")[0] == cost_structure.value("ga_share")
+    for ticker, row in cost_structure.ga_splits().items():
+        assert row["source"] and row["url"].startswith("https://"), ticker
+
+
+def test_the_split_ties_to_the_workbooks_the_book_reads():
+    openpyxl = pytest.importorskip("openpyxl")
+    fixtures = pathlib.Path(__file__).parent / "fixtures"
+
+    def lines(name, sheet, column):
+        book = openpyxl.load_workbook(fixtures / name, data_only=True)
+        return {str(r[0]).strip(): r[column] for r in book[sheet].iter_rows(values_only=True)
+                if r[0]}
+    split = cost_structure.ga_splits()
+    bayer = lines("bayer_annual_report_tables.xlsx", "cfs-income-statement", 3)
+    assert -bayer["General administration expenses"] == split["BAYN"]["administration"]
+    assert -bayer["Selling expenses"] == split["BAYN"]["selling"]
+    roche = lines("roche_group_financial_data.xlsx", "Group IFRS CHF", 12)
+    assert -roche["Administration"] == split["ROG"]["administration"]
+    assert -roche["Marketing and distribution"] == split["ROG"]["selling"]
+
+
+def test_a_large_company_that_prints_no_split_takes_the_mean_of_those_that_do():
+    share, takes, measured = cost_structure.ga_large()
+    assert {"LLY", "ABBV", "JNJ", "NVS"} <= takes and not takes & set(measured)
+    assert len(measured) == 8 and 0.2 < share < 0.35
+    for ticker in takes:
+        assert cost_structure.ga_share_for(ticker)[0] == share
+    # Novo's own split is read from its seeds; it is in the mean and not overridden here.
+    assert "NVO" in measured
+    assert cost_structure.ga_share_for("NVO")[0] == cost_structure.value("ga_share")
+
+
+def test_amortisation_booked_as_administration_is_neither_charged_nor_credited():
+    """AstraZeneca: $4,059mm of its $7,404mm of administration is amortisation. Out of the
+    overhead for ever, and out of the credit its products carried for it."""
+    share, why = cost_structure.ga_share_for("AZN")
+    assert share == pytest.approx(3345.0 / 16453.0) and "amortisation" in why
+    sga, other = cost_structure.cash_costs("AZN", 20512.0 / 58739.0, -0.047173)
+    assert sga == pytest.approx(16453.0 / 58739.0)
+    assert other == pytest.approx(-0.047173 + 4059.0 / 58739.0)
+    # The first year's margin is what it was: the same cost, off both sides.
+    before = 20512.0 / 58739.0 - 0.047173
+    assert sga + other == pytest.approx(before)
+    assert cost_structure.cash_costs("LLY", 0.3, 0.01) == (0.3, 0.01)
+    # On the filed year the company's own line is the filed administration less amortisation.
+    split = cost_structure.ga_splits()["AZN"]
+    assert 19933.0 * split["filed_share"] * share == pytest.approx(3345.0)
+
+
+def test_every_overhead_split_adds_to_the_sga_the_book_stores():
+    """The halves of the three newest years on file, against the filed total they split."""
+    stored = {"AZN": 19933.0, "BAYN": 14709.0, "GILD": 5774.0, "PFE": 13794.0}
+    for ticker, total in stored.items():
+        row = cost_structure.ga_splits()[ticker]
+        assert row["administration"] + row["selling"] == pytest.approx(total), ticker
+    merck = cost_structure.ga_splits()["MRK"]
+    assert merck["administration"] + merck["selling"] == pytest.approx(10733.0 - 1125.0)

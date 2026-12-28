@@ -11,8 +11,10 @@
 # (Crinetics 8-K 0001140361-26-035195), and this register carried Palsonify as open until
 # that was checked.
 #
-# A row comes out when the target files its Item 2.01. Keyed by the acquirer's ticker and
-# the asset's name in the book. Empty is the normal state. target_cik is the target's SEC
+# A row stays when the target files its Item 2.01: from then the deal is held at the price
+# paid until the first result, decision or year of sales (backend/deal_carry.py), and the row
+# comes out after that. Keyed by the acquirer's ticker and the asset's name in the book.
+# Empty is the normal state. target_cik is the target's SEC
 # number (company_tickers.json): the closing watcher (backend/deal_closings.py) reads its
 # filing list for the 2.01 and treats the deal as closed from that day until the row goes.
 #

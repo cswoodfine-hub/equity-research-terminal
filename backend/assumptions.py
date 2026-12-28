@@ -778,7 +778,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         scalars = cost_structure.for_asset(
             conn, asset["owner_company_id"], asset["ticker"], scalars,
             modality=_modality(asset, asset["ticker"]),
-            name=asset["generic_name"] or asset["brand_name"],
+            name=asset["generic_name"] or asset["brand_name"], brand=asset["brand_name"],
             is_marketed=bool(asset["is_marketed"]), anchor_year=valuation_year(conn))
 
     import loe as loe_module

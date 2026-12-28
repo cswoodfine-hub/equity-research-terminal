@@ -127,9 +127,9 @@ def _owed(held: dict | None) -> dict:
 
 def _with_deal(held: dict | None, target: str, status: str) -> dict | None:
     """For a deal agreed and not completed, the company's value per share as the book
-    states it (the deal counted: its assets in, its price off) and without the deal,
-    from the warm forecast. None where the forecast is cold, the deal has closed or the
-    sum does not count it (no price on the ledger)."""
+    states it (the deal at its price on both sides, so the value without it) and with its
+    assets at the book's own value less the price, from the warm forecast. None where the
+    forecast is cold, the deal has closed or the ledger has no price for it."""
     if status == "completed":
         return None
     sotp = (held or {}).get("sotp") or {}
@@ -140,7 +140,7 @@ def _with_deal(held: dict | None, target: str, status: str) -> dict | None:
     if sotp.get("without_pending_per_share") is None:
         return None
     return {"without": sotp.get("without_pending_per_share"),
-            "with": sotp.get("equity_per_share"),
+            "with": sotp.get("with_pending_per_share"),
             "assets": pending.get("value_per_share"),
             "assets_rnpv": pending.get("assets_per_share"),
             "price": pending.get("price_per_share"),
