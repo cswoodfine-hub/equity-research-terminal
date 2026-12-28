@@ -36,12 +36,12 @@ def _tax(conn, company_id: int):
     return row["value"] if row else None
 
 
-def measure(conn, ticker: str) -> dict:
+def measure(conn, ticker: str, window: tuple | None = None) -> dict:
     """Capital spending less plant depreciation over the company's window, as a share of
     revenue, and the change to the charge. ``cut`` is None, with ``reason``, wherever a
     line is missing for a year of the window."""
     ticker = ticker.upper()
-    window = IA.WINDOWS.get(ticker)
+    window = window or IA.WINDOWS.get(ticker)
     company = conn.execute("SELECT id FROM companies WHERE ticker = ?", (ticker,)).fetchone()
     if not window or company is None:
         return {"ticker": ticker, "cut": None, "reason": "no calibration window on file"}
