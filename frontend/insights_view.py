@@ -8,6 +8,7 @@ only what the page draws as one bar. A figure not on file is left out or said to
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 import acquisitions_view as AQ
@@ -275,6 +276,29 @@ def _stage(label) -> str:
     return f"Ph {phase.group(1)}" if phase else "FDA" if "FDA" in label else label
 
 
+# The registry's words for a disease, in the ones a reader would use. Display only.
+_SAY = ((r"non-small[- ]cell lung (carcinoma|cancer)", "NSCLC"), (r"small cell lung carcinoma", "small-cell lung cancer"),
+        (r"B-cell chronic lymphocytic leukemia", "CLL"), (r"transitional cell carcinoma", "urothelial cancer"),
+        (r"prostatic neoplasms", "prostate cancer"), (r" neoplasms", " cancer"), (r"(type [12] diabetes) mellitus", r"\1"),
+        (r"IGA glomerulonephritis", "IgA nephropathy"), (r"human influenza", "influenza"),
+        (r"chronic inflammatory demyelinating polyradiculoneuropathy", "CIDP"),
+        (r"chronic obstructive pulmonary disease", "COPD"), (r"respiratory syncytial virus infections", "RSV"),
+        (r"sleep initiation and maintenance disorders", "insomnia"), (r"idiopathic thrombocytopenic purpura", "ITP"),
+        (r"chronic renal insufficiency", "chronic kidney disease"), (r"sickle cell anemia", "sickle cell disease"),
+        (r"transthyretin-related hereditary amyloidosis", "ATTR amyloidosis"), (r"papillomavirus infections", "HPV"),
+        (r"systemic lupus erythematosus", "lupus"), (r"hereditary angioedemas", "hereditary angioedema"),
+        (r"diabetic neuropathies", "diabetic neuropathy"), (r"diffuse large B-cell lymphoma", "DLBCL"))
+
+
+def disease(text) -> str:
+    """A study's diseases in plain words. A piece cut from inside a bracket is left out."""
+    parts = [p.strip() for p in str(text or "").split(", ")]
+    said = ", ".join(p for p in parts if p and p.count("(") == p.count(")"))
+    for old, new in _SAY:
+        said = re.sub(old, new, said, flags=re.I)
+    return said
+
+
 def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
     """Every dated readout and decision ahead, soonest first. One the book has priced carries
     its odds and what a share gains or loses on each side of it (``/catalysts/stakes``)."""
@@ -304,7 +328,7 @@ def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
                  "guided_url": s.get("guided_source_url")}
         out.append({"date": date, "when": when, "name": s.get("asset_name") or row.get("asset"),
                     "stage": _stage(s.get("gate_label")) or row.get("short") or "",
-                    "what": row.get("indication") or row.get("area") or "",
+                    "what": disease(row.get("indication") or row.get("area")),
                     "pipeline": bool(row.get("pipeline", True)), "up": round(up, 2),
                     "down": round(down, 2) or 0.0, "odds": _point(shown) or f"{p:.0%}",
                     "oddsTip": shown.get("display") or "",
@@ -318,7 +342,7 @@ def coming(stakes: dict | None, readouts: list, today) -> list[dict]:
             continue
         out.append({"date": str(r.get("date") or ""), "when": r.get("when") or "",
                     "name": r.get("asset"), "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
-                    "what": r.get("indication") or r.get("area") or "",
+                    "what": disease(r.get("indication") or r.get("area")),
                     "pipeline": bool(r.get("pipeline")), "card": KC.readout_card(r)})
     return sorted(out, key=lambda r: (r["date"], str(r["name"])))
 
@@ -413,15 +437,81 @@ def deals(payload: dict | None) -> list[dict]:
     return out
 
 
+# What a headline is about, the first that fits. A line with no news in it (an appearance at a
+# conference, the date of the next results, a bare filing) is kept in the full list alone.
+_DIARY = re.compile(
+    r"\bto (present|participate|report|host|webcast|announce|attend|release|hold|showcase)\b|"
+    r"conference call|investor (conference|day|event)s?\b|healthcare conference|"
+    r"^(8-K|6-K)(/A)?:|declares .*dividend|inducement (grant|award)|annual general meeting", re.I)
+_KINDS = (
+    ("Turned down", "bad", r"complete response letter|\bCRL\b|\brejects?\b|refus|negative opinion|declin(es|ed) to approve|not approv"),
+    ("Results", "", r"(first|second|third|fourth)[- ]quarter|full[- ]year|\bQ[1-4]\b.*(result|earning|beat|miss|sales|revenue)|half[- ]year|"
+                    r"\b(falls?|fell|rises?|rose|drops?)\b.*after Q[1-4]|results of operations|sales and revenue|nine months"),
+    ("Deal", "deal", r"\bacqui|\bbuys?\b|licens(es|ing|e agreement)|collaborat|\bmerger\b|\bpartner(s|ship)\b|\bdivest"),
+    ("Regulatory", "", r"accepts?\b|accepted|\bCHMP\b|(positive|negative) opinion|recommend|extends?\b.*review|\blabel|\bseeks?\b|validat|priority review|submits?\b|submission|PDUFA|target action date|breakthrough|fast track|orphan"),
+    ("Approval", "good", r"\bapprov(es|ed|als?)\b"),
+    ("Trial", "trial", r"phase \d|\btrial\b|\bstudy\b|\bdata\b|topline|top-line|endpoint|clinical|first patient|dosed"),
+    ("Pricing", "", r"\bpric(e|es|ing)\b|medicare|medicaid|tariff|\bIRA\b"),
+    ("Safety", "bad", r"safety|recall|warning|\bdeaths?\b"),
+    ("People", "", r"appoint|\bCEO\b|\bCFO\b|director|officer|steps down|retire|layoff|\broles\b|\bjobs\b"),
+    ("Legal", "", r"lawsuit|court|patent|settle|litigation|jury"),
+    ("Shares", "", r"offering|share repurchase|buyback|\bstock\b|\bshares\b"),
+)
+_FROM = {"press_ir": "Release", "press_page": "Release", "edgar_8k": "Filing", "fda_press": "FDA",
+         "fda_drugs": "FDA", "fda_safety": "FDA", "pulse": "Pulse"}
+_PLAIN_WORDS = {"announces", "announced", "patients", "positive", "results", "clinical", "study",
+                "phase", "trial", "treatment", "adults", "disease", "update", "company", "topline",
+                "secondary", "moderately", "severely", "active", "presents", "present", "approval", "approves", "approved", "agreement", "quarter",
+                "global", "primary", "endpoint", "endpoints", "demonstrating", "therapy", "medicine",
+                "therapeutics", "pharmaceuticals", "biotech", "accepts", "application", "review"}
+
+
+def _tokens(title: str, ticker: str) -> set:
+    """The words that tell one story from another: a drug, a study, a target's name."""
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9/-]{4,}", title.lower())
+            if w not in _PLAIN_WORDS and w != ticker.lower()}
+
+
 def news(rows: list, ticker: str) -> list[dict]:
-    """The company's own lines, without its name and ticker opening each headline."""
+    """The company's own lines as stories, newest first. A headline is the source's own, less
+    the name and ticker a pulse item opens with. Lines of one kind within three days that share
+    two telling words are one story, led by the company's own release where there is one."""
     out = []
     for r in rows or []:
-        title = re.sub(rf"^[^:]{{2,60}}\({re.escape(ticker)}\)\s*:\s*", "", str(r.get("title") or ""))
-        url = str(r.get("url") or "")
-        out.append({"when": _due(str(r.get("published_at") or "")[:10]), "title": title,
-                    "url": url if re.match(r"^https?://", url, re.I) else ""})
-    return out
+        title = re.sub(rf"^[^:]{{2,60}}\({re.escape(ticker)}\)[^:]{{0,40}}:\s*", "", str(r.get("title") or ""))
+        url, day = str(r.get("url") or ""), str(r.get("published_at") or "")[:10]
+        diary = bool(_DIARY.search(title))
+        kind, tone = ("Diary", "") if diary else next(
+            ((k, t) for k, t, words in _KINDS if re.search(words, title, re.I)), ("News", ""))
+        source = str(r.get("source") or "")
+        if source == "edgar_8k":
+            kind, tone = "Filing", ""
+        row = {"date": day, "when": _due(day), "title": title, "kind": kind, "tone": tone, "diary": diary,
+               "from": _FROM.get(source, "Source"), "url": url if re.match(r"^https?://", url, re.I) else "",
+               "also": []}
+        words = _tokens(title, ticker)
+        # A company puts out one release a story, so two releases are two stories.
+        same = [t for t in out if not diary and t["row"]["kind"] == kind
+                and _days(t["row"]["date"], day) <= 3 and len(words & t["words"]) >= 2
+                and "Pulse" in (row["from"], t["row"]["from"])]
+        if not same:
+            out.append({"row": row, "words": words})
+            continue
+        told = max(same, key=lambda t: len(words & t["words"]))
+        lead = told["row"]
+        if row["from"] != "Pulse":
+            row["also"], lead["also"] = [lead] + lead["also"], []
+            told.update(row=row, words=words)
+        else:
+            lead["also"].append(row)
+    return [t["row"] for t in out]
+
+
+def _days(a: str, b: str) -> int:
+    try:
+        return abs((dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days)
+    except ValueError:
+        return 99
 
 
 def china(payload: dict | None) -> list[dict]:

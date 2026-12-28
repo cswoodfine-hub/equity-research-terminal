@@ -72,7 +72,10 @@ def relevant(payload, ticker: str, name: str = "") -> list:
         source = str(r.get("source") or "")
         if not title or HOUSEKEEPING.search(title) or BARE_FILING.match(title):
             continue
-        if source not in OWN and not _names_it(title[:NAMED_WITHIN], words):
+        # Another company's news that says what this one's shares did is this one's too:
+        # "AbbVie licenses a Phase 3 GLP-1 ...; Viking (VKTX) -21%".
+        moved = ticker and re.search(rf"\({re.escape(ticker.upper())}\)[^;,.]{{0,12}}[-+\u2212]\d", title)
+        if source not in OWN and not moved and not _names_it(title[:NAMED_WITHIN], words):
             continue
         key = title.lower()
         if key in seen:

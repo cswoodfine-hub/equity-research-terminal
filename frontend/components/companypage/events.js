@@ -1,34 +1,34 @@
-// What happened, as both pages draw it: a colour for each kind of event, and labels that
-// never cross. A mark is {e: the event, x, y}; `g` is the plot's {r: the type size, left}.
-import {esc} from "./core.js";
+// What happened, as both pages draw it: a colour and a letter for each kind of event, and
+// one row of marks under the chart, so nothing sits on the price itself. A mark is
+// {e: the event, j: its bar, x}; days too close to tell apart share one mark.
+import {dayWords, esc, pct} from "./core.js";
 
 export const EVENTS = {
-  approval: ["#62B08F", "Approval"], refused: ["#E07C65", "Turned down"], readout: ["#A89DE0", "Readout"],
-  deal: ["#D9B26B", "Deal"], results: ["#B9C5C6", "Results"], loe: ["#C98A4B", "Exclusivity"],
+  approval: ["#62B08F", "Approval", "A"], refused: ["#E07C65", "Turned down", "X"], readout: ["#A89DE0", "Readout", "R"],
+  deal: ["#D9B26B", "Deal", "D"], results: ["#8FA3AA", "Results", "Q"], loe: ["#C98A4B", "Exclusivity", "P"],
 };
-const FIRST_LABELLED = {readout: 0, approval: 1, refused: 0, deal: 2, loe: 3, results: 4};
+const MATTERS = {readout: 0, refused: 0, approval: 1, deal: 2, loe: 3, results: 4};
 
-/* Labels over the events, the ones that matter most placed first, in up to `rows` rows, each
-   beside its own stem and across nobody else's. An event with no room keeps its dot. */
-export function eventLabels(marks, g, stop, rows = 3) {
-  const placed = [], row = 1.35 * g.r, out = [];
-  for (const m of [...marks].sort((p, q) => FIRST_LABELLED[p.e.kind] - FIRST_LABELLED[q.e.kind] || q.x - p.x)) {
-    const w = m.e.label.length * 0.515 * g.r + 0.9 * g.r;
-    let spot = null;
-    for (let q = 0; q < rows && !spot; q += 1) {
-      for (const side of [1, -1]) {
-        const a = side > 0 ? m.x : m.x - w, b = a + w;
-        if (a < g.left || b > stop - 4) continue;
-        if (placed.some((o) => (o.q === q && a < o.b && b > o.a) || (o.q > q && m.x > o.a + 1 && m.x < o.b - 1)
-          || (o.q < q && o.x > a + 1 && o.x < b - 1) || Math.abs(o.x - m.x) < 2)) continue;
-        spot = {q, a, b, x: m.x, side};
-        break;
-      }
-    }
-    if (!spot) continue;
-    placed.push(spot);
-    const ty = 1.25 * g.r + spot.q * row, c = EVENTS[m.e.kind][0];
-    out.push(`<line class="fd" x1="${m.x}" x2="${m.x}" y1="${ty - 0.75 * g.r}" y2="${m.y - 7}" stroke="${c}" stroke-opacity=".55"/><text class="fd w" x="${m.x + spot.side * 0.45 * g.r}" y="${ty}" text-anchor="${spot.side > 0 ? "start" : "end"}" style="fill:${c}">${esc(m.e.label)}</text>`);
+/** Marks nearer than `gap` pixels to the first of a group join it, the ones that matter most
+    first. Returns [{x, all}], left to right. */
+export function lane(marks, gap) {
+  const out = [];
+  for (const m of [...marks].sort((p, q) => p.x - q.x)) {
+    const at = out[out.length - 1];
+    if (at && m.x - at.from < gap) at.all.push(m); else out.push({from: m.x, all: [m]});
   }
-  return out.join("");
+  for (const c of out) {
+    c.x = (c.from + c.all[c.all.length - 1].x) / 2;
+    c.all.sort((p, q) => MATTERS[p.e.kind] - MATTERS[q.e.kind] || q.x - p.x);
+  }
+  return out;
+}
+
+/** The words over a mark. `moveOf(event)` is [the share move, whether it was that very day]. */
+export function eventWords(all, moveOf, more = "") {
+  const kind = (e) => `<span style="color:${EVENTS[e.kind][0]}">${EVENTS[e.kind][1]}</span> <span class="m">${dayWords(e.date)}</span>`;
+  const moved = ([v, same], long) => (v == null ? "" : `${long ? `<br><span class="m">Shares ${same ? "that day" : "next session"}</span>` : ""} <b class="${v < 0 ? "down" : "up"}">${pct(v)}</b>`);
+  if (all.length === 1) { const e = all[0].e; return `${kind(e)}<br><b>${esc(e.label)}</b><br>${esc(e.text)}${moved(moveOf(e), true)}${e.url ? more : ""}`; }
+  const rest = all.length - 5;
+  return all.slice(0, 5).map(({e}) => `<div class="evl">${kind(e)}${moved(moveOf(e))}<br><b>${esc(e.label)}</b></div>`).join("") + (rest > 0 ? `<div class="m">and ${rest} more here</div>` : "");
 }

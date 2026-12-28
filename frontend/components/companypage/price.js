@@ -3,7 +3,7 @@
 // drag pans, a double-click puts the range back. Drawings are kept as a time and a price,
 // so they hold their place at every time frame, and go to Python to be saved.
 import * as C from "./core.js";
-import {EVENTS, eventLabels} from "./events.js";
+import {EVENTS, eventWords, lane} from "./events.js";
 import {$, $$, closeDrawer, drawer, rem, say, seg} from "./frame.js";
 
 const {esc, num, pct, price, dayWords} = C;
@@ -246,12 +246,12 @@ function dateMarks(s, a, b, at, g, stop) {
 function draw(animate = false) {
   if (!plot || !base.day.length || !plot.clientWidth || plot.clientHeight < 120) return;
   const pb = clamp(), g = box(), {W, r, small, left, edge, right} = g, H = plot.clientHeight, s = S(), n = s.length;
-  const on = st.on, candles = st.kind === "candle", hours = C.isIntraday(st.frame), foot = 2 * r;
+  const on = st.on, candles = st.kind === "candle", hours = C.isIntraday(st.frame), foot = (st.on.events && !missing("events") ? 3.7 : 2) * r;
   const newest = W - right + view.off * pb - pb / 2, at = (j) => newest - (n - 1 - j) * pb, stop = W - edge;
   const x1 = Math.min(newest + pb / 2, stop), ahead = W - x1, aim = targets(), future = aim.length && ahead > (small ? 7 : 12.5) * r;
   const a = Math.max(0, Math.ceil(n - 1 - (newest - left) / pb)), b = Math.max(a + 1, Math.min(n, Math.floor(n - 1 - (newest - stop) / pb + 1e-6) + 1));
   const shown = s.slice(a, b), atEnd = b === n && newest < stop, bw = Math.max(1, Math.min(16, pb * 0.68));
-  const now = last().c, lane = on.vol ? 4.6 * r : 0, top = on.events && !small ? 4.6 * r : 1.2 * r, floor = H - foot - lane;
+  const now = last().c, bars = on.vol ? 4.6 * r : 0, top = 1.2 * r, floor = H - foot - bars;
 
   const rec = on.fair ? record() : [], fair = rec.length ? shown.map((p, i) => [a + i, C.valueOn(rec, p.d)]).filter((p) => p[1] != null) : [];
   const ours = rec.length ? rec[rec.length - 1][1] : null;
@@ -286,7 +286,7 @@ function draw(animate = false) {
     }).join("") + "</g>";
   } else {
     const path = "M" + shown.map((p, i) => P(at(a + i), p.c)).join("L");
-    o += `<path class="fd" d="${path}L${at(b - 1)} ${floor + lane}L${at(a)} ${floor + lane}Z" fill="url(#gr)"/><path class="fd" d="${path}" fill="none" stroke="#7BE0B4" stroke-width="5" opacity=".42" filter="url(#gl)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#F1F6F3" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    o += `<path class="fd" d="${path}L${at(b - 1)} ${floor + bars}L${at(a)} ${floor + bars}Z" fill="url(#gr)"/><path class="fd" d="${path}" fill="none" stroke="#7BE0B4" stroke-width="5" opacity=".42" filter="url(#gl)"/><path class="ln" pathLength="1" d="${path}" fill="none" stroke="#F1F6F3" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   if (fair.length) {
     const q = fair.map((p) => [at(p[0]), p[1]]);
@@ -329,21 +329,23 @@ function draw(animate = false) {
     o += `<text class="hl" x="${future ? x1 + 0.9 * r : stop + 0.9 * r}" y="${ty + 4}" style="fill:#A5C2DC">sector</text>`;
   }
 
-  const marks = [];
+  /* what happened, in a row of its own under the bars: a letter for its kind, or how many */
+  let marks = [];
   if (on.events) {
     for (const e of A.events || []) {
       if (e.date < shown[0].d || e.date > s[n - 1].d) continue;
-      const j = s.findIndex((p) => p.d >= e.date);
-      if (j < a || j >= b) continue;
-      const x = at(j);
-      if (x < left + 4 || x > stop) continue;
-      const under = marks.filter((m) => m.j === j).length;      // a day's second event sits over the first
-      marks.push({e, j, x, y: (candles ? y(s[j].h) - 9 : y(s[j].c)) - under * 11});
+      const j = s.findIndex((p) => p.d >= e.date), x = at(j);
+      if (j >= a && j < b && x >= left + 4 && x <= stop) marks.push({e, j, x});
     }
-    if (!small) o += eventLabels(marks, g, x1);
-    for (const m of marks) o += `<circle class="fd" cx="${m.x}" cy="${m.y}" r="5" fill="${EVENTS[m.e.kind][0]}" stroke="var(--panel)" stroke-width="2"/>`;
+    marks = lane(marks, 1.75 * r);
+    const q = H - 2.75 * r;
+    for (const m of marks) {
+      const c = EVENTS[m.all[0].e.kind], many = m.all.length > 1;
+      m.y = q;
+      o += `<g class="fd"><rect x="${(m.x - 0.72 * r).toFixed(1)}" y="${(q - 0.72 * r).toFixed(1)}" width="${1.44 * r}" height="${1.44 * r}" rx="${0.36 * r}" fill="${c[0]}" fill-opacity=".2" stroke="${c[0]}" stroke-opacity=".7"/><text x="${m.x.toFixed(1)}" y="${(q + 0.32 * r).toFixed(1)}" text-anchor="middle" style="fill:${many ? "var(--text)" : c[0]};font-weight:600">${many ? m.all.length : c[2]}</text></g>`;
+    }
   }
-  o += `<g class="dw" clip-path="url(#cd)"></g><g class="dl"></g><g class="cu" visibility="hidden" pointer-events="none"><line class="v" y1="${top - 0.6 * r}" y2="${H - foot}" stroke="#E8EDEA" stroke-opacity=".45"/><line class="h" x1="${left}" x2="${stop}" stroke="#E8EDEA" stroke-opacity=".3" stroke-dasharray="3 4"/><circle r="4.5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/><g class="tg"><rect x="${tagX}" width="${tagW}" height="${1.7 * r}" rx="5" fill="#35494F"/><text x="${tagX + tagW / 2}" text-anchor="middle" style="fill:#F1F6F3"></text></g></g><circle class="hr" r="10" fill="none" stroke="#fff" stroke-width="1.5" visibility="hidden" pointer-events="none"/>`;
+  o += `<g class="dw" clip-path="url(#cd)"></g><g class="dl"></g><g class="cu" visibility="hidden" pointer-events="none"><line class="v" y1="${top - 0.6 * r}" y2="${H - foot}" stroke="#E8EDEA" stroke-opacity=".45"/><line class="h" x1="${left}" x2="${stop}" stroke="#E8EDEA" stroke-opacity=".3" stroke-dasharray="3 4"/><circle r="4.5" fill="#F1F6F3" stroke="var(--panel)" stroke-width="2"/><g class="tg"><rect x="${tagX}" width="${tagW}" height="${1.7 * r}" rx="5" fill="#35494F"/><text x="${tagX + tagW / 2}" text-anchor="middle" style="fill:#F1F6F3"></text></g></g><g class="hr" visibility="hidden" pointer-events="none"><line stroke="#E8EDEA" stroke-opacity=".5" stroke-dasharray="3 4"/><rect width="${1.44 * r}" height="${1.44 * r}" rx="${0.36 * r}" fill="none" stroke="#fff" stroke-width="1.5"/></g>`;
 
   const typing = $(".typed", plot);
   plot.innerHTML = `<svg class="${animate ? "an" : ""}" width="${W}" height="${H}" role="img" aria-label="${esc(A.name)} share price, ${C.frameName(st.frame).toLowerCase()} bars from ${dayWords(shown[0].d)} to ${dayWords(shown[shown.length - 1].d)}.">${o}</svg><div class="tip" hidden></div><div class="sb" hidden></div>${view.off >= 0.5 ? '<button class="now" data-set="latest">Latest</button>' : ""}`;
@@ -445,13 +447,17 @@ function listen() {
     place(G.at(j), G.y(p.h) - 3 * G.g.r, `<b>${when}</b>${G.hours ? ` <span class="m">${esc(A.zone)}</span>` : ""}<div class="g2">${cell("Open", price(p.o))}${cell("High", price(p.h))}${cell("Low", price(p.l))}${cell("Close", price(p.c))}${
       q ? `<span>Change</span><span class="${p.c < q.c ? "down" : "up"}">${pct(p.c / q.c - 1)}</span>` : ""}${cell("Volume", C.volume(p.v))}${v == null ? "" : cell("Our fair value", price(v), "down")}</div>`);
   };
+  const moveOf = (e) => { const d = base.day, i = d.findIndex((p) => p.d >= e.date); return [i > 0 ? d[i].c / d[i - 1].c - 1 : null, d[i]?.d === e.date]; };
   const tell = (m) => {
     clear();
-    const e = m.e, d = base.day, i = d.findIndex((p) => p.d >= e.date), move = i > 0 ? d[i].c / d[i - 1].c - 1 : null, hr = $(".hr", el);
-    hr.setAttribute("cx", m.x); hr.setAttribute("cy", m.y); hr.setAttribute("visibility", "visible");
-    place(m.x, m.y + 12, `<span style="color:${EVENTS[e.kind][0]}">${EVENTS[e.kind][1]}</span> <span class="m">${dayWords(e.date)}</span><br><b>${esc(e.label)}</b><br>${esc(e.text)}${move == null ? "" : `<br><span class="m">Shares ${d[i].d === e.date ? "that day" : "next session"}</span> <b class="${move < 0 ? "down" : "up"}">${pct(move)}</b>`}${e.url ? '<br><span class="m">Click to open the source</span>' : ""}`);
+    const r = G.g.r, hr = $(".hr", el), j = m.all[0].j, x = m.all[0].x, line = $("line", hr);
+    for (const k of ["x1", "x2"]) line.setAttribute(k, x);
+    line.setAttribute("y1", m.y - 0.8 * r); line.setAttribute("y2", G.y(G.s[j].l) + 4);
+    $("rect", hr).setAttribute("x", m.x - 0.72 * r); $("rect", hr).setAttribute("y", m.y - 0.72 * r);
+    hr.setAttribute("visibility", "visible");
+    place(m.x, m.y - 9 * r, eventWords(m.all, moveOf, '<br><span class="m">Click to open the source</span>'));
   };
-  const eventAt = (x, yy) => G.marks.map((m) => [Math.hypot(m.x - x, m.y - yy), m]).filter((q) => q[0] < 12).sort((p, q) => p[0] - q[0])[0]?.[1];
+  const eventAt = (x, yy) => G.marks.map((m) => [Math.max(Math.abs(m.x - x), Math.abs(m.y - yy)), m]).filter((q) => q[0] < 0.95 * G.g.r).sort((p, q) => p[0] - q[0])[0]?.[1];
   /* A point takes hold of a bar's open, high, low or close when close to it. Alt lets go. */
   const grab = (x, yy, e, kind) => {
     const j = G.n - 1 - (G.newest - x) / G.pb, J = near(j);
@@ -540,7 +546,7 @@ function listen() {
         return cross(x, G.y(p[1]), near(C.indexAt(G.s, p[0])), false);
       }
       const m = eventAt(x, yy);
-      if (m) { tell(m); if (m.e.url) $("svg", el).style.cursor = "pointer"; return; }
+      if (m) { tell(m); if (m.all.length === 1 && m.all[0].e.url) $("svg", el).style.cursor = "pointer"; return; }
       $(".hr", el).setAttribute("visibility", "hidden");
       if (x < G.g.left || x > G.x1 + 4 || e.target.closest(".dh")) return clear();
       return read(x, yy);
@@ -572,7 +578,7 @@ function listen() {
     if (!drag) return;
     const [x, yy] = where(e);
     if (drag.m === "pan") {
-      if (!drag.moved && drag.event?.e.url) window.open(drag.event.e.url, "_blank", "noopener");
+      if (!drag.moved && drag.event?.all.length === 1 && drag.event.all[0].e.url) window.open(drag.event.all[0].e.url, "_blank", "noopener");
       else if (!drag.moved && picked >= 0) { picked = -1; paint(); }
       drag = null;
       return cursor(e);

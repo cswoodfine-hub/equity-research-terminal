@@ -9,7 +9,7 @@ import {priceChart, salesChart} from "./smallcharts.js";
 
 const {dayWords, esc, num, pct, returns} = C;
 let A = null, rows = [], chart = null, asked = "";
-const st = {view: "price", range: "1Y", last: 2045, next: "date", fresh: true};
+const st = {view: "price", range: "1Y", last: 2045, next: "date", from: "", fresh: true};
 const SPANS = {"3M": 92, "1Y": 366, "5Y": 1827, "10Y": 3653};
 
 /* ---- data ---- */
@@ -67,7 +67,7 @@ function stack(col, parts) {
   if (left > 0) for (const p of parts) p.h += left * (p.more || 0);
   parts.forEach((p) => { $(p.el).style.height = `${Math.floor(p.h)}px`; });
 }
-const HEAD = 3.1, ROW = 1.62;              // a panel's own heading with its padding, and a row, in rem
+const HEAD = 3.1, ROW = 1.62, RAIL = 2.8;              // a panel's own heading with its padding, and a row, in rem
 const forRows = (n, extra = 0) => (n ? HEAD + extra + n * ROW : HEAD) * rem();
 function heights() {
   const cols = document.querySelectorAll(".col"), r = rem(), H = cols[0].clientHeight, big = Math.round(H * 0.385);
@@ -77,9 +77,9 @@ function heights() {
   if (stacked()) { document.querySelectorAll(".col > .p").forEach((q) => { q.style.height = ""; }); return; }
   /* the note first, then the readouts; where both are short the latest events fill the column */
   const said = $(".call").offsetHeight + $(".lead .h").offsetHeight + 1.6 * r + noteHeight();
-  const next = forRows(n.next || 1, 1.4), spare = H - said - next - r, more = spare > forRows(4) && events().length > 2;
+  const next = forRows(n.next || 1, 1.4 + (n.next ? RAIL : 0)), spare = H - said - next - r, more = spare > forRows(4) && events().length > 2;
   $(".ev").hidden = !more;
-  const five = forRows(Math.min(n.next || 1, 5), 1.4), one = [{el: ".lead", least: Math.min(said, H - five - r), want: said, more: more ? 0.15 : 0.5}, {el: ".nx", least: five, want: next, more: more ? 0.1 : 0.5}];
+  const five = forRows(Math.min(n.next || 1, 5), 1.4 + (n.next ? RAIL : 0)), one = [{el: ".lead", least: Math.min(said, H - five - r), want: said, more: more ? 0.15 : 0.5}, {el: ".nx", least: five, want: next, more: more ? 0.1 : 0.5}];
   stack(cols[0], more ? [...one, {el: ".ev", least: forRows(4), more: 0.75}] : one);
   /* the value and the graph keep one height, and give a little for a third row in the lists */
   const groups = new Set(A.peers.rows.map((q) => q.group)).size, tight = (k) => (k ? 3.13 + k * 1.39 : HEAD) * r;
@@ -227,26 +227,47 @@ function filled(el, shown, html) {
   }
 }
 
+/* The next thirteen months as a strip: a block a readout, coloured by what it is about. A
+   month pressed starts the list there. */
+const AHEAD = 13;
+const kindOf = (r) => (r.stage === "FDA" || r.stage === "decision" ? "fda" : r.pipeline ? "pipe" : "mk");
+const monthOf = (r) => (r.date.length >= 7 ? r.date.slice(0, 7) : "");
+function months() {
+  const [y, m] = (rows.length ? rows[rows.length - 1][0] : A.next[0].date).split("-").map(Number);
+  return Array.from({length: AHEAD}, (_, i) => { const q = m - 1 + i; return [`${y + Math.floor(q / 12)}-${String((q % 12) + 1).padStart(2, "0")}`, C.MONTHS[q % 12], q % 12 === 0 || !i ? y + Math.floor(q / 12) : ""]; });
+}
+function rail() {
+  const all = months(), last = all[AHEAD - 1][0], later = A.next.filter((r) => (monthOf(r) || r.date) > last).length;
+  const cell = (key, words, list, tip) => `<button data-set="from" data-v="${key}" aria-pressed="${st.from === key}" ${list.length ? "" : "disabled"} title="${tip}"><span class="dots2">${list.slice(0, 8).map((r) => `<i class="${kindOf(r)}"></i>`).join("")}</span><span class="mth">${words}</span></button>`;
+  const cells = all.map(([k, words, y]) => { const list = A.next.filter((r) => monthOf(r) === k); return cell(k, words, list, `${list.length || "Nothing"} due in ${dayWords(k)}`); });
+  return `<div class="rail2">${cells.join("")}<span class="later m s">${later ? `${later} later` : ""}</span></div>`;
+}
+const keys = () => `<span class="keys m s">${[["mk", "marketed"], ["pipe", "pipeline"], ["fda", "FDA"]].filter(([k]) => A.next.some((r) => kindOf(r) === k)).map(([k, w]) => `<span><i class="${k}"></i>${w}</span>`).join("")}</span>`;
+
 let widest = 1;
-const nextRow = (r, i) => {
-  const lead = `<span class="m s n mo">${esc(r.when)}</span><span class="name el" title="${esc(r.name)}">${esc(r.name)}</span><span class="m s el" title="${esc(r.what)}">${esc([r.stage, r.what].filter(Boolean).join(" "))}</span>`;
-  if (r.up == null) return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span></span><span></span></button>`;
+const nextRow = (r, i, same) => {
+  const lead = `<span class="s n mo ${same ? "same" : "m"}">${esc(r.when)}</span><span class="chip ${kindOf(r)}">${esc(r.stage === "readout" ? "Data" : r.stage === "decision" ? "FDA" : r.stage || "Data")}</span><span class="el study" title="${esc([r.name, r.what].filter(Boolean).join(", "))}"><b>${esc(r.name)}</b>${r.what ? ` <span class="m">${esc(r.what)}</span>` : ""}</span>`;
+  if (r.up == null) return `<button class="row plain" data-card="next/${i}">${lead}</button>`;
   const w = (v) => (Math.abs(v) / widest).toFixed(3), words = (v) => Math.abs(v) < 0.005 ? "&lt;0.01" : (v > 0 ? "+" : "") + num(v, Math.abs(v) < 0.095 ? 2 : Math.abs(v) < 100 ? 1 : 0);
-  return `<button class="row ${r.pipeline ? "pipe" : ""}" data-card="next/${i}">${lead}<span class="bar"><i class="l" style="--w:${w(r.down)}"></i><i class="g" style="--w:${w(r.up)}"></i><span class="a" style="--w:${w(r.down)}">${words(r.down)}</span><span class="z" style="--w:${w(r.up)}">${words(r.up)}</span></span><span class="r s od" title="${esc(r.oddsTip)}">${esc(r.odds)}</span></button>`;
+  return `<button class="row" data-card="next/${i}">${lead}<span class="bar"><i class="l" style="--w:${w(r.down)}"></i><i class="g" style="--w:${w(r.up)}"></i><span class="a" style="--w:${w(r.down)}">${words(r.down)}</span><span class="z" style="--w:${w(r.up)}">${words(r.up)}</span></span><span class="r s od" title="${esc(r.oddsTip)}">${esc(r.odds)}</span></button>`;
 };
-const nextHead = '<div class="row hd"><span>Due</span><span>Drug</span><span>Study</span><span class="bar"><span class="a" style="--w:0">fails</span><span class="z" style="--w:0">works</span></span><span class="r od">Odds</span></div>';
+/* A month is written once and stands for the rows under it. */
+const nextRows = (show) => show.map(([r, i], k) => nextRow(r, i, k > 0 && show[k - 1][0].when === r.when)).join("");
+const nextHead = '<div class="row hd"><span>Due</span><span>Stage</span><span>Drug and disease</span><span class="bar"><span class="a" style="--w:0">fails</span><span class="z" style="--w:0">works</span></span><span class="r od">Odds</span></div>';
 function next() {
   const el = $("[data-list=next]"), list = A.next.map((r, i) => [r, i]), priced = list.filter(([r]) => r.up != null);
   count("nx", list.length);
-  $(".nx .sub").innerHTML = priced.length ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "";
+  $(".nx .sub").innerHTML = (priced.length > 1 ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "") + (list.length && !stacked() ? keys() : "");
+  if ($(".nx .sub").scrollWidth > $(".nx .sub").clientWidth) $(".nx .keys")?.remove();
   if (!list.length) { el.innerHTML = none(A.nextFailed || "No dated readout or decision is on file."); return; }
   const size = ([r]) => r.up - r.down;
   let show = list;
-  if (st.next === "size" && priced.length) show = [...priced].sort((p, q) => size(q) - size(p)).concat(list.filter(([r]) => r.up == null));
-  show = show.slice(0, fit(el, show.length));
+  if (st.from) show = list.filter(([r]) => r.date.slice(0, 7) >= st.from);
+  else if (st.next === "size" && priced.length) show = [...priced].sort((p, q) => size(q) - size(p)).concat(list.filter(([r]) => r.up == null));
+  const strip = stacked() ? "" : rail(), has = (rs) => rs.some(([r]) => r.up != null);
+  show = show.slice(0, fit(el, show.length, (strip ? RAIL : 0) + (has(show) ? 1.4 : 0)));
   widest = Math.max(1e-9, ...show.filter(([r]) => r.up != null).flatMap(([r]) => [r.up, -r.down]));
-  $(".nx").classList.toggle("plain", show.every(([r]) => r.up == null));
-  el.innerHTML = (show.some(([r]) => r.up != null) ? nextHead : '<div class="row hd"><span>Due</span><span>Drug</span><span>Study</span></div>') + show.map(([r, i]) => nextRow(r, i)).join("");
+  el.innerHTML = strip + (has(show) ? nextHead : "") + nextRows(show);
   filled(el, show.length, show[0][0].card);
 }
 
@@ -260,7 +281,11 @@ const peerRow = (p) => `<div class="row" title="${esc(p.full)}, ${esc(p.place)}.
 const loeRow = (r, i) => `<button class="row" data-card="loe/${i}"><span class="s n mo ${r.soon ? "down" : "m"}">${esc(r.when)}</span><span class="name el">${esc(r.name)}</span><span class="m s r n">${esc(r.share)}</span><span class="r">${esc(r.value)}</span></button>`;
 const loeHead = () => `<div class="row hd"><span>Protected to</span><span>Product</span><span class="r">Of revenue</span><span class="r n">${A.assets.modelled ? "$ a share" : ""}</span></div>`;
 const dealRow = (r, i) => `<button class="row" data-card="deals/${i}" title="${esc(r.tip)}"><span class="s n mo ${r.open ? "flag" : "m"}">${esc(r.when.replace(/^\d+ (?=[A-Z])/, ""))}</span><span class="name el">${esc(r.name.replace(/,? (Inc\.?|Ltd\.?|AG|plc|Limited|Corp\.?|Corporation)$/, ""))}</span><span class="b">${r.bar.map(([k, w]) => `<i class="${k}" style="width:${w}%"></i>`).join("")}</span><span class="r n">${esc(r.value)}</span></button>`;
-const newsRow = (r) => (r.url ? `<a class="row" href="${esc(r.url)}" target="_blank" rel="noopener">` : '<div class="row">') + `<span class="m s n mo">${esc(r.when.replace(/ \d{4}$/, ""))}</span><span class="el" title="${esc(r.title)}">${esc(r.title)}</span>` + (r.url ? "</a>" : "</div>");
+/* A story: what kind it is, its day, who says so and what the shares did that day. */
+const newsMeta = (r) => { const m = r.date && !r.diary ? movedOn(r.date) : null; return `<span class="k ${r.tone}">${esc(r.kind)}</span><span class="m">${esc(r.when.replace(/ \d{4}$/, ""))}</span><span class="m el">${esc(r.from === "Pulse" ? "Pulse (AI summary)" : r.from)}${r.also.length ? `, and ${r.also.length} more` : ""}</span>${m == null ? "" : `<span class="mv ${m < 0 ? "down" : "up"}" title="The shares that day, or at the next session">${pct(m)}</span>`}`; };
+const linked = (r, cls, inner) => (r.url ? `<a class="${cls}" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.title)}">${inner}</a>` : `<div class="${cls}" title="${esc(r.title)}">${inner}</div>`);
+const newsCard = (r) => linked(r, "story", `<span class="meta s">${newsMeta(r)}</span><span class="hl2">${esc(r.title)}</span>`);
+const newsRow = (r) => newsCard(r) + r.also.map((q) => linked(q, "again s", `<span class="m">${esc(q.from)}</span> <span>${esc(q.title)}</span>`)).join("");
 const eventRow = (e, i, long = true) => { const m = movedOn(e.date), y = rows.length ? rows[rows.length - 1][0].slice(0, 4) : ""; return `<button class="row" data-event="${i}"${long ? ` data-link="${esc(e.url || "")}"` : ""}><span class="m s n mo">${long ? dayWords(e.date) : e.date.slice(0, 4) === y ? dayWords(e.date, false) : dayWords(e.date.slice(0, 7))}</span><i style="background:${EVENTS[e.kind][0]}"></i><span class="${long ? "" : "el"}">${esc(e.label)}</span><span class="r n ${long ? (m < 0 ? "down" : "up") : "m"}">${m == null ? "" : `${pct(m)}`}</span></button>`; };
 
 function peers() {
@@ -282,9 +307,10 @@ function latest() {
   el.innerHTML = all.slice(0, fit(el, all.length, 0)).map(([e, i]) => eventRow(e, i, false)).join("");
 }
 function news() {
-  const el = $("[data-list=news]");
+  const el = $("[data-list=news]"), across = innerWidth >= 1650 ? 5 : 4, told = A.news.filter((r) => !r.diary), show = (told.length ? told : A.news).slice(0, stacked() ? 4 : across);
   $(".strip .all").textContent = A.news.length ? `All ${A.news.length}` : "";
-  el.innerHTML = A.news.length ? A.news.slice(0, 6).map(newsRow).join("") : none("The news did not load. Reload in a minute.");
+  el.style.setProperty("--n", Math.max(show.length, 1));
+  el.innerHTML = show.length ? show.map(newsCard).join("") : none("The news did not load. Reload in a minute.");
 }
 const SHORT = {Marketed: "Mktd", Pipeline: "Pipe", Research: "Rsch", "To date": "Date", "Before debt": "EV", Today: "Now", "1 year": "1 yr", "12 mths": "12m"};
 function bridge(el) {
@@ -335,7 +361,7 @@ const OPEN = {
   },
   next() {
     widest = Math.max(1e-9, ...A.next.filter((r) => r.up != null).flatMap((r) => [r.up, -r.down]));
-    drawer(list("Readouts and decisions", "Soonest first. The bars are $ a share if it fails and if it works. Most dates are registry estimates.", A.next.map(nextRow).join(""), "nx"));
+    drawer(list("Readouts and decisions", "Soonest first. The bars are $ a share if it fails and if it works. Most dates are registry estimates.", nextRows(A.next.map((r, i) => [r, i])), "nx"));
   },
   events() { drawer(list("Events", "Newest first, with the share price\u2019s move that day or at the next session.", events().map((e, i) => eventRow(e, i, true)).reverse().join(""), "t-events")); },
   loe() { drawer(list("Loss of exclusivity", "Soonest first.", loeHead() + A.loe.map(loeRow).join(""), "t-loe")); },
@@ -343,7 +369,7 @@ const OPEN = {
     drawer(list("Deals", "Newest first. Solid is paid, outline is still to pay at most, grey is not split on the ledger, gold has not closed.", A.deals.map(dealRow).join(""), "t-deals")
       + (A.china.length ? `<h3>With a Chinese party</h3><p class="m sub">In the company\u2019s own words. Which way the rights went is not claimed.</p>${A.china.map((d) => `<p><span class="m">${esc(d.when)}, ${esc(d.what)}</span><br>${esc(d.quote)}</p>`).join("")}` : ""));
   },
-  news() { drawer(list("News", "The company\u2019s own releases and filings, FDA and the daily pulse where it names the company.", A.news.slice(0, 60).map(newsRow).join(""), "t-news")); },
+  news() { drawer(list("News", "Newest first. The company\u2019s own releases and filings, FDA, and the daily pulse, an AI summary of the trade press, where it names the company.", A.news.slice(0, 60).map(newsRow).join(""), "news")); },
   peers() { drawer(list(esc(A.peers.title), "Each dot is a company and right is better.", A.peers.rows.map(peerRow).join(""), "t-peers")); },
 };
 
@@ -363,7 +389,9 @@ function click(e) {
   const d = b.dataset;
   if (d.set) {
     st[d.set] = d.set === "last" ? +d.v : d.v;
-    if (d.set === "next") next(); else { st.fresh = true; graph(); }
+    if (d.set === "from" && b.getAttribute("aria-pressed") === "true") st.from = "";
+    if (d.set === "next") st.from = "";
+    if (d.set === "next" || d.set === "from") next(); else { st.fresh = true; graph(); }
   }
   else if (d.open) { st.open = d.open; OPEN[d.open](); }
   else if (d.card) card(d.card);

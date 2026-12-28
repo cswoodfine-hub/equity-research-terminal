@@ -14,3 +14,17 @@ For `CLAUDE.md`, with the notes on the frontend. Label: facts. No value moves: o
   so a change to a panel's padding or heading needs `HEAD` and `tight` changed with it.
 - An asset's card printed its next gate as the record it came in (`{'label': 'FDA decision', 'month':
   ''}`). It now reads "FDA decision", with the month where there is one (`ki_cards._gate`).
+- **Readouts and decisions** opens with a strip of the next thirteen months, a block a readout, green for
+  a marketed drug, purple for the pipeline and gold for the FDA; a month pressed starts the list there. A
+  row is the date, written once a month, a stage tag, the drug and its disease in plain words
+  (`insights_view.disease`, display only).
+- **News** is stories, not lines (`insights_view.news`): each has its kind, read off the headline by rule,
+  its day, who says so, and the shares' move that session. Lines of one kind within three days that share
+  two telling words are one story, led by the company's own release. Two releases are never merged. An
+  appearance at a conference, a notice of a date and a bare filing are kept in the full list alone.
+- `ki_news.relevant` keeps a pulse item about another company where it states this one's share move
+  ("AbbVie licenses ...; Viking (VKTX) -21%"). Viking's page had left out the story behind its fall.
+- **Events are off the price** on both charts (`events.js`, `lane`). They sit in a row under it: ticks on
+  Key insights, lettered marks on Price (R readout, A approval, X turned down, D deal, Q results,
+  P exclusivity), and a number where days are too close to tell apart. Pointing at one names what happened
+  and draws a line to its day. `eventLabels` is gone.

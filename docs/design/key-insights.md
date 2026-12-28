@@ -11,7 +11,7 @@ Three columns (35, 35.5 and 29.5 parts) over a strip of news. Nothing sits behin
 | Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
 | Middle | the graph; key assets, marketed and pipeline together |
 | Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
-| Foot | the six newest headlines |
+| Foot | the four newest stories, five from 1650px: kind, day, source, the shares' move, two lines of headline |
 
 ### R6.2 Rules
 
@@ -19,6 +19,9 @@ Three columns (35, 35.5 and 29.5 parts) over a strip of news. Nothing sits behin
 - `heights()` shares each column out: every panel is given its least, then what it wants, and only then is anything left over. The graph and the value keep one height, 38.5% of the column, and give up to a twelfth of it for a third row of expiries and deals.
 - Key assets gives each kind half the rows, and what one does not need goes to the other.
 - An empty list is one line that says so beside its heading.
+- The readouts open with a strip of the next thirteen months, a block a readout; a month pressed starts the list there. A date is written once for the rows that share it.
+- Nothing is drawn on the price line but the price. Events are ticks in a row under it, on the Price tab lettered marks, and a tick pointed at names the event and draws a line to its day.
+- A story in the news is told once. An AI summary says that it is one. The shares' move is that session's and claims no cause.
 - Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.
 
 # Key insights, revision 5: everything on one screen, as built

@@ -221,7 +221,8 @@ def test_the_bars_meet_though_each_is_a_fraction_of_a_cent_over():
 def test_the_lists_keep_what_is_on_file_and_drop_what_is_not():
     rows = [{"title": "Lilly (LLY): FDA approves it", "url": "javascript:alert(1)",
              "published_at": "2026-12-16T10:00:00"}]
-    assert IV.news(rows, "LLY") == [{"when": "16 Dec 2026", "title": "FDA approves it", "url": ""}]
+    line, = IV.news(rows, "LLY")
+    assert (line["when"], line["title"], line["url"], line["kind"]) == ("16 Dec 2026", "FDA approves it", "", "Approval")
     groups = [{"title": "Financials", "rows": [
         {"label": "Growth", "value": 0.4, "text": "40%", "place_text": "best of 18",
          "peers": [{"ticker": "PFE", "value": 0.1}]}, {"label": "Runway", "value": None}]}]
@@ -229,3 +230,31 @@ def test_the_lists_keep_what_is_on_file_and_drop_what_is_not():
     assert IV.china({"count": 0, "deals": [{}]}) == [] and IV.deals(None) == []
     shares = {"provenance": {"operating_shares": {"A": 0.64, "C": 0.15, "E": 0.001}}}
     assert [(s["k"], s["share"]) for s in IV.set_by(shares)] == [("A", 0.64), ("C", 0.15)]
+
+
+def test_one_story_told_twice_is_one_line_led_by_the_companys_own_release():
+    def row(source, title, day, url="https://x"):
+        return {"source": source, "title": title, "published_at": day, "url": url}
+    got = IV.news([
+        row("press_ir", "Merck's LIPFENDRA (enlicitide) Met Primary and Key Secondary Endpoints in Phase 3 CORALreef", "2026-12-16"),
+        row("pulse", "Merck (MRK): tulisokibart (TL1A) hits Phase 3 ATLAS-UC but underwhelms", "2026-12-15"),
+        row("press_ir", "Merck's Tulisokibart Met Primary and Ranked Secondary Endpoints in Phase 3 ATLAS-UC Study", "2026-12-15"),
+        row("press_ir", "Merck to Present at the J.P. Morgan Healthcare Conference", "2026-12-14"),
+        row("edgar_8k", "8-K: Director or officer change", "2026-12-04"),
+        row("pulse", "Merck (MRK) / Moderna (MRNA): FDA accepts the intismeran BLA with priority review", "2026-12-03"),
+        row("press_ir", "Merck Receives Positive EU CHMP Opinion for LIPFENDRA", "2026-12-02")], "MRK")
+    # two trials reported a day apart stay two stories; the pulse item joins its own
+    assert [(r["kind"], r["from"], len(r["also"])) for r in got] == [
+        ("Trial", "Release", 0), ("Trial", "Release", 1), ("Diary", "Release", 0), ("Filing", "Filing", 0),
+        ("Regulatory", "Pulse", 0), ("Regulatory", "Release", 0)]      # an opinion is not an approval
+    assert got[1]["also"][0]["title"].startswith("tulisokibart (TL1A)")
+    assert [r["diary"] for r in got] == [False, False, True, True, False, False]
+    assert got[4]["title"].startswith("FDA accepts the intismeran")
+
+
+def test_a_disease_is_said_in_plain_words():
+    assert IV.disease("non-small-cell lung carcinoma, breast neoplasms") == "NSCLC, breast cancer"
+    assert IV.disease("small cell lung carcinoma") == "small-cell lung cancer"
+    assert IV.disease("type 2 diabetes mellitus") == "type 2 diabetes"
+    assert IV.disease("or kidney transplant) dialysis, anemia") == "anemia"      # a cut bracket is left out
+    assert IV.disease(None) == ""
