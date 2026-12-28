@@ -308,7 +308,7 @@ class Reading:
     # ---- What the book knows
 
     def _book_names(self) -> tuple:
-        names = {r["ticker"]: (short_name(r["name"]) or r["ticker"]).replace(" A/S", "")
+        names = {r["ticker"]: short_name(r["name"]) or r["ticker"]
                  for r in self.conn.execute("SELECT ticker, name FROM companies")}
         assets = {r["id"]: {"ticker": r["ticker"], "name": _brand(r["brand_name"]) or r["other"]}
                   for r in self.conn.execute(
