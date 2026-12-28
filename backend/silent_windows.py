@@ -14,8 +14,8 @@ two things about the study that decide how much the silence matters:
 - **at the gate**: the study is at the drug's own phase or later. A Phase 2 study that
   closes silently on a Phase 3 drug (MariTide's diabetes study, 30bn of the 62bn the
   audit quoted) does not carry the Phase 3 odds.
-- **pivotal**: not an extension, a rollover, a long-term follow-up or a long-term safety
-  study by its registry title and primary outcome (``extension_studies.cannot_carry``).
+- **pivotal**: not an extension, a long-term follow-up or a safety study by its registry
+  title and primary outcome (``extension_studies.not_registrational``).
 
 ``leads`` sweeps what the company has filed since the start of the window's year for a
 sentence that states a result and names the drug or the study: the MD&A of its 10-K and
@@ -142,7 +142,7 @@ def rows(conn, valued: bool = True) -> list:
             "asset_id": asset_id, "name": drug["name"], "nct_id": nct,
             "acronym": trial["acronym"] if trial else None, "study": title,
             "study_phase": study_phase, "drug_phase": drug_phase, "at_gate": at_gate,
-            "pivotal": not extension_studies.cannot_carry(
+            "pivotal": not extension_studies.not_registrational(
                 title, trial["primary_outcome"] if trial else None),
             "status": trial["overall_status"] if trial else None,
             "completion": trial["primary_completion_date"] if trial else None,

@@ -1453,3 +1453,59 @@ def test_a_pipeline_asset_without_legs_is_not_a_layer(tmp_path):
     out = V.catalyst_stakes(path, "AZN")
     assert out["priced"] == []
     assert out["unpriced"][0]["reason"] in ("no_gate", "no_forecast", "nil")
+
+
+# --- a study that is not registrational is never the gate (2026-12-28) ---------------------
+
+def _name_study(conn, nct, title, outcome):
+    conn.execute("UPDATE trials SET title = ?, primary_outcome = ? WHERE nct_id = ?",
+                 (title, outcome, nct))
+
+
+def test_a_safety_study_dated_first_does_not_take_the_gate(tmp_path, big):
+    """Efimosfermin's gate sat on NCT07221188, a study of adverse events dated five days
+    ahead of the study of fibrosis that decides it: 9.25% of GSK's price on a study that
+    cannot pass or fail the drug."""
+    path, conn = _pipeline(tmp_path)
+    _trial(conn, "NCT00000001", "Phase 3", _day(200), MYELOMA)
+    _trial(conn, "NCT00000005", "Phase 3", _day(195), MYELOMA, enrollment=1250)
+    _name_study(conn, "NCT00000005", "A Clinical Study to Investigate the Safety and "
+                "Tolerability of the Drug", "Number of participants with treatment-emergent "
+                "adverse events (TEAEs)")
+    _cat(conn, 21, "data readout", 200, "NCT00000001")
+    _cat(conn, 29, "data readout", 195, "NCT00000005")
+    conn.commit()
+    got = _by_id(V.catalyst_stakes(path, "ABBV"))
+    assert got[21]["priced"] and got[21]["trial"] == got[21]["gate_trial"] == "NCT00000001"
+    assert not got[29]["priced"] and got[29]["reason"] == "not_a_gate"
+    assert "safety study" in got[29]["why"]
+    _house_style(got[29]["why"])
+    # The gate the odds module names is the same study.
+    nxt = PG.legs_for_asset(conn, 7, big=True)
+    assert (nxt.get("trial") or {}).get("nct_id") == "NCT00000001"
+    conn.close()
+
+
+def test_an_extension_study_is_not_a_layers_gate_and_the_next_readout_is(tmp_path):
+    """Sunosi's layer was priced on an open-label long-term safety study and Journavx's
+    on a long-term one, each ahead of the controlled study in the same indication."""
+    path = _layer_book(tmp_path, 0.614473)
+    conn = db.get_connection(path)
+    for cid, nct, days, title, outcome in (
+            (30, "NCT00000030", 100, "An Open-Label Study to Assess the Long-Term Safety "
+             "of Anifrolumab", "Treatment-Emergent Adverse Events (TEAEs)"),
+            (31, "NCT00000031", 300, "A Study of the Efficacy and Safety of Anifrolumab",
+             "Total Improvement Score")):
+        conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, title, phase,"
+                     " overall_status, primary_outcome) VALUES (?, 1, 1, ?, 'Phase 3',"
+                     " 'Recruiting', ?)", (nct, title, outcome))
+        conn.execute("INSERT OR REPLACE INTO catalysts (id, company_id, asset_id,"
+                     " asset_indication_id, catalyst_type, expected_date, title, description,"
+                     " source_url, status) VALUES (?, 1, 1, 10, 'data readout',"
+                     " date('now', ?), 'Phase 3, Saphnelo', ?, ?, 'pending')",
+                     (cid, f"+{days} days", nct, f"https://clinicaltrials.gov/study/{nct}"))
+    conn.commit(); conn.close()
+    got = _by_id(V.catalyst_stakes(path, "AZN"))
+    assert not got[30]["priced"] and got[30]["reason"] == "not_a_gate"
+    assert got[31]["priced"] and got[31]["legs_basis"] == "indication layer"
+    assert got[31]["pos_now"] == pytest.approx(0.614473)
