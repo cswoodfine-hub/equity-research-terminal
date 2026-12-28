@@ -73,11 +73,11 @@ def _transition_paid(rows: list[dict], first: int, last: int) -> tuple[float, st
     return sum(paid.values()), ("; ".join(read) if read else None)
 
 
-def measure(conn, ticker: str, path=None) -> dict:
+def measure(conn, ticker: str, path=None, window: tuple | None = None) -> dict:
     """The one-off cash in the company's window and the cut to its charge. ``cut`` is
     None, with ``reason``, wherever nothing should change."""
     ticker = ticker.upper()
-    window = IA.WINDOWS.get(ticker)
+    window = window or IA.WINDOWS.get(ticker)
     company = conn.execute("SELECT id FROM companies WHERE ticker = ?", (ticker,)).fetchone()
     if not window or company is None:
         return {"ticker": ticker, "cut": None, "reason": "no calibration window on file"}

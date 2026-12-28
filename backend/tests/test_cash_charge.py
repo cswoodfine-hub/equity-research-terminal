@@ -16,56 +16,116 @@ def _rows(name):
         return list(csv.DictReader(line for line in handle if not line.startswith("#")))
 
 
-def test_a_window_like_the_book_leaves_only_what_cash_does_not_explain():
-    got = cash_charge.solve(book=0.30, margins={2024: 0.30, 2025: 0.30},
-                            revenue={2024: 100.0, 2025: 100.0}, cash=50.0, floor=0.0,
-                            filed_last=0.30)
-    assert got["years"] == pytest.approx(0.0)
-    assert got["charge"] == pytest.approx(0.05)
+FILED = {"Revenues": 1000.0, "CashFlowOperating": 200.0, "CapitalExpenditure": 50.0,
+         "ShareBasedCompensation": 10.0, "CostOfRevenue": 300.0,
+         "SellingGeneralAndAdministrative": 200.0, "ResearchAndDevelopmentExpense": 200.0}
+GIVEN = {"working_capital": {y: 0.0 for y in (2023, 2024, 2025)},
+         "current_tax": {y: 30.0 for y in (2023, 2024, 2025)}}
 
 
-def test_a_margin_gained_since_the_window_is_not_a_cost():
-    """The products carry 2025's lines. Cash earned on 2024's worse ones does not make the
-    difference a charge."""
-    got = cash_charge.solve(book=0.40, margins={2024: 0.20, 2025: 0.40},
-                            revenue={2024: 100.0, 2025: 100.0}, cash=60.0, floor=0.0,
-                            filed_last=0.40)
-    assert got["years"] == pytest.approx(0.10)
-    assert got["charge"] == pytest.approx(0.0)
+class Book:
+    def execute(self, *_):
+        return self
+
+    def fetchone(self):
+        return {"id": 1}
 
 
-def test_a_margin_lost_since_the_window_does_not_hide_a_cost():
-    got = cash_charge.solve(book=0.20, margins={2024: 0.40, 2025: 0.20},
-                            revenue={2024: 100.0, 2025: 100.0}, cash=50.0, floor=0.0,
-                            filed_last=0.20)
-    assert got["years"] == pytest.approx(-0.10)
-    assert got["charge"] == pytest.approx(0.05)
+@pytest.fixture
+def filed(monkeypatch):
+    """A filer with the same figures every year; ``change`` sets one line of one year."""
+    lines = {m: {y: v for y in (2023, 2024, 2025)} for m, v in FILED.items()}
+    monkeypatch.setattr(cash_charge.IA, "fy_series", lambda c, i, m, a, b: {
+        y: {"value": v * 1e6, "unit": "USD"} for y, v in lines.get(m, {}).items() if a <= y <= b})
+    monkeypatch.setattr(cash_charge.CF, "measure", lambda *a: {"book": 0.30, "floor": 0.0})
+    monkeypatch.setattr(cash_charge.CF, "_modal", lambda *a: 0.10)
+    monkeypatch.setattr(cash_charge.OC, "measure", lambda *a, **k: {})
+    for module in (cash_charge.IA, cash_charge.RC):
+        monkeypatch.setattr(module, "measure", lambda *a, **k: {})
+    return lines
+
+
+def _charge(given=None, ticker="TST"):
+    return cash_charge.measure(Book(), ticker, {ticker: {**GIVEN, **(given or {})}})
+
+
+def test_the_charge_is_what_the_lines_leave_less_the_cash_of_the_business(filed):
+    got = _charge()                      # 30% less (200 + 30 of tax - 50 of plant - 10 of stock pay)
+    assert (got["three_years"], got["two_years"]) == (pytest.approx(0.13), pytest.approx(0.13))
+    assert got["charge"] == pytest.approx(0.13)
+
+
+def test_when_a_bill_is_paid_does_not_matter(filed):
+    """A cost owed and not paid lifts operating cash and its working-capital line alike, and a
+    line paid down does the opposite."""
+    before = _charge()["charge"]
+    filed["CashFlowOperating"].update({2024: 260.0, 2025: 150.0})
+    after = _charge({"working_capital": {2023: 0.0, 2024: 60.0, 2025: -50.0}})["charge"]
+    assert after == pytest.approx(before)
+
+
+def test_a_bad_year_that_is_over_is_not_a_cost_for_ever(filed):
+    """2023's lines were worse and its cash was worse with them: no charge comes of it."""
+    before = _charge()["charge"]
+    filed["CostOfRevenue"][2023] = 400.0
+    filed["CashFlowOperating"][2023] = 100.0
+    assert _charge()["charge"] == pytest.approx(before)
+
+
+def test_the_middle_of_three_years_and_two(filed):
+    filed["CashFlowOperating"][2023] = 80.0          # 12 points short in one year of three
+    got = _charge()
+    assert got["three_years"] == pytest.approx(0.17)
+    assert got["two_years"] == pytest.approx(0.13)
+    assert got["charge"] == pytest.approx(0.15)
 
 
 def test_the_charge_stops_at_the_floor():
-    got = cash_charge.solve(book=0.30, margins={2025: 0.30}, revenue={2025: 100.0}, cash=45.0,
-                            floor=-0.05, filed_last=0.30)
-    assert (got["solved"], got["charge"]) == (pytest.approx(-0.15), -0.05)
+    assert cash_charge.middle([-0.15, -0.05], -0.07) == -0.07
+    assert cash_charge.middle([0.04, 0.02], -0.07) == pytest.approx(0.03)
+
+
+def test_nothing_added_to_cash_before_tax_is_grossed_up(filed, monkeypatch):
+    """The plant restatement carries a ``cut`` grossed up for tax, made for a charge solved after
+    tax. Taken here it understated Sanofi's and Lilly's charges."""
+    monkeypatch.setattr(cash_charge.IA, "measure", lambda *a, **k: {"share": 0.01})
+    monkeypatch.setattr(cash_charge.RC, "measure", lambda *a, **k: {"share": 0.02, "cut": 0.025})
+    assert _charge()["charge"] == pytest.approx(0.13 - 0.03)
+
+
+def test_a_deal_charge_leaves_the_lines_and_the_cash_alike(filed, monkeypatch):
+    """Merck expenses deal payments in research. The named one leaves both sides; a payment the
+    lines still hold is not added back to the cash alone."""
+    monkeypatch.setitem(filed["ResearchAndDevelopmentExpense"], 2023, 300.0)
+    monkeypatch.setitem(filed["CashFlowOperating"], 2023, 100.0)
+    monkeypatch.setattr(cash_charge.OC, "measure", lambda *a, **k: {"deals": 500.0})
+    assert _charge({"deal_charge": {2023: 100.0}}, "MRK")["charge"] == pytest.approx(0.13)
+
+
+def test_a_missing_year_gives_no_charge(filed):
+    got = _charge({"working_capital": {2024: 0.0, 2025: 0.0}})
+    assert got["charge"] is None and "working capital" in got["reason"]
 
 
 def test_every_row_adds_up():
     rows = _rows("cash_charge.csv")
     assert rows
     for row in rows:
-        solved = (float(row["book_margin"]) - float(row["years"]) - float(row["cash_margin"]))
-        assert float(row["charge"]) == pytest.approx(max(float(row["floor"]), solved), abs=2e-4), \
+        middle = (float(row["three_years"]) + float(row["two_years"])) / 2
+        assert float(row["charge"]) == pytest.approx(max(float(row["floor"]), middle), abs=2e-4), \
             row["ticker"]
 
 
-def test_every_row_has_its_tax_and_its_filing():
+def test_every_company_is_worked_out_on_the_same_items():
     rows = _rows("cash_charge_inputs.csv")
     assert all(row["accession"] and row["unit"] and row["note"] for row in rows)
-    taxed = {}
+    held = {}
     for row in rows:
-        if row["item"] == "tax_paid":
-            taxed.setdefault(row["ticker"], set()).add(int(row["fiscal_year"]))
-    for row in _rows("cash_charge.csv"):
-        assert taxed[row["ticker"]] == set(range(int(row["first"]), int(row["last"]) + 1))
+        held.setdefault(row["ticker"], {}).setdefault(row["item"], set()).add(int(row["fiscal_year"]))
+    for ticker, items in held.items():
+        for item in ("working_capital", "current_tax"):
+            assert items.get(item) == {2023, 2024, 2025}, (ticker, item)
+    assert {row["ticker"] for row in _rows("cash_charge.csv")} <= set(held)
 
 
 def test_the_rebuilt_charge_replaces_only_the_seed_it_was_worked_out_against():
@@ -114,32 +174,3 @@ def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ti
     assert owed["royalty_pct"] == pytest.approx(CS.partner_profits()[ticker][0]["royalty"])
     assert "royalty_pct" not in other
     assert owed["other_costs_pct"] == other["other_costs_pct"] == CS.cash_charges()[ticker]["charge"]
-
-
-def test_the_cash_is_before_tax_so_nothing_added_to_it_is_grossed_up(monkeypatch):
-    """The capital-spending and working-capital restatements carry a ``cut`` grossed up for tax, made
-    for a charge solved after tax. Taken here it understated Sanofi's and Lilly's charges."""
-    filed = {"Revenues": 1000.0, "CashFlowOperating": 200.0, "CapitalExpenditure": 50.0,
-             "ShareBasedCompensation": 10.0, "CostOfRevenue": 300.0,
-             "SellingGeneralAndAdministrative": 200.0, "ResearchAndDevelopmentExpense": 200.0}
-
-    class Book:
-        def execute(self, *_):
-            return self
-
-        def fetchone(self):
-            return {"id": 1}
-    monkeypatch.setitem(cash_charge.IA.WINDOWS, "TST", (2025, 2025))
-    monkeypatch.setattr(cash_charge.IA, "fy_series", lambda c, i, m, a, b: (
-        {2025: {"value": filed[m] * 1e6, "unit": "USD"}} if m in filed else {}))
-    monkeypatch.setattr(cash_charge.CF, "measure", lambda *a: {"book": 0.30, "floor": 0.0})
-    monkeypatch.setattr(cash_charge.CF, "_modal", lambda *a: 0.10)
-    monkeypatch.setattr(cash_charge.OC, "measure", lambda *a: {"deals": 5.0, "settlements": 1.0})
-    monkeypatch.setattr(cash_charge.IA, "measure", lambda *a: {"share": 0.01})
-    for module in (cash_charge.RC, cash_charge.WC):
-        monkeypatch.setattr(module, "measure", lambda *a: {"share": 0.02, "cut": 0.025})
-    got = cash_charge.measure(Book(), "TST", {"TST": {"tax_paid": {2025: 30.0},
-                                                      "interest_received": {2025: 4.0}}})
-    # 200 - 50 + 30 - 4 + 6 + (1% + 2% + 2%) of 1000 - 10
-    assert got["cash"] == pytest.approx(0.222)
-    assert got["charge"] == pytest.approx(0.078)
