@@ -210,6 +210,35 @@ def page(book, monkeypatch):
     return lambda ticker, **kw: footprint.for_company(book[0], ticker, root=book[1], **kw)
 
 
+@pytest.mark.parametrize("title, name", (
+    ("Study in Bladder Cancer (MK-3475-676/KEYNOTE-676)", "KEYNOTE-676"),
+    ("Study in Endometrial Cancer (MK-3475-B21 / KEYNOTE-B21 / ENGOT-en11 / GOG-3053)", "KEYNOTE-B21"),
+    ("Study in Breast Cancer (ASCENT-05/AFT-65 OptimICE-RD/GBG 119/NSABP B-63)", "ASCENT-05"),
+    ("Study in Prurigo Nodularis (STOP-PN1)", "STOP-PN1"),
+    ("Study in Lung Cancer (TROPION-Lung02).", "TROPION-Lung02"),
+    ("Study in Lupus (Breakfree-SLE)", "Breakfree-SLE"),
+    ("Study in Lupus (AUTOGRAPH - SLE/LN)", "AUTOGRAPH - SLE/LN"),
+    ("Study in Sickle Cell Disease (RUBY)", "RUBY"),
+    ("Study in Von Willebrand Disease (VIVID)", "VIVID"),
+    ("Study in Small Cell Lung Cancer (SCLC) [EMBOLD SCLC-301]", "EMBOLD SCLC-301"),
+    ("Study in Solid Tumors [TROPION-PanTumor04 (TP04)]", "TROPION-PanTumor04"),
+    ("HELIOS-B: A Study in Amyloidosis With Cardiomyopathy (ATTR-CM)", "HELIOS-B"),
+    # A disease, a code, a gene, a group, a drug and a plain remark name no study.
+    ("Study in Non-small Cell Lung Cancer (NSCLC)", ""),
+    ("Study in Alpha-1 Antitrypsin Deficiency (AATD)", ""),
+    ("Study in Glycogen Storage Disease Type Ia (GSDIa)", ""),
+    ("Study in Prostate Cancer (MK-5684-004)", ""),
+    ("Study in Lung Cancer (KRAS G12C)", ""),
+    ("Study in Lymphoma (BMT CTN 2203)", ""),
+    ("Study in Ovarian Cancer (ENGOT-ov107)", ""),
+    ("Study of a Vaccine Against Coronavirus Disease 2019 (COVID-19)", ""),
+    ("Study in Multiple Sclerosis (Ocrelizumab)", ""),
+    ("Substudy 06E: Study in Esophageal Cancer", ""),
+    ("Study in Healthy Adults", ""), ("", ""), (None, "")))
+def test_a_studys_name_is_read_from_its_title_where_the_registry_has_none(title, name):
+    assert trials.study_name(title) == name
+
+
 def test_a_trials_sites_are_counted_by_country_once_and_stopped_trials_not_at_all(page):
     held = page("BMRN")["trials"]
     assert [r["id"] for r in held["rows"]] == ["NCT01", "NCT02", "NCT03"]       # late stage first
