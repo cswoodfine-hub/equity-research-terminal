@@ -134,7 +134,7 @@ def gate() -> bool:
     tries, kept, now = _tries(), stored(), time.time()
     if is_open(st.session_state.get(KEY), kept, now):
         st.session_state[KEY] = (now, kept["hash"])
-        _open_bar(st)
+        _watch(st)
         return True
     st.session_state.pop(KEY, None)
     said = st.session_state.pop(SAID, None)
@@ -166,20 +166,39 @@ def gate() -> bool:
     return False
 
 
-def _open_bar(st) -> None:
-    def lock():
-        st.session_state.pop(KEY, None)
+def shut() -> None:
+    """Lock this page. The caller runs the app again."""
+    import streamlit as st
+    st.session_state.pop(KEY, None)
 
+
+def used() -> bool:
+    """Count this moment as use of the page, where it is still open. The board says so while
+    the reader moves on it, since reading it runs nothing else (components/holdingsboard)."""
+    import streamlit as st
+    kept, now = stored(), time.time()
+    if not is_open(st.session_state.get(KEY), kept, now):
+        return False
+    st.session_state[KEY] = (now, kept["hash"])
+    return True
+
+
+def button() -> None:
+    """The Lock button, for a page that does not draw its own."""
+    import streamlit as st
     with st.container(horizontal=True, horizontal_alignment="right"):
-        st.button("Lock", key="holdings_lock", on_click=lock)
+        st.button("Lock", key="holdings_lock", on_click=shut)
 
+
+def _watch(st) -> None:
     # A page left on the screen locks itself: nothing else runs while it is not used.
     @st.fragment(run_every=20)
     def watch():
         if not is_open(st.session_state.get(KEY), stored(), time.time()):
             st.session_state.pop(KEY, None)
             st.rerun()
-    watch()
+    with st.container(key="holdings_watch"):       # hidden by assets/holdings.css
+        watch()
 
 
 def main(argv: list[str]) -> int:
