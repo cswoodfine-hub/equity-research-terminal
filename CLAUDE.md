@@ -1404,6 +1404,15 @@ train merged. Read the ones for the code you touch.
 - 2026-12-29: [claude/project-thread-966gy7: Key insights reads in full with the sidebar open](docs/changes/folded/2026-12-29/claude-project-thread-966gy7-2.md)
 - 2026-12-29: [claude/project-thread-abag4y: the Ask tab on one screen, each figure traced to its read](docs/changes/folded/2026-12-29/claude-project-thread-abag4y.md)
 - 2026-12-29: [claude/project-thread-pzx6rl: the Holdings tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-pzx6rl-2.md)
+- 2026-12-29: [claude/project-thread-0ai8bg: the clinical scorecard ranks treatments on the disease](docs/changes/folded/2026-12-29/claude-project-thread-0ai8bg.md)
+- 2026-12-29: [claude/project-thread-3dygc0: a drug card from every drug named on Key insights](docs/changes/folded/2026-12-29/claude-project-thread-3dygc0.md)
+- 2026-12-29: [claude/project-thread-966gy7: no page moves](docs/changes/folded/2026-12-29/claude-project-thread-966gy7-3.md)
+- 2026-12-29: [claude/project-thread-abag4y: an answer's figures are rounded](docs/changes/folded/2026-12-29/claude-project-thread-abag4y-2.md)
+- 2026-12-29: [claude/project-thread-cj1e5t: the Trading tab opens on opportunities](docs/changes/folded/2026-12-29/claude-project-thread-cj1e5t.md)
+- 2026-12-29: [claude/project-thread-fckzlr: the Universe tab is the overview alone](docs/changes/folded/2026-12-29/claude-project-thread-fckzlr.md)
+- 2026-12-29: [claude/project-thread-g1l1nk: the Portfolio tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-g1l1nk.md)
+- 2026-12-29: [claude/project-thread-r6uygs: the Comps tab, four pages of one screen each](docs/changes/folded/2026-12-29/claude-project-thread-r6uygs.md)
+- 2026-12-29: [claude/project-thread-x8ui7y: the Forecast tab on one screen, and an asset card over it](docs/changes/folded/2026-12-29/claude-project-thread-x8ui7y.md)
 
 ## House style for generated text and UI copy
 
