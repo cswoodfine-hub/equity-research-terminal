@@ -34,7 +34,12 @@ import threading
 
 import asset_revenue
 import db
+import engines
+import footprint_trials
+import footprint_views as views
 import footprint_words as words
+import productivity
+from footprint_places import COUNTRIES
 from pending_acquisitions import short_name
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -43,7 +48,8 @@ REGISTERS = ROOT / "footprint"
 KEYS = {"sources": "source_id", "sites": "site_id", "roles": "role_id", "links": "link_id",
         "inspections": "inspection_id", "events": "event_id", "projects": "project_id",
         "countries": "fact_id", "tariffs": "rule_id", "agreements": "ticker",
-        "counts": "count_id", "coverage": "ticker", "gaps": "gap_id"}
+        "counts": "count_id", "coverage": "ticker", "gaps": "gap_id",
+        "by_country": "fact_id", "rules": "rule_id", "delivery": "fact_id"}
 
 SITE_KINDS = {"manufacturing": "Manufacturing", "rnd": "R&D centre",
               "headquarters": "Headquarters", "distribution": "Release or distribution",
@@ -90,27 +96,12 @@ RATINGS = {"A": "A regulator or filing from the last 18 months, and a second sou
            "C": "The company alone, or nothing newer than two years",
            "D": "Trade press only"}
 DECISIONS = ("PDUFA", "regulatory decision")
-
-# ISO code to the outline's number and the name a page prints. A country new to the
-# registers is added here, and the check says so.
-COUNTRIES = {
-    "AR": ("032", "Argentina"), "AT": ("040", "Austria"), "AU": ("036", "Australia"),
-    "BE": ("056", "Belgium"), "BG": ("100", "Bulgaria"), "BR": ("076", "Brazil"),
-    "CA": ("124", "Canada"), "CH": ("756", "Switzerland"), "CN": ("156", "China"),
-    "CY": ("196", "Cyprus"), "CZ": ("203", "Czechia"), "DE": ("276", "Germany"),
-    "DK": ("208", "Denmark"), "EE": ("233", "Estonia"), "EG": ("818", "Egypt"),
-    "ES": ("724", "Spain"), "FI": ("246", "Finland"), "FR": ("250", "France"),
-    "GB": ("826", "United Kingdom"), "GR": ("300", "Greece"), "HR": ("191", "Croatia"),
-    "HU": ("348", "Hungary"), "ID": ("360", "Indonesia"), "IE": ("372", "Ireland"),
-    "IL": ("376", "Israel"), "IN": ("356", "India"), "IT": ("380", "Italy"),
-    "JP": ("392", "Japan"), "KR": ("410", "South Korea"), "LI": ("438", "Liechtenstein"),
-    "LT": ("440", "Lithuania"), "LU": ("442", "Luxembourg"), "LV": ("428", "Latvia"),
-    "MT": ("470", "Malta"), "MX": ("484", "Mexico"), "NL": ("528", "Netherlands"),
-    "NO": ("578", "Norway"), "PL": ("616", "Poland"), "PR": ("630", "Puerto Rico"),
-    "PT": ("620", "Portugal"), "RO": ("642", "Romania"), "RU": ("643", "Russia"),
-    "SE": ("752", "Sweden"), "SG": ("702", "Singapore"), "SI": ("705", "Slovenia"),
-    "SK": ("703", "Slovakia"), "TR": ("792", "Turkey"), "TW": ("158", "Taiwan"),
-    "US": ("840", "United States"), "ZA": ("710", "South Africa")}
+# What a fact known only to the country can be: where a label says a medicine comes from, a
+# place the company works in without saying where, a tie that is neither a place nor a sale,
+# and where a therapy is on sale or cleared for sale.
+COUNTRY_KINDS = ("origin", "operations", "tie", "sold", "cleared")
+# How a therapy gets to a patient, in the order it happens.
+DELIVERY = {"collect": "Collect", "make": "Make", "ship": "Ship and store", "treat": "Treat"}
 
 LIMITS = (
     "A ring marks an only plant, and it is drawn only where a source says so. The only "
@@ -224,6 +215,12 @@ def rate(rows: list, sources: dict, today: dt.date) -> str:
     return "C"
 
 
+def _brand(name: str | None) -> str | None:
+    """A brand as a sentence writes it: the book has some in the capitals FDA's register uses."""
+    return name.capitalize() if name and name.isalpha() and name.isupper() and len(name) > 4 \
+        else name
+
+
 class Reading:
     """The registers as they stood on one day, tied to the book's products and revenue."""
 
@@ -251,6 +248,9 @@ class Reading:
                          if r["site_id"] in self.sites]
         self.countries = self._open(book, "countries", "country")
         self.counts = self._open(book, "counts", "count")
+        self.areas = self._open(book, "by_country", "area")
+        self.rules = self._open(book, "rules", "rule")
+        self.chain = self._open(book, "delivery", "delivery")
         self.agreements = {r["ticker"]: r for r in self._open(book, "agreements", "agreement")}
         self.tariffs = [r for r in book["tariffs"] if self._stands(r)]
         self.tariff_from = next((r["from"] for r in book["tariffs"] if r["code"] == "*"), "")
@@ -260,6 +260,7 @@ class Reading:
         for row in book["inspections"]:
             if day(row["ended"]) <= self.today:
                 self.inspections.setdefault(row["fei"], []).append(row)
+        self.root = pathlib.Path(root or REGISTERS)
         self.used: set = set()
         self._totals: dict = {}
         self.names, self.assets = self._book_names()
@@ -307,10 +308,11 @@ class Reading:
     # ---- What the book knows
 
     def _book_names(self) -> tuple:
-        names = {r["ticker"]: (short_name(r["name"]) or r["ticker"]).replace(" A/S", "")
+        names = {r["ticker"]: short_name(r["name"]) or r["ticker"]
                  for r in self.conn.execute("SELECT ticker, name FROM companies")}
-        assets = {r["id"]: {"ticker": r["ticker"], "name": r["name"]} for r in self.conn.execute(
-            "SELECT a.id, c.ticker, COALESCE(a.brand_name, a.generic_name, a.internal_code) AS name"
+        assets = {r["id"]: {"ticker": r["ticker"], "name": _brand(r["brand_name"]) or r["other"]}
+                  for r in self.conn.execute(
+            "SELECT a.id, c.ticker, a.brand_name, COALESCE(a.generic_name, a.internal_code) AS other"
             "  FROM assets a JOIN companies c ON c.id = a.owner_company_id")}
         return names, assets
 
@@ -622,6 +624,8 @@ class Reading:
                            **self.proof(self.backing(f"country:{c['fact_id']}"))}
                           for c in self.countries if c["ticker"] == ticker],
             "tariff": self._company_tariff(ticker, sites),
+            "by_country": self.by_country(ticker), "rules": self._rules(),
+            "delivery": self._delivery(ticker),
             "counts": [{"what": c["what"], "stated": c["stated"], "as_of": c["as_of"],
                         "note": c["note"], **self.proof(self.backing(f"count:{c['count_id']}"))}
                        for c in self.counts if c["ticker"] == ticker],
@@ -629,10 +633,75 @@ class Reading:
             "changed": self._changed(sites, ticker), "due": dated,
             "limits": list(LIMITS) + ([PAST_LIMIT] if self.past else []),
             "ratings": RATINGS}
+        out["counts"] += [self._staff(r) for r in out["by_country"]
+                          if r["what"] == "staff" and r["value"] and r["area"]]
+        out["trials"] = footprint_trials.for_page(self, ticker, products, self.root)
         out["matters"] = self._matters(sites)
+        out["china"] = views.china(out)
+        out["views"], out["opens"] = views.offered(out, self._engine(ticker))
         out["answers"] = words.answers(out)
         out["sources"] = self._sources()
         return out
+
+    # ---- Country by country
+
+    def by_country(self, ticker: str) -> list:
+        """The company's sales and staff by country or region, each with its share of the
+        total it is part of. A region the company names and no map draws has no code."""
+        rows = [r for r in self.areas if r["ticker"] == ticker]
+        whole = {r["fact_id"]: float(r["value"]) for r in rows if r["area"] == "*"}
+        out = []
+        for r in rows:
+            value = float(r["value"]) if r["value"] else None
+            of = whole.get(r["of"])
+            out.append({"id": r["fact_id"], "what": r["what"], "area": r["area"],
+                        "label": r["label"], "value": value, "unit": r["unit"],
+                        "as_of": r["as_of"], "period": r["period"], "stated": r["stated"],
+                        "note": r["note"], "share": value / of if of and value is not None else None,
+                        "figure": self._figure(r, value, of),
+                        **self.proof(self.backing(f"area:{r['fact_id']}"))})
+        out.sort(key=lambda r: (r["what"], r["area"] != "*", -(r["value"] or 0), r["label"]))
+        return out
+
+    @staticmethod
+    def _figure(row: dict, value: float | None, of: float | None) -> str:
+        """The figure in words: "$5.43bn of $46.88bn" or "Over 17,000 of 96,100"."""
+        if value is None:
+            return ""
+        say = (lambda v: f"{v:,.0f}") if row["what"] == "staff" else (
+            lambda v: words.money(v, row["unit"]))
+        first = row["stated"] or say(value)
+        return f"{first} of {say(of)}" if of else first
+
+    def _staff(self, row: dict) -> dict:
+        """A staff figure as one of the counts the company states."""
+        return {"what": "Employees" + (f" in {row['label']}" if row["area"] != "*" else ""),
+                "stated": row["stated"] or f"{row['value']:,.0f}", "as_of": row["as_of"],
+                "note": row["note"], "rating": row["rating"], "evidence": row["evidence"]}
+
+    def _rules(self) -> list:
+        return [{"id": r["rule_id"], "country": r["country"], "title": r["title"],
+                 "text": r["text"], **self.proof(self.backing(f"rule:{r['rule_id']}"))}
+                for r in self.rules]
+
+    def _delivery(self, ticker: str) -> list:
+        """How each therapy gets to a patient, one row a step."""
+        rows = [r for r in self.chain if r["ticker"] == ticker]
+        rows.sort(key=lambda r: (r["product"], list(DELIVERY).index(r["step"])))
+        return [{"id": r["fact_id"], "asset_id": int(r["asset_id"]) if r["asset_id"] else None,
+                 "product": r["product"], "step": r["step"], "step_text": DELIVERY[r["step"]],
+                 "headline": r["headline"], "text": r["text"], "as_of": r["as_of"],
+                 **self.proof(self.backing(f"delivery:{r['fact_id']}"))} for r in rows]
+
+    def _engine(self, ticker: str) -> str | None:
+        """Which of the terminal's three kinds of company this is, as the valuation reads it."""
+        company = self.conn.execute("SELECT id FROM companies WHERE ticker = ?",
+                                    (ticker,)).fetchone()["id"]
+        rates = {"USD": 1.0, **{r["base"]: r["rate"] for r in self.conn.execute(
+            "SELECT base, rate FROM fx_rates WHERE quote = 'USD' AND as_of ="
+            " (SELECT MAX(as_of) FROM fx_rates WHERE quote = 'USD')")}}
+        return engines.assign(self.conn, company,
+                              productivity.latest_revenue(self.conn, company, rates))
 
     def _sources(self) -> dict:
         return {k: {f: self.sources[k][f] for f in

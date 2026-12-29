@@ -1,11 +1,11 @@
 """The Footprint tab's front end: the frame's rules, its wrapper, and the tab in the app.
 
-``core.js`` decides every mark, label and figure the frame draws, and its tests live beside
-their invented page in ``frontend/tests/footprint``. They run under ``node --test``, as the
-Comps frame's do. The same rules then run over the real page of every company the registers
-name, because an invented page cannot miss a key the real one lacks. A machine without node
-skips both. The app tests need the API on localhost:8000 (or ER_API_BASE) and are skipped
-without it.
+``core.js``, ``trials.js`` and ``views.js`` decide every mark, label and figure the frame
+draws, and their tests live beside their invented page in ``frontend/tests/footprint``. They
+run under ``node --test``, as the Comps frame's do. The same rules then run over the real page
+of every company the registers name, because an invented page cannot miss a key the real one
+lacks. A machine without node skips both. The app tests need the API on localhost:8000 (or
+ER_API_BASE) and are skipped without it.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ import pytest
 import footprint
 from test_company_home import opens  # noqa: F401  (a fixture: the app, opened on a tab)
 from test_footprint import conn, page, path  # noqa: F401  (fixtures: the pilot's small book)
+from test_footprint_trials import book as trial_book  # noqa: F401  (a fixture: one with trials)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "frontend"
@@ -50,13 +51,15 @@ def test_the_frames_rules():
 
 
 @needs_node
-def test_the_rules_run_over_every_real_page(page, tmp_path):  # noqa: F811
-    """Every view, medicine and filter of every company with a site, and what each draws."""
+def test_the_rules_run_over_every_real_page(page, trial_book, tmp_path):  # noqa: F811
+    """Every view, medicine, trial and filter of every company with a site, and what each draws."""
     book = footprint.load()
     tickers = sorted({r["ticker"] for r in book["roles"]} & {c[1] for c in _companies()})
     assert {"BMRN", "KRYS", "LEGN", "VKTX", "REGN", "INCY"} <= set(tickers)
     pages = {t: page(t) for t in tickers + ["LLY"]}
     pages["BMRN, a past day"] = page("BMRN", as_of="2025-06-30")
+    for t in ("BMRN", "KRYS", "LEGN", "VKTX", "LLY", "JNJ"):
+        pages[f"{t}, with trials"] = footprint.for_company(trial_book[0], t, root=trial_book[1])
     where = tmp_path / "pages.json"
     where.write_text(json.dumps(pages, allow_nan=False), encoding="utf-8")
     result = subprocess.run([NODE, "frontend/tests/footprint/real_pages.js", str(where)],

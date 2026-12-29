@@ -1,0 +1,148 @@
+{
+ "studies": [
+  {
+   "protocolSection": {
+    "identificationModule": {
+     "nctId": "NCT07221253"
+    },
+    "statusModule": {
+     "overallStatus": "RECRUITING",
+     "lastUpdatePostDateStruct": {
+      "date": "2026-11-23"
+     }
+    },
+    "contactsLocationsModule": {
+     "locations": [
+      {
+       "status": "WITHDRAWN",
+       "city": "Louisville",
+       "state": "Kentucky",
+       "zip": "40241",
+       "country": "United States",
+       "geoPoint": {
+        "lat": 38.25424,
+        "lon": -85.75941
+       }
+      },
+      {
+       "status": "NOT_YET_RECRUITING",
+       "city": "Detroit",
+       "state": "Michigan",
+       "zip": "48202",
+       "country": "United States",
+       "geoPoint": {
+        "lat": 42.33143,
+        "lon": -83.04575
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Beijing",
+       "zip": "100020",
+       "country": "China",
+       "geoPoint": {
+        "lat": 39.9075,
+        "lon": 116.39723
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Beijing",
+       "zip": "102218",
+       "country": "China",
+       "geoPoint": {
+        "lat": 39.9075,
+        "lon": 116.39723
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Shandong",
+       "country": "China",
+       "geoPoint": {
+        "lat": 28.66194,
+        "lon": 121.46
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Milan",
+       "zip": "20132",
+       "country": "Italy",
+       "geoPoint": {
+        "lat": 42.78235,
+        "lon": 12.59836
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Pisa",
+       "zip": "56126",
+       "country": "Italy",
+       "geoPoint": {
+        "lat": 43.70853,
+        "lon": 10.4036
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Takatsuki-shi",
+       "zip": "569-8686",
+       "country": "Japan"
+      },
+      {
+       "status": "NOT_YET_RECRUITING",
+       "city": "Rio Piedras",
+       "zip": "00935",
+       "country": "Puerto Rico",
+       "geoPoint": {
+        "lat": 18.39745,
+        "lon": -66.04989
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Taipei",
+       "zip": "10002",
+       "country": "Taiwan",
+       "geoPoint": {
+        "lat": 25.05306,
+        "lon": 121.52639
+       }
+      },
+      {
+       "status": "NOT_YET_RECRUITING",
+       "city": "Istanbul",
+       "zip": "34890",
+       "country": "Turkey (Türkiye)",
+       "geoPoint": {
+        "lat": 41.01384,
+        "lon": 28.94966
+       }
+      },
+      {
+       "status": "RECRUITING",
+       "city": "Greater London",
+       "zip": "SW3 6JJ",
+       "country": "United Kingdom"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "protocolSection": {
+    "identificationModule": {
+     "nctId": "NCT07802626"
+    },
+    "statusModule": {
+     "overallStatus": "NOT_YET_RECRUITING",
+     "lastUpdatePostDateStruct": {
+      "date": "2026-12-09"
+     }
+    },
+    "contactsLocationsModule": {}
+   }
+  }
+ ]
+}

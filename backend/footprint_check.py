@@ -18,21 +18,26 @@ import re
 import sys
 
 import db
-from footprint import (COUNTRIES, KEYS, MAKING_AREAS, OFFICIAL, PROJECT_STATUS, RESULTS, ROLES,
-                       ROOT, SITE_KINDS, SITE_STATUS, SOLE, SOURCE_KINDS, STAGES, STEPS, day,
-                       for_company, load)
+import footprint_registry as registry
+from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, OFFICIAL,
+                       PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
+                       SOLE, SOURCE_KINDS, STAGES, STEPS, day, for_company, load)
 from footprint_words import money
 
 SEED = ROOT / "data" / "companies_seed.csv"
 OUTLINES = ROOT / "frontend" / "components" / "footprint" / "vendor" / "countries-50m.json"
 COAST = 0.1          # degrees a harbour plant may stand off the coast the outlines give it
+FAR = 0.5            # and a town, which the outlines leave out where its island is small
+TWICE_KM = 10        # two points of one name this close are one town
+WHY = ("name", "postcode", "region")     # how the registry's point for a town was found wrong
 QUOTE_WORDS = 15     # a quote from a web page is shorter than this, and there is one a page
 
 # The evidence a subject like "site:novato-biomarin" is about, and the fields of a row that
 # say more than "this exists" and so need evidence of their own.
 SUBJECTS = {"site": "sites", "role": "roles", "link": "links", "event": "events",
             "project": "projects", "country": "countries", "agreement": "agreements",
-            "tariff": "tariffs", "count": "counts"}
+            "tariff": "tariffs", "count": "counts", "area": "by_country", "rule": "rules",
+            "delivery": "delivery"}
 FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",)}
 # What the page prints in our own words, held to the house style.
 OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "roles": ("uses",),
@@ -40,12 +45,15 @@ OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "
              "projects": ("name", "due_text", "purpose"), "countries": ("text",),
              "tariffs": ("label", "basis", "note"), "agreements": ("summary",),
              "counts": ("what", "stated", "note"), "gaps": ("text",), "coverage": ("note",),
-             "evidence": ("note",)}
+             "by_country": ("label", "period", "stated", "note"), "rules": ("title", "text"),
+             "delivery": ("headline", "text"), "evidence": ("note",)}
 DATES = {"sources": ("dated", "retrieved"), "sites": ("since", "from", "until"),
          "roles": ("from", "until"), "links": ("from", "until"), "inspections": ("ended",),
          "events": ("date",), "projects": ("announced", "due", "from", "until"),
          "countries": ("from", "until"), "tariffs": ("from", "until"),
-         "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",)}
+         "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",),
+         "by_country": ("as_of", "from", "until"), "rules": ("from", "until"),
+         "delivery": ("as_of", "from", "until")}
 ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "sites": {"status": SITE_STATUS, "precision": ("address", "postcode", "city"),
                      "country": COUNTRIES},
@@ -54,7 +62,9 @@ ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "inspections": {"result": RESULTS, "area": MAKING_AREAS},
            "events": {"kind": ("warning_letter", "rejection", "decision", "change")},
            "projects": {"status": PROJECT_STATUS},
-           "countries": {"kind": ("origin", "operations"), "country": COUNTRIES},
+           "countries": {"kind": COUNTRY_KINDS, "country": COUNTRIES},
+           "by_country": {"what": ("sales", "staff"), "area": ("", "*", *COUNTRIES)},
+           "rules": {"country": COUNTRIES}, "delivery": {"step": DELIVERY},
            "tariffs": {"scope": ("country", "company", "class")},
            "agreements": {"status": ("agreement", "listed", "none")}}
 
@@ -116,7 +126,7 @@ def problems(book: dict | None = None, conn=None, outlines=None) -> list:
     """Every fault found, one line each. An empty list is a pass."""
     book = book or load()
     ids = {table: {row[key] for row in book[table]} for table, key in KEYS.items()}
-    return (_shape(book, ids) + _places(book, outlines) + _tied(book, ids)
+    return (_shape(book, ids) + _places(book, outlines) + _tied(book, ids) + _areas(book)
             + _products(book, conn) + _evidence(book, ids))
 
 
@@ -217,6 +227,88 @@ def _tied(book: dict, ids: dict) -> list:
     return out
 
 
+def _areas(book: dict) -> list:
+    """A part of sales or staff is part of a total of its own kind, no larger than it, and one
+    nobody states says why. Two rows for one country would count it twice."""
+    out, seen, parts = [], set(), {}
+    whole = {r["fact_id"]: r for r in book["by_country"] if r["area"] == "*"}
+    for row in book["by_country"]:
+        name, of = _name("by_country", row), whole.get(row["of"])
+        if row["value"] and not re.fullmatch(r"\d+(\.\d+)?", row["value"]):
+            out.append(f"{name}: value is {row['value']}")
+            continue
+        if not row["value"] and not row["note"]:
+            out.append(f"{name}: no value and no word on why")
+        if row["area"] == "*":
+            continue
+        if of is None or any(of[k] != row[k] for k in ("ticker", "what", "unit")):
+            out.append(f"{name}: is not part of a total of its own kind")
+            continue
+        if row["area"] and (row["of"], row["area"]) in seen:
+            out.append(f"{name}: {row['area']} twice in one total")
+        seen.add((row["of"], row["area"]))
+        parts[row["of"]] = parts.get(row["of"], 0.0) + float(row["value"] or 0)
+    # A total is rounded where its parts are not, so they may pass it by a hair.
+    out += [f"by_country {key}: its parts come to {total:,.0f}, more than it"
+            for key, total in parts.items() if total > float(whole[key]["value"]) * 1.001]
+    return out
+
+
+def trials(places: list, sites: list, wrong: list, outlines=None) -> list:
+    """The registry's towns and trials: each town once, inside its country and off the points
+    the registry is known to get wrong, and each trial's sites adding up to what it says."""
+    out = []
+    path = outlines or OUTLINES
+    shapes = rings(path) if path.exists() else {}
+
+    def placed(name: str, code: str, lat: str, lon: str) -> None:
+        if code not in COUNTRIES:
+            out.append(f"{name}: country is {code or 'blank'}")
+        elif lat:
+            shape = shapes.get(COUNTRIES[code][0])
+            if shape and not inside(float(lon), float(lat), shape) \
+                    and not near(float(lon), float(lat), shape, FAR):
+                out.append(f"{name}: {lat}, {lon} is not in {COUNTRIES[code][1]}")
+
+    seen: dict = {}
+    # A point some postcodes are moved off still stands for the rest.
+    left = {(r["country"], r["lat"], r["lon"]) for r in wrong if not r["zips"]}
+    for row in places:
+        name = f"trial place {row['place_id']} {row['city'][:30]}"
+        placed(name, row["country"], row["lat"], row["lon"])
+        if (row["country"], row["lat"], row["lon"]) in left:
+            out.append(f"{name}: on a point the registry gets wrong")
+        same = seen.setdefault((row["country"], row["region"], bool(row["lat"]),
+                                registry.plain(row["city"]) or row["city"]), [])
+        if any(not row["lat"] or _km(row, other) < TWICE_KM for other in same):
+            out.append(f"{name}: twice")
+        same.append(row)
+    for row in wrong:
+        name = f"town point {row['country']} {row['called'][:30]} {row['zips']}".rstrip()
+        placed(name, row["country"], row["to_lat"], row["to_lon"])
+        if row["why"] not in WHY or not row["town"] or not row["to_lat"]:
+            out.append(f"{name}: no town to move to, or no reason")
+        if (row["country"], row["to_lat"], row["to_lon"]) in left:
+            out.append(f"{name}: moved onto another wrong point")
+    ids = {r["place_id"] for r in places}
+    for row in sites:
+        at = registry.unpack(row["at"])
+        name = f"trial {row['nct_id']}"
+        if not re.fullmatch(r"NCT\d{8}", row["nct_id"]) or not day(row["read"]):
+            out.append(f"{name}: no registry number or no day")
+        if not set(at) <= ids:
+            out.append(f"{name}: a site in no town on file")
+        if sum(at.values()) != int(row["sites"]):
+            out.append(f"{name}: {sum(at.values())} sites placed of {row['sites']}")
+    return out
+
+
+def _km(one: dict, other: dict) -> float:
+    lat, lon = float(one["lat"]), float(one["lon"])
+    return 111.2 * math.hypot(lat - float(other["lat"]),
+                              (lon - float(other["lon"])) * math.cos(math.radians(lat)))
+
+
 def _products(book: dict, conn) -> list:
     """The book's asset is the product named. Skipped without a book to ask."""
     if conn is None:
@@ -224,7 +316,7 @@ def _products(book: dict, conn) -> list:
     names = {str(r["id"]): " ".join(x for x in tuple(r)[1:] if x).lower() for r in conn.execute(
         "SELECT id, brand_name, generic_name, internal_code FROM assets")}
     return [f"{_name(table, row)}: asset {row['asset_id']} is not {row['product']}"
-            for table in ("links", "events", "countries") for row in book[table]
+            for table in ("links", "events", "countries", "delivery") for row in book[table]
             if row["asset_id"]
             and row["product"].lower().split()[0] not in names.get(row["asset_id"], "")]
 
@@ -339,7 +431,9 @@ def main(argv: list) -> int:
                   f"book does not hold, {len(got['elsewhere'])} from a part it does not keep")
             print("\n".join(got["elsewhere"]))
             return 0
-        found = problems(conn=conn)
+        found = problems(conn=conn) + trials(
+            *(registry.rows(REGISTERS / f) for f in (registry.PLACES, registry.SITES,
+                                                     registry.WRONG)))
         print("\n".join(found) or "no problems")
         return 1 if found else 0
     finally:

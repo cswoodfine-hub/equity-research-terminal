@@ -20,9 +20,36 @@ const site = (id, name, town, more = {}) => ({...SITE, id, name, city: town, pla
   revenue: {...NOTHING, ...(more.sales ? {value: more.sales, size: more.sales, ...YEAR} : {})}, ...more});
 const fda = (state, ended) => ({state, text: "", ended, area: "Drug Quality Assurance", history: ended ? [{ended, result: state, area: "", citations: []}] : []});
 const sales = (value) => ({value, ...YEAR, basis: "forecast base"});
+const trial = (id, medicine, phase, mix, at, more = {}) => ({id, name: id.startsWith("NCT") ? id : `${id} study`, title: `A study of ${id}`, phase, late: ["Phase 3", "Phase 2/3"].includes(phase),
+  state: "Recruiting", patients: 100, start: "2025-01-01", medicine, sites: Object.values(mix).reduce((n, x) => n + x, 0), open: null, waiting: null,
+  readout: null, mix, at, partner: "", ...more});
+const read = (from, to, basis = "registry") => ({from, to, basis, url: null});
 
 /**
- * Alphamab (1, $2.0bn) is made at Northtown alone and released at Dockside. Betazol (2, $500m)
+ * Three trials and one that lists no site. ALPHA-1 has four of its six sites in China, one of
+ * them in a town the registry puts nowhere. BETA-2 runs only there. GAMMA is an early one with
+ * a site in Leeds and one in Boston, so neither country has more than half.
+ */
+const TRIALS = {
+  read: "2026-12-28", note: "", unread: 0, rating: "B", evidence: [],
+  places: [["Columbus", "US", 40, -83], ["Boston", "US", 42.4, -71.1], ["Shanghai", "CN", 31.2, 121.5], ["Beijing", "CN", 39.9, 116.4],
+    ["Leeds", "GB", 53.8, -1.5], ["Nowhere", "CN", null, null]],
+  countries: {US: ["840", "United States"], CN: ["156", "China"], GB: ["826", "United Kingdom"]},
+  medicines: [{key: "1", name: "Alphamab", sites: 6, n: 1}, {key: "2", name: "Betazol", sites: 4, n: 2}, {key: "3", name: "Gammavec", sites: 2, n: 1}],
+  rows: [
+    trial("ALPHA-1", "1", "Phase 3", {CN: 4, US: 2}, "0 1 1x3 3", {patients: 600, readout: read("2027-01-01", "2027-06-30", "company")}),
+    trial("BETA-2", "2", "Phase 3", {CN: 4}, "2 1x3", {state: "Not yet recruiting"}),
+    trial("GAMMA", "3", "Phase 2", {GB: 1, US: 1}, "1 3", {state: "Completed", patients: 40, readout: read("2026-10-31", "2027-02-28")}),
+    trial("NCT00000004", "2", "Phase 1", {}, "", {title: "Betazol in healthy adults", patients: null}),
+  ],
+};
+/** Alphamab is on sale and made at Northtown alone. Gammavec's plant is still being built. */
+const DELIVERY = [["d1", 1, "Alphamab", "make", "Make"], ["d2", 1, "Alphamab", "treat", "Treat"], ["d3", 3, "Gammavec", "make", "Make"]]
+  .map(([id, asset_id, product, step, step_text]) => ({id, asset_id, product, step, step_text, headline: "", text: "", as_of: "2026-12-01", rating: "B", evidence: []}));
+
+/**
+ * Alphamab (1, $2.0bn) is made at Northtown alone and released at Dockside. It is sold in
+ * Germany and approved in the UK, where it is not on sale. Betazol (2, $500m)
  * is made at Northtown and at the contract plant in Rivermouth, Ireland. Gammavec (3) is for
  * trials. A second contract plant stands beside the first, one is being built, and one shut.
  */
@@ -61,12 +88,18 @@ export function page() {
         {us_named: ["north"], eu_only: ["river"], allowed: ["river2"], origin: ["IE"]}),
       product(3, "Gammavec", 0, [at("next", "vector", {stage: "planned", counted: false})])],
     projects: [], countries: [{code: "BR", id: "076", name: "Brazil", kind: "operations", product: null, text: "Works here", rating: "C", evidence: []},
-      {code: "IE", id: "372", name: "Ireland", kind: "origin", product: "Betazol", text: "Product of Ireland", rating: "B", evidence: []}],
+      {code: "IE", id: "372", name: "Ireland", kind: "origin", product: "Betazol", text: "Product of Ireland", rating: "B", evidence: []},
+      {code: "DE", id: "276", name: "Germany", kind: "sold", product: "Alphamab", text: "", rating: "B", evidence: []},
+      {code: "GB", id: "826", name: "United Kingdom", kind: "cleared", product: "Alphamab", text: "", rating: "B", evidence: []}],
     tariff: {status: "agreement", summary: "", rate: 0, until: "2029-01-20", rating: "B", evidence: [], from: "", rules: [],
       countries: {US: {rate: 0}, IE: {rate: 15}, NL: {rate: 15}, CH: {rate: 15}, CN: {rate: 100}}},
     counts: [], gaps: [], changed: [], limits: [], ratings: {A: "", B: "", C: "", D: ""}, matters: ["north", "river"],
     due: [{date: "2027-02-28", title: "Betazol decision", kind: "decision", product: "Betazol", sites: ["river"], from: "calendar"}],
-    answers: {plants: {lead: "", more: ""}, fda: {lead: "", more: ""}, supply: {lead: "", more: ""}, capacity: {lead: "", more: ""}},
+    views: ["plants", "fda", "supply", "capacity", "china", "trials", "patients"], opens: "plants",
+    answers: Object.fromEntries(["plants", "fda", "supply", "capacity", "china", "trials", "patients"].map((v) => [v, {lead: "", more: ""}])),
+    trials: TRIALS, delivery: DELIVERY, rules: [],
+    by_country: [{id: "s1", what: "sales", area: "*", label: "All countries", value: 4e9}, {id: "s2", what: "sales", area: "US", label: "United States", value: 3e9}],
+    china: {bars: [], made: [], to_us: [], late: true, resting: ["ALPHA-1", "BETA-2"], only: ["BETA-2"]},
     sources: {}, values: {loaded: false, unit: null, rows: {}},
   };
 }

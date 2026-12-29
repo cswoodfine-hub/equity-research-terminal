@@ -54,6 +54,19 @@ def test_a_company_reads_by_its_name_in_a_sentence():
     assert P.short_name("Vertex Pharmaceuticals Inc") == "Vertex"
     assert P.short_name("Eli Lilly and Company") == "Eli Lilly"
     assert P.short_name("Novartis AG") == "Novartis"
+    assert P.short_name("Novo Nordisk A/S") == "Novo Nordisk"
+    assert P.short_name("Merck & Co Inc") == "Merck"
+    assert P.short_name("Johnson & Johnson") == "Johnson & Johnson"
+    assert P.short_name("Roche Holding AG") == "Roche"
+    assert P.short_name("uniQure N.V.") == "uniQure"
+
+
+def test_a_name_that_is_an_ordinary_word_keeps_its_trade():
+    """"United leads at 70" does not say which company does."""
+    assert P.short_name("United Therapeutics Corporation") == "United Therapeutics"
+    assert P.short_name("Structure Therapeutics Inc.") == "Structure Therapeutics"
+    assert P.short_name("Fate Therapeutics, Inc.") == "Fate Therapeutics"
+    assert P.short_name("Summit Therapeutics Inc") == "Summit"
 
 
 def test_the_shipped_register_cites_the_filing_that_proves_the_deal_is_open():

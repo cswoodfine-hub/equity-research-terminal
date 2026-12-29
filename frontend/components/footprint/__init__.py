@@ -1,8 +1,8 @@
 """A bidirectional Streamlit component: the Footprint tab's globe, map, table and fact sheet.
 
 One iframe holds the whole tab. The payload of ``GET /companies/{t}/footprint`` arrives
-once, whole, and every choice of view, medicine, filter and place is worked out by
-``core.js`` inside the frame, so a click never waits for the server. The frame fits itself
+once, whole, and every choice of view, medicine, trial, filter and place is worked out
+inside the frame, so a click never waits for the server. The frame fits itself
 to the room the window leaves under the terminal's bar and fetches nothing: the map
 libraries and the outlines are files beside it (``vendor/``).
 

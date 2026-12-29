@@ -1,6 +1,6 @@
 # Footprint registers
 
-Where each company's medicines are made, and why each row is believed. The Footprint tab reads
+Where each company's medicines are made, tested, sold and delivered, and why each row is believed. The Footprint tab reads
 these files through `backend/footprint.py`. Nothing here reaches a forecast or a value.
 
 They sit outside `data/` on purpose. The response cache stamps every valuation against the newest
@@ -19,6 +19,12 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `countries.csv` | A fact known only to the country. It never becomes a point on the map |
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |
+| `by_country.csv` | Sales or staff in one country or region, with the total they are part of |
+| `delivery.csv` | One step of a cell or gene therapy's way to a patient: collect, make, ship, treat |
+| `rules.csv` | A country's rule that a reader needs beside the facts, such as the BIOSECURE Act |
+| `trial_places.csv` | A town where a trial has a site, once, under a number that never changes |
+| `trial_sites.csv` | A trial on the day it was read: how many sites, how many open, and in which towns |
+| `town_points.csv` | A town the trial registry puts in the wrong place, and where it is |
 | `coverage.csv` | A company that has been researched, and when |
 | `gaps.csv` | What is not known, in plain words |
 | `sources.csv` | A document or data set |
@@ -42,6 +48,26 @@ file under `data/`, so a corrected address there would make the terminal value 7
    may carry one sentence.
 8. **No people.** FDA's registration file holds contact names and emails. None is copied here.
 9. **Nothing licensed.** The repository is public.
+
+## Trial sites
+
+`backend/footprint_registry.py` makes `trial_places.csv` and `trial_sites.csv` from saved pulls of
+ClinicalTrials.gov, one JSON file a page of studies:
+
+```bash
+backend/.venv/bin/python backend/footprint_registry.py FOLDER...   # adds what has changed
+```
+
+- **They count sites and never patients.** The registry does not say how many each site enrols, and
+  a site may enrol none.
+- A trial is written again only when its list has changed, so an earlier date still reads the list as
+  it stood. A site the sponsor has withdrawn is left out.
+- `at` is the trial's towns as steps from the last place number, with `x3` for three sites there.
+- `open` and `waiting` are listed only while a trial recruits. A blank is unknown, not nought.
+- **The registry puts some towns in the wrong place**: Milan in Umbria, Munich in Brandenburg. The
+  sites' own postcodes showed most of them. `town_points.csv` holds each wrong point and the right
+  one, from GeoNames, and a new pull is put right by it. No country count changed.
+- A trial the book follows and the registry was not asked about is counted as unread on the page.
 
 ## Ratings
 

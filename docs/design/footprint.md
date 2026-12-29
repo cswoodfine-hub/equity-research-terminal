@@ -1,8 +1,10 @@
-# Footprint tab: where the medicines are made, and what rests on each place
+# Footprint tab: where the medicines are made, tested and delivered
 
-Agreed with the analyst on 2026-12-28 and built the same day as a pilot: four views, five
-researched companies (AZN, BMRN, KRYS, LEGN, VKTX). The other 71 open the tab and are told
-that nothing has been researched, with any plant a researched company shares with them.
+Agreed with the analyst on 2026-12-28 and built the same day as a pilot of four views on five
+researched companies (AZN, BMRN, KRYS, LEGN, VKTX). Three more views followed: China exposure,
+clinical trials and reaching patients. Trial sites are on file for the active trials of every company. The other 71
+have no site research yet, and their pages say so beside any plant a researched company shares
+with them.
 
 ## What the page is for
 
@@ -15,6 +17,15 @@ sheet says why it matters and who says so.
 | Regulatory standing | Could an inspection stop a drug? | The latest FDA result, by colour and sign, with a letter for a warning letter, a rejection or a decision ahead |
 | US supply and tariffs | Where is each US product made? | Small marks on countries coloured by their tariff rate, with the rate written once a country |
 | New capacity | Is growth being built, and when? | Outline, half or solid for announced, being built and standing, with the amount and the date |
+| China exposure | How much rests on China? | Its sites there with the medicines each makes, over the towns with trial sites |
+| Clinical trials | Where will the evidence come from? | A dot a town, its area the number of trial sites, with each country's share |
+| Reaching patients | Can the therapy be delivered? | One medicine's plants, the countries where it is sold or only approved, and the hospitals in its trials |
+
+**Where the tab opens** follows what matters most for the company: key plants where it sells
+medicines and its sites are researched, reaching patients where its one product is a cell or gene
+therapy whose chain is on file, and clinical trials for the rest. Reaching patients is offered to
+a company with such a chain and to every cell and gene developer, whose page says what is not read
+yet.
 
 In every view the shape says what the site is: a circle for the company's own plant, a diamond for
 a contract or partner plant. A ring means a source says there is no other plant. A plant that is
@@ -39,6 +50,16 @@ companies again. `footprint/README.md` is the contract for the registers and the
   only. A plant with none reads "None listed", with a line saying that is not a clean record.
 - **A tariff** is the rate that applies to the country, beside the company's own agreement. It is
   never turned into a cost.
+- **A trial's sites** are what ClinicalTrials.gov lists. They are sites and not patients, and the
+  page says so beside the bars. Late stage is Phase 3 and Phase 2/3. Terminated and withdrawn
+  trials are left out. A site in Puerto Rico counts in the US, as FDA counts it.
+- **A trial rests on one country** where more than half its sites are there. FDA sets no minimum US
+  share, so a trial with no US site is named and not marked down.
+- **China is the mainland.** Hong Kong, Macau and Taiwan are counted apart. Sales, late-stage trial
+  sites, plants on file and staff stand side by side and are never added into one score. "None of
+  180" is a count, and "Not reported" is not nought.
+- **A site with no position in the registry** is counted in its country and is not on the map. The
+  page says how many.
 - **On a past date** a row is used only where evidence for it had been published by then.
 
 ## The page
@@ -60,6 +81,10 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - The key explains every sign on the map in the view that is open, and no others.
 - A fact known only to the country shades the country. It is never a dot.
 - Colour always comes with a shape or a word: the FDA result and the tariff treatment are both.
+- One trial, or one medicine's trials, can be picked. The map then draws that one's towns and turns
+  to keep most of them in sight.
+- Dots shrink with the map, so a small window does not run them together. The key's circles are the
+  size the map draws.
 - Every fact in the sheet has its rating, its date and a link to its source.
 
 ## How it is built
@@ -72,9 +97,14 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - `backend/footprint_check.py` refuses a register that breaks a rule, and
   `backend/tests/test_footprint.py` runs it on the committed files.
 - `frontend/footprint_page.py` is the Streamlit side. The frame is
-  `frontend/components/footprint/`: `core.js` decides (tested under `node --test`), `globe.js`
-  draws, `sheet.js` and `table.js` write, `fold.js` keeps the sheet to its room, `shell.js` holds
-  the state.
+  `frontend/components/footprint/`. `core.js` knows sites, `trials.js` knows trials and `views.js`
+  puts them into one scene, all three tested under `node --test`. `globe.js` draws the scene and
+  `key.js` explains it. `sheet.js`, `sheet_trials.js`, `sheet_china.js` and `sheet_patients.js`
+  write the panels from the parts in `pieces.js`, `table.js` the table, `fold.js` keeps the sheet
+  to its room, and `shell.js` holds the state.
+- Trial sites come from two registers (`backend/footprint_registry.py`), counted by
+  `backend/footprint_trials.py`. AstraZeneca's page is the largest, at 0.8 MB with 3,500 towns. It
+  draws in about a third of a second.
 - The maps are D3, topojson and the Natural Earth outlines, all vendored. The frame loads nothing
   from the network, and what the reader clicks goes nowhere but back to the page.
 
@@ -86,5 +116,5 @@ financials.
 
 ## Not built yet
 
-China exposure, clinical trials, reaching patients, and people and sales. FDA's inspection file is
-loaded by hand: no fetcher keeps it current yet.
+People and sales, and site records for the other 71 companies. Trial sites and FDA's inspection
+file are loaded by hand: no fetcher keeps them current yet.

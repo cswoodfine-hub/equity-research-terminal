@@ -349,8 +349,11 @@ def test_an_earlier_date_knows_nothing_published_after_it(page):
 def test_a_company_nobody_has_researched_says_so(page):
     lilly = page("LLY")
     assert lilly["researched"] is None and lilly["sites"] == []
-    assert {told["lead"] for told in lilly["answers"].values()} == {
+    told = lilly["answers"]
+    assert {told[view]["lead"] for view in ("plants", "fda", "supply", "capacity")} == {
         "No site research has been done for Eli Lilly yet."}
+    assert told["china"]["lead"] == "Nothing has been read on what rests on China for Eli Lilly."
+    assert told["trials"]["lead"] == "No active trial is on file for Eli Lilly."
     novo = page("NVO")
     assert novo["researched"] is None and novo["sites"]
     assert "came up while others were researched" in novo["answers"]["plants"]["more"]
@@ -391,4 +394,4 @@ def test_a_corrected_site_revalues_nothing():
     readers = [p.name for p in db.BACKEND_DIR.glob("*.py")
                if "import footprint" in p.read_text(encoding="utf-8")
                or "from footprint" in p.read_text(encoding="utf-8")]
-    assert sorted(readers) == ["footprint.py", "footprint_check.py", "main.py"]
+    assert [name for name in readers if not name.startswith("footprint")] == ["main.py"]
