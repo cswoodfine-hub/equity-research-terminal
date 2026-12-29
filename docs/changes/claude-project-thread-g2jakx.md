@@ -122,7 +122,14 @@ Modelled 2026 over 2025, the same products both years:
 | Novo Nordisk | +1.4% | +3.8% | -2% to +2% adjusted (Q3 2026) |
 | Gilead | +9.3% | +8.8% | +7% to +8%: product sales of $31.0bn to $31.3bn (Q3 2026) on $28.9bn |
 
-Novo stands about two points above the top of its own range. It stood inside before, on growth read in kroner.
+Novo stands about two points above the top of its own range. It stood inside before, on growth read in kroner. The reason is
+older than this branch: its insulins still grow at 2025 over 2024, because its nine months print them only in groups. Tresiba
+is on +21.6% where Novo's long-acting insulins fell 5% (6-K 0001628280-26-069805). At the groups' own rates Novo would read
+about $1.80 lower (56.67 to 54.90). Not changed here.
+
+Growth has a closer check. The same table a growth rate is read from prints it twice, as reported and at constant exchange
+rates, for 46 products of Sanofi, Novo and GSK. What the code makes of the first is 0.05 point from the second on average, and
+0.35 at the median. As reported it was 1.6 points too low. `test_exchange_basis.py` holds Sanofi, GSK and AstraZeneca to it.
 
 ## Dupixent's cost of goods, worked
 
