@@ -10,7 +10,7 @@ const {esc, num, pct, price, dayWords} = C;
 const UP = "#4FB58B", DOWN = "#DB5C43", OURS = "#F2C14E", STREET = "#B9C5C6";
 const PENS = ["#7CC4F5", "#F1F6F3", "#62B08F", "#EC8A72", "#C79BE6"];
 const LAYERS = [["vol", "Volume", "#7E9098"], ["events", "Events", "#62B08F"], ["fair", "Our fair value", OURS],
-                ["ours", "Novatalis target", OURS], ["street", "Analysts\u2019 target", STREET], ["sector", "Sector", "#7FA6C9"]];
+                ["ours", "Novatalis target", ""], ["street", "Analysts\u2019 target", STREET], ["sector", "Sector", "#7FA6C9"]];
 const icon = (d) => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TOOLS = [
   ["move", "Move around the chart", '<path d="M5 3l10 7-4.6 1L8 15.5z"/>'],
@@ -171,7 +171,7 @@ function controls() {
   $(".ptop .rg").innerHTML = seg("rng", held.map((k) => [k, k]), waiting || view.moved ? "" : st.range, "Range");
   $(".bar1").innerHTML = seg("kind", [["line", "Line"], ["candle", "Candles"]], st.kind, "Chart style")
     + seg("iv", C.FRAMES.map(([k, n, words]) => [k, n, A.intraday && !ready(k) ? `No ${words.toLowerCase()} bars on file` : ""]), waiting ? waiting.frame : st.frame, "Time frame")
-    + `<div class="chips">${LAYERS.map(([k, n, c]) => { const why = missing(k); return `<button data-set="on" data-v="${k}" aria-pressed="${!!st.on[k] && !why}"${why ? ` disabled title="${esc(why)}"` : ""} style="--c:${c}"><i></i>${n}</button>`; }).join("")}</div>`
+    + `<div class="chips">${LAYERS.map(([k, n, own]) => { const why = missing(k), t = A.targets?.[k], c = own || (t ? C.aimInk(t.value, last().c) : "#7E9098"); return `<button data-set="on" data-v="${k}" aria-pressed="${!!st.on[k] && !why}"${why ? ` disabled title="${esc(why)}"` : ""} style="--c:${c}"><i></i>${n}</button>`; }).join("")}</div>`
     + (st.on.fair ? '<button class="lk m s n" data-set="record">All values</button>' : "");
   $(".rail").innerHTML = TOOLS.map(([k, n, d]) => `<button data-set="tool" data-v="${k}" aria-pressed="${st.tool === k}" aria-label="${n}" title="${n}">${icon(d)}</button>`).join("")
     + `<hr><button data-set="undo" ${undo.length ? "" : "disabled"} aria-label="Undo" title="Undo">${UNDO}</button><button data-set="clear" ${drawings.length ? "" : "disabled"} aria-label="Clear all drawings" title="Clear all drawings">${BIN}</button>`;
@@ -301,7 +301,7 @@ function draw(animate = false) {
   if (future) {
     let taken = null;
     for (const k of aim) {
-      const v = A.targets[k].value, c = k === "ours" ? OURS : STREET;
+      const v = A.targets[k].value, c = k === "ours" ? C.aimInk(v, now) : STREET;
       let ty = y(v);
       if (taken != null && Math.abs(ty - taken) < 1.4 * r) ty = taken + (ty < taken ? -1.4 : 1.4) * r;
       taken = ty;

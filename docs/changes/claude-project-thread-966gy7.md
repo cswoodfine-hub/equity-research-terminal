@@ -24,8 +24,11 @@ Charles, 29 December 2026: every tab fixed to the window, "no x and y scroll opt
 - **Investment Portfolio**: the holdings table fits its twenty rows to the window. The Gate
   cockpit and the M&A lab show their two halves side by side in panels of their own. All pairs
   the read returns are listed, where some were behind a fold.
-- **Gold is our fair value** on the Price tab, the Key insights chart and the Universe company
-  card. The bridge's price line, which was gold, is now grey, so gold means one thing there.
+- **Gold is our fair value** as recorded each day on the Price tab, and our value in the
+  Universe company card. The bridge's price line, which was gold, is now grey.
+- **The Novatalis 12-month target is green above the price and red below it** on the Price tab,
+  the Key insights chart and the Universe company card (`core.js` `aimInk`). The analysts'
+  target stays grey.
 
 ## Building on it
 

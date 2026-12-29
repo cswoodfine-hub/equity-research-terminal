@@ -50,6 +50,8 @@ html, body { overscroll-behavior: none; }
   :is(.st-key-fx_pane_map, .st-key-fx_pane_pairs) { padding-top: 8px; }
   .st-key-fx_pane_map > * { overflow: visible; height: auto !important; }
   .st-key-fx_pane_pairs .sg-lab { overflow: visible; }
+  .st-key-fx_pane_pairs [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+  .st-key-fx_pane_pairs { gap: 4px; }
   .st-key-fx_pane_pairs .sg-lab-row { min-width: 0; column-gap: 0.35rem; padding: 0.18rem 0; font-size: 11.5px;
     grid-template-columns: 6.4rem 3.2rem minmax(0, 1fr) repeat(6, minmax(0, 3.6rem)) 3.2rem; }
   .st-key-fx_pane_pairs .sg-lab-row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

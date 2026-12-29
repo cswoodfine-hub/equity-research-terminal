@@ -84,11 +84,17 @@ def test_the_frame_parses_and_knows_the_two_pages():
     assert "cohort.css" in (folder / "index.html").read_text()
 
 
-def test_our_value_is_one_gold_on_every_price_chart():
+def test_our_value_is_gold_and_our_target_takes_its_direction():
     folder = FRONT / "components"
-    for path, name in (("companypage/price.js", "OURS"), ("companypage/smallcharts.js", "OURS"),
-                       ("universeboard/card.js", "OUR")):
-        assert f'{name} = "#F2C14E"' in (folder / path).read_text(), path
+    price, small, card = ((folder / p).read_text() for p in (
+        "companypage/price.js", "companypage/smallcharts.js", "universeboard/card.js"))
+    assert 'OURS = "#F2C14E"' in price and 'OUR = "#F2C14E"' in card
+    # The 12-month target: green above the price, red below it, the same two on each chart.
+    rule = '(value < now ? "#E07C65" : "#62B08F")'
+    assert rule in (folder / "companypage/core.js").read_text()
+    assert rule.replace("value", "v") in card
+    for text in (price, small):
+        assert 'k === "ours" ? C.aimInk(v, now) : STREET' in text
     # A reader's own drawing never opens in the colour of our value.
-    pens = re.search(r"const PENS = (\[.*?\]);", (folder / "companypage/price.js").read_text())
+    pens = re.search(r"const PENS = (\[.*?\]);", price)
     assert "#F2C14E" not in json.loads(pens[1])

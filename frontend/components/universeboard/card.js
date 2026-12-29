@@ -4,6 +4,8 @@
 import {G, C, E, MO, pc, cl, dm, my, bn, bm, mon, sg, p0, cap1, cut, tc, heat2} from "./core.js";
 
 const OUR = "#F2C14E", ANA = "#B9C5C6", SEC = "#7FA6C9", MKT = "#3F8F6F", PIP = "#8B7FC7", OTH = "#4F8496";
+// Our 12-month target: green above the price, red below it (Charles, 29 Dec 2026).
+const aimInk = (v, now) => (v < now ? "#E07C65" : "#62B08F");
 const tx = (x, y, s, o = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${o}>${s}</text>`;
 const pan = (h, basis, body, cls = "") =>
   `<section class="kp ${cls}"><header><h3>${h}</h3><span>${basis || ""}</span></header>${body}</section>`;
@@ -53,8 +55,9 @@ function hero(t, c, x, W, H) {
     Xi = (i) => x0 + (i / (n - 1)) * (xT - x0),
     pts = a.map((v, i) => `${Xi(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" L"),
     up = px >= a[0],
-    col = up ? "#62B08F" : "#D8705A";
-  let s = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".42"/><stop offset=".75" stop-color="${col}" stop-opacity=".04"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient><linearGradient id="gf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${OUR}" stop-opacity=".02"/><stop offset="1" stop-color="${OUR}" stop-opacity=".3"/></linearGradient><linearGradient id="gz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#20313A" stop-opacity=".75"/><stop offset="1" stop-color="#20313A" stop-opacity=".1"/></linearGradient><filter id="gl" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs><rect x="${xT}" y="${yt - 10}" width="${xE - xT}" height="${yb - yt + 10}" fill="url(#gz)"/>`;
+    col = up ? "#62B08F" : "#D8705A",
+    aim = aimInk(f, px);
+  let s = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".42"/><stop offset=".75" stop-color="${col}" stop-opacity=".04"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient><linearGradient id="gf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${aim}" stop-opacity=".02"/><stop offset="1" stop-color="${aim}" stop-opacity=".3"/></linearGradient><linearGradient id="gz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#20313A" stop-opacity=".75"/><stop offset="1" stop-color="#20313A" stop-opacity=".1"/></linearGradient><filter id="gl" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs><rect x="${xT}" y="${yt - 10}" width="${xE - xT}" height="${yb - yt + 10}" fill="url(#gz)"/>`;
   const st = (() => {
     const r = (hi - lo) / 4,
       p = 10 ** Math.floor(Math.log10(r));
@@ -133,8 +136,8 @@ function hero(t, c, x, W, H) {
     const yo = Y(f),
       yh = Y(H1 ?? f),
       yl = Y(L1 ?? f);
-    s += `<path d="M${xT} ${yp}L${xE} ${yh}V${yl}Z" fill="url(#gf)"/><path d="M${xT} ${yp}L${xE} ${yo}" stroke="${OUR}" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="${xE}" cy="${yo}" r="4" fill="${OUR}"/>`;
-    L.push({y: yo, c: OUR, a: f <= 0 ? "below zero" : mon(f), b: "Novatalis " + (f <= 0 ? "" : pc(c.up, 0))});
+    s += `<path d="M${xT} ${yp}L${xE} ${yh}V${yl}Z" fill="url(#gf)"/><path d="M${xT} ${yp}L${xE} ${yo}" stroke="${aim}" stroke-width="2.2" stroke-dasharray="6 4"/><circle cx="${xE}" cy="${yo}" r="4" fill="${aim}"/>`;
+    L.push({y: yo, c: aim, a: f <= 0 ? "below zero" : mon(f), b: "Novatalis " + (f <= 0 ? "" : pc(c.up, 0))});
   }
   if (sv != null) {
     const y = Y(sv);
@@ -187,7 +190,7 @@ function tiles(t, c, x, here = true) {
           "Novatalis, 12 months",
           c.fwd <= 0 ? "below zero" : mon(c.fwd),
           `<i class="${cl(c.up)}">${c.fwd <= 0 ? "" : pc(c.up, 0)}</i> ${x.range && x.range[1] > 0 ? `range ${x.range[0] < 0 ? "below 0" : sg(x.range[0])} to ${sg(x.range[1])}` : ""}`,
-          {c: OUR, k: c.fwd <= 0 ? "z" : ""},
+          {c: aimInk(c.fwd, c.px), k: c.fwd <= 0 ? "z" : ""},
         ),
   );
   o.push(
@@ -796,7 +799,7 @@ export function card(t, detail) {
   return `<div class="cc k9" style="--a:${(c.y ?? 0) >= 0 ? "#2F8F6B" : "#B0523D"}">
 <div class="k1"><span class="ktk">${t}</span><div><h2>${E(c.name)}</h2><small>${E(c.region || "")}${c.region ? ", " : ""}close of ${dm(G.closed)}</small></div><b class="kpx">${mon(c.px)}</b><div class="kmv">${MOVES.map(([k, l, m]) =>
     `<span style="background:${heat2(c[k], m)}">${c[k] == null ? "new" : pc(c[k], 1)}<small>${l}</small></span>`).join("")}</div><span class="kcl" style="background:${CALL[c.call] || "#2A3B42"}">${c.call || "Not rated"}<small>${c.tier ? `reliability tier ${c.tier}` : ""}</small></span><button class="cx" data-cx>Close</button></div>
-<div class="k2">${pan("Last year, and the 12 months ahead", key(SEC, "sector") + key(OUR, "Novatalis") + key(ANA, "analysts") +
+<div class="k2">${pan("Last year, and the 12 months ahead", key(SEC, "sector") + (c.fwd == null ? "" : key(aimInk(c.fwd, c.px), "Novatalis")) + key(ANA, "analysts") +
     key("#86CDAF", "▲ study met", "t") + key("#F08A73", "▼ failed", "t") + key("#5B9BE6", "◆ approved", "t"), hero(t, c, x, 793, 282), "khero")}<div class="kr">${tiles(t, c, x, here)}${own("Value range against the price", () => "a share", () => lens(c, x, 472, 126))}</div></div>
 <div class="k3">${own("What a share is worth", () => (x.bridge.length ? "white line: the price" : "a share"), () => bridge(c, x, 300, 184))}${own(x.drugs.length || !here ? "Drugs that carry the value" : "Drugs in trials", () => (x.counted ? `top ${x.drugs.length} of ${x.counted}` : ""), () => drugs(c, x, 184))}${own("Sales", legend, () => sales(x, 300, 184))}${own("Scorecard", () => "out of 100, white mark is the group median", () => score(x, 300, 184))}</div>
 <div class="k4">${pan("Readouts ahead", ah[0][0] > ah[0][1] ? `${ah[0][1]} biggest of ${ah[0][0]} in 12 months` : "change in value", ah[1])}${own(cf || !here ? "Patent cliffs" : "Cash runway", () => (cf ? "yearly sales losing US protection" : "at last year’s spending"), () => cf || runway(t, c, x, 300, 143))}${own("For and against", () => "against its group", () =>

@@ -205,3 +205,6 @@ export const pct = (x, p = 1) => (Math.abs(x * 100) < 0.5 * 10 ** -p ? "" : x < 
 export const price = (x) => num(x, Math.abs(x) < 1 ? 4 : 2);
 export const volume = (v) => (v == null ? "no free data" : v >= 1e9 ? num(v / 1e9, 2) + "bn" : v >= 1e6 ? num(v / 1e6, 1) + "mm" : v >= 1e3 ? num(v / 1e3, 0) + "k" : num(v, 0));
 export const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+
+/* Our 12-month target is green above the price and red below it (Charles, 29 Dec 2026). */
+export const aimInk = (value, now) => (value < now ? "#E07C65" : "#62B08F");
