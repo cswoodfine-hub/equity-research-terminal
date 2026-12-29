@@ -406,7 +406,7 @@ def test_whether_another_plant_does_the_same_is_said(steps, said):
 def _held(name="Ionis", **over):
     """As much of a page as the opening lines read."""
     return {"name": name, "researched": {"on": TODAY}, "gaps": [], "products": [], "sites": [],
-            "revenue": {"unplaced": []}, "by_country": [], **over}
+            "revenue": {"unplaced": []}, "by_country": [], "countries": [], "delivery": [], **over}
 
 
 def test_a_company_with_no_maker_on_file_says_what_is_not_known():
@@ -425,9 +425,9 @@ def test_a_company_with_no_maker_on_file_says_what_is_not_known():
 def test_who_will_make_a_first_medicine_is_said_no_more_surely_than_it_is_known():
     def plant(n, mark, group="contract", operator="Akeso"):
         return {"group": group, "operator": operator, "place": f"Town {n}", "country": "CN",
-                "country_name": "China", "links": [{
-                    "mine": True, "stage": "planned", "product": "Ivonescimab", "note": "By 2027.",
-                    "evidence": [{"mark": mark}]}]}
+                "country_name": "China", "status": "operating", "links": [{
+                    "mine": True, "stage": "planned", "step": "biologic", "market": ["US"],
+                    "product": "Ivonescimab", "note": "By 2027.", "evidence": [{"mark": mark}]}]}
     says = lambda *sites: words._lined_up(_held("Summit", sites=list(sites)))
     assert says(plant(1, "judgement"), plant(2, "judgement")) == (
         "Summit has nothing on sale. Akeso is lined up to make Ivonescimab, at one or more of two "
@@ -435,10 +435,71 @@ def test_who_will_make_a_first_medicine_is_said_no_more_surely_than_it_is_known(
     assert says(plant(1, "reported"), plant(2, "reported"))[0] == (
         "Summit has nothing on sale. Two plants of Akeso are lined up to make Ivonescimab.")
     assert says(plant(1, "reported")) == (
-        "Summit has nothing on sale. Akeso's plant in Town 1 is lined up to make Ivonescimab.",
-        "By 2027.")
+        "Summit has nothing on sale. Akeso's plant in Town 1 is lined up to make the active "
+        "ingredient of Ivonescimab.", "By 2027.")
     assert says(plant(1, "reported", "own", "Summit"))[0] == (
-        "Summit has nothing on sale. Its own plant in Town 1 is lined up to make Ivonescimab.")
+        "Summit has nothing on sale. Its own plant in Town 1 is lined up to make the active "
+        "ingredient of Ivonescimab.")
+
+
+def _plant(product, stage, step="cells", place="Newark, California", group="own", market=("US",)):
+    return {"group": group, "operator": "Catalent", "place": place, "country": "US",
+            "country_name": "United States", "status": "operating", "built": True, "links": [{
+                "mine": True, "stage": stage, "step": step, "market": list(market), "note": "",
+                "counted": stage == "commercial", "product": product, "evidence": [{"mark": ""}]}]}
+
+
+def test_a_company_with_no_sales_at_a_plant_says_what_its_plants_do():
+    """Trials only, sold by a partner, approved and not yet sold: none of them is the same as
+    having no plant that makes what the company hopes to sell."""
+    def says(sites, *countries, name="Allogene"):
+        return words._unplaced(_held(name, sites=sites, gaps=["Not named."], countries=[
+            {"kind": kind, "product": product, "name": place} for kind, product, place in countries]))
+
+    trials = [_plant("ALLO-316", "clinical"), _plant("ALLO-329", "clinical")]
+    assert says(trials[:1]) == ("Allogene has nothing on sale. Its own plant in Newark, California "
+                                "makes ALLO-316 for trials.", "Not named.")
+    assert says(trials)[0] == ("Allogene has nothing on sale. Two plants on file make ALLO-316 and "
+                               "ALLO-329 for trials.")
+    # A plant for trials is not the maker of an approved medicine.
+    assert says(trials, ("cleared", "Kresladi", "United States"), name="Rocket")[0] == (
+        "Kresladi is approved, and no plant on file is known to make it.")
+    # A plant that already makes others for trials says so before what it is lined up for.
+    both = _plant("CNTY-813", "planned")
+    both["links"] += _plant("CNTY-101", "clinical")["links"] + _plant("CNTY-308", "clinical")["links"]
+    assert says([both], name="Century")[0] == (
+        "Century has nothing on sale. Its own plant in Newark, California makes CNTY-101 and "
+        "CNTY-308 for trials and is lined up to make CNTY-813.")
+    # Sold in one place, and a plant lined up to make it for another.
+    planned = [_plant("Kostaive", "planned", "biologic", "Madison, Wisconsin", "contract", ("EU",))]
+    sold = ("sold", "Kostaive", "Japan")
+    assert says(planned, sold, name="Arcturus")[0] == (
+        "Kostaive is on sale in Japan. Catalent's plant in Madison, Wisconsin is lined up to make "
+        "its active ingredient for the EU.")
+    planned[0]["links"][0]["step"] = "vector"
+    assert says(planned, sold, name="Arcturus")[0].endswith("is lined up to make it for the EU.")
+    # On sale, made at a plant on file, and no sales figure to go with it.
+    assert says([_plant("Ebvallo", "commercial")], ("sold", "Ebvallo", "France"), name="Atara") == (
+        "One plant on file makes Ebvallo. Its sales are not on file.", "Not named.")
+    # Signing off a batch is not making it.
+    assert says([_plant("Ubeslo", "planned", "release")])[0] == (
+        "No plant on file is known to make what Allogene hopes to sell.")
+
+
+def test_a_therapy_on_sale_with_no_chain_on_file_is_not_said_to_be_missing():
+    page = _held("Atara", sites=[_plant("Ebvallo", "commercial")])
+    assert words.patients(page) == ("How Ebvallo reaches patients is not on file.", "")
+    page["sites"] = [_plant("ATA3219", "clinical")]
+    assert words.patients(page)[0] == "Atara has no cell, gene or radioligand therapy on sale."
+
+
+def test_two_plants_are_both_or_neither():
+    page = _held("Kyverna", tariff={"status": "none", "countries": {}, "from": "", "until": ""},
+                 sites=[{**_plant("KYV-101", "planned"), "fda": {"state": state}}
+                        for state in ("NAI", "unknown")])
+    page["tariff"]["countries"] = {"US": {"rate": 0.0}}
+    assert words.standing(page)[0].startswith("Neither of Kyverna's two plants on file had")
+    assert words.supply(page)[1] == "Both of its plants on file are in the US."
 
 
 def test_a_date_carried_into_a_sentence_keeps_its_capitals():

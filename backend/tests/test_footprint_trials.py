@@ -18,6 +18,7 @@ import footprint
 import footprint_check
 import footprint_registry as registry
 import footprint_trials as trials
+import footprint_views as views
 
 READ = "2026-12-28"
 SAMPLE = pathlib.Path(__file__).parent / "fixtures" / "ctgov_trial_sites.json"
@@ -269,6 +270,21 @@ def test_china_is_read_side_by_side_and_nought_is_not_unreported(page):
     assert none["trials"]["share"] == 0 and none["trials"]["text"] == "None of 5"
     assert page("KRYS")["answers"]["china"]["lead"] == (
         "Nothing on file rests on China for Krystal Biotech.")
+
+
+def test_a_medicine_a_partner_sells_is_not_nothing_on_sale(page):
+    viking = page("VKTX")
+
+    def sales(*kinds):
+        viking["countries"] = [{"code": "JP", "kind": k, "product": "VK2735", "text": ""}
+                               for k in kinds]
+        return {b["key"]: b for b in views.china(viking)["bars"]}["sales"]
+
+    assert sales()["text"] == "Nothing on sale yet"
+    assert sales("cleared")["text"] == "Approved, no sales reported yet"
+    sold = sales("cleared", "sold")
+    assert (sold["share"], sold["text"]) == (None, "Not reported")
+    assert sold["note"] == "VK2735 is on sale. No sales by country are on file."
 
 
 def test_a_trial_run_only_in_china_is_counted_and_an_unread_company_is_not_cleared(page):

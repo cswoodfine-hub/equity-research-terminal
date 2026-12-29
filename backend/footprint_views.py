@@ -11,6 +11,7 @@ give one the row says so and says where the figure is hidden, if that is known.
 from __future__ import annotations
 
 import footprint_trials as trials
+import footprint_words as words
 
 CHINA = "CN"            # the mainland; Hong Kong, Macau and Taiwan are counted apart
 
@@ -50,17 +51,30 @@ def _stated(page: dict, what: str, label: str) -> dict:
     part = next((r for r in rows.values() if r["area"] == CHINA), None)
     proof = part and {k: part[k] for k in ("rating", "evidence")}
     if part is None or part["value"] is None:
+        note = part["note"] if part else ""
         if not page["researched"]:
             text = "Not read yet"
         elif whole is None and what == "sales":
-            text = "Nothing on sale yet"
+            text, note = _unsaid(page)
         else:
             text = "Not reported"
-        return _bar(what, label, None, text, part["note"] if part else "", proof)
+        return _bar(what, label, None, text, note, proof)
     if not part["value"]:
         return _bar(what, label, 0.0, "None", part["note"], proof)
     return _bar(what, label, part["share"], part["figure"], part["note"], proof,
                 about=bool(part["stated"]))
+
+
+def _unsaid(page: dict) -> tuple:
+    """(what stands in for a share of sales where no total is on file, the note under it)"""
+    state = words.on_sale(page)
+    if state != "sold":
+        return "Approved, no sales reported yet" if state else "Nothing on sale yet", ""
+    names = sorted({c["product"] for c in page["countries"] if c["kind"] == "sold"}
+                   or {p["name"] for p in page["products"]
+                       if any(s["stage"] == "commercial" for s in p["sites"])})
+    return "Not reported", (f"{words.listed(names)} {'is' if len(names) == 1 else 'are'} on sale. "
+                            "No sales by country are on file." if names else "")
 
 
 def _sites(page: dict, rows: list, late: bool) -> dict:

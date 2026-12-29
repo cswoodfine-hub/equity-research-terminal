@@ -61,7 +61,7 @@ STEPS = {"api": "Active ingredient", "biologic": "Biologic drug substance",
          "release": "Batch release"}
 # The steps that make the medicine. Packing, testing and signing off a batch do not, so a
 # product's revenue is never put on a site for them.
-MAKING = ("api", "biologic", "vector", "cells", "fill", "device")
+MAKING = words.MAKING
 STAGES = {"commercial": "On sale", "clinical": "Trials only", "planned": "Planned",
           "authorised": "Allowed, not shown to happen", "ended": "Ended",
           "unstated": "Use not confirmed"}
@@ -815,8 +815,9 @@ class Reading:
 
     @staticmethod
     def _matters(sites: list) -> list:
-        """The three plants with most resting on them. Where nothing is sold, the plants
-        lined up for what will be."""
+        """The three plants with most resting on them. Where no sales are placed at one, the
+        plants that make a medicine whose sales are not on file, else those lined up to make
+        one, else those that make what is in trials."""
         def firm(site):
             return (site["group"] != "own", site["rating"],
                     -len({e["origin"] for e in site["evidence"]}), site["name"])
@@ -824,12 +825,13 @@ class Reading:
         if selling:
             picked = sorted(selling, key=lambda s: (-s["revenue"]["value"],
                                                     -s["revenue"]["size"], *firm(s)))
-        else:
-            picked = sorted((s for s in sites if any(l["mine"] and l["stage"] == "planned"
-                                                     for l in s["links"])),
-                            key=lambda s: (s["status"] != "operating",
-                                           min(list(STEPS).index(l["step"]) for l in s["links"]
-                                               if l["mine"]), *firm(s)))
+            return [s["id"] for s in picked[:3]]
+        for stage in ("commercial", "planned", "clinical"):
+            picked = sorted(words.doing(sites, stage)[0], key=lambda s: (
+                s["status"] != "operating",
+                min(list(STEPS).index(l["step"]) for l in s["links"] if l["mine"]), *firm(s)))
+            if picked:
+                break
         return [s["id"] for s in picked[:3]]
 
 

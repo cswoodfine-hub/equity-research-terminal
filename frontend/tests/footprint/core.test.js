@@ -274,6 +274,17 @@ test("a site's medicines are one line each, and say where else they are made", (
   assert.equal(core.typeText({group: "own", kinds: ["manufacturing", "distribution", "rnd"]}), "Own plant, release or distribution, R&D centre");
 });
 
+test("a plant with no sales on file is said to do its surest use alone", () => {
+  const does = (...links) => core.doing({links: links.map(([product, stage, step, more = {}]) =>
+    ({product, stage, step, mine: true, counted: stage === "commercial" && step !== "release", ...more}))});
+  assert.deepEqual(does(["Betazol", "clinical", "fill"], ["Alphamab", "clinical", "vector"], ["Alphamab", "clinical", "fill"]),
+    {does: "Trial supply of", names: ["Alphamab", "Betazol"], steps: ["fill", "vector"]});
+  assert.deepEqual(does(["Alphamab", "clinical", "fill"], ["Betazol", "planned", "cells"]), {does: "Lined up for", names: ["Betazol"], steps: ["cells"]});
+  assert.equal(does(["Alphamab", "commercial", "cells"]).does, "Makes");
+  assert.equal(does(["Alphamab", "commercial", "release"]).does, "Used for");
+  assert.equal(does(["Alphamab", "commercial", "cells", {mine: false}], ["Betazol", "ended", "cells"]), null);
+});
+
 test("the tariff summary keeps who said a plant is used apart", () => {
   const [alpha, beta] = core.supply(P);
   assert.deepEqual([alpha.named.map((x) => [x.town, x.rate]), alpha.eu], [[["Northtown", 0]], []]);

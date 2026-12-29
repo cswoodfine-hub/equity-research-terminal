@@ -618,6 +618,16 @@ export function made(page, site) {
       || (a.name < b.name ? -1 : 1));
 }
 
+/** What a plant with no sales on file does for the company: its surest use, and that alone. */
+export function doing(site) {
+  for (const [stage, does] of [["commercial", "Makes"], ["planned", "Lined up for"], ["clinical", "Trial supply of"]]) {
+    const rows = site.links.filter((l) => l.mine && l.stage === stage), of = (key) => [...new Set(rows.map((l) => l[key]))];
+    // Signing off or packing a medicine on sale is not making it.
+    if (rows.length) return {does: stage === "commercial" && !rows.some((l) => l.counted) ? "Used for" : does, names: of("product").sort(), steps: of("step")};
+  }
+  return null;
+}
+
 /** Whose register names this plant for a medicine, where no US source does. */
 export function onlyFor(m) {
   if (m.markets.has("US") || m.markets.has("World")) return "";

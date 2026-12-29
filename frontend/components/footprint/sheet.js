@@ -290,10 +290,10 @@ function plants(page, act, s) {
   return [head(some ? "Most rests on these" : "Plants that matter most", some ? `Of the ${count(core.shown(page, s).length, "site")} your options leave` : null),
     top.length > 0 && h("section", {class: "part", "data-lead": ""}, folding("top", top.map((x) => {
       const r = x.revenue, share = r.share || 0;
-      const planned = r.size ? [] : core.made(page, x);
+      const use = r.size ? null : core.doing(x);
       return h("div", {class: "bar-row"}, siteRow(x, r.size ? money(r.size, r.unit || r.others[0].unit) : "", act,
         r.share ? `${percent(r.share)} of ${r.year} revenue` : r.booked_by ? `Sales booked by ${r.booked_by}`
-          : planned.length ? `Lined up for ${list(planned.map((m) => m.name))}: ${lower(planned.flatMap((m) => m.steps).map(core.stepLabel))}` : x.place),
+          : use ? `${use.does} ${list(use.names)}: ${lower(use.steps.map(core.stepLabel))}` : x.place),
       share > 0 && h("div", {class: "bar", "aria-hidden": "true"}, h("i", {class: "bar-all", style: `width:${(share * 100).toFixed(1)}%`}),
         r.only_share > 0 && h("i", {class: "bar-only", style: `width:${(r.only_share * 100).toFixed(1)}%`})),
       r.only_products.length > 0 && h("div", {class: "med-sub is-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}), `${core.alone(page, x)} for ${list(r.only_products)}`));
