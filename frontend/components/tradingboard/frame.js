@@ -17,7 +17,7 @@ function copyFonts() {
   return false;
 }
 
-const GUTTER = 14, LEAST = 300, NARROW = 1000, SHORT = 430;
+const GUTTER = 18, LEAST = 300, NARROW = 1000, SHORT = 430;
 let height = 0;
 export const stacked = () => window.innerWidth < NARROW || height < SHORT;
 /* From this frame's top to the bottom of the window. The host is same-origin; where it cannot

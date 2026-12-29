@@ -46,8 +46,8 @@ export function draw(el, T, name, act) {
     const small = !p.dataset.full && el.clientHeight < 15 * rem(), over = r.top - b.top, under = b.bottom - r.bottom;
     p.classList.toggle("grown", small);
     if (small) Object.assign(box.style, over >= under
-      ? {bottom: "100%", height: Math.min(over - 4, 32 * rem()) + "px"}
-      : {top: "100%", height: Math.min(under - 4, 32 * rem()) + "px"});
+      ? {bottom: "100%", maxHeight: Math.min(over - 4, 32 * rem()) + "px"}
+      : {top: "100%", maxHeight: Math.min(under - 4, 32 * rem()) + "px"});
     box.scrollTop = T.waiting ? box.scrollHeight : Math.max(0, ($(".q:last-of-type", box) || [...box.querySelectorAll(".q")].at(-1))?.offsetTop - 6 || 0);
   } else el.closest(".p").classList.remove("grown");
   if (held) { input.focus(); input.setSelectionRange(T.draft.length, T.draft.length); }

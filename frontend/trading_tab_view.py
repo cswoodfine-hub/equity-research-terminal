@@ -66,7 +66,7 @@ PANELS = {
              "nothing on file. Nil: options price no more than the share's ordinary days."),
     "trades": ("How it trades", "Company", ("prices",),
                "Worked out from the stored daily prices and volumes. Beta against its home market."),
-    "positioning": ("Who holds it", "Company", ("holders", "insiders"),
+    "owners": ("Who holds it", "Company", ("holders", "insiders"),
                     "SEC Form 13F, filed up to 45 days after the quarter, and Form 4. Managers over the "
                     "reporting threshold only."),
     "ask": ("Ask", "Ask", (),

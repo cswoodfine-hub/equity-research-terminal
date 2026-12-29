@@ -590,8 +590,8 @@ export function trades(el, d, o, full) {
   box.innerHTML = svg(W, h, s);
 }
 
-/* ---------------- positioning ---------------- */
-export function positioning(el, d, o, full) {
+/* ---------------- owners ---------------- */
+export function owners(el, d, o, full) {
   const R = rem(),
     W = el.clientWidth,
     H = el.clientHeight,
@@ -1586,7 +1586,7 @@ export const PANELS = {
   news,
   next,
   trades,
-  positioning,
+  owners,
   impact,
   like,
   options,

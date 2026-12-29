@@ -21,7 +21,7 @@ export const READY = {
     row([64, 36],
       col([60, 40], p("price"), row([54, 46], p("fundamentals"), p("news"))),
       col(!trust ? [25, 25, 36, 14] : events(d) < 5 ? [34, 21, 31, 14] : [34, 24, 29, 13],
-        p("check"), p("next"), p(lacks(d, d?.hold) ? "trades" : "positioning"), p("ask"))),
+        p("check"), p("next"), p(lacks(d, d?.hold) ? "trades" : "owners"), p("ask"))),
   Readouts: (d) =>
     row([66, 34],
       col(events(d) < 5 ? [42, 58] : [62, 38],

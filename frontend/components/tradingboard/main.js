@@ -12,7 +12,7 @@ const DRAW = {...O.PANELS, ...P.PANELS};
 const END = {cases: O.casesEnd, price: P.priceEnd, news: P.newsEnd, trend: P.trendEnd, compare: P.compareEnd};
 // Drawn from the reads that cover every company, so they need no payload of their own.
 const SHARED = new Set(["funnel", "cases", "moves", "waiting", "record", "check", "compare", "peers", "ask"]);
-const MORE = new Set(["cases", "moves", "waiting", "news", "next", "positioning", "impact", "like", "days", "filings", "buyouts"]);
+const MORE = new Set(["cases", "moves", "waiting", "news", "next", "owners", "impact", "like", "days", "filings", "buyouts"]);
 const TALL = {price: 380, impact: 520, peers: 520, ask: 150, next: 300, funnel: 400, cases: 520};
 
 const board = $("#board"), bar = $("#bar");

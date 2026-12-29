@@ -107,7 +107,7 @@ ON_SCREEN = {"price": "Price chart", "fundamentals": "Fundamentals",
              "strategy_buyouts": "Buyouts and fit",
              # The board of 2026-12-29 (frontend/trading_tab_view.PANELS).
              "check": "Buy or sell?", "next": "Next events", "trades": "How it trades",
-             "positioning": "Who holds it", "impact": "What each event could do",
+             "owners": "Who holds it", "impact": "What each event could do",
              "like": "Past results like these",
              "options": "What the options price, day by day",
              "cash": "Cash and the events it reaches", "four": "Last four results",

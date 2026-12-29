@@ -1065,3 +1065,8 @@ body.stack .dv {
 .upp {
   color: #9ed8be;
 }
+.e2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
