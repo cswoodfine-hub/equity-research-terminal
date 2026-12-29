@@ -1924,7 +1924,11 @@ a.td-lead:hover .t {{ color: var(--up); }}
 
 /* An inline frame leaves a line of text's descent under itself, five pixels the page
    would scroll by. */
-iframe[title*="components.financials"] {{ display: block; }}
+iframe[title*="components.financials"], iframe[title*="components.tradingboard"] {{ display: block; }}
+/* A rerun dims what it has not drawn again yet. The trading board reruns to read, each
+   minute while the market is open, and stays as it is; its Ask panel says it is reading. */
+.st-key-trading_board, .st-key-trading_board[data-stale] {{ opacity: 1 !important; }}
+.st-key-tb_ask_wait {{ display: none; }}
 /* The product card grid scrolls inside its own box. One franchise can hold sixteen
    products, which is four hundred and seventy pixels of cards before the tables under
    them begin; the component sizes its own iframe, so the cap goes on the slot. */

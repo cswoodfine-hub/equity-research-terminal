@@ -450,6 +450,26 @@ def fit(target: dict, acquirer: dict) -> dict:
             "unknown": [k for k, v in met.items() if v is None]}
 
 
+BEST_SHOWN = 12          # pairs kept for each company, for a page about that one company
+
+
+def best_by_company(pairs: list, max_cap: float = SME_CAP) -> dict:
+    """{ticker: its closest pairs}: for a target every buyer, whatever the target's size, and
+    for a buyer the targets under ``max_cap``. ``pairs`` are every pair, closest first. It
+    rides on the lab's own read so a page about one company does not run the lab again."""
+    out: dict = {}
+    for p in pairs:
+        kept = {k: p.get(k) for k in ("target", "target_name", "acquirer", "acquirer_name",
+                                      "market_cap", "met", "count")}
+        kept["lead"] = (p.get("lead") or {}).get("name")
+        small = isinstance(p.get("market_cap"), (int, float)) and p["market_cap"] <= max_cap
+        for ticker in (p["target"],) + ((p["acquirer"],) if small else ()):
+            mine = out.setdefault(ticker, [])
+            if len(mine) < BEST_SHOWN:
+                mine.append(kept)
+    return out
+
+
 def lab_rows(targets: list, acquirers: list, target: str | None = None,
              acquirer: str | None = None, max_cap: float = SME_CAP, limit: int = 60) -> dict:
     """Every target under ``max_cap`` against every acquirer, most conditions met first,
@@ -460,20 +480,23 @@ def lab_rows(targets: list, acquirers: list, target: str | None = None,
     if target:
         pool = [t for t in targets if t["ticker"] == target.upper()]
     buyers = [a for a in acquirers if not acquirer or a["ticker"] == acquirer.upper()]
-    pairs = []
-    for t in pool:
-        for a in buyers:
-            f = fit(t, a)
-            pairs.append({"target": t["ticker"], "target_name": t["name"],
-                          "target_engine": t["engine"], "market_cap": t.get("market_cap"),
-                          "lead": t.get("lead"), "platforms": t.get("platforms"),
-                          "acquirer": a["ticker"], "acquirer_name": a["name"],
-                          "acquirer_cap": a.get("market_cap"),
-                          "loe_share_5y": a.get("loe_share_5y"),
-                          "assets_in_area": (a.get("areas") or {}).get((t.get("lead") or {}).get("area"), 0),
-                          "bought_in_area": (a.get("bought_areas") or {}).get((t.get("lead") or {}).get("area"), []),
-                          **f})
-    pairs.sort(key=lambda p: (-p["count"], p["market_cap"] or 0, p["acquirer"]))
+
+    def paired(t: dict, a: dict) -> dict:
+        area = (t.get("lead") or {}).get("area")
+        return {"target": t["ticker"], "target_name": t["name"], "target_engine": t["engine"],
+                "market_cap": t.get("market_cap"), "lead": t.get("lead"),
+                "platforms": t.get("platforms"), "acquirer": a["ticker"],
+                "acquirer_name": a["name"], "acquirer_cap": a.get("market_cap"),
+                "loe_share_5y": a.get("loe_share_5y"),
+                "assets_in_area": (a.get("areas") or {}).get(area, 0),
+                "bought_in_area": (a.get("bought_areas") or {}).get(area, []), **fit(t, a)}
+
+    def closest(pairs: list) -> list:
+        return sorted(pairs, key=lambda p: (-p["count"], p["market_cap"] or 0, p["acquirer"]))
+
+    pairs = closest([paired(t, a) for t in pool for a in buyers])
+    best = {} if target or acquirer else best_by_company(
+        closest([paired(t, a) for t in targets for a in acquirers]), max_cap)
     # Every acquirer's count for the targets that lead the list, so a grid of them has a
     # figure in every cell and a blank never stands for "not in the top rows".
     lead, seen = [], set()
@@ -488,7 +511,7 @@ def lab_rows(targets: list, acquirers: list, target: str | None = None,
                          if p["target"] in seen]}
     return {"pairs": pairs[:limit], "total": len(pairs), "targets": len(pool),
             "acquirers": len(buyers), "unvalued_targets": unvalued, "max_cap": max_cap,
-            "matrix": matrix}
+            "matrix": matrix, "best": best}
 
 
 # --- reading the book -----------------------------------------------------------------

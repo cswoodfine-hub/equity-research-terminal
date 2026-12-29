@@ -47,6 +47,7 @@ import scorecard_chart
 import treemap
 import theme as T
 import trading_page
+import trading_tab_page
 import strategy_page
 import strategy_view
 import lab_view
@@ -10813,6 +10814,24 @@ def api_post_body(base: str, path: str, body: dict, timeout: int = 300):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _trading_events(items: list, programmes: list, stakes: dict, today, moves: dict, close) -> list:
+    """The dated events ahead as Key insights lists them, for the Trading tab's board."""
+    import drivers as DRV
+    import insights_view as IV
+    rows = _ki_readouts(items, today, prose=DRV.indication_prose, min_pct=DRV.DRIVER_MIN_PCT,
+                        programmes=programmes, shown=10_000)["rows"]
+    return IV.coming(stakes, rows, today, moves, close)
+
+
+def _trading_expiries(reads: dict, record: dict, today) -> list:
+    """The next products to lose exclusivity as Key insights lists them, for the board."""
+    import insights_view as IV
+    verdict = reads.get("forecast") or None
+    found = _ki_expiries((reads.get("exclusivities") or {}).get("assets") or [], verdict, record,
+                         None, today, _ki_forecast_state(verdict, None) == "modelled")
+    return IV.expiries((found or {}).get("all") or [], _ki_expiry_near(today))
+
+
 # The house's own builders, handed to the Trading tab's page module so a panel on the board
 # reads as the page it was lifted from: the section rule, the state block, the folded
 # note, the Ask box's sending and its list of reads, and the price chart's frame.
@@ -10820,7 +10839,8 @@ _TRADING_KIT = types.SimpleNamespace(
     section=section, state=state, note=note, ask_send=_ask_send, ask_reads=_ask_reads_html,
     draw_chart=drawchart.draw_chart, report_lead=_report_lead,
     report_landed=_report_landed, snapshot_strip=snapshot_strip,
-    board_grid=boardgrid.board_grid)
+    board_grid=boardgrid.board_grid, comps=_comps_valuation_payload,
+    events_ahead=_trading_events, expiries=_trading_expiries)
 
 # The same for the Strategy page, whose Ask box is the book's own conversation and is told
 # the tab's horizon and the filters through ``context_key``, and whose price chart is the
@@ -12145,9 +12165,11 @@ def _company_tabs():
 
     if not _lazy or _panels["trading"].open:
         with _panels["trading"]:
-            trading_page.render(api_base, ticker, (company or {}).get("name") or "",
-                                _TRADING_KIT, feed=feed, prices=prices, tickers=tickers,
-                                historical=bool(asof_state))
+            _name = (company or {}).get("name") or ""
+            if asof_state or not trading_tab_page.on() or not trading_tab_page.render(
+                    api_base, ticker, _name, _TRADING_KIT, prices=prices, tickers=tickers):
+                trading_page.render(api_base, ticker, _name, _TRADING_KIT, feed=feed,
+                                    prices=prices, tickers=tickers, historical=bool(asof_state))
 
     # --- Universe: what moved across coverage since you last looked -------
     if not _lazy or universe_tab.open:
