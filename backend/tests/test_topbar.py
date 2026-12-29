@@ -109,9 +109,9 @@ def test_a_refresh_from_here_names_each_source_that_failed_in_its_own_words():
 
 def test_a_run_read_from_the_book_says_where_the_sources_are():
     partial = TB.run_notes({"finished_at": "2026-12-28 07:20:48", "status": "partial"}, None)
-    assert "Book and data" in partial
+    assert "a refresh started from here" in partial and "Book and data" not in partial
     clean = TB.run_notes({"finished_at": "2026-12-28 07:20:48", "status": "complete"}, None)
-    assert "Book and data" not in clean
+    assert "started from here" not in clean
 
 
 # --------------------------------------------------------------- the stylesheet

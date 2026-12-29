@@ -852,27 +852,14 @@ def test_the_band_is_one_height_with_taller_ranked_rows():
     assert UC.RANK_ROWS == 5
 
 
-# ------------------------------------------------------------------------- the switch
-@pytest.fixture(scope="module")
-def switch():
-    tree = ast.parse(APP.read_text(), feature_version=(3, 9))
-    keep = [n for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "_universe_redesigned"]
-    space: dict = {}
-    exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
-    return space
-
-
-def test_every_engine_takes_the_command_centre_on_its_overview(switch):
-    """Big pharma, the catalyst focus list and cell and gene each read as their own group;
-    the other views are not the command centre's."""
-    on = switch["_universe_redesigned"]
-    for t, engine in (("LLY", "pharma"), ("SNY", "pharma"), ("CAPR", "biotech"),
-                      ("CRSP", "cellgene"), ("ABEO", "cellgene"), ("INCY", None)):
-        assert on(t, "Overview", engine)
-    for view in ("Markets", "Policy", "Coverage", "Book and data"):
-        assert not on("CRSP", view, "cellgene")
-    assert "_REDESIGN_TICKERS" not in APP.read_text()
+# --------------------------------------------------------------- one view, no selector
+def test_the_tab_opens_on_the_board_with_no_view_selector():
+    """The user's decision of 2026-12-29: the overview alone, and its row given back."""
+    source = APP.read_text()
+    assert "universe_view" not in source and "universe_view" not in UNIVERSE_CSS.read_text()
+    for gone in ("_markets_view", "_policy_view", "_coverage_view", "_book_data_view"):
+        assert gone not in source
+    assert "_REDESIGN_TICKERS" not in source
 
 
 def test_cell_and_gene_reads_its_own_week_like_the_focus_list():
@@ -886,10 +873,9 @@ def test_every_other_company_keeps_todays_overview_called_as_before():
     source = APP.read_text()
     # Found and compared without regard to indentation: the Universe and Key insights
     # bodies sit inside the lazy tab guards since 2026-12, four spaces further in.
-    block = source[source.index('if _view == "Markets":'):]
+    block = source[source.index("if not universe_page.render("):]
     block = " ".join(block[:block.index("with insights_tab:")].split())
-    assert ('_universe_redesigned(ticker, _view, (company or {}).get("engine"))' in block
-            and "universe_page.render(api_base, ticker, engine)" in block)
+    assert "universe_page.render(api_base, ticker, engine)" in block
     assert ("_universe_overview(api_base, engine, _engine_name, _covered, "
             "_all_changes, universe_feed)") in block
     # The evidence queue panel was removed on 2026-10-30. Every assumption already
@@ -899,7 +885,7 @@ def test_every_other_company_keeps_todays_overview_called_as_before():
     # clicked.
     assert "_review_queue_panel" not in source
     overview = source[source.index("def _universe_overview("):
-                      source.index("def _markets_view(")]
+                      source.index("def _ira_strip(")]
     assert "universe_page" not in overview and "universe_cc" not in overview
 
 

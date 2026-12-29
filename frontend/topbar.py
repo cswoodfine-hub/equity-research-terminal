@@ -129,7 +129,7 @@ def updated(run: dict | None) -> str:
 def run_notes(run: dict | None, last_run: dict | None, error: str | None = None) -> str:
     """What the refresh panel says over its button. ``last_run`` is the answer to a refresh
     this page started, which carries each source's own words; a run read from the book does
-    not, and the reader is told where those are."""
+    not, and the reader is told where to find them."""
     s = run_state(run)
     out = [f'<div class="tb-n"><b>{esc(s["said"])}</b>']
     if error:
@@ -150,8 +150,8 @@ def run_notes(run: dict | None, last_run: dict | None, error: str | None = None)
             out.append("<p>No source reported an error, so something outside the fetchers "
                        "marked it partial.</p>")
     elif s["word"] == "partial":
-        out.append("<p>Partial means at least one source reported a problem. Which one is on "
-                   "the Universe tab, under Book and data.</p>")
+        out.append("<p>Partial means at least one source reported a problem. The run's log "
+                   "names it, and so does a refresh started from here.</p>")
     out.append("<p>A full refresh asks every source about every company and takes a while."
                "</p></div>")
     return "".join(out)

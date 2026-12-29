@@ -28,10 +28,22 @@ useTips(tip, notip);
 const sw = (k, options) => `<div class="sw" role="group" data-sw="${k}">${options.map(([v, n]) =>
   `<button data-v="${v}" aria-pressed="${v === S[k]}">${n}</button>`).join("")}</div>`;
 const drawn = [];
-const panel = (area, title, end, draw, beside = "") => {
+const panel = (area, title, end, draw, beside = "", under = "") => {
   drawn.push(draw);
-  return `<section class="p" style="grid-area:${area}"><div class="h"><h2>${title}</h2>${beside}<span class="end">${end}</span></div><div class="f"></div></section>`;
+  return `<section class="p" style="grid-area:${area}"><div class="h"><h2>${title}</h2>${beside}<span class="end">${end}</span></div>${under}<div class="f"></div></section>`;
 };
+
+/* The line under the index's name: the group against its peers over the window, where the
+   open company stands in it, and the day of the closes. */
+function lead(group, I, big) {
+  const L = G.lead[{m1: "1m", m3: "3m", y: "1y"}[S.w]], f = (v) => `<b class="${cl(v)}">${pc(v)}</b>`;
+  const rank = O.filter((t) => mv(C[t]) != null).sort((p, q) => mv(C[q]) - mv(C[p])), at = rank.indexOf(G.focus);
+  return `<div class="lead"><span class="el">${G.partial ? `<span class="flag">${E(G.partial)}</span> ` : ""}${
+    L && L[0] != null && L[1] != null && big ? `US median ${f(L[0])}, Europe ${f(L[1])}`
+      : `${GROUP[G.engine] || "The group"} ${f(group)}, ${E(G.bench.name)} ${f(last(I.b) / 100 - 1)}`}${
+    at < 0 ? "" : `, ${G.focus} ${f(mv(C[G.focus]))} <span class="m">${at + 1} of ${rank.length}</span>`
+  }</span><span class="m">closes to ${dm(G.closed)}</span></div>`;
+}
 
 function draw() {
   if (!G || !O.length) return;
@@ -43,8 +55,8 @@ function draw() {
     `minmax(0,37fr) minmax(0,37fr) minmax(0,22fr) ${fda ? "4.4rem " : ""}3.3rem`;
   $("main").innerHTML =
     panel("1/1/2/2", "The morning read", read ? `AI summary of trade press, ${dm(read)}` : "", P.read) +
-    panel("1/2/2/4", "Equal-weighted index", "start = 100", P.index,
-      `<span class="big">${last(I.avg).toFixed(1)}</span><span class="pill ${cl(group)}" style="background:${group < 0 ? "#3A2019" : "#17332B"}">${pc(group)}</span>`) +
+    panel("1/2/2/4", '<span class="wide">Equal-weighted </span>index', sw("w", [["d", "Day"], ["w", "Week"], ["m1", "1M"], ["m3", "3M"], ["y", "1Y"]]), P.index,
+      `<span class="big">${last(I.avg).toFixed(1)}</span><span class="pill ${cl(group)}" style="background:${group < 0 ? "#3A2019" : "#17332B"}">${pc(group)}</span>`, lead(group, I, big)) +
     panel("1/4/2/5", "Market map", sw("col", [["move", "Move"], ["ours", "Novatalis"], ["st", "Analysts"]]), P.map) +
     panel("2/1/3/3", "This week, ranked", `${dm(G.since)} to ${dm(G.until)}` + sw("wk", [["lead", "Headlines"], ["type", "By type"]]), P.week) +
     (big ? panel("2/3/3/4", "Sector news", "beyond our coverage", P.sec)
@@ -55,16 +67,6 @@ function draw() {
       sw("yrs", [[1, "1 year"], [2, "2 years"]]), P.sky) +
     (fda ? `<section class="strip" style="grid-row:4"><div class="lab"><h2>FDA approvals ${G.today.slice(0, 4)}</h2><p>${G.approvals.length} this year</p><p><span style="color:#5B9BE6">●</span> drug <span style="color:#4FB3BF">◆</span> biologic</p></div><div class="f" id="fda"></div></section>` : "") +
     `<section class="strip" style="grid-row:${fda ? 5 : 4}"><div class="lab"><h2>Cheap to expensive</h2><p>${O.every((t) => C[t].call) ? "Novatalis, 12 months ahead" : "our 12 months, grey: not rated"}</p></div><div class="cells">${cells()}</div></section>`;
-
-  const L = G.lead[{m1: "1m", m3: "3m", y: "1y"}[S.w]], f = (v) => `<b class="${cl(v)}">${pc(v)}</b>`;
-  const rank = O.filter((t) => mv(C[t]) != null).sort((p, q) => mv(C[q]) - mv(C[p])), at = rank.indexOf(G.focus);
-  $("lead").innerHTML = (G.partial ? `<span class="flag">${E(G.partial)}</span> ` : "") +
-    (L && L[0] != null && L[1] != null && big ? `US median ${f(L[0])}, Europe ${f(L[1])}`
-      : `${GROUP[G.engine] || "The group"} ${f(group)}, ${E(G.bench.name)} ${f(last(I.b) / 100 - 1)}`) +
-    (at < 0 ? "" : `, ${G.focus} ${f(mv(C[G.focus]))} <span class="m">${at + 1} of ${rank.length}</span>`);
-  $("cls").textContent = `closes to ${dm(G.closed)}`;
-  $("win").innerHTML = Object.entries(WINDOWS).map(([k, [n]]) =>
-    `<button data-win="${k}" aria-pressed="${k === S.w}">${n}</button>`).join("");
   // Before the frame has its height a panel has none either: it is drawn once it does.
   document.querySelectorAll("main .p .f").forEach((el, i) => {
     if (el.clientHeight > 40) drawn[i](el, el.clientWidth, el.clientHeight);
@@ -198,7 +200,6 @@ document.addEventListener("click", (e) => {
   if ((b = q("main [data-w]"))) { clearTimeout(wait); return pinned && from === b ? unpop() : popup(b, true); }
   if (pinned && !q("#pop")) unpop();
   if (q("[data-x]")) { $("dr").hidden = true; return undefined; }
-  if ((b = q("[data-win]"))) { S.w = b.dataset.win; keep(); return draw(); }
   if ((b = q("[data-sw] [data-v]"))) {
     const k = b.closest("[data-sw]").dataset.sw;
     S[k] = k === "yrs" ? +b.dataset.v : b.dataset.v;

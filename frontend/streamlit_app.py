@@ -56,8 +56,6 @@ import trading_tab_page
 import strategy_page
 import strategy_view
 import lab_view
-import book_data_view as BDV
-import news_value_view as NVV
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
@@ -107,7 +105,7 @@ if getattr(_CR, "REVISION", 0) < 7:
     importlib.reload(_CR)            # catalysts_page holds it; reloaded in place
 if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
-if getattr(universe_page, "REVISION", 0) < 5:
+if getattr(universe_page, "REVISION", 0) < 6:
     universe_page = importlib.reload(universe_page)
 if getattr(forecast_tab_page, "REVISION", 0) < 1:
     forecast_tab_page = importlib.reload(forecast_tab_page)
@@ -118,15 +116,6 @@ if getattr(T, "REVISION", 0) < 5:
 DEFAULT_API = os.getenv("ER_API_BASE", "http://localhost:8000")
 DEFAULT_TICKER = "LLY"
 
-def _universe_redesigned(ticker: str, view: str, engine: str | None = None) -> bool:
-    """True when the Universe tab draws the command centre (universe_page, universe_cc):
-    the Overview view of every company, read as its engine's group: big pharma, the
-    catalyst focus list and cell and gene, the last two against XBI. It was the eighteen
-    big pharma companies and the focus list, which left cell and gene on a page a
-    generation older. Markets, Policy, Coverage, Book and data and the as-of branch stay,
-    and the old overview still draws where the command centre's read fails."""
-    return view == "Overview"
-
 
 def _catalysts_redesigned(ticker: str) -> bool:
     """True when the Catalysts tab draws the dated readout list (catalysts_page,
@@ -136,6 +125,7 @@ def _catalysts_redesigned(ticker: str) -> bool:
     still draw where the read fails, and everywhere with ER_CATALYSTS_REDESIGN=0, which is
     how its own tests reach it."""
     return os.getenv("ER_CATALYSTS_REDESIGN", "1") != "0"
+
 
 # The landing page renders inside a component iframe, which inherits none of the host
 # page's CSS variables, so the tokens it needs are handed across. One source of truth
@@ -1678,43 +1668,6 @@ def _flip_date(value) -> str:
     """
     return "".join(str(9 - int(ch)) if ch.isdigit() else ch
                    for ch in str(value or "")[:10])
-
-
-# What the chip says for a feed item. The feed's own kind is a mechanism word; these are
-# what the thing is.
-_FEED_FIGURE = {"catalyst": "Catalyst", "loe": "Exclusivity", "filing": "Filing",
-                "market": "Rates", "policy": "Policy"}
-
-# Shorter than the universe row's limit, because a catalyst headline is a registry trial
-# title, "Phase 3, A Study of Lebrikizumab in Adult Participants With Moderate to Severe
-# Atopic Dermatitis", and these boxes are half the page wide. At the shared limit every
-# one of them ran to four lines and the column set the height of the whole tab. The full
-# title is the first row of the detail, so opening the box loses nothing.
-_FEED_LEAD_CHARS = 54
-
-
-def _feed_lead(item) -> dict:
-    full = item.get("headline") or ""
-    rows = []
-    if len(full) > _FEED_LEAD_CHARS:
-        rows.append({"label": "Full title", "value": full})
-    if item.get("reason"):
-        rows.append({"label": "Why it is flagged", "value": item["reason"]})
-    if item.get("significance"):
-        rows.append({"label": "Significance", "value": item["significance"]})
-    if item.get("change_type"):
-        rows.append({"label": "Change", "value": item["change_type"]})
-    return {
-        "kind": item.get("kind") or "filing",
-        "figure": _FEED_FIGURE.get(item.get("kind"), item.get("kind") or "Item"),
-        "ticker": item.get("ticker") or "",
-        "headline": (full if len(full) <= _FEED_LEAD_CHARS
-                     else full[:_FEED_LEAD_CHARS - 1].rstrip() + "…"),
-        "date": (item.get("date") or "")[:10],
-        "summary": rows,
-        "evidence": item.get("evidence") or "",
-        "url": item.get("url") or "",
-    }
 
 
 # --- Statements ----------------------------------------------------------
@@ -7894,42 +7847,6 @@ def _coverage_columns(count: int, max_rows: int = 2, widest: int = 12) -> int:
     return min(max(-(-count // max(max_rows, 1)), 1), widest)
 
 
-# --- the market level ------------------------------------------------------------
-# What the book is discounted against, above what moved. The four rate series and the
-# ECB crosses have been fetched since the terminal was built and read by two functions
-# between them, so the level a valuation was struck at was never on a screen.
-
-_RATE_LABELS = {"DGS10": "10-year Treasury", "DFII10": "10-year real",
-                "T10YIE": "breakeven", "BAMLC0A3CAEY": "single-A yield"}
-# The owner is named on the cell so the level is never read as ours, and named in full
-# in the note below. In full on the cell it wrapped the date onto a second line and
-# made one tile taller than the eight beside it.
-_OWNER_SHORT = {"ICE Data Indices, LLC": "ICE"}
-# A ticker is what the endpoint is keyed on. A reader wants the index.
-_BENCHMARK_NAMES = {"^GSPC": "S&P 500", "^VIX": "VIX", "XLV": "XLV health",
-                    "XBI": "XBI biotech"}
-# A month, because it is long enough for a rate to have moved and short enough that the
-# move is still the one a reader is carrying in their head.
-_MARKETS_DAYS = 30
-
-
-def _day(iso) -> str:
-    """18 Sep, from an ISO date. The year is dropped: every cell is within the month."""
-    if not iso:
-        return ""
-    try:
-        return dt.date.fromisoformat(str(iso)[:10]).strftime("%-d %b")
-    except ValueError:
-        return str(iso)[:10]
-
-
-# How the two lanes read on the page. The key is the lane and the value is what it is
-# about, short enough to sit in a chip beside the date.
-_POLICY_LANES = {"bis_pharma": "Section 232 tariffs",
-                 "cms_ira": "Medicare negotiation"}
-_POLICY_DAYS = 730
-
-
 # --- Key insights: the company on one page (company-scorecard.md 1.3 and 5.3) -------
 # Every number on the tab is a scorecard object, a figure the strip has always read, or a
 # catalyst or change row, and each is said once: the strip holds what the bars and the
@@ -10518,122 +10435,6 @@ def _pulse_html(got: dict, days_open: int = 1) -> str:
     return "".join(out)
 
 
-# The state in a word for the column, and the sentence it means for the tooltip. A table
-# of seventy-five is read down its left edge, so the column has to be short.
-_COVERAGE_STATES = {
-    "complete": ("complete", "ok",
-                 "every product it sells is modelled and the sum reaches a value"),
-    "partial": ("partial", "warn",
-                "priced, with revenue the book carries at nothing"),
-    "no product modelled": ("no product", "bad",
-                            "nothing it sells is modelled, so no value is published"),
-    "refused": ("refused", "warn",
-                "the sum stops before an equity value, for the reason beside it"),
-    "error": ("error", "bad", "the company could not be valued at all"),
-}
-
-
-def _book_data_view(api_base: str) -> None:
-    """Where each number comes from and whether the book reconciles: the last full
-    refresh's sources in lineage order, then every check the book runs as a count over its
-    whole, with the list behind it a click away (backend/book_data.py)."""
-    try:
-        board = api_get(api_base, "/book/data")
-    except Exception as exc:                                        # noqa: BLE001
-        state("Book and data unavailable", f"the API did not answer: {exc}", error=True)
-        return
-    try:
-        watch = api_get(api_base, "/watch")
-    except Exception:                                               # noqa: BLE001
-        watch = None
-    st.markdown('<div class="byline">Every figure in the terminal is rebuilt from the '
-                'sources below on each refresh. The checks under them say where the book '
-                'is complete and where it is not; select a tile for the list behind it.'
-                '</div>', unsafe_allow_html=True)
-    section("Data sources", basis="in lineage order, as the last full refresh read them")
-    st.markdown(BDV.source_cards(board), unsafe_allow_html=True)
-    st.markdown(BDV.run_line(board, watch), unsafe_allow_html=True)
-    section("Data quality", count=len(board.get("tiles") or []),
-            basis="each check as a count over its whole")
-    st.markdown(BDV.tiles_html(board), unsafe_allow_html=True)
-    note("Green is complete, amber is not, grey is still computing: company reads come "
-         "from the cache the API keeps warm, so a tile says how many it has not read "
-         "rather than counting them as none. Recorded prices that were not closes are a "
-         "record kept and scored both ways, not a fault to clear.")
-
-
-def _coverage_view(api_base: str) -> None:
-    """How complete the book is, which is the question that has no page anywhere else.
-
-    The terminal covers seventy-five companies and the honest refusals it makes are
-    invisible one page at a time: a company that stops at enterprise value because its
-    debt is unresolved reads, from outside, exactly like one nobody has got to. This
-    separates the two and sorts by what is worth doing next, which is the revenue the
-    book carries at nothing.
-    """
-    try:
-        board = api_get(api_base, "/completeness")
-    except Exception:                                               # noqa: BLE001
-        state("Coverage unavailable", "The completeness board did not answer.")
-        return
-    totals = board.get("totals") or {}
-    section("Coverage", count=totals.get("companies"),
-            basis=f"as of {board.get('as_of')}"
-                  + (f", cached {board.get('cached_seconds')}s" if board.get("cached_seconds") else ""))
-    figs = [
-        (f"{totals.get('complete', 0)}", "complete", "up", "every product modelled"),
-        (f"{totals.get('partial', 0)}", "partial", "", "priced, with revenue at nothing"),
-        (f"{totals.get('no_product_modelled', 0)}", "no product", "down",
-         "nothing they sell is modelled"),
-        (f"{totals.get('refused', 0)}", "refused", "", "the sum stops before equity"),
-        (f"${(totals.get('unmodelled_revenue_musd') or 0):,.0f}mm", "carried at nothing",
-         "down", "reported revenue no model holds"),
-        (f"{totals.get('guidance_stale', 0)} of {totals.get('guidance_rows', 0)}",
-         "guidance stale", "", "a quarter and a half past its reading"),
-    ]
-    st.markdown(
-        '<div class="ki-figs">' + "".join(
-            f'<div class="ki-f" title="{_ki_attr(tip)}"><span class="v {tone}">'
-            f'{html_escape(value)}</span><span class="k">{html_escape(key)}</span></div>'
-            for value, key, tone, tip in figs) + "</div>",
-        unsafe_allow_html=True)
-
-    rows = sorted(board.get("rows") or [],
-                  key=lambda r: -(r.get("unmodelled_revenue_musd") or 0))
-    body = []
-    for row in rows:
-        label, tone, meaning = _COVERAGE_STATES.get(
-            row.get("state"), (row.get("state") or "", "", ""))
-        cov = row.get("coverage")
-        guid = row.get("guidance") or {}
-        gap = guid.get("gap_pct")
-        guid_text = ("no guidance on file" if not guid.get("ok")
-                     else f"{gap:+.1%} vs guidance of {guid.get('as_of')}"
-                          + (" (stale)" if guid.get("stale") else ""))
-        unmodelled = row.get("unmodelled_revenue_musd") or 0
-        count = row.get("unmodelled_products") or 0
-        # What to do about it, not a second printing of the state: the reasons where the
-        # sum refused, the products carried at nothing where it did not.
-        why = "; ".join(row.get("missing") or [])
-        if not why and count:
-            why = f"{_ki_plural(count, 'product')} carried at nothing"
-        body.append(
-            f'<tr><td class="t">{html_escape(row.get("ticker") or "")}</td>'
-            f'<td class="s {tone}" title="{_ki_attr(meaning)}">{html_escape(label)}</td>'
-            f'<td class="n">{"" if cov is None else f"{cov:.0%}"}</td>'
-            f'<td class="n">{f"${unmodelled:,.0f}mm" if unmodelled else ""}</td>'
-            f'<td class="g">{html_escape(guid_text)}</td>'
-            f'<td class="w" title="{_ki_attr(why)}">{html_escape(why[:88])}</td></tr>')
-    st.markdown(
-        '<table class="cov"><thead><tr><th>company</th><th>state</th>'
-        '<th class="n">revenue covered</th><th class="n">carried at nothing</th>'
-        '<th>against guidance</th><th>what is missing</th></tr></thead>'
-        f'<tbody>{"".join(body)}</tbody></table>', unsafe_allow_html=True)
-    note("Read as a work queue: the companies are sorted by the revenue the book carries "
-         "at nothing, which is what a model is worth writing for. A refusal is a state "
-         "rather than a gap, and the reason is the column beside it.")
-
-
 # --- Slips and exclusivities, per company --------------------------------
 # The week's counted record on the Universe tab used to carry these for the whole group.
 # A slip is a fact about a study and an expiry a fact about a product, so each is read
@@ -11029,131 +10830,6 @@ def _universe_overview(api_base, engine, _engine_name, _covered, _all_changes,
         state("No price history yet",
               "Press Refresh all in the top bar to pull daily closes.")
 
-def _markets_view(api_base: str, feed: list) -> None:
-    """The standing level, and any move already flagged against it.
-
-    On its own view rather than above the headlines. It is the level everything else
-    is read against, which made it a reasonable thing to lead with and a poor thing to
-    lead with every day: it changes slowly and the page it sat on answers what moved.
-    """
-    _markets_strip(api_base)
-    moves = [it for it in feed if it.get("kind") == "market"]
-    if moves:
-        section("Flagged moves", f"{len(moves)}",
-                "measured against the level the book last priced at")
-        st.markdown(_leads([_feed_lead(it) for it in moves], 3, 2),
-                    unsafe_allow_html=True)
-    else:
-        section("Flagged moves", "none", "nothing has crossed its bar")
-        state("No rate or currency move is flagged",
-              "A bar is crossed against the level the last flag was written from, not "
-              "against yesterday: the ten-year writes a row at 10bp and a note at "
-              "25bp, the breakeven at 10bp, single-A at 25bp, and a reporting cross "
-              "at 2%. Quiet is an answer.")
-
-
-def _docket(docket: str | None) -> str:
-    """The docket number alone, for the column a ticker would occupy.
-
-    It plays the ticker's part here: the short, fixed-width thing a reader runs an eye
-    down before reading any title. The agencies write it differently, "CMS-4219-N"
-    against "Docket No. 250414-0065", so the prose comes off and the number stays. A
-    row naming two dockets keeps the first and says so with an ellipsis.
-    """
-    text = (docket or "").strip()
-    if not text:
-        return ""
-    text = re.sub(r"^Docket\s+No\.?\s*", "", text, flags=re.I)
-    if " and " in text:
-        text = text.split(" and ")[0].strip() + "…"
-    return text[:18]
-
-
-def _policy_lead(item: dict) -> dict:
-    """One policy document as the same box a headline gets.
-
-    The rail was a four-column table, which read as a database dump next to boxes
-    everywhere else on the page. Nothing about the content wanted its own component:
-    a dated thing with a title, a source and a few fields is what the lead box is.
-
-    The lane goes in the slot a ticker would take, because it plays the same part: the
-    scannable left column a reader reads down before reading any sentence.
-    """
-    title = item.get("title") or ""
-    rows = []
-    if len(title) > _FEED_LEAD_CHARS:
-        rows.append({"label": "Full title", "value": title})
-    if item.get("docket_id"):
-        rows.append({"label": "Docket", "value": item["docket_id"]})
-    if item.get("doc_type"):
-        rows.append({"label": "Document", "value": item["doc_type"]})
-    if item.get("effective_on"):
-        rows.append({"label": "Effective", "value": item["effective_on"]})
-    if item.get("comments_close_on"):
-        rows.append({"label": "Comments close", "value": item["comments_close_on"]})
-    rows.append({"label": "Published", "value": item.get("published_on") or ""})
-    # The chip carries the one thing a reader can act on where there is one, and what
-    # kind of document it is where there is not. Not the lane: these are grouped under
-    # a lane heading, and repeating it put the same three words in the heading, the
-    # chip and the left column of every card.
-    today = dt.date.today().isoformat()
-    due = item.get("comments_close_on")
-    figure = (f"closes {_day(due)}" if due and due >= today
-              else (item.get("doc_type") or "Document"))
-    return {"kind": "policy", "figure": figure,
-            "ticker": _docket(item.get("docket_id")),
-            "headline": (title if len(title) <= _FEED_LEAD_CHARS
-                         else title[:_FEED_LEAD_CHARS - 1].rstrip() + "…"),
-            "date": (item.get("published_on") or "")[:10],
-            "summary": rows, "evidence": "", "url": item.get("url") or ""}
-
-
-def _policy_view(api_base: str) -> None:
-    """The policy documents, on their own view rather than above the headlines.
-
-    It is context and it reads as context: a weaker claim than anything else on the
-    tab, carrying no modelled number. Putting it first said the opposite.
-    """
-    try:
-        got = api_get(api_base, f"/policy?days={_POLICY_DAYS}")
-    except Exception:
-        state("Policy is not available",
-              "The API did not answer /policy. Start the backend, or run a refresh to "
-              "fill the lane.")
-        return
-    items = got.get("items") or []
-    if not items:
-        state("No policy documents on file",
-              "Two lanes are fetched: Section 232 tariffs on pharmaceuticals, and "
-              "Medicare drug price negotiation rulemaking. A refresh fills them.")
-        return
-
-    today = dt.date.today().isoformat()
-    open_now = [i for i in items
-                if (i.get("comments_close_on") or "") >= today]
-    if open_now:
-        section("Open for comment", f"{len(open_now)}",
-                "a deadline a reader can still act on")
-        st.markdown(_leads([_policy_lead(i) for i in open_now], 3, 2),
-                    unsafe_allow_html=True)
-
-    for lane, about in (got.get("lanes") or {}).items():
-        mine = [i for i in items if i.get("lane") == lane and i not in open_now]
-        if not mine:
-            continue
-        section(_POLICY_LANES.get(lane, lane), f"{len(mine)}", about)
-        st.markdown(_leads([_policy_lead(i) for i in mine], 3, 2),
-                    unsafe_allow_html=True)
-
-    note("Two lanes, each gated on what was measured rather than on an agency and a "
-         "search term. Without the gates a Framework for Artificial Intelligence "
-         "Diffusion lands in the pharmaceutical tariff lane, and six recurring agency "
-         "information collection notices land in the drug pricing one carrying real "
-         "comment deadlines. Nothing here is a modelled number and nothing here is "
-         "multiplied into a value: the imported share of cost of goods is not free "
-         "data and the terms of a pricing deal are undisclosed, so an applied figure "
-         "would be invention with a citation attached. Dates are the documents' own.")
-
 
 def _ira_strip(api_base: str, ticker: str) -> None:
     """Medicare price negotiation for this company, where CMS has selected anything.
@@ -11200,85 +10876,6 @@ def _ira_strip(api_base: str, ticker: str) -> None:
          "an amount free data cannot show. The two are shown side by side and never "
          "multiplied, because their product would be a loss estimate built from two "
          "gross figures.")
-
-
-def _markets_strip(api_base: str) -> None:
-    """The standing level, one tile per series, each dated to its own publication day.
-
-    Rates carry no colour. The app's convention is green up and red down as pure
-    direction, and on this book a rate rising is value-negative, so a green ten-year
-    would read as good news for the opposite of the reason it is here. The crosses and
-    the index keep the colour, because a stronger euro and a higher market both do lift
-    what this book is worth.
-    """
-    try:
-        built = api_get(api_base, f"/markets?days={_MARKETS_DAYS}")
-    except Exception:
-        return                                   # a strip is context, never a blocker
-    rates = [r for r in (built.get("rates") or []) if r.get("value") is not None]
-    crosses = [f for f in (built.get("fx") or []) if f.get("rate") is not None]
-    marks = [b for b in (built.get("benchmarks") or []) if b.get("close") is not None]
-    if not (rates or crosses or marks):
-        return
-
-    days = built.get("days") or _MARKETS_DAYS
-    section("Markets", f"{days}-day change", "the level the book is discounted at")
-
-    tiles = []
-    for r in rates:
-        move = (f"{T.num(r['change_bp'], 0)}bp" if r.get("change_bp") is not None
-                else "")
-        if move and (r.get("change_bp") or 0) > 0:
-            move = "+" + move
-        owner = r.get("restricted_to")
-        short = _OWNER_SHORT.get(owner, owner)
-        tiles.append((_RATE_LABELS.get(r["series"], r["series"]),
-                      T.pct(r["value"] * 100, 2), "", move, "",
-                      " · ".join(x for x in (_day(r.get("as_of")), short) if x)))
-    for f in crosses:
-        pct_move = f.get("change_pct")
-        tiles.append((f"{f['base']}/USD", T.num(f["rate"], 4), "",
-                      f"{'+' if (pct_move or 0) > 0 else ''}{T.pct(pct_move * 100, 2)}"
-                      if pct_move is not None else "",
-                      " up" if (pct_move or 0) > 0 else " down" if pct_move else "",
-                      _day(f.get("as_of"))))
-    for b in marks:
-        pct_move = b.get("change_pct")
-        tiles.append((_BENCHMARK_NAMES.get(b["symbol"], b["symbol"].lstrip("^")),
-                      T.num(b["close"], 0), "",
-                      f"{'+' if (pct_move or 0) > 0 else ''}{T.pct(pct_move * 100, 2)}"
-                      if pct_move is not None else "",
-                      " up" if (pct_move or 0) > 0 else " down" if pct_move else "",
-                      _day(b.get("as_of"))))
-    st.markdown(metric_tiles(tiles, one_row=True), unsafe_allow_html=True)
-
-    # Every date on the strip is the day that series last published, and they differ:
-    # the indexed Treasury lags two days, the ECB keeps TARGET days and the index the
-    # NYSE calendar. Saying so is the point of putting the date on the cell.
-    dates = {t[5].split(" · ")[0] for t in tiles if t[5]}
-    bits = ["Each cell is dated to the day its own source last published, so the dates "
-            "differ: the indexed Treasury series lags two days, the ECB publishes on "
-            "TARGET days and the index on NYSE days."
-            if len(dates) > 1 else
-            "Every series last published on the same day."]
-    refused = [r for r in (built.get("rates") or []) if r.get("no_change_reason")]
-    if refused:
-        bits.append("No change is shown for "
-                    + ", ".join(_RATE_LABELS.get(r["series"], r["series"])
-                                for r in refused)
-                    + ": " + refused[0]["no_change_reason"] + ".")
-    stale = [b for b in marks if b.get("as_of") and rates
-             and b["as_of"] < max(r["as_of"] for r in rates if r.get("as_of"))]
-    if stale:
-        bits.append("The index closes are a one-off backfill and are not on the "
-                    "refresh, so they sit behind the rates beside them.")
-    owners = sorted({r["restricted_to"] for r in rates if r.get("restricted_to")})
-    if owners:
-        bits.append("The corporate yield is " + " and ".join(owners)
-                    + ", read here to set a cost of debt and not redistributed.")
-    bits.append("A rate rising lowers what the book is worth, which is why the rate "
-                "cells carry no colour.")
-    note(" ".join(bits))
 
 
 def _leads(items, per_row: int, narrow_per_row: int) -> str:
@@ -12350,51 +11947,18 @@ def _company_tabs():
             # rather than by when they happened. The feed below answers "what moved" and
             # answers it four hundred times; this answers "what would you be embarrassed not
             # to know", which is a different question and has to be asked first.
-            # Three views under one tab. Markets and policy used to sit above the
-            # headlines, which put the two slowest-moving things on the page first and
-            # pushed what actually moved this week below them. They are still one click
-            # away and they still belong to the universe rather than to a company, so
-            # they are views here rather than tabs of their own.
-            _view = st.segmented_control(
-                "Universe view", ["Overview", "Markets", "Policy", "Coverage",
-                                  "News to value", "Book and data"],
-                default="Overview",
-                key="universe_view", label_visibility="collapsed") or "Overview"
-
             _all_changes = api_get(api_base, "/changes")
             universe_feed = [it for it in _all_changes
                              if (it.get("ticker") or "") in _covered
                              or it.get("kind") == "market"]
 
-            _ranked_above = False
-            if _view == "Markets":
-                _markets_view(api_base, universe_feed)
-            elif _view == "Policy":
-                _policy_view(api_base)
-            elif _view == "Coverage":
-                _coverage_view(api_base)
-            elif _view == "News to value":
-                # What each piece of news the watch read did to the book, and the two answers
-                # to an automatic write (frontend/news_value_view.py, backend/news_value.py).
-                NVV.render(api_base, api_get, api_post_json, section, note, state,
-                           after=api_get.clear)
-            elif _view == "Book and data":
-                _book_data_view(api_base)
-            elif (_universe_redesigned(ticker, _view, (company or {}).get("engine"))
-                  and universe_page.render(api_base, ticker, engine)):
-                _ranked_above = True
-            else:
+            # The board of the engine's group, on one screen. Where its read fails, the older
+            # overview draws in its place, with the sector's wider news under it: the board
+            # holds that news in a panel of its own.
+            if not universe_page.render(api_base, ticker, engine):
                 _universe_overview(api_base, engine, _engine_name, _covered,
                                    _all_changes, universe_feed)
-            # The sector's news, wider than the universe, under the overview it belongs to.
-            # Under the ranked feed it holds what the feed leaves out: the week's counted
-            # record and the pulse's lesser items.
-            # Where the command centre drew, the sector news is a view inside its news block
-            # and is not drawn again here.
-            if _view == "Overview" and not _ranked_above:
                 _pulse_panel(api_base)
-            # Book-wide, so it sits at the foot of the book-wide tab rather than on a
-            # company page, and it draws nothing when the queue is empty.
 
     if not _lazy or insights_tab.open:
         with insights_tab:

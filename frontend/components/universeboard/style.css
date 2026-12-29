@@ -15,11 +15,6 @@ h1, h2, h3, p { margin: 0; font-weight: 400; }
 .s { font-size: var(--sm); }
 .mo { font-family: var(--mono); }
 .el { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar { flex: none; display: flex; align-items: center; gap: 1.1rem; white-space: nowrap; }
-.bar { height: 2.5rem; }
-#gap { flex: none; height: 2.5rem; }
-#cls { margin-left: auto; }
-.lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .flag { color: var(--flag); }
 .sw { display: flex; flex: none; border: 1px solid var(--rule2); border-radius: 3px; overflow: hidden; }
 .sw>* { height: 1.85rem; line-height: 1.85rem; padding: 0 .75rem; color: var(--muted); white-space: nowrap; border-left: 1px solid var(--rule2); }
@@ -27,7 +22,7 @@ h1, h2, h3, p { margin: 0; font-weight: 400; }
 .sw button:hover { color: var(--text); }
 .sw [aria-pressed=true], .sw .on { background: #16302B; color: #86CDAF; font-weight: 500; }
 .p .sw>* { height: 1.4rem; line-height: 1.4rem; padding: 0 .5rem; font-size: var(--sm); }
-.lead { color: var(--soft); }
+.lead { flex: none; display: flex; justify-content: space-between; gap: 1rem; color: var(--soft); font-size: var(--sm); white-space: nowrap; }
 .lead b { font-family: var(--mono); font-weight: 600; }
 main { flex: 1; min-height: 0; display: grid; gap: var(--g); grid-template-columns: minmax(0,28fr) minmax(0,16fr) minmax(0,21fr) minmax(0,35fr); }
 .p { background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: .5rem .8rem .45rem; }
@@ -98,6 +93,7 @@ svg .hl { paint-order: stroke; stroke: #111B1F; stroke-width: 3px; stroke-linejo
 .cells { display: flex; gap: 3px; height: 100%; }
 .cells button { flex: 1; text-align: center; display: flex; flex-direction: column; justify-content: center; font: 600 1rem/1.3 var(--mono); border-radius: 2px; }
 .cells button span { font-weight: 500; }
+.cells button { white-space: nowrap; overflow: hidden; }
 .cells button:hover { outline: 1px solid var(--text); }
 .cells .z { flex: none; width: 1.5rem; position: relative; }
 .cells .z:before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--text); }
@@ -128,7 +124,7 @@ svg .hl { paint-order: stroke; stroke: #111B1F; stroke-width: 3px; stroke-linejo
 .stacked .cells { height: 3.4rem; overflow-x: auto; }
 .stacked .cells button { flex: 0 0 4.6rem; }
 .stacked #fda { height: 4rem; }
-.stacked .bar, .stacked .h { flex-wrap: wrap; height: auto; }
+.stacked .h { flex-wrap: wrap; height: auto; }
 /* The card's shape while its own figures are on their way. */
 .kw8 { height: 80%; margin-top: 8px; border-radius: 4px; background: linear-gradient(100deg, #16232800 20%, #22343b 50%, #16232800 80%) 0 0/200% 100%; }
 @media (prefers-reduced-motion:no-preference) { .kw8 { animation: wt 1.3s linear infinite; } }
@@ -218,3 +214,10 @@ svg .hl { paint-order: stroke; stroke: #111B1F; stroke-width: 3px; stroke-linejo
 .pstr svg { align-self: center; }
 .cx { margin-left: auto; height: 28px; padding: 0 13px; border-radius: 4px; font-size: 12px; background: var(--rule2); }
 .cx:hover { background: #3A5058; }
+/* A narrower window, or the sidebar open: words give way before figures do. */
+@media (max-width: 1280px) {
+  .wide { display: none; }
+  .b4 { column-gap: .4rem; grid-template-columns: 3.3rem 3rem 3rem 4.1rem 4.7rem minmax(0,1fr) 1.9rem 2.3rem; }
+  .b4 .wk { padding-right: .25rem; }
+  .cells button { font-size: max(9.5px,.86rem); letter-spacing: -.03em; }
+}
