@@ -396,7 +396,7 @@ function bridge(el) {
     const spot = far ? -1 : bars.findIndex((b, i) => i > 0 && i < n - 1 && clear(i) && clear(i - 1) && (w < bw * 1.6 || clear(i + 1)));
     if (spot < 0 && !far) $(".vl .sub").innerHTML = `<span class="m">- - price ${words.slice(6)}</span>`;
     const px = spot < 0 ? 0 : Math.max(0, Math.min(W - w, (w < bw * 1.6 ? spot * bw : mid(spot)) - w / 2));
-    o += (far ? "" : `<line class="pl" x1="0" x2="${W}" y1="${f(py)}" y2="${f(py)}" stroke="var(--soft)" stroke-dasharray="4 4"/>`) + (spot < 0 && !far ? "" : `<g class="pill"><rect x="${f(px)}" y="${f(py - 0.65 * r)}" width="${f(w)}" height="${f(1.3 * r)}" rx="${f(0.65 * r)}" fill="#1B262A" stroke="var(--soft)" stroke-opacity=".6"/><text class="fl lb" x="${f(px + w / 2)}" y="${f(py + 0.3 * r)}" text-anchor="middle">${words}${far ? " \u2191" : ""}</text></g>`);
+    o += (far ? "" : `<line class="pl" x1="0" x2="${W}" y1="${f(py)}" y2="${f(py)}" stroke="var(--soft)" stroke-dasharray="4 4"/>`) + (spot < 0 && !far ? "" : `<g class="pill"><rect x="${f(px)}" y="${f(py - 0.65 * r)}" width="${f(w)}" height="${f(1.3 * r)}" rx="${f(0.65 * r)}" fill="#1B262A" stroke="var(--soft)" stroke-opacity=".6"/><text class="lb" style="fill:var(--soft)" x="${f(px + w / 2)}" y="${f(py + 0.3 * r)}" text-anchor="middle">${words}${far ? " \u2191" : ""}</text></g>`);
   }
   const grow = st.rise && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   st.rise = false;
