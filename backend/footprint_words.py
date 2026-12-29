@@ -480,7 +480,7 @@ def capacity(page: dict) -> tuple:
 # ---- Where the evidence will come from ---------------------------------------------------------
 
 def _share(share: float) -> str:
-    return "under 1%" if 0 < share < 0.005 else f"{share:.0%}"
+    return "under 1%" if 0 < share < 0.01 else f"{share:.0%}"
 
 
 def _mix(mix: dict, names: dict) -> str:
@@ -641,12 +641,22 @@ REGIONS = {"Rest of world": "the rest of the world", "Outside the US": "other co
            "US and Canada": "the US and Canada",
            "United States and Puerto Rico": "the US and Puerto Rico"}
 MANY_OF = ("countries", "markets", "Australasia")      # the names above that take a plural verb
+# What is left of the world means nothing in a sentence that has not named the rest of it.
+LEFT = tuple(REGIONS[k] for k in ("Rest of world", "Other countries", "All other countries"))
+APART = re.compile(r"(.+?) (?:is|are) counted apart")   # how a row's note says who is not in it
+IN_FULL = 5                         # a split no finer than this is said whole
 
 
-def _region(label: str) -> str:
-    if label in REGIONS:
+def _region(row: dict) -> str:
+    """A part of the world inside a sentence. One that leaves out some of its countries, because
+    the company counts them apart, says which: "Europe outside Germany and Switzerland"."""
+    label, apart = row["label"], APART.match(row["note"])
+    if label in REGIONS and (not apart or REGIONS[label] in LEFT):
         return REGIONS[label]
-    return f"the rest of {label[8:]}" if label.startswith("Rest of ") else spoken(label)
+    name = re.sub(r"^(Rest of|Other) ", "", label)
+    if apart:
+        return f"{REGIONS.get(name, spoken(name))} outside {re.sub('^The ', 'the ', apart[1])}"
+    return spoken(label) if name == label else f"the rest of {name}"
 
 
 def _over(period: str) -> str:
@@ -685,7 +695,7 @@ def _staff(page: dict) -> str:
         return f"{much}{when}"
     top = next((r for r in parts if not r["rest"]), parts[0])
     share = "all" if top["share"] > 0.995 else _share(top["share"])
-    return f"{much}{when}, {share} of them in {_region(top['label'])}{by}"
+    return f"{much}{when}, {share} of them in {_region(top)}{by}"
 
 
 def people(page: dict) -> tuple:
@@ -710,11 +720,15 @@ def people(page: dict) -> tuple:
         return (f"{whose} {kind} {verb} {money(whole['value'], whole['unit'])} "
                 f"{_over(whole['period'])}, with no split by country.", more)
     if parts[0]["share"] > 0.995:
-        return f"All of {whose} {kind} are made in {_region(parts[0]['label'])}.", more
-    # The three largest, with what is left of the world last whatever its size.
-    first, *others = sorted(parts[:3], key=lambda r: r["rest"])
-    place = _region(first["label"])
+        return f"All of {whose} {kind} are made in {_region(parts[0])}.", more
+    # The three largest places. Where what is left of the world would be among them, every place
+    # is said and it comes last, or it is kept for the panel if the places are many.
+    named = [r for r in parts if _region(r) not in LEFT]
+    left = [r for r in parts if r not in named]
+    whole = len(parts) <= IN_FULL and any(r in parts[:3] for r in left)
+    first, *others = named + left if whole else named[:3]
+    place = _region(first)
     verb = "bring in" if place.endswith(MANY_OF) else "brings in"
     lead = f"{_upper(place)} {verb} {_share(first['share'])} of {whose} {kind}"
-    told = _and([lead] + [f"{_region(r['label'])} {_share(r['share'])}" for r in others])
+    told = _and([lead] + [f"{_region(r)} {_share(r['share'])}" for r in others])
     return f"{told}.", more

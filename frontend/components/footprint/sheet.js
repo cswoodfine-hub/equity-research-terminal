@@ -2,15 +2,17 @@
  * sheet.js: the fact sheet on the right. What it shows follows what the reader picked: a site,
  * a few sites close together, a country, a medicine, a trial, or nothing, which is the view's
  * own summary. Every fact carries its rating, and the rating opens the sources behind it.
- * Trials, China and reaching patients have files of their own.
+ * Trials, China, reaching patients and people and sales have files of their own.
  */
 
 import * as core from "./core.js";
 import {h, add, chip} from "./dom.js";
 import {disclose, folding, foldTo, part} from "./fold.js";
+import {NAMES, nounOf, within} from "./people.js";
 import {badge, cap, dated, fact, head, more, proof, quiet, read, said, section, siteRow, tariffOn, worth} from "./pieces.js";
 import {china} from "./sheet_china.js";
 import {patients} from "./sheet_patients.js";
+import {people, region} from "./sheet_people.js";
 import {here, trial, trials} from "./sheet_trials.js";
 
 const {dateText, money, percent, count, list} = core;
@@ -21,7 +23,7 @@ export const refit = (host) => foldTo(host, opened);
 
 export function renderSheet(host, page, s, act) {
   const top = host.scrollTop, was = host.dataset.at;
-  const now = JSON.stringify([page.ticker, s.view, s.at, s.product]);
+  const now = JSON.stringify([page.ticker, s.view, s.at, s.product, s.measure]);
   if (was !== now) opened = new Set();                 // before the panel is built, which reads it
   host.textContent = "";
   read(page);
@@ -30,6 +32,7 @@ export function renderSheet(host, page, s, act) {
     site: () => site(page, core.siteOf(page, at.id), at.near || [], act, s.view),
     group: () => group(page, at.ids.map((id) => core.siteOf(page, id)).filter(Boolean), s, act),
     country: () => country(page, core.countryOf(page, at.code), s, act),
+    region: () => region(page, at.id, act, opened),
     product: () => product(page, core.productOf(page, at.key), act),
     trial: () => trial(page, s, act, opened),
   }[at.kind] || (() => overview(page, s, act));
@@ -151,6 +154,7 @@ const RANK = {
   china: ["medicines", "capacity", "events", "fda", "site", "due", "users"],
   trials: ["medicines", "due", "capacity", "site", "fda", "events", "users"],
   patients: ["medicines", "fda", "events", "due", "capacity", "site", "users"],
+  people: ["site", "medicines", "due", "capacity", "fda", "events", "users"],
 };
 /** The one thing worth saying about the place itself: a hazard its company names, else the
  * first of its staff, size, capacity or start that is on file, else its address. */
@@ -209,10 +213,15 @@ const TIES = {origin: "Made there", operations: "Works there", tie: "Tie", sold:
 /** A country on its own: what the company earns, employs, makes and tests there. */
 function country(page, c, s, act) {
   const small = (text) => text && text[0].toLowerCase() + text.slice(1);
-  const share = (r) => [r.figure, r.share !== null && h("span", {class: "dated-more"}, [`${percent(r.share)} of all ${r.what}`, small(r.period)].filter(Boolean).join(", ")), r.note && h("span", {class: "dated-more"}, r.note)];
+  const of = (r) => [`${percent(r.share)} of all ${nounOf(r)}`, small(r.period)].filter(Boolean).join(", ");
+  const share = (r) => [r.figure || "Not reported", r.share !== null && h("span", {class: "dated-more"}, of(r)), r.note && h("span", {class: "dated-more"}, r.note)];
   const rule = c.rule && c.sites.some((x) => x.built) && tariffOn(c.code, c.name), first = s.view === "trials";
-  const earns = (c.areas.length > 0 || rule) && part("earns", c.areas.length ? "Business there" : "Tariff", 1, opened,
-    c.areas.map((r) => `${r.what === "sales" ? "Sales" : "Staff"} ${r.share === null ? r.figure : percent(r.share)}`).join(", ") || `${c.rule.rate}%`, [c.areas.map((r) => fact(r.what === "sales" ? "Sales" : "Staff", share(r), r)), rule]);
+  // A figure for a region counts the country and does not say how much of it is the country's.
+  const wide = within(page, c.code).map(({part: {id, row}}) => ({id, row}));
+  const inside = ({id, row}) => fact(NAMES[row.what], ["Counted in ", h("button", {class: "link", type: "button", onclick: () => act.pick({kind: "region", id}, true)}, row.label), h("span", {class: "dated-more"}, of(row))], row);
+  const earns = (c.areas.length > 0 || wide.length > 0 || rule) && part("earns", c.areas.length || wide.length ? "Business there" : "Tariff", 1, opened,
+    c.areas.map((r) => `${NAMES[r.what]} ${r.share === null ? r.figure || "not reported" : percent(r.share)}`).join(", ") || (wide.length ? `Counted in ${wide[0].row.label}` : `${c.rule.rate}%`),
+    [c.areas.map((r) => fact(NAMES[r.what], share(r), r)), wide.map(inside), rule]);
   const tests = here(page, s, c, act, first ? 0 : 3, opened);
   return [head(c.name, c.sites.length ? `${count(c.sites.length, "site")} on file for ${page.name}` : `No site with an address is on file for ${page.name}`, act),
     first && tests, earns,
@@ -254,7 +263,7 @@ function product(page, p, act) {
 // ---------------------------------------------------------------------------------------------
 
 function overview(page, s, act) {
-  const own = {trials, china, patients}[s.view];
+  const own = {trials, china, patients, people}[s.view];
   if (own) return [own(page, s, act, opened), s.view !== "trials" && page.researched && foot(page)];
   if (!page.researched) {
     return [head(page.name, "Not researched yet"),

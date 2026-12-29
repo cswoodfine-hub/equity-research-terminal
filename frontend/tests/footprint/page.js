@@ -11,6 +11,7 @@ const SITE = {
 const NOTHING = {value: 0, unit: null, year: null, products: [], booked_by: null, share: null, only: 0,
   only_products: [], only_share: null, others: [], size: 0, spread: []};
 const YEAR = {unit: "USD", year: 2025};
+const VIEWS = ["plants", "fda", "supply", "capacity", "china", "trials", "patients", "people"];
 
 const link = (site, asset, product, step, more = {}) => ({id: `${site}.${product}.${step}`, asset_id: asset, product, step,
   stage: "commercial", market: ["US"], sole: "", sole_text: "", owner: "TEST", owner_name: "Testco", mine: true,
@@ -46,6 +47,27 @@ const TRIALS = {
 /** Alphamab is on sale and made at Northtown alone. Gammavec's plant is still being built. */
 const DELIVERY = [["d1", 1, "Alphamab", "make", "Make"], ["d2", 1, "Alphamab", "treat", "Treat"], ["d3", 3, "Gammavec", "make", "Make"]]
   .map(([id, asset_id, product, step, step_text]) => ({id, asset_id, product, step, step_text, headline: "", text: "", as_of: "2026-12-01", rating: "B", evidence: []}));
+
+/**
+ * Testco splits its $4.0bn of sales into the US, a region of three countries, everywhere else,
+ * and royalties, which are no place at all. A tenth is split nowhere. Of its 10,000 people it
+ * gives the US in round words and Ireland to the head, and says it does not count China's.
+ */
+const area = (id, what, code, label, value, more = {}) => ({id, what, area: code, covers: "", label, value, unit: what === "sales" ? "USD" : "", as_of: "2025-12-31",
+  period: "2025", stated: "", of: code === "*" ? "" : `${what}-all`, note: "", share: null, figure: "", listed: false, rating: "B", evidence: [], ...more});
+const AREAS = [
+  area("sales-all", "sales", "*", "All countries", 4e9),
+  area("sales-us", "sales", "US", "United States", 2.4e9, {share: 0.6}), area("sales-eu", "sales", "", "Europe", 0.8e9, {share: 0.2, covers: "FR;DE;IE"}),
+  area("sales-row", "sales", "", "Rest of the world", 0.32e9, {share: 0.08, covers: "rest"}), area("sales-roy", "sales", "", "Royalties", 0.08e9, {share: 0.02, rating: "C"}),
+  area("staff-all", "staff", "*", "All countries", 10000, {period: "", stated: "About 10,000"}),
+  area("staff-us", "staff", "US", "United States", 6000, {share: 0.6, stated: "Over 6,000"}), area("staff-ie", "staff", "IE", "Ireland", 1234, {share: 0.1234}),
+  area("staff-cn", "staff", "CN", "China", null, {note: "It says it has staff there."}),
+];
+const PEOPLE = {first: "sales",
+  measures: [{key: "sales", label: "Sales", total: "sales-all", unsaid: [], rows: [{id: "sales-us", rest: false, at: ["630", "840"]}, {id: "sales-row", rest: true, at: ["076", "124", "156"]},
+    {id: "sales-roy", rest: false, at: []}, {id: "sales-eu", rest: false, at: ["250", "276", "372"]}]},
+    {key: "staff", label: "Staff", total: "staff-all", unsaid: ["staff-cn"], rows: [{id: "staff-ie", rest: false, at: ["372"]}, {id: "staff-us", rest: false, at: ["630", "840"]}]}],
+  names: {"076": ["BR", "Brazil"], 124: ["CA", "Canada"], 156: ["CN", "China"], 250: ["FR", "France"], 276: ["DE", "Germany"], 372: ["IE", "Ireland"], 630: ["PR", "Puerto Rico"], 840: ["US", "United States"]}};
 
 /**
  * Alphamab (1, $2.0bn) is made at Northtown alone and released at Dockside. It is sold in
@@ -95,10 +117,9 @@ export function page() {
       countries: {US: {rate: 0}, IE: {rate: 15}, NL: {rate: 15}, CH: {rate: 15}, CN: {rate: 100}}},
     counts: [], gaps: [], changed: [], limits: [], ratings: {A: "", B: "", C: "", D: ""}, matters: ["north", "river"],
     due: [{date: "2027-02-28", title: "Betazol decision", kind: "decision", product: "Betazol", sites: ["river"], from: "calendar"}],
-    views: ["plants", "fda", "supply", "capacity", "china", "trials", "patients"], opens: "plants",
-    answers: Object.fromEntries(["plants", "fda", "supply", "capacity", "china", "trials", "patients"].map((v) => [v, {lead: "", more: ""}])),
+    views: VIEWS, opens: "plants", answers: Object.fromEntries(VIEWS.map((v) => [v, {lead: "", more: ""}])),
     trials: TRIALS, delivery: DELIVERY, rules: [],
-    by_country: [{id: "s1", what: "sales", area: "*", label: "All countries", value: 4e9}, {id: "s2", what: "sales", area: "US", label: "United States", value: 3e9}],
+    by_country: AREAS, people: PEOPLE,
     china: {bars: [], made: [], to_us: [], late: true, resting: ["ALPHA-1", "BETA-2"], only: ["BETA-2"]},
     sources: {}, values: {loaded: false, unit: null, rows: {}},
   };

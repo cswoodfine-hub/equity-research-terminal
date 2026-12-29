@@ -19,9 +19,10 @@ export const VIEWS = [
   {id: "china", label: "China exposure", asks: "How much rests on China?"},
   {id: "trials", label: "Clinical trials", asks: "Where will the evidence come from?"},
   {id: "patients", label: "Reaching patients", asks: "Can the therapy be delivered?"},
+  {id: "people", label: "People and sales", asks: "Where does it employ and earn?"},
 ];
 // The first four read the company's sites, and the site options narrow them. The others read
-// countries, trials, or one medicine's way to its patients.
+// countries, trials, one medicine's way to its patients, or a filing's split of a total.
 const OF_SITES = new Set(["plants", "fda", "supply", "capacity"]);
 export const ofSites = (view) => OF_SITES.has(view);
 export const CHINA = "CN";          // the mainland: Hong Kong, Macau and Taiwan are counted apart
@@ -100,6 +101,8 @@ export function percent(share) {
   const p = share * 100;
   return p > 0 && p < 1 ? "under 1%" : `${Math.round(p)}%`;
 }
+/** The same where there is only room for a figure: a column, or a label on the map. */
+export const tight = (share) => percent(share).replace("under ", "<");
 export function count(n, noun) { return `${n.toLocaleString("en-GB")} ${noun}${n === 1 ? "" : "s"}`; }
 export function list(words) {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
@@ -112,11 +115,12 @@ export const stepLabel = (id) => labelOf(STEPS, id);
 // ---------------------------------------------------------------------------------------------
 
 /** What the reader has chosen, on the view ``page`` opens on. A null set is "everything".
- * ``all`` is for early trials as well as late ones, and ``plants`` for plants drawn among the
- * trial sites, where null leaves it to the page. */
+ * ``all`` is for early trials as well as late ones, ``plants`` for plants drawn among the trial
+ * sites and ``measure`` for what the countries are shaded by, where null leaves either to the
+ * page. */
 export function start(page) {
   return {view: page ? page.opens : "plants", map: "globe", product: "", types: null, steps: null, statuses: null,
-    sure: false, all: false, phases: null, states: null, rests: null, plants: null, at: null};
+    sure: false, all: false, phases: null, states: null, rests: null, plants: null, measure: null, at: null};
 }
 /** Nothing picked and nothing held back, on the view and the map in hand. */
 export const cleared = (s) => ({...start(), view: s.view, map: s.map});
@@ -169,6 +173,20 @@ export function therapy(page, s) {
   const all = therapies(page);
   return all.find((t) => t.key === s.product) || all[0] || null;
 }
+/** What the people view shades countries by: the measure picked, or the one it opens on. None
+ * where no total is on file. */
+export function measureOf(page, s) {
+  const {measures, first} = page.people;
+  return measures.find((m) => m.key === s.measure) || measures.find((m) => m.key === first) || null;
+}
+/** The standing sites a company runs itself, those with a staff figure first and then its head
+ * office. */
+export function ownSites(page) {
+  const weigh = (x) => (x.facts.staff ? 2 : 0) + (x.kinds.includes("headquarters") ? 1 : 0);
+  return page.sites.filter((x) => (x.role === "owned" || x.role === "leased") && ["operating", "built", "closing"].includes(x.status))
+    .sort((a, b) => weigh(b) - weigh(a) || (a.name < b.name ? -1 : 1));
+}
+
 const MAKING = new Set(["api", "biologic", "vector", "cells", "fill", "device"]);
 /** What a site does, or is lined up to do, in making one medicine. */
 export function makingOf(site, key) {
@@ -183,6 +201,11 @@ export function shown(page, s) {
   if (s.view === "patients") {
     const t = therapy(page, s);
     return page.sites.filter((x) => (t && makingOf(x, t.key).length > 0) || typesOf(x).includes("treatment"));
+  }
+  if (s.view === "people") {
+    // A site says where people work and nothing about where a sale is made.
+    const m = measureOf(page, s), picked = s.at && s.at.kind === "site" ? s.at.id : "";
+    return ownSites(page).filter((x) => !m || m.key !== "sales" || !m.rows.length || x.id === picked);
   }
   return page.sites.filter((site) => {
     if ((s.view === "fda" || s.view === "supply") && !site.built) return false;
@@ -204,6 +227,7 @@ const makes = (site, product, sure) => tiesOf(site, sure).some(tiedTo(product));
 
 export const SMALL_R = 5;
 export const LARGE_R = 17;
+const BRIEF = 18;                  // letters in a staff count that a label has room for
 
 /** A dose that lasts hours is made near each patient, at many plants alike. No one of them
  * holds up its sales, so its marks are lit and never sized. */
@@ -305,6 +329,12 @@ export function markOf(page, site, s, most) {
     mark.ring = live.some((l) => l.sole === "only" || l.sole === "own_only");
     mark.figure = steps.map(stepLabel).map((t, i) => (i ? t.toLowerCase() : t)).join(", "); mark.worded = true;
     mark.rank = (live.length ? 2 : 1) + Math.min(0.9, mark.rank);
+  } else if (s.view === "people") {
+    // Small and white over the shaded countries, and solid where a count of its staff is on file.
+    const staff = site.facts.staff ? site.facts.staff.text : "";
+    mark.dim = false; mark.ring = false; mark.tone = "text"; mark.fill = staff ? "solid" : "none"; mark.r = SMALL_R + 1;
+    mark.figure = staff.length <= BRIEF ? staff : ""; mark.worded = true;
+    mark.rank = (staff ? 2 : 0) + (site.kinds.includes("headquarters") ? 1 : 0) + Math.min(0.9, mark.rank);
   } else {
     const project = mainProject(site);
     if (!project) mark.dim = true;
@@ -395,12 +425,13 @@ export function lost(items, inSight) {
 }
 
 /** Lit sites a globe hides behind itself, by country and most first. A mark that stands for a
- * whole country's trial sites counts them all (``n``). */
+ * whole country's trial sites counts them all (``n``), and one that stands for a share of sales
+ * or staff says that (``figure``). */
 export function hidden(items, inSight) {
   const by = new Map();
   for (const {site, mark} of items) {
     if (mark.dim || inSight(site)) continue;
-    const have = by.get(site.country) || {code: site.country, name: site.country_name, n: 0, lon: site.lon, lat: site.lat};
+    const have = by.get(site.country) || {code: site.country, name: site.country_name, n: 0, figure: mark.share ? mark.figure : "", lon: site.lon, lat: site.lat};
     have.n += mark.n || 1; by.set(site.country, have);
   }
   return [...by.values()].sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1));
@@ -471,19 +502,28 @@ export function placeLabels(points, box, held, covers = []) {
     .concat(points.flatMap((p) => (p.badges || []).map(([x, y]) => ({id: "", x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}))));
   const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
   const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
+  // A country's name stood further out goes the way that leaves its nearest neighbours behind.
+  const outward = (p) => {
+    const near = points.filter((q) => q.over && q !== p).map((q) => [p.x - q.x, p.y - q.y, (p.x - q.x) ** 2 + (p.y - q.y) ** 2]).filter(([, , d]) => d > 0);
+    const [x, y] = near.reduce(([a, b], [dx, dy, d]) => [a + dx / d, b + dy / d], [0, 0]);
+    const along = (side) => { const [up, across] = sideOf(side); return (x * across + y * up) / Math.hypot(up, across); };
+    return SIDES.slice().sort((a, b) => along(b) - along(a));
+  };
   const put = (p, w, h, short, reaches) => {
-    const was = (held && held.get(p.id)) || {side: "", far: 0};
-    const tries = reaches.flatMap((far) => (p.over ? OVER : SIDES).map((side) => ({side, far})))
+    const old = held && held.get(p.id), was = old && !(p.over && old.far) ? old : {side: "", far: 0};
+    const tries = reaches.flatMap((far) => (!p.over ? SIDES : far ? outward(p) : OVER).map((side) => ({side, far})))
       .sort((a, b) => (b.side === was.side && b.far === (was.far || 0)) - (a.side === was.side && a.far === (was.far || 0)));
     for (const {side, far} of tries) {
       const spot = spotOf(p, side, w, h, far), line = far ? beads(tie(p, spot)) : [];
-      if (!inside(spot) || !free(p, spot) || !line.every((q) => free(p, q))) continue;
+      // A country's line starts among the marks that stand in it, and may run behind them.
+      const open = (q) => (p.over ? !placed.some((r) => hits(q, r)) : free(p, q));
+      if (!inside(spot) || !free(p, spot) || !line.every(open)) continue;
       placed.push(spot, ...line);
       out.set(p.id, {side, short, far});
       return;
     }
   };
-  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY && !p.over ? FURTHER : [0]); });
+  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY ? FURTHER : [0]); });
   for (const p of points) if (p.short && !out.has(p.id)) put(p, p.short, 16, true, [0]);
   return out;
 }
@@ -507,7 +547,8 @@ export function spoken(set, view) {
     : view === "capacity" ? [(mainProject(site) || {status_text: ""}).status_text.toLowerCase(), mark.figure]
       : view === "china" ? [site.status_text.toLowerCase(), mark.figure && `makes ${mark.figure}`]
         : view === "patients" ? [mark.figure.toLowerCase(), mark.fill === "none" && "lined up"]
-          : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
+          : view === "people" ? [site.facts.staff && `staff: ${site.facts.staff.text}`]
+            : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
   return [site.name, site.place, ...said].filter(Boolean).join(", ") + (more ? `, and ${count(more, "more site")} close by` : "");
 }
 
@@ -522,6 +563,7 @@ export function rateTone(rate) { return rate <= 0 ? "up" : rate <= 25 ? "flag" :
  * or simply one with a site. */
 export function countries(page, s, items) {
   const out = new Map();
+  if (s.view === "people") return out;           // people.js shades them, by region and not one by one
   const put = (id, value) => out.set(id, {...(out.get(id) || {}), ...value});
   for (const {site, mark} of items) {
     if (mark.dim) continue;
@@ -548,7 +590,8 @@ export function countryOf(page, code) {
   const sites = page.sites.filter((x) => x.country === code);
   const facts = page.countries.filter((c) => c.code === code);
   const known = sites[0] && sites[0].country_name, listed = page.trials.countries[code];
-  const name = known || (facts.length ? facts[0].name : listed ? listed[1] : code);
+  const counted = Object.values(page.people.names).find(([c]) => c === code);
+  const name = known || (facts.length ? facts[0].name : listed ? listed[1] : counted ? counted[1] : code);
   return {code, name, areas: page.by_country.filter((r) => r.area === code), sites: sites.sort((a, b) => b.revenue.size - a.revenue.size || (a.name < b.name ? -1 : 1)),
     facts, rule: page.tariff.countries[code] || null};
 }

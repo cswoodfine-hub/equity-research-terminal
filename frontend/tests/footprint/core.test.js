@@ -32,6 +32,7 @@ test("money keeps its currency and never fills a gap", () => {
   for (const none of [null, undefined, NaN]) assert.equal(core.money(none, "USD"), core.MISSING);
   assert.equal(core.money(0, "USD"), "$0m");
   assert.equal(core.percent(0.004), "under 1%");
+  assert.deepEqual([core.tight(0.004), core.tight(0.42), core.tight(null)], ["<1%", "42%", core.MISSING]);
   assert.equal(core.percent(0), "0%");
   assert.equal(core.percent(null), core.MISSING);
 });
@@ -191,6 +192,17 @@ test("a label that fits nowhere falls back to its count, and one that fits keeps
   // The site being read has square corners about it, and a label off its corner clears them.
   const corner = (boxed) => core.spotOf({...free[0], r: 24, boxed}, "below right", 60, 30).x - 200;
   assert.ok(corner(true) >= 24 && corner(false) < 24);
+});
+
+test("a country with plants on its middle keeps its name, further out and away from its neighbours", () => {
+  const country = (id, x, y) => ({id, x, y, r: 0, w: 50, h: 30, short: 0, over: true});
+  const plant = (id, x, y) => ({id, x, y, r: 10, w: 0, h: 16, short: 0});
+  const crowd = [country("west", 180, 150), country("east", 220, 150), plant("a", 176, 146), plant("b", 224, 154), plant("c", 200, 150)];
+  const got = core.placeLabels(crowd, BOX, null), [west, east] = ["west", "east"].map((id) => got.get(id));
+  assert.ok(west.far && core.sideOf(west.side)[1] < 0, "the western one goes west");
+  assert.ok(east.far && core.sideOf(east.side)[1] > 0, "the eastern one goes east");
+  // Alone, a country has its name across its middle.
+  assert.deepEqual(core.placeLabels([crowd[0]], BOX, null).get("west"), {side: "over", short: false, far: 0});
 });
 
 test("a warning letter's mark covers no plant beside it", () => {

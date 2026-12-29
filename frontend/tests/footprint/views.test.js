@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import * as core from "../../components/footprint/core.js";
+import {MIDDLES} from "../../components/footprint/middles.js";
 import * as views from "../../components/footprint/views.js";
 import {page} from "./page.js";
 
@@ -80,7 +81,7 @@ test("the China view lights China and counts what its bar counts", () => {
   assert.deepEqual(scene.items.filter((i) => !i.mark.dim).map((i) => [i.site.id, i.mark.figure]), [["wuxi", "Alphamab"], ["office", ""]]);
   assert.deepEqual(scene.dots.filter((d) => d.lit).map((d) => d.name), ["Shanghai", "Beijing"]);
   assert.equal(scene.tested, 8);                                  // with the one in a town of no known place
-  assert.equal(scene.outlined, "156");
+  assert.deepEqual(scene.outlined, ["156"]);
   assert.ok(scene.facing.lon > 100 && scene.countries.has("156"));
   assert.deepEqual(views.chinaSites(twin).map((x) => x.id), ["wuxi", "office"]);
   assert.deepEqual(views.chinaTrials(P).map((r) => r.id), ["BETA-2", "ALPHA-1"]);   // the one that runs only there leads
@@ -102,8 +103,10 @@ test("a click on Puerto Rico opens the United States, which its sites are counte
   assert.deepEqual([known.get("630"), known.get("840"), known.get("156"), known.get("076")], ["US", "US", "CN", "BR"]);
 });
 
-test("a country is found by its trial sites, or else by its first plant", () => {
-  assert.equal(views.middleOf(P, at({view: "trials"}), "CN").country, "CN");
-  assert.equal(views.middleOf(P, at(), "IE").id, "river");
-  assert.equal(views.middleOf(P, at(), "BR"), null);
+test("a country is found by its trial sites, by its first plant, or else by its middle", () => {
+  const where = (s, code) => views.middleOf(P, at(s), {kind: "country", code});
+  assert.equal(where({view: "trials"}, "CN").country, "CN");
+  assert.equal(where({}, "IE").id, "river");
+  assert.deepEqual(where({}, "BR"), {lat: MIDDLES["076"][0], lon: MIDDLES["076"][1]});
+  assert.equal(where({}, "ZZ"), null);
 });

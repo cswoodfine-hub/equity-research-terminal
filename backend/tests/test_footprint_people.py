@@ -97,7 +97,9 @@ def test_a_company_that_gives_no_split_is_shaded_by_nothing_and_says_so(page):
     got = page("KRYS")
     staff = next(m for m in got["people"]["measures"] if m["key"] == "staff")
     assert staff["rows"] == [] and got["people"]["first"] == "sales"
-    assert page("VKTX")["people"]["measures"] == [] and page("VKTX")["views"][-1] == "people"
+    got = page("VKTX")                               # nothing on sale, and staff in one number
+    assert [(m["key"], m["rows"]) for m in got["people"]["measures"]] == [("staff", [])]
+    assert got["people"]["names"] == {} and got["views"][-1] == "people"
     assert "people" not in page("ZZNR")["views"]     # nobody has read its filings yet
 
 
@@ -118,19 +120,21 @@ def test_the_newest_total_with_a_split_is_the_one_drawn():
 # --- what the page says ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("ticker,lead,more", [
-    ("BMRN", "The US brings in 35% of BioMarin's sales, Europe 32% and the rest of the world 17%.",
+    ("BMRN", "The US brings in 35% of BioMarin's sales, Europe 32%, Latin America 11% and the rest "
+             "of the world 17%.",
      "BioMarin had 3,221 employees at the end of 2025, 63% of them in the US and Canada."),
     ("KRYS", "The US brings in 76% of Krystal Biotech's sales, Europe 17% and Japan 7%.",
      "Krystal Biotech had 295 employees on 11 February 2026."),
     ("LEGN", "The US brings in 67% of Legend Biotech's sales and other countries 33%.",
      "Legend Biotech had about 3,300 employees on 10 November 2026."),
-    ("VKTX", "Viking has nothing on sale, and no staff count is on file.", "")])
+    ("VKTX", "Viking has nothing on sale and had 74 employees on 30 September 2026.",
+     "It gives no split of its staff by country.")])
 def test_the_opening_lines_say_where_it_earns_and_employs(page, ticker, lead, more):
     assert page(ticker)["answers"]["people"] == {"lead": lead, "more": more}
 
 
 def _told(sales=(), staff=(), sales_total=None, staff_total=None, sold="sold"):
-    """The two lines for a company with these parts: (label, share, covers)."""
+    """The two lines for a company with these parts: (label, share, covers, and any note)."""
     rows = []
     for what, unit, total, parts in (("sales", "USD", sales_total, sales),
                                      ("staff", "people", staff_total, staff)):
@@ -138,11 +142,11 @@ def _told(sales=(), staff=(), sales_total=None, staff_total=None, sold="sold"):
             continue
         rows.append({"id": what, "what": what, "area": "*", "of": "", "covers": "", "share": None,
                      "label": "All countries", "value": total, "unit": unit, "stated": "",
-                     "as_of": "2025-12-31", "period": "Year 2025"})
+                     "as_of": "2025-12-31", "period": "Year 2025", "note": ""})
         rows += [{"id": f"{what}-{n}", "what": what, "area": "", "of": what, "covers": covers,
                   "share": share, "label": label, "value": share * total, "unit": unit,
-                  "stated": "", "as_of": "2025-12-31", "period": "Year 2025"}
-                 for n, (label, share, covers) in enumerate(parts)]
+                  "stated": "", "as_of": "2025-12-31", "period": "Year 2025", "note": "".join(note)}
+                 for n, (label, share, covers, *note) in enumerate(parts)]
     rows.sort(key=lambda r: (r["what"], r["area"] != "*", -r["value"]))
     book = {"name": "Vertex", "by_country": rows, "products": [], "sites": [], "countries": []}
     book["people"] = views.people(book)
@@ -158,6 +162,29 @@ def test_what_is_left_of_the_world_comes_last_and_is_never_the_place_with_most_s
     assert lead == ("The US brings in 30% of Vertex's sales, Japan 10% and the rest of the "
                     "world 60%.")
     assert more == "Vertex had 1,000 employees at the end of 2025, 30% of them in the US."
+
+
+def test_what_is_left_of_the_world_is_said_only_with_every_place_it_leaves_out():
+    five = [("United States", 0.6, "US"), ("Europe", 0.2, "europe"), ("Rest of world", 0.12, "rest"),
+            ("China", 0.05, "CN"), ("Japan", 0.03, "JP")]
+    assert _told(five, sales_total=2e9)[0] == (
+        "The US brings in 60% of Vertex's sales, Europe 20%, China 5%, Japan 3% and the rest of the "
+        "world 12%.")
+    # A sixth place makes too long a sentence, so what is left waits for the panel.
+    six = five[:4] + [("Japan", 0.025, "JP"), ("Canada", 0.005, "CA")]
+    assert _told(six, sales_total=2e9)[0] == (
+        "The US brings in 60% of Vertex's sales, Europe 20% and China 5%.")
+
+
+def test_a_region_counted_without_some_of_its_countries_says_which():
+    split = [("United States", 0.5, "US"), ("Rest of Europe", 0.3, "europe", "Germany and "
+             "Switzerland are counted apart."), ("Rest of North America", 0.2, "north-america",
+             "The US is counted apart. Worked out from the lines beside it.")]
+    assert _told(split, sales_total=2e9)[0] == (
+        "The US brings in 50% of Vertex's sales, Europe outside Germany and Switzerland 30% and "
+        "North America outside the US 20%.")
+    split[1] = ("Rest of Europe", 0.3, "europe")
+    assert "sales, the rest of Europe 30%" in _told(split, sales_total=2e9)[0]
 
 
 def test_a_total_with_no_split_is_said_to_have_none():
