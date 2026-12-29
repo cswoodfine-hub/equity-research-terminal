@@ -131,8 +131,10 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
         # The full years the product actually reported, in the engine's millions, so
         # the path can be drawn from where it came rather than from where it starts. As
         # filed, which is what a reader can check; the forecast beside them stands at
-        # today's exchange rates and says so in its notes (exchange_basis).
-        actuals = [{"fiscal_year": a["fiscal_year"], "value": a.get("reported", a["value"])}
+        # today's exchange rates and says so in its notes (exchange_basis). What a year
+        # comes to at those rates is kept beside it where the two differ.
+        actuals = [{"fiscal_year": a["fiscal_year"], "value": a.get("reported", a["value"]),
+                    **({"at_today": a["value"]} if a.get("reported") is not None else {})}
                    for a in inputs.get("actuals") or []
                    if a.get("period") == "FY" and a.get("value") is not None]
         # The earliest approval the evidence allows, beside the seeded start: a flag,
@@ -2727,6 +2729,12 @@ def company_rollup(db_path, ticker: str):
                       # share of the company's costs the book carries (company_bridge).
                       "base_revenue": (((state.get("scalars") or {}).get("base_revenue")
                                         or 0.0) * share if marketed else None),
+                      # Its filed years at this company's share, as filed and at today's
+                      # exchange rates: what a growth rate is read over (_path_growth).
+                      "reported_years": [
+                          {"fiscal_year": a["fiscal_year"], "value": a["value"] * share,
+                           "at_today": a.get("at_today", a["value"]) * share}
+                          for a in state.get("actuals") or []],
                       "revenue_share": [v * share for v in revenue]})
     # Streams: lines the company reports that no asset carries, run through the same
     # engine as a marketed product. They count in full; a stream is the company's own.
@@ -4613,6 +4621,56 @@ def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
             "charges": charges}
 
 
+def _path_growth(path: list, marketed: list, streams: list, last: dict | None) -> dict:
+    """Each year's growth on the lines that sold in both years, written on the rows of the
+    revenue path as ``growth``, and what the reported year was read as.
+
+    The bars do not divide into one another for this (found on the page while the Sanofi
+    audit's fixes were checked, 2026-12-29). The reported year is the filer's own top line
+    at that year's exchange rates. The forecast stands at today's (exchange_basis), holds
+    what the filer earns beside its net sales, and a product on sale whose base runs past
+    the reported year opens a year after the rest. Divided through, Sanofi's 2026 read +25%
+    and its 2027 +13%, neither of which is how fast anything it sells is growing.
+
+    So the reported year is each line's own: a product's filed year at today's exchange
+    rates, or the base its forecast starts from where that year is not on file, and a
+    company line's base. Something on sale that opens later is counted in neither year
+    until the year after it opens. A launch is growth, and counts from its first year. Shown,
+    never read by a value."""
+    if not path:
+        return {}
+    first, year = path[0]["year"], (last or {}).get("fiscal_year")
+    selling = [(l.get("name"), l.get("years") or [], l.get("revenue_share") or [],
+                next((r for r in l.get("reported_years") or []
+                      if r["fiscal_year"] == year), None)
+                or {"value": l.get("base_revenue"), "at_today": l.get("base_revenue")}, False)
+               for l in marketed]
+    selling += [(s.get("line"), s.get("years") or [], s.get("revenue") or [],
+                 {"value": s.get("base_revenue_reported")
+                  if s.get("base_revenue_reported") is not None else s.get("base_revenue"),
+                  "at_today": s.get("base_revenue")},
+                 not s.get("in_reported_revenue", True)) for s in streams]
+    selling = [x for x in selling if x[1] and (x[3]["at_today"] or 0.0) > 0.0]
+    opened = [x for x in selling if min(x[1]) <= first]
+    later = [x for x in selling if min(x[1]) > first]
+    sold = sum(x[3]["at_today"] for x in opened)
+    filed = sum(x[3]["value"] or 0.0 for x in opened)
+    before = {"year": year, "total_risked": sold} if year is not None else None
+    for row in path:
+        joins = sum(value for _n, years, revenue, _r, _b in later if min(years) == row["year"]
+                    for y, value in zip(years, revenue) if y == row["year"])
+        row["growth"] = ((row["total_risked"] - joins) / before["total_risked"] - 1.0
+                         if before and before["year"] == row["year"] - 1
+                         and before["total_risked"] > 0 else None)
+        before = row
+    shown = {row["year"] for row in path}
+    return {"fiscal_year": year, "revenue": sold,
+            "exchange": (sold / filed - 1.0) if filed else None,
+            "beside_net_sales": [x[0] for x in opened if x[4]],
+            "opens_later": [{"name": x[0], "first_year": min(x[1])} for x in later
+                            if min(x[1]) in shown]}
+
+
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
           shares, close, reported_revenue: list, coverage, close_date=None,
           count_pending: bool = False):
@@ -4933,6 +4991,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                          "total": entry["marketed"] + entry["pipeline"] + entry["lines"],
                          "total_risked": (entry["marketed"] + entry["pipeline_risked"]
                                           + entry["lines"])})
+    growth_basis = _path_growth(path, marketed, streams, last)
     not_valued = [{"name": u["name"], "revenue": u["revenue"] / 1e6}
                   for u in ((coverage or {}).get("unmodelled") or [])]
     return {
@@ -5077,11 +5136,13 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "upside_today": (equity_ps / close - 1.0)
         if (equity_ps is not None and close) else None,
         "revenue_path": path,
+        # What each row's growth is read over: the same lines a year earlier.
+        "growth_basis": growth_basis,
         "last_reported": ({"fiscal_year": last["fiscal_year"], "value": last["value"]}
                           if last else None),
-        # The modelled book's own revenue in the reported year, the like-for-like base
-        # for a growth rate. Dividing the modelled forecast by the whole company's total
-        # showed Sanofi falling 21.5% when the book it models grows 15%.
+        # The modelled book's own revenue in the reported year, as filed: the grey bar the
+        # forecast years stand beside. Dividing the modelled forecast by the whole company's
+        # total showed Sanofi falling 21.5% when the book it models grows 15%.
         "last_modelled": ((((coverage or {}).get("modelled_revenue") or 0.0)
                            + ((coverage or {}).get("stream_revenue") or 0.0)) / 1e6
                           if (coverage or {}).get("fiscal_year") else None),

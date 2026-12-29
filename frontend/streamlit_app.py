@@ -4291,6 +4291,35 @@ def _revenue_bars(path, last, base, growth, has_lines, has_pipe) -> str:
             f'<div class="rb-plot">{ref}{"".join(out)}</div></div>')
 
 
+def _growth_basis(basis: dict | None) -> str | None:
+    """What the growth under the bars is read over, where that is not the bars themselves:
+    the reported year at today's exchange rates, what is earned beside net sales, and what
+    is on sale and opens later. None where the reported bar is the base as it stands."""
+    basis = basis or {}
+    year = basis.get("fiscal_year")
+
+    def named(names):
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    read = []
+    if abs(basis.get("exchange") or 0.0) >= 0.0005:
+        read.append(f"at today's exchange rates ({basis['exchange']:+.1%})")
+    if basis.get("beside_net_sales"):
+        read.append(f"with {named(basis['beside_net_sales'])}, which net sales leave out")
+    said = []
+    if year is not None and read:
+        said.append(f"FY{year} is read " + " and ".join(read))
+    opens: dict = {}
+    for item in basis.get("opens_later") or []:
+        opens.setdefault(item["first_year"], []).append(item["name"])
+    for first, names in sorted(opens.items()):
+        said.append(f"{named(names)} " + ("joins" if len(names) == 1 else "join")
+                    + f" in FY{first} and " + ("is" if len(names) == 1 else "are")
+                    + " left out of that year's growth")
+    if not said:
+        return None
+    return "growth is on the same lines a year apart: " + "; ".join(said)
+
+
 def _revenue_split(s: dict) -> None:
     """Revenue by year, marketed against pipeline, beside the last year reported.
 
@@ -4317,14 +4346,10 @@ def _revenue_split(s: dict) -> None:
                  + [r["total_risked"] for r in path]))
     if not last:
         rows = [(k, v[1:]) for k, v in rows]
-    growth = []
-    # Growth runs on the modelled book against its own reported revenue. Measured
-    # against the whole company's total, a book covering 68% of Sanofi read as a 21.5%
-    # fall; the company total sits in its own row so the gap stays visible.
-    prev = base
-    for r in path:
-        growth.append((r["total_risked"] / prev - 1.0) if prev else None)
-        prev = r["total_risked"]
+    # Growth on the lines that sold in both years (forecast_view._path_growth). The bars do
+    # not divide into it: the reported one is as filed, and the forecast stands at today's
+    # exchange rates and holds what a filer earns beside its net sales.
+    growth = [r.get("growth") for r in path]
     rows.append(("growth", ([None] if last else []) + growth))
     if last:
         rows.append(("reported, whole company", [last["value"]] + [None] * len(path)))
@@ -4346,6 +4371,10 @@ def _revenue_split(s: dict) -> None:
                  + "".join(cell(v, pct=(label == "growth")) for v in values) + "</tr>")
     st.markdown(_revenue_bars(path, last, base, growth, has_lines, has_pipe),
                 unsafe_allow_html=True)
+    over = _growth_basis(s.get("growth_basis"))
+    if over:
+        st.markdown(f'<div class="byline rb-foot">{html_escape(over)}</div>',
+                    unsafe_allow_html=True)
     # What has no forecast qualifies the bars, so it sits under them and the half ends
     # on its fold, level with the value half's.
     if s.get("not_valued"):
