@@ -105,6 +105,7 @@ import portfolio_history
 import reliability
 import landscape as landscape_module
 import drug_card
+import drug_cards
 import landscape_overview
 import landscape_score
 import fx as fx_module
@@ -583,6 +584,17 @@ def company_programmes(ticker: str) -> dict:
     if rows is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return {"ticker": ticker.upper(), "programmes": rows}
+
+
+@app.get("/companies/{ticker}/drugs")
+def company_drugs(ticker: str) -> dict:
+    """What is on file about each of a company's drugs, as the drug card on Key insights
+    shows it: label, studies, results, rivals, the inputs behind our value, protection,
+    Medicare and news."""
+    found = drug_cards.cards(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
 
 
 @app.get("/loe")
