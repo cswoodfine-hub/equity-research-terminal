@@ -129,7 +129,7 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
 # The stylesheets are read once, on import. Bumped when one changes, so a running server
 # reloads this module and serves the new text (streamlit_app.py).
-REVISION = 3
+REVISION = 4
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
@@ -138,6 +138,8 @@ _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
 _DRUGCARD_CSS = (_ASSETS / "drugcard.css").read_text()
 # The top bar (.tb-) and the tab strip it carries.
 _TOPBAR_CSS = (_ASSETS / "topbar.css").read_text()
+# The Holdings tab around its frame.
+_HOLDINGS_CSS = (_ASSETS / "holdings.css").read_text()
 
 
 # The ring's key rows each light their own wedge: one pair of rules a row, for as many
@@ -163,6 +165,7 @@ def css() -> str:
 {_CATALYSTS_CSS}
 {_DRUGCARD_CSS}
 {_TOPBAR_CSS}
+{_HOLDINGS_CSS}
 
 /* Legacy variable names, aliased onto the tokens so existing rules keep reading. */
 :root {{

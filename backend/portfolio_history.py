@@ -150,8 +150,10 @@ def _indices(out: dict, sp: dict, usd_on, start) -> dict:
             "index_start": dates[first]}
 
 
-def build(today: dt.date | None = None) -> dict:
-    """{"ok", "currency", "dates", "value", "contributions", "sp500", "left_out", "end"}."""
+def build(today: dt.date | None = None, prices: dict | None = None) -> dict:
+    """{"ok", "currency", "dates", "value", "contributions", "sp500", "left_out", "end"}.
+    ``prices``, where a caller gives one, is filled with each instrument's (symbol, closes),
+    so that a page drawing both does not look the listings up twice."""
     today = today or dt.date.today()
     summary = broker_t212.summary()
     orders = broker_t212.history("orders")
@@ -197,6 +199,7 @@ def build(today: dt.date | None = None) -> dict:
     events.sort(key=lambda e: e[0])
     start = dt.date.fromisoformat(events[0][0])
 
+    resolved = {} if prices is None else prices
     prices, left_out = {}, []
     for ticker, meta in instruments.items():
         now = current.get(ticker, {})
@@ -206,6 +209,7 @@ def build(today: dt.date | None = None) -> dict:
             if ticker in current:
                 left_out.append(meta.get("name") or ticker)
             continue
+        resolved[ticker] = (symbol, series)
         prices[ticker] = (series, _fx_to_account(_norm_currency(meta["currency"]), account,
                                                  start))
     usd = _fx_to_account("USD", account, start)

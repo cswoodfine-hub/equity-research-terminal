@@ -1229,6 +1229,15 @@ def portfolio_history_view() -> dict:
     return portfolio_history.build()
 
 
+@app.get("/portfolio/board")
+def portfolio_board() -> dict:
+    """The Holdings tab in one read (backend/holdings_board.py): the account, its holdings
+    with their daily prices, the trades from the terminal and the model's view of each.
+    Read live, never cached or stored."""
+    import holdings_board
+    return holdings_board.build()
+
+
 @app.get("/portfolio/performance")
 def portfolio_performance() -> dict:
     """How the user's Trading 212 account has done: the money-weighted return from its
