@@ -200,12 +200,17 @@ function keep() {
   store();
   tell();
 }
+// Where the reader is going: until the page is on that company, the board stays as it was
+// rather than drawing the last company's panels for a moment.
+let going = null;
 function go(t) {
   Object.assign(S, {board: "Overview", touched: false, big: null, tree: null});
   if (t === S.co) { settle(); all(); return; }
   say(`Opening ${t}.`);
   S.tree = null;
   store();
+  going = {t, held: null};
+  setTimeout(() => { const g = going; going = null; if (g?.t === t && g.held) render(g.held); }, 8000);
   act({go: t});
 }
 function question(q) {
@@ -424,6 +429,8 @@ const seen = {};
 const changed = (name, value) => { const now = JSON.stringify(value ?? null), was = seen[name]; seen[name] = now; return was !== now; };
 function render(args) {
   if (busy) { waiting = args; return; }     // a panel in hand is put down first
+  if (going && args.data?.ticker !== going.t) { going.held = args; return; }
+  going = null;
   const was = S.co, first = !data.panels;
   data = args.data || {};
   REG = data.panels || {};
