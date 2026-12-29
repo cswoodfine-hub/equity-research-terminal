@@ -91,7 +91,7 @@ const P = {
         y -= tall;
         return B(cx + cw * (mini ? 0.15 : 0.19), y, cw * (mini ? 0.7 : 0.62), Math.max(1, tall - 1), r.y <= x.now ? "#5A6B70" : j % 2 ? "#A24A37" : "var(--down)", 'rx="1.5"');
       }).join("");
-      if (mini) return bars + (i % 3 ? "" : T(i === n - 1 ? w : cx + cw / 2, h - 1, r.y, "mo sm m", i === n - 1 ? "end" : "middle"));
+      if (mini) return bars + (i % 3 ? "" : T(i === n - 1 ? w : i ? cx + cw / 2 : 0, h - 1, r.y, "mo sm m", i === n - 1 ? "end" : i ? "middle" : "start"));
       const name = r.p.length ? r.p[0][0] + (r.p.length > 1 ? " +" + (r.p.length - 1) : "") : "";
       return bars + (total ? T(cx + cw / 2, y - k * 0.45, total.toFixed(1), "mo t", "middle") : "") +
         (total > most * 0.08 ? T(cx + cw / 2, y - k * 1.65, cut(name, Math.floor(cw / (k * 0.5))), "sm", "middle") : "") +
@@ -119,7 +119,7 @@ const P = {
     const rows = x.rows.slice(0, mini ? 4 : 7), rh = h / (mini ? rows.length : Math.max(rows.length, 5));
     return rows.map((r, i) => {
       const y = rh * (i + 0.5), t = y + k * 0.32;
-      if (mini) return O(k * 0.3, y, k * 0.24, tone[r[3]]) + T(k, t, cut(r[2], Math.floor((w - k) / (k * 0.45))), "sm");
+      if (mini) return O(k * 0.3, y, k * 0.24, tone[r[3]]) + T(k, t, cut(r[2], Math.floor((w - k) / (k * 0.5))), "sm");
       return (i ? line(y - rh / 2, w) : "") + T(0, t, r[0], "mo m") + O(k * 4.9, y, k * 0.28, tone[r[3]]) + T(k * 5.8, t, r[1], "m") +
         `<g><title>${E(r[2])}</title>${T(k * 9.8, t, cut(r[2], Math.floor((w - k * 9.8) / (k * 0.455))), "t")}</g>`;
     }).join("");

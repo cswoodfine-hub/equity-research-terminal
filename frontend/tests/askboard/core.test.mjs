@@ -36,7 +36,7 @@ test("an answer keeps its words, its figures and what was missing", {skip}, () =
 test("the right-hand side counts the figures found and names the one that was not", {skip}, () => {
   const turn = load("turn"), html = K.sources(turn, load("board"), 0, null), v = K.laid(turn);
   assert.equal(v.stated - v.matched, 1);
-  assert.ok(plain(html).includes(`${v.matched} of ${v.stated} figures found`));
+  assert.ok(plain(html).includes(`${v.matched} of ${v.stated} found`));
   assert.ok(plain(html).includes("Not found in any read"));
   assert.doesNotMatch(html, BAD);
 });

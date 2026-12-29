@@ -493,3 +493,27 @@ def test_the_other_boxes_get_the_answer_they_always_got():
                            conversation_factory=talk, today=dt.date(2026, 12, 29))
     assert out["steps"] == [] and "view" not in out and "exhibit" not in out
     assert D.PAGE_STYLE not in talk.system
+
+
+@pytest.mark.parametrize("said, printed", [
+    ("It is worth $7.61019188466279 a share.", "It is worth $7.61 a share."),
+    ("Up $1,187.794 or -$3.5049999.", "Up $1,187.79 or -$3.50."),
+    ("Odds of 6.4070912%, 0.06407091 as a fraction.",
+     "Odds of 6.41%, 0.0641 as a fraction."),
+    ("24.113255474918027 months.", "24.11 months."),
+    ("DKK 143.98765 a share", "DKK 143.99 a share"),
+    # Left alone: a rate quoted to four places, money in its unit, codes, versions, dates.
+    ("1.0851 dollars to the euro, $1.134bn, $12.40, NCT05481879, v1.2.3456, 2026-12-29",
+     "1.0851 dollars to the euro, $1.134bn, $12.40, NCT05481879, v1.2.3456, 2026-12-29"),
+])
+def test_a_figure_copied_out_with_its_tail_is_rounded(said, printed):
+    assert D.house_style(said) == printed
+
+
+def test_a_rounded_figure_is_still_traced_to_its_read():
+    talk = Scripted([{"text": "It holds $1,134.386000001m. That is 24.113255474918 months.",
+                      "calls": []}])
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                   conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert "24.11 months" in out["answer"] and "$1,134.39m" in out["answer"]
+    assert (out["view"]["matched"], out["view"]["stated"]) == (2, 2)
