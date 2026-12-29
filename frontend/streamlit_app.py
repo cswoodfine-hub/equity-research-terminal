@@ -13023,7 +13023,7 @@ def _company_tabs():
             # The user's own Trading 212 account beside the model (holdings_view.py). The same
             # whichever company is picked: it is the account, not the company in focus.
             import holdings_view
-            if getattr(holdings_view, "REVISION", 0) < 3:
+            if getattr(holdings_view, "REVISION", 0) < 5:
                 holdings_view = importlib.reload(holdings_view)
             holdings_view.render(api_base)
 
