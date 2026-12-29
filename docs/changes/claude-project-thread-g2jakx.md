@@ -19,6 +19,9 @@ Under the cost architecture:
   `data/cash_charge_inputs.csv`): Alnylam's royalty on Amvuttra had lowered the charge on every Sanofi product.
 - A line outside reported revenue does not shrink the revenue the research share is read on. Sanofi and Novartis hold
   other revenues beside net sales, and `company_bridge` took them out of net sales as well.
+- The check of the first forecast year against what the filer reported (`year_one` on the company sum) leaves the same income
+  out of its revenue gap and names it (`beside_filed_revenue`). Sanofi read +26% on its 2025 net sales and is +16%, Novartis
+  +3% and is -1%. In the payload only: no value moves.
 
 Under company lines:
 
