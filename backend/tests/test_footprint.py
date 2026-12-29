@@ -24,7 +24,15 @@ BMRN = {93: ("Voxzogo", 926.923), 638: ("Vimizim", 792.051), 543: ("Naglazyme", 
         51: ("Kuvan", 99.53), 408: ("Roctavian", 35.64), 3433: ("Galafold", None),
         3435: ("Pombiliti", None)}
 OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "VK2735", None),
-          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351)}
+          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351), 1197: (6, "Caplyta", None)}
+# Regeneron's row for Eylea HD counts what Bayer sells abroad, and its note says so. The split
+# beside it gives Regeneron's own part.
+EYLEA_NOTE = ("(In millions) U.S. ROW (f) Total EYLEA HD (a) $ 1,636.9 $ 932.7 $ 2,569.6: total "
+              "sales of the Regeneron-discovered product, U.S. and the rest of the world Bayer "
+              "sells, the basis of the quarterly rows on file")
+CAPLYTA_PACE = ("a 2026 run rate, not a reported year: the nine months of 2026 as reported, "
+                "$1,029mm, and the fourth quarter at the third quarter's pace, $398mm. FY2025 is "
+                "in no row on file")
 COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc.", 3221.253),
              (53, "KRYS", "Krystal Biotech, Inc.", 389.13),
              (19, "LEGN", "Legend Biotech Corporation", 1028.9),
@@ -55,9 +63,15 @@ def path(tmp_path_factory):
         if sales is not None:
             out.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit)"
                         " VALUES (?, 2025, 'FY', ?, 'USD')", (key, sales * 1e6))
-    # Two products with no row of their own: Vyjuvek is all of Krystal's revenue, and
-    # Pombiliti's 2025 sales are in the report of the company that sold it then.
-    for key, value, source in ((419, 389.13, "KRYS FY2025 10-K"), (3435, 112.508, "Amicus FY2025 10-K")):
+    out.execute("UPDATE asset_revenue SET note = ? WHERE asset_id = 491", (EYLEA_NOTE,))
+    out.executemany("INSERT INTO asset_revenue_regions (asset_id, fiscal_year, member, region,"
+                    " value, unit) VALUES (491, 2025, ?, ?, ?, 'USD')",
+                    [("U.S.", "US", 1636.9e6), ("ROW (Rest of world)", "INTL", 932.7e6)])
+    # Three products with no row of their own: Vyjuvek is all of Krystal's revenue, Pombiliti's
+    # 2025 sales are in the report of the company that sold it then, and Caplyta's figure is a
+    # year at the pace of this one, whatever year its source goes on to name.
+    for key, value, source in ((419, 389.13, "KRYS FY2025 10-K"), (1197, 1427.0, CAPLYTA_PACE),
+                               (3435, 112.508, "Amicus FY2025 10-K")):
         out.execute("INSERT INTO assumptions (asset_id, scenario, key, value, unit, source)"
                     " VALUES (?, 'base', 'base_revenue', ?, 'mm USD', ?)", (key, value, source))
     out.commit()
@@ -258,8 +272,8 @@ def test_sales_another_company_booked_are_shown_apart_and_not_in_the_share(page)
     """Amicus reported Pombiliti's 2025 sales. BioMarin bought it in April 2026."""
     got = page("BMRN")
     pombiliti = next(p for p in got["products"] if p["name"] == "Pombiliti")
-    assert pombiliti["revenue"]["basis"] == "forecast base" and not pombiliti["inside"]
-    assert pombiliti["share"] is None
+    assert pombiliti["revenue"]["basis"] == "reported" and pombiliti["revenue"]["by"] == "Amicus"
+    assert pombiliti["share"] is None and not pombiliti["inside"]
     placed = sum(v[1] for k, v in BMRN.items() if v[1] and k != 408)
     assert got["revenue"]["placed_share"] == pytest.approx(placed / 3221.253, abs=1e-6)
     assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Roctavian"]
@@ -268,6 +282,40 @@ def test_sales_another_company_booked_are_shown_apart_and_not_in_the_share(page)
 def test_a_product_filed_nowhere_by_line_takes_the_base_its_forecast_starts_from(page):
     pittsburgh = _site(page("KRYS"), "pittsburgh-krystal")["revenue"]
     assert pittsburgh["value"] == pytest.approx(389.13e6) and pittsburgh["share"] == 1.0
+    vyjuvek = next(p for p in page("KRYS")["products"] if p["name"] == "Vyjuvek")["revenue"]
+    assert (vyjuvek["year"], vyjuvek["basis"], vyjuvek["by"]) == (2025, "reported", "")
+
+
+def test_a_years_pace_is_dated_by_its_own_year_and_is_no_share_of_the_last_one(page):
+    """Caplyta's figure is 2026 at the pace so far. Its source names FY2025 as well, which is
+    how 2026 run rates were once shown as 2025 sales."""
+    got = page("JNJ")
+    caplyta = next(p for p in got["products"] if p["name"] == "Caplyta")
+    assert (caplyta["revenue"]["year"], caplyta["revenue"]["basis"]) == (2026, "pace")
+    assert not caplyta["inside"] and caplyta["share"] is None
+    plant = _site(got, "evionnaz-siegfried")["revenue"]
+    assert plant["value"] == 0 and plant["share"] is None
+    assert plant["size"] == pytest.approx(1427e6) and plant["unit"] == "USD"
+    assert [(o["name"], o["year"], o["basis"]) for o in plant["others"]] == [
+        ("Caplyta", 2026, "pace")]
+    # A page read as of a past day has no pace to give: it was worked out this year.
+    before = page("JNJ", as_of="2026-03-01")
+    assert next(p for p in before["products"] if p["name"] == "Caplyta")["revenue"] is None
+
+
+def test_a_row_that_counts_a_partners_sales_gives_the_companys_own_part(page, conn):
+    """Bayer sells Eylea outside the US, and its sales are no part of Regeneron's revenue."""
+    got = page("REGN")
+    eylea = next(p for p in got["products"] if p["asset_id"] == 491)
+    assert eylea["revenue"]["value"] == pytest.approx(1636.9e6)
+    assert eylea["revenue"]["partner"] == "Bayer" and eylea["inside"]
+    assert eylea["share"] == pytest.approx(1636.9 / 14342.9)
+    assert got["revenue"]["placed_share"] == pytest.approx(1636.9 / 14342.9)
+    # With no split on file it is shown whole and is nobody's share.
+    reading = footprint.Reading(conn, TODAY)
+    row = {"asset_id": 491, "fiscal_year": 2024, "value": 1441e6, "unit": "USD", "note": EYLEA_NOTE}
+    assert reading._booked(row) == {"value": 1441e6, "unit": "USD", "year": 2024,
+                                    "basis": "reported", "by": "it and Bayer", "partner": ""}
 
 
 def test_a_partners_sales_carry_no_share_of_the_companys_own(page):

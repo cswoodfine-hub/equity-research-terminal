@@ -67,8 +67,7 @@ function rests(page, x) {
     return h("p", {class: "lead"}, `${r.spread.map((m) => `One of ${m.plants} plants on file that make ${m.name}`).join(". ")}. Each serves patients nearby, so no sales are counted here.`);
   }
   if (r.others.length) {
-    return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.size, r.others[0].unit)),
-      h("p", null, `${r.others[0].year} sales of ${list(r.others.map((o) => o.name))}, which ${page.name} did not book itself that year.`));
+    return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.size, r.unit)), h("p", null, core.apartFrom(page, r.others)));
   }
   const planned = core.made(page, x).filter((m) => m.stages.has("planned"));
   if (planned.length) return h("p", {class: "lead"}, `No sales yet. Lined up for ${list(planned.map((m) => m.name))}.`);
@@ -79,7 +78,7 @@ function rests(page, x) {
 function medicines(page, x, act, rank) {
   const rows = core.made(page, x);
   if (!rows.length) return null;
-  const year = rows.map((m) => m.revenue && m.revenue.year).find(Boolean);
+  const year = page.revenue.total ? page.revenue.total.year : rows.map((m) => m.revenue && m.revenue.year).find(Boolean);
   const valued = page.values.loaded;
   return part("medicines", "Medicines", rank, opened, rows.map((m) => m.name).join(", "), [h("div", {class: valued ? "meds is-valued" : "meds"},
     folding("medicines", rows.map((m) => {
@@ -93,6 +92,7 @@ function medicines(page, x, act, rank) {
         h("span", {class: "med-name"}, h("button", {class: "link", type: "button", onclick: () => act.product(m.key, true)}, m.name)), h("span", {class: "num"}, m.counted && m.revenue ? money(m.revenue.value, m.revenue.unit) : core.MISSING),
         valued && h("span", {class: "num"}, worth(m.asset_id) || core.MISSING), button || h("span")),
       h("div", {class: "med-sub"}, m.steps.map(core.stepLabel).join(", "), stage && ` (${stage})`, m.counted && core.onlyFor(m) && `. Named only for ${core.onlyFor(m)}`),
+      m.counted && core.apart(page, m.revenue) && h("div", {class: "med-sub"}, `Sales: ${core.apart(page, m.revenue)}`),
       m.sole && h("div", {class: ALONE.has(m.sole) ? "med-sub is-only" : "med-sub"}, ALONE.has(m.sole) && h("span", {class: "ring-key", "aria-hidden": "true"}), m.sole_text),
       elsewhere && h("div", {class: "med-sub"}, elsewhere),
       m.rows.map((r) => r.note).filter(Boolean).map((n) => h("div", {class: "med-sub"}, n)), box);
@@ -197,7 +197,7 @@ function figureFor(page, x, s) {
   if (s.view === "fda" && x.fda) return [chip(core.FDA[x.fda.state] || core.FDA.none), h("span", null, mark.figure || "None listed")];
   if (s.view === "capacity") { const p = core.mainProject(x); return p ? mark.figure || p.status_text : ""; }
   if (s.view === "supply") { const r = page.tariff.countries[x.country]; return r && x.built ? `${r.rate}%` : ""; }
-  return x.revenue.size ? money(x.revenue.size, x.revenue.unit || (x.revenue.others[0] || {}).unit) : "";
+  return x.revenue.size ? money(x.revenue.size, x.revenue.unit) : "";
 }
 function group(page, sites, s, act) {
   const places = new Set(sites.map((x) => x.country_name));
@@ -221,6 +221,12 @@ function country(page, c, s, act) {
     !first && tests];
 }
 
+function sales(page, p) {
+  const r = p.revenue, odd = core.apart(page, r);
+  if (!r) return "No sales on file";
+  if (odd) return `Sales: ${odd}`;
+  return `${r.year} sales${r.partner ? " in the US" : ""}${p.share ? `, ${percent(p.share)} of the total` : ""}${r.partner ? `. ${r.partner} sells it elsewhere` : ""}`;
+}
 function product(page, p, act) {
   const value = p.asset_id && worth(p.asset_id);
   const steps = core.STEPS.map((t) => ({...t, at: p.sites.filter((x) => x.step === t.id)})).filter((t) => t.at.length);
@@ -229,7 +235,7 @@ function product(page, p, act) {
     .map(([n, by], i) => `${i ? n : count(n, named ? "more plant" : "plant")}${i ? "" : n === 1 ? " is named" : " are named"} only ${by}`);
   return [head(p.name, p.owner === page.ticker ? `Sold by ${page.name}` : `Sold by ${p.owner_name}`, act),
     h("div", {class: "pair"}, h("div", null, h("div", {class: "hero-figure"}, p.revenue ? money(p.revenue.value, p.revenue.unit) : core.MISSING),
-      h("p", null, p.revenue ? `${p.revenue.year} sales${p.share ? `, ${percent(p.share)} of the total` : ""}` : "No sales on file")),
+      h("p", null, sales(page, p))),
     h("div", null, h("div", {class: "hero-figure"}, value || core.MISSING), h("p", null, value ? "Value in the terminal's model" : page.values.loaded ? "Not valued in the terminal" : "Value not worked out yet in this session"))),
     p.asset_id && p.owner === page.ticker && h("div", {class: "links"}, h("button", {class: "btn", type: "button", onclick: () => act.goto("Portfolio", p.asset_id)}, "Open in Portfolio"),
       h("button", {class: "btn", type: "button", onclick: () => act.goto("Forecast", p.asset_id)}, "Open in Forecast")),

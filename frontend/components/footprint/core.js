@@ -618,6 +618,21 @@ export function made(page, site) {
       || (a.name < b.name ? -1 : 1));
 }
 
+/** Which sales a medicine's figure is, where it is not in the company's own total for the year. */
+export function apart(page, r) {
+  const total = page.revenue.total;
+  if (!r) return "";
+  if (r.basis === "pace") return `a year at the pace of ${r.year}`;
+  if (r.by) return `${r.year}, as reported by ${r.by}`;
+  return total && r.year !== total.year ? `${r.year}, the latest on file` : "";
+}
+/** Medicines whose sales stand outside the total, said once for each reason they do. */
+export function apartFrom(page, rows) {
+  const by = new Map();
+  for (const r of rows) { const why = apart(page, r) || String(r.year); by.set(why, [...(by.get(why) || []), r.name]); }
+  return [...by].map(([why, names]) => `Sales of ${list(names)}: ${why}.`).join(" ");
+}
+
 /** What a plant with no sales on file does for the company: its surest use, and that alone. */
 export function doing(site) {
   for (const [stage, does] of [["commercial", "Makes"], ["planned", "Lined up for"], ["clinical", "Trial supply of"]]) {

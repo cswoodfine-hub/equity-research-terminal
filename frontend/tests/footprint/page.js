@@ -19,7 +19,7 @@ const link = (site, asset, product, step, more = {}) => ({id: `${site}.${product
 const site = (id, name, town, more = {}) => ({...SITE, id, name, city: town, place: `${town}, ${more.region || "Ohio"}`,
   revenue: {...NOTHING, ...(more.sales ? {value: more.sales, size: more.sales, ...YEAR} : {})}, ...more});
 const fda = (state, ended) => ({state, text: "", ended, area: "Drug Quality Assurance", history: ended ? [{ended, result: state, area: "", citations: []}] : []});
-const sales = (value) => ({value, ...YEAR, basis: "forecast base"});
+const sales = (value, more = {}) => ({value, ...YEAR, basis: "reported", by: "", partner: "", ...more});
 const trial = (id, medicine, phase, mix, at, more = {}) => ({id, name: id.startsWith("NCT") ? id : `${id} study`, title: `A study of ${id}`, phase, late: ["Phase 3", "Phase 2/3"].includes(phase),
   state: "Recruiting", patients: 100, start: "2025-01-01", medicine, sites: Object.values(mix).reduce((n, x) => n + x, 0), open: null, waiting: null,
   readout: null, mix, at, partner: "", ...more});

@@ -120,6 +120,14 @@ PAST_LIMIT = ("The registers were first filled on 28 December 2026. An earlier d
               "for the last year that had ended 90 days before it.")
 REPORTED_AFTER = 90     # days from a year's end to the report a past date can be read from
 
+# Whose figure a forecast starts from, by the words its source opens with: "AbbVie FY2025 10-K",
+# "BIIB FY2025 reported product revenue", "Amicus FY2025 10-K". Some start from a pace and not
+# from a year: "a 2026 run rate, not a reported year".
+FILED = re.compile(r"(\S.{0,39}?),? FY ?(20\d\d) (?:10-K|20-F|reported)\b")
+PACE = re.compile(r"an? (20\d\d) run rate\b")
+# A product row that counts a partner's sales names the partner in its note.
+SHARED = re.compile(r"\bthe rest of the world (\S+) sells\b")
+
 
 _lock = threading.Lock()
 _held: dict = {}
@@ -337,37 +345,59 @@ class Reading:
         return dt.date(year, 12, 31) + dt.timedelta(days=wait) <= self.today
 
     def _revenue(self) -> dict:
-        """{asset id: its newest full year on file}. A product with no row of its own takes
-        the base its forecast starts from: all of Krystal's revenue is Vyjuvek and is tagged
-        to no product, and Galafold's 2025 sales are in Amicus's report."""
+        """{asset id: its newest full year on file}, with who reported it.
+
+        A product with no row of its own takes the figure its forecast starts from, which its
+        source says the origin of: Vyjuvek's is in Krystal's own report, Galafold's 2025 sales
+        are in Amicus's (``by``), and Livdelzi's is a pace and no year's sales (``basis``). Where
+        a row counts what a partner sells abroad, only the part in the US is the company's, and
+        ``partner`` names who has the rest."""
         ids = sorted({int(r["asset_id"]) for r in self.links if r["asset_id"]})
         out: dict = {}
         if not ids:
             return out
         marks = ",".join("?" * len(ids))
         for r in self.conn.execute(
-                f"SELECT asset_id, fiscal_year, value, unit FROM asset_revenue"
+                f"SELECT asset_id, fiscal_year, value, unit, note FROM asset_revenue"
                 f" WHERE period = 'FY' AND value IS NOT NULL AND asset_id IN ({marks})"
                 f" ORDER BY fiscal_year", ids):
             if self._reported(r["fiscal_year"]):
-                out[r["asset_id"]] = {"value": r["value"], "unit": r["unit"],
-                                      "year": r["fiscal_year"], "basis": "reported"}
+                out[r["asset_id"]] = self._booked(r)
         for r in self.conn.execute(
                 f"SELECT asset_id, value, unit, source FROM assumptions"
                 f" WHERE key = 'base_revenue' AND scenario = 'base' AND value IS NOT NULL"
                 f"   AND asset_id IN ({marks})", ids):
-            year = re.search(r"FY ?(20\d\d)", r["source"] or "")
+            pace, filed = PACE.match(r["source"] or ""), FILED.match(r["source"] or "")
             unit = re.fullmatch(r"mm ([A-Z]{3})", (r["unit"] or "").strip())
-            if r["asset_id"] in out or not year or not unit:
+            if r["asset_id"] in out or not unit or not (pace or filed):
                 continue
-            if self._reported(int(year.group(1))):
-                out[r["asset_id"]] = {"value": r["value"] * 1e6, "unit": unit.group(1),
-                                      "year": int(year.group(1)), "basis": "forecast base"}
+            sales = {"value": r["value"] * 1e6, "unit": unit.group(1), "by": "", "partner": ""}
+            if pace and not self.past:
+                out[r["asset_id"]] = {**sales, "year": int(pace.group(1)), "basis": "pace"}
+            elif filed and self._reported(int(filed.group(2))):
+                who, owner = filed.group(1), self.assets[r["asset_id"]]["ticker"]
+                own = who == owner or self.names.get(owner, owner).startswith(who)
+                out[r["asset_id"]] = {**sales, "year": int(filed.group(2)), "basis": "reported",
+                                      "by": "" if own else who}
+        return out
+
+    def _booked(self, row) -> dict:
+        """One year of a product's sales, less what a partner sells where its row counts that."""
+        out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
+               "basis": "reported", "by": "", "partner": ""}
+        shared = SHARED.search(row["note"] or "")
+        if shared:
+            home = self.conn.execute(
+                "SELECT value FROM asset_revenue_regions WHERE asset_id = ? AND fiscal_year = ?"
+                " AND region = 'US' AND unit = ?",
+                (row["asset_id"], row["fiscal_year"], row["unit"])).fetchone()
+            # With no split on file the figure stays whole, and is nobody's share.
+            out.update({"value": home["value"], "partner": shared.group(1)} if home else
+                       {"by": f"it and {shared.group(1)}"})
         return out
 
     def total(self, ticker: str):
-        """The company's own newest full year of revenue, and whether products are filed
-        inside it. Where they are, a product with no row that year was not in it."""
+        """The company's own newest full year of revenue, with the products filed inside it."""
         if ticker in self._totals:
             return self._totals[ticker]
         out = None
@@ -379,9 +409,15 @@ class Reading:
             if self._reported(row["fiscal_year"]):
                 rows = asset_revenue.fy_product_rows(self.conn, row["company_id"],
                                                      row["fiscal_year"])
+                # A row that counts a partner's sales is on file whole; its own part is held here.
+                own = {r["asset_id"]: self._booked(r)["value"] for r in self.conn.execute(
+                    "SELECT asset_id, fiscal_year, value, unit, note FROM asset_revenue"
+                    " WHERE period = 'FY' AND fiscal_year = ? AND note LIKE '%rest of the world%'",
+                    (row["fiscal_year"],))}
                 out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
                        "rows": [{"asset_id": r["asset_id"], "name": r["name"],
-                                 "value": r["value"], "unit": r["unit"]} for r in rows]}
+                                 "value": own.get(r["asset_id"], r["value"]), "unit": r["unit"]}
+                                for r in rows]}
                 break
         self._totals[ticker] = out
         return out
@@ -392,7 +428,7 @@ class Reading:
         total = self.total(ticker)
         return bool(sales and total and total["value"] and owner == ticker
                     and sales["year"] == total["year"] and sales["unit"] == total["unit"]
-                    and (sales["basis"] == "reported" or not total["rows"]))
+                    and sales["basis"] == "reported" and not sales["by"])
 
     def owner(self, link: dict) -> str:
         asset = self.assets.get(int(link["asset_id"])) if link["asset_id"] else None
@@ -451,9 +487,10 @@ class Reading:
 
         ``value`` is products in the company's own reported revenue, so ``share`` is a share
         of something. A product a partner books is given at the partner's figure with no
-        share. ``others`` are made there too and stand outside that total: an older year, or
-        a year when another company sold the product. ``size`` is what the marker is drawn at.
-        ``spread`` names what is made there and at many plants like it, which rests on none."""
+        share. ``others`` are made there too and stand outside that total: an older year, a
+        pace, or a year another company reported. ``size`` is what the marker is drawn at.
+        ``spread`` names what is made there and at many plants like it, which rests on none.
+        A site's ``firm`` is the same read from links rated A or B alone, where that differs."""
         made, spread = {}, {}
         for row in links:
             if not (row["counted"] and row["mine"] and row["revenue"]):
@@ -470,11 +507,11 @@ class Reading:
         now = [m for m in rows if m["inside"]] or booked
         value, only = sum(m["value"] for m in now), [m for m in now
                                                      if m["sole"] in ("only", "own_only")]
-        others = [{k: m[k] for k in ("name", "value", "unit", "year", "basis")}
+        others = [{k: m[k] for k in ("name", "value", "unit", "year", "basis", "by")}
                   for m in rows if m not in now]
         total = self.total(ticker)
         share = total and now and now[0]["inside"]
-        return {"value": value, "unit": now[0]["unit"] if now else None,
+        return {"value": value, "unit": (now or rows)[0]["unit"] if rows else None,
                 "year": now[0]["year"] if now else None, "products": [m["name"] for m in now],
                 "booked_by": self.names.get(now[0]["owner"]) if now and not share else None,
                 "share": value / total["value"] if share else None,

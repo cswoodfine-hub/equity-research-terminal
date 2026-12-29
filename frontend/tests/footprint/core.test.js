@@ -274,6 +274,17 @@ test("a site's medicines are one line each, and say where else they are made", (
   assert.equal(core.typeText({group: "own", kinds: ["manufacturing", "distribution", "rnd"]}), "Own plant, release or distribution, R&D centre");
 });
 
+test("a figure outside the year's total says whose it is or what year it is", () => {
+  const sold = (more) => ({value: 1e8, unit: "USD", year: 2025, basis: "reported", by: "", partner: "", ...more});
+  assert.equal(core.apart(P, sold()), "");
+  assert.equal(core.apart(P, null), "");
+  assert.equal(core.apart(P, sold({by: "Otherco"})), "2025, as reported by Otherco");
+  assert.equal(core.apart(P, sold({year: 2022})), "2022, the latest on file");
+  assert.equal(core.apart(P, sold({year: 2026, basis: "pace"})), "a year at the pace of 2026");
+  const others = [["Alphamab", {by: "Otherco"}], ["Betazol", {year: 2022}], ["Gammavec", {by: "Otherco"}]].map(([name, more]) => ({name, ...sold(more)}));
+  assert.equal(core.apartFrom(P, others), "Sales of Alphamab and Gammavec: 2025, as reported by Otherco. Sales of Betazol: 2022, the latest on file.");
+});
+
 test("a plant with no sales on file is said to do its surest use alone", () => {
   const does = (...links) => core.doing({links: links.map(([product, stage, step, more = {}]) =>
     ({product, stage, step, mine: true, counted: stage === "commercial" && step !== "release", ...more}))});
