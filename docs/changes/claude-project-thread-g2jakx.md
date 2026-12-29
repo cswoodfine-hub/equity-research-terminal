@@ -145,7 +145,8 @@ Two shown calls change:
 - Bayer, Hold to Strong buy, with or without the decision. A Strong buy needs the close (14.91) under the low end of the range:
   16.57 here, 15.38 on the fixes alone.
 - GSK, Hold to Buy, on the line. A Buy needs $58.20 at the close of 49.47 and it reads $58.22, so the next close can turn it
-  back. On the fixes alone it is a Buy at $60.14.
+  back. The fresh check below would not rely on it: its own range for ViiV leaves GSK a Hold. On the fixes alone it is a Buy at
+  $60.14.
 
 The model's own call goes from Buy to Strong buy on Bayer and Sanofi. Sanofi's shown call stays Hold.
 
@@ -167,8 +168,8 @@ that has left the file:
 |---|---|---|---|---|
 | `d29960d4` | Reported stakes: Amgen $7,942mm, Bristol Myers $1,942mm, Gilead $1,793mm | AMGN +14.54, BMY +0.95, GILD +1.43; +$11.6bn | fact | Amgen's and Bristol's 10-Qs read again. BeOne's 17% is $6.9bn in the 10-Q and about $8.7bn at its market value of 28 December. Gilead's table could not be opened again |
 | `c1547b45` | Bayer: pension surplus EUR 1,139mm; litigation after 25% tax | BAYN +0.31 and +0.88; +$4.7bn | fact, then a judgement | Bayer's CFO on 17 February 2026: "approximately 25%", over time. In June 2020 he expected about 15%, which is 0.35 less |
-| `d07da9e2` | Chugai's outside owners at 6.66% of Roche, their share of 2025 earnings | ROG -3.18; -$20.5bn | direction fact, size a judgement | It gives them $25.2bn. Their 38.9% is $28.0bn at Chugai's market value |
-| `158477b1` | ViiV's outside owner at the price Shionogi paid | GSK -1.91; -$3.9bn | direction fact, size from a deal | The deal itself: $2.125bn for 11.7% on 31 March 2026. The book's own forecast of ViiV gives $4.4bn to $4.8bn after ViiV's overheads and what it owes Shionogi |
+| `d07da9e2` | Chugai's outside owners at 6.66% of Roche, their share of 2025 earnings | ROG -3.18; -$20.5bn | direction fact, size a judgement | It gives them $25.2bn. Their 38.9% is $28.0bn at Chugai's market value. The fresh check below takes 15 to 19 times their profit: 1.70 to 2.40 a share |
+| `158477b1` | ViiV's outside owner at the price Shionogi paid | GSK -1.91; -$3.9bn | direction fact, size from a deal | The deal itself: $2.125bn for 11.7% on 31 March 2026. The book's own forecast of ViiV gives $4.4bn to $4.8bn after ViiV's overheads and what it owes Shionogi. The fresh check: 2.00 to 3.20 a share |
 
 ViiV was to come off at its share of GSK's earnings (9.11%), which is $11.3bn and GSK at 54.66. The owner doubted it on 29
 December. It is nearly three times the deal's price, and further from that price than taking nothing off. The owner chose the
@@ -231,8 +232,8 @@ direction, no figure is converted twice, and all eight values came back to the c
   With the fade years kept as they were, GSK would read 0.57 higher, Novo 0.35 and Sanofi 0.32.
 - Currencies outside the dollar, euro, yen and pound stay as filed for Roche and Bayer: 3.6 of about 5 points of 2026's currency
   effect are covered at Roche, and 1.4 of 2.0 at Bayer. The yuan is the largest left out.
-- A plain cash flow check of Bayer gives 9 to 20 a share. 20.33 is at the top of it, from the growth and the discount rate the
-  model already had.
+- A plain cash flow check of Bayer gives 9 to 20 a share. 20.33 is at the top of it, and 21.53 with the 27 December decision is
+  above it, from the growth and the discount rate the model already had.
 
 ## Dupixent's cost of goods, worked
 
