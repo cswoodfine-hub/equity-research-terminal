@@ -18,7 +18,8 @@ best dose, trimmed for having picked the best. Which way helps the patient is re
 the measure (a standard measure or an instrument fixes its own; a count of people with an
 event or a harm is lower-is-better, a count of responders higher), then the title, then
 the way most drugs moved it; an endpoint whose direction nothing settles is counted as
-unscored, never guessed. A result from a trial built to show a drug no worse than its
+unscored, never guessed. An endpoint that does not measure the disease (bone fractures in a
+cancer, antibodies to a vaccine given alongside: endpoint_aims) is counted and left out. A result from a trial built to show a drug no worse than its
 comparator is left out unless it shows the drug better.
 
 **Efficacy**, the mean of the parts the drug has:
@@ -60,7 +61,8 @@ thousands of people.
 No score carries an interval. The rank carries one range: where it falls in 95 of 100
 redraws of every trial's effect and safety count within its own margin of error. A drug
 with no posted result has no score: it is listed, by stage, beside the chart, with the
-reason.
+reason. So is a product sold for another disease, whose US label does not name this one
+and whose studies here closed more than three years ago (landscape.in_use_here).
 
 Every comparison crosses trials. The scores order the evidence; they are not a
 head-to-head result, and the view says so.
@@ -73,6 +75,7 @@ import re
 import statistics
 from collections import Counter, defaultdict
 
+import endpoint_aims as EA
 import landscape_overview as O
 import meta_stats as M
 
@@ -114,8 +117,11 @@ _NOT_EFFICACY = re.compile(
     r"adverse event|\bteaes?\b|\bsaes?\b|anti-?drug antibod|immunogenic|pharmacokinetic|"
     r"concentration|\bcmax\b|\bauc\b|trough|half-life|\bpk\b|tolerab|discontinu|"
     r"magnetic resonance|\bfmri\b|activation|dose intensity|mutation burden", re.I)
-# "AE", "AEs" and laboratory or examination abnormalities, read from the title.
-_AE = re.compile(r"\baes?\b|abnormalit", re.I)
+# "AE", "AEs", a vaccine's solicited reactions, and laboratory or examination findings, read
+# from the title.
+_AE = re.compile(r"\baes?\b|abnormalit|\bsolicited\b|systemic (events?|reactions?)|"
+                 r"local reactions?|injection[- ]site (reaction|event)|reactogenic|vital signs?|"
+                 r"clinical chemistry|laborator(y|ies) (values?|results?|parameters?)", re.I)
 # A time measured to an event, or a stretch free of one: "time to first exacerbation",
 # "time from randomization to the occurrence of a bipolar event", "duration of flare-free
 # maintenance". Longer is better, unless the event is a good one (relief, response).
@@ -126,7 +132,8 @@ _GOOD_EVENT = re.compile(r"relief|onset|respon|remission|recover|resolution|heal
                          r"clearance|normali|analges|sustained|cure", re.I)
 _BAD_EVENT = re.compile(
     r"exacerbation|relapse|progression|death|\bdied\b|mortality|hospitali[sz]|fracture|stroke|"
-    r"infarction|failure|\bevents?\b|recurrence|worsening|rescue|flare", re.I)
+    r"infarction|failure|\bevents?\b|recurrence|worsening|rescue|flare|"
+    r"loss of (asthma control|control|response|efficacy|remission)", re.I)
 # Measures whose instrument fixes the direction whatever its other words say: a pain
 # relief sum (SPID, SPRID, TOTPAR), a heart failure or health status score where higher
 # is better (KCCQ, SF-36, EQ-5D), lung function; and scores where lower is better.
@@ -136,6 +143,20 @@ _INSTR_HIGHER = re.compile(
     r"\bspr?id\b|\btotpar\b|pain relief|pain intensity difference|\bkccq\b|"
     r"kansas city cardiomyopathy|\bfev ?1\b|\bfvc\b|peak expiratory|quality of life|\bqol\b|"
     r"\bsf-?36\b|\beq-?5d\b|6[- ]minute walk|\b6mwd?\b", re.I)
+# Rating scales whose name fixes the way they run and says nothing of it: cognition and daily
+# living scores a patient wants high, and dementia, mood, joint, skin and x-ray scores,
+# migraine days and protein in the urine, which a patient wants low. Read only after a count of people and a responder word, so "SDAI remission" and
+# "ACR20 response" keep their own direction.
+_SCALE_HIGHER = re.compile(
+    r"\biadrs\b|integrated alzheimer|\badcs[- ]?i?adl\b|\bmmse\b|mini[- ]mental state|"
+    r"hammersmith|walking distance", re.I)
+_SCALE_LOWER = re.compile(
+    r"\badas[- ]?cog|alzheimer'?s disease assessment scale|\bcdr[- ]?sb\b|"
+    r"clinical dementia rating|\bmg[- ]?adl\b|\bnpi\b|neuropsychiatric inventory|"
+    r"\bdas ?-?28|disease activity score|\b[cs]dai\b|sharp score|\bscorad\b|"
+    r"eczema area|\beasi\b|rodnan|\bmrss\b|\bclasi\b|\bcdasi\b|\bpanss\b|"
+    r"positive and negative syndrome|hamilton|\bmadrs\b|montgomery|migraine days|\bmmds?\b|"
+    r"\bu[pa]cr\b|(protein|albumin)[- ]to[- ]creatinine|total kidney volume", re.I)
 _HIGHER = re.compile(
     r"surviv|respon[ds]|remission|achiev|clearance|improvement|normoglyc|normali[sz]|"
     r"benefit rate|disease control|\bos\b|\bpfs\b|\borr\b|"
@@ -146,7 +167,10 @@ _PEOPLE_OF = re.compile(r"(percentage|proportion|number|percent) of (participant
                         r"subjects)", re.I)
 _RESPONDER = re.compile(r"respon|achiev|remission|\bclear|improv|success|sero|\bfree\b|-free|"
                         r"normali|normoglyc|\bcure|resolution|heal|abstinen|attain|reach|"
-                        r"target|[<≤]\s*\d|below|less than", re.I)
+                        r"target|[<≤]\s*\d|below|less than|"
+                        # A clear or almost clear skin score, and no residual myeloma found.
+                        r"\(?\b0,? ?(or|/) ?1\b|minimal residual disease|\bmrd\b|"
+                        r"measurable residual disease", re.I)
 # A count of people with a harm or with the disease a vaccine prevents is lower-is-better.
 _HARM = re.compile(r"reaction|bleed|haemorrh|hemorrh|hypoglyc|infection|fever|pyrexia|"
                    r"temperature|neoplasia|\bcin ?\d|disability|hyperplasia|solicited|"
@@ -274,7 +298,8 @@ _UNSCORED_LABEL = {"not its arm": "no arm names the drug",
                    "no hazard ratio": "a time to an event with no hazard ratio posted",
                    "no control": "no arm the book can read as its control",
                    "orientation": "a hazard ratio its medians contradict",
-                   "direction": "direction of benefit not clear"}
+                   "direction": "direction of benefit not clear",
+                   **EA.LABEL}
 _PART = {"withdrawn": ("staying_on", "Stopped for side effects"),
          "serious": ("serious", "Serious adverse events")}
 _PART_NOUN = {"withdrawn": "withdrawals for side effects", "serious": "serious adverse events"}
@@ -350,6 +375,10 @@ def _title_direction(title: str, unit: str) -> int | None:
         return None
     if _HIGHER.search(text):
         return 1
+    if _SCALE_HIGHER.search(text):
+        return 1
+    if _SCALE_LOWER.search(text):
+        return -1
     if _LOWER.search(text) or _BAD_EVENT.search(text) or _HARM.search(text):
         return -1
     return None
@@ -850,12 +879,22 @@ def build_result(rs: list[dict], g: dict, sign: int, tokens=frozenset()):
             "n": (sum(ns) if all(ns) else None)}, None
 
 
+def vaccine_ids(land: dict) -> set:
+    """The candidates that are vaccines, whose antibody response is what they are for."""
+    return {c["asset_id"] for c in land.get("candidates") or []
+            if re.search(r"vaccin", " ".join(str(x) for x in (
+                c.get("modality"), c.get("name"), c.get("generic"),
+                *(c.get("molecule_type") or []), *(c.get("classes") or [])) if x), re.I)}
+
+
 def results(land: dict, skipped: list | None = None) -> tuple[list[dict], dict]:
     """Every scored result, and per drug the posted endpoints left unscored, by reason.
     Where ``skipped`` is a list, each unscored endpoint is appended to it as {asset_id,
     nct_id, outcome_index, why}."""
     groups = land.get("endpoints") or []
     directions = group_directions(groups)
+    disease = EA.disease_text(land.get("indication"))
+    vaccines = vaccine_ids(land)
     tokens = {c["asset_id"]: name_tokens(c) for c in land.get("candidates") or []}
     out, unscored = [], defaultdict(Counter)
     for g in groups:
@@ -876,6 +915,18 @@ def results(land: dict, skipped: list | None = None) -> tuple[list[dict], dict]:
             if skipped is not None:
                 skipped.append({"asset_id": aid, "nct_id": nct, "outcome_index": index,
                                 "why": "no control"})
+        # An endpoint that does not measure this disease is counted and left out
+        # (endpoint_aims): bone fractures in a breast cancer drug's trial, antibodies to a
+        # vaccine in an eczema drug's.
+        aims = {aid: EA.set_aside(g.get("title"), disease, aid in vaccines)
+                for aid, _, _ in by}
+        for (aid, nct, index), rs in by.items():
+            if aims[aid] and any(r.get("delta") is not None for r in rs):
+                unscored[aid][aims[aid]] += 1
+                if skipped is not None:
+                    skipped.append({"asset_id": aid, "nct_id": nct, "outcome_index": index,
+                                    "why": aims[aid]})
+        by = {k: rs for k, rs in by.items() if not aims[k[0]]}
         if sign is None:
             for (aid, nct, index), rs in by.items():
                 if any(r.get("delta") is not None for r in rs):
@@ -889,7 +940,11 @@ def results(land: dict, skipped: list | None = None) -> tuple[list[dict], dict]:
         for (aid, nct, index), rs in by.items():
             res, why = build_result(rs, g, sign, tokens.get(aid, frozenset()))
             if res is None:
-                if any(r.get("delta") is not None for r in rs):
+                # A median "not reached" is posted with no figure, so there is no difference
+                # to see; with no hazard ratio either, it is a result the reader is told of.
+                if (any(r.get("delta") is not None for r in rs)
+                        or (why == "no hazard ratio"
+                            and any(r.get("placebo") is not None for r in rs))):
                     unscored[aid][why] += 1
                     if skipped is not None:
                         skipped.append({"asset_id": aid, "nct_id": nct, "outcome_index": index,
@@ -1409,19 +1464,28 @@ def _build(land: dict, draws: int = DRAWS, seed: int = SEED) -> dict:
                            if r == phase_rank and p != "Phase 4"), None),
             "confidence": (_confidence(s_.get("participants"), phase_rank)
                            if (eff is not None or saf is not None) else None)}
-        rec["placed"] = eff is not None and saf is not None
+        # A product sold for something else, whose US label does not name this disease and
+        # whose studies here are over, is not a choice for it however its old trials read.
+        here = c.get("in_use_here", True)
+        rec["placed"] = eff is not None and saf is not None and here
         rec["overall"] = (statistics.fmean([eff, saf, ev if ev is not None else 0.0])
                           if rec["placed"] else None)
         rec["rank_range"] = None
         rec["rank_line"] = None
         if rec["placed"]:
             rec["why_not"] = None
+        elif not here and eff is not None and saf is not None:
+            rec["why_not"] = ("sold for another disease: its US label does not name this one "
+                              "and its studies here are over")
         elif not rec["trials_with_results"] and eff is None and saf is None:
             rec["why_not"] = "no posted results"
         elif eff is None:
             why = rec["efficacy"]["unscored_why"]
             top = max(sorted(why), key=lambda k: why[k]) if why else None
+            aim = max((k for k in sorted(why) if k in EA.WHY_NOT), key=lambda k: why[k],
+                      default=None)
             rec["why_not"] = (
+                EA.WHY_NOT[aim] if aim else
                 "only results from trials built to show it no worse than a comparator"
                 if rec["efficacy"]["non_inferiority"] and not rec["efficacy"]["endpoints"] else
                 "results posted, none against a control arm the book can identify"
@@ -2290,7 +2354,11 @@ METHOD = {
                  "wins alone; where some are and a drug is on none, its size counts at 50, "
                  "what the average drug scores against its peers. A result from a trial "
                  "built to show a drug no worse than its comparator is left out unless it "
-                 "shows it better."),
+                 "shows it better. So is one that does not measure the disease: bone "
+                 "fractures in a cancer, the response to a vaccine given alongside, a "
+                 "laboratory marker, or kidney function outside kidney disease. A product "
+                 "whose US label does not name the disease and whose studies here closed "
+                 "over three years ago is listed, not ranked."),
     "safety": ("Stopped for side effects and serious adverse events, each the difference "
                "from control averaged trial by trial over controlled trials, against placebo "
                "or against active comparators, whichever holds more of the drug's people: 75 "
