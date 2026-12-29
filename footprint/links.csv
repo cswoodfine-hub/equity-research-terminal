@@ -1,8 +1,8 @@
 link_id,ticker,asset_id,product,site_id,step,market,sole,stage,from,until,note
 abano-terme-fidia.priorix.fill,GSK,415,Priorix,abano-terme-fidia,fill,Asia,,commercial,,,
 abingdon-aptuit.mozobil.api,SNY,1513,Mozobil,abingdon-aptuit,api,US,,commercial,,,
-ahmedabad-zydus-hospira.idarubicin-hydrochloride.fill,PFE,1367,Idarubicin Hydrochloride,ahmedabad-zydus-hospira,fill,US,,commercial,,,
-ahmedabad-zydus-hospira.idarubicin-hydrochloride.pack,PFE,1367,Idarubicin Hydrochloride,ahmedabad-zydus-hospira,pack,US,,commercial,,,
+ahmedabad-zydus-hospira.idarubicin-hydrochloride.fill,PFE,1367,Idarubicin Hydrochloride,ahmedabad-zydus-hospira,fill,US,,ended,,,Production stopped with the flood of July 2026. The label still names the plant.
+ahmedabad-zydus-hospira.idarubicin-hydrochloride.pack,PFE,1367,Idarubicin Hydrochloride,ahmedabad-zydus-hospira,pack,US,,ended,,,Production stopped with the flood of July 2026. The label still names the plant.
 ajalvir-curium.neuraceq.release,LNTH,108,Neuraceq,ajalvir-curium,release,EU,,commercial,,,
 albany-petnet.pylarify.fill,LNTH,1215,Pylarify,albany-petnet,fill,US,one_of_many,commercial,,,
 albuquerque-petnet.pylarify.fill,LNTH,1215,Pylarify,albuquerque-petnet,fill,US,one_of_many,commercial,,,
@@ -55,7 +55,7 @@ allentown-sharp.tukysa.pack,PFE,1486,Tukysa,allentown-sharp,pack,US,,commercial,
 allentown-sharp.yasmin.pack,BAYN,980,Yasmin,allentown-sharp,pack,US,,commercial,,,From the US label of May 2023.
 allentown-sharp.yaz.pack,BAYN,1003,Yaz,allentown-sharp,pack,US,,commercial,,,
 allentown-thermo.otarmeni.pack,REGN,431,Otarmeni,allentown-thermo,pack,US,,commercial,,,
-allston-resilience.cerezyme.biologic,SNY,465,Cerezyme,allston-resilience,biologic,EU,,commercial,,,
+allston-resilience.cerezyme.biologic,SNY,465,Cerezyme,allston-resilience,biologic,EU,,ended,,,"The contract ended in 2022, by Resilience's account. The EU licence still names the plant."
 amadora-corden.vk2735.fill,VKTX,3275,VK2735,amadora-corden,fill,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
 ambares-sanofi.avalide.fill,SNY,1521,Avalide,ambares-sanofi,fill,US,,commercial,,,
 ambares-sanofi.avapro.fill,SNY,1519,Avapro,ambares-sanofi,fill,US,,commercial,,,
@@ -804,7 +804,7 @@ durham-lilly.mounjaro.pack,LLY,126,Mounjaro,durham-lilly,pack,US,,commercial,,,
 durham-lilly.omvoh.fill,LLY,567,Omvoh,durham-lilly,fill,US,,planned,,,"Lilly asked in September 2026 for customs permission to fill medicines of its type here. The notice gives the type, not the name."
 durham-lilly.taltz.fill,LLY,616,Taltz,durham-lilly,fill,US,,planned,,,"Lilly asked in September 2026 for customs permission to fill medicines of its type here. The notice gives the type, not the name."
 durham-lilly.zepbound.fill,LLY,138,Zepbound,durham-lilly,fill,US,,commercial,,,Trade press says Lilly's two North Carolina plants are used in part for Zepbound and Mounjaro. It does not say which does what.
-durham-merck.gardasil-gardasil-9.biologic,MRK,733,Gardasil / Gardasil 9,durham-merck,biologic,US,,planned,,,Opened in March 2025 to make bulk vaccine. No source read says that it is licensed yet.
+durham-merck.gardasil-gardasil-9.biologic,MRK,733,Gardasil / Gardasil 9,durham-merck,biologic,US,,ended,,,"Merck told the state in February 2026 that it would stop making Gardasil here, because demand has fallen."
 durham-merck.proquad-m-m-r-ii-varivax.fill,MRK,734,ProQuad / M-M-R II / Varivax,durham-merck,fill,Asia,,commercial,,,
 durham-novartis.itvisma.vector,NVS,429,Itvisma,durham-novartis,vector,EU,,commercial,,,
 durham-novartis.zolgensma.vector,NVS,404,Zolgensma,durham-novartis,vector,EU;World;Asia,,commercial,,,
@@ -946,6 +946,7 @@ frederick-co-agilent.amvuttra.api,ALNY,121,Amvuttra,frederick-co-agilent,api,US;
 frederick-co-agilent.givlaari.api,ALNY,123,Givlaari,frederick-co-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
 frederick-co-agilent.livsayis.api,REGN,4223,Livsayis,frederick-co-agilent,api,US,,commercial,,,
 frederick-co-agilent.onpattro.api,ALNY,109,Onpattro,frederick-co-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
+frederick-kite.anito-cel.cells,GILD,4255,Anitocabtagene autoleucel (Zenddmya),frederick-kite,cells,US,,planned,,,"Kite said in April 2026 that Frederick would supply the launch. FDA approved it on 21 December 2026, and its letter prints no town."
 frederick-kite.tecartus.cells,GILD,406,Tecartus,frederick-kite,cells,World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 frederick-kite.yescarta.cells,GILD,398,Yescarta,frederick-kite,cells,World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 frederick-thermo.otarmeni.pack,REGN,431,Otarmeni,frederick-thermo,pack,US,,commercial,,,

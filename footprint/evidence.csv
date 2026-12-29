@@ -816,6 +816,7 @@ event:amtagvi-moved,,iova-10k-2025,,,reported,"In January 2026, we ended manufac
 event:argx-unnatural,,argx-6k-20261216,,,reported,which now serves as argenx's hub for cyclic peptide innovation,text,
 event:aucatzyl-vector-contract,,autl-10k-2025,,,reported,entered into a Master Service Agreement with AGC Biologics S.p.A (“AGC”) for the manufacture and supply of lentiviral vector,text,
 event:azn-coppell-open,,azn-coppell-20251014,,,reported,,reader,$445m expansion unveiled
+event:bmy-san-diego-open,,bmy-san-diego-20261203,,,reported,,reader,
 event:catalent-warning-2025-11,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, read through a web page reader"
 event:catalent-warning-2025-11,,pharmamfg-bloomington-20260810,,,reported,,reader,On the April 2026 re-inspection
 event:crbu-wind-down,,crbu-8k-20261006,,,reported,including the planned discontinuation of clinical trials and further development activities,text,
@@ -828,6 +829,8 @@ event:fayuvi-rejection,,fda-crl-125845,,,reported,which do not sufficiently addr
 event:fayuvi-rejection,,rare-10q-2026q3,,,reported,which cited information and improvements related to the observations from the FDA's inspections at our gene therapy manufacturing facility,text,
 event:genglycos-approval,,fda-genglycos-approval,,,reported,"170 Middlesex Turnpike, Bedford",reader,Read through a web page reader
 event:genzyme-warning-2026-06,,fda-wl-genzyme-2026,,,reported,,reader,"Letter CBER 26-728681, read through a web page reader"
+event:gsk-belgium-jobs,,fierce-gsk-belgium-20261014,,,reported,,reader,"Cuts reach research, manufacturing and support"
+event:gsk-belgium-jobs,,vrt-gsk-belgium-20261014,,,reported,,reader,"Announced to a works council. 482 office staff and 735 managers, over two years"
 event:hemgenix-contract-end,,qure-10q-2026q3,,,reported,our obligation to supply HEMGENIX ® and any minimum purchase commitments under the Genezen CSA terminated in October 2026,text,
 event:janssen-incheon-warning-2025-07,,fda-wl-incheon-2025,,,reported,Your firm failed to thoroughly investigate any unexplained discrepancy or failure of a batch,reader,Read through a web page reader
 event:janssen-incheon-warning-2025-07,,fierce-jnj-incheon-20250923,Johnson & Johnson,,reported,,reader,J&J's word on supply
@@ -837,9 +840,15 @@ event:legend-raritan-lease,,legn-20f-2025,,,reported,"This lease became effectiv
 event:lnth-spect-sale,,lnth-10k-2025,,,reported,"On January 1, 2026, we sold our single-photon emission computerized tomography",text,
 event:lnth-spect-sale;role:LNTH.north-billerica-lantheus,,lnth-10k-2025,,,reported,"SHINE received 292,215 square feet of the North Billerica, Massachusetts campus that manufactures the SPECT products.",text,
 event:miv-cel-decision,,kytx-8k-20261215,,,reported,"PDUFA target action date set for June 15, 2027",text,
+event:mrk-durham-gardasil,,fierce-mrk-durham-20260227,,,reported,,reader,The reason Merck gave the state
+event:mrk-durham-gardasil,,nc-warn-2026,,2026-02-24,reported,,reader,147 jobs at 5325 Old Oxford Road from 1 May 2026
 event:odronextamab-rejection,,pharmamfg-regn-20250804,Pharma Manufacturing,,reported,,reader,Says that this plant fills odronextamab
 event:odronextamab-rejection,,regn-10q-2026q3,,,reported,"the July 2025 CRL concerning the BLA for odronextamab in relapsed/refractory FL, which has delayed further the potential FDA approval of odronextamab in this indication",text,
+event:pfe-ahmedabad-flood,,fierce-pfe-ahmedabad-20261030,,,reported,,reader,
+event:pfe-ahmedabad-sale,,multibagg-zydus-20261223,,,reported,,reader,
 event:rechon-warning-2025-04,,fda-wl-rechon-2025,,,reported,,reader,Read through a web page reader
+event:rog-basel-start,,srf-rog-basel-20260922,,,reported,,reader,The foundation stone was laid on Monday 21 September 2026
+event:rog-boston-open,,rog-boston-20260917,,,reported,,reader,
 event:sangamo-sale,,biospace-sangamo-20260813,,,reported,,reader,Names both buyers and what each bought
 event:sangamo-sale,,sgmoq-8k-20260921,,,reported,"on September 17, 2026, the Company completed the previously announced sale of all of the Company’s right, title and interest in and to the assets primarily related to ST-920",text,
 event:sangamo-sale,,sgmoq-8k-20261130,,,reported,"The Merope Sale Transaction closed on September 4, 2026",text,Merope is the company Lilly bought through
@@ -856,7 +865,9 @@ event:zynyz-lung-rejection,,incy-8k-20260227,,,reported,as the sole approvabilit
 link:abano-terme-fidia.priorix.fill;site:abano-terme-fidia;role:GSK.abano-terme-fidia,,hsa-products,,,reported,"FIDIA Farmaceutici S.P.A (Formulation, filling, lyophilisation)",data,"Licence SIN13627P and 1 more, Priorix-Tetra. The licence names it without a town."
 link:abano-terme-fidia.priorix.fill;site:abano-terme-fidia;role:GSK.abano-terme-fidia,,tfda-licences,,,reported,"FIDIA FARMACEUTICI S.P.A., VIA PONTE DELLA FABBRICA, 3/A, 35031 ABANO TERME (PD), ITALY",data,"Licence 000510 and 1 more, PRIORIX. One of eight makers named."
 link:abingdon-aptuit.mozobil.api;site:abingdon-aptuit;role:SNY.abingdon-aptuit,,label-mozobil,,,reported,,data,The label lists this plant for making the active ingredient and testing
+link:ahmedabad-zydus-hospira.idarubicin-hydrochloride.fill,,fierce-pfe-ahmedabad-20261030,,,reported,,reader,The plant is closed. The article does not name idarubicin
 link:ahmedabad-zydus-hospira.idarubicin-hydrochloride.fill;link:ahmedabad-zydus-hospira.idarubicin-hydrochloride.pack;site:ahmedabad-zydus-hospira;role:PFE.ahmedabad-zydus-hospira,,label-idarubicin-hydrochloride,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
+link:ahmedabad-zydus-hospira.idarubicin-hydrochloride.pack,,fierce-pfe-ahmedabad-20261030,,,reported,,reader,The plant is closed. The article does not name idarubicin
 link:ajalvir-curium.neuraceq.release;site:ajalvir-curium;role:LNTH.ajalvir-curium,,ema-neuraceq,,,reported,"Curium Pharma Spain, S.A. Pol. Ind. Conpisa, C/ Veguillas, 2 Nave 16, Ajalvir 28864 (Madrid) Spain",text,Named for batch release in the EU
 link:albany-petnet.pylarify.fill;site:albany-petnet;role:LNTH.albany-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:albuquerque-petnet.pylarify.fill;site:albuquerque-petnet;role:LNTH.albuquerque-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -914,6 +925,7 @@ link:allentown-sharp.tukysa.pack,,label-tukysa,,,reported,,data,The label lists 
 link:allentown-sharp.yasmin.pack,,label-yasmin,,,reported,,data,The label lists this plant for labelling
 link:allentown-sharp.yaz.pack,,label-yaz,,,reported,,data,The label lists this plant for labelling
 link:allentown-thermo.otarmeni.pack;site:allentown-thermo;role:REGN.allentown-thermo,,label-otarmeni,,,reported,,data,The label lists this plant for packing and labelling
+link:allston-resilience.cerezyme.biologic,,fierce-resilience-20230222,,,reported,,reader,The contract ended as planned in 2022
 link:allston-resilience.cerezyme.biologic;site:allston-resilience;role:SNY.allston-resilience,,ema-cerezyme,,,reported,"Resilience US, Inc. 500 Soldiers Field Road, Allston, MA 02134, United States",text,Named for making the active substance
 link:ambares-sanofi.avalide.fill,,label-avalide,,,reported,,data,The label lists this plant for manufacture and testing
 link:ambares-sanofi.avapro.fill,,label-avapro,,,reported,,data,The label lists this plant for manufacture and testing
@@ -1774,6 +1786,7 @@ link:durham-lilly.mounjaro.pack,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,report
 link:durham-lilly.taltz.fill;link:durham-lilly.emgality.fill;link:durham-lilly.ebglyss.fill;link:durham-lilly.omvoh.fill;link:durham-lilly.kisunla.fill,,ftz-durham-notice-2026,,,judgement,,reader,Names an antibody of this type among nine medicines to be filled
 link:durham-lilly.zepbound.fill,,fierce-lly-concord-20250626,Eli Lilly,,reported,,reader,"The two North Carolina plants, named together"
 link:durham-merck.gardasil-gardasil-9.biologic,,fierce-mrk-durham-20250311,Merck,,reported,,reader,
+link:durham-merck.gardasil-gardasil-9.biologic,,fierce-mrk-durham-20260227,,,reported,,reader,From Merck's letter to the state
 link:durham-merck.proquad-m-m-r-ii-varivax.fill;site:durham-merck;role:MRK.durham-merck,,tfda-licences,,,judgement,"MERCK SHARP & DOHME LLC, 5325 OLD OXFORD ROAD, DURHAM, NORTH CAROLINA, U.S. 27712",data,"Licence 000364 and 1 more, M-M-R II (MEASLES, MUMPS AND RUBELLA VIRUS VACCINE, LIVE). One of four makers named. The register does not say which maker does which step, so the step is our reading."
 link:durham-novartis.itvisma.vector,,ema-itvisma,,,reported,Novartis Innovative Technologies Inc. 2512 S. TriCenter Blvd Durham NC 27713 United States,text,Named for making the active substance
 link:durham-novartis.zolgensma.vector,,nvs-20f-2025,,,reported,"Manufacture, package and release commercial Zolgensma product",text,
@@ -1942,6 +1955,8 @@ link:frederick-co-agilent.amvuttra.api,,alny-10k-2025,,,judgement,"Currently, Ag
 link:frederick-co-agilent.givlaari.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
 link:frederick-co-agilent.livsayis.api;site:frederick-co-agilent;role:REGN.frederick-co-agilent,,label-livsayis,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:frederick-co-agilent.onpattro.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
+link:frederick-kite.anito-cel.cells,,fda-zenddmya-20261221,,,reported,,reader,"Names Kite Pharma as the maker, with no town"
+link:frederick-kite.anito-cel.cells,,fierce-kite-20260428,,,reported,,reader,Kite's head of technical operations names Frederick for the launch
 link:frederick-kite.tecartus.cells,,gild-10k-2025,,,judgement,,text,The section on manufacturing lists Frederick for the same work
 link:frederick-kite.yescarta.cells,,gild-10k-2025,,,judgement,,text,The section on manufacturing lists Frederick for the same work
 link:frederick-thermo.otarmeni.pack;site:frederick-thermo;role:REGN.frederick-thermo,,label-otarmeni,,,reported,,data,The label lists this plant for packing and labelling
@@ -4232,12 +4247,14 @@ project:azn-virginia,,azn-virginia-20251009,,,reported,expected to be operationa
 project:azn-virginia;site:charlottesville-azn,,gov-virginia-20251009,,,reported,AstraZeneca will invest $4.5 billion,reader,The Governor says two plants in Albemarle County
 project:azn-wuxi,,xinhua-wuxi-20250509,,,reported,,reader,"Ground broken 8 May 2025, $475m, to finish in 2028"
 project:bayn-beijing;site:beijing-bayer;role:BAYN.beijing-bayer,,pharmaphorum-bayn-20261127,Bayer,,reported,,reader,"Up to €500m, 18,000 square metres, up to 300 people, running from 2032 at the earliest"
+project:bayn-new-albany,,bayn-ohio-20261002,,,reported,,reader,"$2.2bn and about 600 jobs. Two modules, the first running in 2031 and the second in 2034"
 project:biib-rtp,,biib-rtp-20250721,,,reported,,reader,"$2bn more. Seven factories there, an eighth due in the second half of 2025, more than 1,500 staff"
 project:bmrn-shanbally-filling,,bmrn-10k-2025,,,reported,"We also have installed aseptic filling and drug product packaging capabilities at the Shanbally site, which received EU approval in 2024. Additional regulatory inspections of this new drug product filling facility are planned and/or anticipated over the coming months.",text,
 project:bmy-houston;site:houston-bms,,gov-texas-bmy-20260810,,,reported,,reader,The Governor's release on the same campus
 project:bmy-houston;site:houston-bms;role:BMY.houston-bms,,bmy-houston-20260810,,,reported,,reader,"About $2.3bn, about 600,000 sq ft, nearly 500 jobs between 2027 and 2030"
 project:bmy-indianapolis;site:indianapolis-bms;role:BMY.indianapolis-bms,,fierce-bmy-indiana-20260827,Bristol Myers Squibb,,reported,,reader,"$160m, 77,000 sq ft, opened in July 2025"
 project:bmy-leiden,,bmy-10k-2025,,,reported,"During 2025, we completed the construction of a new state-of-the-art cell therapy manufacturing facility in Leiden, Netherlands.",text,
+project:bmy-san-diego,,bmy-san-diego-20261203,,,reported,,reader,$530m
 project:bmy-whitestown;site:whitestown-bms;role:BMY.whitestown-bms,,fierce-bmy-indiana-20260827,Bristol Myers Squibb,,reported,,reader,"$173m, 225,000 sq ft, 100 jobs by the end of 2029 across both Indiana plants, building from 2026"
 project:bntx-idar,,bntx-6k-20261103,,,reported,"in particular, to exit operations at several manufacturing sites",text,The report does not name the sites
 project:bntx-idar;site:idar-oberstein-biontech,,pharmamfg-bntx-20260929,BioNTech,,reported,,reader,Closes at the end of 2028
@@ -4264,8 +4281,11 @@ project:gild-development,,gild-biologics-20260827,,,reported,,reader,"180,000 sq
 project:gild-development;project:gild-biologics;project:gild-research,,gild-biologics-20260827,,,reported,,reader,One release covers the three Foster City buildings
 project:gild-research,,gild-research-20260908,,,reported,,reader,"182,000 sq ft, about 325 staff"
 project:gsk-barnard-castle,,gsk-20f-2025,,,reported,at our Barnard Castle site an investment of £120 million is underway to expand the manufacturing of next-generation specialty medicines.,text,
+project:gsk-barnard-castle-lines,,fierce-gsk-barnard-20261210,,,reported,,reader,Staff are being consulted. No number of jobs is given
+project:gsk-cambridge,,gsk-6k-20260728-cambridge,,,reported,,reader,"GBP 400m over three years, more than 1,000 scientists"
 project:gsk-marietta,,gsk-20f-2025,,,reported,"The investments follow an $800 million expansion of our site in Marietta, Pennsylvania, which was announced in 2024. We officially broke ground on the new facilities in April 2025.",text,
 project:gsk-rockville,,samsung-rockville-20260331,,,reported,,reader,Completed on 31 March 2026
+project:gsk-stevenage,,gsk-6k-20260728-cambridge,,,reported,,reader,Staff move in stages by 2029
 project:gsk-upper-merion,,gov-pennsylvania-20261009,,,reported,,reader,"Over $800m, more than 300 jobs in five years, building planned from 2027"
 project:gsk-upper-merion,,gsk-20f-2025,,,reported,"The investments include construction of an additional new biologics flex factory at Upper Merion, Pennsylvania.",text,
 project:gsk-upper-merion;site:upper-merion-gsk;role:GSK.upper-merion-gsk,,fierce-gsk-20261009,GSK,,reported,,reader,"More than $800m, more than 300 jobs, building from 2027"
@@ -4310,7 +4330,9 @@ project:lly-suzhou;site:suzhou-lilly,,pharmamfg-lly-china-20260413,Eli Lilly,,re
 project:lly-suzhou;site:suzhou-lilly;role:LLY.suzhou-lilly,,fierce-lly-china-20260311,Eli Lilly,,reported,,reader,"$3bn over ten years across Suzhou, Beijing and partners. Suzhou already supplies tirzepatide"
 project:lnth-springfield;site:springfield-evergreen;role:LNTH.springfield-evergreen,,lnth-8k-20261110,,,reported,,text,Agreed on 8 November 2026 to sell its contract manufacturing business and this plant to PharmaLogic
 project:mrk-durham,,fierce-mrk-durham-20250311,Merck,,reported,,reader,Names Gardasil
+project:mrk-durham,,fierce-mrk-durham-20260227,,,reported,,reader,Merck ends production of Gardasil and Gardasil 9 here
 project:mrk-durham,,mrk-durham-20250311,,,reported,,reader,"$1bn, 225,000 sq ft"
+project:mrk-durham,,nc-warn-2026,,2026-02-24,reported,,reader,147 jobs at 5325 Old Oxford Road from 1 May 2026
 project:mrk-durham-bcg,,fierce-mrk-durham-20250311,Merck,,reported,,reader,Due to be finished by the end of 2026
 project:mrk-durham-bcg,,mrk-bcg-20210127,,,reported,,reader,At the Durham vaccine centre
 project:mrk-elkton,,mrk-us-20261014,,,reported,,reader,"$3bn, 400,000 sq ft, more than 500 jobs, building since October 2025"
@@ -4341,26 +4363,50 @@ project:nvs-denton;site:denton-novartis;role:NVS.denton-novartis,,nvs-us-2026043
 project:nvs-durham;site:durham-novartis-hub,,nvs-us-20260430,,,reported,,reader,Building since December 2025
 project:nvs-durham;site:durham-novartis-hub;role:NVS.durham-novartis-hub,,nvs-nc-20260116,,,reported,,reader,"More than 700,000 sq ft across Durham and Morrisville, 700 jobs by 2030, open by the end of 2028"
 project:nvs-haiyan;site:haiyan-novartis;role:NVS.haiyan-novartis,,fierce-nvs-china-20260323,Novartis,,reported,,reader,"Built and raising output, $85m"
+project:nvs-halle,,nvs-halle-20251110,,,reported,,reader,Gives neither the amount nor a date
+project:nvs-halle,,nvs-wehr-20260505,,,reported,,reader,"EUR 35m, starting in 2027. From the release on Wehr"
 project:nvs-indianapolis,,nvs-us-20260430,,,reported,,reader,Named as being expanded
+project:nvs-kleinbasel,,fierce-nvs-kleinbasel-20260902,,,reported,,reader,Laboratories move to the Basel campus by the end of 2028
+project:nvs-kleinbasel,,srf-nvs-kleinbasel-20260902,,,reported,,reader,Production ends by the end of 2027
 project:nvs-millburn,,nvs-us-20260430,,,reported,,reader,Named as being expanded
 project:nvs-morrisville;site:morrisville-novartis,,nvs-us-20260430,,,reported,,reader,"Adds a 56,200 sq ft plant for active ingredients and RNA medicines"
 project:nvs-morrisville;site:morrisville-novartis;role:NVS.morrisville-novartis,,nvs-nc-20260116,,,reported,,reader,"Tablets and capsules, part of the North Carolina hub"
 project:nvs-san-diego;site:san-diego-novartis;role:NVS.san-diego-novartis,,nvs-us-20260430,,,reported,,reader,Building since February 2026
+project:nvs-schweizerhalle,,nvs-swiss-20251125,,,reported,,reader,$80m and about 80 jobs by the end of 2028
 project:nvs-shanghai;site:shanghai-novartis;role:NVS.shanghai-novartis,,fierce-nvs-china-20260323,Novartis,,reported,,reader,1.8bn yuan
+project:nvs-stein,,nvs-swiss-20251125,,,reported,,reader,Subject to talks with staff
+project:nvs-wehr,,nvs-wehr-20260505,,,reported,,reader,
 project:nvs-winter-park;site:winter-park-novartis;role:NVS.winter-park-novartis,,nvs-us-20260430,,,reported,,reader,Named among the seven new US sites
 project:pcvx-greenville,,pcvx-10k-2025,,,reported,represents a long-term U.S. commercial manufacturing commitment of up to $1 billion,text,
 project:pcvx-visp,,pcvx-10q-2026q3,,,reported,"the Suite was transferred to the Lonza operations team in August 2026, at which time the lease was deemed to have commenced",text,
+project:pfe-catania,,eurofound-pfe-catania-20260707,,,reported,,reader,330 staff and 40 agency workers
+project:pfe-catania,,startupitalia-pfe-catania-20261007,,,reported,,reader,Pfizer confirmed the closure of the penicillin department
+project:pfe-groton,,mfgdive-pfe-groton-20261106,,,reported,,reader,"$650m over five years, told by the state's development body"
 project:regn-fill,,regn-10k-2025,,,reported,"we have constructed a fill/finish facility in Rensselaer, New York that is undergoing process validation and has yet to be approved for commercial production.",text,
 project:regn-hollysprings;site:holly-springs-fujifilm;role:REGN.holly-springs-fujifilm,,fierce-regn-fujifilm-2025,Regeneron,,reported,,reader,More than $3bn over ten years
 project:regn-saratoga;site:saratoga-springs-regeneron,,regn-10k-2025,,,reported,"In 2024, we also acquired an approximate 1,000,000 square foot facility in Saratoga Springs, New York",text,
 project:regn-saratoga;site:saratoga-springs-regeneron;role:REGN.saratoga-springs-regeneron,,gov-ny-regn-20251113,,,reported,,reader,"More than $2bn, over 1 million sq ft, at least 1,000 jobs"
+project:rog-basel,,srf-rog-basel-20260922,,,reported,,reader,"CHF 790m, running from 2030"
+project:rog-hillsboro,,rog-hillsboro-20260820,,,reported,,reader,About $750m and 250 jobs
 project:rog-holly-springs;site:holly-springs-genentech,,gene-us-plants,,,reported,,reader,Lists the plant
 project:rog-holly-springs;site:holly-springs-genentech;role:ROG.holly-springs-genentech,,fierce-rog-20260120,Roche,,reported,,reader,"About $2bn, 700,000 sq ft, more than 500 jobs, ground broken in August 2025, running by 2029"
+project:rog-penzberg,,pz-rog-penzberg-20261221,,,reported,,reader,EUR 200m for the infrastructure for biotechnological production
 project:rog-shanghai;site:shanghai-roche;role:ROG.shanghai-roche,,fierce-rog-shanghai-20250509,Roche,,reported,,reader,"2.04bn yuan, 25,000 square metres, built in 2029, making medicine in 2031"
 project:sana-bothell,,sana-10k-2025,,,reported,decision to suspend further build-out of its internal manufacturing capabilities at the Bothell facility,text,
 project:sana-bothell,,sana-10q-2026q3,,,reported,intention to pursue potential subleases for the Bothell facility,text,
 project:sny-beijing;site:beijing-sanofi;role:SNY.beijing-sanofi,,chinadaily-sny-20251020,Sanofi,,reported,,reader,"€1bn, nearly 60,000 square metres, ground broken in October 2025, running by 2032"
+project:sny-csanyikvolgy,,sny-cheplapharm-20260914,,,reported,,reader,"Names Lovenox, outside the US, among the medicines"
+project:sny-csanyikvolgy;site:miskolc-sanofi,,sny-6k-20261221,,,reported,"followed by the transfer of the sites in Csanyikvölgy (Hungary), Jurong (Singapore) and Ploërmel (France)",text,
 project:sny-frankfurt,,sny-6k-20261026,,,reported,"Full production of insulin active pharmaceutical ingredient is planned for 2032, once the facility is fully licensed.",text,
+project:sny-jurong,,sny-cheplapharm-20260914,,,reported,,reader,"Names Lovenox, outside the US, among the medicines"
+project:sny-jurong;site:singapore-sanofi-gul,,sny-6k-20261221,,,judgement,"followed by the transfer of the sites in Csanyikvölgy (Hungary), Jurong (Singapore) and Ploërmel (France)",text,"Sanofi names Jurong and no street. It runs two plants in Singapore, and the other, at Tuas, is new"
+project:sny-le-trait,,sny-france-20240513,,,reported,,reader,EUR 100m and 150 jobs
+project:sny-lyon-tzield,,sny-france-20240513,,,reported,,reader,EUR 10m at Lyon Gerland
+project:sny-modulus-neuville,,sny-modulus-20240910,,,reported,,reader,"Nearly EUR 500m, 24,000 square metres. Inaugurated on 10 September 2024"
+project:sny-modulus-singapore,,edb-sny-modulus-20241127,,,reported,,reader,"About SGD 800m, at Tuas Biomedical Park"
+project:sny-ploermel,,sny-cheplapharm-20260914,,,reported,,reader,"Names Lovenox, outside the US, among the medicines"
+project:sny-ploermel;site:ploermel-sanofi,,sny-6k-20261221,,,reported,"followed by the transfer of the sites in Csanyikvölgy (Hungary), Jurong (Singapore) and Ploërmel (France)",text,
+project:sny-vitry,,sny-france-20240513,,,reported,,reader,EUR 1bn and 350 jobs
 project:tsha-durham,,tsha-10q-2026q3,,,reported,"In June 2026, the Company disposed of construction in progress for leasehold improvements at its manufacturing facility in connection with the termination of its Durham Lease",text,
 project:uthr-houston,,uthr-10k-2025,,,reported,"We are constructing a 65,000 square foot clinical scale DPF facility in Houston, Texas",text,
 project:uthr-houston,,uthr-10q-2026q3,,,reported,"In August and October 2026, we completed construction of two additional DPF facilities of similar size and capacity to the Virginia facility in Minnesota and Texas, respectively.",text,
@@ -4389,6 +4435,7 @@ role:ATRA.thousand-oaks-fujifilm;site:thousand-oaks-fujifilm,,ema-ebvallo,,,repo
 role:AUTL.bresso-agc;site:bresso-agc,,autl-10k-2025,,,judgement,We obtain viral vector for commercial supply of AUCATZYL and for late stage clinical trials from our partner AGC Biologics.,text,"Names the firm, not the plant"
 role:BMRN.waterford-genzyme,,bmrn-10k-2025,,,reported,"Sanofi has the exclusive right to distribute, market and sell ALDURAZYME globally and is required to purchase its requirements exclusively from us.",text,
 role:BMRN.wuxi-wuxi-biologics;role:BMRN.heerenveen-mpf;role:BMRN.dundalk-almac,,bmrn-10q-2026q3,,,reported,"We acquired two commercial products, GALAFOLD and POMBILITI + OPFOLDA, in connection with the acquisition of Amicus on April 27, 2026.",text,
+role:BMY.san-diego-bms,,fierce-bmy-san-diego-20261204,,,reported,,reader,The lease was made known in 2022
 role:CABA.philadelphia-minaris;site:philadelphia-minaris,,caba-10q-2026q3,,,reported,the Minaris Agreement expired in accordance with its terms in August 2026,text,
 role:CABA.waltham-elevatebio;site:waltham-elevatebio,,caba-10q-2026q3,,,judgement,"Our current manufacturing process, Process B, partners include Lonza Houston Inc. (Lonza) and ElevateBio Basecamp, Inc. (ElevateBio). Process B is partially automated with a commercially scalable process intended for initial commercial launch",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
 role:CRSP.dublin-vertex,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
@@ -4409,6 +4456,7 @@ role:KYTX.waltham-elevatebio;link:waltham-elevatebio.kyv-101-miv-cel.cells,,kytx
 role:KYTX.waltham-elevatebio;site:waltham-elevatebio,,kytx-10q-2026q3,,,judgement,"we entered into a clinical and commercial supply agreement, or the Elevate CCSA, with ElevateBio BaseCamp, Inc., or Elevate, for both U.S. commercial and global clinical supply of miv-cel",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
 role:LEGN.morris-plains-novartis;link:morris-plains-novartis.carvykti.cells,,legn-20f-2025,,,reported,We have established Novartis as our CMO in the United States for US commercial manufacturing and supply.,text,
 role:LNTH.kjeller-agilera;site:kjeller-agilera,,lnth-8k-20261110,,,judgement,"the parties will enter into a long-term supply agreement under which PharmaLogic’s therapeutic CDMO franchise, Agilera, will manufacture lutetium Lu 177 dotatate for the Company",text,"Names the firm, not the plant"
+role:MRK.durham-merck,,fierce-mrk-durham-20260227,,,reported,,reader,Merck ends production of Gardasil and Gardasil 9 here
 role:NAMS.dresden-menarini;site:dresden-menarini,,ema-ubeslo,,,reported,Menarini,text,
 role:NVO.bloomington-novo,,fierce-nvo-bloomington-20260331,Novo Nordisk,,reported,,reader,"About 400 jobs to go from May 2026, about 1,400 left"
 role:PCVX.greenville-patheon,,pcvx-10q-2026q3,,,reported,"Thermo Fisher will formulate, fill, inspect, package, label, test, manufacture and supply drug product for us at Thermo Fisher’s facility in Greenville, North Carolina",text,
@@ -4445,6 +4493,8 @@ site:abingdon-aptuit,,fda-inspections,,2025-08-22,reported,,data,"FEI 3003444315
 site:abingdon-aptuit,,fda-register,Aptuit Global LLC,,reported,Aptuit (Oxford) Ltd: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3003444315
 site:ahmedabad-zydus-hospira,,fda-inspections,,2023-06-30,reported,,data,"FEI 3007869619: FDA has inspected this plant, most recently to 2023-06-30"
 site:ahmedabad-zydus-hospira,,fda-register,Pfizer,,reported,Zydus Hospira Oncology Private Limited: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3007869619
+site:ahmedabad-zydus-hospira,,fierce-pfe-ahmedabad-20261030,,,reported,,reader,"Closed since the flood, by Pfizer's account"
+site:ahmedabad-zydus-hospira,,multibagg-zydus-20261223,,,reported,,reader,Zydus told the stock exchange that it completed the purchase on 22 December 2026
 site:alameda-exelixis,size,exel-10k-2025,,,reported,"where we lease approximately 610,000 square feet of office and laboratory space under multiple leases",text,
 site:alameda-exelixis;role:EXEL.alameda-exelixis,,exel-10k-2025,,,reported,"Our corporate headquarters is located in Alameda, California, where we lease approximately 610,000 square feet of office and laboratory space under multiple leases.",text,
 site:albany-petnet,,fda-inspections,,2026-01-09,reported,,data,"FEI 3008912060: FDA has inspected this plant, most recently to 2026-01-09"
@@ -4461,6 +4511,7 @@ site:allentown-sharp,,fda-inspections,,2026-04-22,reported,,data,"FEI 3004161147
 site:allentown-sharp,,fda-register,"Sharp Packaging Services, LLC",,reported,"Sharp Packaging Services, LLC: LABEL; MANUFACTURE; PACK; RELABEL; REPACK; STERILIZE. Registered to 12/31/2027",data,FEI 3004161147
 site:allentown-thermo,,fda-inspections,,2026-05-07,reported,,data,"FEI 2529019: FDA has inspected this plant, most recently to 2026-05-07"
 site:allentown-thermo,,fda-register,Fisher Clinical Services,,reported,Fisher Clinical Services Inc.: LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2529019
+site:allston-resilience,,biopharmadive-resilience-20250610,,,reported,,reader,One of six plants to close
 site:amadora-corden,,fda-inspections,,2022-04-21,reported,,data,"FEI 3005026214: FDA has inspected this plant, most recently to 2022-04-21"
 site:amadora-corden,,fda-register,CordenPharma,,reported,"Corden Pharma Lisbon, S.A.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3005026214
 site:ambares-sanofi,,fda-inspections,,2023-11-22,reported,,data,"FEI 3002808208: FDA has inspected this plant, most recently to 2023-11-22"
@@ -4540,6 +4591,8 @@ site:barnard-castle-gsk;role:GSK.barnard-castle-gsk,,fda-register,GSK,,reported,
 site:basel-bayer;role:BAYN.basel-bayer,,bayn-ar-2025,,,reported,,text,Named for administration and consumer health research
 site:basel-novartis,,fda-inspections,,2025-12-18,reported,,data,"FEI 3002807772: FDA has inspected this plant, most recently to 2025-12-18"
 site:basel-novartis,size,nvs-20f-2025,,,reported,481 448 | Global Company headquarters,text,
+site:basel-novartis-kleinbasel;role:NVS.basel-novartis-kleinbasel,,fierce-nvs-kleinbasel-20260902,,,reported,,reader,The work goes to other Novartis plants in Europe
+site:basel-novartis-kleinbasel;role:NVS.basel-novartis-kleinbasel,,srf-nvs-kleinbasel-20260902,,,reported,,reader,The Kleinbasel site
 site:basel-novartis;role:NVS.basel-novartis,,fda-register,Novartis,,reported,Novartis Pharma AG: ANALYSIS. Registered to 12/31/2027,data,FEI 3002807772
 site:basel-novartis;role:NVS.basel-novartis,,nvs-20f-2025,,,reported,481 448 | Global Company headquarters; International organizational unit headquarters; research and development,text,
 site:basel-roche,,fda-inspections,,2025-05-09,reported,,data,"FEI 3002807200: FDA has inspected this plant, most recently to 2025-05-09"
@@ -4567,6 +4620,7 @@ site:bend-lonza,,fda-register,Lonza,,reported,Lonza Bend Inc.: ANALYSIS; MANUFAC
 site:bengaluru-recipharm,,fda-inspections,,2024-03-22,reported,,data,"FEI 3009150119: FDA has inspected this plant, most recently to 2024-03-22"
 site:bengaluru-recipharm,,fda-register,Recipharm Pharmaservices Private Limited,,reported,RECIPHARM PHARMASERVICES PRIVATE LIMITED: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3009150119
 site:bensalem-azn;role:AZN.bensalem-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: MANUFACTURE. Registered to 12/31/2027,data,FEI 3014292925
+site:bergkamen-bayer,staff,bayn-bergkamen-20260729,,,reported,,reader,In production and in running the site
 site:bergkamen-bayer,,fda-inspections,,2024-11-14,reported,,data,"FEI 3002808084: FDA has inspected this plant, most recently to 2024-11-14"
 site:bergkamen-bayer;role:BAYN.bergkamen-bayer,,fda-register,Bayer,,reported,Bayer AG: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002808084
 site:berkeley-bayer,,fda-inspections,,2024-10-30,reported,,data,"FEI 2910913: FDA has inspected this plant, most recently to 2024-10-30"
@@ -4616,6 +4670,10 @@ site:boston-merck;role:MRK.boston-merck,,mrk-10k-2025,,,reported,"Principal U.S.
 site:boston-pepgen,size,pepg-10k-2025,,,reported,"Our principal facility is located at 321 Harrison Ave, Boston, Massachusetts, where we lease and occupy approximately 31,668 square feet of office and laboratory space.",text,
 site:boston-pepgen;role:PEPG.boston-pepgen,,pepg-10k-2025,,,reported,"Our principal facility is located at 321 Harrison Ave, Boston, Massachusetts, where we lease and occupy approximately 31,668 square feet of office and laboratory space.",text,
 site:boston-praxis;role:PRAX.boston-praxis,,prax-10k-2025,,,reported,"We sublease a facility containing 25,445 square feet of office space, which is located at 99 High Street, Boston, Massachusetts 02110.",text,
+site:boston-roche,since,rog-boston-20260917,,,reported,,reader,Opened on 17 September 2026
+site:boston-roche,size,rog-boston-20260917,,,reported,,reader,"95,000 sq ft under a ten-year lease"
+site:boston-roche,staff,rog-boston-20260917,,,reported,,reader,Up to 500 people
+site:boston-roche;role:ROG.boston-roche,,rog-boston-20260917,,,reported,,reader,"Research, clinical development and artificial intelligence"
 site:boston-vertex,,fda-inspections,,2026-03-03,reported,,data,"FEI 1000513211: FDA has inspected this plant, most recently to 2026-03-03"
 site:boston-vertex,size,vrtx-10k-2025,,,reported,We lease approximately 1.1 million square feet of office and laboratory space at our corporate headquarters in Boston,text,
 site:boston-vertex-leiden,size,vrtx-10k-2025,,,reported,"will include approximately 348,000 square feet of office and laboratory space. We expect Leiden II to be operational in late 2026.",text,
@@ -4731,10 +4789,13 @@ site:cambridge-uk-azn;role:AZN.cambridge-uk-azn,,azn-6k-20261222,,,reported,1 Fr
 site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn,,azn-rnd-centres,,,reported,,reader,
 site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn;role:AZN.cambridge-uk-azn;role:AZN.cambridge-ma-azn;role:AZN.beijing-azn-rnd;role:AZN.gothenburg-azn;role:AZN.gaithersburg-azn;role:AZN.shanghai-azn,,azn-ar-2025,,,reported,We have six Strategic R&D centres,text,"Page 27 names Cambridge, Boston, Beijing, Gothenburg, Gaithersburg and Shanghai"
 site:cambridge-uk-gilead;role:GILD.cambridge-uk-gilead,,gild-10k-2025,,,reported,"R&D facilities: Oceanside, California; Santa Monica, California; Frederick, Maryland; Philadelphia, Pennsylvania*; Edmonton, Canada; Dublin, Ireland*; Cambridge, United Kingdom*; and Oxford, United Kingdom*",text,
+site:cambridge-uk-gsk,size,gsk-6k-20260728-cambridge,,,reported,,reader,The size of the new site
+site:cambridge-uk-gsk;role:GSK.cambridge-uk-gsk,,gsk-6k-20260728-cambridge,,,reported,,reader,"On the Cambridge Biomedical Campus, in development by Prologis"
 site:cambridge-wave,size,wve-10k-2025,,,reported,"We maintain our U.S. corporate offices and research and development facilities in Cambridge, Massachusetts, where we lease office and laboratory space of approximately 44,000 square feet.",text,
 site:cambridge-wave;role:WVE.cambridge-wave,,wve-10k-2025,,,reported,"We maintain our U.S. corporate offices and research and development facilities in Cambridge, Massachusetts, where we lease office and laboratory space of approximately 44,000 square feet.",text,
 site:cameri-procos,,fda-inspections,,2025-10-02,reported,,data,"FEI 3002807938: FDA has inspected this plant, most recently to 2025-10-02"
 site:cameri-procos,,fda-register,Procos SpA,,reported,PROCOS SpA: API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002807938
+site:campinas-sanofi;role:SNY.campinas-sanofi,,sny-20f-2025,,,reported,"Csanyikvölgy (Hungary), Lüleburgaz (Turkey), Campinas (Brazil)",text,In Sanofi's list of its main plants by volume
 site:canovanas-ipr,,fda-inspections,,2025-05-12,reported,,data,"FEI 3003009422: FDA has inspected this plant, most recently to 2025-05-12"
 site:canovanas-ipr;role:AZN.canovanas-ipr,,fda-register,AstraZeneca,,reported,"IPR Pharmaceuticals, Inc: ANALYSIS; MANUFACTURE; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3003009422
 site:caponago-corden,,fda-inspections,,2025-03-28,reported,,data,"FEI 3002880938: FDA has inspected this plant, most recently to 2025-03-28"
@@ -4760,6 +4821,7 @@ site:carrigtohill-gilead,,fda-inspections,,2023-09-09,reported,,data,"FEI 300670
 site:carrigtohill-gilead;role:GILD.carrigtohill-gilead,,fda-register,Gilead,,reported,GILEAD SCIENCES IRELAND UNLIMITED COMPANY: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006709727
 site:carrigtohill-gilead;role:GILD.carrigtohill-gilead,,gild-10k-2025,,,reported,"perform quality control testing, labeling, packaging and final release of many of our products at the Cork facility",text,
 site:catania-pfizer,,fda-inspections,,2024-11-15,reported,,data,"FEI 3002806766: FDA has inspected this plant, most recently to 2024-11-15"
+site:catania-pfizer,staff,startupitalia-pfe-catania-20261007,,,reported,,reader,"550 employees, about 330 of whom are to go"
 site:catania-pfizer;role:PFE.catania-pfizer,,fda-register,Pfizer,,reported,Wyeth Lederle SRL: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002806766
 site:celra-esteve,,fda-inspections,,2025-09-18,reported,,data,"FEI 3002806937: FDA has inspected this plant, most recently to 2025-09-18"
 site:celra-esteve,,fda-register,"Esteve Quimica, S.a.",,reported,"Esteve Quimica, S.A.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3002806937
@@ -4909,6 +4971,7 @@ site:durham-lilly;role:LLY.durham-lilly,,fda-register,Eli Lilly,,reported,Eli Li
 site:durham-lilly;role:LLY.durham-lilly,,ftz-durham-notice-2026,,,reported,,reader,"Nine types of medicine, in syringes, vials and pens"
 site:durham-merck,,fda-inspections,,2024-06-12,reported,,data,"FEI 3006525584: FDA has inspected this plant, most recently to 2024-06-12"
 site:durham-merck,staff,fierce-mrk-durham-20250311,Merck,,reported,,reader,
+site:durham-merck,staff,fierce-mrk-durham-20260227,,,reported,,reader,"147 jobs to go from 1 May 2026, by the notice to the state"
 site:durham-merck-teknika,,fda-inspections,,2024-11-27,reported,,data,"FEI 1039284: FDA has inspected this plant, most recently to 2024-11-27"
 site:durham-merck-teknika;role:MRK.durham-merck-teknika,,fda-register,Merck,,reported,Merck Teknika LLC: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 1039284
 site:durham-merck;role:MRK.durham-merck,,fda-register,Merck,,reported,Merck Sharp & Dohme LLC: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3006525584
@@ -5051,6 +5114,7 @@ site:greenville-catalent,,fda-inspections,,2025-10-24,reported,,data,"FEI 300020
 site:greenville-catalent,,fda-register,Catalent Pharma Solutions Inc.,,reported,"Catalent Greenville, Inc.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3000209735
 site:greenville-patheon,,fda-inspections,,2026-06-30,reported,,data,"FEI 1018495: FDA has inspected this plant, most recently to 2026-06-30"
 site:greenville-patheon,,fda-register,Patheon Manufacturing Services LLC,,reported,Patheon Manufacturing Services LLC: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 1018495
+site:groton-pfizer,staff,mfgdive-pfe-groton-20261106,,,reported,,reader,Staff at Groton in 2025
 site:groton-pfizer;role:PFE.groton-pfizer,,pfe-rnd,,,reported,,reader,
 site:guangzhou-akeso;role:SMMT.guangzhou-akeso,,fda-register,Summit,,reported,"Akeso Pharma Co., Ltd.: ANALYSIS; LABEL; MANUFACTURE; PACK; STERILIZE. Registered to 12/31/2027",data,FEI 3027234459
 site:gurabo-janssen,,fda-inspections,,2026-02-11,reported,,data,"FEI 3006244497: FDA has inspected this plant, most recently to 2026-02-11"
@@ -5061,6 +5125,7 @@ site:hackensack-petnet,,fda-inspections,,2025-09-19,reported,,data,"FEI 30070445
 site:hackensack-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3007044510
 site:hal-far-siegfried,,fda-inspections,,2023-09-14,reported,,data,"FEI 3007256671: FDA has inspected this plant, most recently to 2023-09-14"
 site:hal-far-siegfried,,fda-register,"Siegfried Usa, LLC",,reported,Siegfried Malta Limited: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3007256671
+site:halle-novartis;role:NVS.halle-novartis,,nvs-halle-20251110,,,reported,,reader,"A plant for radioligand medicines, near Leipzig airport"
 site:halle-simtra,,fda-inspections,,2025-09-26,reported,,data,"FEI 3002806419: FDA has inspected this plant, most recently to 2025-09-26"
 site:halle-simtra,,fda-register,Bamboo US BidCo LLC,,reported,Simtra Deutschland GmbH: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK; PARTICLE SIZE REDUCTION; STERILIZE. Registered to 12/31/2027,data,FEI 3002806419
 site:ham-lake-nacs,,fda-inspections,,2022-02-10,reported,,data,"FEI 3011026927: FDA has inspected this plant, most recently to 2022-02-10"
@@ -5303,6 +5368,7 @@ site:loures-hovione,,fda-register,"Hovione Farmaciencia, S.a.",,reported,"HOVION
 site:ludwigshafen-abbvie,,fda-inspections,,2023-09-28,reported,,data,"FEI 3002807401: FDA has inspected this plant, most recently to 2023-09-28"
 site:ludwigshafen-abbvie;role:ABBV.ludwigshafen-abbvie,,abbv-10k-2025,,,reported,"Outside the United States, AbbVie's principal research and development facilities are located in Ludwigshafen, Germany and Oxford, United Kingdom.",text,
 site:ludwigshafen-abbvie;role:ABBV.ludwigshafen-abbvie,,fda-register,AbbVie,,reported,AbbVie Biotechnology GmbH: ANALYSIS. Registered to 12/31/2027,data,FEI 3011277200
+site:luleburgaz-sanofi;role:SNY.luleburgaz-sanofi,,sny-20f-2025,,,reported,"Csanyikvölgy (Hungary), Lüleburgaz (Turkey), Campinas (Brazil)",text,In Sanofi's list of its main plants by volume
 site:luterbach-biogen,size,biib-10k-2025,,,reported,"Solothurn, Switzerland | 734,000 | Manufacturing facility, warehouse and office | Owned",text,
 site:luterbach-biogen,,fda-inspections,,2023-06-16,reported,,data,"FEI 3017081436: FDA has inspected this plant, most recently to 2023-06-16"
 site:luterbach-biogen;role:BIIB.luterbach-biogen,,biib-10k-2025,,,reported,the Solothurn facility was approved by the FDA for LEQEMBI and TYSABRI,text,
@@ -5319,6 +5385,7 @@ site:madison-catalent,,fda-register,Catalent,,reported,"Catalent Pharma Solution
 site:madison-nj-abbvie;role:ABBV.madison-nj-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
 site:madison-safc,,fda-inspections,,2024-06-28,reported,,data,"FEI 2131129: FDA has inspected this plant, most recently to 2024-06-28"
 site:madison-safc,,fda-register,SAFC,,reported,SAFC Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 2131129
+site:madison-safc,,pharmexec-lonza-20261103,,,reported,,reader,One of five US plants that Lonza is buying
 site:madison-wi-abbvie;role:ABBV.madison-wi-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
 site:madrid-moderna,,fda-inspections,,2025-11-21,reported,,data,"FEI 3030155316: FDA has inspected this plant, most recently to 2025-11-21"
 site:madrid-moderna;role:MRNA.madrid-moderna,,fda-register,Moderna,,reported,MODERNA BIOTECH SPAIN SL.: ANALYSIS. Registered to 12/31/2027,data,FEI 3030155316
@@ -5379,6 +5446,9 @@ site:millburn-novartis-aaa,,fda-inspections,,2026-08-11,reported,,data,"FEI 3012
 site:millburn-novartis-aaa;role:NVS.millburn-novartis-aaa,,fda-register,Novartis,,reported,"Advanced Accelerator Applications USA, Inc.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3012484129
 site:minneapolis-petnet,,fda-inspections,,2025-06-27,reported,,data,"FEI 3007575477: FDA has inspected this plant, most recently to 2025-06-27"
 site:minneapolis-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3007575477
+site:miskolc-sanofi,staff,sny-cheplapharm-20260914,,,reported,,reader,About 400 employees
+site:miskolc-sanofi;role:SNY.miskolc-sanofi,,hipa-sny-20200917,,,reported,,reader,"Ampoules, injections and prefilled syringes"
+site:miskolc-sanofi;role:SNY.miskolc-sanofi,,sny-20f-2025,,,reported,"Csanyikvölgy (Hungary), Lüleburgaz (Turkey), Campinas (Brazil)",text,In Sanofi's list of its main plants by volume
 site:mississauga-patheon,,fda-inspections,,2023-02-24,reported,,data,"FEI 3000264888: FDA has inspected this plant, most recently to 2023-02-24"
 site:mississauga-patheon,,fda-register,Patheon Manufacturing Services LLC,,reported,Patheon Inc.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3000264888
 site:mobile-jubilant-pet,,fda-inspections,,2026-03-23,reported,,data,"FEI 3006563584: FDA has inspected this plant, most recently to 2026-03-23"
@@ -5438,6 +5508,7 @@ site:neuville-sur-saone-sanofi,,fda-inspections,,2024-01-12,reported,,data,"FEI 
 site:neuville-sur-saone-sanofi;role:SNY.neuville-sur-saone-sanofi,,fda-register,Sanofi,,reported,Sanofi Winthrop Industrie: MANUFACTURE. Registered to 12/31/2027,data,FEI 3014781447
 site:new-albany-amgen,,fda-inspections,,2025-02-04,reported,,data,"FEI 3020740318: FDA has inspected this plant, most recently to 2025-02-04"
 site:new-albany-amgen;role:AMGN.new-albany-amgen,,fda-register,Amgen,,reported,Amgen Inc.: ANALYSIS; LABEL; PACK. Registered to 12/31/2027,data,FEI 3020740318
+site:new-albany-bayer;role:BAYN.new-albany-bayer,,bayn-ohio-20261002,,,reported,,reader,"Oncology, heart and kidney medicines"
 site:new-brunswick-jnj;role:JNJ.new-brunswick-jnj,,jnj-10k-2025,,,reported,"One Johnson & Johnson Plaza New Brunswick, New Jersey",text,
 site:new-haven-veradermics,size,mane-10k-2025,,,reported,"will occupy approximately 6,300 square feet of office space",text,
 site:new-haven-veradermics;role:MANE.new-haven-veradermics,,mane-10k-2025,,,reported,"Our corporate headquarters is located at 470 James St, New Haven, CT 06513, where we lease and occupy approximately 1,200 square feet of office space.",text,
@@ -5577,6 +5648,7 @@ site:pleasanton-abbvie;role:ABBV.pleasanton-abbvie,,abbv-10k-2025,,,reported,"Ab
 site:ploermel-nextpharma,,fda-inspections,,2023-10-27,reported,,data,"FEI 3004298189: FDA has inspected this plant, most recently to 2023-10-27"
 site:ploermel-nextpharma,,fda-register,NextPharma,,reported,NEXTPHARMA PLOERMEL: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3004298189
 site:ploermel-sanofi,,fda-inspections,,2018-06-01,reported,,data,"FEI 3005224144: FDA has inspected this plant, most recently to 2018-06-01"
+site:ploermel-sanofi,staff,sny-cheplapharm-20260914,,,reported,,reader,About 65 employees
 site:ploermel-sanofi;role:SNY.ploermel-sanofi,,fda-register,Sanofi,,reported,Sanofi Winthrop Industrie: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3005224144
 site:poce-sur-cisse-fareva,,fda-inspections,,2025-09-16,reported,,data,"FEI 3000234005: FDA has inspected this plant, most recently to 2025-09-16"
 site:poce-sur-cisse-fareva,,fda-register,Fareva Amboise,,reported,Fareva Amboise: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3000234005
@@ -5715,7 +5787,10 @@ site:san-diego-arcturus,size,arct-10k-2025,,,reported,"Our principal place of bu
 site:san-diego-arcturus;role:ARCT.san-diego-arcturus,,arct-10k-2025,,,reported,"Our principal place of business is located at 10285 Science Center Drive, San Diego, California. The property consists of approximately 43,234 square feet and is leased through September 2032.",text,
 site:san-diego-arrowhead,size,arwr-10k-2026,,,reported,"San Diego, California | 144,000 | Research and Office Facility | April 2038",text,
 site:san-diego-arrowhead;role:ARWR.san-diego-arrowhead,,arwr-10k-2026,,,reported,"San Diego, California | 144,000 | Research and Office Facility | April 2038",text,
+site:san-diego-bms,since,bmy-san-diego-20261203,,,reported,,reader,The release of 3 December 2026 says it opened that day
+site:san-diego-bms,size,bmy-san-diego-20261203,,,reported,,reader,"427,000 sq ft on five floors"
 site:san-diego-bms;role:BMY.san-diego-bms,,bmy-10k-2025,,,reported,"planning to open a new state of the art R&D facility in San Diego, California during 2026",text,
+site:san-diego-bms;role:BMY.san-diego-bms,,bmy-san-diego-20261203,,,reported,,reader,"Opened on 3 December 2026, at this address"
 site:san-diego-capricor,hazard,capr-10k-2025,,,reported,"A significant natural disaster, such as an earthquake, flood or fire, occurring at our headquarters or manufacturing facilities",text,
 site:san-diego-capricor,size,capr-10q-2026q3,,,reported,"Capricor leases 34,348 square feet of laboratory, manufacturing, and office space located at 10865 Road to the Cure",text,
 site:san-diego-capricor;role:CAPR.san-diego-capricor,,capr-10k-2025,,,reported,"Our corporate and research headquarters are located at 10865 Road to the Cure, San Diego, California 92121.",text,
@@ -5832,6 +5907,7 @@ site:singapore-pfizer;role:PFE.singapore-pfizer,,fda-register,Pfizer,,reported,P
 site:singapore-roche,,fda-inspections,,2025-11-14,reported,,data,"FEI 3007164129: FDA has inspected this plant, most recently to 2025-11-14"
 site:singapore-roche;role:ROG.singapore-roche,,fda-register,Roche,,reported,Roche Singapore Technical Operations Pte. Ltd.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3007164129
 site:singapore-sanofi-gul,,fda-inspections,,2025-06-13,reported,,data,"FEI 3003091951: FDA has inspected this plant, most recently to 2025-06-13"
+site:singapore-sanofi-gul,staff,sny-cheplapharm-20260914,,,judgement,,reader,"About 100 employees. Sanofi names Jurong and no street. It runs two plants in Singapore, and the other, at Tuas, is new"
 site:singapore-sanofi-gul;role:SNY.singapore-sanofi-gul,,fda-register,Sanofi,,reported,Sanofi-Aventis Singapore Pte. Ltd.: ANALYSIS; API MANUFACTURE; LABEL; PACK. Registered to 12/31/2027,data,FEI 3003091951
 site:singapore-sanofi-tuas;role:SNY.singapore-sanofi-tuas,,fda-register,Sanofi,,reported,Sanofi-Aventis Singapore Pte. Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 3043161415
 site:singapore-wave;role:WVE.singapore-wave,,wve-10k-2025,,,reported,"Our registered office is located at 7 Straits View #12-00, Marina One East Tower, Singapore 018936",text,
@@ -5897,6 +5973,7 @@ site:stamullen-pci,,fda-inspections,,2022-12-09,reported,,data,"FEI 3004764499: 
 site:stamullen-pci,,fda-register,Millmount Healthcare Limited,,reported,MILLMOUNT HEALTHCARE LIMITED: LABEL; MANUFACTURE; PACK; RELABEL; REPACK. Registered to 12/31/2027,data,FEI 3004764499
 site:stein-novartis,,fda-inspections,,2026-05-19,reported,,data,"FEI 3002653483: FDA has inspected this plant, most recently to 2026-05-19"
 site:stein-novartis,size,nvs-20f-2025,,,reported,"Stein, Switzerland | 64 700 | Production of sterile vials",text,
+site:stein-novartis,,nvs-swiss-20251125,,,reported,,reader,"Tablets, capsules and the packing of sterile medicines stop by the end of 2027"
 site:stein-novartis;role:NVS.stein-novartis,,fda-register,Novartis,,reported,Novartis Pharma Stein AG: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002653483
 site:sterling-sofie,,fda-inspections,,2025-07-25,reported,,data,"FEI 3004977184: FDA has inspected this plant, most recently to 2025-07-25"
 site:sterling-sofie,,fda-register,Sofie Co. dba Sofie,,reported,SOFIE Co. dba SOFIE: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027,data,FEI 3004977184
@@ -5906,6 +5983,7 @@ site:stevenage-autolus;role:AUTL.stevenage-autolus,,autl-10k-2025,,,reported,"AU
 site:stevenage-autolus;role:AUTL.stevenage-autolus,,fda-register,Autolus,,reported,Autolus Limited: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3015674982
 site:stevenage-catapult;role:AUTL.stevenage-catapult,,autl-10k-2025,,,reported,"we have established cell and vector manufacturing capacity at the Cell and Gene Therapy Catapult in Stevenage, U.K., where we maintain a cell manufacturing suite",text,
 site:stevenage-gsk,,fda-inspections,,2026-03-12,reported,,data,"FEI 3009763376: FDA has inspected this plant, most recently to 2026-03-12"
+site:stevenage-gsk,,gsk-6k-20260728-cambridge,,,reported,,reader,"GSK will vacate the site, moving staff in stages by 2029"
 site:stevenage-gsk;role:GSK.stevenage-gsk,,fda-register,GSK,,reported,Glaxo Operations UK Ltd: ANALYSIS. Registered to 12/31/2027,data,FEI 3009763376
 site:stevenage-gsk;role:GSK.stevenage-gsk,,gsk-20f-2025,,,reported,"Upper Providence (Pennsylvania, US) and Stevenage (UK)",text,
 site:stewartville-united,size,uthr-10k-2025,,,reported,"We are constructing a 65,000 square foot clinical-scale DPF facility in Stewartville, Minnesota",text,
@@ -6020,6 +6098,7 @@ site:waltham-intellia;role:NTLA.waltham-intellia,,ntla-10k-2025,,,reported,"We a
 site:waltham-stoke,size,stok-10k-2025,,,reported,"The Lease Agreement premises include approximately 98,500 square feet.",text,
 site:waltham-stoke;role:STOK.waltham-stoke,,stok-10k-2025,,,reported,"we entered into a new lease for our corporate headquarters and laboratory space with NWALP PHOP Property Owner LLC, located at 245 Fifth Avenue, Waltham, Massachusetts",text,
 site:ware-gsk,,fda-inspections,,2024-12-06,reported,,data,"FEI 3003262904: FDA has inspected this plant, most recently to 2024-12-06"
+site:ware-gsk,,gsk-6k-20260728-cambridge,,,reported,,reader,GSK will upgrade its laboratories at Ware and move some staff there
 site:ware-gsk;role:GSK.ware-gsk,,fda-register,GSK,,reported,Glaxo Operations UK Ltd: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK; PARTICLE SIZE REDUCTION. Registered to 12/31/2027,data,FEI 3003262904
 site:waterford-amgen;role:AMGN.waterford-amgen,,fda-register,Amgen,,reported,Horizon Therapeutics Ireland Designated Activity Company (DAC): ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3020007539
 site:waterford-genzyme,,fda-inspections,,2026-01-20,reported,,data,"FEI 3003809840: FDA has inspected this plant, most recently to 2026-01-20"
@@ -6031,6 +6110,8 @@ site:wavre-gsk;role:GSK.wavre-gsk,,fda-register,GSK,,reported,GlaxoSmithKline Bi
 site:wayne-reed-lane,,fda-inspections,,2025-10-17,reported,,data,"FEI 3002772224: FDA has inspected this plant, most recently to 2025-10-17"
 site:wayne-reed-lane,,fda-register,"Reed-Lane, Inc.",,reported,"Reed-Lane, Inc.: LABEL; PACK; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3002772224
 site:wehr-novartis,,fda-inspections,,2024-07-11,reported,,data,"FEI 3000978864: FDA has inspected this plant, most recently to 2024-07-11"
+site:wehr-novartis,,nvs-wehr-20260505,,,reported,,reader,"To close by the end of 2028, by the company's plan"
+site:wehr-novartis,staff,nvs-wehr-20260505,,,reported,,reader,About 220 jobs are expected to go
 site:wehr-novartis;role:NVS.wehr-novartis,,fda-register,Novartis,,reported,Novartis Pharma Produktions GmbH: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3000978864
 site:weimar-bayer,,fda-inspections,,2022-11-24,reported,,data,"FEI 3002808091: FDA has inspected this plant, most recently to 2022-11-24"
 site:weimar-bayer;role:BAYN.weimar-bayer,,fda-register,Bayer,,reported,Bayer Weimar GmbH und Co. KG: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3002808091

@@ -7,6 +7,7 @@ aucatzyl-vector-contract,bresso-agc,AUTL,3310,Aucatzyl,change,2026-01-21,Autolus
 azn-bangalore-closed,bangalore-azn,AZN,,,change,2025-05,AstraZeneca,Production stopped at the Bangalore tablet plant,
 azn-coppell-open,coppell-azn,AZN,55,Lokelma,change,2025-10-14,AstraZeneca,Coppell expansion opened,
 azn-kendall-open,cambridge-ma-azn,AZN,,,change,2026-10-05,AstraZeneca,Kendall Square R&D centre opened,
+bmy-san-diego-open,san-diego-bms,BMY,,,change,2026-12-03,Bristol Myers Squibb,San Diego research centre opened,
 catalent-warning-2025-11,bloomington-novo,NVO,,,warning_letter,2025-11-20,FDA,FDA warning letter to Catalent Indiana,It follows the inspection that ended on 14 July 2025. FDA came back in April 2026 and again found that official action was indicated.
 crbu-wind-down,berkeley-caribou,CRBU,,,change,2026-10-06,Caribou,Caribou stopped both trials and cut most of its staff,It is weighing a sale or other options for the company.
 eylea-hd-syringe-rejection,bloomington-novo,REGN,491,Eylea HD,rejection,2025-10,FDA,FDA rejected the Eylea HD prefilled syringe,Regeneron puts it down to inspection findings at an outside filling plant. Trade press names this plant. Regeneron now aims for approval through several fillers.
@@ -16,6 +17,7 @@ fayuvi-approval,bedford-ultragenyx,RARE,3317,Fayuvi,change,2026-09-17,FDA,"FDA a
 fayuvi-rejection,bedford-ultragenyx,RARE,3317,Fayuvi,rejection,2025-07-07,FDA,FDA rejected Fayuvi,The letter said findings from an inspection of this plant were not settled. Ultragenyx says it also covered an outside plant. FDA approved it on 17 September 2026.
 genglycos-approval,bedford-ultragenyx,RARE,3316,Genglycos,change,2026-08-19,FDA,"FDA approved Genglycos, made and filled here",
 genzyme-warning-2026-06,waterford-genzyme,SNY,,,warning_letter,2026-06-22,FDA,FDA warning letter to Genzyme Ireland,"It follows an inspection that ended on 20 January 2026. The letter names Thymoglobulin and Altuviiio. It does not name Aldurazyme, which this plant releases for sale in the EU."
+gsk-belgium-jobs,wavre-gsk,GSK,,,change,2026-10-14,GSK,"GSK plans to cut up to 1,217 jobs in Belgium","In research, production and support, over two years. It has about 8,500 staff at Wavre, Rixensart and Gembloux. No plant or line was said to close."
 hemgenix-contract-end,lexington-genezen,QURE,,,change,2026-10,uniQure,uniQure's contract to supply Hemgenix from this plant ended,uniQure and Genezen agreed in April 2026 to end it. uniQure no longer has to supply CSL.
 janssen-incheon-warning-2025-07,incheon-janssen,JNJ,,,warning_letter,2025-07-18,FDA,FDA warning letter to J&J's Incheon plant,It follows an inspection that ended on 19 November 2024 and is about complaints over stoppers and late reports to FDA. J&J said in September 2025 that it expected no break in supply. FDA's record shows no later inspection.
 legend-ghent-tech-lane,ghent-technologiepark,LEGN,414,Carvykti,change,2025-11-12,European Commission,"EU approval for Carvykti made at Tech Lane, Ghent","The date is when Legend announced it. Which Ghent address this is, is not stated."
@@ -23,8 +25,13 @@ legend-raritan-done,raritan-legend,LEGN,414,Carvykti,change,2026-01-12,Legend Bi
 legend-raritan-lease,raritan-legend,LEGN,414,Carvykti,change,2026-02-02,Legend Biotech,Legend took over the lease of the Raritan plant from Johnson & Johnson,
 lnth-spect-sale,north-billerica-lantheus,LNTH,,,change,2026-01-01,Lantheus,Older scan agents and most of the campus sold to SHINE,"SHINE Technologies took the business that makes TechneLite and other older scan agents, with 292,215 sq ft of the campus."
 miv-cel-decision,waltham-elevatebio,KYTX,2371,KYV-101 (miv-cel),decision,2027-06-15,FDA,FDA decision due on miv-cel in stiff person syndrome,
+mrk-durham-gardasil,durham-merck,MRK,,,change,2026-02-24,Merck,Merck told the state it would stop making Gardasil at Durham,Demand has fallen. 147 jobs went from 1 May 2026.
 odronextamab-rejection,bloomington-novo,REGN,2991,Odronextamab (Ordspono),rejection,2025-07-30,FDA,FDA rejected odronextamab in follicular lymphoma,Regeneron puts it down to inspection findings at an outside filling plant. Trade press names this plant. In October 2026 Regeneron said approval was still held up.
+pfe-ahmedabad-flood,ahmedabad-zydus-hospira,PFE,,,change,2026-07-23,Pfizer,A flood stopped the Ahmedabad injections plant,"Cytarabine, irinotecan and bleomycin are short because of it. Pfizer's best case was new supply from mid to late 2028."
+pfe-ahmedabad-sale,ahmedabad-zydus-hospira,PFE,,,change,2026-12-22,Zydus Lifesciences,Zydus bought Pfizer's half of the Ahmedabad plant for $1,
 rechon-warning-2025-04,malmo-rechon,,,,warning_letter,2025-04-30,FDA,FDA warning letter to Rechon's Malmö plant,It follows an inspection that ended on 6 September 2024 and is about sterile work and the state of the building. FDA's record shows no later inspection. The letter names no medicine.
+rog-basel-start,basel-roche,ROG,,,change,2026-09-21,Roche,Work began on Roche's CHF 790m ingredient plant in Basel,
+rog-boston-open,boston-roche,ROG,,,change,2026-09-17,Roche,Boston innovation centre opened,"Roche's hub for heart, kidney and metabolic medicines."
 sangamo-sale,richmond-sangamo,SGMOQ,,,change,2026-09-17,Sangamo,Sangamo sold its Fabry gene therapy to PTC,It filed for bankruptcy in June 2026. Lilly bought its technology and its prion disease programme on 4 September.
 sanofi-framingham-warning-2025-01,framingham-sanofi,SNY,,,warning_letter,2025-01-15,FDA,FDA warning letter to Sanofi's Framingham plant,"It follows an inspection that ended on 9 July 2024 and replaced a letter of December 2024. FDA came back, to 9 April 2026, and asked for voluntary action only."
 simtra-warning-2026-03,halle-simtra,,,,warning_letter,2026-03-03,FDA,FDA warning letter to Simtra's Halle plant,It follows an inspection that ended on 26 September 2025 and is about keeping sterile lines clean. The letter names no medicine.
