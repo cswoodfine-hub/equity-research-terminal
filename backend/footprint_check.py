@@ -56,6 +56,11 @@ DATES = {"sources": ("dated", "retrieved"), "sites": ("since", "from", "until"),
          "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",),
          "by_country": ("as_of", "from", "until"), "rules": ("from", "until"),
          "delivery": ("as_of", "from", "until")}
+# What the page reads as a number. A word here would stop the company's page from opening.
+WHOLE, REAL = r"\d+", r"-?\d+(\.\d+)?"
+NUMBERS = {"sites": {"lat": REAL, "lon": REAL}, "projects": {"amount": REAL, "jobs": WHOLE},
+           "tariffs": {"rate_pct": REAL}, "agreements": {"rate_pct": REAL},
+           **{table: {"asset_id": WHOLE} for table in ("links", "events", "countries", "delivery")}}
 ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "sites": {"status": SITE_STATUS, "precision": ("address", "postcode", "city"),
                      "country": COUNTRIES},
@@ -159,6 +164,9 @@ def _shape(book: dict, ids: dict) -> list:
             for field, allowed in ALLOWED.get(table, {}).items():
                 if row[field] not in allowed:
                     out.append(f"{_name(table, row)}: {field} is {row[field] or 'blank'}")
+            for field, shape in NUMBERS.get(table, {}).items():
+                if row[field] and not re.fullmatch(shape, row[field]):
+                    out.append(f"{_name(table, row)}: {field} is not a number: {row[field]}")
             for field in ("ticker", "owner_ticker"):
                 if row.get(field) and row[field] not in covered:
                     out.append(f"{_name(table, row)}: {row[field]} is not covered")
@@ -192,6 +200,9 @@ def _places(book: dict, outlines=None) -> list:
             out.append(f"{name}: the same firm and address as {points[where]}")
         if row["country"] not in COUNTRIES:
             continue
+        if not all(re.fullmatch(REAL, row[f]) for f in ("lat", "lon")):
+            out.append(f"{name}: no point on the map")
+            continue
         lat, lon = float(row["lat"]), float(row["lon"])
         code = "PR" if row["region"] == "Puerto Rico" else row["country"]
         shape = shapes.get(COUNTRIES[code][0])
@@ -217,6 +228,14 @@ def _tied(book: dict, ids: dict) -> list:
         markets = set(filter(None, row["market"].split(";")))
         if not markets <= {"US", "EU", "World", "Asia"} or (not markets and row["stage"] != "planned"):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
+    # The page gathers a medicine's plants, origins and dates by its name.
+    called: dict = {}
+    for table in ("links", "events", "countries", "delivery"):
+        for row in book[table]:
+            if row["asset_id"]:
+                first = called.setdefault((row["ticker"], row["asset_id"]), row["product"])
+                if row["product"] != first:
+                    out.append(f"{_name(table, row)}: {row['product']} is {first} elsewhere")
     for row in book["inspections"]:
         if row["fei"] not in held or row["source_id"] not in ids["sources"]:
             out.append(f"{_name('inspections', row)}: no site or no source")

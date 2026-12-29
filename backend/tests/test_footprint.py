@@ -130,6 +130,13 @@ def _planted(tmp_path, table, key, edits, extra=None):
     ("links", "novato-biomarin.voxzogo.biologic", {}, {"link_id": "made-up"}, "nothing backs it"),
     ("projects", "krys-astra", {"amount": "5000000"}, None, "an amount and its currency"),
     ("projects", "krys-astra", {"name": "ASTRA \u2014 second plant"}, None, "a dash in name"),
+    ("projects", "krys-astra", {"jobs": "Hundreds"}, None, "jobs is not a number: Hundreds"),
+    ("projects", "krys-astra", {"amount": "$5m", "currency": "USD"}, None, "amount is not a number"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"asset_id": "Voxzogo"}, None,
+     "asset_id is not a number"),
+    ("sites", "novato-biomarin", {"lat": ""}, None, "no point on the map"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"product": "voxzogo"}, None,
+     "elsewhere"),
     ("inspections", None, {"result": "FAIL"}, None, "result is FAIL"),
 ])
 def test_a_planted_fault_is_caught(tmp_path, table, key, edits, extra, said):
