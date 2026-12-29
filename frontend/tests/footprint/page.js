@@ -9,7 +9,7 @@ const SITE = {
   events: [], projects: [], rating: "B", evidence: [], next: null,
 };
 const NOTHING = {value: 0, unit: null, year: null, products: [], booked_by: null, share: null, only: 0,
-  only_products: [], only_share: null, others: [], size: 0, spread: []};
+  only_products: [], only_for: "", only_share: null, others: [], size: 0, spread: []};
 const YEAR = {unit: "USD", year: 2025};
 const VIEWS = ["plants", "fda", "supply", "capacity", "china", "trials", "patients", "people"];
 
@@ -81,7 +81,7 @@ export function page() {
     site("north", "Northtown", "Northtown", {sales: 2.5e9, rating: "A", fda: fda("VAI", "2026-03-01"),
       links: [link("north", 1, "Alphamab", "biologic", {revenue: north.revenue, sole: "only", sole_text: "The only plant"}),
         link("north", 1, "Alphamab", "fill", {revenue: north.revenue}), link("north", 2, "Betazol", "api", beta)],
-      revenue: {...NOTHING, value: 2.5e9, size: 2.5e9, ...YEAR, only: 2.0e9, only_products: ["Alphamab"]}}),
+      revenue: {...NOTHING, value: 2.5e9, size: 2.5e9, ...YEAR, only: 2.0e9, only_products: ["Alphamab"], only_for: "Alphamab"}}),
     site("dock", "Dockside", "Dockside", {kinds: ["distribution"], group: null, lat: 51, lon: 4, country: "NL", country_id: "528", country_name: "Netherlands",
       links: [link("dock", 1, "Alphamab", "release")]}),
     site("river", "Makewell, Rivermouth", "Rivermouth", {group: "contract", role: "contract", operator: "Makewell", owner: null, sales: 0.5e9,

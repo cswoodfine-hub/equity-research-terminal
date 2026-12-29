@@ -45,11 +45,13 @@ export function proof(item) {
     }}, item.rating);
   return [button, box];
 }
+/** A link that leaves the terminal. */
+export const outside = (url, text) => h("a", {class: "outside", href: url, target: "_blank", rel: "noopener noreferrer"}, text, icon("out"));
 function source(e) {
   const from = page_.sources[e.source];
   return h("div", {class: "source"},
     h("div", {class: "source-line"}, h("span", {class: `kind is-${e.mark}`}, core.MARKS[e.mark]),
-      h("a", {href: from.url, target: "_blank", rel: "noopener noreferrer"}, from.title, icon("out"))),
+      outside(from.url, from.title)),
     h("div", {class: "source-by"}, [from.publisher, from.standing === "living" ? `kept up to date, read ${dateText(from.retrieved)}` : dateText(from.dated),
       from.standing !== "living" && `read ${dateText(from.retrieved)}`].filter(Boolean).join(" \u00b7 ")),
     e.quote && h("blockquote", null, `\u201c${e.quote}\u201d`),

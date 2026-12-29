@@ -107,6 +107,17 @@ def _made(names: list, steps: set, where: str) -> str:
     return f"{_medicines(names)} {of} made {where}"
 
 
+def alone_for(made: list) -> str:
+    """What a plant is the only one for: each medicine by name, or the half of it where the plant
+    does only that, since a second plant can be the only one for the other half."""
+    halves: dict = {}
+    for name, steps in sorted(made, key=lambda m: _half(m[1]) != ""):
+        halves.setdefault(_half(steps), []).append(name)
+    said = [f"the {half}{'s' if len(names) > 1 else ''} of {_and(names)}" if half else _and(names)
+            for half, names in halves.items()]
+    return (" and " if all(len(n) == 1 for n in halves.values()) else ", and ").join(said)
+
+
 # Countries whose names want an article, the two everybody shortens among them.
 SPOKEN = {"United States": "the US", "United Kingdom": "the UK",
           "United Arab Emirates": "the UAE", "Netherlands": "the Netherlands",

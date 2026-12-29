@@ -9,7 +9,7 @@ import * as core from "./core.js";
 import {h, add, chip} from "./dom.js";
 import {disclose, folding, foldTo, part} from "./fold.js";
 import {NAMES, nounOf, within} from "./people.js";
-import {badge, cap, dated, fact, head, more, proof, quiet, read, said, section, siteRow, tariffOn, worth} from "./pieces.js";
+import {badge, cap, dated, fact, head, more, outside, proof, quiet, read, said, section, siteRow, tariffOn, worth} from "./pieces.js";
 import {china} from "./sheet_china.js";
 import {patients} from "./sheet_patients.js";
 import {people, region} from "./sheet_people.js";
@@ -274,15 +274,21 @@ function overview(page, s, act) {
   }
   return [...{plants, fda: standing, supply, capacity}[s.view](page, act, s), foot(page)];
 }
-/** What is not known, which opens itself where there is room, and how to read the tab. */
+/** What the company has said since its records were read, what is not known, which both open
+ * themselves where there is room, and how to read the tab. */
 function foot(page) {
+  const n = page.newer, newer = n && disclose("newer", `${count(n.count, "newer item")} to check`, opened,
+    [quiet(`Said or due since these records were read on ${dateText(n.since)}, and not in them yet.`),
+      n.rows.map((r) => dated(dateText(r.date), [r.url ? outside(r.url, r.title) : r.title, r.said.map((t) => h("span", {class: "dated-more"}, t))])),
+      n.more > 0 && quiet(`And ${n.more} more.`)], true);
   const gaps = page.gaps.length > 0 && disclose("gaps", `${count(page.gaps.length, "thing")} not known`, opened,
     h("ul", {class: "gaps"}, page.gaps.map((g) => h("li", null, g))), true);
   const how = disclose("how", "How to read this tab", opened, [h("ul", {class: "gaps"}, page.limits.map((l) => h("li", null, l)),
     h("li", null, "Ratings. ", Object.entries(page.ratings).map(([k, v]) => `${k}: ${v}.`).join(" ")),
     h("li", null, `Researched ${dateText(page.researched.on)}. ${page.researched.note}.`)),
   page.counts.map((c) => fact(c.what, [c.stated, h("span", {class: "dated-more"}, [c.as_of && `At ${dateText(c.as_of)}.`, c.note].filter(Boolean).join(" "))], c))]);
-  return h("section", {class: "part"}, h("div", {class: "foot"}, gaps && gaps.button, how.button), gaps && gaps.box, how.box);
+  const lines = [newer, gaps, how].filter(Boolean);
+  return h("section", {class: "part"}, h("div", {class: "foot"}, lines.map((l) => l.button)), lines.map((l) => l.box));
 }
 const go = (act, id) => id && (() => act.pick({kind: "site", id}, true));
 function recent(page, act) {
@@ -311,7 +317,7 @@ function plants(page, act, s) {
           : use ? `${use.does} ${list(use.names)}: ${lower(use.steps.map(core.stepLabel))}` : x.place),
       share > 0 && h("div", {class: "bar", "aria-hidden": "true"}, h("i", {class: "bar-all", style: `width:${(share * 100).toFixed(1)}%`}),
         r.only_share > 0 && h("i", {class: "bar-only", style: `width:${(r.only_share * 100).toFixed(1)}%`})),
-      r.only_products.length > 0 && h("div", {class: "med-sub is-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}), `${core.alone(page, x)} for ${list(r.only_products)}`));
+      r.only_products.length > 0 && h("div", {class: "med-sub is-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}), `${core.alone(page, x)} for ${r.only_for}`));
     }), {least: 2, weight: 3, cls: "rows"})),
     left.length > 0 && h("section", {class: "part"}, h("p", null, h("strong", null, "No plant on file"), ` for ${
       list(left.slice(0, 5).map((u) => `${u.name} ${money(u.value, u.unit)}`).concat(left.length > 5 ? [count(left.length - 5, "smaller medicine")] : []))}`)),

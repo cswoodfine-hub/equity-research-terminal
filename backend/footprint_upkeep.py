@@ -61,7 +61,10 @@ OTHER = re.compile(
     r"(credit|loan|debt|revolving|term|financing|royalty|notes?|ATM) (facilit|agreement)"
     r"|forward-looking|Private Securities|risks and uncertaint|clinical (trial )?sites?\b|website"
     r"|site of (action|injection|infection)|injection site|investigat\w+ sites?|treatment sites?"
-    r"|\S@\S", re.I)                                     # and a release's press contacts
+    r"|interest rates?|borrowings?|\S@\S", re.I)         # and a release's press contacts
+# A name, a date or a figure after the first word of a sentence, and the words of a company's own
+# that wear a capital without naming anything.
+NAMED = re.compile(r"(?<=[\w,;\u2019'\"(] )(?!(?:I|We|Our|The|Company|Item)\b)(?:[A-Z][\w\u2019'-]*|\S*\d\S*)")
 FIGURE = re.compile(r"[($£€]*\d[\d,.]*[)%]*[,;.]?|[$£€()%\u2013\u2014-]+")
 ACCOUNTS = re.compile(r"property,? plants?,? and equipment", re.I)
 HEADLINE = re.compile(
@@ -131,6 +134,8 @@ def _filings(conn, company: int, forms: tuple, after: dt.date) -> list:
             seen.append(words)
             if not old:
                 fresh.append(sentence)
+        # One that names a place, a medicine or a day says more than a caution that names none.
+        fresh.sort(key=lambda sentence: not NAMED.search(sentence))
         if day(row["filed_date"]) >= after:
             out += [{"kind": "filing", "date": row["filed_date"], "title": row["form_type"],
                      "text": sentence, "url": row["url"] or ""} for sentence in fresh]

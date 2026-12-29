@@ -102,7 +102,7 @@ RATINGS = {"A": "A regulator or filing from the last 18 months, and a second sou
            "D": "Trade press only"}
 DECISIONS = ("PDUFA", "regulatory decision")
 FEED_DAYS = 120         # as far back as the feed reads material filings
-NEWER_SHOWN, NEWER_LONG = 12, 300       # lines of newer filings on the page, and their length
+NEWER_SHOWN, NEWER_LONG = 8, 240        # sentences of newer filings on the page, and their length
 # What a fact known only to the country can be: where a label says a medicine comes from, a
 # place the company works in without saying where, a tie that is neither a place nor a sale,
 # and where a therapy is on sale or cleared for sale.
@@ -504,8 +504,10 @@ class Reading:
                 continue
             have = made.setdefault(row["asset_id"], {
                 "name": row["product"], **row["revenue"], "owner": row["owner"], "sole": "",
-                "inside": self.inside(row["revenue"], row["owner"], ticker)})
+                "alone": set(), "inside": self.inside(row["revenue"], row["owner"], ticker)})
             have["sole"] = row["sole"] or have["sole"]
+            if row["sole"] in ("only", "own_only"):
+                have["alone"].add(row["step"])
         rows = sorted(made.values(), key=lambda m: -m["value"])
         booked = [m for m in rows if m["owner"] != ticker]
         now = [m for m in rows if m["inside"]] or booked
@@ -520,6 +522,7 @@ class Reading:
                 "booked_by": self.names.get(now[0]["owner"]) if now and not share else None,
                 "share": value / total["value"] if share else None,
                 "only": sum(m["value"] for m in only), "only_products": [m["name"] for m in only],
+                "only_for": words.alone_for([(m["name"], m["alone"]) for m in only]),
                 "only_share": sum(m["value"] for m in only) / total["value"] if share else None,
                 "others": others, "size": value or sum(m["value"] for m in others),
                 "spread": [{"name": name, "plants": n} for name, n in sorted(spread.items())]}
@@ -978,13 +981,24 @@ def for_feed(conn, days: int = FEED_DAYS, ticker: str | None = None, root=None) 
 
 def _newer(conn, ticker: str, root=None) -> dict | None:
     """What the company has said of its sites, or was expected to have done, since its records
-    were last read: pointers to a filing, never facts of the page's own."""
+    were last read: each filing with its sentences. It points to a source to read and is never
+    a fact of the page's own."""
     import footprint_upkeep     # it reads this module's registers, so it is asked for here
     got = footprint_upkeep.for_company(conn, ticker, root=root)
     if not got or not got["items"]:
         return None
-    rows = [{**i, "text": words.trimmed(i["text"], NEWER_LONG)} for i in got["items"][:NEWER_SHOWN]]
-    return {"since": got["read"], "count": len(got["items"]), "rows": rows}
+    rows: list = []
+    for item in got["items"][:NEWER_SHOWN]:
+        text = words.trimmed(item["text"], NEWER_LONG)
+        if item["kind"] != "filing":
+            rows.append({"date": item["date"], "title": text, "url": item["url"], "said": []})
+            continue
+        if not rows or not rows[-1]["said"] or rows[-1]["url"] != item["url"]:
+            rows.append({"date": item["date"], "title": f"{item['title']} filing",
+                         "url": item["url"], "said": []})
+        rows[-1]["said"].append(text)
+    return {"since": got["read"], "count": len(got["items"]),
+            "more": max(0, len(got["items"]) - NEWER_SHOWN), "rows": rows}
 
 
 def _values(conn, ticker: str, verdict: dict | None) -> dict:
