@@ -3,9 +3,9 @@
 Agreed with the analyst on 2026-12-28 and built the same day as a pilot of four views on five
 researched companies (AZN, BMRN, KRYS, LEGN, VKTX). Three more views followed: China exposure,
 clinical trials and reaching patients. Trial sites are on file for the active trials of every
-company. Site records for the 17 big pharma companies were added on 2026-12-29, which makes 22
-researched companies. The other 54 have no site research yet, and their pages say so beside any
-plant a researched company shares with them.
+company. Site records were added on 2026-12-29 for the 17 other big pharma companies and for 24 with a
+product on sale or a decision due, which makes 46 researched companies. The other 30 have no site
+research yet, and their pages say so beside any plant a researched company shares with them.
 
 ## What the page is for
 
@@ -73,6 +73,19 @@ companies again. `footprint/README.md` is the contract for the registers and the
   each of their pages, worded by the plant and not by one customer.
 - **On a past date** a row is used only where evidence for it had been published by then.
 
+## How the opening sentence is written
+
+- **It names the half of the making a plant does.** "Pylarify, its active ingredient made in Tianjin"
+  is not "Pylarify, made in Tianjin". A plant that does both halves, or processes cells, "makes" the
+  medicine.
+- **It says whether another plant on file does the same**, one step at a time. A plant that fills the
+  dose is no stand-in for the one that makes its ingredient. This counts the plants on file and is no
+  claim that the company has no other.
+- **It is no surer than the record.** Where a company names a supplier and not the plant, the medicine
+  is made "at one or more of three plants on file".
+- **Where no source names a maker, it says so**, and the line below is the first thing not known,
+  which is usually why.
+
 ## The page
 
 - It is as tall as the window leaves under the terminal's bar, and does not scroll.
@@ -94,6 +107,8 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - Colour always comes with a shape or a word: the FDA result and the tariff treatment are both.
 - One trial, or one medicine's trials, can be picked. The map then draws that one's towns and turns
   to keep most of them in sight.
+- Changing the view leaves the globe where the reader turned it, unless the view's three heaviest
+  places are all behind it. Then it turns to them.
 - Dots shrink with the map, so a small window does not run them together. The key's circles are the
   size the map draws.
 - Every fact in the sheet has its rating, its date and a link to its source.
@@ -129,5 +144,5 @@ financials.
 
 ## Not built yet
 
-People and sales, and site records for the other 54 companies. Trial sites and FDA's inspection
+People and sales, and site records for the other 30 companies. Trial sites and FDA's inspection
 file are loaded by hand: no fetcher keeps them current yet.

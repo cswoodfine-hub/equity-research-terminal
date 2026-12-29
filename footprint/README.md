@@ -20,7 +20,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |
 | `by_country.csv` | Sales or staff in one country or region, with the total they are part of |
-| `delivery.csv` | One step of a cell or gene therapy's way to a patient: collect, make, ship, treat |
+| `delivery.csv` | One step of a cell, gene or radioactive medicine's way to a patient: collect, make, ship, treat (rule 13) |
 | `rules.csv` | A country's rule that a reader needs beside the facts, such as the BIOSECURE Act |
 | `trial_places.csv` | A town where a trial has a site, once, under a number that never changes |
 | `trial_sites.csv` | A trial on the day it was read: how many sites, how many open, and in which towns |
@@ -63,6 +63,10 @@ file under `data/`, so a corrected address there would make the terminal value 7
 12. **A letter on file is about a plant.** FDA also writes to head offices about advertising, and those
    letters are left out. Warning letters go back three years. A letter to an outside manufacturer has a
    blank `ticker`. A rejection is tied to a plant only where the company, FDA or the press names it.
+13. **The `treat` text opens the Reaching patients view and the `make` text follows it**, away from
+   their headlines. Each has to read on its own, so it names the medicine.
+14. **One medicine has one name on a company's rows.** The page joins its plants, events and
+   countries by that name.
 
 ## Trial sites
 
@@ -107,7 +111,8 @@ backend/.venv/bin/python backend/footprint_check.py show BMRN    # what the tab 
 ```
 
 The check refuses a point outside its country, a plant listed twice, a row with no evidence, an
-unknown product or company, and an "only plant" with no words behind it. A row that stops being true
+unknown product or company, one medicine under two names, a word where the page reads a number, and an
+"only plant" with no words behind it. A row that stops being true
 gets an `until` date rather than being deleted, so an earlier date still reads as it did.
 
 ## Credits

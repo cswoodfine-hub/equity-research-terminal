@@ -242,7 +242,7 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
         "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
         "BioMarin plant: Novato, California.")
     assert got["answers"]["plants"]["more"].startswith(
-        "Plants are on file for 94% of 2025 revenue; Kuvan, $100m, is the largest gap.")
+        "Plants are on file for 97% of 2025 revenue; Roctavian, $36m, is the largest gap.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
 
 
@@ -260,9 +260,9 @@ def test_sales_another_company_booked_are_shown_apart_and_not_in_the_share(page)
     pombiliti = next(p for p in got["products"] if p["name"] == "Pombiliti")
     assert pombiliti["revenue"]["basis"] == "forecast base" and not pombiliti["inside"]
     assert pombiliti["share"] is None
-    placed = sum(v[1] for k, v in BMRN.items() if v[1] and k not in (51, 408))
+    placed = sum(v[1] for k, v in BMRN.items() if v[1] and k != 408)
     assert got["revenue"]["placed_share"] == pytest.approx(placed / 3221.253, abs=1e-6)
-    assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Kuvan", "Roctavian"]
+    assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Roctavian"]
 
 
 def test_a_product_filed_nowhere_by_line_takes_the_base_its_forecast_starts_from(page):
