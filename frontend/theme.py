@@ -1143,6 +1143,10 @@ details.prof-summary.long[open] > summary {{ display: none; }}
    one line a read. No bubbles and no avatars: the rest of the terminal has neither, and
    a column of rounded balloons would be the one thing on the page dressed as a different
    product. */
+/* The Ask tab's own page is a frame (components/askboard). A rerun dims what it has not
+   drawn again yet, and an answer is a rerun of half a minute: the page stays lit. */
+.st-key-askboard iframe {{ display: block; }}
+.st-key-askboard, .st-key-askboard[data-stale] {{ opacity: 1 !important; }}
 /* One measure for the question, its answer, its reads and the box, so the column has an
    edge: about seventy characters of the answer's size, which is the line a paragraph of
    figures is read at. */

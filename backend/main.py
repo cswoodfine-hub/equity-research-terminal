@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -27,6 +28,7 @@ import backtest as backtest_module
 import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
 import gate_calibration as gate_calibration_module
+import ask_board
 import desk_chat
 import chart_drawings
 import chart_reads
@@ -2671,6 +2673,18 @@ class AskIn(BaseModel):
     # The Strategy page's horizon, risk and engine, when asked from there. Words only:
     # desk_chat.lab_line keeps the known values and drops the rest.
     strategy: Optional[dict] = None
+    # "ask" from the Ask tab's own page, which draws the answer with its figures traced and
+    # a picture beside it, and the opening question it was picked from (ask_board.CARDS).
+    page: Optional[str] = None
+    card: Optional[str] = None
+
+
+@app.get("/ask/board")
+def ask_board_read(ticker: str, request: Request) -> dict:
+    """The Ask tab's opening screen for one company: the questions it offers, each with a
+    figure and a small picture, and how much the reads hold (ask_board.py). No model."""
+    return ask_board.board(ticker, desk_chat.api_fetch(str(request.base_url)),
+                           holdings=os.getenv("CHAT_ALLOW_PORTFOLIO") == "1")
 
 
 @app.get("/ask/status")
@@ -2688,7 +2702,7 @@ def ask(body: AskIn, request: Request) -> dict:
     return desk_chat.answer(
         body.question, history=body.history,
         context={"ticker": body.ticker, "name": body.name, "showing": body.showing,
-                 "strategy": body.strategy},
+                 "strategy": body.strategy, "page": body.page, "card": body.card},
         fetch=desk_chat.api_fetch(str(request.base_url)))
 
 
