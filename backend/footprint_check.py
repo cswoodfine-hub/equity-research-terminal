@@ -56,18 +56,19 @@ OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "
              "tariffs": ("label", "basis", "note"), "agreements": ("summary",),
              "counts": ("what", "stated", "note"), "gaps": ("text",), "coverage": ("note",),
              "by_country": ("label", "period", "stated", "note"), "rules": ("title", "text"),
-             "delivery": ("headline", "text"), "evidence": ("note",)}
+             "delivery": ("headline", "text"), "evidence": ("note",), "upkeep": ("name", "how")}
 DATES = {"sources": ("dated", "retrieved"), "sites": ("since", "from", "until"),
          "roles": ("from", "until"), "links": ("from", "until"), "inspections": ("ended",),
          "events": ("date",), "projects": ("announced", "due", "from", "until"),
          "countries": ("from", "until"), "tariffs": ("from", "until"),
          "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",),
          "by_country": ("as_of", "from", "until"), "rules": ("from", "until"),
-         "delivery": ("as_of", "from", "until")}
+         "delivery": ("as_of", "from", "until"), "upkeep": ("done",)}
 # What the page reads as a number. A word here would stop the company's page from opening.
 WHOLE, REAL = r"\d+", r"-?\d+(\.\d+)?"
 NUMBERS = {"sites": {"lat": REAL, "lon": REAL}, "projects": {"amount": REAL, "jobs": WHOLE},
            "tariffs": {"rate_pct": REAL}, "agreements": {"rate_pct": REAL},
+           "upkeep": {"every_days": WHOLE},
            **{table: {"asset_id": WHOLE} for table in ("links", "events", "countries", "delivery")}}
 ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "sites": {"status": SITE_STATUS, "precision": ("address", "postcode", "city"),

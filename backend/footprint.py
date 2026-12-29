@@ -49,7 +49,8 @@ KEYS = {"sources": "source_id", "sites": "site_id", "roles": "role_id", "links":
         "inspections": "inspection_id", "events": "event_id", "projects": "project_id",
         "countries": "fact_id", "tariffs": "rule_id", "agreements": "ticker",
         "counts": "count_id", "coverage": "ticker", "gaps": "gap_id",
-        "by_country": "fact_id", "rules": "rule_id", "delivery": "fact_id"}
+        "by_country": "fact_id", "rules": "rule_id", "delivery": "fact_id",
+        "upkeep": "check_id"}
 
 SITE_KINDS = {"manufacturing": "Manufacturing", "rnd": "R&D centre",
               "headquarters": "Headquarters", "distribution": "Release or distribution",
