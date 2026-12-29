@@ -119,6 +119,40 @@ def test_a_load_writes_down_the_spellings_only_it_can_place():
     assert small == towns                                       # and no new place is made for it
 
 
+def _town(n, city, code, lat, lon, region=""):
+    return {"place_id": str(n), "city": city, "region": region, "country": code, "lat": lat,
+            "lon": lon}
+
+
+def test_a_town_the_registry_has_moved_stays_where_it_is_on_file():
+    held = [_town(1, "Gurgaon", "IN", "28.46", "77.03"),
+            _town(2, "Taizhou", "CN", "28.66", "121.43"),
+            _town(3, "Taizhou", "CN", "32.49", "119.91"),
+            _town(4, "Portland", "US", "45.52", "-122.68", "Oregon"),
+            _town(5, "Daegu", "KR", "35.87", "128.60")]
+    known = [{"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu",
+              "place_id": "5"}]
+    def at(*sites, wrong=()):
+        towns, rows, _ = registry.build(list(sites), held, [], wrong, known)
+        of = {p["place_id"]: (p["city"], p["lat"]) for p in towns}
+        return [of[p] for p in registry.unpack(rows[0]["at"])], len(towns) - len(held)
+    # 200 km away under the same name on 2026-12-29, and however the name is typed.
+    assert at(_site("Gurgaon", "India", 28.43549, 79.13486)) == ([("Gurgaon", "28.46")], 0)
+    assert at(_site("Gūrgaon", "India", 28.43549, 79.13486)) == ([("Gurgaon", "28.46")], 0)
+    # A spelling on file speaks as well, in its own region.
+    assert at(_site("Buk-gu", "South Korea", 37.69, 126.60, state="Taegu")) == (
+        [("Daegu", "35.87")], 0)
+    # Two towns share the name, or the state is another one: the new point stands.
+    assert at(_site("Taizhou", "China", 30.10, 120.50)) == ([("Taizhou", "30.10")], 1)
+    assert at(_site("Portland", "United States", 43.66, -70.26, state="Maine")) == (
+        [("Portland", "43.66")], 1)
+    # So does one a correction gives, which has been read and is never overruled by a name.
+    moved = [{"country": "IN", "lat": "21.00", "lon": "80.00", "called": "Gurgaon", "zips": "441",
+              "town": "Gurgaon", "to_lat": "21.15", "to_lon": "79.08"}]
+    assert at(_site("Gurgaon", "India", 21.0, 80.0, zip="441108"), wrong=moved) == (
+        [("Gurgaon", "21.15")], 1)
+
+
 def test_an_american_town_is_matched_only_in_its_own_state():
     portland = [_site("Portland", "United States", 45.52, -122.68, state="Oregon"),
                 _site("Portland", "United States", 43.66, -70.26, state="Maine"),

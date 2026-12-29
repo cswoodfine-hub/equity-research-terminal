@@ -194,8 +194,10 @@ class TrialSitesFetcher(BaseFetcher):
         finally:
             conn.close()
         if read:
+            new = [f"{r['city']} ({r['country']})" for r in book.rows[len(places):] if r["lat"]]
+            told = f" ({', '.join(new[:5])}{' and others' if new[5:] else ''})" if new else ""
             self._notes.append(f"{SOURCE}: {len(read)} trials read, {changed} new or with other"
-                               f" sites, {len(book.rows) - len(places)} new towns")
+                               f" sites, {len(new)} new towns{told}")
         elif len(self._wanted) > GONE and not self._errors:
             self._errors.append(f"{SOURCE}: the registry returned none of the {len(self._wanted)}"
                                 " trials asked for")

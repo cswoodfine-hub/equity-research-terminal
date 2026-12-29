@@ -150,6 +150,20 @@ def test_a_change_in_the_sites_is_a_second_row(book):
         (DAY, 11, 3), ("2027-02-02", 10, 2)]
 
 
+def test_a_town_the_registry_has_moved_is_no_change_and_a_new_one_is_named(book):
+    ask = Registry()
+    registry.load([r for s in SAVED for r in registry.sites_of(s, "2026-12-28")], book[2])
+    pisa = next(s for s in ask.sites(FIRST) if s["city"] == "Pisa")
+    pisa["geoPoint"] = {"lat": 41.90, "lon": 15.10}                # 400 km away, as Gurgaon went
+    ask.post(book[1], FIRST, "2027-01-04")
+    assert "0 new or with other sites, 0 new towns" in _run(book, ask).notes[0]
+    assert [r["read"] for r in _rows(book[1])] == ["2026-12-28"]
+    ask.sites(FIRST).append({**pisa, "city": "Lucca", "geoPoint": {"lat": 43.84, "lon": 10.50}})
+    ask.post(book[1], FIRST, "2027-01-06")
+    assert _run(book, ask, "2027-01-07").notes == [
+        "trial_sites: 1 trials read, 1 new or with other sites, 1 new towns (Lucca (IT))"]
+
+
 def test_a_register_row_that_stands_is_copied_with_the_later_date(book):
     ask = Registry()
     registry.load([r for s in SAVED for r in registry.sites_of(s, "2026-12-28")], book[2])

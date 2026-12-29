@@ -13,6 +13,12 @@ For `CLAUDE.md`, with the Footprint tab's section. Label: facts. No value moves:
   away and takes a province for a town of its name. `town_points.csv` corrects 446 points, and
   `town_names.csv` places 97 spellings that come with none, so a load of a hundred trials places them
   exactly as a load of all 3,758 does.
+- **A town the registry moves stays where it is on file.** A live reading of 120 trials on 29 December
+  took three requests and found three whose sites had changed that day. It also found Gurgaon and
+  Allahabad moved to new wrong places, on records nobody had posted again. A new point for a town
+  whose name is on file once now goes to that town: right for 3,381 of the 3,552 sites where the two
+  disagree. One site is still wrong, typed "Thana" with a Nagpur postcode. New towns are named in the
+  run's notes.
 - **What newer filings say about a company's plants** (`backend/footprint_upkeep.py`). It compares each
   sentence on a plant, a site or staff with the year of filings before, and lists the new ones with the
   headlines and with what the records expected by now. Headlines alone miss most of it. The page shows
@@ -23,8 +29,9 @@ For `CLAUDE.md`, with the Footprint tab's section. Label: facts. No value moves:
   away, so somebody saves the files from a browser first. It reads two columns of the register and no
   name or email.
 - **`footprint/upkeep.csv`** holds the eleven outside registers and lists nobody reads for us, how
-  often each wants reading, and when it last was. A tile on Book and data counts the companies whose
-  site records are current and lists what is due.
+  often each wants reading, and when it last was. The API's `/book/data` counts the companies whose
+  site records are current and lists what is due. No page draws it since 29 December; the script
+  prints the same.
 - **Plant changes are in `/changes`** (`footprint.for_feed`): 29 over the last 120 days on 29 December,
   such as the three plants Sanofi is passing to Cheplapharm. The route adds them, never
   `whatchanged.build_feed`, and a fault in the registers leaves them out and says so rather than

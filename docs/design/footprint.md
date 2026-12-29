@@ -178,10 +178,11 @@ financials.
 - **Trial sites** are read by the daily refresh, for the trials whose record has changed
   (`fetchers/trial_sites_ctgov.py`, `docs/feed_health.md`).
 - **The rest is read by hand**, because each needs judgement or turns programs away. What to read, and
-  when, is worked out by `backend/footprint_upkeep.py` and `footprint/upkeep.csv`, and shown in two
-  places. The company's page lists what its newer filings say about its plants and its records do not,
-  as "newer items to check", each line a link to the filing. Book and data has a tile, "companies whose
-  site records are current", with what is due behind it.
+  when, is worked out by `backend/footprint_upkeep.py` and `footprint/upkeep.csv`. The company's page
+  lists what its newer filings say about its plants and its records do not, as "newer items to check",
+  each line a link to the filing. The API's `/book/data` counts the companies whose site records are
+  current, with what is due behind it. No page draws that since the Universe tab became the Overview
+  alone.
 - **A line there is something to read and never a fact on the map.** It is drawn quietly, under the
   records, with the day they were read. It starts closed where the panel has no room.
 - **Plant changes join the terminal's change feed** (`footprint.for_feed`, `/changes`): a warning

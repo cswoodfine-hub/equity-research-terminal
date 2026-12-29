@@ -119,6 +119,11 @@ backend/.venv/bin/python backend/footprint_registry.py FOLDER...   # adds what h
   `town_names.csv` holds the spellings only a pull of every trial can place, so that a pull of a few
   trials places them alike. A pull adds the new ones; read them, since many cities share a ward's
   name (Chuo-ku, Buk-gu).
+- **It also moves towns without notice.** On 29 December 2026 Gurgaon had gone from one wrong place to
+  another. So a new point for a town whose name is on file once is taken to be that town. With each
+  point left out in turn, the name and the new point disagreed on 3,552 sites, and the name was right
+  for 3,381 of them. A row in `town_points.csv` speaks before a name does, so put one there where the
+  name is wrong.
 - A trial the book follows and the registry was not asked about is counted as unread on the page.
 - **The daily refresh reads the trials whose records have changed** (`fetchers/trial_sites_ctgov.py`)
   into the book and never into these files. The page shows the later of the two. Load a full pull
@@ -175,8 +180,8 @@ backend/.venv/bin/python backend/footprint_fda.py FOLDER         # FDA's saved f
   register holds names and emails: never commit it.
 - Company, site and trial names go into these files. The people named in a filing never do.
 
-The company's page lists the same lines as "newer items to check", and Book and data counts the
-companies whose records are current.
+The company's page lists the same lines as "newer items to check". The API's `/book/data` counts the
+companies whose records are current. No page draws that count, so run the first script to see it.
 
 ## Credits
 

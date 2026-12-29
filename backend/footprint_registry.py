@@ -27,6 +27,11 @@ The registry places some towns wrongly: on 2026-12-28 it had Milan in Umbria, Ro
 Munich in Brandenburg, 3% of the sites outside the US. ``footprint/town_points.csv`` lists the
 points found wrong and the right ones, which are GeoNames'. The sites' own postcodes showed most
 of them. A row with ``zips`` speaks only for the sites whose postcode starts that way.
+
+It also moves towns without notice: on 2026-12-29 Gurgaon had gone from one wrong place to another.
+So a new point for a town whose name is on file once is taken to be that town. Tried on every site
+with each point left out in turn, the two disagreed on 3,552 sites: the name was right for 3,381 of
+them and the new point for 131.
 """
 
 from __future__ import annotations
@@ -115,10 +120,12 @@ class Places:
         self.known = {spelling(r): r["place_id"] for r in known}
         self.by_point, self.unplaced = {}, {}
         self.names: dict = collections.defaultdict(collections.Counter)
+        self.held: dict = collections.defaultdict(list)     # the towns on file, by country and name
         for row in self.rows:
             if row["lat"]:
                 self.by_point[point_of({**row, "code": row["country"]})] = row
                 self._name(row["country"], row["city"], row["region"], row, 1)
+                self.held[(row["country"], plain(row["city"]))].append(row)
             else:
                 self.unplaced[row["country"]] = row
         self.next = max([first - 1, *(int(r["place_id"]) for r in self.rows)]) + 1
@@ -131,6 +138,7 @@ class Places:
         """Take in every point a load gives, the busiest towns first, and what each is called."""
         seen: dict = {}
         named: dict = collections.defaultdict(collections.Counter)
+        sure = {point_of(s) for s in sites if s.get("town")}        # where a correction put it
         for site in sites:
             if site["lat"] not in ("", None):
                 point, state = point_of(site), site["state"].strip()
@@ -141,8 +149,9 @@ class Places:
             code, lat, lon = point
             if point not in self.by_point:
                 (city, region), _ = min(named[point].items(), key=lambda kv: (-kv[1], kv[0]))
-                self.by_point[point] = self._add(city, region if code == "US" else "", code,
-                                                 lat, lon)
+                have = None if point in sure else self._on_file(code, city, region)
+                self.by_point[point] = have or self._add(city, region if code == "US" else "",
+                                                         code, lat, lon)
             for (city, region), n in called.items():
                 self._name(code, city, region, self.by_point[point], n)
         # A district found by its region ("Shinjuku-ku", Tokyo) then stands without one.
@@ -151,6 +160,17 @@ class Places:
                 found = self._named(site)
                 if found:
                     self.names[(site["code"], None, plain(site["city"]))][found] += 1
+
+    def _on_file(self, code: str, city: str, region: str) -> dict | None:
+        """The one town on file by this name, in the site's own state in the US. None where there
+        is no such town, or more than one."""
+        have = [r for r in self.held.get((code, plain(city)), ())
+                if code != "US" or plain(r["region"]) == plain(region)]
+        if not have:
+            spelt = (self.known.get((code, plain(region), plain(city)))
+                     or self.known.get((code, "", plain(city))))
+            have = [r for r in self.rows if spelt and r["place_id"] == spelt]
+        return have[0] if len(have) == 1 else None
 
     def _add(self, city: str, region: str, code: str, lat: str, lon: str) -> dict:
         row = {"place_id": str(self.next), "city": city, "region": region, "country": code,
