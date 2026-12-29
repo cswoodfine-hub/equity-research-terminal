@@ -9,7 +9,7 @@ beside a holding is the model's, not a recommendation to buy or sell.
 from __future__ import annotations
 
 # Bumped when the tab's layout changes, for a server that holds the module in memory.
-REVISION = 4
+REVISION = 5
 
 import datetime as _dt
 import json
@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo as _ZoneInfo
 
 import streamlit as st
 
+import holdings_lock
 import odds_text as OT
 
 _CSS = """<style>
@@ -447,6 +448,9 @@ def journal_html(journal: dict | None) -> str:
 
 
 def render(api_base: str) -> None:
+    # Nothing is asked of the API until the passcode is given (holdings_lock.py).
+    if not holdings_lock.gate():
+        return
     # The trades the terminal led to lead the tab; the whole account is folded under them,
     # since most of it was bought before the terminal existed.
     try:
