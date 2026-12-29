@@ -7,8 +7,23 @@ a kit; a plain stand-in for each is enough to see what the page asks them to dra
 
 import pathlib
 import re
+import sys
+
+import pytest
 
 FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
+
+
+@pytest.fixture(autouse=True)
+def the_page(monkeypatch):
+    """The script below replaces the page's own reads on the module every other test shares,
+    and the newer board reads through the same module: each is as it was afterwards."""
+    if str(FRONTEND) not in sys.path:
+        sys.path.insert(0, str(FRONTEND))
+    import trading_page
+    for name in ("_fetch", "live_prices", "boards", "_send"):
+        monkeypatch.setattr(trading_page, name, getattr(trading_page, name))
+
 
 _PAGE = '''
 import datetime as dt, sys, types, urllib.error
