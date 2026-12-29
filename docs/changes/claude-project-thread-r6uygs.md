@@ -1,0 +1,35 @@
+# claude/project-thread-r6uygs: the Comps tab, four pages of one screen each
+
+For `CLAUDE.md`, with the notes on the frontend. Label: facts. No value moves: nothing under `backend/` but
+tests changes, nothing under `data/` changes and nothing is written, so all 76 companies are valued by the same
+code on the same inputs before and after.
+
+**Goes live after the clinical scorecard's rankings are put right.** Charles, 2026-12-29: "fix them as a separate
+job before this goes live. then build it". The new Indications page puts the best drug in each disease at the top of
+the page, so a wrong ranking is easier to see than it was.
+
+- **`frontend/components/compsboard/`: one frame, the whole tab** (`docs/design/comps-tab.md`). Companies,
+  Indications, Disease areas and Pipelines each have a large map, a ranked board and a panel that says why the
+  company or drug pressed stands where it does.
+- **`core.js` has one home.** The board imports it from `components/compsval` at the address Streamlit serves that
+  component at (`../components.compsval.compsval/core.js`), so `compsboard/__init__.py` imports `compsval` to
+  register it. Renaming that component breaks the board; a test holds the name.
+- **No new endpoint.** `comps_tab_view.part` cuts `/comps/valuation`, `/indications`, `/areas`, `/pipeline` and
+  `/productivity/scorecard` to what is drawn. A page's figures are asked for when it is opened. The part names
+  come from the browser, so a name the board does not use raises before anything is read.
+- **The page it replaced stands behind it**: `ER_COMPS_PAGE=0`, or where the companies or their scorecard cannot be
+  read. It is `_comps_before` in `streamlit_app.py`, moved and otherwise unchanged. The tests that drive it set that.
+- **25 companies are on no engine** (`engine` is null). The older Pipelines view set them against the whole
+  universe; the board sets them against the companies the scorecard ranks them with.
+- **`companies[].areas` holds five areas**, the largest (`comps_valuation.py`). A share worked out over them is not a
+  share of the company's work.
+- **Not carried over**: the table's own columns, currency switch, saved layouts and undo, and a P/E column on the
+  board (P/E is in the panels and the full table). The older page has them.
+- **Checked** on the published book of 2026-12-29, all 76 companies, every page and every choice on it:
+  1440x790 and 1280x720, and part of the list at 1920x1000 and 1180x760. No page scrolls, no figure is cut off and
+  no script fails. On Streamlit 1.50 with Python 3.9 and on 1.68.
+- **Failing before this branch and still failing**:
+  `test_scorecard_consistency.py::test_live_the_readouts_name_catalyst_assets_soonest_first[VRTX]` ("mid-2027" is not
+  a year), the same on main at e5c85aa.
+- **Errors in the data found on the way, not fixed here** are in the terminal's fix list: disease areas for Wegovy,
+  Nplate, Olumiant, Lenvima, Evenity, Tepezza and Botox; a Lilly Endowment grant held as a Lilly deal.
