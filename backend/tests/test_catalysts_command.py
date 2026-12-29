@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 import catalysts_command as cc
 import db
+import landscape
 import main
 import seed
 
@@ -281,6 +282,10 @@ def seeded(tmp_path_factory):
 
 def test_route_on_a_seeded_book(seeded, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", seeded)
+    # The landscape remembers its big pharma list and verdicts for 15 minutes. Read off this
+    # empty book, they reached test_landscape_score's guard on the real one.
+    monkeypatch.setattr(landscape, "_big", {})
+    monkeypatch.setattr(landscape, "_verdicts", {})
     client = TestClient(main.app)
     assert client.get("/companies/NOPE/catalysts/view").status_code == 404
     response = client.get("/companies/AZN/catalysts/view")
