@@ -87,7 +87,7 @@ NEVER_PATHS = ("/health", "/runs/latest", "/as-of", "/book/revision", "/news/val
 # the book did not change, which is the opposite of what it is for.
 # The footprint read is left out for the same reason as /sites/ above.
 NEVER_SUFFIXES = ("/note", "/intraday", "/tearsheet", "/positioning", "/prices/live",
-                  "/footprint")
+                  "/footprint", "/catalysts/tab")
 # Writes that change nothing a cached read is computed from. A thesis is appended to a
 # ledger beside the book (thesis_log.py); clearing every valuation for it would cost
 # minutes of recomputation to protect reads it cannot have changed.

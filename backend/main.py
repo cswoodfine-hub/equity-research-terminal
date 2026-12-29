@@ -57,6 +57,7 @@ import cashflow as cashflow_module
 import earnings_report as earnings_report_module
 import comps as comps_module
 import catalysts_command as catalysts_command_module
+import catalysts_tab as catalysts_tab_module
 import comps_context as comps_context_module
 import comps_valuation as comps_valuation_module
 import company_score as company_score_module
@@ -1294,6 +1295,18 @@ def company_catalysts_view(ticker: str):
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
     return JSONResponse(payload, headers=headers)
+
+
+@app.get("/companies/{ticker}/catalysts/tab")
+def company_catalysts_tab(ticker: str):
+    """What the Catalysts tab draws beside the view (backend/catalysts_tab.py): the study
+    behind each readout, the drug's earlier trials, the same disease at other companies,
+    results with the share's move, held reports and the evidence read by hand. The book is
+    read and nothing is worked out, so it is never cached: a new reading shows at once."""
+    payload = catalysts_tab_module.build(ticker)
+    if payload is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return payload
 
 
 @app.get("/companies/{ticker}/readout-reports")
