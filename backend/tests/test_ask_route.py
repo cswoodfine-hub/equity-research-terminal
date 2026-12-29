@@ -39,7 +39,7 @@ def test_a_question_reaches_the_box_with_its_company_and_its_history(asked):
     assert seen["question"] == "Is it funded?"
     assert seen["history"] == [{"role": "user", "text": "earlier"}]
     assert seen["context"] == {"ticker": "LLY", "name": "Eli Lilly", "showing": None,
-                              "strategy": None}
+                              "strategy": None, "page": None, "card": None}
     assert callable(seen["fetch"])
 
 
@@ -72,3 +72,28 @@ def test_the_strategy_pages_horizon_and_filters_reach_the_box_as_sent(asked):
     got = client.post("/ask", json={"question": "Which gates?", "strategy": page})
     assert got.status_code == 200
     assert seen["context"]["strategy"] == page and seen["context"]["ticker"] is None
+
+
+def test_the_page_and_the_picked_question_reach_the_box(asked):
+    client, seen = asked
+    assert client.post("/ask", json={"question": "Is it funded?", "ticker": "LLY",
+                                     "page": "ask", "card": "funded"}).status_code == 200
+    assert (seen["context"]["page"], seen["context"]["card"]) == ("ask", "funded")
+
+
+@pytest.mark.parametrize("allowed", [None, "1"])
+def test_the_opening_screen_says_whether_holdings_are_shared(asked, monkeypatch, allowed):
+    client, _ = asked
+    got = {}
+    monkeypatch.setattr(main.ask_board, "board", lambda ticker, fetch, holdings: got.update(
+        ticker=ticker, holdings=holdings) or {"cards": []})
+    monkeypatch.delenv("CHAT_ALLOW_PORTFOLIO", raising=False)
+    if allowed:
+        monkeypatch.setenv("CHAT_ALLOW_PORTFOLIO", allowed)
+    assert client.get("/ask/board", params={"ticker": "LLY"}).json() == {"cards": []}
+    assert got == {"ticker": "LLY", "holdings": bool(allowed)}
+
+
+def test_the_opening_screen_is_not_held_by_the_response_cache():
+    import response_cache
+    assert not response_cache.cacheable("/ask/board", "ticker=LLY")

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask</title>
+<!-- Filled by frame.js from the host page's own @font-face rules. -->
+<style id="font-faces"></style>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="board">
+  <form id="ask" autocomplete="off">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z" stroke-linejoin="round"/></svg>
+    <input id="in" aria-label="Ask a question" maxlength="2000">
+    <kbd>/</kbd><button id="go">Ask</button>
+    <div id="sug" hidden></div>
+  </form>
+  <div class="col" id="left" hidden></div>
+  <div id="mid"></div>
+  <div class="col" id="right"></div>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

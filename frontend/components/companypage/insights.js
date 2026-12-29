@@ -121,7 +121,7 @@ function lead() {
   const c = A.call, l = c.line;
   $(".call").innerHTML = `<div class="top"><button class="w ${c.tone}" data-open="tier"${c.why ? ` title="${esc(c.why)}"` : ""}>${esc(c.word)}</button>${c.value ? `<button class="big" ${c.ours ? 'data-drop="value"' : 'data-open="note"'} title="${esc(c.tip)}">${esc(c.value)}</button>` : ""}
     <p class="say"><b>${esc(l.lead)}${l.move ? `<span class="${c.moveTone}">${esc(l.move)}</span>` : ""}${esc(l.rest)}</b>${c.asks ? ` ${esc(c.asks)}` : ""}</p></div>
-    <div class="figs">${A.figures.map((x) => `<${x.go ? `button data-${ALL[x.go] ? "drop" : "open"}="${x.go}"` : "div"} title="${esc(x.tip)}"><b class="${x.tone || ""}">${esc(x.v)}</b><span class="el">${esc(x.k)}</span></${x.go ? "button" : "div"}>`).join("")}</div>`;
+    <div class="figs">${A.figures.map((x) => `<${x.go ? `button data-${ALL[x.go] ? "drop" : "open"}="${x.go}"` : "div"} title="${esc(x.tip)}"><b class="${x.tone || ""}">${esc(x.v).replace(" to ", "<em> to </em>")}</b><span class="el">${esc(x.k)}</span></${x.go ? "button" : "div"}>`).join("")}</div>`;
   $(".lead .src").textContent = A.note.lead ? "" : A.note.source;
 }
 const paras = () => A.note.paras.map((p, i) => [i === 0 && A.note.lead ? `<b>${esc(A.note.lead)}</b> ` : "", p]);
@@ -276,8 +276,8 @@ const nextRow = (r, i) => {
   const m = shareRange(r), lead = `<span class="due"><span class="n mo">${esc(r.when)}</span><span class="chip ${kindOf(r)}">${esc(r.stage === "readout" ? "Data" : r.stage === "decision" ? "FDA" : r.stage || "Data")}</span></span><span class="study" title="${esc([r.name, r.what].filter(Boolean).join(", "))}"><b class="el">${esc(r.name)}</b><span class="m s el">${esc(r.what)}</span></span>`;
   const later = r.up == null && r.pipeline && A.assets.pipeline.find((a) => a.name === r.name && /^\d/.test(a.odds?.[0] || ""));
   const odds = later ? `<span class="chance far" title="${esc(later.odds[1])}"><b>${esc(later.odds[0])}</b><span class="m s">to approval</span></span>` : r.up == null ? '<span class="chance m s">not valued</span>' : `<span class="chance" title="${esc(r.oddsTip)} that it works"><b>${esc(r.odds)}</b><span class="split"><i style="width:${(r.p * 100).toFixed(1)}%"></i></span></span>`;
-  const ours = r.swing ? `Our value <i class="down">${mv(r.swing[0])}</i> or <i class="up">${mv(r.swing[1])}</i>` : "";
-  const shares = m && r.size.by === "shares" ? `<span class="sm"><span class="end down"><b>${mv(m.fails[1])}</b><span>to ${mv(m.fails[0])}</span></span>${both(m)}<span class="end up"><b>${mv(m.works[1])}</b><span>to ${mv(m.works[2])}</span></span></span>` : `<span class="sm none1 m s"><span>${m ? `Shares usually ${mv(m.fails[1])} or ${mv(m.works[1])}` : r.phase ? "No share price range" : /^Ph 1/.test(r.stage) ? "Early trial, no record" : "No past record of share moves"}</span>${ours ? `<span>${ours}</span>` : ""}</span>`;
+  const ours = r.swing ? `<em>Our value </em><i class="down">${mv(r.swing[0])}</i><em> or </em><i class="up">${mv(r.swing[1])}</i>` : "";
+  const shares = m && r.size.by === "shares" ? `<span class="sm"><span class="end down"><b>${mv(m.fails[1])}</b><span><em>to </em>${mv(m.fails[0])}</span></span>${both(m)}<span class="end up"><b>${mv(m.works[1])}</b><span><em>to </em>${mv(m.works[2])}</span></span></span>` : `<span class="sm none1 m s"><span>${m ? `Shares usually ${mv(m.fails[1])} or ${mv(m.works[1])}` : r.phase ? "No share price range" : /^Ph 1/.test(r.stage) ? "Early trial, no record" : "No past record of share moves"}</span>${ours ? `<span>${ours}</span>` : ""}</span>`;
   return `<button class="row" data-card="next/${i}">${lead}${sizeCell(r)}${odds}${shares}</button>`;
 };
 /* One readout in full: how big, in words, then each outcome as a move and as a price. */
@@ -298,7 +298,7 @@ const nextHead = () => `<div class="row hd"><span>Due</span><span></span><span>H
 function volatility() {
   const p = A.moves.phases;
   if (!A.next.some((r) => p[r.phase])) return A.moves.why && A.next.some((r) => r.phase) ? `<p class="vol m s el" title="${esc(A.moves.why)}">${esc(A.moves.why)}</p>` : "";
-  return `<button class="vol s m" data-open="moves" title="From past results at similar companies"><b>Large:</b> the usual move. <b>Small:</b> one in ten goes further.${A.moves.quiet ? ` Ordinary two days: <b>${about(A.moves.quiet)}</b>` : ""}</button>`;
+  return `<button class="vol s m" data-open="moves" title="From past results at similar companies"><b>Large:</b> usual share move. <b>Small:</b> one in ten goes further.${A.moves.quiet ? ` Ordinary two days: <b>${about(A.moves.quiet)}</b>` : ""}</button>`;
 }
 function next() {
   const el = $("[data-list=next]"), list = A.next.map((r, i) => [r, i]), sized = list.filter(([r]) => r.size);

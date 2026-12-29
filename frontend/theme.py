@@ -129,7 +129,7 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
 # The stylesheets are read once, on import. Bumped when one changes, so a running server
 # reloads this module and serves the new text (streamlit_app.py).
-REVISION = 3
+REVISION = 4
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
@@ -138,6 +138,8 @@ _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
 _DRUGCARD_CSS = (_ASSETS / "drugcard.css").read_text()
 # The top bar (.tb-) and the tab strip it carries.
 _TOPBAR_CSS = (_ASSETS / "topbar.css").read_text()
+# The Holdings tab around its frame.
+_HOLDINGS_CSS = (_ASSETS / "holdings.css").read_text()
 
 
 # The ring's key rows each light their own wedge: one pair of rules a row, for as many
@@ -163,6 +165,7 @@ def css() -> str:
 {_CATALYSTS_CSS}
 {_DRUGCARD_CSS}
 {_TOPBAR_CSS}
+{_HOLDINGS_CSS}
 
 /* Legacy variable names, aliased onto the tokens so existing rules keep reading. */
 :root {{
@@ -1143,6 +1146,10 @@ details.prof-summary.long[open] > summary {{ display: none; }}
    one line a read. No bubbles and no avatars: the rest of the terminal has neither, and
    a column of rounded balloons would be the one thing on the page dressed as a different
    product. */
+/* The Ask tab's own page is a frame (components/askboard). A rerun dims what it has not
+   drawn again yet, and an answer is a rerun of half a minute: the page stays lit. */
+.st-key-askboard iframe {{ display: block; }}
+.st-key-askboard, .st-key-askboard[data-stale] {{ opacity: 1 !important; }}
 /* One measure for the question, its answer, its reads and the box, so the column has an
    edge: about seventy characters of the answer's size, which is the line a paragraph of
    figures is read at. */
@@ -1924,7 +1931,8 @@ a.td-lead:hover .t {{ color: var(--up); }}
 
 /* An inline frame leaves a line of text's descent under itself, five pixels the page
    would scroll by. */
-iframe[title*="components.financials"], iframe[title*="components.compsboard"] {{ display: block; }}
+iframe[title*="components.financials"], iframe[title*="components.catalysts"],
+iframe[title*="components.compsboard"] {{ display: block; }}
 /* The Comps board says which of its panels is still being read; the page stays lit meanwhile. */
 [data-testid="stElementContainer"]:has(iframe[title*="components.compsboard"]) {{ opacity: 1 !important; }}
 /* The product card grid scrolls inside its own box. One franchise can hold sixteen
