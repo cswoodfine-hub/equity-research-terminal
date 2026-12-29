@@ -2561,6 +2561,8 @@ table.cov tbody tr:hover td {{ background: var(--panel); }}
 section[data-testid="stSidebar"] {{ background: var(--panel);
   border-right: 1px solid var(--rule-strong); }}
 section[data-testid="stSidebar"] .block-container {{ padding-top: 1.2rem; }}
+/* The Portfolio tab's frame, the same way as the Financials one above. */
+iframe[title*="components.portfolio"] {{ display: block; }}
 
 /* Radios and pills follow the same quiet square language. */
 .stRadio [role="radiogroup"] label, .stPills [data-baseweb] {{ border-radius: var(--radius); }}
