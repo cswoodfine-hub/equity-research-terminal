@@ -216,6 +216,19 @@ def test_a_condition_the_book_cannot_judge_is_unknown_and_not_counted():
     assert got["count"] == 1      # only the shared platform is known and holds
 
 
+def test_each_company_has_its_own_closest_pairs_and_a_buyer_only_small_targets():
+    def pair(target, buyer, cap, count):
+        return {"target": target, "target_name": target, "acquirer": buyer, "acquirer_name": buyer,
+                "market_cap": cap, "met": {}, "count": count, "lead": {"name": "Drug " + target}}
+    pairs = [pair("BIG", "BUY", S.SME_CAP * 2, 6), pair("SME", "BUY", S.SME_CAP / 2, 5),
+             pair("SME", "OTH", S.SME_CAP / 2, 4), pair("UNK", "BUY", None, 3)]
+    best = S.best_by_company(pairs)
+    assert [p["acquirer"] for p in best["SME"]] == ["BUY", "OTH"]
+    assert [p["target"] for p in best["BUY"]] == ["SME"]
+    assert best["BIG"][0]["lead"] == "Drug BIG" and best["UNK"][0]["market_cap"] is None
+    assert len(S.best_by_company(pairs[1:2] * 40)["BUY"]) == S.BEST_SHOWN
+
+
 def test_the_lab_keeps_targets_under_the_cap_and_orders_by_conditions_met():
     other = dict(TARGET, ticker="CCC", name="Gamma", market_cap=1e9,
                  lead={"name": "Drug C", "stage": "Phase 1", "area": "Neuroscience"},

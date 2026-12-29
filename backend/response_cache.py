@@ -518,7 +518,10 @@ COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",
                  "/companies/{t}/comps-context")
 # Global reads that embed the company reads above through ``cached_json``, so they are
 # warmed after every one of them. Warmed first, they would be built from missing entries.
-LATE_GLOBAL_READS = ("/comps/valuation",)
+LATE_GLOBAL_READS = ("/comps/valuation",
+                     # The Trading tab's first paint: the funnel reads every company's
+                     # value, and the closes sit beside the comps figures.
+                     "/trading/opportunities", "/trading/universe", "/trading/record")
 
 
 # The Universe tab's read, for every company in its cohort. It embeds each company's value

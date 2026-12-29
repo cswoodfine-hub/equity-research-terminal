@@ -129,7 +129,7 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
 # The stylesheets are read once, on import. Bumped when one changes, so a running server
 # reloads this module and serves the new text (streamlit_app.py).
-REVISION = 4
+REVISION = 5
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
@@ -1933,9 +1933,13 @@ a.td-lead:hover .t {{ color: var(--up); }}
 /* An inline frame leaves a line of text's descent under itself, five pixels the page
    would scroll by. */
 iframe[title*="components.financials"], iframe[title*="components.catalysts"],
-iframe[title*="components.compsboard"] {{ display: block; }}
+iframe[title*="components.compsboard"], iframe[title*="components.tradingboard"] {{ display: block; }}
 /* The Comps board says which of its panels is still being read; the page stays lit meanwhile. */
 [data-testid="stElementContainer"]:has(iframe[title*="components.compsboard"]) {{ opacity: 1 !important; }}
+/* A rerun dims what it has not drawn again yet. The trading board reruns to read, each
+   minute while the market is open, and stays as it is; its Ask panel says it is reading. */
+.st-key-trading_board, .st-key-trading_board[data-stale] {{ opacity: 1 !important; }}
+.st-key-tb_ask_wait {{ display: none; }}
 /* The product card grid scrolls inside its own box. One franchise can hold sixteen
    products, which is four hundred and seventy pixels of cards before the tables under
    them begin; the component sizes its own iframe, so the cap goes on the slot. */

@@ -384,13 +384,20 @@ def test_the_api_names_every_panel_the_board_can_show_and_names_it_the_same():
     frontend = pathlib.Path(__file__).resolve().parents[2] / "frontend"
     if str(frontend) not in sys.path:
         sys.path.insert(0, str(frontend))
+    import trading_tab_view
     import trading_view
     # The Ask box is a panel, and the box is not something on screen to be told of.
     public = {p["id"]: p["title"] for p in trading_view.PANELS
               if not p["private"] and p["id"] != trading_view.ASK}
     private = {p["id"] for p in trading_view.PANELS if p["private"]}
-    assert D.ON_SCREEN == public
-    assert not private & set(D.ON_SCREEN)
+    # The board since 2026-12-29 and the page it falls back to: one list tells of both, and a
+    # panel on both keeps the name it had.
+    board = {k: p[0] for k, p in trading_tab_view.PANELS.items()
+             if k not in trading_tab_view.UNNAMED}
+    assert D.ON_SCREEN == {**board, **public}
+    assert not private & (set(D.ON_SCREEN) | set(trading_tab_view.PANELS))
+    assert not set(trading_tab_view.UNNAMED) & set(D.ON_SCREEN)
+    assert trading_tab_view.MAX_PANELS == D.ON_SCREEN_MAX
     assert D.ON_SCREEN_MAX == trading_view.MAX_PANELS
     assert D._PANEL_TICKER.pattern == trading_view.TICKER.pattern
 

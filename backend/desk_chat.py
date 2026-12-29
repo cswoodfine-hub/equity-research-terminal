@@ -135,14 +135,23 @@ def house_style(text: str) -> str:
 # prompt as they came. A panel built on the reader's own holdings is not in it and so is
 # never named, whatever CHAT_ALLOW_PORTFOLIO says: that switch offers a tool, which the
 # model has to ask for, and this would tell it unasked. The frontend's registry
-# (frontend/trading_view.PANELS) is held to this list by a test.
+# (frontend/trading_view.PANELS, and trading_tab_view's) is held to this list by a test.
 ON_SCREEN = {"price": "Price chart", "fundamentals": "Fundamentals",
              "news": "Company news",
              "results": "Latest results", "trend": "Growth and margin",
              "filings": "Filings",
              "strategy_growth": "Growth read",
              "strategy_catalysts": "Catalysts and volatility",
-             "strategy_buyouts": "Buyouts and fit"}
+             "strategy_buyouts": "Buyouts and fit",
+             # The board of 2026-12-29 (frontend/trading_tab_view.PANELS).
+             "check": "Buy or sell?", "next": "Next events", "trades": "How it trades",
+             "owners": "Who holds it", "impact": "What each event could do",
+             "like": "Past results like these",
+             "options": "What the options price, day by day",
+             "cash": "Cash and the events it reaches", "four": "Last four results",
+             "days": "Largest days of the year", "growth": "Growth read",
+             "compare": "Against its peers", "peers": "Peer table",
+             "buyouts": "Buyouts and fit"}
 ON_SCREEN_MAX = 12
 _PANEL_TICKER = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
 
