@@ -25,6 +25,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `trial_places.csv` | A town where a trial has a site, once, under a number that never changes |
 | `trial_sites.csv` | A trial on the day it was read: how many sites, how many open, and in which towns |
 | `town_points.csv` | A town the trial registry puts in the wrong place, and where it is |
+| `town_names.csv` | A spelling the registry gives no point for, such as Shinjuku-ku, and the town it is in |
 | `coverage.csv` | A company that has been researched, and when |
 | `gaps.csv` | What is not known, in plain words |
 | `sources.csv` | A document or data set |
@@ -98,7 +99,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 ## Trial sites
 
 `backend/footprint_registry.py` makes `trial_places.csv` and `trial_sites.csv` from saved pulls of
-ClinicalTrials.gov, one JSON file a page of studies:
+ClinicalTrials.gov, each a folder with `trials_read.csv` and its sites in `trial_sites*.csv`:
 
 ```bash
 backend/.venv/bin/python backend/footprint_registry.py FOLDER...   # adds what has changed
@@ -108,11 +109,15 @@ backend/.venv/bin/python backend/footprint_registry.py FOLDER...   # adds what h
   a site may enrol none.
 - A trial is written again only when its list has changed, so an earlier date still reads the list as
   it stood. A site the sponsor has withdrawn is left out.
-- `at` is the trial's towns as steps from the last place number, with `x3` for three sites there.
+- `at` is the trial's towns by their number, with `x3` for three sites there.
 - `open` and `waiting` are listed only while a trial recruits. A blank is unknown, not nought.
 - **The registry puts some towns in the wrong place**: Milan in Umbria, Munich in Brandenburg. The
   sites' own postcodes showed most of them. `town_points.csv` holds each wrong point and the right
   one, from GeoNames, and a new pull is put right by it. No country count changed.
+- **Some towns come with no point.** They take the one the registry gives that town elsewhere.
+  `town_names.csv` holds the spellings only a pull of every trial can place, so that a pull of a few
+  trials places them alike. A pull adds the new ones; read them, since many cities share a ward's
+  name (Chuo-ku, Buk-gu).
 - A trial the book follows and the registry was not asked about is counted as unread on the page.
 
 ## Ratings

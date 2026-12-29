@@ -337,7 +337,6 @@ place_id,city,region,country,lat,lon
 336,Taiyuan,,CN,37.87,112.56
 337,Santa Monica,California,US,34.02,-118.49
 338,Sherbrooke,,CA,45.40,-71.90
-339,Bunkyō City,,JP,35.53,139.42
 340,West Palm Beach,Florida,US,26.72,-80.05
 341,Auckland,,NZ,-36.85,174.76
 342,Gothenburg,,SE,57.71,11.97
@@ -1600,7 +1599,6 @@ place_id,city,region,country,lat,lon
 1599,Peschiera del Garda,,IT,45.44,10.69
 1600,Vicenza,,IT,45.55,11.55
 1601,Okinawa,,JP,26.34,127.80
-1602,Yamaguchi,,JP,34.18,131.47
 1603,Venlo,,NL,51.37,6.17
 1604,San Isidro,,PE,-12.10,-77.04
 1605,Chojnice,,PL,53.70,17.56
@@ -1645,7 +1643,6 @@ place_id,city,region,country,lat,lon
 1644,Vellore,,IN,12.92,79.13
 1645,Cagliari,,IT,39.23,9.12
 1646,Lucca,,IT,43.84,10.50
-1647,Naka,,JP,36.05,140.17
 1648,Heerlen,,NL,50.88,5.98
 1649,Hilversum,,NL,52.22,5.18
 1650,Enschede,,NL,52.22,6.90
@@ -1667,7 +1664,6 @@ place_id,city,region,country,lat,lon
 1666,North Little Rock,Arkansas,US,34.77,-92.27
 1667,Smithfield,Pennsylvania,US,39.80,-79.81
 1668,Media,Pennsylvania,US,39.92,-75.39
-1669,Voorhees Township,New Jersey,US,40.48,-74.49
 1670,Lima,Ohio,US,40.74,-84.11
 1671,Munster,Indiana,US,41.56,-87.51
 1672,Mentor,Ohio,US,41.67,-81.34
@@ -2064,8 +2060,7 @@ place_id,city,region,country,lat,lon
 2063,Reggio Calabria,,IT,38.11,15.66
 2064,Caserta,,IT,41.07,14.33
 2065,Pesaro,,IT,43.91,12.92
-2066,Bunkyō,,JP,35.38,139.93
-2067,Numakunai,,JP,39.97,141.22
+2066,Kisarazu,,JP,35.38,139.93
 2068,Uijeongbu-si,,KR,37.74,127.05
 2069,Daugavpils,,LV,55.88,26.53
 2070,Toluca,,MX,19.29,-99.65
@@ -2458,7 +2453,6 @@ place_id,city,region,country,lat,lon
 2457,Somers Point,New Jersey,US,39.32,-74.59
 2458,Fairfield,Ohio,US,39.35,-84.56
 2459,Bexley,Ohio,US,39.97,-82.94
-2460,Hamilton,New Jersey,US,40.21,-74.08
 2461,Nyack,New York,US,41.09,-73.92
 2462,Fairfield,Connecticut,US,41.14,-73.26
 2463,Merrillville,Indiana,US,41.48,-87.33
@@ -2948,7 +2942,6 @@ place_id,city,region,country,lat,lon
 2947,Irkutsk,,RU,52.30,104.29
 2948,Uddevalla,,SE,58.35,11.94
 2949,Šahy,,SK,48.07,18.95
-2950,Komárno,,SK,48.12,18.32
 2951,Púchov,,SK,49.12,18.33
 2952,Námestovo,,SK,49.41,19.48
 2953,Bangkok Noi,,TH,13.76,100.48
@@ -3321,7 +3314,6 @@ place_id,city,region,country,lat,lon
 3320,Kawaguchi,,JP,35.81,139.71
 3321,Ushiku,,JP,35.97,140.13
 3322,Kumagaya,,JP,36.13,139.39
-3323,Uonuma,,JP,37.24,138.96
 3324,Villahermosa,,MX,17.99,-92.94
 3325,Juriquilla,,MX,20.71,-100.46
 3326,Kota Samarahan,,MY,1.46,110.49
@@ -3519,7 +3511,6 @@ place_id,city,region,country,lat,lon
 3518,Newmarket,,GB,52.24,0.40
 3519,West Bromwich,,GB,52.52,-1.99
 3520,Walsall,,GB,52.59,-1.98
-3521,Withington,,GB,52.72,-2.60
 3522,Kings Lynn,,GB,52.75,0.40
 3523,Wrexham,,GB,53.05,-2.99
 3524,Chester,,GB,53.19,-2.89
@@ -3549,7 +3540,6 @@ place_id,city,region,country,lat,lon
 3548,Bassano del Grappa,,IT,45.77,11.73
 3549,Sondrio,,IT,46.17,9.87
 3550,Urasoe,,JP,26.26,127.73
-3551,Shimajiri,,JP,27.02,127.94
 3552,Ureshino,,JP,33.14,130.06
 3553,Zentsujichó,,JP,34.23,133.78
 3554,Kusatsu,,JP,35.02,135.97
@@ -3613,7 +3603,6 @@ place_id,city,region,country,lat,lon
 3612,Çanakkale,,TR,40.16,26.41
 3613,Zonguldak,,TR,41.45,31.79
 3614,Oleksandrivka,,UA,46.33,30.64
-3615,University Park,Florida,US,25.75,-80.37
 3616,Virginia Gardens,Florida,US,25.81,-80.30
 3617,Hialeah Gardens,Florida,US,25.87,-80.32
 3618,Oakland Park,Florida,US,26.17,-80.13
@@ -3716,8 +3705,6 @@ place_id,city,region,country,lat,lon
 3715,Libramont,,BE,49.92,5.37
 3716,Gozée,,BE,50.33,4.35
 3717,Doornik (Tournai),,BE,50.61,3.39
-3718,Dottignies,,BE,50.73,3.30
-3719,Machelen,,BE,50.91,4.44
 3720,Herentals,,BE,51.18,4.83
 3721,Razgrad,,BG,43.53,26.52
 3722,Uberaba,,BR,-19.75,-47.93
@@ -3843,7 +3830,6 @@ place_id,city,region,country,lat,lon
 3842,Wako,,JP,35.79,139.62
 3843,Suwa,,JP,36.04,138.11
 3844,Koga,,JP,36.18,139.72
-3845,Suginami City,,JP,36.20,140.28
 3846,Komatsu,,JP,36.40,136.45
 3847,Mukai-awagasaki,,JP,36.63,136.64
 3848,Eldoret,,KE,0.52,35.27
@@ -3913,7 +3899,6 @@ place_id,city,region,country,lat,lon
 3912,New Smyrna Beach,Florida,US,29.03,-80.93
 3913,Seabrook,Texas,US,29.56,-95.03
 3914,Crowley,Louisiana,US,30.21,-92.37
-3915,Orange,Florida,US,30.23,-85.02
 3916,Diamondhead,Mississippi,US,30.39,-89.36
 3917,Huntsville,Texas,US,30.72,-95.55
 3918,Casa Grande,Arizona,US,32.88,-111.76
@@ -4422,7 +4407,6 @@ place_id,city,region,country,lat,lon
 4421,West Islip,New York,US,40.71,-73.31
 4422,Union City,New Jersey,US,40.78,-74.02
 4423,West Orange,New Jersey,US,40.80,-74.24
-4424,Monroe,New Jersey,US,40.81,-74.44
 4425,Wooster,Ohio,US,40.81,-81.94
 4426,Greenlawn,New York,US,40.87,-73.37
 4427,Northport,New York,US,40.90,-73.34
@@ -6738,3 +6722,15 @@ place_id,city,region,country,lat,lon
 6737,,,FI,,
 6738,,,KE,,
 6739,,,AE,,
+6740,Naka,,JP,36.43,140.52
+6741,Voorhees,New Jersey,US,39.84,-74.96
+6742,Hamilton,New Jersey,US,40.23,-74.67
+6743,Mizunami,,JP,35.37,137.25
+6744,Komárno,,SK,47.76,18.12
+6745,Withington,,GB,53.44,-2.22
+6746,Haebaru,,JP,26.20,127.73
+6747,University Park,Florida,US,27.37,-82.49
+6748,Machelen,,BE,50.96,3.49
+6749,Monroe Township,New Jersey,US,40.35,-74.44
+6750,Miki,,JP,34.27,134.13
+6751,Iida,,JP,35.52,137.82

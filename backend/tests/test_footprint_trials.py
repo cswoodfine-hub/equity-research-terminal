@@ -89,6 +89,35 @@ def test_a_town_with_no_point_takes_the_one_it_has_elsewhere(sites):
     assert [(p["city"], p["lat"]) for p in used if p["country"] == "GB"] == [("", "")]
 
 
+def test_a_spelling_on_file_places_a_site_a_small_load_could_not():
+    towns = [{"place_id": n, "city": city, "region": "", "country": code, "lat": lat, "lon": lon}
+             for n, city, code, lat, lon in (("25", "Tokyo", "JP", "35.69", "139.69"),
+                                             ("80", "Sapporo", "JP", "43.07", "141.35"),
+                                             ("155", "Daegu", "KR", "35.87", "128.60"))]
+    known = [{"country": "JP", "region": "", "city": "Shinjuku-Ku", "town": "Tokyo", "place_id": "25"},
+             {"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu", "place_id": "155"}]
+    book = registry.Places(towns, known)
+    def at(city, code, region=""):
+        return book.find({"code": code, "city": city, "state": region, "lat": "", "lon": ""})
+    assert at("Shinjuku-ku", "JP") == "25"                      # however it is typed
+    assert at("Shinjuku-ku", "JP", "Shinanomachi") == "25"      # and whatever region it is given
+    assert at("Buk-gu", "KR", "Taegu") == "155"
+    # Four Korean cities have a Buk-gu, so one named with its city speaks for that city alone.
+    assert at("Buk-gu", "KR", "Gwangju") not in {"25", "80", "155"}
+
+
+def test_a_load_writes_down_the_spellings_only_it_can_place():
+    load = [_site("Shinjuku-Ku", "Japan", "", ""), _site("Tokyo", "Japan", 35.69, 139.69),
+            _site("Shinjuku-ku", "Japan", "", "", state="Tokyo", nct="NCT00000002")]
+    towns, _, _ = registry.build(load, [], [])
+    new = registry.taught(load, towns)
+    assert [(r["country"], r["region"], r["city"], r["town"]) for r in new] == [
+        ("JP", "", "Shinjuku-Ku", "Tokyo")]
+    assert registry.taught(load, towns, known=new) == new       # once is enough
+    small, _, _ = registry.build(load[:1], towns, [], known=new)
+    assert small == towns                                       # and no new place is made for it
+
+
 def test_an_american_town_is_matched_only_in_its_own_state():
     portland = [_site("Portland", "United States", 45.52, -122.68, state="Oregon"),
                 _site("Portland", "United States", 43.66, -70.26, state="Maine"),
@@ -126,7 +155,7 @@ def test_the_sites_of_a_town_are_packed_and_unpacked():
 @pytest.fixture(scope="module")
 def on_file():
     return [registry.rows(footprint.REGISTERS / f)
-            for f in (registry.PLACES, registry.SITES, registry.WRONG)]
+            for f in (registry.PLACES, registry.SITES, registry.WRONG, registry.NAMES)]
 
 
 def test_the_trial_registers_pass_their_own_checks(on_file):
@@ -138,12 +167,15 @@ def test_the_trial_registers_pass_their_own_checks(on_file):
     (0, {"lat": "42.78", "lon": "12.60"}, "on a point the registry gets wrong"),
     (1, {"sites": "9999"}, "sites"),
     (2, {"why": "a guess"}, "town point"),
+    (3, {"place_id": "1"}, "is not trial place 1"),
+    (3, {"country": "JP", "region": "", "city": "SHINJUKU KU"}, "twice"),
 ])
 def test_a_planted_fault_in_the_trials_is_caught(on_file, which, edit, said):
-    places, held, wrong = ([dict(r) for r in rows] for rows in on_file)
-    row = {0: next(p for p in places if p["city"] == "Milan"), 1: held[0], 2: wrong[0]}[which]
+    places, held, wrong, names = ([dict(r) for r in rows] for rows in on_file)
+    row = {0: next(p for p in places if p["city"] == "Milan"), 1: held[0], 2: wrong[0],
+           3: names[0]}[which]
     row.update(edit)
-    assert any(said in line for line in footprint_check.trials(places, held, wrong))
+    assert any(said in line for line in footprint_check.trials(places, held, wrong, names))
 
 
 # --- what the page says ----------------------------------------------------------------------------

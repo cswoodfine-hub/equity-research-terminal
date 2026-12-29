@@ -306,9 +306,10 @@ def _areas(book: dict) -> list:
     return out
 
 
-def trials(places: list, sites: list, wrong: list, outlines=None) -> list:
+def trials(places: list, sites: list, wrong: list, names: list = (), outlines=None) -> list:
     """The registry's towns and trials: each town once, inside its country and off the points
-    the registry is known to get wrong, and each trial's sites adding up to what it says."""
+    the registry is known to get wrong, each spelling leading to one town of its own country,
+    and each trial's sites adding up to what it says."""
     out = []
     path = outlines or OUTLINES
     shapes = rings(path) if path.exists() else {}
@@ -343,6 +344,15 @@ def trials(places: list, sites: list, wrong: list, outlines=None) -> list:
         if (row["country"], row["to_lat"], row["to_lon"]) in left:
             out.append(f"{name}: moved onto another wrong point")
     ids = {r["place_id"] for r in places}
+    town = {r["place_id"]: (r["country"], r["city"]) for r in places if r["lat"]}
+    once: set = set()
+    for row in names:
+        name = f"town name {row['country']} {row['region']} {row['city']}"
+        if town.get(row["place_id"]) != (row["country"], row["town"]):
+            out.append(f"{name}: {row['town']} is not trial place {row['place_id']}")
+        if registry.spelling(row) in once or not row["city"]:
+            out.append(f"{name}: twice, or blank")
+        once.add(registry.spelling(row))
     for row in sites:
         at = registry.unpack(row["at"])
         name = f"trial {row['nct_id']}"
@@ -500,7 +510,7 @@ def main(argv: list) -> int:
             return 0
         found = problems(conn=conn) + trials(
             *(registry.rows(REGISTERS / f) for f in (registry.PLACES, registry.SITES,
-                                                     registry.WRONG)))
+                                                     registry.WRONG, registry.NAMES)))
         print("\n".join(found) or "no problems")
         return 1 if found else 0
     finally:
