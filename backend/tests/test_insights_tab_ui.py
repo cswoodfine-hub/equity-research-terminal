@@ -817,6 +817,11 @@ def test_medicare_selection_and_deselection_read_as_what_cms_did(view):
     ("press_deal", "AZN AstraZeneca acquires Summit", ""),
     ("material event", "AZN 8-K: Material agreement signed", ""),
     ("status_change", "AZN trial NCT1: Phase 2 -> Phase 3", ""),
+    ("site_rejection", "AZN FDA rejected Betamab", "down"),
+    ("site_warning_letter", "AZN FDA warning letter to The Mill", "down"),
+    ("site_inspection", "AZN FDA inspection of The Mill, Dublin: official action indicated",
+     "down"),
+    ("site_project", "AZN Sale of The Mill announced", ""),
 ])
 def test_news_reads_up_down_or_neither_for_the_holder(view, change_type, headline, tone):
     """A judgement on the news, from its kind and, for a readout, its own words."""
@@ -900,6 +905,26 @@ def test_a_material_filing_in_the_feed_ranks_as_a_filing(view):
     news = view["_ki_month_news"](rows, "AZN")
     assert news["said"] == ["an 8-K filing (material agreement signed) (27 Sep)",
                             "a trial (NCT06455449) moved from Phase 2 to Phase 2/3 (29 Sep)"]
+
+
+def test_trouble_at_a_plant_ranks_with_approvals_and_a_plants_sale_is_not_said(view):
+    """The plant lines the Footprint registers add to the feed (footprint.for_feed)."""
+    def plant(change_type, headline, date, significance="high"):
+        return dict(_news(change_type, headline, date, kind="site"), significance=significance)
+    rows = [
+        plant("site_project", "AZN Sale of The Mill announced", "2026-09-28", "medium"),
+        _news("new_filing", "AZN 8-K: Material agreement signed", "2026-09-27"),
+        plant("site_inspection", "AZN FDA inspection of The Mill, Dublin: official action "
+                                 "indicated", "2026-09-26"),
+        plant("site_warning_letter", "AZN FDA warning letter to The Mill", "2026-09-10"),
+        _news("press_deal", "AZN AstraZeneca acquires Summit", "2026-09-12")]
+    news = view["_ki_month_news"](rows, "AZN", limit=10)
+    assert news["said"] == [
+        "AstraZeneca acquires Summit (12 Sep)",
+        "FDA warning letter to The Mill (10 Sep)",
+        "FDA inspection of The Mill, Dublin: official action indicated (26 Sep)",
+        "an 8-K filing (material agreement signed) (27 Sep)"]
+    assert news["tones"] == ["", "down", "down", ""]
 
 
 def test_the_note_says_at_most_two_pieces_of_news_and_counts_the_rest(view):
