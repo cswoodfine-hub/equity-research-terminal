@@ -446,6 +446,91 @@ def test_a_line_named_for_a_product_is_counted_once_in_the_mix(tmp_path, monkeyp
     conn.close()
 
 
+# --- the rate a line settles at --------------------------------------------------------------
+
+NEAR = "the same brands a year earlier (FY2024 20-F): 1,050, so -4.8% in reported EUR"
+FITTED = ("the 20-F, product axis: 1,100mm in 2023, 1,050mm in 2024 and 1,000mm in 2025. The "
+          "log-linear fit to the three years, which on three years is the compound rate from "
+          "the first to the last: -4.65% a year")
+
+
+def _settling(tmp_path, monkeypatch, near, settles):
+    """One line at 1,000mm, loaded, with its near-term and long-run rates and their words."""
+    _register(tmp_path, monkeypatch, "SNY,Older brands,FY 2025,250,500,,,1000,filed,the 20-F")
+    conn = _conn(tmp_path)
+    _line(conn, "Older brands", 1000.0)
+    for key, (value, words) in (("revenue_growth_pct", near), ("terminal_growth_pct", settles)):
+        conn.execute("UPDATE company_lines SET value = ?, source = ? WHERE key = ?",
+                     (value, words, key))
+    conn.commit()
+    return conn, company_lines.load(conn, 1)[0]
+
+
+def test_a_long_run_rate_fitted_to_reported_years_has_the_rates_taken_out(tmp_path,
+                                                                          monkeypatch):
+    """A line that runs off at the compound rate of three reported years ran off at the
+    dollar's fall across them as well, for ever."""
+    conn, entry = _settling(tmp_path, monkeypatch, (0.0, "held flat: a judgement"),
+                            (-0.0465, FITTED))
+    mix = entry["exchange"]["mix"]
+    of = (X.multiplier(conn, mix, "EUR", FULL_2025)
+          / X.multiplier(conn, mix, "EUR", X.year_months(2023))) ** 0.5
+    assert of > 1.0                              # the dollar fell from 1.08 to 1.13 to the euro
+    assert entry["scalars"]["terminal_growth_pct"] == pytest.approx((1 - 0.0465) * of - 1)
+    assert "the long-run rate of -4.7% a year as reported is" in " ".join(
+        company_lines.build(entry)["result"]["notes"])
+    # An earlier figure set back goes through the same restatement.
+    assert X.as_loaded(entry, None, "terminal_growth_pct", -0.0465) == pytest.approx(
+        entry["scalars"]["terminal_growth_pct"])
+    conn.close()
+
+
+def test_a_near_term_rate_carried_on_for_ever_goes_where_the_near_term_rate_goes(
+        tmp_path, monkeypatch):
+    conn, entry = _settling(tmp_path, monkeypatch, (-0.048, NEAR),
+                            (-0.048, "the same rate carried through"))
+    now = entry["scalars"]
+    assert now["revenue_growth_pct"] > -0.048
+    assert now["terminal_growth_pct"] == pytest.approx(now["revenue_growth_pct"])
+    conn.close()
+
+
+@pytest.mark.parametrize("near, settles", [
+    ((-0.048, NEAR), (0.0217, "expected inflation, so the business holds its real size")),
+    ((-0.048, NEAR), (-0.013, "data/held_lines.csv: fell 1.3% a year, revenue-weighted")),
+    # The same figure twice, and neither is sales over sales.
+    ((-0.02, "held at -2%: a judgement"), (-0.02, "held at -2%: a judgement")),
+])
+def test_a_long_run_rate_that_holds_no_exchange_rate_is_left_alone(tmp_path, monkeypatch,
+                                                                   near, settles):
+    conn, entry = _settling(tmp_path, monkeypatch, near, settles)
+    assert entry["scalars"]["terminal_growth_pct"] == settles[0]
+    assert X.as_loaded(entry, None, "terminal_growth_pct", settles[0]) == settles[0]
+    conn.close()
+
+
+@pytest.mark.parametrize("ticker", sorted(FOREIGN))
+def test_every_long_run_rate_struck_on_reported_sales_can_be_read(ticker):
+    """A line's long-run rate that came from sales in the filer's own currency, and whose
+    words cannot be read, keeps the exchange rates in it for ever."""
+    path = DATA / "company_lines" / f"{ticker.lower()}.csv"
+    if not path.exists():
+        pytest.skip(f"{ticker} has no lines of its own")
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = {(r["line"], r["key"]): r for r in csv.DictReader(
+            line for line in f if line.strip() and not line.startswith("#"))
+            if r["scenario"] == "base"}
+    unread = []
+    for (line, key), row in rows.items():
+        if key != "terminal_growth_pct" or not float(row["value"] or 0):
+            continue
+        carried = float(row["value"]) == float(rows[line, "revenue_growth_pct"]["value"])
+        elsewhere = re.search(r"\bexpected inflation\b|held_lines\.csv", row["source"])
+        if not (X.fitted_years(row["source"], 2026) or carried or elsewhere):
+            unread.append(line)
+    assert unread == []
+
+
 # --- what still moves with the reporting currency -------------------------------------------
 
 def test_what_is_sold_elsewhere_stands_still(tmp_path):

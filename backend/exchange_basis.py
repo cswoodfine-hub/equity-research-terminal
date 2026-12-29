@@ -32,6 +32,9 @@ What it touches, each in the loader, before anything reads it:
   exchange rates, solved to a peak, held or judged is left alone. Where that carries the
   rate into another band of ``growth_analogues``, the years it fades over are read again
   for the band it is now in, since they are measured on drugs growing as fast;
+- its long-run rate, where that is reported sales over reported sales too: a line that runs
+  off at the compound rate of its last three reported years (``fitted_years``), or at its
+  near-term rate carried on;
 - a price, a peak or a ceiling that began as dollars, from the rate its own words were
   converted at to today's (``stated_rate``);
 - each region's share of the product, so the dollars weigh what they weigh today;
@@ -393,6 +396,19 @@ def growth_basis(source: str | None, start_year, reported: str) -> dict:
             "before": year_months(first - 2)}
 
 
+_FITTED = re.compile(r"\blog-linear fit to the three years\b", re.I)
+
+
+def fitted_years(source: str | None, start_year) -> tuple | None:
+    """(first, last): the reported years a long-run rate is the compound rate of, where the
+    row says it is a fit to the three years before the forecast opens; else None."""
+    text = " ".join(str(source or "").split())
+    if not start_year or not _FITTED.search(text):
+        return None
+    first, last = int(start_year) - 3, int(start_year) - 1
+    return (first, last) if all(re.search(rf"\b{y}\b", text) for y in (first, last)) else None
+
+
 # ------------------------------------------------------------------ dollars, from the words
 
 def _patterns(currency: str) -> tuple:
@@ -443,6 +459,8 @@ _SOLD = {"USD": "dollars", "EUR": "euros", "JPY": "yen", "CNY": "yuan", "GBP": "
          "CHF": "francs", "DKK": "kroner"}
 # A change smaller than this is no change: the arithmetic of a mix whose rates did not move.
 _NOTHING = 1e-9
+# The inputs that are a rate of growth, so an exchange rate works on one plus them.
+GROWTH_KEYS = ("revenue_growth_pct", "terminal_growth_pct")
 # What each money key is called in a note, for one figure and for several.
 _CALLED = {"list_price_per_patient": ("list price a patient", "list prices a patient"),
            "net_price_per_patient": ("net price a patient", "net prices a patient"),
@@ -541,7 +559,7 @@ def restate(conn, *, reported: str | None, scalars: dict, words: dict, mix: dict
     def move(holder, indication_id, key, factor_of, why):
         """One figure moved, on the record. A growth rate's factor is on one plus it."""
         value = holder[key]
-        after = ((1.0 + value) * factor_of - 1.0 if key == "revenue_growth_pct"
+        after = ((1.0 + value) * factor_of - 1.0 if key in GROWTH_KEYS
                  else value * factor_of)
         holder[key] = after
         moved.append({"indication_id": indication_id, "key": key, "filed": value,
@@ -602,7 +620,7 @@ def restate(conn, *, reported: str | None, scalars: dict, words: dict, mix: dict
 
     # Growth, where it is reported sales over reported sales. A rate that was solved to
     # carry the base to the ceiling is solved again where the two moved apart.
-    growth = scalars.get("revenue_growth_pct")
+    growth, struck = scalars.get("revenue_growth_pct"), {"kind": "stated"}
     if growth is not None and base:
         struck = growth_basis(words.get((None, "revenue_growth_pct"), (None, None))[0],
                               start, reported)
@@ -639,6 +657,25 @@ def restate(conn, *, reported: str | None, scalars: dict, words: dict, mix: dict
                      (1.0 + solved) / (1.0 + growth),
                      "solved to its ceiling, and solved again as the base and the ceiling "
                      "stand at today's rates")
+    # The rate it settles at, where that is reported sales over reported sales as well: the
+    # compound rate of three reported years, or the near-term rate carried on, which goes
+    # where the near-term rate goes. Any other is somebody's view and holds no exchange rate.
+    settles = scalars.get("terminal_growth_pct")
+    if settles and base and mix:
+        fitted = fitted_years(words.get((None, "terminal_growth_pct"), (None, None))[0], start)
+        of, why = 1.0, None
+        if fitted:
+            first, last = fitted
+            of = (multiplier(conn, mix, reported, year_months(last))
+                  / multiplier(conn, mix, reported, year_months(first))) ** (1.0 / (last - first))
+            why = f"{first} to {last} as reported"
+        elif settles == growth and struck["kind"] == "measured":
+            of = (1.0 + scalars["revenue_growth_pct"]) / (1.0 + growth)
+            why = "the near-term rate carried on"
+        if abs(of - 1.0) > _NOTHING:
+            move(scalars, None, "terminal_growth_pct", of, why)
+            notes.append(f"the long-run rate of {settles:+.1%} a year as reported is "
+                         f"{scalars['terminal_growth_pct']:+.1%} with exchange rates held still")
     if not moved and all("share_reported" not in r or r["share"] == r["share_reported"]
                          for r in regions or ()):
         return None
@@ -687,7 +724,7 @@ def as_loaded(inputs: dict, indication_id, key: str, value):
         if row["key"] == key and row["indication_id"] == indication_id:
             if key == "growth_fade_years":           # read again for a band, not multiplied
                 return row["at_today"] if value == row["filed"] else value
-            return ((1.0 + value) * row["factor"] - 1.0 if key == "revenue_growth_pct"
+            return ((1.0 + value) * row["factor"] - 1.0 if key in GROWTH_KEYS
                     else value * row["factor"])
     return value
 
