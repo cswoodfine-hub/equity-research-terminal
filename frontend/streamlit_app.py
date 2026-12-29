@@ -10218,7 +10218,7 @@ _KI_READS = {
     "exclusivities": "exclusivities", "breakpoints": "breakpoints", "events": "comps-context",
     "programmes": "programmes", "trial costs": "development", "sales forecast": "forecast-board",
     "readout odds": "catalysts/stakes", "share moves": "readout-ranges", "recent sales": "sales-to-date", "deals": "acquisitions",
-    "China deals": "china-bd", "news": "news", "chart events": "price-events",
+    "China deals": "china-bd", "news": "news", "chart events": "price-events", "drugs": "drugs",
 }
 
 
@@ -10288,6 +10288,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     import hashlib
 
     import drivers as DRV
+    import drug_view as DV
     import insights_view as IV
     import ki_news as KN
     from components import companypage
@@ -10461,6 +10462,9 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
                                     (company or {}).get("name") or record.get("name") or ""),
                         ticker),
     }
+    data["drugs"] = DV.cards(got["drugs"], verdict, data, held_assets, held_sales, year,
+                             (expiries or {}).get("all") or [],
+                             (got["sales forecast"] or {}).get("currency") or "USD", close, today)
     missing = [held["asked"][name] for name in _KI_FIRST if name in held["asked"]] if first else []
     companypage.show("insights", data, key=key + "_first" if missing else key)
     return missing

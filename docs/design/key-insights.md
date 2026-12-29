@@ -25,6 +25,20 @@ Three columns (36.5, 35 and 28.5 parts). Nothing sits behind a tab.
 - A story in the news is told once. An AI summary says that it is one. The shares' move is that session's and claims no cause.
 - Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.
 
+### R6.3 The drug card (29 Dec 2026)
+
+A drug's name opens its card over the whole page: from Key assets, Loss of exclusivity, a readout's name, the morning note, or the button in a readout's side panel. Close or Escape shuts it and the page is as it was.
+
+| Row | Marketed | Pipeline |
+|---|---|---|
+| Head | name, what it is, value a share, share of the price, sales, growth, peak, protected to | the same with odds and first year of sales |
+| Top | sales by year; what it is and treats; protection and use | sales if approved; what it is, with results so far; what comes next |
+| Foot | trials and results; rivals by disease; how we value it; news | the same |
+
+- One screen, no scroll. A list turns pages (`packed`), text ends on a whole line, a hint that does not fit is not drawn, and an empty panel gives its room away. Under 1,000 pixels a row of buttons picks the panel.
+- The ring of colour is the page's: green for marketed, violet for pipeline. Reported sales are grey, the forecast is the drug's colour, and it fades after protection ends.
+- Every figure the page also shows is the page's own. The rest is `GET /companies/{t}/drugs`, which holds rows on file and says nothing where there is none.
+
 # Key insights, revision 5: everything on one screen, as built
 
 Revision 5 (28 Dec 2026) redraws the tab as one frame (`frontend/components/companypage`, `insights.js`). It keeps the format of panels and the colours, and every figure revision 4 worked out; it supersedes R4.1, R4.2 and the markup in the sections below. The user asked for: one screen with no scrolling; the chart at about a quarter of the page and the information the rest; the call and the morning note in one panel; sales and peak sales in the row without a click; "Marketed" and "Pipeline"; the dashed line from today's price to our 12-month value, labelled "Novatalis"; and a first screen that does not draw the eye to how much the model has moved lately.

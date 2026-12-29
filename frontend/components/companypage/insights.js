@@ -3,8 +3,9 @@
 // Every list shows the rows its panel has room for and drops down over its column for the
 // rest, so the page never scrolls.
 import * as C from "./core.js";
+import {closeDrug, drawDrug, drugOpen, openDrug, refreshDrug} from "./drug.js";
 import {EVENTS} from "./events.js";
-import {$, drawer, rem, say, seg, stacked} from "./frame.js";
+import {$, closeDrawer, drawer, rem, say, seg, stacked} from "./frame.js";
 import {priceChart, salesChart} from "./smallcharts.js";
 
 const {dayWords, esc, num, pct, returns} = C;
@@ -22,8 +23,9 @@ export function render(args) {
     st.range = spans().includes("1Y") ? "1Y" : spans()[0];
     st.fresh = true;
     st.rise = true;
+    closeDrug();
     page();
-  }
+  } else if (drugOpen()) refreshDrug(A.drugs?.[st.drug], aheadOf(st.drug));
   if (!$("#drawer").hidden && st.open === "note") openNote();        // a rewrite lands where it was asked for
   asked = "";
   if (A.late.length) say({want: "all"});
@@ -115,6 +117,30 @@ export function layout() {
   listed("deals", A.deals, dealRow, without("deals", "did not load, reload in a minute", "none on the ledger"));
   latest();
   news();
+  drawDrug();
+}
+
+/* ---- one drug ---- */
+/* What a press opens: the drug's card where the drugs have been read, else the row's own. */
+const drugOf = (id) => (id != null && A.drugs?.[id] ? ` data-drug="${id}"` : "");
+const aheadOf = (id) => ({open(i) { closeDrug(); card(`next/${i}`); }, next: A.next.map((r, i) => ({r, i})).filter(({r}) => r.drug === id).map(({r, i}) => {
+  const m = shareRange(r);
+  return {i, when: r.when, stage: r.stage === "readout" ? "Data" : r.stage || "Data", what: r.what, size: sizeCell(r),
+    shares: m && r.size?.by === "shares" ? `<span>Shares usually <i class="down">${mv(m.fails[1])}</i> or <i class="up">${mv(m.works[1])}</i></span>` : r.swing ? `<span>Our value <i class="down">${mv(r.swing[0])}</i> or <i class="up">${mv(r.swing[1])}</i></span>` : r.odds ? `<span>${esc(r.odds)} odds</span>` : "<span>No past record to size it by</span>"};
+})});
+function showDrug(id) { shut(); closeDrawer(); st.drug = id; openDrug(A.drugs[id], aheadOf(id)); }
+/* Every drug the page knows, named in a passage: each first mention opens its card. */
+let named = {for: null, re: null, id: {}};
+function linkDrugs(html) {
+  if (named.for !== A.drugs) {
+    const id = {}, add = (r) => { if (r.drug && A.drugs?.[r.drug] && r.name?.length > 3) id[r.name.toLowerCase()] ??= r.drug; };
+    [...A.assets.marketed, ...A.assets.pipeline, ...A.next, ...A.loe].forEach(add);
+    const words = Object.keys(id).sort((a, b) => b.length - a.length).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    named = {for: A.drugs, id, re: words.length ? new RegExp(`(?<![\\w-])(${words.join("|")})(?![\\w-])`, "gi") : null};
+  }
+  if (!named.re) return html;
+  const seen = new Set();
+  return html.replace(named.re, (w) => { const id = named.id[w.toLowerCase()]; if (id == null || seen.has(id)) return w; seen.add(id); return `<span class="dg" role="button" tabindex="0" data-drug="${id}">${w}</span>`; });
 }
 
 function lead() {
@@ -125,7 +151,7 @@ function lead() {
   $(".lead .src").textContent = A.note.lead ? "" : A.note.source;
 }
 const paras = () => A.note.paras.map((p, i) => [i === 0 && A.note.lead ? `<b>${esc(A.note.lead)}</b> ` : "", p]);
-const whole = () => paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join("");
+const whole = () => linkDrugs(paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join(""));
 const writeNote = (size, lines, html) => { const el = $(".note"); el.innerHTML = `<div class="tx" style="font-size:max(10.5px,${size}rem);line-height:${lines}">${html}</div>`; return el.firstChild.offsetHeight; };
 const noteHeight = () => { writeNote(1, 1.42, whole()); return $(".note").firstChild.offsetHeight; };
 /* The note at the largest size that fills its box. Where the smallest does not fit, whole
@@ -142,7 +168,7 @@ function note() {
     left -= 1;
     let room = left;
     const html = said.map(([b, p]) => { const kept = p.slice(0, Math.max(0, room)); room -= p.length; return kept.length ? `<p>${b}${esc(kept.join(" ").replace(/;$/, "."))}</p>` : ""; }).join("");
-    if (fits(0.96, 1.36, html + '<button class="lk m" data-open="note">Read the rest</button>')) return;
+    if (fits(0.96, 1.36, linkDrugs(html) + '<button class="lk m" data-open="note">Read the rest</button>')) return;
   }
 }
 
@@ -199,9 +225,9 @@ function assetRow(a, i, kind) {
   const pipe = kind === "pipeline";
   a = {...a, sales: bare(a.sales), peak: bare(a.peak)};
   /* a drug in trials that carries no value of its own says its stage and nothing it cannot */
-  if (pipe && A.assets.modelled && !a.peak && /^[A-Za-z]/.test(a.value)) return `<button class="row pipe" data-card="assets/${kind}/${i}"><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="m s">${esc(a.value)}</span><span class="r s m no">not valued</span><span class="m s r el">${esc(a.when)}</span></button>`;
+  if (pipe && A.assets.modelled && !a.peak && /^[A-Za-z]/.test(a.value)) return `<button class="row pipe" data-card="assets/${kind}/${i}"${drugOf(a.drug)}><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="m s">${esc(a.value)}</span><span class="r s m no">not valued</span><span class="m s r el">${esc(a.when)}</span></button>`;
   const sales = a.sales && / ytd$/.test(a.sales[0]) ? `<span class="r n m" title="${esc(a.sales[1])}">${esc(a.sales[0])}</span>` : cell(a.sales?.[0], a.sales?.[1]);
-  return `<button class="row ${pipe ? "pipe" : ""}" data-card="assets/${kind}/${i}"><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="b"><i style="width:${a.bar}%"></i></span><span class="r ${a.value.startsWith("\u2212") ? "down" : ""}">${esc(a.value)}</span>${
+  return `<button class="row ${pipe ? "pipe" : ""}" data-card="assets/${kind}/${i}"${drugOf(a.drug)}><span class="name el" title="${esc(a.name)}">${esc(a.name)}</span><span class="b"><i style="width:${a.bar}%"></i></span><span class="r ${a.value.startsWith("\u2212") ? "down" : ""}">${esc(a.value)}</span>${
     pipe ? `<span class="r n" title="${esc(a.odds[1])}">${esc(a.odds[0])}</span>` : sales}${a.peak || A.assets.modelled ? cell(a.peak?.[0], a.peak?.[1]) : "<span></span>"}<span class="m s r el">${esc(a.when)}</span></button>`;
 }
 const assetHead = (kind, second) => `<div class="row hd ${kind === "pipeline" ? "pipe" : ""}${second ? " second" : ""}"><span class="kd">${kind === "pipeline" ? "Pipeline" : "Marketed"}</span><span></span><span class="r">${kind === "pipeline" && !A.assets.modelled ? "Stage" : esc(A.assets.unit)}</span><span class="r">${kind === "pipeline" ? "Odds" : `${A.assets.year || "Last year"} ${code() || "sales"}`}</span><span class="r">${A.assets.modelled ? `Peak ${code() || "sales"}` : ""}</span><span class="r">${kind === "pipeline" ? "Next readout" : "Protected to"}</span></div>`;
@@ -273,7 +299,7 @@ const sizeTip = (r) => {
 };
 const sizeCell = (r) => (r.size ? `<span class="size z${r.size.step}" title="${esc(sizeTip(r))}"><span class="w">${meter(r.size.step)}<b>${r.size.word}</b></span><span class="m s">±${about(r.size.move)} ${r.size.by === "shares" ? "usually" : "our value"}</span></span>` : `<span class="size m s" title="${esc(sizeTip(r))}">not sized</span>`);
 const nextRow = (r, i) => {
-  const m = shareRange(r), lead = `<span class="due"><span class="n mo">${esc(r.when)}</span><span class="chip ${kindOf(r)}">${esc(r.stage === "readout" ? "Data" : r.stage === "decision" ? "FDA" : r.stage || "Data")}</span></span><span class="study" title="${esc([r.name, r.what].filter(Boolean).join(", "))}"><b class="el">${esc(r.name)}</b><span class="m s el">${esc(r.what)}</span></span>`;
+  const m = shareRange(r), lead = `<span class="due"><span class="n mo">${esc(r.when)}</span><span class="chip ${kindOf(r)}">${esc(r.stage === "readout" ? "Data" : r.stage === "decision" ? "FDA" : r.stage || "Data")}</span></span><span class="study" title="${esc([r.name, r.what].filter(Boolean).join(", "))}"><b class="el${drugOf(r.drug) ? " dg" : ""}"${drugOf(r.drug)}>${esc(r.name)}</b><span class="m s el">${esc(r.what)}</span></span>`;
   const later = r.up == null && r.pipeline && A.assets.pipeline.find((a) => a.name === r.name && /^\d/.test(a.odds?.[0] || ""));
   const odds = later ? `<span class="chance far" title="${esc(later.odds[1])}"><b>${esc(later.odds[0])}</b><span class="m s">to approval</span></span>` : r.up == null ? '<span class="chance m s">not valued</span>' : `<span class="chance" title="${esc(r.oddsTip)} that it works"><b>${esc(r.odds)}</b><span class="split"><i style="width:${(r.p * 100).toFixed(1)}%"></i></span></span>`;
   const ours = r.swing ? `<em>Our value </em><i class="down">${mv(r.swing[0])}</i><em> or </em><i class="up">${mv(r.swing[1])}</i>` : "";
@@ -323,7 +349,7 @@ const peerDots = (p) => {
   return `<svg class="dots" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true"><line x1="2" x2="98" y1="8" y2="8" stroke="var(--rule2)" vector-effect="non-scaling-stroke"/>${p.peers.map((q) => `<path class="d" d="M${x(q[1])} 8h0"/>`).join("")}<path class="me ${p.tone === "neutral" ? "" : p.tone}" d="M${x(p.value)} 8h0"/></svg>`;
 };
 const peerRow = (p) => `<div class="row" title="${esc(p.full)}, ${esc(p.place)}. Right is better. Each dot is a company."><span class="el">${esc(p.label)}</span>${peerDots(p)}<span class="r n">${esc(p.text)}</span><span class="s el ${p.tone === "neutral" ? "m" : p.tone}">${esc(p.place.replace(/ of \d+$/, ""))}</span></div>`;
-const loeRow = (r, i) => `<button class="row" data-card="loe/${i}"><span class="s n mo ${r.soon ? "down" : "m"}">${esc(r.when)}</span><span class="name el">${esc(r.name)}</span><span class="m s r n">${esc(r.share)}</span><span class="r">${esc(r.value)}</span></button>`;
+const loeRow = (r, i) => `<button class="row" data-card="loe/${i}"${drugOf(r.drug)}><span class="s n mo ${r.soon ? "down" : "m"}">${esc(r.when)}</span><span class="name el">${esc(r.name)}</span><span class="m s r n">${esc(r.share)}</span><span class="r">${esc(r.value)}</span></button>`;
 const loeHead = () => `<div class="row hd"><span>Protected to</span><span>Product</span><span class="r">Of revenue</span><span class="r n">${A.assets.modelled ? "$ a share" : ""}</span></div>`;
 const dealRow = (r, i) => `<button class="row" data-card="deals/${i}" title="${esc(r.tip)}"><span class="s n mo ${r.open ? "flag" : "m"}">${esc(r.when.replace(/^\d+ (?=[A-Z])/, ""))}</span><span class="name el">${esc(r.name.replace(/,? (Inc\.?|Ltd\.?|AG|plc|Limited|Corp\.?|Corporation)$/, ""))}</span><span class="b">${r.bar.map(([k, w]) => `<i class="${k}" style="width:${w}%"></i>`).join("")}</span><span class="r n">${esc(r.value)}</span></button>`;
 /* A story: what kind it is, its day, who says so and what the shares did that day. */
@@ -419,7 +445,7 @@ const sentence = (t) => `${t[0].toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? 
 const list = (title, sub, body, cls = "") => `<h2>${title}</h2>${sub ? `<p class="m sub">${sub}</p>` : ""}<div class="full ${cls}">${body}</div>`;
 const pair = (k, v, tip) => `<div class="row pair"${tip ? ` title="${esc(tip)}"` : ""}><span class="m">${esc(k)}</span><span class="r">${esc(v)}</span></div>`;
 function openNote() {
-  drawer(`<h2>Morning note</h2><p class="m sub">${esc(A.note.source)}</p><div class="read">${paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join("")}</div>
+  drawer(`<h2>Morning note</h2><p class="m sub">${esc(A.note.source)}</p><div class="read">${whole()}</div>
     <p class="acts"><button class="btn" data-do="note">${asked === "note" ? "Writing the note" : "Rewrite note"}</button><button class="btn" data-do="sheet">${asked === "sheet" ? "Writing the tearsheet" : "Tearsheet"}</button></p><p class="m" role="status">${esc(A.said)}</p>
     <h3>All figures</h3>${A.note.figures.map(([k, v, tip]) => pair(k[0].toUpperCase() + k.slice(1), v, tip)).join("")}`);
   st.open = "note";
@@ -463,7 +489,7 @@ function drop(key) {
   $(".dd", el).focus({preventScroll: true});
 }
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".drop, [data-drop], #drawer")) shut(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('.dg[role="button"]')) { e.preventDefault(); showDrug(e.target.dataset.drug); } });
 
 const OPEN = {
   note: openNote,
@@ -488,9 +514,11 @@ function goTo(name) {
 function card(path) {
   const parts = path.split("/"), row = parts[0] === "assets" ? A.assets[parts[1]][+parts[2]] : A[parts[0]][+parts[1]];
   st.open = "card";
-  drawer(`<h2>${esc(row.name)}</h2>${parts[0] === "next" ? eventCard(row) : ""}${row.card}`);
+  drawer(`<h2>${esc(row.name)}</h2>${drugOf(row.drug) ? `<p class="acts top1"><button class="btn"${drugOf(row.drug)}>Open the drug card</button></p>` : ""}${parts[0] === "next" ? eventCard(row) : ""}${row.card}`);
 }
 function click(e) {
+  const drug = e.target.closest("[data-drug]");
+  if (drug && !e.target.closest("a")) { showDrug(drug.dataset.drug); return; }
   const b = e.target.closest("button, a");
   if (!b) return;
   const d = b.dataset;
