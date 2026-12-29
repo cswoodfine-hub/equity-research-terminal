@@ -244,3 +244,23 @@ def test_the_committed_minorities_register_sources_every_row():
     for ticker, row in rows.items():
         assert row["source"] and row["year"], ticker
         assert 0 < row["share"] < 0.5, ticker
+
+
+def test_viivs_outside_owner_is_taken_at_the_price_paid_for_the_stake(tmp_path, cache):
+    """Shionogi paid $2.125bn for 11.7% of ViiV in March 2026, so the 21.7% GSK does not own
+    is $3,941mm, GBP 3,084mm at the book's 1.2781. The row stands in place of the filed minus
+    GBP 421mm, and GSK is not in the register of minorities at a share of earnings."""
+    rows = [r for r in OC.curated()["GSK"] if r["item"] == "noncontrolling_interests"]
+    assert len(rows) == 1 and rows[0]["sign"] == -1
+    assert rows[0]["value"] == pytest.approx(2125 / 0.117 * 0.217 / 1.2781, abs=1.0)
+    assert "GSK" not in OC.minorities()
+    path = str(tmp_path / "claims.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (ticker, name, cik) VALUES ('GSK', 'GSK', 1131399)")
+    conn.commit()
+    OC.store(conn, cache)                                 # the committed curated file
+    lines = [l for l in OC.for_company(conn, "GSK")["lines"]
+             if l["item"] == "noncontrolling_interests"]
+    assert len(lines) == 1 and lines[0]["value"] == rows[0]["value"]
+    conn.close()

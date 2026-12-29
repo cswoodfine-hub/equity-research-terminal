@@ -26,3 +26,10 @@ For CLAUDE.md, under "The balance sheet registers are renewed each quarter".
   when the year's results are filed. The rule values the subsidiary's profit at the group's own
   multiple, so a row goes in only after its figure is set against a price from outside. For Chugai
   it gives $25.2bn, against $28.0bn for the same 38.9% at Chugai's market value.
+- **ViiV's outside owner is taken at the price paid for the stake** (the owner's choice of 29
+  December 2026, in place of the earnings share he chose on the 27th): a curated
+  `noncontrolling_interests` row for GSK, which stands in place of the filed minus GBP 421mm.
+  Shionogi paid $2.125bn for 11.7% of ViiV on 31 March 2026, so its 21.7% is $3.9bn. The earnings
+  share gave $11.3bn, because it values ViiV's profit like the rest of GSK's although ViiV's main
+  medicines lose their patents from 2028. The book's own forecast of ViiV gives $4.4bn to $4.8bn
+  after ViiV's overheads and what it owes Shionogi on HIV sales.

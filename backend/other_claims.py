@@ -21,7 +21,8 @@ invert what the arrangement is: ViiV's minorities are owed money, not owing it. 
 minority the register in data/minorities_at_value.csv names (Roche's Chugai: the owner's
 decision of 27 December 2026) is valued by the bridge at its share of the group's earnings
 applied to the group's equity, not at its carrying amount (``minority_at_value``), since the
-book values the subsidiary's products at 100%.
+book values the subsidiary's products at 100%. ViiV's outside owner is a curated row, which
+stands in place of the filed one: the price paid for part of that stake in March 2026.
 
 An investment held at equity is taken at its carrying value, which is what the filer
 states and not what the stake is worth. Sanofi's 48.2% of Opella is carried at
