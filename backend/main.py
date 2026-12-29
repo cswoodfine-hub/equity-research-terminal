@@ -115,6 +115,8 @@ import refresh as refresh_module
 import response_cache
 import regulatory as regulatory_module
 import screen as screen_module
+import opportunities as opportunities_module
+import trading_universe as trading_universe_module
 import slippage as slippage_module
 import tearsheet as tearsheet_module
 import whatchanged as whatchanged_module
@@ -2190,6 +2192,33 @@ def street_view() -> dict:
     call, and the street's FY2026 revenue beside the book's where both exist. Agreement,
     not accuracy; call_log.score measures accuracy as the horizons close."""
     return street_module.build(None)
+
+
+@app.get("/trading/opportunities")
+def trading_opportunities_view():
+    """The Trading tab's funnel for every covered company (backend/opportunities.py): a big
+    move on news, a value that can be rated, a price 15% from it, and a move larger than
+    the book carries for the drug in the news. A body built before every value it reads was
+    warm is marked incomplete and is never cached."""
+    payload = opportunities_module.build()
+    headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
+    return JSONResponse(payload, headers=headers)
+
+
+@app.get("/trading/record")
+def trading_record_view() -> dict:
+    """How big moves on news have gone since 2021, by the harness every signal goes through:
+    against XBI and beside other shares on the same day. A backtest, and it says so."""
+    return opportunities_module.record()
+
+
+@app.get("/trading/universe")
+def trading_universe_view():
+    """A year of closes for every covered company with the figures the Compare board sets
+    beside them. Never cached before the comps valuation it reads is warm."""
+    payload = trading_universe_module.build()
+    headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
+    return JSONResponse(payload, headers=headers)
 
 
 @app.get("/refusal-calendar")
