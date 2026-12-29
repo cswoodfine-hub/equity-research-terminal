@@ -77,6 +77,7 @@ import trial_report as trial_report_module
 import universe_command as universe_command_module
 import class_view as class_view_module
 import valuation as valuation_module
+import financials_tab as financials_tab_module
 import financials_view as financials_view_module
 import insights as insights_module
 import ira
@@ -458,6 +459,16 @@ def company_statements(
     """
     built = financials_view_module.build_statements(
         None, ticker, basis=basis, limit=max(1, min(periods, 12)))
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return built
+
+
+@app.get("/companies/{ticker}/financials-tab")
+def company_financials_tab(ticker: str) -> dict:
+    """What the Financials tab draws beside the statements: products by period, the year so
+    far, the filing behind each period, the guidance readings and the company's group."""
+    built = financials_tab_module.build(None, ticker)
     if built is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return built
