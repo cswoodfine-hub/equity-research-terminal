@@ -15,7 +15,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `links.csv` | A product, a manufacturing step and a place |
 | `inspections.csv` | An FDA inspection of a plant, by its FDA number (`fei`) |
 | `events.csv` | A warning letter, a rejection, a decision ahead or a change (rule 12) |
-| `projects.csv` | Capacity announced, being built, opened, closed or dropped. `shared_with` names the other projects one printed amount covers |
+| `projects.csv` | Capacity announced, being built, opened, closing, being sold, closed or dropped (rule 16). `shared_with` names the other projects one printed amount covers |
 | `countries.csv` | A fact known only to the country. It never becomes a point on the map |
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |
@@ -72,6 +72,10 @@ file under `data/`, so a corrected address there would make the terminal value 7
    countries by that name.
 15. **A company's first gap stands under the opening sentence** where no plant is known to make what
    it sells or hopes to sell. Put the one that matters most first.
+16. **What a company plans to close or sell is a project too.** Its status is `closing` or `selling`
+   until it happens, then `closed` or `sold`, and `due_text` says by when. The place itself is
+   `closing` only where all of it goes. One being sold stays `operating` until it changes hands, and
+   so does one that only loses a line.
 
 ## Sales and staff by place
 

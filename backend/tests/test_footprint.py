@@ -699,6 +699,59 @@ def test_an_amount_printed_for_two_sites_is_counted_once():
     assert "$2.00bn announced" in words.capacity({"name": "A", "researched": {}, "projects": trio})[0]
 
 
+def _project(name, status, due="", text="No date given"):
+    return {"id": name, "name": name, "status": status, "ahead": status in footprint.AHEAD,
+            "leaving": status in footprint.LEAVING, "amount": None, "currency": "", "due": due,
+            "due_text": text, "shared_with": ""}
+
+
+@pytest.mark.parametrize("projects, lead, more", [
+    ([_project("Exit from Elm", "closing", "2028-06", "By 30 June 2028")],
+     "No new capacity is on file for A, and one site or line is closing.",
+     "Exit from Elm, by 30 June 2028."),
+    ([_project("Elm sale", "selling"), _project("Oak sale", "selling", "2027-09", "By September 2027"),
+      _project("Ash closure", "closing", "2028", "In 2028")],
+     "No new capacity is on file for A, and one site or line is closing and two are being sold.",
+     "First: Oak sale, by September 2027."),
+    ([_project("Ash plant", "construction", "2029", "2029"), _project("Elm sale", "selling")],
+     "One project on file is not open yet: Ash plant.", "Due: 2029. One site is being sold."),
+    ([_project("Elm plant", "sold"), _project("Oak plant", "cancelled")],
+     "No new or changing capacity is on file for A.", ""),
+])
+def test_what_a_company_closes_or_sells_is_said_and_never_counted_as_new(projects, lead, more):
+    page = {"name": "A", "researched": {"on": "2026-12-29"}, "projects": projects}
+    assert words.capacity(page) == (lead, more)
+
+
+def test_a_date_that_has_passed_is_never_the_next_one():
+    page = {"name": "A", "researched": {"on": "2026-12-29"}, "as_of": "2026-12-29", "projects": [
+        _project("Elm plant", "built", "2025-12", "Due to run by the end of 2025"),
+        _project("Oak plant", "announced", "2032", "2032")]}
+    lead, more = words.capacity(page)
+    assert lead == "Two projects on file are not open yet."
+    assert more == ("Next due: Oak plant, 2032. One was due earlier, and no source read says it "
+                    "is open.")
+    page["projects"][1] = _project("Oak plant", "announced")
+    assert words.capacity(page)[1] == "One was due earlier, and no source read says it is open."
+
+
+def test_a_sale_ahead_is_due_under_its_own_name(page):
+    got = page("SNY")
+    due = {d["title"]: d["when"] for d in got["due"] if d["kind"] == "project"}
+    assert due["Sale of the Jurong plant"].startswith("By the third quarter of 2027")
+    named = {p["name"]: p["ahead"] for p in got["projects"]}
+    for title in due:                               # an opening is "due", a sale is itself
+        assert named.get(title) is False or named[title.removesuffix(" due")]
+
+
+def test_every_project_state_has_a_mark_on_the_map():
+    source = (footprint.ROOT / "frontend/components/footprint/core.js").read_text("utf-8")
+    drawn = source.split("PROJECT_FILL = {", 1)[1].split("}", 1)[0]
+    fills = dict(part.strip().split(": ") for part in drawn.split(",") if part.strip())
+    assert set(fills) == set(footprint.PROJECT_STATUS)
+    assert not [s for s in footprint.LEAVING if fills[s] != '"cross"']
+
+
 # --- an earlier date, and the routes ---------------------------------------------------------
 
 def test_an_earlier_date_knows_nothing_published_after_it(page):

@@ -17,7 +17,7 @@ sheet says why it matters and who says so.
 | Key plants | What depends on one place? | Size: sales of the medicines known to be made there. Solid where some are on sale |
 | Regulatory standing | Could an inspection stop a drug? | The latest FDA result, by colour and sign, with a letter for a warning letter, a rejection or a decision ahead |
 | US supply and tariffs | Where is each US product made? | Small marks on countries coloured by their tariff rate, with the rate written once a country |
-| New capacity | Is growth being built, and when? | Outline, half or solid for announced, being built and standing, with the amount and the date |
+| New capacity | Is growth being built, and when? | Outline, half or solid for announced, being built and standing, with the amount and the date. A cross for what is closing, being sold or dropped |
 | China exposure | How much rests on China? | Its sites there with the medicines each makes, over the towns with trial sites |
 | Clinical trials | Where will the evidence come from? | A dot a town, its area the number of trial sites, with each country's share |
 | Reaching patients | Can the therapy be delivered? | One medicine's plants, the countries where it is sold or only approved, and the hospitals in its trials |

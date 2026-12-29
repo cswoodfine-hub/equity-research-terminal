@@ -45,7 +45,7 @@ function drawn(has) {
     has((m) => m.rough) && line(h("span", {class: "rough-key", "aria-hidden": "true"}), "Placed by town, not address")].filter(Boolean);
 }
 
-const FILLS = [["none", "Announced"], ["half", "Being built"], ["solid", "Built, approved or open"], ["cross", "Closing or dropped"]];
+const FILLS = [["none", "Announced"], ["half", "Being built"], ["solid", "Built, approved or open"], ["cross", "Closing, sold or dropped"]];
 
 /** The key's lines for one scene, and beside its title how much of what there is is on show.
  * ``room`` is the map's own, so that a circle here is as large as the one it stands for. */

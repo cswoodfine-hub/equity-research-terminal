@@ -449,9 +449,33 @@ def supply(page: dict) -> tuple:
     return lead, f"Of its {_count(len(made), noun)} on file, {_and(parts)}."
 
 
+def _soonest(projects: list) -> list:
+    """Those with a date, the nearest first."""
+    return sorted((p for p in projects if p["due"]), key=lambda p: last_day(p["due"]))
+
+
+def _on_the_way_out(leaving: list) -> str:
+    """What a company is closing and what it is selling, counted."""
+    selling = sum(p["status"] == "selling" for p in leaving)
+    closing = len(leaving) - selling
+    are = lambda n: "is" if n == 1 else "are"
+    parts = [f"{_count(closing, 'site')} or {'line' if closing == 1 else 'lines'} "
+             f"{are(closing)} closing"] if closing else []
+    if selling:
+        parts.append(f"{_number(selling) if closing else _count(selling, 'site')} "
+                     f"{are(selling)} being sold")
+    return _and(parts)
+
+
 def capacity(page: dict) -> tuple:
-    """Is growth being built, and when?"""
+    """Is growth being built, and when? And what is on its way out?"""
     ahead = [p for p in page["projects"] if p["ahead"]]
+    leaving = [p for p in page["projects"] if p.get("leaving")]
+    if not ahead and leaving:
+        first = (_soonest(leaving) or leaving)[0]
+        return (f"No new capacity is on file for {page['name']}, and {_on_the_way_out(leaving)}.",
+                f"{'First: ' if len(leaving) > 1 else ''}{first['name']}, "
+                f"{_lower(first['due_text'])}.")
     if not ahead:
         return (_nothing(page) if not page["researched"] else
                 (f"No new or changing capacity is on file for {page['name']}.", ""))
@@ -464,17 +488,26 @@ def capacity(page: dict) -> tuple:
             told.update(project["shared_with"].split(";"))
         else:
             more = True
-    dated = sorted((p for p in ahead if p["due"]), key=lambda p: last_day(p["due"]))
+    going = f"{_upper(_on_the_way_out(leaving))}." if leaving else ""
     if len(ahead) == 1:
+        only = ahead[0]
         priced = f", {money(dollars)}" if dollars else ""
-        when = f"Due: {ahead[0]['due_text']}" if dated else "No date is given"
-        return f"One project on file is not open yet: {ahead[0]['name']}{priced}.", f"{when}."
+        when = f"Due: {only['due_text']}." if only["due"] else "No date is given."
+        return (f"One project on file is not open yet: {only['name']}{priced}.",
+                " ".join(filter(None, (when, going))))
     lead = f"{_upper(_count(len(ahead), 'project'))} on file are not open yet"
     if dollars:
         lead += f", with {'at least ' if more else ''}{money(dollars)} announced"
-    if not dated:
-        return f"{lead}.", "None has a date."
-    return f"{lead}.", f"Next due: {dated[0]['name']}, {_lower(dated[0]['due_text'])}."
+    today = dt.date.fromisoformat(page.get("as_of") or "0001-01-01")
+    dated = _soonest(ahead)
+    late = [p for p in dated if last_day(p["due"]) < today]
+    coming = dated[len(late):]
+    nearest = (f"Next due: {coming[0]['name']}, {_lower(coming[0]['due_text'])}." if coming
+               else "" if late else "None has a date.")
+    behind = (f"{_upper(_number(len(late)))} {'was' if len(late) == 1 else 'were'} due earlier, "
+              f"and no source read says {'it is' if len(late) == 1 else 'they are'} open."
+              if late else "")
+    return f"{lead}.", " ".join(filter(None, (nearest, behind, going)))
 
 
 # ---- Where the evidence will come from ---------------------------------------------------------

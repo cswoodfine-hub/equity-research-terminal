@@ -62,10 +62,10 @@ export const BADGES = {
   decision: {letter: "D", label: "Decision ahead", tone: "fda"},
 };
 // A project's stage as a fill: an outline is a plan, a half is a building site, a solid mark
-// is a finished building, and a cross is one that will not add anything.
+// is a finished building, and a cross is one that adds nothing, or takes a plant away.
 export const PROJECT_FILL = {announced: "none", construction: "half", built: "solid",
-  approved: "solid", operating: "solid", closing: "cross", closed: "cross", paused: "cross",
-  cancelled: "cross"};
+  approved: "solid", operating: "solid", closing: "cross", closed: "cross", selling: "cross",
+  sold: "cross", paused: "cross", cancelled: "cross"};
 export const STAGES = {commercial: "", clinical: "for trials", planned: "planned",
   authorised: "allowed only", ended: "ended", unstated: "use not confirmed"};
 export const MARKS = {filed: "Filed", published: "Published", judgement: "Judgement",
@@ -260,9 +260,11 @@ export function badgesOf(page, site) {
   if (page.due.some((d) => d.kind === "decision" && d.sites.includes(site.id))) out.push("decision");
   return out;
 }
-/** The project that says most about a site: what is still to come, and of that the largest. */
+/** The project that says most about a site: what is still to come, then what is closing or
+ * being sold, and of each the largest. */
 export function mainProject(site) {
-  const own = site.projects.slice().sort((a, b) => (b.ahead - a.ahead) || (b.amount || 0) - (a.amount || 0));
+  const weight = (p) => (p.ahead ? 2 : p.leaving ? 1 : 0);
+  const own = site.projects.slice().sort((a, b) => weight(b) - weight(a) || (b.amount || 0) - (a.amount || 0));
   return own[0] || null;
 }
 /** Whose only plant a site is for some medicines sold from it. A company that says "our only
@@ -664,10 +666,13 @@ export function made(page, site) {
     have.rows.push(l);
     out.set(key, have);
   }
-  return [...out.values()].map((m) => ({...m, others: elsewhere(page, site, m)}))
+  return [...out.values()].map((m) => ({...m, others: elsewhere(page, site, m), notes: [...new Set(m.rows.map((l) => l.note).filter(Boolean))]}))
     .sort((a, b) => (b.counted - a.counted) || ((b.revenue || {}).value || 0) - ((a.revenue || {}).value || 0)
       || (a.name < b.name ? -1 : 1));
 }
+
+/** Why no sales rest on a plant that is not standing: it has gone, or it is still to come. */
+export const unopened = (site) => `${site.status === "closed" ? "Closed or sold" : "Not open yet"}, so no sales rest on it.`;
 
 /** Which sales a medicine's figure is, where it is not in the company's own total for the year. */
 export function apart(page, r) {

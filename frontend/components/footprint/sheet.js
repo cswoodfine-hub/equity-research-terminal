@@ -74,7 +74,7 @@ function rests(page, x) {
   }
   const planned = core.made(page, x).filter((m) => m.stages.has("planned"));
   if (planned.length) return h("p", {class: "lead"}, `No sales yet. Lined up for ${list(planned.map((m) => m.name))}.`);
-  if (x.group && !x.built) return h("p", {class: "lead"}, "Not open yet, so no sales rest on it.");
+  if (x.group && !x.built) return h("p", {class: "lead"}, core.unopened(x));
   return x.group ? h("p", {class: "lead"}, "No source read ties a medicine on sale to a manufacturing step here.") : null;
 }
 
@@ -98,7 +98,7 @@ function medicines(page, x, act, rank) {
       m.counted && core.apart(page, m.revenue) && h("div", {class: "med-sub"}, `Sales: ${core.apart(page, m.revenue)}`),
       m.sole && h("div", {class: ALONE.has(m.sole) ? "med-sub is-only" : "med-sub"}, ALONE.has(m.sole) && h("span", {class: "ring-key", "aria-hidden": "true"}), m.sole_text),
       elsewhere && h("div", {class: "med-sub"}, elsewhere),
-      m.rows.map((r) => r.note).filter(Boolean).map((n) => h("div", {class: "med-sub"}, n)), box);
+      m.notes.map((n) => h("div", {class: "med-sub"}, n)), box);
     }), {weight: 2})),
   rows.some((m) => m.counted) && quiet("Sales are counted in full at each plant. Do not add plants up.")],
   h("span", {class: "cap-cols"}, h("span", null, year ? `${year} sales` : "Sales"),
@@ -127,7 +127,7 @@ function inspections(x, rank) {
 
 function projects(rows) {
   return rows.map((p) => {
-    const price = p.amount ? money(p.amount, p.currency) + (p.shared_name ? `, shared with ${p.shared_name}` : "") : "Amount not given";
+    const price = p.amount ? money(p.amount, p.currency) + (p.shared_name ? `, shared with ${p.shared_name}` : "") : p.leaving ? "" : "Amount not given";
     return h("div", {class: "project"}, fact(p.name, null, p), h("div", {class: "med-sub"}, [p.status_text, price, p.jobs && `${p.jobs.toLocaleString("en-GB")} jobs`].filter(Boolean).join(" \u00b7 ")),
       h("div", {class: "med-sub"}, p.due_text), p.purpose && h("div", {class: "med-sub"}, p.purpose));
   });
@@ -168,7 +168,7 @@ function placeLine(x) {
 function site(page, x, near, act, view) {
   const rank = (key) => RANK[view].indexOf(key);
   const block = (key, title, brief, rows, how) => rows.length > 0 && part(key, title, rank(key), opened, brief, folding(key, rows, how));
-  const due = page.due.filter((d) => d.sites.includes(x.id));
+  const due = page.due.filter((d) => d.kind === "decision" && d.sites.includes(x.id));   // an opening or a sale stands under Capacity
   const [grade, box] = proof(x);
   const users = x.users.filter((u) => u.ticker !== page.ticker);
   const shared = core.others(x);
@@ -290,13 +290,13 @@ function recent(page, act) {
   return rows.length > 0 && part("changed", "What changed", 2, opened, said(dateText(rows[0].date), rows[0].title),
     folding("changed", rows.map((c) => dated(dateText(c.date), c.title, null, null, core.BADGES[c.kind] && badge(c.kind), go(act, c.site)))));
 }
-/** When something is due, for a line it shares with what is due. A long account of it is left
- * for the open section, rather than cut in half. */
+/** When something is due, for a line it shares with what is due. A long account of it goes
+ * under the title in the open section, with the date itself beside them. */
 const soon = (d) => { const when = core.brief(d.when) || dateText(d.date); return when.length > 24 ? null : when; };
 function next(page, act, kind) {
-  const rows = page.due.filter((d) => !kind || d.kind === kind).slice(0, 5), when = (d) => core.brief(d.when) || dateText(d.date);
+  const rows = page.due.filter((d) => !kind || d.kind === kind).slice(0, 5);
   return rows.length > 0 && part("due", "Due next", 1, opened, said(soon(rows[0]), rows[0].title),
-    folding("due", rows.map((d) => dated(when(d), d.title, null, d, d.kind === "decision" && badge("decision"), go(act, d.sites[0])))));
+    folding("due", rows.map((d) => dated(soon(d) || dateText(d.date), d.title, soon(d) ? null : core.brief(d.when), d, d.kind === "decision" && badge("decision"), go(act, d.sites[0])))));
 }
 
 function plants(page, act, s) {
@@ -351,13 +351,16 @@ function supply(page, act) {
 }
 
 function capacity(page, act) {
-  const ahead = page.projects.filter((p) => p.ahead), done = page.projects.filter((p) => !p.ahead);
+  const ahead = page.projects.filter((p) => p.ahead), leaving = page.projects.filter((p) => p.leaving);
+  const done = page.projects.filter((p) => !p.ahead && !p.leaving);
   const line = (p) => {
     const [button, box] = proof(p), due = core.brief(p.due_text), short = due.length < 20;
     return h("div", {class: "med"}, h("div", {class: "supply-row"}, h("button", {class: "link", type: "button", onclick: go(act, p.site)}, p.name), h("span", {class: "num"}, p.amount ? money(p.amount, p.currency) : ""), button),
       h("div", {class: "med-sub"}, [p.status_text, short && due, p.place].filter(Boolean).join(" \u00b7 ")), !short && h("div", {class: "med-sub"}, due), p.shared_name && h("div", {class: "med-sub"}, `One amount, shared with ${p.shared_name}`), box);
   };
+  const tally = (rows) => [...new Set(rows.map((p) => p.status_text))].map((t) => `${rows.filter((p) => p.status_text === t).length} ${t.toLowerCase()}`).join(", ");
+  const group = (key, title, rank, rows) => rows.length > 0 && part(key, title, rank, opened, rows.length > 1 ? tally(rows) : rows[0].name, folding(key, rows.map(line)));
   return [head(ahead.length ? "Not open yet" : "Nothing new on file", ahead.length ? "Soonest first, then those with no date" : null),
-    ahead.length > 0 && h("section", {class: "part"}, folding("ahead", ahead.map(line), {least: 3, weight: 3})),
-    section("Opened, closed or dropped", folding("done", done.map(line)))];
+    ahead.length > 0 && h("section", {class: "part", "data-lead": ""}, folding("ahead", ahead.map(line), {least: 3, weight: 3})),
+    group("leaving", "On the way out", 1, leaving), group("done", "Opened or ended", 2, done)];
 }

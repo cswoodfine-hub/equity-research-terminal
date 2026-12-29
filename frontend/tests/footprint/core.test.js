@@ -114,6 +114,7 @@ test("a project's stage is its fill, and what is still to come leads", () => {
   assert.equal(mark("north", {view: "capacity"}).dim, true);
   assert.equal(core.marks(P, at({view: "capacity"}))[0].site.id, "next");
   assert.equal(core.mainProject({projects: [{ahead: false, amount: 9}, {ahead: true, amount: 1}, {ahead: true, amount: 5}]}).amount, 5);
+  assert.equal(core.mainProject({projects: [{ahead: false, amount: 9}, {leaving: true, amount: null}]}).leaving, true);   // a plant being sold leads one opened long ago
 });
 
 test("the company's own plant leads one that weighs the same", () => {
@@ -286,6 +287,14 @@ test("a site's medicines are one line each, and say where else they are made", (
   assert.ok(!north[1].others.some((x) => x.id === "river2"));
   assert.deepEqual(core.others(core.siteOf(P, "river")), [{owner: "OTHR", owner_name: "Otherco", name: "Deltacin"}]);
   assert.equal(core.typeText({group: "own", kinds: ["manufacturing", "distribution", "rnd"]}), "Own plant, release or distribution, R&D centre");
+});
+
+test("what is said of a medicine at two steps is said once, and a plant that has gone is not one to come", () => {
+  const north = core.siteOf(P, "north"), said = {...north, links: north.links.map((l) => ({...l, note: "Flooded in July"}))};
+  assert.ok(north.links.filter((l) => l.mine && l.product === "Alphamab").length > 1);
+  assert.deepEqual(core.made(P, said).map((m) => m.notes), [["Flooded in July"], ["Flooded in July"]]);
+  assert.equal(core.unopened({status: "closed"}), "Closed or sold, so no sales rest on it.");
+  for (const status of ["announced", "construction", "built"]) assert.match(core.unopened({status}), /^Not open yet/);
 });
 
 test("a figure outside the year's total says whose it is or what year it is", () => {

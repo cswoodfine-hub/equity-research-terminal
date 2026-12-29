@@ -70,9 +70,10 @@ SITE_STATUS = {"operating": "Operating", "built": "Built, not yet approved or op
                "closing": "Closing", "closed": "Closed or sold"}
 PROJECT_STATUS = {"announced": "Announced", "construction": "Under construction",
                   "built": "Built", "approved": "Approved", "operating": "Open",
-                  "closing": "Closing", "closed": "Closed", "paused": "Paused",
-                  "cancelled": "Cancelled"}
+                  "closing": "Closing", "closed": "Closed", "selling": "Being sold",
+                  "sold": "Sold", "paused": "Paused", "cancelled": "Cancelled"}
 AHEAD = ("announced", "construction", "built", "approved")   # capacity still to come
+LEAVING = ("closing", "selling")                             # and what is on its way out
 # A plant that has been built. One still on paper has no inspection to read and ships nothing.
 BUILT = ("operating", "built", "closing")
 SOLE = {"only": "Only plant, by the company's own account",
@@ -539,6 +540,7 @@ class Reading:
         return {"id": row["project_id"], "site": row["site_id"], "ticker": row["ticker"],
                 "name": row["name"], "status": row["status"],
                 "status_text": PROJECT_STATUS[row["status"]], "ahead": row["status"] in AHEAD,
+                "leaving": row["status"] in LEAVING,
                 "announced": row["announced"],
                 "amount": float(row["amount"]) if row["amount"] else None,
                 "currency": row["currency"], "shared_with": row["shared_with"],
@@ -807,7 +809,7 @@ class Reading:
         return out
 
     def _ahead(self, ticker: str, sites: list, asset_ids: set) -> list:
-        """What is due next at a site on file: decisions first by date, then openings."""
+        """What is due next at a site on file: decisions, openings, closures and sales."""
         where: dict = {}
         for site in sites:
             for link in site["links"]:
@@ -831,9 +833,10 @@ class Reading:
                         "product": self.assets[row["asset_id"]]["name"],
                         "sites": sorted(where[row["asset_id"]]), "from": "calendar"})
         for row in self.projects:
-            if (row["ticker"] == ticker and row["status"] in AHEAD and row["due"]
+            if (row["ticker"] == ticker and row["status"] in AHEAD + LEAVING and row["due"]
                     and day(row["due"], end=True) >= self.today):
-                out.append({"date": row["due"], "title": f"{row['name']} due", "kind": "project",
+                title = f"{row['name']} due" if row["status"] in AHEAD else row["name"]
+                out.append({"date": row["due"], "title": title, "kind": "project",
                             "product": "", "sites": [row["site_id"]], "from": "register",
                             "when": row["due_text"]})
         return sorted(out, key=lambda d: (day(d["date"], end=True), d["title"]))
