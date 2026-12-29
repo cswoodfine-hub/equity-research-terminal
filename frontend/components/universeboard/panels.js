@@ -303,7 +303,7 @@ P.brd = (el, W, H) => {
     rh = (H - hh) / O.length,
     {rows: L, ahead: k} = boardRows(),
     mw = q85(O.map((t) => C[t].w)),
-    sw_ = 4.4 * fs;
+    sw_ = (window.innerWidth > 1280 ? 4.4 : 3) * fs; // the column style.css gives it
   el.innerHTML =
     `<div class="b4 bh" style="height:${hh}px"><span>Co.</span><span>1 year</span><span class="r">Year</span><span class="r">Week</span><span class="r">Next</span><span>Event</span><span></span><span class="r">News</span></div>` +
     L.map((t, i) => {

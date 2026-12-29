@@ -55,28 +55,10 @@ function scale() {
   document.body.classList.toggle("stacked", stacked());
 }
 
-/* The page's own view switch is drawn over the start of the frame's first row: level with
-   it, and the row starts where the switch ends. The gap it leaves is what it is level with:
-   on a narrow window the bar wraps, and its middle is where the next line of words is. */
-function leaveRoom() {
-  let wide = 0;
-  try {
-    const f = window.frameElement, sw = f.closest('[data-baseweb="tab-panel"],[role="tabpanel"]')?.querySelector(".st-key-universe_view");
-    const r = sw?.getBoundingClientRect(), at = f.getBoundingClientRect();
-    if (r && r.width && getComputedStyle(sw).position === "absolute") {
-      const row = $("gap").getBoundingClientRect(), off = at.top + row.top + row.height / 2 - (r.top + r.height / 2);
-      if (Math.abs(off) > 0.5) sw.style.top = parseFloat(getComputedStyle(sw).top) + off + "px";
-      wide = Math.max(0, r.right - at.left);
-    }
-  } catch (e) { /* another origin: the row starts at the left */ }
-  $("gap").style.width = wide + "px";
-}
-
 function settle() {
   queued = 0;
   if (over || !window.innerWidth) return;      // covering the window, or a tab not open
   scale();
-  leaveRoom();
   if (ready) redraw();
   measure();
 }

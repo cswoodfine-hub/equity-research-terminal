@@ -20,7 +20,7 @@ Four columns, 28, 16, 21 and 35 parts of 100, filling the window from 1000px wid
 
 ## Rules
 
-- One window switch (day to a year) drives the index, the map and the line at the top.
+- The tab opens on the board: no view selector and no row above the panels (29 Dec 2026, the user's decision). One window switch (day to a year) sits in the index panel's heading and drives the index, the map and the line under that heading.
 - The side panel is for a story, a readout or the whole morning read. A company opens the card.
 - The card has one control, Close. Escape and a click outside it close it too.
 - The card is laid out once at 1360px and scaled to the window, so every panel keeps its place.

@@ -14,7 +14,7 @@ this module is the Streamlit glue around it, kept out of streamlit_app.py so the
 there stays the switch and the calls.
 
 The tab is the week across the group on one 1440 by 780 screen: a control row (the week,
-the regions against the company picked over a window, the close and the view switch), the
+the regions against the company picked over a window, and the close), the
 group's equal-weighted index over the same window, then the band (the ranked feed beside the
 company board, the cheap to expensive ribbon under them). The page reads the same whichever
 company is picked: that company is washed where it falls, and only the control row's own
@@ -55,7 +55,7 @@ except Exception:                       # pragma: no cover - a broken install on
 # Bumped when the page's layout changes, for a server that holds the module in memory. 4:
 # the class panel left the tab for the Comps tab's indication landscape (2026-12-26). 5: the
 # board on one screen (2026-12-28).
-REVISION = 5
+REVISION = 6
 WINDOW_KEYS = {label: key for key, label in UC.WINDOWS}
 DEFAULT_WINDOW_LABEL = UC.WIN_LABEL["1y"]
 TABS = ("Key insights", "Catalysts", "Comps")
@@ -201,10 +201,9 @@ def _window_label() -> str:
 @st.fragment
 def _command(api_base: str, p: dict) -> None:
     # One control line: the window's switch at the left, then the week, the regions over
-    # that window and the close. The last column is left empty: the view switch is drawn
-    # over it (universe.css).
-    win, kick, lead, right, _switch = st.columns([0.17, 0.13, 0.33, 0.2, 0.17],
-                                                 vertical_alignment="center", gap="small")
+    # that window and the close.
+    win, kick, lead, right = st.columns([0.17, 0.13, 0.5, 0.2],
+                                        vertical_alignment="center", gap="small")
     with win:
         st.segmented_control("Moves over", list(WINDOW_KEYS), default=DEFAULT_WINDOW_LABEL,
                              key="uv_window", label_visibility="collapsed")
