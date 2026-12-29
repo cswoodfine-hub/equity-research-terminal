@@ -60,7 +60,9 @@ STAFF = re.compile(
 OTHER = re.compile(
     r"(credit|loan|debt|revolving|term|financing|royalty|notes?|ATM) (facilit|agreement)"
     r"|forward-looking|Private Securities|risks and uncertaint|clinical (trial )?sites?\b|website"
-    r"|site of (action|injection|infection)|injection site|investigat\w+ sites?|treatment sites?", re.I)
+    r"|site of (action|injection|infection)|injection site|investigat\w+ sites?|treatment sites?"
+    r"|\S@\S", re.I)                                     # and a release's press contacts
+FIGURE = re.compile(r"[($£€]*\d[\d,.]*[)%]*[,;.]?|[$£€()%\u2013\u2014-]+")
 ACCOUNTS = re.compile(r"property,? plants?,? and equipment", re.I)
 HEADLINE = re.compile(
     r"manufactur(ing|er|es)?\b(?!d)|\bplants?\b|\bfacilit(y|ies)\b|warning letter|form 483|\binspection"
@@ -73,8 +75,13 @@ NOT_A_SITE = re.compile(r"presents? |presentation|to present|results|data |study
 
 
 def speaks(sentence: str) -> bool:
-    """Whether a sentence is about a plant, a site or the people at one."""
+    """Whether a sentence is about a plant, a site or the people at one. Where many of its
+    words are figures it is a table's row, run into the text beside it."""
     if not 40 < len(sentence) < LONGEST or OTHER.search(sentence):
+        return False
+    said = sentence.split()
+    figures = sum(bool(FIGURE.fullmatch(w)) for w in said)
+    if figures > 5 and figures > 0.15 * len(said):
         return False
     said = ACCOUNTS.sub("", sentence)
     return bool(PLACE.search(said) and PLANT.search(said) or SITE.search(said) or STAFF.search(said))

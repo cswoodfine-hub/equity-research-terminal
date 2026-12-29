@@ -7877,7 +7877,8 @@ _KI_NOT_MODELLED = ("Nothing is modelled for {T} yet, so there is no 12-month va
 # listed: it moves a date far more often than a price.
 _KI_NEWS_ORDER = {"press_data_readout": 0, "press_deal": 1, "ira_selected": 1,
                   "ira_deselected": 1, "press_approval": 2, "new_approval": 2,
-                  "efficacy_supplement": 3, "new_filing": 4, "material event": 4}
+                  "efficacy_supplement": 3, "new_filing": 4, "material event": 4,
+                  "site_rejection": 2, "site_warning_letter": 2, "site_inspection": 3}
 _KI_NEWS_SAID = 2
 _KI_NOTE_WORDS = 180
 _KI_NEWS_CHARS = 72
@@ -8857,7 +8858,8 @@ def _ki_news_tone(item: dict) -> str:
         return ""
     # A deselection follows a generic's entry: a loss of exclusivity, not good news.
     return {"press_approval": "up", "new_approval": "up", "efficacy_supplement": "up",
-            "ira_selected": "down", "date_slip": "down"}.get(ct, "")
+            "ira_selected": "down", "date_slip": "down", "site_rejection": "down",
+            "site_warning_letter": "down", "site_inspection": "down"}.get(ct, "")
 
 
 def _ki_is_approval(headline) -> bool:

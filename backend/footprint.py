@@ -101,6 +101,8 @@ RATINGS = {"A": "A regulator or filing from the last 18 months, and a second sou
            "C": "The company alone, or nothing newer than two years",
            "D": "Trade press only"}
 DECISIONS = ("PDUFA", "regulatory decision")
+FEED_DAYS = 120         # as far back as the feed reads material filings
+NEWER_SHOWN, NEWER_LONG = 12, 300       # lines of newer filings on the page, and their length
 # What a fact known only to the country can be: where a label says a medicine comes from, a
 # place the company works in without saying where, a tie that is neither a place nor a sale,
 # and where a therapy is on sale or cleared for sale.
@@ -707,7 +709,8 @@ class Reading:
                         "note": c["note"], **self.proof(self.backing(f"count:{c['count_id']}"))}
                        for c in self.counts if c["ticker"] == ticker],
             "gaps": [g["text"] for g in self.gaps if g["ticker"] == ticker] if found else [],
-            "changed": self._changed(sites, ticker), "due": dated,
+            "changed": self.changed(known, ticker, self.today - dt.timedelta(days=365)),
+            "due": dated,
             "limits": list(LIMITS) + ([PAST_LIMIT] if self.past else []),
             "ratings": RATINGS}
         out["counts"] += [self._staff(r) for r in out["by_country"]
@@ -842,29 +845,80 @@ class Reading:
                             "when": row["due_text"]})
         return sorted(out, key=lambda d: (day(d["date"], end=True), d["title"]))
 
-    def _changed(self, sites: list, ticker: str) -> list:
-        """The last twelve months at the company's sites, newest first."""
-        since = self.today - dt.timedelta(days=365)
+    def changed(self, known: set, ticker: str, since: dt.date, rows: bool = False) -> list:
+        """What has happened at a company's sites since a day, newest first. ``rows`` adds the
+        record behind each line, for a reader outside the page."""
         out = []
-        for site in sites:
-            for event in site["events"]:
-                when = day(event["date"], end=True)
-                if event["kind"] != "decision" and since <= when and day(event["date"]) <= self.today:
-                    out.append({"date": event["date"], "site": site["id"], "kind": event["kind"],
-                                "title": event["title"], "place": site["place"]})
-            fda = site["fda"] or {}
+        for site_id in sorted(known):
+            site = self.sites[site_id]
+
+            def add(date: str, kind: str, title: str, row: dict | None) -> None:
+                out.append({"date": date, "site": site_id, "kind": kind, "title": title,
+                            "place": self.place(site), **({"row": row} if rows else {})})
+            for row in sorted((e for e in self.events if e["site_id"] == site_id),
+                              key=lambda e: e["date"], reverse=True):
+                if (row["kind"] != "decision" and since <= day(row["date"], end=True)
+                        and day(row["date"]) <= self.today):
+                    add(row["date"], row["kind"], row["title"], row)
+            fda = self.fda(site) if "manufacturing" in site["kind"].split(";") else {}
             if fda.get("state") == "OAI" and day(fda["ended"]) >= since:
-                out.append({"date": fda["ended"], "site": site["id"], "kind": "inspection",
-                            "title": f"FDA inspection of {site['name']}: official action indicated",
-                            "place": site["place"]})
-            for project in site["projects"]:
-                told = day(project["announced"]) if len(project["announced"]) == 10 else None
-                if (told and since <= told <= self.today and project["ticker"] == ticker
-                        and project["status"] != "operating"):
-                    out.append({"date": project["announced"], "site": site["id"],
-                                "kind": "project", "title": f"{project['name']} announced",
-                                "place": site["place"]})
+                add(fda["ended"], "inspection",
+                    f"FDA inspection of {site['name']}: official action indicated", None)
+            for row in self.projects:
+                told = day(row["announced"]) if len(row["announced"]) == 10 else None
+                if (row["site_id"] == site_id and row["ticker"] == ticker and told
+                        and since <= told <= self.today and row["status"] != "operating"):
+                    add(row["announced"], "project", f"{row['name']} announced", row)
         return sorted(out, key=lambda c: c["date"], reverse=True)
+
+    def feed(self, days: int, ticker: str | None = None) -> list:
+        """The same as lines of the terminal's change feed, for one company or for all.
+
+        FDA trouble at a plant concerns everyone who uses it. It is rated high for the company
+        that runs the plant and for one whose medicines, sold or lined up, are made there. A
+        rejection, a change or a plan with a company's name on it is that company's alone."""
+        where, made = {}, {}
+        for held, site_id in self.roles:
+            where.setdefault(held, set()).add(site_id)
+        for link in self.links:
+            for held in {link["ticker"], self.owner(link)}:
+                where.setdefault(held, set()).add(link["site_id"])
+                names = made.setdefault((held, link["site_id"]), [])
+                if (link["step"] in MAKING and link["stage"] in ("commercial", "planned")
+                        and link["sole"] != SPREAD and link["product"] not in names):
+                    names.append(link["product"])
+        since, out = self.today - dt.timedelta(days=days), []
+        for held in [ticker] if ticker else sorted(where):
+            for line in self.changed(where.get(held, set()), held, since, rows=True):
+                row, kind, site_id = line["row"] or {}, line["kind"], line["site"]
+                plant = kind in ("inspection", "warning_letter")
+                if not plant and row["ticker"] not in ("", held):
+                    continue
+                here = made.get((held, site_id), [])
+                role = self.roles.get((held, site_id)) or {"role": "partner"}
+                runs = role["role"] in ("owned", "leased")
+                headline, reason = f"{held} {line['title']}", line["place"]
+                if plant:
+                    named = here[:2] + ([f"{len(here) - 2} more"] if len(here) > 2 else [])
+                    reason = (f"plant behind {words.listed(named)}" if here else
+                              "its own plant" if runs else "a plant it uses")
+                elif kind == "rejection":
+                    reason = f"over {self.sites[site_id]['name']}"
+                elif kind == "project":
+                    if row["status"] != "announced":
+                        reason += f"; {PROJECT_STATUS[row['status']].lower()}"
+                    if row["amount"] and not row["shared_with"]:
+                        headline += f", {words.money(float(row['amount']), row['currency'])}"
+                key = "project" if kind == "project" else "event"
+                backed = (self.proof(self.backing(f"{key}:{row[key + '_id']}"))["evidence"]
+                          if row else [])
+                source = backed[0]["source"] if backed else "fda-inspections"
+                out.append({"kind": "site", "change_type": f"site_{kind}", "date": line["date"],
+                            "significance": ("high" if kind == "rejection" or plant and
+                                             (here or runs) else "medium"),
+                            "ticker": held, "site": site_id, "headline": headline,
+                            "reason": reason, "url": self.sources[source]["url"]})
+        return out
 
     @staticmethod
     def _matters(sites: list) -> list:
@@ -904,10 +958,33 @@ def for_company(conn, ticker: str, as_of: str | None = None, root=None,
             return None
         page = Reading(conn, as_of, root).company(ticker)
         page["values"] = _values(conn, ticker, None if as_of else verdict)
+        page["newer"] = None if as_of else _newer(conn, ticker, root)
         return page
     finally:
         if own:
             conn.close()
+
+
+def for_feed(conn, days: int = FEED_DAYS, ticker: str | None = None, root=None) -> list:
+    """What happened at the companies' sites, as lines of the terminal's change feed."""
+    own = conn is None
+    conn = conn or db.get_connection()
+    try:
+        return Reading(conn, None, root).feed(days, ticker.strip().upper() if ticker else None)
+    finally:
+        if own:
+            conn.close()
+
+
+def _newer(conn, ticker: str, root=None) -> dict | None:
+    """What the company has said of its sites, or was expected to have done, since its records
+    were last read: pointers to a filing, never facts of the page's own."""
+    import footprint_upkeep     # it reads this module's registers, so it is asked for here
+    got = footprint_upkeep.for_company(conn, ticker, root=root)
+    if not got or not got["items"]:
+        return None
+    rows = [{**i, "text": words.trimmed(i["text"], NEWER_LONG)} for i in got["items"][:NEWER_SHOWN]]
+    return {"since": got["read"], "count": len(got["items"]), "rows": rows}
 
 
 def _values(conn, ticker: str, verdict: dict | None) -> dict:

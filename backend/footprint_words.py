@@ -50,6 +50,13 @@ def listed(names: list) -> str:
     return _and(names) if names else ""
 
 
+def trimmed(text: str, most: int) -> str:
+    """A long passage cut at a word, with the cut marked."""
+    if len(text) <= most:
+        return text
+    return text[:most - 1].rsplit(" ", 1)[0].rstrip(" ,;:(") + "\u2026"
+
+
 def _number(n: int) -> str:
     return SMALL[n] if n < 10 else f"{n:,}"
 
