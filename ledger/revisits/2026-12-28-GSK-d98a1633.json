@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": 0.0831459336635949
  },
- "closed_at": "2026-12-29T03:55:00Z",
- "before": 55.07,
- "after": 57.58,
+ "closed_at": "2026-12-29T07:59:47Z",
+ "before": 57.57,
+ "after": 60.14,
  "direction": "up",
- "change_pct": 0.04557835482113659,
+ "change_pct": 0.0446413062358868,
  "change_ref": "claude/project-thread-g2jakx",
- "close_note": "Measured on the book published 28 Dec 22:53Z, main 4ce3cd79 against this branch. Every fix, step by step, is in docs/changes/claude-project-thread-g2jakx.md."
+ "close_note": "Measured on the book published 29 Dec 06:24Z, main 9909519b against this branch. Every fix, step by step, is in docs/changes/claude-project-thread-g2jakx.md."
 }
