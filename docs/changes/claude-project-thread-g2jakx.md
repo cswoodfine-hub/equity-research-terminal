@@ -120,7 +120,7 @@ Modelled 2026 over 2025, the same products both years:
 | Bayer | -2.0% | +1.5% | 0 to +3% |
 | AstraZeneca | +8.8% | +8.0% | mid to high single digit (Q3 2026) |
 | Novo Nordisk | +1.4% | +3.8% | -2% to +2% adjusted (Q3 2026) |
-| Gilead | +9.3% | +8.8% | not looked up |
+| Gilead | +9.3% | +8.8% | +7% to +8%: product sales of $31.0bn to $31.3bn (Q3 2026) on $28.9bn |
 
 Novo stands about two points above the top of its own range. It stood inside before, on growth read in kroner.
 
