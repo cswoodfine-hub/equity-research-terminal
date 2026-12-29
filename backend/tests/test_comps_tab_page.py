@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import pathlib
 import re
 import sys
@@ -221,6 +222,6 @@ def test_the_tab_draws_the_board_or_the_older_page(monkeypatch, setting):
     assert (len(boards), len(older)) == ((1, 0) if setting == "1" else (0, 1))
     if boards:
         sent, api = boards[0]["data"], json.loads(urllib.request.urlopen(
-            "http://localhost:8000/comps/valuation", timeout=60).read())
+            os.getenv("ER_API_BASE", "http://localhost:8000") + "/comps/valuation", timeout=60).read())
         assert sent["t"] == "LLY" and sent["live"] is True
         assert sent["companies"] == view.companies(api)
