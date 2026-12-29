@@ -3,9 +3,9 @@
 Agreed with the analyst on 2026-12-28 and built the same day as a pilot of four views on five
 researched companies (AZN, BMRN, KRYS, LEGN, VKTX). Three more views followed: China exposure,
 clinical trials and reaching patients. Trial sites are on file for the active trials of every
-company. Site records were added on 2026-12-29 for the 17 other big pharma companies and for 24 with a
-product on sale or a decision due, which makes 46 researched companies. The other 30 have no site
-research yet, and their pages say so beside any plant a researched company shares with them.
+company. Site records for the other 71 companies were added on 2026-12-29, so all 76 are researched.
+Sixteen have no plant on file, because no source read names one. Their pages open with that and with
+whom they depend on.
 
 ## What the page is for
 
@@ -25,8 +25,8 @@ sheet says why it matters and who says so.
 **Where the tab opens** follows what matters most for the company: key plants where it sells
 medicines and its sites are researched, reaching patients where its one product is a cell or gene
 therapy whose chain is on file, and clinical trials for the rest. Reaching patients is offered to
-a company with such a chain and to every cell and gene developer, whose page says what is not read
-yet.
+a company with such a chain and to every cell and gene developer, whose page says that nothing is
+on sale or that the way to the patient is not on file.
 
 In every view the shape says what the site is: a circle for the company's own plant, a diamond for
 a contract or partner plant. "Own plant" means the company runs it, not that it holds the freehold.
@@ -85,6 +85,9 @@ companies again. `footprint/README.md` is the contract for the registers and the
   is made "at one or more of three plants on file".
 - **Where no source names a maker, it says so**, and the line below is the first thing not known,
   which is usually why.
+- **With no sales placed at a plant it says what the plants are for**: a medicine whose sales are not
+  on file, one lined up to be made there, an approved one with no known maker, or trial supply. It
+  opens with where the medicine is sold, or that nothing is. Signing off a batch is not making it.
 
 ## The page
 
@@ -144,5 +147,5 @@ financials.
 
 ## Not built yet
 
-People and sales, and site records for the other 30 companies. Trial sites and FDA's inspection
-file are loaded by hand: no fetcher keeps them current yet.
+People and sales. Trial sites and FDA's inspection file are loaded by hand: no fetcher keeps them
+current yet.

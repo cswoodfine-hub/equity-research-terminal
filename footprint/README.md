@@ -46,7 +46,9 @@ file under `data/`, so a corrected address there would make the terminal value 7
 4. **A fact known only to the country goes in `countries.csv`.** `precision` says whether a point is
    the address, the postcode or the town.
 5. **`stage` says whether the product is made there now.** Only `commercial` counts towards the
-   sales resting on a plant. `authorised` is a US trade zone permission, which does not show use.
+   sales resting on a plant. `planned` is lined up and not begun, `clinical` is trial supply, `ended` is
+   past, and `unstated` is a plant named with no use. `authorised` is a US trade zone permission, which
+   does not show use. A site that only signs off batches for sale (`release`) is not a maker.
 6. **`market` is whose record names the plant**, not where its output goes: `US` for a US label or filing, `EU`
    for the EU register, `Asia` for a licence in Taiwan or Singapore, `World` where the company says it serves
    every market. The page never counts `EU` or `Asia` as a US source. Taiwan's register lists a licence's
@@ -67,6 +69,8 @@ file under `data/`, so a corrected address there would make the terminal value 7
    their headlines. Each has to read on its own, so it names the medicine.
 14. **One medicine has one name on a company's rows.** The page joins its plants, events and
    countries by that name.
+15. **A company's first gap stands under the opening sentence** where no plant is known to make what
+   it sells or hopes to sell. Put the one that matters most first.
 
 ## Trial sites
 
