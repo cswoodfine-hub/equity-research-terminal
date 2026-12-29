@@ -7,6 +7,7 @@ is said that the payload does not hold. ``footprint.Reading.company`` builds tha
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import footprint_trials as trial_sites
 
@@ -161,6 +162,8 @@ def answers(page: dict) -> dict:
             "capacity": capacity(page), "china": china(page), "trials": trials(page)}
     if "patients" in page["views"]:
         told["patients"] = patients(page)
+    if "people" in page["views"]:
+        told["people"] = people(page)
     if page["sites"] and not page["researched"]:
         n = len(page["sites"])
         partial = (f"{page['name']} has not been researched yet. Its {_count(n, 'place')} on file "
@@ -605,3 +608,96 @@ def patients(page: dict) -> tuple:
         return f"{page['name']} has no cell, gene or radioligand therapy on sale.", ""
     first = {r["step"]: r["text"] for r in chain if r["product"] == chain[0]["product"]}
     return first.get("treat", ""), first.get("make", "")
+
+
+# ---- Where it employs and earns ----------------------------------------------------------------
+
+# A region's name inside a sentence, where it is not a proper name.
+REGIONS = {"Rest of world": "the rest of the world", "Outside the US": "other countries",
+           "Other countries": "other countries", "All other countries": "all other countries",
+           "Emerging markets": "emerging markets", "Royalties and alliances": "royalties",
+           "Other emerging markets": "other emerging markets",
+           "Established rest of world": "Japan, Canada and Australasia",
+           "International": "its International region", "China region": "the China region",
+           "Americas outside the US": "the rest of the Americas",
+           "Asia, Africa, Australasia": "Asia, Africa and Australasia",
+           "US and Canada": "the US and Canada",
+           "United States and Puerto Rico": "the US and Puerto Rico"}
+MANY_OF = ("countries", "markets", "Australasia")      # the names above that take a plural verb
+
+
+def _region(label: str) -> str:
+    if label in REGIONS:
+        return REGIONS[label]
+    return f"the rest of {label[8:]}" if label.startswith("Rest of ") else spoken(label)
+
+
+def _over(period: str) -> str:
+    """"Year 2025" as "in 2025", and "Nine months to ..." as "in the nine months to ..."."""
+    first, _, rest = period.partition(" ")
+    return f"in {rest}" if first == "Year" and rest.isdigit() else f"in the {_lower(period)}"
+
+
+def _counted_on(iso: str) -> str:
+    return f"at the end of {iso[:4]}" if iso.endswith("-12-31") else f"on {_date(iso)}"
+
+
+def _parts(page: dict, key: str) -> tuple:
+    """(the total a measure is part of, its parts with a place on the map, largest first)"""
+    rows = {r["id"]: r for r in page["by_country"]}
+    measure = next((m for m in page["people"]["measures"] if m["key"] == key), None)
+    if measure is None:
+        return None, []
+    return rows[measure["total"]], [{**rows[r["id"]], "rest": r["rest"]} for r in measure["rows"]
+                                    if r["at"] and rows[r["id"]]["value"]]
+
+
+def _staff(page: dict) -> str:
+    """How many it employs, when that was counted, and the place with most of them. The rest of
+    the world is not a place, so it is named only where nothing else can be."""
+    whole, parts = _parts(page, "staff")
+    if whole is None:
+        return ""
+    said = re.fullmatch(r"(\D*)([\d,]+)(.*)", whole["stated"] or f"{whole['value']:,.0f}")
+    much = f"{_lower(said[1])}{said[2]} employees{said[3]}"
+    when = "" if said[3] else f" {_counted_on(whole['as_of'])}"
+    by = ""
+    if not parts:
+        parts, by = _parts(page, "tax")[1], ", by its tax report"
+    if not parts:
+        return f"{much}{when}"
+    top = next((r for r in parts if not r["rest"]), parts[0])
+    share = "all" if top["share"] > 0.995 else _share(top["share"])
+    return f"{much}{when}, {share} of them in {_region(top['label'])}{by}"
+
+
+def people(page: dict) -> tuple:
+    """Where does it employ and earn? Sales first, then staff. A company that gives no split
+    says so, with the figure there is."""
+    name, staff = page["name"], _staff(page)
+    whole, parts = _parts(page, "sales")
+    if whole is None:
+        state = on_sale(page)
+        why = ("has no sales by country on file" if state == "sold" else
+               "has reported no sales yet" if state else "has nothing on sale")
+        if not staff:
+            return f"{name} {why}, and no staff count is on file.", ""
+        split = "" if _parts(page, "staff")[1] else "It gives no split of its staff by country."
+        return f"{name} {why} and had {staff}.", split
+    more = f"{name} had {staff}." if staff else f"No staff count is on file for {name}."
+    whose, of, rest = whole["label"].partition(", ")
+    whose = _owned(name if whose.startswith("All") or not of else whose)
+    kind = "revenue" if "revenue" in whole["label"] else "sales"
+    if not parts:
+        verb = "was" if kind == "revenue" else "were"
+        return (f"{whose} {kind} {verb} {money(whole['value'], whole['unit'])} "
+                f"{_over(whole['period'])}, with no split by country.", more)
+    if parts[0]["share"] > 0.995:
+        return f"All of {whose} {kind} are made in {_region(parts[0]['label'])}.", more
+    # The three largest, with what is left of the world last whatever its size.
+    first, *others = sorted(parts[:3], key=lambda r: r["rest"])
+    place = _region(first["label"])
+    verb = "bring in" if place.endswith(MANY_OF) else "brings in"
+    lead = f"{_upper(place)} {verb} {_share(first['share'])} of {whose} {kind}"
+    told = _and([lead] + [f"{_region(r['label'])} {_share(r['share'])}" for r in others])
+    return f"{told}.", more

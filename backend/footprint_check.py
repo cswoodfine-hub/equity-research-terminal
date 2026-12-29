@@ -23,6 +23,8 @@ from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, O
                        PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
                        SOLE, SOURCE_KINDS, SPREAD, STAGES, STEPS, day, for_company, load,
                        numbers)
+from footprint_places import GROUPS
+from footprint_views import MEASURES, NOWHERE, REST, spread
 from footprint_words import money
 
 SEED = ROOT / "data" / "companies_seed.csv"
@@ -41,6 +43,9 @@ SUBJECTS = {"site": "sites", "role": "roles", "link": "links", "event": "events"
             "tariff": "tariffs", "count": "counts", "area": "by_country", "rule": "rules",
             "delivery": "delivery"}
 FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",)}
+# Evidence about a figure by country that is not for the figure itself: that a total's document
+# gives its parts too, line by line, and that a region's countries are the company's own list.
+ASIDE = {"area": ("parts", "covers")}
 # What the page prints in our own words, held to the house style.
 OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "roles": ("uses",),
              "links": ("note",), "events": ("title", "detail"),
@@ -70,7 +75,8 @@ ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "events": {"kind": ("warning_letter", "rejection", "decision", "change")},
            "projects": {"status": PROJECT_STATUS},
            "countries": {"kind": COUNTRY_KINDS, "country": COUNTRIES},
-           "by_country": {"what": ("sales", "staff"), "area": ("", "*", *COUNTRIES)},
+           "by_country": {"what": tuple(what for _, what, _ in MEASURES),
+                          "area": ("", "*", *COUNTRIES)},
            "rules": {"country": COUNTRIES}, "delivery": {"step": DELIVERY},
            "tariffs": {"scope": ("country", "company", "class")},
            "agreements": {"status": ("agreement", "listed", "none")}}
@@ -251,8 +257,9 @@ def _tied(book: dict, ids: dict) -> list:
 
 def _areas(book: dict) -> list:
     """A part of sales or staff is part of a total of its own kind, no larger than it, and one
-    nobody states says why. Two rows for one country would count it twice."""
-    out, seen, parts = [], set(), {}
+    nobody states says why. Two rows for one country would count it twice, and a region says
+    which countries it is drawn on, or that no map can draw it."""
+    out, seen, parts, split = [], set(), {}, {}
     whole = {r["fact_id"]: r for r in book["by_country"] if r["area"] == "*"}
     for row in book["by_country"]:
         name, of = _name("by_country", row), whole.get(row["of"])
@@ -270,6 +277,22 @@ def _areas(book: dict) -> list:
             out.append(f"{name}: {row['area']} twice in one total")
         seen.add((row["of"], row["area"]))
         parts[row["of"]] = parts.get(row["of"], 0.0) + float(row["value"] or 0)
+        words = set(filter(None, row["covers"].split(";")))
+        strange = sorted(words - set(GROUPS) - set(COUNTRIES) - {REST, NOWHERE})
+        if strange:
+            out.append(f"{name}: covers {', '.join(strange)}")
+        elif not row["area"] and (not words or NOWHERE in words and len(words) > 1):
+            out.append(f"{name}: does not say which countries it covers")
+        elif row["value"]:
+            split.setdefault(row["of"], []).append({**row, "id": row["fact_id"]})
+    for of, rows in split.items():
+        drawn: dict = {}
+        for key, codes in spread(rows).items():
+            for code in codes:
+                drawn.setdefault(code, []).append(key)
+        twice = sorted(c for c, keys in drawn.items() if len(keys) > 1)
+        if twice:
+            out.append(f"by_country {of}: two of its parts cover {', '.join(twice[:5])}")
     # A total is rounded where its parts are not, so they may pass it by a hair.
     out += [f"by_country {key}: its parts come to {total:,.0f}, more than it"
             for key, total in parts.items() if total > float(whole[key]["value"]) * 1.001]
@@ -377,7 +400,7 @@ def _evidence(book: dict, ids: dict) -> list:
             if not fields:
                 whole.add(subject)
             for field in fields:
-                if field not in FIELDS.get(kind, ()):
+                if field not in FIELDS.get(kind, ()) + ASIDE.get(kind, ()):
                     out.append(f"{name}: {field} takes no evidence of its own")
                 parts.setdefault((subject, field), []).append(row)
     out += [f"source {source}: {len(quoted)} different quotes, and one is the most to print"
@@ -389,7 +412,8 @@ def _evidence(book: dict, ids: dict) -> list:
     for kind, table in SUBJECTS.items():
         for row in book[table]:
             subject = f"{kind}:{row[KEYS[table]]}"
-            if subject not in whole:
+            if subject not in whole and (kind != "area"
+                                         or (f"area:{row['of']}", "parts") not in parts):
                 out.append(f"{subject}: nothing backs it")
             # Being one of many is counted from the rows themselves, where every other claim
             # about how many plants there are is the company's to make.

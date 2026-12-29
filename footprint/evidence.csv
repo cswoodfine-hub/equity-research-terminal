@@ -144,6 +144,7 @@ area:abbv-staff-all,,abbv-10k-2025,,,reported,"approximately 57,000 employees in
 area:abbv-staff-cn,,abbv-10k-2025,,,reported,"approximately 57,000 employees in over 70 countries",text,
 area:abeo-sales-all,,abeo-10q-2026q3,,,reported,"Product revenue, net $ 33,591 $",text,
 area:abeo-sales-cn,,abeo-10q-2026q3,,,reported,"Product revenue, net $ 33,591 $",text,
+area:abeo-sales-us,,abeo-10q-2026q3,,,reported,The Company generates revenue from sales in the United States of its commercially approved ZEVASKYN.,text,
 area:abeo-staff-all,,abeo-10k-2025,,,reported,"As of December 31, 2025, we had 226 full-time employees.",text,
 area:adapy-staff-all,,adapy-10k-2024,,,reported,"As of December 31, 2024, we had 506 employees.",text,
 area:adapy-staff-all,,adapy-ar-2025,,,reported,,reader,"The average number of staff over the year, as full-time equivalents"
@@ -165,6 +166,8 @@ area:amgn-sales-row,,amgn-10q-2026q3,,,reported,"Total product sales (3) $ 20,02
 area:amgn-sales-us,,amgn-10q-2026q3,,,reported,"Total product sales (3) $ 20,022",text,
 area:amgn-staff-all,,amgn-10k-2025,,,reported,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
 area:amgn-staff-cn,,amgn-10k-2025,,,reported,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
+area:amgn-staff-oth,,amgn-10k-2025,,,reported,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
+area:amgn-staff-us,,amgn-10k-2025,,,estimated,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
 area:arct-staff-all,,arct-10k-2025,,,reported,"As of December 31, 2025, we had approximately 111 employees",text,
 area:argx-sales-all,,argx-20f-2025,,,reported,"Total product net sales | $ | 4,151,316",text,
 area:argx-sales-cn,,argx-20f-2025,,,reported,"United States | $ | 3,533,939 | $ | 1,895,919 | $ | 1,046,592 Japan | 206,835 | 89,389 | 56,432 China | 67,920 | 39,177 | 14,907",text,
@@ -174,6 +177,7 @@ area:argx-sales-us,,argx-20f-2025,,,reported,"United States | $ | 3,533,939 | $ 
 area:argx-staff-all,,argx-20f-2025,,,reported,"Expansion to 1,863 full-time employees (as of December 31, 2025)",text,
 area:arwr-sales-all,,arwr-10k-2026,,,reported,"Product revenue, net | 6,603",text,
 area:arwr-sales-cn,,arwr-10k-2026,,,reported,"Product revenue, net | 6,603",text,
+area:arwr-sales-us,,arwr-10k-2026,,,reported,Majority of our product revenue for fiscal 2026 was generated in the United States.,text,
 area:arwr-staff-all,,arwr-10k-2026,,,reported,"the Company employed 1,059 full-time employees based in the United States",text,
 area:arwr-staff-us,,arwr-10k-2026,,,reported,"the Company employed 1,059 full-time employees based in the United States",text,
 area:atra-staff-all,,atra-10k-2025,,,reported,"As of December 31, 2025, we had 14 employees.",text,
@@ -189,10 +193,15 @@ area:axsm-staff-all,,axsm-10k-2025,,,reported,"As of February 16, 2026, we had 9
 area:azn-sales-all,,azn-6k-2026q3,,,reported,"Total Revenue 46,881",text,
 area:azn-sales-cn,,azn-6k-2026q3,,,reported,"China 5,430",text,
 area:azn-sales-em,,azn-6k-2026q3,,,reported,"Emerging Markets ex. China 7,085",text,
+area:azn-sales-em,covers,azn-ar-2019,,,reported,,reader,"Its list of markets, page 268."
 area:azn-sales-eu,,azn-6k-2026q3,,,reported,"Europe 10,528",text,
+area:azn-sales-eu,covers,azn-ar-2019,,,reported,,reader,"Its list of markets, page 268."
 area:azn-sales-row,,azn-6k-2026q3,,,reported,"Established RoW 4,049",text,
+area:azn-sales-row,covers,azn-ar-2019,,,reported,,reader,"Its list of markets, page 268."
 area:azn-sales-us,,azn-6k-2026q3,,,reported,"Total Actual CER US 19,789",text,
 area:azn-staff-all,,azn-ar-2025,,,reported,"96,100 employees",text,
+area:azn-tax-all,,azn-tax-2025,,,reported,,reader,
+area:azn-tax-all,parts,azn-tax-2025,,,reported,,reader,One line a country in the report.
 area:bayn-sales-all,,bayn-ar-2025,,,reported,"Total 46,606 45,575 65,584 61,332",text,The table of sales by region in the notes to the accounts.
 area:bayn-sales-ap,,bayn-ar-2025,,,estimated,"Total 46,606 45,575 65,584 61,332",text,The table of sales by region in the notes to the accounts.
 area:bayn-sales-br,,bayn-ar-2025,,,reported,"Total 46,606 45,575 65,584 61,332",text,The table of sales by region in the notes to the accounts.
@@ -218,6 +227,8 @@ area:biib-staff-all,,biib-10k-2025,,,reported,"approximately 7,500 employees wor
 area:biib-staff-cn,,biib-10k-2025,,,reported,"approximately 7,500 employees worldwide",text,
 area:biib-staff-oth,,biib-10k-2025,,,reported,"approximately 3,300 employees were employed in foreign countries",text,
 area:biib-staff-us,,biib-10k-2025,,,reported,"Approximately 4,200 employees were employed in the U.S.",text,
+area:biib-tax-all,,biib-tax-2025,,,estimated,,data,
+area:biib-tax-all,parts,biib-tax-2025,,,reported,,data,One line a country in the report.
 area:bmrn-sales-all,,bmrn-10q-2026q3,,,reported,"Total net product revenues 1,013,080 760,812 2,757,551",text,
 area:bmrn-sales-eu,,bmrn-10q-2026q3,,,reported,"Europe 364,567 195,184 880,901",text,
 area:bmrn-sales-la,,bmrn-10q-2026q3,,,reported,"Latin America 92,313 97,618 304,394",text,
@@ -235,6 +246,8 @@ area:bmy-sales-oth,,bmy-10q-2026q3,,,reported,Other (d) 403 290 978,text,
 area:bmy-sales-us,,bmy-10q-2026q3,,,reported,"United States $ 9,074 $ 8,329 $ 25,853",text,
 area:bmy-staff-all,,bmy-10k-2025,,,reported,"approximately 32,500 employees in 43 countries",text,
 area:bmy-staff-cn,,bmy-10k-2025,,,reported,"approximately 32,500 employees in 43 countries",text,
+area:bmy-staff-oth,,bmy-10k-2025,,,reported,Approximately 54% of our employees are located in the U.S. (excluding Puerto Rico) and 46% are located outside of the U.S.,text,
+area:bmy-staff-us,,bmy-10k-2025,,,reported,Approximately 54% of our employees are located in the U.S. (excluding Puerto Rico) and 46% are located outside of the U.S.,text,
 area:bntx-sales-all,,bntx-20f-2025,,,reported,"Total | 2,869.9",text,
 area:bntx-sales-cn,,bntx-20f-2025,,,reported,"United States | 1,794.9 | 63% | 1,847.8 | 67% | 3,010.9 | 79% Germany | 759.1",text,
 area:bntx-sales-de,,bntx-20f-2025,,,reported,"United States | 1,794.9 | 63% | 1,847.8 | 67% | 3,010.9 | 79% Germany | 759.1",text,
@@ -282,6 +295,8 @@ area:gsk-staff-cn,,gsk-tax-2025,,,reported,,reader,
 area:gsk-staff-eu,,gsk-20f-2025,,,reported,"US | 11,807 | 12,024 | 12,205 Europe | 31,518 | 32,208 | 32,675 International | 23,516",text,
 area:gsk-staff-int,,gsk-20f-2025,,,estimated,"US | 11,807 | 12,024 | 12,205 Europe | 31,518 | 32,208 | 32,675 International | 23,516",text,
 area:gsk-staff-us,,gsk-20f-2025,,,reported,"US | 11,807 | 12,024 | 12,205 Europe | 31,518 | 32,208 | 32,675 International | 23,516",text,
+area:gsk-tax-all,,gsk-tax-2025,,,reported,,data,
+area:gsk-tax-all,parts,gsk-tax-2025,,,reported,,data,One line a country in the report.
 area:incy-sales-all,,incy-10q-2026q3,,,reported,"Total revenues 1,557,204 1,365,980 4,503,919",text,
 area:incy-sales-cn,,incy-10q-2026q3,,,reported,"United States $ 1,434,977 $ 1,261,261 $ 4,166,555 $ 3,375,171 Europe 107,374 100,306 304,934 247,744",text,
 area:incy-sales-eu,,incy-10q-2026q3,,,reported,"United States $ 1,434,977 $ 1,261,261 $ 4,166,555 $ 3,375,171 Europe 107,374 100,306 304,934 247,744",text,
@@ -294,6 +309,7 @@ area:incy-staff-eu,,incy-10k-2025,,,estimated,"70% of our employees were based i
 area:incy-staff-na,,incy-10k-2025,,,estimated,"70% of our employees were based in the United States and Canada, 27% in Europe and 3% in Asia",text,
 area:ions-sales-all,,ions-10q-2026q3,,,reported,"Revenue: Commercial revenue: Product sales, net $ 48,296 $ 32,530 $ 122,390",text,
 area:ions-sales-cn,,ions-10q-2026q3,,,reported,"Total product sales, net 48.3 32.5 122.4 58.1",text,
+area:ions-sales-us,,ions-10q-2026q3,,,estimated,TRYNGOLZA is the first medicine we began commercializing independently in the U.S.,text,
 area:ions-staff-all,,ions-10k-2025,,,reported,"As of February 19, 2026, we employed 1,402 people, the vast majority of whom reside in the U.S.",text,
 area:iova-sales-all,,iova-10q-2026q3,,,reported,"Product revenue, net $ 121,469 $ 67,455 $ 292,212 $ 176,731",text,
 area:iova-sales-cn,,iova-10q-2026q3,,,reported,"Product revenue, net $ 121,469 $ 67,455 $ 292,212 $ 176,731",text,
@@ -328,6 +344,8 @@ area:lly-sales-row,,lly-10q-2026q3,,,reported,"Rest of world 3,206 1,688 8,854",
 area:lly-sales-us,,lly-10q-2026q3,,,reported,"Revenue $ 41,668",text,
 area:lly-staff-all,,lly-10k-2025,,,reported,"At the end of 2025, we employed approximately 50,000 people, including approximately 27,000 employees outside the U.S.",text,
 area:lly-staff-cn,,lly-10k-2025,,,reported,"At the end of 2025, we employed approximately 50,000 people, including approximately 27,000 employees outside the U.S.",text,
+area:lly-staff-oth,,lly-10k-2025,,,reported,"we employed approximately 50,000 people, including approximately 27,000 employees outside the U.S.",text,
+area:lly-staff-us,,lly-10k-2025,,,estimated,"we employed approximately 50,000 people, including approximately 27,000 employees outside the U.S.",text,
 area:lnth-sales-all,,lnth-10q-2026q3,,,reported,"Total revenues $ 389,913 $ 384,014 $ 1,155,426",text,
 area:lnth-sales-cn,,lnth-10q-2026q3,,,reported,"United States $ 379,019 97.2 % $ 364,069 94.8 % $ 1,101,736 95.4 %",text,
 area:lnth-sales-row,,lnth-10q-2026q3,,,reported,"Rest of world 10,894 2.8 % 19,945 5.2 % 53,690",text,
@@ -358,16 +376,23 @@ area:mrna-staff-all,,mrna-10k-2025,,,reported,"We had approximately 4,700 full-t
 area:nams-staff-all,,nams-10k-2025,,,reported,"As of December 31, 2025, we had 100 employees",text,
 area:nbix-sales-all,,nbix-10q-2026q3,,,reported,"Total net product sales 1,119.0 789.9 2,884.3 2,035.6",text,
 area:nbix-sales-cn,,nbix-10q-2026q3,,,reported,"Total net product sales 1,119.0 789.9 2,884.3 2,035.6",text,
+area:nbix-sales-us,,nbix-10k-2025,,,estimated,We sell INGREZZA exclusively in the U.S. through a limited specialty network.,text,
 area:nbix-staff-all,,nbix-10k-2025,,,reported,"the number of our full-time employees (which are primarily based in the U.S.) has grown from approximately 200 to approximately 2,000",text,
 area:ntla-staff-all,,ntla-10k-2025,,,reported,"As of February 13, 2026, we had 377 full-time employees",text,
 area:nvo-sales-all,,nvo-6k-20261104,,,reported,"at CER to DKK 227,746 million",text,
+area:nvo-sales-ap,covers,nvo-20f-2025,,,reported,"International Operations cover the following regions: EUCAN (covering Europe and Canada), Emerging Markets (covering mainly Latin America, Middle East, and Africa), APAC (covering Japan, Korea, Oceania and Southeast Asia) and Region China (covering mainland China, Hong Kong and Taiwan)",text,
 area:nvo-sales-ap,,nvo-6k-20261104,,,reported,"APAC 5,039 (8%) (7%) 15,194",text,
+area:nvo-sales-cn,covers,nvo-20f-2025,,,reported,"International Operations cover the following regions: EUCAN (covering Europe and Canada), Emerging Markets (covering mainly Latin America, Middle East, and Africa), APAC (covering Japan, Korea, Oceania and Southeast Asia) and Region China (covering mainland China, Hong Kong and Taiwan)",text,
 area:nvo-sales-cn,,nvo-6k-20261104,,,reported,"Region China 5,034 1% (5%) 14,778 (1%) (2%)",text,
+area:nvo-sales-em,covers,nvo-20f-2025,,,reported,"International Operations cover the following regions: EUCAN (covering Europe and Canada), Emerging Markets (covering mainly Latin America, Middle East, and Africa), APAC (covering Japan, Korea, Oceania and Southeast Asia) and Region China (covering mainland China, Hong Kong and Taiwan)",text,
 area:nvo-sales-em,,nvo-6k-20261104,,,reported,"Emerging Markets 7,378 11% 6% 22,652",text,
+area:nvo-sales-eu,covers,nvo-20f-2025,,,reported,"International Operations cover the following regions: EUCAN (covering Europe and Canada), Emerging Markets (covering mainly Latin America, Middle East, and Africa), APAC (covering Japan, Korea, Oceania and Southeast Asia) and Region China (covering mainland China, Hong Kong and Taiwan)",text,
 area:nvo-sales-eu,,nvo-6k-20261104,,,reported,"EUCAN 19,864 18% 18% 56,988",text,
 area:nvo-sales-us,,nvo-6k-20261104,,,reported,"US Operations 41,880 2% 1% 118,134",text,
 area:nvo-staff-all,,nvo-ar-2025,,,reported,"69,505 employees worldwide (77,349 in 2024)",text,
 area:nvo-staff-cn,,nvo-ar-2025,,,reported,"69,505 employees worldwide (77,349 in 2024)",text,
+area:nvo-tax-all,,nvo-tax-2025,,,reported,,data,
+area:nvo-tax-all,parts,nvo-tax-2025,,,reported,,data,One line a country in the report.
 area:nvs-sales-all,,nvs-6k-20261027,,,reported,Total 42 043,text,
 area:nvs-sales-as,,nvs-6k-20261027,,,estimated,,text,
 area:nvs-sales-cn,,nvs-6k-20261027,,,reported,USD 3.7 billion of sales from China,text,
@@ -380,6 +405,8 @@ area:nvs-staff-cn,,nvs-20f-2025,,,reported,Total | 27 288 | 20 015 | 16 487 | 11
 area:nvs-staff-eu,,nvs-20f-2025,,,reported,Europe | 7 709 | 9 252 | 12 000 | 5 112 | 34 073,text,
 area:nvs-staff-la,,nvs-20f-2025,,,reported,Canada and Latin America | 1 970 | 475 | 403 | 1 085 | 3 933,text,
 area:nvs-staff-us,,nvs-20f-2025,,,reported,Total USA | 4 845 | 5 302 | 1 479 | 930 | 12 556,text,
+area:nvs-tax-all,,nvs-tax-2025,,,estimated,,data,
+area:nvs-tax-all,parts,nvs-tax-2025,,,reported,,data,One line a country in the report.
 area:pcvx-staff-all,,pcvx-10k-2025,,,reported,"As of December 31, 2025, we had 507 full-time employees, with most of those based in the United States.",text,
 area:pepg-staff-all,,pepg-10q-2026q3,,,reported,"As of September 30, 2026, we had 53 full-time employees.",text,
 area:pfe-sales-all,,pfe-10k-2025,,,reported,"Total revenues | $ | 62,579",text,
@@ -433,8 +460,11 @@ area:rog-staff-cn,,rog-ar-2025,,,reported,,text,The table of employees by region
 area:rog-staff-eu,,rog-ar-2025,,,reported,,text,The table of employees by region.
 area:rog-staff-la,,rog-ar-2025,,,reported,,text,The table of employees by region.
 area:rog-staff-na,,rog-ar-2025,,,reported,,text,The table of employees by region.
+area:rog-tax-all,,rog-tax-2025,,,estimated,,data,
+area:rog-tax-all,parts,rog-tax-2025,,,reported,,data,One line a country in the report.
 area:rvmd-sales-all,,rvmd-10q-2026q3,,,reported,"Product revenue, net $ 197,559 $",text,
 area:rvmd-sales-cn,,rvmd-10q-2026q3,,,reported,"Product revenue, net $ 197,559 $",text,
+area:rvmd-sales-us,,rvmd-10q-2026q3,,,reported,"In August 2026, we began to generate revenue from sales of RASONQUE in the United States. We also recognized revenue from sales of RASONQUE in international markets",text,
 area:rvmd-staff-all,,rvmd-10k-2025,,,reported,"As of December 31, 2025, we had 883 full-time employees.",text,
 area:sana-staff-all,,sana-10k-2025,,,reported,"As of December 31, 2025, we had 142 employees",text,
 area:sgmoq-staff-all,,sgmoq-10k-2025,,,reported,"As of March 27, 2026, we had 142 full time employees located in the United States and the United Kingdom.",text,
@@ -453,6 +483,8 @@ area:sny-staff-cn,,sny-20f-2025,,,reported,"Europe | 36,794 | 49% | 41,193 | 50%
 area:sny-staff-eu,,sny-20f-2025,,,reported,"Europe | 36,794 | 49% | 41,193 | 50% | 42,115 | 49% United States | 12,707",text,
 area:sny-staff-row,,sny-20f-2025,,,reported,"Rest of the World | 25,345",text,
 area:sny-staff-us,,sny-20f-2025,,,reported,"Europe | 36,794 | 49% | 41,193 | 50% | 42,115 | 49% United States | 12,707",text,
+area:sny-tax-all,,sny-tax-2025,,,estimated,,data,
+area:sny-tax-all,parts,sny-tax-2025,,,reported,,data,One line a country in the report.
 area:srpt-sales-all,,srpt-10q-2026q3,,,reported,"Total product revenues, net $ 323,763 $ 370,043 $ 982,967",text,
 area:srpt-sales-cn,,srpt-10q-2026q3,,,reported,"United States $ 204,331 $ 209,132 $ 591,725 $ 597,882 Rest of World 35,982 29,413 107,702 108,473",text,
 area:srpt-sales-row,,srpt-10q-2026q3,,,reported,"United States $ 204,331 $ 209,132 $ 591,725 $ 597,882 Rest of World 35,982 29,413 107,702 108,473",text,

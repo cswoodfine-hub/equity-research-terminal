@@ -257,7 +257,7 @@ class Reading:
                          if r["site_id"] in self.sites]
         self.countries = self._open(book, "countries", "country")
         self.counts = self._open(book, "counts", "count")
-        self.areas = self._open(book, "by_country", "area")
+        self.areas = [r for r in book["by_country"] if self._stands(r) and self._counted(r)]
         self.rules = self._open(book, "rules", "rule")
         self.chain = self._open(book, "delivery", "delivery")
         self.agreements = {r["ticker"]: r for r in self._open(book, "agreements", "agreement")}
@@ -295,6 +295,12 @@ class Reading:
             if (field in fields) if field else not fields:
                 out.append(row)
         return out
+
+    def _counted(self, row: dict) -> list:
+        """The evidence for a figure by country. A table read whole backs every line of it, so
+        a line with nothing of its own rests on what backs the total it is part of."""
+        return (self.backing(f"area:{row['fact_id']}")
+                or self.backing(f"area:{row['of']}", "parts"))
 
     def proof(self, rows: list) -> dict:
         """A rating and the sources behind it, newest first."""
@@ -664,7 +670,7 @@ class Reading:
                           if r["what"] == "staff" and r["value"] and r["area"]]
         out["trials"] = footprint_trials.for_page(self, ticker, products, self.root)
         out["matters"] = self._matters(sites)
-        out["china"] = views.china(out)
+        out["china"], out["people"] = views.china(out), views.people(out)
         out["views"], out["opens"] = views.offered(out, self._engine(ticker))
         out["answers"] = words.answers(out)
         out["sources"] = self._sources()
@@ -682,11 +688,13 @@ class Reading:
             value = float(r["value"]) if r["value"] else None
             of = whole.get(r["of"])
             out.append({"id": r["fact_id"], "what": r["what"], "area": r["area"],
-                        "label": r["label"], "value": value, "unit": r["unit"],
-                        "as_of": r["as_of"], "period": r["period"], "stated": r["stated"],
-                        "note": r["note"], "share": value / of if of and value is not None else None,
+                        "covers": r["covers"], "label": r["label"], "value": value,
+                        "unit": r["unit"], "as_of": r["as_of"], "period": r["period"],
+                        "stated": r["stated"], "of": r["of"], "note": r["note"],
+                        "share": value / of if of and value is not None else None,
                         "figure": self._figure(r, value, of),
-                        **self.proof(self.backing(f"area:{r['fact_id']}"))})
+                        "listed": bool(self.backing(f"area:{r['fact_id']}", "covers")),
+                        **self.proof(self._counted(r))})
         out.sort(key=lambda r: (r["what"], r["area"] != "*", -(r["value"] or 0), r["label"]))
         return out
 
@@ -695,8 +703,8 @@ class Reading:
         """The figure in words: "$5.43bn of $46.88bn" or "Over 17,000 of 96,100"."""
         if value is None:
             return ""
-        say = (lambda v: f"{v:,.0f}") if row["what"] == "staff" else (
-            lambda v: words.money(v, row["unit"]))
+        say = (lambda v: words.money(v, row["unit"])) if row["what"] == "sales" else (
+            lambda v: f"{v:,.0f}")
         first = row["stated"] or say(value)
         return f"{first} of {say(of)}" if of else first
 

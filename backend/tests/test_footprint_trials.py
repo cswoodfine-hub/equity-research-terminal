@@ -299,7 +299,7 @@ def test_a_company_opens_on_what_matters_most_for_it(page):
     assert page("BMRN")["opens"] == "plants" and "patients" not in page("BMRN")["views"]
     for ticker in ("KRYS", "LEGN"):                 # one therapy on sale, and its chain is on file
         got = page(ticker)
-        assert got["opens"] == "patients" and got["views"][-1] == "patients"
+        assert got["opens"] == "patients" and got["views"][-2:] == ["patients", "people"]
         assert {r["step"] for r in got["delivery"]} == set(footprint.DELIVERY)
         assert got["answers"]["patients"]["lead"] and got["answers"]["patients"]["more"]
     assert page("VKTX")["opens"] == "trials"        # nothing on sale

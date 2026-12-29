@@ -46,6 +46,7 @@ azn-6k-20251124,filing,AstraZeneca,AstraZeneca,Manufacturing investment in Maryl
 azn-6k-20260129,filing,AstraZeneca,AstraZeneca,AstraZeneca invests $15bn in China through 2030 (Form 6-K),2026-01-29,dated,https://www.sec.gov/Archives/edgar/data/901832/000165495426000688/a9169q.htm,2026-12-28
 azn-6k-20261222,filing,AstraZeneca,AstraZeneca,Form 6-K of 22 December 2026,2026-12-22,dated,https://www.sec.gov/Archives/edgar/data/901832/000165495426010712/a2165i.htm,2026-12-28
 azn-6k-2026q3,filing,AstraZeneca,AstraZeneca,Results for the nine months to September 2026 (Form 6-K),2026-10-30,dated,https://www.sec.gov/Archives/edgar/data/901832/000165495426009256/a0835b.htm,2026-12-28
+azn-ar-2019,filing,AstraZeneca,SEC,"Annual Report 2019, list of markets (Form 20-F, exhibit 15.3)",2020-03,dated,https://sec.gov/Archives/edgar/data/901832/000110465920028557/a20-5700_1ex15d3.htm,2026-12-29
 azn-ar-2025,filing,AstraZeneca,AstraZeneca,"Annual Report 2025 (Form 20-F, exhibit 15.1)",2026-02-24,dated,https://www.sec.gov/Archives/edgar/data/901832/000110465926019130/azn-20251231xex15d1.htm,2026-12-28
 azn-coppell-20251014,company,AstraZeneca,Business Wire,AstraZeneca unveils expanded manufacturing facility in Texas,2025-10-14,dated,https://www.businesswire.com/news/home/20251014866366/en/AstraZeneca-unveils-expanded-manufacturing-facility-in-Texas,2026-12-28
 azn-kendall-20261005,company,AstraZeneca,AstraZeneca,AstraZeneca opens R&D centre in Kendall Square,2026-10-05,dated,https://www.astrazeneca.com/media-centre/press-releases/2026/astrazeneca-opens-new-global-strategic-r-d-centre-in-kendall-square-cambridge-massachusetts.html,2026-12-28
@@ -53,6 +54,7 @@ azn-parliament-china,company,AstraZeneca,UK Parliament,AstraZeneca written evide
 azn-rnd-centres,company,AstraZeneca,AstraZeneca,Our strategic R&D centres,,living,https://www.astrazeneca.com/r-d/our-strategic-r-d-centres.html,2026-12-28
 azn-sodertalje,company,AstraZeneca,AstraZeneca Sverige,Södertälje,,living,https://www.astrazeneca.com/content/az-se/om-oss/verksamheten-i-sverige/Sodertalje.html,2026-12-28
 azn-sodertalje-20240826,company,AstraZeneca,AstraZeneca Sverige,Expansion of Sweden Biomanufacturing Center,2024-08-26,dated,https://www.astrazeneca.com/content/az-se/media/pressmeddelanden/svenska_pressmeddelanden/2024/astrazeneca-investerar-i-utbyggnad-av-sweden-biomanufacturing-ce.html,2026-12-28
+azn-tax-2025,company,AstraZeneca,AstraZeneca,Country-by-country tax report for 2025,2026,dated,https://www.astrazeneca.com/content/dam/az-it/downloads/AstraZeneca-2025-EU-Country-by-country-Reporting.pdf,2026-12-29
 azn-us-impact-2026,company,AstraZeneca,AstraZeneca,US Impact Report 2026,2026,dated,https://www.camcar.astrazeneca.com/content/dam/az-us/homepage/PDF/AZ-2026-US-Impact-Report.pdf,2026-12-28
 azn-virginia-20251009,company,AstraZeneca,AstraZeneca,Virginia manufacturing facility raised to $4.5bn,2025-10-09,dated,https://www.astrazeneca.com/media-centre/press-releases/2025/astrazeneca-plans-to-increase-investment-and-scope-of-its-virginia-manufacturing-facility-to-dollar45-billion-creating-3600-new-jobs.html,2026-12-28
 bayn-ar-2025,company,Bayer,Bayer,Annual Report 2025,2026-03-04,dated,https://reports.bayer.com/annual-report-2025/en/_assets/downloads/entire-bayer-ar25.pdf,2026-12-28
@@ -63,6 +65,7 @@ belga-legend-2025,press,Belga News Agency,Belga News Agency,Legend and J&J expan
 biib-10k-2025,filing,Biogen,Biogen,Form 10-K for 2025,2026-02-06,dated,https://www.sec.gov/Archives/edgar/data/875045/000087504526000013/biib-20251231.htm,2026-12-28
 biib-10q-2026q3,filing,Biogen,Biogen,Form 10-Q for the quarter to September 2026,2026-10-28,dated,https://www.sec.gov/Archives/edgar/data/875045/000087504526000096/biib-20260930.htm,2026-12-28
 biib-rtp-20250721,company,Biogen,Biogen,Biogen to put $2bn more into North Carolina,2025-07-21,dated,https://investors.biogen.com/news-releases/news-release-details/biogen-announces-2-billion-manufacturing-investment-north,2026-12-29
+biib-tax-2025,company,Biogen,Biogen,Country-by-country tax report for 2025,2026-12-17,dated,https://www.biogen.com/content/dam/corporate/international/global/en-US/docs/responsibility/reporting-and-principles/public-country-reports/Biogen_EU_pCbCR-2025.zip,2026-12-28
 biontech-sites,company,BioNTech,BioNTech,Sites and subsidiaries,,living,https://www.biontech.com/au/en/home/about/sites-and-subsidiaries.html,2026-12-29
 biosecure-law,law,US Congress,Arnold & Porter,The BIOSECURE Act becomes law (section 851 of Public Law 119-60),2025-12-18,dated,https://www.arnoldporter.com/en/perspectives/advisories/2025/12/the-biosecure-act-becomes-law-in-the-united-states,2026-12-28
 biospace-sangamo-20260813,press,BioSpace,BioSpace,Lilly and PTC buy the assets of bankrupt Sangamo,2026-08-13,dated,https://www.biospace.com/deals/bankrupt-sangamo-offloads-assets-to-lilly-ptc-in-161m-sale,2026-12-29
@@ -1118,9 +1121,11 @@ ntla-10k-2025,filing,Intellia,Intellia,Form 10-K for 2025,2026-02-26,dated,https
 nvo-20f-2025,filing,Novo Nordisk,Novo Nordisk,Form 20-F for 2025,2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231.htm,2026-12-28
 nvo-6k-20261104,filing,Novo Nordisk,Novo Nordisk,Report on the nine months to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000162828026069805/caq32026.htm,2026-12-28
 nvo-ar-2025,filing,Novo Nordisk,Novo Nordisk,"Annual Report 2025, filed with Form 20-F",2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231_d2.htm,2026-12-28
+nvo-tax-2025,company,Novo Nordisk,Novo Nordisk,Country-by-country tax report for 2025,2026-05-06,dated,https://www.novonordisk.com/content/dam/nncorp/global/en/investors/irmaterial/annual_report/2026/novo-nordisk-tax-report-2025.pdf,2026-12-28
 nvs-20f-2025,filing,Novartis,Novartis,Form 20-F for 2025,2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/1114448/000111444826000004/nvs-20251231.htm,2026-12-28
 nvs-6k-20261027,filing,Novartis,Novartis,Results release for the nine months to September 2026,2026-10-27,dated,https://www.sec.gov/Archives/edgar/data/1114448/000111444826000014/a261027-6k.htm,2026-12-28
 nvs-nc-20260116,company,Novartis,Novartis,The Novartis plants in North Carolina,2026-01-16,dated,https://www.novartis.com/us-en/stories/novartis-north-carolina-manufacturing-expansion,2026-12-29
+nvs-tax-2025,company,Novartis,Novartis,Country-by-country tax report for 2025,2026-12-17,dated,https://www.novartis.com/sites/novartis_com/files/eu-public-country-by-country-report-2025.pdf,2026-12-28
 nvs-us-20260430,company,Novartis,Novartis,Novartis names the last of its seven new US sites,2026-04-30,dated,https://www.novartis.com/us-en/news/media-releases/novartis-finalizes-us-manufacturing-and-rd-expansion-plan-seventh-new-facility.md,2026-12-29
 oostnl-nijmegen,government,Oost NL,Oost NL,AstraZeneca expands in Nijmegen,2025,dated,https://oostnl.nl/en/news-overview/astra-zeneca-expands-in-nijmegen-70-million-investment-in-sustainable-medicine-manufacturing,2026-12-28
 pbn-amgn-20231110,press,Providence Business News,Providence Business News,Amgen grows in Rhode Island,2023-11-10,dated,https://pbn.com/amgen-r-i-is-growing-its-operations-to-heal-the-world/,2026-12-29
@@ -1166,6 +1171,7 @@ rgnx-8k-20261105,filing,REGENXBIO,REGENXBIO,Results release for the quarter to S
 rog-ar-2025,company,Roche,Roche,Annual Report 2025,2026-01-29,dated,https://assets.roche.com/f/176343/x/fa3c863601/ar25e.pdf,2026-12-28
 rog-fr-2025,company,Roche,Roche,Finance Report 2025,2026-01-29,dated,https://assets.roche.com/f/176343/x/fca190f63e/fb25e.pdf,2026-12-28
 rog-rnd,company,Roche,Roche,Roche research and development locations,,living,https://www.roche.com/innovation/structure/rnd-locations,2026-12-29
+rog-tax-2025,company,Roche,Roche,Country-by-country tax report for 2025,2026-12-09,dated,https://assets.roche.com/f/176343/x/60638d6d6b/roche-public-cbcr.xhtml,2026-12-28
 rose-biosolutions-20260507,company,GI Partners,GI Partners,GI Partners completes its purchase and forms Rose BioSolutions,2026-05-07,dated,https://www.gipartners.com/news/gi-partners-completes-acquisition-of-the-cdmo-and-cell-solutions-businesses-from-charles-river-laboratories-and-forms-rose-biosolutions,2026-12-29
 rvmd-10k-2025,filing,Revolution Medicines,Revolution Medicines,Form 10-K for 2025,2026-02-25,dated,https://www.sec.gov/Archives/edgar/data/1628171/000119312526071563/rvmd-20251231.htm,2026-12-29
 rvmd-10q-2026q3,filing,Revolution Medicines,Revolution Medicines,Form 10-Q for the quarter to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/1628171/000119312526447253/rvmd-20260930.htm,2026-12-28
@@ -1180,6 +1186,7 @@ smmt-10k-2025,filing,Summit,Summit,Form 10-K for 2025,2026-02-23,dated,https://w
 sny-20f-2025,filing,Sanofi,Sanofi,Form 20-F for 2025,2026-02-17,dated,https://www.sec.gov/Archives/edgar/data/1121404/000162828026008403/sny-20251231.htm,2026-12-28
 sny-6k-20261026,filing,Sanofi,Sanofi,"Release on the Frankfurt insulin plant, 19 October 2026",2026-10-26,dated,https://www.sec.gov/Archives/edgar/data/1121404/000119312526431012/d104191d6k.htm,2026-12-28
 sny-6k-20261030,filing,Sanofi,Sanofi,Results release for the nine months to September 2026,2026-10-30,dated,https://www.sec.gov/Archives/edgar/data/1121404/000112140426000009/a6kcoverpagepressreleaseq3.htm,2026-12-28
+sny-tax-2025,company,Sanofi,Sanofi,Country-by-country tax report for 2025,2026-12,dated,https://www.sanofi.com/assets/dotcom/pages/docs/our-company/social-impact/responsible-business-values/esg-index/governance/2025-cbcr-report.pdf,2026-12-28
 specialty-notice,law,US Department of Commerce,Federal Register,Notice on specialty pharmaceutical products at a zero rate (91 FR 60360),2026-09-23,dated,https://www.govinfo.gov/content/pkg/FR-2026-09-23/html/2026-19498.htm,2026-12-28
 srpt-10k-2025,filing,Sarepta,Sarepta,Form 10-K for 2025,2026-03-02,dated,https://www.sec.gov/Archives/edgar/data/873303/000119312526084144/srpt-20251231.htm,2026-12-29
 srpt-10q-2026q3,filing,Sarepta,Sarepta,Form 10-Q for the quarter to September 2026,2026-11-05,dated,https://www.sec.gov/Archives/edgar/data/873303/000119312526449721/srpt-20260930.htm,2026-12-28
