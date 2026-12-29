@@ -469,7 +469,7 @@ def test_a_company_with_no_sales_at_a_plant_says_what_its_plants_do():
     both["links"] += _plant("CNTY-101", "clinical")["links"] + _plant("CNTY-308", "clinical")["links"]
     assert says([both], name="Century")[0] == (
         "Century has nothing on sale. Its own plant in Newark, California makes CNTY-101 and "
-        "CNTY-308 for trials and is lined up to make CNTY-813.")
+        "CNTY-308 for trials, with CNTY-813 to follow.")
     # Sold in one place, and a plant lined up to make it for another.
     planned = [_plant("Kostaive", "planned", "biologic", "Madison, Wisconsin", "contract", ("EU",))]
     sold = ("sold", "Kostaive", "Japan")

@@ -279,9 +279,10 @@ def _lined_up(page: dict) -> tuple:
     if len(planned) == 1:
         # What the same plant already makes for trials comes before what it will make.
         now = sorted({l["product"] for l in doing(planned, "clinical")[1]} - set(drugs))
-        makes = f"makes {_and(now)} for trials and " if now else ""
-        return (f"{opening} {_whose(planned[0])} plant in {planned[0]['place']} {makes}is lined "
-                f"up to make {what}.", links[0]["note"])
+        does = (f"makes {_and(now)} for trials, with {what} to follow" if now else
+                f"is lined up to make {what}")
+        return (f"{opening} {_whose(planned[0])} plant in {planned[0]['place']} {does}.",
+                links[0]["note"])
     if all("judgement" in {e["mark"] for e in l["evidence"]} for l in links):
         # The company names its supplier and not the plant.
         return (f"{opening} {_and(firms)} {'is' if len(firms) == 1 else 'are'} "
