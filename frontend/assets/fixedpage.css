@@ -1,0 +1,61 @@
+/* The page itself never moves (Charles, 29 Dec 2026). The window is the frame: the bar and the
+   tabs stay where they are, and what a tab shows is fitted between them and the foot. A tab
+   that is taller than the window, which none should be, moves inside its own panel, so
+   nothing is ever out of reach. Under 900px (a phone) the page still runs down, never across.
+   Injected by theme.css(). */
+html, body { overscroll-behavior: none; }
+[data-testid="stMain"] { overflow-x: hidden !important; }
+@media (min-width: 900px) {
+  html, body, .stApp { overflow: hidden !important; }
+  [data-testid="stMain"] { overflow: hidden !important; }
+  [data-testid="stMainBlockContainer"] { height: 100dvh; box-sizing: border-box; padding-bottom: 0 !important; }
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {
+    height: 100%; min-height: 0; flex-wrap: nowrap; }
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > * { flex-shrink: 0; }
+
+  /* The company's tabs, and any page that puts its content in a container keyed fx_page. */
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+    > :is(:has(> .st-key-company_tabs), :has(> .st-key-fx_page), .st-key-company_tabs, .st-key-fx_page) {
+    flex: 1 1 0 !important; min-height: 0; height: auto !important; }
+  .st-key-company_tabs, .st-key-fx_page { height: 100% !important; min-height: 0; flex-wrap: nowrap; }
+  .st-key-company_tabs > [data-testid="stTabs"],
+  .st-key-company_tabs > :has(> [data-testid="stTabs"]) { flex: 1 1 0; min-height: 0; height: 100%; }
+  .st-key-company_tabs > [data-testid="stTabs"] > div,
+  .st-key-company_tabs > * > [data-testid="stTabs"],
+  .st-key-company_tabs > * > [data-testid="stTabs"] > div {
+    height: 100%; display: flex; flex-direction: column; min-height: 0; }
+  .st-key-company_tabs > [data-testid="stTabs"] > div > [data-baseweb="tab-panel"]:not([hidden]),
+  .st-key-company_tabs > * > [data-testid="stTabs"] > div > [data-baseweb="tab-panel"]:not([hidden]),
+  .st-key-fx_page {
+    flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior: contain; scrollbar-width: thin;
+    scrollbar-color: var(--rule-strong) transparent; }
+}
+/* Investment Portfolio's pages. */
+@media (min-width: 900px) {
+  /* Twenty holdings and their notes, each row as tall as the window allows. */
+  .st-key-fx_page .pf-table { font-size: clamp(11px, 1.55dvh, 12px); }
+  .st-key-fx_page .pf-table td { padding-block: 0; line-height: 1.1;
+    height: clamp(16px, calc((100dvh - 364px) / 20), 34px); }
+  .st-key-fx_page:has(.pf-table) { gap: 3px; }
+  .st-key-fx_page .pf-table th { padding-block: 1px; }
+  .st-key-fx_page .pf-table .pf-pips { height: 11px; }
+  /* Two long lists side by side, each in a pane that ends where the window does. */
+  [class*="st-key-fx_pane_"] { --fx-h: calc(100dvh - var(--fx-pane, 178px)); height: var(--fx-h) !important;
+    max-height: var(--fx-h); min-height: 260px; flex: none !important;
+    position: relative; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+  [class*="st-key-fx_pane_"] > * { flex-shrink: 0; }
+  :is(.st-key-fx_pane_map, .st-key-fx_pane_pairs) { --fx-pane: 212px; }
+  :is(.st-key-fx_pane_map, .st-key-fx_pane_pairs) { padding-top: 8px; }
+  .st-key-fx_pane_map > * { overflow: visible; height: auto !important; }
+  .st-key-fx_pane_pairs .sg-lab { overflow: visible; }
+  .st-key-fx_pane_pairs .sg-lab-row { min-width: 0; column-gap: 0.35rem; padding: 0.18rem 0; font-size: 11.5px;
+    grid-template-columns: 6.4rem 3.2rem minmax(0, 1fr) repeat(6, minmax(0, 3.6rem)) 3.2rem; }
+  .st-key-fx_pane_pairs .sg-lab-row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-key-fx_pane_pairs .sg-lab-head { position: sticky; top: 0; background: var(--ground); z-index: 1; font-size: 10px; }
+}
+@media (min-width: 900px) and (max-width: 1330px) {
+  [class*="st-key-fx_pane_"] { --fx-pane: 198px; }
+  :is(.st-key-fx_pane_map, .st-key-fx_pane_pairs) { --fx-pane: 232px; }
+}

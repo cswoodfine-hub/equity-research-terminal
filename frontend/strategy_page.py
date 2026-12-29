@@ -381,8 +381,17 @@ def _gates(api_base: str, kit) -> None:
     needs where it sits outside the legs, and the inputs that move the breakeven most.
     Settings re-run the asset's forecast through the API; nothing is saved."""
     listed, problem = read(api_base, "/lab/gates")
+    # Two panes side by side, each the height of the window and moving on its own
+    # (assets/fixedpage.css): what the market sizes, and the one gate that is open.
+    sized, opened = st.columns(2, gap="medium")
+    with sized, st.container(key="fx_pane_market"):
+        _market(api_base, kit, (listed or {}).get("market"))
+    with opened, st.container(key="fx_pane_gate"):
+        _gate(api_base, kit, listed, problem)
+
+
+def _gate(api_base: str, kit, listed: dict | None, problem) -> None:
     rows = (listed or {}).get("rows") or []
-    _market(api_base, kit, (listed or {}).get("market"))
     kit.section("Gate cockpit", count=len(rows),
                 basis="gates that carry a fifth of their company, soonest first")
     if problem:
@@ -406,19 +415,21 @@ def _gates(api_base: str, kit) -> None:
         kit.state("The cockpit did not load", SV.esc(problem or "no answer"), error=True)
         return
     inputs = base.get("inputs") or {}
-    left, right = st.columns([3, 2], gap="medium")
+    # The figures first and the settings under them, though the settings are read first.
+    left, right = st.container(), st.container()
     with right:
         _html('<div class="sg-sub">Settings</div>')
         with st.form("sg_gate_form", border=False):
-            peak = st.number_input("Peak sales (x the book's)", 0.1, 10.0, step=0.1,
+            one, two, three, four = st.columns(4, gap="small")
+            peak = one.number_input("Peak sales (x the book's)", 0.1, 10.0, step=0.1,
                                    key="sg_g_peak", value=1.0, format="%.2f")
-            price = st.number_input("Net price (x the book's)", 0.1, 10.0, step=0.1,
+            price = two.number_input("Net price (x the book's)", 0.1, 10.0, step=0.1,
                                     key="sg_g_price", value=1.0, format="%.2f")
-            launch = (st.number_input("Launch year", int(inputs["launch"]) - 5,
+            launch = (three.number_input("Launch year", int(inputs["launch"]) - 5,
                                       int(inputs["launch"]) + 10, step=1,
                                       key="sg_g_launch", value=int(inputs["launch"]))
                       if inputs.get("launch") else None)
-            wacc = (st.number_input("Discount rate (%)", 1.0, 30.0, step=0.5,
+            wacc = (four.number_input("Discount rate (%)", 1.0, 30.0, step=0.5,
                                     key="sg_g_wacc", value=round(inputs["wacc"] * 100, 2),
                                     format="%.2f")
                     if inputs.get("wacc") is not None else None)
@@ -788,30 +799,32 @@ def _ma(api_base: str, kit) -> None:
     first, _ = read(api_base, "/strategy/lab")
     targets = (first or {}).get("target_list") or []
     acquirers = (first or {}).get("acquirer_list") or []
-    with st.container(key="sg_lab_controls", horizontal=True):
-        target = st.selectbox("Target", ["any", *targets], key="sg_lab_target",
-                              format_func=lambda t: "Any target" if t == "any" else t)
-        acquirer = st.selectbox("Acquirer", ["any", *acquirers], key="sg_lab_acquirer",
-                                format_func=lambda t: "Any acquirer" if t == "any" else t)
-        cap = st.select_slider("Largest target, USD bn", options=[1, 2, 5, 10, 20, 50],
-                               value=10, key="sg_lab_cap")
-    lab, problem = read(api_base, "/strategy/lab" + _query(
-        target=target, acquirer=acquirer, max_cap_bn=None if cap == 10 else cap))
-    if problem:
-        kit.state("The procurement lab did not load", SV.esc(problem), error=True)
-        return
-    if not lab.get("pairs"):
-        kit.state("No pair under these choices",
-                  "No target under the size limit, or the target named is worth more "
-                  "than it, or has no market value on file.")
-        return
-    _html(f'<div class="byline">{lab["targets"]} targets against {lab["acquirers"]} '
-          f'acquirers, {lab["total"]} pairs; the {len(lab["pairs"])} with most conditions '
-          f'met are listed.</div>')
-    _figure(SV.lab_figure(lab))
-    _html(SV.lab_rows_html(lab["pairs"][:12], "growth"))
-    _fold(f"All {len(lab['pairs'])} listed pairs", SV.lab_rows_html(lab["pairs"][12:], "growth"))
-    _html(SV.lab_reading_html(lab))
+    chart, pairs = st.columns([1, 1.2], gap="medium")
+    with chart, st.container(key="fx_pane_map"):
+        with st.container(key="sg_lab_controls", horizontal=True):
+            target = st.selectbox("Target", ["any", *targets], key="sg_lab_target",
+                                  format_func=lambda t: "Any target" if t == "any" else t)
+            acquirer = st.selectbox("Acquirer", ["any", *acquirers], key="sg_lab_acquirer",
+                                    format_func=lambda t: "Any acquirer" if t == "any" else t)
+            cap = st.select_slider("Largest target, USD bn", options=[1, 2, 5, 10, 20, 50],
+                                   value=10, key="sg_lab_cap")
+        lab, problem = read(api_base, "/strategy/lab" + _query(
+            target=target, acquirer=acquirer, max_cap_bn=None if cap == 10 else cap))
+        if problem:
+            kit.state("The procurement lab did not load", SV.esc(problem), error=True)
+            return
+        if not lab.get("pairs"):
+            kit.state("No pair under these choices",
+                      "No target under the size limit, or the target named is worth more "
+                      "than it, or has no market value on file.")
+            return
+        _figure(SV.lab_figure(lab))
+        _html(SV.lab_reading_html(lab))
+    with pairs, st.container(key="fx_pane_pairs"):
+        _html(f'<div class="byline">{lab["targets"]} targets against {lab["acquirers"]} '
+              f'acquirers, {lab["total"]} pairs; the {len(lab["pairs"])} with most conditions '
+              f'met are listed.</div>')
+        _html(SV.lab_rows_html(lab["pairs"], "growth"))
 
 
 # --- the page -------------------------------------------------------------------------------
@@ -837,12 +850,19 @@ def render(api_base: str, kit) -> None:
     flash = st.session_state.pop("_sg_flash", None)
     if flash:
         _html(f'<div class="lb-flash">{SV.esc(flash)}</div>')
+    # The heading and the pages' switch stay; what a page holds is fitted under them, and a
+    # list longer than the window moves inside this container (assets/fixedpage.css).
+    with st.container(key="fx_page"):
+        _page(api_base, kit, tab, companies or [], problem, controls)
+
+
+def _page(api_base: str, kit, tab: str, companies: list, problem, controls: dict) -> None:
     if problem:
         kit.state("The company list did not load", SV.esc(problem), error=True)
         return
     if tab == "hunt":
         # One screen: the standing lines and the watch move to the deck's foot.
-        _hunt(api_base, kit, companies or [], controls)
+        _hunt(api_base, kit, companies, controls)
         return
     _html(f'<div class="byline lb-tagline">{SV.esc(LV.TAB_WORDS[tab])}</div>')
     if tab == "portfolio":
@@ -854,7 +874,7 @@ def render(api_base: str, kit) -> None:
         _html(SV.standing_html(standing))
         _html(SV.watch_line(watch, standing.get("as_of")))
     if tab == "draft":
-        _draft(api_base, kit, companies or [])
+        _draft(api_base, kit, companies)
     elif tab == "gates":
         _gates(api_base, kit)
     elif tab == "record":

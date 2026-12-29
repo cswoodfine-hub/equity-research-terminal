@@ -10,6 +10,8 @@
   /* What the bar gave back when it became one row. Every panel sized from the window adds
      it, so the room goes to the page and not to the foot of the screen. */
   --bar-saved: 24px;
+  /* Where a view under the Universe tab's own switch begins (fixedpage.css). */
+  --fx-top: 136px;
 }
 /* Otherwise they stand in the bar, between the company and the engine. Fourteen tabs (a
    cell and gene company has Themes and Runway) sit closer and need a wider window. */
@@ -18,13 +20,13 @@
   :root:not(:has([role="tab"]:nth-child(13), .asof-banner,
                  [data-testid="stSidebar"][aria-expanded="true"])) {
     --tab-h: var(--bar-h); --tab-pull: calc(-8px - var(--bar-h)); --tab-left: 292px;
-    --tab-right: 316px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; }
+    --tab-right: 316px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; --fx-top: 94px; }
 }
 @media (min-width: 1400px) {
   :root:has([role="tab"]:nth-child(13)):not(:has(.asof-banner,
             [data-testid="stSidebar"][aria-expanded="true"])) {
     --tab-h: var(--bar-h); --tab-pull: calc(-8px - var(--bar-h)); --tab-left: 280px;
-    --tab-right: 280px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; }
+    --tab-right: 280px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; --fx-top: 94px; }
 }
 @media (min-width: 1640px) { :root:root { --tab-gap: 1.5rem; --tab-size: 13px; } }
 @media (max-width: 1540px) {
@@ -35,8 +37,8 @@
 [data-testid="stHorizontalBlock"]:has(.topbar-anchor) {
   position: sticky; top: 0; z-index: 120; box-sizing: border-box;
   height: var(--bar-h) !important; min-height: var(--bar-h); flex-shrink: 0;
-  margin: 0 -17px; width: calc(100% + 34px) !important; max-width: none !important;
-  padding: 0 43px 0 41px; gap: 0 !important; flex-wrap: nowrap;
+  margin: 0 -16px; width: calc(100% + 32px) !important; max-width: none !important;
+  padding: 0 42px 0 40px; gap: 0 !important; flex-wrap: nowrap;
   align-items: center !important; justify-content: space-between;
   background: linear-gradient(180deg, color-mix(in oklab, var(--panel) 92%, var(--text) 2%),
                               var(--panel));
@@ -165,3 +167,10 @@ li[role="option"] { padding: 0 11px !important; }
 .st-key-company_tabs [role="tab"]:not([role="tabpanel"] *):hover,
 .st-key-company_tabs [role="tab"][aria-selected="true"]:not([role="tabpanel"] *) { color: var(--text); }
 .st-key-company_tabs [role="tab"][aria-selected="true"]:not([role="tabpanel"] *) { font-weight: 600; }
+
+/* A phone: the name shortens, the engine keeps its mark and the refresh its time, so the row
+   ends where the window does. */
+@media (max-width: 640px) {
+  .tb-co { width: 142px; }
+  .tb-en span, .tb-up small { display: none; }
+}
