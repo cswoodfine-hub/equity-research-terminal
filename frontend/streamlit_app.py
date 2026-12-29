@@ -38,6 +38,7 @@ import catalysts_page
 import company_home
 import topbar
 import footprint_page
+import portfolio_tab_page
 import forecast_board_view as FB
 import price_chart
 import financials_tab_page
@@ -12371,6 +12372,8 @@ def _company_tabs():
     # --- Portfolio -------------------------------------------------------
     if portfolio_tab is not None and (not _lazy or portfolio_tab.open):
         with portfolio_tab:
+            # The tab as it stood until 2026-12-29, drawn with ER_PORTFOLIO_PAGE=0 and wherever
+            # neither side can be read for the page that replaced it (portfolio_tab_page).
             # A fragment: a product card, an area pill or the profile's close button
             # reruns this tab alone rather than the whole page, which renders every
             # tab on every rerun. Everything it reads is set above it on the page.
@@ -12994,7 +12997,12 @@ def _company_tabs():
                     if sel is not None:
                         _render_product_profile(api_base, ticker, sel, today)
 
-            _portfolio_tab()
+            if not (portfolio_tab_page.on() and portfolio_tab_page.render(
+                    api_base, ticker, api_get, name=(company or {}).get("name") or ticker,
+                    stage=(company or {}).get("stage") or "", group=_pipe_group,
+                    build_colours=_build_colours, areas=area_colours(AREA_ORDER),
+                    short=AREA_SHORT)):
+                _portfolio_tab()
 
         # --- Catalysts -------------------------------------------------------
     if not _lazy or catalysts_tab.open:
