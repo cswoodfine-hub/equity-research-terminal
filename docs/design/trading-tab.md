@@ -384,3 +384,45 @@ plainer to look at with no suggested questions, and let it be moved like the res
 - **Company news has no figure.** It leads with the newest six items as cards, each opening
   its source, and the rest are in the folded list. The figure by month and source, and
   the builders behind it, are gone.
+
+## The board opens on opportunities, 2026-12-29
+
+Charles asked on 2026-12-29 for the remaining tabs in the style of Key insights and Universe,
+and for this one to work "almost [as] a funnel to like, yes, this is a good investment ... in
+the short term, like integration of news and events that have caused some price reaction", on
+"what the book shows". They approved the mock-up the same day, and asked for every tab to be
+fixed to the window with no scroll either way. This section replaces the page described above,
+which stays in the code behind `ER_TRADING_BOARD=0` and is drawn wherever the funnel or the
+universe read cannot be had, or a past date is set.
+
+- **Five boards come ready made**: Opportunities (the one it opens on), Overview, Readouts,
+  Results and Compare. Each is fitted to the company: a panel with nothing on file for it makes
+  way for one that has something, and a company that burns cash gets its runway.
+- **The funnel** (`backend/opportunities.py`, `GET /trading/opportunities`). Five yes or no steps
+  over all 76 companies: a one-day move in the last 30 sessions of 2.5 times the share's own
+  standard deviation and at least 3% against its sector fund; news on file that day; a value the
+  model audit lets a page rate; the price at least 15% from that value, today and on the value
+  recorded before the news; and a move larger than everything we carry for the drug the news
+  names, at least half of it still there. A fall that passes is a buying opportunity and a rise a
+  selling one. The steps and their thresholds are Claude's; Charles approved the design they are in.
+- **The value before the news** is the first call recorded on a price day, never a later one. A
+  run repeated on the same price can already hold the next day's news. The mock-up used the later
+  one and showed Gilead as a selling opportunity on it; read properly Gilead does not pass.
+- **Its record is on the board.** The rules went on the signals register before any result was seen
+  (`news_fall`, `news_rise`, `priced_news_fall`, `priced_news_rise`). Since 2021 neither a fall nor a
+  rise on news has paid by itself, and with our value added there are too few cases to say.
+- **The frame** (`frontend/components/tradingboard`) is plain JavaScript. A board is a tree of rows
+  and columns (`tree.js`), so panels always fill the window and share edges. A panel is moved by its
+  heading, sized by the edge between two, pinned to another company, opened to the whole board or
+  taken off. Boards are saved by name in the same file as before; one saved on the older page opens
+  as its bands of rows.
+- **Fixed to the window.** The frame's height is what is left under the tab strip, worked out in the
+  browser. A list that does not fit says how many more there are and opens in full. Under 1,000px
+  wide or 430px high the panels stack and scroll inside the board; the page does not.
+- **The reads.** Nothing about a company is read until the board is first seen. A read that is slow is
+  waited for eight seconds, named as late on its own panel and asked for again. A read that failed is
+  named as failed and never drawn as a gap in the record.
+- **Ask** is one plain line. The answer opens over the board. The model is told which company panels are
+  open by name, and never what they show or that the funnel is there.
+- **Your position and Your book are not on it.** They hold the reader's own account, which now sits
+  behind the Holdings tab's passcode.

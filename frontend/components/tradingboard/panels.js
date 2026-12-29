@@ -1483,8 +1483,6 @@ export function peers(el, d, o, full, S, A) {
     pk = peersOf(A, d.t, S),
     W = el.clientWidth;
   let c = COLS;
-  if (W < 72 * R) c = c.filter((q) => q[0] !== "beta");
-  if (W < 46 * R) c = c.filter((q) => !["vol", "d5"].includes(q[0]));
   const x = Object.entries(A.co)
     .filter((q) => q[1].e === me.e)
     .map(([t, v]) => ({
@@ -1513,7 +1511,17 @@ export function peers(el, d, o, full, S, A) {
   };
   el.classList.add("scroll");
   const th = roomy(el.clientHeight - 1.75 * R, 1.68 * R, x.length, 1.35);
-  el.innerHTML = `<table><thead><tr><th><button data-s="t">Company</button></th>${c.map((q) => `<th class="${o.sort === q[0] ? "on" : ""}" ${q[0] === "up" ? 'data-tip="Our value in 12 months against the price. Tier 3 companies are not rated."' : q[0] === "ot" ? 'data-tip="Analysts\' average target against the price"' : q[0] === "loe" ? 'data-tip="Share of sales losing exclusivity within five years"' : ""}><button data-s="${q[0]}">${q[1]}${o.sort === q[0] ? (o.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${x.map((v) => `<tr class="${v.t === d.t ? "me" : ""}" data-t="${v.t}" style="cursor:pointer"><td style="height:${th}px"><i style="display:inline-block;width:.6rem;height:.6rem;border-radius:3px;margin-right:.5rem;box-shadow:inset 0 0 0 1px var(--rule2);background:${v.t === d.t ? PC[0] : pk.includes(v.t) ? PC[(pk.indexOf(v.t) + 1) % 6] : "none"}"></i><b>${v.t}</b>${W > 60 * R ? ` <span class="m s el" style="font-family:var(--ui);letter-spacing:0;display:inline-block;max-width:9.6rem;vertical-align:middle">${E(firm(v.n))}</span>` : ""}</td>${c.map((q) => `<td>${v[q[0]] == null ? '<span class="m">·</span>' : `<span class="ht" style="${heat(v[q[0]], q)}">${q[2](v[q[0]])}</span>`}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const draw = () => {
+    el.innerHTML = `<table><thead><tr><th><button data-s="t">Company</button></th>${c.map((q) => `<th class="${o.sort === q[0] ? "on" : ""}" ${q[0] === "up" ? 'data-tip="Our value in 12 months against the price. Tier 3 companies are not rated."' : q[0] === "ot" ? 'data-tip="Analysts\' average target against the price"' : q[0] === "loe" ? 'data-tip="Share of sales losing exclusivity within five years"' : ""}><button data-s="${q[0]}">${q[1]}${o.sort === q[0] ? (o.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${x.map((v) => `<tr class="${v.t === d.t ? "me" : ""}" data-t="${v.t}" style="cursor:pointer"><td style="height:${th}px"><i style="display:inline-block;width:.6rem;height:.6rem;border-radius:3px;margin-right:.5rem;box-shadow:inset 0 0 0 1px var(--rule2);background:${v.t === d.t ? PC[0] : pk.includes(v.t) ? PC[(pk.indexOf(v.t) + 1) % 6] : "none"}"></i><b>${v.t}</b>${W > 60 * R ? ` <span class="m s el" style="font-family:var(--ui);letter-spacing:0;display:inline-block;max-width:9.6rem;vertical-align:middle">${E(firm(v.n))}</span>` : ""}</td>${c.map((q) => `<td>${v[q[0]] == null ? '<span class="m">·</span>' : `<span class="ht" style="${heat(v[q[0]], q)}">${q[2](v[q[0]])}</span>`}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  };
+  draw();
+  // As many columns as the panel is wide enough for, the least asked of dropped first.
+  for (const k of ["beta", "vol", "d5", "m", "loe", "g"]) {
+    if (el.scrollWidth <= el.clientWidth) break;
+    if (!c.some((q) => q[0] === k)) continue;
+    c = c.filter((q) => q[0] !== k);
+    draw();
+  }
   $$("[data-s]", el).forEach(
     (b) =>
       (b.onclick = (e) => {
