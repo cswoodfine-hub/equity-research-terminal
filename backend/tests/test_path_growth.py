@@ -49,6 +49,9 @@ def test_what_is_on_sale_and_opens_later_is_in_neither_year_until_the_year_after
     assert path[1]["growth"] == pytest.approx(0.10)       # its 50 is not in the 171
     assert path[2]["growth"] == pytest.approx(180.0 / 171.0 - 1.0)
     assert basis["opens_later"] == [{"name": "Bought", "first_year": 2027}]
+    larger = _product("Larger", [2027], [60.0], base=50.0)
+    basis = V._path_growth(_path(110.0, 171.0), [drug, bought, larger], [], LAST)
+    assert [x["name"] for x in basis["opens_later"]] == ["Larger", "Bought"]
 
 
 def test_a_launch_is_growth_and_a_year_not_on_file_is_the_base_it_starts_from():

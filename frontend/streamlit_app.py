@@ -4299,7 +4299,12 @@ def _growth_basis(basis: dict | None) -> str | None:
     year = basis.get("fiscal_year")
 
     def named(names):
-        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        # The largest three by what they sell, and how many more: Lilly has eleven.
+        if len(names) > 4:
+            names = names[:3] + [f"{len(names) - 3} more"]
+        # A name can hold an "and" of its own: Royalties and retained Opella products.
+        last = ", and " if any(" and " in n for n in names) else " and "
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + last + names[-1]
     read = []
     if abs(basis.get("exchange") or 0.0) >= 0.0005:
         read.append(f"at today's exchange rates ({basis['exchange']:+.1%})")
@@ -4312,9 +4317,9 @@ def _growth_basis(basis: dict | None) -> str | None:
     for item in basis.get("opens_later") or []:
         opens.setdefault(item["first_year"], []).append(item["name"])
     for first, names in sorted(opens.items()):
-        said.append(f"{named(names)} " + ("joins" if len(names) == 1 else "join")
-                    + f" in FY{first} and " + ("is" if len(names) == 1 else "are")
-                    + " left out of that year's growth")
+        one = len(names) == 1
+        said.append(f"{named(names)} " + ("joins" if one else "join") + f" in FY{first} and "
+                    + ("counts" if one else "count") + f" in the growth from FY{first + 1}")
     if not said:
         return None
     return "growth is on the same lines a year apart: " + "; ".join(said)

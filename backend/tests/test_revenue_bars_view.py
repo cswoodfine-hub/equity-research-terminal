@@ -106,8 +106,14 @@ def test_the_page_says_what_the_growth_is_read_over_where_it_is_not_the_bars(bar
                                  {"name": "Qfitlia", "first_year": 2027}]}) == (
         "growth is on the same lines a year apart: FY2025 is read at today's exchange rates "
         "(+2.9%) and with Royalties and VaxServe, which net sales leave out; Ayvakit, "
-        "Wayrilz and Qfitlia join in FY2027 and are left out of that year's growth")
+        "Wayrilz and Qfitlia join in FY2027 and count in the growth from FY2028")
+    assert "with Royalties and more, and VaxServe, which" in said(
+        {"fiscal_year": 2025, "beside_net_sales": ["Royalties and more", "VaxServe"]})
     assert said({"fiscal_year": 2025, "exchange": 0.0, "beside_net_sales": [],
                  "opens_later": [{"name": "Amvuttra", "first_year": 2027}]}) == (
-        "growth is on the same lines a year apart: Amvuttra joins in FY2027 and is left out "
-        "of that year's growth")
+        "growth is on the same lines a year apart: Amvuttra joins in FY2027 and counts in "
+        "the growth from FY2028")
+    many = said({"fiscal_year": 2025, "exchange": 0.0, "beside_net_sales": [],
+                 "opens_later": [{"name": n, "first_year": 2027} for n in "ABCDEF"]})
+    assert many == ("growth is on the same lines a year apart: A, B, C and 3 more join in "
+                    "FY2027 and count in the growth from FY2028")

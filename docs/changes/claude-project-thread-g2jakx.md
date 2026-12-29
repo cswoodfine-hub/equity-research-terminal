@@ -22,6 +22,11 @@ Under the cost architecture:
 - The check of the first forecast year against what the filer reported (`year_one` on the company sum) leaves the same income
   out of its revenue gap and names it (`beside_filed_revenue`). Sanofi read +26% on its 2025 net sales and is +16%, Novartis
   +3% and is -1%. In the payload only: no value moves.
+- The growth under the Forecast tab's revenue path sets the same lines a year apart (`growth` on each row of `revenue_path`,
+  `forecast_view._path_growth`): each line's filed year at today's exchange rates, income beside net sales on both sides, and
+  something on sale that opens later in neither year until the year after it opens. The page had divided one bar by the other,
+  and still draws both as they are. Sanofi's 2026 read +25% and is +13%, AbbVie's +23% and is +11%, Biogen's +22% and is +1%,
+  Alnylam's 2027 +781% and is +2%. The caption under the bars says what the growth is read over. Display only.
 
 Under company lines:
 
@@ -192,6 +197,9 @@ selling every Sanofi product carries: 11.2%. At 40% outside the US it is 9.3%. N
   moves nothing here.
 - Seretide at -18% a year for ever is steeper than its own three years.
 - Regeneron's ceiling on Dupixent carries the nine months' exchange rate. On today's it is about $11,465mm, not $11,714mm.
+- Regeneron's filed rows for Eylea and Eylea HD are world sales ($5,321mm and $2,570mm in 2025). Bayer books what is sold
+  outside the United States ($2,574mm and $933mm; Regeneron's release of its 2025 results, table 5). So Regeneron's coverage
+  reads 111%, and the growth shown for 2026 reads -2% where its own lines grow about 22%.
 - Interest on leases is added back as interest although leases are in no debt here: about EUR 55mm a year at Sanofi, and
   every IFRS filer. Pension tax relief, the vaccine venture above its book value and Sobi's tax relief are judgements, not built.
 - Uncertain tax and tax losses are counted for Sanofi only.

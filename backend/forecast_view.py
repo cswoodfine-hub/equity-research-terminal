@@ -4652,7 +4652,8 @@ def _path_growth(path: list, marketed: list, streams: list, last: dict | None) -
                  not s.get("in_reported_revenue", True)) for s in streams]
     selling = [x for x in selling if x[1] and (x[3]["at_today"] or 0.0) > 0.0]
     opened = [x for x in selling if min(x[1]) <= first]
-    later = [x for x in selling if min(x[1]) > first]
+    later = sorted((x for x in selling if min(x[1]) > first),
+                   key=lambda x: -x[3]["at_today"])
     sold = sum(x[3]["at_today"] for x in opened)
     filed = sum(x[3]["value"] or 0.0 for x in opened)
     before = {"year": year, "total_risked": sold} if year is not None else None
