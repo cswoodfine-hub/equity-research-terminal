@@ -167,7 +167,7 @@ const COLUMNS = () => [["n", "Asset", (a) => a.n.toLowerCase()], ["ps", "Value"]
 const none = '<span class="m">\u00b7</span>';
 
 function spark(a) {
-  const R = rem(), W = R * (innerWidth < 1300 && innerWidth >= 1000 ? 7.2 : 9.3), H = R * 1.25, filed = D.years.reported;
+  const R = rem(), W = R * (innerWidth < 1300 ? 7.2 : 9.3), H = R * 1.25, filed = D.years.reported;
   const from = filed.at(-4) ?? filed[0] ?? D.years.forecast[0], to = Math.min(D.years.forecast.at(-1), D.years.forecast[0] + 20), points = [];
   for (let y = from; y <= to; y++) { const v = salesIn(a, y); if (v != null) points.push([y, v]); }
   if (!points.length) return "";
@@ -349,19 +349,29 @@ const LENS = {sotp_wacc: "Discount rate, a point either way", sotp_fade: "Growth
   sotp_borrowed: "Analyst-set sales, 40% either way", sourced_corrections: "Recalibrated odds and peaks (test)", sotp_launch_record: "Research at its own record",
   sotp_research_variants: "Research read harder", pe_ntm: "Peers, price to earnings", ev_sales: "Peers, value to sales", precedents: "Takeover prices paid",
   targets: "Analysts' targets", range: "Share price, 52 weeks", takeover_bid: "Agreed cash bid"};
+// The first to give way where the window is too short for every row. "More" holds them all.
+const SPARE = ["sotp_launch_record", "sotp_research_variants", "sourced_corrections", "sotp_fade", "precedents", "ev_sales", "sotp_guidance", "sotp_borrowed"];
+/** As many of the ways of reading the value as `room` rows hold, in their own order. */
+export function fitting(list, room) {
+  const over = list.length - Math.max(3, room), out = SPARE.filter((k) => list.some((q) => q.k === k)).slice(0, Math.max(0, over));
+  return list.filter((q) => !out.includes(q.k));
+}
 export function range(el) {
-  const list = D.lens, s = D.strip;
-  el.innerHTML = `<div class="h"><h2>Fair value range</h2><span class="s n ky"><i class="k1"></i>price <i class="k2"></i>Novatalis today</span><div class="end">${drop("more", "More")}</div></div><div class="fill"></div>`;
+  const s = D.strip;
+  let list = D.lens;
+  el.innerHTML = `<div class="h"><h2>Fair value range</h2><span class="s n ky"><i class="k1"></i>price <i class="k2"></i>Novatalis today</span><span class="m s n"></span><div class="end">${drop("more", "More")}</div></div><div class="fill"></div>`;
   const box = $$(".fill", el), W = box.clientWidth, H = box.clientHeight;
   if (!list.length) { box.innerHTML = absent("fair", "No range could be built."); return; }
-  if (W < 50 || H < 50) return;
+  if (W < 50 || H < 30) return;
+  list = fitting(D.lens, Math.floor(H / (rem() * 0.98)));
+  if (list.length < D.lens.length) el.querySelector(".h .m").textContent = `${list.length} of ${D.lens.length}`;
   const marks = [s.price, s.value].filter((v) => v != null), hi = Math.max(...list.map((q) => q.hi), ...marks) * 1.02, least = Math.min(...list.map((q) => q.lo), ...marks), lo = least * (least > 0 ? 0.9 : 1.05);
   const R = rem(), left = R * 16.2, right = R * 7.6, X = (v) => left + ((v - lo) / (hi - lo)) * (W - left - right), h = Math.min((H - 2) / list.length, R * 3.2), places = hi < 100 ? 2 : 0, ends = hi < 20 ? 1 : 0;
   let o = "";
   list.forEach((q, i) => {
     const y = i * h + h / 2, ours = String(q.k).startsWith("sotp"), colour = ours ? "#4C9A7A" : q.k === "sourced_corrections" ? "#C98A4B" : q.k === "targets" ? "#5B9BE6" : "#6D7D85";
     o += `<g${tip(`<b>${E(LENS[q.k] || cap(q.l))}</b>: ${px(q.lo, places)} to ${px(q.hi, places)}${q.m == null ? "" : `, middle ${px(q.m, places)}`}${q.cmp === false ? "<br>Shown, not compared: our sales rest on the same analysts." : ""}<br>${E(q.b)}`)}><rect x="0" y="${i * h}" width="${W}" height="${h}" fill="transparent"/>${i ? `<line x1="0" x2="${W}" y1="${i * h}" y2="${i * h}" stroke="#17242A"/>` : ""}<text class="u" x="0" y="${y + 4}" style="fill:#B9C5C6">${E(LENS[q.k] || cap(q.l))}</text><rect x="${X(q.lo)}" y="${y - R * 0.33}" width="${Math.max(X(q.hi) - X(q.lo), 2)}" height="${R * 0.66}" rx="2" fill="${colour}" fill-opacity="${ours ? 0.85 : 0.6}"/>` +
-      `${q.m != null ? `<line x1="${X(q.m)}" x2="${X(q.m)}" y1="${y - R * 0.45}" y2="${y + R * 0.45}" stroke="#E8EDEA" stroke-opacity=".8"/>` : ""}<text x="${W}" y="${y + 4}" text-anchor="end">${px(q.lo, ends).replace("$", "")} to ${px(q.hi, ends).replace("$", "")}</text></g>`;
+      `${q.m != null ? `<line x1="${X(q.m)}" x2="${X(q.m)}" y1="${y - R * 0.45}" y2="${y + R * 0.45}" stroke="#E8EDEA" stroke-opacity=".8"/>` : ""}<text x="${W - 3}" y="${y + 4}" text-anchor="end">${px(q.lo, ends).replace("$", "")} to ${px(q.hi, ends).replace("$", "")}</text></g>`;
   });
   const line = (v, style) => (v == null ? "" : `<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${list.length * h}" stroke-width="1.6" pointer-events="none" ${style}/>`);
   box.innerHTML = `<svg width="${W}" height="${H}">${o}${line(s.price, 'stroke="#D9B26B" stroke-dasharray="4 3"')}${line(s.value, 'stroke="#E8EDEA"')}</svg>`;

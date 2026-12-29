@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import * as K from "../../components/forecasttab/core.js";
-import {absent, coming, DROPS} from "../../components/forecasttab/panels.js";
+import {absent, coming, DROPS, fitting} from "../../components/forecasttab/panels.js";
+import {fit} from "../../components/forecasttab/frame.js";
 
 // The payloads come from the Python builders: test_forecast_tab_view.py writes them.
 const dir = process.env.ER_FORECAST_DIR;
@@ -27,6 +28,22 @@ test("a date is read at the precision it was given", () => {
   assert.deepEqual([K.when("2027"), K.when("2027-02"), K.when("2027-02-04")], ["2027", "Feb 2027", "4 Feb 2027"]);
   assert.equal(K.past("2026-12", "2026-12-29"), false);          // this month is not behind us
   assert.equal(K.past("2026-11", "2026-12-29"), true);
+});
+
+test("a window too small for the page gets a smaller page, and only a phone's panels stack", () => {
+  assert.deepEqual([fit(1407, 705, 790).k, fit(1407, 705, 790).upright], [1, false]);
+  assert.ok(fit(1146, 619, 690).px >= 11);                        // an iPad on its side reads at full size
+  const low = fit(1407, 473, 560), narrow = fit(991, 616, 700);
+  assert.ok(low.k < 1 && low.px < 11 && narrow.k < 1 && narrow.px < 11);
+  assert.equal(low.px / 11, low.k);
+  assert.deepEqual([fit(787, 979, 1106).upright, fit(787, 500, 600).upright, fit(358, 700, 800).upright], [true, false, false]);
+});
+
+test("the range drops its least useful rows when the window is short, never the price's own", () => {
+  const list = ["sotp_wacc", "sotp_launch_record", "ev_sales", "targets", "range"].map((k) => ({k}));
+  assert.deepEqual(fitting(list, 9), list);
+  assert.deepEqual(fitting(list, 4).map((q) => q.k), ["sotp_wacc", "ev_sales", "targets", "range"]);
+  assert.deepEqual(fitting(list, 0).map((q) => q.k), ["sotp_wacc", "targets", "range"]);
 });
 
 test("a blank sorts last whichever way the column runs", () => {

@@ -11,6 +11,10 @@ same inputs before and after. The one write the page can make is the assumption 
   street, breakpoints, development, verdict, Medicare prices and catalysts; `asset` makes the card from the
   asset's forecast, verdict, cash profile, two sensitivity grids and change log. The bands, the value steps
   and the "what the price needs" rows come from `forecast_board_view`, as before.
+- **The page is fixed to the window** (the owner's rule for every tab, 2026-12-29). `frame.fit` sizes the
+  type from the room there is, so a small window gets a smaller page and never a scroll; the frame marks
+  itself `data-fixed` and `theme.py` holds `stMain` still while that frame's tab is the open one. A phone
+  (under 600px) is the one window that still stacks and scrolls.
 - **What the page asks is a value it hands back**, acted on once by its `nonce` (`forecast_tab_page._act`):
   a card, a moved slider, an edit, a workbook, the peers, an older card, or the reads still to come. `stamp`
   is a hash of the page, so a card or a slider leaves the page as the reader has it.

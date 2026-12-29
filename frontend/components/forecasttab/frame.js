@@ -28,32 +28,50 @@ function copyFonts() {
   return false;
 }
 
-const GUTTER = 17, LEAST = 540, STACK_BELOW = 1000;
+const GUTTER = 17, WIDE = 1140, TALL = 600, PHONE = 600;
 let height = 0, over = null, ready = false, queued = 0, redraw = () => {};
-export const stacked = () => window.innerWidth < STACK_BELOW;
+/** A phone: the one window whose panels stack and scroll. */
+export const stacked = () => window.innerWidth < PHONE;
 
-/* From this frame's top to the bottom of the window. Where the host cannot be measured the
-   least height stands. A narrow window stacks the panels and is as tall as what it holds. */
-function measure() {
-  let want = LEAST;
-  if (stacked()) want = Math.ceil($("board").scrollHeight) + 4;
-  else {
-    try {
-      const f = window.frameElement, main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement;
-      const top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
-      want = Math.max(LEAST, Math.floor(window.parent.innerHeight - top - GUTTER));
-    } catch (e) { /* the least height */ }
+/** The type's size for a page `w` by `h` pixels, how far under full size that is, and whether the
+ * panels take the upright layout. A window too small for the page gets a smaller page, never a
+ * scroll. */
+export function fit(w, h, screen) {
+  if (w < PHONE) return {px: 12.5, k: 1, upright: false};
+  if (w < 1000 && h > w) {
+    const px = Math.max(5.5, Math.min(13, w / 64, h / 84));
+    return {px, k: Math.min(1, px / 11), upright: true};
   }
+  const k = Math.max(0.5, Math.min(1, w / WIDE, h / TALL));
+  return {px: k < 1 ? 11 * k : Math.max(11, Math.min(15.5, 0.0083 * w, 0.0149 * screen)), k, upright: false};
+}
+
+/* What the window leaves under the top of this frame. */
+function room() {
+  try {
+    const f = window.frameElement, main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement;
+    const top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
+    return Math.max(200, Math.floor(window.parent.innerHeight - top - GUTTER));
+  } catch (e) { return TALL; }          // the host cannot be measured
+}
+
+/* The frame ends where the window does, and the page behind it is held still (theme.py reads the
+   mark). A phone's is as tall as what it holds. */
+function measure() {
+  const want = stacked() ? Math.ceil($("board").scrollHeight) + 4 : room();
+  try { window.frameElement.toggleAttribute("data-fixed", !stacked()); } catch (e) { /* another origin */ }
   if (Math.abs(want - height) > 1) { height = want; post("streamlit:setFrameHeight", {height}); }
 }
 
-/* Type follows the window, as the panels do, between 11 and 15.5 pixels. */
+/* Type follows the window, as the panels do. */
 function scale() {
-  let tall = 900;
-  try { tall = window.parent.innerHeight; } catch (e) { /* as above */ }
-  const px = stacked() ? 12.5 : Math.max(11, Math.min(15.5, 0.0083 * window.innerWidth, 0.0149 * tall));
-  document.documentElement.style.fontSize = px.toFixed(2) + "px";
+  let screen = 900;
+  try { screen = window.parent.innerHeight; } catch (e) { /* as above */ }
+  const {px, k, upright} = fit(window.innerWidth, room(), screen), root = document.documentElement;
+  root.style.fontSize = px.toFixed(2) + "px";
+  root.style.setProperty("--k", k.toFixed(3));
   document.body.classList.toggle("stacked", stacked());
+  document.body.classList.toggle("upright", upright);
 }
 
 function settle() {

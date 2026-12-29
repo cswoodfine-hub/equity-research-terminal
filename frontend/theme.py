@@ -2050,6 +2050,9 @@ iframe[title*="components.financials"] {{ display: block; }}
 /* The Forecast page's frame (components/forecasttab): never dimmed while a rerun reads on. */
 [class*="st-key-forecasttab_"], [class*="st-key-forecasttab_"][data-stale] {{ opacity: 1 !important; }}
 [class*="st-key-forecasttab_"] iframe {{ display: block; }}
+/* It fits the window, so the page behind it holds still. Its frame takes the mark off on a phone. */
+[data-testid="stMain"]:has([role="tabpanel"]:not([hidden]) [class*="st-key-forecasttab_"] iframe[data-fixed]) {{
+  overflow: hidden; overscroll-behavior: none; }}
 [class*="st-key-fcb_page_"] [data-testid="stVerticalBlock"] {{ gap: 0.45rem; }}
 [data-baseweb="tab-panel"]:has(.no-rail) [class*="st-key-fcb_page_"]
   [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]),

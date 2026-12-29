@@ -1,9 +1,9 @@
 /* The Forecast tab. Colours are the terminal's own (components/tokens.py); every size is in
    rem, which frame.js sets from the window, so the page fits it whole. */
 :root{color-scheme:dark;--ground:#0C1417;--panel:#111B1F;--lift:#1A282D;--rule:#1F2E33;--rule2:#2E4249;--faint:#17242A;--text:#E8EDEA;--soft:#B9C5C6;--muted:#8D9EA5;--up:#4C9A7A;--upt:#62B08F;--down:#C4553B;--downt:#E07C65;--flag:#D9B26B;--pipe:#8B7FC7;--pipet:#ABA2DE;
---ui:'Archivo',-apple-system,'Segoe UI',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;--sm:max(10px,.88rem);--gap:clamp(6px,.55vw,11px);--rh:1.62rem}
+--ui:'Archivo',-apple-system,'Segoe UI',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;--k:1;--sm:max(10px*var(--k),.88rem);--gap:clamp(6px,.55vw,11px);--rh:1.62rem}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{margin:0;background:transparent;color:var(--text);font:400 1rem/1.4 var(--ui);font-variant-numeric:tabular-nums lining-nums;overflow:hidden}
 button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 h2,p{margin:0;font-weight:400}a{color:inherit}[hidden]{display:none!important}
@@ -21,7 +21,7 @@ h2,p{margin:0;font-weight:400}a{color:inherit}[hidden]{display:none!important}
 .sw{display:flex;flex:none;background:var(--ground);border-radius:5px;padding:2px}.sw button{height:1.4rem;padding:0 .55rem;border-radius:4px;color:var(--muted);font-size:var(--sm);white-space:nowrap}.sw button:hover:enabled{color:var(--text)}.sw [aria-pressed=true]{background:var(--rule2);color:var(--text);font-weight:500}.sw :disabled{opacity:.35;cursor:default}
 .dd{background:var(--lift);border-radius:5px;height:1.5rem;padding:0 .6rem;color:var(--soft);font-size:var(--sm);white-space:nowrap}.dd:hover{color:var(--text);background:var(--rule2)}.dd:disabled{opacity:.6}.dd::after{content:'';display:inline-block;width:.38em;height:.38em;border:solid;border-width:0 1.3px 1.3px 0;transform:rotate(45deg) translate(-.15em,-.15em);margin-left:.55em}.nd::after{display:none}select.dd{appearance:none;-webkit-appearance:none}select option{background:#1A282D}
 .fill{flex:1;min-height:0;position:relative;overflow:hidden}
-svg{display:block}svg text{font:400 max(9.5px,.84rem) var(--mono);fill:var(--muted);letter-spacing:-.02em}svg .u{font-family:var(--ui);letter-spacing:0}svg .t{fill:var(--text)}svg .b{font-weight:600}svg .halo{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}.pick{cursor:pointer}
+svg{display:block}svg text{font:400 max(9.5px*var(--k),.84rem) var(--mono);fill:var(--muted);letter-spacing:-.02em}svg .u{font-family:var(--ui);letter-spacing:0}svg .t{fill:var(--text)}svg .b{font-weight:600}svg .halo{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}.pick{cursor:pointer}
 
 /* the call */
 #call{grid-column:1/-1;flex-direction:row;align-items:center;gap:1.3rem;padding:.45rem 1rem}
@@ -67,15 +67,19 @@ table{border-collapse:collapse;width:100%;font-size:var(--sm)}th{font-weight:400
 .tried{flex:none;width:10.5rem;font-size:var(--sm);color:var(--soft)}#tried{font-weight:600;font-size:1rem;line-height:1.2;color:var(--text);white-space:nowrap}#undo{width:100%;margin-top:.25rem;text-decoration:underline}#undo:disabled{text-decoration:none;cursor:default}
 .mv{grid-template-columns:minmax(0,14rem) 5rem minmax(0,1fr) 5rem}.sub{margin-top:.35rem;border-top:1px solid var(--rule2);padding-top:.2rem}.sets{overflow:auto;flex:1;min-height:0}.sets>div{display:flex;gap:.6rem;align-items:baseline;line-height:1.35;margin-bottom:.2rem;color:var(--soft)}
 .in{overflow:auto}.in th{background:var(--panel)}.in td:first-child{white-space:nowrap;padding-right:1rem}.hv{font-weight:600}.wd{width:44%}.wn{width:27%}
-.tag{font-size:max(9.5px,.8rem);border-radius:3px;padding:.05rem .4rem;white-space:nowrap}.tag.e{background:#4C9A7A2b;color:#8CCDB0}.tag.p2{background:#D9B26B2b;color:#E5C78F}.tag.a{background:#C4553B33;color:#EFA08D}.tag.z{background:var(--rule2);color:var(--soft)}
+.tag{font-size:max(9.5px*var(--k),.8rem);border-radius:3px;padding:.05rem .4rem;white-space:nowrap}.tag.e{background:#4C9A7A2b;color:#8CCDB0}.tag.p2{background:#D9B26B2b;color:#E5C78F}.tag.a{background:#C4553B33;color:#EFA08D}.tag.z{background:var(--rule2);color:var(--soft)}
 .src{color:var(--soft);line-height:1.35}.src.m{color:var(--muted)}.src a,.host a{color:#9CC3F2}.more{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;overflow-wrap:anywhere}.more.op{display:block}
 .gs{display:flex;gap:2.4rem}.gs>div{flex:1}.gs p{margin-bottom:.3rem}.hm td{text-align:center;font-family:var(--mono);padding:.42rem .3rem;border:2px solid var(--panel);border-radius:4px}.hm th{text-align:center;position:static}.hm .me{outline:1.5px solid var(--text);font-weight:600}
 .wk{columns:2;column-gap:2.4rem;line-height:1.5}.wk p{margin-bottom:.4rem;break-inside:avoid;overflow-wrap:anywhere}.wk b{color:var(--text);font-weight:600}
 /* what the terminal's own page writes for the gate and for Medicare */
-.host{color:var(--soft);line-height:1.45}.host .t{color:var(--muted)}.host .t.n{color:var(--text)}.host .k{color:var(--muted);white-space:nowrap}.host .v{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--text)}.host .v.down{color:var(--downt)}.host .muted,.host .none,.host .m,.host .mc-sub,.host .byline,.host .mc-minor td{color:var(--muted);padding:revert-layer}.host .n{font-family:var(--mono)}.host .subhead{font-weight:600;color:var(--text);margin:.6rem 0 .2rem}.host .byline{font-size:var(--sm);margin:.2rem 0 .4rem}.host .mc-sub{display:block;font-size:max(9.5px,.8rem)}.host .mc-flag{border-left:2px solid var(--flag);padding:.2rem 0 .2rem .6rem}.host sup{color:var(--flag)}.host summary{cursor:pointer;color:var(--muted)}
+.host{color:var(--soft);line-height:1.45}.host .t{color:var(--muted)}.host .t.n{color:var(--text)}.host .k{color:var(--muted);white-space:nowrap}.host .v{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--text)}.host .v.down{color:var(--downt)}.host .muted,.host .none,.host .m,.host .mc-sub,.host .byline,.host .mc-minor td{color:var(--muted);padding:revert-layer}.host .n{font-family:var(--mono)}.host .subhead{font-weight:600;color:var(--text);margin:.6rem 0 .2rem}.host .byline{font-size:var(--sm);margin:.2rem 0 .4rem}.host .mc-sub{display:block;font-size:max(9.5px*var(--k),.8rem)}.host .mc-flag{border-left:2px solid var(--flag);padding:.2rem 0 .2rem .6rem}.host sup{color:var(--flag)}.host summary{cursor:pointer;color:var(--muted)}
 
-@media (min-width:1000px) and (max-width:1299px){.t .row{gap:.45rem;grid-template-columns:minmax(7.2rem,9rem) minmax(2rem,1fr) 4.5rem 7.2rem 4.4rem 4.6rem 4.5rem 4.2rem 5rem 5rem 3.9rem}#call{gap:1rem}.figs{gap:1.15rem}.hd1 .figs{gap:1.05rem}}
-/* a narrow window: the panels one under another */
+@media (max-width:1299px){.t .row{gap:.45rem;grid-template-columns:minmax(7.2rem,9rem) minmax(2rem,1fr) 4.5rem 7.2rem 4.4rem 4.6rem 4.5rem 4.2rem 5rem 5rem 3.9rem}#call{gap:1rem}.figs{gap:1.15rem}.hd1 .figs{gap:1.05rem}}
+/* a window taller than it is wide: the chart and the assets across it, the value beside the rest */
+.upright #board{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,62fr) minmax(0,38fr)}.upright #call{flex-wrap:wrap;row-gap:.4rem}.upright #call .say{flex-basis:60%}.upright #call .figs{flex:1 0 100%;justify-content:space-between}
+.upright .col:last-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.upright #value{grid-row:1/3}
+.upright .grid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,31fr) minmax(0,40fr) minmax(0,29fr)}.upright #value .h{flex-wrap:wrap;row-gap:0}.upright .hd1{flex-wrap:wrap}
+/* a phone: the panels one under another */
 .stacked{overflow:auto}.stacked #board{display:block;height:auto}.stacked .col{display:block}.stacked .p{margin-bottom:8px}.stacked #call,.stacked #call .figs{flex-wrap:wrap}.stacked #time{height:27rem}.stacked #assets{height:31rem}.stacked #assets .fill{overflow-x:auto}.stacked .t .row{min-width:64rem}.stacked #range{height:23rem}.stacked .ctl,.stacked .h{flex-wrap:wrap}.stacked .cc{overflow:auto;height:96vh}.stacked .grid{display:block}.stacked .grid #c1,.stacked .grid #c4{height:27rem}.stacked .hd1,.stacked .hd1 .figs{flex-wrap:wrap}.stacked .hd1 .figs{margin:0}.stacked .lab label{min-width:0}
 @media (max-width:1299px){.lab{gap:1.1rem}.lab b{float:none;display:block}}
 @media (prefers-reduced-motion:no-preference){.gro{animation:gr .35s ease-out;transform-box:fill-box;transform-origin:bottom}}@keyframes gr{from{transform:scaleY(.6);opacity:.2}}

@@ -4,7 +4,7 @@ One screen for the company and a card over it for an asset, 29 December 2026 (`f
 
 ## The page
 
-From 1000px wide it fills the window and never scrolls; narrower, the panels stack. Type runs from 11 to 15.5px with the window.
+It is fixed to the window: nothing scrolls up, down or sideways, at any size of computer or iPad window. Type runs from 11 to 15.5px with the window, and a window too small for the page (under about 1140 by 600 pixels of page) gets the whole page smaller. A window taller than it is wide puts the chart and the assets across it and the value beside the rest. Where the range has more rows than room it shows the main ones and says how many of how many. Only a phone stacks the panels and scrolls. The long lists scroll inside their own box.
 
 | Panel | Holds |
 |---|---|
