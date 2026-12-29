@@ -36,6 +36,7 @@ import class_panel_view as CPV
 import calendar_view
 import ask_page
 import catalysts_page
+import catalysts_tab_page
 import company_home
 import topbar
 import footprint_page
@@ -13002,19 +13003,21 @@ def _company_tabs():
         # --- Catalysts -------------------------------------------------------
     if not _lazy or catalysts_tab.open:
         with catalysts_tab:
-            # A company in the redesign set opens on what can move the share, on one screen:
-            # every readout in the next 24 months, soonest first, each priced gate's odds and
-            # value at risk and to gain on its row, each row's full card a click away, the
-            # gate's drawn with the Next gate block's own builders. Every other company keeps the tab below exactly, and so does this one
-            # when the view's read fails.
-            # The readouts that have landed, each tied to its study and recorded with its
-            # source, and beside them, as a different thing, what was reported and is held
-            # with why. Above whichever catalyst view draws, because it is the one thing on
-            # the tab that may be hours old, and it renders nothing at all on the weeks
-            # there is nothing, which is most of them.
-            catalysts_page.landed_block(api_base, ticker)
-            drawn = (_catalysts_redesigned(ticker)
-                     and catalysts_page.render(api_base, ticker, _CATALYSTS_KIT))
+            # One frame holds the tab (catalysts_tab_page): what is at stake, when it lands,
+            # every readout with its odds and value, the one selected, and what has landed.
+            # ER_CATALYSTS_PAGE=0 draws the page it replaced, and so does a view that could
+            # not be read; ER_CATALYSTS_REDESIGN=0 draws the one before that.
+            drawn = (_catalysts_redesigned(ticker) and catalysts_tab_page.on()
+                     and catalysts_tab_page.render(api_base, ticker, _CATALYSTS_KIT, api_get.clear))
+            if not drawn:
+                # The readouts that have landed, each tied to its study and recorded with its
+                # source, and beside them, as a different thing, what was reported and is held
+                # with why. Above whichever catalyst view draws, because it is the one thing on
+                # the tab that may be hours old, and it renders nothing at all on the weeks
+                # there is nothing, which is most of them.
+                catalysts_page.landed_block(api_base, ticker)
+                drawn = (_catalysts_redesigned(ticker)
+                         and catalysts_page.render(api_base, ticker, _CATALYSTS_KIT))
             if not drawn:
                 _catalysts_today(api_base, ticker, feed)
 
