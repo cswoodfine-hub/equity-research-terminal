@@ -172,6 +172,21 @@ def answers(page: dict) -> dict:
     return {view: {"lead": lead, "more": more} for view, (lead, more) in told.items()}
 
 
+def _by_word(site: dict, drugs: list) -> str:
+    """A warning where most of the sales a plant leads the page with are tied to it by trade
+    press and nothing better."""
+    ties: dict = {}
+    for link in site["links"]:
+        if link["mine"] and link["counted"] and link["product"] in drugs:
+            ties.setdefault(link["product"], []).append(link)
+    worth = {name: rows[0]["revenue"]["value"] for name, rows in ties.items()}
+    weak = [name for name in drugs if all(l["rating"] == "D" for l in ties[name])]
+    if 2 * sum(worth[name] for name in weak) < sum(worth.values()) or not weak:
+        return ""
+    these = ("it" if len(drugs) == 1 else "them") if len(weak) == len(drugs) else _and(weak)
+    return f"Only trade press ties {these} to this plant."
+
+
 def _covered(page: dict) -> str:
     """How much of the revenue the plants on file speak for, where it is not all of it."""
     revenue = page["revenue"]
@@ -358,7 +373,9 @@ def plants(page: dict) -> tuple:
         said = _made(held["products"], {step for of in does.values() for step in of}, top["place"])
         return (f"{held['share']:.0%} of {_owned(name)} {held['year']} revenue, "
                 f"{money(held['value'], held['unit'])}, comes from {said}.",
-                f"{_backup(does)} {_covered(page) or _coming(page, held['products'])}".strip())
+                " ".join(filter(None, (
+                    _by_word(top, held["products"]), _backup(does),
+                    _covered(page) or _coming(page, held["products"])))))
     rests = sole["revenue"]
     drugs = rests["only_products"]
     # A company can say "our only plant" and still have an outside firm make the medicine.

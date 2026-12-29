@@ -340,6 +340,22 @@ def test_what_is_surely_made_at_a_plant_leaves_the_weaker_ties_out(conn):
     assert "Voxzogo" in novato["products"] and "Voxzogo" not in novato["firm"]["products"]
 
 
+def test_a_plant_tied_to_its_medicines_by_trade_press_alone_says_so():
+    def link(product, rating, value):
+        return {"product": product, "mine": True, "counted": True, "rating": rating,
+                "revenue": {"value": value}}
+    both = {"links": [link("One", "D", 5), link("Two", "D", 3)]}
+    assert words._by_word(both, ["One", "Two"]) == "Only trade press ties them to this plant."
+    assert words._by_word(both, ["One"]) == "Only trade press ties it to this plant."
+    most = {"links": [link("One", "D", 5), link("Two", "B", 3)]}
+    assert words._by_word(most, ["One", "Two"]) == "Only trade press ties One to this plant."
+    # A smaller medicine is marked on the plant's own card, and one better source is enough.
+    few = {"links": [link("One", "B", 5), link("Two", "D", 3)]}
+    backed = {"links": [link("One", "D", 5), link("One", "C", 5)]}
+    assert words._by_word(few, ["One", "Two"]) == ""
+    assert words._by_word(backed, ["One"]) == ""
+
+
 def test_a_partners_sales_carry_no_share_of_the_companys_own(page):
     raritan = _site(page("LEGN"), "raritan-legend")["revenue"]
     assert raritan["value"] == pytest.approx(1_887e6)
