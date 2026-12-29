@@ -44,16 +44,19 @@ identical.
   with its source. `footprint/README.md` has the rules for a row, two of which the page's words
   depend on.
 - **A sale counts for the company that reports it** (`footprint._revenue`). Regeneron's Eylea and
-  Eylea HD held Bayer's sales too, and AbbVie's Botox and Biogen's Tysabri had none, so the share of
-  2025 revenue with a plant on file moves: Regeneron 96% to 85%, AbbVie 62% to 77%, Biogen 40% to
-  57%, Amgen 79% to 83%, Roche 72% to 73%. The page also says whose figure it is where another company
+  Eylea HD held Bayer's sales too, and AbbVie's Botox and Biogen's Tysabri had none. Under the old
+  rule the share of 2025 revenue with a plant on file would have read 96% for Regeneron, where it is
+  85%, 62% for AbbVie (77%), 40% for Biogen (57%), 79% for Amgen (83%) and 72% for Roche (73%). None
+  of the five had plant records on the live tab. There it mislabelled three reported figures as our
+  own: Galafold, Pombiliti and Vyjuvek. The page also says whose figure it is where another company
   reported it (Galafold's 2025 sales are Amicus's) and when it is a pace and not a year's sales.
   Nothing outside the tab reads this.
 - **"Rated A or B only" leaves out a weakly sourced tie** and not only a weakly sourced place. 13
   plants show a smaller figure with it on. Where trade press alone ties the headline plant to its
   medicines the line below says so, which is Eli Lilly's Concord.
-- **Records corrected**: Carvykti's virus is made in Bern, with Sassenheim planned; Pluvicto's plant
-  in Millburn; Kresladi's two centres; Elevidys's 82 centres and Carvykti's 172; Viking's 74 staff;
+- **Records corrected**: Carvykti's virus is placed in Bern, which is our reading (Johnson & Johnson
+  names Switzerland, and Bern is its one Swiss plant on the US label), with Sassenheim planned;
+  Pluvicto's plant in Millburn; Kresladi's two centres; Elevidys's 82 centres and Carvykti's 172; Viking's 74 staff;
   and 36 site notes that said no source named a medicine where a link did.
 - **306 more trials go by their study name**, read from the registry's title where its own field for
   it is blank (`footprint_trials.study_name`).
