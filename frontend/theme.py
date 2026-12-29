@@ -138,6 +138,7 @@ _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
 _DRUGCARD_CSS = (_ASSETS / "drugcard.css").read_text()
 # The top bar (.tb-) and the tab strip it carries.
 _TOPBAR_CSS = (_ASSETS / "topbar.css").read_text()
+_FIXEDPAGE_CSS = (_ASSETS / "fixedpage.css").read_text()
 # The Holdings tab around its frame.
 _HOLDINGS_CSS = (_ASSETS / "holdings.css").read_text()
 
@@ -2591,6 +2592,7 @@ iframe[title*="components.portfolio"] {{ display: block; }}
      than four and two. The second count is computed alongside the first. */
   .leads {{ grid-template-columns: repeat(var(--lead-cols-narrow, 2), minmax(0, 1fr)); }}
 }}
+{_FIXEDPAGE_CSS}
 </style>
 """
 

@@ -6,7 +6,7 @@ import {EVENTS, eventWords, lane} from "./events.js";
 import {$, rem} from "./frame.js";
 
 const {esc, num, pct, price, dayWords, returns, smooth} = C;
-const OURS = "#EC8A72", STREET = "#B9C5C6";
+const STREET = "#B9C5C6";
 
 function tipAt(el, x, y, html) {
   const tip = $(".tip", el), W = el.clientWidth, H = el.clientHeight;
@@ -57,7 +57,7 @@ export function priceChart(el, {name, rows, events, ours, street, animate}) {
   const words = price(now), tagW = (words.length * 0.6 + 0.6) * r, tagX = small ? W - tagW - 2 : x1 + 0.55 * r, yNow = y(now);
   const placed = [];
   for (const [k, v] of aims.sort((p, q) => Math.abs(p[1] - now) - Math.abs(q[1] - now))) {
-    const c = k === "ours" ? OURS : STREET, dir = v < now ? 1 : -1;
+    const c = k === "ours" ? C.aimInk(v, now) : STREET, dir = v < now ? 1 : -1;
     let ty = y(v);
     while (placed.some((q) => Math.abs(q - ty) < 1.45 * r)) ty += dir * 0.3 * r;
     ty = Math.max(1.1 * r, Math.min(H - foot - 0.4 * r, ty));
