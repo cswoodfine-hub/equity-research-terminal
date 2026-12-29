@@ -212,6 +212,24 @@ def test_live_app_draws_the_page():
     test.query_params["ticker"] = "VRTX"
     test.session_state["_uv_tab_click"] = "Forecast"      # a Streamlit that draws the open tab alone
     test.run()
-    assert not test.exception, test.exception
-    frames = [e.proto.component_name for e in test.get("component_instance")]
-    assert any(name.endswith("forecasttab") for name in frames), frames
+    try:
+        assert not test.exception, test.exception
+        frames = [e.proto.component_name for e in test.get("component_instance")]
+        assert any(name.endswith("forecasttab") for name in frames), frames
+    finally:
+        _let_the_reads_land("VRTX")
+
+
+def _let_the_reads_land(ticker: str) -> None:
+    """Wait for what the page asked and did not wait for. It is drawn after ``BOARD_S`` with
+    the slow reads still running, and on an API that has just started those take minutes:
+    left behind, they held up the next file's page past its own limit
+    (``test_forecast_tab_ui``, GitHub's run of 2026-12-29). An API that is warm answers at
+    once. Nothing is tested here, so a read that fails is passed over."""
+    import forecast_tab_view as V
+    for read in V.READS.values():
+        try:
+            with urllib.request.urlopen(f"{BASE}/companies/{ticker}/{read}", timeout=300) as r:
+                r.read()
+        except (urllib.error.URLError, OSError):
+            continue
