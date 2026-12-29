@@ -4393,7 +4393,12 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     A product on sale whose forecast opens a year later (Alnylam's Amvuttra) has no row in
     the year read. ``revenue_gap`` takes its base out of the filed figure, as the model
     opens; ``revenue_gap_gross`` counts it at its base on the model's side instead, so
-    the lines that open later are tested and not only set aside."""
+    the lines that open later are tested and not only set aside.
+
+    A line the filer reports beside its net sales (Sanofi's and Novartis's other revenues)
+    is not in the filed revenue, so neither gap counts it: it comes out of the modelled
+    side and is named in ``beside_filed_revenue``. Its costs and its profit are in the
+    filed ones, and stay on both sides."""
     co = ctx["company"]
     selling_parts = [p for p in parts
                      if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
@@ -4406,8 +4411,12 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     # filed revenue it is set against, and it is named, rather than the year moving on to
     # one the filings do not reach and reading growth as a gap.
     later = [p for p in selling_parts if min(p["dcf_years"]) > year]
-    later_base = sum((p.get("base_revenue") or 0.0) for p in later)
+    beside = [p for p in selling_parts
+              if "line" in p and not p.get("in_reported_revenue", True)]
+    later_base = sum((p.get("base_revenue") or 0.0) for p in later
+                     if not any(p is q for q in beside))
     revenue = _by_year(parts, "revenue").get(year, 0.0)
+    compared = revenue - _by_year(beside, "revenue").get(year, 0.0)
     cogs = _by_year(parts, "cogs").get(year, 0.0) + _by_year(parts, "royalty").get(year, 0.0)
     selling = _by_year(parts, "sga").get(year, 0.0)
     ga = next((f["cost"] for f in ga_flows if f["year"] == year), 0.0)
@@ -4445,8 +4454,8 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     flags = []
     gap = gross = result_gap = None
     if against and against > 0:
-        gap = revenue / against - 1.0
-        gross = (revenue + later_base) / whole_scaled - 1.0
+        gap = compared / against - 1.0
+        gross = (compared + later_base) / whole_scaled - 1.0
         if abs(gap) > YEAR_ONE_REVENUE_TOLERANCE:
             flags.append(f"revenue {gap:+.0%} against {against_words}"
                          + (f" as the model opens ({gross:+.0%} with the lines that open "
@@ -4472,6 +4481,9 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
                              "asset_id": p.get("asset_id"),
                              "first_year": min(p["dcf_years"]),
                              "base_revenue": p.get("base_revenue")} for p in later],
+            "beside_filed_revenue": [
+                {"name": p["line"], "revenue": _by_year([p], "revenue").get(year, 0.0)}
+                for p in beside],
             "modelled": {"revenue": revenue, "cogs": cogs, "sga": selling + ga,
                          "selling": selling, "g_and_a": ga, "rd": rd,
                          "development": development.get(year, 0.0), "operating": result},

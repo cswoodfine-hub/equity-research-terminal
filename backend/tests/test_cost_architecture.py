@@ -632,6 +632,37 @@ def test_the_lines_that_open_later_are_tested_at_their_base_and_not_only_set_asi
     assert got["operating_gap"] is None             # not read while a product is out
 
 
+def test_income_reported_beside_net_sales_is_set_against_nothing_in_the_revenue_check():
+    """Sanofi's other revenues and its royalty on Amvuttra are booked beside net sales, so
+    the filed figure never held them. Counted on the model's side alone they read as
+    growth, and the base of one that opens a year later came out of net sales it was
+    never in."""
+    def beside(name, revenue, base, opens=2026):
+        line = _selling(revenue=revenue, base=base, asset_id=None, opens=opens)
+        del line["is_marketed"]
+        line.update(line=name, name=None, in_reported_revenue=False)
+        return line
+    filed = _to_date(rev_2025_12=1000.0, rev_2025_9=660.0, rev_2026_9=792.0)
+    sold = _selling(revenue=1200.0, base=1000.0)
+    lines = [beside("Other revenues", 150.0, 140.0),
+             beside("Amvuttra royalty", 130.0, 100.0, opens=2027)]
+    got = _year_one_of([sold, *lines], filed)
+    assert got["revenue_gap"] == pytest.approx(0.0) == got["revenue_gap_gross"]
+    assert got["filed_revenue_compared"] == pytest.approx(1200.0) and not got["flags"]
+    assert got["modelled"]["revenue"] == pytest.approx(1350.0)      # still the whole
+    assert got["beside_filed_revenue"] == [
+        {"name": "Other revenues", "revenue": pytest.approx(150.0)},
+        {"name": "Amvuttra royalty", "revenue": pytest.approx(0.0)}]
+    assert got["opens_later_base"] == 0.0
+    # The same lines inside the reported total are read on both sides, as before.
+    for line in lines:
+        line["in_reported_revenue"] = True
+    got = _year_one_of([sold, *lines], filed)
+    assert got["filed_revenue_compared"] == pytest.approx(1100.0)
+    assert got["revenue_gap"] == pytest.approx(1350.0 / 1100.0 - 1.0)
+    assert got["beside_filed_revenue"] == []
+
+
 def test_the_operating_result_is_read_on_the_same_span():
     filed = _to_date(rev_2025_12=1000.0, rev_2025_9=660.0, rev_2026_9=792.0, op_2026_9=198.0)
     got = _year_one_of([_selling(revenue=1200.0)], filed, operating=250.0)
