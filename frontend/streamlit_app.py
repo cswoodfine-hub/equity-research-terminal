@@ -38,6 +38,7 @@ import topbar
 import footprint_page
 import forecast_board_view as FB
 import price_chart
+import financials_tab_page
 import price_tab_page
 import revenue_mix
 import scorecard_chart
@@ -11742,6 +11743,217 @@ if asof_state:
         f'{(asof_state.get("history_begins") or "—")[:10]} · clear the sidebar date '
         'to return to live</div>', unsafe_allow_html=True)
 
+def _financials_before() -> None:
+    """The Financials tab as it stood until 2026-12-29: two summary strips, the earnings
+    report, the trend and one statement at a time."""
+    # The widget key is the source of truth, read before the widget renders. Keeping
+    # a second copy of the choice would fetch on the previous basis for one rerun,
+    # so the grid would lag a click behind the control.
+    basis_key = f"fin_basis_{ticker}"
+    wanted = st.session_state.get(basis_key, "Quarterly")
+
+    def fetch(basis):
+        # Twelve columns, not six. A pharma quarter carries stocking and launch
+        # timing, so a year and a half of them cannot show what is seasonal and what
+        # is the trend, and the growth lens needs a year of history behind the oldest
+        # column it prints.
+        return api_get(api_base, f"/companies/{ticker}/statements"
+                                 f"?basis={basis}&periods={STATEMENT_PERIODS}")
+
+    built = fetch("annual" if wanted == "Annual" else "quarterly")
+    if built["basis"] == "quarterly" and not built["has_interim"]:
+        built = fetch("annual")     # a 20-F filer has no quarters to show
+    snapshot = built.get("snapshot")
+
+    # --- The two readings, side by side -------------------------------
+    # A quarter's income statement and a year's cash flow are different bases, and
+    # each half says which it is on its own rule. They share one band, four figures
+    # a half, over the two histories below, which split the page at the same line.
+    # They were two full-width rows, since at half a page a five-figure strip
+    # wrapped its last figure; at four a half they fit, and the row they give back
+    # is a hundred pixels the statements start higher by.
+    #
+    # This tab is what the company filed. Guidance, the street and the book's own
+    # figures are the forward view and sit on the forecast tab, behind More.
+    #
+    # Keyed so the stylesheet can tell the tab's first sections from the rest.
+    if snapshot:
+        # The latest report leads the tab where there is one: a word and a sentence
+        # for what it was, then the filed figures beside how they landed. Under it,
+        # what made the quarter beside the year's cash. With no report on file the
+        # tab is as it was, the filed period beside the year.
+        report = _earnings_report(api_base, ticker)
+        with st.container(key=f"fin_lead_{ticker}"):
+            if report:
+                _report_lead(report)
+            left, right = st.columns(2, gap="medium")
+        # Named from the period the figures are for, never from the statements'
+        # basis below. Keyed on that, choosing Annual retitled this "The year" over
+        # the same quarter's figures.
+        lead_is_year = snapshot.get("period_type") == "FY"
+        with left:
+            section("The year" if lead_is_year else "The quarter",
+                    snapshot_meta(snapshot), basis=snapshot.get("label") or "")
+            st.markdown(snapshot_strip(snapshot), unsafe_allow_html=True)
+        if report:
+            with right:
+                _report_landed(report)
+            lower_left, lower_right = st.columns(2, gap="medium")
+            with lower_left:
+                _report_context(report)
+            with lower_right:
+                _cash_block(api_base, ticker, lead_is_year=lead_is_year)
+        else:
+            with right:
+                _cash_block(api_base, ticker, lead_is_year=lead_is_year)
+    elif built["is_sec_filer"]:
+        left, right = st.container(key=f"fin_lead_{ticker}"), st.container()
+        # A company with no revenue is not a company with no financials. Dyne has
+        # thirty-one quarters of equity and twenty-three of net loss on file, and
+        # this tab told it there were none, because the snapshot leads on revenue
+        # and returns nothing without it. Seven companies in the universe read that
+        # way, all of them in the two engines built for companies that have no
+        # product yet.
+        _pre_revenue_blocks(api_base, ticker, left, right)
+    else:
+        state(f"{ticker} does not file with the SEC",
+              "EDGAR holds no company facts for a company the SEC does not "
+              "register. Roche and Bayer each publish a workbook of their own, "
+              f"which the refresh reads, and {ticker}'s has not loaded yet.")
+
+    if snapshot or built["is_sec_filer"]:
+        # One figure from all three statements, showing one thing at a time: the
+        # reader picks it. It takes the place of two charts that answered half a
+        # question each, growth against margin and where the money went, and of the
+        # statements grid as the thing the eye lands on. The grid is still here,
+        # one press away.
+        #
+        # Built as SVG, like every chart: one made inside a hidden tab is measured at
+        # a few pixels and draws about 160px wide for good.
+        statements_on_file = built.get("statements") or {}
+        currency = built.get("currency") or ""
+        business = business_figure.prepare(statements_on_file, built.get("trend"))
+        # Whether there is a figure at all is whether the first view draws: revenue
+        # in two periods. Without it the tab falls back to the panels below.
+        figure = business_figure.render(business, currency, "income")
+        if figure:
+            # One figure, and a selector for what it shows. The three views of the
+            # chain come first, then every line of the three statements on its own.
+            # They were drawn stacked, all at once, and read as three charts' worth
+            # of marks; one at a time, each has the height to be read.
+            views = dict(list(business_figure.VIEWS)
+                         + business_figure.line_options(statements_on_file))
+            view_key = f"fin_view_{ticker}"
+            # A line chosen on one basis may not exist on the other. Back to the
+            # first view then, before the widget is built on a value it cannot hold.
+            if st.session_state.get(view_key) not in views:
+                st.session_state[view_key] = "income"
+            chosen = st.session_state[view_key]
+            # How to read it, on the rule and not under the figure: the tab is one
+            # screen, and a line of text below the figure was a line the fold beneath
+            # it was pushed off by. A quarter's cash is derived, and says so here.
+            reading = ("the line is what came in · the stack is where it went · "
+                       "the gap is what was kept" if chosen in ("income", "cash")
+                       else None)
+            if chosen == "cash" and built["basis"] == "quarterly":
+                reading = ("each quarter worked out of the year-to-date figures a "
+                           "10-Q prints · " + reading)
+            section("The business, period by period", reading)
+            with st.container(horizontal=True, key=f"fin_ctl_{ticker}"):
+                _fc_label("Show")
+                chosen = st.selectbox("Show", list(views), format_func=views.get,
+                                      key=view_key, width=300,
+                                      label_visibility="collapsed")
+                # The basis is the figure's and the statements' both, so it sits
+                # here, over the first of them, and not in the fold with the second.
+                if built["has_interim"]:
+                    _fc_label("Basis")
+                    st.segmented_control(
+                        "Basis", ["Quarterly", "Annual"], default="Quarterly",
+                        label_visibility="collapsed", key=basis_key)
+            drawn = (business_figure.render(business, currency, chosen)
+                     if chosen in dict(business_figure.VIEWS)
+                     else business_figure.render_line(statements_on_file, chosen,
+                                                      currency))
+            if drawn:
+                st.markdown(f'<div class="trend biz">{drawn}</div>',
+                            unsafe_allow_html=True)
+            else:
+                state(f"Nothing to draw for {html_escape(views[chosen].lower())}",
+                      "The filer tags too little of it over these periods.")
+        else:
+            # Too little revenue on file to draw the figure: a developer with no
+            # sales, or a filer with one period. What it is judged on instead is
+            # whether the cash lasts, which the Runway tab answers at length and
+            # this says in one panel.
+            _trend_col, _alloc_col = st.columns(2, gap="medium")
+            with _trend_col:
+                panel = trend_module.render(built.get("trend") or [], built["basis"])
+                if panel:
+                    section("Growth against margin",
+                            f'{len(built["trend"])} periods on file')
+                    st.markdown(f'<div class="trend">{panel}</div>',
+                                unsafe_allow_html=True)
+                else:
+                    _cash_panel(built)
+            with _alloc_col:
+                if snapshot:
+                    _allocation_band(api_base, ticker)
+
+    if snapshot or built["is_sec_filer"]:
+        # The statements, line by line, behind a fold that starts closed. The figure
+        # above is how the three of them are read; the grid is where one cell is
+        # looked up, and a grid of a hundred and fifty figures open on arrival was
+        # what the page showed first and what was read last.
+        with st.container(key=f"fin_stmt_{ticker}"):
+            fold = st.expander("The statements, line by line", expanded=False)
+        with fold:
+            # One row, each choice named by a key beside it, the way the forecast
+            # tab sets a chart's choices.
+            with st.container(horizontal=True, key=f"fin_ctl_s_{ticker}"):
+                # Where the figure could not be drawn its basis control is not on
+                # the page, so it is offered here. An annual-only filer gets no
+                # toggle at all: a control that can only produce an empty grid is
+                # worse than none.
+                if built["has_interim"] and not figure:
+                    _fc_label("Basis")
+                    st.segmented_control(
+                        "Basis", ["Quarterly", "Annual"], default="Quarterly",
+                        label_visibility="collapsed", key=basis_key)
+                _labels = [label for _, label in STATEMENT_ORDER]
+                _fc_label("Statement")
+                which = st.segmented_control(
+                    "Statement", _labels, default=_labels[0],
+                    label_visibility="collapsed",
+                    key=f"stmt_{ticker}") or _labels[0]
+                _fc_label("Lens")
+                lens = st.segmented_control(
+                    "Lens", LENSES, default=ABSOLUTE, label_visibility="collapsed",
+                    key=f"lens_{ticker}") or ABSOLUTE
+
+            key = next(k for k, label in STATEMENT_ORDER if label == which)
+            block = built["statements"][key]
+            if not block["periods"]:
+                state(f"No {which.lower()} for this basis",
+                      "The filer tags nothing here for the periods selected.")
+            else:
+                st.markdown(
+                    statement_table(block, built["currency"], lens),
+                    unsafe_allow_html=True)
+                footnotes = []
+                if not built["has_interim"]:
+                    footnotes.append(
+                        f"{ticker} files a 20-F and tags no interim periods, so this "
+                        "is annual only.")
+                if key == "cashflow" and built["basis"] == "quarterly":
+                    footnotes.append(
+                        "Cash flow columns are cumulative from the year start, which "
+                        "is how a 10-Q reports them.")
+                if footnotes:
+                    st.markdown(f'<div class="fin-note">{" ".join(footnotes)}</div>',
+                                unsafe_allow_html=True)
+
+
 def _company_tabs():
     # Which tabs a company has depends on the engine it is read on, and then on whether it
     # sells anything. Portfolio is revenue mix and loss of exclusivity: a major always has
@@ -11952,212 +12164,11 @@ def _company_tabs():
     # --- Financials ------------------------------------------------------
     if not _lazy or financials_tab.open:
         with financials_tab:
-            # The widget key is the source of truth, read before the widget renders. Keeping
-            # a second copy of the choice would fetch on the previous basis for one rerun,
-            # so the grid would lag a click behind the control.
-            basis_key = f"fin_basis_{ticker}"
-            wanted = st.session_state.get(basis_key, "Quarterly")
-
-            def fetch(basis):
-                # Twelve columns, not six. A pharma quarter carries stocking and launch
-                # timing, so a year and a half of them cannot show what is seasonal and what
-                # is the trend, and the growth lens needs a year of history behind the oldest
-                # column it prints.
-                return api_get(api_base, f"/companies/{ticker}/statements"
-                                         f"?basis={basis}&periods={STATEMENT_PERIODS}")
-
-            built = fetch("annual" if wanted == "Annual" else "quarterly")
-            if built["basis"] == "quarterly" and not built["has_interim"]:
-                built = fetch("annual")     # a 20-F filer has no quarters to show
-            snapshot = built.get("snapshot")
-
-            # --- The two readings, side by side -------------------------------
-            # A quarter's income statement and a year's cash flow are different bases, and
-            # each half says which it is on its own rule. They share one band, four figures
-            # a half, over the two histories below, which split the page at the same line.
-            # They were two full-width rows, since at half a page a five-figure strip
-            # wrapped its last figure; at four a half they fit, and the row they give back
-            # is a hundred pixels the statements start higher by.
-            #
-            # This tab is what the company filed. Guidance, the street and the book's own
-            # figures are the forward view and sit on the forecast tab, behind More.
-            #
-            # Keyed so the stylesheet can tell the tab's first sections from the rest.
-            if snapshot:
-                # The latest report leads the tab where there is one: a word and a sentence
-                # for what it was, then the filed figures beside how they landed. Under it,
-                # what made the quarter beside the year's cash. With no report on file the
-                # tab is as it was, the filed period beside the year.
-                report = _earnings_report(api_base, ticker)
-                with st.container(key=f"fin_lead_{ticker}"):
-                    if report:
-                        _report_lead(report)
-                    left, right = st.columns(2, gap="medium")
-                # Named from the period the figures are for, never from the statements'
-                # basis below. Keyed on that, choosing Annual retitled this "The year" over
-                # the same quarter's figures.
-                lead_is_year = snapshot.get("period_type") == "FY"
-                with left:
-                    section("The year" if lead_is_year else "The quarter",
-                            snapshot_meta(snapshot), basis=snapshot.get("label") or "")
-                    st.markdown(snapshot_strip(snapshot), unsafe_allow_html=True)
-                if report:
-                    with right:
-                        _report_landed(report)
-                    lower_left, lower_right = st.columns(2, gap="medium")
-                    with lower_left:
-                        _report_context(report)
-                    with lower_right:
-                        _cash_block(api_base, ticker, lead_is_year=lead_is_year)
-                else:
-                    with right:
-                        _cash_block(api_base, ticker, lead_is_year=lead_is_year)
-            elif built["is_sec_filer"]:
-                left, right = st.container(key=f"fin_lead_{ticker}"), st.container()
-                # A company with no revenue is not a company with no financials. Dyne has
-                # thirty-one quarters of equity and twenty-three of net loss on file, and
-                # this tab told it there were none, because the snapshot leads on revenue
-                # and returns nothing without it. Seven companies in the universe read that
-                # way, all of them in the two engines built for companies that have no
-                # product yet.
-                _pre_revenue_blocks(api_base, ticker, left, right)
-            else:
-                state(f"{ticker} does not file with the SEC",
-                      "EDGAR holds no company facts for a company the SEC does not "
-                      "register. Roche and Bayer each publish a workbook of their own, "
-                      f"which the refresh reads, and {ticker}'s has not loaded yet.")
-
-            if snapshot or built["is_sec_filer"]:
-                # One figure from all three statements, showing one thing at a time: the
-                # reader picks it. It takes the place of two charts that answered half a
-                # question each, growth against margin and where the money went, and of the
-                # statements grid as the thing the eye lands on. The grid is still here,
-                # one press away.
-                #
-                # Built as SVG, like every chart: one made inside a hidden tab is measured at
-                # a few pixels and draws about 160px wide for good.
-                statements_on_file = built.get("statements") or {}
-                currency = built.get("currency") or ""
-                business = business_figure.prepare(statements_on_file, built.get("trend"))
-                # Whether there is a figure at all is whether the first view draws: revenue
-                # in two periods. Without it the tab falls back to the panels below.
-                figure = business_figure.render(business, currency, "income")
-                if figure:
-                    # One figure, and a selector for what it shows. The three views of the
-                    # chain come first, then every line of the three statements on its own.
-                    # They were drawn stacked, all at once, and read as three charts' worth
-                    # of marks; one at a time, each has the height to be read.
-                    views = dict(list(business_figure.VIEWS)
-                                 + business_figure.line_options(statements_on_file))
-                    view_key = f"fin_view_{ticker}"
-                    # A line chosen on one basis may not exist on the other. Back to the
-                    # first view then, before the widget is built on a value it cannot hold.
-                    if st.session_state.get(view_key) not in views:
-                        st.session_state[view_key] = "income"
-                    chosen = st.session_state[view_key]
-                    # How to read it, on the rule and not under the figure: the tab is one
-                    # screen, and a line of text below the figure was a line the fold beneath
-                    # it was pushed off by. A quarter's cash is derived, and says so here.
-                    reading = ("the line is what came in · the stack is where it went · "
-                               "the gap is what was kept" if chosen in ("income", "cash")
-                               else None)
-                    if chosen == "cash" and built["basis"] == "quarterly":
-                        reading = ("each quarter worked out of the year-to-date figures a "
-                                   "10-Q prints · " + reading)
-                    section("The business, period by period", reading)
-                    with st.container(horizontal=True, key=f"fin_ctl_{ticker}"):
-                        _fc_label("Show")
-                        chosen = st.selectbox("Show", list(views), format_func=views.get,
-                                              key=view_key, width=300,
-                                              label_visibility="collapsed")
-                        # The basis is the figure's and the statements' both, so it sits
-                        # here, over the first of them, and not in the fold with the second.
-                        if built["has_interim"]:
-                            _fc_label("Basis")
-                            st.segmented_control(
-                                "Basis", ["Quarterly", "Annual"], default="Quarterly",
-                                label_visibility="collapsed", key=basis_key)
-                    drawn = (business_figure.render(business, currency, chosen)
-                             if chosen in dict(business_figure.VIEWS)
-                             else business_figure.render_line(statements_on_file, chosen,
-                                                              currency))
-                    if drawn:
-                        st.markdown(f'<div class="trend biz">{drawn}</div>',
-                                    unsafe_allow_html=True)
-                    else:
-                        state(f"Nothing to draw for {html_escape(views[chosen].lower())}",
-                              "The filer tags too little of it over these periods.")
-                else:
-                    # Too little revenue on file to draw the figure: a developer with no
-                    # sales, or a filer with one period. What it is judged on instead is
-                    # whether the cash lasts, which the Runway tab answers at length and
-                    # this says in one panel.
-                    _trend_col, _alloc_col = st.columns(2, gap="medium")
-                    with _trend_col:
-                        panel = trend_module.render(built.get("trend") or [], built["basis"])
-                        if panel:
-                            section("Growth against margin",
-                                    f'{len(built["trend"])} periods on file')
-                            st.markdown(f'<div class="trend">{panel}</div>',
-                                        unsafe_allow_html=True)
-                        else:
-                            _cash_panel(built)
-                    with _alloc_col:
-                        if snapshot:
-                            _allocation_band(api_base, ticker)
-
-            if snapshot or built["is_sec_filer"]:
-                # The statements, line by line, behind a fold that starts closed. The figure
-                # above is how the three of them are read; the grid is where one cell is
-                # looked up, and a grid of a hundred and fifty figures open on arrival was
-                # what the page showed first and what was read last.
-                with st.container(key=f"fin_stmt_{ticker}"):
-                    fold = st.expander("The statements, line by line", expanded=False)
-                with fold:
-                    # One row, each choice named by a key beside it, the way the forecast
-                    # tab sets a chart's choices.
-                    with st.container(horizontal=True, key=f"fin_ctl_s_{ticker}"):
-                        # Where the figure could not be drawn its basis control is not on
-                        # the page, so it is offered here. An annual-only filer gets no
-                        # toggle at all: a control that can only produce an empty grid is
-                        # worse than none.
-                        if built["has_interim"] and not figure:
-                            _fc_label("Basis")
-                            st.segmented_control(
-                                "Basis", ["Quarterly", "Annual"], default="Quarterly",
-                                label_visibility="collapsed", key=basis_key)
-                        _labels = [label for _, label in STATEMENT_ORDER]
-                        _fc_label("Statement")
-                        which = st.segmented_control(
-                            "Statement", _labels, default=_labels[0],
-                            label_visibility="collapsed",
-                            key=f"stmt_{ticker}") or _labels[0]
-                        _fc_label("Lens")
-                        lens = st.segmented_control(
-                            "Lens", LENSES, default=ABSOLUTE, label_visibility="collapsed",
-                            key=f"lens_{ticker}") or ABSOLUTE
-
-                    key = next(k for k, label in STATEMENT_ORDER if label == which)
-                    block = built["statements"][key]
-                    if not block["periods"]:
-                        state(f"No {which.lower()} for this basis",
-                              "The filer tags nothing here for the periods selected.")
-                    else:
-                        st.markdown(
-                            statement_table(block, built["currency"], lens),
-                            unsafe_allow_html=True)
-                        footnotes = []
-                        if not built["has_interim"]:
-                            footnotes.append(
-                                f"{ticker} files a 20-F and tags no interim periods, so this "
-                                "is annual only.")
-                        if key == "cashflow" and built["basis"] == "quarterly":
-                            footnotes.append(
-                                "Cash flow columns are cumulative from the year start, which "
-                                "is how a 10-Q reports them.")
-                        if footnotes:
-                            st.markdown(f'<div class="fin-note">{" ".join(footnotes)}</div>',
-                                        unsafe_allow_html=True)
+            # One screen, one frame. The page it replaced is drawn with ER_FINANCIALS_PAGE=0
+            # and wherever the statements cannot be read for the new one.
+            if not (financials_tab_page.on()
+                    and financials_tab_page.render(api_base, ticker, api_get)):
+                _financials_before()
 
     # --- Comps -----------------------------------------------------------
     if not _lazy or comps_tab.open:
