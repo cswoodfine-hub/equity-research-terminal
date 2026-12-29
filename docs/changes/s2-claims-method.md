@@ -15,7 +15,7 @@ For CLAUDE.md, under "The balance sheet registers are renewed each quarter".
   and settlements carry 25%, which is Bayer's own figure: on its investor update of 17 February
   2026 its chief financial officer said the settlements "are tax deductible in the United States"
   and the benefit comes "eventually for the full rate in the U.S., approximately 25%", as losses
-  carry forward. In June 2020 he had expected about 15%, which would be worth $0.32 a share less.
+  carry forward. In June 2020 he had expected about 15%, which would be worth $0.35 a share less.
   Johnson & Johnson's talc and opioid claims ($4.5bn) are still taken before tax.
 - **Bayer's net defined benefit asset** (EUR 1,139mm, note 20) is credited beside its pension
   provision, so its pension claim is the EUR 951mm net liability of note 22.
