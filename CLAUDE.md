@@ -1394,6 +1394,12 @@ train merged. Read the ones for the code you touch.
 - 2026-12-28: [claude/project-thread-nw47rn: the Universe tab on one screen, and a company card over it](docs/changes/folded/2026-12-28/claude-project-thread-nw47rn.md)
 - 2026-12-29: [claude/amg-883-name](docs/changes/folded/2026-12-29/amg-883-name.md)
 - 2026-12-29: [claude/project-thread-52w2wz: the top bar on one line](docs/changes/folded/2026-12-29/claude-project-thread-52w2wz.md)
+- 2026-12-29: [claude/project-thread-odby22, the second round](docs/changes/folded/2026-12-29/claude-footprint-views.md)
+- 2026-12-29: [claude/project-thread-966gy7: each readout says how big an event it is, and Key insights fills in by itself after a restart](docs/changes/folded/2026-12-29/claude-project-thread-966gy7.md)
+- 2026-12-29: [claude/project-thread-g2jakx: the 14 fixes of the Sanofi audit](docs/changes/folded/2026-12-29/claude-project-thread-g2jakx.md)
+- 2026-12-29: [claude/project-thread-j4zvas: the Financials tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-j4zvas.md)
+- 2026-12-29: [claude/project-thread-pzx6rl: a passcode in front of the Holdings tab](docs/changes/folded/2026-12-29/claude-project-thread-pzx6rl.md)
+- 2026-12-29: [Stakes, outside owners and Bayer after tax (stream S2, task 5, the owner's decisions of 2026-12-27)](docs/changes/folded/2026-12-29/s2-claims-method.md)
 
 ## House style for generated text and UI copy
 
