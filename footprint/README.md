@@ -19,7 +19,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `countries.csv` | A fact known only to the country. It never becomes a point on the map |
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |
-| `by_country.csv` | Sales or staff in one country or region, with the total they are part of |
+| `by_country.csv` | Sales or staff in one country or region, with the total they are part of (see below) |
 | `delivery.csv` | One step of a cell, gene or radioactive medicine's way to a patient: collect, make, ship, treat (rule 13) |
 | `rules.csv` | A country's rule that a reader needs beside the facts, such as the BIOSECURE Act |
 | `trial_places.csv` | A town where a trial has a site, once, under a number that never changes |
@@ -49,6 +49,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
    sales resting on a plant. `planned` is lined up and not begun, `clinical` is trial supply, `ended` is
    past, and `unstated` is a plant named with no use. `authorised` is a US trade zone permission, which
    does not show use. A site that only signs off batches for sale (`release`) is not a maker.
+   A site's own note never says that no source names its medicines where a link names one.
 6. **`market` is whose record names the plant**, not where its output goes: `US` for a US label or filing, `EU`
    for the EU register, `Asia` for a licence in Taiwan or Singapore, `World` where the company says it serves
    every market. The page never counts `EU` or `Asia` as a US source. Taiwan's register lists a licence's
@@ -71,6 +72,23 @@ file under `data/`, so a corrected address there would make the terminal value 7
    countries by that name.
 15. **A company's first gap stands under the opening sentence** where no plant is known to make what
    it sells or hopes to sell. Put the one that matters most first.
+
+## Sales and staff by place
+
+`by_country.csv` splits a company's sales and staff no further than the company does.
+
+- **A total has `area` `*`**, and each of its parts names it in `of`. `what` is `sales`, `staff`, or
+  `staff_tax` for a tax report's own count of people, which is never mixed with the annual report's.
+- **A country's row has its code in `area`.** A region's has none, and `covers` lists the countries it
+  is drawn on: codes, or the regions in `backend/footprint_places.py`. `rest` is every country no
+  other part is for, and `none` is a figure no map can draw, such as royalties.
+- **`stated` holds the company's own words** where it rounds ("About 27,000") or gives only a share.
+- **A row with no `value` is a country the company leaves blank**, and its note says why. Countries
+  with the same note are printed together ("Bulgaria, Slovakia and Slovenia: not reported. Listed in
+  the report with the staff left blank."), so write one that reads right for one country or several.
+- **Begin a region's note "Germany and Switzerland are counted apart."** where others hold some of its
+  countries. The opening sentence reads those words, and says "Europe outside Germany and Switzerland".
+- No country may be in two parts of one total, and the parts may not pass it.
 
 ## Trial sites
 
@@ -115,8 +133,9 @@ backend/.venv/bin/python backend/footprint_check.py show BMRN    # what the tab 
 ```
 
 The check refuses a point outside its country, a plant listed twice, a row with no evidence, an
-unknown product or company, one medicine under two names, a word where the page reads a number, and an
-"only plant" with no words behind it. A row that stops being true
+unknown product or company, one medicine under two names, a word where the page reads a number, a
+country counted twice in one total, a site note its own links contradict, and an "only plant" with no
+words behind it. A row that stops being true
 gets an `until` date rather than being deleted, so an earlier date still reads as it did.
 
 ## Credits
