@@ -138,6 +138,8 @@ def _planted(tmp_path, table, key, edits, extra=None):
     ("sites", "novato-biomarin", {"country": "XX"}, None, "country is XX"),
     ("sites", "novato-biomarin", {"since": "a while ago"}, None, "since is not a date"),
     ("sites", "novato-biomarin", {"owner_ticker": "ZZZZ"}, None, "ZZZZ is not covered"),
+    ("sites", "novato-biomarin", {"note": "No source read says which medicines."}, None,
+     "and a link names one"),
     ("links", "novato-biomarin.voxzogo.biologic", {"step": "mixing"}, None, "step is mixing"),
     ("links", "novato-biomarin.voxzogo.biologic", {"site_id": "nowhere"}, None, "no site nowhere"),
     ("links", "novato-biomarin.voxzogo.biologic", {"market": "US;Mars"}, None, "market is US;Mars"),

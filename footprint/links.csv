@@ -378,7 +378,7 @@ berlin-bayer.natazia.pack,BAYN,250,Natazia,berlin-bayer,pack,US,,commercial,,,Fr
 berlin-bayer.ultravist-150.fill,BAYN,987,Ultravist 150,berlin-bayer,fill,Asia,,commercial,,,
 berlin-bayer.yasmin.pack,BAYN,980,Yasmin,berlin-bayer,pack,US,,commercial,,,From the US label of May 2023.
 berlin-bayer.yaz.pack,BAYN,1003,Yaz,berlin-bayer,pack,US,,commercial,,,
-bern-janssen.carvykti.api,LEGN,414,Carvykti,bern-janssen,api,US,,commercial,,,The label does not say what this plant makes. Legend says Johnson & Johnson supplies the viral vector.
+bern-janssen.carvykti.vector,LEGN,414,Carvykti,bern-janssen,vector,US,,commercial,,,"The US label names this plant and not what it makes. Johnson & Johnson said in October 2023 that it makes the virus itself, at a factory in Switzerland, and this is the only Swiss plant on the label."
 biberach-boehringer.campath.biologic,SNY,464,Campath,biberach-boehringer,biologic,US,,commercial,,,
 biberach-boehringer.campath.fill,SNY,464,Campath,biberach-boehringer,fill,US,,commercial,,,
 biberach-boehringer.elahere.biologic,ABBV,908,Elahere,biberach-boehringer,biologic,Asia,,commercial,,,
@@ -1811,6 +1811,7 @@ memphis-rose.casgevy.cells,CRSP,423,Casgevy,memphis-rose,cells,US,,unstated,,,"C
 memphis-rose.ebvallo.cells,ATRA,,Ebvallo,memphis-rose,cells,EU,,commercial,,,"The EU record still gives the plant its old name, Charles River."
 meppel-delpharm.xtandi.pack,PFE,713,Xtandi,meppel-delpharm,pack,Asia,,unstated,,,Astellas holds the Taiwan and Singapore licences. No source read says this plant makes what Pfizer sells.
 miami-lakes-sofie.neuraceq.fill,LNTH,108,Neuraceq,miami-lakes-sofie,fill,US,one_of_many,commercial,,,
+millburn-novartis-aaa.pluvicto.fill,NVS,111,Pluvicto,millburn-novartis-aaa,fill,US,,commercial,,,
 minneapolis-petnet.pylarify.fill,LNTH,1215,Pylarify,minneapolis-petnet,fill,US,one_of_many,commercial,,,
 mississauga-patheon.augtyro.fill,BMY,11,Augtyro,mississauga-patheon,fill,Asia,,commercial,,,
 mississauga-patheon.baraclude.fill,BMY,1026,Baraclude,mississauga-patheon,fill,Asia,,commercial,,,
@@ -2393,6 +2394,7 @@ sanford-sofie.pylarify.fill,LNTH,1215,Pylarify,sanford-sofie,fill,US,one_of_many
 sant-celoni-uquifa.prezista-prezcobix-symtuza.api,JNJ,731,Prezista / Prezcobix / Symtuza,sant-celoni-uquifa,api,US,,commercial,,,
 santa-monica-kite.tecartus.test,GILD,406,Tecartus,santa-monica-kite,test,US,,commercial,,,
 santa-monica-kite.yescarta.test,GILD,398,Yescarta,santa-monica-kite,test,US,,commercial,,,
+sassenheim-janssen.carvykti.vector,LEGN,414,Carvykti,sassenheim-janssen,vector,World,,planned,,,Johnson & Johnson said in October 2023 that it was building a second virus plant for Carvykti in the Netherlands. Its job page for this one says the virus is for a multiple myeloma treatment.
 schaffhausen-janssen.balversa.api,JNJ,181,Balversa,schaffhausen-janssen,api,US,,commercial,,,
 schaffhausen-janssen.cabenuva-kit.fill,GSK,144,Cabenuva Kit,schaffhausen-janssen,fill,Asia,,commercial,,,"Makes Rekambys, the rilpivirine half."
 schaffhausen-janssen.darzalex.fill,JNJ,472,Darzalex,schaffhausen-janssen,fill,US,,commercial,,,

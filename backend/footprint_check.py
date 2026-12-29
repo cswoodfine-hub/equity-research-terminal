@@ -230,6 +230,9 @@ def _tied(book: dict, ids: dict) -> list:
             if r["geo_source"] not in ids["sources"]]
     out += [f"{_name('links', r)}: no role for {r['ticker']} there" for r in book["links"]
             if (r["ticker"], r["site_id"]) not in roles]
+    tied = {r["site_id"] for r in book["links"]}
+    out += [f"{_name('sites', r)}: its note says no medicine is named there, and a link names one"
+            for r in book["sites"] if r["site_id"] in tied and "says which medicines" in r["note"]]
     for row in book["links"]:
         markets = set(filter(None, row["market"].split(";")))
         if not markets <= {"US", "EU", "World", "Asia"} or (not markets and row["stage"] != "planned"):

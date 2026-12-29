@@ -498,6 +498,7 @@ area:uthr-sales-cn,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ |
 area:uthr-sales-oth,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-sales-us,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-staff-all,,uthr-10k-2025,,,reported,"we had approximately 1,400 employees working across our 15 locations worldwide",text,
+area:vktx-staff-all,,vktx-10q-2026q3,,,reported,"As of September 30, 2026, we had seventy-four full-time employees",text,
 area:vor-staff-all,,vor-10k-2025,,,reported,"As of March 3, 2026, we had 76 full-time employees",text,
 area:vrtx-sales-all,,vrtx-10q-2026q3,,,reported,"Total product revenues, net $ 3,440.8 $ 3,076.4 $ 9,761.6",text,
 area:vrtx-sales-cn,,vrtx-10q-2026q3,,,reported,,text,
@@ -776,6 +777,7 @@ delivery:krys-vyjuvek-treat,,label-vyjuvek,,,reported,"should be applied by a he
 delivery:legn-carvykti-collect,,label-carvykti,,,reported,"CARVYKTI is prepared from the patient's peripheral blood mononuclear cells, which are obtained via a standard leukapheresis procedure.",text,
 delivery:legn-carvykti-make,,legn-6k-202601-deck,,,reported,97% Manufacturing Success Rate,text,"Same slide: <30-day median turnaround time, as of 21 December 2025"
 delivery:legn-carvykti-ship,,label-carvykti,,,reported,All sites approved for infusion will support required storage conditions for vapor phase of liquid nitrogen.,text,
+delivery:legn-carvykti-treat,,carvykti-centres,,,reported,,reader,"172 US centres, named with their addresses"
 delivery:legn-carvykti-treat,,legn-6k-20260112,,,reported,bringing total availability to more than 279 sites across 14 global markets,text,
 delivery:legn-carvykti-treat,,legn-6k-2026q3,,,reported,CARVYKTI is now available across 373 treatment sites in 20 global markets.,text,
 delivery:lnth-pylarify-collect,,label-pylarify,,,reported,,reader,The label describes a radioactive diagnostic agent
@@ -798,12 +800,14 @@ delivery:rckt-kresladi-make,,fda-kresladi-approval,,,reported,,reader,Plants bla
 delivery:rckt-kresladi-make,,rckt-10k-2025,,,reported,"For our LV programs, we currently rely on third-party manufacturers to produce the plasmids, vectors, cell banks and final drug product for our clinical trials.",text,
 delivery:rckt-kresladi-make,,rckt-8k-20261112,,,reported,Rocket's external manufacturing network is in place,text,
 delivery:rckt-kresladi-ship,,label-kresladi,,,reported,store KRESLADI frozen in the vapor phase of liquid nitrogen at less than or equal to -150°C,reader,Read through a web page reader
+delivery:rckt-kresladi-treat,,kresladi-centres,,,reported,,reader,Names the two centres
 delivery:rckt-kresladi-treat,,label-kresladi,,,reported,For one-time single-dose intravenous use only.,reader,Read through a web page reader
 delivery:rckt-kresladi-treat,,rckt-8k-20261112,,,reported,Two Qualified Treatment Centers have been activated and ready to begin commercial patient onboarding,text,
 delivery:srpt-elevidys-collect,,label-elevidys,,,reported,Administer ELEVIDYS as a single-dose intravenous infusion,reader,Read through a web page reader
 delivery:srpt-elevidys-make,,fda-elevidys-approval,,,reported,,reader,Names both plants
 delivery:srpt-elevidys-make,,srpt-10k-2025,,,reported,one source for ELEVIDYS drug substance and drug product manufacturing,text,
 delivery:srpt-elevidys-ship,,label-elevidys,,,reported,ELEVIDYS is shipped frozen,reader,Read through a web page reader
+delivery:srpt-elevidys-treat,,elevidys-centres,,,reported,,reader,"82 centres, named with their addresses"
 delivery:srpt-elevidys-treat,,label-elevidys,,,reported,Instruct patients to maintain proximity to an appropriate healthcare facility,reader,Read through a web page reader
 event:adapy-sale-worldmeds,,adapy-10q-2025q2,,,reported,"TECELRA, letecel, afami-cel and uza-cel cell therapies, and Purchaser agreed to assume certain liabilities related to the Products. The Transaction was completed on July 31, 2025.",text,
 event:adapy-sale-worldmeds,,adapy-8k-20251020,,,reported,"Since closing the transaction on July 31, 2025, we have been restructuring to support the assets transferred to US WorldMeds",text,
@@ -1269,7 +1273,8 @@ link:berlin-bayer.ultravist-150.fill;site:berlin-bayer;role:BAYN.berlin-bayer,,h
 link:berlin-bayer.ultravist-150.fill;site:berlin-bayer;role:BAYN.berlin-bayer,,tfda-licences,,,reported,"BAYER AG, (一)POSTAL ADDRESS: 13342 Berlin, Germany (二)STREET ADDRESS：Muellerstrasse 178, 13353 Berlin, Germany",data,"Licence 016018 and 2 more, ULTRAVIST 370. The only maker named."
 link:berlin-bayer.yasmin.pack,,label-yasmin,,,reported,,data,The label lists this plant for packing and labelling
 link:berlin-bayer.yaz.pack,,label-yaz,,,reported,,data,The label lists this plant for packing and labelling
-link:bern-janssen.carvykti.api;site:bern-janssen;role:LEGN.bern-janssen,,label-carvykti,,,reported,,data,The label lists this plant for making the active ingredient and manufacture
+link:bern-janssen.carvykti.vector,,fierce-carvykti-20231018,,,judgement,,reader,Johnson & Johnson says it makes the virus at a factory in Switzerland. That it is this one is our reading.
+link:bern-janssen.carvykti.vector;site:bern-janssen;role:LEGN.bern-janssen,,label-carvykti,,,reported,,data,The label lists this plant for making the active ingredient and manufacture
 link:biberach-boehringer.campath.biologic;link:biberach-boehringer.campath.fill,,label-campath-6236b0bc,,,reported,,data,"The label lists this plant for making the active ingredient, manufacture and testing"
 link:biberach-boehringer.campath.biologic;link:biberach-boehringer.campath.fill;site:biberach-boehringer;role:SNY.biberach-boehringer,,label-campath,,,reported,,data,"The label lists this plant for making the active ingredient, manufacture and testing"
 link:biberach-boehringer.elahere.biologic;site:biberach-boehringer;role:ABBV.biberach-boehringer,,tfda-licences,,,judgement,"BOEHRINGER INGELHEIM Pharma GmbH & Co.KG, BIRKENDORFER STRASSE 65, 88397 BIBERACH AN DER RISS. GERMANY",data,"Licence 001321, ELAHERE solution for infusion 5 mg/mL. One of five makers named. The register does not say which maker does which step, so the step is our reading."
@@ -1760,8 +1765,10 @@ link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,lab
 link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,tfda-licences,,,reported,"ASTRAZENECA DUNKERQUE PRODUCTION, 224, AVENUE DE LA DORDOGNE (B.P. 41), 59640 DUNKERQUE CEDEX 2, FRANCE",data,"Licence 026657 and 1 more, Symbicort Rapihaler 160/4.5ug/dose. The only maker named."
 link:durham-beam.beam-101-risto-cel.cells,,beam-10q-2026q3,,,judgement,"The cGMP facility is designed to support manufacturing for our ex vivo cell therapy programs in hematology and in vivo non-viral delivery programs for liver and liver-mediated diseases, with the capability to scale-up to support potential commercial supply. For our current clinical trials, we are relying primarily on our internal manufacturing capabilities, along with CMOs",text,"Names the kind of medicine, not this one"
 link:durham-beam.beam-302.biologic,,beam-10q-2026q3,,,judgement,"The cGMP facility is designed to support manufacturing for our ex vivo cell therapy programs in hematology and in vivo non-viral delivery programs for liver and liver-mediated diseases, with the capability to scale-up to support potential commercial supply. For our current clinical trials, we are relying primarily on our internal manufacturing capabilities, along with CMOs",text,"Names the kind of medicine, not this one"
+link:durham-lilly.mounjaro.device,,lly-rtp-20230124,,,judgement,,reader,"Says the plant makes incretins for diabetes and their devices. That is Mounjaro's class, and the release does not name it."
 link:durham-lilly.mounjaro.device,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,reported,,reader,"Names the Research Triangle Park plant for filling, device assembly and packing"
 link:durham-lilly.mounjaro.fill,,fierce-lly-concord-20250626,Eli Lilly,,reported,,reader,"The two North Carolina plants, named together"
+link:durham-lilly.mounjaro.fill,,lly-rtp-20230124,,,judgement,,reader,"Says the plant makes incretins for diabetes and their devices. That is Mounjaro's class, and the release does not name it."
 link:durham-lilly.mounjaro.fill,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,reported,,reader,"Names the Research Triangle Park plant for filling, device assembly and packing"
 link:durham-lilly.mounjaro.pack,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,reported,,reader,"Names the Research Triangle Park plant for filling, device assembly and packing"
 link:durham-lilly.taltz.fill;link:durham-lilly.emgality.fill;link:durham-lilly.ebglyss.fill;link:durham-lilly.omvoh.fill;link:durham-lilly.kisunla.fill,,ftz-durham-notice-2026,,,judgement,,reader,Names an antibody of this type among nine medicines to be filled
@@ -2834,6 +2841,8 @@ link:memphis-rose.casgevy.cells,,ema-casgevy,,,reported,,text,The October 2026 v
 link:memphis-rose.ebvallo.cells,,ema-ebvallo,,,reported,"Charles River Laboratories, Inc.",reader,Read through a web page reader
 link:meppel-delpharm.xtandi.pack;site:meppel-delpharm;role:PFE.meppel-delpharm,,tfda-licences,,,judgement,"DELPHARM MEPPEL B.V., HOGEMAAT 2, 7942 JG MEPPEL, THE NETHERLANDS",data,"Licence 028434 and 2 more, Xtandi film-coated tablets 40 mg. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:miami-lakes-sofie.neuraceq.fill;site:miami-lakes-sofie;role:LNTH.miami-lakes-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
+link:millburn-novartis-aaa.pluvicto.fill,,nvs-millburn-20230421,,,reported,,reader,FDA approved this plant to supply Pluvicto to US patients
+link:millburn-novartis-aaa.pluvicto.fill,,nvs-rlt-access-2026,,,reported,,reader,Named as one of Novartis's working US plants for radioactive medicines
 link:minneapolis-petnet.pylarify.fill;site:minneapolis-petnet;role:LNTH.minneapolis-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:mississauga-patheon.augtyro.fill,,tfda-licences,,,judgement,"Patheon Inc., 2100 Syntex Court, Mississauga, Ontario L5N 7K9, Canada",data,"Licence 028909, AUGTYRO Capsules 40 mg. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:mississauga-patheon.baraclude.fill,,hsa-products,,,reported,Patheon INC.,data,"Licence SIN13165P and 1 more, BARACLUDE TABLET 0.5mg. The licence names it without a town."
@@ -3524,6 +3533,8 @@ link:sanford-sofie.pylarify.fill;site:sanford-sofie;role:LNTH.sanford-sofie,,lab
 link:sant-celoni-uquifa.prezista-prezcobix-symtuza.api;site:sant-celoni-uquifa;role:JNJ.sant-celoni-uquifa,,label-symtuza,,,reported,,data,The label lists this plant for making the active ingredient
 link:santa-monica-kite.tecartus.test,,label-tecartus,,,reported,,data,The label lists this plant for testing
 link:santa-monica-kite.yescarta.test;site:santa-monica-kite;role:GILD.santa-monica-kite,,label-yescarta,,,reported,,data,The label lists this plant for testing
+link:sassenheim-janssen.carvykti.vector,,fierce-carvykti-20231018,,,judgement,,reader,Johnson & Johnson was building a second plant for Carvykti's virus in the Netherlands. That it is this one is our reading.
+link:sassenheim-janssen.carvykti.vector;role:LEGN.sassenheim-janssen;site:sassenheim-janssen,,jnj-sassenheim-job,,,reported,,reader,"A new plant for the virus used in a multiple myeloma treatment, with commercial production from mid-2026"
 link:schaffhausen-janssen.balversa.api,,label-balversa,,,reported,,data,The label lists this plant for making the active ingredient
 link:schaffhausen-janssen.cabenuva-kit.fill;role:GSK.schaffhausen-janssen,,hsa-products,,,reported,Cilag AG,data,"Licence SIN16568P, Rekambys Prolonged-Release Suspension For Injection 300Mg/Ml. The licence names it without a town."
 link:schaffhausen-janssen.cabenuva-kit.fill;role:GSK.schaffhausen-janssen,,tfda-licences,,,reported,"CILAG AG, HOCHSTRASSE 201, 8200 SCHAFFHAUSEN, SWITZERLAND",data,"Licence 028217, Rekambys prolonged-release suspension for injection 300 mg/m. One of three makers named."
