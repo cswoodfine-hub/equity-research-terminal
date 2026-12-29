@@ -1,0 +1,1500 @@
+{
+ "about": "Hand-read evidence on readouts and decisions ahead, for the sheet the Catalysts tab opens (backend/catalysts_tab.py). Each claim names its source by key. The lean is a reading, never an input: nothing a value, an odds or a forecast is made from reads this file. A row is shown only while its drug's next event is still the study or decision it was read for. {odds} prints the book's odds on the day.",
+ "sources": {
+  "elo2": ["Lancet 2025", "https://doi.org/10.1016/S0140-6736(25)02155-5"],
+  "elo2r": ["Registry results", "https://clinicaltrials.gov/study/NCT06230523"],
+  "etzp": [
+   "Lilly release, Sep 2026",
+   "https://investor.lilly.com/news-releases/news-release-details/lillys-eloratzp-combination-eloralintide-and-tirzepatide"
+  ],
+  "petr": ["Lancet Diabetes Endocrinol 2026", "https://doi.org/10.1016/S2213-8587(26)00213-5"],
+  "cagr": ["Review, 2026", "https://doi.org/10.1007/s13300-026-01921-0"],
+  "sur1": ["NEJM 2022", "https://doi.org/10.1056/NEJMoa2206038"],
+  "tri1": ["NEJM 2026", "https://doi.org/10.1056/NEJMoa2604169"],
+  "tri2": ["Lancet 2026", "https://doi.org/10.1016/S0140-6736(26)01861-1"],
+  "tri4": ["NEJM 2026", "https://doi.org/10.1056/NEJMoa2610676"],
+  "triO": ["NEJM 2026", "https://doi.org/10.1056/NEJMoa2611477"],
+  "retR": ["Registry results", "https://clinicaltrials.gov/study/NCT05936151"],
+  "coch": ["Cochrane 2026", "https://doi.org/10.1002/14651858.CD016297"],
+  "don2": ["JAMA 2023", "https://doi.org/10.1001/jama.2023.13239"],
+  "a4": ["NEJM 2023", "https://doi.org/10.1056/NEJMoa2305032"],
+  "alz3": ["Alzheimers Dement 2025", "https://doi.org/10.1002/alz.70662"],
+  "alz1": ["Registry results", "https://clinicaltrials.gov/study/NCT03367403"],
+  "pel": [
+   "HCPLive, 2026",
+   "https://www.hcplive.com/view/lp-a-horizon-shows-pelacarsen-lowers-lp-a-78-but-not-cardiovascular-events"
+  ],
+  "pelN": [
+   "Novartis release, 4 Sep 2026",
+   "https://www.novartis.com/us-en/news/media-releases/novartis-announces-lpahorizon-phase-iii-topline-results-pelacarsen-patients-elevated-lpa-and-established-cardiovascular-disease-cvd"
+  ],
+  "olp2": ["NEJM 2022", "https://doi.org/10.1056/NEJMoa2211023"],
+  "lep2": ["NEJM 2025", "https://doi.org/10.1056/NEJMoa2415818"],
+  "mar2": ["NEJM 2025", "https://doi.org/10.1056/NEJMoa2504214"],
+  "vis": ["Lancet 2026", "https://doi.org/10.1016/S0140-6736(26)00748-8"],
+  "sol": ["Lancet 2026", "https://doi.org/10.1016/S0140-6736(26)00802-0"],
+  "orf": ["NEJM 2025", "https://doi.org/10.1056/NEJMoa2511774"],
+  "tl01": ["J Clin Oncol 2025", "https://doi.org/10.1200/JCO-24-01544"],
+  "orch": ["Ann Oncol 2026", "https://doi.org/10.1016/j.annonc.2026.02.014"],
+  "evo": ["J Clin Oncol 2024", "https://doi.org/10.1200/JCO.24.00733"],
+  "sky": ["J Clin Oncol 2026", "https://doi.org/10.1200/JCO-25-02777"],
+  "pov": ["NEJM 2026", "https://doi.org/10.1056/NEJMoa2608682"],
+  "povX": [
+   "Vertex release, 25 Nov 2026",
+   "https://investors.vrtx.com/news-releases/news-release-details/vertex-announces-extension-pdufa-target-action-date-three-months"
+  ],
+  "zim": ["NEJM 2025", "https://doi.org/10.1056/NEJMoa2506549"],
+  "v10q": ["Vertex 10-Q, 3 Nov 2026", "https://www.sec.gov/Archives/edgar/data/875320/000087532026000291/vrtx-20260930.htm"],
+  "v8k": ["Vertex 8-K, 2 Nov 2026", "https://www.sec.gov/Archives/edgar/data/875320/000087532026000287/vrtx-20261102.htm"],
+  "ina": ["NEJM 2023", "https://doi.org/10.1056/NEJMoa2202396"],
+  "atu": ["Registry results", "https://clinicaltrials.gov/study/NCT05907291"],
+  "cri": ["NEJM 2024", "https://doi.org/10.1056/NEJMoa2404656"],
+  "cas5": ["NEJM 2026", "https://doi.org/10.1056/NEJMoa2603387"],
+  "cas12": ["NEJM 2024", "https://doi.org/10.1056/NEJMoa2309673"],
+  "a8k": ["Amgen 8-K, 3 Nov 2026", "https://www.sec.gov/Archives/edgar/data/318154/000031815426000153/amgn-20261103.htm"],
+  "i10q": ["Incyte 10-Q, 29 Oct 2026", "https://www.sec.gov/Archives/edgar/data/879169/000087916926000066/incy-20260930.htm"],
+  "i8k": ["Incyte 8-K, 28 Apr 2026", "https://www.sec.gov/Archives/edgar/data/879169/000087916926000023/incy-20260428.htm"],
+  "lon": ["J Allergy Clin Immunol 2026", "https://doi.org/10.1016/j.jaci.2025.12.1008"],
+  "a0449": ["Br J Clin Pharmacol 2025", "https://doi.org/10.1002/bcp.70262"],
+  "jak": ["Review, 2026", "https://doi.org/10.2174/0118715230530503261120101410"],
+  "ess": [
+   "Praxis release, Oct 2025",
+   "https://www.biospace.com/press-releases/praxis-precision-medicines-announces-positive-topline-results-from-two-pivotal-phase-3-studies-of-ulixacaltamide-hcl-in-the-essential3-program-for-essential-tremor"
+  ],
+  "p8k": ["Praxis 8-K, 12 Nov 2026", "https://www.sec.gov/Archives/edgar/data/1689548/000168954826000091/prax-20261112.htm"],
+  "etrev": ["Review, 2026", "https://doi.org/10.1016/j.parkreldis.2026.108967"],
+  "pow1": [
+   "Praxis release, 1 Jun 2026",
+   "https://www.biospace.com/press-releases/praxis-precision-medicines-provides-vormatrigine-program-update"
+  ],
+  "epir": ["Review, 2026", "https://doi.org/10.3390/cimb48080830"],
+  "asor": ["Review, 2026", "https://doi.org/10.3390/biology15212010"],
+  "ven": ["Obesity 2026", "https://doi.org/10.1002/oby.70106"],
+  "lav": ["AstraZeneca release, 22 Dec 2026", "https://www.sec.gov/Archives/edgar/data/901832/000165495426010712/a2165i.htm"],
+  "veno": ["J Clin Endocrinol Metab 2026", "https://doi.org/10.1210/clinem/dgag392"],
+  "NCT06653153": ["Registry", "https://clinicaltrials.gov/study/NCT06653153"],
+  "NCT05463731": ["Registry", "https://clinicaltrials.gov/study/NCT05463731"],
+  "NCT07881432": ["Registry", "https://clinicaltrials.gov/study/NCT07881432"],
+  "NCT07613294": ["Registry", "https://clinicaltrials.gov/study/NCT07613294"],
+  "NCT06858839": ["Registry", "https://clinicaltrials.gov/study/NCT06858839"],
+  "NCT05581303": ["Registry", "https://clinicaltrials.gov/study/NCT05581303"],
+  "NCT06700343": ["Registry", "https://clinicaltrials.gov/study/NCT06700343"],
+  "NCT07784270": ["Registry", "https://clinicaltrials.gov/study/NCT07784270"],
+  "NCT06595238": ["Registry", "https://clinicaltrials.gov/study/NCT06595238"],
+  "NCT06564142": ["Registry", "https://clinicaltrials.gov/study/NCT06564142"],
+  "NCT06185764": ["Registry", "https://clinicaltrials.gov/study/NCT06185764"],
+  "NCT06832410": ["Registry", "https://clinicaltrials.gov/study/NCT06832410"],
+  "NCT07144163": ["Registry", "https://clinicaltrials.gov/study/NCT07144163"],
+  "NCT05312879": ["Registry", "https://clinicaltrials.gov/study/NCT05312879"],
+  "NCT07161037": ["Registry", "https://clinicaltrials.gov/study/NCT07161037"],
+  "NCT05356195": ["Registry", "https://clinicaltrials.gov/study/NCT05356195"],
+  "NCT02446899": ["Registry results", "https://clinicaltrials.gov/study/NCT02446899"],
+  "NCT02446912": ["Registry results", "https://clinicaltrials.gov/study/NCT02446912"],
+  "NCT02547922": ["Registry results", "https://clinicaltrials.gov/study/NCT02547922"]
+ },
+ "readouts": [
+  {
+   "companies": ["LLY"],
+   "drug": "Retatrutide",
+   "stage": "FDA",
+   "nct": null,
+   "lean": 2,
+   "say": "The hard part is done: the large trials have won. What is left is the filing itself, which had not been made on 7 December, and how the FDA reads the side effects.",
+   "pro": [
+    ["TRIUMPH-1 won: 17.6% to 25.0% weight loss at 80 weeks against 3.9% on placebo.", "tri1"],
+    ["It won in diabetes too: 11.9% to 18.8% against 5.1%.", "tri2"],
+    ["It also met its goals in knee pain and in sleep apnoea.", "tri4"]
+   ],
+   "con": [
+    [
+     "Altered skin sensation in 4% to 7% of people with diabetes, against 1% on placebo. 8% to 12% stopped for side effects on the two higher doses, against 5%.",
+     "tri2"
+    ],
+    ["Serious side effects were more common than on placebo in both knee pain trials.", "tri4"],
+    ["A small kidney function trial showed no difference from placebo.", "retR"]
+   ],
+   "look_for": [
+    ["To pass", "FDA approval. Lilly plans to file in obesity by the first quarter of 2027."],
+    ["To matter", "A label as broad as Zepbound's, without a prominent warning on skin sensation."]
+   ],
+   "trials": [
+    {
+     "name": "TRIUMPH-1",
+     "ph": "3",
+     "d": "Apr 2026",
+     "n": 2339,
+     "wk": 80,
+     "m": "Weight",
+     "v": "−17.6% to −25.0%",
+     "c": "−3.9%",
+     "p": "<0.001",
+     "res": "met",
+     "s": "tri1"
+    },
+    {
+     "name": "TRIUMPH-2, diabetes",
+     "ph": "3",
+     "d": "Jun 2026",
+     "n": 1152,
+     "wk": 80,
+     "m": "Weight",
+     "v": "−11.9% to −18.8%",
+     "c": "−5.1%",
+     "p": "<0.0001",
+     "res": "met",
+     "s": "tri2"
+    },
+    {
+     "name": "TRIUMPH-4, knee",
+     "ph": "3",
+     "d": "Nov 2025",
+     "n": 445,
+     "wk": 68,
+     "m": "Weight",
+     "v": "−20.0% to −23.7%",
+     "c": "−4.6%",
+     "p": "<0.001",
+     "res": "met",
+     "s": "tri4"
+    },
+    {
+     "name": "Sleep apnoea, no diabetes",
+     "ph": "3",
+     "d": "2026",
+     "n": 243,
+     "wk": 80,
+     "m": "Breathing stops an hour",
+     "v": "−31.7 to −34.3",
+     "c": "−9.9",
+     "p": "<0.001",
+     "res": "met",
+     "s": "triO"
+    },
+    {
+     "name": "Kidney function",
+     "ph": "2",
+     "d": "Oct 2025",
+     "n": 146,
+     "wk": 24,
+     "m": "Filtration rate",
+     "v": "−1.6",
+     "c": "−0.2",
+     "p": "0.71",
+     "res": "flat",
+     "s": "retR"
+    }
+   ],
+   "doses": {
+    "t": "TRIUMPH-1, weight change at 80 weeks",
+    "u": "%",
+    "s": "tri1",
+    "arms": [
+     ["Placebo", -3.9, null, null, 1],
+     ["4 mg", -17.6, null, null],
+     ["9 mg", -23.7, null, null],
+     ["12 mg", -25.0, null, null]
+    ],
+    "ref": ["Zepbound, 72 weeks", -20.9, "sur1"]
+   },
+   "peers": [["Zepbound", "15.0% to 20.9% against 3.1% at 72 weeks, Phase 3", "met", "sur1"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["LLY"],
+   "drug": "Kisunla",
+   "stage": "Ph 3",
+   "nct": "NCT05026866",
+   "lean": 0,
+   "say": "Kisunla works once symptoms have started. Whether it can hold them off before they start is untested, and the last drug to try, against a different form of the same protein, missed.",
+   "pro": [
+    ["In early Alzheimer's it slowed decline: 10.2 points lost against 13.1 (p<0.001).", "don2"],
+    ["The smaller Phase 2 also met its main goal (p=0.04).", "alz1"],
+    ["This trial looks for tau in the blood, so people without the disease are screened out.", "alz3"]
+   ],
+   "con": [
+    ["Solanezumab, tried before symptoms in 1,169 people over 240 weeks, did not slow decline (p=0.26).", "a4"],
+    ["Dosing stops after nine months, so the effect has to last for years.", "alz3"],
+    ["Brain swelling in 24.0% of patients, against 2.1% on placebo.", "don2"]
+   ],
+   "look_for": [
+    ["To pass", "A longer time to clinical worsening than placebo."],
+    ["To matter", "A delay large enough to justify scans and infusions in people who feel well."]
+   ],
+   "trials": [
+    {
+     "name": "TRAILBLAZER-ALZ 2",
+     "ph": "3",
+     "d": "Apr 2023",
+     "n": 1736,
+     "wk": 76,
+     "m": "Memory and function",
+     "v": "−10.2",
+     "c": "−13.1",
+     "p": "<0.001",
+     "res": "met",
+     "s": "don2"
+    },
+    {
+     "name": "TRAILBLAZER-ALZ",
+     "ph": "2",
+     "d": "Dec 2020",
+     "n": 272,
+     "wk": 76,
+     "m": "Memory and function",
+     "v": "−6.9",
+     "c": "−10.1",
+     "p": "0.04",
+     "res": "met",
+     "s": "alz1"
+    }
+   ],
+   "then_now": [
+    ["Patients", "1,736", "2,996"],
+    ["People", "Early symptoms", "None, or very slight"],
+    ["Length", "76 weeks", "up to 332 weeks"],
+    ["Measure", "Change in score", "Time to worsening"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "peers": [["Solanezumab", "Before symptoms, different form of amyloid", "missed", "a4"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["LLY"],
+   "drug": "Eloralintide",
+   "stage": "Ph 3",
+   "nct": "NCT07321886",
+   "lean": 2,
+   "say": "Every dose beat placebo by a wide margin last time, and this trial is nearly nine times larger. The open question is how much weight comes off and how it is tolerated, more than whether it beats placebo.",
+   "pro": [
+    ["In Phase 2 every dose beat placebo at 48 weeks: 9.4% to 20.1% weight loss against 0.4%.", "elo2r"],
+    [
+     "Added to tirzepatide in people with diabetes, it took weight loss to as much as 23.3%, against 14.8% for tirzepatide alone.",
+     "etzp"
+    ],
+    ["A drug of the same type, petrelintide, also beat placebo at all five doses in Phase 2.", "petr"]
+   ],
+   "con": [
+    ["That Phase 2 had 24 to 54 people on each dose. Small trials tend to flatter a drug.", "elo2r"],
+    [
+     "Fatigue hit 43% to 46% of people who went straight or quickly to 9 mg, against 12% on placebo. A slower start brought it to 21%.",
+     "elo2"
+    ]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 64."],
+    ["To matter", "Close to Zepbound's 20.9% at 72 weeks, with fewer people sick.", "sur1"]
+   ],
+   "trials": [
+    {
+     "name": "Phase 2",
+     "ph": "2",
+     "d": "May 2025",
+     "n": 263,
+     "wk": 48,
+     "m": "Weight",
+     "v": "−9.4% to −20.1%",
+     "c": "−0.4%",
+     "p": "",
+     "res": "beat",
+     "s": "elo2"
+    },
+    {
+     "name": "With tirzepatide, in diabetes",
+     "ph": "2b",
+     "d": "2026",
+     "n": 367,
+     "wk": 48,
+     "m": "Weight",
+     "v": "up to −23.3%",
+     "c": "−14.8% tirzepatide",
+     "p": "",
+     "res": "beat",
+     "s": "etzp"
+    }
+   ],
+   "doses": {
+    "t": "Weight change at 48 weeks, by dose",
+    "u": "%",
+    "s": "elo2r",
+    "arms": [
+     ["Placebo", -0.4, -2.2, 1.4, 1],
+     ["1 mg", -9.4, -12.5, -6.3],
+     ["3 mg", -12.4, -14.9, -9.9],
+     ["6 mg", -17.6, -20.7, -14.5],
+     ["9 mg", -20.1, -22.7, -17.5],
+     ["6 then 9 mg", -19.9, -22.7, -17.1],
+     ["3, 6, then 9 mg", -16.5, -18.8, -14.2]
+    ],
+    "ref": ["Zepbound, 72 weeks", -20.9, "sur1"]
+   },
+   "then_now": [
+    ["Patients", "263", "2,250"],
+    ["Length", "48 weeks", "64 weeks"],
+    ["Groups", "6 doses, placebo", "4 doses, placebo"],
+    ["Blinded", "Yes", "Yes"],
+    ["People", "Obesity, no diabetes", "The same"]
+   ],
+   "size": {"gap": 2.1, "per": 450, "sd": 9.6, "seen": "the 9 to 20 points seen in Phase 2"},
+   "peers": [
+    ["CagriSema", "Up to 22.7% at 68 weeks, Phase 3", "beat", "cagr"],
+    ["Petrelintide", "7.9% to 9.8% against 1.7% at 28 weeks, Phase 2", "beat", "petr"]
+   ],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["LLY"],
+   "drug": "Remternetug",
+   "stage": "Ph 3",
+   "nct": "NCT06653153",
+   "lean": 0,
+   "say": "Lilly's own Kisunla, which clears the same plaque, has already passed a trial like this. But remternetug has published no result of its own, and the benefit across the class is small.",
+   "pro": [
+    [
+     "Kisunla, from the same company and against the same target, slowed decline in early Alzheimer's: 10.2 points lost against 13.1 (p<0.001).",
+     "don2"
+    ],
+    ["1,400 patients, blinded, followed for up to 255 weeks.", "NCT06653153"]
+   ],
+   "con": [
+    [
+     "Its first Phase 3 took its main reading in 2024 and no result is on the registry. It measured plaque, not memory.",
+     "NCT05463731"
+    ],
+    [
+     "A review of 17 trials and 20,342 patients found the class has a trivial effect on memory at 18 months, with brain swelling in 107 more people in every 1,000.",
+     "coch"
+    ]
+   ],
+   "look_for": [
+    ["To pass", "A longer time to clear worsening than placebo."],
+    ["To matter", "Less brain swelling than Kisunla's 24.0%, with an injection under the skin.", "don2"]
+   ],
+   "trials": [
+    {
+     "name": "TRAILRUNNER-ALZ 1",
+     "ph": "3",
+     "d": "Apr 2024",
+     "n": 1667,
+     "wk": 52,
+     "m": "Plaque cleared",
+     "v": "not published",
+     "c": "",
+     "p": "",
+     "res": null,
+     "s": "NCT05463731"
+    }
+   ],
+   "then_now": [
+    ["Patients", "1,667", "1,400"],
+    ["Length", "52 weeks", "up to 255 weeks"],
+    ["Measure", "Plaque on a scan", "Time to worsening"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "peers": [
+    ["Kisunla", "Early Alzheimer's, 1,736 patients", "met", "don2"],
+    ["Solanezumab", "Before symptoms, 1,169 patients", "missed", "a4"]
+   ],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["LLY"],
+   "drug": "EloraTZP",
+   "stage": "Ph 3",
+   "nct": "NCT07881432",
+   "lean": 2,
+   "say": "The combination has already beaten Lilly's own Zepbound ingredient once. The worry is that more people stopped for side effects.",
+   "pro": [
+    ["In Phase 2b it took off up to 23.3%, against 14.8% for tirzepatide alone.", "etzp"],
+    ["Blood sugar fell by as much as 2.9 points, against 2.4 on tirzepatide.", "etzp"],
+    ["Both halves work alone: eloralintide in Phase 2, tirzepatide in Phase 3.", "elo2r"]
+   ],
+   "con": [
+    ["10.8% to 27.0% stopped for side effects, against 2.9% on tirzepatide alone and 16.7% on placebo.", "etzp"],
+    [
+     "That trial was in people with diabetes; this one is in people without. It had not started recruiting on the registry's last update.",
+     "NCT07881432"
+    ]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 100."],
+    ["To matter", "A clear lead over tirzepatide, which is one of the trial's own groups."]
+   ],
+   "trials": [
+    {
+     "name": "Phase 2b, in diabetes",
+     "ph": "2b",
+     "d": "2026",
+     "n": 367,
+     "wk": 48,
+     "m": "Weight",
+     "v": "up to −23.3%",
+     "c": "−14.8% tirzepatide",
+     "p": "",
+     "res": "beat",
+     "s": "etzp"
+    }
+   ],
+   "then_now": [
+    ["Patients", "367", "2,115"],
+    ["Length", "48 weeks", "100 weeks"],
+    ["People", "With diabetes", "Without diabetes"],
+    ["Compared with", "Placebo, tirzepatide", "Placebo, tirzepatide, eloralintide"]
+   ],
+   "size": {"gap": 2.7, "per": 264, "sd": 9.6, "seen": "the 8.5 points over tirzepatide seen in Phase 2b"},
+   "peers": [["CagriSema", "Up to 22.7% at 68 weeks, Phase 3", "beat", "cagr"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["LLY"],
+   "drug": "Lepodisiran",
+   "stage": "Ph 3",
+   "nct": "NCT07613294",
+   "lean": -1,
+   "say": "It lowers Lp(a) very well. But the first drug to test whether that prevents heart attacks failed in September, and this trial has to show an effect on the artery itself.",
+   "pro": [
+    ["The top dose cut Lp(a) by 93.9% more than placebo in Phase 2.", "lep2"],
+    ["It cuts deeper than pelacarsen, the drug that missed: 93.9 points against 77.7.", "pel"]
+   ],
+   "con": [
+    ["Pelacarsen cut Lp(a) by 78% and changed nothing for heart attacks and strokes (hazard ratio 1.02).", "pel"],
+    [
+     "No result yet shows that lowering Lp(a) shrinks plaque, which is what this trial measures in 252 people.",
+     "NCT07613294"
+    ]
+   ],
+   "look_for": [
+    ["To pass", "Less soft plaque than placebo on a heart scan at week 104."],
+    ["To matter", "Its outcomes trial, which reads out later, decides the value."]
+   ],
+   "trials": [
+    {
+     "name": "ALPACA",
+     "ph": "2",
+     "d": "2025",
+     "n": 320,
+     "wk": 26,
+     "m": "Lp(a) against placebo",
+     "v": "−40.8 to −93.9 pts",
+     "c": "",
+     "p": "",
+     "res": "beat",
+     "s": "lep2"
+    }
+   ],
+   "doses": {
+    "t": "Lp(a) against placebo, day 60 to 180",
+    "u": " pts",
+    "s": "lep2",
+    "arms": [["16 mg", -40.8, -55.8, -20.6], ["96 mg", -75.2, -80.4, -68.5], ["400 mg", -93.9, -95.1, -92.5]],
+    "ref": ["Pelacarsen, which missed", -77.7, "pel"]
+   },
+   "peers": [["Pelacarsen", "Heart attacks and strokes, 8,350 patients", "missed", "pelN"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AZN"],
+   "drug": "Datroway",
+   "stage": "Ph 3",
+   "nct": "NCT05687266",
+   "lean": 0,
+   "say": "Datroway slows lung cancer in the right patients but has not yet been shown to extend life. This trial narrows to patients whose tumours carry the target, which should help, and moves to untreated patients, which is new.",
+   "pro": [
+    ["In later-line lung cancer it held the disease longer than chemotherapy: hazard ratio 0.75 (p=0.004).", "tl01"],
+    ["The gain was larger in non-squamous disease, 0.63, which is this trial's first test.", "tl01"],
+    ["With Tagrisso after resistance, 36% to 43% of patients responded.", "orch"]
+   ],
+   "con": [
+    ["It did not extend life in that trial: hazard ratio 0.94 (p=0.53).", "tl01"],
+    ["Trodelvy, against the same target, missed on survival, and the target did not pick out who benefits.", "evo"],
+    ["Lung inflammation in 8.8% of patients, against 4.1% on chemotherapy.", "tl01"]
+   ],
+   "look_for": [
+    ["To pass", "Longer without progression, or longer survival, in patients with the marker."],
+    ["To matter", "Beating Keytruda with chemotherapy, the standard it is up against."]
+   ],
+   "trials": [
+    {
+     "name": "TROPION-Lung01",
+     "ph": "3",
+     "d": "Sep 2024",
+     "n": 604,
+     "wk": null,
+     "m": "Time to progression",
+     "v": "4.4 months",
+     "c": "3.7 months",
+     "p": "0.004",
+     "res": "met",
+     "s": "tl01"
+    },
+    {
+     "name": "TROPION-Lung01",
+     "ph": "3",
+     "d": "Sep 2024",
+     "n": 604,
+     "wk": null,
+     "m": "Survival",
+     "v": "12.9 months",
+     "c": "11.8 months",
+     "p": "0.53",
+     "res": "missed",
+     "s": "tl01"
+    },
+    {
+     "name": "ORCHARD, with Tagrisso",
+     "ph": "2",
+     "d": "2026",
+     "n": 69,
+     "wk": null,
+     "m": "Response rate",
+     "v": "36% to 43%",
+     "c": "no control",
+     "p": "",
+     "res": null,
+     "s": "orch"
+    }
+   ],
+   "then_now": [
+    ["Patients", "604", "1,350"],
+    ["People", "Already treated", "Not yet treated"],
+    ["Given with", "Alone", "Imfinzi, carboplatin"],
+    ["Marker", "None needed", "Target on the tumour"],
+    ["Blinded", "No", "No"]
+   ],
+   "peers": [["Trodelvy", "Same target, later-line lung cancer, survival", "missed", "evo"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AZN"],
+   "drug": "Saphnelo",
+   "stage": "Ph 3",
+   "nct": "NCT06455449",
+   "lean": 0,
+   "say": "It is approved in lupus, a related disease, after one miss and later wins. No result in muscle disease is on file.",
+   "pro": [
+    ["It won Phase 3 in lupus on its second try: 16.3 points more responders (p=0.001).", "NCT02446899"],
+    ["AstraZeneca reported another win on 22 December, in a skin form of lupus.", "lav"]
+   ],
+   "con": [
+    ["Its first Phase 3 in lupus missed (p=0.41).", "NCT02446912"],
+    ["It showed no effect in lupus kidney disease in Phase 2 (p=0.91).", "NCT02547922"]
+   ],
+   "look_for": [["To pass", "More patients with a clear improvement score at week 52."]],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AZN"],
+   "drug": "Elecoglipron",
+   "stage": "Ph 3",
+   "nct": "NCT07775404",
+   "lean": 2,
+   "say": "The pill worked in Phase 2, and a rival pill of the same type has since passed Phase 3. This trial is small and in Asian patients only, so it supports the case more than it decides it.",
+   "pro": [
+    ["In Phase 2 weight loss at 26 weeks ran from 2.6% to 10.5%, against 0.6% on placebo.", "vis"],
+    ["In diabetes it cut HbA1c by 0.91 to 1.88 points against 0.15.", "sol"],
+    ["Orforglipron, a rival pill of the same type, won in Phase 3 (p<0.001).", "orf"]
+   ],
+   "con": [
+    ["One in four people stopped treatment before the end of Phase 2.", "vis"],
+    ["The lowest dose did little: 2.6% against 0.6%.", "vis"]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 52, and more people losing 5%."],
+    ["To matter", "Better than orforglipron's 11.2% at 72 weeks.", "orf"]
+   ],
+   "trials": [
+    {
+     "name": "VISTA",
+     "ph": "2",
+     "d": "Nov 2025",
+     "n": 310,
+     "wk": 26,
+     "m": "Weight",
+     "v": "−2.6% to −10.5%",
+     "c": "−0.6%",
+     "p": "",
+     "res": "beat",
+     "s": "vis"
+    },
+    {
+     "name": "SOLSTICE, diabetes",
+     "ph": "2",
+     "d": "2026",
+     "n": 404,
+     "wk": 26,
+     "m": "HbA1c",
+     "v": "−0.91 to −1.88",
+     "c": "−0.15",
+     "p": "",
+     "res": "beat",
+     "s": "sol"
+    }
+   ],
+   "doses": {
+    "t": "VISTA, weight change at 26 weeks",
+    "u": "%",
+    "s": "vis",
+    "arms": [["Placebo", -0.6, null, null, 1], ["5 mg", -2.6, null, null], ["75 mg", -10.5, null, null]],
+    "ref": ["Orforglipron, 72 weeks", -11.2, "orf"]
+   },
+   "then_now": [
+    ["Patients", "310", "351"],
+    ["Length", "26 weeks", "52 weeks"],
+    ["Groups", "5 regimens, placebo", "2 doses, placebo"],
+    ["People", "Seven countries", "Asian patients"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "size": {"gap": 4.1, "per": 117, "sd": 9.6, "seen": "the 10 points seen on the top dose"},
+   "peers": [["Orforglipron", "7.5% to 11.2% against 2.1% at 72 weeks, Phase 3", "met", "orf"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AZN"],
+   "drug": "AZD6234",
+   "stage": "Ph 3",
+   "nct": "NCT07784270",
+   "lean": 1,
+   "say": "Drugs of this type have kept beating placebo. AstraZeneca's own Phase 2 finished a year ago and we have not found its figures in a source we trust, so the lean rests on the class.",
+   "pro": [
+    ["Eloralintide and petrelintide, the same type of drug, both beat placebo at every dose.", "petr"],
+    ["1,500 patients over 68 weeks is ample for a weight trial.", "NCT07784270"]
+   ],
+   "con": [
+    ["Its own Phase 2, in 262 people, finished in December 2025. We found no published figures.", "NCT06595238"],
+    ["This trial is in people with diabetes, who lose less weight on these drugs.", "mar2"]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 68."],
+    ["To matter", "Eloralintide's range, up to 20.1% at 48 weeks.", "elo2r"]
+   ],
+   "trials": [
+    {
+     "name": "APRICUS",
+     "ph": "2",
+     "d": "Dec 2025",
+     "n": 262,
+     "wk": 26,
+     "m": "Weight",
+     "v": "not published",
+     "c": "",
+     "p": "",
+     "res": null,
+     "s": "NCT06595238"
+    }
+   ],
+   "then_now": [["Patients", "262", "1,500"], ["Length", "26 weeks", "68 weeks"], ["Blinded", "Yes", "Yes"]],
+   "size": {"gap": 2.0, "per": 500, "sd": 9.6, "seen": "the 8 to 20 points other drugs of this type have shown"},
+   "peers": [
+    ["Eloralintide", "9.4% to 20.1% against 0.4% at 48 weeks, Phase 2", "beat", "elo2r"],
+    ["Petrelintide", "7.9% to 9.8% against 1.7% at 28 weeks, Phase 2", "beat", "petr"]
+   ],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AZN"],
+   "drug": "Rilvegostomig",
+   "stage": "Ph 3",
+   "nct": "NCT06868277",
+   "lean": -1,
+   "say": "No earlier randomised result is on file for this drug. A Roche drug that also blocks TIGIT, one of its two targets, missed in the same disease.",
+   "pro": [["One antibody does two jobs, where the drug that missed added TIGIT as a separate one.", null]],
+   "con": [
+    [
+     "Tiragolumab, against TIGIT, missed on both progression (p=0.02, short of its bar) and survival (p=0.22).",
+     "sky"
+    ]
+   ],
+   "look_for": [["To pass", "Beating today's standard in untreated lung cancer."]],
+   "trials": [],
+   "peers": [["Tiragolumab", "Untreated lung cancer, 521 patients", "missed", "sky"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AMGN"],
+   "drug": "ABP 234",
+   "stage": "Ph 3",
+   "nct": "NCT06430866",
+   "lean": 2,
+   "done": "Already met",
+   "say": "Amgen said on 3 November that both trials of this copy of Keytruda met their main and secondary goals. The calendar still shows a readout ahead, so the outcome looks ready to be recorded.",
+   "pro": [
+    ["The trial in advanced lung cancer met its main and secondary goals, and has been sent to the FDA.", "a8k"],
+    ["The trial in early lung cancer met both as well.", "a8k"]
+   ],
+   "con": [["Approval still depends on the FDA accepting the filing.", "a8k"]],
+   "look_for": [["To pass", "Already reported as met."]],
+   "trials": [
+    {
+     "name": "Advanced lung cancer",
+     "ph": "3",
+     "d": "Sep 2026",
+     "n": null,
+     "wk": null,
+     "m": "Match to Keytruda",
+     "v": "matched",
+     "c": "",
+     "p": "",
+     "res": "met",
+     "s": "a8k"
+    },
+    {
+     "name": "Early lung cancer",
+     "ph": "3",
+     "d": "2026",
+     "n": 163,
+     "wk": null,
+     "m": "Match to Keytruda",
+     "v": "matched",
+     "c": "",
+     "p": "",
+     "res": "met",
+     "s": "a8k"
+    }
+   ],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AMGN"],
+   "drug": "Maridebart Cafraglutide",
+   "stage": "Ph 3",
+   "nct": "NCT06858839",
+   "lean": 2,
+   "say": "Phase 2 beat placebo by about 10 to 14 points, and this trial could detect a gap of under 2. A statistical miss would be a surprise. The share will move on how much weight comes off and how many people feel sick.",
+   "pro": [
+    ["In Phase 2 every group beat placebo at 52 weeks: 12.3% to 16.2% against 2.5%.", "mar2"],
+    ["3,853 patients, over six times Phase 2, and 20 weeks longer.", "NCT06858839"],
+    ["It is dosed monthly, where rivals are weekly.", "mar2"]
+   ],
+   "con": [
+    ["The best Phase 2 result, 16.2%, is below Zepbound's 20.9%, though over fewer weeks.", "sur1"],
+    ["Stomach side effects were common, and fewer with a slow start.", "mar2"]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 72."],
+    ["To matter", "About 20% or more, near Zepbound, with side effects no worse.", "sur1"]
+   ],
+   "trials": [
+    {
+     "name": "Phase 2, no diabetes",
+     "ph": "2",
+     "d": "Oct 2024",
+     "n": 465,
+     "wk": 52,
+     "m": "Weight",
+     "v": "−12.3% to −16.2%",
+     "c": "−2.5%",
+     "p": "",
+     "res": "beat",
+     "s": "mar2"
+    },
+    {
+     "name": "Phase 2, diabetes",
+     "ph": "2",
+     "d": "Oct 2024",
+     "n": 127,
+     "wk": 52,
+     "m": "Weight",
+     "v": "−8.4% to −12.3%",
+     "c": "−1.7%",
+     "p": "",
+     "res": "beat",
+     "s": "mar2"
+    }
+   ],
+   "doses": {
+    "t": "Weight change at 52 weeks, no diabetes",
+    "u": "%",
+    "s": "mar2",
+    "arms": [["Placebo", -2.5, -4.2, -0.7, 1], ["Lowest group", -12.3, -15.0, -9.7], ["Best group", -16.2, -18.9, -13.5]],
+    "ref": ["Zepbound, 72 weeks", -20.9, "sur1"]
+   },
+   "then_now": [
+    ["Patients", "592", "3,853"],
+    ["Length", "52 weeks", "72 weeks"],
+    ["Groups", "11", "4"],
+    ["People", "With or without diabetes", "Without diabetes"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "size": {"gap": 1.4, "per": 963, "sd": 9.6, "seen": "the 10 to 14 points seen in Phase 2"},
+   "peers": [
+    ["Zepbound", "15.0% to 20.9% against 3.1% at 72 weeks", "met", "sur1"],
+    ["Retatrutide", "17.6% to 25.0% against 3.9% at 80 weeks", "met", "tri1"]
+   ],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AMGN"],
+   "drug": "ABP 692",
+   "stage": "Ph 3",
+   "nct": "NCT06700343",
+   "lean": 1,
+   "say": "This is a copy of Ocrevus, not a new drug. It has to match the original in the blood, which is an easier test than beating placebo. Our odds come from a table of new drugs, so they probably understate it.",
+   "pro": [
+    ["The original drug is approved and works; the copy has to reach the same levels in the blood.", "NCT06700343"],
+    ["Amgen's copy of Keytruda met its goals in both of its trials in 2026.", "a8k"]
+   ],
+   "con": [
+    ["No earlier result for this copy is on file.", null],
+    ["152 patients is small, and matching has to hold within set limits.", "NCT06700343"]
+   ],
+   "look_for": [
+    ["To pass", "The same exposure as Ocrevus after the first dose."],
+    ["To matter", "A place among the first copies when Ocrevus loses protection."]
+   ],
+   "trials": [],
+   "peers": [["ABP 234", "Amgen's copy of Keytruda, two trials", "met", "a8k"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["AMGN"],
+   "drug": "Olpasiran",
+   "stage": "Ph 3",
+   "nct": "NCT05581303",
+   "lean": -2,
+   "say": "The drug does its job on Lp(a). The first large test of the idea behind it failed in September, in the same kind of patient, so this now needs the deeper cut to make the difference.",
+   "pro": [
+    ["It cuts Lp(a) by 97% to 101% more than placebo on the three higher doses, deeper than pelacarsen's 78.", "olp2"],
+    ["It enrols only people with Lp(a) of 200 nmol/L or more, where the risk is highest.", "NCT05581303"],
+    ["7,297 patients over about five years.", "NCT05581303"]
+   ],
+   "con": [
+    ["Pelacarsen missed: 12.3% had an event against 12.1% on placebo, hazard ratio 1.02 (0.90 to 1.15).", "pel"],
+    ["It made no difference in the higher Lp(a) group either: 1.00 (0.87 to 1.15).", "pel"]
+   ],
+   "look_for": [
+    ["To pass", "Fewer heart deaths, heart attacks and urgent artery procedures than placebo."],
+    ["To matter", "Any clear win would reopen the whole class."]
+   ],
+   "trials": [
+    {
+     "name": "OCEAN(a)-DOSE",
+     "ph": "2",
+     "d": "Dec 2021",
+     "n": 281,
+     "wk": 36,
+     "m": "Lp(a) against placebo",
+     "v": "−70.5 to −101.1 pts",
+     "c": "",
+     "p": "<0.001",
+     "res": "met",
+     "s": "olp2"
+    }
+   ],
+   "doses": {
+    "t": "Lp(a) against placebo, 36 weeks",
+    "u": " pts",
+    "s": "olp2",
+    "arms": [
+     ["10 mg", -70.5, -75.1, -65.9],
+     ["75 mg", -97.4, null, null],
+     ["225 mg, 12-weekly", -101.1, null, null],
+     ["225 mg, 24-weekly", -100.5, null, null]
+    ],
+    "ref": ["Pelacarsen, which missed", -77.7, "pel"]
+   },
+   "then_now": [
+    ["Patients", "281", "7,297"],
+    ["Length", "36 weeks", "about 5 years"],
+    ["Measure", "Lp(a) in the blood", "Heart attacks, deaths"],
+    ["Entry level", "over 150 nmol/L", "200 nmol/L or more"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "peers": [["Pelacarsen", "Same target, 8,350 patients, 4.7 years", "missed", "pelN"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "VX-880",
+   "stage": "Ph 3",
+   "nct": "NCT06832410",
+   "lean": 1,
+   "say": "The cells work: 10 of 12 people came off insulin. But Vertex now puts a newer version first, so a pass may no longer lead to a product.",
+   "pro": [
+    ["10 of 12 people on the full dose needed no insulin after a year.", "zim"],
+    ["All 12 were free of severe low blood sugar, with HbA1c under 7%.", "zim"]
+   ],
+   "con": [
+    ["Vertex is speeding up VX-017 instead, because zimislecel suits only blood types A and A/B.", "v10q"],
+    ["Everyone needs drugs to suppress the immune system. Two people died, one from an infection.", "zim"],
+    ["No control group, in either trial.", "NCT06832410"]
+   ],
+   "look_for": [["To pass", "People off insulin a year after treatment."], ["To matter", "Vertex choosing to file it."]],
+   "trials": [
+    {
+     "name": "FORWARD",
+     "ph": "1/2",
+     "d": "Jun 2025",
+     "n": 14,
+     "wk": 52,
+     "m": "Off insulin at a year",
+     "v": "10 of 12",
+     "c": "no control",
+     "p": "",
+     "res": null,
+     "s": "zim"
+    }
+   ],
+   "then_now": [
+    ["Patients", "14", "10"],
+    ["Length", "1 year", "1 year"],
+    ["Measure", "No severe lows, HbA1c", "Off insulin"],
+    ["Blinded", "No", "No"]
+   ],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "Povetacicept",
+   "stage": "FDA",
+   "nct": null,
+   "lean": 2,
+   "say": "The trial behind the filing was a clear win with no safety gap to placebo. The FDA took three more months after asking for information, which is a delay, not a refusal.",
+   "pro": [
+    ["Protein in the urine fell 52.0% against 4.3% on placebo at week 36 (p<0.001).", "pov"],
+    ["Blood in the urine cleared in 85% of patients against 23%.", "pov"],
+    ["Serious side effects in 3% against 4% on placebo.", "pov"]
+   ],
+   "con": [
+    ["The FDA moved its date from 30 November to 28 February after a late information request.", "povX"],
+    [
+     "This would be an early approval on a marker. Kidney function at week 104 still has to confirm it.",
+     "NCT06564142"
+    ]
+   ],
+   "look_for": [["To pass", "FDA approval by 28 February 2027."], ["To matter", "A clean label, with no added monitoring."]],
+   "trials": [
+    {
+     "name": "RAINIER, interim",
+     "ph": "3",
+     "d": "Oct 2026",
+     "n": 199,
+     "wk": 36,
+     "m": "Protein in urine",
+     "v": "−52.0%",
+     "c": "−4.3%",
+     "p": "<0.001",
+     "res": "met",
+     "s": "pov"
+    }
+   ],
+   "doses": {
+    "t": "RAINIER, protein in urine at 36 weeks",
+    "u": "%",
+    "s": "pov",
+    "arms": [["Placebo", -4.3, null, null, 1], ["Povetacicept", -52.0, null, null]]
+   },
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "Atumelnant",
+   "stage": "Ph 3",
+   "nct": "NCT07144163",
+   "lean": 1,
+   "say": "The hormone it targets fell sharply in Phase 2. This trial sets a harder test: normal hormone levels while also on a normal steroid dose.",
+   "pro": [
+    ["The hormone A4 fell by 601 to 953 ng/dL at week 12, more on higher doses.", "atu"],
+    ["Crinecerfont, which acts one step earlier, has already won in Phase 3 (p<0.001).", "cri"]
+   ],
+   "con": [
+    ["28 patients gave those figures, with no placebo group.", "atu"],
+    ["The new measure has not been tested with this drug before.", "NCT07144163"]
+   ],
+   "look_for": [
+    ["To pass", "More patients with normal A4 on a normal steroid dose at week 32."],
+    ["To matter", "Better than the 63% who reached a normal steroid dose on crinecerfont.", "cri"]
+   ],
+   "trials": [
+    {
+     "name": "TouCAHn",
+     "ph": "2",
+     "d": "Aug 2025",
+     "n": 28,
+     "wk": 12,
+     "m": "Hormone A4, ng/dL",
+     "v": "−601 to −953",
+     "c": "no control",
+     "p": "",
+     "res": null,
+     "s": "atu"
+    }
+   ],
+   "doses": {
+    "t": "TouCAHn, fall in hormone A4 at 12 weeks",
+    "u": "",
+    "s": "atu",
+    "arms": [["40 mg", -601, null, null], ["80 mg", -771, null, null], ["120 mg", -953, null, null]]
+   },
+   "then_now": [
+    ["Patients", "28", "150"],
+    ["Length", "12 weeks", "32 weeks"],
+    ["Placebo group", "No", "Yes"],
+    ["Measure", "Fall in A4", "Normal A4, normal steroids"]
+   ],
+   "peers": [["Crinecerfont", "Same disease, 182 adults, 24 weeks", "met", "cri"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "VX-407",
+   "stage": "Ph 2",
+   "nct": "NCT07161037",
+   "lean": null,
+   "say": "There is nothing to lean on yet. No patient has had a published result on this drug.",
+   "pro": [["It aims to repair the faulty protein itself, in the tenth of patients it suits.", "v8k"]],
+   "con": [
+    ["No patient result has been published.", "v8k"],
+    ["26 patients and no control group, so even a good number will be open to argument.", "NCT07161037"]
+   ],
+   "look_for": [["First sign", "Kidneys that stop growing, or shrink, over 52 weeks.", "NCT07161037"]],
+   "trials": [],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX", "CRSP"],
+   "drug": "Casgevy",
+   "stage": "Ph 3",
+   "nct": "NCT05356195",
+   "lean": 2,
+   "say": "This is an approved treatment moving to younger children, and the first eight who could be judged all stopped needing transfusions.",
+   "pro": [
+    ["All 8 children who could be judged were free of transfusions for a year.", "cas5"],
+    ["In people aged 12 to 35 it was 32 of 35, or 91%.", "cas12"]
+   ],
+   "con": [
+    ["One of 15 treated children died, linked to the chemotherapy given beforehand.", "cas5"],
+    ["16 patients in all, with no control group.", "NCT05356195"]
+   ],
+   "look_for": [["To pass", "Most children free of transfusions for 12 months."], ["To matter", "FDA approval for ages 5 to 11."]],
+   "trials": [
+    {
+     "name": "This trial, so far",
+     "ph": "3",
+     "d": "2026",
+     "n": 15,
+     "wk": null,
+     "m": "Free of transfusions",
+     "v": "8 of 8",
+     "c": "no control",
+     "p": "",
+     "res": null,
+     "s": "cas5"
+    },
+    {
+     "name": "Ages 12 to 35",
+     "ph": "3",
+     "d": "2024",
+     "n": 35,
+     "wk": null,
+     "m": "Free of transfusions",
+     "v": "32 of 35",
+     "c": "no control",
+     "p": "",
+     "res": "met",
+     "s": "cas12"
+    }
+   ],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "VX-147",
+   "stage": "Ph 2/3",
+   "nct": "NCT05312879",
+   "lean": 1,
+   "say": "The drug goes straight at the gene that causes the disease, and the one early result was strong. It came from 13 people who knew they were on it, and this trial must also show kidneys lasting longer.",
+   "pro": [
+    ["Protein in the urine fell 47.6% at week 13 (95% range 31.3% to 60.0%).", "ina"],
+    ["It blocks the faulty protein at the root of this disease.", "ina"],
+    ["522 patients, blinded, with placebo.", "NCT05312879"]
+   ],
+   "con": [
+    ["That result came from 13 patients with no placebo group.", "ina"],
+    ["The final measure is kidney function over at least two years, which nobody has shown yet.", "NCT05312879"]
+   ],
+   "look_for": [
+    ["To pass", "Less protein in the urine at week 48, and slower loss of kidney function."],
+    ["To matter", "An early approval on the week 48 look."]
+   ],
+   "trials": [
+    {
+     "name": "Phase 2a",
+     "ph": "2a",
+     "d": "2023",
+     "n": 13,
+     "wk": 13,
+     "m": "Protein in urine",
+     "v": "−47.6%",
+     "c": "no control",
+     "p": "",
+     "res": null,
+     "s": "ina"
+    }
+   ],
+   "then_now": [
+    ["Patients", "13", "522"],
+    ["Length", "13 weeks", "48 weeks, then 2 years"],
+    ["Placebo group", "No", "Yes"],
+    ["Measure", "Protein in urine", "That and kidney function"]
+   ],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VRTX"],
+   "drug": "VX-670",
+   "stage": "Ph 2",
+   "nct": null,
+   "lean": null,
+   "say": "There is nothing to lean on yet. Vertex said it would share the first results in the second half of 2026, and none is on file.",
+   "pro": [["47 patients have been enrolled and dosing is complete in the main part of the trial.", "v8k"]],
+   "con": [
+    ["No patient result has been published.", "NCT06185764"],
+    [
+     "The trial's main measure is safety, so a win on strength or grip would come from smaller secondary measures.",
+     "NCT06185764"
+    ]
+   ],
+   "look_for": [["First sign", "Better splicing on muscle biopsy, and hands that open faster.", "v8k"]],
+   "trials": [],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["INCY"],
+   "drug": "Povorcitinib",
+   "stage": "Ph 2",
+   "nct": "NCT05851443",
+   "lean": -1,
+   "in_odds": true,
+   "say": "The drug works in three skin diseases, but nobody has shown that this kind of drug works in asthma. Our {odds} already treats it as a long shot.",
+   "pro": [
+    ["It has won its Phase 3 trials in hidradenitis suppurativa at both doses.", "i10q"],
+    ["An inhaled drug of the same type cut an asthma marker by about half within days.", "lon"]
+   ],
+   "con": [
+    ["This is its first asthma result. Asthma evidence for the class is limited to early studies.", "jak"],
+    ["Another inhaled drug of the type showed no effect on the same marker.", "a0449"],
+    ["The class carries warnings on heart risk and cancer.", "jak"]
+   ],
+   "look_for": [
+    ["To pass", "Better breathing (FEV1) than placebo at week 24, on top of inhalers."],
+    ["To matter", "A gap large enough to compete with injected drugs for asthma."]
+   ],
+   "trials": [
+    {
+     "name": "STOP-HS1, skin abscesses",
+     "ph": "3",
+     "d": "Feb 2025",
+     "n": 608,
+     "wk": 12,
+     "m": "Response",
+     "v": "not given",
+     "c": "",
+     "p": "",
+     "res": "met",
+     "s": "i10q"
+    },
+    {
+     "name": "STOP-HS2, skin abscesses",
+     "ph": "3",
+     "d": "Jan 2025",
+     "n": 619,
+     "wk": 12,
+     "m": "Response",
+     "v": "not given",
+     "c": "",
+     "p": "",
+     "res": "met",
+     "s": "i10q"
+    },
+    {
+     "name": "STOP-V1, vitiligo",
+     "ph": "3",
+     "d": "Apr 2026",
+     "n": null,
+     "wk": 52,
+     "m": "Face 75% clearer",
+     "v": "18.9%",
+     "c": "6.8%",
+     "p": "<0.001",
+     "res": "met",
+     "s": "i8k"
+    },
+    {
+     "name": "STOP-V2, vitiligo",
+     "ph": "3",
+     "d": "Apr 2026",
+     "n": null,
+     "wk": 52,
+     "m": "Face 75% clearer",
+     "v": "18.9%",
+     "c": "3.1%",
+     "p": "<0.001",
+     "res": "met",
+     "s": "i8k"
+    }
+   ],
+   "peers": [
+    ["Londamocitinib", "Inhaled, marker down about 50%, Phase 1", "beat", "lon"],
+    ["AZD0449", "Inhaled, no effect on the marker, Phase 1", "missed", "a0449"]
+   ],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["PRAX"],
+   "drug": "ulixacaltamide",
+   "stage": "FDA",
+   "nct": null,
+   "lean": 1,
+   "say": "Two trials won. The question for the FDA is the large share of patients who stopped, and how their missing results were handled.",
+   "analysts": {"odds": 80, "by": "Praxis", "s": "p8k"},
+   "pro": [
+    ["Study 1 beat placebo clearly: 4.3 points better against 1.7 (p<0.0001).", "ess"],
+    ["Study 2: 55% kept their benefit against 33% switched to placebo (p=0.04).", "ess"],
+    ["The extra checks the FDA asked for agreed with the main result.", "p8k"]
+   ],
+   "con": [
+    ["27.0% stopped because of drug side effects, against 1.7% on placebo.", "ess"],
+    ["Filling in missing patients cuts the gap from 2.6 points to 1.7.", "ess"],
+    ["Four earlier drugs for essential tremor failed.", "etrev"]
+   ],
+   "look_for": [
+    ["To pass", "FDA approval by 29 January 2027."],
+    ["To matter", "A label without heavy warnings on dizziness and brain fog."]
+   ],
+   "trials": [
+    {
+     "name": "Essential3, Study 1",
+     "ph": "3",
+     "d": "Oct 2025",
+     "n": 473,
+     "wk": 12,
+     "m": "Daily living score",
+     "v": "−4.3",
+     "c": "−1.7",
+     "p": "<0.0001",
+     "res": "met",
+     "s": "ess"
+    },
+    {
+     "name": "Essential3, Study 2",
+     "ph": "3",
+     "d": "Oct 2025",
+     "n": 80,
+     "wk": 12,
+     "m": "Kept the benefit",
+     "v": "55%",
+     "c": "33%",
+     "p": "0.04",
+     "res": "met",
+     "s": "ess"
+    }
+   ],
+   "doses": {
+    "t": "Study 1, change in daily living score",
+    "u": "",
+    "s": "ess",
+    "arms": [
+     ["Placebo", -1.7, null, null, 1],
+     ["Ulixacaltamide", -4.3, null, null],
+     ["Placebo, missing filled in", -1.6, null, null, 1],
+     ["Drug, missing filled in", -3.3, null, null]
+    ]
+   },
+   "peers": [["Suvecaltamide, NBI-827104, SAGE-324, PRAX-114", "Essential tremor", "missed", "etrev"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["PRAX"],
+   "drug": "vormatrigine",
+   "stage": "Ph 3",
+   "nct": "NCT07505004",
+   "lean": -1,
+   "in_odds": true,
+   "say": "The first blinded trial missed its main goal in June. Praxis paused this one, changed it and restarted it, and it now tests a higher dose. Our {odds} already sits well below the usual Phase 3 rate.",
+   "analysts": {"odds": 60, "by": "Praxis", "s": "p8k"},
+   "pro": [
+    ["In that trial more patients than on placebo halved their seizures, a secondary goal.", "pow1"],
+    ["The fall in seizures was larger in the second half, on 30 mg. This trial goes to 40 mg.", "pow1"],
+    ["Fewer than 10% stopped for side effects.", "pow1"]
+   ],
+   "con": [
+    ["POWER1 missed its main goal, the same measure this trial uses.", "pow1"],
+    ["The large effect seen without a placebo group was not repeated once blinded.", "epir"],
+    ["Praxis's release does not give the size of the miss.", "pow1"]
+   ],
+   "look_for": [
+    ["To pass", "A larger fall in seizures than placebo over 12 weeks."],
+    ["To matter", "A fall in line with the best add-on seizure drugs."]
+   ],
+   "trials": [
+    {
+     "name": "POWER1",
+     "ph": "2/3",
+     "d": "May 2026",
+     "n": 255,
+     "wk": 12,
+     "m": "Seizure frequency",
+     "v": "not given",
+     "c": "",
+     "p": "",
+     "res": "missed",
+     "s": "pow1"
+    },
+    {
+     "name": "POWER1, second goal",
+     "ph": "2/3",
+     "d": "May 2026",
+     "n": 255,
+     "wk": 12,
+     "m": "Seizures halved",
+     "v": "not given",
+     "c": "",
+     "p": "",
+     "res": "met",
+     "s": "pow1"
+    }
+   ],
+   "then_now": [
+    ["Patients", "255", "300"],
+    ["Length", "12 weeks", "12 weeks"],
+    ["Doses", "20 then 30 mg", "20, 30 and 40 mg"],
+    ["Measure", "Seizure frequency", "The same"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "peers": [],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["PRAX"],
+   "drug": "elsunersen",
+   "stage": "Ph 3",
+   "nct": "NCT07019922",
+   "lean": 1,
+   "say": "The effect was large and the FDA has given it breakthrough status, but it rests on nine children. This trial has no control group, so the size of the fall is what counts.",
+   "analysts": {"odds": 60, "by": "Praxis", "s": "p8k"},
+   "pro": [
+    ["Seizures fell 77% more than with a sham procedure (95% range 33% to 92%, p=0.015).", "p8k"],
+    ["57% went at least 28 days without a seizure.", "p8k"],
+    ["No serious side effects linked to the drug, and nobody stopped.", "p8k"]
+   ],
+   "con": [
+    ["Seven children on the drug and two on sham.", "p8k"],
+    ["Apazunersen, the same type of drug, missed its Phase 3 in Angelman syndrome.", "asor"]
+   ],
+   "look_for": [
+    ["To pass", "A clear fall in monthly motor seizures over 24 weeks."],
+    ["To matter", "A filing in 2027, as Praxis plans.", "p8k"]
+   ],
+   "trials": [
+    {
+     "name": "EMBRAVE Part A",
+     "ph": "1/2",
+     "d": "Apr 2026",
+     "n": 9,
+     "wk": 24,
+     "m": "Seizures against sham",
+     "v": "−77%",
+     "c": "",
+     "p": "0.015",
+     "res": "met",
+     "s": "p8k"
+    }
+   ],
+   "then_now": [
+    ["Patients", "9", "40"],
+    ["Length", "24 weeks", "24 weeks"],
+    ["Control", "Sham procedure", "None"],
+    ["Blinded", "Yes", "No"]
+   ],
+   "peers": [["Apazunersen", "Same type of drug, Angelman syndrome, Phase 3", "missed", "asor"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["VKTX"],
+   "drug": "VK2735",
+   "stage": "Ph 3",
+   "nct": "NCT07104500",
+   "lean": 2,
+   "say": "The effect in 13 weeks was large, and the type of drug is proven. The unknown is whether weight keeps coming off over 78 weeks, and how that compares with Zepbound.",
+   "pro": [
+    ["Weight fell 9.1% to 14.7% in 13 weeks, against 1.7% on placebo.", "ven"],
+    ["93% of patients lost at least 5%, against 12%.", "ven"],
+    ["Zepbound works on the same two hormones and won in Phase 3.", "sur1"]
+   ],
+   "con": [
+    ["13 weeks says little about 78. No longer placebo-controlled result is published.", "ven"],
+    ["About 35 people on each dose.", "ven"],
+    ["Stomach side effects were the most common, mostly early on.", "ven"]
+   ],
+   "look_for": [
+    ["To pass", "More weight loss than placebo at week 78."],
+    ["To matter", "At least Zepbound's 20.9% at 72 weeks.", "sur1"]
+   ],
+   "trials": [
+    {
+     "name": "VENTURE",
+     "ph": "2",
+     "d": "Feb 2024",
+     "n": 176,
+     "wk": 13,
+     "m": "Weight",
+     "v": "−9.1% to −14.7%",
+     "c": "−1.7%",
+     "p": "",
+     "res": "beat",
+     "s": "ven"
+    },
+    {
+     "name": "VENTURE-Oral, the pill",
+     "ph": "2",
+     "d": "Jun 2025",
+     "n": 280,
+     "wk": 13,
+     "m": "Weight",
+     "v": "−2.3% to −12.2%",
+     "c": "",
+     "p": "",
+     "res": "beat",
+     "s": "veno"
+    }
+   ],
+   "doses": {
+    "t": "VENTURE, weight change at 13 weeks",
+    "u": "%",
+    "s": "ven",
+    "arms": [["Placebo", -1.7, null, null, 1], ["2.5 mg", -9.1, null, null], ["15 mg", -14.7, null, null]],
+    "ref": ["Zepbound, 72 weeks", -20.9, "sur1"]
+   },
+   "then_now": [
+    ["Patients", "176", "4,500"],
+    ["Length", "13 weeks", "78 weeks"],
+    ["Groups", "4 doses, placebo", "3 doses, placebo"],
+    ["Blinded", "Yes", "Yes"]
+   ],
+   "size": {"gap": 1.3, "per": 1125, "sd": 9.6, "seen": "the 7 to 13 points seen in Phase 2"},
+   "peers": [["Zepbound", "15.0% to 20.9% against 3.1% at 72 weeks", "met", "sur1"]],
+   "read_on": "2026-12-29"
+  },
+  {
+   "companies": ["CRSP"],
+   "drug": "CTX340",
+   "stage": "Ph 1/2",
+   "nct": "NCT07758634",
+   "lean": null,
+   "say": "There is nothing to lean on yet. No result in people is on file for this drug.",
+   "pro": [],
+   "con": [["First results in people are still to come, so our {odds} odds rest on the stage alone.", null]],
+   "look_for": [["First sign", "A clean safety record and a lasting fall in blood pressure after one dose."]],
+   "trials": [],
+   "peers": [],
+   "read_on": "2026-12-29"
+  }
+ ]
+}

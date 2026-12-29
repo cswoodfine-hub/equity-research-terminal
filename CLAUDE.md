@@ -1400,6 +1400,10 @@ train merged. Read the ones for the code you touch.
 - 2026-12-29: [claude/project-thread-j4zvas: the Financials tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-j4zvas.md)
 - 2026-12-29: [claude/project-thread-pzx6rl: a passcode in front of the Holdings tab](docs/changes/folded/2026-12-29/claude-project-thread-pzx6rl.md)
 - 2026-12-29: [Stakes, outside owners and Bayer after tax (stream S2, task 5, the owner's decisions of 2026-12-27)](docs/changes/folded/2026-12-29/s2-claims-method.md)
+- 2026-12-29: [claude/project-thread-8033o6: the Catalysts tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-8033o6.md)
+- 2026-12-29: [claude/project-thread-966gy7: Key insights reads in full with the sidebar open](docs/changes/folded/2026-12-29/claude-project-thread-966gy7-2.md)
+- 2026-12-29: [claude/project-thread-abag4y: the Ask tab on one screen, each figure traced to its read](docs/changes/folded/2026-12-29/claude-project-thread-abag4y.md)
+- 2026-12-29: [claude/project-thread-pzx6rl: the Holdings tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-pzx6rl-2.md)
 
 ## House style for generated text and UI copy
 

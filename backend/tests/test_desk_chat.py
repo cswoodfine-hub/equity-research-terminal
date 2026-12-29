@@ -434,3 +434,69 @@ def test_the_system_prompt_carries_the_lab_line_only_when_the_page_sends_it():
     with_page = D.system_prompt({"strategy": {"tab": "record"}})
     assert "Strategy lab, on Record" in with_page
     assert "Strategy lab" not in D.system_prompt({"ticker": "LLY"})
+
+
+# --- the Ask tab's own page -----------------------------------------------------------
+def _dyne():
+    import test_ask_board
+    return test_ask_board.saved()
+
+
+_ASK = {"ticker": "DYN", "name": "Dyne Therapeutics, Inc.", "page": "ask"}
+
+
+def test_a_picked_question_has_its_reads_made_before_the_model_is_asked():
+    talk = Scripted([{"text": "Yes. It holds $1,134m, enough for 24.1 months.", "calls": []}])
+    out = D.answer("Is the next readout funded?", None, {**_ASK, "card": "funded"},
+                           fetch=_dyne(), conversation_factory=talk,
+                           today=dt.date(2026, 12, 29))
+    assert [s["tool"] for s in out["steps"]] == ["lens_runway", "lens_gates"]
+    handed = talk.turns[-1][1]
+    assert handed.startswith("Is the next readout funded?") and "1134386000" in handed
+    assert out["exhibit"]["kind"] == "runway"
+    assert (out["view"]["matched"], out["view"]["stated"]) == (2, 2)
+    assert out["steps"][0]["tab"] and out["steps"][0]["src"]
+    # The reads themselves stay behind: the page gets what they were, not all they held.
+    assert all("data" not in s for s in out["steps"])
+
+
+def test_a_model_with_a_short_memory_is_not_handed_the_reads():
+    talk = Scripted([{"text": "Yes.", "calls": []}])
+    talk.provider = "groq"
+    D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                     conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert talk.turns[-1] == ("user", "Funded?")
+
+
+def test_with_no_key_a_picked_question_still_brings_its_reads_and_picture():
+    def none(system, tools):
+        raise RuntimeError("no key")
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=none, today=dt.date(2026, 12, 29))
+    assert out["ok"] is False and out["no_provider"] is True
+    assert out["exhibit"]["kind"] == "runway" and len(out["steps"]) == 2
+    assert "view" not in out
+
+
+def test_a_read_the_card_made_is_not_listed_again_when_the_model_repeats_it():
+    talk = Scripted([{"text": "", "calls": [_call("lens_runway", ticker="DYN")]},
+                     {"text": "Yes.", "calls": []}])
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert [s["tool"] for s in out["steps"]] == ["lens_runway", "lens_gates"]
+
+
+def test_an_unknown_card_is_a_typed_question():
+    talk = Scripted([{"text": "Fine.", "calls": []}])
+    out = D.answer("Hello?", None, {**_ASK, "card": "nonsense"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert out["ok"] and out["steps"] == [] and out["exhibit"] is None
+
+
+def test_the_other_boxes_get_the_answer_they_always_got():
+    """The Trading and Strategy boxes send no page, so nothing is added to a reply there."""
+    talk = Scripted([{"text": "It holds $1,134m.", "calls": []}])
+    out = D.answer("Cash?", None, {"ticker": "DYN", "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert out["steps"] == [] and "view" not in out and "exhibit" not in out
+    assert D.PAGE_STYLE not in talk.system

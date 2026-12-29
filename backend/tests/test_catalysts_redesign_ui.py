@@ -879,20 +879,29 @@ def _tab_block():
     ("CRSP", True, ["redesign"]), ("DYN", True, ["redesign"]),
     ("AZN", True, ["redesign"]), ("LLY", True, ["redesign"]),
     ("AZN", False, ["redesign", "today"]), ("CRSP", False, ["redesign", "today"])])
-def test_todays_tab_draws_only_where_the_redesign_cannot(switch, ticker, drawn, want):
+@pytest.mark.parametrize("new", ["drawn", "cannot", "off"])
+def test_todays_tab_draws_only_where_the_redesign_cannot(switch, ticker, drawn, want, new):
     calls = []
+    frame = types.SimpleNamespace(          # the one-screen page, tests/test_catalysts_tab_page.py
+        on=lambda: new != "off",
+        render=lambda api_base, t, kit, moved: calls.append("frame") or new == "drawn")
     page = types.SimpleNamespace(
         render=lambda api_base, t, kit: calls.append("redesign") or drawn,
         landed_block=lambda api_base, t: calls.append("proposals"))
     space = {"ticker": ticker, "api_base": "http://api.invalid", "feed": [],
              "_catalysts_redesigned": switch["_catalysts_redesigned"],
              "catalysts_page": page, "_CATALYSTS_KIT": object(),
+             "catalysts_tab_page": frame, "api_get": types.SimpleNamespace(clear=None),
              "_catalysts_today": lambda a, t, f: calls.append("today")}
     pick = _tab_block()[:3]
     exec(compile(ast.Module(body=pick, type_ignores=[]), str(APP), "exec"), space)
-    # The proposals block draws first and for every company: which catalyst view wins is
-    # not its business, and a readout that has landed is worth the same on either.
-    assert calls == ["proposals"] + want
+    # The one-screen page carries its own results, so nothing is drawn beside it. Where it is
+    # off or cannot be read, the proposals block draws first and for every company: which of
+    # the older views wins is not its business.
+    if new == "drawn":
+        assert calls == ["frame"]
+    else:
+        assert calls == (["frame"] if new == "cannot" else []) + ["proposals"] + want
 
 
 def test_the_calendar_fold_is_drawn_only_where_the_area_page_is_not():
@@ -902,7 +911,7 @@ def test_the_calendar_fold_is_drawn_only_where_the_area_page_is_not():
     fold = body[3]
     assert isinstance(fold, ast.If) and ast.unparse(fold.test) == "not drawn"
     assert "st.expander(calendar_view.expander_label" in ast.unparse(fold)
-    assert len(body) == 4, "the proposals block, the switch, the fallback, the fold"
+    assert len(body) == 4, "the switch, the older page, today's tab, the fold"
 
 
 def test_todays_tab_is_drawn_as_before():
@@ -1188,7 +1197,14 @@ def _catalysts_markdown(ticker):
     from streamlit.testing.v1 import AppTest
     test = AppTest.from_file(str(APP), default_timeout=600)
     test.query_params["ticker"] = ticker
-    test.run()
+    before = os.environ.get("ER_CATALYSTS_PAGE")
+    os.environ["ER_CATALYSTS_PAGE"] = "0"             # the page before the one-screen frame
+    try:
+        test.run()
+    finally:
+        os.environ.pop("ER_CATALYSTS_PAGE")
+        if before is not None:
+            os.environ["ER_CATALYSTS_PAGE"] = before
     assert not test.exception, test.exception
     tab = next(t for t in test.tabs if t.label == "Catalysts")
     return "".join(str(n.value) for n in _walk(tab) if getattr(n, "type", "") == "markdown")
