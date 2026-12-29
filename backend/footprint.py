@@ -585,12 +585,14 @@ class Reading:
             have["placed"] = bool(made)
             have["inside"] = self.inside(have["revenue"], have["owner"], ticker)
             have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
-            # Where a US source (a US label, a filing) names a plant, and where only the EU
-            # register does. The second does not say what is shipped to the US.
-            have["us_named"] = sorted({s["site"] for s in made
-                                       if {"US", "World"} & set(s["market"])})
-            have["eu_only"] = sorted({s["site"] for s in made if s["market"] == ["EU"]}
-                                     - set(have["us_named"]))
+            # Where a US source (a US label, a filing) names a plant, where only the EU
+            # register does, and where only a licence in Taiwan or Singapore does. Neither
+            # of those two says what is shipped to the US.
+            named = {s["site"] for s in made if {"US", "World"} & set(s["market"])}
+            europe = {s["site"] for s in made if "EU" in s["market"]} - named
+            asia = {s["site"] for s in made if "Asia" in s["market"]} - named - europe
+            have["us_named"], have["eu_only"] = sorted(named), sorted(europe)
+            have["asia_only"] = sorted(asia)
             have["allowed"] = sorted({s["site"] for s in have["sites"]
                                       if s["stage"] == "authorised"})
             have["origin"] = sorted({c["country"] for c in self.countries

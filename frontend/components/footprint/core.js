@@ -605,6 +605,13 @@ export function made(page, site) {
       || (a.name < b.name ? -1 : 1));
 }
 
+/** Whose register names this plant for a medicine, where no US source does. */
+export function onlyFor(m) {
+  if (m.markets.has("US") || m.markets.has("World")) return "";
+  const asia = m.markets.has("Asia") ? "Taiwan or Singapore" : "";
+  return m.markets.has("EU") ? `the EU${asia && `, ${asia}`}` : asia;
+}
+
 /** Whether another site on file does any of the same steps for the same medicine. */
 function elsewhere(page, site, m) {
   const product = page.products.find((p) => p.key === m.key);
@@ -635,8 +642,9 @@ export function fdaCounts(page) {
 }
 
 /** Each product on sale with where it is made for the US and the rate that country meets.
- * ``named`` are plants a US source names, ``eu`` plants only the EU register does. Plants in
- * one town are one place, with how many there are. */
+ * ``named`` are plants a US source names, ``eu`` plants only the EU register does, ``asia``
+ * plants only a licence in Taiwan or Singapore does. Plants in one town are one place, with
+ * how many there are. */
 export function supply(page) {
   const rate = (code) => (page.tariff.countries[code] || {}).rate;
   const places = (ids) => {
@@ -648,9 +656,9 @@ export function supply(page) {
     }
     return [...out.values()];
   };
-  return page.products.filter((p) => p.revenue && (p.us_named.length || p.eu_only.length || p.origin.length || p.allowed.length))
+  return page.products.filter((p) => p.revenue && [p.us_named, p.eu_only, p.asia_only, p.origin, p.allowed].some((x) => x.length))
     .map((p) => ({key: p.key, name: p.name, revenue: p.revenue,
-      named: places(p.us_named), eu: places(p.eu_only), allowed: places(p.allowed),
+      named: places(p.us_named), eu: places(p.eu_only), asia: places(p.asia_only), allowed: places(p.allowed),
       origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))}));
 }
 

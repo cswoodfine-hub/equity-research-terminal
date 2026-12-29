@@ -126,6 +126,7 @@ def _planted(tmp_path, table, key, edits, extra=None):
     ("sites", "novato-biomarin", {"owner_ticker": "ZZZZ"}, None, "ZZZZ is not covered"),
     ("links", "novato-biomarin.voxzogo.biologic", {"step": "mixing"}, None, "step is mixing"),
     ("links", "novato-biomarin.voxzogo.biologic", {"site_id": "nowhere"}, None, "no site nowhere"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"market": "US;Mars"}, None, "market is US;Mars"),
     ("links", "novato-biomarin.voxzogo.biologic", {}, {"link_id": "made-up"}, "nothing backs it"),
     ("projects", "krys-astra", {"amount": "5000000"}, None, "an amount and its currency"),
     ("projects", "krys-astra", {"name": "ASTRA \u2014 second plant"}, None, "a dash in name"),
@@ -332,6 +333,21 @@ def test_a_plant_under_two_fda_numbers_is_read_under_both(conn):
     got = reading.fda({"fei": "1;2"})
     assert (got["state"], got["ended"], len(got["history"])) == ("VAI", "2026-05-01", 2)
     assert reading.fda({"fei": "1"})["state"] == "NAI"
+
+
+def test_a_plant_only_an_asian_licence_names_is_never_a_us_source(conn):
+    """A Taiwan or Singapore licence shows who makes it, not what is shipped to the US."""
+    reading = footprint.Reading(conn, TODAY)
+    site = reading.site("novato-biomarin", "BMRN")
+    row = next(l for l in site["links"] if l["counted"])
+
+    def named(*markets):
+        links = [{**row, "market": m.split(";")} for m in markets]
+        found = reading.products("BMRN", [{**site, "links": links}])[0][0]
+        return [k for k in ("us_named", "eu_only", "asia_only") if found[k]]
+    assert named("Asia") == ["asia_only"]
+    assert named("Asia", "EU") == named("EU;Asia") == ["eu_only"]
+    assert named("Asia", "EU", "US") == named("World;Asia") == ["us_named"]
 
 
 def test_a_medicine_two_companies_sell_is_listed_once_on_each_page(conn):

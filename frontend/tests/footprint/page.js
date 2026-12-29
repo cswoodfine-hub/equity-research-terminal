@@ -78,7 +78,7 @@ export function page() {
   ];
   const at = (id, step, more = {}) => ({site: id, step, stage: "commercial", market: ["US"], sole: "", counted: true, ...more});
   const product = (key, name, value, places, more = {}) => ({key: String(key), asset_id: key, name, revenue: value ? sales(value) : null, owner: "TEST",
-    owner_name: "Testco", sites: places, placed: value > 0, inside: true, share: value / 4e9, us_named: [], eu_only: [], allowed: [], origin: [], ...more});
+    owner_name: "Testco", sites: places, placed: value > 0, inside: true, share: value / 4e9, us_named: [], eu_only: [], asia_only: [], allowed: [], origin: [], ...more});
   return {
     ticker: "TEST", name: "Testco", as_of: "2026-12-28", past: false, researched: {on: "2026-12-28", note: "A test"}, researched_companies: [],
     revenue: {total: {value: 4e9, ...YEAR}, placed: 2.5e9, placed_share: 0.625, unplaced: []}, sites,

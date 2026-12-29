@@ -213,7 +213,7 @@ def _tied(book: dict, ids: dict) -> list:
             if (r["ticker"], r["site_id"]) not in roles]
     for row in book["links"]:
         markets = set(filter(None, row["market"].split(";")))
-        if not markets <= {"US", "EU", "World"} or (not markets and row["stage"] != "planned"):
+        if not markets <= {"US", "EU", "World", "Asia"} or (not markets and row["stage"] != "planned"):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
     for row in book["inspections"]:
         if row["fei"] not in held or row["source_id"] not in ids["sources"]:

@@ -44,12 +44,17 @@ file under `data/`, so a corrected address there would make the terminal value 7
    the address, the postcode or the town.
 5. **`stage` says whether the product is made there now.** Only `commercial` counts towards the
    sales resting on a plant. `authorised` is a US trade zone permission, which does not show use.
-6. **`origin` is who knows the thing, not who printed it.** A trade paper quoting a release speaks for
+6. **`market` is whose record names the plant**, not where its output goes: `US` for a US label or filing, `EU`
+   for the EU register, `Asia` for a licence in Taiwan or Singapore, `World` where the company says it serves
+   every market. The page never counts `EU` or `Asia` as a US source. Taiwan's register lists a licence's
+   makers without pairing them with steps, so where it names several and nothing else settles which does
+   what, the evidence row's basis is `judgement`.
+7. **`origin` is who knows the thing, not who printed it.** A trade paper quoting a release speaks for
    the company. Two rows with one origin are one source.
-7. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
+8. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
    may carry one sentence.
-8. **No people.** FDA's registration file holds contact names and emails. None is copied here.
-9. **Nothing licensed.** The repository is public.
+9. **No people.** FDA's registration file holds contact names and emails. None is copied here.
+10. **Nothing licensed.** The repository is public.
 
 ## Trial sites
 
@@ -102,3 +107,10 @@ gets an `until` date rather than being deleted, so an earlier date still reads a
 Town and postcode points are from [GeoNames](https://www.geonames.org), under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). US street addresses were placed with the
 US Census Bureau's geocoder. The Footprint tab prints both.
+
+Makers named for Taiwan are from the Taiwan Food and Drug Administration's
+[list of medicine licences](https://data.gov.tw/en/datasets/9123), under the
+[Open Government Data License, version 1.0](https://data.gov.tw/en/license). Makers named for Singapore are from the
+Health Sciences Authority's
+[listing of registered therapeutic products](https://data.gov.sg/datasets/d_767279312753558cbf19d48344577084/view),
+under Singapore's [Open Data Licence](https://data.gov.sg/open-data-licence).

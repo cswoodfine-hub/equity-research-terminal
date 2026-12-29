@@ -270,6 +270,15 @@ test("the tariff summary keeps who said a plant is used apart", () => {
   const twin = page();
   twin.products[1].us_named = ["river", "river2"];
   assert.deepEqual(core.supply(twin)[1].named.map((x) => [x.town, x.ids.length]), [["Rivermouth", 2]]);
+  Object.assign(twin.products[1], {us_named: [], eu_only: [], asia_only: ["river"], allowed: [], origin: []});
+  const [, far] = core.supply(twin);
+  assert.deepEqual([far.named, far.eu, far.asia.map((x) => [x.town, x.rate])], [[], [], [["Rivermouth", 15]]]);
+});
+
+test("a plant no US source names says whose register does", () => {
+  const says = (...markets) => core.onlyFor({markets: new Set(markets)});
+  assert.deepEqual([says("US"), says("EU", "US"), says("World", "Asia"), says()], ["", "", "", ""]);
+  assert.deepEqual([says("EU"), says("Asia"), says("Asia", "EU")], ["the EU", "Taiwan or Singapore", "the EU, Taiwan or Singapore"]);
 });
 
 test("the summary names the page's own three, or the first three a filter leaves", () => {

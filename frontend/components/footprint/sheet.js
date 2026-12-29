@@ -89,7 +89,7 @@ function medicines(page, x, act, rank) {
       return h("div", {class: "med"}, h("div", {class: "med-row"},
         h("span", {class: "med-name"}, h("button", {class: "link", type: "button", onclick: () => act.product(m.key, true)}, m.name)), h("span", {class: "num"}, m.counted && m.revenue ? money(m.revenue.value, m.revenue.unit) : core.MISSING),
         valued && h("span", {class: "num"}, worth(m.asset_id) || core.MISSING), button || h("span")),
-      h("div", {class: "med-sub"}, m.steps.map(core.stepLabel).join(", "), stage && ` (${stage})`),
+      h("div", {class: "med-sub"}, m.steps.map(core.stepLabel).join(", "), stage && ` (${stage})`, m.counted && core.onlyFor(m) && `. Named only for ${core.onlyFor(m)}`),
       m.sole && h("div", {class: ALONE.has(m.sole) ? "med-sub is-only" : "med-sub"}, ALONE.has(m.sole) && h("span", {class: "ring-key", "aria-hidden": "true"}), m.sole_text),
       elsewhere && h("div", {class: "med-sub"}, elsewhere),
       m.rows.map((r) => r.note).filter(Boolean).map((n) => h("div", {class: "med-sub"}, n)), box);
@@ -221,7 +221,9 @@ function country(page, c, s, act) {
 function product(page, p, act) {
   const value = p.asset_id && worth(p.asset_id);
   const steps = core.STEPS.map((t) => ({...t, at: p.sites.filter((x) => x.step === t.id)})).filter((t) => t.at.length);
-  const named = p.us_named.length, eu = p.eu_only.length;
+  const named = p.us_named.length, eu = p.eu_only.length, asia = p.asia_only.length;
+  const more = [eu && [eu, "by the EU register"], asia && [asia, "on a licence in Taiwan or Singapore"]].filter(Boolean)
+    .map(([n, by], i) => `${i ? n : count(n, named ? "more plant" : "plant")}${i ? "" : n === 1 ? " is named" : " are named"} only ${by}`);
   return [head(p.name, p.owner === page.ticker ? `Sold by ${page.name}` : `Sold by ${p.owner_name}`, act),
     h("div", {class: "pair"}, h("div", null, h("div", {class: "hero-figure"}, p.revenue ? money(p.revenue.value, p.revenue.unit) : core.MISSING),
       h("p", null, p.revenue ? `${p.revenue.year} sales${p.share ? `, ${percent(p.share)} of the total` : ""}` : "No sales on file")),
@@ -233,7 +235,7 @@ function product(page, p, act) {
       return siteRow(place, h("span", {class: "words"}, place.group === "own" ? "Own" : place.role === "contract" ? "Contract" : "Partner"), act, [place.place, core.STAGES[x.stage], x.sole && core.made(page, place).find((m) => m.key === p.key).sole_text].filter(Boolean).join(" \u00b7 "));
     }), {cls: "rows"}))) : quiet("No source read ties this medicine to a plant."),
     section("For the US market", quiet(named ? `A US source names ${count(named, "plant")}.` : "No US source read names a plant.",
-      eu ? ` ${count(eu, "more plant")} ${eu === 1 ? "is" : "are"} named only by the EU register, which does not say what is shipped to the US.` : ""),
+      more.length > 0 && ` ${more.join(", and ")}${more.length > 1 ? ". Neither says" : ", which does not say"} what is shipped to the US.`),
     page.countries.filter((c) => c.kind === "origin" && c.product === p.name).map((c) => fact(c.name, c.text, c)))];
 }
 
@@ -319,6 +321,7 @@ function supply(page, act) {
       h("div", {class: "supply-row"}, h("button", {class: "link", type: "button", onclick: () => act.product(p.key)}, p.name), h("span", {class: "num"}, money(p.revenue.value, p.revenue.unit))),
       p.named.length > 0 && h("div", {class: "med-sub"}, "Named by a US source: ", p.named.map(spot)),
       p.eu.length > 0 && h("div", {class: "med-sub"}, "Named only for the EU: ", p.eu.map(spot)),
+      p.asia.length > 0 && h("div", {class: "med-sub"}, "Named only for Taiwan or Singapore: ", p.asia.map(spot)),
       p.origin.length > 0 && h("div", {class: "med-sub"}, "US label says it comes from: ", p.origin.map(rate)),
       p.allowed.length > 0 && h("div", {class: "med-sub"}, "Allowed in the US, not shown to happen: ", p.allowed.map(spot)))), {least: 2, weight: 3})),
     t.rules.length > 0 && more("Rules for whole classes of medicine", t.rules.map((r) => fact(r.label, [`${r.rate}%`, h("span", {class: "dated-more"}, [r.basis, r.note].filter(Boolean).join(". "))], r))),
