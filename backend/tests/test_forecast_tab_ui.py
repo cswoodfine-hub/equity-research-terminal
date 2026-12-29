@@ -35,6 +35,15 @@ def _api_up() -> bool:
 pytestmark = pytest.mark.skipif(not _api_up(), reason="API not running on 8000")
 
 
+@pytest.fixture(scope="module", autouse=True)
+def the_older_page():
+    """These drive the page ``forecast_tab_page`` replaced, which still stands behind its
+    switch and draws a company with no company forecast."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("ER_FORECAST_PAGE", "0")
+        yield
+
+
 @functools.lru_cache(maxsize=None)
 def _asset_id(name: str) -> int:
     """Vertex's own id for a product, read from the book rather than written down here.

@@ -2047,6 +2047,9 @@ iframe[title*="components.financials"] {{ display: block; }}
    spacing they stood further from each other than from the chart they change. Rows of
    choices sit close together, a section sits further from the one before it, and a
    chart sits directly under its choices. */
+/* The Forecast page's frame (components/forecasttab): never dimmed while a rerun reads on. */
+[class*="st-key-forecasttab_"], [class*="st-key-forecasttab_"][data-stale] {{ opacity: 1 !important; }}
+[class*="st-key-forecasttab_"] iframe {{ display: block; }}
 [class*="st-key-fcb_page_"] [data-testid="stVerticalBlock"] {{ gap: 0.45rem; }}
 [data-baseweb="tab-panel"]:has(.no-rail) [class*="st-key-fcb_page_"]
   [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]),
