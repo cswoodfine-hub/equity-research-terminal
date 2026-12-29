@@ -6,8 +6,8 @@ identical.
 
 - **Site records for the other 71 companies**, read on 28 and 29 December 2026: big pharma's other 17, 24
   with a product on sale or a decision due, and the last 30. All 76 are researched. The registers hold
-  914 sites, 2,932 links between a medicine and a plant, 3,164 FDA inspections, 7 warning letters,
-  5 rejections and 126 projects.
+  922 sites, 2,933 links between a medicine and a plant, 3,164 FDA inspections, 7 warning letters,
+  5 rejections and 149 projects.
   - **Big pharma.** A making plant is on file for medicines worth 79% (Biogen) to 100% of the 2025
     sales of the medicines the book carries, and over 90% for 15 of the 17. Against all company sales
     it is 31% (Bayer, which also sells crops) to 95% (Novo Nordisk), and that is the figure the page shows.
@@ -23,6 +23,16 @@ identical.
     not by a US source. The page says which. Those two registers took AstraZeneca from 73% to 95%.
   - Checked against the originals: every FDA inspection against FDA's file (none wrong), every map
     point against GeoNames, and 142 random records by hand (one wrong, its whole class then tested).
+- **What a company closes or sells is a project too** (`LEAVING`, README rule 16). Two states are new,
+  `selling` and `sold`, and New capacity lists closures and sales in a group of their own and counts
+  them in its opening line. Until then it left out BioNTech's four closures, said nothing was changing
+  at Intellia, and counted a plant Lantheus is selling as one to come. A date that has passed is no
+  longer "next due".
+- **News of 2026 read for plants that open, close or change hands**: 23 projects and 7 events, among
+  them Bayer's $2.2bn plant in Ohio, Novartis closing Wehr, GSK leaving Stevenage, Pfizer's flooded
+  plant in Ahmedabad and the three plants Sanofi is passing to Cheplapharm. Most of it never reached
+  the terminal's own news, which is why the upkeep checks to come list the large companies for a
+  reading by hand. Where only trade press says it, the grade is D.
 - **The opening sentence says what a plant does**: the active ingredient, the finished dose or both,
   and whether another plant on file does the same (`footprint_words._made`, `_backup`). With no sales
   placed at a plant it says what the plants are for: lined up, trial supply, or a medicine whose sales
