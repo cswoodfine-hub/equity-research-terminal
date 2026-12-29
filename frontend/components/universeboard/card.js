@@ -3,7 +3,7 @@
 // zoomed to the window, so one layout serves every screen.
 import {G, C, E, MO, pc, cl, dm, my, bn, bm, mon, sg, p0, cap1, cut, tc, heat2} from "./core.js";
 
-const OUR = "#EC8A72", ANA = "#B9C5C6", SEC = "#7FA6C9", MKT = "#3F8F6F", PIP = "#8B7FC7", OTH = "#4F8496";
+const OUR = "#F2C14E", ANA = "#B9C5C6", SEC = "#7FA6C9", MKT = "#3F8F6F", PIP = "#8B7FC7", OTH = "#4F8496";
 const tx = (x, y, s, o = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${o}>${s}</text>`;
 const pan = (h, basis, body, cls = "") =>
   `<section class="kp ${cls}"><header><h3>${h}</h3><span>${basis || ""}</span></header>${body}</section>`;

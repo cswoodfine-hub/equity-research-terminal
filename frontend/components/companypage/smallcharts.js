@@ -6,7 +6,7 @@ import {EVENTS, eventWords, lane} from "./events.js";
 import {$, rem} from "./frame.js";
 
 const {esc, num, pct, price, dayWords, returns, smooth} = C;
-const OURS = "#EC8A72", STREET = "#B9C5C6";
+const OURS = "#F2C14E", STREET = "#B9C5C6";
 
 function tipAt(el, x, y, html) {
   const tip = $(".tip", el), W = el.clientWidth, H = el.clientHeight;

@@ -7,8 +7,8 @@ import {EVENTS, eventWords, lane} from "./events.js";
 import {$, $$, closeDrawer, drawer, rem, say, seg} from "./frame.js";
 
 const {esc, num, pct, price, dayWords} = C;
-const UP = "#4FB58B", DOWN = "#DB5C43", OURS = "#EC8A72", STREET = "#B9C5C6";
-const PENS = ["#F2D16B", "#7CC4F5", "#62B08F", "#EC8A72", "#F1F6F3"];
+const UP = "#4FB58B", DOWN = "#DB5C43", OURS = "#F2C14E", STREET = "#B9C5C6";
+const PENS = ["#7CC4F5", "#F1F6F3", "#62B08F", "#EC8A72", "#C79BE6"];
 const LAYERS = [["vol", "Volume", "#7E9098"], ["events", "Events", "#62B08F"], ["fair", "Our fair value", OURS],
                 ["ours", "Novatalis target", OURS], ["street", "Analysts\u2019 target", STREET], ["sector", "Sector", "#7FA6C9"]];
 const icon = (d) => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
