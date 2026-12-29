@@ -1,0 +1,167 @@
+/* The top bar: one row of 46px holding the company, the tabs, the engine and the last
+   refresh (topbar.py). Injected by theme.css(). Colours are tokens or mixes of them. */
+:root {
+  --bar-h: 46px;
+  /* The tabs. In a window too narrow for one line, with the settings panel open or with the
+     time machine's banner under the bar, they keep a row of their own under it. */
+  --tab-h: 34px; --tab-gap: 1.05rem; --tab-size: 12.5px;
+  --tab-pull: 0px; --tab-left: 0px; --tab-right: 0px; --tab-top: var(--bar-h);
+  --tab-ground: var(--ground);
+  /* What the bar gave back when it became one row. Every panel sized from the window adds
+     it, so the room goes to the page and not to the foot of the screen. */
+  --bar-saved: 24px;
+}
+/* Otherwise they stand in the bar, between the company and the engine. Fourteen tabs (a
+   cell and gene company has Themes and Runway) sit closer and need a wider window. */
+:root:has([role="tab"]:nth-child(13)) { --tab-gap: 0.85rem; --tab-size: 12px; }
+@media (min-width: 1370px) {
+  :root:not(:has([role="tab"]:nth-child(13), .asof-banner,
+                 [data-testid="stSidebar"][aria-expanded="true"])) {
+    --tab-h: var(--bar-h); --tab-pull: calc(-8px - var(--bar-h)); --tab-left: 292px;
+    --tab-right: 316px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; }
+}
+@media (min-width: 1400px) {
+  :root:has([role="tab"]:nth-child(13)):not(:has(.asof-banner,
+            [data-testid="stSidebar"][aria-expanded="true"])) {
+    --tab-h: var(--bar-h); --tab-pull: calc(-8px - var(--bar-h)); --tab-left: 280px;
+    --tab-right: 280px; --tab-top: 0px; --tab-ground: transparent; --bar-saved: 58px; }
+}
+@media (min-width: 1640px) { :root:root { --tab-gap: 1.5rem; --tab-size: 13px; } }
+@media (max-width: 1540px) {
+  :root:has([role="tab"]:nth-child(13)) .tb-up small { display: none; }
+}
+
+/* ---- the row ---------------------------------------------------------------------- */
+[data-testid="stHorizontalBlock"]:has(.topbar-anchor) {
+  position: sticky; top: 0; z-index: 120; box-sizing: border-box;
+  height: var(--bar-h) !important; min-height: var(--bar-h); flex-shrink: 0;
+  margin: 0 -17px; width: calc(100% + 34px) !important; max-width: none !important;
+  padding: 0 43px 0 41px; gap: 0 !important; flex-wrap: nowrap;
+  align-items: center !important; justify-content: space-between;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--panel) 92%, var(--text) 2%),
+                              var(--panel));
+  border-bottom: 1px solid var(--rule-strong);
+}
+[data-testid="stHorizontalBlock"]:has(.topbar-anchor) > [data-testid="stColumn"] {
+  flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; position: relative;
+  height: 32px; align-self: center; }
+[data-testid="stHorizontalBlock"]:has(.topbar-anchor) > [data-testid="stColumn"]:has(.topbar-anchor) {
+  flex: 1 1 0 !important; visibility: hidden; }
+[data-testid="stHorizontalBlock"]:has(.topbar-anchor) > [data-testid="stColumn"]
+  > div, [data-testid="stHorizontalBlock"]:has(.topbar-anchor) [data-testid="stVerticalBlock"] {
+  gap: 0; position: static; }
+[data-testid="stHorizontalBlock"]:has(.topbar-anchor) [data-testid="stMarkdownContainer"] {
+  margin: 0; }
+
+/* Streamlit's two corner controls, level with the row and in the room it leaves them. */
+[data-testid="stExpandSidebarButton"] { position: fixed !important; top: 9px !important;
+  left: 6px !important; z-index: 130; }
+/* The front door and the Investment Portfolio have no bar: there it sits on the title's line. */
+.stApp:not(:has(.topbar-anchor)) [data-testid="stExpandSidebarButton"] { top: -4px !important; }
+.sg-title { padding-left: 20px; }
+[data-testid="stToolbar"] { position: fixed !important; top: 7px !important;
+  right: 6px !important; bottom: auto !important; left: auto !important;
+  height: auto !important; width: auto !important; z-index: 130; }
+/* The toolbar is wider than the menu it holds and lay over the refresh control. */
+header[data-testid="stHeader"] [data-testid="stToolbar"],
+header[data-testid="stHeader"] [data-testid="stToolbar"] :not(button, button *) {
+  pointer-events: none; }
+/* While the page is working Streamlit put a figure and the word Stop over the bar's last
+   control. A line runs along the foot of the bar instead. */
+[data-testid="stStatusWidget"] { display: none !important; }
+[data-testid="stApp"]:has([data-testid="stStatusWidget"])
+  [data-testid="stHorizontalBlock"]:has(.topbar-anchor)::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--up), transparent) 0 0 / 34% 100% no-repeat;
+  animation: tb-run 1.3s ease-in-out infinite; }
+@keyframes tb-run { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+
+/* ---- a control: the label, with its widget over it ----------------------------------- */
+.tb { display: flex; align-items: center; height: 32px; padding: 0 9px; box-sizing: border-box;
+  border-radius: 4px; white-space: nowrap; font-family: var(--font-ui); color: var(--text);
+  transition: background-color 120ms; }
+.tb i, .tb em { font-style: normal; }
+.tb-v { flex: none; width: 5px; height: 5px; margin: -3px 1px 0 9px; border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+[data-testid="stColumn"]:hover > div .tb, [data-testid="stColumn"]:focus-within > div .tb {
+  background: color-mix(in oklab, var(--rule-strong) 45%, transparent); }
+[data-testid="stColumn"]:hover > div .tb-v { border-color: var(--text); }
+[data-testid="stColumn"]:has(input:focus-visible, button:focus-visible) > div > div .tb {
+  outline: 1px solid var(--muted); }
+
+.st-key-company_pick, .st-key-engine_switch, .st-key-topbar_run {
+  position: absolute !important; inset: 0; width: auto !important; z-index: 1; opacity: 0; }
+.st-key-company_pick [data-baseweb="select"] *, .st-key-engine_switch [data-baseweb="select"] * {
+  cursor: pointer; }
+/* Open, the widget shows itself, so what is typed to find a company is seen. */
+.st-key-company_pick:has([aria-expanded="true"]) { opacity: 1; right: -30px; }
+.st-key-topbar_run *, .st-key-topbar_run button { width: 100% !important; height: 32px;
+  min-height: 0; margin: 0; padding: 0; }
+
+.tb-co { width: 232px; gap: 11px; }
+.tb-co::after { content: ""; position: absolute; right: -11px; top: 7px; height: 18px; width: 1px;
+  background: var(--rule-strong); }
+.tb-co b { font: 600 17px/1 var(--font-mono); letter-spacing: -0.02em; }
+.tb-co span { flex: 1; min-width: 0; }
+.tb-co i, .tb-co small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.tb-co i { font-size: 12.5px; font-weight: 600; line-height: 15px; }
+.tb-co small { font-size: 10px; line-height: 13px; color: var(--muted); }
+.tb-co .tb-v { margin-left: 0; }
+
+.tb-en { font-size: 12.5px; font-weight: 500; }
+.tb-d { --a: 28%; --b: 28%; --c: 28%; flex: none; width: 17px; height: 17px; margin-right: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--strategy-hub) 0 2px, var(--panel) 2.6px 3.8px, transparent 4.4px),
+    conic-gradient(from -60deg,
+      color-mix(in oklab, var(--up) var(--a), var(--panel)) 0 118deg, var(--panel) 0 120deg,
+      color-mix(in oklab, var(--engine-biotech) var(--b), var(--panel)) 0 238deg, var(--panel) 0 240deg,
+      color-mix(in oklab, var(--purple-book) var(--c), var(--panel)) 0 358deg, var(--panel) 0); }
+[data-engine="pharma"] .tb-d { --a: 100%; }
+[data-engine="biotech"] .tb-d { --b: 100%; }
+[data-engine="cellgene"] .tb-d { --c: 100%; }
+
+.tb-up { font-size: 12px; color: var(--muted); }
+.tb-o { width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: var(--down); }
+.tb-up.ok .tb-o { background: var(--up); }
+.tb-up.part .tb-o { background: var(--flag); }
+.tb-up small { margin-left: 7px; font-size: 11px; color: var(--down); }
+.tb-up.part small { color: var(--flag); }
+
+/* An open list is drawn at the foot of the page, outside the app's own face. */
+[data-testid="stSelectboxVirtualDropdown"] {
+  min-width: 156px; box-sizing: border-box; box-shadow: inset 0 0 0 1px var(--rule-strong); }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] * {
+  font-family: var(--font-ui) !important; font-size: 12.5px !important; font-variant-numeric: tabular-nums; }
+li[role="option"] { padding: 0 11px !important; }
+.st-key-company_pick [data-baseweb="select"] > div, .st-key-company_pick input {
+  font: 500 12.5px var(--font-ui) !important; outline: 0; }
+
+/* What the refresh control opens. */
+[data-testid="stPopoverBody"]:has(.tb-n) button, [data-testid="stPopoverBody"]:has(.tb-n) button p {
+  font: 500 12.5px var(--font-ui); }
+.tb-n { width: 300px; padding-bottom: 1.6rem; font-family: var(--font-ui); font-size: 12px; line-height: 1.45; color: var(--muted); }
+.tb-n b { color: var(--text); font-weight: 600; }
+.tb-n p { margin: 6px 0 0; font-size: 12px; font-family: inherit; }
+.tb-n .bad, .tb-n dt { color: var(--down); }
+.tb-n dl { margin: 6px 0 0; }
+.tb-n dt { font-weight: 600; } .tb-n dt small { margin-left: 8px; font-weight: 400; color: var(--muted); }
+.tb-n dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---- the tabs ------------------------------------------------------------------------ */
+.stApp [data-testid="stLayoutWrapper"]:has(> .st-key-company_tabs) { margin-top: var(--tab-pull); }
+.st-key-company_tabs [role="tablist"]:not([role="tabpanel"] *) {
+  position: sticky; top: var(--tab-top); z-index: 121; height: var(--tab-h); box-sizing: border-box;
+  margin: 0 var(--tab-right) 0 var(--tab-left); gap: var(--tab-gap); border: 0;
+  background: var(--tab-ground); overflow-x: auto; scrollbar-width: none; }
+.st-key-company_tabs [role="tablist"]:not([role="tabpanel"] *)::after,
+.st-key-company_tabs [data-baseweb="tab-border"]:not([role="tabpanel"] *) { display: none; }
+.st-key-company_tabs [role="tab"]:not([role="tabpanel"] *) {
+  height: var(--tab-h); padding: 0; font-size: var(--tab-size); font-weight: 500; letter-spacing: 0;
+  white-space: nowrap; flex: none; color: var(--muted); transition: color 120ms; }
+.st-key-company_tabs [role="tab"]:not([role="tabpanel"] *) p {
+  font-size: inherit; color: inherit; font-weight: inherit; }
+.st-key-company_tabs [role="tab"]:not([role="tabpanel"] *):hover,
+.st-key-company_tabs [role="tab"][aria-selected="true"]:not([role="tabpanel"] *) { color: var(--text); }
+.st-key-company_tabs [role="tab"][aria-selected="true"]:not([role="tabpanel"] *) { font-weight: 600; }

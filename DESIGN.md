@@ -298,11 +298,13 @@ padding and no max width. The base unit is 8 px and every gap is a multiple of i
 a 4 px half step: 8 px between stacked blocks, 16 px between columns, 24 px between
 sections, 12 px inside a card.
 
-- **Top bar:** sticky, on the ground colour with a structural hairline under it. Ticker
-  selector, company name and filing basis, jump-to search, engine switch, last refresh
-  in mono, Refresh all.
-- **Tab strip:** plain text under the top bar. The tab set depends on the company's
-  engine.
+- **Top bar:** one sticky row of 46 px on the ground colour with a structural hairline
+  under it: ticker, company name and filing basis; the tabs; the engine; the last refresh,
+  which opens on Refresh all. Each control is a label that opens a list. The company list
+  holds every company and is the search. A green line runs along the foot while a page works.
+- **Tab strip:** plain text in the top bar, the open tab in the text colour over a green
+  rule. It takes a second row of 34 px where the window is too narrow for one. The tab set
+  depends on the company's engine.
 - **Page width:** every tab takes the page's full width. A right-hand horizon rail
   (the time spine, one vertical axis in three scales) is retired: a rule meant to drop
   it on Universe hid it on every tab once a page had loaded, and it showed only while
