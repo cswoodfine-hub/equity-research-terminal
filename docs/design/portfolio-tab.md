@@ -35,7 +35,7 @@ A drug pressed anywhere opens as one card over the page, with only Close.
 - **The build adds up.** Reported years add to the company's reported revenue, with "Not split out" for what
   the filing gives to no product. Forecast years add to the products and the pipeline drawn.
 - **A drug the terminal leaves out of the company total is marked** "not in the total" and is in no sum.
-- **The charts stop in the last year every forecast reaches** (2035 for most), so a line that ends is never
+- **The charts stop in the last year every forecast reaches** (2035 for 24 companies), or in 2036, so a line that ends is never
   read as a fall.
 - **A date the forecast chose is said to be ours.** Where no register dates a product, the year reads "year
   used in our forecast".
