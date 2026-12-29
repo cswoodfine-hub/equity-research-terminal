@@ -159,6 +159,8 @@ test("a view whose heaviest places are all behind the globe is lost, and one in 
   assert.equal(core.lost(items, sees("a", "e")), true);       // one is not part of the view, one is a small place
   assert.equal(core.lost([], sees()), false);                 // nothing to turn to
   assert.equal(core.lost(items.slice(0, 1), sees()), false);
+  assert.equal(core.lost(items, sees("d"), 1), true);        // shares of sales: the largest must be seen
+  assert.equal(core.lost(items, sees("b"), 1), false);
 });
 
 // --- labels --------------------------------------------------------------------------------

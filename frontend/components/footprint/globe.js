@@ -16,6 +16,7 @@ const RAD = Math.PI / 180;
 const NEAREST = 40;                 // the closest zoom: about a town
 const PARTING = 14;                 // as close as a click goes to pull a group apart
 const REST_MS = 140;                // still for this long is at rest
+const NAMED = 0.22;                 // how far round from the rim a place must stand to be named
 const WAY_UP = 80;                  // the poles stay off centre, so north is always up
 const TOWNS = 2.6;                  // from this close, towns with trial sites go by name
 const REACH = 8;                    // how near a pointer has to be to a small dot
@@ -230,7 +231,7 @@ export function mountMap(host, hooks) {
       if (on) node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     }
     for (const [id, node] of nodes) if (!ids.has(id)) { node.remove(); nodes.delete(id); }
-    if (!moving) hooks.rested(core.hidden(model.points.length ? named() : model.items, inSight));
+    if (!moving) hooks.rested(core.hidden(model.points.length ? named() : model.items, model.parts.length ? legible : inSight));
     label([...naming(p), ...points]);
   }
 
@@ -268,7 +269,7 @@ export function mountMap(host, hooks) {
     const wide = (text, as = "title") => { ctx.font = FONT[as]; return ctx.measureText(text).width; };
     const seen = new Set(), most = Math.round(9 + 5 * at.k);
     // The heaviest go first, and then the only plants, which are what a reader looks for.
-    const order = points.filter((q) => q.facing > 0.22), only = (q, i) => i > 3 && Boolean(q.mark && q.mark.ring);
+    const order = points.filter((q) => q.facing > NAMED), only = (q, i) => i > 3 && Boolean(q.mark && q.mark.ring);
     const wanted = [...order.slice(0, 4), ...order.filter(only), ...order.slice(4).filter((q) => !only(q, 4))].map((q, i) => {
       const text = q.set ? core.labelFor(q.set, model.view, model.page, seen) : q;
       const chosen = q.id === model.site, more = q.set ? q.set.members.length - 1 : 0;
@@ -276,7 +277,7 @@ export function mountMap(host, hooks) {
       return {...q, title: text.title, figure: text.figure, as, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, as) : 0) + 2 : 0, h: text.figure ? 30 : 16};
     });
     // A mark at the rim is too far round to name, and a name must not run across it.
-    const rim = points.filter((q) => q.facing > 0 && q.facing <= 0.22).map((q) => ({x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r}));
+    const rim = points.filter((q) => q.facing > 0 && q.facing <= NAMED).map((q) => ({x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r}));
     if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, clear().concat(rim));
     fill(names, wanted.filter((q) => sides.has(q.id)).map((q) => {
       const {side, short, far} = sides.get(q.id), across = core.sideOf(side)[1];
@@ -543,6 +544,8 @@ export function mountMap(host, hooks) {
     const to = core.opening([...lead, ...more], {front: more.length > 0, lean: firm.length ? 32 : 50});
     return model.parts.length ? {...to, k: 1} : to;
   }
+  /** In sight, and far enough round to be named: a shaded country has only its name to go by. */
+  const legible = (site) => inSight(site) && (at.mode === "flat" || depth(site) > NAMED);
   /** In sight, and not so near the rim that it is hard to make out. */
   const plain = (site) => inSight(site) && (at.mode === "flat" || depth(site) > 0.3);
   /** Turn to the trial sites being read, where most of them are out of sight. */
@@ -576,7 +579,7 @@ export function mountMap(host, hooks) {
       if (fresh) sides = new Map();                 // names are placed anew for what is newly drawn
       if (first) { halt(); at.mode = next.mode; early = !coarse; Object.assign(at, opens()); }
       else if (was.facing !== next.facing && at.mode === "globe") home();
-      else if (fresh && core.lost(next.points.length ? named() : next.items, plain)) home();
+      else if (fresh && core.lost(next.points.length ? named() : next.items, plain, next.parts.length ? 1 : 3)) home();
       hover(null); draw();
     },
     fly, home, see, frameUp, room,

@@ -418,9 +418,10 @@ export function opening(items, {front = false, lean = 50} = {}) {
 }
 
 /** Whether the three heaviest things a view draws are all out of sight, so that turning to the
- * view would open it on a side of the globe with none of what it is about. */
-export function lost(items, inSight) {
-  const top = items.filter((i) => !i.mark.dim).slice(0, 3);
+ * view would open it on a side of the globe with none of what it is about. Where a view is about
+ * the largest share, ``most`` is one: the heaviest alone must be seen. */
+export function lost(items, inSight, most = 3) {
+  const top = items.filter((i) => !i.mark.dim).slice(0, most);
   return top.length > 0 && !top.some(({site}) => inSight(site));
 }
 
@@ -498,7 +499,7 @@ const HEAVY = 4;                   // labels that may stand off their mark on a 
  * it. ``held`` keeps the side a label had, so labels do not hop as the map turns. */
 export function placeLabels(points, box, held, covers = []) {
   const placed = covers.slice(), out = new Map();
-  const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
+  const spots = points.filter((p) => p.r).map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
     .concat(points.flatMap((p) => (p.badges || []).map(([x, y]) => ({id: "", x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}))));
   const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
   const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
