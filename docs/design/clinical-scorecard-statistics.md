@@ -328,6 +328,72 @@ The HbA1c family also gains its other spellings: the pattern becomes
 trials across three rankings ("change in HbA1c", "change in hemoglobin A1C (A1C)", "change in
 A1C").
 
+Changed on 2026-12-29. **Rating scales** that fix their own direction and do not say so are
+read after the count and responder rules and before the word lists: higher is better for iADRS,
+ADCS-ADL, MMSE, the Hammersmith scale and walking distance; lower is better for ADAS-Cog,
+CDR-SB, MG-ADL, NPI, DAS28, CDAI and SDAI, the Sharp score, SCORAD, EASI, mRSS, CLASI, CDASI,
+PANSS, MADRS, the Hamilton scales, migraine days, urine protein and kidney volume. Donanemab's
+iADRS results (NCT04437511, NCT03367403) had been skipped for want of a direction. "Loss of
+asthma control" and "loss of response" are bad events. An IGA of 0 or 1 and no residual myeloma
+are responses. **A vaccine's solicited or local reactions, systemic events, vital signs and
+laboratory results are side effects or safety checks**, so they are no longer an efficacy result
+at all, where the review round had scored them lower-is-better.
+
+### 2.2a What an endpoint has to measure, and which drugs are ranked
+
+Added on 2026-12-29 (`endpoint_aims.py`, `landscape.in_use_here`). A posted primary endpoint is
+what a trial set out to show, which is not always whether the drug treats the disease the page is
+about. The scorecard ranked denosumab first in breast cancer (NCT00330759) and in myeloma
+(NCT01345019) on broken bones prevented, plerixafor third in myeloma on stem cells collected
+(NCT00103662), and retatrutide last in obesity on a kidney filtration rate in 55 people
+(NCT05936151). These are judgements about what is a fair endpoint, each needing the title and the
+disease to agree:
+
+| Set aside | Where | Kept |
+|---|---|---|
+| Supportive care: skeletal events, fractures, bone metastasis-free survival, bone density, CD34+ cells collected, neutropenia, nausea, mucositis | cancers | an indication about bone or metastasis |
+| Response to a vaccine given alongside | any disease but an infection | a vaccine's own trials |
+| Laboratory marker: gene expression, inflammatory cells counted in tissue, amyloid on a scan | outside eosinophilic and blood cell diseases; amyloid in dementia only | blood eosinophils, a cancer's cells |
+| Kidney filtration rate | outside kidney, heart, diabetes and related diseases | wherever the kidney is part of the disease |
+
+Each is counted as unscored under its own reason, so a drug left with nothing says why.
+
+**A product no longer a choice here is not ranked.** It is marketed, no US label of its compound
+names the disease, and every study here has been closed for more than three years (vorinostat in
+myeloma, tofacitinib in atopic dermatitis). It stays listed with that reason. The book holds label
+text for the US alone, so a product approved for the disease only outside the US is treated the
+same (baricitinib in atopic dermatitis). The label is read across every row of the same brand or
+compound, because a product two companies sell has its text on one of them. A label that holds
+some of the disease's own words and not enough of them ("migraine" for "Migraine Disorders",
+"diabetes mellitus" with no type) settles nothing, and the product stays ranked.
+
+**A sister disease under the same heading is another disease** (`landscape.another_disease`):
+small cell studies filed under "Lung Cancer" are out of non-small cell lung cancer, and juvenile
+arthritis out of rheumatoid arthritis.
+
+**A shared backbone the control spells short is still shared** (`landscape._shortened`):
+DREAMM-7 (NCT04246047) names bortezomib in Blenrep's arm and "Bor" in the control's, so its win,
+a hazard ratio of 0.41, was put down to bortezomib and left out.
+
+### 2.2b "Most effective"
+
+Changed on 2026-12-29 (`landscape_overview`). The card and the ranked table under it had read each
+drug's best arm in any trial, on whichever endpoint most drugs posted, side effects included.
+They now follow the scorecard's rules above, and:
+
+- The measure is the one on which the most drugs beat their comparator with 100 people on the
+  dose, then with 50, then the one the most drugs posted. A measure the reader picks is drawn whatever it is, with no verdict.
+- The wordings of one measure are read together, on whole populations and in one unit: the
+  scorecard's families, exacerbations a year, EASI 75, ACR20 and clinical remission after
+  induction. Before, "at Week 26" and "(Primary Treatment Period)" were two measures, so
+  tirzepatide stood in obesity on its diabetes trial and not on SURMOUNT-1.
+- Each drug is read from its largest trial on that measure, at its best dose there.
+- The dose is tested on its own posted analysis or counts. Drugs that won with 100 people on the
+  dose come first, then those that won with 50, flagged; the rest follow with what they lack. No
+  card is shown where no drug won.
+- A count of people is shown as a share of each arm.
+- A placebo written "PBO" is a placebo, where the arm is the trial's one comparator.
+
 ### 2.3 The effect and its standard error, by route
 
 `d` is the arms' own difference (arm minus comparator; for a count of participants, the

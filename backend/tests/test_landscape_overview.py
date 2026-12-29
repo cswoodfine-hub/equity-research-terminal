@@ -39,7 +39,15 @@ def test_a_boxed_warning_is_read_as_its_heading_without_the_brand():
 
 
 def _land():
-    rows = [_row(1, "Zepbound", "15 mg", -22.9, -2.4), _row(2, "Wegovy", "2.4 mg", -16.9, -2.4)]
+    # Each with the interval its sponsor posted: an effect nothing can test names no leader.
+    rows = [{**_row(1, "Zepbound", "15 mg", -22.9, -2.4), "outcome_index": 0,
+             "arm_names_drug": True, "param": "LEAST_SQUARES_MEAN", "placebo_n": 300,
+             "analyses": [{"param_type": "LS mean difference", "param_value": -20.5,
+                           "ci_pct": 95.0, "ci_lower": -21.8, "ci_upper": -19.3}]},
+            {**_row(2, "Wegovy", "2.4 mg", -16.9, -2.4), "outcome_index": 0,
+             "arm_names_drug": True, "param": "LEAST_SQUARES_MEAN", "placebo_n": 300,
+             "analyses": [{"param_type": "LS mean difference", "param_value": -14.5,
+                           "ci_pct": 95.0, "ci_lower": -15.6, "ci_upper": -13.4}]}]
     return {
         "indication": {"name": "Obesity"},
         "candidates": [
