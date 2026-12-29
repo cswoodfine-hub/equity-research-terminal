@@ -23,6 +23,7 @@ import exchange_basis as X
 import fair_value
 import forecast as F
 import market_signals
+import other_claims as OC
 
 DATA = pathlib.Path(A.__file__).resolve().parent.parent / "data"
 DAY = "2026-12-24"
@@ -560,6 +561,12 @@ def test_the_translation_lens_moves_only_what_moves():
     assert lens["high"] - 60.0 == pytest.approx(0.05 * 25.0)
     assert 60.0 - lens["low"] == pytest.approx(0.05 * 25.0)
     assert "50% of its sales are made in other currencies" in lens["basis"]
+    assert "owes" not in lens["basis"]
+    # A debt in dollars stands still with them, so more of what is left moves.
+    Book.sotp = {**Book.sotp, "owed_elsewhere_per_share": 5.0}
+    lens = fair_value.translation_range(Book())
+    assert lens["high"] - 60.0 == pytest.approx(0.05 * 30.0)
+    assert "so is what it owes in them" in lens["basis"]
 
 
 def test_the_currency_paragraph_says_what_does_not_move():
@@ -674,3 +681,183 @@ def test_every_growth_rate_the_book_holds_for_these_filers_can_be_read(book):
             if X.growth_basis(source, start or 2026, reported)["kind"] == "unread":
                 unread.append((ticker, name))
     assert unread == []
+
+
+# --- what is owed ------------------------------------------------------------------------
+
+# The ECB's euro of the two balance sheets the registers hold.
+YEAR_END, HALF_YEAR = 1.1750, 1.1394
+
+
+def _owing(tmp_path, monkeypatch, *rows, claims=(), currency="EUR", ticker="SNY", rates=TODAY):
+    """A filer with these rows in the register of what is owed and these claims on file."""
+    register = tmp_path / "owed.csv"
+    register.write_text("ticker,item,currency,amount,unit,share,as_of,source,note\n"
+                        + "".join(r + "\n" for r in rows))
+    monkeypatch.setattr(X, "OWED", register)
+    conn = _conn(tmp_path, rates=rates, currency=currency, ticker=ticker)
+    conn.executemany(
+        "INSERT INTO other_claims (company_id, item, label, value, sign, as_of, basis, source,"
+        " note) VALUES (1, ?, ?, ?, ?, ?, 'filed, curated', 'a filing', ?)",
+        [(item, item, value, sign, day, note) for item, value, sign, day, note in claims])
+    conn.commit()
+    return conn
+
+
+def test_every_closing_rate_is_on_file_once_and_sits_with_its_month():
+    """The ECB's rate of the day against the Federal Reserve's average of the month it
+    closed: two sources, never more than 3% apart."""
+    rows = X._read(X.CLOSES)
+    keys = [(r["date"], r["currency"]) for r in rows]
+    assert rows and len(keys) == len(set(keys))
+    assert all(r["source"].startswith("https://www.ecb.europa.eu/") for r in rows)
+    table = X._table()
+    held = {(r["date"], r["currency"]): float(r["per_euro"]) for r in rows}
+    checked = 0
+    for (date, currency), per_euro in held.items():
+        year, month = int(date[:4]), int(date[5:7])
+        euro = table[("EUR", year, month)][1]
+        if currency == "USD":
+            assert per_euro == pytest.approx(euro, rel=0.03)
+            checked += 1
+        elif (currency, year, month) in table:
+            direct, rate = table[(currency, year, month)]
+            assert held[(date, "USD")] / per_euro == pytest.approx(
+                rate if direct else 1.0 / rate, rel=0.03), (date, currency)
+            checked += 1
+    assert checked >= 8
+
+
+def test_a_day_is_read_at_its_own_rate(tmp_path):
+    """The book's own rates first, the last one before a weekend, and the ECB's register for
+    a day before the book kept any. A day neither holds has none."""
+    conn = _conn(tmp_path)
+    conn.executemany("INSERT INTO fx_rates (as_of, base, quote, rate) VALUES (?, 'EUR', 'USD', ?)",
+                     [("2026-09-30", 1.1355), ("2026-10-30", 1.12)])
+    conn.commit()
+    assert X.close(conn, "EUR", "2026-09-30") == 1.1355
+    assert X.close(conn, "EUR", "20260930") == 1.1355
+    assert X.close(conn, "EUR", "2026-11-01") == 1.12                # a Sunday
+    assert X.close(conn, "EUR", "2026-11-20") is None                # three weeks on
+    assert X.close(conn, "EUR", "2025-12-31") == YEAR_END
+    assert X.close(conn, "CHF", "2025-12-31") == pytest.approx(YEAR_END / 0.9314)
+    assert X.close(conn, "GBP", "2026-06-30") == pytest.approx(HALF_YEAR / 0.86178)
+    assert X.close(conn, "USD", "2026-06-30") == 1.0
+    assert X.close(conn, "EUR", "2025-11-30") is None
+    assert X.close(conn, "EUR", 2025) is None and X.close(conn, "EUR", None) is None
+    conn.close()
+
+
+def test_a_dollar_debt_is_the_dollars_it_was(tmp_path, monkeypatch):
+    """EUR 7,262mm of Sanofi's debt was USD 8,533mm on the day it was filed, and still is."""
+    conn = _owing(tmp_path, monkeypatch, "SNY,net_debt,USD,7262,EUR,,2025-12-31,a 20-F,")
+    got = OC.for_company(conn, "SNY", "2025-12-31")
+    line, = got["lines"]
+    assert line["item"] == "net_debt_exchange" and line["sign"] == -1
+    assert (7262 + line["value"]) * TODAY["EUR"] == pytest.approx(7262 * YEAR_END)
+    assert got["total"] == pytest.approx(-line["value"]) and got["reason"] is None
+    assert got["owed_elsewhere"] * TODAY["EUR"] == pytest.approx(7262 * YEAR_END)
+    assert "USD 8,533mm owed" in line["note"] and "a 20-F" == line["source"]
+    # On a later balance sheet the same dollars are owed, and only the move since it counts.
+    later, = OC.for_company(conn, "SNY", "2026-06-30")["lines"]
+    dollars = 7262 * YEAR_END
+    assert later["value"] == pytest.approx(dollars / TODAY["EUR"] - dollars / HALF_YEAR)
+    assert later["value"] < line["value"]
+    # With no balance sheet to read it from there is nothing to say.
+    assert OC.for_company(conn, "SNY")["lines"] == []
+    assert OC.for_company(conn, "SNY", 2025)["lines"] == []
+    conn.close()
+
+
+def test_money_held_abroad_and_a_debt_that_got_smaller_run_the_other_way(tmp_path, monkeypatch):
+    conn = _owing(tmp_path, monkeypatch, "SNY,net_debt,USD,-1000,EUR,,2025-12-31,a 20-F,")
+    got = OC.for_company(conn, "SNY", "2025-12-31")
+    assert got["total"] == pytest.approx(1000 * (YEAR_END / TODAY["EUR"] - 1))
+    assert "held" in got["lines"][0]["note"] and got["owed_elsewhere"] < 0
+    conn.close()
+    # AstraZeneca reports in dollars and owes EUR 800mm: fewer dollars than it did.
+    (tmp_path / "azn").mkdir()
+    conn = _owing(tmp_path / "azn", monkeypatch, "AZN,net_debt,EUR,800,EUR,,2025-12-31,a page,",
+                  currency="USD", ticker="AZN")
+    got = OC.for_company(conn, "AZN", "2025-12-31")
+    assert got["total"] == pytest.approx(800 * (YEAR_END - TODAY["EUR"]))
+    conn.close()
+
+
+def test_a_claim_owed_in_dollars_is_restated_and_the_table_keeps_what_was_filed(
+        tmp_path, monkeypatch):
+    conn = _owing(
+        tmp_path, monkeypatch,
+        "SNY,royalty_payable,USD,,,1,2025-12-31,a 20-F,", "SNY,pension,USD,,,0.25,2025-12-31,x,",
+        claims=[("royalty_payable", 1707.0, -1, "2025-12-31", "to Sobi"),
+                ("pension", 400.0, -1, "20251231", ""),
+                ("stakes", 500.0, 1, "2025-12-31", "")])
+    got = {r["item"]: r for r in OC.for_company(conn, "SNY", "2025-12-31")["lines"]}
+    more = YEAR_END / TODAY["EUR"]
+    assert got["royalty_payable"]["value"] == pytest.approx(1707 * more)
+    assert got["royalty_payable"]["filed"] == 1707.0
+    assert got["royalty_payable"]["note"].startswith("to Sobi; owed in USD: 1,707mm as filed")
+    assert got["pension"]["value"] == pytest.approx(400 * (0.75 + 0.25 * more))
+    assert got["stakes"]["value"] == 500.0 and "filed" not in got["stakes"]
+    whole = OC.for_company(conn, "SNY", "2025-12-31")
+    assert whole["owed_elsewhere"] == pytest.approx((1707 + 100) * more)
+    assert whole["total"] == pytest.approx(500 - (1707 + 100) * more - 300)
+    assert [r[0] for r in conn.execute("SELECT value FROM other_claims ORDER BY value")] == [
+        400.0, 500.0, 1707.0]
+    conn.close()
+
+
+def test_what_is_owed_stays_as_filed_where_a_rate_or_a_row_is_missing(tmp_path, monkeypatch):
+    claims = [("royalty_payable", 1707.0, -1, "2025-12-31", "")]
+    rows = ("SNY,net_debt,USD,7262,EUR,,2025-12-31,x,", "SNY,royalty_payable,USD,,,1,2025-12-31,x,")
+    conn = _owing(tmp_path, monkeypatch, *rows, claims=claims, rates={})
+    got = OC.for_company(conn, "SNY", "2025-12-31")
+    assert got["total"] == -1707.0 and got["owed_elsewhere"] == 0.0
+    conn.close()
+    (tmp_path / "other").mkdir()
+    conn = _owing(tmp_path / "other", monkeypatch, *rows, claims=claims, ticker="NVS")
+    got = OC.for_company(conn, "NVS", "2025-12-31")
+    assert got["total"] == -1707.0 and got["owed_elsewhere"] == 0.0
+    conn.close()
+
+
+def test_the_register_of_what_is_owed_can_be_read():
+    """Every row is in a currency the filer does not report in, carries its source, and is
+    either an amount of net debt or a share of a claim the other register holds."""
+    curated = {t: {r["item"]: r for r in rows} for t, rows in OC.curated().items()}
+    reported = {r["ticker"]: r["reporting_currency"] for r in csv.DictReader(
+        (DATA / "companies_seed.csv").open(newline="", encoding="utf-8"))}
+    rows = X._read(X.OWED)
+    keys = [(r["ticker"], r["item"], r["currency"]) for r in rows]
+    assert rows and len(keys) == len(set(keys))
+    dated = {(r["date"], r["currency"]) for r in X._read(X.CLOSES)}
+    for r in rows:
+        assert r["source"] and r["currency"] != reported[r["ticker"]], r
+        assert (r["as_of"], "USD") in dated, r
+        if r["item"] == "net_debt":
+            assert float(r["amount"]) and r["unit"] in (r["currency"], reported[r["ticker"]])
+            assert r["currency"] == "USD" or (r["as_of"], r["currency"]) in dated or (
+                r["currency"] == "EUR"), r
+        else:
+            assert 0 < float(r["share"]) <= 1, r
+            assert curated[r["ticker"]][r["item"]]["as_of"] == r["as_of"], r
+
+
+@pytest.mark.parametrize("ticker, own, other, whole", [
+    ("SNY", 4586, -476, 11022),                       # note D.17, EUR millions
+    ("ROG", 5589 - 4947, 583 - 809, 16160)])          # the currency profile, CHF millions
+def test_a_net_debt_by_currency_adds_up_to_the_net_debt(ticker, own, other, whole):
+    """With what is in the reporting currency and in currencies the filing does not name,
+    neither of them in the register, the rows come to the table's own total."""
+    rows = [r for r in X._read(X.OWED) if (r["ticker"], r["item"]) == (ticker, "net_debt")]
+    assert len({r["unit"] for r in rows}) == 1
+    assert sum(float(r["amount"]) for r in rows) + own + other == whole
+
+
+def test_every_filer_with_a_debt_restated_has_its_sales_restated(book):
+    """The two run against each other, so neither is moved alone."""
+    for ticker in {r["ticker"] for r in X._read(X.OWED)}:
+        owner = book.execute("SELECT id, reporting_currency FROM companies WHERE ticker = ?",
+                             (ticker,)).fetchone()
+        mix = X.company_mix(book, owner[0])
+        assert mix and set(mix) - {owner[1]}, ticker

@@ -4763,8 +4763,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # Cash and debt are not the only claims between the enterprise and the shareholders.
     # A pension deficit, a deal instalment still owed, a minority's slice of a
     # consolidated subsidiary and a business held at equity are all filed, and all sit
-    # outside net cash (other_claims).
-    claims = other_claims.for_company(conn, ticker)
+    # outside net cash (other_claims). What is owed in another currency is read at today's
+    # rate, and what the rates did to such debt since the balance sheet is a claim too.
+    claims = other_claims.for_company(conn, ticker, balance["as_of"] if balance else None)
     claims_total = claims["total"] if not claims.get("reason") else 0.0
     # What the company still owes on its closed deals, each tranche risk-weighted on the
     # bought asset's own line (deal_owed.py). It stands at the valuation anchor like an
@@ -4991,6 +4992,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash": net_cash, "net_cash_per_share": per_share(net_cash),
         "other_claims": claims, "other_claims_total": claims_total,
         "other_claims_per_share": per_share(claims_total),
+        # What is owed in currencies other than the reporting one, debt and claims, at
+        # today's rates: the dollars do not move with the reporting currency.
+        "owed_elsewhere_per_share": per_share(claims.get("owed_elsewhere") or 0.0),
         "cash": cash, "cash_per_share": per_share(cash),
         "balance_sheet_as_of": balance["as_of"] if balance else None,
         "debt_basis": balance.get("debt_basis") if balance else None,

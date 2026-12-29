@@ -39,6 +39,8 @@ import io
 import pathlib
 import zipfile
 
+import exchange_basis
+
 CACHE_DIR = pathlib.Path(__file__).resolve().parent / "cache"
 DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data"
 CURATED = DATA_DIR / "other_claims.csv"
@@ -269,15 +271,23 @@ def _lines(filing: dict | None, ticker: str, curated_rows: dict) -> list[dict]:
     return lines
 
 
-def for_company(conn, ticker: str) -> dict:
+def for_company(conn, ticker: str, balance_sheet=None) -> dict:
     """Every claim outside cash and debt for one company, and its net effect on equity.
 
     ``total`` is in the reporting currency's millions, signed the way net cash is:
     positive adds to equity. Read from the table ``store`` wrote, so this costs a query.
+
+    The table holds what the filing says. A claim owed in another currency is given at
+    today's exchange rate, and with ``balance_sheet``, the day the net debt stands on, what
+    the rates have done since to the debt owed in other currencies is a line of its own
+    (``exchange_basis.owed_today``). ``owed_elsewhere`` is both together: the part that
+    does not move with the reporting currency.
     """
     rows = [dict(r) for r in conn.execute(
         """SELECT o.item, o.label, o.value, o.sign, o.unit, o.as_of, o.basis, o.source,
                   o.note FROM other_claims o JOIN companies c ON c.id = o.company_id
             WHERE c.ticker = ? ORDER BY o.sign, o.item""", (ticker,))]
+    rows, elsewhere = exchange_basis.owed_today(conn, ticker, rows, balance_sheet)
     return {"lines": rows, "total": sum(r["sign"] * r["value"] for r in rows),
+            "owed_elsewhere": elsewhere,
             "reason": None if rows else "no claims outside cash and debt on file"}

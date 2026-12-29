@@ -40,7 +40,11 @@ What it touches, each in the loader, before anything reads it:
 - each region's share of the product, so the dollars weigh what they weigh today;
 - the filed costs and revenue the company's own lines are read from, at the company's own
   mix (``company_multiplier``), so that a cost and the sales it stands against are read at
-  the same rates.
+  the same rates;
+- what the company owes in another currency (``owed_today``, 2026-12-29). Sanofi's dollar
+  debt is in its books at the euro of its balance sheet, 1.1750 dollars, and at 1.07 it is
+  9% more euros. Each amount is held in the currency it is owed in and read at the rate of
+  the day the balance sheet was struck and at today's (``data/owed_currency.csv``).
 
 The dollar filers. The rule is the same one, and it bites where a filer of dollars splits
 out Europe or Japan: AstraZeneca and Gilead. Their European sales were booked at 1.13
@@ -52,11 +56,13 @@ Where a rate is missing the multiplier is one, so a test database and a fresh in
 every figure as filed. The averages are the Federal Reserve's (``data/
 exchange_rate_averages.csv``), and past the last month in that file the book's own daily
 ECB rates. The splits are ``asset_revenue_regions`` and, for what that does not hold,
-``data/sales_currency_mix.csv``."""
+``data/sales_currency_mix.csv``. A balance sheet's own day is the ECB's reference rate of
+that day, the book's or, before the book kept them, ``data/exchange_rate_closes.csv``."""
 
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import pathlib
 import re
 
@@ -65,6 +71,8 @@ import db
 DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
 AVERAGES = DATA / "exchange_rate_averages.csv"
 MIX = DATA / "sales_currency_mix.csv"
+CLOSES = DATA / "exchange_rate_closes.csv"
+OWED = DATA / "owed_currency.csv"
 
 # The currency a region of ``asset_revenue_regions`` sells in, where one describes it.
 # ``currency_rates.REGION_CURRENCY`` is shorter: it prices a part at that currency's own
@@ -77,6 +85,8 @@ MIX_COLUMNS = {"united_states": "USD", "europe": "EUR", "japan": "JPY", "china":
 RATE_WINDOW = 0.25
 # Days of the book's own rates a month needs before its average is taken from them.
 MIN_DAYS = 15
+# How long before a balance sheet's day the last rate may be: a weekend and a holiday.
+CLOSE_DAYS = 5
 
 # The keys that are money a patient or a product brings in, in the reporting currency.
 MONEY_KEYS = ("list_price_per_patient", "net_price_per_patient", "cogs_per_patient",
@@ -214,6 +224,37 @@ def _from_days(conn, currency: str, year: int, month: int):
     if len(inside) < MIN_DAYS or max(days) <= f"{stem}31":
         return None
     return True, sum(inside) / len(inside)
+
+
+def _day(text) -> dt.date | None:
+    """A date as the book writes one, 2025-12-31 or 20251231; None for anything else."""
+    text = str(text or "").strip()
+    if re.fullmatch(r"\d{8}", text):
+        text = f"{text[:4]}-{text[4:6]}-{text[6:]}"
+    try:
+        return dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def close(conn, currency: str, day) -> float | None:
+    """USD per unit on ``day``, which is what a balance sheet struck that day was turned
+    into its reporting currency at: the book's own rate of the day or of the last one
+    before it that has one, and before the book kept them, the ECB's from the register."""
+    currency, day = (currency or "").strip().upper(), _day(day)
+    if day is None:
+        return None
+    if currency == "USD":
+        return 1.0
+    stored = _stored(conn).get(currency) or {}
+    last = max((d for d in stored if d <= day.isoformat()), default=None)
+    if last and (day - _day(last)).days <= CLOSE_DAYS:
+        return stored[last]
+    per_euro = {row["currency"]: float(row["per_euro"]) for row in _read(CLOSES)
+                if row["date"] == day.isoformat()}
+    if not per_euro.get("USD") or (currency != "EUR" and not per_euro.get(currency)):
+        return None
+    return per_euro["USD"] / (1.0 if currency == "EUR" else per_euro[currency])
 
 
 def factor(conn, sold: str, reported: str, months) -> float:
@@ -891,3 +932,77 @@ def company_to_date(conn, to_date: dict, mix: dict | None, reported: str | None)
         return to_date
     out["at_today"] = as_of(conn)
     return out
+
+
+# ------------------------------------------------------------------ what is owed
+
+def owed_today(conn, ticker: str, lines: list, balance_sheet=None) -> tuple[list, float]:
+    """(the company's claims with what is owed in another currency at today's rate, what of
+    its debts and claims is owed in other currencies at today's rates).
+
+    ``lines`` are ``other_claims`` rows, in the reporting currency at the rate of their own
+    ``as_of``. One the register gives a currency for is restated, with ``filed`` kept
+    beside it. Its net debt stays as filed, as the Financials tab shows it, and what the
+    rates have done to the part in other currencies since ``balance_sheet``, the day the net
+    debt in use stands on, is one line more. Lines are given back as they came where the
+    register has nothing for the company or a rate is missing. The second figure is in the
+    reporting currency's millions, positive where the company owes."""
+    rows = [r for r in _read(OWED)
+            if (r.get("ticker") or "").strip().upper() == (ticker or "").strip().upper()]
+    if not rows:
+        return lines, 0.0
+    owner = conn.execute("SELECT reporting_currency FROM companies WHERE ticker = ?",
+                         (ticker,)).fetchone()
+    reported, day = ((owner[0] if owner else None) or "USD").strip().upper(), as_of(conn)
+    home = today(conn, reported) if day else None
+    if not home:
+        return lines, 0.0
+    claims = {r["item"]: r for r in rows if r["item"] != "net_debt"}
+    out, stands = [], 0.0
+    for line in lines:
+        row = claims.get(line["item"])
+        then = row and _cross(conn, row["currency"], reported, line.get("as_of"))
+        now = row and today(conn, row["currency"])
+        if not then or not now or line.get("value") is None:
+            out.append(line)
+            continue
+        share = float(row["share"])
+        value = line["value"] * (1.0 + share * (now / home / then - 1.0))
+        stands -= line["sign"] * line["value"] * share * (now / home / then)
+        said = (f"owed in {row['currency']}: {line['value']:,.0f}mm as filed is "
+                f"{value:,.0f}mm at the exchange rates of {day}")
+        out.append({**line, "filed": line["value"], "value": value,
+                    "note": "; ".join(p for p in (line.get("note"), said) if p)})
+    parts = []
+    for row in rows:
+        if row["item"] != "net_debt":
+            continue
+        currency, unit = row["currency"], row["unit"]
+        struck = _cross(conn, unit, currency, row["as_of"]) if unit != currency else 1.0
+        then, now = _cross(conn, currency, reported, balance_sheet), today(conn, currency)
+        if not struck or not then or not now:
+            continue
+        parts.append({"currency": currency, "amount": float(row["amount"]) * struck,
+                      "then": then, "now": now / home, "row": row})
+    before = sum(p["amount"] * p["then"] for p in parts)
+    after = sum(p["amount"] * p["now"] for p in parts)
+    stands += after
+    if parts and abs(after - before) > _NOTHING:
+        said = ", ".join(f"{p['currency']} {abs(p['amount']):,.0f}mm "
+                         f"{'owed' if p['amount'] > 0 else 'held'}" for p in parts)
+        out.append({
+            "item": "net_debt_exchange", "label": "exchange rates on debt in other currencies",
+            "value": abs(after - before), "sign": -1 if after > before else 1, "unit": None,
+            "as_of": day, "basis": "calculated",
+            "source": "; ".join(dict.fromkeys(p["row"]["source"] for p in parts)),
+            "note": (f"{said} ({parts[0]['row']['as_of']}, the newest split on file): net "
+                     f"{reported} {before:,.0f}mm at the exchange rates of "
+                     f"{_day(balance_sheet)}, the balance sheet in use, and {after:,.0f}mm at "
+                     f"those of {day}")})
+    return out, stands
+
+
+def _cross(conn, currency: str, other: str, day) -> float | None:
+    """Units of ``other`` for one of ``currency`` on ``day``."""
+    one, two = close(conn, currency, day), close(conn, other, day)
+    return one / two if one and two else None

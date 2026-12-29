@@ -558,13 +558,14 @@ def translation_range(book) -> dict | None:
 
     Worked out rather than measured. The rate is folded into the divisor as ``shares /
     rate``, so whatever the filer sells and owes in its own currency is worth 5% more or
-    less in dollars. What it sells in other currencies is not: a dollar sale is read at the
-    same day's rate and is the same dollar whatever the euro does (exchange_basis,
-    2026-12-28). Until then the whole value moved one for one, dollar sales with it. The
-    share of the value that stands still is taken as the share of its sales made in other
-    currencies. Held to a run of the whole valuation that day, a reporting currency 5%
-    stronger: Sanofi 2.1% here against 2.0%, GSK 0.1% against 0.1%, Bayer 1.9% against
-    1.9%, Novo 1.5% against 1.3%, Roche 0.8% against 0.3%.
+    less in dollars. What it sells and owes in other currencies is not: a dollar sale is
+    read at the same day's rate and is the same dollar whatever the euro does, and so is a
+    dollar debt (exchange_basis, 2026-12-28 and 2026-12-29). Until then the whole value
+    moved one for one. The share of the business that stands still is taken as the share of
+    its sales made in other currencies, and what it owes in them stands still with it.
+    Held to a run of the whole valuation on 2026-12-29, a reporting currency 5% stronger:
+    Sanofi 2.4% here against 2.1%, GSK 0.3% against 0.3%, Bayer 3.8% against 3.8%, Novo
+    1.5% against 1.3%, Roche 1.2% against 0.7%.
     """
     sotp = book.sotp or {}
     fx_used = sotp.get("fx") or {}
@@ -573,7 +574,8 @@ def translation_range(book) -> dict | None:
     if book.equity is None:
         return None
     elsewhere = fx_used.get("elsewhere") or 0.0
-    still = elsewhere * (sotp.get("enterprise_today_per_share") or 0.0)
+    owed = sotp.get("owed_elsewhere_per_share") or 0.0
+    still = elsewhere * (sotp.get("enterprise_today_per_share") or 0.0) - owed
     swing = TRANSLATION_SHIFT * (book.equity - still)
     return {"lens": f"the {fx_used['currency']} translation ±5%",
             "key": "translation",
@@ -586,7 +588,9 @@ def translation_range(book) -> dict | None:
                       "the per-share divisor"
                       + (f". {elsewhere:.0%} of its sales are made in other currencies and "
                          "stand at the same day's rates, so that share of the business is "
-                         "worth the same in dollars and the rest moves one for one"
+                         "worth the same in dollars"
+                         + (", and so is what it owes in them" if owed > 0 else "")
+                         + ". The rest moves one for one"
                          if elsewhere else
                          ", so dollar value per share moves with it one for one"))}
 

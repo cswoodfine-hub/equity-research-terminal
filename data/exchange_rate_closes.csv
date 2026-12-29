@@ -1,0 +1,18 @@
+# Exchange rates at the close of a balance sheet, for days before the book kept daily rates of its own (2026-07-24).
+# The European Central Bank's euro reference rates of the day: units of the currency for one euro. backend/exchange_basis.py
+# reads a debt or a claim owed in another currency at the rate its balance sheet was struck at and at today's (2026-12-29).
+date,currency,per_euro,source
+2025-12-31,USD,1.1750,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,GBP,0.87260,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,CHF,0.9314,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,DKK,7.4689,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,JPY,184.09,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,CNY,8.2262,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2025-12-31,SGD,1.5105,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/12/20251231.pdf
+2026-06-30,USD,1.1394,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,GBP,0.86178,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,CHF,0.9224,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,DKK,7.4744,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,JPY,185.08,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,CNY,7.7314,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
+2026-06-30,SGD,1.4754,https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2026/06/20260630.pdf
