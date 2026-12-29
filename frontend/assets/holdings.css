@@ -1,0 +1,7 @@
+/* The Holdings tab's page around its frame (components/holdingsboard, 2026-12-29).
+   ---------------------------------------------------------------------------------- */
+.st-key-holdingsboard iframe { display: block; }
+/* A rerun dims what it has not drawn again yet. The board stays as it is. */
+.st-key-holdingsboard, .st-key-holdingsboard[data-stale] { opacity: 1 !important; }
+/* The timer that locks a page left open draws nothing (holdings_lock._watch). */
+.st-key-holdings_watch, [data-testid="stLayoutWrapper"]:has(> .st-key-holdings_watch) { display: none; }

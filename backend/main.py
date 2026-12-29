@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -27,6 +28,7 @@ import backtest as backtest_module
 import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
 import gate_calibration as gate_calibration_module
+import ask_board
 import desk_chat
 import chart_drawings
 import chart_reads
@@ -57,6 +59,7 @@ import cashflow as cashflow_module
 import earnings_report as earnings_report_module
 import comps as comps_module
 import catalysts_command as catalysts_command_module
+import catalysts_tab as catalysts_tab_module
 import comps_context as comps_context_module
 import comps_valuation as comps_valuation_module
 import company_score as company_score_module
@@ -1229,6 +1232,15 @@ def portfolio_history_view() -> dict:
     return portfolio_history.build()
 
 
+@app.get("/portfolio/board")
+def portfolio_board() -> dict:
+    """The Holdings tab in one read (backend/holdings_board.py): the account, its holdings
+    with their daily prices, the trades from the terminal and the model's view of each.
+    Read live, never cached or stored."""
+    import holdings_board
+    return holdings_board.build()
+
+
 @app.get("/portfolio/performance")
 def portfolio_performance() -> dict:
     """How the user's Trading 212 account has done: the money-weighted return from its
@@ -1294,6 +1306,18 @@ def company_catalysts_view(ticker: str):
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
     return JSONResponse(payload, headers=headers)
+
+
+@app.get("/companies/{ticker}/catalysts/tab")
+def company_catalysts_tab(ticker: str):
+    """What the Catalysts tab draws beside the view (backend/catalysts_tab.py): the study
+    behind each readout, the drug's earlier trials, the same disease at other companies,
+    results with the share's move, held reports and the evidence read by hand. The book is
+    read and nothing is worked out, so it is never cached: a new reading shows at once."""
+    payload = catalysts_tab_module.build(ticker)
+    if payload is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return payload
 
 
 @app.get("/companies/{ticker}/readout-reports")
@@ -2682,6 +2706,18 @@ class AskIn(BaseModel):
     # The Strategy page's horizon, risk and engine, when asked from there. Words only:
     # desk_chat.lab_line keeps the known values and drops the rest.
     strategy: Optional[dict] = None
+    # "ask" from the Ask tab's own page, which draws the answer with its figures traced and
+    # a picture beside it, and the opening question it was picked from (ask_board.CARDS).
+    page: Optional[str] = None
+    card: Optional[str] = None
+
+
+@app.get("/ask/board")
+def ask_board_read(ticker: str, request: Request) -> dict:
+    """The Ask tab's opening screen for one company: the questions it offers, each with a
+    figure and a small picture, and how much the reads hold (ask_board.py). No model."""
+    return ask_board.board(ticker, desk_chat.api_fetch(str(request.base_url)),
+                           holdings=os.getenv("CHAT_ALLOW_PORTFOLIO") == "1")
 
 
 @app.get("/ask/status")
@@ -2699,7 +2735,7 @@ def ask(body: AskIn, request: Request) -> dict:
     return desk_chat.answer(
         body.question, history=body.history,
         context={"ticker": body.ticker, "name": body.name, "showing": body.showing,
-                 "strategy": body.strategy},
+                 "strategy": body.strategy, "page": body.page, "card": body.card},
         fetch=desk_chat.api_fetch(str(request.base_url)))
 
 
