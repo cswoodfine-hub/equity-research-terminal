@@ -254,7 +254,7 @@ def test_a_town_the_registers_take_in_later_is_one_town(book):
     book[1].execute("INSERT INTO trials (nct_id, sponsor_company_id, title, phase, overall_status)"
                     " VALUES ('NCT00000005', 1, 'Another', 'Phase 3', 'Recruiting')")
     site = next(s for s in registry.sites_of(ask.studies[FIRST], DAY) if s["city"] == "Pisa")
-    registry.load([{**site, "nct_id": "NCT00000005"}], book[2])    # Pisa under the registers' number
+    registry.load([{**site, "nct_id": "NCT00000005"}], book[2])    # Pisa, the registers' number
     page, rows = _page(book, DAY)
     assert [p[0] for p in page["places"]].count("Pisa") == 1 and set(rows) == {
         FIRST, EMPTY, "NCT00000005"}

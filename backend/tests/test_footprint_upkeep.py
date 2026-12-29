@@ -87,7 +87,7 @@ def _read(*tickers, on=READ):
     ("Depreciation of property, plant and equipment at our Dublin campus rose in the quarter.",
      False),
     # A table's row, run into the words beside it.
-    ("Sale of manufacturing facility $ 120 ( 4 ) 116 % 2026 2025 $ 98 ( 2 ) 96 % in Ireland.", False),
+    ("Sale of manufacturing facility $ 120 ( 4 ) 116 % 2026 2025 $ 98 ( 2 ) 96 % in Cork.", False),
 ])
 def test_which_sentences_speak_of_a_plant(sentence, says):
     assert upkeep.speaks(sentence) is says
@@ -213,8 +213,9 @@ def test_the_page_lists_what_is_newer_by_document(conn, tmp_path, monkeypatch):
     terms = ("Lonza will build a suite at its Visp facility for us, with construction of the plant "
              "due to end in 2028 and " + "a long list of terms " * 12)
     _filed(conn, 1, "8-K", "2026-11-21", terms)
-    conn.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
-                 " (1, 'press_ir', 'Aaa Pharma breaks ground in Ohio', 'https://aaa.example', '2026-11-30')")
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (1, 'press_ir', 'Aaa Pharma breaks ground in Ohio',"
+                 " 'https://aaa.example', '2026-11-30')")
     got = footprint._newer(conn, "AAA", root)
     assert (got["since"], got["count"], got["more"]) == (READ, 8, 0)
     assert [(r["date"], r["title"], len(r["said"])) for r in got["rows"]] == [
@@ -252,9 +253,10 @@ def _plants(root):
         return {"event_id": key, "site_id": "mill", "ticker": ticker, "kind": kind, "date": date,
                 "title": title, "agency": "FDA"}
     return _registers(
-        root, sites=[SITE], roles=[role("AAA", "owned"), role("BBB", "contract"), role("CCC", "contract")],
-        links=[link("2", "Betamab", "fill"), link("3", "Deltamab", "fill"), link("4", "Gammamab", "fill"),
-               link("", "Labmab", "test", ticker="CCC")],
+        root, sites=[SITE],
+        roles=[role("AAA", "owned"), role("BBB", "contract"), role("CCC", "contract")],
+        links=[link("2", "Betamab", "fill"), link("3", "Deltamab", "fill"),
+               link("4", "Gammamab", "fill"), link("", "Labmab", "test", ticker="CCC")],
         events=[event("w", "warning_letter", "2026-11-20", "FDA warning letter to The Mill"),
                 event("r", "rejection", "2026-10-02", "FDA rejected Betamab", "BBB"),
                 event("c", "change", "2026-12", "Third line opened", "AAA"),
@@ -301,12 +303,14 @@ def test_a_rejection_a_change_or_a_plan_is_the_named_companys_alone(feed):
     rows = feed(days=120)
     own = {k: [(r["ticker"], r["significance"], r["headline"], r["reason"]) for r in rows
                if r["change_type"] == f"site_{k}"] for k in ("rejection", "change", "project")}
-    assert own["rejection"] == [("BBB", "high", "BBB FDA rejected Betamab", "over The Mill, Dublin")]
+    assert own["rejection"] == [
+        ("BBB", "high", "BBB FDA rejected Betamab", "over The Mill, Dublin")]
     assert own["change"] == [("AAA", "medium", "AAA Third line opened", "Dublin, Ireland")]
     # An amount told for several sites together is not said of one of them.
     assert own["project"] == [
         ("AAA", "medium", "AAA Shared line announced", "Dublin, Ireland"),
-        ("AAA", "medium", "AAA Fourth line announced, $500m", "Dublin, Ireland; under construction")]
+        ("AAA", "medium", "AAA Fourth line announced, $500m",
+         "Dublin, Ireland; under construction")]
 
 
 def test_one_company_reads_its_own_lines(feed):
@@ -315,19 +319,21 @@ def test_one_company_reads_its_own_lines(feed):
 
 
 def test_what_is_known_to_its_month_is_as_old_as_the_month(feed):
-    dates = [r["date"] for r in whatchanged.ranked(feed(ticker="AAA")) if r["significance"] == "medium"]
-    assert dates == ["2026-12", "2026-11-02", "2026-11-01"]
+    rows = whatchanged.ranked(feed(ticker="AAA"))
+    assert [r["date"] for r in rows if r["significance"] == "medium"] == [
+        "2026-12", "2026-11-02", "2026-11-01"]
 
 
 def test_the_feeds_route_carries_the_plants_and_outlives_a_fault_in_them(monkeypatch, capsys):
     import main
-    line = {"kind": "site", "date": "2026-12-01", "significance": "high", "headline": "AAA letter"}
-    said = {"kind": "change", "date": "2026-12-20", "significance": "medium", "headline": "AAA slip"}
+    line = {"kind": "site", "date": "2026-12-01", "significance": "high", "headline": "letter"}
+    said = {"kind": "change", "date": "2026-12-20", "significance": "medium", "headline": "slip"}
     asked = []
     monkeypatch.setattr(main.whatchanged_module, "build_feed", lambda **kw: [dict(said)])
     monkeypatch.setattr(main.footprint_module, "for_feed", lambda *a: asked.append(a) or [line])
     client = TestClient(main.app)
-    assert [r["headline"] for r in client.get("/changes?days=30&ticker=AAA").json()] == ["AAA letter", "AAA slip"]
+    got = client.get("/changes?days=30&ticker=AAA").json()
+    assert [r["headline"] for r in got] == ["letter", "slip"]
     assert asked == [(None, footprint.FEED_DAYS, "AAA")]
     monkeypatch.setattr(main.footprint_module, "for_feed", lambda *a: 1 / 0)
     assert client.get("/changes").json() == [said]
@@ -335,6 +341,6 @@ def test_the_feeds_route_carries_the_plants_and_outlives_a_fault_in_them(monkeyp
 
 
 def test_nothing_a_value_is_made_from_reads_the_plants(conn, monkeypatch):
-    monkeypatch.setattr(footprint, "for_feed", lambda *a, **k: pytest.fail("the feed read the plants"))
+    monkeypatch.setattr(footprint, "for_feed", lambda *a, **k: pytest.fail("read the plants"))
     path = conn.execute("PRAGMA database_list").fetchone()[2]
     assert whatchanged.build_feed(path) == []

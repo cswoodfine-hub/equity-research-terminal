@@ -173,8 +173,23 @@ Staff by city, shipping routes, climate or political scores of our own, property
 country. The first is rarely published, the next two would be guesses, and the last belongs with the
 financials.
 
-## Not built yet
+## How it is kept current
 
-Nothing keeps the registers current yet. Trial sites, FDA's plant and inspection files and the
-lists of treatment centres are read by hand, and `footprint/coverage.csv` holds the day each company
-was read.
+- **Trial sites** are read by the daily refresh, for the trials whose record has changed
+  (`fetchers/trial_sites_ctgov.py`, `docs/feed_health.md`).
+- **The rest is read by hand**, because each needs judgement or turns programs away. What to read, and
+  when, is worked out by `backend/footprint_upkeep.py` and `footprint/upkeep.csv`, and shown in two
+  places. The company's page lists what its newer filings say about its plants and its records do not,
+  as "newer items to check", each line a link to the filing. Book and data has a tile, "companies whose
+  site records are current", with what is due behind it.
+- **A line there is something to read and never a fact on the map.** It is drawn quietly, under the
+  records, with the day they were read. It starts closed where the panel has no room.
+- **Plant changes join the terminal's change feed** (`footprint.for_feed`, `/changes`): a warning
+  letter, an inspection FDA classed as official action indicated, a rejection, a project announced, an
+  opening or a closure, over the last 120 days. Trouble with FDA goes to every company at the plant,
+  high where it runs the plant or has a medicine made there. A rejection, a project or a change goes
+  to the company named on it.
+- The route adds them and `whatchanged.build_feed` does not, so nothing a value is made from can read
+  them. The route's answer is held against the book's stamp, which these files do not move, so an edit
+  here reaches the feed when the book next changes, the next morning at the latest. The tab itself is
+  not held and shows it at once.

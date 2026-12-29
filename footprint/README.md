@@ -27,6 +27,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `town_points.csv` | A town the trial registry puts in the wrong place, and where it is |
 | `town_names.csv` | A spelling the registry gives no point for, such as Shinjuku-ku, and the town it is in |
 | `coverage.csv` | A company that has been researched, and when |
+| `upkeep.csv` | An outside register or list the terminal does not read for itself: how often to read it again, the day it last was, and how |
 | `gaps.csv` | What is not known, in plain words |
 | `sources.csv` | A document or data set |
 | `evidence.csv` | Why a row is believed: the source, the words, and how it was checked |
@@ -119,6 +120,9 @@ backend/.venv/bin/python backend/footprint_registry.py FOLDER...   # adds what h
   trials places them alike. A pull adds the new ones; read them, since many cities share a ward's
   name (Chuo-ku, Buk-gu).
 - A trial the book follows and the registry was not asked about is counted as unread on the page.
+- **The daily refresh reads the trials whose records have changed** (`fetchers/trial_sites_ctgov.py`)
+  into the book and never into these files. The page shows the later of the two. Load a full pull
+  here when the book's share has grown large; nothing else has to be done to the book.
 
 ## Ratings
 
@@ -147,6 +151,32 @@ unknown product or company, one medicine under two names, a word where the page 
 country counted twice in one total, a site note its own links contradict, and an "only plant" with no
 words behind it. A row that stops being true
 gets an `until` date rather than being deleted, so an earlier date still reads as it did.
+
+## Keeping the rows current
+
+Two scripts say what the rows have not caught up with. Neither asks a source.
+
+```bash
+backend/.venv/bin/python backend/footprint_upkeep.py             # what is due, for every company
+backend/.venv/bin/python backend/footprint_upkeep.py UTHR NVO    # what to read for these
+backend/.venv/bin/python backend/footprint_fda.py FOLDER         # FDA's saved files against the plants
+```
+
+- **A company is due** when a 10-Q, 10-K or 20-F is newer than the day it was read, or 120 days after
+  that day. The list gives the sentences on plants, sites and staff that none of its filings said in
+  the 400 days before, its headlines on a site, and what these files expected to have happened by now.
+- **Read the filing, not only the headline.** That FDA must first pass the Tainan plant behind
+  ralinepag was in a 10-Q and in nothing else.
+- **Write what changed, then move `researched_on`** in `coverage.csv` to the day you read it. A line
+  that needs no row still has to be read, and moving the day is what clears it.
+- **An outside register is due** by its own row in `upkeep.csv`. Put the day in `done` once it is read.
+- FDA's site turns programs away, so its files are saved by hand from a browser. `--write` adds the new
+  inspections. A warning letter, and a plant that has left FDA's register, are listed for reading. The
+  register holds names and emails: never commit it.
+- Company, site and trial names go into these files. The people named in a filing never do.
+
+The company's page lists the same lines as "newer items to check", and Book and data counts the
+companies whose records are current.
 
 ## Credits
 

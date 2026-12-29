@@ -87,7 +87,8 @@ def inspections(folder: pathlib.Path, feis: set) -> dict:
     for r in table(folder / INSPECTIONS):
         fei, area = _number(r["FEI Number"]), r["Project Area"]
         if fei in feis and area in footprint.MAKING_AREAS and r["Classification"] in RESULT:
-            key = f"{_number(r['Inspection ID'])}-{re.sub(r'[^a-z0-9]+', '-', area.lower()).strip('-')}"
+            subject = re.sub(r"[^a-z0-9]+", "-", area.lower()).strip("-")
+            key = f"{_number(r['Inspection ID'])}-{subject}"
             out[key] = {"inspection_id": key, "fei": fei, "ended": _day(r["Inspection End Date"]),
                         "result": RESULT[r["Classification"]], "area": area, "citations": "",
                         "source_id": SOURCE}

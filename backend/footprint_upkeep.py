@@ -48,11 +48,14 @@ PLANT = re.compile(
     r"|under construction|fill[- ]finish)\b", re.I)
 SITE = re.compile(
     r"\b(lease (termination|agreement) (for|with)"
-    r"|new (manufacturing|headquarters|research|commercial)[^.]{0,40}(site|facility|plant|campus|cent(er|re))"
-    r"|(opened|opening|open|completed construction|broke ground|break ground|construction of|build|building"
+    r"|new (manufacturing|headquarters|research|commercial)[^.]{0,40}"
+    r"(site|facility|plant|campus|cent(er|re))"
+    r"|(opened|opening|open|completed construction|broke ground|break ground|construction of|build"
+    r"|building"
     r"|expan\w+|acquir\w+|sold|sale of|divest\w+|clos(ed|ing|ure))[^.]{0,80}"
     r"(manufacturing|plants?|facilit(y|ies)|campus|(R&D|research) (cent(er|re)|site))"
-    r"|manufacturing (site|facility|plant|campus|network)|Form 483|warning letter|BIOSECURE)\b", re.I)
+    r"|manufacturing (site|facility|plant|campus|network)|Form 483|warning letter|BIOSECURE)\b",
+    re.I)
 STAFF = re.compile(
     r"\b(reduction in (force|workforce|headcount)|workforce reduction|lay ?offs?|laid off"
     r"|(reduc|cut|eliminat)\w*[^.]{0,60}(workforce|headcount|positions|jobs|employees))\b", re.I)
@@ -64,17 +67,21 @@ OTHER = re.compile(
     r"|interest rates?|borrowings?|\S@\S", re.I)         # and a release's press contacts
 # A name, a date or a figure after the first word of a sentence, and the words of a company's own
 # that wear a capital without naming anything.
-NAMED = re.compile(r"(?<=[\w,;\u2019'\"(] )(?!(?:I|We|Our|The|Company|Item)\b)(?:[A-Z][\w\u2019'-]*|\S*\d\S*)")
+NAMED = re.compile(r"(?<=[\w,;\u2019'\"(] )(?!(?:I|We|Our|The|Company|Item)\b)"
+                   r"(?:[A-Z][\w\u2019'-]*|\S*\d\S*)")
 FIGURE = re.compile(r"[($£€]*\d[\d,.]*[)%]*[,;.]?|[$£€()%\u2013\u2014-]+")
 ACCOUNTS = re.compile(r"property,? plants?,? and equipment", re.I)
 HEADLINE = re.compile(
-    r"manufactur(ing|er|es)?\b(?!d)|\bplants?\b|\bfacilit(y|ies)\b|warning letter|form 483|\binspection"
+    r"manufactur(ing|er|es)?\b(?!d)|\bplants?\b|\bfacilit(y|ies)\b|warning letter|form 483"
+    r"|\binspection"
     r"|\bheadquarters|lay ?offs?|laid off|workforce|job cuts|cuts? \d+ jobs|\btariff|biosecure"
     r"|treatment cent(er|re)s?|\brecalls?\b|shortage|supply agreement|\bcampus\b|breaks? ground"
     r"|broke ground|inaugurat|new (u\.?s\.? )?(site|hub)\b|production (line|site|network)"
-    r"|(research|innovation|r&d|science|technology|distribution|logistics) (cent(er|re)|hub|campus)\b",
+    r"|(research|innovation|r&d|science|technology|distribution|logistics)"
+    r" (cent(er|re)|hub|campus)\b",
     re.I)
-NOT_A_SITE = re.compile(r"presents? |presentation|to present|results|data |study|trial|patients", re.I)
+NOT_A_SITE = re.compile(
+    r"presents? |presentation|to present|results|data |study|trial|patients", re.I)
 
 
 def speaks(sentence: str) -> bool:
@@ -87,7 +94,8 @@ def speaks(sentence: str) -> bool:
     if figures > 5 and figures > 0.15 * len(said):
         return False
     said = ACCOUNTS.sub("", sentence)
-    return bool(PLACE.search(said) and PLANT.search(said) or SITE.search(said) or STAFF.search(said))
+    return bool(PLACE.search(said) and PLANT.search(said)
+                or SITE.search(said) or STAFF.search(said))
 
 
 def _words(sentence: str) -> frozenset:
@@ -184,7 +192,8 @@ def for_company(conn, ticker: str, after: str | None = None, root=None,
     came = (_filings(conn, company["id"], REPORTS + STATEMENTS, day(read))
             + _headlines(conn, company["id"], day(read)))
     came.sort(key=lambda i: i["date"], reverse=True)
-    return {"ticker": ticker, "read": read, "items": _expected(book, ticker, day(read), today) + came}
+    due = _expected(book, ticker, day(read), today)
+    return {"ticker": ticker, "read": read, "items": due + came}
 
 
 def _reports_since(conn) -> dict:
@@ -208,9 +217,10 @@ def standing(conn, root=None, today: dt.date | None = None) -> dict:
         if ticker not in read:
             due.append({"ticker": ticker, "why": "its sites have never been read"})
             continue
+        why = [i["text"] for i in _expected(book, ticker, read[ticker], today)]
         form, filed = newest.get(ticker, ("", ""))
-        why = [f"{form} of {filed} is newer than its records"] if filed and day(filed) > read[ticker] else []
-        why += [i["text"] for i in _expected(book, ticker, read[ticker], today)]
+        if filed and day(filed) > read[ticker]:
+            why.insert(0, f"{form} of {filed} is newer than its records")
         if not why and (today - read[ticker]).days > READ_EVERY:
             why = ["not read again since"]
         if why:
@@ -240,8 +250,8 @@ def main(argv: list) -> int:
             for row in got["lists"]:
                 print(f"  {row['source']}: {row['why']}. {row['how']}")
             return 0
-        everyone = [r["ticker"] for r in conn.execute("SELECT ticker FROM companies ORDER BY ticker")]
-        for ticker in args or everyone:
+        everyone = conn.execute("SELECT ticker FROM companies ORDER BY ticker")
+        for ticker in args or [r["ticker"] for r in everyone]:
             got = for_company(conn, ticker.upper(), after)
             if got is None:
                 print(f"\n{ticker}: its sites have never been read")

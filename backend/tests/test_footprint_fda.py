@@ -1,4 +1,4 @@
-"""FDA's saved files read against the plants on file: invented plants, in the workbooks' own shape."""
+"""FDA's saved files read against the plants on file: invented plants, in the workbooks' shape."""
 
 import csv
 import datetime as dt
@@ -29,20 +29,24 @@ def _book(path, head, *rows):
 def folder(tmp_path):
     """The four files, dates held each way FDA's files have held them."""
     _book(tmp_path / fda.INSPECTIONS,
-          ["FEI Number", "Legal Name", "Inspection ID", "Inspection End Date", "Classification", "Project Area"],
+          ["FEI Number", "Legal Name", "Inspection ID", "Inspection End Date", "Classification",
+           "Project Area"],
           [100, "MILL", 11, dt.datetime(2026, 11, 2), OAI, DRUGS],
           [100, "MILL", 12, "03/14/2025", NAI, DRUGS],                          # on file, unchanged
           [100, "MILL", 13, 46082, VAI, DRUGS],                                 # on file as NAI
           [100, "MILL", 14, "06/01/2026", VAI, "Bioresearch Monitoring"],       # not about making
           [999, "SOMEBODY ELSE", 15, "06/02/2026", OAI, DRUGS])
-    _book(tmp_path / fda.CITATIONS, ["Inspection ID", "Program Area", "Act/CFR Number", "Short Description"],
-          [11, "Drugs", "21 CFR 211.192", "Investigations"], [11, "Drugs", "21 CFR 211.192", "Investigations"],
-          [11, "Drugs", "21 CFR 211.113(b)", "Sterile gowning"], [11, "Foods", "21 CFR 117", "Pests"],
+    _book(tmp_path / fda.CITATIONS,
+          ["Inspection ID", "Program Area", "Act/CFR Number", "Short Description"],
+          [11, "Drugs", "21 CFR 211.192", "Investigations"],
+          [11, "Drugs", "21 CFR 211.192", "Investigations"],
+          [11, "Drugs", "21 CFR 211.113(b)", "Sterile gowning"],
+          [11, "Foods", "21 CFR 117", "Pests"],
           [15, "Drugs", "21 CFR 211.22", "Quality unit"])
     _book(tmp_path / fda.ACTIONS, ["FEI Number", "Action Type", "Action Taken Date"],
           [100, "Warning Letter", "12/03/2026"], [100, "Warning Letter", "08/01/2026"],
           [100, "Import Alert", "12/04/2026"], [999, "Warning Letter", "12/05/2026"])
-    text = "\t".join(["FEI_NUMBER", "FIRM_NAME", "CONTACT_NAME", "CONTACT_EMAIL", "EXPIRATION_DATE"]) + "\n"
+    text = "FEI_NUMBER\tFIRM_NAME\tCONTACT_NAME\tCONTACT_EMAIL\tEXPIRATION_DATE\n"
     text += "0000100\tMILL\tA PERSON\tperson@mill.example\t12/31/2026\n"
     text += "200\tQUAY\tB PERSON\tperson@quay.example\t12/31/2026\n200\tQUAY\t\t\t12/31/2027\n"
     with zipfile.ZipFile(tmp_path / fda.REGISTER, "w") as out:
@@ -63,7 +67,8 @@ def book():
                       {"site_id": "quay", "name": "The Quay", "fei": "200;201"},
                       {"site_id": "bay", "name": "The Bay", "fei": "300"},
                       {"site_id": "lab", "name": "The Lab", "fei": "400"}],
-            "links": [link("mill", "US"), link("quay", "World"), link("bay", "EU"), link("lab", "US", "clinical")],
+            "links": [link("mill", "US"), link("quay", "World"), link("bay", "EU"),
+                      link("lab", "US", "clinical")],
             "inspections": [_held("12-drug-quality-assurance", "2025-03-14", "NAI"),
                             _held("13-drug-quality-assurance", "2026-03-01", "NAI")],
             "upkeep": [{"check_id": "fda-inspections", "done": "2026-12-28"}]}
@@ -71,8 +76,9 @@ def book():
 
 def test_new_and_changed_inspections_are_told_from_the_ones_on_file(folder, book):
     got = fda.news(folder, book, TODAY)
-    assert got["new"] == [_held("11-drug-quality-assurance", "2026-11-02", "OAI",
-                                "21 CFR 211.192 Investigations | 21 CFR 211.113(b) Sterile gowning")]
+    assert got["new"] == [_held(
+        "11-drug-quality-assurance", "2026-11-02", "OAI",
+        "21 CFR 211.192 Investigations | 21 CFR 211.113(b) Sterile gowning")]
     assert [(was["result"], now["result"], now["ended"]) for was, now in got["changed"]] == [
         ("NAI", "VAI", "2026-03-01")]
 

@@ -94,8 +94,9 @@ def test_a_spelling_on_file_places_a_site_a_small_load_could_not():
              for n, city, code, lat, lon in (("25", "Tokyo", "JP", "35.69", "139.69"),
                                              ("80", "Sapporo", "JP", "43.07", "141.35"),
                                              ("155", "Daegu", "KR", "35.87", "128.60"))]
-    known = [{"country": "JP", "region": "", "city": "Shinjuku-Ku", "town": "Tokyo", "place_id": "25"},
-             {"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu", "place_id": "155"}]
+    known = [
+        {"country": "JP", "region": "", "city": "Shinjuku-Ku", "town": "Tokyo", "place_id": "25"},
+        {"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu", "place_id": "155"}]
     book = registry.Places(towns, known)
     def at(city, code, region=""):
         return book.find({"code": code, "city": city, "state": region, "lat": "", "lon": ""})
