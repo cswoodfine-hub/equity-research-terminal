@@ -14,6 +14,7 @@
 #   deal_charge                a deal's charge inside the filed cost lines, out of them and of the cash alike
 #   partner_profit             a partner's profit share outside the filed cost lines, charged to its products
 #                              by data/partner_profit_share.csv
+#   own_line_income            other operating income valued as a company line of its own, so taken out of the cash
 #   lease_repayments           principal paid on leases under financing, which IFRS leaves out of operating cash
 # Lilly's 2025 interest income is not printed in its annual report, so that year has no row, which flatters
 # its charge by about a tenth of a point.
@@ -133,9 +134,12 @@ SNY,2025,licences_in_capex,1776,EUR,0001628280-26-008403,"acquisitions of intang
 SNY,2023,operating_cash_continuing,9271,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
 SNY,2024,operating_cash_continuing,8607,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
 SNY,2025,operating_cash_continuing,10561,EUR,0001628280-26-008403,"operating cash flow of continuing operations, without Opella, as revenue is"
-SNY,2023,partner_profit,3196,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
-SNY,2024,partner_profit,3947,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
-SNY,2025,partner_profit,5065,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, in other operating income and expenses (Note D.26)"
+SNY,2023,own_line_income,102,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
+SNY,2024,own_line_income,186,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
+SNY,2025,own_line_income,475,EUR,0001628280-26-008403,"out-licensing income from Amvuttra, in other operating income (Note D.25); valued as the Amvuttra royalty line"
+SNY,2023,partner_profit,3216,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,196, and expenses for the other pharmaceutical partners, 20, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
+SNY,2024,partner_profit,4139,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 3,947, and expenses for the other pharmaceutical partners, 192, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
+SNY,2025,partner_profit,5401,EUR,0001628280-26-008403,"net payments to Regeneron under the Monoclonal Antibody Alliance, 5,065, and expenses for the other pharmaceutical partners, 336, chiefly AstraZeneca's share of Beyfortus (Note C.2); both in other operating income and expenses (Note D.26)"
 SNY,2023,stock_pay,260,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
 SNY,2024,stock_pay,278,EUR,0001628280-26-008403,share-based payments added back in operating cash flow
 SNY,2025,stock_pay,313,EUR,0001628280-26-008403,share-based payments added back in operating cash flow

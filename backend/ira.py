@@ -469,15 +469,29 @@ def _split_on_file(regions) -> tuple[bool, float]:
 def _us_line(conn, asset_id: int, year: int, regions, rates: dict) -> dict | None:
     """The product's US revenue in dollars for ``year``, the nearest year on file within
     one where that year is not: the reported US figure, else the worldwide year times the
-    US share on file. None where neither is on file."""
+    US share on file. None where neither is on file.
+
+    The dollars are the ones the filer sold for. Medicare's spending is in the dollars of
+    its year, so a filer of another currency is turned back at the average rate of that
+    year, the one it turned its own dollar sales at, and not at today's (exchange_basis,
+    2026-12-28)."""
+    import exchange_basis
     import fx
     import regional_loe
+
+    def dollars(value, unit, in_year):
+        unit = (unit or "USD").strip().upper()
+        then = exchange_basis.average(conn, unit, exchange_basis.year_months(in_year))
+        return fx.to_usd(value, unit, {**rates, "USD": 1.0,
+                                       **({unit: then} if then else {})})
     reported = regional_loe.us_series(conn, asset_id)
-    on_file, us_share = _split_on_file(regions)
+    # The share of what was reported, not of what the loader makes of it at today's rates.
+    on_file, us_share = _split_on_file(
+        [{**r, "share": r.get("share_reported", r.get("share"))} for r in regions or []])
     for y in (year, year + 1, year - 1):
         got = reported.get(y)
         if got and got[0]:
-            usd = fx.to_usd(got[0], got[1] or "USD", {**rates, "USD": 1.0})
+            usd = dollars(got[0], got[1], y)
             if usd:
                 return {"usd": usd, "year": y, "how": "reported US revenue"}
         if not on_file:
@@ -486,8 +500,7 @@ def _us_line(conn, asset_id: int, year: int, regions, rates: dict) -> dict | Non
             "SELECT value, unit FROM asset_revenue WHERE asset_id = ? AND fiscal_year = ?"
             "   AND period = 'FY' AND value IS NOT NULL", (asset_id, y)).fetchone()
         if row and row["value"]:
-            usd = fx.to_usd(row["value"] * us_share, row["unit"] or "USD",
-                            {**rates, "USD": 1.0})
+            usd = dollars(row["value"] * us_share, row["unit"], y)
             if usd:
                 return {"usd": usd, "year": y,
                         "how": f"worldwide revenue at the {us_share:.0%} US share on file"}

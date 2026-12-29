@@ -102,6 +102,12 @@ def test_a_deal_charge_leaves_the_lines_and_the_cash_alike(filed, monkeypatch):
     assert _charge({"deal_charge": {2023: 100.0}}, "MRK")["charge"] == pytest.approx(0.13)
 
 
+def test_income_valued_as_a_line_of_its_own_is_not_the_products_cash(filed):
+    before = _charge()["charge"]
+    assert _charge({"own_line_income": {2023: 12.0, 2024: 12.0, 2025: 12.0}})["charge"] \
+        == pytest.approx(before + 0.012)
+
+
 def test_a_missing_year_gives_no_charge(filed):
     got = _charge({"working_capital": {2024: 0.0, 2025: 0.0}})
     assert got["charge"] is None and "working capital" in got["reason"]
@@ -137,10 +143,11 @@ def test_the_rebuilt_charge_replaces_only_the_seed_it_was_worked_out_against():
     assert CS.charge_for("KRYS", 0.05) == (0.05, None)
 
 
-@pytest.mark.parametrize("ticker", ["PFE", "AZN", "BIIB"])
+@pytest.mark.parametrize("ticker", ["PFE", "AZN", "BIIB", "SNY"])
 def test_moving_cost_between_products_adds_none(ticker):
     """A company's cost of sales, product by product, is what it was: none on the sales partners
-    book, a partner's profit share on its own product, the rest over what is left."""
+    book, a partner's profit share on its own product, a product's own rate where a filing shows
+    it, the rest over what is left."""
     rows = [r for r in _rows("partner_booked_sales.csv") if r["ticker"] == ticker]
     revenue, rate = float(rows[0]["company_revenue"]), float(rows[0]["company_rate"])
     held = [(r["products"].split(";")[0], float(r["product_sales"]), float(r["cost_rate"]))
@@ -162,6 +169,11 @@ def test_launches_are_costed_as_the_company_s_own():
     own = V._cost_ratios([part(100.0, 25.0, None)])["cogs"]
     assert V._cost_ratios([part(100.0, 25.0, None), part(50.0, 0.0, 1.0)])["cogs"] == own
     assert V._cost_ratios([part(100.0, 25.0, None), part(50.0, 5.0, 0.6)])["cogs"] == own
+    # A product with a rate of its own leaves them where they were: the rest of the company carries
+    # what it does not, and the next launch is neither.
+    moved = lambda revenue, cogs, usual: {**part(revenue, cogs, None),            # noqa: E731
+                                          "cost_rates": {"cogs_usual": usual}}
+    assert V._cost_ratios([moved(100.0, 35.0, 0.25), moved(50.0, 5.0, 0.25)])["cogs"] == own
 
 
 def test_a_partner_s_sales_carry_no_cost_and_the_rest_carry_it_all():
@@ -174,24 +186,86 @@ def test_a_partner_s_sales_carry_no_cost_and_the_rest_carry_it_all():
     assert CS.own_cost_of_sales("PFE", None) is None
 
 
+def test_a_product_with_its_own_cost_carries_it_and_the_others_on_sale_the_rest():
+    """Dupixent paid the group's 28% of sales and then Regeneron's 38%. What it does not cost is
+    on the other products Sanofi sold that year, and on nothing else."""
+    assert CS.own_cost_of_sales("SNY", 0.2793, "Dupixent") == 0.1123
+    assert CS.own_cost_of_sales("SNY", 0.3062, "Kevzara") == 0.1123
+    assert CS.own_cost_of_sales("SNY", 0.3062, "Beyfortus") == 0.157
+    assert CS.own_cost_of_sales("SNY", 0.4475, "Aldurazyme") == 0.4475
+    assert CS.own_cost_of_sales("SNY", 0.2793, "Vaccines other") == pytest.approx(0.3835, abs=1e-4)
+    assert CS.usual_cost_of_sales("SNY", 0.2793, "Vaccines other") == 0.2793
+    for ticker in ("PFE", "AZN", "BIIB", "MRK"):      # no product there has a rate of its own
+        for name in ("Another", "Enhertu", "Eliquis"):
+            assert CS.own_cost_of_sales(ticker, 0.25, name) \
+                == CS.usual_cost_of_sales(ticker, 0.25, name)
+
+
+def test_dupixent_s_own_cost_is_what_the_two_companies_accounts_leave():
+    """An estimate, worked from both annual reports for 2025, since no filing prints it."""
+    sales = 15714 + 507                                         # EUR mm, Dupixent and Kevzara
+    profit_share, reimbursed = 5455 / sales, 699 / sales        # Sanofi's 20-F, Note D.26
+    in_the_us = 13558.4 / 18381.3                               # Regeneron's 10-K, USD mm
+    held = {r["products"]: r for r in _rows("partner_booked_sales.csv") if r["ticker"] == "SNY"}
+
+    def cost(share_elsewhere, selling=0.1539):      # what every Sanofi product carries to sell it
+        profit = profit_share / (0.5 * in_the_us + share_elsewhere * (1 - in_the_us))
+        return 1 - profit - reimbursed - selling
+    # Regeneron's share outside the US slides from 35% to 45% with sales. They are far past its top.
+    assert cost(0.45) == pytest.approx(float(held["Dupixent"]["own_rate"]), abs=1e-3)
+    assert held["Kevzara"]["own_rate"] == held["Dupixent"]["own_rate"]
+    assert cost(0.40) == pytest.approx(0.093, abs=1e-3)
+    assert sum(float(held[n]["amount"]) for n in ("Dupixent", "Kevzara")) == sales
+    [regeneron] = [r for r in _rows("partner_profit_share.csv") if r["partner"] == "Regeneron"
+                   and r["ticker"] == "SNY"]
+    assert float(regeneron["amount"]) == 5455 + 699 and float(regeneron["product_sales"]) == sales
+
+
+@pytest.mark.parametrize("brand,mode,cogs", [("Tzield", "marketed", 0.3835),
+                                              ("Tzield", "chronic", 0.2793),
+                                              ("Brinsupri", "marketed", 0.2793)])
+def test_what_was_not_in_the_filed_cost_takes_none_of_the_move(monkeypatch, brand, mode, cogs):
+    """A drug still built from patients, with no sales reported, and one whose maker Sanofi has
+    agreed to buy made up none of the cost of goods Sanofi filed for 2025."""
+    monkeypatch.setattr(CS, "company", lambda *a, **k: {
+        "stack": "own", "sbc_share": 0.01, "mature": True, "admin_only": False, "revenue": 1.0,
+        "selling_own": 0.2})
+    out = CS.for_asset(None, 1, "SNY", {"cogs_pct": 0.2793, "sga_pct": 0.22, "tax_rate": 0.2,
+                                        "other_costs_pct": 0.1388, "therapy_mode": mode},
+                       modality=None, name="generic", brand=brand, is_marketed=True,
+                       anchor_year=2025)
+    assert out["cogs_pct"] == pytest.approx(cogs, abs=1e-4)
+    assert out.get("cogs_usual") == (0.2793 if cogs != 0.2793 else None)
+
+
 def test_partner_booked_rows_hold_together():
     for row in _rows("partner_booked_sales.csv"):
         assert 0 < float(row["amount"]) <= float(row["product_sales"]) < float(row["company_revenue"])
         assert row["accession"] and row["source"]
-    assert all(1.0 < got["lift"] < 1.5 for got in CS.partner_booked().values())
+        assert row["own_rate"] == "" or 0 < float(row["own_rate"]) < 1
+    for got in CS.partner_booked().values():
+        assert 1.0 <= got["lift"] < 1.5 and 1.0 <= got["rest"] < 1.5
+        assert got["lift"] > 1.0 or got["rest"] > 1.0
+        assert not set(got["free"]) & set(got["own"])
 
 
 def test_a_share_booked_elsewhere_leaves_cost_of_sales_alone():
     """Sanofi books Regeneron's share in other operating expenses, so it comes out of the
     other-costs charge, and the inputs of that charge carry it for every year."""
-    [row] = CS.partner_profits()["SNY"]
-    assert CS.own_cost_of_sales("SNY", 0.2793) == 0.2793
-    assert row["products"] == ["dupixent", "kevzara"] and 0.25 < row["royalty"] < 0.5
-    assert set(cash_charge.inputs()["SNY"]["partner_profit"]) == {2023, 2024, 2025}
+    regeneron, astrazeneca = CS.partner_profits()["SNY"]
+    assert CS.usual_cost_of_sales("SNY", 0.2793) == 0.2793
+    assert regeneron["products"] == ["dupixent", "kevzara"] and 0.25 < regeneron["royalty"] < 0.5
+    assert astrazeneca["products"] == ["beyfortus"] and 0.1 < astrazeneca["royalty"] < 0.25
+    out = cash_charge.inputs()["SNY"]["partner_profit"]
+    assert set(out) == {2023, 2024, 2025}
+    # Both partners' 2025 figures are out of the charge: Regeneron's net of what it paid back
+    # towards development, and the EUR 336mm for the others.
+    assert out[2025] == 5065 + float(astrazeneca["amount"])
 
 
 @pytest.mark.parametrize("ticker,brand,seed", [("PFE", "Comirnaty", 0.1266),
-                                               ("SNY", "Dupixent", 0.1388)])
+                                               ("SNY", "Dupixent", 0.1388),
+                                               ("SNY", "Beyfortus", 0.1388)])
 def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ticker, brand, seed):
     """Matched on the brand: the cost layer's ``name`` is the generic one, and matching on it
     left Comirnaty without the cost while every other product lost it."""
@@ -204,6 +278,18 @@ def test_the_share_reaches_the_product_that_owes_it_and_no_other(monkeypatch, ti
         return CS.for_asset(None, 1, ticker, dict(scalars), modality=None, name="a generic name",
                             brand=name, is_marketed=True, anchor_year=2025)
     owed, other = costed(brand), costed("Another")
-    assert owed["royalty_pct"] == pytest.approx(CS.partner_profits()[ticker][0]["royalty"])
+    [share] = [r for r in CS.partner_profits()[ticker] if brand.lower() in r["products"]]
+    assert owed["royalty_pct"] == pytest.approx(share["royalty"])
     assert "royalty_pct" not in other
     assert owed["other_costs_pct"] == other["other_costs_pct"] == CS.cash_charges()[ticker]["charge"]
+
+
+def test_income_taken_out_of_the_charge_is_valued_as_a_line():
+    """The two sides of one figure: Alnylam's royalty leaves Sanofi's charge only because a
+    company line carries it."""
+    taken = {t for t, items in cash_charge.inputs().items() if items.get("own_line_income")}
+    assert taken == {"SNY"}
+    assert set(cash_charge.inputs()["SNY"]["own_line_income"]) == {2023, 2024, 2025}
+    with (DATA / "company_lines" / "sny.csv").open(newline="", encoding="utf-8") as handle:
+        lines = {r["line"] for r in csv.DictReader(l for l in handle if not l.startswith("#"))}
+    assert "Amvuttra royalty" in lines

@@ -69,3 +69,24 @@ def test_amortisation_on_its_own_line_or_a_charge_above_nil_changes_nothing(tmp_
     m = CF.measure(low_cash, "ABBV", _amort(tmp_path, "cost_of_sales"))
     assert m["new"] is None and "at or above nil" in m["reason"]
     assert CF.restate_row({"value": 0.05, "source": "s"}, {**m, "new": -0.02}) is None
+
+
+def test_income_with_no_cost_of_its_own_is_not_read_as_a_margin_the_products_earn(tmp_path):
+    """Sanofi's royalty from Alnylam carries no cost ratio above nil. Averaged in, it raised
+    the margin the charge is solved against, and with it every product's charge."""
+    conn = _db(tmp_path, "SNY", cfo=22000e6, capex=1214e6)
+    conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source)"
+                 " VALUES (1, 2025, 'FY', 9000000000, 'EUR', 's')")
+
+    def line(name, base, cogs, sga, rd):
+        for key, value in (("base_revenue", base), ("cogs_pct", cogs), ("sga_pct", sga),
+                           ("rd_pct", rd)):
+            conn.execute("INSERT INTO company_lines (company_id, line, scenario, key, value,"
+                         " source) VALUES (1, ?, 'base', ?, ?, 's')", (name, key, value))
+    line("Vaccines other", 1000.0, 0.40, 0.20, 0.10)
+    before = CF._weighted(conn, 1)
+    assert before["cogs_pct"] == pytest.approx((9 * 0.2976 + 0.40) / 10)
+    line("Amvuttra royalty", 990.0, 0.0, 0.0, 0.0)
+    assert CF._weighted(conn, 1) == before
+    line("Animal Health", 1000.0, 0.60, 0.0, 0.0)          # a business, with one cost filed
+    assert CF._weighted(conn, 1)["cogs_pct"] == pytest.approx((9 * 0.2976 + 0.40 + 0.60) / 11)

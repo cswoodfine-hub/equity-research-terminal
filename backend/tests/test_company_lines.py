@@ -195,6 +195,30 @@ def test_seeds_bootstrap_and_the_file_corrects_a_row_it_disagrees_with(tmp_path)
     conn.close()
 
 
+def test_a_line_taken_out_of_its_file_leaves_the_book(tmp_path):
+    """Sanofi's launches line held two products that have models of their own. The loader
+    only ever wrote, so a book that held the line went on valuing it after it left the
+    file. A company the files do not name keeps what it holds."""
+    path = _seed(tmp_path, reported=12_000)
+    seeds = tmp_path / "seeds"
+    seeds.mkdir()
+    header = "ticker,line,scenario,key,value,text_value,unit,source,note\n"
+    kept = "VRTX,Royalties,base,base_revenue,999,,mm USD,seed,\n"
+    (seeds / "vrtx.csv").write_text(
+        header + kept + "VRTX,Launches,base,base_revenue,16,,mm USD,seed,\n")
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (99, 'OTHR', 'Other')")
+    company_lines.save(conn, 99, "Royalties", [{"key": "base_revenue", "value": 5}])
+    company_lines.load_seeds(conn, seeds)
+    assert "Launches" in {e["line"] for e in company_lines.load(conn, 1)}
+    (seeds / "vrtx.csv").write_text(header + kept)
+    got = company_lines.load_seeds(conn, seeds)
+    assert got["retracted"] == 1 and got["written"] == 0
+    assert {e["line"] for e in company_lines.load(conn, 1)} == {"Royalties"}
+    assert [e["line"] for e in company_lines.load(conn, 99)] == ["Royalties"]
+    conn.close()
+
+
 # --- what a line reports, for the portfolio rather than the forecast -------
 
 def test_reported_names_the_line_and_the_year_it_earned_in(tmp_path):
@@ -385,7 +409,7 @@ _HELD_WITHOUT_A_DECLINE = {
     ("LLY", "Other immunology"), ("LLY", "Other oncology"),
     ("MRK", "Other Pharmaceutical"), ("NVO", "Rare blood disorders not broken out"),
     ("NVO", "Rare endocrine disorders"), ("PFE", "All other Specialty Care"),
-    ("PFE", "Oncology biosimilars"), ("SNY", "Launches")}
+    ("PFE", "Oncology biosimilars")}
 
 
 def test_a_line_held_flat_for_ever_is_one_whose_filings_show_no_decline():
@@ -442,6 +466,22 @@ def test_the_carried_product_reaches_coverage_from_the_seeded_line(tmp_path):
     assert v["coverage"]["untagged_revenue"] == pytest.approx(1_000 * MM)
 
 
+def test_a_line_names_the_products_it_carries(tmp_path):
+    """The line's own seed names them as their seed files do, ";" between two, by brand or
+    by generic name; a product it does not name is not its."""
+    path = _seed(tmp_path, reported=12_000, stream=False)
+    conn = db.get_connection(path)
+    company_lines.save(conn, 1, "Vaccines other", [
+        {"key": "carries_product", "text_value": "Fluzone, Fluzone High Dose; Flublok",
+         "source": "test"}])
+    assert company_lines.carrier(conn, 1, "fluzone, fluzone high dose", None) == "Vaccines other"
+    assert company_lines.carrier(conn, 1, None, "Flublok ") == "Vaccines other"
+    assert company_lines.carrier(conn, 1, "Fluzone") is None
+    assert company_lines.carrier(conn, 2, "Flublok") is None
+    assert company_lines.carrier(conn, 1, None, "") is None
+    conn.close()
+
+
 def test_a_nil_year_is_not_revenue_carried_at_nothing(tmp_path):
     """Merck files Remicade's 2025 as a dash: the rights went back to Johnson & Johnson
     in 2024. A nil row is no revenue, so it is not listed as revenue valued at nothing."""
@@ -477,5 +517,83 @@ def test_a_business_that_sells_no_medicine_holds_its_real_size_and_a_royalty_doe
         elif growth > 0:
             assert 0.015 < growth < 0.03, (ticker, line)
             seen.add((ticker, line))
-    assert {("BAYN", "Crop Science"), ("BAYN", "Consumer Health"), ("ROG", "Diagnostics"),
-            ("SNY", "VaxServe and manufacturing services")} <= seen
+    assert {("BAYN", "Crop Science"), ("BAYN", "Consumer Health"), ("ROG", "Diagnostics")} <= seen
+    # VaxServe resells other companies' vaccines and has shrunk every year on file, so it is
+    # held flat (Sanofi's audit, 2026-12-28).
+    assert float(rows[("SNY", "VaxServe and manufacturing services")]["terminal_growth_pct"]) == 0.0
+
+
+def test_a_product_a_partner_makes_is_valued_at_what_the_partner_is_paid(tmp_path):
+    """Sanofi sells Aldurazyme and BioMarin makes it. The book's asset is BioMarin's, so
+    Sanofi's EUR 305mm sat in no line until 2026-12-28, and its file named an asset Sanofi
+    does not hold. It is a line now, and its cost of goods is BioMarin's 39.5% to 50%."""
+    path = str(tmp_path / "sny.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'SNY', 'Sanofi')")
+    company_lines.load_seeds(conn)
+    [line] = [e for e in company_lines.load(conn, 1) if e["line"] == "Aldurazyme"]
+    conn.close()
+    assert line["scalars"]["base_revenue"] == 305.0
+    assert 0.395 <= line["scalars"]["cogs_pct"] <= 0.50
+    assert line["scalars"]["rd_pct"] == 0.0            # a medicine: research is the company's
+    assert not (company_lines.DATA_DIR / "assumptions" / "sny_aldurazyme.csv").exists()
+
+
+def test_a_royalty_on_a_product_its_seller_means_to_replace_carries_the_chance_of_it():
+    """Alnylam pays Sanofi on Amvuttra and nothing on nucresiran, the drug it plans next. The
+    line is the expectation: whole if the newer drug fails, falling as Onpattro fell if not."""
+    import forecast as F
+    scalars = {"therapy_mode": "marketed", "base_revenue": 1000.0, "revenue_growth_pct": 0.0,
+               "terminal_growth_pct": 0.0, "forecast_start_year": 2027, "forecast_years": 12,
+               "pos": 1.0, "cogs_pct": 0.0, "sga_pct": 0.0, "rd_pct": 0.0, "tax_rate": 0.2,
+               "wacc": 0.08, "loe_year": 2036, "erosion_year1_pct": 1.0,
+               "erosion_decay_pct": 0.0}
+    switch = {"successor_year": 2030, "successor_year1_pct": 0.364,
+              "successor_decay_pct": 0.413}
+
+    def path(**over):
+        built = company_lines.build({"line": "Royalty", "scalars": {**scalars, **over}})
+        assert built["ok"], built
+        return dict(zip(built["result"]["years"], built["result"]["revenue_after_loe"]))
+    alone, planned = path(), path(**switch, successor_odds=0.4554)
+    certain = path(**switch, successor_odds=1.0)
+    assert path(**switch, successor_odds=0.0) == alone
+    assert planned[2029] == alone[2029] == 1000.0
+    for year in range(2030, 2036):
+        kept = F.kept(year, 2030.5, 0.364, 0.413)
+        assert certain[year] == pytest.approx(1000.0 * kept)
+        assert planned[year] == pytest.approx(1000.0 * (1.0 - 0.4554 * (1.0 - kept)))
+    assert certain[2031] == pytest.approx(636.0)          # the whole first-year drop
+    assert certain[2032] == pytest.approx(636.0 * 0.587)
+    assert planned[2038] == 0.0                           # the term ends either way
+
+
+def test_sanofis_amvuttra_royalty_follows_the_terminals_own_forecast_of_the_product():
+    """One product, two companies: what Alnylam is forecast to sell is what Sanofi is paid
+    on, by the tiers Alnylam files (10-Q 0001178670-26-000076). A change to Alnylam's file
+    asks for a change to Sanofi's."""
+    tiers = ((150.0, 0.15), (300.0, 0.175), (500.0, 0.20), (1500.0, 0.25),
+             (float("inf"), 0.30))
+
+    def royalty(sales):
+        paid = low = 0.0
+        for top, rate in tiers:
+            paid += rate * max(0.0, min(sales, top) - low)
+            low = top
+        return paid
+    line = {r["key"]: r for r in _seed_rows("company_lines")
+            if r["ticker"] == "SNY" and r["line"] == "Amvuttra royalty"}
+    product = {r["key"]: r for r in _seed_rows("assumptions")
+               if r["file"] == "alny_amvuttra.csv" and not r.get("indication")}
+    assert royalty(7500.0) == pytest.approx(2138.75)
+    assert float(line["revenue_ceiling_musd"]["value"]) == pytest.approx(
+        royalty(float(product["revenue_ceiling_musd"]["value"])) / 1.0695, rel=1e-3)
+    # Sanofi's own 2026 figures against the tiers on Alnylam's: within 1% at $1.150 a euro,
+    # the average the third quarter was booked at (6-K 0001121404-26-000009).
+    assert float(line["base_revenue"]["value"]) == pytest.approx(
+        royalty(float(product["base_revenue"]["value"])) / 1.150, rel=0.01)
+    for key in ("growth_fade_years", "forecast_start_year", "forecast_years"):
+        assert float(line[key]["value"]) == float(product[key]["value"]), key
+    assert float(line["loe_year"]["value"]) == 2036
+    assert line["revenue_class"]["text_value"] == "C"

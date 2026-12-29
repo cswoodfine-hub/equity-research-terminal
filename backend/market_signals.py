@@ -25,6 +25,7 @@ omitting the tax shield, which was wrong by half.
 from __future__ import annotations
 
 import db
+import exchange_basis
 from fetchers import rates_fred
 
 # Each bar is a separate signal with its own anchor. Sharing one anchor across two bars
@@ -149,25 +150,30 @@ def fx_headline(fired: dict, ticker: str | None = None) -> str:
             f"({fired['anchor_as_of']} to {fired['as_of']})")
 
 
-def fx_sentence(fired: dict, ticker: str) -> str:
-    """The currency paragraph for one filer.
+def fx_sentence(fired: dict, ticker: str, elsewhere: float = 0.0) -> str:
+    """The currency paragraph for one filer, ``elsewhere`` being the share of its sales made
+    in other currencies (``exchange_basis.sold_elsewhere``).
 
-    The per-share effect is exact rather than measured, and it is the one figure in
-    this module that does not need a book rerun. ``_to_price_units`` folds the rate
-    into the divisor as ``shares / rate``, so equity per share is value times rate over
-    shares and moves one for one with the cross. Nothing else in the valuation touches
-    it: the forecast runs in the reporting currency throughout.
+    ``_to_price_units`` folds the rate into the divisor as ``shares / rate``, so what the
+    filer sells and owes in its own currency moves one for one with the cross. Its sales in
+    other currencies stand in the forecast at the same day's rates (since 2026-12-28), so
+    that part is worth the same in dollars. Where no split of its sales is on file the
+    whole value is read as moving with it, and the forecast as unchanged.
     """
     name = CURRENCY_NAMES.get(fired["base"], fired["base"])
     direction = "stronger" if fired["move_pct"] > 0 else "weaker"
     higher = "higher" if fired["move_pct"] > 0 else "lower"
-    return (f"{_opening(name)} is {abs(fired['move_pct']):.1f}% {direction} against "
+    lead = (f"{_opening(name)} is {abs(fired['move_pct']):.1f}% {direction} against "
             f"the dollar since {fired['anchor_as_of']}, at {fired['value']:.4f} USD. "
             f"{ticker} converts {abs(fired['move_pct']):.1f}% {higher} everywhere this "
-            f"terminal ranks companies in dollars, and its dollar value per share moves "
-            f"with it one for one. The forecast itself is unchanged: it runs in "
-            f"{fired['base']}. Dates compared: {fired['anchor_as_of']} and "
-            f"{fired['as_of']}.")
+            f"terminal ranks companies in dollars, ")
+    dates = f"Dates compared: {fired['anchor_as_of']} and {fired['as_of']}."
+    if elsewhere:
+        return (f"{lead}but its dollar value per share moves by less: {elsewhere:.0%} of its "
+                "sales are made in other currencies, which the forecast reads at the same "
+                f"day's rates, so only the rest moves with {name}. {dates}")
+    return (f"{lead}and its dollar value per share moves with it one for one. The forecast "
+            f"itself is unchanged: it runs in {fired['base']}. {dates}")
 
 
 def anchors(conn) -> dict:
@@ -427,13 +433,18 @@ def notes_from(items: list[dict], ticker: str, db_path=None,
         for item in rows:
             if item.get("change_type") == "fx_move":
                 # A currency move needs no rerun: the rate is folded into the per-share
-                # divisor, so its effect is exactly the move itself and ranks as such.
+                # divisor, so the part of the business that stands in it moves with it and
+                # the part sold in other currencies does not.
                 signal = replay_fx(conn, item["series"], item.get("field"),
                                    item["anchor_value"])
                 if signal is None:
                     continue
-                scored.append((abs(signal["move_pct"]) / 100.0,
-                               fx_sentence(signal, ticker)))
+                owner = conn.execute("SELECT id FROM companies WHERE ticker = ?",
+                                     (ticker,)).fetchone()
+                elsewhere = (exchange_basis.sold_elsewhere(conn, owner[0])
+                             if owner else 0.0)
+                scored.append((abs(signal["move_pct"]) / 100.0 * (1.0 - elsewhere),
+                               fx_sentence(signal, ticker, elsewhere)))
                 continue
             signal = replay(conn, item["series"], item.get("field"),
                             item["anchor_value"])

@@ -23,6 +23,9 @@ filed cost lines leave. The seeds solved it on free cash flow after tax, and it 
   revenue reversal, Merck's Daiichi Sankyo charge.
 - **A partner's profit share** on named products, which those products carry
   (data/partner_profit_share.csv).
+- **Income valued as a line of its own.** Sanofi books Alnylam's royalty on Amvuttra as other operating
+  income, so it stood against its costs and lowered the charge on every product. The royalty has its own
+  line (data/company_lines/sny.csv), and what it paid in the window comes out here, once.
 - **Lease repayments,** which IFRS books under financing and no debt line in the book holds.
 
 Stock pay is taken out of the cash, so it stays a cost, once. The floor is charge_floor.py's.
@@ -129,6 +132,7 @@ def reading(conn, ticker: str, span: tuple, got: dict) -> dict:
             - sum(plant.values()) + total("licences_in_capex") - total("interest_received")
             - total("dividends_received") + deals + (one_off.get("settlements") or 0.0)
             + total("deal_charge") + total("partner_profit") - total("lease_repayments")
+            - total("own_line_income")
             + restated - sum(stock.values()))
     whole = sum(revenue.values())
     window = sum(margins[y] * revenue[y] for y in years) / whole

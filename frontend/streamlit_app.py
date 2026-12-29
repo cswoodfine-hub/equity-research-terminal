@@ -4181,12 +4181,15 @@ def _sotp_bridge(s: dict) -> None:
         bits.append(f"long-run growth {future['long_run_growth']:.2%}, "
                     f"{_short(future['long_run_basis'], 62)}")
     # Computed on every foreign filer's per-share figure and rendered nowhere, so a
-    # Novo figure in dollars gave no way to see the krone rate that made it. The
-    # translation is the largest per-unit sensitivity in the app: one for one.
+    # Novo figure in dollars gave no way to see the krone rate that made it. What the
+    # filer sells in other currencies stands at the same day's rates (exchange_basis), so
+    # it does not move with this one.
     _fx = s.get("fx") or {}
     if _fx.get("rate") and _fx.get("currency"):
         bits.append(f"translated at {_fx['currency']} {_fx['rate']:.4f} USD"
-                    + (f", {_fx['as_of']}" if _fx.get("as_of") else ""))
+                    + (f", {_fx['as_of']}" if _fx.get("as_of") else "")
+                    + (f"; the {_fx['elsewhere']:.0%} of sales made in other currencies is "
+                       "read at the same day's rates" if _fx.get("elsewhere") else ""))
     if s.get("balance_sheet_as_of"):
         bits.append(f"balance sheet {s['balance_sheet_as_of']}"
                     + (f", cash {s['cash']:,.0f}mm on hand and no debt line filed"
@@ -4292,6 +4295,40 @@ def _revenue_bars(path, last, base, growth, has_lines, has_pipe) -> str:
             f'<div class="rb-plot">{ref}{"".join(out)}</div></div>')
 
 
+def _growth_basis(basis: dict | None) -> str | None:
+    """What the growth under the bars is read over, where that is not the bars themselves:
+    the reported year at today's exchange rates, what is earned beside net sales, and what
+    is on sale and opens later. None where the reported bar is the base as it stands."""
+    basis = basis or {}
+    year = basis.get("fiscal_year")
+
+    def named(names):
+        # The largest three by what they sell, and how many more: Lilly has eleven.
+        if len(names) > 4:
+            names = names[:3] + [f"{len(names) - 3} more"]
+        # A name can hold an "and" of its own: Royalties and retained Opella products.
+        last = ", and " if any(" and " in n for n in names) else " and "
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + last + names[-1]
+    read = []
+    if abs(basis.get("exchange") or 0.0) >= 0.0005:
+        read.append(f"at today's exchange rates ({basis['exchange']:+.1%})")
+    if basis.get("beside_net_sales"):
+        read.append(f"with {named(basis['beside_net_sales'])}, which net sales leave out")
+    said = []
+    if year is not None and read:
+        said.append(f"FY{year} is read " + " and ".join(read))
+    opens: dict = {}
+    for item in basis.get("opens_later") or []:
+        opens.setdefault(item["first_year"], []).append(item["name"])
+    for first, names in sorted(opens.items()):
+        one = len(names) == 1
+        said.append(f"{named(names)} " + ("joins" if one else "join") + f" in FY{first} and "
+                    + ("counts" if one else "count") + f" in the growth from FY{first + 1}")
+    if not said:
+        return None
+    return "growth is on the same lines a year apart: " + "; ".join(said)
+
+
 def _revenue_split(s: dict) -> None:
     """Revenue by year, marketed against pipeline, beside the last year reported.
 
@@ -4318,14 +4355,10 @@ def _revenue_split(s: dict) -> None:
                  + [r["total_risked"] for r in path]))
     if not last:
         rows = [(k, v[1:]) for k, v in rows]
-    growth = []
-    # Growth runs on the modelled book against its own reported revenue. Measured
-    # against the whole company's total, a book covering 68% of Sanofi read as a 21.5%
-    # fall; the company total sits in its own row so the gap stays visible.
-    prev = base
-    for r in path:
-        growth.append((r["total_risked"] / prev - 1.0) if prev else None)
-        prev = r["total_risked"]
+    # Growth on the lines that sold in both years (forecast_view._path_growth). The bars do
+    # not divide into it: the reported one is as filed, and the forecast stands at today's
+    # exchange rates and holds what a filer earns beside its net sales.
+    growth = [r.get("growth") for r in path]
     rows.append(("growth", ([None] if last else []) + growth))
     if last:
         rows.append(("reported, whole company", [last["value"]] + [None] * len(path)))
@@ -4347,6 +4380,10 @@ def _revenue_split(s: dict) -> None:
                  + "".join(cell(v, pct=(label == "growth")) for v in values) + "</tr>")
     st.markdown(_revenue_bars(path, last, base, growth, has_lines, has_pipe),
                 unsafe_allow_html=True)
+    over = _growth_basis(s.get("growth_basis"))
+    if over:
+        st.markdown(f'<div class="byline rb-foot">{html_escape(over)}</div>',
+                    unsafe_allow_html=True)
     # What has no forecast qualifies the bars, so it sits under them and the half ends
     # on its fold, level with the value half's.
     if s.get("not_valued"):

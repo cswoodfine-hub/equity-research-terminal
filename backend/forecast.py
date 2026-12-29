@@ -377,6 +377,31 @@ def pool_kept(revenue: list, years: list, kept, notes: list | None = None) -> li
     return out
 
 
+def succeeded(revenue: list, years: list, scalars: dict, notes: list | None = None) -> list:
+    """Revenue on a product whose own seller means to move its patients to a newer one.
+
+    Alnylam pays Sanofi a royalty on Amvuttra and none on nucresiran, the drug it plans to
+    launch in the same disease. ``successor_year`` is the year the newer drug is launched and
+    ``successor_odds`` the chance it is approved. Where it is, the line falls from the middle
+    of that year on the erosion curve's form (``kept``), by ``successor_year1_pct`` and then
+    ``successor_decay_pct`` a year; where it is not, nothing changes. The line carries the
+    expectation over the two. A loss of exclusivity is apart, on its own date."""
+    year, odds = scalars.get("successor_year"), scalars.get("successor_odds")
+    if not year or not odds:
+        return revenue
+    first, later = scalars.get("successor_year1_pct"), scalars.get("successor_decay_pct")
+    if first is None:
+        return revenue
+    odds = min(1.0, max(0.0, float(odds)))
+    if notes is not None:
+        notes.append(f"its seller plans a newer drug for {int(year)}, at {odds:.0%} odds: if it "
+                     f"is approved the line falls {first:.0%} in the first full year and "
+                     f"{later or 0.0:.0%} a year after, and the forecast carries the "
+                     "expectation")
+    return [value * (1.0 - odds * (1.0 - kept(y, int(year) + 0.5, first, later)))
+            for y, value in zip(years, revenue)]
+
+
 def first_growth_step(base_end, first_year) -> float:
     """How much of a year the base is grown by into the first forecast year.
 
@@ -402,11 +427,47 @@ def first_growth_step(base_end, first_year) -> float:
 
 
 
+def resolved_growth(scalars: dict, ceiling: float):
+    """The growth rate that reaches ``ceiling`` by the end of the fade, where the product's
+    own rate was solved to reach its stated ceiling that way; None where it was not.
+
+    A launch product's growth is not observed. It is the rate that carries its run rate
+    to a published peak by a year, fading to nought as it arrives (Kisunla, Foundayo). A
+    higher ceiling alone moves nothing there, since the path stops growing exactly at the
+    old one, so asking what peak the price needs has to move the rate with it. A product
+    whose growth is read off its filings (Mounjaro) keeps its rate, and the ceiling binds
+    or does not."""
+    base, growth = scalars.get("base_revenue"), scalars.get("revenue_growth_pct")
+    old, fade_to = scalars.get("revenue_ceiling_musd"), scalars.get("terminal_growth_pct")
+    fade = int(scalars.get("growth_fade_years") or 5)
+    if None in (base, growth, old, fade_to) or not base or old <= base or ceiling <= 0:
+        return None
+    reach = grown_revenue(base, growth, fade, fade_to=fade_to, fade_years=fade)[-1]
+    if abs(reach / old - 1.0) > 0.005:
+        return None
+    lo, hi = -0.99, 10.0
+    for _ in range(80):
+        mid = (lo + hi) / 2.0
+        got = grown_revenue(base, mid, fade, fade_to=fade_to, fade_years=fade)[-1]
+        lo, hi = (mid, hi) if got < ceiling else (lo, mid)
+    return (lo + hi) / 2.0
+
+
+def _year_before(inputs: dict, first_year) -> dict | None:
+    """The full year before ``first_year`` as the product reported it, None where it is
+    not on file."""
+    return next((a for a in inputs.get("actuals") or []
+                 if a.get("period") == "FY" and a.get("value")
+                 and a.get("fiscal_year") is not None
+                 and int(a["fiscal_year"]) == int(first_year) - 1), None)
+
+
 def growth_own_year(inputs: dict, first_year) -> dict | None:
     """Where the growth rate was struck on the first forecast year's own filed periods
     (``inputs["growth_period_end"]``, read by ``assumptions.growth_period_end``):
     ``through`` the last day of those periods, ``prior`` the year before as filed (the
-    full-year row of ``actuals``; None where none is on file). None for any other rate.
+    full-year row of ``actuals``, at the exchange rates the forecast stands at; None where
+    none is on file). None for any other rate.
 
     Such a rate is the first forecast year over the year before it, so the year it
     implies is the year before, as filed, grown once by it. Lilly's Mounjaro: +74.4% is
@@ -415,11 +476,8 @@ def growth_own_year(inputs: dict, first_year) -> dict | None:
     through = inputs.get("growth_period_end")
     if not through or first_year is None or str(through)[:4] != str(int(first_year)):
         return None
-    prior = next((a.get("value") for a in inputs.get("actuals") or []
-                  if a.get("period") == "FY" and a.get("value")
-                  and a.get("fiscal_year") is not None
-                  and int(a["fiscal_year"]) == int(first_year) - 1), None)
-    return {"through": str(through)[:10], "prior": prior}
+    prior = _year_before(inputs, first_year)
+    return {"through": str(through)[:10], "prior": prior["value"] if prior else None}
 
 
 def share_path(now: float, plateau: float, ramp: float, years: int) -> list:
@@ -585,8 +643,20 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
     that states ``base_pool_overlap_pct``. An indication with no overlap stated is left
     as it was, because on these products the label test misses approvals often (Icotyde's
     own psoriasis reads as unapproved where the book holds no label), and an unmarked row
-    is the product's business. Where every indication would count as a layer the marking
-    cannot be right, since a selling product sells something, and nothing is changed.
+    is the product's business.
+
+    Where every indication built is marked, the overlap says which is which. A pool wholly
+    inside the business already sold to is that business, with nothing else on file for the
+    product to be selling (Augtyro's ROS1 lung cancer, Lipfendra's cholesterol), and is
+    left whole. A pool outside it is a use the product does not sell into, and is risked
+    like any other layer. Until 2026-12-28 one marked row made the rule stand aside for
+    all of them, so Balversa's bladder implant and Veopoz's eye disease, each the only use
+    on file and each stated as outside the label, were in the value at certainty.
+
+    ``carried_by_line`` names the company line whose reported revenue already holds what
+    the product sells (``company_lines.carrier``). Its approved business is then the
+    line's, and only what a layer adds beyond it is priced here: US flu vaccine was in
+    Sanofi's vaccine line at what it reports and again as Fluzone, built from patients.
 
     A product not yet approved holds a layer the same way, but only where the research
     says so with ``pos_given_lead``: the odds the indication is approved once the asset's
@@ -638,7 +708,17 @@ def _risk_patient_layers(inputs: dict, per_indication: dict, notes: list) -> Non
             if row and row.get("pos") is not None and row["pos"] < lead:
                 layers[name] = {"base_pool_overlap_pct": 0.0,
                                 "pos_given_lead": row["pos"] / lead, "auto_phase": phase}
-    if not layers or len(layers) == len(per_indication):
+    line = inputs.get("carried_by_line") if marketed else None
+    if line:
+        for name in per_indication:
+            if name not in layers:
+                per_indication[name]["used"] = [0.0] * len(per_indication[name]["used"])
+        notes.append(f"what it sells today is on the company line {line}, at the revenue "
+                     "the company reports, so it is not built again from patients")
+    elif len(layers) == len(per_indication):
+        layers = {name: own for name, own in layers.items()
+                  if marketed and own["base_pool_overlap_pct"] < 1.0}
+    if not layers:
         return
     fda = fda_step(inputs)
     for name, own in layers.items():
@@ -1724,6 +1804,15 @@ def terminal_path(growth: float, last_year: int, loe_year=None, in_base: bool = 
 _PERIOD_ORDER = {"Q1": 1, "H1": 2, "Q2": 2, "Q3": 3, "Q4": 4}
 
 
+def filed_figure(row: dict) -> str:
+    """A reported period's figure in words: what the filer printed and, where the engine
+    reads it at other exchange rates (exchange_basis), what that comes to."""
+    filed = row.get("reported")
+    if filed is None:
+        return f"{row['value']:,.0f}mm"
+    return f"{filed:,.0f}mm as filed, {row['value']:,.0f}mm at today's exchange rates"
+
+
 def latest_run_rate(actuals) -> tuple:
     """(annualised revenue, label) from the latest reported quarter, or the latest half
     where no quarter is on file. (None, None) where neither is. A quarter is taken over
@@ -1736,7 +1825,7 @@ def latest_run_rate(actuals) -> tuple:
                                          a["period"].startswith("Q")))
     factor = 2 if latest["period"] == "H1" else 4
     return (latest["value"] * factor,
-            f"{latest['period']} {latest['fiscal_year']} of {latest['value']:,.0f}mm, "
+            f"{latest['period']} {latest['fiscal_year']} of {filed_figure(latest)}, "
             f"annualised")
 
 
@@ -1774,12 +1863,12 @@ def rule_run_rate(actuals) -> tuple:
     if earlier and latest["value"] < RUN_RATE_DROP * earlier[-1]["value"]:
         chosen = earlier[-1]
         note = (f"the latest period on file, {latest['period']} {latest['fiscal_year']} "
-                f"of {latest['value']:,.0f}mm, is under half the one before it, so it "
+                f"of {filed_figure(latest)}, is under half the one before it, so it "
                 f"reads as partial or mis-tagged and {chosen['period']} "
                 f"{chosen['fiscal_year']} is read instead")
     factor = 2 if chosen["period"] == "H1" else 4
     return (chosen["value"] * factor,
-            f"{chosen['period']} {chosen['fiscal_year']} of {chosen['value']:,.0f}mm, "
+            f"{chosen['period']} {chosen['fiscal_year']} of {filed_figure(chosen)}, "
             "annualised", note)
 
 
@@ -2347,7 +2436,9 @@ def _build_one(inputs: dict) -> dict:
     "modality": str | None, "pos_granular": {...} | None}.
     """
     scalars = inputs.get("scalars") or {}
-    notes: list[str] = []
+    # What today's exchange rates moved among the inputs, first, since the figures the
+    # notes below quote stand at them (exchange_basis).
+    notes: list[str] = list((inputs.get("exchange") or {}).get("notes") or [])
 
     # Where other modelled drugs draw on the same population, the pool identity below
     # would otherwise give this one a private copy of it. What was kept is said aloud,
@@ -2538,8 +2629,9 @@ def _build_one(inputs: dict) -> dict:
             notes.append(
                 f"the growth rate was struck on {years[0]}'s own filed periods, to "
                 f"{own_year['through']}, against the same periods a year before, so "
-                f"{years[0]} is the {grown_from:,.0f}mm reported for {years[0] - 1} grown "
-                f"once by it, {grown_from * (1.0 + growth):,.0f}mm. The base, re-dated to "
+                f"{years[0]} is the {filed_figure(_year_before(inputs, years[0]))} reported "
+                f"for {years[0] - 1} grown once by it, {grown_from * (1.0 + growth):,.0f}mm. "
+                "The base, re-dated to "
                 f"{inputs.get('base_period_end')}, holds those same quarters: grown by the "
                 f"rate for the {restepped:.2f} of a year left it would read "
                 f"{base_rev * (1.0 + growth) ** restepped:,.0f}mm, with part of the year's "
@@ -2573,6 +2665,7 @@ def _build_one(inputs: dict) -> dict:
         bind_year = next((years[i] for i, r in enumerate(revenue)
                           if ceiling is not None and r >= ceiling - 1e-9), None)
         revenue = pool_kept(revenue, years, inputs.get("pool_kept"), notes)
+        revenue = succeeded(revenue, years, scalars, notes)
         components = [{"part": "base", "kind": "approved", "revenue": list(revenue)}]
         for name, series in layers.items():
             components.append({"part": name, "kind": "layer", "revenue": list(series)})
@@ -2581,9 +2674,12 @@ def _build_one(inputs: dict) -> dict:
         per_indication = {}
         treated = total_patients = [None] * len(years)
         fade = scalars.get("terminal_growth_pct")
+        at_rates = any(m["key"] == "base_revenue" for m in
+                       (inputs.get("exchange") or {}).get("moved") or [])
         notes.append(
-            f"marketed mode: revenue grown from a reported {base_rev:,.0f}mm at "
-            f"{growth:+.1%}"
+            f"marketed mode: revenue grown from a reported {base_rev:,.0f}mm"
+            + (" at today's exchange rates" if at_rates else "")
+            + f" at {growth:+.1%}"
             + (f", fading to {fade:+.1%} over {fade_years} years"
                if fade is not None else " held flat")
             + ", before erosion")
@@ -3762,8 +3858,11 @@ def _build_one(inputs: dict) -> dict:
             continue
         modelled = modelled_by_year[year]
         reported = actual.get("value")
-        row = {"year": year, "period": actual.get("period"),
-               "modelled": modelled, "reported": reported}
+        # As filed, and read against the model at the exchange rates the model stands at.
+        row = {"year": year, "period": actual.get("period"), "modelled": modelled,
+               "reported": actual.get("reported", reported)}
+        if "reported" in actual:
+            row["at_today"] = reported
         if actual.get("period") == "FY" and reported:
             row["variance_pct"] = (modelled - reported) / reported
         calibration.append(row)

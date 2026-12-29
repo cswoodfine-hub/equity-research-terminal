@@ -1,20 +1,32 @@
-# Revenue that is a company's share of what a partner sells: alliance revenue, profit shares and royalties
-# on a product the partner makes and books. It carries no cost of sales, and the company's whole cost of
-# sales falls on the rest. Spread over all revenue, the cost was charged to sales that have none and
-# left the products that stay behind too cheap once the partnered ones lose exclusivity.
+# Two kinds of product that do not cost their company its usual rate, by one rule: the company's cost of
+# sales of the year stays as filed, and what these do not carry falls on the rest.
+#
+# own_rate blank: revenue that is a company's share of what a partner sells, that is alliance revenue, profit
+# shares and royalties on a product the partner makes and books. It carries no cost of sales. Spread over all
+# revenue, the cost was charged to sales that have none and left the products that stay behind too cheap once
+# the partnered ones lose exclusivity.
+#
+# own_rate set: a product the company sells itself, whose own cost of sales the filings show or imply, usually
+# its partner's. It carries that rate. Dupixent paid the group's 28% and then Regeneron's 38% of sales.
 #
 # cost_structure.py charges a named product cost of sales on the part it sells itself, at the company's
-# cost over the revenue that carries one, so the first year's total does not change: what the partner-booked
-# sales were charged at cost_rate moves onto the rest. cost_rate is the rate the book held for the product (its
-# modality's, modality_costs.py) and company_rate the company's average. amount is the partner-booked part of sales, and product_sales what the book holds
+# cost over the revenue that carries one, so the first year's total does not change: what the named products
+# were charged at cost_rate, less what they do cost, moves onto the rest. A product not on sale yet, or still to be
+# bought, was in none of the year's cost: it takes the average of what the company makes and none of that move.
+# cost_rate is the rate the book held for the product (its modality's, modality_costs.py) and company_rate the
+# company's average. amount is the part of sales the row is about, and product_sales what the book holds
 # for the product or company line, all in millions of one fiscal year. products are brand or line names,
 # split by semicolons, and share one ratio where the filing gives one amount for several.
 #
 # Merck's alliance products are seeded at nil already. No other company here states an amount by product.
-ticker,products,fiscal_year,amount,product_sales,cost_rate,company_revenue,company_rate,accession,source
-PFE,Eliquis;Xtandi,2025,9266,10155,0.2497,62579,0.2567,0000078003-26-000026,"Pfizer Form 10-K for 2025, Note 17C: total alliance revenues of $9,266mm, on sales of $7,961mm of Eliquis and $2,194mm of Xtandi. The filing gives one total, so a little of it belongs to smaller alliances. Partners sell the products and Pfizer records its share of their sales or profits (Note 1)"
-AZN,Enhertu;Datroway,2025,1875,2854,0.2430,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Enhertu $1,798mm of $2,775mm, Datroway $77mm of $79mm. Daiichi Sankyo is the partner on both, so they share one ratio: Datroway's first year alone would exempt nearly all of it for ever"
-AZN,Tezspire,2025,673,1127,0.2457,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Tezspire $673mm"
-AZN,Beyfortus,2025,422,703,0.1810,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Beyfortus $422mm"
-BIIB,Anti-CD20 profit share;Ocrevus royalty,2025,1860.6,1860.6,0.2431,9890.6,0.2431,0000875045-26-000013,"Biogen Form 10-K for 2025: revenue from anti-CD20 therapeutic programs of $1,860.6mm, being its share of pre-tax profits and the royalty on Ocrevus"
-BIIB,Leqembi collaboration,2025,177.7,177.7,0.2431,9890.6,0.2431,0000875045-26-000013,"Biogen Form 10-K for 2025: Alzheimer's collaboration revenue of $177.7mm, its half of net revenue less cost of sales"
+ticker,products,fiscal_year,amount,product_sales,cost_rate,own_rate,company_revenue,company_rate,accession,source
+PFE,Eliquis;Xtandi,2025,9266,10155,0.2497,,62579,0.2567,0000078003-26-000026,"Pfizer Form 10-K for 2025, Note 17C: total alliance revenues of $9,266mm, on sales of $7,961mm of Eliquis and $2,194mm of Xtandi. The filing gives one total, so a little of it belongs to smaller alliances. Partners sell the products and Pfizer records its share of their sales or profits (Note 1)"
+AZN,Enhertu;Datroway,2025,1875,2854,0.2430,,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Enhertu $1,798mm of $2,775mm, Datroway $77mm of $79mm. Daiichi Sankyo is the partner on both, so they share one ratio: Datroway's first year alone would exempt nearly all of it for ever"
+AZN,Tezspire,2025,673,1127,0.2457,,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Tezspire $673mm"
+AZN,Beyfortus,2025,422,703,0.1810,,58739,0.1810,0001104659-26-019130,"AstraZeneca Form 20-F for 2025, Alliance Revenue: Beyfortus $422mm"
+BIIB,Anti-CD20 profit share;Ocrevus royalty,2025,1860.6,1860.6,0.2431,,9890.6,0.2431,0000875045-26-000013,"Biogen Form 10-K for 2025: revenue from anti-CD20 therapeutic programs of $1,860.6mm, being its share of pre-tax profits and the royalty on Ocrevus"
+BIIB,Leqembi collaboration,2025,177.7,177.7,0.2431,,9890.6,0.2431,0000875045-26-000013,"Biogen Form 10-K for 2025: Alzheimer's collaboration revenue of $177.7mm, its half of net revenue less cost of sales"
+SNY,Dupixent,2025,15714,15714,0.2793,0.1123,46716,0.2793,0001628280-26-008403,"ESTIMATE, no filing prints it. Sanofi Form 20-F for 2025, Note D.26: Regeneron's share of the profit on Dupixent and Kevzara was EUR 5,455mm and its selling expenses reimbursed EUR 699mm, on sales of EUR 16,221mm. Regeneron takes half the profit in the US and up to 45% elsewhere (Note C.1), and its Form 10-K (0000872589-26-000008) puts 73.8% of the sales in the US, so the profit before the split was 69.1% of sales and the cost 30.9%. Less Regeneron's 4.3 points, already in its share here, and the 15.4% selling every Sanofi product carries, 11.2% is left. 9.3% if Regeneron's average share outside the US is 40%. The nine months of 2026 give 10.1% (10-Q 0000872589-26-000034). Regeneron's charge for the commercial supplies it makes is 3.5% of sales, which is a floor. The profit split did not change in the amendment of October 2026 (Sanofi Q3 2026 release)"
+SNY,Kevzara,2025,507,507,0.3062,0.1123,46716,0.2793,0001628280-26-008403,"ESTIMATE: as Dupixent, with which its profit is shared and reported"
+SNY,Beyfortus,2025,1781,1781,0.3062,0.157,46716,0.2793,0001104659-26-019130,"AstraZeneca makes it and sells it to Sanofi: product sales of $281mm in 2025 (Form 20-F for 2025, total revenue $703mm less alliance revenue $422mm) and $318mm in 2024 (6-K of 2025-02-06, 0001654954-25-001189, $722mm less $237mm of alliance revenue and $167mm of milestones), EUR 543mm at each year's average rate, on Sanofi's sales of EUR 3,467mm over the two years. Two years because stock moves between them: 14.0% in 2025 alone. Sanofi's own packing and freight are not in it"
+SNY,Aldurazyme,2025,305,305,0.2793,0.4475,46716,0.2793,0001628280-26-008403,"the rate the line itself is seeded with, from what BioMarin says Sanofi pays it (data/company_lines/sny.csv). Named here so that it keeps it and the rest carry the difference"

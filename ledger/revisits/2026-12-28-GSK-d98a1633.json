@@ -1,0 +1,24 @@
+{
+ "id": "d98a1633",
+ "ticker": "GSK",
+ "opened_at": "2026-12-28T22:32:10Z",
+ "by": "Sanofi audit thread",
+ "trigger": "model_change",
+ "trigger_ref": "fix 2 of the independent Sanofi audit, 28 December 2026: filed figures read at one exchange rate",
+ "scope": "one exchange rate from base to value: the sales mix by currency (data/sales_currency_mix.csv), the words that state the rate three dollar figures were turned at (Jemperli, Ojjaara, the varicella vaccine), three long-run rates with the exchange rates taken out, and its debt by currency (data/owed_currency.csv)",
+ "note": "Found on Sanofi and applied to every filer by one rule; the direction for each company was not known when the rule was written",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 53.507410775731124,
+  "price": 49.400001525878906,
+  "price_date": "2026-12-24",
+  "gap": 0.0831459336635949
+ },
+ "closed_at": "2026-12-29T07:59:47Z",
+ "before": 57.57,
+ "after": 60.14,
+ "direction": "up",
+ "change_pct": 0.0446413062358868,
+ "change_ref": "claude/project-thread-g2jakx",
+ "close_note": "Measured on the book published 29 Dec 06:24Z, main 9909519b against this branch. Every fix, step by step, is in docs/changes/claude-project-thread-g2jakx.md."
+}

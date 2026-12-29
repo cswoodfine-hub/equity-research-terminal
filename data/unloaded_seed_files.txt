@@ -67,9 +67,11 @@
 # company line; biib_salanersen needs the asset, which sits on Ionis as a product on sale
 # with Biogen's three Phase 3 studies mapped to nothing; bmy_pumitamig is to be rebuilt as
 # Bristol's half of BioNTech's patient build; efinopegdutide and BLU-808 have no asset yet.
+#
+# Off the list the same day: sny_aldurazyme.csv, deleted. Its EUR 305mm is a line of its own in
+# data/company_lines/sny.csv, at what Sanofi pays BioMarin for the product.
 biib_salanersen.csv
 bmy_pumitamig.csv
 gild_symtuza_revenue_share.csv
 mrk_efinopegdutide.csv
-sny_aldurazyme.csv
 sny_blu_808.csv

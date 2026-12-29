@@ -100,6 +100,23 @@ BASIS = {
 }
 
 
+def revenue_basis(sotp: dict | None) -> str | None:
+    """What sets the reported revenue apart from the forecast drawn beside it, or None
+    where nothing does. A filer's own top line stands at each year's exchange rates and
+    leaves out what is earned beside net sales; the forecast stands at today's and holds it
+    (Sanofi: 43.6bn reported for 2025 beside a 2026 of 54.0bn, growth of 13%, not 24%)."""
+    basis = (sotp or {}).get("growth_basis") or {}
+    said = []
+    if abs(basis.get("exchange") or 0.0) >= 0.0005:
+        said.append("is at today's exchange rates")
+    beside = basis.get("beside_net_sales") or []
+    if beside:
+        names = beside[0] if len(beside) == 1 else (
+            ", ".join(beside[:-1]) + " and " + beside[-1])
+        said.append(f"holds {names}, which net sales leave out")
+    return ("reported as filed; the forecast " + " and ".join(said)) if said else None
+
+
 def _mm(value) -> float | None:
     return None if value is None else value / 1e6
 
@@ -545,6 +562,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
              ("To the agreed bid", sotp.get("agreed_bid_per_share"))]
     close, equity = verdict.get("close"), sotp.get("equity_per_share")
     coverage = verdict.get("coverage") or {}
+    apart = revenue_basis(sotp)
     return {
         **base, "ok": True, "currency": (sotp.get("fx") or {}).get("currency"),
         "strip": {"value": equity, "price": close, "close_date": verdict.get("close_date"),
@@ -572,6 +590,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
                   "source": [{"label": lab, "per_share": v} for lab, v in value
                              if v is not None]},
         "by_phase": by_phase(parts, list(range(f_first, f_last + 1))),
-        "capex_rule": rule, "basis": BASIS,
+        "capex_rule": rule,
+        "basis": {**BASIS, **({"revenue": apart} if apart else {})},
         "not_valued": [u.get("name") for u in (coverage.get("unmodelled") or [])],
     }
