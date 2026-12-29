@@ -154,8 +154,14 @@ Until the refresh after the merge, Bayer, Amgen, Bristol Myers, Gilead, GSK and 
 
 ### The 27 December decision on its own
 
-Four commits after the 14 fixes (`6040fb50`), so each part can be left out without touching them. Each was valued on all 76, and
-each moves only the companies named.
+Four commits after the 14 fixes, each valued on all 76, and each moves only the companies named. Merging at `6040fb50` leaves
+the whole decision out. One part comes out by its data rows, before the merge or after it, since the next refresh drops a claim
+that has left the file:
+
+- stakes: the three `equity_method_investments` rows at the foot of `data/other_claims.csv`;
+- Bayer: the two 0.25 cells in the `tax_shield` column, or the `net_defined_benefit_asset` row;
+- Chugai: the ROG row of `data/minorities_at_value.csv`, and the line of the test that names it;
+- ViiV: `git revert 158477b1`.
 
 | Commit | What | Effect | Basis | Checked against |
 |---|---|---|---|---|
