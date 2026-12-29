@@ -183,7 +183,8 @@ def api_up() -> bool:
 
 
 @pytest.mark.skipif(not api_up(), reason="ER_TOOL_APPTEST is unset or the API is down")
-def test_the_forecast_tab_shows_a_medicare_layer_for_eliquis_only():
+def test_the_forecast_tab_shows_a_medicare_layer_for_eliquis_only(monkeypatch):
+    monkeypatch.setenv("ER_FORECAST_PAGE", "0")          # the card behind the switch
     from streamlit.testing.v1 import AppTest
 
     def tabs_for(asset_id):

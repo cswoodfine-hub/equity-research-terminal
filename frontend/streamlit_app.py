@@ -58,6 +58,7 @@ import news_value_view as NVV
 import business as business_figure
 import trend as trend_module
 import dates_view as DV
+import forecast_tab_page
 import universe_page
 from components import charts as CH
 from components import approvnav
@@ -105,6 +106,8 @@ if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
 if getattr(universe_page, "REVISION", 0) < 5:
     universe_page = importlib.reload(universe_page)
+if getattr(forecast_tab_page, "REVISION", 0) < 1:
+    forecast_tab_page = importlib.reload(forecast_tab_page)
 if getattr(T, "REVISION", 0) < 4:
     T = importlib.reload(T)
 
@@ -7269,6 +7272,16 @@ def _card_cumulative(api_base: str, ticker: str, asset_id: int, scenario: str, n
     R.show(_cash_curve(prof, 780, 236), css_class="chart-mount stretch")
 
 
+def _forecast_kit() -> types.SimpleNamespace:
+    """What the Forecast page draws with from this script, which cannot be imported: the
+    gate's and Medicare's own tables, the editors, and the cards that stay as they were."""
+    return types.SimpleNamespace(
+        **vars(_CATALYSTS_KIT), lever_span=_lever_span, medicare_html=_medicare_layer_html,
+        editor=_forecast_editor, importer=_forecast_import, curve_shaper=_curve_shaper,
+        share_shaper=_share_shaper, old_card=_fc_card, more=_fc_more, more_names=_FC_MORE,
+        open_key=_fc_open_key, unit=_BOOK_UNIT)
+
+
 # A fragment: picking a product, a scenario or a lever reruns this tab alone. The page
 # renders every tab on every rerun, so a click here used to redraw all of them and refetch
 # whatever their cache had let go, which is where a product click spent its time. A save
@@ -7314,6 +7327,11 @@ def _render_forecast_tab(api_base: str, ticker: str):
         selected = top if top in ids else ids[0]
         st.session_state[pick_key] = selected
 
+    # The company on one screen (forecast_tab_page). The page below it stands where that one
+    # is switched off, cannot be built or has no company forecast to draw.
+    if forecast_tab_page.on() and forecast_tab_page.render(api_base, ticker, ids, labels,
+                                                           _forecast_kit()):
+        return
     board = _forecast_board(api_base, ticker)
     if board and board.get("ok"):
         _fc_page(api_base, ticker, board, ids, labels, pick_key)
