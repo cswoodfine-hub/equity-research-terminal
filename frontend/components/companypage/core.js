@@ -205,3 +205,32 @@ export const pct = (x, p = 1) => (Math.abs(x * 100) < 0.5 * 10 ** -p ? "" : x < 
 export const price = (x) => num(x, Math.abs(x) < 1 ? 4 : 2);
 export const volume = (v) => (v == null ? "no free data" : v >= 1e9 ? num(v / 1e9, 2) + "bn" : v >= 1e6 ? num(v / 1e6, 1) + "mm" : v >= 1e3 ? num(v / 1e3, 0) + "k" : num(v, 0));
 export const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+
+/* ---- the drug card's lists and years (drug.js) ---- */
+/** Items packed into pages of `room`, in order. A heading (`head`) never ends a page. */
+export function packed(items, room) {
+  const pages = [[]];
+  let left = room;
+  for (const it of items) {
+    let page = pages[pages.length - 1];
+    if (it.h > left && page.length) {
+      const carried = page[page.length - 1].head && page.length > 1 ? [page.pop()] : [];
+      page = [...carried];
+      pages.push(page);
+      left = room - carried.reduce((n, q) => n + q.h, 0);
+    }
+    page.push(it);
+    left -= it.h;
+  }
+  return pages;
+}
+/** The years a drug's chart draws: every one from the first reported to the last forecast that
+    still sells, each {y, v, past}; a year between with nothing on file is a gap (v null). */
+export function salesYears(sales) {
+  const all = new Map([...sales.past.map(([y, v]) => [y, {y, v, past: true}]), ...sales.ahead.map(([y, v]) => [y, {y, v, past: false}])]);
+  const most = Math.max(...[...all.values()].map((q) => q.v), 0);
+  const seen = [...all.keys()].sort((a, b) => a - b);
+  while (seen.length > 2 && !all.get(seen[seen.length - 1]).past && all.get(seen[seen.length - 1]).v < most * 0.004) seen.pop();
+  while (seen.length > 2 && all.get(seen[0]).v <= most * 0.0005) seen.shift();
+  return seen.length ? Array.from({length: seen[seen.length - 1] - seen[0] + 1}, (_, i) => all.get(seen[0] + i) || {y: seen[0] + i, v: null, past: seen[0] + i < (sales.ahead[0]?.[0] ?? 9999)}) : [];
+}

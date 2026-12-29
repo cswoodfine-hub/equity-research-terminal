@@ -1,40 +1,12 @@
 // The drug card: everything on file about one drug, over the whole page. It is one screen
 // with no scroll: each list shows the rows its panel has room for and turns to the next page.
-import {decimalsFor, esc, niceStep, num, pct, smooth} from "./core.js";
+import {decimalsFor, esc, niceStep, num, packed, pct, salesYears, smooth} from "./core.js";
 import {$, rem, stacked} from "./frame.js";
 
 let D = null, X = null, el = null, from = null, held = null;
 const st = {page: {}, rival: 0, study: "", source: -1, panel: ""};
 const COLOUR = {mk: "var(--marketed)", pipe: "var(--pipe)"}, INK = {mk: "var(--upt)", pipe: "var(--pipet)"};
 const REPORTED = "#C9D4D2";
-
-/** Items packed into pages of `room`, in order. A heading (`head`) never ends a page. */
-export function packed(items, room) {
-  const pages = [[]];
-  let left = room;
-  for (const it of items) {
-    let page = pages[pages.length - 1];
-    if (it.h > left && page.length) {
-      const carried = page[page.length - 1].head && page.length > 1 ? [page.pop()] : [];
-      page = [...carried];
-      pages.push(page);
-      left = room - carried.reduce((n, q) => n + q.h, 0);
-    }
-    page.push(it);
-    left -= it.h;
-  }
-  return pages;
-}
-/** The years a drug's chart draws: every one from the first reported to the last forecast that
-    still sells, each {y, v, past}; a year between with nothing on file is a gap (v null). */
-export function salesYears(sales) {
-  const all = new Map([...sales.past.map(([y, v]) => [y, {y, v, past: true}]), ...sales.ahead.map(([y, v]) => [y, {y, v, past: false}])]);
-  const most = Math.max(...[...all.values()].map((q) => q.v), 0);
-  const seen = [...all.keys()].sort((a, b) => a - b);
-  while (seen.length > 2 && !all.get(seen[seen.length - 1]).past && all.get(seen[seen.length - 1]).v < most * 0.004) seen.pop();
-  while (seen.length > 2 && all.get(seen[0]).v <= most * 0.0005) seen.shift();
-  return seen.length ? Array.from({length: seen[seen.length - 1] - seen[0] + 1}, (_, i) => all.get(seen[0] + i) || {y: seen[0] + i, v: null, past: seen[0] + i < (sales.ahead[0]?.[0] ?? 9999)}) : [];
-}
 
 /* ---- opening and closing ---- */
 /* The part of this frame the reader can see. On a wide window that is all of it; where the
@@ -145,15 +117,18 @@ function sales(box) {
   const part = (id, a, b, fill, ink, fade) => (b > a ? `<clipPath id="${id}"><rect x="${a}" y="0" width="${b - a}" height="${H}"/></clipPath><g clip-path="url(#${id})" opacity="${fade}"><path d="${area}" fill="url(#${fill})"/><path d="${line}" fill="none" stroke="${ink}" stroke-width="2.2"/></g>` : "");
   const grad = (id, c, a, b) => `<linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${c}" stop-opacity="${a}"/><stop offset="1" stop-color="${c}" stop-opacity="${b}"/></linearGradient>`;
   o = `<defs>${grad("d-r", REPORTED, 0.6, 0.16)}${grad("d-f", COLOUR[D.kind], 0.9, 0.3)}</defs>${o}${part("d-a", 0, Math.min(split, W), "d-r", "#DCE4E1", 1)}${part("d-b", Math.max(split, 0), ends || W, "d-f", INK[D.kind], 1)}${ends ? part("d-c", ends, W, "d-f", INK[D.kind], 0.42) : ""}`;
-  if (lastPast >= 0 && lastPast < n - 1) o += `<line x1="${split}" x2="${split}" y1="${r}" y2="${base}" stroke="var(--muted)" stroke-dasharray="2 4"/><text x="${split + 6}" y="${1.1 * r}">forecast</text>`;
+  const close = ends && ends - split < 5 * r;
+  if (lastPast >= 0 && lastPast < n - 1) o += `<line x1="${split}" x2="${split}" y1="${r}" y2="${base}" stroke="var(--muted)" stroke-dasharray="2 4"/><text x="${split + (close ? -6 : 6)}" y="${1.1 * r}" text-anchor="${close ? "end" : "start"}">forecast</text>`;
   if (ends) o += `<line x1="${ends}" x2="${ends}" y1="${r}" y2="${base}" stroke="var(--down)" stroke-opacity=".8" stroke-dasharray="3 3"/><text class="dn" x="${ends + (ends > W - 9 * r ? -6 : 6)}" y="${1.1 * r}" text-anchor="${ends > W - 9 * r ? "end" : "start"}">protection ends</text>`;
   const peak = ys.findIndex((q) => q.v === most), wide = (W - left - right) / (n - 1), every = Math.max(1, Math.ceil((2.7 * r) / wide));
   /* on a slope a figure stands clear of the line, on the side that is empty */
   const lean = (i) => { const a = ys[i - 1]?.v, b = ys[i + 1]?.v; return i > 0 && i < n - 1 && a != null && b != null && Math.abs(y(a) - y(b)) > 1.3 * r ? 1 : 0; };
+  /* and in a dip it sits under the line, not across it */
+  const dip = (i) => { const a = ys[i - 1]?.v, b = ys[i + 1]?.v; return a != null && b != null && a > ys[i].v && b > ys[i].v && base - y(ys[i].v) > 1.8 * r; };
   ys.forEach((q, i) => {
     const show = (i - peak) % every === 0;
     if (show) o += `<text class="mo" x="${x(i)}" y="${H - 3}" text-anchor="middle">${q.y}</text>`;
-    if (show && i !== peak && q.v != null && Math.abs(i - peak) * wide > 3.6 * r) o += `<text class="mo hl" x="${x(i) + (i < peak ? -0.3 : 0.3) * r * lean(i)}" y="${y(q.v) - 0.5 * r}" text-anchor="${lean(i) ? (i < peak ? "end" : "start") : i ? "middle" : "start"}">${short(q.v)}</text>`;
+    if (show && i !== peak && q.v != null && +short(q.v).replace(/,/g, "") > 0 && Math.abs(i - peak) * wide > 3.6 * r) o += `<text class="mo hl" x="${x(i) + (dip(i) ? 0 : (i < peak ? -0.3 : 0.3) * r * lean(i))}" y="${y(q.v) + (dip(i) ? 1.15 : -0.5) * r}" text-anchor="${dip(i) ? "middle" : lean(i) ? (i < peak ? "end" : "start") : i ? "middle" : "start"}">${short(q.v)}</text>`;
   });
   const px = x(peak), side = px > W - 4 * r ? "end" : px < left + 2 * r ? "start" : "middle";
   o += `<circle cx="${px}" cy="${y(most)}" r="4" fill="${INK[D.kind]}" stroke="#fff" stroke-width="1.5"/><text class="pk hl" x="${px}" y="${y(most) - 0.7 * r}" text-anchor="${side}">${said(most)}</text><g class="cu" visibility="hidden"><line y1="${top - r}" y2="${base}" stroke="#fff" stroke-opacity=".5"/><circle r="4" fill="#fff"/></g>`;
@@ -231,7 +206,7 @@ function studies(box, own) {
   const both = [...(ahead.length ? [sub("Ahead", `${s.aheadAll}`), ...ahead] : []), ...(past.length ? [sub("Results", `${s.resultsAll}`), ...past] : [])];
   /* few ahead leave room for the results under them; many get a page of their own */
   const fits = both.reduce((n, q) => n + q.h, 0) <= box.clientHeight || ahead.length * 3.15 * r < box.clientHeight * 0.6;
-  $(".sub", own).innerHTML = `<span class="el">${s.open} open, ${s.done} finished</span>`;
+  $(".sub", own).innerHTML = `<i class="z"></i><span class="opt">${s.open} open, ${s.done} done</span>`;
   if (fits || !ahead.length || !past.length) { box.innerHTML = paged("studies", box, own, both); return; }
   if (!st.study) st.study = "ahead";
   $(".sub", own).innerHTML = `<span class="sw" role="group" aria-label="Which trials">${[["ahead", `Ahead ${s.aheadAll}`], ["past", `Results ${s.resultsAll}`]].map(([k, w]) => `<button data-study="${k}" aria-pressed="${st.study === k}">${w}</button>`).join("")}</span>`;
@@ -268,7 +243,7 @@ function value(box, own) {
     if (q.of !== of) { of = q.of; items.push(sub(q.of[0].toUpperCase() + q.of.slice(1))); }
     items.push({h: 1.8 * r, html: `<button class="in" data-source="${i}" title="${esc(q.source)}"><span class="el">${esc(q.name)}</span><span class="r mo">${esc(q.value)}</span><span class="s kd ${q.fact ? "" : "est"}">${esc(q.kind)}</span></button>`});
   });
-  $(".sub", own).innerHTML = D.inputs.length ? '<span class="el">press for the source</span>' : "";
+  $(".sub", own).innerHTML = D.inputs.length ? '<i class="z"></i><span class="opt">press for the source</span>' : "";
   box.innerHTML = (D.valued ? "" : '<p class="m s">Not valued on its own; these are on file.</p>') + paged("value", box, own, items, box.clientHeight - (D.valued ? 0 : 1.4 * r));
 }
 

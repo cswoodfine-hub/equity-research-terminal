@@ -287,7 +287,8 @@ def _set_by(model: dict | None) -> list:
                   key=lambda q: -q[1])
 
 
-def _tiles(drug: dict, model: dict, row: dict, figs: dict, close, guard: dict, year: int) -> list:
+def _tiles(drug: dict, model: dict, row: dict, figs: dict, close, guard: dict, year: int, sold: dict | None = None,
+           currency: str = "USD") -> list:
     """The figures across the top: [figure, what it is, tone, tip]."""
     out = []
     marketed, value = drug.get("marketed"), row.get("value") if row.get("asset_id") else model.get("per_share")
@@ -310,7 +311,12 @@ def _tiles(drug: dict, model: dict, row: dict, figs: dict, close, guard: dict, y
             grew = years[-1][1] / years[-2][1] - 1
             out.append([f"{'+' if grew >= 0 else IV.MINUS}{abs(grew):.0%}", f"{year} on {year - 1}",
                         "up" if grew >= 0 else "down", "As reported, in the currency reported"])
-    if peak:
+    before = max(((v, y) for y, v in (drug.get("sales") or {}).get("years") or [] if _num(v)), default=None)
+    ahead = max(((v, y) for y, v in ((sold or {}).get("ahead") or []) if _num(v)), default=None)
+    if marketed and before and ahead and before[0] > ahead[0]:
+        out.append([IV.level(before[0], (drug["sales"].get("unit") or currency)), f"peak sales, {before[1]}", "",
+                    "Reported. Our forecast does not pass it"])
+    elif peak:
         at = re.search(r"\d{4}", peak[1])
         out.append([peak[0], f"peak sales{', ' + at[0] if at else ''}", "", peak[1]])
     if marketed and guard["until"]:
@@ -319,6 +325,13 @@ def _tiles(drug: dict, model: dict, row: dict, figs: dict, close, guard: dict, y
     elif not marketed and (model.get("launch") or {}).get("seed_year"):
         out.append([str(model["launch"]["seed_year"]), "first sales in our forecast", "", model["launch"].get("message") or ""])
     return out
+
+
+def _once(text: str) -> str:
+    """A label's words without the second copy some labels file straight after the first."""
+    text = re.sub(r"\s+", " ", text or "").strip()
+    again = text.find(text[:60], 60) if len(text) > 120 else -1
+    return text[:again].strip() if again > 0 else text
 
 
 def _line(drug: dict) -> str:
@@ -390,15 +403,16 @@ def cards(read: dict | None, verdict: dict | None, page: dict, held: dict, figur
             said = {**said, "date": p["date"], "basis": p.get("basis") or said.get("basis")}
         guard = _guard(p, d.get("access") or {}, d, said, now) if d.get("marketed") else None
         phase = next((x["phase"] for x in d.get("diseases") or [] if x.get("phase")), "") or model.get("phase") or ""
-        text = (d.get("label") or {}).get("text") or ""
+        sold = _sales(d.get("sales"), model, currency)
+        text = _once((d.get("label") or {}).get("text"))
         out[aid] = {
             "name": d.get("name"), "kind": "mk" if d.get("marketed") else "pipe",
             "stage": "Marketed" if d.get("marketed") else phase or "Pipeline", "line": _line(d),
             "mech": " and ".join(m if i == 0 or m[1:2].isupper() else m[:1].lower() + m[1:]
                                 for i, m in enumerate(d.get("mechanism") or [])), "mechUrl": _safe(d.get("mechanismSource")),
             "shared": d.get("shared") or [],
-            "tiles": _tiles(d, model, row, figures.get(int(aid)) or {}, close, guard or {}, year),
-            "sales": _sales(d.get("sales"), model, currency),
+            "tiles": _tiles(d, model, row, figures.get(int(aid)) or {}, close, guard or {}, year, sold, currency),
+            "sales": sold,
             "label": {"text": text[:1].upper() + text[1:], "as_of": _written(d["label"].get("as_of")),
                       "url": _safe(d["label"].get("url"))} if d.get("label") else None,
             "warning": d.get("warning") or "",

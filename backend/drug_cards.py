@@ -371,7 +371,7 @@ def _rivals(conn, wanted: dict, vocabulary: dict, rates: dict) -> tuple:
         targets[r["asset_id"]].add(r["value"].casefold())
     out = {}
     for g in need:
-        names = [vocabulary[i] for i in groups[g]]
+        names = [vocabulary[i] for i in groups[g] if vocabulary[i].casefold() not in _ON_TRIALS_ONLY]
         rows = {a: "Marketed" for a in sold if labels.get(a) and any(treats(labels[a], n) for n in names)}
         for a, phase in late[g].items():
             rows.setdefault(a, phase)
@@ -476,7 +476,8 @@ def _protection(conn, ticker: str, ids: list) -> dict:
     dates = loe.for_assets(conn, ids)
     copies = {r.get("asset_id") or r.get("id"): r for r in competitors.record(conn, ticker)}
     last = {r["asset_id"]: r["d"] for r in conn.execute(
-        f"SELECT asset_id, MAX(expiry_date) AS d FROM exclusivities WHERE asset_id IN ({_marks(ids)})"
+        f"SELECT asset_id, MAX(expiry_date) AS d FROM exclusivities WHERE protection_type LIKE '%patent%'"
+        f" AND asset_id IN ({_marks(ids)})"
         " GROUP BY asset_id", tuple(ids))}
     no_price = ira.no_price()
     round_ = {ira._norm(r["brand"]): r["ipay"] for r in ira.selected(conn)
