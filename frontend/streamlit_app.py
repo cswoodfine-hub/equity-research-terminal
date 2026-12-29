@@ -40,6 +40,7 @@ import topbar
 import footprint_page
 import forecast_board_view as FB
 import price_chart
+import comps_tab_page
 import financials_tab_page
 import price_tab_page
 import revenue_mix
@@ -11847,6 +11848,100 @@ if asof_state:
         f'{(asof_state.get("history_begins") or "—")[:10]} · clear the sidebar date '
         'to return to live</div>', unsafe_allow_html=True)
 
+def _comps_before() -> None:
+    """The Comps tab as it was before 2026-12-29: three or four views under tabs of their own."""
+    _engine = (company or {}).get("engine") or ""
+    # Two markers: one lets the theme size this tab's charts against the screen, the
+    # other sets the spacing of a tab laid out at the page's full width. It is named
+    # for the horizon rail such a tab used to drop, which is no longer drawn.
+    st.markdown('<span class="comps-anchor"></span><span class="no-rail"></span>',
+                unsafe_allow_html=True)
+    # The Indications and Pipelines views stay cut to the open engine's own cohort:
+    # ranking Lilly's pipeline against a clinical-stage biotech with no revenue is not
+    # a comparison. The engine's ticker list is already resolved above for the picker,
+    # so this needs no second request. The Companies view takes the whole universe:
+    # its scorecard ranks each fixed cohort, and its Table view chooses its own peers,
+    # so a peer from another engine can be added in it.
+    _peers = set(tickers)
+    _peer_rows = lambda rows: [r for r in rows if r.get("ticker") in _peers]
+
+    # Three questions, three views. Companies opens first because it is the one an
+    # analyst comes to the tab for: how the company compares with its peers, as one
+    # chart of its cohort with the ranked table beside it, and the comparables table
+    # one click away. The two cohort views keep their own tabs.
+    _views = ["Companies"] + (["Indications", "Disease areas"]
+                              if _engine == "pharma" else []) + ["Pipelines"]
+    _vt = dict(zip(_views, st.tabs(_views, default="Companies")))
+    with _vt["Companies"]:
+        _comps_valuation_view(api_base, ticker, engine, not asof_state)
+    if "Indications" in _vt:
+        with _vt["Indications"]:
+            _indication_landscape(api_base, ticker)
+    if "Disease areas" in _vt:
+        with _vt["Disease areas"]:
+            _disease_areas(api_base, ticker)
+
+    # --- R&D productivity and the phase matrix ----------------------------
+    # Every frame the Pipelines view draws is fetched first, in one place, and the
+    # charts below then sit wherever the layout wants them.
+    board = api_get(api_base, "/productivity/scorecard")
+    placed = _peer_rows(board["placed"])
+    rows = _peer_rows(api_get(api_base, "/pipeline"))
+    unattributed = sum(r.get("unattributed", 0) for r in rows)
+
+    with _vt["Pipelines"]:
+        _intro("Every company at once: where each sits on research productivity "
+               "against commercial performance, and how many compounds each has "
+               "in each phase of development.")
+        # Everyone at once: where each company sits on research against commercial, and
+        # the shape of every pipeline in one matrix.
+        _score_col, _phase_col = st.columns(2, gap="medium")
+        with _score_col:
+            if placed:
+                section("R&D against commercial performance", f"{len(placed)} placed")
+                st.markdown(scorecard_chart.build(placed, highlight=ticker), unsafe_allow_html=True)
+                note(f"Right of the dashed line, R&D output above the cohort's; above "
+                     f"it, commercial performance above the cohort's. Green is ahead on "
+                     f"both, {ticker} is ringed, and a triangle on the edge sits beyond "
+                     f"the plotted range. Hover a point for its scores.")
+
+
+            # The R&D productivity table is gone and its captions with it: a fourteen
+            # column grid and two hundred words of caveat were the tallest thing on a
+            # tab whose subject is comparison, and every figure in it is a ratio the
+
+        with _phase_col:
+            # charts below already draw. This tab is read as charts.
+            section("Compounds in development by phase",
+                    "lead sponsored" + (f" · {unattributed} trials unattributed"
+                                        if unattributed else ""))
+            # No total column: it counts every phase, and carrying an all-phases figure
+            # beside development-only columns is the disagreement this view just lost.
+            grid = pd.DataFrame([{"Ticker": r["ticker"], **r["compounds"]} for r in rows])
+            if grid[DISPLAY_PHASES].to_numpy().sum() == 0:
+                state("No compounds mapped",
+                      "Press Refresh all in the top bar to pull trials from "
+                      "ClinicalTrials.gov and bind each to the compound it studies.")
+            else:
+                charted = [p for p in PIPELINE_PHASES if p not in POST_APPROVAL]
+                long = grid.melt(id_vars="Ticker", value_vars=charted,
+                                 var_name="Phase", value_name="Compounds")
+                long["Phase"] = long["Phase"].replace(PHASE_MERGE)
+                long = long.groupby(["Ticker", "Phase"], as_index=False)["Compounds"].sum()
+                # The count is printed in the cell, so colour is a second reading of the
+                # same number, never the only one. Sqrt weight keeps the largest pipeline
+                # from flattening everyone else into one tone.
+                peak = max(int(long["Compounds"].max()), 1)
+                cells = {(row.Ticker, row.Phase): {
+                            "count": int(row.Compounds),
+                            "weight": (row.Compounds / peak) ** 0.5}
+                         for row in long.itertuples() if row.Compounds}
+                # Eighteen rows of three: the matrix wants height, and its width was
+                # making it render short in a half-page column.
+                R.show(CH.heatmap_grid(list(grid["Ticker"]), DISPLAY_PHASES, cells,
+                                       700, 600, highlight=ticker))
+
+
 def _financials_before() -> None:
     """The Financials tab as it stood until 2026-12-29: two summary strips, the earnings
     report, the trend and one statement at a time."""
@@ -12277,96 +12372,13 @@ def _company_tabs():
     # --- Comps -----------------------------------------------------------
     if not _lazy or comps_tab.open:
         with comps_tab:
-            # Two markers: one lets the theme size this tab's charts against the screen, the
-            # other sets the spacing of a tab laid out at the page's full width. It is named
-            # for the horizon rail such a tab used to drop, which is no longer drawn.
-            st.markdown('<span class="comps-anchor"></span><span class="no-rail"></span>',
-                        unsafe_allow_html=True)
-            # The Indications and Pipelines views stay cut to the open engine's own cohort:
-            # ranking Lilly's pipeline against a clinical-stage biotech with no revenue is not
-            # a comparison. The engine's ticker list is already resolved above for the picker,
-            # so this needs no second request. The Companies view takes the whole universe:
-            # its scorecard ranks each fixed cohort, and its Table view chooses its own peers,
-            # so a peer from another engine can be added in it.
-            _peers = set(tickers)
-            _peer_rows = lambda rows: [r for r in rows if r.get("ticker") in _peers]
-
-            # Three questions, three views. Companies opens first because it is the one an
-            # analyst comes to the tab for: how the company compares with its peers, as one
-            # chart of its cohort with the ranked table beside it, and the comparables table
-            # one click away. The two cohort views keep their own tabs.
-            _views = ["Companies"] + (["Indications", "Disease areas"]
-                                      if _engine == "pharma" else []) + ["Pipelines"]
-            _vt = dict(zip(_views, st.tabs(_views, default="Companies")))
-            with _vt["Companies"]:
-                _comps_valuation_view(api_base, ticker, engine, not asof_state)
-            if "Indications" in _vt:
-                with _vt["Indications"]:
-                    _indication_landscape(api_base, ticker)
-            if "Disease areas" in _vt:
-                with _vt["Disease areas"]:
-                    _disease_areas(api_base, ticker)
-
-            # --- R&D productivity and the phase matrix ----------------------------
-            # Every frame the Pipelines view draws is fetched first, in one place, and the
-            # charts below then sit wherever the layout wants them.
-            board = api_get(api_base, "/productivity/scorecard")
-            placed = _peer_rows(board["placed"])
-            rows = _peer_rows(api_get(api_base, "/pipeline"))
-            unattributed = sum(r.get("unattributed", 0) for r in rows)
-
-            with _vt["Pipelines"]:
-                _intro("Every company at once: where each sits on research productivity "
-                       "against commercial performance, and how many compounds each has "
-                       "in each phase of development.")
-                # Everyone at once: where each company sits on research against commercial, and
-                # the shape of every pipeline in one matrix.
-                _score_col, _phase_col = st.columns(2, gap="medium")
-                with _score_col:
-                    if placed:
-                        section("R&D against commercial performance", f"{len(placed)} placed")
-                        st.markdown(scorecard_chart.build(placed, highlight=ticker), unsafe_allow_html=True)
-                        note(f"Right of the dashed line, R&D output above the cohort's; above "
-                             f"it, commercial performance above the cohort's. Green is ahead on "
-                             f"both, {ticker} is ringed, and a triangle on the edge sits beyond "
-                             f"the plotted range. Hover a point for its scores.")
-
-
-                    # The R&D productivity table is gone and its captions with it: a fourteen
-                    # column grid and two hundred words of caveat were the tallest thing on a
-                    # tab whose subject is comparison, and every figure in it is a ratio the
-
-                with _phase_col:
-                    # charts below already draw. This tab is read as charts.
-                    section("Compounds in development by phase",
-                            "lead sponsored" + (f" · {unattributed} trials unattributed"
-                                                if unattributed else ""))
-                    # No total column: it counts every phase, and carrying an all-phases figure
-                    # beside development-only columns is the disagreement this view just lost.
-                    grid = pd.DataFrame([{"Ticker": r["ticker"], **r["compounds"]} for r in rows])
-                    if grid[DISPLAY_PHASES].to_numpy().sum() == 0:
-                        state("No compounds mapped",
-                              "Press Refresh all in the top bar to pull trials from "
-                              "ClinicalTrials.gov and bind each to the compound it studies.")
-                    else:
-                        charted = [p for p in PIPELINE_PHASES if p not in POST_APPROVAL]
-                        long = grid.melt(id_vars="Ticker", value_vars=charted,
-                                         var_name="Phase", value_name="Compounds")
-                        long["Phase"] = long["Phase"].replace(PHASE_MERGE)
-                        long = long.groupby(["Ticker", "Phase"], as_index=False)["Compounds"].sum()
-                        # The count is printed in the cell, so colour is a second reading of the
-                        # same number, never the only one. Sqrt weight keeps the largest pipeline
-                        # from flattening everyone else into one tone.
-                        peak = max(int(long["Compounds"].max()), 1)
-                        cells = {(row.Ticker, row.Phase): {
-                                    "count": int(row.Compounds),
-                                    "weight": (row.Compounds / peak) ** 0.5}
-                                 for row in long.itertuples() if row.Compounds}
-                        # Eighteen rows of three: the matrix wants height, and its width was
-                        # making it render short in a half-page column.
-                        R.show(CH.heatmap_grid(list(grid["Ticker"]), DISPLAY_PHASES, cells,
-                                               700, 600, highlight=ticker))
-
+            # One screen, one frame: Companies, Indications, Disease areas and Pipelines. The
+            # pages it replaced are drawn with ER_COMPS_PAGE=0 and wherever the companies
+            # cannot be read for the new one.
+            if not (comps_tab_page.on()
+                    and comps_tab_page.render(api_base, ticker, live=not asof_state,
+                                              drug_dialog=lambda *drug: _drug_dialog(api_base, *drug))):
+                _comps_before()
 
     # --- Portfolio -------------------------------------------------------
     if portfolio_tab is not None and (not _lazy or portfolio_tab.open):

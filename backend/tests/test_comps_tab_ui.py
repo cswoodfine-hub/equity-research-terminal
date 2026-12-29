@@ -6,6 +6,10 @@ map Python draws for the frame), and the one round trip it makes back, a new foc
 company. Revision 4 of the frame (docs/design/company-scorecard.md 5.2, 6.2, 7.2). The args are read from the component's proto, which is the exact JSON the
 iframe receives, and parsed strictly: Python's json accepts NaN, the browser's does not.
 
+The board on one screen took the tab on 2026-12-29 (test_comps_tab_page.py). The pages driven
+here stand behind it, drawn with ``ER_COMPS_PAGE=0`` and where the board cannot be, and the
+Forecast tab's bridge is drawn whichever is on.
+
 Needs the API on localhost:8000 (or ER_API_BASE); the app tests are skipped when it is
 not up, so the suite stays green on a machine that has not started the server. The
 wrapper's own checks at the foot need nothing running.
@@ -87,6 +91,13 @@ def _open(ticker: str):
     test.query_params["ticker"] = ticker
     test.run()
     return test
+
+
+@pytest.fixture(scope="module", autouse=True)
+def the_older_page():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("ER_COMPS_PAGE", "0")
+        yield
 
 
 @pytest.fixture(scope="module")
