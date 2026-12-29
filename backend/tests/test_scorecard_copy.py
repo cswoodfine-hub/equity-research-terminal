@@ -403,7 +403,8 @@ KI_LABELS = (
     "Morning note", "Key assets", "Readouts and decisions", "Marketed", "Pipeline", "Biggest",
     "Soonest", "Price", "Sales", "Bigger graph", "in 12 months",
     "$ a share", "Of revenue", "Odds", "Peak", "Next readout", "Protected to", "Due",
-    "Readout", "fails", "works", "Odds it works", "Our value", "Acquisitions", "Every step",
+    "Readout", "How big", "Shares if it fails", "If it works", "Our value", "Acquisitions",
+    "Every step",
     # the panel of tabs, and what opens beside the page
     "Events", "Value", "Peers", "Exclusivity", "Deals", "News", "All figures",
     "Loss of exclusivity", "Where the value comes from",
