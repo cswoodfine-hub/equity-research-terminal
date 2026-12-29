@@ -53,7 +53,7 @@ _CSS = """<style>
   font-size:10px;color:var(--muted)}
 .hd .hd-c .xl{position:absolute;top:calc(100% + 4px);font-size:10px;color:var(--muted)}
 .hd .hd-c .cap{font-size:11px;color:var(--muted)}
-.hd .hd-t{max-height:calc(100vh - 530px);overflow:auto;border-top:1px solid var(--rule)}
+.hd .hd-t{max-height:calc(100vh - 530px + var(--bar-saved, 0px));overflow:auto;border-top:1px solid var(--rule)}
 .hd table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
   table-layout:fixed;border:none}
 .hd table th,.hd table td{border-left:none;border-right:none;border-top:none}
