@@ -242,7 +242,7 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
         "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
         "BioMarin plant: Novato, California.")
     assert got["answers"]["plants"]["more"].startswith(
-        "Plants are on file for medicines that made 94% of 2025 revenue.")
+        "Plants are on file for 94% of 2025 revenue; Kuvan, $100m, is the largest gap.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
 
 
@@ -366,8 +366,95 @@ def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_mak
     the answer still says it is there."""
     got = page("KRYS")
     assert got["answers"]["plants"]["lead"].endswith("comes from Vyjuvek, made in Pittsburgh, Pennsylvania.")
-    assert got["answers"]["plants"]["more"].startswith("One more plant is lined up: ASTRA, Coraopolis.")
+    assert got["answers"]["plants"]["more"].startswith(
+        "No other plant on file does the same. One more plant is lined up: ASTRA, Coraopolis.")
     assert _site(got, "coraopolis-krystal")["revenue"]["size"] == 0
+
+
+# --- how the opening lines say it -------------------------------------------------------------
+
+@pytest.mark.parametrize("names, steps, said", [
+    (["A"], {"api"}, "A, its active ingredient made in Tianjin"),
+    (["A", "B"], {"fill", "device"}, "A and B, their finished doses made in Tianjin"),
+    (["A", "B", "C", "D"], {"fill"}, "four medicines whose finished doses are made in Tianjin"),
+    (["A"], {"api", "fill"}, "A, made in Tianjin"),
+    (["A"], {"cells"}, "A, made in Tianjin"),
+])
+def test_a_plant_is_said_to_make_the_half_it_makes(names, steps, said):
+    assert words._made(names, steps, "Tianjin") == said
+
+
+@pytest.mark.parametrize("steps, said", [
+    ({"A": {"fill": set()}}, "No other plant on file does the same."),
+    ({"A": {"fill": {"x"}}}, "One other plant on file does the same."),
+    ({"A": {"api": {"x", "y"}, "fill": {"x", "y"}}}, "Two other plants on file do the same."),
+    ({"A": {"api": {"x"}, "fill": {"y"}}}, "Two other plants on file do the same between them."),
+    ({"A": {"api": set(), "fill": {"x"}}}, "No other plant on file makes its active ingredient."),
+    ({"A": {"fill": {"x"}}, "B": {"fill": {"y"}}}, "Other plants on file do the same for both."),
+    ({"A": {"fill": {"x"}}, "B": {"fill": set()}, "C": {"fill": set()}},
+     "Other plants on file do the same for one of the three."),
+    ({"A": {"api": set(), "fill": {"x"}}, "B": {"fill": set()}},
+     "Other plants on file do part of the work for one of the two, and all of it for none."),
+    ({"A": {"fill": set()}, "B": {"fill": set()}},
+     "No other plant on file does the same for any of them."),
+])
+def test_whether_another_plant_does_the_same_is_said(steps, said):
+    """A plant that fills the dose is no stand-in for the one that makes its ingredient."""
+    assert words._backup(steps) == said
+
+
+def _held(name="Ionis", **over):
+    """As much of a page as the opening lines read."""
+    return {"name": name, "researched": {"on": TODAY}, "gaps": [], "products": [], "sites": [],
+            "revenue": {"unplaced": []}, "by_country": [], **over}
+
+
+def test_a_company_with_no_maker_on_file_says_what_is_not_known():
+    plant = {"group": "own", "status": "operating", "links": []}
+    page = _held(sites=[plant], gaps=["Its filings name no maker."],
+                 revenue={"unplaced": [{"name": "Tryngolza"}]})
+    assert words._nothing(page) == ("No plant on file is known to make what Ionis sells.",
+                                    "Its filings name no maker.")
+    page["revenue"]["unplaced"] = []
+    assert words._nothing(page)[0] == (
+        "No plant on file is known to make what Ionis hopes to sell.")
+    plant["status"] = "closed"
+    assert words._nothing(page)[0] == "No plant is on file for Ionis."
+
+
+def test_who_will_make_a_first_medicine_is_said_no_more_surely_than_it_is_known():
+    def plant(n, mark, group="contract", operator="Akeso"):
+        return {"group": group, "operator": operator, "place": f"Town {n}", "country": "CN",
+                "country_name": "China", "links": [{
+                    "mine": True, "stage": "planned", "product": "Ivonescimab", "note": "By 2027.",
+                    "evidence": [{"mark": mark}]}]}
+    says = lambda *sites: words._lined_up(_held("Summit", sites=list(sites)))
+    assert says(plant(1, "judgement"), plant(2, "judgement")) == (
+        "Summit has nothing on sale. Akeso is lined up to make Ivonescimab, at one or more of two "
+        "plants on file.", "Both are in China.")
+    assert says(plant(1, "reported"), plant(2, "reported"))[0] == (
+        "Summit has nothing on sale. Two plants of Akeso are lined up to make Ivonescimab.")
+    assert says(plant(1, "reported")) == (
+        "Summit has nothing on sale. Akeso's plant in Town 1 is lined up to make Ivonescimab.",
+        "By 2027.")
+    assert says(plant(1, "reported", "own", "Summit"))[0] == (
+        "Summit has nothing on sale. Its own plant in Town 1 is lined up to make Ivonescimab.")
+
+
+def test_a_date_carried_into_a_sentence_keeps_its_capitals():
+    assert [words._lower(text) for text in ("Late 2027", "H1 2027", "Q3 2027", "2028")] == [
+        "late 2027", "H1 2027", "Q3 2027", "2028"]
+
+
+def test_a_supplier_in_china_is_said_to_make_what_it_makes():
+    made = {"mine": True, "counted": True, "step": "api"}
+    page = {"name": "Lantheus", "china": {"made": ["Pylarify"], "to_us": []}, "sites": []}
+    site = {"group": "contract", "operator": "Asymchem", "links": [made]}
+    assert words._there(page, [site]) == (
+        "One Lantheus supplier is in China: Asymchem, which makes the active ingredient of "
+        "Pylarify.")
+    site["links"].append({**made, "step": "fill"})
+    assert words._there(page, [site]).endswith("Asymchem, which makes Pylarify.")
 
 
 # --- regulators ------------------------------------------------------------------------------

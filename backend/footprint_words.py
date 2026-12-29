@@ -59,6 +59,11 @@ def _upper(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def _lower(text: str) -> str:
+    """Words carried on inside a sentence. "H1 2027" keeps its capital."""
+    return text[:1].lower() + text[1:] if text[1:2].islower() else text
+
+
 def _owned(name: str) -> str:
     return f"{name}'" if name.endswith("s") else f"{name}'s"
 
@@ -66,6 +71,30 @@ def _owned(name: str) -> str:
 def _medicines(names: list) -> str:
     """One, two or three by name, or how many there are."""
     return _and(names) + "," if len(names) <= 3 else _count(len(names), "medicine")
+
+
+# What a plant can do towards a medicine, in the two halves a reader knows: the active
+# ingredient, and the tablets or filled syringes it ends up in.
+INGREDIENT, FINISHED = {"api", "biologic", "vector"}, {"fill", "device"}
+
+
+def _half(steps: set) -> str:
+    """The half of the making that these steps are, or nothing where they are both or cells."""
+    if not steps:
+        return ""
+    return ("active ingredient" if steps <= INGREDIENT else
+            "finished dose" if steps <= FINISHED else "")
+
+
+def _made(names: list, steps: set, place: str) -> str:
+    """Medicines and where they are made, naming the half where the plant does only one."""
+    half = _half(steps)
+    if not half:
+        return f"{_medicines(names)} made in {place}"
+    if len(names) > 3:
+        return f"{_medicines(names)} whose {half}s are made in {place}"
+    of = f"its {half}" if len(names) == 1 else f"their {half}s"
+    return f"{_medicines(names)} {of} made in {place}"
 
 
 # Countries whose names want an article, the two everybody shortens among them.
@@ -96,9 +125,18 @@ def _built(page: dict) -> tuple:
 
 
 def _nothing(page: dict) -> tuple:
-    """Why a view has nothing to say: nobody has looked, or somebody has and found none."""
+    """Why a view has nothing to say: nobody has looked, or somebody has and found none. What
+    is not known is then the most useful thing there is to say."""
     if page["researched"]:
-        return f"No plant is on file for {page['name']}.", ""
+        name, why = page["name"], page["gaps"][0] if page["gaps"] else ""
+        sells = (page["revenue"]["unplaced"]
+                 or any(r["what"] == "sales" and r["value"] for r in page["by_country"])
+                 or any(l["mine"] and l["stage"] == "commercial"
+                        for s in page["sites"] for l in s["links"]))
+        if any(s["group"] and s["status"] != "closed" for s in page["sites"]):
+            return (f"No plant on file is known to make what {name} "
+                    f"{'sells' if sells else 'hopes to sell'}.", why)
+        return f"No plant is on file for {name}.", why
     found = _upper(_count(len(page["sites"]), "place"))
     return (f"No site research has been done for {page['name']} yet.",
             f"{found} came up while others were researched." if page["sites"] else "")
@@ -125,9 +163,9 @@ def _covered(page: dict) -> str:
     if not revenue["total"] or revenue["placed_share"] is None or not revenue["unplaced"]:
         return ""
     largest = revenue["unplaced"][0]
-    return (f"Plants are on file for medicines that made {revenue['placed_share']:.0%} of "
-            f"{revenue['total']['year']} revenue. The largest with none is {largest['name']}, "
-            f"{money(largest['value'], largest['unit'])}.")
+    return (f"Plants are on file for {revenue['placed_share']:.0%} of {revenue['total']['year']} "
+            f"revenue; {largest['name']}, {money(largest['value'], largest['unit'])}, is the "
+            "largest gap.")
 
 
 def _coming(page: dict, drugs: list) -> str:
@@ -138,6 +176,73 @@ def _coming(page: dict, drugs: list) -> str:
         return f"One more plant is lined up: {more[0]['name']}. {more[0]['status_text']}."
     return (f"{_upper(_count(len(more), 'more plant'))} are lined up: "
             f"{_and([s['name'] for s in more])}." if more else "")
+
+
+def _whereabouts(sites: list) -> str:
+    """Where some plants are, in a sentence of its own."""
+    if len({s["country"] for s in sites}) > 1:
+        return f"{_upper(_by_country(sites))}."
+    every = "Both" if len(sites) == 2 else f"All {_number(len(sites))}"
+    return f"{every} are in {spoken(sites[0]['country_name'])}."
+
+
+def _steps(page: dict, site: str, drugs: list) -> dict:
+    """Each medicine made at a site: the steps done there, and the other plants on file that
+    do each of them."""
+    out: dict = {}
+    for product in page["products"]:
+        if product["name"] in drugs:
+            made = [x for x in product["sites"] if x["counted"]]
+            out[product["name"]] = {
+                step: {x["site"] for x in made if x["step"] == step and x["site"] != site}
+                for step in {x["step"] for x in made if x["site"] == site}}
+    return out
+
+
+def _backup(steps: dict) -> str:
+    """Whether another plant on file does the same for the medicines a plant makes."""
+    backed = [name for name, of in steps.items() if of and all(of.values())]
+    if len(steps) == 1:
+        of = next(iter(steps.values()))
+        if backed:
+            others = set().union(*of.values())
+            split = "" if all(doing == others for doing in of.values()) else " between them"
+            return (f"{_upper(_count(len(others), 'other plant'))} on file "
+                    f"{'does' if len(others) == 1 else 'do'} the same{split}.")
+        half = _half({step for step, others in of.items() if not others})
+        return ("No other plant on file does the same." if not half or not any(of.values()) else
+                f"No other plant on file makes its {half}.")
+    some, whole = _number(len(backed)), _number(len(steps))
+    if not backed:
+        part = sum(any(of.values()) for of in steps.values())
+        return (f"Other plants on file do part of the work for {_number(part)} of the {whole}, "
+                "and all of it for none." if part else
+                "No other plant on file does the same for any of them.")
+    if some == whole:
+        some = "both" if len(steps) == 2 else f"all {whole}"
+        return f"Other plants on file do the same for {some}."
+    return f"Other plants on file do the same for {some} of the {whole}."
+
+
+def _lined_up(page: dict) -> tuple:
+    """Who will make a first medicine, for a company with nothing on sale yet."""
+    name = page["name"]
+    planned = [s for s in page["sites"]
+               if any(l["mine"] and l["stage"] == "planned" for l in s["links"])]
+    links = [l for s in planned for l in s["links"] if l["mine"] and l["stage"] == "planned"]
+    drugs = _and(sorted({l["product"] for l in links}))
+    firms = sorted({s["operator"] for s in planned})
+    if len(planned) == 1:
+        whose = "Its own" if planned[0]["group"] == "own" else _owned(firms[0])
+        return (f"{name} has nothing on sale. {whose} plant in {planned[0]['place']} is lined up "
+                f"to make {drugs}.", links[0]["note"])
+    if all("judgement" in {e["mark"] for e in l["evidence"]} for l in links):
+        # The company names its supplier and not the plant.
+        return (f"{name} has nothing on sale. {_and(firms)} {'is' if len(firms) == 1 else 'are'} "
+                f"lined up to make {drugs}, at one or more of {_count(len(planned), 'plant')} on "
+                "file.", _whereabouts(planned))
+    return (f"{name} has nothing on sale. {_upper(_count(len(planned), 'plant'))} of {_and(firms)} "
+            f"are lined up to make {drugs}.", _whereabouts(planned))
 
 
 def plants(page: dict) -> tuple:
@@ -157,14 +262,7 @@ def plants(page: dict) -> tuple:
                 f"Of the rest, {top['place']} matters most, with {held['share']:.0%} of revenue."
                 if held["share"] else _covered(page))
     if not held["size"]:
-        planned = [s for s in sites.values()
-                   if any(l["mine"] and l["stage"] == "planned" for l in s["links"])]
-        drugs = sorted({l["product"] for s in planned for l in s["links"]
-                        if l["mine"] and l["stage"] == "planned"})
-        firms = _and(sorted({s["operator"] for s in planned}))
-        return (f"{name} has nothing on sale. {_upper(_count(len(planned), 'plant'))} of {firms} "
-                f"{'is' if len(planned) == 1 else 'are'} lined up to make {_and(drugs)}.",
-                f"{_upper(_by_country(planned))}.")
+        return _lined_up(page)
     if held["booked_by"]:
         made = [s for s in sites.values() if s["revenue"]["size"]]
         return (f"{_and(held['products'])}, {money(held['value'], held['unit'])} of sales in "
@@ -175,10 +273,11 @@ def plants(page: dict) -> tuple:
     sole = max(sites.values(), key=lambda s: s["revenue"]["only_share"] or 0)
     share = sole["revenue"]["only_share"] or 0
     if share < LEADS:
+        does = _steps(page, top["id"], held["products"])
+        said = _made(held["products"], {step for of in does.values() for step in of}, top["place"])
         return (f"{held['share']:.0%} of {_owned(name)} {held['year']} revenue, "
-                f"{money(held['value'], held['unit'])}, comes from "
-                f"{_medicines(held['products'])} made in {top['place']}.",
-                _covered(page) or _coming(page, held["products"]))
+                f"{money(held['value'], held['unit'])}, comes from {said}.",
+                f"{_backup(does)} {_covered(page) or _coming(page, held['products'])}".strip())
     rests = sole["revenue"]
     drugs = rests["only_products"]
     # A company can say "our only plant" and still have an outside firm make the medicine.
@@ -275,7 +374,7 @@ def capacity(page: dict) -> tuple:
         lead += f", with {'at least ' if more else ''}{money(dollars)} announced"
     if not dated:
         return f"{lead}.", "None has a date."
-    return f"{lead}.", f"Next due: {dated[0]['name']}, {dated[0]['due_text'].lower()}."
+    return f"{lead}.", f"Next due: {dated[0]['name']}, {_lower(dated[0]['due_text'])}."
 
 
 # ---- Where the evidence will come from ---------------------------------------------------------
@@ -343,9 +442,11 @@ def _leaning(rows: list, names: dict) -> str:
         return f"{said[0]} None has most of its sites in one country."
     n, top = sum(lean.values()), max(lean, key=lambda c: (lean[c], c))
     where = spoken(names[top][1])
+    whose = _upper(_number(n)) if n < len(rows) else "Both" if n == 2 else "All"
     said.append(f"One has most of its sites in {where}." if n == 1 else
-                f"{_upper(_number(n))} have most of their sites in one country, "
-                f"{'all' if lean[top] == n else _number(lean[top])} of them in {where}.")
+                f"{whose} have most of their sites in {where}." if lean[top] == n else
+                f"{whose} have most of their sites in one country, {_number(lean[top])} of them "
+                f"in {where}.")
     return " ".join(said)
 
 
@@ -392,7 +493,9 @@ def _there(page: dict, sites: list) -> str:
     """Its plants and suppliers in China, and whether one is known to supply the US."""
     name, read = page["name"], page["china"]
     if len(sites) == 1 and sites[0]["group"] == "contract":
-        made = f", which makes {_and(read['made'])}" if read["made"] else ""
+        half = _half({l["step"] for l in sites[0]["links"] if l["mine"] and l["counted"]})
+        made = (f", which makes {f'the {half} of ' if half else ''}{_and(read['made'])}"
+                if read["made"] else "")
         return f"One {name} supplier is in China: {sites[0]['operator']}{made}."
     whole = sum(1 for s in page["sites"] if s["built"])
     some = len(sites) < whole

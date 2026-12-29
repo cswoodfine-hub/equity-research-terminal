@@ -237,7 +237,7 @@ def test_the_evidence_is_said_by_country_with_the_us_always_named(page):
     told = page("BMRN")["answers"]["trials"]
     assert told["lead"] == ("BioMarin's two late-stage trials list 16 sites in four countries: 50% in "
                             "China, 25% in the US and 12% in Spain.")
-    assert told["more"] == ("One lists no US site. Two have most of their sites in one country, one "
+    assert told["more"] == ("One lists no US site. Both have most of their sites in one country, one "
                             "of them in the US.")
 
 
