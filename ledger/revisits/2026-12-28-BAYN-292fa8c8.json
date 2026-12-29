@@ -5,7 +5,7 @@
  "by": "Sanofi audit thread",
  "trigger": "model_change",
  "trigger_ref": "fix 2 of the independent Sanofi audit, 28 December 2026: filed figures read at one exchange rate",
- "scope": "one exchange rate from base to value: the sales mix by currency (data/sales_currency_mix.csv) and the growth of fifteen products and three lines at Bayer's own currency and portfolio adjusted rates",
+ "scope": "one exchange rate from base to value: the sales mix by currency (data/sales_currency_mix.csv), the growth of fifteen products and three lines at the currency and portfolio adjusted rates Bayer prints for the nine months of 2026, and its dollar bonds, litigation and deal payments at today's rate (data/owed_currency.csv)",
  "note": "Found on Sanofi and applied to every filer by one rule; the direction for each company was not known when the rule was written",
  "book": {
   "as_of": "2026-12-28",
@@ -14,11 +14,11 @@
   "price_date": "2026-12-24",
   "gap": -0.871398529692176
  },
- "closed_at": "2026-12-28T23:39:39Z",
+ "closed_at": "2026-12-29T03:55:00Z",
  "before": 17.04,
- "after": 20.6,
+ "after": 20.4,
  "direction": "up",
- "change_pct": 0.20892018779342747,
+ "change_pct": 0.19718309859154926,
  "change_ref": "claude/project-thread-g2jakx",
- "close_note": "Before is main 4ce3cd79 (with PR 130), after is this branch, both on the published book of 28 December 22:53Z with every curated row loaded as the refresh loads it"
+ "close_note": "Measured on the book published 28 Dec 22:53Z, main 4ce3cd79 against this branch. Every fix, step by step, is in docs/changes/claude-project-thread-g2jakx.md."
 }
