@@ -320,7 +320,7 @@ function key(scene) {
 
 function note() {
   const deal = s.view === "supply" && page.tariff.status === "agreement", m = s.view === "people" ? core.measureOf(page, s) : null, whole = m && !m.rows.length;
-  fill(el.note, deal && `The rates on the map are what would apply without ${page.name}'s agreement, which runs to ${core.dateText(page.tariff.until)}.`,
+  fill(el.note, deal && `The rates on the map are what would apply without ${core.whose(page.name)} agreement, which runs to ${core.dateText(page.tariff.until)}.`,
     whole && `No filing read splits its ${people.nounOf(people.rowOf(page, m.total))} by country, so none is shaded.`);
   el.note.hidden = !deal && !whole;
 }

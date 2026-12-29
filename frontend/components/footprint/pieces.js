@@ -88,7 +88,7 @@ export function tariffOn(code, place) {
   const r = page_.tariff.countries[code], deal = page_.tariff.status === "agreement";
   if (!r) return null;
   return fact("US tariff", [code === "US" ? "Made in the US, so none" : `${r.rate}% on a patented medicine made in ${place}`,
-    deal && code !== "US" && h("span", {class: "dated-more"}, `${page_.name}'s own agreement sets it to nothing until ${dateText(page_.tariff.until)}`)], r);
+    deal && code !== "US" && h("span", {class: "dated-more"}, `${core.whose(page_.name)} own agreement sets it to nothing until ${dateText(page_.tariff.until)}`)], r);
 }
 /** A share of a whole on one line: what, how much of it, the figure and the percent. ``full``
  * is the share that fills the bar. A line that opens something is a button. */

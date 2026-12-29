@@ -82,6 +82,9 @@ export function dateText(iso) {
   return [m[3] ? String(Number(m[3])) : "", month, m[1]].filter(Boolean).join(" ");
 }
 
+/** Whose a thing is, as the opening sentence writes it: BioMarin's, United Therapeutics'. */
+export const whose = (name) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
+
 /** A stated period as short as the terminal writes it: Q4 2027, H1 2028. */
 export function brief(when) {
   return (when || "").replace(/^(First|Second|Third|Fourth) (quarter|half) of (\d{4})$/,
@@ -273,7 +276,7 @@ export function mainProject(site) {
 export function alone(page, site) {
   if (!site.revenue.only_products.length) return "";
   const own = site.links.some((l) => l.mine && l.counted && l.sole === "own_only");
-  return own ? `${page.name}'s only plant` : "Only plant";
+  return own ? `${whose(page.name)} only plant` : "Only plant";
 }
 /** A site's name inside a sentence that lists several: "Lonza (Visp)", because many names hold
  * a comma of their own. */

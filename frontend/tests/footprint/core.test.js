@@ -83,6 +83,11 @@ test("key plants are drawn at the sales made there, and only a source makes one 
   assert.deepEqual([next.fill, next.tone], ["none", "up"]);
 });
 
+test("a name that ends in s takes its apostrophe alone, as the opening sentence writes it", () => {
+  assert.equal(core.whose("BioMarin"), "BioMarin's");
+  assert.equal(core.whose("United Therapeutics"), "United Therapeutics'");
+});
+
 test("a company's only plant is not called the only one anywhere", () => {
   const north = core.siteOf(P, "north"), says = (sole) => core.alone(P, {...north, links: north.links.map((l) => (l.sole ? {...l, sole} : l))});
   assert.equal(says("only"), "Only plant");

@@ -36,7 +36,8 @@ file under `data/`, so a corrected address there would make the terminal value 7
    "only plant", each on a row of its own with that field named in `fields`.
 2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
    `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
-   `one_of_two` one of two.
+   `one_of_two` one of two. "We rely entirely on" one firm, or an entire supply made with no approved
+   back-up, says it too.
    `one_of_many` is the exception and needs no quote: ten or more plants on file each make the
    same dose for the patients nearby, as a pharmacy does for a scan. No one of them holds up its
    sales, so the page lights each and counts the sales at none.

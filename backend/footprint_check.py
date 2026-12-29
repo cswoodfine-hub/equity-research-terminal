@@ -35,6 +35,9 @@ TWICE_KM = 10        # two points of one name this close are one town
 WHY = ("name", "postcode", "region")     # how the registry's point for a town was found wrong
 MANY = 10            # plants that make one medicine alike before it can be said to rest on none
 QUOTE_WORDS = 15     # a quote from a web page is shorter than this, and there is one a page
+# How a company says there is no other plant: "our sole supplier", "we rely entirely on" one
+# firm, or "our entire supply, without an approved back-up".
+ONLY = re.compile(r"\b(only|sole|single|one of two|entire|entirely)\b", re.I)
 
 # The evidence a subject like "site:novato-biomarin" is about, and the fields of a row that
 # say more than "this exists" and so need evidence of their own.
@@ -428,8 +431,7 @@ def _evidence(book: dict, ids: dict) -> list:
                     if row[field] and (subject, field) not in parts and not spread]
     out += [f"{subject}: called an only plant, and no quote says so"
             for (subject, field), rows in parts.items() if field == "sole"
-            and not any(re.search(r"\b(only|sole|single|one of two)\b", r["quote"], re.I)
-                        for r in rows)]
+            and not any(ONLY.search(r["quote"]) for r in rows)]
     return out
 
 

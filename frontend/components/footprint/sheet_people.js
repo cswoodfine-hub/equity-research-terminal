@@ -42,7 +42,7 @@ const sitesOf = (sites, rank, act, opened, title) => sites.length > 0 && part("o
 
 export function people(page, s, act, opened) {
   const m = core.measureOf(page, s), order = [m, ...page.people.measures.filter((x) => x !== m)].filter(Boolean), sites = core.ownSites(page);
-  return [head("Sales and staff by country", m ? `Shares are of ${page.name}'s own totals, split as it splits them.` : `No filing read gives ${page.name}'s sales or staff.`),
+  return [head("Sales and staff by country", m ? `Shares are of ${core.whose(page.name)} own totals, split as it splits them.` : `No filing read gives ${core.whose(page.name)} sales or staff.`),
     order.map((x, i) => split(page, x, i, act, opened)), sitesOf(sites, m && m.key === "sales" ? 3 : 1, act, opened, "Its own sites")];
 }
 

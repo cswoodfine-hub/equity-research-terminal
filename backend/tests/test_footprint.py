@@ -176,6 +176,17 @@ def test_an_only_plant_needs_the_sources_words(tmp_path):
                for line in footprint_check.problems(footprint.load(root)))
 
 
+@pytest.mark.parametrize("quote, says", [
+    ("KKC is our sole supplier of commercial quantities of Crysvita.", True),
+    ("We rely entirely on MannKind to manufacture Tyvaso DPI", True),
+    ("We manufacture our entire supply of Orenitram without an approved back-up site.", True),
+    ("one of two manufacturing facilities for VIMIZIM", True),
+    ("We manufacture Orenitram drug product at this location.", False),
+])
+def test_how_a_company_says_there_is_no_other_plant(quote, says):
+    assert bool(footprint_check.ONLY.search(quote)) is says
+
+
 def test_a_products_name_is_read_however_it_is_spaced():
     book = sqlite3.connect(":memory:")
     book.row_factory = sqlite3.Row
@@ -255,11 +266,37 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
     assert novato["only"] == pytest.approx(2_054.141e6)
     assert novato["only_share"] == pytest.approx(0.638, abs=0.001)
     assert got["answers"]["plants"]["lead"] == (
-        "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
-        "BioMarin plant: Novato, California.")
+        "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines whose active "
+        "ingredients are made at only one BioMarin plant: Novato, California.")
     assert got["answers"]["plants"]["more"].startswith(
         "Plants are on file for 97% of 2025 revenue; Roctavian, $36m, is the largest gap.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
+
+
+def test_the_plant_with_no_second_is_named_beside_the_one_most_sales_pass_through():
+    """Tyvaso DPI is finished only at MannKind's plant. United makes its active ingredient, and
+    those of its other medicines, at Silver Spring."""
+    def link(step, sole=""):
+        return {"mine": True, "counted": True, "product": "Tyvaso DPI", "step": step,
+                "sole": sole, "stage": "commercial"}
+
+    def site(key, place, share, only, *links):
+        return {"id": key, "place": place, "links": list(links), "revenue": {
+            "value": share * 3.18e9, "size": share * 3.18e9, "share": share, "unit": "USD",
+            "year": 2025, "booked_by": None, "products": ["Tyvaso DPI"], "others": [],
+            "only": only * 3.18e9, "only_share": only,
+            "only_products": ["Tyvaso DPI"] if only else []}}
+
+    page = {"name": "United Therapeutics", "researched": {"on": TODAY}, "products": [],
+            "matters": ["spring", "danbury"],
+            "revenue": {"total": {"year": 2025}, "placed_share": 1.0, "unplaced": []},
+            "sites": [site("spring", "Silver Spring, Maryland", 0.98, 0, link("api")),
+                      site("danbury", "Danbury, Connecticut", 0.41, 0.41, link("fill", "only"),
+                           link("device", "only"))]}
+    lead, more = words.plants(page)
+    assert lead == ("41% of United Therapeutics' 2025 revenue, $1.30bn, comes from Tyvaso DPI, its "
+                    "finished dose made at only one plant: Danbury, Connecticut.")
+    assert more == "Medicines bringing in 98% pass through Silver Spring, Maryland."
 
 
 def test_each_product_counts_once_at_a_plant_however_many_steps_it_has_there(page):
@@ -469,7 +506,12 @@ def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_mak
     (["A"], {"cells"}, "A, made in Tianjin"),
 ])
 def test_a_plant_is_said_to_make_the_half_it_makes(names, steps, said):
-    assert words._made(names, steps, "Tianjin") == said
+    assert words._made(names, steps, "in Tianjin") == said
+
+
+def test_an_only_plant_is_said_with_the_half_it_makes():
+    assert (words._made(["A"], {"fill"}, "at only one plant: Tianjin")
+            == "A, its finished dose made at only one plant: Tianjin")
 
 
 @pytest.mark.parametrize("steps, said", [

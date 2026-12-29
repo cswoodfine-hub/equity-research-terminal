@@ -89,15 +89,15 @@ def _half(steps: set) -> str:
             "finished dose" if steps <= FINISHED else "")
 
 
-def _made(names: list, steps: set, place: str) -> str:
+def _made(names: list, steps: set, where: str) -> str:
     """Medicines and where they are made, naming the half where the plant does only one."""
     half = _half(steps)
     if not half:
-        return f"{_medicines(names)} made in {place}"
+        return f"{_medicines(names)} made {where}"
     if len(names) > 3:
-        return f"{_medicines(names)} whose {half}s are made in {place}"
+        return f"{_medicines(names)} whose {half}s are made {where}"
     of = f"its {half}" if len(names) == 1 else f"their {half}s"
-    return f"{_medicines(names)} {of} made in {place}"
+    return f"{_medicines(names)} {of} made {where}"
 
 
 # Countries whose names want an article, the two everybody shortens among them.
@@ -203,7 +203,8 @@ def _coming(page: dict, drugs: list) -> str:
     more = [s for s in page["sites"] if any(l["mine"] and l["product"] in drugs
                                             and l["stage"] == "planned" for l in s["links"])]
     if len(more) == 1:
-        return f"One more plant is lined up: {more[0]['name']}. {more[0]['status_text']}."
+        state = "" if more[0]["status"] == "operating" else f" {more[0]['status_text']}."
+        return f"One more plant is lined up: {more[0]['name']}.{state}"
     return (f"{_upper(_count(len(more), 'more plant'))} are lined up: "
             f"{_and([s['name'] for s in more])}." if more else "")
 
@@ -370,7 +371,8 @@ def plants(page: dict) -> tuple:
     share = sole["revenue"]["only_share"] or 0
     if share < LEADS:
         does = _steps(page, top["id"], held["products"])
-        said = _made(held["products"], {step for of in does.values() for step in of}, top["place"])
+        said = _made(held["products"], {step for of in does.values() for step in of},
+                     f"in {top['place']}")
         return (f"{held['share']:.0%} of {_owned(name)} {held['year']} revenue, "
                 f"{money(held['value'], held['unit'])}, comes from {said}.",
                 " ".join(filter(None, (
@@ -379,10 +381,16 @@ def plants(page: dict) -> tuple:
     rests = sole["revenue"]
     drugs = rests["only_products"]
     # A company can say "our only plant" and still have an outside firm make the medicine.
-    whose = f"{name} plant" if any(l["sole"] == "own_only" for l in sole["links"]) else "plant"
+    alone = [l for l in sole["links"] if l["mine"] and l["counted"] and l["product"] in drugs
+             and l["sole"] in ("only", "own_only")]
+    whose = f"{name} plant" if any(l["sole"] == "own_only" for l in alone) else "plant"
+    said = _made(drugs, {l["step"] for l in alone}, f"at only one {whose}: {sole['place']}")
+    # The plant with no second is not always the one that most of the sales pass through.
+    wider = (f"Medicines bringing in {held['share']:.0%} pass through {top['place']}."
+             if top["id"] != sole["id"] and held["share"] - share >= LEADS else "")
     return (f"{share:.0%} of {_owned(name)} {rests['year']} revenue, "
-            f"{money(rests['only'], rests['unit'])}, comes from {_medicines(drugs)} made at only "
-            f"one {whose}: {sole['place']}.", _covered(page) or _coming(page, drugs))
+            f"{money(rests['only'], rests['unit'])}, comes from {said}.",
+            " ".join(filter(None, (wider, _covered(page) or _coming(page, drugs)))))
 
 
 def standing(page: dict) -> tuple:

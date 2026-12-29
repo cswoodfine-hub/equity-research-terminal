@@ -50,7 +50,7 @@ export function renderSheet(host, page, s, act) {
 const ALONE = new Set(["only", "own_only"]);
 const HOW = {owned: "own plant", leased: "leased plant"};
 function what(page, x) {
-  if (x.group === "own") return `${page.name}'s ${HOW[x.role]}`;
+  if (x.group === "own") return `${core.whose(page.name)} ${HOW[x.role]}`;
   if (x.group) return `${x.role === "contract" ? "Contract" : "Partner"} plant run by ${x.operator}`;
   return core.typeText(x);
 }
@@ -60,7 +60,7 @@ const PLACED = {address: "Placed by its street address", postcode: "Placed by it
 function rests(page, x) {
   const r = x.revenue;
   if (r.value) {
-    const of = r.share ? `Medicines made here are ${percent(r.share)} of ${page.name}'s ${r.year} revenue.`
+    const of = r.share ? `Medicines made here are ${percent(r.share)} of ${core.whose(page.name)} ${r.year} revenue.`
       : `${r.year} sales of ${list(r.products)}, booked by ${r.booked_by}.`;
     return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.value, r.unit)),
       h("p", null, of, r.only > 0 && h("span", {class: "hero-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}),

@@ -93,6 +93,9 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - **It names the half of the making a plant does.** "Pylarify, its active ingredient made in Tianjin"
   is not "Pylarify, made in Tianjin". A plant that does both halves, or processes cells, "makes" the
   medicine.
+- **It leads with the plant a source calls the only one**, once a tenth of sales rest on it, and names
+  the half made there too. Where most sales pass through another plant, that one follows: Danbury is the
+  only plant that fills Tyvaso DPI, and 98% of United Therapeutics' sales pass through Silver Spring.
 - **It says whether another plant on file does the same**, one step at a time. A plant that fills the
   dose is no stand-in for the one that makes its ingredient. This counts the plants on file and is no
   claim that the company has no other.
