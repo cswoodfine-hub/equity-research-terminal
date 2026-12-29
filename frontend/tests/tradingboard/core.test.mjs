@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {panel as p, row, col, leaves, fresh, bare, shape, tidy, remove, put, move, swap, carry} from "../../components/tradingboard/tree.js";
 import {READY, burns, priced} from "../../components/tradingboard/boards.js";
 import {reached, PANELS as FUNNEL} from "../../components/tradingboard/opportunities.js";
-import {peersOf, PANELS as COMPANY} from "../../components/tradingboard/panels.js";
+import {aimInk, peersOf, PANELS as COMPANY} from "../../components/tradingboard/panels.js";
 import {markdown} from "../../components/tradingboard/ask.js";
 import {cost} from "../../components/tradingboard/kit.js";
 
@@ -98,4 +98,9 @@ test("a price under a dollar keeps its places and none is drawn for no price", (
   assert.equal(cost(0.0412), "0.041");
   assert.equal(cost(1234.5, true), "1,235");
   assert.equal(cost(12.3), "12.30");
+});
+
+test("our 12-month target is green above the price and red below it", () => {
+  assert.equal(aimInk(110, 100), "#62B08F");
+  assert.equal(aimInk(90, 100), "#E07C65");
 });

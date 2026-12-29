@@ -74,11 +74,13 @@ function bars(d, s) {
   }
   return o;
 }
+/** Our 12-month target is green above the price and red below it, as on every page. */
+export const aimInk = (value, now) => (value < now ? "#E07C65" : "#62B08F");
 const LAY = [
   ["events", "Events", "#8FA3AA"],
   ["avg", "Average", "#5B9BE6"],
   ["sector", "Sector", "#8D9EA5"],
-  ["ours", "Novatalis", "#EC8A72"],
+  ["ours", "Novatalis", ""],
   ["street", "Analysts", "#B9C5C6"],
   ["cone", "Options", "#A89DE0"],
 ];
@@ -105,7 +107,7 @@ export function price(el, d, o, full) {
  <div class="pt"><div class="chips">${LAY.filter((q) => W > 34 * R || !["avg", "cone"].includes(q[0]))
    .map(
      ([k, l, c]) =>
-       `<button data-lay="${k}" style="--c:${c}" aria-pressed="${on(k)}" ${(intr && k !== "avg") || (k === "cone" && !d.next.some((e) => e.optAll)) ? "disabled" : ""}><i></i>${l}</button>`,
+       `<button data-lay="${k}" style="--c:${c || (d.ours == null ? "var(--muted)" : aimInk(d.ours, last[4]))}" aria-pressed="${on(k)}" ${(intr && k !== "avg") || (k === "cone" && !d.next.some((e) => e.optAll)) ? "disabled" : ""}><i></i>${l}</button>`,
    )
    .join(
      "",
@@ -282,22 +284,23 @@ export function price(el, d, o, full) {
     tags.push([Y(d.street.v), cost(d.street.v, true), "#B9C5C6"]);
   }
   if (on("ours") && d.ours) {
-    const x = x1 - 4;
+    const x = x1 - 4,
+      c = aimInk(d.ours, lp);
     s +=
       path(
         [
           [xn - 6, Y(lp)],
           [x, Y(d.ours)],
         ],
-        "#EC8A72",
+        c,
         1.8,
         'stroke-dasharray="5 4"',
       ) +
-      dot(x, Y(d.ours), 3.4, "#EC8A72") +
+      dot(x, Y(d.ours), 3.4, c) +
       text(x - 9, Y(d.ours) + 1.35 * R, "Novatalis", "end", "t hl");
-    tags.push([Y(d.ours), cost(d.ours, true), "#EC8A72"]);
+    tags.push([Y(d.ours), cost(d.ours, true), c]);
   }
-  s += line(pad, Y(lp), x1, Y(lp), "#62B08F", 1, 'stroke-dasharray="2 3" opacity=".7"');
+  s += line(pad, Y(lp), x1, Y(lp), "var(--soft)", 1, 'stroke-dasharray="2 3" opacity=".7"');
   tags.push([Y(lp), cost(lp, lp >= 1000), lp >= prev[4] ? "#4C9A7A" : "#C4553B", 1]);
   tags.sort((a, z) => a[0] - z[0]);
   for (let i = 1; i < tags.length; i++)

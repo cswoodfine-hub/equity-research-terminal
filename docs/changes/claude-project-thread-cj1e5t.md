@@ -37,3 +37,6 @@ again to the same figure.
   `forecast`, one changes: `response_cache`, by three paths added to the list it warms.
 - **On the 2026-12-28 close** the funnel runs 76, 40, 23, 9, 2, 2: Bristol Myers Squibb a buying opportunity
   and Biogen a selling one.
+- **Our 12-month target on the price chart** is green above the price and red below it (`panels.aimInk`), the
+  rule the other pages take from pull request 148; the price's own line is grey, so the two never look alike.
+  Checked on a merge of the two branches: the page fits at 1440x900, 1130x900, 1180x820 and 1280x720.
