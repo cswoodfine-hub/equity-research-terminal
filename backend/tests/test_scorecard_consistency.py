@@ -725,7 +725,11 @@ def page(request, tmp_path_factory):
     ticker = request.param
     app = AppTest.from_file(str(APP), default_timeout=300)
     app.query_params["ticker"] = ticker
-    app.run()
+    with pytest.MonkeyPatch.context() as patch:
+        # The frame checked below is the older Comps page's. The board that took the tab
+        # draws the same scorecard (test_comps_tab_page.py, frontend/tests/compsboard).
+        patch.setenv("ER_COMPS_PAGE", "0")
+        app.run()
     assert not app.exception, [str(e.value)[:400] for e in app.exception]
     args = _full_args(app)
     tmp = tmp_path_factory.mktemp(f"live_{ticker}")
