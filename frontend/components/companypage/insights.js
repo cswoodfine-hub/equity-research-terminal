@@ -111,8 +111,8 @@ export function layout() {
   next();
   bridge($("[data-list=value]"));
   peers();
-  listed("loe", A.loe, loeRow, A.failed.exclusivities ? "did not load, reload in a minute" : "none ahead on file");
-  listed("deals", A.deals, dealRow, A.failed.deals ? "did not load, reload in a minute" : "none on the ledger");
+  listed("loe", A.loe, loeRow, without("exclusivities", "did not load, reload in a minute", "none ahead on file"));
+  listed("deals", A.deals, dealRow, without("deals", "did not load, reload in a minute", "none on the ledger"));
   latest();
   news();
 }
@@ -172,6 +172,9 @@ function fit(el, count, head = 1.4, low = 1.38, high = 2.2) {
   el.style.setProperty("--rh", `${Math.min(high * r, room / n).toFixed(2)}px`);
   return n;
 }
+/* A read still going is neither missing nor failed: the page asks again until it lands. */
+const waits = (read) => A.late.includes(read);
+const without = (read, failed, empty) => (waits(read) ? "Still being worked out" : A.failed[read] ? failed : empty);
 const none = (words) => `<p class="none">${esc(words)}</p>`;
 const cell = (v, tip) => (v ? `<span class="r n" title="${esc(tip || "")}">${esc(v)}</span>` : '<span class="r n m">not held</span>');
 /** Say how many there are where the panel shows fewer, or what is missing beside the heading. */
@@ -277,7 +280,7 @@ function next() {
   count("nx", list.length);
   $(".nx .sub").innerHTML = (priced.length > 1 ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "") + (list.length && !stacked() ? keys() : "");
   if ($(".nx .sub").scrollWidth > $(".nx .sub").clientWidth) $(".nx .keys")?.remove();
-  if (!list.length) { el.innerHTML = none(A.nextFailed || "No dated readout or decision is on file."); return; }
+  if (!list.length) { el.innerHTML = none(A.nextFailed || without("events", "", "No dated readout or decision is on file.")); return; }
   const size = ([r]) => r.up - r.down;
   let show = list;
   if (st.from) show = list.filter(([r]) => r.date.slice(0, 7) >= st.from);
@@ -329,7 +332,7 @@ const stories = () => { const told = A.news.filter((r) => !r.diary); return told
 function news() {
   const el = $("[data-list=news]"), show = stories().slice(0, many());
   count("ne", A.news.length);
-  el.innerHTML = show.length ? show.map(newsCard).join("") : none(A.failed.news ? "The news did not load. Reload in a minute." : "Nothing in the news on file.");
+  el.innerHTML = show.length ? show.map(newsCard).join("") : none(without("news", "The news did not load. Reload in a minute.", "Nothing in the news on file."));
 }
 const SHORT = {Marketed: "Mktd", Pipeline: "Pipe", Research: "Rsch", "To date": "Date", "Before debt": "EV", Today: "Now", "1 year": "1 yr", "12 mths": "12m"};
 const MEANS = {Marketed: "What today\u2019s products are worth", Pipeline: "The drugs in trials, each at its odds", Other: "Income no product model holds", Research: "What research not yet started should return", Costs: "General costs, tax and the cost of growth", "To date": "Carried forward to the last close", Cash: "Cash less debt, and deals since", Debt: "Debt less cash, and deals since", Today: "What a share is worth now", "Before debt": "The business before its cash and debt", "1 year": "A year\u2019s growth at the cost of equity", "12 mths": "What a share should be worth in 12 months"};
@@ -341,7 +344,7 @@ function bridge(el) {
   $(".vl .sub").textContent = v.bars.length ? "$ a share" : "";
   count("vl", v.steps.length);
   $(".vl .all").textContent = "Every step";
-  if (!v.bars.length) { el.innerHTML = none(`No bridge: ${v.why}.`) + A.expects.map((x) => `<p class="exp"><b>${esc(x[0])}</b> <span class="m">${esc(x[1])}</span></p>`).join(""); return; }
+  if (!v.bars.length) { el.innerHTML = none(waits("forecast") || waits("value") ? "The bridge is still being worked out. It fills in here by itself." : `No bridge: ${v.why}.`) + A.expects.map((x) => `<p class="exp"><b>${esc(x[0])}</b> <span class="m">${esc(x[1])}</span></p>`).join(""); return; }
   const W = el.clientWidth, H = stacked() ? 260 : el.clientHeight, n = v.bars.length, bw = W / n, top = 1.75 * r, foot = 1.75 * r, wide = Math.min(bw * 0.72, 4.6 * r);
   let run = 0;
   const bars = v.bars.map((b) => { const from = b.end ? 0 : run, to = b.end ? b.value : run + b.value; run = to; return {...b, from, to}; });

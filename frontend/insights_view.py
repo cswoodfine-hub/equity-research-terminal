@@ -106,7 +106,8 @@ def call(got: dict, rated: dict, sotp: dict | None, close, reason: str = "") -> 
                          **_against(float(got["value"].replace(",", "")) / close - 1
                                     if _num(close) and close else None, close)},
                 "asks": "We hold no value of our own for this company."}
-    return {"word": "No value", "tone": "", "moveTone": "", "value": "", "tip": "",
+    return {"word": "Working it out" if got.get("waiting") else "No value",
+            "tone": "", "moveTone": "", "value": "", "tip": "",
             "why": got.get("note_tip") or got.get("tip") or reason, "ours": False,
             "line": {"lead": got.get("sub") or "Not modelled, and no analysts\u2019 target on file.",
                      "move": "", "rest": ""}, "asks": ""}

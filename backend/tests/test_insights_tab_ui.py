@@ -187,6 +187,50 @@ def test_a_rating_that_did_not_load_is_said_to_have_failed_not_replaced(view):
     assert call["sub"] == "The rating did not load; reload in a minute."
 
 
+def test_a_rating_still_being_worked_out_is_not_said_to_have_failed(view):
+    """2026-12-29: Pfizer's first load after a restart read "No value: the rating did not
+    load; reload in a minute", when it was on its way."""
+    import insights_view as IV
+    call = IV.call(view["_ki_call_waiting"](), {}, None, 10.0)
+    assert call["word"] == "Working it out" and not call["value"]
+    assert "fills in here by itself" in call["line"]["lead"]
+    assert "did not load" not in str(call)
+    assert IV.call(view["_ki_call_failed"]("timed out"), {}, None, 10.0)["word"] == "No value"
+
+
+def test_the_page_draws_each_slow_read_as_it_lands_and_asks_for_none_twice(view, monkeypatch):
+    """The slowest read used to hold back all the others for up to two minutes."""
+    import threading
+    gates = {"fair-value?rating_only=true": threading.Event(), "breakpoints": threading.Event()}
+    calls = []
+
+    def api_get(base, path, timeout=30):
+        name = path.split("/", 3)[-1]
+        calls.append(name)
+        if name in gates and not gates[name].wait(10):
+            raise TimeoutError
+        if name == "news":
+            raise OSError("refused.")
+        return {"read": name}
+
+    space = view["_ki_read_all"].__globals__
+    for name, value in (("api_get", api_get), ("threading", threading), ("urllib", urllib),
+                        ("_KI_QUICK_S", 0.3), ("_KI_PATIENT_S", 20)):
+        monkeypatch.setitem(space, name, value)
+    monkeypatch.setitem(space, "socket", __import__("socket"))
+    held = {"nonce": None}
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held)
+    assert set(late) == {"value", "breakpoints"} and failed == {"news": "refused"}
+    assert got["forecast"] == {"read": "forecast-verdict"} and got["value"] == {}
+    gates["fair-value?rating_only=true"].set()                 # the value lands, the rest is slow
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held, True)
+    assert got["value"] and late == ["breakpoints"]
+    gates["breakpoints"].set()
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held, True)
+    assert got["breakpoints"] and not late and got["value"] and not held["asked"] and not held["landed"]
+    assert {calls.count(c) for c in set(calls) - {"news"}} == {1}
+
+
 def test_a_range_is_whole_figures_only_where_its_low_end_is_100_or_more(view):
     """MRNA's 12-month range is 18.82 to 19.12: whole figures read it as "19 to 19"."""
     fmt = view["_ki_range_fmt"]
@@ -3272,8 +3316,8 @@ def tab(request):
     ticker = request.param
     test = AppTest.from_file(str(APP), default_timeout=180)
     test.query_params["ticker"] = ticker
-    # As the frame asks for itself where a read was slow on arrival: wait for every one.
-    test.session_state[f"insights_tab_{ticker}"] = {"wants": {"all"}, "nonce": None}
+    # No frame here to ask again for a read that was slow on arrival: wait for every one.
+    test.session_state[f"insights_tab_{ticker}"] = {"wait": 120, "nonce": None}
     test.run()
     assert not test.exception, [str(e.value)[:400] for e in test.exception]
     t = urllib.parse.quote(ticker)

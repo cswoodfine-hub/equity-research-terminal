@@ -19,6 +19,8 @@ import json
 import re
 import socket
 import os
+import threading
+import time
 import types
 from collections import Counter
 import urllib.error
@@ -8127,6 +8129,12 @@ def _ki_call_failed(error) -> dict:
             "move_tone": "", "sub": "The rating did not load; reload in a minute.", "note": ""}
 
 
+def _ki_call_waiting() -> dict:
+    """The call while the rating is still being worked out, which is not a failure."""
+    return {**_ki_call_failed(_KI_WAITING), "waiting": True,
+            "sub": "The 12-month value is still being worked out. It fills in here by itself."}
+
+
 def _ki_figures(series: dict, call: dict, momentum: dict = None, street: dict = None,
                 multiple: dict = None, multiple_place: dict = None) -> list:
     """The market row under the call, five cells of (value, key, tone, tip): the close,
@@ -9094,7 +9102,9 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
                       "not in the value.")
             facts.append(f"the model covers {cover:.0%} of revenue")
     elif modelled and rating_failed:
-        lead = (f"The rating did not load ({str(rating_failed).rstrip('.')}), so the note has "
+        lead = ("The 12-month value is still being worked out, and the note fills in with it."
+                if rating_failed == _KI_WAITING else
+                f"The rating did not load ({str(rating_failed).rstrip('.')}), so the note has "
                 "no 12-month value to set against the price.")
         p1.append(lead)
         facts.append("rating: did not load")
@@ -9107,7 +9117,9 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
             p1.append(street_line())
             facts.append(f"street target {_ki_money(tgt)}")
     elif failed:
-        lead = (f"The forecast did not load ({str(failed).rstrip('.')}), so the note has no "
+        lead = ("The forecast is still being worked out, and the note fills in with it."
+                if failed == _KI_WAITING else
+                f"The forecast did not load ({str(failed).rstrip('.')}), so the note has no "
                 "value to set against the price.")
         p1.append(lead)
         facts.append("forecast: did not load")
@@ -10112,18 +10124,33 @@ def _key_insights_tab(api_base: str, ticker: str, feed: list, prices: dict) -> N
 
     The figures are the tab's own builders' (``_ki_*``) over reads the neighbouring tabs
     share; ``insights_view`` words and orders them. The reads run side by side and each may
-    fail alone, which costs its panel and says so. A read still being worked out after
-    ``QUICK_S`` is asked for again once the rest is on screen, and waited for."""
-    held = st.session_state.setdefault(f"insights_tab_{ticker}", {"wants": set(), "nonce": None})
+    fail alone, which costs its panel and says so. A read still being worked out when the page is
+    first drawn fills in by itself as it lands (``_ki_read_all``)."""
+    from concurrent.futures import wait as wait_for
+    held = st.session_state.setdefault(f"insights_tab_{ticker}", {"nonce": None})
 
     @st.fragment
     def tab():
-        _key_insights_frame(api_base, ticker, feed, prices, held)
+        spot, tick = st.empty(), st.empty()
+        with spot.container():
+            missing = _key_insights_frame(api_base, ticker, feed, prices, held, first=True)
+        # The frame's own question is answered only when the whole app has run, and the tabs
+        # after this one can take minutes just after a restart. So the figures the page is
+        # for are waited for here, with the rest of it already on screen.
+        until = time.monotonic() + _KI_FIRST_S
+        while missing and time.monotonic() < until and not all(f.done() for f in missing):
+            wait_for(missing, 1)
+            tick.empty()                    # lets a click made meanwhile be acted on
+        if missing:
+            with spot.container():
+                _key_insights_frame(api_base, ticker, feed, prices, held)
 
     tab()
 
 
 _KI_QUICK_S, _KI_PATIENT_S = 8, 120
+_KI_FIRST, _KI_FIRST_S = ("value", "forecast", "events"), 90
+_KI_WAITING = "still being worked out"
 _KI_READS = {
     "value": "fair-value?rating_only=true", "forecast": "forecast-verdict",
     "exclusivities": "exclusivities", "breakpoints": "breakpoints", "events": "comps-context",
@@ -10133,19 +10160,52 @@ _KI_READS = {
 }
 
 
-def _ki_read_all(api_base: str, ticker: str, wait: int) -> tuple:
+def _ki_read_all(api_base: str, ticker: str, held: dict, again: bool = False) -> tuple:
     """Every read of the page at once: ({name: answer}, {name: why it failed}, [names still
-    being worked out after ``wait`` seconds])."""
-    from concurrent.futures import ThreadPoolExecutor
+    being worked out]).
+
+    The first run waits ``_KI_QUICK_S`` for all of them. A read not back by then keeps going
+    in ``held`` and the page is drawn without it; the frame asks for the page again at once
+    (``again``), and that run waits only until one of those is back. So the value is on screen when it is
+    known, however long the slowest read takes, and no read is asked for twice while it runs
+    (each would hold one of the API's workers). What has landed is kept until all of it has."""
+    from concurrent.futures import FIRST_COMPLETED, Future, wait
     paths = {name: f"/companies/{urllib.parse.quote(ticker)}/{path}"
              for name, path in _KI_READS.items()}
     paths["sector"] = "/benchmarks/XLV/closes"
-    got, failed, late = {}, {}, []
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        asked = {name: pool.submit(api_get, api_base, path, wait) for name, path in paths.items()}
-    for name, answer in asked.items():
+    asked = held.setdefault("asked", {})
+    landed = held.setdefault("landed", {})
+    if not again:
+        landed.clear()
+    carried = list(asked.values())
+
+    def read(path: str, answer: Future) -> None:
         try:
-            got[name] = answer.result() or {}
+            answer.set_result(api_get(api_base, path, _KI_PATIENT_S))
+        except BaseException as exc:            # the run that collects it says what it was
+            answer.set_exception(exc)
+
+    for name, path in paths.items():
+        if name not in asked and name not in landed:
+            asked[name] = Future()
+            # A daemon, so a read still going never holds up the app when it is stopped.
+            threading.Thread(target=read, args=(path, asked[name]), daemon=True).start()
+    if again and carried:
+        wait(carried, _KI_PATIENT_S, FIRST_COMPLETED)
+        wait(asked.values(), 1)                 # and whatever lands with it
+    else:
+        wait(asked.values(), held.get("wait", _KI_QUICK_S))
+    got, failed, late = {}, {}, []
+    for name in paths:
+        if name in landed:
+            got[name] = landed[name]
+            continue
+        if not asked[name].done():
+            got[name] = {}
+            late.append(name)
+            continue
+        try:
+            got[name] = landed[name] = asked.pop(name).result() or {}
         except (OSError, ValueError) as exc:
             got[name] = {}
             # On Python 3.9 a socket's timeout is its own class.
@@ -10153,12 +10213,16 @@ def _ki_read_all(api_base: str, ticker: str, wait: int) -> tuple:
                 late.append(name)
             else:
                 failed[name] = str(exc).rstrip(".")
+    if not late:
+        landed.clear()
     return got, failed, late
 
 
 def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
-                        held: dict) -> None:
-    """One drawing of the Key insights page: the reads, the payload, the frame."""
+                        held: dict, first: bool = False) -> list:
+    """One drawing of the Key insights page: the reads, the payload, the frame. On the
+    ``first`` of a run, the reads still going that the page is not worth much without; the
+    frame is then drawn under a name of its own, since one run cannot draw a name twice."""
     import hashlib
 
     import drivers as DRV
@@ -10170,8 +10234,6 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     asked, want = st.session_state.get(key) or {}, None
     if asked.get("nonce") != held["nonce"]:
         held["nonce"], want = asked.get("nonce"), asked.get("want")
-        if want == "all":
-            held["wants"].add("all")
 
     problem = None
     try:
@@ -10193,17 +10255,16 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     except (TypeError, ValueError):
         pass
 
-    got, failed, late = _ki_read_all(
-        api_base, ticker, _KI_PATIENT_S if "all" in held["wants"] else _KI_QUICK_S)
+    got, failed, late = _ki_read_all(api_base, ticker, held, want == "all" or not first)
 
     # The call. A value that did not load is said not to have loaded: falling back to the
     # street there would print a street target beside the model's own bridge.
-    fv, missing = got["value"], failed.get("value") or ("value" in late and "still being worked out")
+    fv, missing = got["value"], failed.get("value") or ("value" in late and _KI_WAITING)
     rated = fv.get("rating") if isinstance(fv.get("rating"), dict) else {}
     series = _ki_year_series(prices.get("points") or [])
     street = ((record.get("street") or {}).get("price_target")
               if isinstance(record.get("street"), dict) else None)
-    call = (_ki_call_failed(missing) if missing
+    call = (_ki_call_waiting() if "value" in late else _ki_call_failed(missing) if missing
             else _ki_call(rated, fv.get("reason"), series, street))
     momentum = _ki_metric(company, ("rel_1y",)) if company else None
     multiple = ((company or {}).get("facts") or {}).get("multiple")
@@ -10212,7 +10273,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     figures = _ki_figures(series, call, momentum, street, multiple, mplace)
 
     verdict = got["forecast"] or None
-    unread = failed.get("forecast") or ("forecast" in late and "still being worked out") or None
+    unread = failed.get("forecast") or ("forecast" in late and _KI_WAITING) or None
     fstate = _ki_forecast_state(verdict, unread)
     modelled = fstate == "modelled"
     sotp = (verdict or {}).get("sotp") or {} if modelled else {}
@@ -10318,9 +10379,11 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
         "sales": IV.sales(got["sales forecast"]),
         "assets": IV.assets(
             key_assets(shown=10_000), verdict, held_sales, year, ahead,
-            empty=(f"The forecast did not load: {unread}." if fstate == "failed" else "")),
+            empty=("The forecast is still being worked out." if unread == _KI_WAITING else
+                   f"The forecast did not load: {unread}." if fstate == "failed" else "")),
         "next": ahead, "moves": moves,
-        "nextFailed": "" if events_ok else "The dated events did not load. Reload in a minute.",
+        "nextFailed": ("" if events_ok or "events" in late
+                       else "The dated events did not load. Reload in a minute."),
         "value": (IV.bridge(_ki_bridge(sotp, target if rated.get("ok") else None), sotp, close)
                   if modelled else {"bars": [], "steps": [],
                                     "why": unread or "this company is not modelled"}),
@@ -10334,7 +10397,9 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
                                     (company or {}).get("name") or record.get("name") or ""),
                         ticker),
     }
-    companypage.show("insights", data, key=key)
+    missing = [held["asked"][name] for name in _KI_FIRST if name in held["asked"]] if first else []
+    companypage.show("insights", data, key=key + "_first" if missing else key)
+    return missing
 
 
 _PULSE_TIERS = {1: "T1", 2: "T2", 3: "T3"}
