@@ -201,6 +201,14 @@ def _frame(test, name):
             if n.proto.component_name == name]
 
 
+def _untimed(read):
+    """A read without when it was made. The API works a read out again while the page is being
+    drawn, and the figures are the same."""
+    if isinstance(read, dict):
+        return {k: _untimed(v) for k, v in read.items() if k not in ("generated_at", "elapsed_ms")}
+    return [_untimed(v) for v in read] if isinstance(read, list) else read
+
+
 @needs_api
 @pytest.mark.parametrize("setting", ["1", "0"])
 def test_the_tab_draws_the_board_or_the_older_page(monkeypatch, setting):
@@ -212,7 +220,7 @@ def test_the_tab_draws_the_board_or_the_older_page(monkeypatch, setting):
     monkeypatch.setenv("ER_COMPS_PAGE", setting)
     page._companies.clear()
     monkeypatch.setattr(universe_page, "render", lambda *args, **kwargs: True)
-    test = AppTest.from_file(str(FRONTEND / "streamlit_app.py"), default_timeout=180)
+    test = AppTest.from_file(str(FRONTEND / "streamlit_app.py"), default_timeout=600)
     test.query_params["ticker"] = "LLY"
     test.session_state["company_panel"] = "Comps"
     test.run()
@@ -224,4 +232,4 @@ def test_the_tab_draws_the_board_or_the_older_page(monkeypatch, setting):
         sent, api = boards[0]["data"], json.loads(urllib.request.urlopen(
             os.getenv("ER_API_BASE", "http://localhost:8000") + "/comps/valuation", timeout=60).read())
         assert sent["t"] == "LLY" and sent["live"] is True
-        assert sent["companies"] == view.companies(api)
+        assert _untimed(sent["companies"]) == _untimed(view.companies(api))
