@@ -27,35 +27,34 @@ function copyFonts() {
   return false;
 }
 
-const GUTTER = 14, LEAST = 540, STACK_BELOW = 1000;
+const GUTTER = 14, LEAST = 300, TALL_BELOW = 900;
 let height = 0;
-export const stacked = () => window.innerWidth < STACK_BELOW;
+/* An upright tablet: the board goes under the map, not beside it. */
+export const tall = () => window.innerWidth < TALL_BELOW;
 
-/* From this frame's top to the bottom of the window. Where the host cannot be measured the
-   least height stands. A narrow window stacks the panels and is as tall as what it holds. */
+/* From this frame's top to the bottom of the window, whatever its shape, so nothing on the
+   tab scrolls. Where the host cannot be measured a laptop's height stands. */
 function measure() {
-  let want = LEAST;
-  if (stacked()) want = Math.ceil($("#page").scrollHeight) + 4;
-  else {
-    try {
-      const f = window.frameElement, main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement;
-      const top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
-      want = Math.max(LEAST, Math.floor(window.parent.innerHeight - top - GUTTER));
-    } catch (e) { /* the least height */ }
-  }
+  let want = 640;
+  try {
+    const f = window.frameElement, main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement;
+    const top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
+    want = Math.max(LEAST, Math.floor(window.parent.innerHeight - top - GUTTER));
+  } catch (e) { /* as above */ }
   if (Math.abs(want - height) > 1) { height = want; post("streamlit:setFrameHeight", {height}); }
 }
 
-/* Type follows the window, between 9.6 and 15 pixels. */
+/* Type follows the window, between 8.5 and 15 pixels: a short one has smaller type, not a scroll. */
 function scale() {
-  let tall = 900;
-  try { tall = window.parent.innerHeight; } catch (e) { /* as above */ }
-  const w = window.innerWidth, least = w < 1210 ? 9.6 : w < 1350 ? 10.2 : 11;
-  const px = stacked() ? 12 : Math.max(least, Math.min(15, 0.00835 * w, 0.01456 * tall)), root = document.documentElement.style;
+  let high = 900;
+  try { high = window.parent.innerHeight; } catch (e) { /* as above */ }
+  const w = window.innerWidth, least = Math.min(w < 1100 ? 9 : w < 1210 ? 9.6 : w < 1350 ? 10.2 : 11, Math.max(8.5, 0.0148 * high));
+  const px = tall() ? Math.max(8.5, Math.min(13, 0.0128 * w, 0.0098 * high)) : Math.max(least, Math.min(15, 0.00835 * w, 0.01456 * high)), root = document.documentElement.style;
   root.fontSize = px.toFixed(2) + "px";
-  root.setProperty("--sm", Math.max(10, px * 0.86).toFixed(2) + "px");
+  root.setProperty("--sm", Math.max(Math.min(10, px), px * 0.86).toFixed(2) + "px");
   root.setProperty("--g", Math.round(px * 0.7) + "px");
-  document.body.classList.toggle("stacked", stacked());
+  document.body.classList.toggle("tall", tall());
+  document.body.classList.toggle("slim", w < 1130);
 }
 
 /** Run a page in this frame. `render(args)` takes new data and says whether to draw;
@@ -65,11 +64,10 @@ export function start({render, layout}) {
   const settle = () => {
     queued = 0;
     if (!window.innerWidth) return;              // a tab not open has no width yet
-    if (!stacked()) measure();
+    measure();
     scale();
-    const now = [window.innerWidth, stacked() ? 0 : window.innerHeight, rem()].join();
+    const now = [window.innerWidth, window.innerHeight, rem()].join();
     if (ready && now !== size) { size = now; layout(); }
-    if (stacked()) measure();
   };
   const again = () => { if (!queued) queued = requestAnimationFrame(settle); };
   const refit = () => { size = ""; again(); };

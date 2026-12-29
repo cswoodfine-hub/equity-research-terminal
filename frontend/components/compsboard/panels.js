@@ -143,7 +143,7 @@ export function words() {
 /** The ranked board: the group's companies on every score, the price beside them. */
 export function board() {
   const id = cohort(S.t), sc = SC.cohorts[id], all = people(), pil = sc.pillars.map((p) => p.id).filter(business);
-  const g = `1.7rem 3.6rem minmax(4.6rem,1fr) repeat(${pil.length},${{big_pharma: "4.7rem", commercial: "5rem", clinical: "6rem"}[id]}) .4rem 4.4rem 5.4rem 5.1rem`;
+  const g = `1.7rem 3.5rem minmax(4.4rem,1fr) repeat(${pil.length},minmax(0,${{big_pharma: "4.7rem", commercial: "5rem", clinical: "6rem"}[id]})) .3rem minmax(0,4.4rem) minmax(4.6rem,5.4rem) minmax(4.3rem,5.1rem)`;
   const by = {rank: (t) => -(SC.companies[t].rank || 99), value: (t) => SC.companies[t].value, nov: upN, ana: (t) => valOf(t, "pt_upside"), ...Object.fromEntries(pil.map((p) => [p, (t) => score(t, p)]))};
   const key = by[S.sort] ? S.sort : "rank", at = (t) => (num(by[key](t)) ? by[key](t) : -1e9), rows = [...all].sort((a, b) => at(b) - at(a));
   const head = (k, l, t, c = "tc") => `<button class="${c}${key === k ? " so" : ""}" data-act="sort" data-v="${k}"${tip(t)}>${l}</button>`;
@@ -173,7 +173,7 @@ export function whyCompany(t) {
 export function fullTable() {
   const pre = S.preset || colset().preset, cols = K.PRESET_BY_ID[pre].columns, st = V.table.stats, rows = V.table.rows.slice();
   if (S.tsort) { const v = (r) => (r.cells[S.tsort] && num(r.cells[S.tsort].v) ? r.cells[S.tsort].v : -1e15); rows.sort((a, b) => v(b) - v(a)); }
-  const g = `15rem 4rem repeat(${cols.length},minmax(0,1fr))`;
+  const g = `minmax(7rem,15rem) 3.6rem repeat(${cols.length},minmax(0,1fr))`;
   const ce = (r, id) => {
     const c = r.cells[id], d = K.COLUMN_BY_ID[id], p = c.pct, ok = c.status === "ok" && num(c.v);
     const col = !ok || !num(p) ? "" : d.dir === "n" || id === "pipeline_rnpv" ? `background:color-mix(in oklab,#5A7F8C ${Math.round(Math.abs(p - 50) * 0.9)}%,transparent)` : heat(d.dir === "+" ? p : 100 - p);

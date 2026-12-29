@@ -168,12 +168,11 @@ td { padding: .28rem .55rem; border-bottom: 1px solid var(--rule); text-align: r
 tr[data-act] { cursor: pointer; } tr[data-act]:hover td { background: #22333A; } tr.mi td { background: #16302B; }
 #tip { position: fixed; z-index: 20; max-width: 21rem; padding: .5rem .7rem; background: #22333A; border: 1px solid #3a4f57; border-radius: 4px; box-shadow: 0 10px 30px #04080acc; line-height: 1.38; pointer-events: none; }
 
-/* a narrow window: one panel under another */
-.stacked { overflow: visible; } .stacked #page { height: auto; }
-.stacked .bar { flex-wrap: wrap; height: auto; padding: .4rem 0 .7rem; } .stacked .bar .end { margin-left: 0; flex-wrap: wrap; } .stacked .bar .sw { flex-wrap: wrap; }
-.stacked main { display: block; } .stacked .col, .stacked .two { display: block; }
-.stacked .p { height: 27rem; margin-bottom: .7rem; overflow-x: auto; } .stacked .p.wide { height: auto; min-height: 20rem; }
-.stacked .p.wide .tb, .stacked .mx { min-width: 44rem; } .stacked .p.wide .tr { min-height: 2.1rem; } .stacked [data-p=map] { height: 27rem !important; }
-.stacked .h { flex-wrap: wrap; } .stacked .key { flex-wrap: wrap; } .stacked .tb:not(.wide .tb) { overflow-y: auto; }
-.stacked .tiles { height: auto; grid-template-columns: repeat(auto-fill,minmax(9rem,1fr)) !important; } .stacked .tile { height: 4.4rem; }
-.stacked .drop { left: 0; right: 0; width: auto; max-height: 40rem; }
+/* an upright tablet: the map, the two panels, then the board, all in the window */
+.tall main { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,53fr) minmax(0,47fr); } .tall main.one { grid-template-rows: minmax(0,1fr); }
+.tall .col:first-child { grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+.tall .tiles { height: 8.6rem; grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+.tall .drop { left: 0; right: 0; width: auto; }
+/* a small tablet on its side */
+.slim .tr { column-gap: .35rem; } .slim .tr.hd.bg { font-size: 1rem; } .slim .two .sw > * { padding: 0 .3rem; }
+.slim [data-p=table] .v { padding-right: .15rem; } .slim [data-p=table] .hint { display: none; } .slim [data-p=table] .tr.hd { height: 3.2rem; white-space: normal; line-height: 1.1; }

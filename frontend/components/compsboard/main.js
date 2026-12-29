@@ -2,7 +2,7 @@
 // share the height. Python sends the companies at once and the other pages' figures when
 // they are opened; what has arrived is kept here, so going back to a page asks for nothing.
 import * as core from "../components.compsval.compsval/core.js";
-import {start, say, $, $$, rem, stacked} from "./frame.js";
+import {start, say, $, $$, rem} from "./frame.js";
 import {clamp} from "./kit.js";
 import {S, K, P, A, D, bind, co, setCompanies, recall, keep, keepMetric, editPeer, resetPeers, derive, cohort, engineOf, indId} from "./state.js";
 import {CHARTS} from "./charts.js";
@@ -95,7 +95,6 @@ function paint() {
 /** Rows a short screen has no room for are taken off the end and counted; the company's own
  *  stays. A panel of words loses its last lines the same way. */
 function fit() {
-  if (stacked()) return;
   for (const tb of $$("[data-fit]")) {
     const rows = [...tb.children].filter((e) => !e.classList.contains("hd")), heads = $$(".hd", tb).reduce((q, e) => q + e.offsetHeight, 0);
     const n = Math.max(2, Math.floor((tb.clientHeight - heads) / (+tb.dataset.fit * rem())));

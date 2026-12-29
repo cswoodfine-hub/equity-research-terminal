@@ -26,8 +26,11 @@ the page, so a wrong ranking is easier to see than it was.
 - **Not carried over**: the table's own columns, currency switch, saved layouts and undo, and a P/E column on the
   board (P/E is in the panels and the full table). The older page has them.
 - **Checked** on the published book of 2026-12-29, all 76 companies, every page and every choice on it:
-  1440x790 and 1280x720, and part of the list at 1920x1000 and 1180x760. No page scrolls, no figure is cut off and
-  no script fails. On Streamlit 1.50 with Python 3.9 and on 1.68.
+  1440x790 and 1280x720, and part of the list at 1920x1000, 1280x600, 1180x740, 1024x690, 820x1100 and 768x960. No page
+  scrolls in either direction, no figure is cut off and no script fails. On Streamlit 1.50 with Python 3.9 and on 1.68.
+- **The tab is fixed to the window** at every size (Charles, 2026-12-29). `frame.js` takes the height left under the tabs
+  whatever it is; type shrinks to 8.5px before anything is lost. It does not stack and scroll on a narrow window, as
+  the Financials frame does.
 - **Failing before this branch and still failing**:
   `test_scorecard_consistency.py::test_live_the_readouts_name_catalyst_assets_soonest_first[VRTX]` ("mid-2027" is not
   a year), the same on main at e5c85aa.

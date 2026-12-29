@@ -6,8 +6,10 @@ disease area, biggest pipeline.
 
 ## The pages
 
-Four pages, each one screen with no scrolling down to 1000px wide; narrower, the panels stack. All four
-share one shape: a large map on the left, the ranked board on the right, and under the map a panel that
+Four pages, each fixed to the window: nothing on the tab scrolls, up, down or sideways (Charles, 2026-12-29:
+"unscrollable as in the whole screen is fixxed"). A short window has smaller type; an upright tablet, under 900px
+wide, puts the board under the map. Only a long list opened over the page (all the drugs in a disease, how a score is
+worked out) moves inside its own box. All four share one shape: a large map on the left, the ranked board on the right, and under the map a panel that
 says why whatever is pressed stands where it does. One frame, `frontend/components/compsboard/`, fills the
 window under the tabs. Big pharma has all four; the other companies have Companies and Pipelines.
 
