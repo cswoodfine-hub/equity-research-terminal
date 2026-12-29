@@ -24,7 +24,7 @@ The first three drugs of all 11 diseases were then checked. The same faults stoo
 - Small cell lung cancer is not non-small cell, juvenile arthritis is not rheumatoid arthritis.
 - DREAMM-7's control arm spells bortezomib "Bor", so Blenrep is what the trial tested; an arm called "PBO" is a placebo.
 - A label is read across every row of the same brand or compound.
-- `data/asset_alias_map.csv`: LY3437943 is retatrutide (NCT05936151's own title says so). Its obesity Phase 2 (NCT04881760, 338 people) was matched to no drug. It joins the ranking at the next refresh.
+- `data/asset_alias_map.csv`: LY3437943 is retatrutide (NCT05936151's own title says so). Its obesity Phase 2 (NCT04881760, 338 people) was matched to no drug. Its results are fetched at the next refresh. Tried on a copy of the book, it is then ranked 6th of 10 in obesity (66, range 3 to 9): efficacy 94, held back by one Phase 2 trial.
 
 ## Judgement
 
