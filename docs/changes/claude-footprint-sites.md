@@ -6,7 +6,7 @@ identical.
 
 - **Site records for the other 71 companies**, read on 28 and 29 December 2026: big pharma's other 17, 24
   with a product on sale or a decision due, and the last 30. All 76 are researched. The registers hold
-  914 sites, 2,930 links between a medicine and a plant, 3,164 FDA inspections, 7 warning letters,
+  914 sites, 2,932 links between a medicine and a plant, 3,164 FDA inspections, 7 warning letters,
   5 rejections and 126 projects.
   - **Big pharma.** A making plant is on file for medicines worth 79% (Biogen) to 100% of the 2025
     sales of the medicines the book carries, and over 90% for 15 of the 17. Against all company sales

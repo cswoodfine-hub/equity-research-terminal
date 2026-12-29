@@ -136,7 +136,7 @@ a:hover { text-decoration-color: var(--text); }
 /* The shades of a share, each on plain land as the map paints it, and where one ends. */
 .ramp { display: grid; grid-auto-flow: column; grid-auto-columns: 34px; padding: 4px 0 2px; font-family: var(--font-mono); }
 .ramp span { position: relative; padding-bottom: 17px; }
-.ramp i { display: block; height: 10px; background: color-mix(in srgb, var(--land), var(--fda) var(--much)); }
+.ramp i { --much: 0%; display: block; height: 10px; background: color-mix(in srgb, var(--land), var(--fda) var(--much)); }
 .ramp b { position: absolute; left: 0; top: 11px; transform: translateX(-50%); font-weight: 400; }
 .size-ring { fill: none; stroke: var(--up); stroke-width: 1.4; }
 .ring-key { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.6px solid var(--text); background: radial-gradient(var(--up) 0 3px, transparent 3.6px); flex: none; }
