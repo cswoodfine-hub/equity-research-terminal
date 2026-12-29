@@ -382,3 +382,28 @@ def test_a_date_carries_the_sentence_and_page_it_rests_on():
                           "source_url": "v"}) == ("PDUFA text", "v")
     assert S.date_source({"study": "NCT05678673", "date_confidence": "estimated"}) == \
         (None, "https://clinicaltrials.gov/study/NCT05678673")
+
+
+def test_a_second_reader_never_gets_a_half_filled_read(monkeypatch):
+    """The page raised KeyError: 'record' when it was opened while another request was still
+    filling the memo: the entry went in before its record did."""
+    seen = []
+
+    class Conn:
+        def close(self):
+            pass
+
+    def record(_db):
+        seen.append(dict(S._MEMO))              # what another request would find just now
+        return {"scores": []}
+    S._MEMO.clear()
+    monkeypatch.setattr(S, "_stamp", lambda db: ("s",))
+    monkeypatch.setattr(S.db, "get_connection", lambda db: Conn())
+    monkeypatch.setattr(S, "load", lambda conn, today: {"today": today})
+    monkeypatch.setattr(S, "_record", record)
+    try:
+        got = S.inputs_for(None, TODAY)
+        assert seen == [{}] and got["record"] == {"scores": []}
+        assert S.inputs_for(None, TODAY) is got and len(seen) == 1
+    finally:
+        S._MEMO.clear()
