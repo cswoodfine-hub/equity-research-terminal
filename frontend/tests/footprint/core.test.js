@@ -285,6 +285,22 @@ test("a figure outside the year's total says whose it is or what year it is", ()
   assert.equal(core.apartFrom(P, others), "Sales of Alphamab and Gammavec: 2025, as reported by Otherco. Sales of Betazol: 2022, the latest on file.");
 });
 
+test("the evidence box leaves out a medicine that nothing rated A or B ties to a plant", () => {
+  // Only Testco itself says Alphamab is made at Northtown, which two regulators name for Betazol.
+  const weak = page(), north = core.siteOf(weak, "north");
+  for (const l of north.links) if (l.product === "Alphamab") l.rating = "C";
+  north.revenue.firm = {...north.revenue, value: 0.5e9, size: 0.5e9, only: 0, only_products: []};
+  const drawn = (more) => core.markOf(weak, north, at(more), core.largest(weak));
+  const said = ({figure, ring}) => [figure, ring], listed = (more) => core.table(weak, at(more), {by: "sales", down: true}).find((r) => r.id === "north");
+  assert.deepEqual([said(drawn()), said(drawn({sure: true}))], [["$2.50bn", true], ["$500m", false]]);
+  assert.deepEqual([drawn({product: "1"}).dim, drawn({product: "1", sure: true}).dim, drawn({product: "2", sure: true}).dim], [false, true, false]);
+  assert.deepEqual([listed().products, listed({sure: true}).products], [["Alphamab", "Betazol"], ["Betazol"]]);
+  assert.deepEqual([listed().sales, listed({sure: true}).sales], [2.5e9, 0.5e9]);
+  // The marks keep their scale, so a plant that shrinks has lost sales and nothing else moved.
+  assert.equal(drawn().r, core.LARGE_R);
+  assert.ok(drawn({sure: true}).r < core.LARGE_R);
+});
+
 test("a plant with no sales on file is said to do its surest use alone", () => {
   const does = (...links) => core.doing({links: links.map(([product, stage, step, more = {}]) =>
     ({product, stage, step, mine: true, counted: stage === "commercial" && step !== "release", ...more}))});

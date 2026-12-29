@@ -295,9 +295,9 @@ function plants(page, act, s) {
   const some = core.filtersOn(s) > 0;
   return [head(some ? "Most rests on these" : "Plants that matter most", some ? `Of the ${count(core.shown(page, s).length, "site")} your options leave` : null),
     top.length > 0 && h("section", {class: "part", "data-lead": ""}, folding("top", top.map((x) => {
-      const r = x.revenue, share = r.share || 0;
-      const use = r.size ? null : core.doing(x);
-      return h("div", {class: "bar-row"}, siteRow(x, r.size ? money(r.size, r.unit || r.others[0].unit) : "", act,
+      const r = core.stakeOf(x, s.sure), share = r.share || 0;
+      const use = r.size ? null : core.doing(x, s.sure);
+      return h("div", {class: "bar-row"}, siteRow(x, r.size ? money(r.size, r.unit) : "", act,
         r.share ? `${percent(r.share)} of ${r.year} revenue` : r.booked_by ? `Sales booked by ${r.booked_by}`
           : use ? `${use.does} ${list(use.names)}: ${lower(use.steps.map(core.stepLabel))}` : x.place),
       share > 0 && h("div", {class: "bar", "aria-hidden": "true"}, h("i", {class: "bar-all", style: `width:${(share * 100).toFixed(1)}%`}),

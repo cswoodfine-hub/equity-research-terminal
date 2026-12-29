@@ -21,7 +21,7 @@ function check(name, page, s) {
     assert.ok(Number.isFinite(site.lat) && Number.isFinite(site.lon), say(`${site.id} has no place`));
     assert.ok(mark.r >= core.SMALL_R && mark.r <= core.LARGE_R, say(`${site.id} is drawn at ${mark.r}`));
     assert.ok(mark.title && !/undefined|NaN|null/.test(`${mark.title} ${mark.figure}`), say(`${site.id} reads ${mark.title} ${mark.figure}`));
-    assert.ok(mark.r < core.LARGE_R || s.view !== "plants" || core.sizeOf(site, s.product && core.productOf(page, s.product)) >= most, say(`${site.id} is too large`));
+    assert.ok(mark.r < core.LARGE_R || s.view !== "plants" || core.sizeOf(site, s.product && core.productOf(page, s.product), s.sure) >= most, say(`${site.id} is too large`));
   }
   const sets = core.groups(items, flat, s.view, page);
   assert.equal(sets.reduce((n, g) => n + g.members.length, 0), lit.length, say("a site is lost or drawn twice"));

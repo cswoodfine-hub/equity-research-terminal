@@ -318,6 +318,28 @@ def test_a_row_that_counts_a_partners_sales_gives_the_companys_own_part(page, co
                                     "basis": "reported", "by": "it and Bayer", "partner": ""}
 
 
+def _by_press_alone(reading, site_id, product):
+    """The same registers, with nothing better than trade press tying a medicine to a plant."""
+    press = next(key for key, s in reading.sources.items() if s["kind"] == "press")
+    for row in reading.links:
+        if row["site_id"] == site_id and row["product"] == product:
+            subject = f"link:{row['link_id']}"
+            reading.evidence[subject] = [{**r, "source_id": press}
+                                         for r in reading.evidence[subject]]
+
+
+def test_what_is_surely_made_at_a_plant_leaves_the_weaker_ties_out(conn):
+    """The page's evidence box draws a plant at what sources rated A or B tie to it."""
+    reading = footprint.Reading(conn, TODAY)
+    whole = reading.site("novato-biomarin", "BMRN")["revenue"]
+    assert whole["firm"] is None                     # nothing weaker there, so nothing to say twice
+    _by_press_alone(reading, "novato-biomarin", "Voxzogo")
+    novato = reading.site("novato-biomarin", "BMRN")["revenue"]
+    assert novato["value"] == whole["value"]
+    assert novato["firm"]["value"] == pytest.approx(whole["value"] - 926.923e6)
+    assert "Voxzogo" in novato["products"] and "Voxzogo" not in novato["firm"]["products"]
+
+
 def test_a_partners_sales_carry_no_share_of_the_companys_own(page):
     raritan = _site(page("LEGN"), "raritan-legend")["revenue"]
     assert raritan["value"] == pytest.approx(1_887e6)

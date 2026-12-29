@@ -599,7 +599,11 @@ class Reading:
                **self.proof(self.backing(f"site:{site_id}"))}
         self.used.add(row["geo_source"])
         out["geo_source"] = row["geo_source"]
-        out["revenue"] = self.at_stake(links, ticker) if ticker else None
+        out["revenue"] = None
+        if ticker:
+            whole = self.at_stake(links, ticker)
+            firm = self.at_stake([l for l in links if l["rating"] in ("A", "B")], ticker)
+            out["revenue"] = {**whole, "firm": firm if firm != whole else None}
         return out
 
     # ---- One company
