@@ -63,6 +63,8 @@ const main = () => {
 function fitFrame() {
   let height = FALLBACK_H;
   try {
+    // As a line of text the frame would leave a few pixels under itself for the page to scroll by.
+    if (window.frameElement) window.frameElement.style.display = "block";
     const box = window.frameElement && window.frameElement.getBoundingClientRect();
     if (box && !box.width) return;
     const scroller = main();
