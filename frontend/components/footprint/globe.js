@@ -243,7 +243,9 @@ export function mountMap(host, hooks) {
       const tail = more ? wide(` +${more}`, "figure") : 0, as = text.worded ? "words" : "figure";
       return {...q, title: text.title, figure: text.figure, as, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, as) : 0) + 2 : 0, h: text.figure ? 30 : 16};
     });
-    if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, clear());
+    // A mark at the rim is too far round to name, and a name must not run across it.
+    const rim = points.filter((q) => q.facing > 0 && q.facing <= 0.22).map((q) => ({x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r}));
+    if (!moving) sides = core.placeLabels(wanted, {x: 6, y: 6, w: W - 12, h: H - 12}, sides, clear().concat(rim));
     fill(names, wanted.filter((q) => sides.has(q.id)).map((q) => {
       const {side, short, far} = sides.get(q.id), across = core.sideOf(side)[1];
       const spot = core.spotOf(q, side, short ? q.short : q.w, short ? 16 : q.h, far), at_ = far && core.tie(q, spot);

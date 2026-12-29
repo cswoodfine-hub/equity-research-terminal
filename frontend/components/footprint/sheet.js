@@ -170,8 +170,8 @@ function site(page, x, near, act, view) {
     head(x.name, `${what(page, x)} \u00b7 ${x.place} \u00b7 ${x.status_text}`, act, grade), box, closeBy(page, x, near, act),
     rests(page, x), medicines(page, x, act, rank("medicines")), inspections(x, rank("fda")),
     block("events", "On the record", events.length && said(dateText(events[0].date), events[0].title),
-      events.map((e) => dated(dateText(e.date), e.title, [e.company !== page.name && `${e.company}. `, e.detail], e, core.BADGES[e.kind] && badge(e.kind)))),
-    block("due", "Due next", due.length && said(core.brief(due[0].when) || dateText(due[0].date), due[0].title),
+      events.map((e) => dated(dateText(e.date), e.title, [e.company && e.company !== page.name && `${e.company}. `, e.detail], e, core.BADGES[e.kind] && badge(e.kind)))),
+    block("due", "Due next", due.length && said(soon(due[0]), due[0].title),
       due.map((d) => dated(core.brief(d.when) || dateText(d.date), d.title, d.from === "calendar" && "From the terminal's calendar", d, d.kind === "decision" && badge("decision")))),
     block("capacity", "Capacity", x.projects.length > 1 ? `${x.projects.length} projects` : x.projects.map((p) => said(p.status_text, p.name)), projects(x.projects)),
     block("site", "Site", placeLine(x), [FACTS.filter(([k]) => x.facts[k]).map(([k, label]) => fact(label, k === "since" ? dateText(x.facts[k].text) : x.facts[k].text, x.facts[k])),
@@ -180,7 +180,7 @@ function site(page, x, near, act, view) {
       x.fei && fact(x.fei.includes(",") ? "FDA numbers" : "FDA number", h("span", {class: "num"}, x.fei), null), x.uses && fact("Used for", x.uses, null), x.note && fact("Note", x.note, null)], {least: 2, weight: 2}),
     block("users", "Also used by", list(users.map((u) => u.name)), users.map((u) => fact(
       act.opens(u.ticker) ? h("button", {class: "link", type: "button", onclick: () => act.open(u.ticker)}, u.name) : u.name,
-      [{owned: "Owns it", leased: "Leases it", contract: "Has medicines made here", partner: "Works here with a partner"}[u.role],
+      [{owned: "Runs it", leased: "Leases it", contract: "Has medicines made here", partner: "Works here with a partner"}[u.role],
         shared.some((o) => o.owner === u.ticker) && h("span", {class: "dated-more"}, list(shared.filter((o) => o.owner === u.ticker).map((o) => o.name)))], null)))
   ];
 }
@@ -271,9 +271,12 @@ function recent(page, act) {
   return rows.length > 0 && part("changed", "What changed", 2, opened, said(dateText(rows[0].date), rows[0].title),
     folding("changed", rows.map((c) => dated(dateText(c.date), c.title, null, null, core.BADGES[c.kind] && badge(c.kind), go(act, c.site)))));
 }
+/** When something is due, for a line it shares with what is due. A long account of it is left
+ * for the open section, rather than cut in half. */
+const soon = (d) => { const when = core.brief(d.when) || dateText(d.date); return when.length > 24 ? null : when; };
 function next(page, act, kind) {
   const rows = page.due.filter((d) => !kind || d.kind === kind).slice(0, 5), when = (d) => core.brief(d.when) || dateText(d.date);
-  return rows.length > 0 && part("due", "Due next", 1, opened, said(when(rows[0]), rows[0].title),
+  return rows.length > 0 && part("due", "Due next", 1, opened, said(soon(rows[0]), rows[0].title),
     folding("due", rows.map((d) => dated(when(d), d.title, null, d, d.kind === "decision" && badge("decision"), go(act, d.sites[0])))));
 }
 

@@ -1,10 +1,26 @@
 gap_id,ticker,text
+abbv-1,ABBV,"Most plants tied to an AbbVie medicine here come from the EU, Taiwan or Singapore registers. Its US labels name the company and not the plant."
+abbv-2,ABBV,"AbbVie has two plants in Barceloneta, Puerto Rico. Its announcement of $217m there does not say which one."
+abbv-3,ABBV,FDA rejected the wrinkle treatment TrenibotE in April 2026 after findings at a plant. The published letter blanks out its name and AbbVie gives none.
+amgn-1,AMGN,"Amgen says most of its commercial manufacturing is in Puerto Rico. It does not say which medicines, so that plant is not sized by all it makes."
+amgn-2,AMGN,"Trade press names Rhode Island for Enbrel, in 2023. No filing or label read does. Pfizer sells it abroad and has its own plants."
 azn-1,AZN,"AstraZeneca says it has 31 operations sites in 15 countries but publishes no list. It names seven countries where no address was found: Australia, Brazil, Egypt, Indonesia, Japan, Mexico and Russia."
 azn-2,AZN,"Most of its US labels name no plant. For Tagrisso and Lynparza the only US plants on file are ones allowed to make them, which does not show that they do."
 azn-3,AZN,"AstraZeneca buys in most of its active ingredients. The makers for its tablets are not in any source read, apart from Etcamah."
 azn-4,AZN,"Rockville, Maryland is built, but no source read gives the day it opened."
+bayn-1,BAYN,"Sales by country are for the whole group, crop science included. Bayer does not split medicines by country."
+bayn-2,BAYN,"Bayer sells Xarelto, Nubeqa and Eylea with partners. Which plants supply the US is known for few of its medicines."
+biib-1,BIIB,"Vumerity, Skyclarys and Zurzuvae are 15% of sales with no maker on file. Alkermes made Vumerity in Athlone until it sold that plant to Novo in 2024."
+biib-2,BIIB,"Leqembi is booked by Eisai and shared with Biogen, so the terminal holds no Biogen sales for it."
 bmrn-1,BMRN,"BioMarin says outside firms do most of its filling, and that some steps have only one approved firm. It names none of them."
 bmrn-2,BMRN,"For the medicines bought with Amicus, only Pombiliti has a named drug substance plant. The makers of Galafold and Opfolda are not in any source read."
+bmy-1,BMY,"Bristol says outside firms make all or part of the active ingredient of Eliquis, Opdivo, Yervoy, Zeposia, Camzyos, Sotyktu, Krazati, Cobenfy and others. It names none of them."
+bmy-2,BMY,Bristol does not say which cell therapy its Devens plant makes.
+gild-1,GILD,Gilead buys in much of its HIV active ingredient. Its reports name no supplier. The ones shown come from the EU and Asian registers.
+gsk-1,GSK,"GSK has 33 plants and publishes no list. It closed Tianjin, Quality Road in Singapore, and Ulverston in 2025."
+gsk-2,GSK,Ojjaara came with Sierra Oncology in 2022. No plant for making it was found in any source read.
+jnj-1,JNJ,J&J's annual report gives the number of its plants and not where they are.
+jnj-2,JNJ,Caplyta came with Intra-Cellular in 2025. Its old filings name two makers of the active ingredient and none for the capsules.
 krys-1,KRYS,"Krystal does not name the firm that makes its gel. FDA named the plant in Lee, Massachusetts in 2023, and that plant had an official action result in March 2026."
 krys-2,KRYS,"Krystal gives no date for FDA's inspection of ASTRA, and FDA lists no inspection there."
 krys-3,KRYS,"No filing says ANCORIS is the only plant for Vyjuvek, although it is the only one on file that supplies it now."
@@ -14,6 +30,23 @@ legn-2,LEGN,"The US label lists the Bern plant for Carvykti without saying what 
 legn-3,LEGN,"FDA lists no inspection of the Raritan plant under Legend's own registration, which is new. Johnson & Johnson's registration next door has one of October 2026."
 legn-4,LEGN,"Legend gives no list of Carvykti's treatment sites. The hospitals shown are the ones in its trials, which are not the same."
 legn-5,LEGN,Legend counts 20 markets for Carvykti and has named 19 of them in the documents read.
+lly-1,LLY,"Lilly says it also leases research sites in California, Colorado and New York. It does not name the towns."
+lly-2,LLY,No filing or US label read says which plants make Mounjaro and Zepbound for the US. Trade press names the two in North Carolina.
+mrk-1,MRK,"Almost every plant tied to a Merck medicine here comes from the EU, Taiwan or Singapore registers. Its US labels name the company and not the plant."
+mrk-2,MRK,"Merck gives no address for its research centres in the UK, Switzerland and China."
+nvo-1,NVO,"Novo wrote off DKK 4.1bn on its manufacturing network in the third quarter of 2026. It does not say which plants, so some of the building work shown may be smaller now."
+nvo-2,NVO,Novo gives no address for its research centres.
+nvs-1,NVS,"Novartis names the medicine for five of its plants. For the rest, ties come from the EU, Taiwan and Singapore registers."
+pfe-1,PFE,Pfizer has 36 plants and publishes no list of what each makes. Its US fact sheet of 2024 describes the work at each US plant without naming medicines.
+pfe-2,PFE,"Astellas makes Xtandi and Padcev, and Takeda sells Adcetris abroad. The plants shown for Padcev and Adcetris are those firms' own. None was found for what Pfizer sells."
+regn-1,REGN,Regeneron says other companies do all of its filling. Its labels and the EU register name some of them.
+regn-2,REGN,"The filling plant is in East Greenbush, beside Rensselaer. The annual report calls it Rensselaer and FDA lists it by its own address."
+rog-1,ROG,"Roche's diagnostics plants and laboratories are left out: Rotkreuz, Tucson, Pleasanton, Suzhou and others."
+rog-2,ROG,"Roche gives no list of its plants for medicines. The ones shown come from US labels, and from the EU, Taiwan and Singapore registers."
+sny-1,SNY,"Regeneron makes the antibody in Dupixent. The other firms that fill it are named in the EU register, not by Sanofi."
+sny-2,SNY,Sanofi says 37 sites in 19 countries and names about 25 of them.
 vktx-1,VKTX,Viking's agreements name five CordenPharma companies but not which plant does which step. The steps shown are our reading.
 vktx-2,VKTX,"Viking has nothing on sale, so no plant can be sized by revenue. Plants are shown for the role planned for VK2735."
 vktx-3,VKTX,Viking says it has no other long-term supply agreement. It does not name the makers of its clinical supplies.
+vrtx-1,VRTX,Vertex says it has a second source for the vast majority of its medicines. It names neither the first nor the second.
+vrtx-2,VRTX,Alyftrek is 7% of sales. The EU register names where it is released and no source read says where it is made.

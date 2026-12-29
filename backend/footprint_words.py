@@ -198,7 +198,8 @@ def standing(page: dict) -> tuple:
         lead = (f"{_owned(page['name'])} one {noun} on file had {'' if official else 'no '}official "
                 "action indicated at FDA's latest inspection")
     if official:
-        lead += f": {_and([s['place'] for s in official])}"
+        # "Halle, Germany" reads well beside one other, and as a list of commas beside two.
+        lead += f": {_and([s['place' if len(official) < 3 else 'city'] for s in official])}"
     rest = [f"{_number(len(of[state]))} had {words}" for state, words in
             (("VAI", "voluntary action"), ("NAI", "no action")) if of.get(state)]
     if blank:

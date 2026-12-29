@@ -55,7 +55,8 @@ export function disclose(key, label, opened, kids, spare = false) {
 function show(button, box, open) { box.hidden = !open; button.setAttribute("aria-expanded", String(open)); }
 
 /** Make the sheet fit its room: lists shorten first, the longest before the others, and then
- * sections close, the least important before the others and what the reader opened last. */
+ * sections close, the least important before the others and what the reader opened last. In the
+ * smallest window the lines then move closer together, and a list may shorten to one row. */
 export function foldTo(host, opened) {
   const under = getComputedStyle(host).overflowY === "visible";
   const over = () => host.clientHeight > 0 && host.scrollHeight > (under ? UNDER : host.clientHeight) + 1;
@@ -79,20 +80,27 @@ export function foldTo(host, opened) {
 
   /** How many rows to hold back next: one, or two where one would free no more than the line
    * that says so takes. None where the list is as short as it may be. */
-  const step = (l) => {
-    if ((l.whole && l.inside) || l.n - 1 < l.least || !l.box.offsetHeight) return 0;
+  const step = (l, least) => {
+    if ((l.whole && l.inside) || l.n - 1 < least || !l.box.offsetHeight) return 0;
     if (l.more || l.rows[l.n - 1].offsetHeight > LINE + 6) return 1;
-    return l.n - 2 >= l.least ? 2 : 0;
+    return l.n - 2 >= least ? 2 : 0;
   };
-  while (over()) {
-    const can = lists.filter(step);
-    if (!can.length) break;
-    const list = can.reduce((a, b) => (b.n / b.weight > a.n / a.weight ? b : a));
-    cut(host, list, list.n - step(list), opened);
-  }
+  const shorten = (least) => {
+    while (over()) {
+      const can = lists.filter((l) => step(l, least(l)));
+      if (!can.length) break;
+      const list = can.reduce((a, b) => (b.n / b.weight > a.n / a.weight ? b : a));
+      cut(host, list, list.n - step(list, least(list)), opened);
+    }
+  };
+  host.classList.remove("is-tight");
+  shorten((l) => l.least);
   // One section stays open, unless the panel has its answer above them (``data-lead``).
   const queue = parts.filter((p) => p.open).sort((a, b) => b.rank - a.rank), last = host.querySelector("[data-lead]") ? 0 : 1;
   while (over() && queue.length > last) queue.shift().box.turn(false);
+  // Where that is not enough the lines move closer together, and then a list may keep one row.
+  host.classList.toggle("is-tight", over());
+  shorten(() => 1);
   // The last cut can free more than was needed: give back what fits, where it matters most.
   for (const list of lists.filter((l) => l.more).sort((a, b) => a.rank - b.rank || b.weight - a.weight)) {
     while (!over() && list.n < list.rows.length) {

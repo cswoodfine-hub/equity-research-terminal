@@ -42,6 +42,8 @@ test("a list of sites reads as one, whatever commas their names hold", () => {
   assert.equal(core.called(core.siteOf(P, "north")), "Northtown");
   assert.equal(core.town({group: "own", name: "Shanbally", place: "Ringaskiddy, Ireland"}), "Shanbally");
   assert.equal(core.town({group: "contract", name: "Lonza, Visp", place: "Visp, Switzerland"}), "Visp");
+  assert.equal(core.town({group: "own", name: "Lilly, Lehigh Valley", operator: "Eli Lilly", place: "Fogelsville, Pennsylvania"}), "Lehigh Valley");
+  assert.equal(core.town({group: "own", name: "Albemarle County, Virginia", operator: "AstraZeneca", place: "Charlottesville, Virginia"}), "Albemarle County");
 });
 
 // --- what the reader has chosen ------------------------------------------------------------

@@ -163,7 +163,7 @@ HELD = [("NCT01", 43, 93, "Phase 3", "Recruiting", "2x6 5x2 3x2", "HAN"),
         ("NCT09", 99, None, "Phase 3", "Recruiting", "2x3", "")]
 COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc."), (53, "KRYS", "Krystal Biotech, Inc."),
              (19, "LEGN", "Legend Biotech Corporation"), (6, "JNJ", "Johnson & Johnson"),
-             (35, "VKTX", "Viking Therapeutics, Inc."), (99, "LLY", "Eli Lilly and Company")]
+             (35, "VKTX", "Viking Therapeutics, Inc."), (99, "ZZNR", "Unread Therapeutics, Inc.")]
 
 
 @pytest.fixture(scope="module")
@@ -272,10 +272,10 @@ def test_china_is_read_side_by_side_and_nought_is_not_unreported(page):
 
 
 def test_a_trial_run_only_in_china_is_counted_and_an_unread_company_is_not_cleared(page):
-    lilly = page("LLY")
-    assert lilly["china"]["only"] == ["NCT09"] and lilly["china"]["resting"] == ["NCT09"]
-    told = lilly["answers"]["china"]
-    assert told["lead"] == "China accounts for 100% of Eli Lilly's late-stage trial sites."
+    unread = page("ZZNR")
+    assert unread["china"]["only"] == ["NCT09"] and unread["china"]["resting"] == ["NCT09"]
+    told = unread["answers"]["china"]
+    assert told["lead"] == "China accounts for 100% of Unread's late-stage trial sites."
     assert "have not been read yet" in told["more"]
 
 
@@ -287,7 +287,7 @@ def test_a_company_opens_on_what_matters_most_for_it(page):
         assert {r["step"] for r in got["delivery"]} == set(footprint.DELIVERY)
         assert got["answers"]["patients"]["lead"] and got["answers"]["patients"]["more"]
     assert page("VKTX")["opens"] == "trials"        # nothing on sale
-    assert page("LLY")["opens"] == "trials"         # no site research
+    assert page("ZZNR")["opens"] == "trials"         # no site research
 
 
 def test_a_country_where_a_therapy_is_sold_or_cleared_names_its_source(page):
@@ -306,7 +306,7 @@ def test_an_earlier_day_has_no_trial_sites_and_says_when_they_were_first_read(pa
 
 
 def test_the_new_sentences_keep_the_house_style(page):
-    for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "LLY", "JNJ"):
+    for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         got = page(ticker)["answers"]
         for view in ("china", "trials", "patients"):
             for text in filter(None, (got.get(view) or {"lead": "", "more": ""}).values()):

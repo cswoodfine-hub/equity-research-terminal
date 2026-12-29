@@ -11,10 +11,10 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | File | One row is |
 |---|---|
 | `sites.csv` | A place, once, whoever uses it |
-| `roles.csv` | A company at a place: owned, leased, contract or partner |
+| `roles.csv` | A company at a place, and how: `owned`, `leased`, `contract` or `partner` (rule 11) |
 | `links.csv` | A product, a manufacturing step and a place |
 | `inspections.csv` | An FDA inspection of a plant, by its FDA number (`fei`) |
-| `events.csv` | A warning letter, a rejection, a decision ahead or a change |
+| `events.csv` | A warning letter, a rejection, a decision ahead or a change (rule 12) |
 | `projects.csv` | Capacity announced, being built, opened, closed or dropped. `shared_with` names the other projects one printed amount covers |
 | `countries.csv` | A fact known only to the country. It never becomes a point on the map |
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
@@ -55,6 +55,11 @@ file under `data/`, so a corrected address there would make the terminal value 7
    may carry one sentence.
 9. **No people.** FDA's registration file holds contact names and emails. None is copied here.
 10. **Nothing licensed.** The repository is public.
+11. **`owned` means the company runs the site itself.** It says nothing on who holds the freehold.
+   `leased` is used only where a source says so. The page says "own plant" and "Runs it".
+12. **A letter on file is about a plant.** FDA also writes to head offices about advertising, and those
+   letters are left out. Warning letters go back three years. A letter to an outside manufacturer has a
+   blank `ticker`. A rejection is tied to a plant only where the company, FDA or the press names it.
 
 ## Trial sites
 
@@ -109,8 +114,13 @@ Town and postcode points are from [GeoNames](https://www.geonames.org), under
 US Census Bureau's geocoder. The Footprint tab prints both.
 
 Makers named for Taiwan are from the Taiwan Food and Drug Administration's
-[list of medicine licences](https://data.gov.tw/en/datasets/9123), under the
-[Open Government Data License, version 1.0](https://data.gov.tw/en/license). Makers named for Singapore are from the
-Health Sciences Authority's
-[listing of registered therapeutic products](https://data.gov.sg/datasets/d_767279312753558cbf19d48344577084/view),
-under Singapore's [Open Data Licence](https://data.gov.sg/open-data-licence).
+[list of medicine licences](https://data.gov.tw/en/datasets/9123), dataset 9123, as read on 29 December
+2026, under the [Open Government Data License, version 1.0](https://data.gov.tw/en/license).
+
+Contains information from the
+[listing of registered therapeutic products](https://data.gov.sg/datasets/d_767279312753558cbf19d48344577084/view)
+accessed on 29 December 2026 from the Health Sciences Authority through data.gov.sg, which is made
+available under the terms of the
+[Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+
+The map names both, with these notices, on any page that shows such a row.

@@ -31,7 +31,7 @@ COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc.", 3221.253),
              (6, "JNJ", "Johnson & Johnson", 94193.0), (35, "VKTX", "Viking Therapeutics, Inc.", 0.0),
              (16, "REGN", "Regeneron Pharmaceuticals Inc", 14342.9),
              (45, "INCY", "Incyte Corporation", 5141.242), (2, "NVO", "Novo Nordisk A/S", None),
-             (12, "SNY", "Sanofi", None), (99, "LLY", "Eli Lilly and Company", None)]
+             (12, "SNY", "Sanofi", None), (99, "ZZNR", "Unread Therapeutics, Inc.", None)]
 
 
 @pytest.fixture(scope="module")
@@ -273,7 +273,8 @@ def test_packing_testing_and_release_put_no_sales_on_a_plant(page):
     sites = {s["id"]: s for s in page("LEGN")["sites"]}
     for name in ("lancaster-eurofins", "rockville-bioreliance", "leiden-janssen"):
         assert sites[name]["revenue"]["size"] == 0, name
-        assert not any(l["counted"] for l in sites[name]["links"]), name
+        ours = [l for l in sites[name]["links"] if l["product"] == "Carvykti"]
+        assert ours and not any(l["counted"] for l in ours), name
 
 
 def test_only_a_product_on_sale_counts(page):
@@ -299,14 +300,16 @@ def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_mak
 # --- regulators ------------------------------------------------------------------------------
 
 def test_one_plant_reaches_three_covered_companies(page):
-    """Bloomington: two official action results, a warning letter and two rejections."""
+    """Bloomington: two official action results, a warning letter and three rejections. Every
+    company that uses it sees the same record and the same list of users."""
     seen = [_site(page(t), "bloomington-novo") for t in ("NVO", "REGN", "INCY")]
     for site in seen:
-        assert {u["ticker"] for u in site["users"]} == {"NVO", "REGN", "INCY"}
+        assert [u["ticker"] for u in site["users"]] == [u["ticker"] for u in seen[0]["users"]]
+        assert {"NVO", "REGN", "INCY"} <= {u["ticker"] for u in site["users"]}
         assert site["fda"]["state"] == "OAI" and site["fda"]["ended"] == "2026-04-24"
         assert "2025-07-14" in {h["ended"] for h in site["fda"]["history"] if h["result"] == "OAI"}
         kinds = [e["kind"] for e in site["events"]]
-        assert kinds.count("rejection") == 2 and kinds.count("warning_letter") == 1
+        assert kinds.count("rejection") == 3 and kinds.count("warning_letter") == 1
 
 
 def test_no_inspection_listed_is_never_a_clean_record(page):
@@ -402,25 +405,48 @@ def test_an_earlier_date_knows_nothing_published_after_it(page):
     assert "after this date" in was["answers"]["supply"]["lead"]
 
 
-def test_a_company_nobody_has_researched_says_so(page):
-    lilly = page("LLY")
-    assert lilly["researched"] is None and lilly["sites"] == []
-    told = lilly["answers"]
+def test_three_plants_with_official_results_are_named_by_town():
+    """Two read well as "Bloomington, Indiana and Halle, Germany". Three make a list of commas."""
+    def site(city, region):
+        return {"group": "contract", "status": "operating", "built": True, "city": city,
+                "place": f"{city}, {region}", "fda": {"state": "OAI"}}
+    three = [site("Bloomington", "Indiana"), site("Halle", "Germany"), site("Incheon", "South Korea")]
+    said = [words.standing({"name": "A", "researched": {}, "sites": three[:n]})[0] for n in (2, 3)]
+    assert said[0].endswith("latest inspection: Bloomington, Indiana and Halle, Germany.")
+    assert said[1].endswith("latest inspection: Bloomington, Halle and Incheon.")
+
+
+def _unread(tmp_path, *tickers):
+    """The registers as they stood before these companies were researched."""
+    root = tmp_path / "unread"
+    shutil.copytree(footprint.REGISTERS, root)
+    lines = (root / "coverage.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if line.split(",")[0] not in tickers]
+    assert len(kept) == len(lines) - len(tickers)
+    (root / "coverage.csv").write_text("".join(kept), encoding="utf-8")
+    return root
+
+
+def test_a_company_nobody_has_researched_says_so(page, tmp_path):
+    unread = page("ZZNR")
+    assert unread["researched"] is None and unread["sites"] == []
+    told = unread["answers"]
     assert {told[view]["lead"] for view in ("plants", "fda", "supply", "capacity")} == {
-        "No site research has been done for Eli Lilly yet."}
-    assert told["china"]["lead"] == "Nothing has been read on what rests on China for Eli Lilly."
-    assert told["trials"]["lead"] == "No active trial is on file for Eli Lilly."
-    novo = page("NVO")
+        "No site research has been done for Unread yet."}
+    assert told["china"]["lead"] == "Nothing has been read on what rests on China for Unread."
+    assert told["trials"]["lead"] == "No active trial is on file for Unread."
+    root = _unread(tmp_path, "NVO", "REGN")
+    novo = page("NVO", root=root)
     assert novo["researched"] is None and novo["sites"]
     assert "came up while others were researched" in novo["answers"]["plants"]["more"]
     # A result on a plant that came up by the way is told, and so is that it is not all of them.
-    regeneron = page("REGN")["answers"]["fda"]
+    regeneron = page("REGN", root=root)["answers"]["fda"]
     assert "Bloomington, Indiana" in regeneron["lead"] or "official action" in regeneron["lead"]
     assert "has not been researched yet" in regeneron["more"]
 
 
 def test_every_sentence_keeps_the_house_style(page):
-    for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "LLY"):
+    for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "ZZNR"):
         said = page(ticker)["answers"].values()
         for text in [t["lead"] for t in said] + [t["more"] for t in said if t["more"]]:
             assert text.endswith(".") and "\u2014" not in text and "  " not in text
@@ -437,7 +463,7 @@ def test_the_routes_answer_and_are_never_cached(path, monkeypatch):
     assert client.get("/companies/ZZZZ/footprint").status_code == 404
     assert client.get("/companies/BMRN/footprint?as_of=soon").status_code == 400
     site = client.get("/sites/bloomington-novo").json()
-    assert {u["ticker"] for u in site["site"]["users"]} == {"NVO", "REGN", "INCY"}
+    assert {"NVO", "REGN", "INCY"} <= {u["ticker"] for u in site["site"]["users"]}
     assert client.get("/sites/atlantis").status_code == 404
     assert not response_cache.cacheable("/companies/BMRN/footprint", "")
     assert not response_cache.cacheable("/sites/bloomington-novo", "")

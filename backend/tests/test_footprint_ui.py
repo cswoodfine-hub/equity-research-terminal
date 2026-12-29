@@ -56,9 +56,9 @@ def test_the_rules_run_over_every_real_page(page, trial_book, tmp_path):  # noqa
     book = footprint.load()
     tickers = sorted({r["ticker"] for r in book["roles"]} & {c[1] for c in _companies()})
     assert {"BMRN", "KRYS", "LEGN", "VKTX", "REGN", "INCY"} <= set(tickers)
-    pages = {t: page(t) for t in tickers + ["LLY"]}
+    pages = {t: page(t) for t in tickers + ["ZZNR"]}
     pages["BMRN, a past day"] = page("BMRN", as_of="2025-06-30")
-    for t in ("BMRN", "KRYS", "LEGN", "VKTX", "LLY", "JNJ"):
+    for t in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         pages[f"{t}, with trials"] = footprint.for_company(trial_book[0], t, root=trial_book[1])
     where = tmp_path / "pages.json"
     where.write_text(json.dumps(pages, allow_nan=False), encoding="utf-8")

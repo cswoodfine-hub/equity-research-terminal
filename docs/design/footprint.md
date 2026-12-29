@@ -2,9 +2,10 @@
 
 Agreed with the analyst on 2026-12-28 and built the same day as a pilot of four views on five
 researched companies (AZN, BMRN, KRYS, LEGN, VKTX). Three more views followed: China exposure,
-clinical trials and reaching patients. Trial sites are on file for the active trials of every company. The other 71
-have no site research yet, and their pages say so beside any plant a researched company shares
-with them.
+clinical trials and reaching patients. Trial sites are on file for the active trials of every
+company. Site records for the 17 big pharma companies were added on 2026-12-29, which makes 22
+researched companies. The other 54 have no site research yet, and their pages say so beside any
+plant a researched company shares with them.
 
 ## What the page is for
 
@@ -28,8 +29,9 @@ a company with such a chain and to every cell and gene developer, whose page say
 yet.
 
 In every view the shape says what the site is: a circle for the company's own plant, a diamond for
-a contract or partner plant. A ring means a source says there is no other plant. A plant that is
-merely the only one on file never gets one.
+a contract or partner plant. "Own plant" means the company runs it, not that it holds the freehold.
+A ring means a source says there is no other plant. A plant that is merely the only one on file
+never gets one.
 
 **Display only.** Nothing here reaches a forecast, a value or the odds, and the registers sit in
 the top-level `footprint/` folder so that a corrected address does not make the terminal value 76
@@ -60,6 +62,12 @@ companies again. `footprint/README.md` is the contract for the registers and the
   180" is a count, and "Not reported" is not nought.
 - **A site with no position in the registry** is counted in its country and is not on the map. The
   page says how many.
+- **Which market a plant is named for** is shown with each medicine: a US label or filing, the EU's
+  product information, or a licence in Taiwan or Singapore. Many companies do not say in the US which
+  plant makes a medicine and must say so in Asia. A plant only an Asian licence names is on the map
+  with those words, counts towards the sales at the plant, and never counts as a US source.
+- **A contract plant's record belongs to every company that uses it.** A warning letter there is on
+  each of their pages, worded by the plant and not by one customer.
 - **On a past date** a row is used only where evidence for it had been published by then.
 
 ## The page
@@ -86,6 +94,8 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - Dots shrink with the map, so a small window does not run them together. The key's circles are the
   size the map draws.
 - Every fact in the sheet has its rating, its date and a link to its source.
+- The foot of the frame credits the open data that is drawn: GeoNames for the towns, Natural Earth
+  for the outlines, and Taiwan's FDA and Singapore's HSA where their licence lists name a plant.
 
 ## How it is built
 
@@ -116,5 +126,5 @@ financials.
 
 ## Not built yet
 
-People and sales, and site records for the other 71 companies. Trial sites and FDA's inspection
+People and sales, and site records for the other 54 companies. Trial sites and FDA's inspection
 file are loaded by hand: no fetcher keeps them current yet.

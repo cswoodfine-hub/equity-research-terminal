@@ -160,7 +160,7 @@ a:hover { text-decoration-color: var(--text); }
 .has-tools .away { top: 46px; }
 .has-tools .table { top: 46px; }
 .map-note { position: absolute; left: 0; top: 40px; max-width: 300px; padding-left: 10px; border-left: 2px solid var(--up); font-size: 12px; color: var(--text); background: var(--veil); }
-.has-tools .map-note { top: 74px; }
+.has-tools .map-note { left: 384px; top: 9px; max-width: min(430px, calc(100% - 396px)); }
 .zoom { position: absolute; right: 12px; bottom: 32px; display: grid; background: var(--veil); border: 1px solid var(--rule-strong); border-radius: 2px; }
 .icon-btn { width: 26px; height: 26px; display: grid; place-items: center; color: var(--muted); border-radius: 2px; flex: none; }
 .icon-btn:hover { color: var(--text); background: var(--panel); }
@@ -369,6 +369,15 @@ button.grade:hover, .grade[aria-expanded="true"] { border-color: var(--text); }
   .stake { padding: 3px 0; }
   .way-step { padding-bottom: 6px; }
 }
+/* A sheet that still runs over once its lists are short and its sections closed (fold.js). */
+.is-tight .part:not(.is-shut) { padding: 5px 0; }
+.is-tight .top { padding-bottom: 6px; }
+.is-tight .stake, .is-tight .med { padding-top: 2px; padding-bottom: 2px; }
+/* Beside a sheet in a small window, the trials' seven columns stand closer. */
+@media (min-width: 861px) and (max-width: 1320px) {
+  .is-trials :is(thead th, tbody th, td) { padding-left: 6px; padding-right: 6px; }
+  .is-trials tbody th { min-width: 150px; }
+}
 /* A narrow window: the sheet stands under the map at its full height, and the page scrolls. */
 @media (max-width: 860px) {
   html, body, #app { height: auto; }
@@ -376,7 +385,7 @@ button.grade:hover, .grade[aria-expanded="true"] { border-color: var(--text); }
   .tools { position: static; padding: 10px 0; }
   .has-tools .away { top: 12px; }
   .has-tools .table { top: 0; }
-  .has-tools .map-note { top: 40px; }
+  .has-tools .map-note { left: 0; top: 40px; max-width: 300px; }
   .stage { height: clamp(330px, 62vw, 480px); }
   .sheet { overflow: visible; border-left: 0; border-top: 1px solid var(--rule); padding: 16px 2px; }
   .credits { max-width: 58%; text-align: right; }

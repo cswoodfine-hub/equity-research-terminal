@@ -172,7 +172,7 @@ function build() {
   el.pick = h("span", {class: "pick"}, el.product, icon("down"));
   el.tools = h("div", {class: "tools", role: "group", "aria-label": "What to show"}, el.pick, el.stages, h("div", {class: "options"}, el.options, el.menu), el.reset);
   el.zoom = h("div", {class: "zoom"}, zoom("plus", "Zoom in", () => map.zoom(1.8)), zoom("minus", "Zoom out", () => map.zoom(1 / 1.8)), zoom("home", "Back to the start", () => map.home()));
-  el.credits = h("p", {class: "credits"}, "Natural Earth, US Census and ", h("a", {href: "https://www.geonames.org", target: "_blank", rel: "noopener noreferrer"}, "GeoNames"), ", CC BY 4.0");
+  el.credits = h("p", {class: "credits"});
   el.map.append(el.key, el.away, el.note, el.empty, el.hint, el.tip, el.zoom, el.credits);
   document.getElementById("app").append(
     h("header", {class: "head"}, h("div", {class: "told"}, el.answer, el.more), h("div", {class: "controls"}, el.views, el.maps)),
@@ -194,6 +194,16 @@ function build() {
     if (!el.menu.hidden) { menu(false); el.options.focus(); } else if (trail.length) act.back(); else if (s.at || s.product) act.close();
   });
 }
+// Whose data the map draws. Two licences ask for a notice wherever their rows are shown.
+const LICENSED = {
+  "tfda-licences": ["Taiwan FDA", "https://data.gov.tw/en/license", (on) => `Taiwan Food and Drug Administration, list of medicine licences, read ${on}, under the Open Government Data License, version 1.0`],
+  "hsa-products": ["HSA Singapore", "https://data.gov.sg/open-data-licence", (on) => `Contains information from the listing of registered therapeutic products accessed on ${on} from the Health Sciences Authority, made available under the terms of the Singapore Open Data Licence version 1.0`]};
+function credits() {
+  const to = (text, href, title) => h("a", {href, title, target: "_blank", rel: "noopener noreferrer"}, text);
+  const more = Object.entries(LICENSED).filter(([id]) => page.sources[id])
+    .map(([id, [name, href, says]]) => [", ", to(name, href, says(core.dateText(page.sources[id].retrieved)))]);
+  fill(el.credits, "Natural Earth, US Census, ", to("GeoNames", "https://www.geonames.org", "Towns and postcodes, under CC BY 4.0"), " CC BY 4.0", more);
+}
 function menu(open) { el.menu.hidden = !open; el.options.setAttribute("aria-expanded", String(open)); }
 function say(text, stays) {
   el.hint.textContent = text;
@@ -213,6 +223,7 @@ function render() {
   fill(el.answer, page.past && h("span", {class: "past-day"}, `As it stood on ${core.dateText(page.as_of)}`), told.lead);
   fill(el.more, told.more);
   controls();
+  credits();
   el.map.hidden = table; el.table.hidden = !table;
   el.map.classList.toggle("is-flat", s.map === "flat");
   if (table) renderTable(el.table, page, s, sort, act);

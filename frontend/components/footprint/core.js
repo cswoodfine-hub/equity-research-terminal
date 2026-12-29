@@ -242,10 +242,11 @@ export function alone(page, site) {
  * a comma of their own. */
 export const called = (site) => site.name.replace(/^([^,]+), (.+)$/, "$1 ($2)");
 /** What a map calls a site: its town, or its own name where the town is not part of it, as
- * BioMarin's Shanbally plant stands in Ringaskiddy. */
+ * BioMarin's Shanbally plant stands in Ringaskiddy and Lilly's Lehigh Valley plant in Fogelsville. */
 export function town(site) {
-  const at = site.place.split(",")[0];
-  return site.group === "own" && !site.name.toLowerCase().includes(at.toLowerCase()) ? site.name.split(",")[0] : at;
+  const at = site.place.split(",")[0], [who, where] = site.name.split(", ");
+  if (site.group !== "own" || site.name.toLowerCase().includes(at.toLowerCase())) return at;
+  return where && (site.operator || "").includes(who) ? where : who;
 }
 
 /** One site as the view draws it. ``rank`` says which of several sites close together
