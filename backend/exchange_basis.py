@@ -944,9 +944,10 @@ def owed_today(conn, ticker: str, lines: list, balance_sheet=None) -> tuple[list
     ``as_of``. One the register gives a currency for is restated, with ``filed`` kept
     beside it. Its net debt stays as filed, as the Financials tab shows it, and what the
     rates have done to the part in other currencies since ``balance_sheet``, the day the net
-    debt in use stands on, is one line more. Lines are given back as they came where the
-    register has nothing for the company or a rate is missing. The second figure is in the
-    reporting currency's millions, positive where the company owes."""
+    debt in use stands on, is one line more, nil and saying why where a rate is missing.
+    Lines are given back as they came where the register has nothing for the company or the
+    book holds no rates. The second figure is in the reporting currency's millions, positive
+    where the company owes."""
     rows = [r for r in _read(OWED)
             if (r.get("ticker") or "").strip().upper() == (ticker or "").strip().upper()]
     if not rows:
@@ -973,33 +974,37 @@ def owed_today(conn, ticker: str, lines: list, balance_sheet=None) -> tuple[list
                 f"{value:,.0f}mm at the exchange rates of {day}")
         out.append({**line, "filed": line["value"], "value": value,
                     "note": "; ".join(p for p in (line.get("note"), said) if p)})
-    parts = []
-    for row in rows:
-        if row["item"] != "net_debt":
-            continue
+    debts, struck_on = [r for r in rows if r["item"] == "net_debt"], _day(balance_sheet)
+    if not debts or not struck_on:
+        return out, stands
+    parts, unread = [], []
+    for row in debts:
         currency, unit = row["currency"], row["unit"]
         struck = _cross(conn, unit, currency, row["as_of"]) if unit != currency else 1.0
-        then, now = _cross(conn, currency, reported, balance_sheet), today(conn, currency)
-        if not struck or not then or not now:
-            continue
-        parts.append({"currency": currency, "amount": float(row["amount"]) * struck,
-                      "then": then, "now": now / home, "row": row})
+        then, now = _cross(conn, currency, reported, struck_on), today(conn, currency)
+        if struck and then and now:
+            parts.append({"currency": currency, "amount": float(row["amount"]) * struck,
+                          "then": then, "now": now / home})
+        else:
+            unread.append(currency)
     before = sum(p["amount"] * p["then"] for p in parts)
     after = sum(p["amount"] * p["now"] for p in parts)
-    stands += after
-    if parts and abs(after - before) > _NOTHING:
-        said = ", ".join(f"{p['currency']} {abs(p['amount']):,.0f}mm "
-                         f"{'owed' if p['amount'] > 0 else 'held'}" for p in parts)
-        out.append({
-            "item": "net_debt_exchange", "label": "exchange rates on debt in other currencies",
-            "value": abs(after - before), "sign": -1 if after > before else 1, "unit": None,
-            "as_of": day, "basis": "calculated",
-            "source": "; ".join(dict.fromkeys(p["row"]["source"] for p in parts)),
-            "note": (f"{said} ({parts[0]['row']['as_of']}, the newest split on file): net "
-                     f"{reported} {before:,.0f}mm at the exchange rates of "
-                     f"{_day(balance_sheet)}, the balance sheet in use, and {after:,.0f}mm at "
-                     f"those of {day}")})
-    return out, stands
+    said = []
+    if parts:
+        listed = ", ".join(f"{p['currency']} {abs(p['amount']):,.0f}mm "
+                           f"{'owed' if p['amount'] > 0 else 'held'}" for p in parts)
+        said.append(f"{listed} ({debts[0]['as_of']}, the newest split on file): net {reported} "
+                    f"{before:,.0f}mm at the exchange rates of {struck_on}, the balance sheet "
+                    f"in use, and {after:,.0f}mm at those of {day}")
+    if unread:
+        said.append(f"no exchange rate on file for {', '.join(unread)} on {struck_on}, so that "
+                    "part is left as filed")
+    out.append({
+        "item": "net_debt_exchange", "label": "exchange rates on debt in other currencies",
+        "value": abs(after - before), "sign": -1 if after > before else 1, "unit": None,
+        "as_of": day, "basis": "calculated",
+        "source": "; ".join(dict.fromkeys(r["source"] for r in debts)), "note": "; ".join(said)})
+    return out, stands + after
 
 
 def _cross(conn, currency: str, other: str, day) -> float | None:

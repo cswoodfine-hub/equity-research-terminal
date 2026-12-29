@@ -819,6 +819,14 @@ def test_what_is_owed_stays_as_filed_where_a_rate_or_a_row_is_missing(tmp_path, 
     got = OC.for_company(conn, "NVS", "2025-12-31")
     assert got["total"] == -1707.0 and got["owed_elsewhere"] == 0.0
     conn.close()
+    # A balance sheet of a day neither the book nor the register has a rate for: nothing is
+    # moved, and the line says so.
+    (tmp_path / "march").mkdir()
+    conn = _owing(tmp_path / "march", monkeypatch, *rows)
+    line, = OC.for_company(conn, "SNY", "2026-03-31")["lines"]
+    assert line["value"] == 0.0
+    assert "no exchange rate on file for USD on 2026-03-31" in line["note"]
+    conn.close()
 
 
 def test_the_register_of_what_is_owed_can_be_read():
