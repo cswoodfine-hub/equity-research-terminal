@@ -16,7 +16,8 @@ same code on the same inputs before and after.
 - **Checked** on the published book of 2026-12-29: 16,152 figures given to the frame against the terminal's own
   answers, two different (below); 2,380 printed figures against the frame's, none different; all 76 companies,
   both sides, every switch and list and up to three cards each, at 1280x720, 1440x800 and 1920x1080, no
-  overflow, no error.
+  overflow, no error. Eight companies again on main at e5c85aa, after the exchange rate and cost changes: 5,009
+  figures, none different.
 - **Errors in the data found on the way, not fixed here.**
   - A drug's value a share divides by the shares as filed and the company's by the count with awards. Summed by
     drug, Axsome's marketed side is 192.60 against 204.68, Incyte's 88.29 against 88.60 and Praxis's

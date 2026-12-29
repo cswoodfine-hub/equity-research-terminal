@@ -99,13 +99,16 @@ def render(api_base: str, ticker: str, api_get, *, name: str, stage: str, group,
         page["tier"] = (rating.get("tier") or {}).get("label") or ""
         return page, (got.get("approvals") or {}).get("approvals") or [], failed, out
 
-    wait([asked[key] for key in CORE])
+    spot = st.empty()
+    if wait([asked[key] for key in CORE], timeout=1).not_done:      # the first time after a restart
+        spot.caption(f"Working out {name or ticker}'s products and compounds.")
+        wait([asked[key] for key in CORE])
     wait(asked.values(), timeout=PATIENCE_S)
     page, approvals, failed, out = data()
     if "approvals" in failed and "programmes" in failed:
+        spot.empty()
         return False
     opened = wanted(ticker, approvals)
-    spot = st.empty()
     if out:
         with spot.container():
             portfolio.show(page, key="portfolio_frame_first", opened=opened)

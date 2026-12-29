@@ -81,6 +81,12 @@ def drawn(monkeypatch):
     seen = []
 
     class Spot:
+        def caption(self, words):
+            seen.append(words)
+
+        def empty(self):
+            return self
+
         def container(self):
             return self
 
@@ -192,6 +198,18 @@ def test_a_slow_read_is_named_and_fills_in(drawn, monkeypatch):
     assert page.render("http://api", "AAA", get, **ARGS)
     assert [k for k, _, _ in drawn] == ["portfolio_frame_first", "portfolio_frame"]
     assert drawn[0][1]["waiting"] == ["patents and generic filers"] and drawn[1][1]["waiting"] == []
+
+
+def test_a_first_look_after_a_restart_says_it_is_working(drawn):
+    quick = api()
+
+    def get(api_base, path, timeout=30):
+        if path.endswith("forecast-verdict"):
+            threading.Event().wait(1.2)
+        return quick(api_base, path, timeout)
+    assert page.render("http://api", "AAA", get, **ARGS)
+    assert drawn[0] == "Working out Alpha's products and compounds."
+    assert drawn[1][0] == "portfolio_frame"
 
 
 def test_a_drug_asked_for_elsewhere_opens_once(drawn):
