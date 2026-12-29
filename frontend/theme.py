@@ -1925,8 +1925,6 @@ a.td-lead:hover .t {{ color: var(--up); }}
 /* An inline frame leaves a line of text's descent under itself, five pixels the page
    would scroll by. */
 iframe[title*="components.financials"] {{ display: block; }}
-iframe[title*="components.portfolio"] {{ display: block; }}
-
 /* The product card grid scrolls inside its own box. One franchise can hold sixteen
    products, which is four hundred and seventy pixels of cards before the tables under
    them begin; the component sizes its own iframe, so the cap goes on the slot. */
@@ -2556,6 +2554,8 @@ table.cov tbody tr:hover td {{ background: var(--panel); }}
 section[data-testid="stSidebar"] {{ background: var(--panel);
   border-right: 1px solid var(--rule-strong); }}
 section[data-testid="stSidebar"] .block-container {{ padding-top: 1.2rem; }}
+/* The Portfolio tab's frame, the same way as the Financials one above. */
+iframe[title*="components.portfolio"] {{ display: block; }}
 
 /* Radios and pills follow the same quiet square language. */
 .stRadio [role="radiogroup"] label, .stPills [data-baseweb] {{ border-radius: var(--radius); }}
