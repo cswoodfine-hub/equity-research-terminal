@@ -34,6 +34,7 @@ import class_panel_view as CPV
 import calendar_view
 import catalysts_page
 import company_home
+import topbar
 import footprint_page
 import forecast_board_view as FB
 import price_chart
@@ -98,7 +99,7 @@ if getattr(PC, "REVISION", 0) < 2:
     PC = importlib.reload(PC)
 if getattr(universe_page, "REVISION", 0) < 5:
     universe_page = importlib.reload(universe_page)
-if getattr(T, "REVISION", 0) < 2:
+if getattr(T, "REVISION", 0) < 3:
     T = importlib.reload(T)
 
 # Overridable so run.sh can point a frontend at whichever API port it started.
@@ -11264,16 +11265,16 @@ _cv_focus = _compsval_focus()
 engine = company_home.engine_for(
     companies, (_cv_focus, (st.session_state.get("_uv_goto") or {}).get("ticker"),
                 st.session_state.get("company_pick"), st.query_params.get("ticker")), engine)
-_new_list = st.session_state.get("engine", engine) != engine
 st.session_state["engine"] = engine
 if st.query_params.get("engine", engine) != engine:      # the address bar says the same
     if engine:
         st.query_params["engine"] = engine
     else:
         del st.query_params["engine"]
-# An engine narrows the picker to the companies it covers. Search is the escape hatch and
-# still reaches everything, so narrowing costs nothing that cannot be undone. The home
-# engine arrives on the company list, so this needs no second request.
+# An engine narrows the page to the companies it covers: what a link, a click on a map or the
+# Trading board can open. The top bar's own list always holds all of them (topbar.in_order),
+# and picking one opens its engine. The home engine arrives on the company list, so this
+# needs no second request.
 universe = companies
 if engine:
     companies = [c for c in companies if c.get("engine") == engine] or companies
@@ -11282,18 +11283,14 @@ tickers = [c["ticker"] for c in companies]
 names = {c["ticker"]: c["name"] for c in companies}
 
 # --- Top bar --------------------------------------------------------------
-# Fixed strip: ticker selector, identity, global search, last refresh, refresh.
-# The jump runs as the search input's on_change callback, which is the one place
-# Streamlit allows another widget's state to be written: a mid-script write left
-# the select's displayed label behind its actual state.
+# One line: the company, the tabs, the engine, the last refresh (topbar.py, topbar.css).
 # ?ticker= reopens the terminal on a specific company, and the pick is written back to
 # the URL after the selector below, so the address bar is always shareable.
 #
 # The URL is read on the session's first run only. It cannot be re-read every run to
 # follow the address bar: the pick is written to the URL at the end of a run, so when a
-# search or a coverage click changes the company mid-run the URL still holds the previous
-# one, and treating it as authoritative would immediately undo the change the analyst
-# just made. Reopening on a different company is a fresh page, which is a fresh session,
+# coverage click changes the company mid-run the URL still holds the previous one, and
+# treating it as authoritative would immediately undo the change the analyst just made. Reopening on a different company is a fresh page, which is a fresh session,
 # and that is handled here.
 _url_ticker = (st.query_params.get("ticker") or "").upper()
 if "company_pick" not in st.session_state:
@@ -11341,160 +11338,72 @@ if (isinstance(_appr, dict) and _appr.get("key")
     st.session_state["_appr_nonce"] = _appr.get("nonce")
 
 
-def _jump_to_search():
-    match = company_home.find(universe, engine, st.session_state.get("global_search"))
-    if match:
-        st.session_state["company_pick"] = match
-        st.session_state["global_search"] = ""
-
-
 # A button in the Universe tab's company dialog opens that company on another tab; the
 # company is applied here, before the selector reads its key.
 universe_page.apply_goto(tickers)
 
-# Krystal picked from the whole universe opens the cell and gene list. The Mac's Streamlit
-# takes a selector with another list for another selector, which would open on that list's
-# first company, so the pick is written back for it to read.
-if _new_list and st.session_state.get("company_pick") in tickers:
-    st.session_state["company_pick"] = st.session_state["company_pick"]
+st.session_state.setdefault("_last_in", {})[engine] = st.session_state["company_pick"]
 
-# The chip's slice comes out of the name's column and nothing else: the search, the run
-# state and the refresh button keep the widths they had, so the bar reads as it did with
-# one more thing on it.
-bar = st.columns([0.085, 0.33, 0.20, 0.07, 0.20, 0.115], gap="small")
+
+def _open_engine():
+    """The engine list's callback, the one place another widget's state may be written. The
+    engine follows the company, so opening one is picking a company of its own."""
+    key = st.session_state["engine_switch"]
+    if key in topbar.PLACES:
+        for part in ("engine", "ticker"):
+            st.query_params.pop(part, None)
+        st.session_state.pop("engine", None)
+        if key == topbar.STRATEGY:
+            st.query_params["engine"] = key
+        return
+    opens = topbar.opening(universe, key, st.session_state["_last_in"].get(key),
+                           DEFAULT_TICKER)
+    if opens:
+        st.session_state["company_pick"] = opens
+
+
+everyone = {c["ticker"]: c for c in topbar.in_order(universe)}
+latest_run = api_get(api_base, "/runs/latest")
+# The second column is the tab strip's: the page draws the strip further down and the
+# stylesheet lifts it here.
+bar = st.columns([0.2, 0.55, 0.12, 0.13], gap="small")
 with bar[0]:
-    st.markdown('<span class="topbar-anchor"></span><div class="pick">',
-                unsafe_allow_html=True)
-    ticker = st.selectbox("Company", tickers, key="company_pick",
+    company_label = st.empty()
+    ticker = st.selectbox("Company", list(everyone), key="company_pick",
+                          format_func=lambda t: topbar.option(everyone[t]),
                           label_visibility="collapsed")
-    st.markdown("</div>", unsafe_allow_html=True)
-company = next((c for c in companies if c["ticker"] == ticker), {})
+company = everyone.get(ticker, {})
 st.query_params["ticker"] = ticker
 
-# The way back out. An engine is a filter on the picker, so without this a narrowed
-# universe would be a one-way door.
-_ENGINE_LABELS = {"pharma": "Big pharma", "biotech": "Biotech",
-                  "cellgene": "Cell and gene"}
-# The three colours the front door's dial is drawn in, so the chip that leads back to it
-# is the colour of the wedge it came from.
-_ENGINE_ACCENTS = {"pharma": TK.UP, "biotech": TK.ENGINE_BIOTECH,
-                   "cellgene": TK.PURPLE_BOOK}
-st.sidebar.markdown("#### Engine")
-st.sidebar.caption(_ENGINE_LABELS.get(engine, "The whole universe")
-                   + f" · {len(tickers)} companies")
-if st.sidebar.button("Change engine", key="engine_reset"):
-    st.query_params.pop("engine", None)
-    st.query_params.pop("ticker", None)
-    st.session_state.pop("engine", None)
-    st.rerun()
+with bar[1]:
+    st.markdown('<span class="topbar-anchor"></span>', unsafe_allow_html=True)
+
+_ENGINE_LABELS = topbar.ENGINES
+with bar[2]:
+    st.markdown(topbar.engine(engine), unsafe_allow_html=True)
+    _places = topbar.engine_options(universe, engine)
+    st.session_state["engine_switch"] = engine if engine in _places else ""
+    st.selectbox("Engine", list(_places), key="engine_switch", format_func=_places.get,
+                 label_visibility="collapsed", on_change=_open_engine)
+
+with bar[3]:
+    st.markdown(topbar.updated(latest_run), unsafe_allow_html=True)
+    with st.container(key="topbar_run"), st.popover("Last refresh"):
+        st.markdown(topbar.run_notes(latest_run, st.session_state.get("last_run"),
+                                     st.session_state.get("refresh_error")),
+                    unsafe_allow_html=True)
+        if st.button("Refresh all", key="topbar_refresh", width="stretch"):
+            st.session_state.pop("refresh_error", None)
+            run_refresh(api_base, "/refresh?scope=all", "all_run",
+                        "Refreshing the universe")
+            st.rerun()
 
 # --- Per-company data ---------------------------------------------------
 _local_book = _embedded[1] if _embedded and api_base == _embedded[0] else None
 prices = api_get(api_base, f"/companies/{ticker}/prices")
+company_label.markdown(topbar.company(company, prices.get("currency")),
+                       unsafe_allow_html=True)
 
-# --- Identity ------------------------------------------------------------
-# The form is named rather than the nationality. GSK files with the SEC as a foreign
-# private issuer, so "US filer" was wrong, and the currency here is the one the shares
-# are quoted in, which for an ADR is not the one the accounts are reported in: GSK
-# quoted in USD reports in GBP, and the two sat side by side reading as a contradiction.
-if not company.get("is_sec_filer"):
-    # Bayer files its annual report in the European Single Electronic Format, which is
-    # where its financials come from. Roche's come from its own workbook instead.
-    filer = "ESEF filer" if company.get("lei") else "not an SEC filer"
-elif company.get("is_foreign_private_issuer"):
-    filer = "20-F filer"
-else:
-    filer = "10-K filer"
-quote = prices.get("currency")
-meta = " · ".join(x for x in [company.get("primary_exchange"), filer,
-                              f"quoted in {quote}" if quote else None] if x)
-with bar[1]:
-    st.markdown(
-        f'<div class="topbar-name"><span class="nm">{names.get(ticker, ticker)}</span>'
-        f'<span class="meta">{meta}</span></div>', unsafe_allow_html=True)
-with bar[2]:
-    st.markdown('<div class="topsearch">', unsafe_allow_html=True)
-    st.text_input("Search", key="global_search", label_visibility="collapsed",
-                  placeholder="jump to ticker or name", on_change=_jump_to_search)
-    st.markdown("</div>", unsafe_allow_html=True)
-with bar[3]:
-    # The way back out, next to the search because the two are the same kind of control:
-    # one changes which company the page is about, the other which universe it is drawn
-    # from. The sidebar holds the same button, and the sidebar opens closed.
-    st.markdown(
-        "<style>.st-key-engine_chip { --chip: "
-        + (_ENGINE_ACCENTS.get(engine) or TK.MUTED) + "; }</style>",
-        unsafe_allow_html=True)
-    # One word, whichever engine it is, because the colour already says which: a chip
-    # wide enough for "Cell and gene" would be three times the width of one for
-    # "Biotech", and the bar would move under you as you changed engine.
-    if st.button("Engine", key="engine_chip",
-                 help=_ENGINE_LABELS.get(engine, "The whole universe")
-                      + ". Pick another engine"):
-        st.query_params.pop("engine", None)
-        st.query_params.pop("ticker", None)
-        st.session_state.pop("engine", None)
-        st.rerun()
-with bar[4]:
-    latest_run = api_get(api_base, "/runs/latest")
-    if latest_run.get("finished_at"):
-        cls = "ok" if latest_run.get("status") == "complete" else "bad"
-        st.markdown(
-            f'<div class="topbar-run">last refresh {latest_run["finished_at"]} UTC'
-            f' · <span class="{cls}">{latest_run.get("status")}</span></div>',
-            unsafe_allow_html=True)
-    elif latest_run.get("started_at"):
-        # A run with no finish is one still going, or one whose process died holding the
-        # row open. Both read as "no refresh run yet" before, which told a reader their
-        # data had never been pulled when in fact it had been pulled minutes ago.
-        st.markdown(
-            f'<div class="topbar-run">refresh {html_escape(latest_run.get("status") or "running")}'
-            f' since {html_escape(str(latest_run["started_at"]))} UTC</div>',
-            unsafe_allow_html=True)
-    else:
-        st.markdown('<div class="topbar-run">no refresh run yet</div>',
-                    unsafe_allow_html=True)
-with bar[5]:
-    if st.button("Refresh all", key="topbar_refresh", width="stretch"):
-        run_refresh(api_base, "/refresh?scope=all", "all_run",
-                    "Refreshing the universe")
-        st.rerun()
-
-# The per-source freshness strip is gone. A partial run still announces itself below,
-# since a run that half failed is an event rather than standing reference.
-last_run = st.session_state.get("last_run") or {}
-run_sources = {s["source"]: s for s in last_run.get("detail", {}).get("sources", [])}
-
-if last_run and last_run.get("status") == "partial":
-    # What actually failed, in the source's own words. A summary had to guess at both
-    # the cause and the consequence, and guessed wrong: it named a source that had
-    # written every one of its rows, and told the analyst to retry something that was
-    # not a fault. The error text is the only thing that says what to do next, so it is
-    # what gets shown. Rows fetched sits beside it, since a source can report a problem
-    # and still return most of its data.
-    failed = [s for s in run_sources.values() if s.get("errors")]
-    lines = []
-    for s in failed:
-        for err in s["errors"][:4]:
-            lines.append(f'<div class="runerr"><span class="s">'
-                         f'{html_escape(s["source"])}</span>'
-                         f'<span class="e">{html_escape(str(err))}</span></div>')
-        extra = len(s["errors"]) - 4
-        if extra > 0:
-            lines.append(f'<div class="runerr"><span class="s"></span>'
-                         f'<span class="e">and {extra} more from '
-                         f'{html_escape(s["source"])}</span></div>')
-    detail = "".join(lines) or (
-        '<div class="runerr"><span class="e">No source reported an error, so the run '
-        'was marked partial by something outside the fetchers.</span></div>')
-    kept = ", ".join(f'{s["source"]} kept {s.get("rows_fetched", 0)}'
-                     for s in failed if s.get("rows_fetched"))
-    st.markdown(
-        f'<div class="state err"><div class="t">Run {last_run["id"]} finished partial'
-        f'</div><div class="d">{detail}'
-        + (f'<div class="runkept">{html_escape(kept)} rows despite the above.</div>'
-           if kept else "")
-        + '</div></div>', unsafe_allow_html=True)
 
 def _spine_label(headline: str) -> str:
     """A spine row is a glance, not a sentence: the ticker prefix and the date
@@ -11808,7 +11717,7 @@ def _spine_cliff(assets: list) -> dict:
 # not drawn, and the two years of catalysts that fed it are not asked for. Its builders
 # (_spine_items, _spine_cliff and charts.timeline_spine) are kept, and tested, for a
 # rail that is put back on purpose.
-main = st.container()
+main = st.container(key="company_tabs")
 
 # --- Time machine ---------------------------------------------------------
 # A date in the sidebar puts the terminal into a clearly marked historical mode:

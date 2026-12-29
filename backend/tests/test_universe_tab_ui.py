@@ -476,7 +476,7 @@ def test_universe_css_is_tokens_only_and_reaches_the_page_and_the_frame(monkeypa
     used = set(re.findall(r"var\(\s*(--[\w-]+)", re.sub(r"/\*.*?\*/", "", css, flags=re.S)))
     defined = set()
     for f in (FRONTEND / "assets" / "tokens.css", FRONTEND / "assets" / "research.css",
-              UNIVERSE_CSS):
+              FRONTEND / "assets" / "topbar.css", UNIVERSE_CSS):
         defined |= set(re.findall(r"(--[\w-]+)\s*:", f.read_text()))
     assert not used - defined, used - defined
     assert ".uv { font-family: var(--font-ui)" in css
@@ -485,6 +485,8 @@ def test_universe_css_is_tokens_only_and_reaches_the_page_and_the_frame(monkeypa
     assert css in page and page.index(theme._RESEARCH_CSS) < page.index(css)
     import universe_page
     assert css in universe_page._frame_css()
+    # The top bar is not in the frame, so what is read from its stylesheet has a fallback.
+    assert "var(--bar-saved)" not in css
 
 
 def test_the_svgs_read_colour_from_the_tokens_only(payload):
@@ -574,7 +576,7 @@ def test_the_page_has_no_panel_and_draws_the_index_under_the_frame():
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Call)
                 and getattr(n.func, "attr", "") == "tabs"]
     css = UNIVERSE_CSS.read_text()
-    assert re.search(r"\.uw-idx \{[^}]*height: clamp\(100px, calc\(100vh - 668px\), 330px\);", css)
+    assert re.search(r"\.uw-idx \{[^}]*height: clamp\(100px, calc\(100vh - 668px \+ var\(--bar-saved, 0px\)\), 330px\);", css)
 
 
 def test_the_index_is_the_average_of_closes_set_to_100_on_the_first_day(payload):

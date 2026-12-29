@@ -29,7 +29,7 @@
      at 651px at 1440 wide, and Streamlit keeps 9px under it), so the page never scrolls:
      120px at 780 tall, which holds every change, and 240px at 900, which holds the
      tallest tab (the approvals lanes). A shorter screen scrolls inside the panel. */
-  --uv-panel-h: clamp(96px, calc(100vh - 660px), 440px);
+  --uv-panel-h: clamp(96px, calc(100vh - 660px + var(--bar-saved, 0px)), 440px);
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -773,7 +773,7 @@ div[role="dialog"]:has(.uv-dg) [data-testid="stHorizontalBlock"]:has(button) {
 
 /* The group's equal-weighted index, the head of the tab: as tall as the screen leaves
    above the frame. The lines stretch with the box; every label is HTML, never scaled. */
-.uw-idx { display: flex; flex-direction: column; height: clamp(100px, calc(100vh - 668px), 330px);
+.uw-idx { display: flex; flex-direction: column; height: clamp(100px, calc(100vh - 668px + var(--bar-saved, 0px)), 330px);
   margin: 2px 0 6px; padding: 8px 12px 0; box-sizing: border-box;
   background: linear-gradient(180deg, color-mix(in oklab, var(--panel) 85%, transparent),
     transparent 80%);

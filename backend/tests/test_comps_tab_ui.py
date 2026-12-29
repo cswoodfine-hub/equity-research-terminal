@@ -228,7 +228,7 @@ def test_the_top_bar_names_the_exchange(pharma_app):
         (c["primary_exchange"] for c in _companies() if c["ticker"] == "LLY"), None)
     if not exchange:
         pytest.skip("no primary exchange on file for LLY")
-    assert f'<span class="meta">{exchange}' in body
+    assert f"<small>{exchange} · " in body
 
 
 def _companies() -> list:
