@@ -27,7 +27,7 @@ function copyFonts() {
   return false;
 }
 
-const GUTTER = 14, LEAST = 300, TALL_BELOW = 900;
+const GUTTER = 18, LEAST = 300, TALL_BELOW = 900;
 let height = 0;
 /* An upright tablet: the board goes under the map, not beside it. */
 export const tall = () => window.innerWidth < TALL_BELOW;

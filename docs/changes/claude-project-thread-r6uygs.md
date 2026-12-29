@@ -2,7 +2,7 @@
 
 For `CLAUDE.md`, with the notes on the frontend. Label: facts. No value moves: nothing under `backend/` but
 tests changes, nothing under `data/` changes and nothing is written, so all 76 companies are valued by the same
-code on the same inputs before and after.
+code on the same inputs before and after: outside the tests, `backend/` and `data/` are byte for byte those of main at e5c85aa.
 
 **Goes live after the clinical scorecard's rankings are put right.** Charles, 2026-12-29: "fix them as a separate
 job before this goes live. then build it". The new Indications page puts the best drug in each disease at the top of
