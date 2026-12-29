@@ -69,7 +69,7 @@ function effectSaid(x) {
 }
 function effect(x) {
   const e = endOf(x), g = "8.2rem 3rem minmax(0,1fr) 3.8rem 3.8rem 3.4rem", M = x.measures || [];
-  const pick = M.length > 1 ? `<label class="mpick"><select data-pick="end" aria-label="Measure">${M.map((m) => `<option value="${esc(m.key)}"${m.key === (S.end || (x.ends[0] || {}).key) ? " selected" : ""}>${esc(m.measure)} · ${plu(m.drugs, "drug")}</option>`).join("")}</select></label>` : e ? `<p class="el s m">${esc(e.title)}</p>` : "";
+  const pick = M.length > 1 ? `<label class="mpick"><select data-pick="end" aria-label="Measure">${M.map((m) => `<option value="${esc(m.key)}"${m.key === (S.end || (x.ends[0] || {}).key) ? " selected" : ""}>${esc(m.measure)} · ${plu(e && m.key === e.key ? new Set(e.rows.map((r) => r.asset_id ?? r.name)).size : m.drugs, "drug")}</option>`).join("")}</select></label>` : e ? `<p class="el s m">${esc(e.title)}</p>` : "";
   if (S.end && !e) return `${pick}<p class="empty">Reading this measure.</p>`;
   if (!e || !e.rows.length) return `${pick}<p class="empty">No drug posted a shared measure.</p>`;
   const rows = e.rows, mx = Math.max(1e-9, ...rows.map((r) => Math.abs(r.benefit))), fig = (v) => (num(v) ? +v.toFixed(1) : "—");
