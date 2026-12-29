@@ -178,12 +178,22 @@ def test_the_reset_button_returns_the_tab_to_rest(app):
 
 
 def test_the_catalysts_tab_prices_the_casgevy_readout(app):
-    """Read-only: the at-stake section renders above the calendar with the one priced
-    catalyst, ranked list shape, no resolve clicked against the live database."""
+    """Read-only: the tab's own read holds Casgevy's gate, and its fork prints both legs.
+
+    Until 2026-12-29 this looked for "0.95" and "0.40" anywhere on the page. The tab prints
+    them as percentages; what it found was a font size in the stylesheet and a figure in
+    the Financials table."""
+    import catalysts_view as CV
     body = " ".join(str(m.value) for m in app.markdown)
     assert "At stake" in body or "AT STAKE" in body
     assert "swing" in body
-    assert "0.95" in body and "0.40" in body        # the two legs on display
+    base = os.getenv("ER_API_BASE", "http://localhost:8000")
+    with urllib.request.urlopen(base + "/companies/VRTX/catalysts/view", timeout=30) as resp:
+        rows = CV.gate_rows(json.loads(resp.read().decode("utf-8")))
+    gate = next(r for r in rows if r["asset_id"] == _asset_id("Casgevy"))
+    fork = CV.fork_svg(gate)
+    assert gate["pos_failure"] < gate["pos_success"]
+    assert CV.prob(gate["pos_success"]) in fork and CV.prob(gate["pos_failure"]) in fork
 
 
 # --- The franchise handle ---------------------------------------------------

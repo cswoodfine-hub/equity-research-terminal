@@ -21,6 +21,9 @@ code on the same inputs before and after.
 - **Checked** on the published book of 2026-12-29: 30,466 statement and product figures given to the frame
   against the rows they came from, none different; all 76 companies in both bases at 1280x720, 1366x768,
   1440x790, 1512x860 and 1920x1080, none scrolling.
+- **A test that passed by accident.** `test_the_catalysts_tab_prices_the_casgevy_readout` looked for "0.95" and
+  "0.40" anywhere on the page. It had been finding a font size in the stylesheet and a figure in the old
+  Financials table. It now reads the Catalysts tab's own read and the fork that prints both legs.
 - **Errors in the data found on the way, not fixed here.**
   - Novo Nordisk's SG&A holds administrative costs only (DKK 6.0bn in 2025). Its selling costs appear to sit in
     other operating costs (DKK 64.6bn).
