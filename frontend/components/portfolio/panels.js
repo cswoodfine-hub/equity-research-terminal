@@ -1,5 +1,6 @@
 // The strip, the two sides and what is drawn inside their panels, the map and the cards included.
 
+import { small } from "./frame.js";
 import { D, FY, HY, S, TODAY, Y0, range, yearOf } from "./state.js";
 import {
   $,
@@ -311,7 +312,7 @@ export const pillRow = (l, w, on, key) => {
   return `<div class="pills" style="--on:${on}">${l.slice(0, k).map(b).join("")}${r.length ? `<select data-more="${key}" aria-label="More filters"><option value="">${r.find(q => q[4]) ? esc(r.find(q => q[4])[1]) : "More"}</option>${r.map(q => `<option value="${esc(q[0])}">${esc(q[1])} (${q[2]})</option>`).join("")}</select>` : ""}</div>`;
 };
 export function pills(l, side) {
-  const w = (innerWidth > 1000 ? innerWidth * (side === "m" ? 0.33 : 0.312) : innerWidth - 50) - 22;
+  const w = (!small() ? innerWidth * (side === "m" ? 0.33 : 0.312) : innerWidth - 50) - 22;
   if (side === "m")
     return pillRow(
       [

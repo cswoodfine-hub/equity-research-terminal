@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 // The drawings read the root's font size; the rest needs no page.
 globalThis.document = { documentElement: {}, querySelector: () => null };
 globalThis.getComputedStyle = () => ({ fontSize: "12px" });
+globalThis.window = globalThis;
 globalThis.innerWidth = 1440;
 globalThis.requestAnimationFrame = () => 0;
 

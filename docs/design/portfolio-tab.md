@@ -6,8 +6,10 @@ one the terminal already works out; nothing is computed here that moves a value.
 
 ## The page
 
-Two sides, Marketed and Pipeline, each one screen with no page scrolling at laptop size; narrower, the panels
-stack. One frame, `frontend/components/portfolio/`. A company opens on the side that holds more of its value,
+Two sides, Marketed and Pipeline, each fixed to the window: the page never scrolls, up or sideways, at any
+size (Charles, 2026-12-29). Where the window is too small for every panel at once, under 1000px wide or with
+under 500px below the tabs, it shows one panel at a time with a picker. The long lists scroll inside their own
+panels, as Charles asked the same day. One frame, `frontend/components/portfolio/`. A company opens on the side that holds more of its value,
 and the reader's own choice holds from company to company.
 
 | Panel | What it says | Where it comes from |

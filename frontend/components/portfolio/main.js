@@ -2,7 +2,7 @@
 
 import { RV } from "./charts.js";
 import { $, bn, ends2, esc, pct } from "./core.js";
-import { stacked, start } from "./frame.js";
+import { small, start } from "./frame.js";
 import { cursor, DRAW, find, marketed, pipeline, rail, strip } from "./panels.js";
 import { compSheet, prodSheet, SHEETS, tableSheet } from "./sheets.js";
 import { D, fresh, S, setData, TIPS } from "./state.js";
@@ -92,8 +92,27 @@ function draw() {
   lit.textContent = "";
   page.className = S.notes ? "noted" : "";
   page.innerHTML = strip() + (S.side === "m" ? marketed() : pipeline()) + sources();
+  oneOf(page, "one");
   fillIn(page);
   sheet();
+}
+
+/* In a small window: one panel at a time, picked by its heading. */
+function oneOf(root, key) {
+  const panels = small() ? [...root.querySelectorAll(".grid .p, .sheet .p")] : [];
+  if (panels.length < 2) return;
+  if (!panels[S[key]]) S[key] = 0;
+  panels.forEach((p, i) => p.classList.toggle("off", i !== S[key]));
+  const nav = document.createElement("div");
+  nav.className = "one";
+  nav.innerHTML = panels
+    .map((p, i) => {
+      const h = p.querySelector("h2").cloneNode(true);
+      h.querySelector(".no")?.remove();
+      return `<button data-one="${key}|${i}" aria-pressed="${i === S[key]}">${esc(h.textContent)}</button>`;
+    })
+    .join("");
+  root.querySelector(".grid, .sheet").prepend(nav);
 }
 
 function sheet() {
@@ -109,8 +128,8 @@ function sheet() {
     return sheet();
   }
   over.innerHTML = p ? (p.next ? compSheet(p) : prodSheet(p)) : tableSheet(k);
+  oneOf(over, "oneOver");
   fillIn(over);
-  if (stacked()) over.scrollIntoView();
 }
 
 function back() {
@@ -133,10 +152,15 @@ document.addEventListener("click", e => {
     const k = b.parentNode.dataset.k;
     S[k] = b.dataset.v;
     if (k === "side") {
-      Object.assign(S, { chose: true, area: null, ph: null, pg: 0, bk: null, cell: null });
+      Object.assign(S, { one: 0, chose: true, area: null, ph: null, pg: 0, bk: null, cell: null });
       if (S.pipe === "off") S.pipe = "odds";
     }
     return draw();
+  }
+  if ((b = q("[data-one]"))) {
+    const [key, i] = b.dataset.one.split("|");
+    S[key] = +i;
+    return key === "one" ? draw() : sheet();
   }
   if ((b = q("[data-cell]"))) {
     const [a, k] = b.dataset.cell.split("|"),
@@ -168,6 +192,7 @@ document.addEventListener("click", e => {
     if (S.sheet && S.sheet[0] === "a") return;
     S.from = S.sheet;
     S.sheet = ["a", b.dataset.a];
+    S.oneOver = 0;
     return sheet();
   }
   if ((b = q("path[data-area], rect[data-area]"))) {

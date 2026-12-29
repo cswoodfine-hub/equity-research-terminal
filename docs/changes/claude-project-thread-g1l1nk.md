@@ -7,6 +7,10 @@ same code on the same inputs before and after.
 - **`frontend/components/portfolio/`: one frame, the whole tab** (`docs/design/portfolio-tab.md`). Marketed:
   sales build, products, loss of exclusivity, Medicare demand and access. Pipeline: map, filling the gap, road
   to market, compounds. Any drug opens as one card over the page.
+- **The page is fixed to the window at every size.** `frame.js` gives the frame the height left in the window,
+  never more, and a small window shows one panel at a time (`oneOf` in `main.js`). 260 views at ten sizes from
+  390x844 to 1366x768, none scrolling. What still moves sideways is the shared top bar's row, one pixel wide of the
+  window on every tab, which is not this branch's to change.
 - **No new route.** `portfolio_tab_page.py` asks eighteen existing reads at once (Lilly: 1.4 seconds cold,
   0.05 warm) and `portfolio_tab_view.py` builds the page from them.
 - **Two draws where a read is slow.** The first names what is still coming; the second is a frame of its own,

@@ -157,21 +157,14 @@ svg .mk { cursor: pointer; }
 @media (max-width: 1330px) {
   .figs > :nth-child(n + 7) { display: none; }
 }
+.one { display: none; }
 @media (max-width: 999px) {
-  body { overflow: auto; }
-  #page { height: auto; }
-  .grid, .grid.g1, .grid.g2, .sheet { display: block; }
-  .grid > .p, .sheet > .p { margin-bottom: var(--gap); height: 420px; }
-  .grid > .tall { height: 760px; }
-  .strip { flex-wrap: wrap; height: auto; gap: 0.7rem 1.2rem; }
-  .figs { flex-wrap: wrap; justify-content: flex-start; order: 3; flex-basis: 100%; }
-  #over { overflow: auto; display: block; }
-  #over .top { height: auto; flex-wrap: wrap; padding-bottom: 0.6rem; }
-  .pills { overflow-x: auto; }
+  .figs > :nth-child(n + 5) { display: none; }
 }
 @media (max-width: 640px) {
   .hide { display: none !important; }
-  .grid > .p .fill { overflow-x: auto; }
+  .figs > :nth-child(n + 2) { display: none; }
+  .strip { gap: 0.7rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rise { animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
@@ -195,9 +188,6 @@ option { background: #152227; color: var(--text); }
 .map.few .cell button { height: 2.7rem; }
 .map.few .nm { font-size: 1rem; line-height: 1.25rem; padding: 0.1rem 0.55rem; }
 .map.few .nm small { display: block; font: 400 var(--sm)/1.1rem var(--mono); letter-spacing: -0.03em; }
-@media (max-width: 640px) {
-  .h { flex-wrap: wrap; }
-}
 .grid.g1 { grid-template-rows: minmax(0, 57fr) minmax(0, 43fr); grid-template-columns: minmax(0, 34.5fr) minmax(0, 30fr) minmax(0, 35.5fr); }
 .grid.g2 { grid-template-rows: minmax(0, 56fr) minmax(0, 44fr); grid-template-columns: minmax(0, 28fr) minmax(0, 36fr) minmax(0, 36fr); }
 .grid > .wide2 { grid-column: 1 / 3; }
@@ -332,19 +322,6 @@ option { background: #152227; color: var(--text); }
   .flow { animation: wipe 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
   @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 }
-@media (max-width: 999px) {
-  .duo { grid-template-columns: 1fr; height: auto; }
-  .duo > div { height: 380px; }
-  .rail { border: 0; padding: 0; }
-  .grid > .wide2 { height: 830px; }
-  #over .hero { gap: 0.8rem; }
-  #over .hero .id { flex-basis: 100%; }
-  .tiles { flex-wrap: wrap; }
-  .sheet.v2, .rowa, .rowb { display: block; }
-  .sheet.v2 .p { margin-bottom: var(--gap); min-height: 340px; }
-  .sheet.v2 .jr { min-height: 0; overflow-x: auto; }
-  .jr .line { min-width: 700px; }
-}
 .blk { display: block; }
 .sheet svg text.mo { paint-order: stroke; stroke: #111b1f99; stroke-width: 3px; }
 .river .en { fill: var(--downt); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
@@ -415,3 +392,25 @@ button.more:hover, .more[aria-pressed="true"] { background: #4a4378; color: #fff
 .medw .list .row { gap: 0.38rem; padding-left: 0.2rem; padding-right: 0.2rem; }
 #src { flex: none; height: 1.95rem; padding: 0 0.8rem; border: 1px solid var(--rule2); border-radius: 6px; color: var(--soft); font-size: var(--md); }
 #src:hover, #src[aria-pressed="true"] { color: var(--text); background: var(--lift); }
+
+/* A small window: the page is still fixed to it, and shows one panel at a time (main.js, oneOf). */
+.small .one { display: flex; flex: none; gap: 0.3rem; min-width: 0; }
+.one button { height: 2rem; padding: 0 0.8rem; border-radius: 6px; color: var(--soft); background: var(--panel); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.one [aria-pressed="true"] { background: var(--rule2); color: var(--text); }
+.small .grid, .small .sheet { display: flex !important; flex-direction: column; }
+.small .rowa, .small .rowb { display: contents; }
+.small .grid .p, .small .sheet .p { flex: 1; min-height: 0; }
+.small .p.off { display: none; }
+.small .h { flex-wrap: wrap; height: auto; }
+.small #over .hero { flex-wrap: wrap; gap: 0.5rem 1rem; }
+@media (max-width: 760px) {
+  .duo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 55fr) minmax(0, 45fr); }
+  .rail { border: 0; padding: 0; }
+  #over .hero .id { flex-basis: 100%; }
+  .tiles { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
+}
+#over { overflow: hidden; }
+@media (max-width: 640px) {
+  .figs { min-width: 0; overflow: hidden; }
+  .map3 .bub > span { display: none; }
+}

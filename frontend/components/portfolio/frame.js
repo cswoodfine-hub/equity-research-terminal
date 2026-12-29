@@ -30,27 +30,26 @@ function copyFonts() {
 }
 
 const GUTTER = 18,
-  LEAST = 520,
-  STACK_BELOW = 1000;
+  LEAST = 520, // where the window cannot be measured
+  WIDE = 1000,
+  TALL = 500;
 let height = 0;
 
-export const stacked = () => window.innerWidth < STACK_BELOW;
+/* Too small for every panel at once: the page then shows one, with a picker. It never scrolls. */
+export const small = () => window.innerWidth < WIDE || (height > 0 && height < TALL);
 
-/* From this frame's top to the bottom of the window. The host is same-origin; where it cannot be
-   measured the least height stands. A narrow window stacks the panels, and there the page is as
-   tall as what it holds. */
+/* From this frame's top to the bottom of the window, whatever the window's size. The host is
+   same-origin; where it cannot be measured the least height stands. */
 function measure() {
   let want = LEAST;
-  if (stacked()) want = Math.ceil(document.getElementById("page").scrollHeight) + 4;
-  else
-    try {
-      const f = window.frameElement,
-        main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement,
-        top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
-      want = Math.max(LEAST, Math.floor(window.parent.innerHeight - top - GUTTER));
-    } catch {
-      /* the least height */
-    }
+  try {
+    const f = window.frameElement,
+      main = f.closest('[data-testid="stMain"]') || f.ownerDocument.scrollingElement,
+      top = f.getBoundingClientRect().top + (main ? main.scrollTop : 0);
+    want = Math.max(160, Math.floor(window.parent.innerHeight - top - GUTTER));
+  } catch {
+    /* the least height */
+  }
   if (Math.abs(want - height) > 1) {
     height = want;
     post("streamlit:setFrameHeight", { height });
@@ -59,11 +58,11 @@ function measure() {
 
 /* Type follows the frame both ways, between 10.6 and 15 pixels. */
 function scale() {
-  const px = stacked()
+  const px = small()
     ? 12
     : Math.max(10.6, Math.min(15, 0.0087 * window.innerWidth, 0.0163 * (height || LEAST)));
   document.documentElement.style.fontSize = px.toFixed(2) + "px";
-  document.body.classList.toggle("stacked", stacked());
+  document.body.classList.toggle("small", small());
 }
 
 /** Run a page in this frame. `render(args)` takes new data, `layout()` draws for a new size. */
@@ -75,14 +74,13 @@ export function start({ render, layout }) {
   const settle = () => {
     queued = 0;
     if (!window.innerWidth) return; // a tab not open has no width yet
-    if (!stacked()) measure();
+    measure();
     scale();
-    const now = [window.innerWidth, stacked() ? 0 : window.innerHeight].join();
+    const now = [window.innerWidth, window.innerHeight].join();
     if (ready && now !== size) {
       size = now;
       layout();
     }
-    if (stacked()) measure();
   };
   const again = () => {
     if (!queued) queued = requestAnimationFrame(settle);

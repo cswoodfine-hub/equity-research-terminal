@@ -19,6 +19,8 @@ export const S = {
   sheet: null,
   from: null,
   sort: null,
+  one: 0, // in a small window, the panel shown: on the page, and on an open card
+  oneOver: 0,
 };
 
 export let D = null;
@@ -55,5 +57,7 @@ export function fresh() {
     sheet: null,
     from: null,
     sort: null,
+    one: 0,
+    oneOver: 0,
   });
 }
