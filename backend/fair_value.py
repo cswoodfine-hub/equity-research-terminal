@@ -565,7 +565,7 @@ def translation_range(book) -> dict | None:
     its sales made in other currencies, and what it owes in them stands still with it.
     Held to a run of the whole valuation on 2026-12-29, a reporting currency 5% stronger:
     Sanofi 2.4% here against 2.1%, GSK 0.3% against 0.3%, Bayer 3.8% against 3.8%, Novo
-    1.5% against 1.3%, Roche 1.2% against 0.7%.
+    1.5% against 1.3%, Roche 1.1% against 0.6%.
     """
     sotp = book.sotp or {}
     fx_used = sotp.get("fx") or {}

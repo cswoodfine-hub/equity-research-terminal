@@ -55,8 +55,17 @@ A new section, **every reported figure stands at one exchange rate** (`exchange_
   rate on for ever moves with it (`exchange_basis.fitted_years`, `GROWTH_KEYS`). Five lines move: Sanofi's vaccines (-5.74%
   to -4.82% a year) and older medicines (-6.99% to -6.65%), GSK's vaccines (-4.80% to -3.40%), other medicines (-6.73% to
   -6.33%) and Seretide (-19.0% to -18.4%).
-- What a filer sells abroad does not move with its own currency any more. The translation lens and the currency sentence say
-  so. A currency 5% stronger moved Sanofi 5.2% before and 2.0% now, measured on whole runs.
+- What a filer owes in another currency is read at today's rate too (`exchange_basis.owed_today`, `data/owed_currency.csv`).
+  Sanofi's $8.5bn of dollar debt and Bayer's $16.6bn were in the bridge at the euro of their year-end balance sheets, 1.1750
+  dollars, and came back 9% smaller than they are. Net debt itself stays as filed. What the rates have done since to the part
+  in other currencies is a line among the claims, and a claim owed in dollars (Bayer's litigation, Sanofi's royalty to Sobi)
+  is restated with the filed figure kept beside it. Roche's own report shows the same effect the other way: the dollar's fall
+  took CHF 2.1bn off its net debt in 2025 (Finance Report 2025, page 40).
+- Only a filer whose sales are restated is in that register. A dollar filer's European bonds and European sales are both left
+  as filed, because the two run against each other. The split is read again with each annual report. A balance sheet struck
+  before 24 July 2026 needs its day in `data/exchange_rate_closes.csv` (the ECB's rates; two days are in it).
+- What a filer sells or owes abroad does not move with its own currency any more. The translation lens and the currency
+  sentence say so. A currency 5% stronger moved Sanofi 5.2% before and 2.1% now, measured on whole runs.
 
 ## What each fix does
 
@@ -84,6 +93,7 @@ were valued at every step, with no errors. Sanofi is shown with Insmed at its ag
 | PR 130, not this branch | | 61.75 | 55.77 | as its own note |
 | 1. Own cost of goods for Dupixent, Kevzara and Beyfortus | estimate (Beyfortus: fact) | 62.69 | 56.71 | |
 | 2. Exchange rates out of five long-run rates | code error | 63.22 | 57.25 | GSK 57.32 to 57.84 |
+| 2. Debts and claims owed in other currencies | code error | 62.85 | 56.88 | BAYN 21.11 to 20.40, ROG 59.93 to 59.66, GSK 57.84 to 57.58, AZN 189.18 to 189.25 |
 | 13. June 2026 balance sheet | fact | at the refresh | | main already reads it |
 
 ## What main's values do when it merges
@@ -183,4 +193,7 @@ selling every Sanofi product carries: 11.2%. At 40% outside the US it is 9.3%. N
 - 13 other seeds take the lowest tier of a filed royalty range. Pending patent extensions elsewhere are untouched (Talzenna,
   Tukysa, Litfulo, Cobenfy, Fabhalta, Beyfortus, Nexviazyme and others). Four other drugs sit in the stage riliprubart did.
 - The obesity capture anchor reads 3.3998%, 0.16% above the 23 seeds written against it. Too small to rebase.
-- Net cash and debt held in other currencies are as filed.
+- Debts of dollar filers in other currencies are as filed, like their sales abroad. Novartis's bonds in euros and francs
+  would add 0.4% to it, and the US companies' euro bonds less than that each (an estimate, not read one by one).
+- Sanofi's stakes in other companies, GSK's contingent payments and pensions, and the part of Chugai that Roche does not own
+  are owed or held in several currencies, and the filings give no split.
