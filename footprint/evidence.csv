@@ -2,12 +2,22 @@ subject,fields,source_id,origin,dated,basis,quote,checked,note
 agreement:ABBV;agreement:AMGN;agreement:AZN;agreement:BMY;agreement:LLY;agreement:GILD;agreement:MRK;agreement:NVS;agreement:NVO;agreement:SNY;agreement:ROG,,proclamation-11020,,,reported,the company-specific tariff agreements listed in Annex II to this proclamation,reader,
 agreement:ABEO,,fierce-mfn-20260831,Abeona,,reported,,reader,Names the nine that signed on 31 August 2026. Abeona is not one of them
 agreement:ABEO,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Abeona
+agreement:ADAPY,,fierce-mfn-20260831,Adaptimmune,,reported,,reader,Names the nine that signed on 31 August 2026. Adaptimmune is not one of them
+agreement:ADAPY,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Adaptimmune
+agreement:ALLO,,fierce-mfn-20260831,Allogene,,reported,,reader,Names the nine that signed on 31 August 2026. Allogene is not one of them
+agreement:ALLO,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Allogene
 agreement:ALNY,,fierce-mfn-20260831,Alnylam,,reported,,reader,Names the nine that signed on 31 August 2026. Alnylam is not one of them
 agreement:ALNY,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Alnylam
+agreement:ALT,,fierce-mfn-20260831,Altimmune,,reported,,reader,Names the nine that signed on 31 August 2026. Altimmune is not one of them
+agreement:ALT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Altimmune
+agreement:ARCT,,fierce-mfn-20260831,Arcturus,,reported,,reader,Names the nine that signed on 31 August 2026. Arcturus is not one of them
+agreement:ARCT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Arcturus
 agreement:ARGX,,fierce-mfn-20260831,argenx,,reported,,reader,Names the nine that signed on 31 August 2026. argenx is not one of them
 agreement:ARGX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include argenx
 agreement:ARWR,,fierce-mfn-20260831,Arrowhead,,reported,,reader,Names the nine that signed on 31 August 2026. Arrowhead is not one of them
 agreement:ARWR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Arrowhead
+agreement:ATRA,,fierce-mfn-20260831,Atara,,reported,,reader,Names the nine that signed on 31 August 2026. Atara is not one of them
+agreement:ATRA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Atara
 agreement:AUTL,,fierce-mfn-20260831,Autolus,,reported,,reader,Names the nine that signed on 31 August 2026. Autolus is not one of them
 agreement:AUTL,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Autolus
 agreement:AXSM,,fierce-mfn-20260831,Axsome,,reported,,reader,Names the nine that signed on 31 August 2026. Axsome is not one of them
@@ -16,17 +26,31 @@ agreement:AZN,,azn-6k-20251013,,,reported,AstraZeneca has also reached an agreem
 agreement:AZN,,azn-ar-2025,,,reported,"of Section 232 tariffs on medicines imported to the US, enabling the Group to onshore medicines manufacturing",text,
 agreement:BAYN,,fierce-mfn-20260831,Bayer,,reported,,reader,Names the nine. Bayer is not one of them
 agreement:BAYN,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Bayer
+agreement:BEAM,,fierce-mfn-20260831,Beam,,reported,,reader,Names the nine that signed on 31 August 2026. Beam is not one of them
+agreement:BEAM,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Beam
 agreement:BIIB,,fierce-mfn-20260831,Biogen,,reported,,reader,Names the nine. Biogen is not one of them
 agreement:BIIB,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Biogen
 agreement:BMRN,,bmrn-10q-2026q3,,,reported,the import of our products into the United States is subject to tariffs,text,
 agreement:BNTX,,fierce-mfn-20260831,BioNTech,,reported,,reader,Names the nine that signed on 31 August 2026. BioNTech is not one of them
 agreement:BNTX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include BioNTech
+agreement:CABA,,fierce-mfn-20260831,Cabaletta Bio,,reported,,reader,Names the nine that signed on 31 August 2026. Cabaletta Bio is not one of them
+agreement:CABA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Cabaletta Bio
 agreement:CAPR,,fierce-mfn-20260831,Capricor,,reported,,reader,Names the nine that signed on 31 August 2026. Capricor is not one of them
 agreement:CAPR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Capricor
+agreement:CRBU,,fierce-mfn-20260831,Caribou,,reported,,reader,Names the nine that signed on 31 August 2026. Caribou is not one of them
+agreement:CRBU,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Caribou
+agreement:CRSP,,fierce-mfn-20260831,CRISPR,,reported,,reader,Names the nine that signed on 31 August 2026. CRISPR is not one of them
+agreement:CRSP,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include CRISPR
 agreement:DYN,,fierce-mfn-20260831,Dyne,,reported,,reader,Names the nine that signed on 31 August 2026. Dyne is not one of them
 agreement:DYN,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Dyne
+agreement:EDIT,,fierce-mfn-20260831,Editas Medicine,,reported,,reader,Names the nine that signed on 31 August 2026. Editas Medicine is not one of them
+agreement:EDIT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Editas Medicine
 agreement:EXEL,,fierce-mfn-20260831,Exelixis,,reported,,reader,Names the nine that signed on 31 August 2026. Exelixis is not one of them
 agreement:EXEL,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Exelixis
+agreement:FATE,,fierce-mfn-20260831,Fate Therapeutics,,reported,,reader,Names the nine that signed on 31 August 2026. Fate Therapeutics is not one of them
+agreement:FATE,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Fate Therapeutics
+agreement:GPCR,,fierce-mfn-20260831,Structure Therapeutics,,reported,,reader,Names the nine that signed on 31 August 2026. Structure Therapeutics is not one of them
+agreement:GPCR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Structure Therapeutics
 agreement:GSK,,gsk-6k-20261028,,,reported,entered into a definitive agreement reflecting Section 232 tariff relief through 20 January 2029 (subject to implementation and ongoing compliance).,text,
 agreement:GSK;agreement:JNJ;agreement:PFE;agreement:REGN,,proclamation-11020,,,reported,for the companies listed in Annex III to this proclamation,reader,
 agreement:INCY,,fierce-mfn-20260831,Incyte,,reported,,reader,Names the nine that signed on 31 August 2026. Incyte is not one of them
@@ -35,38 +59,74 @@ agreement:IONS,,fierce-mfn-20260831,Ionis,,reported,,reader,Names the nine that 
 agreement:IONS,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Ionis
 agreement:IOVA,,fierce-mfn-20260831,Iovance,,reported,,reader,Names the nine that signed on 31 August 2026. Iovance is not one of them
 agreement:IOVA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Iovance
+agreement:IPSC,,fierce-mfn-20260831,Century Therapeutics,,reported,,reader,Names the nine that signed on 31 August 2026. Century Therapeutics is not one of them
+agreement:IPSC,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Century Therapeutics
 agreement:JNJ,,gibson-dunn-20260901,Gibson Dunn,,reported,,reader,All 17 large companies had signed by late April 2026. A deal with an approved US plan sets the rate at zero to 20 January 2029
 agreement:JNJ,,jnj-deal-20260108,,,reported,an exemption from tariffs,reader,
+agreement:KRRO,,fierce-mfn-20260831,Korro Bio,,reported,,reader,Names the nine that signed on 31 August 2026. Korro Bio is not one of them
+agreement:KRRO,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Korro Bio
 agreement:KRYS,,krys-10k-2025,,,reported,may impact prices and availability of raw material and other components used in the manufacture of VYJUVEK,text,
+agreement:KYTX,,fierce-mfn-20260831,Kyverna,,reported,,reader,Names the nine that signed on 31 August 2026. Kyverna is not one of them
+agreement:KYTX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Kyverna
 agreement:LEGN,,legn-6k-2026q3,,,reported,we may face tariff exposure from certain pharmaceutical ingredients and processing materials that are imported from outside the U.S.,text,
 agreement:LNTH,,fierce-mfn-20260831,Lantheus,,reported,,reader,Names the nine that signed on 31 August 2026. Lantheus is not one of them
 agreement:LNTH,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Lantheus
+agreement:MANE,,fierce-mfn-20260831,Veradermics,,reported,,reader,Names the nine that signed on 31 August 2026. Veradermics is not one of them
+agreement:MANE,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Veradermics
 agreement:MRNA,,fierce-mfn-20260831,Moderna,,reported,,reader,Names the nine that signed on 31 August 2026. Moderna is not one of them
 agreement:MRNA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Moderna
+agreement:NAMS,,fierce-mfn-20260831,NewAmsterdam,,reported,,reader,Names the nine that signed on 31 August 2026. NewAmsterdam is not one of them
+agreement:NAMS,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include NewAmsterdam
 agreement:NBIX,,fierce-mfn-20260831,Neurocrine,,reported,,reader,Names the nine that signed on 31 August 2026. Neurocrine is not one of them
 agreement:NBIX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Neurocrine
 agreement:NTLA,,fierce-mfn-20260831,Intellia,,reported,,reader,Names the nine that signed on 31 August 2026. Intellia is not one of them
 agreement:NTLA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Intellia
+agreement:PCVX,,fierce-mfn-20260831,Vaxcyte,,reported,,reader,Names the nine that signed on 31 August 2026. Vaxcyte is not one of them
+agreement:PCVX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Vaxcyte
+agreement:PEPG,,fierce-mfn-20260831,PepGen,,reported,,reader,Names the nine that signed on 31 August 2026. PepGen is not one of them
+agreement:PEPG,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include PepGen
 agreement:PFE,,pfe-10q-2026q3,,,reported,"the applicable tariff rate under the April 2, 2026 Section 232 Executive Order for Pfizer products will be zero until January 20, 2029.",text,
 agreement:PRAX,,fierce-mfn-20260831,Praxis,,reported,,reader,Names the nine that signed on 31 August 2026. Praxis is not one of them
 agreement:PRAX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Praxis
+agreement:PRME,,fierce-mfn-20260831,Prime Medicine,,reported,,reader,Names the nine that signed on 31 August 2026. Prime Medicine is not one of them
+agreement:PRME,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Prime Medicine
 agreement:QURE,,fierce-mfn-20260831,uniQure,,reported,,reader,Names the nine that signed on 31 August 2026. uniQure is not one of them
 agreement:QURE,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include uniQure
 agreement:RARE,,fierce-mfn-20260831,Ultragenyx,,reported,,reader,Names the nine that signed on 31 August 2026. Ultragenyx is not one of them
 agreement:RARE,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Ultragenyx
+agreement:RCKT,,fierce-mfn-20260831,Rocket,,reported,,reader,Names the nine that signed on 31 August 2026. Rocket is not one of them
+agreement:RCKT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Rocket
 agreement:REGN,,regn-10q-2026q1,,,reported,"In April 2026, we announced agreements with the U.S. government",text,
 agreement:REGN,,regn-10q-2026q3,,,reported,through January 2029 so long as the Company continues its commitments to invest in manufacturing and research and development infrastructure in the United States,text,
+agreement:RGNX,,fierce-mfn-20260831,REGENXBIO,,reported,,reader,Names the nine that signed on 31 August 2026. REGENXBIO is not one of them
+agreement:RGNX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include REGENXBIO
 agreement:RVMD,,fierce-mfn-20260831,Revolution Medicines,,reported,,reader,Names the nine that signed on 31 August 2026. Revolution Medicines is not one of them
 agreement:RVMD,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Revolution Medicines
+agreement:SANA,,fierce-mfn-20260831,Sana Biotechnology,,reported,,reader,Names the nine that signed on 31 August 2026. Sana Biotechnology is not one of them
+agreement:SANA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Sana Biotechnology
+agreement:SGMOQ,,fierce-mfn-20260831,Sangamo,,reported,,reader,Names the nine that signed on 31 August 2026. Sangamo is not one of them
+agreement:SGMOQ,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Sangamo
+agreement:SLDB,,fierce-mfn-20260831,Solid Biosciences,,reported,,reader,Names the nine that signed on 31 August 2026. Solid Biosciences is not one of them
+agreement:SLDB,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Solid Biosciences
 agreement:SMMT,,fierce-mfn-20260831,Summit,,reported,,reader,Names the nine that signed on 31 August 2026. Summit is not one of them
 agreement:SMMT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Summit
 agreement:SRPT,,fierce-mfn-20260831,Sarepta,,reported,,reader,Names the nine that signed on 31 August 2026. Sarepta is not one of them
 agreement:SRPT,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Sarepta
+agreement:STOK,,fierce-mfn-20260831,Stoke,,reported,,reader,Names the nine that signed on 31 August 2026. Stoke is not one of them
+agreement:STOK,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Stoke
+agreement:TSHA,,fierce-mfn-20260831,Taysha Gene Therapies,,reported,,reader,Names the nine that signed on 31 August 2026. Taysha Gene Therapies is not one of them
+agreement:TSHA,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Taysha Gene Therapies
 agreement:UTHR,,fierce-mfn-20260831,United Therapeutics,,reported,,reader,Names the nine that signed on 31 August 2026. United Therapeutics is not one of them
 agreement:UTHR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include United Therapeutics
 agreement:VKTX,,vktx-10q-2026q3,,,reported,,reader,Lists tariffs among general risks only
+agreement:VOR,,fierce-mfn-20260831,Vor Biopharma,,reported,,reader,Names the nine that signed on 31 August 2026. Vor Biopharma is not one of them
+agreement:VOR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Vor Biopharma
 agreement:VRTX,,fierce-mfn-20260831,Vertex,,reported,,reader,Names the nine. Vertex is not one of them
 agreement:VRTX,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Vertex
+agreement:VYGR,,fierce-mfn-20260831,Voyager,,reported,,reader,Names the nine that signed on 31 August 2026. Voyager is not one of them
+agreement:VYGR,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Voyager
+agreement:WVE,,fierce-mfn-20260831,Wave Life Sciences,,reported,,reader,Names the nine that signed on 31 August 2026. Wave Life Sciences is not one of them
+agreement:WVE,,proclamation-11020,,,reported,,reader,Its list of 17 companies does not include Wave Life Sciences
 area:abbv-sales-all,,abbv-10k-2025,,,reported,"Total net revenues | $ | 61,160",text,
 area:abbv-sales-au,,abbv-10k-2025,,,reported,Australia | 459,text,
 area:abbv-sales-br,,abbv-10k-2025,,,reported,Brazil | 478,text,
@@ -85,6 +145,9 @@ area:abbv-staff-cn,,abbv-10k-2025,,,reported,"approximately 57,000 employees in 
 area:abeo-sales-all,,abeo-10q-2026q3,,,reported,"Product revenue, net $ 33,591 $",text,
 area:abeo-sales-cn,,abeo-10q-2026q3,,,reported,"Product revenue, net $ 33,591 $",text,
 area:abeo-staff-all,,abeo-10k-2025,,,reported,"As of December 31, 2025, we had 226 full-time employees.",text,
+area:adapy-staff-all,,adapy-10k-2024,,,reported,"As of December 31, 2024, we had 506 employees.",text,
+area:adapy-staff-all,,adapy-ar-2025,,,reported,,reader,"The average number of staff over the year, as full-time equivalents"
+area:allo-staff-all,,allo-10k-2025,,,reported,"As of March 2, 2026, the Company had 152 total employees, of which 150 are full-time.",text,
 area:alny-sales-all,,alny-10q-2026q3,,,estimated,"AMVUTTRA United States $ 908,596 $ 530,347",text,
 area:alny-sales-cn,,alny-10q-2026q3,,,reported,"AMVUTTRA United States $ 908,596 $ 530,347",text,
 area:alny-sales-eu,,alny-10q-2026q3,,,estimated,"AMVUTTRA United States $ 908,596 $ 530,347",text,
@@ -93,12 +156,16 @@ area:alny-sales-us,,alny-10q-2026q3,,,estimated,"AMVUTTRA United States $ 908,59
 area:alny-staff-all,,alny-10k-2025,,,reported,"we employed approximately 2,500 full-time employees, of whom approximately 1,945 were employed in the U.S.",text,
 area:alny-staff-oth,,alny-10k-2025,,,estimated,"we employed approximately 2,500 full-time employees, of whom approximately 1,945 were employed in the U.S.",text,
 area:alny-staff-us,,alny-10k-2025,,,reported,"we employed approximately 2,500 full-time employees, of whom approximately 1,945 were employed in the U.S.",text,
+area:alt-staff-all,,alt-10k-2025,,,reported,"As of December 31, 2025, we had 57 full-time employees",text,
+area:alt-staff-gb,,alt-10k-2025,,,reported,"As of December 31, 2025, 56 employees are located in the United States and 1 employee is located in the United Kingdom.",text,
+area:alt-staff-us,,alt-10k-2025,,,reported,"As of December 31, 2025, 56 employees are located in the United States and 1 employee is located in the United Kingdom.",text,
 area:amgn-sales-all,,amgn-10q-2026q3,,,reported,"Total product sales (3) $ 20,022 $ 7,616 27,638",text,
 area:amgn-sales-cn,,amgn-10q-2026q3,,,reported,,text,
 area:amgn-sales-row,,amgn-10q-2026q3,,,reported,"Total product sales (3) $ 20,022 $ 7,616",text,
 area:amgn-sales-us,,amgn-10q-2026q3,,,reported,"Total product sales (3) $ 20,022",text,
 area:amgn-staff-all,,amgn-10k-2025,,,reported,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
 area:amgn-staff-cn,,amgn-10k-2025,,,reported,"approximately 31,500 staff members in over 50 countries, including approximately 13,000 staff members outside the United States",text,
+area:arct-staff-all,,arct-10k-2025,,,reported,"As of December 31, 2025, we had approximately 111 employees",text,
 area:argx-sales-all,,argx-20f-2025,,,reported,"Total product net sales | $ | 4,151,316",text,
 area:argx-sales-cn,,argx-20f-2025,,,reported,"United States | $ | 3,533,939 | $ | 1,895,919 | $ | 1,046,592 Japan | 206,835 | 89,389 | 56,432 China | 67,920 | 39,177 | 14,907",text,
 area:argx-sales-jp,,argx-20f-2025,,,reported,"United States | $ | 3,533,939 | $ | 1,895,919 | $ | 1,046,592 Japan | 206,835 | 89,389 | 56,432 China | 67,920 | 39,177 | 14,907",text,
@@ -109,6 +176,8 @@ area:arwr-sales-all,,arwr-10k-2026,,,reported,"Product revenue, net | 6,603",tex
 area:arwr-sales-cn,,arwr-10k-2026,,,reported,"Product revenue, net | 6,603",text,
 area:arwr-staff-all,,arwr-10k-2026,,,reported,"the Company employed 1,059 full-time employees based in the United States",text,
 area:arwr-staff-us,,arwr-10k-2026,,,reported,"the Company employed 1,059 full-time employees based in the United States",text,
+area:atra-staff-all,,atra-10k-2025,,,reported,"As of December 31, 2025, we had 14 employees.",text,
+area:atra-staff-all,,atra-10q-2026q3,,,reported,retaining approximately 10 employees essential to executing on our strategic priorities,text,
 area:autl-sales-all,,autl-10q-2026q3,,,reported,"Revenue Product revenue, net $ 113,128",text,
 area:autl-sales-cn,,autl-10q-2026q3,,,reported,"our product revenue, net now includes sales of AUCATZYL in the U.S. and U.K.",text,
 area:autl-staff-all,,autl-10k-2025,,,reported,"As of December 31, 2025, we had 752 full-time employees",text,
@@ -140,6 +209,7 @@ area:bayn-staff-cn,,bayn-ar-2025,,,reported,,text,The section on employees.
 area:bayn-staff-eu,,bayn-ar-2025,,,reported,,text,The section on employees.
 area:bayn-staff-la,,bayn-ar-2025,,,reported,,text,The section on employees.
 area:bayn-staff-na,,bayn-ar-2025,,,reported,,text,The section on employees.
+area:beam-staff-all,,beam-10k-2025,,,reported,"As of December 31, 2025, we had 511 team members employed with us full-time",text,
 area:biib-sales-all,,biib-10q-2026q3,,,reported,"Total product revenue, net $ 3,218.7 $ 2,538.7 $ 5,757.4",text,
 area:biib-sales-cn,,biib-10q-2026q3,,,reported,,text,
 area:biib-sales-row,,biib-10q-2026q3,,,reported,"Total product revenue, net $ 3,218.7 $ 2,538.7",text,
@@ -177,14 +247,22 @@ area:bntx-staff-as,,bntx-20f-2025,,,reported,Asia and Australia | 227 | 58 | 260
 area:bntx-staff-cn,,bntx-20f-2025,,,reported,"As of December 31, 2025, we had 7,807 full-time equivalent employees",text,
 area:bntx-staff-eu,,bntx-20f-2025,,,reported,"∑ Europe | 529 | 1,304 | 2,264 | 67 | 1,118 | 369 | 666 | 6,317",text,
 area:bntx-staff-na,,bntx-20f-2025,,,reported,North America | 294 | 135 | 76 | 68 | 92 | 15 | 8 | 688,text,
+area:caba-staff-all,,caba-10k-2025,,,reported,"As of December 31, 2025, we had 156 employees, 154 of whom were full-time and 2 whom were part-time.",text,
 area:capr-staff-all,,capr-10k-2025,,,reported,"As of December 31, 2025, we had 231 employees",text,
+area:crbu-staff-all,,crbu-10k-2025,,,reported,"As of February 27, 2026, we had 97 total employees, all of whom were full-time.",text,
+area:crbu-staff-all,,crbu-8k-20261006,,,reported,a substantial reduction of the Company’s workforce,text,
+area:crsp-sales-all,,crsp-10k-2025,,,reported,"the net profits and net losses, as applicable, incurred under the agreement are allocated 40% to CRISPR and 60% to Vertex",text,CRISPR's share
+area:crsp-sales-all,,vrtx-10q-2026q3,,,reported,CASGEVY 99.2 16.9 487% 218.5 61.5 255%,text,
+area:crsp-sales-cn,,vrtx-10q-2026q3,,,reported,CASGEVY 99.2 16.9 487% 218.5 61.5 255%,text,
 area:dyn-staff-all,,dyn-10k-2025,,,reported,"As of February 27, 2026, we had 258 full-time employees",text,
+area:edit-staff-all,,edit-10k-2025,,,reported,"As of February 1, 2026, we had 87 full-time employees",text,
 area:exel-sales-all,,exel-10q-2026q3,,,reported,"Total revenues $ 658,696 $ 597,755 $ 1,898,198",text,
 area:exel-sales-cn,,exel-10q-2026q3,,,reported,"U.S. $ 609,099 $ 546,461 $ 1,746,006 $ 1,588,413 Europe 44,298 44,966 129,873 114,705",text,
 area:exel-sales-eu,,exel-10q-2026q3,,,reported,"U.S. $ 609,099 $ 546,461 $ 1,746,006 $ 1,588,413 Europe 44,298 44,966 129,873 114,705",text,
 area:exel-sales-jp,,exel-10q-2026q3,,,reported,"Japan 5,299 6,328 22,319",text,
 area:exel-sales-us,,exel-10q-2026q3,,,reported,"U.S. $ 609,099 $ 546,461 $ 1,746,006 $ 1,588,413 Europe 44,298 44,966 129,873 114,705",text,
 area:exel-staff-all,,exel-10k-2025,,,reported,"As of December 31, 2025, we had 1,077 employees",text,
+area:fate-staff-all,,fate-10k-2025,,,reported,"As of December 31, 2025, we employed 161 employees, all of whom are full-time employees",text,
 area:gild-sales-all,,gild-10q-2026q3,,,reported,"Total revenues $ 16,892 $ 3,534 $ 2,637 $ 23,063",text,
 area:gild-sales-cn,,gild-10q-2026q3,,,reported,,text,
 area:gild-sales-eu,,gild-10q-2026q3,,,reported,"Total revenues $ 16,892 $ 3,534",text,
@@ -192,6 +270,8 @@ area:gild-sales-row,,gild-10q-2026q3,,,reported,"Total revenues $ 16,892 $ 3,534
 area:gild-sales-us,,gild-10q-2026q3,,,reported,"Total revenues $ 16,892",text,
 area:gild-staff-all,,gild-10k-2025,,,reported,"approximately 17,000 employees",text,
 area:gild-staff-cn,,gild-10k-2025,,,reported,"approximately 17,000 employees",text,
+area:gpcr-staff-all,,gpcr-10q-2026q3,,,reported,"As of September 30, 2026, we had 281 full-time employees.",text,
+area:gpcr-staff-cn,,gpcr-10k-2025,,,reported,"Eight of the non-research and development-based employees were based in Shanghai, China and one based in the UK, while the other 43 resided in the United States.",text,
 area:gsk-sales-all,,gsk-6k-20261028,,,reported,"Total 8,887 4 5 24,925",text,
 area:gsk-sales-cn,,gsk-6k-20261028,,,reported,,text,
 area:gsk-sales-eu,,gsk-6k-20261028,,,reported,"Europe 1,928 3 3 6,053",text,
@@ -218,6 +298,7 @@ area:ions-staff-all,,ions-10k-2025,,,reported,"As of February 19, 2026, we emplo
 area:iova-sales-all,,iova-10q-2026q3,,,reported,"Product revenue, net $ 121,469 $ 67,455 $ 292,212 $ 176,731",text,
 area:iova-sales-cn,,iova-10q-2026q3,,,reported,"Product revenue, net $ 121,469 $ 67,455 $ 292,212 $ 176,731",text,
 area:iova-staff-all,,iova-10k-2025,,,reported,"As of December 31, 2025, we had 975 employees",text,
+area:ipsc-staff-all,,ipsc-10k-2025,,,reported,"As of March 1, 2026, we had 78 full-time employees and 0 part-time employees.",text,
 area:jnj-sales-all,,jnj-8k-20261013,,,reported,"Worldwide $74,771",text,
 area:jnj-sales-ap,,jnj-8k-20261013,,,reported,"Asia-Pacific, Africa 10,983",text,
 area:jnj-sales-cn,,jnj-8k-20261013,,,reported,,text,
@@ -226,10 +307,12 @@ area:jnj-sales-us,,jnj-8k-20261013,,,reported,"U.S. $42,822",text,
 area:jnj-sales-wh,,jnj-8k-20261013,,,reported,"Western Hemisphere excluding U.S. 3,987",text,
 area:jnj-staff-all,,jnj-10k-2025,,,reported,"approximately 138,200 employees worldwide",text,
 area:jnj-staff-cn,,jnj-10k-2025,,,reported,"approximately 138,200 employees worldwide",text,
+area:krro-staff-all,,krro-10q-2026q3,,,reported,"As of September 30, 2026, we had 58 full-time employees",text,
 area:krys-sales-all;area:krys-sales-jp;area:krys-sales-cn,,krys-10q-2026q3,,,reported,"Japan 8,762 — 25,259 — Total product revenue, net $ 127,341 $ 97,800 $ 362,920",text,
 area:krys-sales-eu,,krys-10q-2026q3,,,reported,"Europe 23,256 4,880 63,216",text,
 area:krys-sales-us,,krys-10q-2026q3,,,reported,"United States $ 95,323 $ 92,920 $ 274,445",text,
 area:krys-staff-all,,krys-10k-2025,,,reported,"As of February 11, 2026, we had 295 full-time employees",text,
+area:kytx-staff-all,,kytx-10q-2026q3,,,reported,"As of September 30, 2026, we had 172 full-time employees.",text,
 area:legn-sales-all,,legn-6k-2026q3,,,reported,"Total revenue 359.5 272.4 1,052.1",text,
 area:legn-sales-cn,,legn-20f-2025,,,reported,"If we launch cilta-cel in Greater China, we will lead commercialization efforts there",text,
 area:legn-sales-out,,legn-6k-2026q3,,,reported,Outside the United States of America 117.1 64.0 289.2 131.1,text,$289.2m from Carvykti and $57.4m of licence income
@@ -252,6 +335,7 @@ area:lnth-sales-us,,lnth-10q-2026q3,,,reported,"United States $ 379,019 97.2 % $
 area:lnth-staff-all,,lnth-10k-2025,,,reported,"we had 1,193 employees, of which 1,056 were located in the United States and 137 were located internationally",text,
 area:lnth-staff-oth,,lnth-10k-2025,,,reported,"we had 1,193 employees, of which 1,056 were located in the United States and 137 were located internationally",text,
 area:lnth-staff-us,,lnth-10k-2025,,,reported,"we had 1,193 employees, of which 1,056 were located in the United States and 137 were located internationally",text,
+area:mane-staff-all,,mane-10q-2026q3,,,reported,"As of September 30, 2026, we had 51 full-time employees.",text,
 area:mrk-sales-all,,mrk-8k-20261029,,,reported,"TOTAL PHARMACEUTICAL $ 14,349 $ 14,760 $ 16,268 $ 45,377",text,
 area:mrk-sales-ap,,mrk-8k-20261029,,,reported,"Asia Pacific (other than China and Japan) 569 636 596 1,800",text,
 area:mrk-sales-ca,,mrk-8k-20261029,,,reported,Canada 137 154 152 443,text,
@@ -271,6 +355,7 @@ area:mrna-sales-eu,,mrna-10q-2026q3,,,reported,United States $ 771 $ 782 $ 914 $
 area:mrna-sales-row,,mrna-10q-2026q3,,,reported,United States $ 771 $ 782 $ 914 $ 901 Europe 314 16 569 16 Rest of world 188 175 236 255,text,
 area:mrna-sales-us,,mrna-10q-2026q3,,,reported,United States $ 771 $ 782 $ 914 $ 901 Europe 314 16 569 16 Rest of world 188 175 236 255,text,
 area:mrna-staff-all,,mrna-10k-2025,,,reported,"We had approximately 4,700 full-time employees in 18 countries as of December 31, 2025.",text,
+area:nams-staff-all,,nams-10k-2025,,,reported,"As of December 31, 2025, we had 100 employees",text,
 area:nbix-sales-all,,nbix-10q-2026q3,,,reported,"Total net product sales 1,119.0 789.9 2,884.3 2,035.6",text,
 area:nbix-sales-cn,,nbix-10q-2026q3,,,reported,"Total net product sales 1,119.0 789.9 2,884.3 2,035.6",text,
 area:nbix-staff-all,,nbix-10k-2025,,,reported,"the number of our full-time employees (which are primarily based in the U.S.) has grown from approximately 200 to approximately 2,000",text,
@@ -295,6 +380,8 @@ area:nvs-staff-cn,,nvs-20f-2025,,,reported,Total | 27 288 | 20 015 | 16 487 | 11
 area:nvs-staff-eu,,nvs-20f-2025,,,reported,Europe | 7 709 | 9 252 | 12 000 | 5 112 | 34 073,text,
 area:nvs-staff-la,,nvs-20f-2025,,,reported,Canada and Latin America | 1 970 | 475 | 403 | 1 085 | 3 933,text,
 area:nvs-staff-us,,nvs-20f-2025,,,reported,Total USA | 4 845 | 5 302 | 1 479 | 930 | 12 556,text,
+area:pcvx-staff-all,,pcvx-10k-2025,,,reported,"As of December 31, 2025, we had 507 full-time employees, with most of those based in the United States.",text,
+area:pepg-staff-all,,pepg-10q-2026q3,,,reported,"As of September 30, 2026, we had 53 full-time employees.",text,
 area:pfe-sales-all,,pfe-10k-2025,,,reported,"Total revenues | $ | 62,579",text,
 area:pfe-sales-cn,,pfe-10k-2025,,,estimated,"China was our largest market outside the U.S. in 2025 and 2024 (representing 5% and 4% of total revenues, respectively)",text,
 area:pfe-sales-oth,,pfe-10k-2025,,,estimated,"United States | $ | 37,078 | $ | 38,691 | $ | 28,145 | International: Developed Markets | 16,188",text,
@@ -302,6 +389,7 @@ area:pfe-sales-us,,pfe-10k-2025,,,reported,"United States | $ | 37,078 | $ | 38,
 area:pfe-staff-all,,pfe-10k-2025,,,reported,"we employed approximately 75,000 people worldwide",text,
 area:pfe-staff-cn,,pfe-10k-2025,,,reported,"we employed approximately 75,000 people worldwide",text,
 area:prax-staff-all,,prax-10k-2025,,,reported,"As of February 16, 2026, we have 168 employees",text,
+area:prme-staff-all,,prme-10k-2025,,,reported,"As of December 31, 2025, we had 146 full-time employees",text,
 area:qure-staff-all,,qure-10k-2025,,,reported,"we had a total of 221 employees, 126 of whom are based in The Netherlands, 83 in the U.S. and 12 in other European countries",text,
 area:qure-staff-nl,,qure-10k-2025,,,reported,"we had a total of 221 employees, 126 of whom are based in The Netherlands, 83 in the U.S. and 12 in other European countries",text,
 area:qure-staff-oth,,qure-10k-2025,,,reported,"we had a total of 221 employees, 126 of whom are based in The Netherlands, 83 in the U.S. and 12 in other European countries",text,
@@ -315,12 +403,17 @@ area:rare-sales-na,,rare-10q-2026q3,,,reported,North America $ 90 $ 83 $ 270 $ 2
 area:rare-staff-all,,rare-10k-2025,,,reported,"As of December 31, 2025, we had 1,371 total employees",text,
 area:rare-staff-oth,,rare-10k-2025,,,reported,"facilities in Novato, California, Brisbane, California, Somerville, Massachusetts, Bedford, Massachusetts, and Woburn, Massachusetts, and 227 employees are based at our international locations.",text,
 area:rare-staff-us,,rare-10k-2025,,,reported,"1,144 employees are based in the U.S.",text,
+area:rckt-staff-all,,rckt-10k-2025,,,reported,"As of December 31, 2025, we had 202 full-time employees, of whom 195 were located in the U.S., 6 in Spain, and 1 in Italy.",text,
+area:rckt-staff-es,,rckt-10k-2025,,,reported,"As of December 31, 2025, we had 202 full-time employees, of whom 195 were located in the U.S., 6 in Spain, and 1 in Italy.",text,
+area:rckt-staff-it,,rckt-10k-2025,,,reported,"As of December 31, 2025, we had 202 full-time employees, of whom 195 were located in the U.S., 6 in Spain, and 1 in Italy.",text,
+area:rckt-staff-us,,rckt-10k-2025,,,reported,"As of December 31, 2025, we had 202 full-time employees, of whom 195 were located in the U.S., 6 in Spain, and 1 in Italy.",text,
 area:regn-sales-all,,regn-10q-2026q3,,,reported,"Revenues $ 5,115.8 $ 3,754.3 $ 13,011.9",text,
 area:regn-sales-cn,,regn-10q-2026q3,,,reported,,text,
 area:regn-staff-all,,regn-10k-2025,,,reported,"15,410 full-time employees, consisting of 11,961 employed in the United States, 2,149 employed in Ireland, and 1,300 employed in other countries",text,
 area:regn-staff-ie,,regn-10k-2025,,,reported,"15,410 full-time employees, consisting of 11,961 employed in the United States, 2,149 employed in Ireland, and 1,300 employed in other countries",text,
 area:regn-staff-oth,,regn-10k-2025,,,reported,"15,410 full-time employees, consisting of 11,961 employed in the United States, 2,149 employed in Ireland, and 1,300 employed in other countries",text,
 area:regn-staff-us,,regn-10k-2025,,,reported,"15,410 full-time employees, consisting of 11,961 employed in the United States, 2,149 employed in Ireland, and 1,300 employed in other countries",text,
+area:rgnx-staff-all,,rgnx-10k-2025,,,reported,"As of February 27, 2026, we employed 371 full-time employees",text,
 area:rog-sales-af,,rog-fr-2025,,,reported,"Total 61,516 1,840 21,949",text,The table of sales by country in the notes to the accounts.
 area:rog-sales-all,,rog-fr-2025,,,reported,"Total 61,516 1,840 21,949",text,The table of sales by country in the notes to the accounts.
 area:rog-sales-as,,rog-fr-2025,,,reported,"Total 61,516 1,840 21,949",text,The table of sales by country in the notes to the accounts.
@@ -343,6 +436,10 @@ area:rog-staff-na,,rog-ar-2025,,,reported,,text,The table of employees by region
 area:rvmd-sales-all,,rvmd-10q-2026q3,,,reported,"Product revenue, net $ 197,559 $",text,
 area:rvmd-sales-cn,,rvmd-10q-2026q3,,,reported,"Product revenue, net $ 197,559 $",text,
 area:rvmd-staff-all,,rvmd-10k-2025,,,reported,"As of December 31, 2025, we had 883 full-time employees.",text,
+area:sana-staff-all,,sana-10k-2025,,,reported,"As of December 31, 2025, we had 142 employees",text,
+area:sgmoq-staff-all,,sgmoq-10k-2025,,,reported,"As of March 27, 2026, we had 142 full time employees located in the United States and the United Kingdom.",text,
+area:sgmoq-staff-all,,sgmoq-8k-20261130,,,reported,Debtor’s Full-Time Employees (current): 13,text,
+area:sldb-staff-all,,sldb-10k-2025,,,reported,"As of December 31, 2025, we employed 121 full-time employees",text,
 area:smmt-staff-all,,smmt-10k-2025,,,reported,"As of December 31, 2025, we had 265 total employees.",text,
 area:smmt-staff-oth,,smmt-10k-2025,,,estimated,Approximately 91% of our workforce is in the United States and approximately 9% is outside of the United States.,text,
 area:smmt-staff-us,,smmt-10k-2025,,,estimated,Approximately 91% of our workforce is in the United States and approximately 9% is outside of the United States.,text,
@@ -361,11 +458,15 @@ area:srpt-sales-cn,,srpt-10q-2026q3,,,reported,"United States $ 204,331 $ 209,13
 area:srpt-sales-row,,srpt-10q-2026q3,,,reported,"United States $ 204,331 $ 209,132 $ 591,725 $ 597,882 Rest of World 35,982 29,413 107,702 108,473",text,
 area:srpt-sales-us,,srpt-10q-2026q3,,,estimated,"United States $ 204,331 $ 209,132 $ 591,725 $ 597,882 Rest of World 35,982 29,413 107,702 108,473",text,
 area:srpt-staff-all,,srpt-10k-2025,,,reported,"As of December 31, 2025, we had 835 employees globally",text,
+area:stok-staff-all,,stok-10k-2025,,,reported,"As of December 31, 2025, we had 170 employees",text,
+area:tsha-staff-all,,tsha-10k-2025,,,reported,"As of December 31, 2025, we had 99 employees, all of whom were full-time.",text,
+area:tsha-staff-us,,tsha-10k-2025,,,reported,All of our employees are located in the United States.,text,
 area:uthr-sales-all,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-sales-cn,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-sales-oth,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-sales-us,,uthr-10k-2025,,,reported,"Total revenues | $ | 3,037.0 | $ | 145.7 | $ | 3,182.7",text,
 area:uthr-staff-all,,uthr-10k-2025,,,reported,"we had approximately 1,400 employees working across our 15 locations worldwide",text,
+area:vor-staff-all,,vor-10k-2025,,,reported,"As of March 3, 2026, we had 76 full-time employees",text,
 area:vrtx-sales-all,,vrtx-10q-2026q3,,,reported,"Total product revenues, net $ 3,440.8 $ 3,076.4 $ 9,761.6",text,
 area:vrtx-sales-cn,,vrtx-10q-2026q3,,,reported,,text,
 area:vrtx-sales-eu,,vrtx-10q-2026q3,,,reported,"Outside of the United States Europe 1,002.6 836.9 2,930.3",text,
@@ -374,6 +475,10 @@ area:vrtx-sales-us,,vrtx-10q-2026q3,,,reported,"(in millions) United States $ 2,
 area:vrtx-staff-all,,vrtx-10k-2025,,,reported,"approximately 6,400 employees",text,
 area:vrtx-staff-oth,,vrtx-10k-2025,,,reported,"approximately 1,200 were based outside the U.S.",text,
 area:vrtx-staff-us,,vrtx-10k-2025,,,reported,"approximately 5,200 were based in the U.S.",text,
+area:vygr-staff-all,,vygr-10k-2025,,,reported,"As of December 31, 2025, we employed 141 full-time employees in the United States",text,
+area:vygr-staff-all,,vygr-10q-2026q3,,,reported,related to a reduction in force as part of our ongoing efforts to reduce operating expenses,text,
+area:vygr-staff-us,,vygr-10k-2025,,,reported,"As of December 31, 2025, we employed 141 full-time employees in the United States",text,
+area:wve-staff-all,,wve-10k-2025,,,reported,"As of December 31, 2025, we employed 317 employees, all of whom were full-time employees.",text,
 count:abeo-centres,,abeo-8k-20261109,,,reported,QTC network expanded to eight sites; four centers have completed patient treatments,text,
 count:amgn-sites,,amgn-10k-2025,,,reported,we owned or leased approximately 160 properties,text,
 count:autl-centres,,autl-8k-20261110,,,reported,90 U.S. Authorized Treatment Centers,text,
@@ -382,6 +487,7 @@ count:azn-us-sites,,azn-6k-20251124,,,reported,"home to 19 R&D, manufacturing an
 count:azn-us-sites,,azn-us-impact-2026,,,reported,,reader,"23 US sites, 12 of them manufacturing and supply"
 count:bmy-plants,,bmy-10k-2025,,,reported,Manufacturing | R&D | United States | 4 | 7 | International | 4 | 1 | Total | 8 | 8,text,
 count:bmy-rnd,,bmy-10k-2025,,,reported,Manufacturing | R&D | United States | 4 | 7 | International | 4 | 1 | Total | 8 | 8,text,
+count:crsp-centres,,vrtx-8k-20250804,,,reported,Vertex has met its goal of activating more than 75 authorized treatment centers (ATCs) globally.,text,
 count:gsk-plants,,gsk-20f-2025,,,reported,"More than 24,000 people are working across our global network of 33 manufacturing sites",text,
 count:iova-centres,,iova-8k-20261105,,,reported,"The network has grown to more than 100 U.S., Canadian, and Australian ATCs",text,
 count:jnj-plants,,jnj-10k-2025,,,reported,The Company's subsidiaries operate 63 manufacturing facilities occupying approximately 10.4 million square feet of floor space.,text,
@@ -389,22 +495,28 @@ count:mrk-us-plants,,mrk-10k-2025,,,reported,The Company also has production fac
 count:nvs-plants,,nvs-20f-2025,,,reported,our products through a network of 31 manufacturing sites,text,
 count:pfe-plants,,pfe-10k-2025,,,reported,Pfizer Global Supply (PGS) had responsibility for 36 manufacturing plants around the world,text,
 count:pfe-sites,,pfe-10k-2025,,,reported,"we had 245 owned and leased properties worldwide, amounting to approximately 36 million square feet.",text,
+count:rckt-centres,,rckt-8k-20261112,,,reported,Two Qualified Treatment Centers have been activated and ready to begin commercial patient onboarding,text,
 count:sny-plants,,sny-20f-2025,,,reported,"At the end of 2025, we were carrying out industrial production at 37 sites in 19 countries",text,
 country:abbv-origin-oxytrol-for-women,,label-oxytrol-for-women,,,reported,Made in USA,data,
 country:abbv-origin-ultane,,label-ultane,,,reported,Product of Japan,data,
 country:abbv-origin-zymaxid,,label-zymaxid,,,reported,Made in the U.S.A,data,
 country:abeo-sold-us,,abeo-10k-2025,,,reported,We treated our first ZEVASKYN® patient in the fourth quarter of 2025,text,
 country:abeo-sold-us,,abeo-8k-20261109,,,reported,QTC network expanded to eight sites; four centers have completed patient treatments,text,
+country:allo-tie-rights,,allo-10k-2025,,,reported,"for the purpose of developing, manufacturing and commercializing certain allogeneic CAR T cell therapies directed at four targets, BCMA, CD70, FLT3 and DLL3 (Overland Licensed Products) for patients in greater China, Taiwan, South Korea and Singapore",text,
 country:amgn-ops-gb,,amgn-10k-2025,,,reported,"We have major R&D centers in the United States in Thousand Oaks and San Francisco, California; Iceland; and the United Kingdom",text,
 country:amgn-ops-is,,amgn-10k-2025,,,reported,"We have major R&D centers in the United States in Thousand Oaks and San Francisco, California; Iceland; and the United Kingdom",text,
 country:amgn-origin-buphenyl,,label-buphenyl,,,reported,Product of Germany,data,
 country:amgn-origin-krystexxa,,label-krystexxa,,,reported,Product of Israel,data,
 country:amgn-origin-prolia,,label-prolia,,,reported,Product of Singapore,data,
 country:amgn-origin-sensipar,,label-sensipar,,,reported,Made in Japan,data,
+country:arct-kostaive-jp,,arct-10k-2025,,,reported,Commercial sales of KOSTAIVE began in October 2024 in Japan by Meiji Seika Pharma,text,
+country:arct-kostaive-jp,,arct-8k-20261105,,,reported,Commercial sales of KOSTAIVE in Japan are ongoing for the 2026/2027 season.,text,
+country:arct-tie-materials,,arct-10k-2025,,,reported,various global sources including but not limited to those located in the People's Republic of China,text,
 country:argx-tie-zai,,argx-20f-2025,,,reported,"we entered into an exclusive out-license agreement with Zai Lab (Zai Lab Agreement), a commercial-stage biopharmaceutical company, for the development and commercialization of efgartigimod in Greater China",text,
 country:arwr-origin-redemplo-tw,,arwr-10k-2026,,,reported,autoinjector devices that we currently source from Taiwan,text,
 country:arwr-origin-redemplo-us,,arwr-10k-2026,,,reported,"Although drug substance and drug product for REDEMPLO are currently manufactured in the United States, certain raw materials and precursor chemicals used in the manufacture of our products and product candidates are sourced from suppliers located in China",text,
 country:arwr-tie-suppliers,,arwr-10k-2026,,,reported,"Although drug substance and drug product for REDEMPLO are currently manufactured in the United States, certain raw materials and precursor chemicals used in the manufacture of our products and product candidates are sourced from suppliers located in China",text,
+country:atra-ebvallo-fr,,pierre-fabre-ebvallo-20250707,,,reported,la commercialisation en France d'EBVALLO,reader,Read through a web page reader
 country:autl-sold-gb,,autl-10q-2026q3,,,reported,We launched AUCATZYL in the U.K. in January 2026.,text,
 country:autl-sold-us,,autl-10k-2025,,,reported,The commercial launch and first sale of AUCATZYL in the United States occurred in January 2025,text,
 country:autl-sold-us,,autl-8k-20261110,,,reported,90 U.S. Authorized Treatment Centers,text,
@@ -437,10 +549,15 @@ country:biib-tie-skyclarys,,biib-10k-2025,,,reported,certain starting materials 
 country:bmy-tie-sass,,fierce-bmy-shanghai-2025,Bristol Myers Squibb,,reported,,reader,
 country:bmy-tie-systimmune,,bmy-10k-2025,,,reported,"SystImmune will be responsible for the development, commercialization, and manufacturing in Mainland China and will be responsible for manufacturing certain drug supplies for outside of Mainland China",text,
 country:bntx-tie-wuxi,,bntx-20f-2025,,,reported,"For example, we and our collaborators rely on WuXi Biologics Co., Ltd. and its affiliates for outsourcing activities related to manufacturing and the supply chain, research and development, certain IP, and commercialization readiness for certain of our product candidates.",text,
+country:caba-tie-licence,,caba-10k-2025,,,reported,"We are reliant on intellectual property licensed to us by Nanjing IASO Biotherapeutics Co., Ltd., or IASO",text,
+country:caba-tie-licence;link:waltham-elevatebio.caba-201-rese-cel.cells,,caba-10k-2025,,,reported,use a novel clinical-stage anti-CD19 binder,text,What the licence covers
+country:crsp-tie-sirius,,crsp-10k-2025,,,reported,Sirius will be the lead party responsible for Phase 3 development (subject to the global development plan) and commercialization efforts in Greater China,text,
 country:dyn-tie-suppliers,,dyn-10k-2025,,,reported,"certain Chinese biotechnology companies and CMOs that supply us with drug components may become subject to trade restrictions, sanctions, and other regulatory requirements by the U.S.",text,
 country:exel-origin-cabometyx-ca,,label-cabometyx,,,reported,Made in Canada,data,
 country:exel-origin-cabometyx-de,,label-cabometyx,,,reported,Made in Germany,data,
+country:fate-tie-vendors,,fate-10k-2025,,,reported,We may also rely on certain third-party vendors located in China or who are owned by or are associated with certain Chinese companies to assist in non-clinical or clinical trials or provide laboratory services.,text,
 country:gild-origin-sunlenca,,label-sunlenca,,,reported,Made in Canada,data,
+country:gpcr-tie-wuxi,,gpcr-10k-2025,,,reported,"Our APIs and drug product for our product candidates are currently provided by a supplier, WuXi STA, a subsidiary of WuXi AppTec, and we expect to rely on this supplier for the foreseeable future.",text,
 country:gsk-ops-cn,,gsk-20f-2025,,,reported,"closed our sites in Tianjin, China and Quality Road, Singapore, following successful transfers of production to outsourced partners.",text,
 country:gsk-origin-advair-hfa,,label-advair-hfa,,,reported,Made in France,data,
 country:gsk-origin-apretude-be,,label-apretude,,,reported,Made in Singapore and Belgium,data,
@@ -499,6 +616,7 @@ country:jnj-origin-inlexzo-in,,label-inlexzo,,,reported,Active Ingredient Made i
 country:jnj-origin-risperdal,,label-risperdal,,,reported,Product of Ireland,data,
 country:jnj-origin-rybrevant-lazcluze-ie,,label-rybrevant-lazcluze-1466c070,,,reported,Product of Ireland,data,
 country:jnj-origin-vermox,,label-vermox,,,reported,Product of China,data,
+country:krro-tie-materials,,krro-10k-2025,,,reported,we source certain materials used in the manufacture of our products from China and other countries outside of the United States,text,
 country:krys-cleared-es,,krys-10q-2026q3,,,reported,We also expect a pricing decision in Spain before the end of the year.,text,
 country:krys-cleared-gb,,krys-10q-2026q3,,,reported,"in May 2026, received approval in the UK",text,
 country:krys-cleared-it,,krys-10q-2026q3,,,reported,now expect to launch VYJUVEK in Italy in early 2027,text,
@@ -534,16 +652,25 @@ country:lly-ops-jp,,lly-10k-2025,,,reported,"Major production sites include faci
 country:lly-origin-kisunla-ie,,label-kisunla,,,reported,Product of Ireland or South Korea,data,
 country:lly-origin-kisunla-kr,,label-kisunla,,,reported,Product of Ireland or South Korea,data,
 country:lly-tie-suppliers,,lly-10k-2025,,,reported,"we, and the pharmaceutical industry generally, depend on China-based suppliers for portions of our supply chain, including integral chemical synthesis, reagents, starting materials, and ingredients.",text,
+country:mane-tie-makers,,mane-10k-2025,,,reported,"the disruption of trade from foreign countries in which our products are manufactured, particularly China",text,
 country:mrk-ops-ch,,mrk-10k-2025,,,reported,Switzerland and China.,text,
 country:mrk-ops-cn,,mrk-10k-2025,,,reported,Switzerland and China.,text,
 country:mrk-ops-gb,,mrk-10k-2025,,,reported,"Principal research facilities outside the U.S. are located in the United Kingdom,",text,
 country:mrk-origin-emend-ch,,label-emend,,,reported,Aprepitant (active ingred.) Made in Switzerland. Formulated in Ireland.,data,
 country:mrk-origin-emend-ie,,label-emend,,,reported,Aprepitant (active ingred.) Made in Switzerland. Formulated in Ireland.,data,
 country:mrk-tie-wuxi,,mrk-10k-2025,,,reported,"the Company has significant research and manufacturing operations in China, including working with Chinese entities such as Wuxi Apptech Co., Ltd.",text,
+country:nams-cleared-de,,nams-10q-2026q3,,,reported,We expect Menarini to launch Evlarco ® and Ubeslo ® in Germany by the end of 2026.,text,
+country:nams-origin-at,,nams-10k-2025,,,reported,"Obicetrapib and obicetrapib and ezetimibe FDC tablets are manufactured and tested in accordance with current good manufacturing practices (""cGMPs"") at facilities in the United States, Canada, Austria and India.",text,
+country:nams-origin-ca,,nams-10k-2025,,,reported,"Obicetrapib and obicetrapib and ezetimibe FDC tablets are manufactured and tested in accordance with current good manufacturing practices (""cGMPs"") at facilities in the United States, Canada, Austria and India.",text,
+country:nams-origin-in,,nams-10k-2025,,,reported,"Obicetrapib and obicetrapib and ezetimibe FDC tablets are manufactured and tested in accordance with current good manufacturing practices (""cGMPs"") at facilities in the United States, Canada, Austria and India.",text,
+country:nams-origin-us,,nams-10k-2025,,,reported,"Obicetrapib and obicetrapib and ezetimibe FDC tablets are manufactured and tested in accordance with current good manufacturing practices (""cGMPs"") at facilities in the United States, Canada, Austria and India.",text,
 country:nbix-tie-suppliers,,nbix-10k-2025,,,reported,"Some of our suppliers and research and development collaborators are located in China, exposing us to the possibility of supply disruption",text,
 country:nvo-rnd-cn,,nvo-20f-2025,,,reported,"Novo Nordisk's research and development centres, mainly in Denmark, the United States, the United Kingdom and China",text,
 country:nvo-rnd-gb,,nvo-20f-2025,,,reported,"Novo Nordisk's research and development centres, mainly in Denmark, the United States, the United Kingdom and China",text,
 country:nvs-origin-ocupress,,label-ocupress,,,reported,Made in Canada,data,
+country:pepg-tie-wuxi,,pepg-10q-2026q3,,,reported,"including WuXi AppTec which operates in China and manufactures our active pharmaceutical ingredient, or API, for PGN-EDODM1",text,
+country:pepg-tie-wuxi-list,,pepg-10q-2026q3,,,reported,"on June 8, 2026, the Department of Defense added WuXi AppTec to the Section 1260H list of Chinese military companies",text,
+country:pepg-tie-wuxi;country:pepg-tie-wuxi-list,,pepg-10q-2026q3,,,reported,"on August 7, 2026, the court preliminarily enjoined the Department of Defense from giving effect to the designation while the litigation proceeds",text,
 country:pfe-ops-gb,,pfe-10k-2025,,,reported,"Outside of the U.S., we lease R&D labs in the U.K., India and Belgium.",text,
 country:pfe-ops-in,,pfe-10k-2025,,,reported,"Outside of the U.S., we lease R&D labs in the U.K., India and Belgium.",text,
 country:pfe-origin-cleocin-t,,label-cleocin-t,,,reported,MADE IN CHINA,data,
@@ -554,6 +681,10 @@ country:pfe-origin-tivdak,,label-tivdak,,,reported,PRODUCT OF SWITZERLAND,data,
 country:pfe-origin-zyvox,,label-zyvox,,,reported,MADE IN INDIA,data,
 country:pfe-tie-3sbio,,pfe-10k-2025,,,reported,"we completed an exclusive global, ex-China, in-licensing agreement with 3SBio, a leading Chinese biopharmaceutical company, for the development, manufacturing and commercialization of SSGJ-707/PF-08634404",text,
 country:prax-tie-tenacia,,prax-10k-2025,,,reported,"we have an exclusive collaboration and license agreement with Tenacia Biotechnology (Shanghai) Company, Ltd., a China-based portfolio company of Bain Capital, to develop and commercialize ulixacaltamide for the treatment of ET in China, Hong Kong, Macau and Taiwan",text,
+country:prme-tie-materials,,prme-10k-2025,,,reported,depend on China-based suppliers or service providers for certain raw materials,text,
+country:rckt-kresladi-us,,fda-kresladi-approval,,,reported,,reader,"The approval, dated 26 March 2026"
+country:rckt-kresladi-us,,rckt-10q-2026q3,,,reported,The Company has not generated revenue from product sales to date.,text,
+country:rckt-kresladi-us,,rckt-8k-20261112,,,reported,Two Qualified Treatment Centers have been activated and ready to begin commercial patient onboarding,text,
 country:regn-tie-suppliers,,regn-10k-2025,,,reported,"in some instances our Company or our collaborators or other third parties on which we rely, depend on China-based suppliers or service providers for certain raw materials, products and services",text,
 country:rvmd-tie-biosecure,,rvmd-10k-2025,,,reported,"We currently do business with companies in China, including some that have been referenced in earlier versions of the BIOSECURE Act and related policy discussions",text,
 country:smmt-tie-akeso,,smmt-10k-2025,,,reported,"Until such time that we are able to establish second source suppliers or are able to manufacture the drug substance independently, Akeso shall be solely responsible for the manufacture of the drug substance for use in the Licensed Territory.",text,
@@ -564,7 +695,10 @@ country:sny-ops-mx,,sny-20f-2025,,,reported,"Vaccines produces vaccines at vario
 country:sny-ops-tr,,sny-20f-2025,,,reported,Lüleburgaz (Turkey),text,
 country:srpt-tie-research,,srpt-10k-2025,,,reported,Some of the third parties we rely for early-stage research and pre-clinical development are located in China.,text,
 country:uthr-tie-suppliers,,uthr-10k-2025,,,reported,"Suppliers based in China, India, and Taiwan play a role in our supply chain to support our second- and third-tier suppliers.",text,
+country:vor-tie-remegen,,vor-8k-20261112,,,reported,"our reliance on RemeGen, including for clinical data, the supply of telitacicept",text,
 country:vrtx-tie-suppliers,,vrtx-10k-2025,,,reported,"Third-party contract manufacturers, including some based in China, perform different parts of our manufacturing process.",text,
+country:vygr-tie-suppliers,,vygr-10k-2025,,,reported,"Further, some of our collaborators and suppliers are located in China.",text,
+country:wve-tie-materials,,wve-10k-2025,,,reported,we source certain materials used in the manufacture of our products from China and other countries outside of the United States,text,
 delivery:abeo-zevaskyn-collect,,abeo-10k-2025,,,reported,"Treatment involves obtaining a biopsy from the patient and shipping the biopsied cells to our manufacturing facility, where the patient specific product is manufactured as multilayer cellular sheets containing gene-corrected keratinocytes.",text,
 delivery:abeo-zevaskyn-make,,abeo-10k-2025,,,reported,manufactured at our current Good Manufacturing Practices,text,
 delivery:abeo-zevaskyn-make;link:cleveland-abeona.zevaskyn.vector,,abeo-10k-2025,,,reported,We manufacture the LZRSE-Col7A1 gamma retroviral vector at our Cleveland facility.,text,
@@ -572,6 +706,14 @@ delivery:abeo-zevaskyn-ship,,abeo-8k-20261109,,,reported,expiration of ZEVASKYN�
 delivery:abeo-zevaskyn-ship,,label-zevaskyn,,,reported,Store and transport ZEVASKYN at room temperature,reader,Read through a web page reader
 delivery:abeo-zevaskyn-treat,,abeo-8k-20261109,,,reported,QTC network expanded to eight sites; four centers have completed patient treatments,text,
 delivery:abeo-zevaskyn-treat;count:abeo-centres,,abeo-8k-20261109,,,reported,"15 ZEVASKYN treatments completed since launch, including six during Q3",text,
+delivery:atra-ebvallo-collect,,ema-ebvallo,,,reported,Tabelecleucel is produced from T cells harvested from human donors.,reader,Read through a web page reader
+delivery:atra-ebvallo-collect;delivery:atra-ebvallo-treat,,ema-ebvallo,,,reported,selected for each patient from the existing product inventory,reader,Read through a web page reader
+delivery:atra-ebvallo-make,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
+delivery:atra-ebvallo-make,,ema-ebvallo,,,reported,"Charles River Laboratories, Inc.",reader,Read through a web page reader
+delivery:atra-ebvallo-make;link:thousand-oaks-fujifilm.ebvallo.cells,,ema-ebvallo,,,reported,"FUJIFILM Diosynth Biotechnologies California, Inc.",reader,Read through a web page reader
+delivery:atra-ebvallo-ship,,ema-ebvallo,,,reported,8 years when stored in the vapour phase of liquid nitrogen,reader,Read through a web page reader
+delivery:atra-ebvallo-ship;delivery:atra-ebvallo-treat,,ema-ebvallo,,,reported,Administration must be completed within 3 hours from the start of thaw.,reader,Read through a web page reader
+delivery:atra-ebvallo-treat,,ema-ebvallo,,,reported,"patients receive Ebvallo on days 1, 8 and 15",reader,Read through a web page reader
 delivery:autl-aucatzyl-collect,,label-aucatzyl,,,reported,collected via a standard leukapheresis procedure,reader,Read through a web page reader
 delivery:autl-aucatzyl-make,,autl-10k-2025,,,reported,We intend for the Nucleus to meet the global supply demands of AUCATZYL,text,
 delivery:autl-aucatzyl-make;link:stevenage-autolus.aucatzyl.cells,,autl-10k-2025,,,reported,"AUCATZYL is manufactured at our dedicated commercial manufacturing site, the Nucleus, in Stevenage, U.K.",text,
@@ -579,6 +721,12 @@ delivery:autl-aucatzyl-ship,,autl-10k-2025,,,reported,"with Cardinal Health 105,
 delivery:autl-aucatzyl-ship,,label-aucatzyl,,,reported,Store AUCATZYL frozen in the vapor phase of liquid nitrogen,reader,Read through a web page reader
 delivery:autl-aucatzyl-treat,,autl-8k-20261110,,,reported,90 U.S. Authorized Treatment Centers,text,
 delivery:autl-aucatzyl-treat,,label-aucatzyl,,,reported,,reader,Doses are given on day 1 and day 10
+delivery:crsp-casgevy-collect,,label-casgevy,,,reported,HSC mobilization followed by apheresis to isolate the CD34+ cells is required to manufacture CASGEVY.,reader,Read through a web page reader
+delivery:crsp-casgevy-make,,ema-casgevy,,,reported,,text,Names the three plants
+delivery:crsp-casgevy-make,,fda-casgevy-approval,,,reported,,reader,Plants blanked out
+delivery:crsp-casgevy-ship,,label-casgevy,,,reported,Store the vial(s) in the vapor phase of liquid nitrogen at ≤ -135 °C (≤ -211 °F) until ready for thaw and administration.,reader,Read through a web page reader
+delivery:crsp-casgevy-treat,,crsp-8k-20261102,,,reported,more than 750 patients have initiated treatment worldwide,text,
+delivery:crsp-casgevy-treat,,vrtx-8k-20250804,,,reported,Vertex has met its goal of activating more than 75 authorized treatment centers (ATCs) globally.,text,
 delivery:iova-amtagvi-collect,,iova-10k-2025,,,reported,"Following a surgical biopsy to collect a patient’s tumor tissue, TIL cells are processed at our centralized manufacturing facility, the Iovance Cell Therapy Center, or iCTC.",text,
 delivery:iova-amtagvi-collect,,label-amtagvi,,,reported,AMTAGVI is manufactured from resected patient tumor tissue,reader,Read through a web page reader
 delivery:iova-amtagvi-make,,iova-10k-2025,,,reported,"In January 2026, we ended manufacturing activities at Minaris and centralized manufacturing of Amtagvi",text,
@@ -613,17 +761,28 @@ delivery:rare-genglycos-make,,fda-genglycos-approval,,,reported,,reader,Names th
 delivery:rare-genglycos-make,,rare-10q-2026q3,,,reported,"GENGLYCOS is manufactured at our Bedford, Massachusetts gene therapy manufacturing facility, and FAYUVI is manufactured at our Bedford facility and at a third-party facility.",text,
 delivery:rare-genglycos-ship,,label-genglycos,,,reported,GENGLYCOS is shipped frozen,reader,Read through a web page reader
 delivery:rare-genglycos-treat,,rare-10q-2026q3,,,reported,Our ability to successfully launch GENGLYCOS and FAYUVI depends on identifying eligible patients and supporting specialized treatment centers.,text,
+delivery:rckt-kresladi-collect,,label-kresladi,,,reported,followed by apheresis to obtain CD34+ cells for product manufacturing,reader,Read through a web page reader
+delivery:rckt-kresladi-make,,fda-kresladi-approval,,,reported,,reader,Plants blanked out
+delivery:rckt-kresladi-make,,rckt-10k-2025,,,reported,"For our LV programs, we currently rely on third-party manufacturers to produce the plasmids, vectors, cell banks and final drug product for our clinical trials.",text,
+delivery:rckt-kresladi-make,,rckt-8k-20261112,,,reported,Rocket's external manufacturing network is in place,text,
+delivery:rckt-kresladi-ship,,label-kresladi,,,reported,store KRESLADI frozen in the vapor phase of liquid nitrogen at less than or equal to -150°C,reader,Read through a web page reader
+delivery:rckt-kresladi-treat,,label-kresladi,,,reported,For one-time single-dose intravenous use only.,reader,Read through a web page reader
+delivery:rckt-kresladi-treat,,rckt-8k-20261112,,,reported,Two Qualified Treatment Centers have been activated and ready to begin commercial patient onboarding,text,
 delivery:srpt-elevidys-collect,,label-elevidys,,,reported,Administer ELEVIDYS as a single-dose intravenous infusion,reader,Read through a web page reader
 delivery:srpt-elevidys-make,,fda-elevidys-approval,,,reported,,reader,Names both plants
 delivery:srpt-elevidys-make,,srpt-10k-2025,,,reported,one source for ELEVIDYS drug substance and drug product manufacturing,text,
 delivery:srpt-elevidys-ship,,label-elevidys,,,reported,ELEVIDYS is shipped frozen,reader,Read through a web page reader
 delivery:srpt-elevidys-treat,,label-elevidys,,,reported,Instruct patients to maintain proximity to an appropriate healthcare facility,reader,Read through a web page reader
+event:adapy-sale-worldmeds,,adapy-10q-2025q2,,,reported,"TECELRA, letecel, afami-cel and uza-cel cell therapies, and Purchaser agreed to assume certain liabilities related to the Products. The Transaction was completed on July 31, 2025.",text,
+event:adapy-sale-worldmeds,,adapy-8k-20251020,,,reported,"Since closing the transaction on July 31, 2025, we have been restructuring to support the assets transferred to US WorldMeds",text,
+event:alt-head-office,,alt-10q-2026q3,,,reported,"On November 9, 2026, we relocated our corporate headquarters from Gaithersburg, Maryland to Morristown, New Jersey.",text,
 event:amtagvi-moved,,iova-10k-2025,,,reported,"In January 2026, we ended manufacturing activities at Minaris and centralized manufacturing of Amtagvi",text,
 event:argx-unnatural,,argx-6k-20261216,,,reported,which now serves as argenx's hub for cyclic peptide innovation,text,
 event:aucatzyl-vector-contract,,autl-10k-2025,,,reported,entered into a Master Service Agreement with AGC Biologics S.p.A (“AGC”) for the manufacture and supply of lentiviral vector,text,
 event:azn-coppell-open,,azn-coppell-20251014,,,reported,,reader,$445m expansion unveiled
 event:catalent-warning-2025-11,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, read through a web page reader"
 event:catalent-warning-2025-11,,pharmamfg-bloomington-20260810,,,reported,,reader,On the April 2026 re-inspection
+event:crbu-wind-down,,crbu-8k-20261006,,,reported,including the planned discontinuation of clinical trials and further development activities,text,
 event:eylea-hd-syringe-rejection,,fierce-regn-20251028,,,reported,"the Indiana plant of its manufacturing partner, Novo Nordisk",reader,
 event:eylea-hd-syringe-rejection,,regn-10q-2026q3,,,reported,and the October 2025 CRL concerning our regulatory application seeking approval of the EYLEA HD pre-filled syringe,text,
 event:fareva-amboise-ansm-2026-02,,ansm-fareva-amboise-2026,,,reported,,reader,Read through a web page reader
@@ -641,13 +800,18 @@ event:legend-raritan-done,,legn-6k-20260112,,,reported,Completed physical expans
 event:legend-raritan-lease,,legn-20f-2025,,,reported,"This lease became effective on February 2, 2026.",text,
 event:lnth-spect-sale,,lnth-10k-2025,,,reported,"On January 1, 2026, we sold our single-photon emission computerized tomography",text,
 event:lnth-spect-sale;role:LNTH.north-billerica-lantheus,,lnth-10k-2025,,,reported,"SHINE received 292,215 square feet of the North Billerica, Massachusetts campus that manufactures the SPECT products.",text,
+event:miv-cel-decision,,kytx-8k-20261215,,,reported,"PDUFA target action date set for June 15, 2027",text,
 event:odronextamab-rejection,,pharmamfg-regn-20250804,Pharma Manufacturing,,reported,,reader,Says that this plant fills odronextamab
 event:odronextamab-rejection,,regn-10q-2026q3,,,reported,"the July 2025 CRL concerning the BLA for odronextamab in relapsed/refractory FL, which has delayed further the potential FDA approval of odronextamab in this indication",text,
 event:rechon-warning-2025-04,,fda-wl-rechon-2025,,,reported,,reader,Read through a web page reader
+event:sangamo-sale,,biospace-sangamo-20260813,,,reported,,reader,Names both buyers and what each bought
+event:sangamo-sale,,sgmoq-8k-20260921,,,reported,"on September 17, 2026, the Company completed the previously announced sale of all of the Company’s right, title and interest in and to the assets primarily related to ST-920",text,
+event:sangamo-sale,,sgmoq-8k-20261130,,,reported,"The Merope Sale Transaction closed on September 4, 2026",text,Merope is the company Lilly bought through
 event:sanofi-framingham-warning-2025-01,,fda-inspections,,2026-04-09,reported,,data,"FEI 1220423, inspection to 9 April 2026: voluntary action indicated"
 event:sanofi-framingham-warning-2025-01,,fda-wl-framingham-2025,,,reported,You failed to conduct adequate investigations into critical deviations,reader,Read through a web page reader
 event:sanofi-framingham-warning-2025-01,,sny-20f-2025,,,reported,in January 2025 the FDA issued an inspection-related warning letter related to certain GMP practices at our Framingham facility,text,
 event:simtra-warning-2026-03,,fda-wl-simtra-2026,,,reported,You failed to adequately maintain equipment to assure aseptic conditions.,reader,Read through a web page reader
+event:tab-cel-decision,,atra-8k-20261110,,,reported,"The BLA has a Class 2 Resubmission Prescription Drug User Fee Act (PDUFA) target action date of March 31, 2027.",text,
 event:voxzogo-full-approval,,bmrn-10q-2026q3,,,reported,"the FDA accepted our sNDA for full approval of VOXZOGO in children with achondroplasia, with a PDUFA target action date of February 28, 2027",text,
 event:voxzogo-hypochondroplasia,,bmrn-10q-2026q3,,,reported,"target action date of May 30, 2027 for supplemental New Drug Application (sNDA) to expand the use of VOXZOGO for the treatment of hypochondroplasia",text,
 event:zevaskyn-rejection,,fda-crl-125807,,,reported,"inspection conducted between February 19 and March 1, 2024, of your Cleveland, OH facility are still ongoing",text,
@@ -1162,6 +1326,11 @@ link:branchburg-celltrion.cyramza.biologic;site:branchburg-celltrion;role:LLY.br
 link:branchburg-celltrion.emgality.biologic,,ema-emgality,,,reported,"Celltrion Branchburg, LLC 33 ImClone Drive Branchburg New Jersey NJ 08876 United States",text,Named for making the active substance
 link:branchburg-celltrion.emgality.biologic,,tfda-licences,,,judgement,"CELLTRION BRANCHBURG, LLC, 33 IMCLONE DRIVE, BRANCHBURG, NEW JERSEY 08876, USA",data,"Licence 001113 and 1 more, EMGALITY injection. One of two makers named. The register does not say which maker does which step, so the step is our reading."
 link:branchburg-celltrion.trulicity.biologic,,ema-trulicity,,,reported,"ImClone Systems, LLC 33 ImClone Drive Branchburg, New Jersey 08876 USA",text,Named for making the active substance
+link:branchburg-century.cnty-101.cells,,ipsc-10k-2025,,,reported,"We have produced CNTY-101 clinical supply for our CALiPSO and CARAMEL trials at our own 53,000 square foot cell therapy manufacturing facility in Branchburg, New Jersey, which has been operational since 2022.",text,
+link:branchburg-century.cnty-308.cells,,ipsc-8k-20261201,,,reported,"In-house GMP manufacturing facility and iPSC sourcing enables consistent, scalable manufacturing from master cell banks; Phase I manufacturing campaign for CNTY-308 is complete.",text,
+link:branchburg-century.cnty-813.cells,,ipsc-10k-2025,,,reported,"We currently are and intend to continue to manufacture our product candidates for clinical trials at our own 53,000 square foot GMP manufacturing facility in Branchburg, New Jersey",text,
+link:branchburg-century.cnty-813.cells,,ipsc-8k-20261217,,,reported,has submitted an Investigational New Drug (“IND”) application to the U.S. Food and Drug Administration (“FDA”) for CNTY-813,text,
+link:branchburg-century.cnty-813.cells;role:IPSC.branchburg-century,,ipsc-8k-20261217,,,reported,Clinical supply will be produced at Century’s in-house manufacturing facility.,text,
 link:brandon-pfizer.duavee.api;site:brandon-pfizer;role:PFE.brandon-pfizer,,label-duavee,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:brandon-pfizer.premarin.api,,label-premarin,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:bray-takeda.iclusig.fill,,label-iclusig,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
@@ -1278,6 +1447,7 @@ link:carrigtohill-gilead.vosevi.fill,,hsa-products,,,reported,Gilead Sciences Ir
 link:carrigtohill-gilead.vosevi.fill,,tfda-licences,,,reported,"GILEAD SCIENCES IRELAND UC, IDA BUSINESS & TECHNOLOGY PARK, CARRIGTOHILL COUNTY CORK, IRELAND",data,"Licence 027915, Vosevi Film-Coated Tablets. One of three makers named."
 link:carrigtohill-gilead.vosevi.release,,ema-vosevi,,,reported,Gilead Sciences Ireland UC IDA Business & Technology Park Carrigtohill County Cork IRELAND,text,Named for batch release in the EU
 link:carrigtohill-gilead.zydelig.release,,ema-zydelig,,,reported,Gilead Sciences Ireland UC IDA Business & Technology Park Carrigtohill County Cork Ireland,text,Named for batch release in the EU
+link:castres-pierre-fabre.ebvallo.release,,ema-ebvallo,,,reported,Pierre Fabre Médicament Production,reader,Read through a web page reader
 link:catania-pfizer.torisel.pack;site:catania-pfizer;role:PFE.catania-pfizer,,label-torisel,,,reported,,data,The label lists this plant for testing and labelling
 link:catania-pfizer.torisel.release;site:catania-pfizer;role:PFE.catania-pfizer,,ema-torisel,,,reported,Wyeth Lederle S.r.l. Via Franco Gorgone Zona Industriale 95100 Catania Italy,text,Named for batch release in the EU
 link:catania-pfizer.tygacil.fill;link:catania-pfizer.tygacil.pack,,label-tygacil,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
@@ -1400,6 +1570,8 @@ link:craigavon-almac.uptravi.api;site:craigavon-almac;role:JNJ.craigavon-almac,,
 link:craigavon-almac.velsipity.release,,ema-velsipity,,,reported,"Almac Pharma Services Limited Seagoe Industrial Estate Portadown, Craigavon, BT63 5UA United Kingdom",text,Named for batch release in the EU
 link:cramlington-organon.januvia.fill;site:cramlington-organon;role:MRK.cramlington-organon,,hsa-products,,,reported,Organon Pharma (UK) Limited,data,"Licence SIN13258P and 2 more, JANUVIA™ 50 mg tablet. The licence names it without a town."
 link:cramlington-organon.januvia.fill;site:cramlington-organon;role:MRK.cramlington-organon,,tfda-licences,,,reported,"Organon Pharma (UK) Limited, SHOTTON LANE, CRAMLINGTON, NORTHUMBERLAND, NE23 3JU, UNITED KINGDOM",data,"Licence 024668, JANUVIA 100 mg F.C. Tablets. The only maker named."
+link:cranbury-rocket.rp-a501.fill,,rckt-10q-2026q3,,,reported,"Drug product for the Phase 2 study is being produced in-house at our GMP manufacturing facility in Cranbury, New Jersey. We have successfully produced multiple Danon AAV cGMP batches at this facility since 2022.",text,
+link:cranbury-rocket.rp-a501.vector,,rckt-10q-2026q3,,,reported,"Drug product for the Phase 2 study is being produced in-house at our GMP manufacturing facility in Cranbury, New Jersey. We have successfully produced multiple Danon AAV cGMP batches at this facility since 2022.",text,
 link:culver-city-petnet.pylarify.fill;site:culver-city-petnet;role:LNTH.culver-city-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:dallas-petnet.pylarify.fill;site:dallas-petnet;role:LNTH.dallas-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:dallas-sofie.neuraceq.fill;site:dallas-sofie;role:LNTH.dallas-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -1442,6 +1614,8 @@ link:dresden-gsk.engerix-b.fill,,hsa-products,,,reported,"GlaxoSmithKline Biolog
 link:dresden-gsk.engerix-b.fill,,tfda-licences,,,reported,"GLAXOSMITHKLINE BIOLOGICALS BRANCH OF SMITHKLINE BEECHAM PHARMA GmbH & CO. KG, ZIRKUSSTR 40 01069 DRESDEN GERMANY",data,"Licence 000301, ENGERIX -B. One of four makers named."
 link:dresden-gsk.havrix.fill;site:dresden-gsk;role:GSK.dresden-gsk,,hsa-products,,,reported,"GSK Biologicals, Branch of SmithKline Beecham Pharma GmbH & Co. KG (primary packager)",data,"Licence SIN09728P and 1 more, HAVRIX JUNIOR VACCINE 720 elisa units/0.5 ml. The licence names it without a town."
 link:dresden-gsk.havrix.fill;site:dresden-gsk;role:GSK.dresden-gsk,,tfda-licences,,,reported,"GLAXOSMITHKLINE BIOLOGICALS BRANCH OF SMITHKLINE BEECHAM PHARMA GmbH & CO. KG, ZIRKUSSTR 40 01069 DRESDEN GERMANY",data,"Licence 000456, HAVRIX 1440/720 JUNIOR. One of four makers named."
+link:dresden-menarini.obicetrapib.release,,ema-ubeslo,,,reported,Menarini,text,
+link:dresden-menarini.obicetrapib.release,,nams-10q-2026q3,,,reported,the European Commission had granted marketing authorization for Ubeslo,text,
 link:dublin-abbvie.linzess.release;site:dublin-abbvie;role:ABBV.dublin-abbvie,,ema-constella,,,reported,"Forest Laboratories Ireland Limited Clonshaugh Business and Technology Park Clonshaugh Dublin 17, D17 E400 Ireland",text,Named for batch release in the EU
 link:dublin-abbvie.qulipta.fill;site:dublin-abbvie;role:ABBV.dublin-abbvie,,hsa-products,,,reported,"Forest Laboratories Ireland, Limited",data,"Licence SIN17146P and 1 more, Aquipta Tablet 60Mg. The licence names it without a town."
 link:dublin-abbvie.qulipta.fill;site:dublin-abbvie;role:ABBV.dublin-abbvie,,tfda-licences,,,reported,"Forest Laboratories Ireland, Limited , Clonshaugh Business and Technology Park Clonshaugh, Dublin 17, Ireland",data,"Licence 028681 and 1 more, AQUIPTA 10 mg tablets. One of three makers named."
@@ -1486,6 +1660,8 @@ link:dublin-gsk.epivir.release;site:dublin-gsk;role:GSK.dublin-gsk,,ema-epivir,,
 link:dublin-gsk.jemperli.release,,ema-jemperli,,,reported,GlaxoSmithKline Trading Services Ltd. 12 Riverwalk Citywest Business Campus Dublin 24 Ireland D24 YK11,text,Named for batch release in the EU
 link:dublin-gsk.zejula.release,,ema-zejula,,,reported,Hard Capsules and Film-coated Tablets: GlaxoSmithKline Trading Services Limited 12 Riverwalk Citywest Business Campus Dublin 24 Ireland D24 YK11,text,Named for batch release in the EU
 link:dublin-gsk.ziagen.release,,ema-ziagen,,,reported,"ViiV Healthcare Trading Services UK Limited 12 Riverwalk, Citywest Business Campus Dublin 24, Ireland",text,Named for batch release in the EU
+link:dublin-mias.kostaive.release,,arct-8k-20261105,,,reported,in preparation for KOSTAIVE® commercial activities in 2027,text,
+link:dublin-mias.kostaive.release,,ema-kostaive,,,reported,Mias Pharma Limited,reader,Read through a web page reader
 link:dublin-mias.redemplo.release;site:dublin-mias;role:ARWR.dublin-mias,,ema-redemplo,,,reported,Mias Pharma Limited Suite 1 – First Floor Stafford House Strand Road Portmarnock Co. Dublin D13 WC83 Ireland,text,Named for batch release in the EU
 link:dublin-pfizer.abrysvo.test,,label-abrysvo,,,reported,,data,The label lists this plant for testing
 link:dublin-pfizer.comirnaty.biologic,,ema-comirnaty,,,reported,Pfizer Ireland Pharmaceuticals Unlimited Company Grange Castle Business Park Nangor Road Dublin 22 D22 V8F8 Ireland,text,Named for making the active substance
@@ -1550,6 +1726,8 @@ link:dunkerque-azn.breztri.release;site:dunkerque-azn;role:AZN.dunkerque-azn,,em
 link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,hsa-products,,,reported,AstraZeneca Dunkerque Production (AZDP),data,"Licence SIN14963P and 2 more, SYMBICORT RAPIHALER SUSPENSION FOR INHALATION 80/2.25 mcg/ac."
 link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,label-symbicort,,,reported,"By: AstraZeneca Dunkerque Production, Dunkerque, France",data,
 link:dunkerque-azn.symbicort.fill;site:dunkerque-azn;role:AZN.dunkerque-azn,,tfda-licences,,,reported,"ASTRAZENECA DUNKERQUE PRODUCTION, 224, AVENUE DE LA DORDOGNE (B.P. 41), 59640 DUNKERQUE CEDEX 2, FRANCE",data,"Licence 026657 and 1 more, Symbicort Rapihaler 160/4.5ug/dose. The only maker named."
+link:durham-beam.beam-101-risto-cel.cells,,beam-10q-2026q3,,,judgement,"The cGMP facility is designed to support manufacturing for our ex vivo cell therapy programs in hematology and in vivo non-viral delivery programs for liver and liver-mediated diseases, with the capability to scale-up to support potential commercial supply. For our current clinical trials, we are relying primarily on our internal manufacturing capabilities, along with CMOs",text,"Names the kind of medicine, not this one"
+link:durham-beam.beam-302.biologic,,beam-10q-2026q3,,,judgement,"The cGMP facility is designed to support manufacturing for our ex vivo cell therapy programs in hematology and in vivo non-viral delivery programs for liver and liver-mediated diseases, with the capability to scale-up to support potential commercial supply. For our current clinical trials, we are relying primarily on our internal manufacturing capabilities, along with CMOs",text,"Names the kind of medicine, not this one"
 link:durham-lilly.mounjaro.device,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,reported,,reader,"Names the Research Triangle Park plant for filling, device assembly and packing"
 link:durham-lilly.mounjaro.fill,,fierce-lly-concord-20250626,Eli Lilly,,reported,,reader,"The two North Carolina plants, named together"
 link:durham-lilly.mounjaro.fill,,pharmaphorum-lly-rtp-20230124,Eli Lilly,,reported,,reader,"Names the Research Triangle Park plant for filling, device assembly and packing"
@@ -1658,6 +1836,7 @@ link:feucht-excella.talzenna.release;site:feucht-excella;role:PFE.feucht-excella
 link:feucht-excella.uptravi.fill;link:feucht-excella.uptravi.pack;site:feucht-excella;role:JNJ.feucht-excella,,label-uptravi,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:fishers-incog.livsayis.fill;site:fishers-incog;role:REGN.fishers-incog,,label-livsayis,,,reported,,data,The label lists this plant for manufacture
 link:fort-lauderdale-petnet.pylarify.fill;site:fort-lauderdale-petnet;role:LNTH.fort-lauderdale-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
+link:framingham-crispr.ctx112-zugo-cel.cells,,crsp-10q-2026q3,,,reported,"We are producing zugo-cel for clinical trials at our internal GMP manufacturing facility in Framingham, Massachusetts.",text,
 link:framingham-sanofi.cerezyme.biologic;link:framingham-sanofi.cerezyme.fill;site:framingham-sanofi;role:SNY.framingham-sanofi,,label-cerezyme,,,reported,,data,"The label lists this plant for making the active ingredient, manufacture and testing"
 link:framingham-sanofi.cerezyme.biologic;site:framingham-sanofi;role:SNY.framingham-sanofi,,ema-cerezyme,,,reported,"Genzyme Corporation 8, 45, 68, 74, 80 New York Avenue, Framingham, MA 01701, United States",text,Named for making the active substance
 link:framingham-sanofi.fabrazyme.biologic,,ema-fabrazyme,,,reported,"Genzyme Corporation 8, 45, 68, 74, 80 New York Avenue Framingham MA 01701 United States",text,Named for making the active substance
@@ -1831,6 +2010,7 @@ link:grangemouth-piramal.adcetris.biologic;site:grangemouth-piramal;role:PFE.gra
 link:greenville-catalent.palsonify.fill;link:greenville-catalent.palsonify.pack;site:greenville-catalent;role:VRTX.greenville-catalent,,label-palsonify,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:greenville-catalent.zejula.fill;site:greenville-catalent;role:GSK.greenville-catalent,,hsa-products,,,reported,Catalent Greenville Inc,data,"Licence SIN16459P and 1 more, Zejula Film-Coated Tablet 100Mg."
 link:greenville-catalent.zejula.fill;site:greenville-catalent;role:GSK.greenville-catalent,,tfda-licences,,,reported,"Catalent Greenville, Inc., 1240 Sugg Parkway, Greenville, NC 27834, USA",data,"Licence 028651, Zejula tablets 100mg. One of two makers named."
+link:greenville-patheon.31-valent-pneumococcal-vaccine-vax-31.fill,,pcvx-10q-2026q3,,,reported,"Thermo Fisher will formulate, fill, inspect, package, label, test, manufacture and supply drug product for us at Thermo Fisher’s facility in Greenville, North Carolina",text,
 link:greenville-patheon.beyfortus.fill.sny;role:SNY.greenville-patheon,,hsa-products,,,reported,Patheon Manufacturing Services LLC,data,"Licence SIN17137P and 1 more, Beyfortus Solution For Injection In Pre-Filled Syringe 50 Mg. The licence names it without a town."
 link:greenville-patheon.beyfortus.fill.sny;site:greenville-patheon;role:SNY.greenville-patheon,,tfda-licences,,,reported,"Patheon Manufacturing Services LLC, 5900 Martin Luther King Jr. Highway,Greenville,NC27834,USA",data,"Licence 001266, Beyfortus 100 mg/mL solution for injection. One of seven makers named."
 link:greenville-patheon.beyfortus.fill;site:greenville-patheon;role:AZN.greenville-patheon,,hsa-products,,,reported,Patheon Manufacturing Services LLC,data,"Licence SIN17137P and 1 more, Beyfortus Solution For Injection In Pre-Filled Syringe 50 Mg. The licence names it without a town."
@@ -1943,6 +2123,8 @@ link:hanzhong-hanjiang.vermox.api;site:hanzhong-hanjiang;role:JNJ.hanzhong-hanji
 link:harmans-catalent.elevidys.vector,,srpt-10k-2025,,,reported,Catalent supports our clinical and commercial manufacturing demand for ELEVIDYS,text,
 link:harmans-catalent.elevidys.vector;site:harmans-catalent,,fda-elevidys-approval,,,reported,"drug substance at Catalent Pharma Services, Catalent Maryland (BWI)",reader,Read through a web page reader
 link:harmans-catalent.otarmeni.vector;site:harmans-catalent;role:REGN.harmans-catalent,,label-otarmeni,,,reported,,data,The label lists this plant for manufacture
+link:harmans-catalent.tsha-102.vector,,tsha-10q-2026q3,,,reported,"Catalent will provide Good Manufacturing Practices, or GMP, manufacturing and commercial supply of TSHA-102 at its FDA-licensed commercial gene therapy facility in Harmans, Maryland following potential FDA approval.",text,
+link:harmans-catalent.tsha-102.vector,,tsha-8k-20261112,,,reported,Completed BLA-enabling PPQ manufacturing campaign for TSHA-102,text,
 link:haverhill-hvl.campath.pack,,label-campath,,,reported,,data,The label lists this plant for packing and labelling
 link:haverhill-hvl.campath.pack,,label-campath-6236b0bc,,,reported,,data,The label lists this plant for packing and labelling
 link:haverhill-hvl.caprelsa.pack;site:haverhill-hvl;role:SNY.haverhill-hvl,,label-caprelsa,,,reported,,data,The label lists this plant for packing and labelling
@@ -2542,6 +2724,8 @@ link:macclesfield-azn.lynparza.pack;site:macclesfield-azn;role:MRK.macclesfield-
 link:macclesfield-azn.onglyza.release;site:macclesfield-azn;role:AZN.macclesfield-azn,,ema-onglyza,,,reported,AstraZeneca UK Limited Silk Road Business Park Macclesfield Cheshire SK10 2NA United Kingdom,text,Named for batch release in the EU
 link:macclesfield-azn.zoladex.fill;site:macclesfield-azn;role:AZN.macclesfield-azn,,hsa-products,,,reported,ASTRAZENECA UK LTD,data,"Licence SIN09793P and 1 more, ZOLADEX LA DEPOT INJECTION 10.8 mg/syringe. The licence names it without a town."
 link:macungie-sharp.ambelvist.pack;site:macungie-sharp;role:BAYN.macungie-sharp,,label-ambelvist,,,reported,,data,The label lists this plant for labelling
+link:madison-catalent.kostaive.biologic,,arct-8k-20261105,,,reported,in preparation for KOSTAIVE® commercial activities in 2027,text,
+link:madison-catalent.kostaive.biologic,,ema-kostaive,,,reported,Catalent Pharma Solutions,reader,Read through a web page reader
 link:madison-safc.adcetris.api;site:madison-safc;role:PFE.madison-safc,,tfda-licences,,,judgement,"SAFC INC., 645 SCIENCE DRIVE, MADISON, WI 53711, USA",data,"Licence 000964, ADCETRIS 50 mg powder for concentrate for solution for infus. One of seven makers named. The register does not say which maker does which step, so the step is our reading."
 link:madrid-moderna.mnexspike.test;site:madrid-moderna;role:MRNA.madrid-moderna,,label-mnexspike,,,reported,,data,The label lists this plant for testing
 link:madrid-moderna.spikevax.test,,label-spikevax,,,reported,,data,The label lists this plant for testing
@@ -2613,6 +2797,9 @@ link:mcpherson-pfizer.abrysvo.fill;link:mcpherson-pfizer.abrysvo.pack;site:mcphe
 link:mcpherson-pfizer.nivestym.fill;link:mcpherson-pfizer.nivestym.pack,,label-nivestym,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:mcpherson-pfizer.remicade.fill;role:JNJ.mcpherson-pfizer,,label-remicade,,,reported,,data,The label lists this plant for manufacture and testing
 link:mcpherson-pfizer.retacrit.fill;link:mcpherson-pfizer.retacrit.pack,,label-retacrit,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
+link:memphis-rose.casgevy.cells,,criver-casgevy-20231218,,,reported,Our team in Memphis is proud to receive regulatory approval to manufacture CASGEVY,reader,Read through a web page reader
+link:memphis-rose.casgevy.cells,,ema-casgevy,,,reported,,text,The October 2026 version does not list Memphis
+link:memphis-rose.ebvallo.cells,,ema-ebvallo,,,reported,"Charles River Laboratories, Inc.",reader,Read through a web page reader
 link:meppel-delpharm.xtandi.pack;site:meppel-delpharm;role:PFE.meppel-delpharm,,tfda-licences,,,judgement,"DELPHARM MEPPEL B.V., HOGEMAAT 2, 7942 JG MEPPEL, THE NETHERLANDS",data,"Licence 028434 and 2 more, Xtandi film-coated tablets 40 mg. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:miami-lakes-sofie.neuraceq.fill;site:miami-lakes-sofie;role:LNTH.miami-lakes-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:minneapolis-petnet.pylarify.fill;site:minneapolis-petnet;role:LNTH.minneapolis-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -2732,6 +2919,10 @@ link:newark-azn.brilinta.fill;link:newark-azn.lynparza.fill;role:AZN.newark-azn;
 link:newark-azn.calquence.fill;link:newark-azn.farxiga.fill;link:newark-azn.tagrisso.fill;link:newark-azn.xigduo-xr.fill;link:newark-azn.onglyza.fill;link:newark-azn.qtern.fill;link:newark-azn.komboglyze.fill;link:newark-azn.crestor.fill,,ftz-newark-notice-2021,,,reported,,reader,Products the company applied to make here
 link:newark-azn.calquence.fill;link:newark-azn.farxiga.fill;link:newark-azn.tagrisso.fill;link:newark-azn.xigduo-xr.fill;link:newark-azn.onglyza.fill;link:newark-azn.qtern.fill;link:newark-azn.komboglyze.fill;link:newark-azn.crestor.fill;role:AZN.newark-azn;site:newark-azn,,ftz-newark-2021,,,reported,The production activity described in the notification was authorized,reader,
 link:newark-azn.caprelsa.pack;site:newark-azn;role:SNY.newark-azn,,label-caprelsa,,,reported,,data,The label lists this plant for packing and labelling
+link:newark-ca-allogene.allo-316.cells,,allo-10k-2025,,,reported,We exclusively utilize CF1 for manufacturing of our product candidates for use in clinical studies.,text,
+link:newark-ca-allogene.allo-329.cells,,allo-10k-2025,,,reported,We exclusively utilize CF1 for manufacturing of our product candidates for use in clinical studies.,text,
+link:newark-ca-allogene.cemacabtagene-ansegedleucel.cells,,allo-10k-2025,,,reported,We exclusively utilize CF1 for manufacturing of our product candidates for use in clinical studies.,text,
+link:newark-ca-allogene.cemacabtagene-ansegedleucel.cells,sole,allo-10k-2025,,,reported,which we anticipate will only include cema-cel manufactured internally at CF1,text,
 link:newbridge-pfizer.chantix.test,,label-chantix,,,reported,,data,The label lists this plant for testing
 link:newbridge-pfizer.duavee.fill;link:newbridge-pfizer.duavee.pack,,label-duavee,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:newbridge-pfizer.eliquis.fill.pfe;role:PFE.newbridge-pfizer,,hsa-products,,,reported,Pfizer Ireland Pharmaceuticals Unlimited Company,data,"Licence SIN14407P and 1 more, Eliquis Tablet 5Mg. The licence names it without a town."
@@ -2944,6 +3135,8 @@ link:philadelphia-iovance.amtagvi.cells;site:philadelphia-iovance,,fda-amtagvi-a
 link:philadelphia-iovance.amtagvi.cells;site:philadelphia-iovance;role:IOVA.philadelphia-iovance,,label-amtagvi,,,reported,,data,The label lists this plant for manufacture
 link:philadelphia-minaris.amtagvi.cells;role:IOVA.philadelphia-minaris,,iova-10k-2025,,,reported,"In January 2026, we ended manufacturing activities at Minaris and centralized manufacturing of Amtagvi",text,
 link:philadelphia-minaris.amtagvi.cells;site:philadelphia-minaris;role:IOVA.philadelphia-minaris,,label-amtagvi,,,reported,,data,The label lists this plant for manufacture
+link:philadelphia-minaris.caba-201-rese-cel.cells,,caba-10q-2026q3,,,reported,the Minaris Agreement expired in accordance with its terms in August 2026,text,
+link:philadelphia-minaris.kyv-101-miv-cel.cells,,kytx-10q-2026q3,,,reported,"MAT’s facility in Philadelphia, Pennsylvania, provides us with certain customized cell manufacturing, release and testing services for our miv-cel product candidate.",text,
 link:philadelphia-pci.avonex.pack;role:BIIB.philadelphia-pci,,label-avonex,,,reported,,data,The label lists this plant for packing and labelling
 link:philadelphia-pci.beyfortus.pack,,tfda-licences,,,judgement,"PACKAGING COORDINATORS LLC, 3001 RED LION ROAD, PHILADELPHIA, PENNSYLVANIA (PA) 19114, USA",data,"Licence 001266, Beyfortus 100 mg/mL solution for injection. One of seven makers named. The register does not say which maker does which step, so the step is our reading."
 link:philadelphia-pci.beyfortus.pack;site:philadelphia-pci;role:AZN.philadelphia-pci,,label-beyfortus,,,reported,,data,The label lists this plant for packing and labelling
@@ -3237,6 +3430,12 @@ link:rockville-gsk.nucala.biologic;site:rockville-gsk;role:GSK.rockville-gsk,,em
 link:rockville-gsk.nucala.biologic;site:rockville-gsk;role:GSK.rockville-gsk,,tfda-licences,,,judgement,"HUMAN GENOME SCIENCES, INC., 9911 BELWARD CAMPUS DRIVE, ROCKVILLE, MD 20850, USA",data,"Licence 001144, Nucala Solution for Injection 100mg/mL. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:rockville-macrogenics.zynyz.biologic;role:INCY.rockville-macrogenics,,incy-10k-2025,,,reported,MacroGenics has the right to manufacture a portion of both companies' global clinical and commercial supply needs of INCMGA0012.,text,INCMGA0012 is Zynyz
 link:rockville-macrogenics.zynyz.biologic;site:rockville-macrogenics;role:INCY.rockville-macrogenics,,ema-zynyz,,,reported,"MacroGenics 9704 Medical Center Drive Rockville, MD 20850 United States",text,Named for making the active substance
+link:rockville-regenxbio.abbv-rgx-314.vector,,rgnx-10k-2025,,,judgement,"We will lead the manufacturing of sura-vec for clinical development and U.S. commercial supply, and AbbVie will lead manufacturing of sura-vec for commercial supply outside the United States.",text,"Names the company, not the plant. This is its only plant on file"
+link:rockville-regenxbio.clemidsogene-lanparvovec-rgx-121.vector,,rgnx-10k-2025,,,reported,the FDA completed a pre-license inspection (PLI) and bioresearch monitoring (BIMO) inspection as part of the RGX-121 Biologics License Application (BLA) with no observations,text,
+link:rockville-regenxbio.clemidsogene-lanparvovec-rgx-121.vector,,rgnx-10q-2026q3,,,reported,"In August 2026, we announced that the FDA placed a clinical hold on RGX-121",text,The hold
+link:rockville-regenxbio.clemidsogene-lanparvovec-rgx-121.vector;site:rockville-regenxbio,,rgnx-10q-2026q3,,,reported,"In February 2026, we announced that the FDA issued a Complete Response Letter (CRL) for the RGX-121 BLA.",text,The refusal
+link:rockville-regenxbio.rgx-202.vector,,rgnx-8k-20261105,,,reported,REGENXBIO continues to manufacture intended commercial supply of RGX-202 at its in-house Manufacturing Innovation Center.,text,
+link:rockville-regenxbio.rgx-314.vector,,rgnx-10k-2025,,,judgement,"We will lead the manufacturing of sura-vec for clinical development and U.S. commercial supply, and AbbVie will lead manufacturing of sura-vec for commercial supply outside the United States.",text,"Names the company, not the plant. This is its only plant on file"
 link:rome-curium.neuraceq.release;site:rome-curium;role:LNTH.rome-curium,,ema-neuraceq,,,reported,Curium Italy S.R.L. Viale Oxford 81 (loc. Tor Vergata) 00133 Rome Italy,text,Named for batch release in the EU
 link:romeoville-sofie.neuraceq.fill;site:romeoville-sofie;role:LNTH.romeoville-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:romeoville-sofie.pylarify.fill;site:romeoville-sofie;role:LNTH.romeoville-sofie,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -3266,6 +3465,10 @@ link:saluggia-novartis-aaa.locametz.fill;site:saluggia-novartis-aaa;role:NVS.sal
 link:saluggia-novartis-aaa.locametz.fill;site:saluggia-novartis-aaa;role:NVS.saluggia-novartis-aaa,,tfda-licences,,,reported,"Advanced Accelerator Applications (Italy) S.r.l., Via Crescentino snc 13040 Saluggia (VC) Italy",data,"Licence 00108, Locametz 25 micrograms kit for radiopharmaceutical preparati. The only maker named."
 link:saluggia-novartis-aaa.locametz.release;site:saluggia-novartis-aaa;role:NVS.saluggia-novartis-aaa,,ema-locametz,,,reported,Advanced Accelerator Applications (Italy) S.R.L. Via Crescentino snc 13040 Saluggia (VC) Italy,text,Named for batch release in the EU
 link:san-diego-capricor.deramiocel.cells,,capr-10q-2026q3,,,reported,"manufacturing facility in San Diego, California is operational and, if Deramiocel is approved, is intended to support initial commercial supply",text,
+link:san-diego-fate.ft819.cells,,fate-10k-2025,,,reported,"We operate a 40,000+ square foot fully integrated Good Manufacturing Practice (GMP) facility for manufacturing of our iPSC-derived CAR T-cell and CAR NK cell product candidates that is intended to support all phases of clinical development as well as initial commercialization.",text,
+link:san-diego-fate.ft825.cells,,fate-10k-2025,,,reported,"We operate a 40,000+ square foot fully integrated Good Manufacturing Practice (GMP) facility for manufacturing of our iPSC-derived CAR T-cell and CAR NK cell product candidates that is intended to support all phases of clinical development as well as initial commercialization.",text,
+link:san-diego-fate.ft836.cells,,fate-10k-2025,,,reported,"We operate a 40,000+ square foot fully integrated Good Manufacturing Practice (GMP) facility for manufacturing of our iPSC-derived CAR T-cell and CAR NK cell product candidates that is intended to support all phases of clinical development as well as initial commercialization.",text,
+link:san-diego-fate.ft839.cells,,fate-10k-2025,,,reported,"We operate a 40,000+ square foot fully integrated Good Manufacturing Practice (GMP) facility for manufacturing of our iPSC-derived CAR T-cell and CAR NK cell product candidates that is intended to support all phases of clinical development as well as initial commercialization.",text,
 link:san-diego-pci.givlaari.fill,,label-givlaari,,,reported,,data,The label lists this plant for manufacture
 link:san-diego-pci.onpattro.fill,,label-onpattro,,,reported,,data,The label lists this plant for manufacture
 link:san-diego-pci.onpattro.fill;site:san-diego-pci;role:ALNY.san-diego-pci,,tfda-licences,,,judgement,"PCI SAN DIEGO, INC., 11040 ROSELLE STREET, SAN DIEGO, CA 92121, USA",data,"Licence 000063, Onpattro 2mg/mL concentrate for solution for infusion. One of four makers named. The register does not say which maker does which step, so the step is our reading."
@@ -3611,6 +3814,7 @@ link:thousand-oaks-amgen.tezspire.biologic.amgn,,ema-tezspire,,,reported,Amgen I
 link:thousand-oaks-amgen.tezspire.biologic;site:thousand-oaks-amgen;role:AZN.thousand-oaks-amgen,,ema-tezspire,,,reported,Amgen Inc. (Amgen Thousand Oaks or ATO) One Amgen Centre Drive Thousand Oaks California 91320 United States,text,Named for making the active substance
 link:thousand-oaks-amgen.tezspire.biologic;site:thousand-oaks-amgen;role:AZN.thousand-oaks-amgen,,label-tezspire,,,reported,"At: Amgen Inc., One Amgen Center Drive, Thousand Oaks, CA 91320-1799",data,
 link:thousand-oaks-amgen.tezspire.biologic;site:thousand-oaks-amgen;role:AZN.thousand-oaks-amgen,,tfda-licences,,,judgement,"AMGEN INC., ONE AMGEN CENTER DRIVE THOUSAND OAKS CA 91320 U.S.A.",data,"Licence 001215, TEZSPIRE Solution for Injection 210 mg. One of five makers named. The register does not say which maker does which step, so the step is our reading."
+link:thousand-oaks-fujifilm.ebvallo.cells,,ema-ebvallo,,,reported,"FUJIFILM Diosynth Biotechnologies California, Inc.",reader,Read through a web page reader
 link:tianjin-asymchem.pylarify.api;site:tianjin-asymchem;role:LNTH.tianjin-asymchem,,label-pylarify,,,reported,,data,The label lists this plant for making the active ingredient
 link:titusville-janssen.concerta.test,,label-concerta,,,reported,,data,The label lists this plant for testing
 link:titusville-janssen.intelence.test,,label-intelence,,,reported,,data,The label lists this plant for testing
@@ -3742,6 +3946,8 @@ link:vienna-boehringer.palynziq.biologic;site:vienna-boehringer;role:BMRN.vienna
 link:vienna-boehringer.palynziq.biologic;site:vienna-boehringer;role:BMRN.vienna-boehringer,,tfda-licences,,,judgement,"BOEHRINGER INGELHEIM RCV GMBH & CO. KG, DR. BOEHRINGER GASSE 5-11, 1121 VIENNA, AUSTRIA",data,"Licence 000040 and 2 more, Palynziq Solution for Injection 2.5mg. One of four makers named. The register does not say which maker does which step, so the step is our reading."
 link:villars-sur-glane-corden.tecfidera.fill;site:villars-sur-glane-corden;role:BIIB.villars-sur-glane-corden,,hsa-products,,,reported,Corden Pharma Fribourg SA,data,"Licence SIN15053P and 1 more, Tecfidera Gastro-Resistant Hard Capsules 120 Mg. The licence names it without a town."
 link:villars-sur-glane-corden.tecfidera.fill;site:villars-sur-glane-corden;role:BIIB.villars-sur-glane-corden,,tfda-licences,,,reported,"Corden Pharma Fribourg SA, Route De Moncor 10 Ch-1752 Villars Sur Glane Switzerland",data,"Licence 000039 and 1 more, Tecfidera 120mg Gastro-resistant Hard Capsule. One of three makers named."
+link:visp-lonza.31-valent-pneumococcal-vaccine-vax-31.biologic,,pcvx-10q-2026q3,,,reported,"Lonza constructed and built out a dedicated suite (the “Suite”) at Lonza’s facilities in Visp, Switzerland to manufacture certain key components (including drug substance) for our proprietary PCV franchise",text,
+link:visp-lonza.31-valent-pneumococcal-vaccine-vax-31.biologic,,pcvx-8k-20261104,,,reported,we expect to submit a BLA in the first half of 2028,text,
 link:visp-lonza.adcetris.biologic,,ema-adcetris,,,reported,Lonza AG Lonzastrasse 3930 Visp Switzerland,text,Named for making the active substance
 link:visp-lonza.beovu.biologic;role:NVS.visp-lonza,,ema-beovu,,,reported,Lonza AG Lonzastrasse 3930 Visp Switzerland,text,Named for making the active substance
 link:visp-lonza.caprelsa.api;role:SNY.visp-lonza,,label-caprelsa,,,reported,,data,The label lists this plant for making the active ingredient and testing
@@ -3769,6 +3975,10 @@ link:vitry-sur-seine-sanofi.sarclisa.biologic,,label-sarclisa,,,reported,,data,T
 link:vitry-sur-seine-sanofi.sarclisa.biologic;site:vitry-sur-seine-sanofi;role:SNY.vitry-sur-seine-sanofi,,label-sarclisa-escena,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:waco-abbvie.alphagan-p.fill;site:waco-abbvie;role:ABBV.waco-abbvie,,hsa-products,,,reported,Allergan Sales LLC,data,"Licence SIN17198P and 1 more, ALPHAGAN P OPHTHALMIC SOLUTION 0.1% w/v. The licence names it without a town."
 link:waco-abbvie.alphagan-p.fill;site:waco-abbvie;role:ABBV.waco-abbvie,,tfda-licences,,,reported,"ALLERGAN SALES, LLC, 8301 MARS DRIVE WACO TEXAS U.S.A.",data,"Licence 023695, ALPHAGAN P OPHTHALMIC SOLUTION 0.15%. The only maker named."
+link:waltham-elevatebio.caba-201-rese-cel.cells,,caba-10q-2026q3,,,judgement,"Our current manufacturing process, Process B, partners include Lonza Houston Inc. (Lonza) and ElevateBio Basecamp, Inc. (ElevateBio). Process B is partially automated with a commercially scalable process intended for initial commercial launch",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
+link:waltham-elevatebio.caba-201-rese-cel.cells,,caba-8k-20261223,,,reported,"the FDA has placed a clinical hold on the Company’s Investigational New Drug (“INDs”) applications for resecabtagene autoleucel (“rese-cel”), including all ongoing clinical trials in the RESET clinical trial program",text,
+link:waltham-elevatebio.caba-201-rese-cel.cells;role:CABA.waltham-elevatebio,,caba-8k-20261223,,,reported,the clinical hold is pending further investigation of the fatal event and finalization of the risk mitigation plan,text,
+link:waltham-elevatebio.kyv-101-miv-cel.cells,,kytx-10q-2026q3,,,judgement,"we entered into a clinical and commercial supply agreement, or the Elevate CCSA, with ElevateBio BaseCamp, Inc., or Elevate, for both U.S. commercial and global clinical supply of miv-cel",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
 link:ware-gsk.vocabria.fill;site:ware-gsk;role:GSK.ware-gsk,,tfda-licences,,,judgement,"GLAXO OPERATIONS UK LIMITED, PRIORY STREET,WARE,HERTFORDSHIRE SG12 0DJ,UNITED KINGDOM.",data,"Licence 028219, Vocabria 30 mg film-coated tablets. One of four makers named. The register does not say which maker does which step, so the step is our reading."
 link:waterford-genzyme.aldurazyme.release;site:waterford-genzyme;role:BMRN.waterford-genzyme,,ema-aldurazyme,,,reported,"Genzyme Ireland Ltd IDA Industrial Park, Old Kilmeaden Road, Waterford, Ireland",text,Named for batch release in the EU
 link:waterford-genzyme.altuviiio.fill;site:waterford-genzyme;role:SNY.waterford-genzyme,,label-altuviiio,,,reported,,data,The label lists this plant for manufacture and testing
@@ -4095,6 +4305,8 @@ project:nvs-morrisville;site:morrisville-novartis;role:NVS.morrisville-novartis,
 project:nvs-san-diego;site:san-diego-novartis;role:NVS.san-diego-novartis,,nvs-us-20260430,,,reported,,reader,Building since February 2026
 project:nvs-shanghai;site:shanghai-novartis;role:NVS.shanghai-novartis,,fierce-nvs-china-20260323,Novartis,,reported,,reader,1.8bn yuan
 project:nvs-winter-park;site:winter-park-novartis;role:NVS.winter-park-novartis,,nvs-us-20260430,,,reported,,reader,Named among the seven new US sites
+project:pcvx-greenville,,pcvx-10k-2025,,,reported,represents a long-term U.S. commercial manufacturing commitment of up to $1 billion,text,
+project:pcvx-visp,,pcvx-10q-2026q3,,,reported,"the Suite was transferred to the Lonza operations team in August 2026, at which time the lease was deemed to have commenced",text,
 project:regn-fill,,regn-10k-2025,,,reported,"we have constructed a fill/finish facility in Rensselaer, New York that is undergoing process validation and has yet to be approved for commercial production.",text,
 project:regn-hollysprings;site:holly-springs-fujifilm;role:REGN.holly-springs-fujifilm,,fierce-regn-fujifilm-2025,Regeneron,,reported,,reader,More than $3bn over ten years
 project:regn-saratoga;site:saratoga-springs-regeneron,,regn-10k-2025,,,reported,"In 2024, we also acquired an approximate 1,000,000 square foot facility in Saratoga Springs, New York",text,
@@ -4102,8 +4314,11 @@ project:regn-saratoga;site:saratoga-springs-regeneron;role:REGN.saratoga-springs
 project:rog-holly-springs;site:holly-springs-genentech,,gene-us-plants,,,reported,,reader,Lists the plant
 project:rog-holly-springs;site:holly-springs-genentech;role:ROG.holly-springs-genentech,,fierce-rog-20260120,Roche,,reported,,reader,"About $2bn, 700,000 sq ft, more than 500 jobs, ground broken in August 2025, running by 2029"
 project:rog-shanghai;site:shanghai-roche;role:ROG.shanghai-roche,,fierce-rog-shanghai-20250509,Roche,,reported,,reader,"2.04bn yuan, 25,000 square metres, built in 2029, making medicine in 2031"
+project:sana-bothell,,sana-10k-2025,,,reported,decision to suspend further build-out of its internal manufacturing capabilities at the Bothell facility,text,
+project:sana-bothell,,sana-10q-2026q3,,,reported,intention to pursue potential subleases for the Bothell facility,text,
 project:sny-beijing;site:beijing-sanofi;role:SNY.beijing-sanofi,,chinadaily-sny-20251020,Sanofi,,reported,,reader,"€1bn, nearly 60,000 square metres, ground broken in October 2025, running by 2032"
 project:sny-frankfurt,,sny-6k-20261026,,,reported,"Full production of insulin active pharmaceutical ingredient is planned for 2032, once the facility is fully licensed.",text,
+project:tsha-durham,,tsha-10q-2026q3,,,reported,"In June 2026, the Company disposed of construction in progress for leasehold improvements at its manufacturing facility in connection with the termination of its Durham Lease",text,
 project:uthr-houston,,uthr-10k-2025,,,reported,"We are constructing a 65,000 square foot clinical scale DPF facility in Houston, Texas",text,
 project:uthr-houston,,uthr-10q-2026q3,,,reported,"In August and October 2026, we completed construction of two additional DPF facilities of similar size and capacity to the Virginia facility in Minnesota and Texas, respectively.",text,
 project:uthr-houston;site:houston-united;role:UTHR.houston-united,,uthr-10q-2026q3,,,reported,,text,Building finished in October 2026
@@ -4115,11 +4330,30 @@ project:uthr-stewartville;site:stewartville-united;role:UTHR.stewartville-united
 project:vrtx-portsmouth;site:portsmouth-lonza-vertex,,lonza-vertex-20230626,,,reported,,reader,Names Portsmouth
 project:vrtx-portsmouth;site:portsmouth-lonza-vertex;role:VRTX.portsmouth-lonza-vertex,,vrtx-10q-2026q3,,,reported,"we have partnered with Lonza to build a 130,000 square foot dedicated new facility in New Hampshire, which will be operated by Lonza",text,
 role:ABBV.aprilia-abbvie,,ema-synagis,,,reported,AbbVie S.r.l. 04011 Campoverde di Aprilia (LT) Italy,text,
+role:ABBV.rockville-regenxbio,,rgnx-10k-2025,,,judgement,"We will lead the manufacturing of sura-vec for clinical development and U.S. commercial supply, and AbbVie will lead manufacturing of sura-vec for commercial supply outside the United States.",text,"Names the company, not the plant. This is its only plant on file"
 role:ALNY.boulder-agilent;site:boulder-agilent,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
 role:ALNY.frederick-co-agilent;site:frederick-co-agilent,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
+role:ARCT.dublin-mias;site:dublin-mias,,ema-kostaive,,,reported,Mias Pharma Limited,reader,Read through a web page reader
+role:ARCT.madison-catalent;site:madison-catalent,,ema-kostaive,,,reported,Catalent Pharma Solutions,reader,Read through a web page reader
+role:ARCT.minamisoma-arcalis;site:minamisoma-arcalis,,arct-10k-2025,,,reported,"Domestically produced products with active pharmaceutical ingredients manufactured at ARCALIS's Minami-soma facilities, and formulated at Meiji Seika Pharmatech, have been shipped for commercial use in Japan for the 2024-25 and 2025-26 seasons.",text,
+role:ATRA.castres-pierre-fabre,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
+role:ATRA.castres-pierre-fabre;site:castres-pierre-fabre,,ema-ebvallo,,,reported,Pierre Fabre Médicament Production,reader,Read through a web page reader
+role:ATRA.memphis-rose,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
+role:ATRA.memphis-rose;site:memphis-rose,,ema-ebvallo,,,reported,"Charles River Laboratories, Inc.",reader,Read through a web page reader
+role:ATRA.thousand-oaks-fujifilm,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
+role:ATRA.thousand-oaks-fujifilm;site:thousand-oaks-fujifilm,,atra-10k-2025,,,reported,"In April 2022, we assigned our lease of approximately 90,580 square feet of office, lab and cellular therapy manufacturing space in Thousand Oaks, California, which expires in April 2033, to FDB as part of the Fujifilm Transaction",text,
+role:ATRA.thousand-oaks-fujifilm;site:thousand-oaks-fujifilm,,ema-ebvallo,,,reported,"FUJIFILM Diosynth Biotechnologies California, Inc.",reader,Read through a web page reader
 role:AUTL.bresso-agc;site:bresso-agc,,autl-10k-2025,,,judgement,We obtain viral vector for commercial supply of AUCATZYL and for late stage clinical trials from our partner AGC Biologics.,text,"Names the firm, not the plant"
 role:BMRN.waterford-genzyme,,bmrn-10k-2025,,,reported,"Sanofi has the exclusive right to distribute, market and sell ALDURAZYME globally and is required to purchase its requirements exclusively from us.",text,
 role:BMRN.wuxi-wuxi-biologics;role:BMRN.heerenveen-mpf;role:BMRN.dundalk-almac,,bmrn-10q-2026q3,,,reported,"We acquired two commercial products, GALAFOLD and POMBILITI + OPFOLDA, in connection with the acquisition of Amicus on April 27, 2026.",text,
+role:CABA.philadelphia-minaris;site:philadelphia-minaris,,caba-10q-2026q3,,,reported,the Minaris Agreement expired in accordance with its terms in August 2026,text,
+role:CABA.waltham-elevatebio;site:waltham-elevatebio,,caba-10q-2026q3,,,judgement,"Our current manufacturing process, Process B, partners include Lonza Houston Inc. (Lonza) and ElevateBio Basecamp, Inc. (ElevateBio). Process B is partially automated with a commercially scalable process intended for initial commercial launch",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
+role:CRSP.dublin-vertex,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
+role:CRSP.edinburgh-roslinct,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
+role:CRSP.framingham-crispr,,crsp-8k-20261102,,,reported,"The facility provides end-to-end production capabilities, supports both clinical and future commercial supply",text,
+role:CRSP.geleen-lonza,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
+role:CRSP.memphis-rose;site:memphis-rose,,criver-casgevy-20231218,,,reported,Our team in Memphis is proud to receive regulatory approval to manufacture CASGEVY,reader,Read through a web page reader
+role:CRSP.portsmouth-lonza,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
 role:GSK.rockville-gsk,,pharmamfg-gsk-rockville-20251222,GSK,,reported,,reader,"$280m, and it goes on supplying GSK"
 role:INCY.bloomington-novo;link:bloomington-novo.zynyz.fill,,incy-8k-20260227,,,reported,as the sole approvability issue,reader,"The filing names Catalent Indiana, LLC"
 role:INCY.bray-takeda,,label-iclusig,,,reported,,data,On Takeda's US label for Iclusig
@@ -4127,9 +4361,15 @@ role:INCY.mississauga-patheon,,label-iclusig,,,reported,,data,On Takeda's US lab
 role:INCY.riverview-piramal,,label-iclusig,,,reported,,data,On Takeda's US label for Iclusig
 role:IOVA.philadelphia-iovance;site:philadelphia-iovance,,iova-8k-20261105,,,reported,Headquartered in Pennsylvania with offices and laboratories in California and Florida,text,
 role:KRYS.lee-sharp-sterile;link:lee-sharp-sterile.vyjuvek.fill,,krys-10k-2025,,,reported,we use a third-party to manufacture the sterile gel that is mixed with our in-house produced vector for VYJUVEK,text,
+role:KYTX.philadelphia-minaris;site:philadelphia-minaris,,kytx-10q-2026q3,,,reported,"MAT’s facility in Philadelphia, Pennsylvania, provides us with certain customized cell manufacturing, release and testing services for our miv-cel product candidate.",text,
+role:KYTX.waltham-elevatebio;link:waltham-elevatebio.kyv-101-miv-cel.cells,,kytx-10q-2026q3,,,reported,"under which Elevate provided us with cell manufacturing, release and testing services for our miv-cel product candidate",text,
+role:KYTX.waltham-elevatebio;site:waltham-elevatebio,,kytx-10q-2026q3,,,judgement,"we entered into a clinical and commercial supply agreement, or the Elevate CCSA, with ElevateBio BaseCamp, Inc., or Elevate, for both U.S. commercial and global clinical supply of miv-cel",text,"Names the firm, not the plant. This is the one plant on the firm's own site"
 role:LEGN.morris-plains-novartis;link:morris-plains-novartis.carvykti.cells,,legn-20f-2025,,,reported,We have established Novartis as our CMO in the United States for US commercial manufacturing and supply.,text,
 role:LNTH.kjeller-agilera;site:kjeller-agilera,,lnth-8k-20261110,,,judgement,"the parties will enter into a long-term supply agreement under which PharmaLogic’s therapeutic CDMO franchise, Agilera, will manufacture lutetium Lu 177 dotatate for the Company",text,"Names the firm, not the plant"
+role:NAMS.dresden-menarini;site:dresden-menarini,,ema-ubeslo,,,reported,Menarini,text,
 role:NVO.bloomington-novo,,fierce-nvo-bloomington-20260331,Novo Nordisk,,reported,,reader,"About 400 jobs to go from May 2026, about 1,400 left"
+role:PCVX.greenville-patheon,,pcvx-10q-2026q3,,,reported,"Thermo Fisher will formulate, fill, inspect, package, label, test, manufacture and supply drug product for us at Thermo Fisher’s facility in Greenville, North Carolina",text,
+role:PCVX.visp-lonza,,pcvx-10q-2026q3,,,reported,"Lonza constructed and built out a dedicated suite (the “Suite”) at Lonza’s facilities in Visp, Switzerland to manufacture certain key components (including drug substance) for our proprietary PCV franchise",text,
 role:QURE.lexington-genezen;site:lexington-genezen,,qure-10q-2026q3,,,reported,"In April 2026, we entered into an agreement to terminate the Genezen CSA.",text,The Hemgenix supply contract ended in October 2026
 role:REGN.bloomington-novo;link:bloomington-novo.eylea-hd.fill,,regn-10q-2026q1,,,reported,"The Company resubmitted its application seeking FDA approval for filling of the EYLEA HD pre-filled syringe (""PFS"") at Catalent Indiana, where the FDA has recently conducted a site re-inspection.",text,
 role:ROG.basel-roche,,rog-ar-2025,,,reported,,text,Names Basel among the main places it is building
@@ -4143,14 +4383,21 @@ role:SNY.swiftwater-sanofi,,sny-20f-2025,,,reported,"Swiftwater, Cambridge and O
 role:SNY.toronto-sanofi,,sny-20f-2025,,,reported,Toronto (Canada).,text,
 role:SNY.vitry-sur-seine-sanofi,,sny-20f-2025,,,reported,"research and development activities are conducted at the following sites: •two operational sites in France: Montpellier and Vitry-sur-Seine/Alfortville; •two sites in the rest of Europe (Germany and Belgium), the larger of which is in Frankfurt (Germany); •three sites in the US: Bridgewater, Cambridge and Framingham/Waltham",text,
 role:SRPT.fargo-aldevron;site:fargo-aldevron,,srpt-10k-2025,,,reported,Aldevron provides plasmids for ELEVIDYS and SRP-9003,text,Names the firm. The plant is its one on FDA's register
+role:TSHA.harmans-catalent,,tsha-10q-2026q3,,,reported,"Catalent will provide Good Manufacturing Practices, or GMP, manufacturing and commercial supply of TSHA-102 at its FDA-licensed commercial gene therapy facility in Harmans, Maryland following potential FDA approval.",text,
+role:TSHA.harmans-catalent;link:harmans-catalent.tsha-102.vector,,tsha-10q-2026q3,,,reported,Catalent will be our primary commercial manufacturing partner for TSHA-102.,text,
 role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden,,vktx-10k-2025,,,reported,"we entered into broad, multi-year manufacturing agreements, or the Manufacturing Agreements, with Corden Pharma Colorado, Inc. and its affiliates, or CordenPharma, covering both the active pharmaceutical ingredient, or API, and final finished product supply for VK2735",text,
 role:VKTX.boulder-corden;role:VKTX.muttenz-corden;role:VKTX.plankstadt-corden;role:VKTX.amadora-corden;role:VKTX.caponago-corden;link:boulder-corden.vk2735.api;link:muttenz-corden.vk2735.api;link:plankstadt-corden.vk2735.fill;link:amadora-corden.vk2735.fill;link:caponago-corden.vk2735.fill,,vktx-10k-2025,,,judgement,,reader,The exhibit list names the Corden companies that signed each agreement. Matching company to plant and step is ours.
+role:VOR.yantai-remegen,,vor-8k-20261112,,,reported,"our reliance on RemeGen, including for clinical data, the supply of telitacicept",text,
+role:VOR.yantai-remegen;site:yantai-remegen,,remegen-licence-shandong,,,reported,,reader,Lists telitacicept at this address. Valid to February 2031
+role:VRTX.memphis-rose;site:memphis-rose,,criver-casgevy-20231218,,,reported,Our team in Memphis is proud to receive regulatory approval to manufacture CASGEVY,reader,Read through a web page reader
+role:WVE.lexington-wave,,wve-10q-2026q3,,,reported,expenses incurred related to our internal manufacturing of drug substance for use in our preclinical studies and clinical trials,text,
 rule:cn-biosecure,,biosecure-law,,,reported,,reader,
 rule:cn-biosecure,,eastwest-biosecure-20261221,,,reported,,reader,No list had been published by then
 rule:cn-fda-data,,cfr-314-106,,,reported,,reader,
 site:abano-terme-fidia,,fda-inspections,,2016-11-10,reported,,data,"FEI 3002806986: FDA has inspected this plant, most recently to 2016-11-10"
 site:abano-terme-fidia,,fda-register,Fidia,,reported,"Fidia Farmaceutici, S.p.A.: API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3002806986
 site:abbott-park-abbvie;role:ABBV.abbott-park-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,"Also named in the table of manufacturing sites, as leased"
+site:abingdon-adaptimmune;role:ADAPY.abingdon-adaptimmune,,adapy-ar-2025,,,reported,"The Innovation Centre 99 Park Drive, Milton Park, Abingdon",reader,Read through a web page reader
 site:abingdon-aptuit,,fda-inspections,,2025-08-22,reported,,data,"FEI 3003444315: FDA has inspected this plant, most recently to 2025-08-22"
 site:abingdon-aptuit,,fda-register,Aptuit Global LLC,,reported,Aptuit (Oxford) Ltd: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3003444315
 site:ahmedabad-zydus-hospira,,fda-inspections,,2023-06-30,reported,,data,"FEI 3007869619: FDA has inspected this plant, most recently to 2023-06-30"
@@ -4257,6 +4504,8 @@ site:basel-roche;role:ROG.basel-roche,,fda-register,Roche,,reported,F. Hoffmann-
 site:basel-roche;role:ROG.basel-roche,,rog-rnd,,,reported,,reader,Named as a research centre
 site:bedford-lantheus;role:LNTH.bedford-lantheus,,lnth-10k-2025,,,reported,"201 Burlington Road, South Building, Bedford, MA 01730",text,
 site:bedford-sarepta;role:SRPT.bedford-sarepta,,srpt-10k-2025,,,reported,"50-52 Crosby Drive, Bedford, MA 288,000 January 2038",text,
+site:bedford-stoke,size,stok-10k-2025,,,reported,"We currently occupy approximately 38,000 square feet of office and laboratory space in Bedford, Massachusetts, under a lease that expires on December 31, 2026.",text,
+site:bedford-stoke;role:STOK.bedford-stoke,,stok-10k-2025,,,reported,"We currently occupy approximately 38,000 square feet of office and laboratory space in Bedford, Massachusetts, under a lease that expires on December 31, 2026.",text,
 site:bedford-ultragenyx;role:RARE.bedford-ultragenyx,,fda-register,Ultragenyx,,reported,Ultragenyx Pharmaceutical Inc.: MANUFACTURE. Registered to 12/31/2027,data,FEI 3025268614
 site:bedford-ultragenyx;role:RARE.bedford-ultragenyx,,rare-10k-2025,,,reported,"Bedford, Massachusetts Manufacturing facility Owned property",text,
 site:bedford-ultragenyx;role:RARE.bedford-ultragenyx,,rare-10q-2026q3,,,reported,"GENGLYCOS is manufactured at our Bedford, Massachusetts gene therapy manufacturing facility, and FAYUVI is manufactured at our Bedford facility and at a third-party facility.",text,
@@ -4279,6 +4528,10 @@ site:bergkamen-bayer,,fda-inspections,,2024-11-14,reported,,data,"FEI 3002808084
 site:bergkamen-bayer;role:BAYN.bergkamen-bayer,,fda-register,Bayer,,reported,Bayer AG: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002808084
 site:berkeley-bayer,,fda-inspections,,2024-10-30,reported,,data,"FEI 2910913: FDA has inspected this plant, most recently to 2024-10-30"
 site:berkeley-bayer;role:BAYN.berkeley-bayer,,fda-register,Bayer,,reported,Bayer HealthCare LLC: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2910913
+site:berkeley-caribou,hazard,crbu-10k-2025,,,reported,Our corporate headquarters are located in California near major earthquake faults and fire zones.,text,
+site:berkeley-caribou,size,crbu-10k-2025,,,reported,"Our corporate headquarters are located in Berkeley, California, where we lease approximately 71,735 square feet of laboratory and office space under two leases.",text,
+site:berkeley-caribou,,crbu-8k-20261006,,,reported,seek ways to sublease its facilities or terminate facility leases,text,
+site:berkeley-caribou;role:CRBU.berkeley-caribou,,crbu-10k-2025,,,reported,"Our corporate headquarters are located in Berkeley, California, where we lease approximately 71,735 square feet of laboratory and office space under two leases.",text,
 site:berlin-bayer,,fda-inspections,,2024-06-06,reported,,data,"FEI 3002808086: FDA has inspected this plant, most recently to 2024-06-06"
 site:berlin-bayer-max-dohrn,,fda-inspections,,2023-06-16,reported,,data,"FEI 3002808063: FDA has inspected this plant, most recently to 2023-06-16"
 site:berlin-bayer-max-dohrn;role:BAYN.berlin-bayer-max-dohrn,,fda-register,Bayer,,reported,Bayer Aktiengesellschaft: ANALYSIS; PACK; PARTICLE SIZE REDUCTION. Registered to 12/31/2027,data,FEI 3002808063
@@ -4312,9 +4565,13 @@ site:bogart-alexion,,fda-inspections,,2023-11-16,reported,,data,"FEI 3011263308:
 site:bogart-alexion;role:AZN.bogart-alexion,,fda-register,AstraZeneca,,reported,Alexion Pharmaceuticals Inc.: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3011263308
 site:boothwyn-quotient,,fda-inspections,,2025-09-17,reported,,data,"FEI 3003882011: FDA has inspected this plant, most recently to 2025-09-17"
 site:boothwyn-quotient,,fda-register,Quotient Sciences,,reported,"Quotient Sciences - Philadelphia, LLC: ANALYSIS; MANUFACTURE. Registered to 12/31/2027",data,FEI 3003882011
+site:boston-crispr,size,crsp-10k-2025,,,reported,"Our U.S. headquarters for research and development is located at 105 West First Street, Boston, Massachusetts where we lease approximately 263,500 square feet of laboratory and office space.",text,
+site:boston-crispr;role:CRSP.boston-crispr,,crsp-10k-2025,,,reported,"Our U.S. headquarters for research and development is located at 105 West First Street, Boston, Massachusetts where we lease approximately 263,500 square feet of laboratory and office space.",text,
 site:boston-lilly,size;staff,lly-boston-20240813,,,reported,,reader,
 site:boston-lilly;role:LLY.boston-lilly,,lly-boston-20240813,,,reported,,reader,
 site:boston-merck;role:MRK.boston-merck,,mrk-10k-2025,,,reported,"Principal U.S. research facilities are located in Rahway, New Jersey; West Point, Pennsylvania; Boston and Cambridge, Massachusetts; South San Francisco, California; and Elkhorn, Nebraska (Animal Health).",text,
+site:boston-pepgen,size,pepg-10k-2025,,,reported,"Our principal facility is located at 321 Harrison Ave, Boston, Massachusetts, where we lease and occupy approximately 31,668 square feet of office and laboratory space.",text,
+site:boston-pepgen;role:PEPG.boston-pepgen,,pepg-10k-2025,,,reported,"Our principal facility is located at 321 Harrison Ave, Boston, Massachusetts, where we lease and occupy approximately 31,668 square feet of office and laboratory space.",text,
 site:boston-praxis;role:PRAX.boston-praxis,,prax-10k-2025,,,reported,"We sublease a facility containing 25,445 square feet of office space, which is located at 99 High Street, Boston, Massachusetts 02110.",text,
 site:boston-vertex,,fda-inspections,,2026-03-03,reported,,data,"FEI 1000513211: FDA has inspected this plant, most recently to 2026-03-03"
 site:boston-vertex,size,vrtx-10k-2025,,,reported,We lease approximately 1.1 million square feet of office and laboratory space at our corporate headquarters in Boston,text,
@@ -4322,6 +4579,8 @@ site:boston-vertex-leiden,size,vrtx-10k-2025,,,reported,"will include approximat
 site:boston-vertex-leiden;role:VRTX.boston-vertex-leiden,,vrtx-10k-2025,,,reported,we are constructing the second building of our Leiden Campus in Massachusetts,text,
 site:boston-vertex;role:VRTX.boston-vertex,,fda-register,Vertex,,reported,Vertex Pharmaceuticals Incorporated: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 1000513211
 site:boston-vertex;role:VRTX.boston-vertex,,vrtx-10k-2025,,,reported,We lease approximately 1.1 million square feet of office and laboratory space at our corporate headquarters in Boston,text,
+site:boston-vor,size,vor-10k-2025,,,reported,"Our principal executive office is located at 500 Boylston Street, Suite 1350, Boston, Massachusetts where we lease approximately 8,391 square feet of office space pursuant to a lease that expires in August 2031.",text,
+site:boston-vor;role:VOR.boston-vor,,vor-10k-2025,,,reported,"Our principal executive office is located at 500 Boylston Street, Suite 1350, Boston, Massachusetts where we lease approximately 8,391 square feet of office space pursuant to a lease that expires in August 2031.",text,
 site:bothell-agc,,fda-inspections,,2026-05-29,reported,,data,"FEI 3000209996: FDA has inspected this plant, most recently to 2026-05-29"
 site:bothell-agc,,fda-register,"AGC Biologics, Inc.",,reported,"AGC Biologics, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3000209996
 site:bothell-bms,,fda-inspections,,2024-09-24,reported,,data,"FEI 3011834594: FDA has inspected this plant, most recently to 2024-09-24"
@@ -4331,6 +4590,8 @@ site:bothell-pfizer,,fda-inspections,,2025-05-13,reported,,data,"FEI 3002781621:
 site:bothell-pfizer;role:PFE.bothell-pfizer,,fda-register,Pfizer,,reported,SEAGEN INC.: ANALYSIS. Registered to 12/31/2027,data,FEI 3002781621
 site:bothell-pfizer;role:PFE.bothell-pfizer,,pfe-rnd,,,reported,,reader,Listed as a research centre
 site:bothell-pfizer;role:PFE.bothell-pfizer,,pfe-us-plants-2024,,,reported,,reader,The fact sheet describes the site by type of work and names no product
+site:bothell-sana,size,sana-10k-2025,,,reported,"In June 2022, we entered into a lease agreement for 79,565 square feet of office, laboratory, and manufacturing space located in Bothell, Washington (the Bothell facility).",text,
+site:bothell-sana;role:SANA.bothell-sana,,sana-10k-2025,,,reported,"In June 2022, we entered into a lease agreement for 79,565 square feet of office, laboratory, and manufacturing space located in Bothell, Washington (the Bothell facility).",text,
 site:boudry-bms,,fda-inspections,,2024-12-13,reported,,data,"FEI 3006323509: FDA has inspected this plant, most recently to 2024-12-13"
 site:boudry-bms;role:BMY.boudry-bms,,fda-register,Bristol Myers Squibb,,reported,Celgene International Sarl: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006323509
 site:boulder-agilent,,fda-inspections,,2026-05-06,reported,,data,"FEI 3007057070: FDA has inspected this plant, most recently to 2026-05-06"
@@ -4345,6 +4606,8 @@ site:bovenau-richter,,fda-register,Richter Biologics GmbH,,reported,Richter Biol
 site:branchburg-abbvie;role:ABBV.branchburg-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,"Also named in the table of manufacturing sites, as leased"
 site:branchburg-celltrion,,fda-inspections,,2022-08-25,reported,,data,"FEI 3002889358: FDA has inspected this plant, most recently to 2022-08-25"
 site:branchburg-celltrion,,fda-register,"Celltrion Branchburg, LLC",,reported,"Celltrion Branchburg, LLC: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3002889358
+site:branchburg-century,size;since,ipsc-10k-2025,,,reported,"We have produced CNTY-101 clinical supply for our CALiPSO and CARAMEL trials at our own 53,000 square foot cell therapy manufacturing facility in Branchburg, New Jersey, which has been operational since 2022.",text,
+site:branchburg-century;role:IPSC.branchburg-century,,ipsc-10k-2025,,,reported,"We also operate a cell therapy manufacturing facility in Branchburg, New Jersey, under a lease that expires in February 2037.",text,Names the town
 site:brandon-pfizer,,fda-inspections,,2023-08-03,reported,,data,"FEI 3002806438: FDA has inspected this plant, most recently to 2023-08-03"
 site:brandon-pfizer;role:PFE.brandon-pfizer,,fda-register,Pfizer,,reported,Pfizer Canada ULC: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002806438
 site:bray-takeda,,fda-inspections,,2022-12-09,reported,,data,"FEI 3002870748: FDA has inspected this plant, most recently to 2022-12-09"
@@ -4360,6 +4623,8 @@ site:brindisi-euroapi,,fda-inspections,,2026-07-17,reported,,data,"FEI 300367789
 site:brindisi-euroapi,,fda-register,Euroapi,,reported,EUROAPI ITALY SRL: ANALYSIS; API MANUFACTURE; LABEL; PACK. Registered to 12/31/2027,data,FEI 3003677892
 site:brinny-merck,,fda-inspections,,2025-04-11,reported,,data,"FEI 3002808087: FDA has inspected this plant, most recently to 2025-04-11"
 site:brinny-merck;role:MRK.brinny-merck,,fda-register,"Merck & Co., Inc.",,reported,MSD International GmbH: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002808087
+site:brisbane-sangamo,size,sgmoq-10k-2025,,,reported,"We also lease approximately 103,089 square feet of office",text,
+site:brisbane-sangamo;role:SGMOQ.brisbane-sangamo,,sgmoq-10k-2025,,,reported,"in connection with our restructurings and the closure of our Valbonne, France facility and the anticipated closure of our Brisbane, California facility, we expect to rely solely on CMOs to manufacture clinical supply",text,
 site:bristol-upm,,fda-inspections,,2024-09-20,reported,,data,"FEI 1000208638: FDA has inspected this plant, most recently to 2024-09-20"
 site:bristol-upm,,fda-register,"Gregory Pharmaceutical Holdings, Inc., dba UPM Pharmaceuticals",,reported,"Gregory Pharmaceutical Holdings, Inc., dba UPM Pharmaceuticals: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2026",data,FEI 1000208638
 site:broken-arrow-petnet,,fda-inspections,,2023-02-15,reported,,data,"FEI 3007135117: FDA has inspected this plant, most recently to 2023-02-15"
@@ -4388,7 +4653,13 @@ site:cambridge-alnylam-concord,,fda-inspections,,2025-02-25,reported,,data,"FEI 
 site:cambridge-alnylam-concord;role:ALNY.cambridge-alnylam-concord,,alny-10k-2025,,,reported,"665 Concord Avenue Cambridge, Massachusetts | GMP manufacturing | 15,000 | September 2027",text,
 site:cambridge-alnylam-concord;role:ALNY.cambridge-alnylam-concord,,fda-register,Alnylam,,reported,Alnylam Pharmaceuticals Inc.: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3013754451
 site:cambridge-alnylam;role:ALNY.cambridge-alnylam,,alny-10k-2025,,,reported,"675 West Kendall Street Henri A. Termeer Square Cambridge, Massachusetts | Corporate headquarters and primary research facility | 295,000",text,
+site:cambridge-beam,size,beam-10k-2025,,,reported,"We have leased approximately 130,258 square feet of office and laboratory space in Cambridge, Massachusetts under a lease that expires in 2034.",text,
+site:cambridge-beam;role:BEAM.cambridge-beam,,beam-10k-2025,,,reported,"We have leased approximately 130,258 square feet of office and laboratory space in Cambridge, Massachusetts under a lease that expires in 2034.",text,
+site:cambridge-editas,size,edit-10k-2025,,,reported,"We lease 59,783 square feet of office and laboratory space in Cambridge, Massachusetts under a lease that expires in October 2028.",text,
+site:cambridge-editas;role:EDIT.cambridge-editas,,edit-10k-2025,,,reported,"We lease 59,783 square feet of office and laboratory space in Cambridge, Massachusetts under a lease that expires in October 2028.",text,
 site:cambridge-intellia;role:NTLA.cambridge-intellia,,ntla-10k-2025,,,reported,"Our principal executive offices are located at 40 Erie Street, Suite 130, Cambridge, Massachusetts 02139.",text,
+site:cambridge-korro,size,krro-10k-2025,,,reported,"Our principal office is located at 60 First Street, 2nd Floor, Suite 250, Cambridge, MA 02141, where we lease approximately 50,453 square feet of office and laboratory space.",text,
+site:cambridge-korro;role:KRRO.cambridge-korro,,krro-10k-2025,,,reported,"Our principal office is located at 60 First Street, 2nd Floor, Suite 250, Cambridge, MA 02141, where we lease approximately 50,453 square feet of office and laboratory space.",text,
 site:cambridge-ma-abbvie;role:ABBV.cambridge-ma-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
 site:cambridge-ma-amgen;role:AMGN.cambridge-ma-amgen,,amgn-10k-2025,,,reported,,text,"Named in the table of properties, for R&D"
 site:cambridge-ma-azn,since;size,azn-kendall-20261005,,,reported,,reader,"Opened on 5 October 2026, 570,000 sq ft"
@@ -4407,12 +4678,18 @@ site:cambridge-ma-novartis;role:NVS.cambridge-ma-novartis,,nvs-20f-2025,,,report
 site:cambridge-ma-pfizer;role:PFE.cambridge-ma-pfizer,,pfe-rnd,,,reported,,reader,
 site:cambridge-ma-sanofi;role:SNY.cambridge-ma-sanofi,,sny-20f-2025,,,reported,"research and development activities are conducted at the following sites: •two operational sites in France: Montpellier and Vitry-sur-Seine/Alfortville; •two sites in the rest of Europe (Germany and Belgium), the larger of which is in Frankfurt (Germany); •three sites in the US: Bridgewater, Cambridge and Framingham/Waltham",text,
 site:cambridge-moderna;role:MRNA.cambridge-moderna,,mrna-10k-2025,,,reported,"Our principal corporate office is located at 325 Binney Street, Cambridge, MA 02142",text,
+site:cambridge-prime,size,prme-10k-2025,,,reported,"approximately 149,000 square feet of laboratory and office space at 60 First Street, Cambridge, MA 02141",text,
+site:cambridge-prime;role:PRME.cambridge-prime,,prme-10k-2025,,,reported,"approximately 149,000 square feet of laboratory and office space at 60 First Street, Cambridge, MA 02141",text,
+site:cambridge-sana,size,sana-10k-2025,,,reported,"We lease 24,386 square feet of office and laboratory space in Cambridge, Massachusetts",text,
+site:cambridge-sana;role:SANA.cambridge-sana,,sana-10k-2025,,,reported,"We lease 24,386 square feet of office and laboratory space in Cambridge, Massachusetts",text,
 site:cambridge-sarepta;role:SRPT.cambridge-sarepta,,srpt-10k-2025,,,reported,"Our principal executive offices are located at 215 First Street, Suite 415, Cambridge, MA 02142",text,
 site:cambridge-uk-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 2,000 researchers at Cambridge"
 site:cambridge-uk-azn;role:AZN.cambridge-uk-azn,,azn-6k-20261222,,,reported,1 Francis Crick Avenue,text,
 site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn,,azn-rnd-centres,,,reported,,reader,
 site:cambridge-uk-azn;site:cambridge-ma-azn;site:beijing-azn-rnd;site:gothenburg-azn;site:gaithersburg-azn;site:shanghai-azn;role:AZN.cambridge-uk-azn;role:AZN.cambridge-ma-azn;role:AZN.beijing-azn-rnd;role:AZN.gothenburg-azn;role:AZN.gaithersburg-azn;role:AZN.shanghai-azn,,azn-ar-2025,,,reported,We have six Strategic R&D centres,text,"Page 27 names Cambridge, Boston, Beijing, Gothenburg, Gaithersburg and Shanghai"
 site:cambridge-uk-gilead;role:GILD.cambridge-uk-gilead,,gild-10k-2025,,,reported,"R&D facilities: Oceanside, California; Santa Monica, California; Frederick, Maryland; Philadelphia, Pennsylvania*; Edmonton, Canada; Dublin, Ireland*; Cambridge, United Kingdom*; and Oxford, United Kingdom*",text,
+site:cambridge-wave,size,wve-10k-2025,,,reported,"We maintain our U.S. corporate offices and research and development facilities in Cambridge, Massachusetts, where we lease office and laboratory space of approximately 44,000 square feet.",text,
+site:cambridge-wave;role:WVE.cambridge-wave,,wve-10k-2025,,,reported,"We maintain our U.S. corporate offices and research and development facilities in Cambridge, Massachusetts, where we lease office and laboratory space of approximately 44,000 square feet.",text,
 site:cameri-procos,,fda-inspections,,2025-10-02,reported,,data,"FEI 3002807938: FDA has inspected this plant, most recently to 2025-10-02"
 site:cameri-procos,,fda-register,Procos SpA,,reported,PROCOS SpA: API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002807938
 site:canovanas-ipr,,fda-inspections,,2025-05-12,reported,,data,"FEI 3003009422: FDA has inspected this plant, most recently to 2025-05-12"
@@ -4449,6 +4726,8 @@ site:changzhou-wuxi-sta,,fda-inspections,,2025-03-07,reported,,data,"FEI 3012897
 site:changzhou-wuxi-sta,,fda-register,STA Pharmaceutical US LLC,,reported,"Changzhou SynTheAll Pharmaceutical Co., Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3012897823
 site:charles-city-cambrex,,fda-inspections,,2025-03-07,reported,,data,"FEI 1000119390: FDA has inspected this plant, most recently to 2025-03-07"
 site:charles-city-cambrex,,fda-register,Cambrex Corporation,,reported,"Cambrex Charles City, Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 1000119390
+site:charlestown-solid,size,sldb-10k-2025,,,reported,"We lease our corporate headquarters, which consists of approximately 49,869 square feet of office, laboratory, research and development and manufacturing space in Charlestown, Massachusetts.",text,
+site:charlestown-solid;role:SLDB.charlestown-solid,,sldb-10k-2025,,,reported,"We lease our corporate headquarters, which consists of approximately 49,869 square feet of office, laboratory, research and development and manufacturing space in Charlestown, Massachusetts.",text,
 site:charlottesville-azn,staff,azn-virginia-20251009,,,reported,,reader,600 skilled jobs
 site:charlottesville-azn;project:azn-virginia,,azn-ar-2025,,,reported,"we announced our intention to invest in a $4.5 billion new manufacturing facility in Charlottesville, Virginia",text,
 site:charlottesville-azn;role:AZN.charlottesville-azn;project:azn-virginia,,azn-6k-20251013,,,reported,the Company broke ground yesterday in Virginia,text,
@@ -4533,12 +4812,15 @@ site:craigavon-almac,,fda-inspections,,2025-11-28,reported,,data,"FEI 3004444888
 site:craigavon-almac,,fda-register,Almac Pharma Services Limited,,reported,Almac Pharma Services Limited: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027 / Almac Sciences Limited: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3004444888 and 3008699637
 site:cramlington-organon,,fda-inspections,,2025-06-13,reported,,data,"FEI 3002807653: FDA has inspected this plant, most recently to 2025-06-13"
 site:cramlington-organon,,fda-register,Organon,,reported,ORGANON PHARMA (UK) LIMITED: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002807653
+site:cranbury-rocket,size,rckt-10k-2025,,,reported,"Rocket's corporate headquarters is located in Cranbury, New Jersey, in a leased facility consisting of 103,720 square feet of space including areas for offices, process development, research and development laboratories and 50,000 square feet dedicated to AAV cGMP manufacturing to support our pipeline.",text,
+site:cranbury-rocket;role:RCKT.cranbury-rocket,,rckt-10k-2025,,,reported,"Rocket's corporate headquarters is located in Cranbury, New Jersey, in a leased facility consisting of 103,720 square feet of space including areas for offices, process development, research and development laboratories and 50,000 square feet dedicated to AAV cGMP manufacturing to support our pipeline.",text,
 site:culver-city-petnet,,fda-inspections,,2025-06-20,reported,,data,"FEI 3008910148: FDA has inspected this plant, most recently to 2025-06-20"
 site:culver-city-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3008910148
 site:dallas-petnet,,fda-inspections,,2025-12-11,reported,,data,"FEI 3007844012: FDA has inspected this plant, most recently to 2025-12-11"
 site:dallas-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3007844012
 site:dallas-sofie,,fda-inspections,,2026-04-21,reported,,data,"FEI 3008486071: FDA has inspected this plant, most recently to 2026-04-21"
 site:dallas-sofie,,fda-register,Sofie Co. dba Sofie,,reported,SOFIE Co. dba SOFIE: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027,data,FEI 3008486071
+site:dallas-taysha;role:TSHA.dallas-taysha,,tsha-10k-2025,,,reported,"Our principal executive offices are located at 3000 Pegasus Park Drive, Suite 1430, Dallas, Texas 75247",text,
 site:danbury-mannkind,,fda-inspections,,2025-11-04,reported,,data,"FEI 3005340341: FDA has inspected this plant, most recently to 2025-11-04"
 site:danbury-mannkind;role:UTHR.danbury-mannkind,,fda-register,United Therapeutics,,reported,Mannkind Corporation: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3005340341
 site:darmstadt-merck-kgaa,,fda-inspections,,2024-07-19,reported,,data,"FEI 3002806906: FDA has inspected this plant, most recently to 2024-07-19"
@@ -4577,6 +4859,9 @@ site:dundalk-almac,,fda-inspections,,2023-11-10,reported,,data,"FEI 3015528193: 
 site:dundalk-almac,,fda-register,Almac Pharma Services (Ireland) Limited,,reported,Almac Pharma Services (Ireland) Limited: ANALYSIS; LABEL; PACK; RELABEL; REPACK. Registered to 12/31/2027,data,FEI 3015528193
 site:dunkerque-azn,,fda-inspections,,2022-02-03,reported,,data,"FEI 3003063819: FDA has inspected this plant, most recently to 2022-02-03"
 site:dunkerque-azn;role:AZN.dunkerque-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Dunkerque Production: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003063819
+site:durham-beam,size,beam-10k-2025,,,reported,"We have an approximately 100,000 square foot manufacturing facility in Research Triangle Park, North Carolina intended to support clinical and commercial production of certain of our product candidates and components thereof.",text,
+site:durham-beam,,beam-durham-lease,,,reported,,reader,Gives the street address
+site:durham-beam;role:BEAM.durham-beam,,beam-10k-2025,,,reported,"We have an approximately 100,000 square foot manufacturing facility in Research Triangle Park, North Carolina intended to support clinical and commercial production of certain of our product candidates and components thereof.",text,
 site:durham-lilly;role:LLY.durham-lilly,,fda-register,Eli Lilly,,reported,Eli Lilly and Company: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3020952692
 site:durham-lilly;role:LLY.durham-lilly,,ftz-durham-notice-2026,,,reported,,reader,"Nine types of medicine, in syringes, vials and pens"
 site:durham-merck,,fda-inspections,,2024-06-12,reported,,data,"FEI 3006525584: FDA has inspected this plant, most recently to 2024-06-12"
@@ -4593,6 +4878,8 @@ site:durham-novo,hazard,nvo-20f-2025,,,reported,"our production facilities in No
 site:durham-novo;role:NVO.durham-novo,,fda-register,Novo Nordisk,,reported,"Novo Nordisk Pharmaceutical Industries, LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3016799712
 site:durham-petnet,,fda-inspections,,2026-10-31,reported,,data,"FEI 3007283835: FDA has inspected this plant, most recently to 2026-10-31"
 site:durham-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3007283835
+site:durham-taysha,size,tsha-10q-2026q3,,,reported,"pursuant to which the Company agreed to lease approximately 187,500 square feet of a manufacturing facility located at 5 National Way, Durham, North Carolina",text,
+site:durham-taysha;role:TSHA.durham-taysha,,tsha-10q-2026q3,,,reported,"pursuant to which the Company agreed to lease approximately 187,500 square feet of a manufacturing facility located at 5 National Way, Durham, North Carolina",text,
 site:durham-united,,fda-inspections,,2025-02-28,reported,,data,"FEI 3003825766: FDA has inspected this plant, most recently to 2025-02-28"
 site:durham-united,size,uthr-10k-2025,,,reported,"We own a total of 279 acres and have active operations in approximately 630,000 square feet at our co-headquarters campus in RTP.",text,
 site:durham-united;role:UTHR.durham-united,,fda-register,United Therapeutics,,reported,United Therapeutics Corporation: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003825766
@@ -4617,6 +4904,9 @@ site:elk-grove-village-petnet,,fda-inspections,,2025-08-06,reported,,data,"FEI 3
 site:elk-grove-village-petnet,,fda-register,"Petnet Solutions, Inc.",,reported,"PETNET SOLUTIONS, INC.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3020810769
 site:elkton-merck,,fda-inspections,,2025-01-22,reported,,data,"FEI 1112271: FDA has inspected this plant, most recently to 2025-01-22"
 site:elkton-merck;role:MRK.elkton-merck,,fda-register,Merck,,reported,Merck Sharp & Dohme LLC: ANALYSIS; API MANUFACTURE; MANUFACTURE; STERILIZE. Registered to 12/31/2027,data,FEI 1112271
+site:emeryville-kyverna,hazard,kytx-10k-2025,,,reported,"Our operations are concentrated in one location, and we or the third parties upon whom we depend may be adversely affected by a wildfire and earthquake or other natural disasters",text,
+site:emeryville-kyverna,size,kytx-10k-2025,,,reported,"Under the amended lease, we will decrease total space to 45,980 square feet on or around July 2026",text,
+site:emeryville-kyverna;role:KYTX.emeryville-kyverna,,kytx-10k-2025,,,reported,"We currently lease approximately 68,000 square feet of space as our primary headquarters in Emeryville, California",text,
 site:ennigerloh-rottendorf,,fda-inspections,,2024-03-14,reported,,data,"FEI 3003732290: FDA has inspected this plant, most recently to 2024-03-14"
 site:ennigerloh-rottendorf,,fda-register,Rottendorf Pharma GmbH,,reported,Rottendorf Pharma GmbH: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003732290
 site:espoo-orion,,fda-inspections,,2024-11-07,reported,,data,"FEI 3003073605: FDA has inspected this plant, most recently to 2024-11-07"
@@ -4641,6 +4931,10 @@ site:foster-city-gilead,,fda-inspections,,2025-01-29,reported,,data,"FEI 1000523
 site:foster-city-gilead,hazard,gild-10k-2025,,,reported,"our corporate headquarters in Foster City and certain R&D and manufacturing facilities are located in California, a region that is seismically active and prone to wildfires.",text,
 site:foster-city-gilead;role:GILD.foster-city-gilead,,fda-register,Gilead,,reported,"Gilead Sciences, Inc.: ANALYSIS. Registered to 12/31/2027",data,FEI 1000523075
 site:foster-city-gilead;role:GILD.foster-city-gilead,,gild-10k-2025,,,reported,"Our corporate headquarters are located in Foster City, California, where we house administrative, R&D and manufacturing activities.",text,
+site:framingham-crispr,,crsp-10k-2025,,,reported,the facility has not yet been inspected by any regulatory agency such as the FDA,text,No inspection yet
+site:framingham-crispr,size,crsp-10k-2025,,,reported,"In May 2020, we entered into a lease agreement for a 50,249 square foot building in Framingham, Massachusetts",text,
+site:framingham-crispr;role:CRSP.framingham-crispr,,crsp-10k-2025,,,reported,"In May 2020, we entered into a lease agreement for a 50,249 square foot building in Framingham, Massachusetts",text,
+site:framingham-crispr;role:CRSP.framingham-crispr,,fda-register,CRISPR,,reported,CRISPR Therapeutics: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3018595067
 site:framingham-sanofi,,fda-inspections,,2026-04-09,reported,,data,"FEI 1220423: FDA has inspected this plant, most recently to 2026-04-09"
 site:framingham-sanofi;role:SNY.framingham-sanofi,,fda-register,Sanofi,,reported,Genzyme Corporation: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 1220423
 site:framingham-sanofi;role:SNY.framingham-sanofi;site:northborough-sanofi;role:SNY.northborough-sanofi;site:lyon-sanofi;role:SNY.lyon-sanofi;site:vitry-sur-seine-sanofi;role:SNY.vitry-sur-seine-sanofi;site:le-trait-sanofi;role:SNY.le-trait-sanofi;site:frankfurt-sanofi;role:SNY.frankfurt-sanofi;site:geel-sanofi;role:SNY.geel-sanofi,,sny-20f-2025,,,reported,"the Specialty Care facilities in the US (Framingham MA and Northborough MA), France (Lyon Gerland, Vitry-sur-Seine, Le Trait), Germany (Frankfurt), Ireland (Waterford) and Belgium (Geel)",text,"FDA approved, by Sanofi's own list"
@@ -4670,6 +4964,9 @@ site:fremont-boehringer,,fda-register,"Boehringer Ingelheim Fremont, Inc.",,repo
 site:fujieda-chugai,,fda-inspections,,2025-07-04,reported,,data,"FEI 3002806758: FDA has inspected this plant, most recently to 2025-07-04"
 site:fujieda-chugai;role:ROG.fujieda-chugai,,fda-register,Roche,,reported,"Chugai Pharma Manufacturing Co., Ltd: ANALYSIS; MANUFACTURE. Registered to 12/31/2027",data,FEI 3002806758
 site:gainesville-uf-health;role:ABEO.gainesville-uf-health,,zevaskyn-centres,,,reported,,reader,On its list of qualified centres. The list has no date
+site:gaithersburg-altimmune,size,alt-10k-2025,,,reported,"where we occupy approximately 19,699 square feet of laboratory and office space",text,
+site:gaithersburg-altimmune,,alt-10q-2026q3,,,reported,the Company vacated portions of the lease premises,text,
+site:gaithersburg-altimmune;role:ALT.gaithersburg-altimmune,,alt-10k-2025,,,reported,"where we occupy approximately 19,699 square feet of laboratory and office space",text,
 site:gaithersburg-azn,staff,azn-rnd-centres,,,reported,,reader,"6,000 staff at Gaithersburg"
 site:gaithersburg-azn,staff;size,azn-us-impact-2026,,,reported,,reader,"More than 4,600 staff and 1.3 million sq ft"
 site:gaithersburg-azn,,fda-inspections,,2024-05-31,reported,,data,"FEI 1000198729: FDA has inspected this plant, most recently to 2024-05-31"
@@ -4922,6 +5219,12 @@ site:leverkusen-dynamit-nobel,,fda-inspections,,2023-09-01,reported,,data,"FEI 1
 site:leverkusen-dynamit-nobel,,fda-register,Dynamit Nobel GmbH Explosivstoff- und Systemtechnik,,reported,Dynamit Nobel GmbH Explosivstoff- und Systemtechnik: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 1379
 site:lexington-genezen,,fda-inspections,,2025-08-27,reported,,data,"FEI 3032138608: FDA has inspected this plant, most recently to 2025-08-27"
 site:lexington-genezen;role:QURE.lexington-genezen,,fda-register,uniQure,,reported,"Genezen MA, Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3032138608
+site:lexington-voyager,size,vygr-10k-2025,,,reported,"93,449 square feet located in Lexington, Massachusetts",text,
+site:lexington-voyager;role:VYGR.lexington-voyager,,vygr-10k-2025,,,reported,"Our principal executive offices are located at 75 Hayden Avenue, Lexington, Massachusetts.",text,
+site:lexington-wave,,wave-lexington-lease-2016,,,reported,,reader,Gives the street address
+site:lexington-wave,since,wve-10k-2025,,,reported,we began cGMP manufacturing in this facility at the beginning of 2018,text,
+site:lexington-wave,size,wve-10q-2026q3,,,reported,"entered into an amendment to extend the term of its Lexington, Massachusetts lease for its manufacturing facility through January 2038",text,
+site:lexington-wave;role:WVE.lexington-wave,,wve-10k-2025,,,reported,"We lease approximately 90,000 square feet of office and laboratory space in Lexington, Massachusetts, which we use for our research, development and cGMP manufacturing.",text,
 site:liestal-corden,,fda-inspections,,2024-06-14,reported,,data,"FEI 3002561809: FDA has inspected this plant, most recently to 2024-06-14"
 site:liestal-corden,,fda-register,CordenPharma,,reported,Corden Pharma Switzerland LLC: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002561809
 site:limerick-regeneron,,fda-inspections,,2025-06-13,reported,,data,"FEI 3011684330: FDA has inspected this plant, most recently to 2025-06-13"
@@ -4969,6 +5272,7 @@ site:macungie-sharp,,fda-inspections,,2025-09-12,reported,,data,"FEI 3009566827:
 site:macungie-sharp,,fda-register,"Sharp Packaging Services, LLC",,reported,"Sharp Packaging Services, LLC: LABEL; PACK; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3009566827
 site:madison-arrowhead,size,arwr-10k-2026,,,reported,"Madison, Wisconsin | 116,000 | Research Facility | September 2031",text,
 site:madison-arrowhead;role:ARWR.madison-arrowhead,,arwr-10k-2026,,,reported,"Madison, Wisconsin | 116,000 | Research Facility | September 2031",text,
+site:madison-catalent,,fda-register,Catalent,,reported,"Catalent Pharma Solutions, LLC: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3010654212
 site:madison-nj-abbvie;role:ABBV.madison-nj-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
 site:madison-safc,,fda-inspections,,2024-06-28,reported,,data,"FEI 2131129: FDA has inspected this plant, most recently to 2024-06-28"
 site:madison-safc,,fda-register,SAFC,,reported,SAFC Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 2131129
@@ -5015,6 +5319,9 @@ site:mcpherson-pfizer;role:PFE.mcpherson-pfizer,,fda-register,Pfizer,,reported,"
 site:mcpherson-pfizer;role:PFE.mcpherson-pfizer,,pfe-us-plants-2024,,,reported,,reader,The fact sheet describes the site by type of work and names no product
 site:melbourne-biontech,size,bntx-20f-2025,,,reported,"The Melbourne site is expected to have over 8,000 square meters",text,
 site:memphis-pfizer;role:PFE.memphis-pfizer,,pfe-us-plants-2024,,,reported,,reader,
+site:memphis-rose,,fda-inspections,,2025-02-07,reported,,data,"FEI 3006500433: FDA has inspected this plant, most recently to 2025-02-07"
+site:memphis-rose,,fda-register,Rose BioSolutions,,reported,Rose BioSolutions Memphis LLC: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006500433
+site:memphis-rose,,rose-biosolutions-20260507,,,reported,"operates facilities in Rockville, Maryland; Memphis, Tennessee",reader,Read through a web page reader
 site:menges-novartis,,fda-inspections,,2022-09-21,reported,,data,"FEI 3002807470: FDA has inspected this plant, most recently to 2022-09-21"
 site:menges-novartis,size,nvs-20f-2025,,,reported,"Menges, Slovenia | 166 591 | Production of small molecules and large molecules drug substances",text,
 site:menges-novartis;role:NVS.menges-novartis,,fda-register,Novartis,,reported,Novartis d.o.o.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 3002807470
@@ -5051,6 +5358,7 @@ site:morges-incyte;role:INCY.morges-incyte,,incy-10k-2025,,,reported,"We also co
 site:morris-plains-novartis,,fda-inspections,,2026-02-06,reported,,data,"FEI 3010353512: FDA has inspected this plant, most recently to 2026-02-06"
 site:morris-plains-novartis;role:JNJ.morris-plains-novartis,,label-carvykti,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 site:morris-plains-novartis;role:NVS.morris-plains-novartis,,fda-register,Novartis,,reported,Novartis Pharmaceuticals Corporation: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3010353512
+site:morristown-altimmune;role:ALT.morristown-altimmune,,alt-10q-2026q3,,,reported,"On November 9, 2026, we relocated our corporate headquarters from Gaithersburg, Maryland to Morristown, New Jersey.",text,
 site:morristown-bayer,,fda-inspections,,2015-03-18,reported,,data,"FEI 2243252: FDA has inspected this plant, most recently to 2015-03-18"
 site:morristown-bayer;role:BAYN.morristown-bayer,,fda-register,Bayer,,reported,Bayer HealthCare LLC: MANUFACTURE. Registered to 12/31/2027,data,FEI 2243252
 site:morrisville-biogen,size,biib-10k-2025,,,reported,"RTP, North Carolina | 1,237,000 | Office, laboratory, manufacturing, warehouse | Owned",text,
@@ -5058,6 +5366,8 @@ site:morrisville-biogen,,fda-inspections,,2024-07-12,reported,,data,"FEI 3000719
 site:morrisville-biogen-900-davis,,fda-inspections,,2023-10-17,reported,,data,"FEI 3010164829: FDA has inspected this plant, most recently to 2023-10-17"
 site:morrisville-biogen-900-davis;role:BIIB.morrisville-biogen-900-davis,,fda-register,Biogen,,reported,Biogen U.S. Corporation: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3010164829
 site:morrisville-biogen;role:BIIB.morrisville-biogen,,fda-register,Biogen,,reported,Biogen MA Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3000719749
+site:morrisville-taysha,size,tsha-10k-2025,,,reported,"In November 2025, we entered into a lease agreement for 15,000 square feet of laboratory space in Morrisville, North Carolina",text,
+site:morrisville-taysha;role:TSHA.morrisville-taysha,,tsha-10k-2025,,,reported,"In November 2025, we entered into a lease agreement for 15,000 square feet of laboratory space in Morrisville, North Carolina",text,
 site:morrisville-united;role:UTHR.morrisville-united,,fda-register,United Therapeutics,,reported,United Therapeutics Corporation: ANALYSIS. Registered to 12/31/2027,data,FEI 3038472185
 site:mount-vernon-azn,capacity,evansville-living-20250128,AstraZeneca,,reported,slated to generate 4.4 billion tablets of Farxiga in 2025,reader,
 site:mount-vernon-azn,staff,evansville-living-20250128,AstraZeneca,,reported,,reader,"800 employees, a figure from the plant's director"
@@ -5070,6 +5380,7 @@ site:muttenz-corden,capacity,corden-basel-20250305,,,reported,,reader,"More than
 site:muttenz-corden;project:corden-muttenz,,corden-basel-20250305,,,reported,will invest >€500m to construct a greenfield site,text,
 site:myerstown-bayer,,fda-inspections,,2026-05-22,reported,,data,"FEI 2510692: FDA has inspected this plant, most recently to 2026-05-22"
 site:myerstown-bayer;role:BAYN.myerstown-bayer,,fda-register,Bayer,,reported,BAYER HEALTHCARE LLC: ANALYSIS; LABEL; MANUFACTURE; PACK; REPACK. Registered to 12/31/2027,data,FEI 2510692
+site:naarden-newamsterdam;role:NAMS.naarden-newamsterdam,,nams-10k-2025,,,reported,"We have our corporate headquarters at Gooimeer 2-35, 1411 DC, Naarden, the Netherlands, where we lease a small office space",text,
 site:nanjing-legend,size;since,legn-20f-2025,,,reported,"which has a gross floor area of approximately 21,000 square meters",text,
 site:nanjing-legend-labs,size,legn-20f-2025,,,reported,"with an aggregate gross floor area of approximately 21,000 square meters",text,
 site:nanjing-legend-labs;role:LEGN.nanjing-legend-labs,,legn-20f-2025,,,reported,"we lease the following 12 properties in Nanjing, Beijing and Shanghai primarily for office premise, laboratory and warehouse",text,
@@ -5085,12 +5396,18 @@ site:neuville-sur-saone-sanofi;role:SNY.neuville-sur-saone-sanofi,,fda-register,
 site:new-albany-amgen,,fda-inspections,,2025-02-04,reported,,data,"FEI 3020740318: FDA has inspected this plant, most recently to 2025-02-04"
 site:new-albany-amgen;role:AMGN.new-albany-amgen,,fda-register,Amgen,,reported,Amgen Inc.: ANALYSIS; LABEL; PACK. Registered to 12/31/2027,data,FEI 3020740318
 site:new-brunswick-jnj;role:JNJ.new-brunswick-jnj,,jnj-10k-2025,,,reported,"One Johnson & Johnson Plaza New Brunswick, New Jersey",text,
+site:new-haven-veradermics,size,mane-10k-2025,,,reported,"will occupy approximately 6,300 square feet of office space",text,
+site:new-haven-veradermics;role:MANE.new-haven-veradermics,,mane-10k-2025,,,reported,"Our corporate headquarters is located at 470 James St, New Haven, CT 06513, where we lease and occupy approximately 1,200 square feet of office space.",text,
 site:new-york-axsome;role:AXSM.new-york-axsome,,axsm-10k-2025,,,reported,"Our offices are located at One World Trade Center 29th Floor, New York, New York 10007",text,
 site:new-york-newyork-presbyterian-columbia;role:ABEO.new-york-newyork-presbyterian-columbia,,zevaskyn-centres,,,reported,,reader,On its list of qualified centres. The list has no date
 site:new-york-pfizer;role:PFE.new-york-pfizer,,pfe-10k-2025,,,reported,Our global headquarters are located in New York City.,text,
 site:new-york-roche;role:ROG.new-york-roche,,rog-rnd,,,reported,,reader,Named as a research centre
 site:newark-azn,,fda-inspections,,2026-06-26,reported,,data,"FEI 2517100: FDA has inspected this plant, most recently to 2026-06-26"
 site:newark-azn;role:AZN.newark-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2517100
+site:newark-ca-allogene,hazard,allo-10k-2025,,,reported,Our corporate headquarters and manufacturing facility are located in California near major earthquake faults and fire and flood zones.,text,
+site:newark-ca-allogene,size,allo-10k-2025,,,reported,"In February 2019, we entered into a lease for approximately 118,000 square feet to develop a state-of-the-art cell therapy manufacturing facility in Newark, California.",text,
+site:newark-ca-allogene,,allo-newark-lease-2019,,,reported,,reader,Gives the street address
+site:newark-ca-allogene;role:ALLO.newark-ca-allogene,,allo-10k-2025,,,reported,"We have built our own current good manufacturing practices (cGMP) manufacturing facility in Newark, California, that we call Cell Forge 1 (CF1). We exclusively utilize CF1 for manufacturing of our product candidates for use in clinical studies.",text,
 site:newbridge-pfizer,,fda-inspections,,2022-09-23,reported,,data,"FEI 3006785053: FDA has inspected this plant, most recently to 2022-09-23"
 site:newbridge-pfizer;role:PFE.newbridge-pfizer,,fda-register,Pfizer,,reported,Pfizer Ireland Pharmaceuticals Unlimited Company: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006785053
 site:nijmegen-azn,,fda-inspections,,2024-04-10,reported,,data,"FEI 3003000472: FDA has inspected this plant, most recently to 2024-04-10"
@@ -5177,6 +5494,10 @@ site:pfaffenhofen-daiichi,,fda-inspections,,2025-07-18,reported,,data,"FEI 30032
 site:pfaffenhofen-daiichi,,fda-register,Daiichi Sankyo Europe GmbH,,reported,Daiichi Sankyo Europe GmbH: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003282622
 site:philadelphia-azn,,fda-inspections,,2025-06-24,reported,,data,"FEI 3004829714: FDA has inspected this plant, most recently to 2025-06-24"
 site:philadelphia-azn;role:AZN.philadelphia-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3004829714
+site:philadelphia-cabaletta,size,caba-10k-2025,,,reported,"Our corporate headquarters are located in Philadelphia, PA, where we lease 7,672 square feet of office space",text,
+site:philadelphia-cabaletta;role:CABA.philadelphia-cabaletta,,caba-10k-2025,,,reported,"Our corporate headquarters are located in Philadelphia, PA, where we lease 7,672 square feet of office space",text,
+site:philadelphia-century,,ipsc-10q-2026q3,,,reported,"In June 2026, the Company exited a portion of its Philadelphia, Pennsylvania headquarters",text,
+site:philadelphia-century;role:IPSC.philadelphia-century,,ipsc-10k-2025,,,reported,We primarily operate in office and laboratory space in Philadelphia pursuant to a lease that expires in March 2034.,text,
 site:philadelphia-children-s-hospital-of-philadelphia;role:ABEO.philadelphia-children-s-hospital-of-philadelphia,,zevaskyn-centres,,,reported,,reader,On its list of qualified centres. The list has no date
 site:philadelphia-gilead;role:GILD.philadelphia-gilead,,gild-10k-2025,,,reported,"R&D facilities: Oceanside, California; Santa Monica, California; Frederick, Maryland; Philadelphia, Pennsylvania*; Edmonton, Canada; Dublin, Ireland*; Cambridge, United Kingdom*; and Oxford, United Kingdom*",text,
 site:philadelphia-iovance,size,iova-10k-2025,,,reported,"we lease approximately 136,000 rentable square feet of space in a building located at 300 Rouse Boulevard, Philadelphia, Pennsylvania known as the Iovance Cell Therapy Center, or the iCTC",text,
@@ -5280,6 +5601,8 @@ site:rensselaer-regeneron,,fda-inspections,,2026-11-25,reported,,data,"FEI 10005
 site:rensselaer-regeneron,capacity,regn-10k-2025,,,reported,"We currently have approximately 100,000 liters of cell culture capacity at our Rensselaer facility and approximately 120,000 liters of cell culture capacity at our Limerick facility.",text,
 site:rensselaer-regeneron,size,regn-10k-2025,,,reported,"Rensselaer, New York | 1,600,000 | Manufacturing, warehouse, laboratory",text,
 site:rensselaer-regeneron;role:REGN.rensselaer-regeneron,,fda-register,Regeneron,,reported,"Regeneron Pharmaceuticals, Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 1000514603
+site:richmond-sangamo,size,sgmoq-10k-2025,,,reported,"Our corporate headquarters occupies approximately 59,485 square feet of research and office space, pursuant to a lease that expires in August 2031",text,
+site:richmond-sangamo;role:SGMOQ.richmond-sangamo,,sgmoq-10k-2025,,,reported,"Our corporate headquarters occupies approximately 59,485 square feet of research and office space, pursuant to a lease that expires in August 2031",text,
 site:ridgefield-patheon,,fda-inspections,,2026-05-19,reported,,data,"FEI 2246315: FDA has inspected this plant, most recently to 2026-05-19"
 site:ridgefield-patheon,,fda-register,Patheon Manufacturing Services LLC,,reported,Patheon Manufacturing Services LLC: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2246315
 site:ridgefield-sanofi;role:SNY.ridgefield-sanofi,,sny-20f-2025,,,reported,"the General Medicines facilities in Germany (Frankfurt), France (Aramon, Sisteron, Ploermel, Ambarès and Tours), Italy (Anagni and Scoppito), Singapore (Jurong) and the US (Ridgefield NJ)",text,
@@ -5310,6 +5633,10 @@ site:rockville-gsk,,fda-inspections,,2025-07-31,reported,,data,"FEI 3003782237: 
 site:rockville-gsk,capacity;staff,samsung-rockville-20260331,,,reported,,reader,
 site:rockville-gsk;role:GSK.rockville-gsk,,fda-register,GSK,,reported,"Human Genome Sciences, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3003782237
 site:rockville-gsk;role:GSK.rockville-gsk,,samsung-rockville-20260331,,,reported,,reader,Completed on 31 March 2026
+site:rockville-regenxbio,capacity,rgnx-10k-2025,,,reported,"The RMIC has the capacity and yields to produce up to 2,500 doses of RGX-202 per year to support future commercialization.",text,
+site:rockville-regenxbio,size,rgnx-10k-2025,,,reported,"We occupy approximately 186,000 square feet of office, laboratory and manufacturing space at this location, including a fully operational cGMP manufacturing facility, under a lease that expires in September 2036",text,
+site:rockville-regenxbio;role:RGNX.rockville-regenxbio,,fda-register,REGENXBIO,,reported,REGENXBIO Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2026,data,FEI 3012957259
+site:rockville-regenxbio;role:RGNX.rockville-regenxbio,,rgnx-10k-2025,,,reported,"We occupy approximately 186,000 square feet of office, laboratory and manufacturing space at this location, including a fully operational cGMP manufacturing facility, under a lease that expires in September 2036",text,
 site:rocky-mount-pfizer,,fda-inspections,,2025-02-07,reported,,data,"FEI 1021343: FDA has inspected this plant, most recently to 2025-02-07"
 site:rocky-mount-pfizer,capacity,pfe-10k-2025,,,reported,was damaged by a tornado in July 2023. The facility is a key producer of sterile injectables and is responsible for manufacturing nearly 25 percent of all our sterile injectables,text,
 site:rocky-mount-pfizer,hazard,pfe-10k-2025,,,reported,was damaged by a tornado in July 2023. The facility is a key producer of sterile injectables and is responsible for manufacturing nearly 25 percent of all our sterile injectables,text,
@@ -5336,7 +5663,13 @@ site:salt-lake-city-utah,,fda-register,The University of Utah DBA Cyclotron Radi
 site:saluggia-novartis-aaa,,fda-inspections,,2023-03-03,reported,,data,"FEI 3009551251: FDA has inspected this plant, most recently to 2023-03-03"
 site:saluggia-novartis-aaa;role:NVS.saluggia-novartis-aaa,,fda-register,Novartis,,reported,Advanced Accelerator Applications (Italy) S.r.l.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3009551251
 site:san-carlos-iovance;role:IOVA.san-carlos-iovance,,iova-10k-2025,,,reported,"with a third party for Suite 100 in an existing building located at 825 Industrial Road, San Carlos, California",text,
+site:san-carlos-vaxcyte,hazard,pcvx-10k-2025,,,reported,Our corporate headquarters are located in California near major earthquake faults and fire zones.,text,
+site:san-carlos-vaxcyte,size,pcvx-10k-2025,,,reported,"Our corporate headquarters is located in San Carlos, California, where we currently lease and occupy 195,633 square feet of laboratory and office space",text,
+site:san-carlos-vaxcyte;role:PCVX.san-carlos-vaxcyte,,pcvx-10k-2025,,,reported,"Our corporate headquarters is located in San Carlos, California, where we currently lease and occupy 195,633 square feet of laboratory and office space",text,
 site:san-diego-abbvie;role:ABBV.san-diego-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
+site:san-diego-arcturus,hazard,arct-10k-2025,,,reported,"We are vulnerable to natural disasters such as earthquakes, mudslides, floods and wildfires",text,
+site:san-diego-arcturus,size,arct-10k-2025,,,reported,"Our principal place of business is located at 10285 Science Center Drive, San Diego, California. The property consists of approximately 43,234 square feet and is leased through September 2032.",text,
+site:san-diego-arcturus;role:ARCT.san-diego-arcturus,,arct-10k-2025,,,reported,"Our principal place of business is located at 10285 Science Center Drive, San Diego, California. The property consists of approximately 43,234 square feet and is leased through September 2032.",text,
 site:san-diego-arrowhead,size,arwr-10k-2026,,,reported,"San Diego, California | 144,000 | Research and Office Facility | April 2038",text,
 site:san-diego-arrowhead;role:ARWR.san-diego-arrowhead,,arwr-10k-2026,,,reported,"San Diego, California | 144,000 | Research and Office Facility | April 2038",text,
 site:san-diego-bms;role:BMY.san-diego-bms,,bmy-10k-2025,,,reported,"planning to open a new state of the art R&D facility in San Diego, California during 2026",text,
@@ -5344,6 +5677,9 @@ site:san-diego-capricor,hazard,capr-10k-2025,,,reported,"A significant natural d
 site:san-diego-capricor,size,capr-10q-2026q3,,,reported,"Capricor leases 34,348 square feet of laboratory, manufacturing, and office space located at 10865 Road to the Cure",text,
 site:san-diego-capricor;role:CAPR.san-diego-capricor,,capr-10k-2025,,,reported,"Our corporate and research headquarters are located at 10865 Road to the Cure, San Diego, California 92121.",text,
 site:san-diego-capricor;role:CAPR.san-diego-capricor,,fda-register,Capricor,,reported,"Capricor, Inc.: ANALYSIS; LABEL; MANUFACTURE. Registered to 12/31/2027",data,FEI 3021247180
+site:san-diego-fate,hazard,fate-10k-2025,,,reported,"Our facilities are located in San Diego, California, which is a seismically active region, and historically has been subject to wildfires and electrical blackouts.",text,
+site:san-diego-fate,size,fate-10k-2025,,,reported,"We operate a 40,000+ square foot fully integrated Good Manufacturing Practice (GMP) facility for manufacturing of our iPSC-derived CAR T-cell and CAR NK cell product candidates that is intended to support all phases of clinical development as well as initial commercialization.",text,
+site:san-diego-fate;role:FATE.san-diego-fate,,fate-10k-2025,,,reported,"As of December 31, 2025, we occupied approximately 200,000 square feet of office, laboratory and Good Manufacturing Practice (GMP) manufacturing space at our corporate headquarters in San Diego, California",text,
 site:san-diego-neurocrine,,nbix-10k-2025,,,reported,do not currently have any manufacturing facilities,text,Has no plant of its own
 site:san-diego-neurocrine,size,nbix-10k-2025,,,reported,"San Diego, California | Corporate Headquarters, Office and Laboratory | 535,000 | October 31, 2036",text,
 site:san-diego-neurocrine;role:NBIX.san-diego-neurocrine,,fda-register,Neurocrine,,reported,"Neurocrine Biosciences, Inc.: MANUFACTURE. Registered to 12/31/2027",data,FEI 1000202524
@@ -5355,6 +5691,7 @@ site:san-diego-viking,since,vktx-10q-2026q3,,,reported,"took possession of the N
 site:san-diego-viking,size,vktx-10q-2026q3,,,reported,"approximately 25,062 rentable square feet of space located at 9920 Pacific Heights Blvd, Suite 500, San Diego, California 92121",text,
 site:san-diego-viking;role:VKTX.san-diego-viking,,vktx-10q-2026q3,,,reported,The New Premises are now the Company's corporate headquarters.,text,
 site:san-francisco-amgen;role:AMGN.san-francisco-amgen,,amgn-10k-2025,,,reported,"We have major R&D centers in the United States in Thousand Oaks and San Francisco, California; Iceland; and the United Kingdom",text,
+site:san-francisco-crispr;role:CRSP.san-francisco-crispr,,crsp-10k-2025,,,reported,"We also lease laboratory and office space, for example, in San Francisco, California.",text,
 site:san-juan-pharmalogic,,fda-inspections,,2026-08-21,reported,,data,"FEI 3009288779: FDA has inspected this plant, most recently to 2026-08-21"
 site:san-juan-pharmalogic,,fda-register,Pharmalogic Holdings Corp.,,reported,"Pharmalogic Puerto Rico, Inc.: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027",data,FEI 3009288779
 site:san-rafael-biomarin,,bmrn-10k-2025,,,reported,"Our principal executive offices are located at 770 Lindaro Street, San Rafael, California 94901",text,
@@ -5387,6 +5724,9 @@ site:scoppito-sanofi,,fda-inspections,,2024-12-13,reported,,data,"FEI 3006947840
 site:scoppito-sanofi;role:SNY.scoppito-sanofi,,fda-register,Sanofi,,reported,Sanofi S.r.l.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3006947840
 site:seattle-bms,,fda-inspections,,2022-03-18,reported,,data,"FEI 3010932912: FDA has inspected this plant, most recently to 2022-03-18"
 site:seattle-bms;role:BMY.seattle-bms,,fda-register,Bristol Myers Squibb,,reported,"Juno Therapeutics, Inc.: ANALYSIS. Registered to 12/31/2027",data,FEI 3010932912
+site:seattle-sana,hazard,sana-10k-2025,,,reported,"Earthquakes, wildfires, or other natural disasters could severely disrupt our operations",text,
+site:seattle-sana,size,sana-10k-2025,,,reported,"Our corporate headquarters are located in Seattle, Washington, where we sublease 22,188 square feet of office and laboratory space",text,
+site:seattle-sana;role:SANA.seattle-sana,,sana-10k-2025,,,reported,"Our corporate headquarters are located in Seattle, Washington, where we sublease 22,188 square feet of office and laboratory space",text,
 site:segrate-delpharm,,fda-inspections,,2022-02-18,reported,,data,"FEI 3003716872: FDA has inspected this plant, most recently to 2022-02-18"
 site:segrate-delpharm,,fda-register,Delpharm Milano SRL,,reported,DELPHARM MILANO SRL: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3003716872
 site:sesto-fiorentino-lilly,,fda-inspections,,2023-04-04,reported,,data,"FEI 3002806895: FDA has inspected this plant, most recently to 2023-04-04"
@@ -5405,6 +5745,8 @@ site:shanghai-novartis,size,nvs-20f-2025,,,reported,"Shanghai, China | 105 614 |
 site:shanghai-novartis;role:NVS.shanghai-novartis,,nvs-20f-2025,,,reported,"Shanghai, China | 105 614 | China country headquarters; research and development",text,
 site:shanghai-roche;role:ROG.shanghai-roche,,rog-rnd,,,reported,,reader,Names the China Innovation Center in Shanghai
 site:shanghai-sanofi;role:SNY.shanghai-sanofi,,sny-20f-2025,,,reported,"three sites in China (Beijing, Shanghai and Chengdu)",text,
+site:shanghai-structure,size,gpcr-10k-2025,,,reported,"We also lease a total of approximately 8,400 square feet of laboratory space located in Shanghai, China for our research and development activities.",text,
+site:shanghai-structure;role:GPCR.shanghai-structure,,gpcr-10k-2025,,,reported,"We also have a development and operations office located in Shanghai, China where we lease a total of approximately 22,500 square feet of office space.",text,
 site:shanghai-wuxi-biologics,,fda-register,"WuXi Biologics Co., Ltd.",,reported,"WuXi Biologics (Shanghai) Co., Ltd.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3012317728
 site:shanghai-wuxi-sta,,fda-inspections,,2025-04-25,reported,,data,"FEI 3006337946: FDA has inspected this plant, most recently to 2025-04-25"
 site:shanghai-wuxi-sta,,fda-register,STA Pharmaceutical US LLC,,reported,"Shanghai SynTheAll Pharmaceutical Co., Ltd.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3006337946
@@ -5449,6 +5791,7 @@ site:singapore-roche;role:ROG.singapore-roche,,fda-register,Roche,,reported,Roch
 site:singapore-sanofi-gul,,fda-inspections,,2025-06-13,reported,,data,"FEI 3003091951: FDA has inspected this plant, most recently to 2025-06-13"
 site:singapore-sanofi-gul;role:SNY.singapore-sanofi-gul,,fda-register,Sanofi,,reported,Sanofi-Aventis Singapore Pte. Ltd.: ANALYSIS; API MANUFACTURE; LABEL; PACK. Registered to 12/31/2027,data,FEI 3003091951
 site:singapore-sanofi-tuas;role:SNY.singapore-sanofi-tuas,,fda-register,Sanofi,,reported,Sanofi-Aventis Singapore Pte. Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027,data,FEI 3043161415
+site:singapore-wave;role:WVE.singapore-wave,,wve-10k-2025,,,reported,"Our registered office is located at 7 Straits View #12-00, Marina One East Tower, Singapore 018936",text,
 site:sisseln-swissco,,fda-inspections,,2023-09-07,reported,,data,"FEI 3005187155: FDA has inspected this plant, most recently to 2023-09-07"
 site:sisseln-swissco,,fda-register,SwissCo,,reported,SwissCo Services AG: MANUFACTURE. Registered to 12/31/2027,data,FEI 3005187155
 site:sisteron-sanofi,,fda-inspections,,2023-09-15,reported,,data,"FEI 1000476619: FDA has inspected this plant, most recently to 2023-09-15"
@@ -5478,10 +5821,19 @@ site:somerset-sofie,,fda-inspections,,2023-01-20,reported,,data,"FEI 3005705951:
 site:somerset-sofie,,fda-register,Sofie Co. dba Sofie,,reported,SOFIE Co. dba SOFIE: POSITRON EMISSION TOMOGRAPHY DRUG PRODUCTION. Registered to 12/31/2027,data,FEI 3005705951
 site:somerville-ultragenyx;role:RARE.somerville-ultragenyx,,rare-10k-2025,,,reported,"Somerville, Massachusetts Laboratory and office January 2030",text,
 site:south-san-francisco-abbvie;role:ABBV.south-san-francisco-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
+site:south-san-francisco-allogene,hazard,allo-10k-2025,,,reported,Our corporate headquarters and manufacturing facility are located in California near major earthquake faults and fire and flood zones.,text,
+site:south-san-francisco-allogene,size,allo-10k-2025,,,reported,"Our corporate headquarters are located in South San Francisco, California, which consists of approximately 68,072 square feet for office and laboratory space.",text,
+site:south-san-francisco-allogene;role:ALLO.south-san-francisco-allogene,,allo-10k-2025,,,reported,"Our corporate headquarters are located in South San Francisco, California, which consists of approximately 68,072 square feet for office and laboratory space.",text,
 site:south-san-francisco-genentech,,fda-inspections,,2026-05-15,reported,,data,"FEI 2917293: FDA has inspected this plant, most recently to 2026-05-15"
 site:south-san-francisco-genentech;role:ROG.south-san-francisco-genentech,,fda-register,Roche,,reported,"Genentech, Inc.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 2917293
 site:south-san-francisco-genentech;role:ROG.south-san-francisco-genentech,,rog-rnd,,,reported,,reader,Named as a research centre
 site:south-san-francisco-merck;role:MRK.south-san-francisco-merck,,mrk-10k-2025,,,reported,"Principal U.S. research facilities are located in Rahway, New Jersey; West Point, Pennsylvania; Boston and Cambridge, Massachusetts; South San Francisco, California; and Elkhorn, Nebraska (Animal Health).",text,
+site:south-san-francisco-sana,hazard,sana-10k-2025,,,reported,"Earthquakes, wildfires, or other natural disasters could severely disrupt our operations",text,
+site:south-san-francisco-sana,size,sana-10k-2025,,,reported,"We occupy 66,075 square feet of office, laboratory, and manufacturing space in South San Francisco, California",text,
+site:south-san-francisco-sana;role:SANA.south-san-francisco-sana,,sana-10k-2025,,,reported,"We occupy 66,075 square feet of office, laboratory, and manufacturing space in South San Francisco, California",text,
+site:south-san-francisco-structure,hazard,gpcr-10k-2025,,,reported,"Our headquarters and main research facility are located near San Francisco, California, which in the past has experienced severe earthquakes and fires.",text,
+site:south-san-francisco-structure,size,gpcr-10k-2025,,,reported,"in addition, we lease a total of 22,365 square feet of office space located in South San Francisco, California to expand our corporate headquarters",text,
+site:south-san-francisco-structure;role:GPCR.south-san-francisco-structure,,gpcr-10k-2025,,,reported,"Our principal executive office is located in South San Francisco, California where we lease a total of approximately 11,800 square feet of office space",text,
 site:speke-azn,,fda-inspections,,2024-05-16,reported,,data,"FEI 3004066112: FDA has inspected this plant, most recently to 2024-05-16"
 site:speke-azn;role:AZN.speke-azn,,fda-register,AstraZeneca,,reported,MedImmune UK Limited: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3004066112
 site:spokane-jubilant,,fda-inspections,,2024-09-25,reported,,data,"FEI 3010477: FDA has inspected this plant, most recently to 2024-09-25"
@@ -5544,6 +5896,9 @@ site:thousand-oaks-amgen,capacity,amgn-10k-2025,,,reported,"We perform a substan
 site:thousand-oaks-amgen,,fda-inspections,,2025-03-13,reported,,data,"FEI 2026154: FDA has inspected this plant, most recently to 2025-03-13"
 site:thousand-oaks-amgen;role:AMGN.thousand-oaks-amgen,,amgn-10k-2025,,,reported,"broke ground on a new, state-of-the-art science and innovation center at our corporate headquarters in Thousand Oaks, California",text,
 site:thousand-oaks-amgen;role:AMGN.thousand-oaks-amgen,,fda-register,Amgen,,reported,"Amgen, Inc: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 2026154
+site:thousand-oaks-atara,size,atra-10k-2025,,,reported,"consists of approximately 12,750 square feet of office, lab and warehouse space under a lease agreement that expires in February 2032",text,
+site:thousand-oaks-atara;role:ATRA.thousand-oaks-atara,,atra-10k-2025,,,reported,"consists of approximately 12,750 square feet of office, lab and warehouse space under a lease agreement that expires in February 2032",text,
+site:thousand-oaks-fujifilm,,fda-register,Fujifilm,,reported,"FUJIFILM Diosynth Biotechnologies California, Inc.: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3022537234
 site:tianjin-asymchem,,fda-inspections,,2025-03-21,reported,,data,"FEI 3007060980: FDA has inspected this plant, most recently to 2025-03-21"
 site:tianjin-asymchem,,fda-register,Asymchem Inc,,reported,"Asymchem Life Science (Tianjin) Co., Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3007060980
 site:tianjin-novo,hazard,nvo-20f-2025,,,reported,"our production facility in Koriyama, Japan is exposed to a higher risk of earthquakes, and our production facility in Tianjin, China is located in an area prone to storm surges due to rising sea levels",text,
@@ -5615,14 +5970,20 @@ site:waco-abbvie;role:ABBV.waco-abbvie,,fda-register,AbbVie,,reported,"Allergan 
 site:waltham-abbvie;role:ABBV.waltham-abbvie,,abbv-10k-2025,,,reported,"AbbVie also has research and development sites in the United States located at: Abbott Park, Illinois; Branchburg, New Jersey; Cambridge, Massachusetts; Irvine, California; Madison, New Jersey; Madison, Wisconsin; North Chicago, Illinois; Pleasanton, California; San Diego, California; South San Francisco, California; Waltham, Massachusetts, and Worcester, Massachusetts.",text,
 site:waltham-dyne,size,dyn-10k-2025,,,reported,"where we lease and occupy approximately 68,000 square feet of office and laboratory space",text,
 site:waltham-dyne;role:DYN.waltham-dyne,,dyn-10k-2025,,,reported,"Our principal facilities are located at 1560 Trapelo Road, Waltham, Massachusetts, where we lease and occupy approximately 68,000 square feet of office and laboratory space.",text,
+site:waltham-elevatebio,,elevatebio-facilities,,,reported,,reader,Gives the street address
+site:waltham-elevatebio,,fda-register,ElevateBio,,reported,"ElevateBio BaseCamp, Inc.: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3015994384
 site:waltham-intellia,size,ntla-10k-2025,,,reported,"We also lease approximately 158,000 square feet of office, general laboratory and manufacturing space at 840 Winter Street, Waltham, Massachusetts.",text,
 site:waltham-intellia;role:NTLA.waltham-intellia,,ntla-10k-2025,,,reported,"We also lease approximately 158,000 square feet of office, general laboratory and manufacturing space at 840 Winter Street, Waltham, Massachusetts.",text,
+site:waltham-stoke,size,stok-10k-2025,,,reported,"The Lease Agreement premises include approximately 98,500 square feet.",text,
+site:waltham-stoke;role:STOK.waltham-stoke,,stok-10k-2025,,,reported,"we entered into a new lease for our corporate headquarters and laboratory space with NWALP PHOP Property Owner LLC, located at 245 Fifth Avenue, Waltham, Massachusetts",text,
 site:ware-gsk,,fda-inspections,,2024-12-06,reported,,data,"FEI 3003262904: FDA has inspected this plant, most recently to 2024-12-06"
 site:ware-gsk;role:GSK.ware-gsk,,fda-register,GSK,,reported,Glaxo Operations UK Ltd: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK; PARTICLE SIZE REDUCTION. Registered to 12/31/2027,data,FEI 3003262904
 site:waterford-amgen;role:AMGN.waterford-amgen,,fda-register,Amgen,,reported,Horizon Therapeutics Ireland Designated Activity Company (DAC): ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3020007539
 site:waterford-genzyme,,fda-inspections,,2026-01-20,reported,,data,"FEI 3003809840: FDA has inspected this plant, most recently to 2026-01-20"
 site:waterford-genzyme;role:SNY.waterford-genzyme,,fda-register,Sanofi,,reported,Genzyme Ireland Limited: ANALYSIS; LABEL; MANUFACTURE; PACK; RELABEL; REPACK; STERILIZE. Registered to 12/31/2027,data,FEI 3003809840
 site:waterford-genzyme;role:SNY.waterford-genzyme,,sny-20f-2025,,,reported,"the Specialty Care facilities in the US (Framingham MA and Northborough MA), France (Lyon Gerland, Vitry-sur-Seine, Le Trait), Germany (Frankfurt), Ireland (Waterford) and Belgium (Geel)",text,"FDA approved, by Sanofi's own list"
+site:watertown-prime,size,prme-10k-2025,,,reported,"approximately 48,500 square feet of combined laboratory and office space at 500 Arsenal Street, Watertown, MA 02472",text,
+site:watertown-prime;role:PRME.watertown-prime,,prme-10k-2025,,,reported,"approximately 48,500 square feet of combined laboratory and office space at 500 Arsenal Street, Watertown, MA 02472",text,
 site:wavre-gsk;role:GSK.wavre-gsk,,fda-register,GSK,,reported,GlaxoSmithKline Biologicals SA: ANALYSIS; LABEL; MANUFACTURE; PACK; STERILIZE. Registered to 12/31/2027,data,FEI 3003973577
 site:wayne-reed-lane,,fda-inspections,,2025-10-17,reported,,data,"FEI 3002772224: FDA has inspected this plant, most recently to 2025-10-17"
 site:wayne-reed-lane,,fda-register,"Reed-Lane, Inc.",,reported,"Reed-Lane, Inc.: LABEL; PACK; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3002772224
@@ -5683,6 +6044,7 @@ site:wyandotte-abbvie,,fda-inspections,,2023-05-12,reported,,data,"FEI 301016639
 site:wyandotte-abbvie;role:ABBV.wyandotte-abbvie,,fda-register,AbbVie,,reported,AbbVie Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3010166391
 site:xianju-junye,,fda-inspections,,2025-07-11,reported,,data,"FEI 3004072297: FDA has inspected this plant, most recently to 2025-07-11"
 site:xianju-junye,,fda-register,"Zhejiang Xianju Junye Pharmaceutical Co.,Ltd.(Yangfu site)",,reported,"Zhejiang Xianju Junye Pharmaceutical Co., Ltd.(Yangfu site): API MANUFACTURE. Registered to 12/31/2027",data,FEI 3004072297
+site:yantai-remegen,,remegen-workshops-20250524,,,reported,,reader,Describes the plant's workshops
 site:yverdon-les-bains-incyte,,fda-inspections,,2024-07-26,reported,,data,"FEI 3018005139: FDA has inspected this plant, most recently to 2024-07-26"
 site:yverdon-les-bains-incyte;role:INCY.yverdon-les-bains-incyte,,fda-register,Incyte,,reported,Incyte Biosciences Technical Operations Sarl: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3018005139
 site:yverdon-les-bains-incyte;role:INCY.yverdon-les-bains-incyte,,incy-10k-2025,,,reported,"We do have a biologics production facility located in Yverdon, Switzerland, currently registered for MONJUVI/MINJUVI drug substance manufacturing.",text,
@@ -5697,6 +6059,7 @@ site:zhuhai-biontech;role:BNTX.zhuhai-biontech,,bntx-20f-2025,,,reported,"In Chi
 site:zofingen-siegfried,,fda-inspections,,2025-02-14,reported,,data,"FEI 3002808158: FDA has inspected this plant, most recently to 2025-02-14"
 site:zofingen-siegfried,,fda-register,"Siegfried Usa, LLC",,reported,Siegfried AG: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3002808158
 site:zug-alnylam;role:ALNY.zug-alnylam,,alny-10k-2025,,,reported,"Grafenauweg 2 & 4 6300 Zug, Switzerland | International headquarters | 15,800",text,
+site:zug-crispr;role:CRSP.zug-crispr,,crsp-10k-2025,,,reported,"Baarerstrasse 14 6300 Zug, Switzerland",text,
 tariff:class-generic,,cbp-guidance,,,reported,,reader,Heading 9903.04.67
 tariff:class-generic,,proclamation-11020,,,reported,Generic pharmaceuticals and their associated ingredients shall not be subject to tariffs,reader,
 tariff:class-research,,cbp-guidance,,,reported,,reader,Heading 9903.04.70

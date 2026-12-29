@@ -953,6 +953,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1224264-vaccines-and-allergenic-products,3005949964,2023-11-15,VAI,Vaccines and Allergenic Products,,fda-inspections
 1224734-drug-quality-assurance,3003418999,2023-12-08,VAI,Drug Quality Assurance,,fda-inspections
 1224780-drug-quality-assurance,3004531790,2023-09-26,NAI,Drug Quality Assurance,,fda-inspections
+1224863-human-cellular-tissue-and-gene-therapies,3006500433,2023-11-17,NAI,"Human Cellular, Tissue, and Gene Therapies",,fda-inspections
 1225275-human-cellular-tissue-and-gene-therapies,2211100,2023-12-14,VAI,"Human Cellular, Tissue, and Gene Therapies",21 CFR 600.14(a)(1) Who must report - manufacturer,fda-inspections
 1225278-vaccines-and-allergenic-products,3010630287,2023-11-07,NAI,Vaccines and Allergenic Products,,fda-inspections
 1225396-vaccines-and-allergenic-products,1036761,2023-11-16,NAI,Vaccines and Allergenic Products,,fda-inspections
@@ -1124,6 +1125,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1259779-vaccines-and-allergenic-products,3016688535,2025-01-31,VAI,Vaccines and Allergenic Products,,fda-inspections
 1259789-drug-quality-assurance,3004195227,2022-06-08,NAI,Drug Quality Assurance,,fda-inspections
 1259929-drug-quality-assurance,3002910506,2023-03-30,VAI,Drug Quality Assurance,,fda-inspections
+1260289-human-cellular-tissue-and-gene-therapies,3006500433,2025-02-07,VAI,"Human Cellular, Tissue, and Gene Therapies",,fda-inspections
 1260661-drug-quality-assurance,1463,2024-03-08,NAI,Drug Quality Assurance,,fda-inspections
 1260739-drug-quality-assurance,3013584633,2025-02-11,VAI,Drug Quality Assurance,21 CFR 211.68(b) Computer control of master formula records | 21 CFR 211.80(d) Disposition recorded by lot identification | 21 CFR 211.80(d) Status of Each Lot Identified,fda-inspections
 1260967-drug-quality-assurance,3002989591,2024-01-17,VAI,Drug Quality Assurance,,fda-inspections
@@ -1636,6 +1638,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 604816-vaccines-and-allergenic-products,3006738517,2009-07-31,VAI,Vaccines and Allergenic Products,,fda-inspections
 605645-drug-quality-assurance,3001610451,2009-08-18,VAI,Drug Quality Assurance,,fda-inspections
 605785-drug-quality-assurance,3002807470,2009-08-12,NAI,Drug Quality Assurance,,fda-inspections
+606003-human-cellular-tissue-and-gene-therapies,3006500433,2009-07-30,NAI,"Human Cellular, Tissue, and Gene Therapies",,fda-inspections
 606428-compliance-devices,1021343,2009-08-21,NAI,Compliance: Devices,,fda-inspections
 606428-drug-quality-assurance,1021343,2009-08-21,VAI,Drug Quality Assurance,"21 CFR 211.100(b) Procedure Deviations Recorded and Justified | 21 CFR 211.160(b) Scientifically sound laboratory controls | 21 CFR 211.192 Investigations of discrepancies, failures",fda-inspections
 606898-drug-quality-assurance,1033964,2009-08-24,NAI,Drug Quality Assurance,,fda-inspections
@@ -2771,6 +2774,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 910700-drug-quality-assurance,2918710,2015-01-23,VAI,Drug Quality Assurance,,fda-inspections
 910768-drug-quality-assurance,3003073605,2014-09-05,NAI,Drug Quality Assurance,"21 CFR 211.28(a) Clothing appropriate for duties performed | 21 CFR 211.67(b) Written procedures not established/followed | 21 CFR 211.84(d)(3) Certificates of Testing (Containers, Closures)",fda-inspections
 911163-drug-quality-assurance,2242829,2015-02-06,VAI,Drug Quality Assurance,,fda-inspections
+911880-human-cellular-tissue-and-gene-therapies,3006500433,2015-01-23,NAI,"Human Cellular, Tissue, and Gene Therapies",,fda-inspections
 911883-drug-quality-assurance,3008297570,2015-01-30,NAI,Drug Quality Assurance,,fda-inspections
 912248-drug-quality-assurance,1000110364,2015-01-23,VAI,Drug Quality Assurance,,fda-inspections
 913247-drug-quality-assurance,3004298189,2015-01-30,VAI,Drug Quality Assurance,21 CFR 211.68(a) Calibration/Inspection/Checking not done,fda-inspections

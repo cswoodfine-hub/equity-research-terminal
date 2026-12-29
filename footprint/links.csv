@@ -451,6 +451,9 @@ bovenau-richter.cablivi.biologic,SNY,1517,Cablivi,bovenau-richter,biologic,US;EU
 branchburg-celltrion.cyramza.biologic,LLY,471,Cyramza,branchburg-celltrion,biologic,EU;Asia,,commercial,,,
 branchburg-celltrion.emgality.biologic,LLY,480,Emgality,branchburg-celltrion,biologic,EU;Asia,,commercial,,,
 branchburg-celltrion.trulicity.biologic,LLY,632,Trulicity,branchburg-celltrion,biologic,EU,,commercial,,,
+branchburg-century.cnty-101.cells,IPSC,2284,CNTY-101,branchburg-century,cells,US,,clinical,,,
+branchburg-century.cnty-308.cells,IPSC,,CNTY-308,branchburg-century,cells,US,,clinical,,,"Its first trial, run by an outside researcher, began in December 2026."
+branchburg-century.cnty-813.cells,IPSC,3352,CNTY-813,branchburg-century,cells,US,,planned,,,Century asked FDA in December 2026 to begin trials. It plans to make the doses here.
 brandon-pfizer.duavee.api,PFE,201,Duavee,brandon-pfizer,api,US,,commercial,,,
 brandon-pfizer.premarin.api,PFE,1355,Premarin,brandon-pfizer,api,US,,commercial,,,
 bray-takeda.iclusig.fill,INCY,1080,Iclusig,bray-takeda,fill,US,,unstated,,,Named on Takeda's US label. No source read says it makes what Incyte sells.
@@ -547,6 +550,7 @@ carrigtohill-gilead.viread.release,GILD,1071,Viread,carrigtohill-gilead,release,
 carrigtohill-gilead.vosevi.fill,GILD,307,Vosevi,carrigtohill-gilead,fill,Asia,,commercial,,,
 carrigtohill-gilead.vosevi.release,GILD,307,Vosevi,carrigtohill-gilead,release,EU,,commercial,,,
 carrigtohill-gilead.zydelig.release,GILD,316,Zydelig,carrigtohill-gilead,release,EU,,commercial,,,
+castres-pierre-fabre.ebvallo.release,ATRA,,Ebvallo,castres-pierre-fabre,release,EU,,commercial,,,
 catania-pfizer.torisel.pack,PFE,1394,Torisel,catania-pfizer,pack,US,,commercial,,,
 catania-pfizer.torisel.release,PFE,1394,Torisel,catania-pfizer,release,EU,,commercial,,,
 catania-pfizer.tygacil.fill,PFE,1349,Tygacil,catania-pfizer,fill,US,,commercial,,,
@@ -653,6 +657,8 @@ craigavon-almac.ultomiris.release,AZN,974,Ultomiris,craigavon-almac,release,EU,,
 craigavon-almac.uptravi.api,JNJ,730,Uptravi,craigavon-almac,api,US,,commercial,,,
 craigavon-almac.velsipity.release,PFE,299,Velsipity,craigavon-almac,release,EU,,commercial,,,
 cramlington-organon.januvia.fill,MRK,228,Januvia,cramlington-organon,fill,Asia,,commercial,,,
+cranbury-rocket.rp-a501.fill,RCKT,2984,RP-A501,cranbury-rocket,fill,US,,clinical,,,
+cranbury-rocket.rp-a501.vector,RCKT,2984,RP-A501,cranbury-rocket,vector,US,,clinical,,,
 culver-city-petnet.pylarify.fill,LNTH,1215,Pylarify,culver-city-petnet,fill,US,one_of_many,commercial,,,
 dallas-petnet.pylarify.fill,LNTH,1215,Pylarify,dallas-petnet,fill,US,one_of_many,commercial,,,
 dallas-sofie.neuraceq.fill,LNTH,108,Neuraceq,dallas-sofie,fill,US,one_of_many,commercial,,,
@@ -691,6 +697,7 @@ diegem-amgen.xgeva.release,AMGN,743,Xgeva,diegem-amgen,release,EU,,commercial,,,
 dossenheim-evonik.prezista-prezcobix-symtuza.api,JNJ,731,Prezista / Prezcobix / Symtuza,dossenheim-evonik,api,US,,commercial,,,
 dresden-gsk.engerix-b.fill,GSK,332,Engerix-B,dresden-gsk,fill,Asia,,commercial,,,
 dresden-gsk.havrix.fill,GSK,334,Havrix,dresden-gsk,fill,Asia,,commercial,,,
+dresden-menarini.obicetrapib.release,NAMS,2644,Obicetrapib,dresden-menarini,release,EU,,planned,,,Approved in the EU in September 2026. No source read says that sales have begun.
 dublin-abbvie.linzess.release,ABBV,27,Linzess,dublin-abbvie,release,EU,,commercial,,,Sold in the EU as Constella.
 dublin-abbvie.qulipta.fill,ABBV,269,Qulipta,dublin-abbvie,fill,Asia,,commercial,,,
 dublin-abbvie.vraylar.fill,ABBV,42,Vraylar,dublin-abbvie,fill,US,,commercial,,,The US label names Forest Laboratories Ireland in Dublin as the manufacturer. This is its plant there.
@@ -731,6 +738,7 @@ dublin-gsk.epivir.release,GSK,1176,Epivir,dublin-gsk,release,EU,,commercial,,,
 dublin-gsk.jemperli.release,GSK,521,Jemperli,dublin-gsk,release,EU,,commercial,,,
 dublin-gsk.zejula.release,GSK,314,Zejula,dublin-gsk,release,EU,,commercial,,,
 dublin-gsk.ziagen.release,GSK,1172,Ziagen,dublin-gsk,release,EU,,commercial,,,
+dublin-mias.kostaive.release,ARCT,,Kostaive,dublin-mias,release,EU,,planned,,,Authorised in the EU since February 2025. Arcturus plans to start selling it there in 2027.
 dublin-mias.redemplo.release,ARWR,3426,Redemplo,dublin-mias,release,EU,,commercial,,,
 dublin-pfizer.abrysvo.test,PFE,417,Abrysvo,dublin-pfizer,test,US,,commercial,,,
 dublin-pfizer.comirnaty.biologic,PFE,710,Comirnaty,dublin-pfizer,biologic,US;EU,,commercial,,,BioNTech holds the EU licence.
@@ -749,7 +757,7 @@ dublin-pfizer.trazimera.biologic,PFE,628,Trazimera,dublin-pfizer,biologic,US;EU,
 dublin-pfizer.trumenba.biologic,PFE,393,Trumenba,dublin-pfizer,biologic,US,,commercial,,,
 dublin-pfizer.trumenba.fill,PFE,393,Trumenba,dublin-pfizer,fill,US,,commercial,,,
 dublin-pfizer.zirabev.test,PFE,653,Zirabev,dublin-pfizer,test,US,,commercial,,,
-dublin-vertex.casgevy.release,VRTX,423,Casgevy,dublin-vertex,release,EU,,commercial,,,
+dublin-vertex.casgevy.release,CRSP,423,Casgevy,dublin-vertex,release,EU,,commercial,,,
 dun-laoghaire-amgen.aranesp.release,AMGN,445,Aranesp,dun-laoghaire-amgen,release,EU,,commercial,,,
 dun-laoghaire-amgen.kanjinti.fill,AMGN,523,Kanjinti,dun-laoghaire-amgen,fill,Asia,,commercial,,,
 dun-laoghaire-amgen.kyprolis.fill,AMGN,85,Kyprolis,dun-laoghaire-amgen,fill,Asia,,commercial,,,
@@ -785,6 +793,8 @@ dunkerque-azn.bevespi.release,AZN,2,Bevespi,dunkerque-azn,release,EU,,commercial
 dunkerque-azn.breztri.fill,AZN,4038,Breztri,dunkerque-azn,fill,US;Asia,,commercial,,,
 dunkerque-azn.breztri.release,AZN,4038,Breztri,dunkerque-azn,release,EU,,commercial,,,Sold in the EU as Riltrava Aerosphere and Trixeo Aerosphere.
 dunkerque-azn.symbicort.fill,AZN,920,Symbicort,dunkerque-azn,fill,US;Asia,,commercial,,,From the US label of July 2019.
+durham-beam.beam-101-risto-cel.cells,BEAM,1913,BEAM-101 (risto-cel),durham-beam,cells,US,,clinical,,,Beam says this plant is for its blood cell and liver medicines and makes most of its own trial supply. It does not split that by medicine.
+durham-beam.beam-302.biologic,BEAM,1911,BEAM-302,durham-beam,biologic,US,,clinical,,,Beam says this plant is for its blood cell and liver medicines and makes most of its own trial supply. It does not split that by medicine.
 durham-lilly.ebglyss.fill,LLY,475,Ebglyss,durham-lilly,fill,US,,planned,,,"Lilly asked in September 2026 for customs permission to fill medicines of its type here. The notice gives the type, not the name."
 durham-lilly.emgality.fill,LLY,480,Emgality,durham-lilly,fill,US,,planned,,,"Lilly asked in September 2026 for customs permission to fill medicines of its type here. The notice gives the type, not the name."
 durham-lilly.kisunla.fill,LLY,527,Kisunla,durham-lilly,fill,US,,planned,,,"Lilly asked in September 2026 for customs permission to fill medicines of its type here. The notice gives the type, not the name."
@@ -816,7 +826,7 @@ east-syracuse-lotte.yervoy.biologic,BMY,648,Yervoy,east-syracuse-lotte,biologic,
 eberbach-catalent.lynkuet.fill,BAYN,30,Lynkuet,eberbach-catalent,fill,US,,commercial,,,
 eberbach-catalent.lynkuet.release,BAYN,30,Lynkuet,eberbach-catalent,release,EU,,commercial,,,
 eberbach-catalent.rydapt.fill,NVS,36,Rydapt,eberbach-catalent,fill,Asia,,commercial,,,
-edinburgh-roslinct.casgevy.cells,VRTX,423,Casgevy,edinburgh-roslinct,cells,EU,,commercial,,,
+edinburgh-roslinct.casgevy.cells,CRSP,423,Casgevy,edinburgh-roslinct,cells,EU,,commercial,,,
 edmonton-gilead.prezista-prezcobix-symtuza.api,JNJ,731,Prezista / Prezcobix / Symtuza,edmonton-gilead,api,US,,commercial,,,
 el-segundo-kite.tecartus.cells,GILD,406,Tecartus,el-segundo-kite,cells,EU;World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 el-segundo-kite.yescarta.cells,GILD,398,Yescarta,el-segundo-kite,cells,EU;World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
@@ -871,6 +881,7 @@ feucht-excella.uptravi.fill,JNJ,730,Uptravi,feucht-excella,fill,US,,commercial,,
 feucht-excella.uptravi.pack,JNJ,730,Uptravi,feucht-excella,pack,US,,commercial,,,
 fishers-incog.livsayis.fill,REGN,4223,Livsayis,fishers-incog,fill,US,,commercial,,,
 fort-lauderdale-petnet.pylarify.fill,LNTH,1215,Pylarify,fort-lauderdale-petnet,fill,US,one_of_many,commercial,,,
+framingham-crispr.ctx112-zugo-cel.cells,CRSP,2064,CTX112 (zugo-cel),framingham-crispr,cells,US,,clinical,,,
 framingham-sanofi.cerezyme.biologic,SNY,465,Cerezyme,framingham-sanofi,biologic,US;EU,,commercial,,,
 framingham-sanofi.cerezyme.fill,SNY,465,Cerezyme,framingham-sanofi,fill,US,,commercial,,,
 framingham-sanofi.fabrazyme.biologic,SNY,492,Fabrazyme,framingham-sanofi,biologic,US;EU,,commercial,,,
@@ -1017,8 +1028,8 @@ geel-sanofi.dupixent.biologic.sny,SNY,813,Dupixent,geel-sanofi,biologic,EU,,comm
 geel-sanofi.myozyme-lumizyme.biologic,SNY,542,Myozyme / Lumizyme,geel-sanofi,biologic,US;EU,,commercial,,,
 geel-sanofi.myozyme-lumizyme.fill,SNY,542,Myozyme / Lumizyme,geel-sanofi,fill,US,,commercial,,,
 geel-sanofi.nexviazyme.biologic,SNY,547,Nexviazyme,geel-sanofi,biologic,US,,commercial,,,
-geleen-lonza.casgevy.cells,VRTX,423,Casgevy,geleen-lonza,cells,EU,,commercial,,,
-geleen-lonza.casgevy.release,VRTX,423,Casgevy,geleen-lonza,release,EU,,commercial,,,
+geleen-lonza.casgevy.cells,CRSP,423,Casgevy,geleen-lonza,cells,EU,,commercial,,,
+geleen-lonza.casgevy.release,CRSP,423,Casgevy,geleen-lonza,release,EU,,commercial,,,
 gentofte-novo.glemway.fill,NVO,4585,Glemway,gentofte-novo,fill,US,,commercial,,,
 gentofte-novo.glucagen.fill,NVO,1252,Glucagen,gentofte-novo,fill,Asia,,commercial,,,
 gentofte-novo.norditropin-flexpro.biologic,NVO,684,Norditropin Flexpro,gentofte-novo,biologic,Asia,,commercial,,,
@@ -1049,6 +1060,7 @@ grangemouth-piramal.adcetris.biologic,PFE,717,Adcetris,grangemouth-piramal,biolo
 greenville-catalent.palsonify.fill,VRTX,3518,Palsonify,greenville-catalent,fill,US,,commercial,,,
 greenville-catalent.palsonify.pack,VRTX,3518,Palsonify,greenville-catalent,pack,US,,commercial,,,
 greenville-catalent.zejula.fill,GSK,314,Zejula,greenville-catalent,fill,Asia,,commercial,,,
+greenville-patheon.31-valent-pneumococcal-vaccine-vax-31.fill,PCVX,2843,31-valent pneumococcal vaccine (VAX-31),greenville-patheon,fill,US,,planned,,,"It is also due to label, pack and test it."
 greenville-patheon.beyfortus.fill,AZN,785,Beyfortus,greenville-patheon,fill,US;Asia,,commercial,,,Sanofi holds the Taiwan and Singapore licences.
 greenville-patheon.beyfortus.fill.sny,SNY,457,Beyfortus,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.bridion.fill,MRK,105,Bridion,greenville-patheon,fill,Asia,,commercial,,,
@@ -1151,6 +1163,7 @@ hanko-fermion.nubeqa.api,BAYN,252,Nubeqa,hanko-fermion,api,US,,commercial,,,
 hanzhong-hanjiang.vermox.api,JNJ,1194,Vermox,hanzhong-hanjiang,api,US,,commercial,,,From the US label of October 2021.
 harmans-catalent.elevidys.vector,SRPT,421,Elevidys,harmans-catalent,vector,US,,commercial,,,
 harmans-catalent.otarmeni.vector,REGN,431,Otarmeni,harmans-catalent,vector,US,,commercial,,,
+harmans-catalent.tsha-102.vector,TSHA,3269,TSHA-102,harmans-catalent,vector,US,,planned,,,Taysha calls Catalent its main commercial maker. The batches needed for its FDA application are done.
 haverhill-hvl.campath.pack,SNY,464,Campath,haverhill-hvl,pack,US,,commercial,,,
 haverhill-hvl.caprelsa.pack,SNY,193,Caprelsa,haverhill-hvl,pack,US,,commercial,,,
 haverhill-hvl.lemtrada.pack,SNY,3918,Lemtrada,haverhill-hvl,pack,Asia,,commercial,,,
@@ -1724,6 +1737,7 @@ macclesfield-azn.lynparza.pack.azn,AZN,245,Lynparza,macclesfield-azn,pack,Asia,,
 macclesfield-azn.onglyza.release,AZN,,Onglyza,macclesfield-azn,release,EU,,commercial,,,
 macclesfield-azn.zoladex.fill,AZN,777,Zoladex,macclesfield-azn,fill,Asia,,commercial,,,
 macungie-sharp.ambelvist.pack,BAYN,103,Ambelvist,macungie-sharp,pack,US,,commercial,,,
+madison-catalent.kostaive.biologic,ARCT,,Kostaive,madison-catalent,biologic,EU,,planned,,,Authorised in the EU since February 2025. Arcturus plans to start selling it there in 2027.
 madison-safc.adcetris.api,PFE,717,Adcetris,madison-safc,api,Asia,,unstated,,,Takeda holds the Taiwan and Singapore licences. No source read says this plant makes what Pfizer sells.
 madrid-moderna.mnexspike.test,MRNA,428,mNEXSPIKE,madrid-moderna,test,US,,commercial,,,
 madrid-moderna.spikevax.test,MRNA,416,Spikevax,madrid-moderna,test,US,,commercial,,,
@@ -1793,6 +1807,8 @@ mcpherson-pfizer.nivestym.pack,PFE,550,Nivestym,mcpherson-pfizer,pack,US,,commer
 mcpherson-pfizer.remicade.fill,JNJ,589,Remicade,mcpherson-pfizer,fill,US,,commercial,,,
 mcpherson-pfizer.retacrit.fill,PFE,592,Retacrit,mcpherson-pfizer,fill,US,,commercial,,,
 mcpherson-pfizer.retacrit.pack,PFE,592,Retacrit,mcpherson-pfizer,pack,US,,commercial,,,
+memphis-rose.casgevy.cells,CRSP,423,Casgevy,memphis-rose,cells,US,,unstated,,,"Cleared in December 2023, when Charles River ran it. No later source says it still makes Casgevy, and the EU record no longer lists it."
+memphis-rose.ebvallo.cells,ATRA,,Ebvallo,memphis-rose,cells,EU,,commercial,,,"The EU record still gives the plant its old name, Charles River."
 meppel-delpharm.xtandi.pack,PFE,713,Xtandi,meppel-delpharm,pack,Asia,,unstated,,,Astellas holds the Taiwan and Singapore licences. No source read says this plant makes what Pfizer sells.
 miami-lakes-sofie.neuraceq.fill,LNTH,108,Neuraceq,miami-lakes-sofie,fill,US,one_of_many,commercial,,,
 minneapolis-petnet.pylarify.fill,LNTH,1215,Pylarify,minneapolis-petnet,fill,US,one_of_many,commercial,,,
@@ -1893,6 +1909,9 @@ newark-azn.onglyza.fill,AZN,,Onglyza,newark-azn,fill,US,,authorised,,,"The US Fo
 newark-azn.qtern.fill,AZN,,Qtern,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
 newark-azn.tagrisso.fill,AZN,290,Tagrisso,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
 newark-azn.xigduo-xr.fill,AZN,168,Xigduo Xr,newark-azn,fill,US,,authorised,,,"The US Foreign-Trade Zones Board allowed this plant to make it. That is permission, not proof that it does."
+newark-ca-allogene.allo-316.cells,ALLO,1544,ALLO-316,newark-ca-allogene,cells,US,,clinical,,,
+newark-ca-allogene.allo-329.cells,ALLO,1543,ALLO-329,newark-ca-allogene,cells,US,,clinical,,,
+newark-ca-allogene.cemacabtagene-ansegedleucel.cells,ALLO,1547,Cemacabtagene ansegedleucel,newark-ca-allogene,cells,US,only,clinical,,,Allogene says it may add an outside maker later.
 newbridge-pfizer.chantix.test,PFE,1369,Chantix,newbridge-pfizer,test,US,,commercial,,,
 newbridge-pfizer.duavee.fill,PFE,201,Duavee,newbridge-pfizer,fill,US,,commercial,,,
 newbridge-pfizer.duavee.pack,PFE,201,Duavee,newbridge-pfizer,pack,US,,commercial,,,
@@ -2059,6 +2078,8 @@ pfaffenhofen-daiichi.enhertu.release,AZN,970,Enhertu,pfaffenhofen-daiichi,releas
 philadelphia-azn.flumist.fill,AZN,788,Flumist,philadelphia-azn,fill,Asia,,commercial,,,
 philadelphia-iovance.amtagvi.cells,IOVA,775,Amtagvi,philadelphia-iovance,cells,US;World,,commercial,,,Iovance moved all the work here in January 2026.
 philadelphia-minaris.amtagvi.cells,IOVA,775,Amtagvi,philadelphia-minaris,cells,US,,ended,,,Iovance stopped using this plant in January 2026.
+philadelphia-minaris.caba-201-rese-cel.cells,CABA,2057,CABA-201 (rese-cel),philadelphia-minaris,cells,US,,ended,,,The contract ended in August 2026.
+philadelphia-minaris.kyv-101-miv-cel.cells,KYTX,2371,KYV-101 (miv-cel),philadelphia-minaris,cells,US,,clinical,,,
 philadelphia-pci.avonex.pack,BIIB,448,Avonex,philadelphia-pci,pack,US,,commercial,,,
 philadelphia-pci.beyfortus.pack,AZN,785,Beyfortus,philadelphia-pci,pack,US;Asia,,commercial,,,Sanofi holds the Taiwan and Singapore licences.
 philadelphia-pci.cibinqo.pack,PFE,194,Cibinqo,philadelphia-pci,pack,US,,commercial,,,
@@ -2084,7 +2105,7 @@ porrino-lonza.datroway.biologic,AZN,781,Datroway,porrino-lonza,biologic,Asia,,co
 porrino-lonza.soliris.biologic,AZN,971,Soliris,porrino-lonza,biologic,EU;Asia,,commercial,,,
 porrino-lonza.ultomiris.biologic,AZN,974,Ultomiris,porrino-lonza,biologic,EU;Asia,,commercial,,,
 portland-petnet.pylarify.fill,LNTH,1215,Pylarify,portland-petnet,fill,US,one_of_many,commercial,,,
-portsmouth-lonza.casgevy.cells,VRTX,423,Casgevy,portsmouth-lonza,cells,EU,,commercial,,,
+portsmouth-lonza.casgevy.cells,CRSP,423,Casgevy,portsmouth-lonza,cells,EU,,commercial,,,
 portsmouth-lonza.cerezyme.biologic,SNY,465,Cerezyme,portsmouth-lonza,biologic,EU,,commercial,,,
 portsmouth-lonza.enflonsia.biologic,MRK,483,Enflonsia,portsmouth-lonza,biologic,EU,,commercial,,,
 portsmouth-lonza.herceptin.biologic,ROG,500,Herceptin,portsmouth-lonza,biologic,EU,,commercial,,,
@@ -2319,6 +2340,10 @@ rockville-bioreliance.carvykti.test,LEGN,414,Carvykti,rockville-bioreliance,test
 rockville-gsk.benlysta.biologic,GSK,451,Benlysta,rockville-gsk,biologic,EU;Asia,,commercial,,,
 rockville-gsk.nucala.biologic,GSK,559,Nucala,rockville-gsk,biologic,EU;Asia,,commercial,,,
 rockville-macrogenics.zynyz.biologic,INCY,654,Zynyz,rockville-macrogenics,biologic,EU,,commercial,,,
+rockville-regenxbio.abbv-rgx-314.vector,ABBV,1552,ABBV-RGX-314,rockville-regenxbio,vector,US,,planned,,,REGENXBIO is to supply the US. AbbVie will make it for other countries.
+rockville-regenxbio.clemidsogene-lanparvovec-rgx-121.vector,RGNX,3052,Clemidsogene lanparvovec (RGX-121),rockville-regenxbio,vector,US,,planned,,,"FDA found nothing wrong at the plant, but refused RGX-121 in February 2026 over its trial evidence. The trials have been on hold since August 2026."
+rockville-regenxbio.rgx-202.vector,RGNX,3050,RGX-202,rockville-regenxbio,vector,US,,planned,,,REGENXBIO plans to apply to FDA in the first quarter of 2027.
+rockville-regenxbio.rgx-314.vector,RGNX,3366,RGX-314,rockville-regenxbio,vector,US,,planned,,,REGENXBIO is to supply the US. AbbVie will make it for other countries.
 rome-curium.neuraceq.release,LNTH,108,Neuraceq,rome-curium,release,EU,,commercial,,,
 romeoville-sofie.neuraceq.fill,LNTH,108,Neuraceq,romeoville-sofie,fill,US,one_of_many,commercial,,,
 romeoville-sofie.pylarify.fill,LNTH,1215,Pylarify,romeoville-sofie,fill,US,one_of_many,commercial,,,
@@ -2344,6 +2369,10 @@ salt-lake-city-utah.pylarify.fill,LNTH,1215,Pylarify,salt-lake-city-utah,fill,US
 saluggia-novartis-aaa.locametz.fill,NVS,86,Locametz,saluggia-novartis-aaa,fill,Asia,,commercial,,,
 saluggia-novartis-aaa.locametz.release,NVS,86,Locametz,saluggia-novartis-aaa,release,EU,,commercial,,,
 san-diego-capricor.deramiocel.cells,CAPR,2060,Deramiocel,san-diego-capricor,cells,US,,planned,,,"Not approved. FDA turned it down in November 2026 over its trial, not over this plant."
+san-diego-fate.ft819.cells,FATE,2079,FT819,san-diego-fate,cells,US,,clinical,,,
+san-diego-fate.ft825.cells,FATE,2080,FT825,san-diego-fate,cells,US,,clinical,,,
+san-diego-fate.ft836.cells,FATE,2082,FT836,san-diego-fate,cells,US,,clinical,,,
+san-diego-fate.ft839.cells,FATE,2081,FT839,san-diego-fate,cells,US,,clinical,,,
 san-diego-pci.givlaari.fill,ALNY,123,Givlaari,san-diego-pci,fill,US,,commercial,,,
 san-diego-pci.onpattro.fill,ALNY,109,Onpattro,san-diego-pci,fill,US;Asia,,commercial,,,
 san-diego-pci.oxlumo.fill,ALNY,127,Oxlumo,san-diego-pci,fill,US,,commercial,,,
@@ -2611,6 +2640,7 @@ thousand-oaks-amgen.neulasta.biologic,AMGN,544,Neulasta,thousand-oaks-amgen,biol
 thousand-oaks-amgen.nplate.biologic,AMGN,558,Nplate,thousand-oaks-amgen,biologic,EU,,commercial,,,
 thousand-oaks-amgen.tezspire.biologic,AZN,622,Tezspire,thousand-oaks-amgen,biologic,US;EU;Asia,,commercial,,,Amgen makes it for both companies.
 thousand-oaks-amgen.tezspire.biologic.amgn,AMGN,745,Tezspire,thousand-oaks-amgen,biologic,EU,,commercial,,,AstraZeneca holds the EU licence.
+thousand-oaks-fujifilm.ebvallo.cells,ATRA,,Ebvallo,thousand-oaks-fujifilm,cells,EU,,commercial,,,
 tianjin-asymchem.pylarify.api,LNTH,1215,Pylarify,tianjin-asymchem,api,US,,commercial,,,
 titusville-janssen.concerta.test,JNJ,726,Concerta,titusville-janssen,test,US,,commercial,,,
 titusville-janssen.intelence.test,JNJ,1182,Intelence,titusville-janssen,test,US,,commercial,,,From the US label of August 2023.
@@ -2725,6 +2755,7 @@ vienna-boehringer.forteo.biologic,LLY,1208,Forteo,vienna-boehringer,biologic,EU;
 vienna-boehringer.gardasil-gardasil-9.biologic,MRK,733,Gardasil / Gardasil 9,vienna-boehringer,biologic,EU;Asia,,commercial,,,
 vienna-boehringer.palynziq.biologic,BMRN,572,Palynziq,vienna-boehringer,biologic,EU;Asia,,commercial,,,
 villars-sur-glane-corden.tecfidera.fill,BIIB,5,Tecfidera,villars-sur-glane-corden,fill,Asia,,commercial,,,Eisai holds the Taiwan and Singapore licences.
+visp-lonza.31-valent-pneumococcal-vaccine-vax-31.biologic,PCVX,2843,31-valent pneumococcal vaccine (VAX-31),visp-lonza,biologic,US,,planned,,,Vaxcyte plans to apply to FDA in the first half of 2028.
 visp-lonza.adcetris.biologic,PFE,717,Adcetris,visp-lonza,biologic,EU,,unstated,,,The EU register names this plant for Takeda's EU product. No source read says it makes what Pfizer sells.
 visp-lonza.beovu.biologic,NVS,453,Beovu,visp-lonza,biologic,EU,,commercial,,,
 visp-lonza.caprelsa.api,SNY,193,Caprelsa,visp-lonza,api,US,,commercial,,,
@@ -2744,6 +2775,8 @@ vitry-sur-seine-sanofi.kevzara.biologic,SNY,524,Kevzara,vitry-sur-seine-sanofi,b
 vitry-sur-seine-sanofi.praluent.biologic,REGN,583,Praluent,vitry-sur-seine-sanofi,biologic,US;EU,,commercial,,,Sanofi holds the EU licence.
 vitry-sur-seine-sanofi.sarclisa.biologic,SNY,603,Sarclisa,vitry-sur-seine-sanofi,biologic,US;EU,,commercial,,,
 waco-abbvie.alphagan-p.fill,ABBV,874,Alphagan P,waco-abbvie,fill,Asia,,commercial,,,
+waltham-elevatebio.caba-201-rese-cel.cells,CABA,2057,CABA-201 (rese-cel),waltham-elevatebio,cells,US,,clinical,,,"FDA put every rese-cel trial on hold in December 2026, after a patient died."
+waltham-elevatebio.kyv-101-miv-cel.cells,KYTX,2371,KYV-101 (miv-cel),waltham-elevatebio,cells,US,,planned,,,It already makes miv-cel for trials.
 ware-gsk.vocabria.fill,GSK,306,Vocabria,ware-gsk,fill,Asia,,commercial,,,
 waterford-genzyme.aldurazyme.release,BMRN,441,Aldurazyme,waterford-genzyme,release,EU,,commercial,,,
 waterford-genzyme.altuviiio.fill,SNY,810,Altuviiio,waterford-genzyme,fill,US,,commercial,,,
