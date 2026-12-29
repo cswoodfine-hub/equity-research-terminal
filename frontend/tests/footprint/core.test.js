@@ -277,6 +277,26 @@ test("the tariff summary keeps who said a plant is used apart", () => {
   assert.deepEqual([far.named, far.eu, far.asia.map((x) => [x.town, x.rate])], [[], [], [["Rivermouth", 15]]]);
 });
 
+test("a dose made at many plants alike is lit at each and sized at none", () => {
+  const many = page(), dose = {sole: core.SPREAD, counted: true}, places = ["river", "river2", "next"];
+  for (const id of places) {
+    const x = core.siteOf(many, id);
+    x.country = "US";
+    x.links = [{...x.links[0], ...dose, asset_id: 7, product: "Scanitol", stage: "commercial", mine: true}];
+    x.revenue = {...x.revenue, value: 0, size: 0, spread: [{name: "Scanitol", plants: 3}]};
+  }
+  const scan = {...many.products[1], key: "7", asset_id: 7, name: "Scanitol", alike: 3, us_named: places, eu_only: [], allowed: [], origin: [],
+    sites: places.map((site) => ({site, step: "fill", stage: "commercial", market: ["US"], ...dose}))};
+  many.products.push(scan);
+  const lit = (more) => core.markOf(many, core.siteOf(many, "river"), at(more), core.largest(many));
+  assert.equal(core.sizeOf(core.siteOf(many, "river"), scan), 0);
+  assert.deepEqual([lit().fill, lit().tone, lit().r, lit().figure], ["solid", "up", core.SMALL_R, ""]);
+  assert.deepEqual([lit({product: "7"}).fill, lit({product: "7"}).dim], ["solid", false]);
+  assert.equal(lit({view: "supply"}).fill, "solid");
+  const told = core.supply(many).find((p) => p.key === "7");
+  assert.deepEqual(told.named.map((x) => [x.town, x.ids.length, x.wide]), [["Across the US", 3, true]]);
+});
+
 test("a plant no US source names says whose register does", () => {
   const says = (...markets) => core.onlyFor({markets: new Set(markets)});
   assert.deepEqual([says("US"), says("EU", "US"), says("World", "Asia"), says()], ["", "", "", ""]);

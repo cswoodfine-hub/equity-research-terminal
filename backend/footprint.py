@@ -77,7 +77,10 @@ AHEAD = ("announced", "construction", "built", "approved")   # capacity still to
 BUILT = ("operating", "built", "closing")
 SOLE = {"only": "Only plant, by the company's own account",
         "own_only": "The company's only plant of its own for this",
-        "one_of_two": "One of two plants, by the company's own account"}
+        "one_of_two": "One of two plants, by the company's own account",
+        "one_of_many": "One of many plants that each make it for patients nearby"}
+SPREAD = "one_of_many"       # a dose that lasts hours is made near each patient, so no one plant
+                             # holds up its sales
 RESULTS = {"NAI": "No action", "VAI": "Voluntary action", "OAI": "Official action"}
 WORST = ("NAI", "VAI", "OAI")
 # FDA areas that look at how a product is made. Trial inspections (Bioresearch Monitoring),
@@ -443,10 +446,14 @@ class Reading:
         ``value`` is products in the company's own reported revenue, so ``share`` is a share
         of something. A product a partner books is given at the partner's figure with no
         share. ``others`` are made there too and stand outside that total: an older year, or
-        a year when another company sold the product. ``size`` is what the marker is drawn at."""
-        made: dict = {}
+        a year when another company sold the product. ``size`` is what the marker is drawn at.
+        ``spread`` names what is made there and at many plants like it, which rests on none."""
+        made, spread = {}, {}
         for row in links:
             if not (row["counted"] and row["mine"] and row["revenue"]):
+                continue
+            if row["sole"] == SPREAD:
+                spread[row["product"]] = self.alike(row["asset_id"])
                 continue
             have = made.setdefault(row["asset_id"], {
                 "name": row["product"], **row["revenue"], "owner": row["owner"], "sole": "",
@@ -467,7 +474,13 @@ class Reading:
                 "share": value / total["value"] if share else None,
                 "only": sum(m["value"] for m in only), "only_products": [m["name"] for m in only],
                 "only_share": sum(m["value"] for m in only) / total["value"] if share else None,
-                "others": others, "size": value or sum(m["value"] for m in others)}
+                "others": others, "size": value or sum(m["value"] for m in others),
+                "spread": [{"name": name, "plants": n} for name, n in sorted(spread.items())]}
+
+    def alike(self, asset_id: int | None) -> int:
+        """How many plants make a medicine that each of them makes for the patients nearby."""
+        return len({r["site_id"] for r in self.links if r["sole"] == SPREAD
+                    and r["asset_id"] == str(asset_id) and r["stage"] == "commercial"})
 
     def event(self, row: dict) -> dict:
         return {"id": row["event_id"], "site": row["site_id"], "ticker": row["ticker"],
@@ -583,7 +596,7 @@ class Reading:
         out = []
         for have in found.values():
             made = [s for s in have["sites"] if s["counted"]]
-            have["placed"] = bool(made)
+            have["placed"], have["alike"] = bool(made), self.alike(have["asset_id"])
             have["inside"] = self.inside(have["revenue"], have["owner"], ticker)
             have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
             # Where a US source (a US label, a filing) names a plant, where only the EU

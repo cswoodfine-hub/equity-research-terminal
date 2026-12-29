@@ -288,6 +288,72 @@ def test_only_a_product_on_sale_counts(page):
     assert viking["matters"] and viking["answers"]["plants"]["lead"].startswith("Viking has nothing on sale")
 
 
+def _alike(tmp_path, n):
+    """The registers with Vyjuvek made at ``n`` plants alike and nowhere else."""
+    root = tmp_path / "alike"
+    shutil.copytree(footprint.REGISTERS, root)
+    book = footprint.load(root)
+    ours = [r for r in book["links"] if r["product"] == "Vyjuvek" and r["stage"] == "commercial"]
+    gone = {f"link:{r['link_id']}" for r in ours}
+    known = {r["site_id"] for r in book["roles"] if r["ticker"] == "KRYS"}
+    places = [s["site_id"] for s in book["sites"] if s["country"] == "US"
+              and s["site_id"] not in known][:n]
+    links = [{**ours[0], "link_id": f"{at}.vyjuvek.fill", "site_id": at, "step": "fill",
+              "sole": "one_of_many", "note": ""} for at in places]
+    backed = next(r for r in book["evidence"] if gone & set(r["subject"].split(";")))
+    roles = [{**next(r for r in book["roles"] if r["ticker"] == "KRYS"), "site_id": at,
+              "role_id": f"KRYS.{at}", "role": "contract"} for at in places]
+    tables = {"links": [r for r in book["links"] if r not in ours] + links,
+              "roles": book["roles"] + roles,
+              "evidence": [{**r, "subject": ";".join(s for s in r["subject"].split(";")
+                                                      if s not in gone)} for r in book["evidence"]
+                           if set(r["subject"].split(";")) - gone]
+              + [{**backed, "fields": "", "subject": f"link:{r['link_id']};role:KRYS.{r['site_id']}"}
+                 for r in links]}
+    for table, rows in tables.items():
+        with open(root / f"{table}.csv", "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+    return root, places
+
+
+def test_a_dose_made_at_many_plants_alike_rests_on_none_of_them(conn, tmp_path):
+    """A scan's dose is made at the pharmacy nearest the patient. Each is lit, none is sized,
+    and the medicine still counts as one whose plants are known."""
+    root, places = _alike(tmp_path, 12)
+    assert footprint_check.problems(footprint.load(root)) == []
+    got = footprint.for_company(conn, "KRYS", as_of=TODAY, root=root)
+    made = [s for s in got["sites"] if s["id"] in places]
+    assert len(made) == 12 and all(s["revenue"]["size"] == 0 for s in made)
+    assert made[0]["revenue"]["spread"] == [{"name": "Vyjuvek", "plants": 12}]
+    vyjuvek = next(p for p in got["products"] if p["name"] == "Vyjuvek")
+    assert vyjuvek["alike"] == 12 and vyjuvek["placed"]
+    assert got["revenue"]["placed_share"] == 1.0
+    assert got["answers"]["plants"]["lead"] == (
+        "100% of Krystal Biotech's 2025 revenue, $389m, comes from Vyjuvek, which 12 plants "
+        "each make for patients nearby.")
+
+
+def test_a_few_plants_are_not_many(tmp_path):
+    root, _ = _alike(tmp_path, 3)
+    assert any("called one of many, and 3 plants are on file" in line
+               for line in footprint_check.problems(footprint.load(root)))
+
+
+def test_what_is_left_beside_a_spread_dose_is_said():
+    top = {"id": "a", "place": "North Billerica, Massachusetts",
+           "revenue": {"value": 4e8, "size": 4e8, "share": 0.27}, "links": []}
+    scan = {"name": "Pylarify", "alike": 68, "inside": True, "share": 0.64,
+            "revenue": {"value": 9.89e8, "unit": "USD", "year": 2025}}
+    lead, more = words.plants({"name": "Lantheus", "researched": {"on": TODAY}, "matters": ["a"],
+                               "sites": [top], "products": [scan]})
+    assert lead == ("64% of Lantheus' 2025 revenue, $989m, comes from Pylarify, which 68 plants "
+                    "each make for patients nearby.")
+    assert more == ("Of the rest, North Billerica, Massachusetts matters most, with 27% of "
+                    "revenue.")
+
+
 def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_makes_it(page):
     """Krystal's second plant is built and makes nothing for sale, so it carries no revenue and
     the answer still says it is there."""

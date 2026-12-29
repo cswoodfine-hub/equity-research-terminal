@@ -37,6 +37,9 @@ file under `data/`, so a corrected address there would make the terminal value 7
 2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
    `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
    `one_of_two` one of two.
+   `one_of_many` is the exception and needs no quote: ten or more plants on file each make the
+   same dose for the patients nearby, as a pharmacy does for a scan. No one of them holds up its
+   sales, so the page lights each and counts the sales at none.
 3. **A place appears once.** If two companies use it, it has two rows in `roles.csv`. If FDA holds it
    under two numbers, `fei` lists both with a semicolon between them. A medicine two covered companies
    both sell has a row in `links.csv` for each, under its own `asset_id`, and a company's page shows its own.

@@ -143,10 +143,19 @@ def _coming(page: dict, drugs: list) -> str:
 def plants(page: dict) -> tuple:
     """What depends on one place?"""
     name, sites = page["name"], {s["id"]: s for s in page["sites"]}
-    if not page["researched"] or not page["matters"]:
+    wide = max((p for p in page["products"] if p["alike"] and p["inside"]),
+               key=lambda p: p["revenue"]["value"], default=None)
+    if not page["researched"] or not (page["matters"] or wide):
         return _nothing(page)
-    top = sites[page["matters"][0]]
-    held = top["revenue"]
+    top = sites[page["matters"][0]] if page["matters"] else None
+    held = top["revenue"] if top else {"value": 0, "size": 0, "share": None}
+    if wide and wide["revenue"]["value"] > held["value"]:
+        sales = wide["revenue"]
+        return (f"{wide['share']:.0%} of {_owned(name)} {sales['year']} revenue, "
+                f"{money(sales['value'], sales['unit'])}, comes from {wide['name']}, which "
+                f"{_count(wide['alike'], 'plant')} each make for patients nearby.",
+                f"Of the rest, {top['place']} matters most, with {held['share']:.0%} of revenue."
+                if held["share"] else _covered(page))
     if not held["size"]:
         planned = [s for s in sites.values()
                    if any(l["mine"] and l["stage"] == "planned" for l in s["links"])]

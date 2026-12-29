@@ -199,10 +199,14 @@ const makes = (site, product) => product.sites.some((x) => x.site === site.id);
 export const SMALL_R = 5;
 export const LARGE_R = 17;
 
+/** A dose that lasts hours is made near each patient, at many plants alike. No one of them
+ * holds up its sales, so its marks are lit and never sized. */
+export const SPREAD = "one_of_many";
+const spreads = (site, product) => site.links.some((l) => l.mine && l.counted && l.sole === SPREAD && (!product || String(l.asset_id || l.product) === product.key));
 /** The sales a mark is drawn at: the site's, or one product's where it is made there. */
 export function sizeOf(site, product) {
   if (!product) return site.revenue.size;
-  const here = product.sites.some((x) => x.site === site.id && x.counted);
+  const here = product.sites.some((x) => x.site === site.id && x.counted && x.sole !== SPREAD);
   return here && product.revenue ? product.revenue.value : 0;
 }
 /** Area follows sales, so twice the sales reads as twice the mark. */
@@ -265,6 +269,7 @@ export function markOf(page, site, s, most) {
   };
   if (s.view === "plants") {
     if (size > 0) { mark.tone = "up"; mark.fill = "solid"; mark.figure = money(size, page.revenue.total ? page.revenue.total.unit : "USD"); }
+    else if (spreads(site, product)) { mark.tone = "up"; mark.fill = "solid"; mark.rank += 0.002; }
     else if (site.group && planned) { mark.tone = "up"; mark.rank += 0.001; }
   } else if (s.view === "fda") {
     const state = FDA[site.fda.state] || FDA.none;
@@ -275,7 +280,7 @@ export function markOf(page, site, s, most) {
     mark.figure = site.fda.ended ? dateText(site.fda.ended) : "";
   } else if (s.view === "supply") {
     // Small marks: the colour under them, which is the country's rate, is what this view says.
-    mark.tone = "text"; mark.fill = size > 0 ? "solid" : "none"; mark.r = SMALL_R + (mark.r - SMALL_R) * 0.4;
+    mark.tone = "text"; mark.fill = size > 0 || spreads(site, product) ? "solid" : "none"; mark.r = SMALL_R + (mark.r - SMALL_R) * 0.4;
   } else if (s.view === "china") {
     const names = [...new Set(site.links.filter((l) => l.mine && l.counted).map((l) => l.product))];
     mark.dim = site.country !== CHINA; mark.ring = false; mark.r = 8;
@@ -645,21 +650,22 @@ export function fdaCounts(page) {
 /** Each product on sale with where it is made for the US and the rate that country meets.
  * ``named`` are plants a US source names, ``eu`` plants only the EU register does, ``asia``
  * plants only a licence in Taiwan or Singapore does. Plants in one town are one place, with
- * how many there are. */
+ * how many there are, and so are the many plants alike that a country has (``wide``). */
 export function supply(page) {
   const rate = (code) => (page.tariff.countries[code] || {}).rate;
-  const places = (ids) => {
-    const out = new Map();
+  const places = (p, ids) => {
+    const out = new Map(), many = new Set(p.sites.filter((x) => x.sole === SPREAD).map((x) => x.site));
     for (const x of ids.map((id) => siteOf(page, id)).filter(Boolean)) {
-      const key = `${town(x)}|${x.country}`;
+      const wide = many.has(x.id), at = wide ? `Across ${x.country === "US" ? "the US" : x.country_name}` : town(x);
+      const key = `${at}|${x.country}`;
       if (out.has(key)) out.get(key).ids.push(x.id);
-      else out.set(key, {ids: [x.id], town: town(x), country: x.country, rate: rate(x.country)});
+      else out.set(key, {ids: [x.id], town: at, country: x.country, rate: rate(x.country), wide});
     }
     return [...out.values()];
   };
   return page.products.filter((p) => p.revenue && [p.us_named, p.eu_only, p.asia_only, p.origin, p.allowed].some((x) => x.length))
     .map((p) => ({key: p.key, name: p.name, revenue: p.revenue,
-      named: places(p.us_named), eu: places(p.eu_only), asia: places(p.asia_only), allowed: places(p.allowed),
+      named: places(p, p.us_named), eu: places(p, p.eu_only), asia: places(p, p.asia_only), allowed: places(p, p.allowed),
       origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))}));
 }
 

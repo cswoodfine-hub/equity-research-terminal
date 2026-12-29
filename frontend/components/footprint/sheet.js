@@ -63,6 +63,9 @@ function rests(page, x) {
       h("p", null, of, r.only > 0 && h("span", {class: "hero-only"}, h("span", {class: "ring-key", "aria-hidden": "true"}),
         `${core.alone(page, x)} for ${money(r.only, r.unit)} of it, by the company's own account.`)));
   }
+  if (!r.size && r.spread.length) {
+    return h("p", {class: "lead"}, `${r.spread.map((m) => `One of ${m.plants} plants on file that make ${m.name}`).join(". ")}. Each serves patients nearby, so no sales are counted here.`);
+  }
   if (r.others.length) {
     return h("div", {class: "hero", "data-lead": ""}, h("div", {class: "hero-figure"}, money(r.size, r.others[0].unit)),
       h("p", null, `${r.others[0].year} sales of ${list(r.others.map((o) => o.name))}, which ${page.name} did not book itself that year.`));
@@ -232,8 +235,9 @@ function product(page, p, act) {
       h("button", {class: "btn", type: "button", onclick: () => act.goto("Forecast", p.asset_id)}, "Open in Forecast")),
     steps.length ? steps.map((t) => section(t.label, folding(t.id, t.at.map((x) => {
       const place = core.siteOf(page, x.site);
-      return siteRow(place, h("span", {class: "words"}, place.group === "own" ? "Own" : place.role === "contract" ? "Contract" : "Partner"), act, [place.place, core.STAGES[x.stage], x.sole && core.made(page, place).find((m) => m.key === p.key).sole_text].filter(Boolean).join(" \u00b7 "));
+      return siteRow(place, h("span", {class: "words"}, place.group === "own" ? "Own" : place.role === "contract" ? "Contract" : "Partner"), act, [place.place, core.STAGES[x.stage], x.sole && x.sole !== core.SPREAD && core.made(page, place).find((m) => m.key === p.key).sole_text].filter(Boolean).join(" \u00b7 "));
     }), {cls: "rows"}))) : quiet("No source read ties this medicine to a plant."),
+    p.alike > 0 && quiet(`${p.alike} plants each make it for patients nearby, so no sales are counted at any one of them.`),
     section("For the US market", quiet(named ? `A US source names ${count(named, "plant")}.` : "No US source read names a plant.",
       more.length > 0 && ` ${more.join(", and ")}${more.length > 1 ? ". Neither says" : ", which does not say"} what is shipped to the US.`),
     page.countries.filter((c) => c.kind === "origin" && c.product === p.name).map((c) => fact(c.name, c.text, c)))];
@@ -314,7 +318,7 @@ function standing(page, act) {
 
 function supply(page, act) {
   const t = page.tariff, [grade, box] = proof(t);
-  const spot = (x) => h("button", {class: "spot", type: "button", onclick: () => act.pick(x.ids.length > 1 ? {kind: "group", ids: x.ids} : {kind: "site", id: x.ids[0]}, true)},
+  const spot = (p) => (x) => h("button", {class: "spot", type: "button", onclick: () => x.wide ? act.product(p.key) : act.pick(x.ids.length > 1 ? {kind: "group", ids: x.ids} : {kind: "site", id: x.ids[0]}, true)},
     x.ids.length > 1 ? `${x.town} (${x.ids.length} plants) ` : `${x.town} `, h("span", {class: "rate", "data-tone": core.rateTone(x.rate)}, x.country === "US" ? "US" : `${x.rate}%`));
   const rows = core.supply(page);
   const rate = (c) => h("span", {class: "spot is-flat"}, `${c.name} `, c.rate !== undefined && h("span", {class: "rate", "data-tone": core.rateTone(c.rate)}, `${c.rate}%`));
@@ -322,11 +326,11 @@ function supply(page, act) {
     h("p", {class: "lead"}, t.summary),
     section(cap("Where each medicine is made", "by sales"), folding("supply", rows.map((p) => h("div", {class: "med"},
       h("div", {class: "supply-row"}, h("button", {class: "link", type: "button", onclick: () => act.product(p.key)}, p.name), h("span", {class: "num"}, money(p.revenue.value, p.revenue.unit))),
-      p.named.length > 0 && h("div", {class: "med-sub"}, "Named by a US source: ", p.named.map(spot)),
-      p.eu.length > 0 && h("div", {class: "med-sub"}, "Named only for the EU: ", p.eu.map(spot)),
-      p.asia.length > 0 && h("div", {class: "med-sub"}, "Named only for Taiwan or Singapore: ", p.asia.map(spot)),
+      p.named.length > 0 && h("div", {class: "med-sub"}, "Named by a US source: ", p.named.map(spot(p))),
+      p.eu.length > 0 && h("div", {class: "med-sub"}, "Named only for the EU: ", p.eu.map(spot(p))),
+      p.asia.length > 0 && h("div", {class: "med-sub"}, "Named only for Taiwan or Singapore: ", p.asia.map(spot(p))),
       p.origin.length > 0 && h("div", {class: "med-sub"}, "US label says it comes from: ", p.origin.map(rate)),
-      p.allowed.length > 0 && h("div", {class: "med-sub"}, "Allowed in the US, not shown to happen: ", p.allowed.map(spot)))), {least: 2, weight: 3})),
+      p.allowed.length > 0 && h("div", {class: "med-sub"}, "Allowed in the US, not shown to happen: ", p.allowed.map(spot(p))))), {least: 2, weight: 3})),
     t.rules.length > 0 && more("Rules for whole classes of medicine", t.rules.map((r) => fact(r.label, [`${r.rate}%`, h("span", {class: "dated-more"}, [r.basis, r.note].filter(Boolean).join(". "))], r))),
     quiet("The rate is the one for the country. Which rate a given medicine pays is not worked out here, and no cost is taken from any value.")];
 }

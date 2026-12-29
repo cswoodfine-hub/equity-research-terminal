@@ -42,6 +42,9 @@ companies again. `footprint/README.md` is the contract for the registers and the
 - **Sales at a plant** are the latest full year's sales of each product with a `commercial` link
   there, each product once, in full. No filing splits a product between plants, so two plants are
   never added together, and the page says so.
+- **A scan dose made at dozens of plants** (Pylarify) is the exception. Its isotope lasts hours, so
+  each plant serves the patients near it and no one plant holds up its sales. Each mark is lit and
+  none is sized by it, and the sentence says how many plants make it.
 - **A product another company books** (Carvykti on Legend's page) is shown in full under that
   company's name, with no share of the reader's company.
 - **A product last sold in another year** is named beside the figure and is not in it.

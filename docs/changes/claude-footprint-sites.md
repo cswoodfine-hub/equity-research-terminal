@@ -16,6 +16,8 @@ identical.
     point against GeoNames, and 64 random links by hand (one wrong, its whole class then tested).
 - **A plant only a Taiwan or Singapore licence names** carries the market `Asia`. It counts towards the
   sales at the plant and never as a US source.
+- **`one_of_many` in `links.csv`** marks a dose that ten or more plants each make for the patients near
+  them (Lantheus's Pylarify). No plant is credited with its sales, and it still counts as placed.
 - **`owned` in `roles.csv` means the company runs the site.** It says nothing on the freehold, and the
   page reads "Own plant" and "Runs it".
 - **Letters are about a plant.** Advertising letters are left out, warning letters go back three years,

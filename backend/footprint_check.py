@@ -21,7 +21,8 @@ import db
 import footprint_registry as registry
 from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, OFFICIAL,
                        PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
-                       SOLE, SOURCE_KINDS, STAGES, STEPS, day, for_company, load, numbers)
+                       SOLE, SOURCE_KINDS, SPREAD, STAGES, STEPS, day, for_company, load,
+                       numbers)
 from footprint_words import money
 
 SEED = ROOT / "data" / "companies_seed.csv"
@@ -30,6 +31,7 @@ COAST = 0.1          # degrees a harbour plant may stand off the coast the outli
 FAR = 0.5            # and a town, which the outlines leave out where its island is small
 TWICE_KM = 10        # two points of one name this close are one town
 WHY = ("name", "postcode", "region")     # how the registry's point for a town was found wrong
+MANY = 10            # plants that make one medicine alike before it can be said to rest on none
 QUOTE_WORDS = 15     # a quote from a web page is shorter than this, and there is one a page
 
 # The evidence a subject like "site:novato-biomarin" is about, and the fields of a row that
@@ -361,13 +363,23 @@ def _evidence(book: dict, ids: dict) -> list:
                 parts.setdefault((subject, field), []).append(row)
     out += [f"source {source}: {len(quoted)} different quotes, and one is the most to print"
             for source, quoted in said.items() if len(quoted) > 1]
+    alike: dict = {}
+    for row in book["links"]:
+        if row["sole"] == SPREAD and row["stage"] == "commercial":
+            alike.setdefault((row["ticker"], row["product"], row["step"]), set()).add(row["site_id"])
     for kind, table in SUBJECTS.items():
         for row in book[table]:
             subject = f"{kind}:{row[KEYS[table]]}"
             if subject not in whole:
                 out.append(f"{subject}: nothing backs it")
+            # Being one of many is counted from the rows themselves, where every other claim
+            # about how many plants there are is the company's to make.
+            spread = kind == "link" and row["sole"] == SPREAD
+            n = len(alike.get((row["ticker"], row["product"], row["step"]), ())) if spread else 0
+            if spread and n < MANY:
+                out.append(f"{subject}: called one of many, and {n} plants are on file")
             out += [f"{subject}: nothing backs its {field}" for field in FIELDS.get(kind, ())
-                    if row[field] and (subject, field) not in parts]
+                    if row[field] and (subject, field) not in parts and not spread]
     out += [f"{subject}: called an only plant, and no quote says so"
             for (subject, field), rows in parts.items() if field == "sole"
             and not any(re.search(r"\b(only|sole|single|one of two)\b", r["quote"], re.I)
