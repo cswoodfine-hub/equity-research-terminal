@@ -37,9 +37,9 @@ const drug = (id, n, t, rk, o, over = {}) => ({id, n, t, st: "Marketed", bx: fal
   reg: {participants: 1200, form: "SC", frequency: "every 2 wk"}, tr: 3, li: ["Won 2 of 2 endpoints in 2 trials.", "Serious adverse events: 1.7 points more than placebo (3% against 1%), averaged."], care: null, ...over});
 const cand = (a, over = {}) => ({id: a.id, n: a.n, t: a.t, st: a.st, mk: a.st === "Marketed", br: "Brand " + a.id, me: "an inhibitor", bx: a.bx, tr: 2, wr: 1, m: {per_share: 3.2, pos: 0.5, peak_revenue: 1200, peak_year: 2031, currency: "USD"}, ...over});
 const assets = [drug(1, "Alphamab", "NVO", 1, 88), drug(2, "Betanib <b>", "LLY", 2, 80), drug(3, "Gammacept", "LLY", null, null, {pl: false, st: "Phase 3"})];
-const gain = (benefit, n, name) => ({name, ticker: "LLY", nct_id: "NCT1", phase: "Phase 3", weeks: 12, arm: "drug", n, value: 20, placebo: 10, reference_kind: "placebo", benefit, estimate: null, ci: null, flags: []});
+const gain = (benefit, n, name, proven = n >= 50) => ({proven, name, ticker: "LLY", nct_id: "NCT1", phase: "Phase 3", weeks: 12, arm: "drug", n, value: 20, placebo: 10, reference_kind: "placebo", benefit, estimate: null, ci: null, flags: []});
 const disease = (over = {}) => ({id: 7, name: "Dermatitis, Atopic", measures: [{key: "easi", measure: "EASI-75", drugs: 2}, {key: "iga", measure: "IGA", drugs: 1}],
-  ends: [{key: "easi", title: "EASI-75", measure: "EASI-75", units: "percentage points", rows: [gain(31.4, 40, "Tiny"), gain(22.5, 400, "Big")]}],
+  ends: [{key: "easi", title: "EASI-75", measure: "EASI-75", units: "percentage points", rows: [gain(22.5, 400, "Big"), gain(26, 60, "Middling"), gain(31.4, 40, "Tiny")]}],
   assets, method: {efficacy: "a", safety: "b", evidence: "c", overall: "d", uncertainty: "e", caveat: "f"}, cands: assets.map((a) => cand(a)),
   safety: [{asset_id: 1, name: "Alphamab", ticker: "NVO", trials: 1, control_kind: "placebo", participants: 900, placebo_participants: null, withdrawn_rate: 0.05, placebo_withdrawn_rate: 0.02, serious_rate: null, placebo_serious_rate: null}], ...over});
 const holder = (ticker, rank, value, pipeline) => ({ticker, name: ticker, rank, ranked: rank !== null, overall: rank === null ? null : 90 - 10 * rank, scores: {value: 80, pipeline: 60, clinical: null, durability: 40},
@@ -138,8 +138,27 @@ test("Indications opens on a leading disease the company is in, best drug first"
   assert.match(page({t: "LLY", tab: "Indications", drop: "cands"}), /data-act="card" data-v="3"/);
 });
 
-test("the biggest gain named is one measured in a hundred people where there is one", () => {
-  assert.match(text(page({t: "LLY", tab: "Indications"})), /\+22\.5 points\. Big, the biggest gain over its control in 100 people or more/);
+test("the biggest gain named is a win, in the order it was served", () => {
+  const said = () => text(page({t: "LLY", tab: "Indications"}));
+  assert.match(said(), /22\.5 points better\. Big, the biggest win over its control in 100 people or more/);
+  const at = (rows, units = "months") => { const x = disease(); x.ends[0] = {...x.ends[0], units, rows}; D.inds.set(7, x); };
+  at([gain(9.9, 300, "Missed", false), gain(4.2, 60, "Won")]);
+  assert.match(said(), /4\.2 months longer\. Won, the biggest win over its control, in only 60 people/);
+  at([gain(1.25, 156, "Fewer")], "exacerbations a year");
+  assert.match(said(), /1\.3 fewer exacerbations a year\. Fewer/);
+  at([gain(9.9, 300, "Missed", false)]);
+  assert.match(said(), /No clear winner\. No drug here has beaten its control/);
+  D.inds.set(7, disease());
+});
+
+test("a drug left out of the ranking says why", () => {
+  const x = disease();
+  x.assets[2] = {...x.assets[2], e: 70, s: 60, v: 50, why: "supportive care"};
+  D.inds.set(7, x);
+  page({t: "LLY", tab: "Indications"});
+  assert.doesNotMatch(CHARTS.imap(600, 300, 11), /Gammacept/, "nor is it on the map");
+  assert.match(page({t: "LLY", tab: "Indications", drop: "cands"}), /Not ranked: supportive care/);
+  D.inds.set(7, disease());
 });
 
 test("a disease nobody has scored, or one still being read, says so", () => {

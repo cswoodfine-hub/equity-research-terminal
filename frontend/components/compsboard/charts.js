@@ -113,10 +113,10 @@ export const CHARTS = {
 
   imap(w, h, F) {
     const x = ind(), L = placed(x.assets), cur = (L.find((q) => q.id === S.drug) || L[0] || {}).id, one = (v) => (num(v) ? Math.round(v) : "–");
-    const pts = x.assets.filter((q) => num(q.e) && num(q.s)).map((q) => {
+    const pts = L.filter((q) => num(q.e) && num(q.s)).map((q) => {
       const n = dn(x, q), on = q.id === cur;
-      return {x: q.s, y: q.e, l: n.length > 17 ? n.slice(0, 16) + "…" : n, wide: 1, v: q.id, act: "drug", r: F * 0.8 + 4 * (q.v || 0) / 100, in: q.pl ? q.rk : "", c: on ? "#4FB3BF" : q.t === S.t ? "#62B08F" : "#75888E",
-        sc: q.bx ? "#D9B26B" : null, dash: q.bx, hollow: q.st !== "Marketed", front: on ? 2 : q.t === S.t || (q.pl && q.rk <= 3) ? 1 : 0,
+      return {x: q.s, y: q.e, l: n.length > 17 ? n.slice(0, 16) + "…" : n, wide: 1, v: q.id, act: "drug", r: F * 0.8 + 4 * (q.v || 0) / 100, in: q.rk, c: on ? "#4FB3BF" : q.t === S.t ? "#62B08F" : "#75888E",
+        sc: q.bx ? "#D9B26B" : null, dash: q.bx, hollow: q.st !== "Marketed", front: on ? 2 : q.t === S.t || q.rk <= 3 ? 1 : 0,
         tip: `${q.n}, ${coName(q.t)}, ${q.st}. Works ${one(q.e)}, safe ${one(q.s)}, proof ${one(q.v)}.${q.bx ? " Boxed warning." : ""} Press to see why.`};
     });
     const top = pts.length ? Math.max(...pts.map((p) => p.y)) : 0;

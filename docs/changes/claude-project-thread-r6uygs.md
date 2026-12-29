@@ -11,6 +11,10 @@ the page, so a wrong ranking is easier to see than it was.
 - **`frontend/components/compsboard/`: one frame, the whole tab** (`docs/design/comps-tab.md`). Companies,
   Indications, Disease areas and Pipelines each have a large map, a ranked board and a panel that says why the
   company or drug pressed stands where it does.
+- **It reads pull request 146's `proven` and `why_not`.** A drug is named the biggest win only where the API serves it as
+  proven, in the served order; where none is, the page says there is no clear winner. A drug the scorecard leaves
+  out is off the map and the board, and says why in the list of all drugs. Without 146 no drug is proven and every
+  disease reads "no clear winner". Read with 146 merged in: all 250 diseases, 124 with a winner, none broken.
 - **`core.js` has one home.** The board imports it from `components/compsval` at the address Streamlit serves that
   component at (`../components.compsval.compsval/core.js`), so `compsboard/__init__.py` imports `compsval` to
   register it. Renaming that component breaks the board; a test holds the name.

@@ -37,7 +37,7 @@ def scored_drug(n, rank, **over):
             "efficacy": {"score": 80, "lines": ["Won 1 of 1."]}, "evidence": {"score": 60},
             "safety": {"score": 50, "lines": ["No difference."], "read_with_care": None},
             "regimen": {"participants": 100, "dose": "5 mg", "purpose": "long text"},
-            "trials_with_results": 2, "long": "not drawn", **over}
+            "trials_with_results": 2, "why_not": None if rank else "supportive care", "long": "not drawn", **over}
 
 
 ANSWERS = {
@@ -47,7 +47,7 @@ ANSWERS = {
         "indication": {"id": 7, "name": "Asthma", "class_view": False},
         "endpoints": [{"key": "fev", "measure": "FEV1", "drugs": 2, "x": 1}],
         "endpoint": {"key": "fev", "title": "FEV1", "measure": "FEV1", "units": "litres"},
-        "ranked": [{"asset_id": 1, "name": "Drug 1", "benefit": 0.2, "title": "not drawn"}],
+        "ranked": [{"asset_id": 1, "name": "Drug 1", "benefit": 0.2, "proven": True, "title": "not drawn"}],
         "scorecard": {"assets": [scored_drug(1, 1), scored_drug(2, None)], "method": {"efficacy": "e", "x": "y"}}},
     "/indications/7/overview?endpoint=a%20b%2Fc": {"endpoint": None},
     "/indications/7/landscape": {
@@ -106,7 +106,8 @@ def test_a_disease_keeps_each_figure_under_its_short_name():
     assert (first["id"], first["o"], first["e"], first["s"], first["v"], first["rk"], first["rr"], first["pl"]) \
         == (1, 70.5, 80, 50, 60, 1, [1, 2], True)
     assert first["li"] == ["Won 1 of 1.", "No difference."] and first["reg"]["dose"] == "5 mg"
-    assert got["assets"][1]["pl"] is False
+    assert got["assets"][1]["pl"] is False and got["assets"][1]["why"] == "supportive care"
+    assert got["ends"][0]["rows"][0]["proven"] is True
     assert got["cands"][0]["tr"] == 2 and got["cands"][0]["m"] is None and got["cands"][0]["br"] is None
     assert got["ends"][0]["rows"][0]["benefit"] == 0.2
     assert "not drawn" not in json.dumps(got) and "cls" not in got

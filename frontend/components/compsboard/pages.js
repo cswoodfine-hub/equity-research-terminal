@@ -57,19 +57,22 @@ function drugBoard(x, L) {
 
 /* Each drug's gain over its own control on one shared measure. */
 export const endOf = (x) => (S.end && S.end !== (x.ends[0] || {}).key ? D.ends.get(`${x.id}|${S.end}`) : x.ends[0]);
+/** A win in words: how far ahead of its control, on a measure where more may be worse. */
+const better = (v, u) => { const t = Math.abs(v).toFixed(1); return / (per|a) year/.test(u) ? `${t} fewer ${u}` : /months/.test(u) ? `${t} months longer` : /points/.test(u) ? `${t} points better` : `Better by ${t} ${u || ""}`; };
 const readable = (e) => e && e.rows.length > 0 && e.units !== "participants";
 function effectSaid(x) {
   const e = endOf(x);
   if (!readable(e)) return {a: "No clean measure", s: "The trials here share no measure of benefit on file."};
-  const l = [...e.rows].sort((a, b) => b.benefit - a.benefit), top = l.find((q) => q.n >= 100) || l[0];
-  return {a: `${top.benefit >= 0 ? "+" : "−"}${Math.abs(top.benefit).toFixed(1)} ${(e.units || "").replace("percentage points", "points")}`, tone: top.benefit > 0 ? "up" : "down", s: `${top.name}, the biggest gain over its control${top.n < 100 ? `, in only ${top.n} people` : " in 100 people or more"}.`};
+  const top = e.rows.find((q) => q.proven);      // served in order: wins on 100 people or more first
+  if (!top) return {a: "No clear winner", s: "No drug here has beaten its control on this measure in 50 people or more."};
+  return {a: better(top.benefit, e.units), tone: "up", s: `${top.name}, the biggest win over its control${top.n < 100 ? `, in only ${top.n} people` : " in 100 people or more"}.`};
 }
 function effect(x) {
   const e = endOf(x), g = "8.2rem 3rem minmax(0,1fr) 3.8rem 3.8rem 3.4rem", M = x.measures || [];
   const pick = M.length > 1 ? `<label class="mpick"><select data-pick="end" aria-label="Measure">${M.map((m) => `<option value="${esc(m.key)}"${m.key === (S.end || (x.ends[0] || {}).key) ? " selected" : ""}>${esc(m.measure)} · ${plu(m.drugs, "drug")}</option>`).join("")}</select></label>` : e ? `<p class="el s m">${esc(e.title)}</p>` : "";
   if (S.end && !e) return `${pick}<p class="empty">Reading this measure.</p>`;
   if (!e || !e.rows.length) return `${pick}<p class="empty">No drug posted a shared measure.</p>`;
-  const rows = [...e.rows].sort((a, b) => b.benefit - a.benefit), mx = Math.max(1e-9, ...rows.map((r) => Math.abs(r.benefit))), fig = (v) => (num(v) ? +v.toFixed(1) : "—");
+  const rows = e.rows, mx = Math.max(1e-9, ...rows.map((r) => Math.abs(r.benefit))), fig = (v) => (num(v) ? +v.toFixed(1) : "—");
   const row = (r) => `<div class="tr${r.ticker === S.t ? " me" : ""}" style="grid-template-columns:${g}"${tip(`${r.name}: ${r.arm} against ${r.reference_arm || r.reference_kind}, ${r.phase}, ${num(r.weeks) ? `${Math.round(r.weeks)} weeks, ` : ""}${r.nct_id}.${num(r.estimate) ? ` Ratio ${r.estimate}${r.ci ? ` (${r.ci.join(" to ")})` : ""}.` : ""}${(r.flags || []).length ? " Read with care: " + r.flags.join(", ") + "." : ""}`)}><span class="el">${esc(r.name)}</span><span class="mo s m">${r.ticker}</span><span class="gain"><i style="width:${74 * Math.abs(r.benefit) / mx}%;background:${r.benefit >= 0 ? "linear-gradient(90deg,#24584A,#4C9A7A)" : "#8E4431"};opacity:${r.n < 100 ? 0.45 : 1}"></i><b class="mo ${r.benefit >= 0 ? "up" : "down"}">${r.benefit >= 0 ? "+" : "−"}${Math.abs(r.benefit).toFixed(1)}</b></span><span class="n">${fig(r.value)}</span><span class="n m">${fig(r.placebo)}</span><span class="n ${r.n < 100 ? "flag" : "m"}">${r.n ?? "—"}</span></div>`;
   return `${pick}<div class="tb" data-fit="1.45"><div class="tr hd" style="grid-template-columns:${g}"><span></span><span></span><span class="el">gain, ${esc((e.units || "").replace("percentage points", "% points"))}</span><span class="r">drug</span><span class="r">control</span><span class="r">people</span></div>${rows.map(row).join("")}</div><div class="key"><span>separate trials, not head to head</span><span class="flag">pale: under 100 people</span></div>`;
 }
@@ -234,8 +237,8 @@ export function pipelines() {
 /* ---- the drop-downs over a page */
 function candidates(x) {
   const r = [...x.cands].sort((a, b) => stageAt(a.st) - stageAt(b.st) || ((b.m || {}).peak_revenue || 0) - ((a.m || {}).peak_revenue || 0)), col = ["Drug", "Company", "Stage", "Mechanism"];
-  const row = (c) => { const a = x.assets.find((q) => q.id === c.id) || {}, m = c.m || {}, cur = m.currency && m.currency !== "USD" ? m.currency + " " : "$"; return `<tr class="${c.t === S.t ? "mi" : ""}" data-act="card" data-v="${c.id}" tabindex="0"><td class="tx">${esc(c.n)}${c.br && c.br !== c.n ? ` <span class="m">${esc(c.br)}</span>` : ""}${c.bx ? '<span class="bx1">!</span>' : ""}</td><td class="tx">${c.t}</td><td class="tx ph ${stageCls(c.st)}">${esc(c.st)}</td><td class="tx m me2">${esc(c.me || "not on file")}</td><td>${c.tr}</td><td>${c.wr ?? 0}</td><td>${num(a.o) ? Math.round(a.o) : "—"}</td><td>${num(m.pos) ? (c.mk ? "" : Math.round(m.pos * 100) + "%") : "—"}</td><td>${num(m.peak_revenue) ? `${cur}${(m.peak_revenue / 1000).toFixed(1)}bn` : "—"}</td><td>${m.peak_year || "—"}</td><td>${big(m.per_share, 2)}</td></tr>`; };
-  return `<div class="scr"><table><tr>${col.map((c) => `<th class="tx">${c}</th>`).join("")}<th>Trials</th><th>Posted</th><th>Score</th><th>Odds</th><th>Peak sales</th><th>Peak year</th><th>$ a share</th></tr>${r.map(row).join("")}</table></div><div class="key"><span>press a drug for everything on it</span><span><span class="bx1">!</span> FDA boxed warning</span><span>odds, peak sales and value are for the whole drug, every disease it is modelled in</span></div>`;
+  const row = (c) => { const a = x.assets.find((q) => q.id === c.id) || {}, m = c.m || {}, cur = m.currency && m.currency !== "USD" ? m.currency + " " : "$"; return `<tr class="${c.t === S.t ? "mi" : ""}" data-act="card" data-v="${c.id}" tabindex="0"><td class="tx">${esc(c.n)}${c.br && c.br !== c.n ? ` <span class="m">${esc(c.br)}</span>` : ""}${c.bx ? '<span class="bx1">!</span>' : ""}</td><td class="tx">${c.t}</td><td class="tx ph ${stageCls(c.st)}">${esc(c.st)}</td><td class="tx m me2">${esc(c.me || "not on file")}</td><td>${c.tr}</td><td>${c.wr ?? 0}</td><td${tip(num(a.o) ? "" : a.why ? `Not ranked: ${a.why}` : "Not ranked")}>${num(a.o) && a.pl ? Math.round(a.o) : "—"}</td><td>${num(m.pos) ? (c.mk ? "" : Math.round(m.pos * 100) + "%") : "—"}</td><td>${num(m.peak_revenue) ? `${cur}${(m.peak_revenue / 1000).toFixed(1)}bn` : "—"}</td><td>${m.peak_year || "—"}</td><td>${big(m.per_share, 2)}</td></tr>`; };
+  return `<div class="scr"><table><tr>${col.map((c) => `<th class="tx">${c}</th>`).join("")}<th>Trials</th><th>Posted</th><th>Score</th><th>Odds</th><th>Peak sales</th><th>Peak year</th><th>$ a share</th></tr>${r.map(row).join("")}</table></div><div class="key"><span>press a drug for everything on it</span><span>hover a dash under Score for why it is not ranked</span><span><span class="bx1">!</span> FDA boxed warning</span><span>odds, peak sales and value are for the whole drug, every disease it is modelled in</span></div>`;
 }
 function dropped() {
   const box = (at, title, body) => `<div class="drop ${at}" role="dialog" aria-label="${esc(title)}"><div class="h"><h2>${esc(title)}</h2><div class="end">${btn("drop", "", "Close")}</div></div>${body}</div>`;

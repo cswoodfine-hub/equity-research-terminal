@@ -19,7 +19,7 @@ LEADING = ("Carcinoma, Non-Small-Cell Lung", "Obesity", "Breast Neoplasms", "Pro
 
 REVISION = ("metric", "period", "value", "first_value", "first_as_of", "as_of", "n")
 GAIN = ("asset_id", "name", "ticker", "nct_id", "phase", "weeks", "arm", "n", "value", "placebo",
-        "reference_kind", "reference_arm", "benefit", "estimate", "ci", "flags")
+        "reference_kind", "reference_arm", "benefit", "proven", "estimate", "ci", "flags")
 SAFETY = ("asset_id", "name", "ticker", "trials", "control_kind", "participants",
           "placebo_participants", "serious_rate", "withdrawn_rate", "placebo_serious_rate",
           "placebo_withdrawn_rate")
@@ -75,7 +75,8 @@ def _drug(a: dict) -> dict:
             "s": s.get("score"), "v": v.get("score"), "rk": a.get("rank"),
             "rr": a.get("rank_range"), "pl": bool(a.get("placed")),
             "reg": pick(a.get("regimen"), REGIMEN), "tr": a.get("trials_with_results"),
-            "li": [*(e.get("lines") or []), *(s.get("lines") or [])], "care": s.get("read_with_care")}
+            "li": [*(e.get("lines") or []), *(s.get("lines") or [])], "care": s.get("read_with_care"),
+            "why": a.get("why_not")}
 
 
 def scored(overview: dict) -> list:

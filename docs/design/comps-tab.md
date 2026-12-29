@@ -32,8 +32,9 @@ opens another company does, and moves every tab with it.
 - **Peers and period are the reader's, and shared.** They are kept in the browser storage the Forecast tab's
   Peer multiples card reads, so a peer taken out here is out there.
 - **A dash is a missing figure.** A company with no score on a pillar sorts last.
-- **A small trial is said to be small.** The biggest effect named is one measured in 100 people or more where
-  there is one, and the rest are drawn pale. Separate trials are never called head to head.
+- **A best drug has won.** The biggest effect named is the first the API serves as `proven`: it beat its control
+  with 50 people or more on the dose, 100 or more first. Where none did, the page says there is no clear winner. A
+  result on under 100 people is drawn pale. Separate trials are never called head to head.
 - **Pipelines sets a company beside its engine.** For the 25 companies on no engine it is the group the company
   scorecard ranks them with. Phase 1/2 is counted with Phase 2 and Phase 2/3 with Phase 3.
 - **Five areas a company.** `/comps/valuation` holds each company's five largest areas and no more, so the page
