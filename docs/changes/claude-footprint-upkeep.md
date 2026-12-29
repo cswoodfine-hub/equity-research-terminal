@@ -1,6 +1,7 @@
 # claude/project-thread-odby22, the fourth round: keeping the site records current
 
-For `CLAUDE.md`, with the Footprint tab's section. Label: facts. No value moves: VALUES_LINE
+For `CLAUDE.md`, with the Footprint tab's section. Label: facts. No value moves: all 76 companies were
+valued with and without it, on one copy of the book, and every figure is the same.
 
 - **Trial sites are read every day** (`fetchers/trial_sites_ctgov.py`, source `trial_sites`, Tier B,
   display only). The daily refresh asks ClinicalTrials.gov for the sites of the trials whose record its
