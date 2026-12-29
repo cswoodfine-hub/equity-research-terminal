@@ -134,7 +134,7 @@ const once = (rows, fig) => [...rows.reduce((m, f) => {
 export function sources(turn, board, read, fig) {
   const v = laid(turn), reads = good(turn), bad = (turn.steps || []).filter((s) => !s.ok), used = new Set(reads.map((s) => s.tool));
   const mine = v.figures.map((f, i) => ({...f, i})), miss = once(mine.filter((f) => !f.found), fig), here = once(mine.filter((f) => f.found && f.read === read), fig);
-  const badge = v.stated ? `<span class="end"><span class="${miss.length ? "part" : "ok"}">${v.matched} of ${v.stated} figures found</span></span>` : "";
+  const badge = v.stated ? `<span class="end"><span class="${miss.length ? "part" : "ok"}">${v.matched} of ${v.stated} found</span></span>` : "";
   const list = (rows) => `<div class="ft">${rows.map((f) => `<button data-f="${f.i}" class="${f.i === fig ? "on" : ""}" title="${E(f.label || "")}"><span class="el">${E(f.label || "Not found in the reads")}</span><b>${E(mn(f.text))}</b></button>`).join("")}</div>`;
   const cards = reads.map((s, i) => `<button class="rd${i === read ? " on" : ""}" data-r="${i}"><div><span class="el"><span class="ck">✓</span> <b>${E(s.title)}</b></span><span class="d mo">${E(dy(s.as_of || ""))}</span></div><small>${E(s.said || "the whole book")}${s.src ? `. From ${E(s.src)}` : ""}.</small></button>`).join("") +
     bad.map((s) => `<div class="rd bad"><div><b>${E(s.title)}</b></div><small>${E(s.error || "not read")}</small></div>`).join("");

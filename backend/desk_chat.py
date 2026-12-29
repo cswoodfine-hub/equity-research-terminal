@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import re
 import urllib.error
@@ -77,9 +78,10 @@ STYLE = (
     "tables wider than four columns, and no preamble about what you are going to do. "
     "Write in sentence case, without em dashes, direct and unhedged: lead with the number "
     "or the change. Give money with its currency, rounded to a readable figure with its "
-    "unit ($114.0m, not $113,996,479.65); never round a per-share value, a price or a "
-    "probability, and give a probability as a percentage. Any other figure takes one "
-    "decimal place (24.1 months, not 24.113255). "
+    "unit ($114.0m, not $113,996,479.65). A per-share value or a price takes two decimal "
+    "places ($7.61, not $7.61019188), neither more nor fewer. Give a probability as a "
+    "percentage, as the read displays it where it does. Any other figure takes one decimal "
+    "place (24.1 months, not 24.113255). "
     "Say which as-of date the figures carry, once. "
     "If the tools returned nothing for part of the question, say the book holds nothing "
     "on it. Never fill a gap from memory, and never state a figure no tool returned. "
@@ -102,13 +104,29 @@ PAGE_STYLE = (
 
 
 _EM_DASH = re.compile(r"\s*\u2014\s*")
+# A figure copied out of a read with its whole tail: money past the cent, or five places and
+# more on anything else. Four places are left: an exchange rate is quoted to four.
+_TAIL = re.compile(r"(?<![\w.,/])((?:[$\u20ac\u00a3]|(?:US|DKK|CHF|SEK) ?\$?)[-\u2212]?)?"
+                   r"(\d[\d,]*\.\d{3,})(?![\w.]*\d)")
+_UNIT = re.compile(r"\s?(?:k|m|bn|mm|tn|thousand|million|billion|trillion)\b", re.I)
+
+
+def _untailed(m) -> str:
+    money, digits = m.group(1) or "", m.group(2)
+    value, places = float(digits.replace(",", "")), len(digits.split(".")[1])
+    if places < (3 if money and not _UNIT.match(m.string, m.end()) else 5):
+        return m.group(0)
+    if value >= 1:
+        return money + f"{value:,.2f}"
+    return money + f"{value:.{2 - math.floor(math.log10(value))}f}" if value else money + "0"
 
 
 def house_style(text: str) -> str:
-    """The answer with the one mark the house style bans taken out. The prompt asks for
-    no em dashes and a model writes them anyway, about one answer in two, so the rule is
-    kept here and not left to the asking. A comma is what the sentence wanted."""
-    return _EM_DASH.sub(", ", text or "").strip()
+    """The answer with what the house style bans taken out. The prompt asks for no em dashes
+    and a model writes them anyway, about one answer in two, so the rule is kept here and not
+    left to the asking. A comma is what the sentence wanted. The same goes for a figure
+    copied out with its tail: $7.61019188466279 a share is $7.61."""
+    return _TAIL.sub(_untailed, _EM_DASH.sub(", ", text or "")).strip()
 
 
 # The panels of the Trading tab's board that the model may be told are open, and the name
