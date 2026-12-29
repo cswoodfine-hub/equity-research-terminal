@@ -48,7 +48,13 @@ A new section, **every reported figure stands at one exchange rate** (`exchange_
 - Averages are the Federal Reserve's (`data/exchange_rate_averages.csv`), and the book's own daily rates past its last month.
   Splits are `asset_revenue_regions` and `data/sales_currency_mix.csv`. A region or product with no currency on file stays
   as filed, and so does the one international lump most dollar filers report.
-- Bayer's and Roche's growth rows now carry the constant-rate growth each company prints.
+- Bayer's and Roche's growth rows carry the constant-rate growth each company prints for the nine months of 2026, the rule
+  main set for marketed products on 28 December (their reports were not stored, so that change passed them over). Bayer's
+  three business lines follow. Crop Science is struck without the EUR 450mm soybean licence Bayer calls nonrecurring.
+- A long-run rate fitted to three reported years has the rates taken out of it too, and one that carries a line's near-term
+  rate on for ever moves with it (`exchange_basis.fitted_years`, `GROWTH_KEYS`). Five lines move: Sanofi's vaccines (-5.74%
+  to -4.82% a year) and older medicines (-6.99% to -6.65%), GSK's vaccines (-4.80% to -3.40%), other medicines (-6.73% to
+  -6.33%) and Seretide (-19.0% to -18.4%).
 - What a filer sells abroad does not move with its own currency any more. The translation lens and the currency sentence say
   so. A currency 5% stronger moved Sanofi 5.2% before and 2.0% now, measured on whole runs.
 
@@ -74,25 +80,26 @@ were valued at every step, with no errors. Sanofi is shown with Insmed at its ag
 | 7. Amvuttra royalty as a line, at 46% odds of replacement | fact and judgement | 56.67 | 50.44 | |
 | 11. Claims owed and assets held | fact | 57.29 | 51.06 | |
 | 2. One exchange rate, the code | code error | 61.79 | 55.79 | ROG 52.06 to 59.71, NVO 51.77 to 56.67, BAYN 17.04 to 19.22, GSK 54.46 to 56.71, AZN 191.05 to 185.45, GILD 115.89 to 113.45, BNTX 50.31 to 50.42; VKTX, GPCR, AMGN, LLY, REGN by 0.12% or less |
-| 2. Bayer's and Roche's printed growth | fact | 61.79 | 55.79 | ROG to 61.99, BAYN to 20.60 |
+| 2. Bayer's and Roche's printed growth, nine months of 2026 | fact | 61.79 | 55.79 | ROG to 59.93, BAYN to 21.11 |
 | PR 130, not this branch | | 61.75 | 55.77 | as its own note |
 | 1. Own cost of goods for Dupixent, Kevzara and Beyfortus | estimate (Beyfortus: fact) | 62.69 | 56.71 | |
+| 2. Exchange rates out of five long-run rates | code error | 63.22 | 57.25 | GSK 57.32 to 57.84 |
 | 13. June 2026 balance sheet | fact | at the refresh | | main already reads it |
 
 ## What main's values do when it merges
 
 Main 4ce3cd79 (PR 130 and PR 131 in it) against this branch, both on the published book of 28 Dec 22:53Z with every curated
-row loaded as the refresh loads it. 17 of 76 move, and the book goes from $4,602.2bn to $4,701.8bn (+$99.6bn, +2.2%). The
-exchange rate is +$103.5bn of that. Nothing here was set against a market price.
+row loaded as the refresh loads it. 17 of 76 move, and the book goes from $4,602.2bn to $4,693.0bn (+$90.8bn, +2.0%). The
+exchange rate is +$94.6bn of that. Nothing here was set against a market price.
 
 | | Before | After | Change | $bn | What moves it |
 |---|---:|---:|---:|---:|---|
-| Roche | 52.06 | 61.99 | +19.1% | +63.8 | one exchange rate (+7.65), its printed growth (+2.28) |
-| Bayer | 17.04 | 20.60 | +20.9% | +14.0 | one exchange rate (+2.18), its printed growth (+1.38) |
+| Roche | 52.06 | 59.93 | +15.1% | +50.5 | one exchange rate (+7.65), its printed growth (+0.22) |
+| Bayer | 17.04 | 21.11 | +23.9% | +16.0 | one exchange rate (+2.18), its printed growth (+1.89) |
 | Novo Nordisk | 51.77 | 56.67 | +9.5% | +21.8 | one exchange rate |
-| Sanofi, Insmed at its price | 59.92 | 62.69 | +4.6% | +6.7 | all of the table above |
-| Sanofi, Insmed at our estimate | 51.51 | 56.71 | +10.1% | | the same, and Brinsupri |
-| GSK | 55.07 | 57.32 | +4.1% | +4.9 | one exchange rate |
+| Sanofi, Insmed at its price | 59.92 | 63.22 | +5.5% | +8.0 | all of the table above |
+| Sanofi, Insmed at our estimate | 51.51 | 57.25 | +11.1% | | the same, and Brinsupri |
+| GSK | 55.07 | 57.84 | +5.0% | +6.0 | one exchange rate |
 | AstraZeneca | 194.83 | 189.18 | -2.9% | -8.8 | one exchange rate |
 | Gilead | 115.67 | 113.23 | -2.1% | -3.1 | one exchange rate |
 | Novartis | 120.23 | 120.71 | +0.4% | +0.9 | other revenues and the research share |
@@ -102,8 +109,8 @@ exchange rate is +$103.5bn of that. Nothing here was set against a market price.
 | Prime Medicine | 0.08 | -0.03 | | -0.02 | efdoralprin shares its patients |
 | Viking, Structure, Amgen, Lilly, Regeneron | | | -0.12% to -0.00% | -0.1 | the obesity anchor at one exchange rate |
 
-One shown call changes: Bayer, Hold to Strong buy (20.60 against a close of 15.00). The model's own call goes from Hold to Buy
-on Roche and from Buy to Strong buy on Bayer and Sanofi; both Roche and Sanofi are still shown as Hold.
+One shown call changes: Bayer, Hold to Strong buy (21.11 against a close of 15.00). The model's own call goes from Buy to
+Strong buy on Bayer and Sanofi, and Sanofi is still shown as Hold. Roche stays at Hold on both.
 
 VaxServe reverses, for one line, the rule the owner set on 27 December (`claude-s4c-line-growth.md`). Crop Science,
 Consumer Health, Diagnostics, MedTech and Animal Health keep it.
@@ -115,9 +122,9 @@ Modelled 2026 over 2025, the same products both years:
 | | Before | After | The company |
 |---|---:|---:|---|
 | Sanofi | +11.7% | +14.3% | low teens at constant rates (6-K of 30 Oct 2026) |
-| Roche | +0.5% | +5.2% | mid single digit; +6% in nine months (22 Oct 2026) |
+| Roche | +0.5% | +5.5% | mid single digit; +6% in nine months (22 Oct 2026) |
 | GSK | +3.1% | +4.1% | 3% to 5% (Q3 2026) |
-| Bayer | -2.0% | +1.5% | 0 to +3% |
+| Bayer | -2.0% | +1.4% | 0 to +3% |
 | AstraZeneca | +8.8% | +8.0% | mid to high single digit (Q3 2026) |
 | Novo Nordisk | +1.4% | +3.8% | -2% to +2% adjusted (Q3 2026) |
 | Gilead | +9.3% | +8.8% | +7% to +8%: product sales of $31.0bn to $31.3bn (Q3 2026) on $28.9bn |
@@ -130,6 +137,21 @@ about $1.80 lower (56.67 to 54.90). Not changed here.
 Growth has a closer check. The same table a growth rate is read from prints it twice, as reported and at constant exchange
 rates, for 46 products of Sanofi, Novo and GSK. What the code makes of the first is 0.05 point from the second on average, and
 0.35 at the median. As reported it was 1.6 points too low. `test_exchange_basis.py` holds Sanofi, GSK and AstraZeneca to it.
+
+The five long-run rates were held to three years of the companies' own constant-rate growth (2024, 2025 and nine months of
+2026). The first four average -5.3% a year here and -4.8% in the companies' figures. One by one they miss by 0.8 to 2.3
+points, in both directions, so none was replaced:
+
+| A year | The companies, three years | Here | Before |
+|---|---:|---:|---:|
+| Sanofi vaccines, Dynavax left out (estimate) | -4.0% | -4.8% | -5.7% |
+| Sanofi older medicines | -5.8% | -6.6% | -7.0% |
+| GSK vaccines | -5.4% | -3.4% | -4.8% |
+| GSK other medicines | -4.0% | -6.3% | -6.7% |
+| Seretide and Advair | -8.9% | -18.4% | -19.0% |
+
+The vaccine fall holds about EUR 225mm of 2023's COVID-19 vaccine sales, which ended, and falling US vaccination since. How
+long either lasts is a judgement. Each point a year on Sanofi's vaccines is $0.6 to $0.8 a share.
 
 ## Dupixent's cost of goods, worked
 
@@ -145,6 +167,13 @@ selling every Sanofi product carries: 11.2%. At 40% outside the US it is 9.3%. N
 
 - Sanofi paid Regeneron $1.0bn in October 2026 for the changed alliance, with up to $7.0bn more on milestones (Regeneron
   8-K of 6 October 2026). It is in neither company's cash here: about -$0.41 on Sanofi, and up to +$9 on Regeneron before tax.
+- Heplisav-B, the hepatitis B vaccine Sanofi bought with Dynavax in February 2026, is in no line: the bridge takes $2.2bn off
+  for it and holds nothing against that. It sold EUR 144mm from 10 February to 30 June 2026. Valued as the vaccine line is,
+  about +$0.52.
+- Sanofi's older medicines start at 2025's reported fall with rates taken out (-8.9%), where the company prints -7.1%. On the
+  printed rate, +$0.36. Its source also calls Sanofi's 2024 changes reported when they are the constant-rate ones, which
+  moves nothing here.
+- Seretide at -18% a year for ever is steeper than its own three years.
 - Regeneron's ceiling on Dupixent carries the nine months' exchange rate. On today's it is about $11,465mm, not $11,714mm.
 - Interest on leases is added back as interest although leases are in no debt here: about EUR 55mm a year at Sanofi, and
   every IFRS filer. Pension tax relief, the vaccine venture above its book value and Sobi's tax relief are judgements, not built.
