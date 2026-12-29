@@ -15,7 +15,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `links.csv` | A product, a manufacturing step and a place |
 | `inspections.csv` | An FDA inspection of a plant, by its FDA number (`fei`) |
 | `events.csv` | A warning letter, a rejection, a decision ahead or a change |
-| `projects.csv` | Capacity announced, being built, opened, closed or dropped |
+| `projects.csv` | Capacity announced, being built, opened, closed or dropped. `shared_with` names the other projects one printed amount covers |
 | `countries.csv` | A fact known only to the country. It never becomes a point on the map |
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |

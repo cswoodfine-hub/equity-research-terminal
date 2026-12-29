@@ -42,6 +42,11 @@ def _and(words: list) -> str:
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
+def listed(names: list) -> str:
+    """Names as a sentence carries them, and nothing where there are none."""
+    return _and(names) if names else ""
+
+
 def _number(n: int) -> str:
     return SMALL[n] if n < 10 else f"{n:,}"
 
@@ -243,11 +248,11 @@ def capacity(page: dict) -> tuple:
                 (f"No new or changing capacity is on file for {page['name']}.", ""))
     told, dollars, more = set(), 0.0, False
     for project in ahead:
-        if project["id"] in told:          # one amount, printed for two sites, counts once
+        if project["id"] in told:          # one amount, printed for several sites, counts once
             continue
         if project["amount"] and project["currency"] == "USD":
             dollars += project["amount"]
-            told.add(project["shared_with"])
+            told.update(project["shared_with"].split(";"))
         else:
             more = True
     dated = sorted((p for p in ahead if p["due"]), key=lambda p: last_day(p["due"]))

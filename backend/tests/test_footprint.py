@@ -382,6 +382,9 @@ def test_an_amount_printed_for_two_sites_is_counted_once():
         {"ahead": True, "amount": 5e8, "currency": "USD", "due": "", "due_text": "", "id": "three",
          "name": "Three", "shared_with": ""}]})
     assert "$2.50bn announced" in got and got.startswith("Three projects")
+    trio = [{**shared, "id": a, "name": a, "shared_with": ";".join({"one", "two", "three"} - {a})}
+            for a in ("one", "two", "three")]
+    assert "$2.00bn announced" in words.capacity({"name": "A", "researched": {}, "projects": trio})[0]
 
 
 # --- an earlier date, and the routes ---------------------------------------------------------

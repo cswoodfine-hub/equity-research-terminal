@@ -478,14 +478,15 @@ class Reading:
                 **self.proof(self.backing(f"event:{row['event_id']}"))}
 
     def project(self, row: dict) -> dict:
-        twin = next((p for p in self.projects if p["project_id"] == row["shared_with"]), None)
+        shared = row["shared_with"].split(";")          # one amount, printed for several sites
+        twins = [p["name"] for p in self.projects if p["project_id"] in shared]
         return {"id": row["project_id"], "site": row["site_id"], "ticker": row["ticker"],
                 "name": row["name"], "status": row["status"],
                 "status_text": PROJECT_STATUS[row["status"]], "ahead": row["status"] in AHEAD,
                 "announced": row["announced"],
                 "amount": float(row["amount"]) if row["amount"] else None,
                 "currency": row["currency"], "shared_with": row["shared_with"],
-                "shared_name": twin["name"] if twin else "", "due": row["due"],
+                "shared_name": words.listed(twins), "due": row["due"],
                 "due_text": row["due_text"], "jobs": int(row["jobs"]) if row["jobs"] else None,
                 "purpose": row["purpose"],
                 "place": self.place(self.sites[row["site_id"]]),

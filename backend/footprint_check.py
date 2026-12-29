@@ -221,7 +221,7 @@ def _tied(book: dict, ids: dict) -> list:
     for row in book["projects"]:
         if bool(row["amount"]) != bool(row["currency"]):
             out.append(f"{_name('projects', row)}: an amount and its currency go together")
-        if row["shared_with"] and row["shared_with"] not in ids["projects"]:
+        if not set(filter(None, row["shared_with"].split(";"))) <= set(ids["projects"]):
             out.append(f"{_name('projects', row)}: shares its amount with no such project")
         if not row["due_text"]:
             out.append(f"{_name('projects', row)}: says nothing on when")
