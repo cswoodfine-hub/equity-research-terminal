@@ -43,6 +43,7 @@ prices_60m,B,,,intraday_bars is read by the Prices tab only
 prices_intraday,B,,,intraday_bars is read by the Prices tab only
 policy,B,,,policy_items is read by no valuation
 trial_results,B,,,trial_result tables are read by the landscape and by no valuation
+trial_sites,B,,,trial_site tables are read by the Footprint tab and by no valuation
 deals_news,B,,,deals and reported_deals are read by the Deals tab; the value reads deal_closings from EDGAR
 pulse,B,,,a lead never a source; its rows in changes are not the ones the value reads
 partd_formulary,B,,,Part D formulary tables are read by no valuation

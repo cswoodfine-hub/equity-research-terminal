@@ -118,6 +118,7 @@ def _ours(conn, ticker: str, partnered: set) -> list:
     return [dict(r) for r in conn.execute(
         f"SELECT t.nct_id, t.asset_id, t.title, t.acronym, t.phase, t.overall_status, t.enrollment,"
         f"       t.start_date, t.primary_completion_date, t.lead_sponsor,"
+        f"       COALESCE(t.last_update_posted, '') AS posted, SUBSTR(t.fetched_at, 1, 10) AS seen,"
         f"       c.ticker AS run_by, t.sponsor_company_id"
         f"  FROM trials t JOIN companies c ON c.id = t.sponsor_company_id"
         f" WHERE c.ticker = ?" + (f" OR t.asset_id IN ({marks})" if partnered else ""),
@@ -144,15 +145,26 @@ def for_page(reading, ticker: str, products: list, root: pathlib.Path) -> dict:
     partnered = {p["asset_id"] for p in products if p["asset_id"] and p["owner"] != ticker}
     ours = [t for t in _ours(reading.conn, ticker, partnered) if t["overall_status"] not in STOPPED]
     due = {} if reading.past else _readouts(reading.conn, ours)
+    # What the daily refresh has read since the registers were made. On one day it is the later.
+    towns, since = registry.from_book(reading.conn, list(places.values()),
+                                      [t["nct_id"] for t in ours])
+    places = {**places, **{r["place_id"]: r for r in towns}}
+    newer: dict = {}
+    for row in since:
+        newer.setdefault(row["nct_id"], []).append(row)
     index: dict = {}
     rows, unread, read_on, by = [], 0, "", {}
     for trial in ours:
-        found = [r for r in held.get(trial["nct_id"], []) if r["read"] <= today]
+        found = [r for r in held.get(trial["nct_id"], []) + newer.get(trial["nct_id"], [])
+                 if r["read"] <= today]
         if not found:
             unread += 1
             continue
-        row = found[-1]
-        read_on = max(read_on, row["read"])
+        row = max(reversed(found), key=lambda r: r["read"])
+        # The sites stand on the last day the registry said the record had not moved on.
+        moved_on = not reading.past and trial["posted"] > row["updated"]
+        unread += moved_on
+        read_on = max(read_on, row["read"], "" if reading.past or moved_on else trial["seen"] or "")
         by[trial["nct_id"]] = registry.unpack(row["at"])
         asset = reading.assets.get(trial["asset_id"])
         rows.append({

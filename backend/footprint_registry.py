@@ -34,6 +34,7 @@ from __future__ import annotations
 import collections
 import csv
 import gzip
+import json
 import pathlib
 import re
 import sys
@@ -294,6 +295,58 @@ def taught(sites: list, places: list, wrong: list = (), known: list = ()) -> lis
             if at in town and alone.find({**site, "code": row["country"]}) != at:
                 new.setdefault(spelling(row), {**row, "town": town[at]["city"], "place_id": at})
     return sorted([*known, *new.values()], key=lambda r: (r["country"], r["region"], r["city"]))
+
+
+# ---- What the daily refresh has read since ------------------------------------------------------
+
+FIRST_OWN = 100001          # the book numbers its own towns from here, clear of the registers'
+READS, TOWNS = "trial_site_reads", "trial_site_places"
+
+
+def from_book(conn, places: list, trials: list | None = None) -> tuple:
+    """(towns, rows) read since the registers were made, in the registers' own shape: every
+    trial's, or only those named. A town the registers have since taken in goes by their number.
+    Nothing from a book made before the two tables."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                        (READS,)).fetchone():
+        return [], []
+    named, given = "", ()
+    if trials is not None:
+        named, given = " WHERE nct_id IN (SELECT value FROM json_each(?))", (json.dumps(trials),)
+    held = [_told(r, SITE_FIELDS) for r in conn.execute(
+        f"SELECT {', '.join(SITE_FIELDS)} FROM {READS}{named} ORDER BY nct_id, read", given)]
+    towns = [_told(r, PLACE_FIELDS) for r in conn.execute(
+        f"SELECT {', '.join(PLACE_FIELDS)} FROM {TOWNS} ORDER BY place_id")] if held else []
+    if not towns:
+        return [], held
+    spot = {(r["country"], r["lat"], r["lon"]): r["place_id"] for r in places}
+    now = {r["place_id"]: spot.get((r["country"], r["lat"], r["lon"])) for r in towns}
+    for row in held if any(now.values()) else ():
+        at: collections.Counter = collections.Counter()
+        for place, n in unpack(row["at"]).items():
+            at[now.get(place) or place] += n
+        row["at"] = pack(at)
+    return [r for r in towns if not now[r["place_id"]]], held
+
+
+def _told(row, fields: tuple) -> dict:
+    return {f: "" if row[f] is None else str(row[f]) for f in fields}
+
+
+def next_own(conn) -> int:
+    """The number the book's next town takes. One it has given is never given again, though the
+    town may by now go by the registers' number."""
+    return max(FIRST_OWN - 1, conn.execute(f"SELECT MAX(place_id) FROM {TOWNS}").fetchone()[0]
+               or 0) + 1
+
+
+def keep(conn, towns: list, trials: list) -> None:
+    """Write a load's rows to the book. A trial's row for a day replaces that day's."""
+    conn.executemany(f"INSERT OR REPLACE INTO {TOWNS} ({', '.join(PLACE_FIELDS)})"
+                     " VALUES (?, ?, ?, ?, ?, ?)", [[r[f] for f in PLACE_FIELDS] for r in towns])
+    conn.executemany(
+        f"INSERT OR REPLACE INTO {READS} ({', '.join(SITE_FIELDS)}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [[r[f] if r[f] != "" or f == "at" else None for f in SITE_FIELDS] for r in trials])
 
 
 # ---- The files --------------------------------------------------------------------------------

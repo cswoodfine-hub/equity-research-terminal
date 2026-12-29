@@ -224,8 +224,8 @@ def book(tmp_path_factory):
             out.writerow([nct_id, READ, READ, n, n if state == "Recruiting" else "", "", at])
             conn.execute(
                 "INSERT INTO trials (nct_id, sponsor_company_id, asset_id, title, acronym, phase,"
-                " overall_status, enrollment) VALUES (?, ?, ?, 'A trial', ?, ?, ?, 100)",
-                (nct_id, company, asset, acronym, phase, state))
+                " overall_status, enrollment, fetched_at) VALUES (?, ?, ?, 'A trial', ?, ?, ?, 100,"
+                " ?)", (nct_id, company, asset, acronym, phase, state, READ))
         out.writerow(["NCT01", "2027-01-31", "2027-01-31", 1, 1, 0, "1"])   # read after the page's day
     conn.commit()
     yield conn, root

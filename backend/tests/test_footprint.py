@@ -875,9 +875,10 @@ def test_the_routes_answer_and_are_never_cached(path, monkeypatch):
 
 def test_a_corrected_site_revalues_nothing():
     """The registers sit outside the folder whose newest file stamps every valuation, and
-    no module but the API's reads them."""
+    no module but the API's and Book and data's reads them."""
     assert response_cache.DATA_DIR not in footprint.REGISTERS.parents
     readers = [p.name for p in db.BACKEND_DIR.glob("*.py")
                if "import footprint" in p.read_text(encoding="utf-8")
                or "from footprint" in p.read_text(encoding="utf-8")]
-    assert [name for name in readers if not name.startswith("footprint")] == ["main.py"]
+    assert sorted(name for name in readers if not name.startswith("footprint")) == [
+        "book_data.py", "main.py"]

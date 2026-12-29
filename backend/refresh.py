@@ -126,6 +126,7 @@ from fetchers.prices import (FiveMinuteBarsFetcher, HourlyBarsFetcher,
 from fetchers.product_revenue_sec import ProductRevenueFetcher, ProductRevenueHistoryFetcher
 from fetchers.pharmacology import PharmacologyFetcher
 from fetchers.trial_results import TrialResultsFetcher
+from fetchers.trial_sites_ctgov import TrialSitesFetcher
 from fetchers.trials_completed import TrialsCompletedFetcher
 from fetchers.trials_ctgov import TrialsFetcher
 from fetchers.base import RefreshResult
@@ -442,6 +443,13 @@ def _payer_fetchers(db_path):
     """
     return [DrugCodesRxNavFetcher(db_path), PartDPrescribersFetcher(db_path),
             MedicaidSdudFetcher(db_path), PartDFormularyFetcher(db_path)]
+
+
+def _footprint_fetchers(db_path):
+    """Where the trials are run, for the Footprint tab. Late in the run, because it asks only
+    for the trials whose records the run's own trials fetch has just found changed: a request
+    or two on most days. Display only, and never in a single-company refresh."""
+    return [TrialSitesFetcher(db_path)]
 
 
 # How long a run may be in flight before a later one is allowed to assume it died. A
@@ -1449,7 +1457,7 @@ def _run_refresh_all(db_path, force: bool, run_id: int) -> dict:
     leaders = leadership.detect(db_path, run_id)
     # Medicare and Medicaid prescribing and Part D plan coverage, read once the asset
     # rows are final and before the diff, which reads the coverage snapshots they write.
-    for fetcher in _payer_fetchers(db_path):
+    for fetcher in _payer_fetchers(db_path) + _footprint_fetchers(db_path):
         fetcher.refresh_run_id = run_id
         fetcher.force = force
         record(fetcher.run(), fetcher.entity_key)

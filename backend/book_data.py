@@ -41,7 +41,7 @@ LINEAGE = (
      "sources": ("financials", "financials_esef", "financials_ir", "filings", "filing_text",
                  "product_revenue")},
     {"key": "trials", "label": "Trials", "from": "ClinicalTrials.gov", "cadence": "daily",
-     "sources": ("trials", "trials_completed", "trial_results")},
+     "sources": ("trials", "trials_completed", "trial_results", "trial_sites")},
     {"key": "regulators", "label": "Regulators",
      "from": "openFDA, DailyMed, the EMA, the PMDA, the Federal Register", "cadence": "daily",
      "sources": ("approvals", "labels", "ndc_marketing", "pharmacology", "eu_medicines",

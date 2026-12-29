@@ -60,7 +60,7 @@ function foot(page, rows, act, few) {
   const lost = t.unplaced(page, rows), one = lost === 1;
   return h("section", {class: "part"}, quiet(`ClinicalTrials.gov, read ${dateText(page.trials.read)}. Trials that were stopped or withdrawn are left out.`,
     lost > 0 && ` ${count(lost, "site")} ${one ? "has" : "have"} no position in the registry, so ${one ? "it is" : "they are"} counted and not on the map.`,
-    page.trials.unread > 0 && ` ${count(page.trials.unread, "newer trial")} not read yet.`),
+    page.trials.unread > 0 && ` ${count(page.trials.unread, "trial")} new or changed since, not read yet.`),
   !few && h("p", {class: "quiet"}, h("button", {class: "link", type: "button", onclick: () => act.show("table")}, `All ${whole(rows.length)} as a table`)));
 }
 
