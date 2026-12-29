@@ -22,6 +22,10 @@ same code on the same inputs before and after.
   both sides, every switch and list and up to three cards each, at 1280x720, 1440x800 and 1920x1080, no
   overflow, no error. Eight companies again on main at e5c85aa, after the exchange rate and cost changes: 5,009
   figures, none different.
+- **Under the locked page (PR 148).** Merged on a scratch copy with main at efb65bd and that branch, with no
+  conflict: on Streamlit 1.50, GSK, the frame ends 18 pixels above the window's foot and nothing scrolls,
+  page or panel, at 1280x720, 1366x680, 1440x790, 1920x1080, 1180x820 and 900x700. The tab draws no
+  12-month target, so the green and red target colours do not apply.
 - **Errors in the data found on the way, not fixed here.**
   - A drug's value a share divides by the shares as filed and the company's by the count with awards. Summed by
     drug, Axsome's marketed side is 192.60 against 204.68, Incyte's 88.29 against 88.60 and Praxis's
