@@ -98,8 +98,6 @@ def readout_card(r: dict) -> str:
                      ("Compound", "in the pipeline" if r.get("pipeline")
                       else "approved, a new use"),
                      ("Odds", r.get("odds") or ""),
-                     ("Shares, if it works", r.get("works") or ""),
-                     ("Shares, if it fails", r.get("fails") or ""),
                      ("Our value, if it works", signed(r.get("up"))),
                      ("Our value, if it fails", signed(r.get("down")))])
             + _rows("What is read out", [

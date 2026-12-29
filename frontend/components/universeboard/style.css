@@ -17,7 +17,7 @@ h1, h2, h3, p { margin: 0; font-weight: 400; }
 .el { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { flex: none; display: flex; align-items: center; gap: 1.1rem; white-space: nowrap; }
 .bar { height: 2.5rem; }
-#gap { flex: none; }
+#gap { flex: none; height: 2.5rem; }
 #cls { margin-left: auto; }
 .lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .flag { color: var(--flag); }

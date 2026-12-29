@@ -552,15 +552,19 @@ def inputs_for(db_path=None, today: dt.date | None = None) -> dict:
     that writes moves the time, and the next read is fresh."""
     today = today or dt.date.today()
     key = (_stamp(db_path), today)
-    if key not in _MEMO:
+    held = _MEMO.get(key)
+    if held is None:
         conn = db.get_connection(db_path)
         try:
-            _MEMO.clear()
-            _MEMO[key] = load(conn, today)
+            held = load(conn, today)
         finally:
             conn.close()
-        _MEMO[key]["record"] = _record(db_path)
-    return _MEMO[key]
+        held["record"] = _record(db_path)
+        # Held only once whole, and answered from here: another request may read the memo
+        # while this one is still filling it, or clear it for a newer stamp.
+        _MEMO.clear()
+        _MEMO[key] = held
+    return held
 
 
 def load(conn, today: dt.date) -> dict:

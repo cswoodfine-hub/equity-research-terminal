@@ -111,8 +111,8 @@ export function layout() {
   next();
   bridge($("[data-list=value]"));
   peers();
-  listed("loe", A.loe, loeRow, A.failed.exclusivities ? "did not load, reload in a minute" : "none ahead on file");
-  listed("deals", A.deals, dealRow, A.failed.deals ? "did not load, reload in a minute" : "none on the ledger");
+  listed("loe", A.loe, loeRow, without("exclusivities", "did not load, reload in a minute", "none ahead on file"));
+  listed("deals", A.deals, dealRow, without("deals", "did not load, reload in a minute", "none on the ledger"));
   latest();
   news();
 }
@@ -172,6 +172,9 @@ function fit(el, count, head = 1.4, low = 1.38, high = 2.2) {
   el.style.setProperty("--rh", `${Math.min(high * r, room / n).toFixed(2)}px`);
   return n;
 }
+/* A read still going is neither missing nor failed: the page asks again until it lands. */
+const waits = (read) => A.late.includes(read);
+const without = (read, failed, empty) => (waits(read) ? "Still being worked out" : A.failed[read] ? failed : empty);
 const none = (words) => `<p class="none">${esc(words)}</p>`;
 const cell = (v, tip) => (v ? `<span class="r n" title="${esc(tip || "")}">${esc(v)}</span>` : '<span class="r n m">not held</span>');
 /** Say how many there are where the panel shows fewer, or what is missing beside the heading. */
@@ -243,48 +246,72 @@ function months() {
 }
 function rail() {
   const all = months(), last = all[AHEAD - 1][0], later = A.next.filter((r) => (monthOf(r) || r.date) > last).length;
-  const cell = (key, words, list, tip) => `<button data-set="from" data-v="${key}" aria-pressed="${st.from === key}" ${list.length ? "" : "disabled"} title="${tip}"><span class="dots2">${list.slice(0, 8).map((r) => `<i class="${kindOf(r)}"></i>`).join("")}</span><span class="mth">${words}</span></button>`;
+  const cell = (key, words, list, tip) => `<button data-set="from" data-v="${key}" aria-pressed="${st.from === key}" ${list.length ? "" : "disabled"} title="${tip}"><span class="dots2">${list.slice(0, 8).map((r) => `<i class="${kindOf(r)}${r.size && r.size.step < 3 ? " low" : ""}"></i>`).join("")}</span><span class="mth">${words}</span></button>`;
   const cells = all.map(([k, words, y]) => { const list = A.next.filter((r) => monthOf(r) === k); return cell(k, words, list, `${list.length || "Nothing"} due in ${dayWords(k)}`); });
   return `<div class="rail2">${cells.join("")}<span class="later m s">${later ? `${later} later` : ""}</span></div>`;
 }
 const keys = () => `<span class="keys m s">${[["mk", "marketed"], ["pipe", "pipeline"], ["fda", "FDA"]].filter(([k]) => A.next.some((r) => kindOf(r) === k)).map(([k, w]) => `<span><i class="${k}"></i>${w}</span>`).join("")}</span>`;
 
-/* A readout on two lines: what it is, the chance it works, then what the shares have done on
-   results like it and what our value does, the top line if it works and the lower if not. */
-let widest = 1, worth = "";
+/* A readout: what it is, how big an event it is, the chance it works, then what the shares
+   have usually done on results like it, left of the line if it failed and right if it worked. */
+let widest = 1;
 const change = (v) => (Math.abs(v) < 0.005 ? "&lt;0.01" : (v > 0 ? "+" : "") + num(v, Math.abs(v) < 0.095 ? 2 : Math.abs(v) < 100 ? 1 : 0));
 const shareRange = (r) => A.moves.phases[r.phase];
 const band = (a, cls) => { const x = (v) => (50 + (v / widest) * 50).toFixed(1); return `<span class="band"><i class="${cls}" style="left:${x(a[0])}%;right:${(100 - x(a[2])).toFixed(1)}%"></i><u style="left:${x(a[1])}%"></u></span>`; };
+/* One scale for every company, so a wide bar is a big event wherever it is read. */
+const FULL = 0.75;
+const mv = (v) => (Math.abs(v) < 0.0005 ? "0%" : pct(v, Math.abs(v) < 0.0995 ? 1 : 0)), about = (v) => `${num(v * 100, v < 0.0995 ? 1 : 0)}%`;
+const meter = (n) => `<span class="meter z${n}" aria-hidden="true">${"<i></i>".repeat(5)}</span>`;
+const both = (m) => {
+  const w = (v) => (Math.min(Math.abs(v), FULL) / FULL * 100).toFixed(1), side = (cls, mid, far) => `<span class="${cls}"><i style="width:${w(far)}%"></i><b style="width:${w(mid)}%"></b></span>`;
+  return `<span class="both">${side("l", Math.min(m.fails[1], 0), Math.min(m.fails[0], 0))}${side("g", Math.max(m.works[1], 0), Math.max(m.works[2], 0))}</span>`;
+};
+const sizeTip = (r) => {
+  if (!r.size) return "Neither a past record nor a value of ours to size it by";
+  const m = shareRange(r);
+  return r.size.by === "shares" ? `On results like it the shares have usually moved about ${about(r.size.move)}, up or down` : `Our own value would move by about ${about(r.size.move)} of the share price${m ? `, more than the ${about(m.typical)} the shares usually move on a result like it` : ""}`;
+};
+const sizeCell = (r) => (r.size ? `<span class="size z${r.size.step}" title="${esc(sizeTip(r))}"><span class="w">${meter(r.size.step)}<b>${r.size.word}</b></span><span class="m s">±${about(r.size.move)} ${r.size.by === "shares" ? "usually" : "our value"}</span></span>` : `<span class="size m s" title="${esc(sizeTip(r))}">not sized</span>`);
 const nextRow = (r, i) => {
   const m = shareRange(r), lead = `<span class="due"><span class="n mo">${esc(r.when)}</span><span class="chip ${kindOf(r)}">${esc(r.stage === "readout" ? "Data" : r.stage === "decision" ? "FDA" : r.stage || "Data")}</span></span><span class="study" title="${esc([r.name, r.what].filter(Boolean).join(", "))}"><b class="el">${esc(r.name)}</b><span class="m s el">${esc(r.what)}</span></span>`;
   const later = r.up == null && r.pipeline && A.assets.pipeline.find((a) => a.name === r.name && /^\d/.test(a.odds?.[0] || ""));
   const odds = later ? `<span class="chance far" title="${esc(later.odds[1])}"><b>${esc(later.odds[0])}</b><span class="m s">to approval</span></span>` : r.up == null ? '<span class="chance m s">not valued</span>' : `<span class="chance" title="${esc(r.oddsTip)} that it works"><b>${esc(r.odds)}</b><span class="split"><i style="width:${(r.p * 100).toFixed(1)}%"></i></span></span>`;
-  const shares = m ? `<span class="sm s">${band(m.works, "g")}<span class="n up">${esc(m.worksText)}</span>${band(m.fails, "l")}<span class="n down">${esc(m.failsText)}</span></span>` : `<span class="sm none1 m s">${r.phase ? "no range" : "no past record"}</span>`;
-  return `<button class="row" data-card="next/${i}">${lead}${odds}${shares}<span class="ov s r">${r.up == null ? "" : `<span>${change(r.up)}</span><span>${change(r.down)}</span>`}</span></button>`;
+  const ours = r.swing ? `Our value <i class="down">${mv(r.swing[0])}</i> or <i class="up">${mv(r.swing[1])}</i>` : "";
+  const shares = m && r.size.by === "shares" ? `<span class="sm"><span class="end down"><b>${mv(m.fails[1])}</b><span>to ${mv(m.fails[0])}</span></span>${both(m)}<span class="end up"><b>${mv(m.works[1])}</b><span>to ${mv(m.works[2])}</span></span></span>` : `<span class="sm none1 m s"><span>${m ? `Shares usually ${mv(m.fails[1])} or ${mv(m.works[1])}` : r.phase ? "No share price range" : /^Ph 1/.test(r.stage) ? "Early trial, no record" : "No past record of share moves"}</span>${ours ? `<span>${ours}</span>` : ""}</span>`;
+  return `<button class="row" data-card="next/${i}">${lead}${sizeCell(r)}${odds}${shares}</button>`;
 };
-const nextRows = (show) => show.map(([r, i]) => nextRow(r, i)).join("");
-const nextHead = () => `<div class="row hd"><span>Due</span><span></span><span>Odds it works</span><span class="sm1">Shares if it <i class="up">works</i> or <i class="down">fails</i></span><span class="r">${A.assets.modelled ? "Our value" : ""}</span></div>`;
-/* The share's own scale: what a result has typically done, an ordinary day, and the options. */
-function volatility() {
-  const p = A.moves.phases, due = ["3", "2"].filter((k) => p[k] && A.next.some((r) => r.phase === k)), size = (v) => `${num(v * 100, v < 0.0995 ? 1 : 0)}%`;
-  if (!due.length) return A.moves.why && A.next.some((r) => r.phase) ? `<p class="vol m s el" title="${esc(A.moves.why)}">${esc(A.moves.why)}</p>` : "";
-  const said = [...new Set(due.map((k) => size(p[k].typical)))];
-  return `<button class="vol s" data-open="moves" title="From past results at similar companies"><span class="m">Shares move about</span> <b>${said.join(" or ")}</b> <span class="m">on a ${said.length > 1 ? "Phase 3 or 2" : due.length > 1 ? "trial" : `Phase ${due[0]}`} result${A.moves.quiet ? `, against <b>${size(A.moves.quiet)}</b> over two ordinary days` : ""}</span></button>`;
+/* One readout in full: how big, in words, then each outcome as a move and as a price. */
+const WORDS = ["", "A minor event", "A small event", "A medium event", "A big event", "A huge event"];
+function eventCard(r) {
+  if (!r.size) return "";
+  const m = shareRange(r), at = (v) => (A.close > 0 ? num(A.close * (1 + v), A.close * (1 + v) < 1000 ? 2 : 0) : ""), times = m && A.moves.quiet ? m.typical / A.moves.quiet : 0;
+  const says = !m ? "" : `On results like it, at companies like this one, the shares have usually moved about <b>${about(m.typical)}</b>${times ? `, ${times < 1.25 ? "no more than over any two ordinary days" : `${num(times, times < 9.5 ? 1 : 0)} times an ordinary two days`}` : ""}.`;
+  const own = r.size.by === "ours" && m ? ` This one counts for more than most: our own value would move by about <b>${about(r.size.move)}</b> of the share price.` : "";
+  const drug = r.holds ? ` We hold <b>$${num(r.holds[0], 2)}</b> a share on this drug, ${about(r.holds[1])} of the price.` : "";
+  const side = (cls, words, mid, far, lo, hi) => `<div class="out ${cls}"><span class="m">${words}</span><b class="mid">${mv(mid)}</b>${A.close > 0 ? `<span class="px">${at(0)} to <b>${at(mid)}</b></span>` : ""}<span class="m s">One in ten goes past ${mv(far)}${A.close > 0 ? ` (${at(far)})` : ""}. Eight in ten land between ${mv(lo)} and ${mv(hi)}.</span></div>`;
+  const mine = (cls, words, v) => `<div class="out ${cls}"><span class="m">${words}</span><b class="mid">${mv(v)}</b>${A.close > 0 ? `<span class="px">${v < 0 ? "\u2212" : "+"}$${num(Math.abs(v * A.close), 2)} a share</span>` : ""}</div>`;
+  return `<div class="evt"><p class="how z${r.size.step}">${meter(r.size.step)}<b>${WORDS[r.size.step]}</b></p><p>${says}${own}${drug}</p>${m ? `${both(m)}<div class="outs">${side("down", "If it fails, usually", m.fails[1], m.fails[0], m.fails[0], m.fails[2])}${side("up", "If it works, usually", m.works[1], m.works[2], m.works[0], m.works[2])}</div><p class="m s">Share price over the two sessions after the result, before what the sector does. The record knows the company and the phase, not the drug.</p>` : `<div class="outs">${mine("down", r.whole ? "If never approved, our value" : "If it fails, our value", r.swing[0])}${mine("up", r.whole ? "If approved, our value" : "If it works, our value", r.swing[1])}</div><p class="m s">There is no past record of share moves for this kind of event, so these are changes in our own value, as a share of the price.</p>`}</div>`;
 }
-const scaleOf = (rs) => { widest = Math.max(0.01, ...rs.map(([r]) => shareRange(r)).filter(Boolean).flatMap((m) => [...m.works, ...m.fails].map(Math.abs))); };
+const nextRows = (show) => show.map(([r, i]) => nextRow(r, i)).join("");
+const nextHead = () => `<div class="row hd"><span>Due</span><span></span><span>How big</span><span>Odds</span><span class="sm1"><span class="down">Shares if it fails</span><span class="up">If it works</span></span></div>`;
+/* How to read the bars, beside the share's own ordinary move. */
+function volatility() {
+  const p = A.moves.phases;
+  if (!A.next.some((r) => p[r.phase])) return A.moves.why && A.next.some((r) => r.phase) ? `<p class="vol m s el" title="${esc(A.moves.why)}">${esc(A.moves.why)}</p>` : "";
+  return `<button class="vol s m" data-open="moves" title="From past results at similar companies"><b>Large:</b> the usual move. <b>Small:</b> one in ten goes further.${A.moves.quiet ? ` Ordinary two days: <b>${about(A.moves.quiet)}</b>` : ""}</button>`;
+}
 function next() {
-  const el = $("[data-list=next]"), list = A.next.map((r, i) => [r, i]), priced = list.filter(([r]) => r.up != null);
+  const el = $("[data-list=next]"), list = A.next.map((r, i) => [r, i]), sized = list.filter(([r]) => r.size);
   count("nx", list.length);
-  $(".nx .sub").innerHTML = (priced.length > 1 ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "") + (list.length && !stacked() ? keys() : "");
+  $(".nx .sub").innerHTML = (sized.length > 1 ? seg("next", [["date", "Soonest"], ["size", "Biggest"]], st.next, "Order") : "") + (list.length && !stacked() ? keys() : "");
   if ($(".nx .sub").scrollWidth > $(".nx .sub").clientWidth) $(".nx .keys")?.remove();
-  if (!list.length) { el.innerHTML = none(A.nextFailed || "No dated readout or decision is on file."); return; }
-  const size = ([r]) => r.up - r.down;
+  if (!list.length) { el.innerHTML = none(A.nextFailed || without("events", "", "No dated readout or decision is on file.")); return; }
+  const size = ([r]) => (r.size ? r.size.move : -1), stake = ([r]) => (r.up == null ? 0 : r.up - r.down);
   let show = list;
   if (st.from) show = list.filter(([r]) => r.date.slice(0, 7) >= st.from);
-  else if (st.next === "size" && priced.length) show = [...priced].sort((p, q) => size(q) - size(p)).concat(list.filter(([r]) => r.up == null));
+  else if (st.next === "size") show = [...list].sort((p, q) => size(q) - size(p) || stake(q) - stake(p));
   const strip = stacked() ? "" : rail(), said = volatility();
   show = show.slice(0, fit(el, show.length, (strip ? RAIL : 0) + (said ? 1.5 : 0) + 1.4, 2.7, 3.3));
-  scaleOf(show);
   el.innerHTML = strip + said + nextHead() + nextRows(show);
   filled(el, show.length, show[0][0].card);
 }
@@ -329,7 +356,7 @@ const stories = () => { const told = A.news.filter((r) => !r.diary); return told
 function news() {
   const el = $("[data-list=news]"), show = stories().slice(0, many());
   count("ne", A.news.length);
-  el.innerHTML = show.length ? show.map(newsCard).join("") : none(A.failed.news ? "The news did not load. Reload in a minute." : "Nothing in the news on file.");
+  el.innerHTML = show.length ? show.map(newsCard).join("") : none(without("news", "The news did not load. Reload in a minute.", "Nothing in the news on file."));
 }
 const SHORT = {Marketed: "Mktd", Pipeline: "Pipe", Research: "Rsch", "To date": "Date", "Before debt": "EV", Today: "Now", "1 year": "1 yr", "12 mths": "12m"};
 const MEANS = {Marketed: "What today\u2019s products are worth", Pipeline: "The drugs in trials, each at its odds", Other: "Income no product model holds", Research: "What research not yet started should return", Costs: "General costs, tax and the cost of growth", "To date": "Carried forward to the last close", Cash: "Cash less debt, and deals since", Debt: "Debt less cash, and deals since", Today: "What a share is worth now", "Before debt": "The business before its cash and debt", "1 year": "A year\u2019s growth at the cost of equity", "12 mths": "What a share should be worth in 12 months"};
@@ -341,7 +368,7 @@ function bridge(el) {
   $(".vl .sub").textContent = v.bars.length ? "$ a share" : "";
   count("vl", v.steps.length);
   $(".vl .all").textContent = "Every step";
-  if (!v.bars.length) { el.innerHTML = none(`No bridge: ${v.why}.`) + A.expects.map((x) => `<p class="exp"><b>${esc(x[0])}</b> <span class="m">${esc(x[1])}</span></p>`).join(""); return; }
+  if (!v.bars.length) { el.innerHTML = none(waits("forecast") || waits("value") ? "The bridge is still being worked out. It fills in here by itself." : `No bridge: ${v.why}.`) + A.expects.map((x) => `<p class="exp"><b>${esc(x[0])}</b> <span class="m">${esc(x[1])}</span></p>`).join(""); return; }
   const W = el.clientWidth, H = stacked() ? 260 : el.clientHeight, n = v.bars.length, bw = W / n, top = 1.75 * r, foot = 1.75 * r, wide = Math.min(bw * 0.72, 4.6 * r);
   let run = 0;
   const bars = v.bars.map((b) => { const from = b.end ? 0 : run, to = b.end ? b.value : run + b.value; run = to; return {...b, from, to}; });
@@ -404,7 +431,7 @@ const deep = (row, why) => `${row}${why ? `<p class="why m s" title="${esc(why)}
 const ALL = {
   value: () => (A.value.steps.length ? [`Where ${A.value.end} comes from`, "$ a share, from what is sold today to the value in twelve months", A.value.steps.map((s) => `<div class="step ${s.end ? "eq" : ""}"><div class="row pair"><span>${esc(s.label)}</span><span class="r">${esc(s.value)}</span></div>${s.tip ? `<p class="m s">${esc(s.tip)}.</p>` : ""}</div>`).join("") + (A.value.price == null ? "" : pair("The price", num(A.value.price))), "t-steps"] : ["Where the value comes from", "", none(`${A.value.why}.`), ""]),
   assets: () => ["Key assets", A.assets.modelled ? "$ a share. A pipeline drug is counted at the odds shown." : "Each product\u2019s share of revenue.", ["marketed", "pipeline"].filter((k) => A.assets[k].length).map((k, j) => assetHead(k, j > 0) + A.assets[k].map((a, i) => assetRow(a, i, k)).join("")).join(""), "as"],
-  next() { const rs = A.next.map((r, i) => [r, i]); scaleOf(rs); return ["Readouts and decisions", "Soonest first. Most dates are registry estimates.", nextHead() + nextRows(rs), "nx"]; },
+  next() { const rs = A.next.map((r, i) => [r, i]); return ["Readouts and decisions", "Soonest first. Most dates are registry estimates.", nextHead() + nextRows(rs), "nx"]; },
   events: () => ["Events", "Newest first, with the share price\u2019s move that day or at the next session.", events().map((e, i) => eventRow(e, i, true)).reverse().join(""), "t-events"],
   loe: () => ["Loss of exclusivity", "Soonest first, with what protects each product until then.", loeHead() + A.loe.map((r, i) => deep(loeRow(r, i), r.why)).join(""), "t-loe"],
   deals: () => ["Acquisitions", "Solid is paid, outline still to pay at most, grey not split.", A.deals.map((r, i) => deep(dealRow(r, i), r.tip)).join("") + (A.china.length ? `<h3>With a Chinese party</h3><p class="m s">In the company\u2019s own words. Which way the rights went is not claimed.</p>${A.china.map((d) => `<p class="why"><span class="m">${esc(d.when)}, ${esc(d.what)}</span><br>${esc(d.quote)}</p>`).join("")}` : ""), "t-deals"],
@@ -432,7 +459,6 @@ function drop(key) {
   const most = col.clientHeight, fill = el.lastChild, need = Math.min(most, Math.max(host.offsetHeight, el.offsetHeight - fill.offsetHeight + fill.scrollHeight + 6));
   el.style.height = `${need}px`;
   el.style.top = `${Math.max(0, Math.min(host.offsetTop, most - need))}px`;
-  scaleOf(A.next.map((r) => [r]));
   host.querySelector(".dd")?.setAttribute("aria-expanded", "true");
   $(".dd", el).focus({preventScroll: true});
 }
@@ -462,7 +488,7 @@ function goTo(name) {
 function card(path) {
   const parts = path.split("/"), row = parts[0] === "assets" ? A.assets[parts[1]][+parts[2]] : A[parts[0]][+parts[1]];
   st.open = "card";
-  drawer(`<h2>${esc(row.name)}</h2>${row.card}`);
+  drawer(`<h2>${esc(row.name)}</h2>${parts[0] === "next" ? eventCard(row) : ""}${row.card}`);
 }
 function click(e) {
   const b = e.target.closest("button, a");

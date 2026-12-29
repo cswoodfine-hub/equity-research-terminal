@@ -106,7 +106,8 @@ def call(got: dict, rated: dict, sotp: dict | None, close, reason: str = "") -> 
                          **_against(float(got["value"].replace(",", "")) / close - 1
                                     if _num(close) and close else None, close)},
                 "asks": "We hold no value of our own for this company."}
-    return {"word": "No value", "tone": "", "moveTone": "", "value": "", "tip": "",
+    return {"word": "Working it out" if got.get("waiting") else "No value",
+            "tone": "", "moveTone": "", "value": "", "tip": "",
             "why": got.get("note_tip") or got.get("tip") or reason, "ours": False,
             "line": {"lead": got.get("sub") or "Not modelled, and no analysts\u2019 target on file.",
                      "move": "", "rest": ""}, "asks": ""}
@@ -335,16 +336,22 @@ def share_moves(ranges: dict | None, failed: str = "") -> dict:
     return out
 
 
-def _with_moves(row: dict, card: dict, moves: dict | None) -> dict:
-    """``row`` with its phase and its card, the card saying the share's likely move too."""
+def _with_moves(row: dict, card: dict, moves: dict | None, close=None) -> dict:
+    """``row`` with its phase, how big an event it is (``share_range_view.event_size``) and
+    its card. The page draws the share's own likely move above the card."""
     found = re.fullmatch(r"Ph (?:2/)?([23])", str(row.get("stage") or ""))
     row["phase"] = found.group(1) if found else ""
     got = ((moves or {}).get("phases") or {}).get(row["phase"]) or {}
-    row["card"] = KC.readout_card({**card, "works": got.get("worksText"), "fails": got.get("failsText")})
+    p, up, down, ours = row.get("p"), row.get("up"), row.get("down"), None
+    if _num(p) and _num(up) and _num(down) and _num(close) and close > 0:
+        ours = (p * abs(up) + (1 - p) * abs(down)) / close
+        row["swing"] = [round(down / close, 4), round(up / close, 4)]
+    row["size"] = SR.event_size(got.get("typical"), ours)
+    row["card"] = KC.readout_card(card)
     return row
 
 
-def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None) -> list[dict]:
+def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None, close=None) -> list[dict]:
     """Every dated readout and decision ahead, soonest first. One the book has priced carries
     its odds and what a share gains or loses on each side of it (``/catalysts/stakes``)."""
     out, priced = [], set()
@@ -380,7 +387,7 @@ def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None
                         **{"asset": s.get("asset_name"), "event": s.get("gate_label"), "short": _stage(s.get("gate_label")),
                            "tip": f"{s.get('title') or ''} · {study}", "pipeline": True}, **row, **dated,
                         "odds": shown.get("display") or f"{p:.0%}", "up": up, "down": down,
-                        "note": (s.get("held") or {}).get("note")}, moves))
+                        "note": (s.get("held") or {}).get("note")}, moves, close))
     for key, r in listed.items():
         if key in priced:
             continue
@@ -388,8 +395,32 @@ def coming(stakes: dict | None, readouts: list, today, moves: dict | None = None
             "date": str(r.get("date") or ""), "when": r.get("when") or "", "name": r.get("asset"),
             "stage": (r.get("short") or "").replace("PDUFA", "FDA"),
             "what": disease(r.get("indication") or r.get("area")),
-            "pipeline": bool(r.get("pipeline"))}, r, moves))
+            "pipeline": bool(r.get("pipeline"))}, r, moves, close))
     return sorted(_one_decision(out), key=lambda r: (r["date"], str(r["name"])))
+
+
+def on_the_drug(ahead: list, rows: dict | None, close) -> list[dict]:
+    """``ahead`` with what our value holds on each drug still in trials (``holds``, as a share
+    of the price), and a size for an event nothing else sizes: an FDA decision has no past
+    record of share moves, and the book prices no gate for most small companies. There the
+    two sides are the drug never approved, which takes that value away, and approved, which
+    lifts it to its value before the odds. ``rows`` is the Key assets list."""
+    held = {str(r.get("name") or "").casefold(): r
+            for r in ((rows or {}).get("pipeline") or {}).get("rows") or []}
+    for r in ahead:
+        drug = held.get(str(r.get("name") or "").casefold()) if r.get("pipeline") else None
+        value, pos = (drug or {}).get("value"), (drug or {}).get("pos")
+        if not (_num(value) and _num(close) and close > 0 and value > 0) or not (rows or {}).get("modelled"):
+            continue
+        r["holds"] = [round(value, 2), round(value / close, 4)]
+        # An early study settles only a part of that, so it is left without a size.
+        early = re.fullmatch(r"Ph (?:1|1/2|2)", str(r.get("stage") or ""))
+        if r.get("size") or early or not (_num(pos) and 0 < pos < 1):
+            continue
+        r["swing"] = [round(-value / close, 4), round((value / pos - value) / close, 4)]
+        r["size"] = SR.event_size(None, 2 * (1 - pos) * value / close)
+        r["whole"] = True
+    return ahead
 
 
 def _one_decision(rows: list) -> list[dict]:
