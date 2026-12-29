@@ -34,6 +34,7 @@ import api_errors
 import areas_view as AV
 import class_panel_view as CPV
 import calendar_view
+import ask_page
 import catalysts_page
 import company_home
 import topbar
@@ -12141,7 +12142,9 @@ def _company_tabs():
 
     if not _lazy or _panels["ask"].open:
         with _panels["ask"]:
-            _ask_tab(api_base, ticker, (company or {}).get("name") or "")
+            _company_name = (company or {}).get("name") or ""
+            if not ask_page.render(api_base, ticker, _company_name):
+                _ask_tab(api_base, ticker, _company_name)
 
     if not _lazy or _panels["trading"].open:
         with _panels["trading"]:
