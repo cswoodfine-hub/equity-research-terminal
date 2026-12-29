@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "frontend"))
 
 import insights_view as IV  # noqa: E402
+import share_range_view as SR  # noqa: E402
 
 M = IV.MINUS
 SOTP = {"equity_per_share": 922.75, "marketed": {"per_share": 801.49, "n": 13},
@@ -286,8 +287,41 @@ def test_a_readout_carries_how_far_the_share_is_likely_to_move():
         r["date"] = f"2027-03-0{n + 1}"
     rows = IV.coming({}, listed, dt.date(2026, 12, 28), got)
     assert [r["phase"] for r in rows] == ["3", "3", "2", ""]
-    assert f"{M}71% to +3.0%" in rows[0]["card"]
-    assert "if it fails" not in rows[2]["card"] and "if it fails" not in rows[3]["card"]
+    # A record for Phase 3 alone: the Phase 2 and the decision are not sized from it.
+    assert [r["size"] and (r["size"]["step"], r["size"]["word"], r["size"]["by"]) for r in rows] == [
+        (4, "Big", "shares"), (4, "Big", "shares"), None, None]
+
+
+def test_an_events_size_is_the_larger_of_the_record_and_our_own_stake():
+    assert [SR.event_size(v)["word"] for v in (.0149, .015, .04, .1, .25)] == [
+        "Minor", "Small", "Medium", "Big", "Huge"]
+    assert SR.event_size(None, None) is None and SR.event_size() is None
+    assert SR.event_size(.17, .02) == {"step": 4, "word": "Big", "move": .17, "by": "shares"}
+    # a flagship at a large company: the record is of ordinary results there, our stake is not
+    assert SR.event_size(.015, .09) == {"step": 3, "word": "Medium", "move": .09, "by": "ours"}
+    stake = {"p_gate": .6, "per_share": 20.0, "expected_date": "2027-03-01", "asset_name": "Drug",
+             "gate_label": "FDA decision"}
+    row, = IV.coming({"priced": [stake]}, [], dt.date(2026, 12, 28), IV.share_moves(_ranges()), 100.0)
+    assert row["swing"] == [-.12, .08]                       # loses 12 at 40%, gains 8 at 60%
+    assert (row["size"]["move"], row["size"]["by"]) == (.096, "ours")
+
+
+def test_a_decision_the_book_prices_no_gate_for_is_sized_by_what_we_hold_on_the_drug():
+    held = {"modelled": True, "pipeline": {"rows": [{"name": "Drug", "value": 30.0, "pos": .75}]}}
+    listed = [{"date": f"2027-0{n}-01", "when": "2027", "asset": name, "short": stage, "pipeline": True}
+              for n, (name, stage) in enumerate((("Drug", "PDUFA"), ("Drug", "Ph 1/2"), ("Drug", "Ph 2"),
+                                                 ("Other", "PDUFA")), 1)]
+    today = dt.date(2026, 12, 28)
+    rows = IV.on_the_drug(IV.coming({}, listed, today, None, 100.0), held, 100.0)
+    assert rows[0]["swing"] == [-.3, .1] and rows[0]["whole"]      # 30 to nil, or to 40 approved
+    assert (rows[0]["size"]["word"], rows[0]["size"]["move"]) == ("Big", .15)
+    assert [r["size"] for r in rows[1:]] == [None] * 3             # early studies settle a part of it
+    assert rows[1]["holds"] == [30.0, .3] and "holds" not in rows[3]
+    # a size already on file stands, and no price or an unmodelled company sizes nothing
+    sized = IV.on_the_drug([{**listed[0], "name": "Drug", "stage": "FDA", "size": {"step": 1}}], held, 100.0)
+    assert sized[0]["size"] == {"step": 1}
+    for rows_, close in ((held, None), ({**held, "modelled": False}, 100.0), (None, 100.0)):
+        assert IV.on_the_drug(IV.coming({}, listed, today), rows_, close)[0]["size"] is None
 
 
 def test_no_share_range_says_why_and_is_never_guessed():

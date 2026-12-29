@@ -32,6 +32,26 @@ def move(v) -> str:
     return ("+" if v > 0 else MINUS) + text + "%"
 
 
+# How big an event is, by how far it usually moves the share, whichever way it goes: the
+# least move at each size. One rule for every page that ranks a readout by its size.
+SIZES = ((.25, "Huge"), (.10, "Big"), (.04, "Medium"), (.015, "Small"), (0.0, "Minor"))
+
+
+def event_size(shares=None, ours=None) -> dict | None:
+    """The size of a readout or a decision: {"step": 1 to 5, "word", "move", "by"}.
+
+    ``shares`` is the share's usual move on a result like it (the ranges' ``typical``) and
+    ``ours`` the move in our own value on this one, as a share of the price: its two sides
+    weighed by their odds. The larger sets the size, because the record knows the company and
+    the phase but not the drug. ``by`` says which it was. None where neither is on file."""
+    held = [(v, by) for v, by in ((shares, "shares"), (ours, "ours")) if CV._num(v) is not None]
+    if not held:
+        return None
+    move_, by = max(held, key=lambda x: x[0])
+    n = next(i for i, (least, _) in enumerate(SIZES) if move_ >= least)
+    return {"step": len(SIZES) - n, "word": SIZES[n][1], "move": round(move_, 4), "by": by}
+
+
 def span_words(r) -> str:
     return f'{move(r["low"])} to {move(r["high"])}' if r else NO_DATA
 

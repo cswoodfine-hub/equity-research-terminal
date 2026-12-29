@@ -10355,8 +10355,10 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     year, held_sales = IV.sales_and_peaks(got["sales forecast"], got["recent sales"])
     rows = [r for r in got["news"].get("news") or []]
     moves = IV.share_moves(got["share moves"], failed.get("share moves", ""))
-    ahead = IV.coming(got["readout odds"], read_out(shown=10_000), today, moves)
     close = sotp.get("close") if sotp.get("close") is not None else series.get("close")
+    ahead = IV.coming(got["readout odds"], read_out(shown=10_000), today, moves, close)
+    held_assets = key_assets(shown=10_000)
+    ahead = IV.on_the_drug(ahead, held_assets, close)
     title = (f"Against {cohort['n']} {cohort['noun']}"
              if cohort.get("n") and cohort.get("noun") else "Against its cohort")
     if (company or {}).get("rank") is not None:
@@ -10379,10 +10381,10 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
             "street": (street or {}).get("value") if isinstance(street, dict) else None},
         "sales": IV.sales(got["sales forecast"]),
         "assets": IV.assets(
-            key_assets(shown=10_000), verdict, held_sales, year, ahead,
+            held_assets, verdict, held_sales, year, ahead,
             empty=("The forecast is still being worked out." if unread == _KI_WAITING else
                    f"The forecast did not load: {unread}." if fstate == "failed" else "")),
-        "next": ahead, "moves": moves,
+        "next": ahead, "moves": moves, "close": close,
         "nextFailed": ("" if events_ok or "events" in late
                        else "The dated events did not load. Reload in a minute."),
         "value": (IV.bridge(_ki_bridge(sotp, target if rated.get("ok") else None), sotp, close)
