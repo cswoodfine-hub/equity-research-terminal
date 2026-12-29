@@ -6,8 +6,8 @@ identical.
 
 - **Site records for the other 71 companies**, read on 28 and 29 December 2026: big pharma's other 17, 24
   with a product on sale or a decision due, and the last 30. All 76 are researched. The registers hold
-  922 sites, 2,933 links between a medicine and a plant, 3,164 FDA inspections, 7 warning letters,
-  5 rejections and 149 projects.
+  924 sites, 2,938 links between a medicine and a plant, 3,172 FDA inspections, 7 warning letters,
+  5 rejections and 151 projects.
   - **Big pharma.** A making plant is on file for medicines worth 79% (Biogen) to 100% of the 2025
     sales of the medicines the book carries, and over 90% for 15 of the 17. Against all company sales
     it is 31% (Bayer, which also sells crops) to 95% (Novo Nordisk), and that is the figure the page shows.
@@ -33,8 +33,16 @@ identical.
   plant in Ahmedabad and the three plants Sanofi is passing to Cheplapharm. Most of it never reached
   the terminal's own news, which is why the upkeep checks to come list the large companies for a
   reading by hand. Where only trade press says it, the grade is D.
+- **The newest filings read line by line**, each company's last 10-Q, 10-K or 20-F against the one before
+  it, and every 8-K and 6-K of 2026. Headlines had missed what they said. FDA classed its June 2026
+  inspection of the Tainan plant that makes ralinepag's ingredient as official action indicated, and says
+  that must be resolved before it can approve the drug, whose date is 24 June 2027 (United Therapeutics).
+  Denecimig (Novo) and LNTH-2501 (Lantheus) wait on plants their makers do not name. Capricor,
+  Ultragenyx and Autolus cut staff.
 - **The opening sentence says what a plant does**: the active ingredient, the finished dose or both,
-  and whether another plant on file does the same (`footprint_words._made`, `_backup`). With no sales
+  and whether another plant on file does the same (`footprint_words._made`, `_backup`). A plant a source
+  calls the only one is named with the half it makes, beside the plant most sales pass through where that
+  is another one. With no sales
   placed at a plant it says what the plants are for: lined up, trial supply, or a medicine whose sales
   are not on file (`_unplaced`).
 - **A plant only a Taiwan or Singapore licence names** carries the market `Asia`. It counts towards the
