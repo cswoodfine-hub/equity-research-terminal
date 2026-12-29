@@ -262,6 +262,7 @@ area:bntx-staff-eu,,bntx-20f-2025,,,reported,"∑ Europe | 529 | 1,304 | 2,264 |
 area:bntx-staff-na,,bntx-20f-2025,,,reported,North America | 294 | 135 | 76 | 68 | 92 | 15 | 8 | 688,text,
 area:caba-staff-all,,caba-10k-2025,,,reported,"As of December 31, 2025, we had 156 employees, 154 of whom were full-time and 2 whom were part-time.",text,
 area:capr-staff-all,,capr-10k-2025,,,reported,"As of December 31, 2025, we had 231 employees",text,
+area:capr-staff-all,,capr-8k-20261214,,,reported,,reader,For the cuts since. The count itself is the annual report's
 area:crbu-staff-all,,crbu-10k-2025,,,reported,"As of February 27, 2026, we had 97 total employees, all of whom were full-time.",text,
 area:crbu-staff-all,,crbu-8k-20261006,,,reported,a substantial reduction of the Company’s workforce,text,
 area:crsp-sales-all,,crsp-10k-2025,,,reported,"the net profits and net losses, as applicable, incurred under the agreement are allocated 40% to CRISPR and 60% to Vertex",text,CRISPR's share
@@ -815,8 +816,10 @@ event:alt-head-office,,alt-10q-2026q3,,,reported,"On November 9, 2026, we reloca
 event:amtagvi-moved,,iova-10k-2025,,,reported,"In January 2026, we ended manufacturing activities at Minaris and centralized manufacturing of Amtagvi",text,
 event:argx-unnatural,,argx-6k-20261216,,,reported,which now serves as argenx's hub for cyclic peptide innovation,text,
 event:aucatzyl-vector-contract,,autl-10k-2025,,,reported,entered into a Master Service Agreement with AGC Biologics S.p.A (“AGC”) for the manufacture and supply of lentiviral vector,text,
+event:autl-cuts-2026;area:autl-staff-all,,autl-10q-2026q3,,,reported,"This plan includes a reduction in force of approximately 13 % of the Company's workforce, inclusive of employee-related actions that began in the second half of 2025.",text,For the cuts. The count itself is the annual report's
 event:azn-coppell-open,,azn-coppell-20251014,,,reported,,reader,$445m expansion unveiled
 event:bmy-san-diego-open,,bmy-san-diego-20261203,,,reported,,reader,
+event:capr-cuts-2026,,capr-8k-20261214,,,reported,"Affected employees were notified on December 9, 2026, and their terminations are expected to be effective on or about February 8, 2027.",text,
 event:catalent-warning-2025-11,,fda-wl-catalent-2025,,,reported,,reader,"Letter 320-26-20, read through a web page reader"
 event:catalent-warning-2025-11,,pharmamfg-bloomington-20260810,,,reported,,reader,On the April 2026 re-inspection
 event:crbu-wind-down,,crbu-8k-20261006,,,reported,including the planned discontinuation of clinical trials and further development activities,text,
@@ -846,6 +849,9 @@ event:odronextamab-rejection,,pharmamfg-regn-20250804,Pharma Manufacturing,,repo
 event:odronextamab-rejection,,regn-10q-2026q3,,,reported,"the July 2025 CRL concerning the BLA for odronextamab in relapsed/refractory FL, which has delayed further the potential FDA approval of odronextamab in this indication",text,
 event:pfe-ahmedabad-flood,,fierce-pfe-ahmedabad-20261030,,,reported,,reader,
 event:pfe-ahmedabad-sale,,multibagg-zydus-20261223,,,reported,,reader,
+event:ralinepag-decision,,uthr-10q-2026q3,,,reported,"In August 2026, we were notified that the FDA had accepted our NDA and established a user fee goal date of June 24, 2027.",text,
+event:rare-cuts-2026;area:rare-staff-all,,rare-10q-2026q3,,,reported,"In February 2026, we implemented a strategic restructuring plan, which included a 10% workforce reduction of approximately 130 employees across the Company.",text,For the first round
+event:rare-cuts-2026;area:rare-staff-all,,rare-8k-20261103,,,reported,"Reducing headcount by approximately 20%, resulting in a revised workforce of approximately 1,000 employees",text,For the cuts since. The count itself is the annual report's
 event:rechon-warning-2025-04,,fda-wl-rechon-2025,,,reported,,reader,Read through a web page reader
 event:rog-basel-start,,srf-rog-basel-20260922,,,reported,,reader,The foundation stone was laid on Monday 21 September 2026
 event:rog-boston-open,,rog-boston-20260917,,,reported,,reader,
@@ -1626,7 +1632,9 @@ link:dallas-petnet.pylarify.fill;site:dallas-petnet;role:LNTH.dallas-petnet,,lab
 link:dallas-sofie.neuraceq.fill;site:dallas-sofie;role:LNTH.dallas-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:dallas-sofie.pylarify.fill;site:dallas-sofie;role:LNTH.dallas-sofie,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:danbury-mannkind.tyvaso-dpi.device,,uthr-10k-2025,,,reported,"We rely entirely on MannKind to manufacture Tyvaso DPI finished drug product and inhalers for us, with no plans to develop an alternate or backup supply arrangement.",text,
+link:danbury-mannkind.tyvaso-dpi.device,sole,uthr-10q-2026q3,,,reported,"We rely entirely on MannKind to manufacture Tyvaso DPI finished drug product and inhalers for us, with no plans to develop an alternate or backup supply arrangement.",text,
 link:danbury-mannkind.tyvaso-dpi.fill,,uthr-10k-2025,,,reported,"We rely entirely on MannKind to manufacture Tyvaso DPI finished drug product and inhalers for us, with no plans to develop an alternate or backup supply arrangement.",text,
+link:danbury-mannkind.tyvaso-dpi.fill,sole,uthr-10q-2026q3,,,reported,"We rely entirely on MannKind to manufacture Tyvaso DPI finished drug product and inhalers for us, with no plans to develop an alternate or backup supply arrangement.",text,
 link:danbury-mannkind.tyvaso-dpi.fill;site:danbury-mannkind;role:UTHR.danbury-mannkind,,label-tyvaso-dpi,,,reported,"manufactured by: MannKind Corporation Danbury, CT 06810",reader,Read through a web page reader
 link:darmstadt-merck-kgaa.biltricide.api;site:darmstadt-merck-kgaa;role:BAYN.darmstadt-merck-kgaa,,label-biltricide,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:davenport-hot-shots.pylarify.fill;site:davenport-hot-shots;role:LNTH.davenport-hot-shots,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -1798,8 +1806,10 @@ link:durham-novo.wegovy.pack,,nvo-ar-2025,,,reported,"API manufactured at our Cl
 link:durham-petnet.pylarify.fill;site:durham-petnet;role:LNTH.durham-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:durham-united-ralinepag.ralinepag.fill,,uthr-10q-2026q3,,,reported,"In October 2026, we completed construction of a manufacturing facility in Research Triangle Park, North Carolina, which we plan to use to manufacture ralinepag DPI.",text,
 link:durham-united.orenitram.fill,,uthr-10k-2025,,,reported,"We manufacture Orenitram drug product and we package, warehouse, and distribute Nebulized Tyvaso, Tyvaso DPI, Remodulin, Orenitram, and Unituxin at this location.",text,
+link:durham-united.orenitram.fill,sole,uthr-10q-2026q3,,,reported,We manufacture our entire supply of Orenitram and Unituxin without an FDA-approved back-up manufacturing site.,text,
 link:durham-united.orenitram.fill;link:durham-united.orenitram.pack,,label-orenitram,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:durham-united.orenitram.pack,,uthr-10k-2025,,,reported,"We manufacture Orenitram drug product and we package, warehouse, and distribute Nebulized Tyvaso, Tyvaso DPI, Remodulin, Orenitram, and Unituxin at this location.",text,
+link:durham-united.ralinepag.fill,,uthr-10q-2026q3,,,reported,"We are in the process of qualifying our Silver Spring facility to produce our primary commercial supply of ralinepag API, and our Research Triangle Park facility to produce our primary commercial supply of ralinepag extended-release tablets, if and when oral ralinepag is approved by the FDA.",text,
 link:durham-united.remodulin.pack,,uthr-10k-2025,,,reported,"We manufacture Orenitram drug product and we package, warehouse, and distribute Nebulized Tyvaso, Tyvaso DPI, Remodulin, Orenitram, and Unituxin at this location.",text,
 link:durham-united.tyvaso-dpi.pack,,uthr-10k-2025,,,reported,"We manufacture Orenitram drug product and we package, warehouse, and distribute Nebulized Tyvaso, Tyvaso DPI, Remodulin, Orenitram, and Unituxin at this location.",text,
 link:durham-united.tyvaso-dpi.pack;site:durham-united;role:UTHR.durham-united,,label-tyvaso-dpi,,,reported,,data,The label lists this plant for packing and labelling
@@ -2320,6 +2330,7 @@ link:indianapolis-novartis.lutathera.fill,,nvs-20f-2025,,,reported,"Manufacture,
 link:indianapolis-novartis.lutathera.release,,nvs-20f-2025,,,reported,"Manufacture, package and release clinical and commercial Pluvicto and Lutathera product for US and Canada",text,
 link:indianapolis-novartis.pluvicto.fill,,nvs-20f-2025,,,reported,"Manufacture, package and release clinical and commercial Pluvicto and Lutathera product for US and Canada",text,
 link:indianapolis-novartis.pluvicto.release,,nvs-20f-2025,,,reported,"Manufacture, package and release clinical and commercial Pluvicto and Lutathera product for US and Canada",text,
+link:indianapolis-point.pnt2003.fill;role:LNTH.indianapolis-point,,lnth-10q-2026q3,,,judgement,our dependence on POINT Biopharma Global Inc. to manufacture and supply BRAVNETSA,text,"Names the firm, not the plant"
 link:ingelheim-boehringer.jardiance.release;site:ingelheim-boehringer;role:LLY.ingelheim-boehringer,,ema-jardiance,,,reported,Boehringer Ingelheim Pharma GmbH & Co. KG Binger Strasse 173 55216 Ingelheim am Rhein Germany,text,Named for batch release in the EU
 link:iowa-city-iowa.pylarify.fill;site:iowa-city-iowa;role:LNTH.iowa-city-iowa,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:irvine-abbvie.botox.biologic;site:irvine-abbvie;role:ABBV.irvine-abbvie,,tfda-licences,,,judgement,"ALLERGAN SALES, LLC, 2525 DUPONT DRIVE, IRVINE, CALIFORNIA (CA) 92612, UNITED STATES (USA)",data,"Licence 000525, BOTOX (BOTULINUM TOXIN TYPE A) PURIFIED NEUROTOXIN COMPLEX. One of four makers named. The register does not say which maker does which step, so the step is our reading."
@@ -2430,6 +2441,7 @@ link:kalamazoo-pfizer.zyvox.test,,label-zyvox,,,reported,,data,The label lists t
 link:kalundborg-novo.alhemo.fill,,tfda-licences,,,judgement,"NOVO NORDISK A/S, HALLAS ALLE 1, DK-4400 KALUNDBORG, DENMARK",data,"Licence 001290 and 2 more, Alhemo solution for injection in pre-filled pen. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:kalundborg-novo.awiqli.biologic,,ema-awiqli,,,reported,Novo Nordisk A/S Hallas Alle 1 DK-4400 Kalundborg Denmark,text,Named for making the active substance
 link:kalundborg-novo.awiqli.biologic,,tfda-licences,,,judgement,"NOVO NORDISK A/S, HALLAS ALLE 1, DK-4400 KALUNDBORG, DENMARK",data,"Licence 001287, Awiqli 700 units/mL solution for injection in pre-filled pen. One of two makers named. The register does not say which maker does which step, so the step is our reading."
+link:kalundborg-novo.denecimig-frehemgo.biologic,,nvo-6k-20261005,,,reported,The FDA has informed Novo that the ongoing facility remediation activities are the cause for extension of the Agency's review.,text,
 link:kalundborg-novo.denecimig-frehemgo.biologic;site:kalundborg-novo;role:NVO.kalundborg-novo,,ema-frehemgo,,,reported,Novo Nordisk A/S Hallas Alle 1 DK-4400 Kalundborg Denmark,text,Named for making the active substance
 link:kalundborg-novo.fiasp.biologic,,ema-fiasp,,,reported,Novo Nordisk A/S Hallas Alle 4400 Kalundborg Denmark,text,Named for making the active substance
 link:kalundborg-novo.levemir.biologic,,ema-levemir,,,reported,Novo Nordisk A/S Hallas Allé DK-4400 Kalundborg Denmark,text,Named for making the active substance
@@ -2482,6 +2494,7 @@ link:kinsale-lilly.trulicity.biologic,,ema-trulicity,,,reported,Eli Lilly Kinsal
 link:kiryat-malachi-btg.krystexxa.biologic,,amgn-10k-2025,,,reported,"many of which are single-source suppliers, including the CMO that produces TEPEZZA drug substance and the CMO that produces all of our KRYSTEXXA drug substance in Israel, which is affected by the current conflict in the Middle East.",text,
 link:kiryat-malachi-btg.krystexxa.biologic,sole,amgn-10k-2025,,,reported,"many of which are single-source suppliers, including the CMO that produces TEPEZZA drug substance and the CMO that produces all of our KRYSTEXXA drug substance in Israel, which is affected by the current conflict in the Middle East.",text,
 link:kiryat-malachi-btg.krystexxa.biologic,,hznp-10k-2022,,,reported,,reader,"Names Bio-Technology General (Israel) as the maker of the bulk product, under a contract to the end of 2030"
+link:kjeller-agilera.pnt2003.fill,,lnth-10q-2026q3,,,reported,"As of the date of this report, we have not set a public launch date for BRAVNETSA but the launch will consider the disposition of legal proceedings related to the Hatch-Waxman process as well as manufacturing and commercial readiness to ensure launch success.",text,Final approval came on 22 September 2026
 link:kjeller-agilera.pnt2003.fill,,lnth-8k-20261110,,,judgement,"the parties will enter into a long-term supply agreement under which PharmaLogic’s therapeutic CDMO franchise, Agilera, will manufacture lutetium Lu 177 dotatate for the Company",text,"Names the firm, not the plant"
 link:kjeller-agilera.xofigo.fill;site:kjeller-agilera;role:BAYN.kjeller-agilera,,label-xofigo,,,reported,,data,The label lists this plant for manufacture
 link:knoxville-petnet.pylarify.fill;site:knoxville-petnet;role:LNTH.knoxville-petnet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
@@ -3211,6 +3224,8 @@ link:plankstadt-corden.casodex.fill;site:plankstadt-corden;role:AZN.plankstadt-c
 link:plankstadt-corden.casodex.fill;site:plankstadt-corden;role:AZN.plankstadt-corden,,tfda-licences,,,reported,"CORDEN PHARMA GMBH, OTTO-HAHN-STRABE 68723 PLANKSTADT GERMANY",data,"Licence 022803, CASODEX TABLETS 50MG. One of two makers named."
 link:plankstadt-corden.daliresp.release;site:plankstadt-corden;role:AZN.plankstadt-corden,,ema-daxas,,,reported,Corden Pharma GmbH Otto-Hahn-Strasse 1 68723 Plankstadt Germany,text,Named for batch release in the EU
 link:plankstadt-corden.inlexzo.fill;link:plankstadt-corden.inlexzo.pack;site:plankstadt-corden;role:JNJ.plankstadt-corden,,label-inlexzo,,,reported,,data,"The label lists this plant for manufacture, testing and packing"
+link:plankstadt-corden.ralinepag.fill,sole,uthr-10q-2026q3,,,reported,"We also rely on various sole-source suppliers for manufacturing activities related to ralinepag, including Corden Pharma GmbH as the sole manufacturer of finished ralinepag extended-release tablets and ScinoPharm as the sole supplier of ralinepag API.",text,
+link:plankstadt-corden.ralinepag.fill;role:UTHR.plankstadt-corden,,uthr-10q-2026q3,,,judgement,"We also rely on various sole-source suppliers for manufacturing activities related to ralinepag, including Corden Pharma GmbH as the sole manufacturer of finished ralinepag extended-release tablets and ScinoPharm as the sole supplier of ralinepag API.",text,"Names the firm, not the plant"
 link:plankstadt-corden.tukysa.fill;site:plankstadt-corden;role:PFE.plankstadt-corden,,hsa-products,,,reported,Corden Pharma GmbH (Finished Tablets),data,"Licence SIN15943P and 1 more, TUKYSA (TUCATINIB) FILM-COATED TABLETS 50 mg. The licence names it without a town."
 link:plankstadt-corden.tukysa.fill;site:plankstadt-corden;role:PFE.plankstadt-corden,,tfda-licences,,,reported,"CORDEN PHARMA GMBH, OTTO-HAHN-STRABE 68723 PLANKSTADT GERMANY",data,"Licence 029081 and 1 more, TUKYSA 50 mg Film-Coated Tablets. One of three makers named."
 link:plankstadt-corden.tukysa.release;site:plankstadt-corden;role:PFE.plankstadt-corden,,ema-tukysa,,,reported,Corden Pharma GmbH Otto-Hahn-Strasse 1 Plankstadt Baden-Wuerttemberg 68723 Germany,text,Named for batch release in the EU
@@ -3626,6 +3641,8 @@ link:shaoxing-esteve.brinsupri.api;site:shaoxing-esteve;role:SNY.shaoxing-esteve
 link:shepherdsville-janssen.icotyde.pack;site:shepherdsville-janssen;role:JNJ.shepherdsville-janssen,,label-icotyde,,,reported,,data,The label lists this plant for packing and labelling
 link:shreveport-brf.neuraceq.fill;site:shreveport-brf;role:LNTH.shreveport-brf,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:silver-spring-united.orenitram.api,,uthr-10k-2025,,,reported,"Manufacturing activities at this campus include the synthesis of treprostinil, the active ingredient in Tyvaso DPI, Nebulized Tyvaso, and Remodulin, and treprostinil diolamine, the active ingredient in Orenitram, as well as dinutuximab, the active ingredient in Unituxin.",text,
+link:silver-spring-united.orenitram.api,sole,uthr-10q-2026q3,,,reported,We manufacture our entire supply of Orenitram and Unituxin without an FDA-approved back-up manufacturing site.,text,
+link:silver-spring-united.ralinepag.api,,uthr-10q-2026q3,,,reported,"We are in the process of qualifying our Silver Spring facility to produce our primary commercial supply of ralinepag API, and our Research Triangle Park facility to produce our primary commercial supply of ralinepag extended-release tablets, if and when oral ralinepag is approved by the FDA.",text,
 link:silver-spring-united.remodulin.api,,uthr-10k-2025,,,reported,"Manufacturing activities at this campus include the synthesis of treprostinil, the active ingredient in Tyvaso DPI, Nebulized Tyvaso, and Remodulin, and treprostinil diolamine, the active ingredient in Orenitram, as well as dinutuximab, the active ingredient in Unituxin.",text,
 link:silver-spring-united.remodulin.fill,,uthr-10k-2025,,,reported,"We also manufacture Nebulized Tyvaso drug product, Remodulin drug product, and Unituxin drug product at our Silver Spring campus.",text,
 link:silver-spring-united.tyvaso-dpi.api,,uthr-10k-2025,,,reported,"Manufacturing activities at this campus include the synthesis of treprostinil, the active ingredient in Tyvaso DPI, Nebulized Tyvaso, and Remodulin, and treprostinil diolamine, the active ingredient in Orenitram, as well as dinutuximab, the active ingredient in Unituxin.",text,
@@ -3635,8 +3652,11 @@ link:silver-spring-united.tyvaso.api;link:silver-spring-united.tyvaso.fill;link:
 link:silver-spring-united.tyvaso.fill,,uthr-10k-2025,,,reported,"We also manufacture Nebulized Tyvaso drug product, Remodulin drug product, and Unituxin drug product at our Silver Spring campus.",text,
 link:silver-spring-united.tyvaso.fill;site:silver-spring-united;role:UTHR.silver-spring-united,,tfda-licences,,,judgement,"UNITED THERAPEUTICS CORPORATION, 1040 Spring Street, Silver Spring, Maryland 20910, USA",data,"Licence 029038 and 1 more, Tyvaso Inhalation Solution. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:silver-spring-united.unituxin.biologic,,uthr-10k-2025,,,reported,"Manufacturing activities at this campus include the synthesis of treprostinil, the active ingredient in Tyvaso DPI, Nebulized Tyvaso, and Remodulin, and treprostinil diolamine, the active ingredient in Orenitram, as well as dinutuximab, the active ingredient in Unituxin.",text,
+link:silver-spring-united.unituxin.biologic,,uthr-10q-2026q3,,,reported,"We do not plan to engage a third party to manufacture Orenitram; however, we have initiated efforts to qualify a third party to manufacture Unituxin drug substance, which may not succeed or may take longer than we anticipate.",text,
+link:silver-spring-united.unituxin.biologic,sole,uthr-10q-2026q3,,,reported,We manufacture our entire supply of Orenitram and Unituxin without an FDA-approved back-up manufacturing site.,text,
 link:silver-spring-united.unituxin.biologic;link:silver-spring-united.unituxin.fill,,fda-unituxin-review,,,reported,,reader,Names United Therapeutics in Silver Spring for both
 link:silver-spring-united.unituxin.fill,,uthr-10k-2025,,,reported,"We also manufacture Nebulized Tyvaso drug product, Remodulin drug product, and Unituxin drug product at our Silver Spring campus.",text,
+link:silver-spring-united.unituxin.fill,sole,uthr-10q-2026q3,,,reported,We manufacture our entire supply of Orenitram and Unituxin without an FDA-approved back-up manufacturing site.,text,
 link:singapore-abbvie.humira.biologic,,ema-humira,,,reported,AbbVie Operations Singapore PTE Ltd 23 Tuas South Avenue 6 Singapore 637022,text,Named for making the active substance
 link:singapore-abbvie.skyrizi.biologic;site:singapore-abbvie;role:ABBV.singapore-abbvie,,ema-skyrizi,,,reported,AbbVie Operations Singapore PTE Ltd 23 Tuas South Avenue 6 Singapore 637022,text,Named for making the active substance
 link:singapore-amgen.aimovig.biologic,,ema-aimovig,,,reported,Amgen Singapore Manufacturing Pte. Ltd. 1 Tuas View Drive Singapore 637026 Singapore,text,Named for making the active substance
@@ -3833,6 +3853,8 @@ link:swords-merck.keytruda.biologic;site:swords-merck;role:MRK.swords-merck,,tfd
 link:syracuse-steri-pharma.zerbaxa.fill;site:syracuse-steri-pharma;role:MRK.syracuse-steri-pharma,,hsa-products,,,reported,"Steri-Pharma, LLC",data,"Licence SIN15317P, Zerbaxa Powder For Solution For Injection 1G/0.5G. The licence names it without a town."
 link:syracuse-steri-pharma.zerbaxa.fill;site:syracuse-steri-pharma;role:MRK.syracuse-steri-pharma,,tfda-licences,,,reported,"Steri-Pharma, LLC, 429 S. West Street, Syracuse, NY 13202 USA",data,"Licence 027087, Zerbaxa for Injection. One of two makers named."
 link:szeligi-alliance.neuraceq.release;site:szeligi-alliance;role:LNTH.szeligi-alliance,,ema-neuraceq,,,reported,Alliance Medical RP sp. z o.o. ul. Szeligowska 3 05-850 Szeligi Poland,text,Named for batch release in the EU
+link:tainan-scinopharm.ralinepag.api,sole,uthr-10q-2026q3,,,reported,"We also rely on various sole-source suppliers for manufacturing activities related to ralinepag, including Corden Pharma GmbH as the sole manufacturer of finished ralinepag extended-release tablets and ScinoPharm as the sole supplier of ralinepag API.",text,
+link:tainan-scinopharm.ralinepag.api;role:UTHR.tainan-scinopharm,,uthr-10q-2026q3,,,reported,"The FDA has indicated that satisfactory resolution of the deficiencies identified in this inspection of the ScinoPharm facility, likely confirmed by the FDA after a cGMP reinspection and/or a preapproval inspection, will be required before the FDA can approve our NDA for ralinepag tablets.",text,
 link:takasaki-kyowa.crysvita.biologic,,rare-10k-2025,,,reported,KKC is our sole supplier of commercial quantities of Crysvita.,text,
 link:takasaki-kyowa.crysvita.biologic,sole,rare-10k-2025,,,reported,KKC is our sole supplier of commercial quantities of Crysvita.,text,
 link:takasaki-kyowa.crysvita.biologic;site:takasaki-kyowa,,fda-crysvita-approval,,,reported,"100-1 Hagiwara-machi, Takasaki",reader,Read through a web page reader
@@ -4275,6 +4297,9 @@ project:bntx-singapore;site:singapore-biontech;role:BNTX.singapore-biontech,,fie
 project:bntx-tubingen,,bntx-6k-20261103,,,reported,"in particular, to exit operations at several manufacturing sites",text,The report does not name the sites
 project:bntx-tubingen;site:tubingen-biontech,,pharmamfg-bntx-20260929,BioNTech,,reported,,reader,Closes at the end of 2027
 project:bntx-tubingen;site:tubingen-biontech;role:BNTX.tubingen-biontech,,fierce-bntx-20260928,BioNTech,,reported,,reader,Closes at the end of 2027
+project:capr-cleanrooms,,capr-10q-2026q3,,,reported,"We are expanding the facility to add cleanroom capacity, with validation targeted for the first half of 2027; however, the timing and outcome of these activities are subject to risks and uncertainties, including FDA inspection and approval.",text,
+project:capr-towne-centre,,capr-10q-2026q3,,,reported,"On July 9, 2026, the Company entered into a Lease Agreement (the “ARE Lease”) with the ARE Landlord for the Towne Centre Premises, which will serve as the Company's new corporate headquarters, manufacturing and laboratory facility.",text,
+project:capr-towne-centre,,capr-8k-20261214,,,reported,,reader,Capricor is ending the lease
 project:corden-boulder,,corden-basel-20250305,,,reported,,reader,Work has begun on the existing lines and a new production area at Boulder
 project:gild-biologics,,gild-biologics-20260827,,,reported,,reader,"Ground broken on 27 August 2026, done in 2029"
 project:gild-development,,gild-biologics-20260827,,,reported,,reader,"180,000 sq ft, ground broken in September 2025, opens in 2027"
@@ -4385,6 +4410,7 @@ project:pfe-groton,,mfgdive-pfe-groton-20261106,,,reported,,reader,"$650m over f
 project:regn-fill,,regn-10k-2025,,,reported,"we have constructed a fill/finish facility in Rensselaer, New York that is undergoing process validation and has yet to be approved for commercial production.",text,
 project:regn-hollysprings;site:holly-springs-fujifilm;role:REGN.holly-springs-fujifilm,,fierce-regn-fujifilm-2025,Regeneron,,reported,,reader,More than $3bn over ten years
 project:regn-saratoga;site:saratoga-springs-regeneron,,regn-10k-2025,,,reported,"In 2024, we also acquired an approximate 1,000,000 square foot facility in Saratoga Springs, New York",text,
+project:regn-saratoga;site:saratoga-springs-regeneron,,regn-8k-20260730,,,reported,"The FDA selected the Company's manufacturing facility in Saratoga Springs, New York, which is currently under construction, to participate in the FDA PreCheck Pilot Program.",text,
 project:regn-saratoga;site:saratoga-springs-regeneron;role:REGN.saratoga-springs-regeneron,,gov-ny-regn-20251113,,,reported,,reader,"More than $2bn, over 1 million sq ft, at least 1,000 jobs"
 project:rog-basel,,srf-rog-basel-20260922,,,reported,,reader,"CHF 790m, running from 2030"
 project:rog-hillsboro,,rog-hillsboro-20260820,,,reported,,reader,About $750m and 250 jobs
@@ -5211,6 +5237,9 @@ site:indianapolis-novartis,,fda-inspections,,2025-03-04,reported,,data,"FEI 3019
 site:indianapolis-novartis,size,nvs-20f-2025,,,reported,"Indianapolis, Indiana, US | 8 230 | Manufacture, package and release clinical and commercial Pluvicto and Lutathera product for US and Canada",text,
 site:indianapolis-novartis-8540;role:NVS.indianapolis-novartis-8540,,fda-register,Novartis,,reported,Novartis Manufacturing LLC: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3038913659
 site:indianapolis-novartis;role:NVS.indianapolis-novartis,,fda-register,Novartis,,reported,Novartis Manufacturing LLC: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3019881323
+site:indianapolis-point,size,pnt-10k-2022,,,reported,,reader,"80,000 sq ft, owned and run by POINT"
+site:indianapolis-point;role:LLY.indianapolis-point,,fda-register,Eli Lilly,,reported,POINT Biopharma USA Inc.: ANALYSIS; API MANUFACTURE; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3017226344
+site:indianapolis-point;role:LLY.indianapolis-point,,lly-point-20231227,,,reported,,reader,Lilly completed its purchase of POINT Biopharma
 site:ingelheim-boehringer,,fda-inspections,,2025-05-15,reported,,data,"FEI 3002806556: FDA has inspected this plant, most recently to 2025-05-15"
 site:ingelheim-boehringer,,fda-register,Boehringer Ingelheim Pharma GmbH and Co. KG,,reported,Boehringer Ingelheim Pharma GmbH and Co. KG: ANALYSIS; API MANUFACTURE; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3002806556
 site:iowa-city-iowa,,fda-inspections,,2026-09-17,reported,,data,"FEI 3009718180: FDA has inspected this plant, most recently to 2026-09-17"
@@ -5518,8 +5547,10 @@ site:new-york-pfizer;role:PFE.new-york-pfizer,,pfe-10k-2025,,,reported,Our globa
 site:new-york-roche;role:ROG.new-york-roche,,rog-rnd,,,reported,,reader,Named as a research centre
 site:newark-azn,,fda-inspections,,2026-06-26,reported,,data,"FEI 2517100: FDA has inspected this plant, most recently to 2026-06-26"
 site:newark-azn;role:AZN.newark-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 2517100
+site:newark-ca-allogene,,allo-10k-2025,,,reported,"In May 2025, we implemented a targeted reduction in manufacturing activities and reduced certain manufacturing-related headcount to focus our resources on critical clinical programs (Workforce Reduction).",text,
 site:newark-ca-allogene,hazard,allo-10k-2025,,,reported,Our corporate headquarters and manufacturing facility are located in California near major earthquake faults and fire and flood zones.,text,
 site:newark-ca-allogene,size,allo-10k-2025,,,reported,"In February 2019, we entered into a lease for approximately 118,000 square feet to develop a state-of-the-art cell therapy manufacturing facility in Newark, California.",text,
+site:newark-ca-allogene,,allo-10q-2026q3,,,reported,"Following the results of the planned interim futility analysis for ALPHA3 and our April 2026 Public Offering, we increased hiring and restarted activities at our manufacturing facility to support CMC and BLA-readiness activities for cema-cel.",text,
 site:newark-ca-allogene,,allo-newark-lease-2019,,,reported,,reader,Gives the street address
 site:newark-ca-allogene;role:ALLO.newark-ca-allogene,,allo-10k-2025,,,reported,"We have built our own current good manufacturing practices (cGMP) manufacturing facility in Newark, California, that we call Cell Forge 1 (CF1). We exclusively utilize CF1 for manufacturing of our product candidates for use in clinical studies.",text,
 site:newbridge-pfizer,,fda-inspections,,2022-09-23,reported,,data,"FEI 3006785053: FDA has inspected this plant, most recently to 2022-09-23"
@@ -5949,6 +5980,7 @@ site:south-san-francisco-genentech;role:ROG.south-san-francisco-genentech,,rog-r
 site:south-san-francisco-merck;role:MRK.south-san-francisco-merck,,mrk-10k-2025,,,reported,"Principal U.S. research facilities are located in Rahway, New Jersey; West Point, Pennsylvania; Boston and Cambridge, Massachusetts; South San Francisco, California; and Elkhorn, Nebraska (Animal Health).",text,
 site:south-san-francisco-sana,hazard,sana-10k-2025,,,reported,"Earthquakes, wildfires, or other natural disasters could severely disrupt our operations",text,
 site:south-san-francisco-sana,size,sana-10k-2025,,,reported,"We occupy 66,075 square feet of office, laboratory, and manufacturing space in South San Francisco, California",text,
+site:south-san-francisco-sana,,sana-10q-2026q3,,,reported,"In the third quarter of 2026, the Company entered into an amendment to the lease agreement for its facilities in South San Francisco, California, pursuant to which it terminated the lease with respect to a portion of the premises, effective as of April 30, 2027.",text,
 site:south-san-francisco-sana;role:SANA.south-san-francisco-sana,,sana-10k-2025,,,reported,"We occupy 66,075 square feet of office, laboratory, and manufacturing space in South San Francisco, California",text,
 site:south-san-francisco-structure,hazard,gpcr-10k-2025,,,reported,"Our headquarters and main research facility are located near San Francisco, California, which in the past has experienced severe earthquakes and fires.",text,
 site:south-san-francisco-structure,size,gpcr-10k-2025,,,reported,"in addition, we lease a total of 22,365 square feet of office space located in South San Francisco, California to expand our corporate headquarters",text,
@@ -6000,6 +6032,8 @@ site:swords-merck,,fda-inspections,,2024-11-08,reported,,data,"FEI 3017657338: F
 site:swords-merck;role:MRK.swords-merck,,fda-register,"Merck & Co., Inc.",,reported,MSD INTERNATIONAL GMBH: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3017657338
 site:syracuse-steri-pharma,,fda-inspections,,2025-08-08,reported,,data,"FEI 3008585015: FDA has inspected this plant, most recently to 2025-08-08"
 site:syracuse-steri-pharma,,fda-register,Steri-Pharma,,reported,"Steri-Pharma, LLC: ANALYSIS; MANUFACTURE; PACK. Registered to 12/31/2027",data,FEI 3008585015
+site:tainan-scinopharm,,fda-inspections,,2026-06-23,reported,,data,"FEI 3002840477: FDA has inspected this plant, most recently to 2026-06-23"
+site:tainan-scinopharm,,fda-register,ScinoPharm,,reported,"ScinoPharm Taiwan, Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE; PACK; RELABEL; REPACK. Registered to 12/31/2027",data,FEI 3002840477
 site:takasaki-kyowa,,fda-inspections,,2022-12-14,reported,,data,"FEI 3007588904: FDA has inspected this plant, most recently to 2022-12-14"
 site:takasaki-kyowa,,fda-register,Kyowa Kirin,,reported,"Kyowa Kirin Co., Ltd.: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3007588904
 site:tampa-iovance;role:IOVA.tampa-iovance,,iova-10k-2025,,,reported,"Our research and development facilities consist of 8,673 square feet in a facility located at the University of South Florida Research Park in Tampa, Florida.",text,

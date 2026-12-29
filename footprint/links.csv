@@ -663,8 +663,8 @@ culver-city-petnet.pylarify.fill,LNTH,1215,Pylarify,culver-city-petnet,fill,US,o
 dallas-petnet.pylarify.fill,LNTH,1215,Pylarify,dallas-petnet,fill,US,one_of_many,commercial,,,
 dallas-sofie.neuraceq.fill,LNTH,108,Neuraceq,dallas-sofie,fill,US,one_of_many,commercial,,,
 dallas-sofie.pylarify.fill,LNTH,1215,Pylarify,dallas-sofie,fill,US,one_of_many,commercial,,,
-danbury-mannkind.tyvaso-dpi.device,UTHR,79,Tyvaso DPI,danbury-mannkind,device,US;World,,commercial,,,United says it relies entirely on MannKind and plans no back-up.
-danbury-mannkind.tyvaso-dpi.fill,UTHR,79,Tyvaso DPI,danbury-mannkind,fill,US;World,,commercial,,,United says it relies entirely on MannKind and plans no back-up.
+danbury-mannkind.tyvaso-dpi.device,UTHR,79,Tyvaso DPI,danbury-mannkind,device,US;World,only,commercial,,,United says it relies entirely on MannKind and plans no back-up.
+danbury-mannkind.tyvaso-dpi.fill,UTHR,79,Tyvaso DPI,danbury-mannkind,fill,US;World,only,commercial,,,United says it relies entirely on MannKind and plans no back-up.
 darmstadt-merck-kgaa.biltricide.api,BAYN,992,Biltricide,darmstadt-merck-kgaa,api,US,,commercial,,,
 davenport-hot-shots.pylarify.fill,LNTH,1215,Pylarify,davenport-hot-shots,fill,US,one_of_many,commercial,,,
 decatur-sofie.neuraceq.fill,LNTH,108,Neuraceq,decatur-sofie,fill,US,one_of_many,commercial,,,
@@ -813,8 +813,9 @@ durham-novo.wegovy.fill,NVO,136,Wegovy,durham-novo,fill,US,,commercial,,,"The We
 durham-novo.wegovy.pack,NVO,136,Wegovy,durham-novo,pack,US,,commercial,,,"The Wegovy tablet, for the US."
 durham-petnet.pylarify.fill,LNTH,1215,Pylarify,durham-petnet,fill,US,one_of_many,commercial,,,
 durham-united-ralinepag.ralinepag.fill,UTHR,3272,Ralinepag,durham-united-ralinepag,fill,US,,planned,,,For an inhaled powder form.
-durham-united.orenitram.fill,UTHR,161,Orenitram,durham-united,fill,US;World,,commercial,,,From the US label of November 2024.
+durham-united.orenitram.fill,UTHR,161,Orenitram,durham-united,fill,US;World,only,commercial,,,From the US label of November 2024.
 durham-united.orenitram.pack,UTHR,161,Orenitram,durham-united,pack,US,,commercial,,,From the US label of November 2024.
+durham-united.ralinepag.fill,UTHR,3272,Ralinepag,durham-united,fill,US,,planned,,,Being readied to take over the tablets from CordenPharma.
 durham-united.remodulin.pack,UTHR,67,Remodulin,durham-united,pack,US,,commercial,,,
 durham-united.tyvaso-dpi.pack,UTHR,79,Tyvaso DPI,durham-united,pack,US,,commercial,,,
 durham-united.tyvaso.fill,UTHR,98,Tyvaso,durham-united,fill,US,,commercial,,,
@@ -1293,6 +1294,7 @@ indianapolis-novartis.lutathera.fill,NVS,1340,Lutathera,indianapolis-novartis,fi
 indianapolis-novartis.lutathera.release,NVS,1340,Lutathera,indianapolis-novartis,release,US,,commercial,,,
 indianapolis-novartis.pluvicto.fill,NVS,111,Pluvicto,indianapolis-novartis,fill,US,,commercial,,,
 indianapolis-novartis.pluvicto.release,NVS,111,Pluvicto,indianapolis-novartis,release,US,,commercial,,,
+indianapolis-point.pnt2003.fill,LNTH,3359,PNT2003,indianapolis-point,fill,US,,planned,,,"Approved in September 2026 as Bravnetsa, with no launch date set. The filing names POINT Biopharma, not the plant. This is its plant on FDA's register."
 ingelheim-boehringer.jardiance.release,LLY,1212,Jardiance,ingelheim-boehringer,release,EU,,commercial,,,Boehringer Ingelheim holds the EU licence.
 iowa-city-iowa.pylarify.fill,LNTH,1215,Pylarify,iowa-city-iowa,fill,US,one_of_many,commercial,,,
 irvine-abbvie.botox.biologic,ABBV,462,Botox,irvine-abbvie,biologic,Asia,,commercial,,,
@@ -1441,7 +1443,7 @@ kalamazoo-pfizer.zithromax.pack,PFE,703,Zithromax,kalamazoo-pfizer,pack,US,,comm
 kalamazoo-pfizer.zyvox.test,PFE,1421,Zyvox,kalamazoo-pfizer,test,US,,commercial,,,
 kalundborg-novo.alhemo.fill,NVO,442,Alhemo,kalundborg-novo,fill,Asia,,commercial,,,
 kalundborg-novo.awiqli.biologic,NVO,657,Awiqli,kalundborg-novo,biologic,EU;Asia,,commercial,,,
-kalundborg-novo.denecimig-frehemgo.biologic,NVO,2695,Denecimig (Frehemgo),kalundborg-novo,biologic,EU,,commercial,,,
+kalundborg-novo.denecimig-frehemgo.biologic,NVO,2695,Denecimig (Frehemgo),kalundborg-novo,biologic,EU,,commercial,,,FDA's review of the US version is held up by work to put a plant right. Novo does not say it is this one.
 kalundborg-novo.fiasp.biologic,NVO,3392,Fiasp,kalundborg-novo,biologic,EU,,commercial,,,
 kalundborg-novo.levemir.biologic,NVO,530,Levemir,kalundborg-novo,biologic,EU;Asia,,commercial,,,
 kalundborg-novo.norditropin-flexpro.fill,NVO,684,Norditropin Flexpro,kalundborg-novo,fill,Asia,,commercial,,,
@@ -1476,7 +1478,7 @@ kinsale-lilly.omvoh.biologic,LLY,567,Omvoh,kinsale-lilly,biologic,EU;Asia,,comme
 kinsale-lilly.taltz.biologic,LLY,616,Taltz,kinsale-lilly,biologic,EU;Asia,,commercial,,,
 kinsale-lilly.trulicity.biologic,LLY,632,Trulicity,kinsale-lilly,biologic,EU,,commercial,,,
 kiryat-malachi-btg.krystexxa.biologic,AMGN,915,Krystexxa,kiryat-malachi-btg,biologic,US,only,commercial,,,"Amgen says one outside firm in Israel makes all of it. Horizon, which Amgen bought, named the firm."
-kjeller-agilera.pnt2003.fill,LNTH,3359,PNT2003,kjeller-agilera,fill,US,,planned,,,"Approved in November 2026 as Bravnetsa. The filing names Agilera, not the plant. This is Agilera's plant on FDA's register."
+kjeller-agilera.pnt2003.fill,LNTH,3359,PNT2003,kjeller-agilera,fill,US,,planned,,,"Approved in September 2026 as Bravnetsa, with no launch date set. The filing names Agilera, not the plant. This is Agilera's plant on FDA's register."
 kjeller-agilera.xofigo.fill,BAYN,994,Xofigo,kjeller-agilera,fill,US,,commercial,,,
 knoxville-petnet.pylarify.fill,LNTH,1215,Pylarify,knoxville-petnet,fill,US,one_of_many,commercial,,,
 koropi-boehringer.jardiance.release,LLY,1212,Jardiance,koropi-boehringer,release,EU,,commercial,,,Boehringer Ingelheim holds the EU licence.
@@ -2097,6 +2099,7 @@ plankstadt-corden.casodex.fill,AZN,943,Casodex,plankstadt-corden,fill,Asia,,comm
 plankstadt-corden.daliresp.release,AZN,926,Daliresp,plankstadt-corden,release,EU,,commercial,,,Sold in the EU as Daxas.
 plankstadt-corden.inlexzo.fill,JNJ,153,Inlexzo,plankstadt-corden,fill,US,,commercial,,,
 plankstadt-corden.inlexzo.pack,JNJ,153,Inlexzo,plankstadt-corden,pack,US,,commercial,,,
+plankstadt-corden.ralinepag.fill,UTHR,3272,Ralinepag,plankstadt-corden,fill,US,only,planned,,,"The filing names Corden Pharma GmbH, not the plant. This is its plant on FDA's register."
 plankstadt-corden.tukysa.fill,PFE,1486,Tukysa,plankstadt-corden,fill,Asia,,commercial,,,
 plankstadt-corden.tukysa.release,PFE,1486,Tukysa,plankstadt-corden,release,EU,,commercial,,,
 plankstadt-corden.vk2735.fill,VKTX,3275,VK2735,plankstadt-corden,fill,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
@@ -2464,15 +2467,16 @@ shannon-bms.sprycel.release,BMY,279,Sprycel,shannon-bms,release,EU,,commercial,,
 shaoxing-esteve.brinsupri.api,SNY,4142,Brinsupri,shaoxing-esteve,api,US,,commercial,,,
 shepherdsville-janssen.icotyde.pack,JNJ,217,Icotyde,shepherdsville-janssen,pack,US,,commercial,,,
 shreveport-brf.neuraceq.fill,LNTH,108,Neuraceq,shreveport-brf,fill,US,one_of_many,commercial,,,
-silver-spring-united.orenitram.api,UTHR,161,Orenitram,silver-spring-united,api,US;World,,commercial,,,
+silver-spring-united.orenitram.api,UTHR,161,Orenitram,silver-spring-united,api,US;World,only,commercial,,,
+silver-spring-united.ralinepag.api,UTHR,3272,Ralinepag,silver-spring-united,api,US,,planned,,,Being readied to take over from ScinoPharm. United says that will probably not be done by FDA's decision date.
 silver-spring-united.remodulin.api,UTHR,67,Remodulin,silver-spring-united,api,US;World,,commercial,,,
 silver-spring-united.remodulin.fill,UTHR,67,Remodulin,silver-spring-united,fill,US;World,,commercial,,,
 silver-spring-united.tyvaso-dpi.api,UTHR,79,Tyvaso DPI,silver-spring-united,api,US;World,,commercial,,,
 silver-spring-united.tyvaso.api,UTHR,98,Tyvaso,silver-spring-united,api,US;World,,commercial,,,
 silver-spring-united.tyvaso.fill,UTHR,98,Tyvaso,silver-spring-united,fill,US;World;Asia,,commercial,,,
 silver-spring-united.tyvaso.pack,UTHR,98,Tyvaso,silver-spring-united,pack,US,,commercial,,,
-silver-spring-united.unituxin.biologic,UTHR,634,Unituxin,silver-spring-united,biologic,US;World,,commercial,,,
-silver-spring-united.unituxin.fill,UTHR,634,Unituxin,silver-spring-united,fill,US;World,,commercial,,,
+silver-spring-united.unituxin.biologic,UTHR,634,Unituxin,silver-spring-united,biologic,US;World,only,commercial,,,United has begun to qualify an outside maker for this step.
+silver-spring-united.unituxin.fill,UTHR,634,Unituxin,silver-spring-united,fill,US;World,only,commercial,,,
 singapore-abbvie.humira.biologic,ABBV,508,Humira,singapore-abbvie,biologic,EU,,commercial,,,
 singapore-abbvie.skyrizi.biologic,ABBV,608,Skyrizi,singapore-abbvie,biologic,EU,,commercial,,,
 singapore-amgen.aimovig.biologic,AMGN,440,Aimovig,singapore-amgen,biologic,EU,,commercial,,,Novartis holds the EU licence.
@@ -2619,6 +2623,7 @@ swindon-catalent.nurtec-odt-vydura.fill,PFE,4117,Nurtec ODT / Vydura,swindon-cat
 swords-merck.keytruda.biologic,MRK,525,Keytruda,swords-merck,biologic,EU;Asia,,commercial,,,
 syracuse-steri-pharma.zerbaxa.fill,MRK,1232,Zerbaxa,syracuse-steri-pharma,fill,Asia,,commercial,,,
 szeligi-alliance.neuraceq.release,LNTH,108,Neuraceq,szeligi-alliance,release,EU,,commercial,,,
+tainan-scinopharm.ralinepag.api,UTHR,3272,Ralinepag,tainan-scinopharm,api,US,only,planned,,,FDA failed this plant in June 2026 and says the faults must be put right before it can approve ralinepag.
 takasaki-kyowa.crysvita.biologic,RARE,3312,Crysvita,takasaki-kyowa,biologic,US;EU;Asia,only,commercial,,,Kyowa Kirin holds the EU licence. Ultragenyx says Kyowa Kirin is its only supplier. The plant is the one FDA approved.
 takasaki-kyowa.crysvita.fill,RARE,3312,Crysvita,takasaki-kyowa,fill,Asia,,commercial,,,
 tampa-lonza.livdelzi.fill,GILD,29,Livdelzi,tampa-lonza,fill,Asia,,commercial,,,

@@ -12,6 +12,7 @@ adapy-10q-2025q2,filing,Adaptimmune,Adaptimmune,Form 10-Q for the quarter to Jun
 adapy-8k-20251020,filing,Adaptimmune,Adaptimmune,Form 8-K on leaving Nasdaq,2025-10-20,dated,https://www.sec.gov/Archives/edgar/data/1621227/000110465925100618/adap-20251015x8k.htm,2026-12-28
 adapy-ar-2025,company,Adaptimmune,Adaptimmune,Annual report and accounts for 2025,2026-05-19,dated,https://d1io3yog0oux5.cloudfront.net/_7410ce4ba4dc50727309ad67c15ba005/adaptimmune/db/234/3877/file/2025-12-31+Adaptimmune+Tx+PLC_annual+report.pdf,2026-12-29
 allo-10k-2025,filing,Allogene,Allogene,Form 10-K for 2025,2026-03-12,dated,https://www.sec.gov/Archives/edgar/data/1737287/000162828026017242/allo-20251231.htm,2026-12-29
+allo-10q-2026q3,filing,Allogene,Allogene,Form 10-Q for the quarter to September 2026,2026-11-06,dated,https://www.sec.gov/Archives/edgar/data/1737287/000162828026071191/allo-20260930.htm,2026-12-29
 allo-newark-lease-2019,filing,Allogene,Allogene,"Lease of the Newark, California plant, exhibit to the annual report for 2018",2019-03,dated,https://www.sec.gov/Archives/edgar/data/1737287/000156459019006991/allo-ex1018_447.htm,2026-12-29
 alny-10k-2025,filing,Alnylam,Alnylam,Form 10-K for 2025,2026-02-12,dated,https://www.sec.gov/Archives/edgar/data/1178670/000162828026007497/alny-20251231.htm,2026-12-29
 alny-10q-2026q3,filing,Alnylam,Alnylam,Form 10-Q for the quarter to September 2026,2026-10-29,dated,https://www.sec.gov/Archives/edgar/data/1178670/000117867026000076/alny-20260930.htm,2026-12-28
@@ -86,6 +87,7 @@ caba-10q-2026q3,filing,Cabaletta Bio,Cabaletta Bio,Form 10-Q for the quarter to 
 caba-8k-20261223,filing,Cabaletta Bio,Cabaletta Bio,FDA puts the rese-cel trials on clinical hold,2026-12-23,dated,https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm,2026-12-28
 capr-10k-2025,filing,Capricor,Capricor,Form 10-K for 2025,2026-03-17,dated,https://www.sec.gov/Archives/edgar/data/1133869/000110465926029580/capr-20251231x10k.htm,2026-12-29
 capr-10q-2026q3,filing,Capricor,Capricor,Form 10-Q for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1133869/000110465926125355/capr-20260930x10q.htm,2026-12-28
+capr-8k-20261214,filing,Capricor,Capricor,Job cuts and the end of a San Diego lease,2026-12-14,dated,https://www.sec.gov/Archives/edgar/data/1133869/000110465926136785/capr-20261209x8k.htm,2026-12-29
 carvykti-centres,company,Johnson & Johnson,Johnson & Johnson and Legend,Carvykti: US treatment centres,,living,https://www.carvykti.com/treatment-centers/,2026-12-29
 cbp-guidance,regulator,US Customs and Border Protection,US Customs and Border Protection,"Updated guidance on section 232 pharmaceutical duties, CSMS 70054007",2026-09-28,dated,https://content.govdelivery.com/accounts/USDHSCBP/bulletins/42cf077,2026-12-28
 census-geocoder,gazetteer,US Census Bureau,US Census Bureau,Census geocoder,2026-12-28,living,https://geocoding.geo.census.gov/,2026-12-28
@@ -1117,6 +1119,7 @@ lly-lebanon-2024,company,Eli Lilly,Eli Lilly,Lilly raises its Lebanon investment
 lly-lebanon-20260506,company,Eli Lilly,Eli Lilly,Lilly adds $4.5bn across its Indiana plants,2026-05-06,dated,https://investor.lilly.com/news-releases/news-release-details/lilly-commits-additional-45-billion-across-indiana-manufacturing,2026-12-29
 lly-lehigh-20261112,company,Eli Lilly,"Finviz, company release",Lilly breaks ground in the Lehigh Valley,2026-11-12,dated,https://finviz.com/news/422035/lilly-breaks-ground-in-pennsylvanias-lehigh-valley-on-a-35-billion-site-to-make-next-generation-obesity-medicines-the-latest-of-10-new-us-sites-since-2020,2026-12-29
 lly-limerick,company,Eli Lilly,Eli Lilly,About Lilly Limerick,,living,https://www.lilly.com/ie/who-we-are/about-lilly-limerick,2026-12-29
+lly-point-20231227,company,Eli Lilly,Eli Lilly,Lilly completes its purchase of POINT Biopharma,2023-12-27,dated,https://investor.lilly.com/news-releases/news-release-details/lilly-completes-acquisition-point-biopharma,2026-12-29
 lly-richmond-20261022,company,Eli Lilly,Eli Lilly,"Lilly breaks ground near Richmond, Virginia",2026-10-22,dated,https://investor.lilly.com/news-releases/news-release-details/lilly-breaks-ground-richmond-expand-american-manufacturing-next,2026-12-29
 lly-rtp-20230124,company,Eli Lilly,Eli Lilly,Lilly plans to invest an additional $450 million in manufacturing site,2023-01-24,dated,https://investor.lilly.com/news-releases/news-release-details/lilly-plans-invest-additional-450-million-manufacturing-site,2026-12-29
 lnth-10k-2025,filing,Lantheus,Lantheus,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1521036/000119312526073498/lnth-20251231.htm,2026-12-29
@@ -1145,6 +1148,7 @@ nc-warn-2026,government,North Carolina Department of Commerce,North Carolina Dep
 novo-holdings-20241218,company,Novo Holdings,Novo Holdings,Novo Holdings completes acquisition of Catalent,2024-12-18,dated,https://novoholdings.com/news/novo-holdings-completes-acquisition-of-catalent,2026-12-28
 ntla-10k-2025,filing,Intellia,Intellia,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1652130/000119312526076550/ntla-20251231.htm,2026-12-29
 nvo-20f-2025,filing,Novo Nordisk,Novo Nordisk,Form 20-F for 2025,2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231.htm,2026-12-28
+nvo-6k-20261005,filing,Novo Nordisk,Novo Nordisk,FDA takes longer over denecimig,2026-10-05,dated,https://www.sec.gov/Archives/edgar/data/353278/000117184326006374/f6k_100226.htm,2026-12-29
 nvo-6k-20261104,filing,Novo Nordisk,Novo Nordisk,Report on the nine months to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000162828026069805/caq32026.htm,2026-12-28
 nvo-ar-2025,filing,Novo Nordisk,Novo Nordisk,"Annual Report 2025, filed with Form 20-F",2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231_d2.htm,2026-12-28
 nvo-tax-2025,company,Novo Nordisk,Novo Nordisk,Country-by-country tax report for 2025,2026-05-06,dated,https://www.novonordisk.com/content/dam/nncorp/global/en/investors/irmaterial/annual_report/2026/novo-nordisk-tax-report-2025.pdf,2026-12-28
@@ -1182,6 +1186,7 @@ pharmaphorum-bayn-20261127,press,pharmaphorum,pharmaphorum,Bayer to spend up to 
 pharmaphorum-lly-rtp-20230124,press,pharmaphorum,pharmaphorum,Lilly puts $450m into the plant making Mounjaro,2023-01-24,dated,https://pharmaphorum.com/news/lilly-injects-450m-into-plant-making-mounjaro,2026-12-29
 pharmexec-lonza-20261103,press,Lonza,Pharmaceutical Executive,Lonza to buy five US plants from Merck KGaA,2026-11-03,dated,https://www.pharmexec.com/view/lonza-acquire-five-us-cdmo-sites-merck-kgaa,2026-12-29
 pierre-fabre-ebvallo-20250707,company,Pierre Fabre,Pierre Fabre Laboratories,Ebvallo goes on sale in France,2025-07-07,dated,https://mmx.prnewswire.com/media/2725700/Lancement_Ebvallo.pdf,2026-12-29
+pnt-10k-2022,filing,POINT Biopharma,POINT Biopharma,Form 10-K for 2022,2023-03-27,dated,https://www.sec.gov/Archives/edgar/data/1811764/000181176423000007/pnt-20221231.htm,2026-12-29
 prax-10k-2025,filing,Praxis,Praxis,Form 10-K for 2025,2026-02-19,dated,https://www.sec.gov/Archives/edgar/data/1689548/000168954826000029/prax-20251231.htm,2026-12-29
 prme-10k-2025,filing,Prime Medicine,Prime Medicine,Form 10-K for 2025,2026-03-03,dated,https://www.sec.gov/Archives/edgar/data/1894562/000162828026013569/prme-20251231.htm,2026-12-29
 proclamation-11020,law,US President,Federal Register,"Proclamation 11020, Adjusting Imports of Pharmaceuticals (91 FR 18183)",2026-04-09,dated,https://www.federalregister.gov/documents/2026/04/09/2026-06956/adjusting-imports-of-pharmaceuticals-and-pharmaceutical-ingredients-into-the-united-states,2026-12-28
@@ -1190,12 +1195,14 @@ qure-10k-2025,filing,uniQure,uniQure,Form 10-K for 2025,2026-03-02,dated,https:/
 qure-10q-2026q3,filing,uniQure,uniQure,Form 10-Q for the quarter to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/1590560/000110465926122367/qure-20260930x10q.htm,2026-12-28
 rare-10k-2025,filing,Ultragenyx,Ultragenyx,Form 10-K for 2025,2026-02-18,dated,https://www.sec.gov/Archives/edgar/data/1515673/000119312526057329/rare-20251231.htm,2026-12-29
 rare-10q-2026q3,filing,Ultragenyx,Ultragenyx,Form 10-Q for the quarter to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/1515673/000119312526445718/rare-20260930.htm,2026-12-28
+rare-8k-20261103,filing,Ultragenyx,Ultragenyx,"Results for the quarter to September 2026, and job cuts",2026-11-03,dated,https://www.sec.gov/Archives/edgar/data/1515673/000119312526445342/rare-20261030.htm,2026-12-29
 rckt-10k-2025,filing,Rocket,Rocket,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1281895/000119312526076551/rckt-20251231.htm,2026-12-29
 rckt-10q-2026q3,filing,Rocket,Rocket,Form 10-Q for the quarter to September 2026,2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/1281895/000119312526458320/rckt-20260930.htm,2026-12-28
 rckt-8k-20261112,filing,Rocket,Rocket,Results release for the quarter to September 2026,2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/1281895/000114036126043434/ef20085455_8k.htm,2026-12-28
 regn-10k-2025,filing,Regeneron,Regeneron,Form 10-K for 2025,2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/872589/000087258926000008/regn-20251231.htm,2026-12-28
 regn-10q-2026q1,filing,Regeneron,Regeneron,Form 10-Q for the quarter to March 2026,2026-04-29,dated,https://www.sec.gov/Archives/edgar/data/872589/000087258926000016/regn-20260331.htm,2026-12-28
 regn-10q-2026q3,filing,Regeneron,Regeneron,Form 10-Q for the quarter to September 2026,2026-10-30,dated,https://www.sec.gov/Archives/edgar/data/872589/000087258926000034/regn-20260930.htm,2026-12-28
+regn-8k-20260730,filing,Regeneron,Regeneron,Results release for the quarter to June 2026,2026-07-30,dated,https://www.sec.gov/Archives/edgar/data/872589/000087258926000023/regn-20260730.htm,2026-12-29
 remegen-licence-shandong,register,Shandong drug regulator,Pharnexcloud,"Drug manufacturing licence of RemeGen, Yantai",2026-02-12,dated,https://www.pharnexcloud.com/data/scqy_9961e7ecc78f196f7e0abcf3c37dfbc2.html,2026-12-29
 remegen-workshops-20250524,company,RemeGen,CNINFO,RemeGen announcement on its workshops in Yantai,2025-05-24,dated,https://static.cninfo.com.cn/finalpage/2025-05-24/1223647418.PDF,2026-12-29
 rgnx-10k-2025,filing,REGENXBIO,REGENXBIO,Form 10-K for 2025,2026-03-05,dated,https://www.sec.gov/Archives/edgar/data/1590877/000119312526094013/rgnx-20251231.htm,2026-12-29
