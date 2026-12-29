@@ -151,6 +151,15 @@ test("the globe opens with the heaviest plant in sight and counts what it hides"
   assert.deepEqual(away.map((c) => [c.name, c.n]), [["Ireland", 2], ["Netherlands", 1], ["Switzerland", 1]]);
 });
 
+test("a view whose heaviest places are all behind the globe is lost, and one in sight is enough", () => {
+  const items = ["a", "b", "c", "d", "e"].map((id, i) => ({site: {id}, mark: {dim: i === 0}}));
+  const sees = (...ids) => (site) => ids.includes(site.id);
+  assert.equal(core.lost(items, sees("d")), false);
+  assert.equal(core.lost(items, sees("a", "e")), true);       // one is not part of the view, one is a small place
+  assert.equal(core.lost([], sees()), false);                 // nothing to turn to
+  assert.equal(core.lost(items.slice(0, 1), sees()), false);
+});
+
 // --- labels --------------------------------------------------------------------------------
 
 const BOX = {x: 0, y: 0, w: 400, h: 300};

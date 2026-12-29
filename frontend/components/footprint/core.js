@@ -380,6 +380,13 @@ export function opening(items, {front = false, lean = 50} = {}) {
   return {lon: at.lon, lat: Math.max(-MOST_TILT, Math.min(MOST_TILT, at.lat)), k: Math.max(1, k)};
 }
 
+/** Whether the three heaviest things a view draws are all out of sight, so that turning to the
+ * view would open it on a side of the globe with none of what it is about. */
+export function lost(items, inSight) {
+  const top = items.filter((i) => !i.mark.dim).slice(0, 3);
+  return top.length > 0 && !top.some(({site}) => inSight(site));
+}
+
 /** Lit sites a globe hides behind itself, by country and most first. A mark that stands for a
  * whole country's trial sites counts them all (``n``). */
 export function hidden(items, inSight) {

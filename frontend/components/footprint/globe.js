@@ -486,10 +486,12 @@ export function mountMap(host, hooks) {
       .map((f) => { const [lon, lat] = d3.geoCentroid(f); return {site: {lon, lat}, mark: {dim: false, rank: 4}}; });
     return core.opening([...(model.points.length ? model.points : model.items), ...more], {front: more.length > 0, lean: model.points.length ? 32 : 50});
   }
+  /** In sight, and not so near the rim that it is hard to make out. */
+  const plain = (site) => inSight(site) && (at.mode === "flat" || depth(site) > 0.3);
   /** Turn to the trial sites being read, where most of them are out of sight. */
   function frameUp() {
     const all = (some) => some.reduce((n, {mark}) => n + mark.n, 0);
-    if (all(model.points.filter(({site}) => inSight(site) && (at.mode === "flat" || depth(site) > 0.3))) < 0.6 * all(model.points)) home();
+    if (all(model.points.filter(({site}) => plain(site))) < 0.6 * all(model.points)) home();
   }
   function home() { fly(opens()); }
 
@@ -509,12 +511,13 @@ export function mountMap(host, hooks) {
   return {
     /** Draw a view: its sites with their marks, its trial sites, its countries, and what is
      * being read. A view with a side of the globe of its own turns to it, and leaving that view
-     * turns back. */
+     * turns back. So does a view whose heaviest places are all round the other side. */
     show(next) {
       const first = !model || model.ticker !== next.ticker || at.mode !== next.mode, was = model;
       model = next;
       if (first) { halt(); at.mode = next.mode; early = !coarse; Object.assign(at, opens()); sides = new Map(); }
       else if (was.facing !== next.facing && at.mode === "globe") home();
+      else if (was.view !== next.view && core.lost(next.points.length ? next.points : next.items, plain)) home();
       hover(null); draw();
     },
     fly, home, see, frameUp, room,
