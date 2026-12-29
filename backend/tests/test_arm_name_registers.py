@@ -17,6 +17,7 @@ import trial_mapping
 
 # (ticker, the registry's arm name, the name the row answers to now)
 NAMED = (
+    ("AMGN", "AMG 883 SC or IV", "AMG 883"),
     ("ARGX", "Adimanebart IV", "adimanebart"),
     ("AZN", "AZD9793 Intravenous (IV) monotherapy", "AZD9793"),
     ("AZN", "AZD2373-Arm 1", "opemalirsen"),
