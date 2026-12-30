@@ -921,6 +921,13 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     pool_kept = (pool_crowding.incumbent_kept(conn, asset_id, scenario)
                  if asset is not None and asset["is_marketed"] else {})
 
+    # A programme no registry study is mapped to has no phase for its development cost to
+    # start from, so its seed states one (VX-017, tested in a part of zimislecel's study).
+    # A phase the registry gives always stands.
+    stated_phase = (scalars.get("stated_phase") or "").strip()
+    if phase is None and stated_phase in dev_costs_module.FIRST_STAGE:
+        phase = {"phase": stated_phase}
+
     floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario, indications)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
     # Each indication's own phase, so one in an earlier phase than its asset is priced at
