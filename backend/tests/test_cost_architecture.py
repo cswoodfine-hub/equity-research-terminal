@@ -104,6 +104,28 @@ def test_a_launch_carries_its_selling_from_its_first_year_sized_on_its_peak():
     assert fixed == [0.0, 70.0, 70.0, 70.0]
 
 
+def test_an_approved_drug_with_no_sales_yet_carries_the_selling_of_a_launch():
+    """Approval does not shrink a field force. With no sales in the year before the window
+    a patient build is sized on its peak, on sale or not; one that sold is on its base, and
+    so is a franchise, whose revenue is grown from what it reports."""
+    years = [2026, 2027, 2028]
+    revenue = [100.0, 600.0, 1000.0]
+
+    def fixed(mode, opening, on_sale=True, series=revenue):
+        return forecast.selling_fixed({"selling_fixed_pct": 0.07, "therapy_mode": mode},
+                                      {"is_marketed": on_sale, "inflation": 0.0}, years,
+                                      series, opening, None, False)
+    for mode in forecast.PATIENT_MODES:
+        assert fixed(mode, 0.0) == pytest.approx([70.0, 70.0, 70.0])
+        assert fixed(mode, 0.0) == fixed(mode, 0.0, on_sale=False)
+        assert fixed(mode, 50.0) == pytest.approx([3.5, 3.5, 3.5])
+        # Nothing is charged before it sells, and nothing at all where it never does.
+        assert fixed(mode, 0.0, series=[0.0, 600.0, 1000.0]) == pytest.approx([0.0, 70.0, 70.0])
+        assert fixed(mode, 0.0, series=[0.0] * 3) == [0.0] * 3
+    assert fixed("franchise", 0.0) == pytest.approx([7.0, 7.0, 7.0])
+    assert fixed("marketed", 200.0) == pytest.approx([14.0, 14.0, 14.0])
+
+
 def test_a_launch_year_shows_the_loss_a_launch_makes():
     """W4-03: the operating result is negative while revenue is below the fixed cost."""
     scalars = {"cogs_pct": 0.067, "sga_pct": 0.08, "rd_pct": 0.0, "other_costs_pct": 0.0,

@@ -38,6 +38,8 @@ CEILING_SCOPES = ("franchise", "approved")
 # One-time therapies bill the patient once, so COGS rides per patient; chronic therapies
 # bill per year and carry COGS as a share of revenue.
 MODES = ("one_time", "chronic", "marketed", "franchise", "launch")
+# Modes whose revenue is built up to a peak, not grown from a reported base.
+PATIENT_MODES = ("one_time", "chronic", "launch")
 
 # How far past a launch's loss of exclusivity its window runs: the year-one drop and
 # five years of decay, by which point a biologic's tail is under a tenth of its peak.
@@ -2030,7 +2032,11 @@ def selling_fixed(scalars: dict, inputs: dict, years: list, revenue: list, openi
     ``selling_fixed_pct`` (cost_structure.for_asset) is the share of its revenue at its base
     that a product's selling does not move with: on a product on sale its revenue in the
     year before the window (its reported base), on a launch its own peak, and on a product
-    on sale from a company still launching (``selling_base`` "peak") its own peak too.
+    on sale from a company still launching (``selling_base`` "peak") its own peak too. An
+    approved product with no sales in the year before, forecast from patients (the modes in
+    PATIENT_MODES), is a launch as well: until 2026-12-30 approval moved its field force from
+    its peak to its first year's sales, so Icotyde's 5.4bn peak carried the selling of a
+    226mm product.
     Held in real terms at expected inflation (``inputs["inflation"]``) and, after the loss of
     exclusivity, kept at ``fixed_taper`` a year (halving). A launch carries it from its first
     year of sales; the year before is launch preparation, in its development (dev_costs).
@@ -2043,7 +2049,10 @@ def selling_fixed(scalars: dict, inputs: dict, years: list, revenue: list, openi
     inflation = inputs.get("inflation") or 0.0
     taper = inputs.get("fixed_taper")
     taper = 0.5 if taper is None else taper
-    if inputs.get("is_marketed") is False or scalars.get("selling_base") == "peak":
+    launching = (not (opening or 0.0) > 0
+                 and (scalars.get("therapy_mode") or "").strip() in PATIENT_MODES)
+    if (inputs.get("is_marketed") is False or scalars.get("selling_base") == "peak"
+            or launching):
         base = max(revenue)
         if base <= 0:
             return zeros
