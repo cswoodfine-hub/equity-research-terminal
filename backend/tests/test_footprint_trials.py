@@ -392,12 +392,10 @@ def test_a_trial_run_only_in_china_is_counted_and_an_unread_company_is_not_clear
 
 
 def test_a_company_opens_on_what_matters_most_for_it(page):
-    assert page("BMRN")["opens"] == "plants" and "patients" not in page("BMRN")["views"]
-    for ticker in ("KRYS", "LEGN"):                 # one therapy on sale, and its chain is on file
+    assert page("BMRN")["opens"] == "plants" and page("BMRN")["views"][1] == "chain"
+    for ticker in ("KRYS", "LEGN"):                 # therapies are all it sells
         got = page(ticker)
-        assert got["opens"] == "patients" and got["views"][-2:] == ["patients", "people"]
-        assert {r["step"] for r in got["delivery"]} == set(footprint.DELIVERY)
-        assert got["answers"]["patients"]["lead"] and got["answers"]["patients"]["more"]
+        assert got["opens"] == "chain" and got["answers"]["chain"]["lead"]
     assert page("VKTX")["opens"] == "trials"        # nothing on sale
     assert page("ZZNR")["opens"] == "trials"         # no site research
 
@@ -420,7 +418,7 @@ def test_an_earlier_day_has_no_trial_sites_and_says_when_they_were_first_read(pa
 def test_the_new_sentences_keep_the_house_style(page):
     for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         got = page(ticker)["answers"]
-        for view in ("china", "trials", "patients"):
+        for view in ("china", "trials", "chain"):
             for text in filter(None, (got.get(view) or {"lead": "", "more": ""}).values()):
                 assert text.endswith(".") and "\u2014" not in text and "  " not in text
                 assert "{" not in text and "None of its" not in text

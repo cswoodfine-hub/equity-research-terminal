@@ -50,6 +50,11 @@ def listed(names: list) -> str:
     return _and(names) if names else ""
 
 
+def parts(text: str) -> list:
+    """The names in a field that holds several, with a semicolon between them."""
+    return [name.strip() for name in text.split(";") if name.strip()]
+
+
 def trimmed(text: str, most: int) -> str:
     """A long passage cut at a word, with the cut marked."""
     if len(text) <= most:
@@ -178,8 +183,8 @@ def answers(page: dict) -> dict:
     beside it."""
     told = {"plants": plants(page), "fda": standing(page), "supply": supply(page),
             "capacity": capacity(page), "china": china(page), "trials": trials(page)}
-    if "patients" in page["views"]:
-        told["patients"] = patients(page)
+    if page["chain"]:
+        told["chain"] = chain(page)
     if "people" in page["views"]:
         told["people"] = people(page)
     if page["sites"] and not page["researched"]:
@@ -425,19 +430,25 @@ def standing(page: dict) -> tuple:
     if blank == len(made):
         return f"FDA lists no manufacturing inspection of {whose}.", ""
     none = "Neither" if len(made) == 2 else "None"
-    lead = (f"{_upper(_number(len(official))) if official else none} of {whose} had official "
-            "action indicated at FDA's latest inspection")
+    lead = (f"{_upper(_number(len(official))) if official else none} of {whose} had serious "
+            "findings at FDA's latest inspection")
     if len(made) == 1:
-        lead = (f"{_owned(page['name'])} one {noun} on file had {'' if official else 'no '}official "
-                "action indicated at FDA's latest inspection")
+        lead = (f"{_owned(page['name'])} one {noun} on file had {'' if official else 'no '}serious "
+                "findings at FDA's latest inspection")
     if official:
         # "Halle, Germany" reads well beside one other, and as a list of commas beside two.
         lead += f": {_and([s['place' if len(official) < 3 else 'city'] for s in official])}"
     rest = [f"{_number(len(of[state]))} had {words}" for state, words in
-            (("VAI", "voluntary action"), ("NAI", "no action")) if of.get(state)]
+            (("VAI", "some findings"), ("NAI", "no findings")) if of.get(state)]
     if blank:
         rest.append(f"{_number(blank)} {'has' if blank == 1 else 'have'} no result listed")
     return f"{lead}.", f"{_upper(_and(rest))}." if rest and len(made) > 1 else ""
+
+
+def not_yet(tariff: dict) -> str:
+    """The tariff on a day before it was in force for everyone."""
+    return ("The US tariff on patented medicines did not reach every company until "
+            f"{_date(tariff['from'])}, which is after this date.")
 
 
 def supply(page: dict) -> tuple:
@@ -447,8 +458,7 @@ def supply(page: dict) -> tuple:
     if not made:
         return _nothing(page)
     if any(s["country"] not in rates for s in made):
-        return ("The US tariff on patented medicines did not reach every company until "
-                f"{_date(deal['from'])}, which is after this date."), ""
+        return not_yet(deal), ""
     if deal["status"] == "agreement":
         lead = (f"{name} pays no extra US tariff until {_date(deal['until'])}, under its own "
                 "agreement.")
@@ -493,6 +503,20 @@ def _on_the_way_out(leaving: list) -> str:
     return _and(parts)
 
 
+def _others_build(page: dict) -> str:
+    """What the map shows of a company with no project of its own: the ones other companies
+    have at the plants it uses."""
+    held = [[p["whose"] for p in site["projects"]] for site in page.get("sites", [])]
+    held = [owners for owners in held if owners and all(owners)]
+    if not held:
+        return ""
+    where = "a plant" if len(held) == 1 else f"{_number(len(held))} plants"
+    owners = {name for names in held for name in names}
+    whose = "other companies'" if len(owners) > 1 else _owned(owners.pop())
+    noun = "project" if sum(map(len, held)) == 1 else "projects"
+    return f"The map shows {whose} {noun} at {where} it uses."
+
+
 def capacity(page: dict) -> tuple:
     """Is growth being built, and when? And what is on its way out?"""
     ahead = [p for p in page["projects"] if p["ahead"]]
@@ -504,7 +528,8 @@ def capacity(page: dict) -> tuple:
                 f"{_lower(first['due_text'])}.")
     if not ahead:
         return (_nothing(page) if not page["researched"] else
-                (f"No new or changing capacity is on file for {page['name']}.", ""))
+                (f"No new or changing capacity is on file for {page['name']}.",
+                 _others_build(page)))
     told, dollars, more = set(), 0.0, False
     for project in ahead:
         if project["id"] in told:          # one amount, printed for several sites, counts once
@@ -668,22 +693,19 @@ def _there(page: dict, sites: list) -> str:
     return f"{lead}, {'not' if len(sites) == 1 else 'none'} known to supply the US."
 
 
-# ---- Reaching patients -------------------------------------------------------------------------
+# ---- Each medicine's supply chain ---------------------------------------------------------------
 
-def patients(page: dict) -> tuple:
-    """Can the therapy be delivered? How it is given leads, and how it is made follows."""
-    chain = page["delivery"]
-    if not chain:
-        given = sorted({l["product"] for s in page["sites"] for l in s["links"] if l["mine"]
-                        and l["counted"] and l["step"] in ("cells", "vector")})
-        if not page["researched"]:
-            return f"How {_owned(page['name'])} therapies reach patients has not been read yet.", ""
-        if given:
-            reach = "reaches" if len(given) == 1 else "reach"
-            return f"How {_and(given)} {reach} patients is not on file.", ""
-        return f"{page['name']} has no cell, gene or radioligand therapy on sale.", ""
-    first = {r["step"]: r["text"] for r in chain if r["product"] == chain[0]["product"]}
-    return first.get("treat", ""), first.get("make", "")
+def chain(page: dict) -> tuple:
+    """Where does a medicine come from, and who can give it? The one the view opens on leads,
+    and how much of the company's sales can be traced to a plant follows."""
+    told = page["chain"]
+    lead = next(m for m in told["medicines"] if m["key"] == told["default"])
+    traced, total = told["traced"], page["revenue"]["total"]
+    if not traced or not total:
+        return lead["say"], ""
+    whole = "a plant on file for both the active ingredient and the finished dose."
+    return lead["say"], (f"{traced['both']:.0%} of {total['year']} sales are medicines with {whole}"
+                         if traced["both"] >= 0.005 else f"No medicine it sells has {whole}")
 
 
 # ---- Where it employs and earns ----------------------------------------------------------------

@@ -35,6 +35,8 @@ import threading
 import asset_revenue
 import db
 import engines
+import footprint_chain
+import footprint_peers
 import footprint_trials
 import footprint_views as views
 import footprint_words as words
@@ -49,12 +51,13 @@ KEYS = {"sources": "source_id", "sites": "site_id", "roles": "role_id", "links":
         "inspections": "inspection_id", "events": "event_id", "projects": "project_id",
         "countries": "fact_id", "tariffs": "rule_id", "agreements": "ticker",
         "counts": "count_id", "coverage": "ticker", "gaps": "gap_id",
-        "by_country": "fact_id", "rules": "rule_id", "delivery": "fact_id",
-        "upkeep": "check_id"}
+        "by_country": "fact_id", "rules": "rule_id", "therapies": "therapy_id",
+        "therapy_steps": "step_id", "channels": "channel_id", "labels": "label_id",
+        "centre_lists": "list_id", "centres": "centre_id", "centre_rows": "row_id",
+        "centre_stays": "stay_id", "programmes": "programme_id", "upkeep": "check_id"}
 
 SITE_KINDS = {"manufacturing": "Manufacturing", "rnd": "R&D centre",
-              "headquarters": "Headquarters", "distribution": "Release or distribution",
-              "treatment": "Treatment centre"}
+              "headquarters": "Headquarters", "distribution": "Release or distribution"}
 ROLES = {"owned": "Owned", "leased": "Leased", "contract": "Contract", "partner": "Partner"}
 STEPS = {"api": "Active ingredient", "biologic": "Biologic drug substance",
          "vector": "Vector", "cells": "Cell processing", "fill": "Filling or finishing",
@@ -92,7 +95,7 @@ MAKING_AREAS = ("Drug Quality Assurance", "Human Cellular, Tissue, and Gene Ther
                 "Vaccines and Allergenic Products", "Blood and Blood Products",
                 "Compliance: Devices")
 SOURCE_KINDS = ("regulator", "register", "label", "law", "filing", "company", "government",
-                "press", "gazetteer")
+                "paper", "press", "gazetteer")
 OFFICIAL = ("regulator", "register", "label", "law", "filing")
 RATINGS = {"A": "A regulator or filing from the last 18 months, and a second source with "
                 "its own knowledge",
@@ -107,8 +110,7 @@ NEWER_SHOWN, NEWER_LONG = 8, 240        # sentences of newer filings on the page
 # place the company works in without saying where, a tie that is neither a place nor a sale,
 # and where a therapy is on sale or cleared for sale.
 COUNTRY_KINDS = ("origin", "operations", "tie", "sold", "cleared")
-# How a therapy gets to a patient, in the order it happens.
-DELIVERY = {"collect": "Collect", "make": "Make", "ship": "Ship and store", "treat": "Treat"}
+DAILYMED = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid="
 
 LIMITS = (
     "A ring marks an only plant, and it is drawn only where a source says so. The only "
@@ -242,6 +244,22 @@ def _brand(name: str | None) -> str | None:
         else name
 
 
+HOW = {"Autoinjector", "Copackaged"}      # how a medicine comes, and no name of its own
+
+
+def called(name: str) -> str:
+    """A medicine by the name a reader knows it by. The book writes some as a generic with the
+    brand or the code after it, and that stands by itself: Epclusa, Zenddmya, RGX-121. How it
+    comes says nothing of which it is: Wainua, not Wainua (Autoinjector). Where the registry
+    runs on from a code into what the medicine is, the code is its name: RP-A701, NT-112."""
+    name = re.sub(r"^(Drug|Biological|Genetic): ", "", name or "")
+    name = re.sub(r"^(\S*\d.*?)(: | is an? ).+", r"\1", name)
+    known = re.fullmatch(r"([^()]+) \(([A-Z][\w-]+)\)", name)
+    if not known or re.fullmatch("[A-Z]+", known.group(2)):     # GIP and FDC are no brands
+        return name
+    return known.group(1 if known.group(2) in HOW else 2)
+
+
 class Reading:
     """The registers as they stood on one day, tied to the book's products and revenue."""
 
@@ -249,7 +267,8 @@ class Reading:
         self.today = dt.date.fromisoformat(as_of) if as_of else dt.date.today()
         self.past = bool(as_of)
         self.conn = conn
-        book = load(root)
+        book = {table: [{**r, "product": called(r["product"])} for r in rows]
+                if rows and "product" in rows[0] else rows for table, rows in load(root).items()}
         self.sources = {r["source_id"]: r for r in book["sources"]}
         self.evidence: dict = {}
         for row in book["evidence"]:
@@ -271,7 +290,6 @@ class Reading:
         self.counts = self._open(book, "counts", "count")
         self.areas = [r for r in book["by_country"] if self._stands(r) and self._counted(r)]
         self.rules = self._open(book, "rules", "rule")
-        self.chain = self._open(book, "delivery", "delivery")
         self.agreements = {r["ticker"]: r for r in self._open(book, "agreements", "agreement")}
         self.tariffs = [r for r in book["tariffs"] if self._stands(r)]
         self.tariff_from = next((r["from"] for r in book["tariffs"] if r["code"] == "*"), "")
@@ -286,6 +304,7 @@ class Reading:
         self._totals: dict = {}
         self.names, self.assets = self._book_names()
         self.revenue = self._revenue()
+        self._chains(book)
 
     def _stands(self, row: dict) -> bool:
         start, stop = day(row.get("from") or ""), day(row.get("until") or "", end=True)
@@ -296,6 +315,72 @@ class Reading:
         key = KEYS[table]
         return [r for r in book[table]
                 if self._stands(r) and self.backing(f"{kind}:{r[key]}")]
+
+    def _chains(self, book: dict) -> None:
+        """What a medicine goes through besides its plants: the steps written for each therapy,
+        who sells a company's medicines, each one's own US label, and the US centres."""
+        self.therapies = {r["therapy_id"]: r for r in self._open(book, "therapies", "therapy")}
+        self.steps = {(r["therapy_id"], r["step"]): r
+                      for r in self._open(book, "therapy_steps", "step")}
+        self.channels = {(r["ticker"], r["product"]): r
+                         for r in self._open(book, "channels", "channel")}
+        self.lists = {r["list_id"]: r for r in self._open(book, "centre_lists", "list")}
+        self.centres = {r["centre_id"]: r for r in book["centres"]}
+        self.centre_rows: dict = {key: [] for key in self.lists}
+        self.centre_on: dict = {}
+        for row in book["centre_rows"]:
+            if row["list_id"] in self.lists and self._stands(row):
+                self.centre_rows[row["list_id"]].append(row)
+                self.centre_on.setdefault(row["centre_id"], set()).add(row["list_id"])
+        self.stays: dict = {}
+        for row in book["centre_stays"]:
+            if self._out(row["source_id"]):
+                self.stays.setdefault(row["centre_id"], {})[row["year"]] = int(row["stays"])
+        self.stays_in = max((year for held in self.stays.values() for year in held), default="")
+        self.stays_from = {r["source_id"] for r in book["centre_stays"]}
+        self.programmes = [r for r in book["programmes"]
+                           if self._stands(r) and self._out(r["source_id"])]
+        self.accredited = {r["centre_id"] for r in self.programmes if r["centre_id"]}
+        self._labels(book["labels"])
+
+    def _labels(self, rows: list) -> None:
+        """{(ticker, asset id, or the name where the book holds none): the label read for how a
+        medicine is kept and taken}. Each is a source like any other, and is the one on file
+        where that version of it already is."""
+        held = {(s["url"].rpartition("setid=")[2], s["dated"]): key
+                for key, s in self.sources.items() if s["kind"] == "label"}
+        self.labels: dict = {}
+        for row in rows:
+            if self.past and day(row["dated"]) > self.today:
+                continue
+            key = held.setdefault((row["setid"], row["dated"]), f"label-{row['setid'][:8]}")
+            self.sources.setdefault(key, {
+                "source_id": key, "kind": "label", "origin": "", "dated": row["dated"],
+                "publisher": "DailyMed, US National Library of Medicine",
+                "title": f"US label of {row['brand']}", "standing": "dated",
+                "url": DAILYMED + row["setid"], "retrieved": row["retrieved"]})
+            of = int(row["asset_id"]) if row["asset_id"] else row["brand"]
+            self.labels[(row["ticker"], of)] = {**row, "source_id": key}
+
+    @staticmethod
+    def label_row(label: dict, origin: str, note: str) -> dict:
+        """A medicine's US label as the evidence for what it says of it."""
+        return {"source_id": label["source_id"], "origin": origin, "dated": "", "quote": "",
+                "basis": "reported", "checked": "data", "note": note}
+
+    def _out(self, source_id: str) -> bool:
+        """Whether a source read whole was out by the day."""
+        source = self.sources[source_id]
+        return (not self.past or (_when({"dated": ""}, source, end=True)
+                                  or day(source["retrieved"])) <= self.today)
+
+    def able(self, list_id: str) -> int:
+        """How many centres on a list can give the therapy."""
+        return sum(r["kind"] in footprint_chain.GIVES for r in self.centre_rows[list_id])
+
+    def since(self, months: int) -> str:
+        """The day some months before the one read for."""
+        return _months_before(self.today, months).isoformat()
 
     # ---- Evidence
 
@@ -337,7 +422,8 @@ class Reading:
     def _book_names(self) -> tuple:
         names = {r["ticker"]: short_name(r["name"]) or r["ticker"]
                  for r in self.conn.execute("SELECT ticker, name FROM companies")}
-        assets = {r["id"]: {"ticker": r["ticker"], "name": _brand(r["brand_name"]) or r["other"]}
+        assets = {r["id"]: {"ticker": r["ticker"],
+                            "name": called(_brand(r["brand_name"]) or r["other"])}
                   for r in self.conn.execute(
             "SELECT a.id, c.ticker, a.brand_name, COALESCE(a.generic_name, a.internal_code) AS other"
             "  FROM assets a JOIN companies c ON c.id = a.owner_company_id")}
@@ -540,10 +626,14 @@ class Reading:
                 "ahead": day(row["date"], end=True) >= self.today and row["kind"] == "decision",
                 **self.proof(self.backing(f"event:{row['event_id']}"))}
 
-    def project(self, row: dict) -> dict:
+    def project(self, row: dict, ticker: str | None = None) -> dict:
+        """One project. Two companies share many plants, so one that is not this company's
+        says whose it is."""
         shared = row["shared_with"].split(";")          # one amount, printed for several sites
         twins = [p["name"] for p in self.projects if p["project_id"] in shared]
-        return {"id": row["project_id"], "site": row["site_id"], "ticker": row["ticker"],
+        owner = row["ticker"]
+        return {"id": row["project_id"], "site": row["site_id"], "ticker": owner,
+                "whose": "" if owner == ticker else self.names.get(owner, owner),
                 "name": row["name"], "status": row["status"],
                 "status_text": PROJECT_STATUS[row["status"]], "ahead": row["status"] in AHEAD,
                 "leaving": row["status"] in LEAVING,
@@ -603,7 +693,8 @@ class Reading:
                "users": users, "links": links, "fda": self.fda(row) if making else None,
                "events": sorted((self.event(e) for e in self.events if e["site_id"] == site_id),
                                 key=lambda e: e["date"], reverse=True),
-               "projects": [self.project(p) for p in self.projects if p["site_id"] == site_id],
+               "projects": sorted((self.project(p, ticker) for p in self.projects
+                                   if p["site_id"] == site_id), key=lambda p: bool(p["whose"])),
                **self.proof(self.backing(f"site:{site_id}"))}
         self.used.add(row["geo_source"])
         out["geo_source"] = row["geo_source"]
@@ -698,8 +789,9 @@ class Reading:
                         "placed_share": sum(p["share"] for p in placed) if placed else None,
                         "unplaced": unplaced},
             "products": products, "sites": sites,
-            "projects": sorted((self.project(p) for p in self.projects if p["site_id"] in known
-                                and p["ticker"] == ticker), key=self._project_order),
+            "projects": sorted((self.project(p, ticker) for p in self.projects
+                                if p["site_id"] in known and p["ticker"] == ticker),
+                               key=self._project_order),
             "countries": [{"code": c["country"], "id": COUNTRIES[c["country"]][0],
                            "name": COUNTRIES[c["country"]][1], "kind": c["kind"],
                            "product": c["product"], "text": c["text"],
@@ -707,7 +799,6 @@ class Reading:
                           for c in self.countries if c["ticker"] == ticker],
             "tariff": self._company_tariff(ticker, sites),
             "by_country": self.by_country(ticker), "rules": self._rules(),
-            "delivery": self._delivery(ticker),
             "counts": [{"what": c["what"], "stated": c["stated"], "as_of": c["as_of"],
                         "note": c["note"], **self.proof(self.backing(f"count:{c['count_id']}"))}
                        for c in self.counts if c["ticker"] == ticker],
@@ -721,7 +812,9 @@ class Reading:
         out["trials"] = footprint_trials.for_page(self, ticker, products, self.root)
         out["matters"] = self._matters(sites)
         out["china"], out["people"] = views.china(out), views.people(out)
-        out["views"], out["opens"] = views.offered(out, self._engine(ticker))
+        out["chain"] = footprint_chain.build(self, out) if found or products else None
+        out["engine"] = self._engine(ticker)
+        out["views"], out["opens"] = views.offered(out)
         out["answers"] = words.answers(out)
         out["sources"] = self._sources()
         return out
@@ -765,18 +858,14 @@ class Reading:
                 "note": row["note"], "rating": row["rating"], "evidence": row["evidence"]}
 
     def _rules(self) -> list:
-        return [{"id": r["rule_id"], "country": r["country"], "title": r["title"],
-                 "text": r["text"], **self.proof(self.backing(f"rule:{r['rule_id']}"))}
-                for r in self.rules]
+        """The law that bears on where a medicine comes from. A rule on how one reaches a patient
+        is read with the step it is about."""
+        return [self.rule(r["rule_id"]) for r in self.rules if r["country"] != "US"]
 
-    def _delivery(self, ticker: str) -> list:
-        """How each therapy gets to a patient, one row a step."""
-        rows = [r for r in self.chain if r["ticker"] == ticker]
-        rows.sort(key=lambda r: (r["product"], list(DELIVERY).index(r["step"])))
-        return [{"id": r["fact_id"], "asset_id": int(r["asset_id"]) if r["asset_id"] else None,
-                 "product": r["product"], "step": r["step"], "step_text": DELIVERY[r["step"]],
-                 "headline": r["headline"], "text": r["text"], "as_of": r["as_of"],
-                 **self.proof(self.backing(f"delivery:{r['fact_id']}"))} for r in rows]
+    def rule(self, rule_id: str) -> dict | None:
+        row = next((r for r in self.rules if r["rule_id"] == rule_id), None)
+        return row and {"id": rule_id, "country": row["country"], "title": row["title"],
+                        "text": row["text"], **self.proof(self.backing(f"rule:{rule_id}"))}
 
     def _engine(self, ticker: str) -> str | None:
         """Which of the terminal's three kinds of company this is, as the valuation reads it."""
@@ -813,24 +902,29 @@ class Reading:
                             for rule in [self.tariff(code)] if rule}
         out["rules"] = [self._rule(r) for r in self.tariffs if r["scope"] != "country"]
         out["from"] = self.tariff_from      # the day it reached every company
+        if row is None and not self.tariff("*"):
+            out |= {"status": "before", "summary": words.not_yet(out)}
         return out
 
     def _ahead(self, ticker: str, sites: list, asset_ids: set) -> list:
-        """What is due next at a site on file: decisions, openings, closures and sales."""
-        where: dict = {}
+        """What is due next at a site on file: decisions, openings, closures and sales. ``key``
+        is the medicine's own, as ``products`` gives it, whether or not the book holds it. A
+        site a past day did not know yet is never named, because nothing on the page opens it."""
+        here, where = {s["id"] for s in sites}, {}
         for site in sites:
             for link in site["links"]:
-                if link["mine"] and link["asset_id"] and link["step"] in MAKING:
-                    where.setdefault(link["asset_id"], set()).add(site["id"])
+                if link["mine"] and link["step"] in MAKING:
+                    where.setdefault(link["asset_id"] or link["product"], set()).add(site["id"])
         out, held = [], set()
         for row in self.events:
             if (row["kind"] != "decision" or row["ticker"] != ticker
                     or day(row["date"], end=True) < self.today):
                 continue
             held.add((row["asset_id"], row["date"]))
-            spots = where.get(int(row["asset_id"]), set()) if row["asset_id"] else set()
+            key = int(row["asset_id"]) if row["asset_id"] else row["product"]
             out.append({"date": row["date"], "title": row["title"], "kind": "decision",
-                        "product": row["product"], "sites": sorted(spots | {row["site_id"]}),
+                        "product": row["product"], "key": str(key),
+                        "sites": sorted(where.get(key, set()) | {row["site_id"]} & here),
                         "from": "register",
                         **self.proof(self.backing(f"event:{row['event_id']}"))})
         for row in self.decisions(ticker, asset_ids):
@@ -838,13 +932,15 @@ class Reading:
                 continue
             out.append({"date": row["date"], "title": row["title"], "kind": "decision",
                         "product": self.assets[row["asset_id"]]["name"],
+                        "key": str(row["asset_id"]),
                         "sites": sorted(where[row["asset_id"]]), "from": "calendar"})
         for row in self.projects:
             if (row["ticker"] == ticker and row["status"] in AHEAD + LEAVING and row["due"]
-                    and day(row["due"], end=True) >= self.today):
+                    and row["site_id"] in here and day(row["due"], end=True) >= self.today):
                 title = f"{row['name']} due" if row["status"] in AHEAD else row["name"]
                 out.append({"date": row["due"], "title": title, "kind": "project",
-                            "product": "", "sites": [row["site_id"]], "from": "register",
+                            "product": "", "key": "", "sites": [row["site_id"]],
+                            "from": "register",
                             "when": row["due_text"]})
         return sorted(out, key=lambda d: (day(d["date"], end=True), d["title"]))
 
@@ -959,7 +1055,9 @@ def for_company(conn, ticker: str, as_of: str | None = None, root=None,
         ticker = ticker.strip().upper()
         if not conn.execute("SELECT 1 FROM companies WHERE ticker = ?", (ticker,)).fetchone():
             return None
-        page = Reading(conn, as_of, root).company(ticker)
+        reading = Reading(conn, as_of, root)
+        page = reading.company(ticker)
+        page["peers"] = footprint_peers.for_page(reading, page, _stamp(reading.root))
         page["values"] = _values(conn, ticker, None if as_of else verdict)
         page["newer"] = None if as_of else _newer(conn, ticker, root)
         return page

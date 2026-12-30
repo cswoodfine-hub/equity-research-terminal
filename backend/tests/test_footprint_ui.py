@@ -1,11 +1,11 @@
 """The Footprint tab's front end: the frame's rules, its wrapper, and the tab in the app.
 
-``core.js``, ``trials.js`` and ``views.js`` decide every mark, label and figure the frame
-draws, and their tests live beside their invented page in ``frontend/tests/footprint``. They
-run under ``node --test``, as the Comps frame's do. The same rules then run over the real page
-of every company the registers name, because an invented page cannot miss a key the real one
-lacks. A machine without node skips both. The app tests need the API on localhost:8000 (or
-ER_API_BASE) and are skipped without it.
+Every mark, label, figure and panel the frame draws is worked out in its scripts, and their
+tests live beside their invented page in ``frontend/tests/footprint``. They run under
+``node --test``, as the Comps frame's do. The same rules then run over the real page of every
+company the registers name, with every plant, medicine, trial and step opened, because an
+invented page cannot miss a key the real one lacks. A machine without node skips both. The app
+tests need the API on localhost:8000 (or ER_API_BASE) and are skipped without it.
 """
 from __future__ import annotations
 
@@ -57,7 +57,8 @@ def test_the_rules_run_over_every_real_page(page, trial_book, tmp_path):  # noqa
     tickers = sorted({r["ticker"] for r in book["roles"]} & {c[1] for c in _companies()})
     assert {"BMRN", "KRYS", "LEGN", "VKTX", "REGN", "INCY"} <= set(tickers)
     pages = {t: page(t) for t in tickers + ["ZZNR"]}
-    pages["BMRN, a past day"] = page("BMRN", as_of="2025-06-30")
+    for day in ("2024-12-31", "2026-06-30"):          # before the tariff, and before most records
+        pages |= {f"{t} on {day}": page(t, as_of=day) for t in tickers}
     for t in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         pages[f"{t}, with trials"] = footprint.for_company(trial_book[0], t, root=trial_book[1])
     where = tmp_path / "pages.json"
@@ -76,11 +77,17 @@ def _companies():
 # --- what the page hands the frame ----------------------------------------------------------
 
 def test_every_token_the_sheet_reads_is_handed_across():
-    """An iframe inherits no custom property, so one left out is a colour that never shows."""
+    """An iframe inherits no custom property, so one left out is a colour that never shows. What
+    the sheet does not make itself comes from the terminal, or from a script that measures it."""
     sheet = (FRAME / "styles.css").read_text(encoding="utf-8")
+    scripts = "\n".join(f.read_text(encoding="utf-8") for f in sorted(FRAME.glob("*.js")))
     made = set(re.findall(r"(?:^|[{;\s])--([a-z0-9-]+)\s*:", sheet))
+    put = set(re.findall(r"--([a-z]+)(?::|\", )", scripts))
     read = set(re.findall(r"var\(--([a-z0-9-]+)", sheet))
-    assert read - made <= set(FP.FRAME_TOKENS), sorted(read - made - set(FP.FRAME_TOKENS))
+    asked = read - made - put
+    assert asked <= set(FP.FRAME_TOKENS), sorted(asked - set(FP.FRAME_TOKENS))
+    assert not put - read, f"a script sets what no rule reads: {sorted(put - read)}"
+    assert not put & set(FP.FRAME_TOKENS), "a script would paint over the terminal's own"
     assert all(FP.FRAME_TOKENS.values())
 
 
