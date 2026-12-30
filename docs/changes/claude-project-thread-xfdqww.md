@@ -81,6 +81,13 @@ These are counted in the facts column of the table and can be argued with.
 RGX-121's BLA dates (V11), Bosulif and Gadavist's exclusivity (V15), Repatha's Medicare line (V18), and the display items the
 new pages had already fixed (D7, D16, D31).
 
+## After #153
+
+- Vyvgart Hytrulo's February 2027 decision is out of `data/curated_catalysts.csv`: argenx filed one application for both
+  forms, and the Vyvgart row carries it.
+- Savolitinib keeps its stated 0.92. The book's lead for it is kidney cancer, so the engine does not read the lung cancer filing
+  as the forecast's own and would hold it at 0.47. A stated filing has no published rate beside its gate odds.
+
 ## Measured
 
 All 76, on the book published on 29 December, main f54a9ae against this branch, from frozen worktrees. No market price was
