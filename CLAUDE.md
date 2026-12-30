@@ -1415,6 +1415,7 @@ train merged. Read the ones for the code you touch.
 - 2026-12-29: [claude/project-thread-x8ui7y: the Forecast tab on one screen, and an asset card over it](docs/changes/folded/2026-12-29/claude-project-thread-x8ui7y.md)
 - 2026-12-30: [claude/project-thread-odby22, the third round: site records, sales and staff](docs/changes/folded/2026-12-30/claude-footprint-sites.md)
 - 2026-12-30: [FDA decision dates the calendar lacked (claude/project-thread-odby22)](docs/changes/folded/2026-12-30/claude-fda-decision-dates.md)
+- 2026-12-30: [claude/project-thread-xfdqww: the fix list of 29 December 2026](docs/changes/folded/2026-12-30/claude-project-thread-xfdqww.md)
 
 ## House style for generated text and UI copy
 
