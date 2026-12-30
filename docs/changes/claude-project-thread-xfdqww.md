@@ -51,8 +51,9 @@ These are counted in the facts column of the table and can be argued with.
 - **Vertex's type 1 diabetes**: zimislecel is held at nil and VX-017 is modelled in its place at 15.2%, launch 2032, on
   zimislecel's population and price. Vertex's 10-Q says it now puts VX-017 first. `stated_phase` on a seed gives a programme
   with no registry study of its own the phase its trial costs start from; the registry's phase always stands over it.
-  The reviewer disputes the odds: the 10-Q does not say zimislecel was stopped, and the registry lists the trial the two
-  share as Phase 3. At zimislecel's 57.1% and a 2032 launch Vertex would be worth about $496, not $492.
+  The reviewer questioned the odds, because the registry lists the trial the two share as Phase 3 (NCT04786262). They
+  stand: the same 10-Q expects to "advance VX-017 into pivotal development in 2027". At zimislecel's 57.1%, right once that
+  study starts, Vertex would be about $496. The 10-Q does not say zimislecel was stopped; both its trials are open.
 - **Oleclumab**: the Phase 3 oncology antibody rate, 53.4%, in place of the Phase 2 rate; launch 2028 to 2029.
 
 ## Display and calendar
