@@ -357,7 +357,10 @@ NOT_OUR_DEAL = re.compile(
     r"\broundup\b|\bround-up\b|\bdigest\b|\bin brief\b|\bbriefs\b|"
     r"\bthis week in\b|\bweekly\b|\bwrap[- ]?up\b|"
     r"\baward\b|\bprize\b|\bsponsors(?:hip)?\b|\bchampion of the year\b|"
-    r"\bheadquarters\b|\bcampus\b|\breal estate\b|\blease\b", re.I)
+    r"\bheadquarters\b|\bcampus\b|\breal estate\b|\blease\b|"
+    # Philanthropy under a company's name: "Wabash Awarded $30.2 Million Grant from Lilly
+    # Endowment to Fund a Collaboration with DePauw". The endowment is not the company.
+    r"\bendowment\b|(?:million|billion) grant\b", re.I)
 
 
 # The verbs that state a deal in a headline, with the type each implies. Ordered longest
@@ -406,7 +409,9 @@ _COMPANY_FORM = {
 # is Thermo's deal. A comma is not a break: "Biogen Bolsters Late-Stage Pipeline,
 # Expands Immunology Portfolio with Agreement to Acquire" and "Pfizer, Arvinas ink
 # licensing deal with Rigel" both name the buyer before one.
-_CLAUSE_BREAK = re.compile(r"[:;|]|\s[-\u2013\u2014]\s")
+# "as" before a name starts another party's clause: "Novo Nordisk Receives Glemway Approval
+# as AstraZeneca Acquires Rhythm" is AstraZeneca's deal.
+_CLAUSE_BREAK = re.compile(r"[:;|]|\s[-\u2013\u2014]\s|\s[Aa]s\s(?=[A-Z])")
 
 
 def _words(text: str) -> list[str]:
@@ -1043,17 +1048,24 @@ def clear_misread_terms(conn) -> int:
     the party. Lilly's earnings releases name each acquisition in a bullet, so nine
     acquisitions carried Boehringer Ingelheim's Jardiance milestone or the guidance raise
     as their terms, and a filled ``headline_usd`` kept them from ever being read again.
-    A curated row is an analyst's and is left alone. Returns the rows cleared.
+    A row whose total is below its own upfront or milestones was misread too, whatever its
+    sentence names: Amgen's $7.1bn Soufflé deal was stored with a total of $200m, the top of
+    its equity investment. A curated row is an analyst's and is left alone. Returns the rows
+    cleared.
     """
     cleared = 0
     rows = conn.execute(
-        "SELECT id, counterparty, terms_evidence FROM deals"
+        "SELECT id, counterparty, terms_evidence, total_usd,"
+        "       MAX(COALESCE(upfront_usd, 0), COALESCE(milestones_usd, 0)) AS largest"
+        "  FROM deals"
         "  WHERE headline_usd IS NOT NULL AND terms_source IS NOT NULL"
         "    AND COALESCE(is_curated, 0) = 0").fetchall()
     for row in rows:
         words = deal_terms.party_words(party_head(row["counterparty"]))
         evidence = (row["terms_evidence"] or "").lower()
-        if words and any(re.search(r"\b" + re.escape(w), evidence) for w in words):
+        impossible = row["total_usd"] is not None and row["total_usd"] < row["largest"]
+        if (not impossible and words
+                and any(re.search(r"\b" + re.escape(w), evidence) for w in words)):
             continue
         conn.execute(
             "UPDATE deals SET upfront_usd = NULL, equity_usd = NULL, milestones_usd = NULL,"
@@ -1104,7 +1116,11 @@ def prune_parties(db_path=None) -> dict:
                             and row["company"]
                             and headline_buyer_named(quote, row["company"],
                                                      row["ticker"]) is False)
-            if not is_party(tidy) or holder or someone_else or (
+            # A merger agreement calls the buyer "Parent" and names it once, so the reader took
+            # Biogen as the company Biogen bought. A company is not its own counterparty.
+            itself = (not row["is_curated"] and row["company"]
+                      and _party_key(tidy) == _party_key(row["company"]))
+            if not is_party(tidy) or holder or someone_else or itself or (
                     from_news and NOT_OUR_DEAL.search(quote)):
                 conn.execute("DELETE FROM deals WHERE id = ?", (row["id"],))
                 dropped += 1

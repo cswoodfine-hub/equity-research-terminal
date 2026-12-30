@@ -132,3 +132,27 @@ def test_a_party_with_no_name_of_its_own_binds_nothing():
 
 def test_without_a_party_the_parser_reads_as_before():
     assert deal_terms.headline(deal_terms.parse(LILLY_Q1)) == 200e6
+
+
+SOUFFLE = ("AMGEN AND SOUFFLE THERAPEUTICS ANNOUNCE BROAD STRATEGIC COLLABORATION. Under the "
+           "terms of the agreement, Amgen will make a $500 million upfront payment to Souffle "
+           "and plans to make a separate equity investment of at least $150 million and up to "
+           "$200 million in Souffle, subject to certain conditions. Souffle is also eligible "
+           "to receive up to $6.35 billion in contingent milestone payments. The upfront "
+           "payment, equity investment and potential milestone payments represent a total "
+           "potential transaction value of up to $7.1 billion, excluding royalties.")
+
+
+def test_the_figure_a_release_calls_the_total_is_the_total():
+    """Amgen's release of 2026-12-21: the $7.1bn total was stored as the milestones and the
+    top of the equity range, $200m, as the total."""
+    terms = deal_terms.parse(SOUFFLE, party="Souffle Therapeutics")
+    assert (terms["upfront"], terms["equity"], terms["milestones"], terms["total"]) == (
+        500e6, 150e6, 6.35e9, 7.1e9)
+    assert deal_terms.headline(terms) == 7.1e9
+
+
+def test_a_total_under_its_own_parts_is_not_kept():
+    body = ("Amgen will pay Souffle $500 million upfront. Amgen has agreed to put up to "
+            "$200 million into Souffle.")
+    assert deal_terms.parse(body, party="Souffle")["total"] is None
