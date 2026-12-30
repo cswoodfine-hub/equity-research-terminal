@@ -3105,8 +3105,13 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
     finally:
         conn.close()
 
+    # This company's part: the owner takes economics_share (or all of it) and a partner the
+    # rest, as the company sum does. Read on CRISPR, Casgevy showed Vertex's 60% over
+    # CRISPR's shares, $14.11, beside the $9.41 its own value holds.
     share = built.get("economics_share")
-    owner = built["owner_rnpv"] if share is not None else built["rnpv"]
+    if share is not None and asset["owner_company_id"] != company["id"]:
+        share = 1.0 - share
+    owner = built["rnpv"] * (share if share is not None else 1.0)
     per_share = (owner * 1e6 / shares) if shares else None
     revenue = built["revenue_after_loe"]
     peak = max(revenue) if revenue else None
@@ -3144,7 +3149,7 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
         "economics_share": share,
         "diluted_shares": shares, "per_share": per_share,
         "close": close, "close_date": close_date,
-        "pct_of_price": (per_share / close) if (per_share and close) else None,
+        "pct_of_price": (per_share / close) if (per_share is not None and close) else None,
         "peak_revenue": peak, "peak_year": peak_year,
         "terminal_share": (built["terminal_pv"] / built["npv"]
                            if built.get("npv") else None),
@@ -3424,7 +3429,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
 
     And the proceeds of an issue the register holds that closed after the balance sheet
     (issued_after.py), whose shares the divisor adds on the same rule, so the two move
-    together. A raise entered there is not also taken from the filing text."""
+    together. A raise entered there is not also taken from the filing text.
+
+    And an upfront under a licence received since, after tax (agreement_payments.py)."""
+    import agreement_payments
     import financings
     import issued_after
     try:
@@ -3451,6 +3459,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         listed = [{"closed_month": r["closed"][:7], "amount_usd": r["proceeds_usd"],
                    "kind": r["security"], "evidence": r["quote"], "filed_date": None,
                    "form_type": "register"} for r in entered["rows"]]
+        listed += [{"closed_month": r["paid"][:7], "amount_usd": r["net_usd"],
+                    "kind": f"Upfront from {r['counterparty']}, after tax",
+                    "evidence": r["quote"], "filed_date": None, "form_type": "register"}
+                   for r in agreement_payments.after(ticker, as_of)["received"]]
         raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
                   "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
@@ -3479,7 +3491,11 @@ def _paid_after(conn, db_path, ticker: str, as_of, currency: str) -> dict:
     currency's change rather than by the price. No rate, nothing netted, and the row
     says so."""
     import acquisitions
-    got = acquisitions.paid_after(ticker, as_of)
+    import agreement_payments
+    got = acquisitions.paid_after(ticker, as_of) + [
+        {"target": r["counterparty"], "asset": "licence upfront", "closed": r["paid"],
+         "upfront_musd": -r["net_usd"] / 1e6, "source": r["source"]}
+        for r in agreement_payments.after(ticker, as_of)["paid"]]
     if not got:
         return {"total": None, "rows": []}
     rate, rate_as_of = 1.0, None
@@ -5264,6 +5280,13 @@ def company_verdict(db_path, ticker: str):
                 "is low by what it is worth" for u in unvalued)
     finally:
         conn.close()
+    # One count on the page. The lines were struck on the filed count, and the sum divides
+    # by the count with a loss-maker's awards in it (award_overhang): Praxis's drugs came
+    # to $201.64 beside $195.32 for the same drugs in the company's own value.
+    divisor = (sotp or {}).get("diluted_shares") or shares
+    if divisor and shares and divisor != shares:
+        lines, streams = _on_count(lines, shares / divisor), _on_count(streams, shares / divisor)
+        per_share = total * 1e6 / divisor
     return {
         "ok": True, "ticker": rollup["ticker"], "name": company["name"],
         "sotp": sotp,
@@ -5273,7 +5296,7 @@ def company_verdict(db_path, ticker: str):
         "rnpv_total": total, "per_share": per_share,
         # The divisor the headline is read against, the awards a loss kept out of the
         # filed count included (award_overhang); the filed count beside it.
-        "diluted_shares": ((sotp or {}).get("diluted_shares") or shares),
+        "diluted_shares": divisor,
         "diluted_shares_filed": shares,
         "close": close, "close_date": close_date,
         "pct_of_price": (per_share / close) if (per_share and close) else None,
@@ -5288,6 +5311,21 @@ def company_verdict(db_path, ticker: str):
         # drugs. None where no bid is on file.
         "takeover_bid": _takeover_bid(rollup["ticker"], close, company["name"]),
     }
+
+
+def _on_count(rows: list, ratio: float) -> list:
+    """Each row with every figure a share, its next gate's legs and band among them, moved
+    by ``ratio``: the same money over another share count."""
+    def moved(row):
+        out = {}
+        for key, value in row.items():
+            if key.startswith("per_share") and isinstance(value, (int, float)):
+                value = value * ratio
+            elif key in ("gate", "band") and isinstance(value, dict):
+                value = moved(value)
+            out[key] = value
+        return out
+    return [moved(row) for row in rows]
 
 
 def _takeover_bid(ticker: str, close, name: str | None):

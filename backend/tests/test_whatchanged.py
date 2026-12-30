@@ -224,3 +224,22 @@ def test_a_pdufa_catalyst_has_no_trial_detail(tmp_path):
     feed = whatchanged.build_feed(db_file, ticker="LLY")
     catalyst = next(it for it in feed if it["kind"] == "catalyst")
     assert catalyst["detail"] is None
+
+
+def test_a_sales_figure_the_book_corrected_does_not_read_as_a_restatement(tmp_path):
+    """12 December 2026: 54 year-to-date figures read as quarters were put right, and the
+    feed said each company had restated its year."""
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute(
+        "INSERT INTO changes (entity_type, entity_key, field, old_value, new_value,"
+        " change_type, significance) VALUES ('product_revenue', '12:2026:Q3', 'value',"
+        " '3009000000.0', 'AZN restated Calquence FY2026: 3009000000.0 -> 1065000000.0',"
+        " 'revenue_restatement', 'high')")
+    conn.commit()
+    item, = whatchanged._recent_changes(conn, 30)
+    conn.close()
+    assert item["headline"] == ("AZN Calquence Q3 2026 sales on file changed from 3,009mm"
+                                " to 1,065mm")
+    assert item["significance"] == "low" and item["ticker"] == "AZN"

@@ -127,6 +127,10 @@ def classify(conditions) -> str:
 _HEADER = re.compile(r"^\s*\d*\s*INDICATIONS AND USAGE\s*", re.I)
 _SENTENCE = re.compile(r"(?<=[a-z])\.\s+")
 
+_THYROID = re.compile(r"thyroid (cancer|carcinoma|eye disease)")
+_TNF = re.compile(r"tumou?r necrosis factor")
+_THYROID_IS = {"cancer": "cancer", "carcinoma": "carcinoma", "eye disease": "ophthalmopathy"}
+
 
 def classify_label(indications: str) -> str:
     """The therapeutic area a marketed product sits in, read from its label.
@@ -152,7 +156,12 @@ def _earliest(text: str):
     Ties keep the declared order, so a sentence naming two areas at once still resolves
     to the more specific one.
     """
-    blob = (text or "").lower()
+    # A cancer of the thyroid is a cancer, and thyroid eye disease is an eye disease: read by
+    # position, "thyroid" came first and put Lenvima and Tepezza beside the diabetes drugs.
+    # Tumor necrosis factor is what a blocker acts on, not a tumour: it filed Enbrel and
+    # Remicade in oncology.
+    blob = _THYROID.sub(lambda m: _THYROID_IS[m.group(1)], (text or "").lower())
+    blob = _TNF.sub("tnf", blob)
     if not blob.strip():
         return None
     best_area, best_at = None, len(blob) + 1

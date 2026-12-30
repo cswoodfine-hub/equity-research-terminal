@@ -178,3 +178,18 @@ def test_the_excerpt_is_the_window_around_the_guidance_language():
     assert window is not None and "we expect revenue of $1 billion" in window
     assert len(window) <= guidance._WINDOW
     assert guidance.excerpt("A section that says nothing about the year ahead.") is None
+
+
+def test_an_eps_range_in_the_revenue_quote_is_stored_too(tmp_path):
+    """Lilly, 29 October 2026: the reader took the revenue out of the sentence and left
+    the EPS range at its end, so the pages went on showing August's."""
+    said = ("Increased the midpoint of our 2026 full-year revenue guidance by $5.5 billion to "
+            "be in the range of $91.0 to $92.0 billion and raised underlying non-GAAP EPS "
+            "guidance by $4.07 at the midpoint, resulting in an updated range of $35.00 to "
+            "$36.00.")
+    path = _seed(tmp_path, text=said)
+    out = guidance.extract(path, complete=_reply(low=91e9, high=92e9, quote=said))
+    assert out["eps_from_quotes"] == 1
+    eps, = [r for r in _stored(path) if r["metric"] == "EPS"]
+    assert (eps["low"], eps["high"], eps["as_of"]) == (35.0, 36.0, "2026-08-06")
+    assert "eps_from_quotes" not in guidance.extract(path, complete=_reply())

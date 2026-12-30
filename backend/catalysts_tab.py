@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 
 import catalyst_outcomes
+import clinical_holds
 import db
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "evidence" / "readouts.json"
@@ -39,6 +40,10 @@ TOO_WIDE = {"Neoplasms", "Carcinoma", "Syndrome", "Disease", "Inflammation", "In
             "Recurrence", "Body Weight", "Neoplasm Metastasis"}
 _NCT = re.compile(r"NCT\d{8}")
 _LATE = re.compile(r"\b[23]\b")
+
+
+# An SEC address carries the accession number without its dashes.
+_ACCESSION = re.compile(r"/(\d{10})(\d{2})(\d{6})/")
 
 
 def _rows(conn, sql: str, *args) -> list:
@@ -92,6 +97,7 @@ def studies(conn, company_id: int, ncts) -> dict:
     """The registry's row for each study: the ones on the calendar and every Phase 2 and 3
     study the company runs, since a priced gate can sit on one the calendar does not list."""
     ncts = sorted(ncts)
+    held = clinical_holds.in_force()
     out = {}
     for r in _rows(conn, f"""
             SELECT nct_id, acronym, title, phase, overall_status, primary_completion_date, enrollment,
@@ -104,6 +110,9 @@ def studies(conn, company_id: int, ncts) -> dict:
             "status": r["overall_status"], "done": r["primary_completion_date"],
             "n": r["enrollment"], "measures": clip(r["primary_outcome"], 170) or None,
             "design": r["design"], "start": r["start_date"]}
+        if r["nct_id"] in held:
+            # The registry still says recruiting; the company's filing says the FDA stopped it.
+            out[r["nct_id"]]["status"] = clinical_holds.words(held[r["nct_id"]])
     return out
 
 
@@ -231,7 +240,7 @@ def results(conn, company_id: int, ticker: str, today: dt.date) -> list:
     import readout_range_log
     since = (today - dt.timedelta(days=RESULT_DAYS)).isoformat()
     found = _rows(conn, f"""
-        SELECT res.outcome, res.event_date, k.title, k.catalyst_type, k.nct_id, k.source_url,
+        SELECT res.outcome, res.event_date, res.event_id, k.title, k.catalyst_type, k.nct_id, k.source_url,
                k.description, a.brand_name, a.generic_name, a.internal_code, a.is_marketed
           FROM catalyst_resolutions res JOIN catalysts k ON k.id = res.catalyst_id
           LEFT JOIN assets a ON a.id = k.asset_id
@@ -265,8 +274,22 @@ def results(conn, company_id: int, ticker: str, today: dt.date) -> list:
             "kind": "FDA" if x["catalyst_type"] == "PDUFA" else "readout", "phase": phase[1] if phase else None,
             "nct": nct[0] if nct else None, "study": study["acronym"] if study else None,
             "disease": next(iter(sorted(headings(study["mesh_terms"]))), None) if study else None,
-            "move": moves[day], "url": (held.get(day) or {}).get("source_url") or x["source_url"]})
+            "move": moves[day], "url": ((held.get(day) or {}).get("source_url")
+                                        or announced_at(conn, company_id, x["event_id"]) or x["source_url"])})
     return sorted(out + entered, key=lambda r: r["date"], reverse=True)
+
+
+def announced_at(conn, company_id: int, event_id: str | None) -> str | None:
+    """The page that announced a result, from the resolution's own event. The calendar row's
+    link is where its date came from: relutrigine's refusal of 2026-12-16 opened the June
+    filing that set the decision date."""
+    import events
+    kind, _, key = (event_id or "").partition(":")
+    if kind == "filing":
+        row = conn.execute("SELECT url FROM filings WHERE accession = ?", (key,)).fetchone()
+        return row["url"] if row else None
+    return next((r["url"] for r in _rows(conn, "SELECT url FROM news WHERE company_id = ? AND url IS NOT NULL",
+                                         company_id) if events.event_id(url=r["url"]) == event_id), None) if key else None
 
 
 def pressed(conn, company_id: int, since: str) -> list:
@@ -294,10 +317,22 @@ def pressed(conn, company_id: int, since: str) -> list:
     return out
 
 
-def past_moves(ticker: str) -> list:
-    """The company's own rows of the readout record: its share's move on each past result."""
+def past_moves(conn, company_id: int, ticker: str) -> list:
+    """The company's own rows of the readout record: its share's move on each past result, with
+    the drug where the reader took one from the same document or from the company's one result
+    of that day."""
     import readout_moves
-    return [{"date": r["announced"], "met": r["outcome"] == "pass", "phase": r["phase"],
+    told = _rows(conn, """SELECT drug, accession, source_url, event_date FROM trial_readouts
+                           WHERE company_id = ? AND drug IS NOT NULL
+                             AND outcome IN ('positive', 'negative', 'duplicate') ORDER BY id""", company_id)
+
+    def drug(r: dict) -> str | None:
+        acc = _ACCESSION.search(r["source_url"] or "")
+        acc = "-".join(acc.groups()) if acc else None
+        same = {x["drug"] for x in told if x["source_url"] == r["source_url"] or (acc and x["accession"] == acc)}
+        same = same or {x["drug"] for x in told if (x["event_date"] or "")[:10] == r["announced"]}
+        return next(iter(same)) if len(same) == 1 else None
+    return [{"date": r["announced"], "met": r["outcome"] == "pass", "phase": r["phase"], "drug": drug(r),
              "move": r["net_move"], "url": r["source_url"]}
             for r in readout_moves.load() if r["ticker"] == ticker]
 
@@ -363,7 +398,7 @@ def build(ticker: str, today: dt.date | None = None, db_path=None) -> dict | Non
                "indications": lead_indications(conn, assets),
                "elsewhere": elsewhere(conn, cid, set(found), today),
                "drugs": track_records(conn, assets), "results": results(conn, cid, ticker, today),
-               "past": past_moves(ticker), "options": options(conn, ticker, today),
+               "past": past_moves(conn, cid, ticker), "options": options(conn, ticker, today),
                "evidence": evidence(conn, ticker)}
     finally:
         conn.close()

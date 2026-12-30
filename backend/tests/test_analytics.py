@@ -99,8 +99,9 @@ def test_a_material_restatement_lands_in_the_changes_feed(tmp_path):
     row = conn.execute("SELECT * FROM changes WHERE change_type ="
                        " 'revenue_restatement'").fetchone()
     conn.close()
-    assert row["significance"] == "high"
-    assert "Verzenio" in row["new_value"]
+    # Low, and in neutral words: most such moves are the book correcting its own reading.
+    assert row["significance"] == "low"
+    assert "Verzenio" in row["new_value"] and "restated" not in row["new_value"]
 
 
 def test_a_small_revenue_drift_is_resnapshotted_silently(tmp_path):

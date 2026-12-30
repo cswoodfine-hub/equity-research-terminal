@@ -82,7 +82,7 @@ def change_reason(change_type: str, old_value=None, new_value=None) -> Optional[
     if change_type == "risk_factors_change":
         return "risk factors changed"
     if change_type == "revenue_restatement":
-        return f"restated over {REVENUE_RESTATEMENT_PCT:.0%}"
+        return f"sales on file moved over {REVENUE_RESTATEMENT_PCT:.0%}"
     if change_type == "leadership_change":
         return "8-K item 5.02"
     # Measured against the level the last flag was written from, not the last refresh,

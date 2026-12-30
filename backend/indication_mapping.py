@@ -486,6 +486,24 @@ def curated_additions(conn, path=None) -> dict:
     return out
 
 
+def _merge_addition(pairs: dict, key: tuple, entry: dict) -> None:
+    """Put a curated pair in, or carry its studies into the pair the registry made.
+
+    Until 2026-12-30 a pair the derivation already had was left as it was, so a row that
+    named a later study did nothing: elsunersen stayed at Phase 1/2 with its Phase 3 named
+    in the file. The statuses join, and a study further along sets the phase and brings its
+    enrolment, the larger of the two and never the sum, because a study can be counted in
+    both. A study at the same phase or below moves no enrolment, so it cannot change which
+    indication leads."""
+    held = pairs.setdefault(key, entry)
+    if held is entry:
+        return
+    held["statuses"] = [*held["statuses"], *entry["statuses"]]
+    if phase_rank(entry["phase"]) > phase_rank(held["phase"]):
+        held["phase"] = entry["phase"]
+        held["enrollment"] = max(held["enrollment"], entry["enrollment"])
+
+
 # A paediatric row per asset and disease, for readouts in children. MeSH indexes a study
 # of children with atopic dermatitis under "Dermatitis, Atopic", the descriptor the adult
 # study gets, so without a row of its own the readout either decides the adults' approved
@@ -762,7 +780,7 @@ def build(db_path=None) -> dict:
         for key in curated_exclusions(conn):
             pairs.pop(key, None)
         for key, entry in curated_additions(conn).items():
-            pairs.setdefault(key, entry)
+            _merge_addition(pairs, key, entry)
         # Before the indications are written, so a parent the asset's own child makes
         # redundant never becomes a row the layer model can price.
         parents_dropped = drop_parent_of_child(pairs)

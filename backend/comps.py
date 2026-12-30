@@ -256,12 +256,12 @@ def relative_performance(db_path=None, ticker: str = "", symbol: str = RELATIVE_
     measured over a different window from the thing it is being compared with, and the
     difference would be read as performance.
 
-    The benchmark uses its adjusted close and the company its close, which is the one
-    asymmetry here and it is deliberate: XLV's adjusted close is the sector total
-    return, and a company's close against it understates the company by its own
-    dividend. Stating that is better than comparing a total return with a price return
-    and calling the gap alpha, so the basis says so and the figure is labelled a price
-    move rather than a return.
+    Both sides are price moves, close on close, dividends left out of each. The book
+    stores no adjusted close for a company, so the like-for-like read is the one without
+    dividends. Until 2026-12-30 the benchmark side was XLV's adjusted close, its return
+    with dividends, against a company's close: every company was charged the sector's
+    dividend, about two points over a year (Lilly's year read the sector at +18.4% where
+    like for like it was +16.5%).
 
     A span with fewer than two shared dates returns None. A span the history does not
     reach all the way back to returns its figure with ``covers_window`` false, so a
@@ -276,9 +276,9 @@ def relative_performance(db_path=None, ticker: str = "", symbol: str = RELATIVE_
                  JOIN companies co ON co.id = p.company_id
                 WHERE co.ticker = ? AND p.interval = '1d' AND p.close IS NOT NULL""",
             (ticker.upper(),))}
-        market = {r["as_of"]: r["adjclose"] for r in c.execute(
-            "SELECT as_of, adjclose FROM benchmark_prices"
-            "  WHERE symbol = ? AND adjclose IS NOT NULL", (symbol,))}
+        market = {r["as_of"]: r["close"] for r in c.execute(
+            "SELECT as_of, close FROM benchmark_prices"
+            "  WHERE symbol = ? AND close IS NOT NULL", (symbol,))}
     finally:
         if own:
             c.close()

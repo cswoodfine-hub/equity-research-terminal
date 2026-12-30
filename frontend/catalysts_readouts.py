@@ -39,7 +39,7 @@ import re
 import catalysts_view as CV
 import odds_text as OT
 import share_range_view as SR
-from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon
+from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon, plain_name
 
 REVISION = 7
 
@@ -238,7 +238,7 @@ def _event_row(e, d, month, gate, today) -> dict:
             "sort": _sort_key(max(d, today), month), "when": when, "when_tip": tip,
             "guided": e.get("guided") if isinstance(e.get("guided"), dict) else None,
             "registry_date": e.get("registry_date"),
-            "drug": e.get("asset") or "unmatched", "ph": CV.phase_class(e.get("phase")),
+            "drug": plain_name(e.get("asset")) or "unmatched", "ph": CV.phase_class(e.get("phase")),
             "ph_txt": _ev_phase(e), "ind": cond, "area": e.get("area") or NO_AREA,
             "n": t.get("enrollment"), "nct": e.get("nct")}
 
@@ -262,7 +262,7 @@ def _gate_row(g, today) -> dict:
     return {"kind": "gate", "id": str(g["asset_id"]), "event": None, "gate": g, "later": later,
             "group": group, "sort": sort, "when": when, "when_tip": tip,
             "guided": g.get("guided"), "registry_date": g.get("registry_date"),
-            "drug": g.get("name") or "unmatched", "ph": g["ph"], "ph_txt": PHASE_TAG.get(g["ph"], ""),
+            "drug": plain_name(g.get("name")) or "unmatched", "ph": g["ph"], "ph_txt": PHASE_TAG.get(g["ph"], ""),
             "ind": ind, "area": g.get("area") or NO_AREA, "n": t.get("enrollment"),
             "nct": t.get("nct_id")}
 
@@ -292,12 +292,15 @@ def readouts(p) -> list:
         g = by_id.get(e.get("gate_asset"))
         # A gate read from its stake is that catalyst's own, study or not (an FDA date
         # has none), and so is a filed drug's decision, once the FDA has dated it; a
-        # verdict's gate is the event's where the study and the date agree.
+        # verdict's gate is the event's where the study and the date agree, or where the
+        # event is the FDA date the gate is priced on: povetacicept's was on the page
+        # twice, once with its value and once without.
         stake_own = (g is not None and (g.get("from_stake") or g["ph"] == "filed")
                      and str((g.get("stake") or {}).get("id")) == str(e.get("id")))
         own = (g is not None and g["in24"] and g["asset_id"] not in anchored
-               and (stake_own or (_gate_nct(g) is not None and e.get("nct") == _gate_nct(g)
-                                  and str(e.get("date")) == str(g.get("date")))))
+               and (stake_own or (str(e.get("date")) == str(g.get("date"))
+                                  and (e.get("nct") == _gate_nct(g) if _gate_nct(g) is not None
+                                       else bool(e.get("priced")) and e.get("kind") == "PDUFA"))))
         if own:
             anchored.add(g["asset_id"])
         rows.append(_event_row(e, d, month, g if own else None, today))

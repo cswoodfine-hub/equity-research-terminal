@@ -416,3 +416,25 @@ def test_adjacent_quarters_are_a_quarterly_view_with_or_without_revenue():
     """A clinical-stage company sells nothing and still has a loss every quarter."""
     loss = {"NetIncomeLoss": {("2025-09-30", "Q"): -5.0, ("2025-06-30", "Q"): -4.0}}
     assert financials_view._has_quarters(loss, {}, 12)
+
+
+def test_a_year_closing_in_the_first_days_of_january_is_a_december_year():
+    """Exelixis: fiscal 2025 closed on 2 January 2026."""
+    series = {"Revenues": {("2026-01-02", statements.FY): 1.0}}
+    assert financials_view._fiscal_year_end_month(series) == 12
+    assert financials_view._period_label("2026-10-02", statements.Q, "3M", 12) == "Q3 26"
+
+
+def test_novos_selling_costs_and_split_are_shown_and_not_stored():
+    """SG&A read DKK 6.0bn for 2025, administration alone, and EPS fell from 18.01 to
+    10.37 over a split."""
+    fy = lambda year: (f"{year}-12-31", statements.FY)
+    series = {"SellingGeneralAndAdministrative": {fy(2019): 4007e6, fy(2025): 5969e6},
+              "EarningsPerShareDiluted": {fy(2020): 18.01, fy(2021): 10.37},
+              "WeightedAverageDilutedShares": {fy(2020): 2340e6, fy(2021): 4606.2e6}}
+    shown = financials_view._presented(series, "NVO")
+    assert shown["SellingGeneralAndAdministrative"] == {fy(2025): 70279e6}
+    assert shown["EarningsPerShareDiluted"] == {fy(2020): 9.005, fy(2021): 10.37}
+    assert shown["WeightedAverageDilutedShares"][fy(2020)] == 4680e6
+    assert series["EarningsPerShareDiluted"][fy(2020)] == 18.01
+    assert financials_view._presented(series, "LLY") == series

@@ -7,6 +7,7 @@ tools/refresh_fixtures.py.
 import json
 from pathlib import Path
 
+import companyfacts
 import statements
 from fetchers.financials_edgar import (
     parse_statements,
@@ -480,3 +481,16 @@ def test_a_combined_sga_line_and_a_filer_with_no_selling_line_read_as_before():
         ("2025-12-31", statements.FY)]["val"] == 514.4e6
     assert lines["SellingAndMarketingExpense"]["periods"][
         ("2025-12-31", statements.FY)]["val"] == 110.0e6
+
+
+def test_a_filer_that_moved_its_net_income_to_the_profit_loss_tag_still_has_one():
+    def fact(start, end, value):
+        return {"start": start, "end": end, "val": value, "form": "10-K", "filed": end,
+                "accn": end, "fy": int(end[:4]), "fp": "FY"}
+    facts = {"us-gaap": {
+        "NetIncomeLoss": {"units": {"USD": [fact("2019-01-01", "2019-12-31", -5.0)]}},
+        "ProfitLoss": {"units": {"USD": [fact("2019-01-01", "2019-12-31", -5.0),
+                                         fact("2025-01-01", "2025-12-31", -9.0)]}}}}
+    _unit, series = companyfacts.pick_annual_series(
+        facts, statements.LINES_BY_KEY["NetIncomeLoss"].candidates)
+    assert series[max(series)]["val"] == -9.0

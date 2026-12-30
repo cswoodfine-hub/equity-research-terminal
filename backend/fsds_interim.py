@@ -60,7 +60,7 @@ _CURRENCY = re.compile(r"^[A-Z]{3}$")
 BRIDGE_FLOWS = ("DividendsPaid", "WeightedAverageDilutedShares")
 INCOME_FLOWS = ("Revenues", "CostOfRevenue", "ResearchAndDevelopmentExpense",
                 "ResearchLessExpensedIprd", "SellingGeneralAndAdministrative",
-                "OperatingIncomeLoss")
+                "OperatingIncomeLoss", "NetIncomeLoss")
 
 
 def _iso(day: str) -> str:

@@ -395,6 +395,34 @@ def test_a_pair_no_vocabulary_reaches_is_added_by_hand_with_its_trials_phase(tmp
                     "mesh_id": "D015658", "name": "HIV Infections"}]
 
 
+def test_an_added_study_carries_its_phase_into_a_pair_the_registry_made(tmp_path, monkeypatch):
+    # Asset 1's own study makes the pair; the named one is further along.
+    path = _seed(tmp_path)
+    conn = db.get_connection(path)
+    before = conn.execute("SELECT conditions, mesh_terms FROM trials WHERE nct_id = 'NCT1'").fetchone()
+    im.build(path)
+    pair = conn.execute("SELECT i.mesh_id, i.name FROM asset_indications ai JOIN indications i"
+                        " ON i.id = ai.indication_id WHERE ai.asset_id = 1").fetchone()
+    conn.execute("UPDATE trials SET phase = 'Phase 2' WHERE nct_id = 'NCT1'")
+    conn.execute("INSERT INTO trials (nct_id, asset_id, sponsor_company_id, conditions, mesh_terms,"
+                 " phase, overall_status, enrollment) VALUES ('NCT8', 1, 1, '[]', NULL, 'Phase 3',"
+                 " 'Recruiting', 300)")
+    name = conn.execute("SELECT generic_name FROM assets WHERE id = 1").fetchone()[0]
+    ticker = conn.execute("SELECT ticker FROM companies WHERE id = 1").fetchone()[0]
+    conn.commit()
+    assert before is not None and pair is not None
+    csv_path = tmp_path / "additions.csv"
+    csv_path.write_text("ticker,asset,mesh_id,term,nct_ids,basis\n"
+                        f"{ticker},{name},{pair['mesh_id']},\"{pair['name']}\",NCT8,\"a later study\"\n")
+    monkeypatch.setattr(im, "ADDITIONS_CSV", csv_path)
+    im.build(path)
+    got = conn.execute("SELECT ai.phase FROM asset_indications ai JOIN indications i ON"
+                       " i.id = ai.indication_id WHERE ai.asset_id = 1 AND i.mesh_id = ?",
+                       (pair["mesh_id"],)).fetchone()
+    conn.close()
+    assert got["phase"] == "Phase 3"
+
+
 def test_an_added_pair_asserts_nothing_unless_its_trials_are_the_assets(tmp_path,
                                                                        monkeypatch):
     # NCT1 is asset 1's study, so naming it for asset 2 adds no pair.

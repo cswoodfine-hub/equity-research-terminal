@@ -57,8 +57,9 @@ def test_every_pipeline_line_reads_or_says_why_not(views):
     assert ok, "no pipeline line reads"
     # A line priced on stated legs is outside the cost view by design (it reads derived
     # gates only), and every catalyst focus model prices its event that way, so those
-    # refusals do not count against the share that reads.
-    gaps = [r for r in refused if r["reason"] != "stated_legs"]
+    # refusals do not count against the share that reads. Nor does a line held at nil or
+    # past a failed Phase 3 (zimislecel, 2026-12-30): it has no gate for a cost to stand by.
+    gaps = [r for r in refused if r["reason"] not in ("stated_legs", "no_gate")]
     assert ok >= 0.9 * (ok + len(gaps)), (ok, len(gaps), len(refused))
     for row in refused:
         assert row["ok"] is False and row["reason"] in D.REFUSALS and row["why"], row

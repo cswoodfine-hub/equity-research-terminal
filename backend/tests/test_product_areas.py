@@ -142,3 +142,29 @@ def test_an_asset_modelled_in_nothing_still_falls_back_to_its_trials(tmp_path):
     _trial(conn, asset_id, "NCT9", "Breast Neoplasms|Carcinoma, Ductal")
     conn.close()
     assert product_areas.areas_for(path, [asset_id]) == {asset_id: "Oncology"}
+
+
+def test_a_thyroid_cancer_is_a_cancer_and_a_tnf_blocker_is_not():
+    import therapeutic_areas as t
+    assert t.classify_label("LENVIMA is indicated for Differentiated Thyroid Cancer") == "Oncology"
+    assert t.classify_label("TEPEZZA is indicated for Thyroid Eye Disease") == "Ophthalmology"
+    assert t.classify_label("HUMIRA is a tumor necrosis factor (TNF) blocker indicated for "
+                            "Rheumatoid Arthritis") == "Immunology and inflammation"
+
+
+def test_the_register_answers_before_the_label(tmp_path):
+    path, conn = _seed(tmp_path)
+    wegovy = _asset(conn, "Wegovy", "semaglutide")
+    _label(conn, wegovy, "WEGOVY is indicated to reduce the risk of cardiovascular death")
+    assert product_areas.area_for(conn, wegovy) == "Metabolic"
+
+
+def test_a_partners_row_of_the_same_brand_lends_its_label(tmp_path):
+    path, conn = _seed(tmp_path)
+    ours = _asset(conn, "Olumiant", "baricitinib")
+    conn.execute("INSERT INTO companies (ticker, name) VALUES ('INCY', 'Incyte')")
+    conn.execute("INSERT INTO assets (owner_company_id, brand_name, is_marketed)"
+                 " SELECT id, 'Olumiant', 1 FROM companies WHERE ticker = 'INCY'")
+    theirs = conn.execute("SELECT MAX(id) FROM assets").fetchone()[0]
+    _label(conn, theirs, "OLUMIANT is indicated for rheumatoid arthritis")
+    assert product_areas.area_for(conn, ours) == "Immunology and inflammation"

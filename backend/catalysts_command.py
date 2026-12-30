@@ -309,6 +309,18 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
 
 
 # --------------------------------------------------------------------------- assemble
+def _one_count(stakes: dict, verdict: dict) -> dict:
+    """The stakes on the share count the company's value is struck on. They come over the
+    filed count, and the value's count carries a loss-maker's awards as well."""
+    ours, theirs = _num(verdict.get("diluted_shares")), _num(stakes.get("diluted_shares"))
+    if not ours or not theirs or ours == theirs:
+        return stakes
+    return {**stakes, "diluted_shares": ours, "priced": [
+        {**r, **{k: v * theirs / ours for k, v in r.items()
+                 if k.startswith("per_share") and _num(v) is not None}}
+        for r in stakes.get("priced") or []]}
+
+
 def _dev_by_asset(dev: dict) -> dict:
     """The development view per asset, trimmed to what the card and the dialog read: the
     gate's cost and net, the ladder, the studies, or the refusal and why."""
@@ -647,7 +659,8 @@ def assemble(src: dict) -> dict:
     today = _date(src.get("today")) or dt.date(1970, 1, 1)
     ticker = src.get("ticker")
     verdict = src.get("verdict") or {}
-    stakes = src.get("stakes") or {}
+    stakes = _one_count(src.get("stakes") or {}, verdict)
+    src = {**src, "stakes": stakes}
     trials = src.get("trials") or {}
     areas = {}
     for k, v in (src.get("areas") or {}).items():

@@ -72,6 +72,34 @@ def test_an_outcome_recorded_with_the_button_is_listed_with_no_share_move(conn):
     assert CT.pressed(conn, 1, "2026-01-01") == []           # it has its own day now
 
 
+def test_a_result_links_to_the_page_that_announced_it(conn):
+    import events
+    said = "https://aaa.example/fda-refuses-onemab"
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at)"
+                 " VALUES (1, 'press_ir', 'FDA refuses onemab', ?, '2026-12-20')", (said,))
+    conn.execute("INSERT INTO filings (company_id, form_type, filed_date, accession, title, url)"
+                 " VALUES (1, '8-K', '2026-12-20', '0001-26-1', 'Other events', 'https://sec.example/8k')")
+    assert CT.announced_at(conn, 1, events.event_id(url=said)) == said
+    assert CT.announced_at(conn, 1, "filing:0001-26-1") == "https://sec.example/8k"
+    assert CT.announced_at(conn, 1, None) is None and CT.announced_at(conn, 1, "url:nothing") is None
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, source, dedupe, event_id)"
+                 " VALUES (1, 'missed', '2026-12-20', 'press', 'x', ?)", (events.event_id(url=said),))
+    assert CT.results(conn, 1, "AAA", TODAY)[0]["url"] == said
+
+
+def test_a_past_move_names_its_drug_where_one_document_or_one_day_does(conn, monkeypatch):
+    import readout_moves
+    at = "https://www.sec.gov/Archives/edgar/data/1/000000000126000007/x.htm"
+    row = {"ticker": "AAA", "announced": "2026-05-01", "outcome": "pass", "phase": 2, "net_move": 0.1, "source_url": at}
+    monkeypatch.setattr(readout_moves, "load", lambda: [row, {**row, "announced": "2025-01-05", "source_url": "https://b"},
+                                                        {**row, "announced": "2024-01-05", "source_url": "https://c"}])
+    for acc, drug, day in (("0000000001-26-000007", "Onemab", "2026-05-02"), ("n1", "Two", "2025-01-05"),
+                           ("n2", "Two", "2024-01-05"), ("n3", "Three", "2024-01-05")):
+        conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome, event_date, quote)"
+                     " VALUES (?, 1, ?, 2, 'positive', ?, 'It met.')", (acc, drug, day))
+    assert [x["drug"] for x in CT.past_moves(conn, 1, "AAA")] == ["Onemab", "Two", None]
+
+
 def test_a_drugs_name_too_short_to_match_on_matches_nothing():
     said = [{"drug": "ABC-1", "quote": "It met.", "event_date": "2026-01-02", "phase": "3",
              "outcome": "positive", "source_url": "https://a.example"}]

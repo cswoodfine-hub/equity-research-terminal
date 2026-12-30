@@ -71,7 +71,7 @@ def account(tmp_path, monkeypatch):
                    for s, (a, b, c) in flat.items()})
     asked = []
 
-    def closes(symbol, start):
+    def closes(symbol, start, adjusted=False):
         asked.append(symbol)
         found, cur = series.get(symbol, ({}, None))
         return {d: v for d, v in found.items()

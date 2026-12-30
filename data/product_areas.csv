@@ -1,0 +1,7 @@
+# The disease area of a product whose label opens on something other than what it is sold for.
+# Read first by backend/product_areas.py, for the tables and totals that group products. It changes no
+# forecast. Every other product is read from its own label.
+brand,area,source,reason
+Wegovy,Metabolic,"Novo Nordisk annual report 2025 and Wegovy label, section 1: to reduce excess body weight and maintain weight reduction long term","the label's first line is the cardiovascular outcome claim, and Novo reports every Wegovy sale as obesity care"
+Botox,Neuroscience,"AbbVie FY2025 10-K 0001551152-26-000008: Botox Therapeutic is reported within neuroscience, 3,769 of the 6,371 the row carries with Botox Cosmetic's 2,602","the label lists overactive bladder first; the cosmetic part belongs to no disease area and is not split out here"
+Enspryng,Neuroscience,"Enspryng label, section 1: neuromyelitis optica spectrum disorder, a disease of the central nervous system","the disease is not in the taxonomy's words, so the label was read off its second use"

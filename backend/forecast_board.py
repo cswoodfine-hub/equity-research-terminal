@@ -523,6 +523,9 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
             "modelled_to": (part["years"][part["modelled"] - 1] if part["modelled"]
                             else None),
             "series": {m: [r.get(k) for r in part["rows"]] for m, k in ROW_KEY.items()},
+            # The company's part of the product: ``reported`` is the whole product's sales
+            # and ``series`` is already this part of the forecast.
+            "share": row.get("share"),
             "reported": seen.get(part["id"]) or {},
         }
 
@@ -570,6 +573,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
                   "twelve_month": sotp.get("forward_12m"),
                   "coverage": coverage.get("share"), "rests_on_assumption": rests,
                   "next_catalyst": verdict.get("next_catalyst")},
+        # The count every figure a share on the page is struck on.
+        "diluted_shares": shares,
         "years": {"reported": list(range(r_first, r_last + 1)),
                   "forecast": list(range(f_first, f_last + 1)),
                   # the first year some part is carried on its terminal path

@@ -31,8 +31,25 @@ while the line the book actually carries for each is obesity.
 
 from __future__ import annotations
 
+import csv
+import functools
+import pathlib
+
 import db
 import therapeutic_areas
+
+# Products whose label opens on something other than the disease they are sold for.
+REGISTER = pathlib.Path(__file__).resolve().parent.parent / "data" / "product_areas.csv"
+
+
+@functools.lru_cache(maxsize=1)
+def _stated() -> dict:
+    """{brand, lower case: area} from data/product_areas.csv."""
+    if not REGISTER.exists():
+        return {}
+    with REGISTER.open(newline="") as handle:
+        rows = csv.DictReader(l for l in handle if l.strip() and not l.startswith("#"))
+        return {r["brand"].strip().lower(): r["area"].strip() for r in rows}
 
 
 def _label_for(conn, asset_id: int) -> str | None:
@@ -54,7 +71,21 @@ def _label_for(conn, asset_id: int) -> str | None:
            AND l.indications_text IS NOT NULL
          ORDER BY l.effective_time DESC LIMIT 1
         """, (asset_id,)).fetchone()
-    return shared["indications_text"] if shared else None
+    if shared:
+        return shared["indications_text"]
+    # A partner's row of the same brand carries the same label: Lilly's Olumiant had none of
+    # its own and read as metabolic off its trials, beside Incyte's row that holds it.
+    partner = conn.execute(
+        """
+        SELECT l.indications_text FROM labels l
+          JOIN assets a2 ON a2.id = l.asset_id
+          JOIN assets a ON a.id = ?
+         WHERE IFNULL(a.brand_name, '') != ''
+           AND LOWER(a2.brand_name) = LOWER(a.brand_name)
+           AND l.indications_text IS NOT NULL
+         ORDER BY l.effective_time DESC LIMIT 1
+        """, (asset_id,)).fetchone()
+    return partner["indications_text"] if partner else None
 
 
 def area_for(conn, asset_id: int) -> str | None:
@@ -64,6 +95,9 @@ def area_for(conn, asset_id: int) -> str | None:
         (asset_id,)).fetchone()
     if row is None:
         return None
+    stated = _stated().get((row["brand_name"] or "").strip().lower())
+    if stated:
+        return stated
 
     label = _label_for(conn, asset_id)
     area = therapeutic_areas.classify_label(label) if label else therapeutic_areas.OTHER

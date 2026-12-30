@@ -184,6 +184,28 @@ def test_a_launch_a_partner_funded_is_not_in_the_filers_record(tmp_path):
     assert own["partner_funded"] == [{"name": "Dupixent", "approved": "2017-03-28", "revenue": 5884.0e6, "partner": "Sanofi"}]
 
 
+def test_a_launch_a_partner_paid_half_of_counts_at_half(tmp_path, monkeypatch):
+    """Libtayo: Sanofi paid half its development, Regeneron books all of its sales."""
+    import db
+    path = str(tmp_path / "half.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'REGN', 'Regeneron')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed) VALUES (2, 1, 'Libtayo', 1)")
+    conn.execute("INSERT INTO approvals (asset_id, region, agency, approval_date, application_number) VALUES"
+                 " (2, 'US', 'FDA', '2018-09-28', 'BLA761097')")
+    conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source) VALUES (2, 2025, 'FY', 1452.2e6, 'USD', 't')")
+    conn.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year, period_end, value, unit)"
+                 " VALUES (1, 'ResearchAndDevelopmentExpense', 'FY', 2024, '2024-12-31', 5000e6, 'USD')")
+    conn.commit()
+    register = tmp_path / "partners.csv"
+    register.write_text("# terms\nticker,product,partner,partner_share,note\nREGN,Libtayo,Sanofi,0.5,filed\n")
+    monkeypatch.setattr(FP, "PARTNER_FUNDED", register)
+    got = FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={})
+    assert got["fresh_revenue"] == pytest.approx(726.1e6) and got["launch_count"] == 1
+    assert got["partner_funded"][0]["revenue"] == pytest.approx(726.1e6)
+
+
 def test_rd_history_reads_the_net_figure_and_the_medicines_segment(tmp_path):
     import db
     path = str(tmp_path / "rh.db")

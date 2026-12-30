@@ -10,7 +10,9 @@
 # 'Established ROW' (Japan, Canada, Australia), which takes Japan's LOE date; ROW takes a
 # rest-of-world date. AstraZeneca's 27 Established ROW rows were coded ROW until
 # 2026-11-16, so its Japan dates never applied. Every row has the
-# accession and a verbatim quote checked against the filed document.
+# accession and a verbatim quote checked against the filed document. Pfizer's 10-K prints the split
+# for its largest products only; its fourth-quarter results release (8-K 0000078003-26-000005) prints
+# it for every product, and twenty of the rows below are that table (2026-12-30).
 ticker,brand,fiscal_year,region,region_label,value,unit,accession,quote
 ABBV,Skyrizi,2025,US,United States,15202,USD,0001551152-26-000008,"Skyrizi | United States | $ | 15,202 | $ | 10,086 | $ | 6,753 | | International | 2,360"
 ABBV,Skyrizi,2025,INTL,International,2360,USD,0001551152-26-000008,"Skyrizi | United States | $ | 15,202 | $ | 10,086 | $ | 6,753 | | International | 2,360"
@@ -384,3 +386,45 @@ AMGN,Uplizna,2025,US,U.S.,528,USD,0000318154-26-000010,UPLIZNA — U.S. (1) 528 
 AMGN,Uplizna,2025,INTL,ROW,127,USD,0000318154-26-000010,UPLIZNA — U.S. (1) 528 68 % 314 * 60 UPLIZNA — ROW (1) 127 95 % 65 * 5
 AMGN,Imdelltra,2025,US,U.S.,513,USD,0000318154-26-000010,IMDELLTRA — U.S. 513 * 115 N/A — IMDYLLTRA — ROW 114 N/A — N/A —
 AMGN,Imdelltra,2025,INTL,ROW,114,USD,0000318154-26-000010,IMDELLTRA — U.S. 513 * 115 N/A — IMDYLLTRA — ROW 114 N/A — N/A —
+PFE,Inlyta,2025,US,United States,516,USD,0000078003-26-000005,Inlyta 923 978 (6%) (6%) 516 588 (12%) 407 391 4% 4%
+PFE,Inlyta,2025,INTL,Total International,407,USD,0000078003-26-000005,Inlyta 923 978 (6%) (6%) 516 588 (12%) 407 391 4% 4%
+PFE,Bosulif,2025,US,United States,488,USD,0000078003-26-000005,Bosulif 611 645 (5%) (5%) 488 460 6% 124 185 (33%) (34%)
+PFE,Bosulif,2025,INTL,Total International,124,USD,0000078003-26-000005,Bosulif 611 645 (5%) (5%) 488 460 6% 124 185 (33%) (34%)
+PFE,Paxlovid (Copackaged),2025,US,United States,1891,USD,0000078003-26-000005,"Paxlovid (d) 2,362 5,716 (59%) (59%) 1,891 4,616 (59%) 470 1,100 (57%) (57%)"
+PFE,Paxlovid (Copackaged),2025,INTL,Total International,470,USD,0000078003-26-000005,"Paxlovid (d) 2,362 5,716 (59%) (59%) 1,891 4,616 (59%) 470 1,100 (57%) (57%)"
+PFE,Braftovi / Mektovi,2025,US,United States,672,USD,0000078003-26-000005,Braftovi/Mektovi 716 607 18% 18% 672 580 16% 45 27 67% 71%
+PFE,Braftovi / Mektovi,2025,INTL,Total International,45,USD,0000078003-26-000005,Braftovi/Mektovi 716 607 18% 18% 672 580 16% 45 27 67% 71%
+PFE,Sulperazon,2025,US,United States,0,USD,0000078003-26-000005,Sulperazon (Outside the U.S. and Canada) 653 637 2% 3% — — — 653 637 2% 3%
+PFE,Sulperazon,2025,INTL,Total International,653,USD,0000078003-26-000005,Sulperazon (Outside the U.S. and Canada) 653 637 2% 3% — — — 653 637 2% 3%
+PFE,Inflectra / Remsima,2025,US,United States,511,USD,0000078003-26-000005,Inflectra 646 509 27% 27% 511 268 91% 134 241 (44%) (43%)
+PFE,Inflectra / Remsima,2025,INTL,Total International,134,USD,0000078003-26-000005,Inflectra 646 509 27% 27% 511 268 91% 134 241 (44%) (43%)
+PFE,Zavicefta,2025,US,United States,0,USD,0000078003-26-000005,Zavicefta (Outside the U.S. and Canada) 638 586 9% 9% — — — 638 586 9% 9%
+PFE,Zavicefta,2025,INTL,Total International,638,USD,0000078003-26-000005,Zavicefta (Outside the U.S. and Canada) 638 586 9% 9% — — — 638 586 9% 9%
+PFE,Enbrel,2025,US,United States,0,USD,0000078003-26-000005,Enbrel (Outside the U.S. and Canada) 627 690 (9%) (9%) — — — 627 690 (9%) (9%)
+PFE,Enbrel,2025,INTL,Total International,627,USD,0000078003-26-000005,Enbrel (Outside the U.S. and Canada) 627 690 (9%) (9%) — — — 627 690 (9%) (9%)
+PFE,Tukysa,2025,US,United States,352,USD,0000078003-26-000005,Tukysa 463 480 (4%) (4%) 352 389 (10%) 111 91 22% 18%
+PFE,Tukysa,2025,INTL,Total International,111,USD,0000078003-26-000005,Tukysa 463 480 (4%) (4%) 352 389 (10%) 111 91 22% 18%
+PFE,Aromasin,2025,US,United States,2,USD,0000078003-26-000005,Aromasin 450 347 30% 30% 2 2 (21%) 448 345 30% 30%
+PFE,Aromasin,2025,INTL,Total International,448,USD,0000078003-26-000005,Aromasin 450 347 30% 30% 2 2 (21%) 448 345 30% 30%
+PFE,Orgovyx,2025,US,United States,421,USD,0000078003-26-000005,Orgovyx (i) 421 201 * * 421 201 *
+PFE,Orgovyx,2025,INTL,Total International,0,USD,0000078003-26-000005,Orgovyx (i) 421 201 * * 421 201 *
+PFE,Octagam,2025,US,United States,418,USD,0000078003-26-000005,Octagam 418 509 (18%) (18%) 418 509 (18%)
+PFE,Octagam,2025,INTL,Total International,0,USD,0000078003-26-000005,Octagam 418 509 (18%) (18%) 418 509 (18%)
+PFE,Zithromax Zmax,2025,US,United States,0,USD,0000078003-26-000005,Zithromax 399 480 (17%) (16%) — 1 (66%) 399 479 (17%) (16%)
+PFE,Zithromax Zmax,2025,INTL,Total International,399,USD,0000078003-26-000005,Zithromax 399 480 (17%) (16%) — 1 (66%) 399 479 (17%) (16%)
+PFE,Genotropin,2025,US,United States,79,USD,0000078003-26-000005,Genotropin 446 470 (5%) (5%) 79 96 (18%) 367 374 (2%) (1%)
+PFE,Genotropin,2025,INTL,Total International,367,USD,0000078003-26-000005,Genotropin 446 470 (5%) (5%) 79 96 (18%) 367 374 (2%) (1%)
+PFE,Cibinqo,2025,US,United States,115,USD,0000078003-26-000005,Cibinqo 284 215 32% 32% 115 90 28% 169 126 35% 34%
+PFE,Cibinqo,2025,INTL,Total International,169,USD,0000078003-26-000005,Cibinqo 284 215 32% 32% 115 90 28% 169 126 35% 34%
+PFE,Cresemba,2025,US,United States,0,USD,0000078003-26-000005,Cresemba 349 281 24% 22% — — — 349 281 24% 22%
+PFE,Cresemba,2025,INTL,Total International,349,USD,0000078003-26-000005,Cresemba 349 281 24% 22% — — — 349 281 24% 22%
+PFE,Elrexfio,2025,US,United States,143,USD,0000078003-26-000005,Elrexfio 304 133 * * 143 88 63% 161 45 * *
+PFE,Elrexfio,2025,INTL,Total International,161,USD,0000078003-26-000005,Elrexfio 304 133 * * 143 88 63% 161 45 * *
+PFE,FSME-IMMUN / TicoVac,2025,US,United States,3,USD,0000078003-26-000005,FSME-IMMUN/TicoVac 319 280 14% 10% 3 3 13% 316 277 14% 10%
+PFE,FSME-IMMUN / TicoVac,2025,INTL,Total International,316,USD,0000078003-26-000005,FSME-IMMUN/TicoVac 319 280 14% 10% 3 3 13% 316 277 14% 10%
+PFE,Talzenna,2025,US,United States,133,USD,0000078003-26-000005,Talzenna 182 117 55% 54% 133 88 51% 50 30 67% 63%
+PFE,Talzenna,2025,INTL,Total International,50,USD,0000078003-26-000005,Talzenna 182 117 55% 54% 133 88 51% 50 30 67% 63%
+PFE,Tivdak,2025,US,United States,140,USD,0000078003-26-000005,Tivdak 147 131 13% 13% 140 126 11% 7 5 59% 59%
+PFE,Tivdak,2025,INTL,Total International,7,USD,0000078003-26-000005,Tivdak 147 131 13% 13% 140 126 11% 7 5 59% 59%
+NBIX,Ingrezza,2025,US,U.S.,2513.7,USD,0000914475-26-000007,"We sell INGREZZA exclusively in the U.S. through a limited specialty network. | INGREZZA net product sales $ 2,513.7"
+EXEL,Cabometyx,2025,US,U.S.,2113.369,USD,0000939767-26-000021,"CABOMETYX $ 2,113,369 | To Ipsen, we granted the rights to develop and commercialize cabozantinib outside of the U.S. and Japan, and to Takeda we granted such rights in Japan."

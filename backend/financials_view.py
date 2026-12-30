@@ -18,7 +18,9 @@ which breaks silently on restatement.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import pathlib
 
 import db
 import statements
@@ -71,11 +73,48 @@ def collapse_adjacent(series: dict) -> dict:
     return out
 
 
+PRESENTATION = pathlib.Path(__file__).resolve().parent.parent / "data" / "statement_presentation.csv"
+_PER_SHARE = ("EarningsPerShareDiluted", "EarningsPerShareBasic")
+_SHARES = ("WeightedAverageDilutedShares", "WeightedAverageBasicShares")
+
+
+def _presented(by_metric: dict, ticker: str, path=None) -> dict:
+    """The series as the pages show them: SG&A with the selling costs the company facts
+    leave out, and years filed before a share split put on the shares of today. Display
+    only (data/statement_presentation.csv); the stored figures stand."""
+    path = pathlib.Path(path or PRESENTATION)
+    if not path.exists():
+        return by_metric
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = [r for r in csv.DictReader(l for l in handle if not l.startswith("#"))
+                if r["ticker"] == ticker]
+    out = dict(by_metric)
+    selling = {int(r["fiscal_year"]): float(r["value"]) for r in rows
+               if r["kind"] == "selling_added"}
+    if selling and out.get("SellingGeneralAndAdministrative"):
+        out["SellingGeneralAndAdministrative"] = {
+            key: value + selling[statements.fiscal_year_of(key[0])]
+            for key, value in out["SellingGeneralAndAdministrative"].items()
+            if key[1] == statements.FY and value is not None
+            and statements.fiscal_year_of(key[0]) in selling}
+    for row in (r for r in rows if r["kind"] == "split"):
+        last, ratio = int(row["fiscal_year"]), float(row["value"])
+        for metric in _PER_SHARE + _SHARES:
+            if out.get(metric):
+                out[metric] = {
+                    key: value if value is None or statements.fiscal_year_of(key[0]) > last
+                    else value * ratio if metric in _SHARES else value / ratio
+                    for key, value in out[metric].items()}
+    return out
+
+
 def _fiscal_year_end_month(by_metric) -> int:
-    """The month the filer's year ends in, from the latest annual revenue period."""
+    """The month the filer's year ends in, from the latest annual revenue period: the one
+    it ends nearest. Exelixis's fiscal 2025 closed on 2 January 2026, and a year read as
+    ending in January put every quarter of 2026 under 2027."""
     ends = sorted(end for (end, kind) in by_metric.get("Revenues", {})
                   if kind == statements.FY)
-    return int(ends[-1][5:7]) if ends else 12
+    return _nearest_month_end(dt.date.fromisoformat(ends[-1][:10]))[0] if ends else 12
 
 
 # How far into a month a period end may fall and still belong to the month before. A
@@ -379,8 +418,8 @@ def build_statements(db_path=None, ticker: str = "", basis: str = QUARTERLY,
 
     # Collapsed before anything reads a series, so the trend, the statements and the
     # snapshot all see one entry per period rather than two.
-    by_metric = {metric: collapse_adjacent(series)
-                 for metric, series in by_metric.items()}
+    by_metric = _presented({metric: collapse_adjacent(series)
+                            for metric, series in by_metric.items()}, ticker)
 
     fy_end_month = _fiscal_year_end_month(by_metric)
     currency = units.get("Revenues") or units.get("NetIncomeLoss")
@@ -483,11 +522,16 @@ def _snapshot(by_metric, months_by_key, fy_end_month, currency) -> dict | None:
     year, never against the quarter before it, so seasonality is not read as a trend.
     """
     revenue = by_metric.get("Revenues", {})
-    period = _latest(revenue, (statements.Q, statements.FY))
+    # The newest period with sales or with a net result: a company with no sales this year
+    # was read at its last full year with any, so Praxis's 2025 sat beside its third
+    # quarter's earnings a share.
+    found = [p for p in (_latest(by_metric.get(key, {}), (statements.Q, statements.FY))
+                         for key in ("Revenues", "NetIncomeLoss")) if p]
+    period = max(found) if found else None
     if period is None:
         return None
     end, kind = period
-    prior = _prior_period(revenue, period)
+    prior = _prior_period(revenue if period in revenue else by_metric["NetIncomeLoss"], period)
 
     def value(key, at):
         return by_metric.get(key, {}).get(at) if at else None

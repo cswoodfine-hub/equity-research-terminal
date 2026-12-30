@@ -318,8 +318,20 @@ def _diff_approvals(conn, run_id) -> int:
                        "approval_date")
 
 
+def revenue_headline(ticker, brand, year, period, old, new) -> str:
+    """"AZN Calquence Q3 2026 sales on file changed from 3,009mm to 1,065mm".
+
+    Not "restated": the row says the book's figure moved, and most of these are the book
+    correcting its own reading. On 12 December 2026, 54 products' year-to-date sales were
+    replaced by the quarter's, and each read as a company restating its year."""
+    when = f"{year}" if period == "FY" else f"{period} {year}"
+    return (f"{ticker} {brand} {when} sales on file changed from "
+            f"{float(old) / 1e6:,.0f}mm to {float(new) / 1e6:,.0f}mm")
+
+
 def _diff_product_revenue(conn, run_id) -> int:
-    """Restatements: a tagged product figure that moves on re-report.
+    """A tagged product figure that moves: a company's restatement, or the book's own
+    reading corrected. The row cannot tell the two apart, so it says neither.
 
     Each asset-year is its own entity, so a figure appearing for a new year is a
     baseline, not an event. Only an existing figure that moves beyond the
@@ -349,10 +361,10 @@ def _diff_product_revenue(conn, run_id) -> int:
         if old_value == row["value"]:
             continue
         if materiality.restatement_is_material(old_value, row["value"]):
-            label = (f"{row['ticker']} restated {row['brand_name']} "
-                     f"FY{row['fiscal_year']}: {old_value} -> {row['value']}")
+            label = revenue_headline(row["ticker"], row["brand_name"], row["fiscal_year"],
+                                     row["period"], old_value, row["value"])
             _write_change(conn, "product_revenue", key, "value", str(old_value),
-                          label, "revenue_restatement", "high", run_id)
+                          label, "revenue_restatement", "low", run_id)
             emitted += 1
         _write_snapshot(conn, "asset_revenue", "product_revenue", key, payload,
                         run_id)
