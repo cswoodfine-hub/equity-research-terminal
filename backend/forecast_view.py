@@ -3429,7 +3429,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
 
     And the proceeds of an issue the register holds that closed after the balance sheet
     (issued_after.py), whose shares the divisor adds on the same rule, so the two move
-    together. A raise entered there is not also taken from the filing text."""
+    together. A raise entered there is not also taken from the filing text.
+
+    And an upfront under a licence received since, after tax (agreement_payments.py)."""
+    import agreement_payments
     import financings
     import issued_after
     try:
@@ -3456,6 +3459,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         listed = [{"closed_month": r["closed"][:7], "amount_usd": r["proceeds_usd"],
                    "kind": r["security"], "evidence": r["quote"], "filed_date": None,
                    "form_type": "register"} for r in entered["rows"]]
+        listed += [{"closed_month": r["paid"][:7], "amount_usd": r["net_usd"],
+                    "kind": f"Upfront from {r['counterparty']}, after tax",
+                    "evidence": r["quote"], "filed_date": None, "form_type": "register"}
+                   for r in agreement_payments.after(ticker, as_of)["received"]]
         raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
                   "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
@@ -3484,7 +3491,11 @@ def _paid_after(conn, db_path, ticker: str, as_of, currency: str) -> dict:
     currency's change rather than by the price. No rate, nothing netted, and the row
     says so."""
     import acquisitions
-    got = acquisitions.paid_after(ticker, as_of)
+    import agreement_payments
+    got = acquisitions.paid_after(ticker, as_of) + [
+        {"target": r["counterparty"], "asset": "licence upfront", "closed": r["paid"],
+         "upfront_musd": -r["net_usd"] / 1e6, "source": r["source"]}
+        for r in agreement_payments.after(ticker, as_of)["paid"]]
     if not got:
         return {"total": None, "rows": []}
     rate, rate_as_of = 1.0, None
