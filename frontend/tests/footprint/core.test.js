@@ -49,18 +49,25 @@ test("a list of sites reads as one, whatever commas their names hold", () => {
 
 // --- what the reader has chosen ------------------------------------------------------------
 
+test("a country is named in a sentence as it is said", () => {
+  assert.deepEqual(["United States", "Netherlands", "Dominican Republic", "Ireland"].map(core.inWords), ["the US", "the Netherlands", "the Dominican Republic", "Ireland"]);
+});
+
 test("only filters that some site answers are offered, with how many do", () => {
   const got = core.options(P);
   assert.deepEqual(got.types.map((t) => [t.id, t.n]), [["own", 3], ["contract", 2], ["rnd", 1], ["distribution", 1]]);
   assert.deepEqual(got.statuses.map((t) => [t.id, t.n]), [["open", 5], ["building", 1], ["gone", 1]]);
   assert.deepEqual(got.steps.map((t) => t.id), ["api", "biologic", "vector", "fill", "release"]);
   assert.equal(got.sure, 5);
+  // An office is no part of what rests on a plant, so that view offers no filter for one.
+  assert.deepEqual(core.options(P, "plants").types.map((t) => t.id), ["own", "contract"]);
 });
 
 test("filters narrow together, and a plant that does not stand has no inspection or tariff", () => {
   const seen = (more) => core.shown(P, at(more)).map((x) => x.id);
-  assert.deepEqual(seen(), ["north", "dock", "river", "river2", "lab", "next", "shut"]);
-  for (const view of ["fda", "supply"]) assert.deepEqual(seen({view}), ["north", "dock", "river", "river2", "lab"]);
+  assert.deepEqual(seen(), ["north", "river", "river2", "next", "shut"]);
+  for (const view of ["fda", "supply"]) assert.deepEqual(seen({view}), ["north", "river", "river2"]);
+  assert.deepEqual(seen({view: "capacity"}), ["north", "dock", "river", "river2", "lab", "next", "shut"]);
   assert.deepEqual(seen({types: ["contract"], sure: true}), ["river"]);
   assert.deepEqual(seen({steps: ["fill"]}), ["north", "river2"]);
   assert.deepEqual(seen({statuses: ["building"]}), ["next"]);
@@ -70,17 +77,21 @@ test("filters narrow together, and a plant that does not stand has no inspection
 
 // --- marks ---------------------------------------------------------------------------------
 
-test("key plants are drawn at the sales made there, and only a source makes one the only plant", () => {
+test("plants are drawn at the share of sales made there, and only a source makes one the only plant", () => {
   const north = mark("north"), river = mark("river"), river2 = mark("river2"), lab = mark("lab"), next = mark("next");
-  assert.deepEqual([north.shape, north.fill, north.tone, north.figure, north.ring], ["circle", "solid", "up", "$2.50bn", true]);
+  assert.deepEqual([north.shape, north.fill, north.tone, north.figure, north.ring], ["circle", "solid", "up", "63%", true]);
   assert.equal(north.r, core.LARGE_R);
-  assert.deepEqual([river.shape, river.fill, river.figure, river.ring], ["diamond", "solid", "$500m", false]);
+  assert.deepEqual([river.shape, river.fill, river.figure, river.ring], ["diamond", "solid", "13%", false]);
   // Area follows sales: a fifth of the sales is the square root of a fifth of the way up.
   assert.ok(Math.abs(river.r - (core.SMALL_R + (core.LARGE_R - core.SMALL_R) * Math.sqrt(0.2))) < 1e-9);
   // Allowed is not made: the plant is an outline and no sales are counted at it.
   assert.deepEqual([river2.fill, river2.tone, river2.figure, river2.rough], ["none", "up", "", true]);
   assert.deepEqual([lab.shape, lab.fill, lab.tone], ["triangle", "none", "muted"]);
   assert.deepEqual([next.fill, next.tone], ["none", "up"]);
+  // With no total to be a share of, the sales themselves are said.
+  const untold = page();
+  for (const x of untold.sites) x.revenue.share = null;
+  assert.deepEqual(["north", "river"].map((id) => core.markOf(untold, core.siteOf(untold, id), at(), core.largest(untold)).figure), ["$2.50bn", "$500m"]);
 });
 
 test("a name that ends in s takes its apostrophe alone, as the opening sentence writes it", () => {
@@ -95,11 +106,12 @@ test("a company's only plant is not called the only one anywhere", () => {
   assert.equal(core.alone(P, core.siteOf(P, "river")), "");
 });
 
-test("a medicine lights its own plants at its own sales and rescales nothing", () => {
-  const north = mark("north", {product: "2"}), lab = mark("lab", {product: "2"});
-  assert.equal(north.figure, "$500m");
-  assert.equal(north.r, core.radius(0.5e9, core.largest(P)));
-  assert.deepEqual([north.dim, lab.dim], [false, true]);
+test("a medicine lights its own plants, each with the step done there", () => {
+  const [north, river, river2, lab] = ["north", "river", "river2", "lab"].map((id) => mark(id, {product: "2"}));
+  assert.deepEqual([north, river].map((m) => [m.figure, m.fill, m.r, m.dim]), [["Ingredient", "solid", 10, false], ["Ingredient", "solid", 10, false]]);
+  assert.deepEqual([river2.figure, river2.fill, river2.r], ["Finished dose", "none", 6]);      // allowed, not in use for it
+  assert.deepEqual([river.tone, north.tone, lab.dim], ["down", "up", true]);                  // the plant in trouble says so here too
+  assert.deepEqual([mark("north", {product: "1"}).figure, mark("north", {product: "1"}).ring], ["Ingredient, Finished dose", true]);
   assert.deepEqual(core.marks(P, at({product: "2"})).filter((i) => !i.mark.dim).map((i) => i.site.id), ["north", "river", "river2"]);
   assert.equal(core.sizeOf(core.siteOf(P, "dock"), core.productOf(P, "1")), 0);        // released there, not made there
 });
@@ -122,6 +134,19 @@ test("a project's stage is its fill, and what is still to come leads", () => {
   assert.equal(core.mainProject({projects: [{ahead: false, amount: 9}, {leaving: true, amount: null}]}).leaving, true);   // a plant being sold leads one opened long ago
 });
 
+test("another company's project at a shared plant is grey, says whose it is and never hides the company's own", () => {
+  const theirs = {id: "p3", name: "Fill line", status: "construction", status_text: "Being built", whose: "Otherco", amount: 3e9, currency: "USD", due: "2029", due_text: "2029", ahead: true};
+  const p = page(), river = p.sites.find((x) => x.id === "river");
+  river.projects = [theirs];
+  const s = {...core.start(p), view: "capacity"}, items = core.marks(p, s), it = items.find((i) => i.site.id === "river").mark;
+  assert.deepEqual([it.figure, it.tone, it.fill, it.worded], ["Otherco's", "muted", "half", true]);
+  assert.equal(items.filter((i) => !i.mark.dim).pop().site.id, "river");
+  assert.equal(core.spoken({lead: {site: river, mark: it}, members: [1]}, "capacity"), "Makewell, Rivermouth, Rivermouth, Ohio, Otherco's project, being built");
+  assert.equal(core.row(p, river).project.whose, "Otherco");
+  const own = {...theirs, id: "p4", whose: "", ahead: false, amount: null};
+  assert.equal(core.mainProject({projects: [theirs, own]}).id, "p4");
+});
+
 test("the company's own plant leads one that weighs the same", () => {
   const twin = page();
   twin.sites = [{...core.siteOf(twin, "river"), id: "a", name: "A", fda: P.sites[4].fda}, {...core.siteOf(twin, "north"), id: "z", name: "Z", revenue: core.siteOf(twin, "river").revenue}];
@@ -134,8 +159,8 @@ test("sites too close to draw apart share a mark, but never across a tariff", ()
   assert.deepEqual(sets.map((g) => ids(g.members)).find((g) => g.includes("river")), ["river", "river2"]);
   const near = () => 0;                                  // everything on one spot
   const supply = core.groups(core.marks(P, at({view: "supply"})), near, "supply", P);
-  assert.deepEqual(supply.map((g) => ids(g.members).sort()).sort(), [["dock", "lab", "river", "river2"], ["north"]]);
-  assert.equal(core.groups(core.marks(P, at({product: "1"})), near, "plants", P).flatMap((g) => g.members).length, 2);   // dimmed ones are left out
+  assert.deepEqual(supply.map((g) => ids(g.members).sort()).sort(), [["north"], ["river", "river2"]]);
+  assert.deepEqual(core.groups(core.marks(P, at({product: "1"})), near, "plants", P).map((g) => ids(g.members)), [["north"]]);   // dimmed ones are left out
 });
 
 test("a place is never split between two marks", () => {
@@ -155,7 +180,9 @@ test("the globe opens with the heaviest plant in sight and counts what it hides"
   assert.ok(Math.abs(open.lat) <= 34 && open.k >= 1);
   assert.deepEqual(core.opening([]), {lon: -30, lat: 25, k: 1});
   const away = core.hidden(items, (x) => x.country === "US");
-  assert.deepEqual(away.map((c) => [c.name, c.n]), [["Ireland", 2], ["Netherlands", 1], ["Switzerland", 1]]);
+  assert.deepEqual(away.map((c) => [c.name, c.n]), [["Ireland", 2]]);
+  const all = core.hidden(core.marks(P, at({view: "capacity"})), (x) => x.country === "US");
+  assert.deepEqual(all, []);                              // a plant with no project is drawn faintly there, and is not missed
 });
 
 test("a view whose heaviest places are all behind the globe is lost, and one in sight is enough", () => {
@@ -257,7 +284,7 @@ test("in the tariff view a label gives the country's rate once, then the town", 
 test("a mark says itself in words", () => {
   const items = core.marks(P, at({view: "fda"}));
   assert.equal(core.spoken({lead: items[0], members: [1, 2]}, "fda"),
-    "Makewell, Rivermouth, Rivermouth, Ohio, FDA: official action, warning letter, decision ahead, and 1 more site close by");
+    "Makewell, Rivermouth, Rivermouth, Ohio, FDA: serious findings, warning letter, decision ahead, and 1 more site close by");
 });
 
 // --- countries, table and panel ------------------------------------------------------------
@@ -280,7 +307,7 @@ test("the table sorts either way and always leaves a blank last", () => {
   for (const down of [true, false]) assert.ok(order("rate", down).slice(-2).every((id) => ["next", "shut"].includes(id)));
   assert.deepEqual(core.table(P, at({types: ["contract"]}), null).map((r) => r.id), ["river", "river2"]);
   const r = core.row(P, core.siteOf(P, "river2"));
-  assert.deepEqual([r.products, r.sales, r.fda.label], [[], null, "None listed"]);      // allowed is not on sale from there
+  assert.deepEqual([r.products, r.sales, r.fda.label], [[], null, "No record"]);      // allowed is not on sale from there
   assert.equal(core.row(P, core.siteOf(P, "next")).fda, null);
 });
 
@@ -294,12 +321,10 @@ test("a site's medicines are one line each, and say where else they are made", (
   assert.equal(core.typeText({group: "own", kinds: ["manufacturing", "distribution", "rnd"]}), "Own plant, release or distribution, R&D centre");
 });
 
-test("what is said of a medicine at two steps is said once, and a plant that has gone is not one to come", () => {
+test("what is said of a medicine at two steps is said once", () => {
   const north = core.siteOf(P, "north"), said = {...north, links: north.links.map((l) => ({...l, note: "Flooded in July"}))};
   assert.ok(north.links.filter((l) => l.mine && l.product === "Alphamab").length > 1);
   assert.deepEqual(core.made(P, said).map((m) => m.notes), [["Flooded in July"], ["Flooded in July"]]);
-  assert.equal(core.unopened({status: "closed"}), "Closed or sold, so no sales rest on it.");
-  for (const status of ["announced", "construction", "built"]) assert.match(core.unopened({status}), /^Not open yet/);
 });
 
 test("a figure outside the year's total says whose it is or what year it is", () => {
@@ -309,18 +334,16 @@ test("a figure outside the year's total says whose it is or what year it is", ()
   assert.equal(core.apart(P, sold({by: "Otherco"})), "2025, as reported by Otherco");
   assert.equal(core.apart(P, sold({year: 2022})), "2022, the latest on file");
   assert.equal(core.apart(P, sold({year: 2026, basis: "pace"})), "a year at the pace of 2026");
-  const others = [["Alphamab", {by: "Otherco"}], ["Betazol", {year: 2022}], ["Gammavec", {by: "Otherco"}]].map(([name, more]) => ({name, ...sold(more)}));
-  assert.equal(core.apartFrom(P, others), "Sales of Alphamab and Gammavec: 2025, as reported by Otherco. Sales of Betazol: 2022, the latest on file.");
 });
 
 test("the evidence box leaves out a medicine that nothing rated A or B ties to a plant", () => {
   // Only Testco itself says Alphamab is made at Northtown, which two regulators name for Betazol.
   const weak = page(), north = core.siteOf(weak, "north");
   for (const l of north.links) if (l.product === "Alphamab") l.rating = "C";
-  north.revenue.firm = {...north.revenue, value: 0.5e9, size: 0.5e9, only: 0, only_products: []};
+  north.revenue.firm = {...north.revenue, value: 0.5e9, size: 0.5e9, share: 0.125, only: 0, only_share: 0, only_products: []};
   const drawn = (more) => core.markOf(weak, north, at(more), core.largest(weak));
   const said = ({figure, ring}) => [figure, ring], listed = (more) => core.table(weak, at(more), {by: "sales", down: true}).find((r) => r.id === "north");
-  assert.deepEqual([said(drawn()), said(drawn({sure: true}))], [["$2.50bn", true], ["$500m", false]]);
+  assert.deepEqual([said(drawn()), said(drawn({sure: true}))], [["63%", true], ["13%", false]]);
   assert.deepEqual([drawn({product: "1"}).dim, drawn({product: "1", sure: true}).dim, drawn({product: "2", sure: true}).dim], [false, true, false]);
   assert.deepEqual([listed().products, listed({sure: true}).products], [["Alphamab", "Betazol"], ["Betazol"]]);
   assert.deepEqual([listed().sales, listed({sure: true}).sales], [2.5e9, 0.5e9]);
@@ -331,13 +354,26 @@ test("the evidence box leaves out a medicine that nothing rated A or B ties to a
 
 test("a plant with no sales on file is said to do its surest use alone", () => {
   const does = (...links) => core.doing({links: links.map(([product, stage, step, more = {}]) =>
-    ({product, stage, step, mine: true, counted: stage === "commercial" && step !== "release", ...more}))});
+    ({product, stage, step, sole: "", mine: true, counted: stage === "commercial" && step !== "release" && step !== "pack", ...more}))});
   assert.deepEqual(does(["Betazol", "clinical", "fill"], ["Alphamab", "clinical", "vector"], ["Alphamab", "clinical", "fill"]),
-    {does: "Trial supply of", names: ["Alphamab", "Betazol"], steps: ["fill", "vector"]});
-  assert.deepEqual(does(["Alphamab", "clinical", "fill"], ["Betazol", "planned", "cells"]), {does: "Lined up for", names: ["Betazol"], steps: ["cells"]});
+    {stage: "clinical", made: true, does: "Trial supply of", names: ["Alphamab", "Betazol"], steps: ["fill", "vector"], only: []});
+  assert.deepEqual(does(["Alphamab", "clinical", "fill"], ["Betazol", "planned", "cells", {sole: "only"}]),
+    {stage: "planned", made: true, does: "Lined up for", names: ["Betazol"], steps: ["cells"], only: ["Betazol"]});
   assert.equal(does(["Alphamab", "commercial", "cells"]).does, "Makes");
-  assert.equal(does(["Alphamab", "commercial", "release"]).does, "Used for");
+  // Signing off a batch, or packing it, is not making it, and a plant a source only names may not be in use.
+  const signs = does(["Alphamab", "commercial", "release"], ["Alphamab", "commercial", "pack"]);
+  assert.deepEqual([signs.does, signs.made], ["Releases and packs", false]);
+  assert.equal(does(["Alphamab", "unstated", "fill"]).does, "Named for");
   assert.equal(does(["Alphamab", "commercial", "cells", {mine: false}], ["Betazol", "ended", "cells"]), null);
+});
+
+test("a plant goes by its town where its own name is not one", () => {
+  const town = (name, more = {}) => core.town({name, place: "Durham, North Carolina", operator: "Testco Limited", group: "own", ...more});
+  assert.equal(town("Testco, ralinepag plant"), "Durham");
+  assert.equal(town("Testco, Research Park"), "Research Park");
+  assert.equal(town("Hub 40, Durham"), "Durham");
+  assert.equal(town("Hub 40, east wing"), "Hub 40");
+  assert.equal(town("Testco, Research Park", {group: "contract"}), "Durham");
 });
 
 test("the tariff summary keeps who said a plant is used apart", () => {
@@ -356,7 +392,7 @@ test("a dose made at many plants alike is lit at each and sized at none", () => 
   const many = page(), dose = {sole: core.SPREAD, counted: true}, places = ["river", "river2", "next"];
   for (const id of places) {
     const x = core.siteOf(many, id);
-    x.country = "US";
+    Object.assign(x, {country: "US", country_name: "United States"});
     x.links = [{...x.links[0], ...dose, asset_id: 7, product: "Scanitol", stage: "commercial", mine: true}];
     x.revenue = {...x.revenue, value: 0, size: 0, spread: [{name: "Scanitol", plants: 3}]};
   }
@@ -382,7 +418,6 @@ test("the summary names the page's own three, or the first three a filter leaves
   assert.deepEqual(core.matters(P, at()).map((x) => x.id), ["north", "river"]);
   assert.deepEqual(core.matters(P, at({types: ["contract"]})).map((x) => x.id), ["river"]);
   assert.deepEqual(core.matters(P, at({statuses: ["building"]})).map((x) => x.id), ["next"]);
-  assert.deepEqual(core.fdaCounts(P), {OAI: 1, VAI: 1, NAI: 0, none: 3});
   assert.equal(core.filtersOn(at({types: ["own"], sure: true})), 2);
 });
 

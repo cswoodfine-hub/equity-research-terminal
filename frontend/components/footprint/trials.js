@@ -31,8 +31,14 @@ export function leader(row) {
   const [first] = Object.keys(row.mix);          // the payload lists the most first
   return first && share(row, first) > 0.5 ? first : "";
 }
-/** A trial's own name, or its title where it has none, because nobody knows one by its number. */
-export const called = (row) => (row.name === row.id ? row.title : row.name);
+const STUDY = /\((?:[^()]*\/\s?)?([A-Z][A-Za-z-]{4,}[ -]?[A-Za-z]*[ -]?\d{1,3})\)\s*$/;
+/** A trial's own name, from the registry's field for it or from the brackets that end its title,
+ * or else the title, because nobody knows a trial by its number. */
+export function called(row) {
+  if (row.name !== row.id) return row.name;
+  const own = STUDY.exec(row.title);
+  return own && own[1] !== "COVID-19" ? own[1] : row.title;
+}
 
 const read_ = new WeakMap();
 /** A trial's towns as [place, sites]. ``at`` holds each place as the step from the last one,

@@ -14,36 +14,52 @@ export function section(title, ...kids) {
   const body = kids.flat(Infinity).filter(Boolean);
   return body.length ? h("section", {class: "part"}, typeof title === "string" ? cap(title) : title, body) : null;
 }
-/** The panel's heading. ``act`` gives it a way out: back to the list the reader came from,
- * or closed, which is the view's summary again. */
-export function head(title, line, act, extra) {
-  const from = act && act.hasTrail();
-  return h("header", {class: "top"},
-    h("div", {class: "top-row"}, from && h("button", {class: "icon-btn", type: "button", "aria-label": "Back", title: "Back", onclick: act.back}, icon("back")),
-      h("h2", {tabindex: -1}, title), extra,
-      act && h("button", {class: "icon-btn", type: "button", "aria-label": "Close", title: "Close", onclick: act.close}, icon("close"))),
-    line && h("p", {class: "top-line"}, line));
+/** The heading of a panel about one thing: its name, where it is and its rating. ``act`` gives it
+ * a way out: back to what the reader came from, or closed, which is the view's own panels. */
+export function head(title, line, act, grade) {
+  const back = act && act.hasTrail(), way = back ? "Back" : "Close";
+  return h("header", {class: "head"},
+    act && h("button", {class: "icon-btn", type: "button", title: way, "aria-label": way, onclick: back ? act.back : act.close}, icon(back ? "back" : "close")),
+    h("div", null, h("h1", {tabindex: -1}, title), line && h("p", null, line)), grade);
 }
+/** One figure in a box, with what it is and what it is of. */
+export const mini = (tone, name, figure, line) => h("div", {class: "mini", "data-tone": tone},
+  h("span", null, name), h("b", {class: String(figure).length > 6 ? "is-long" : null}, figure), h("small", null, line));
 
 let page_ = null;                   // the payload being drawn, for the sources every fact reads
 export const read = (page) => { page_ = page; };
 let serial = 0;
+/** A button and the box it opens over the page, so that opening one moves nothing else. A click
+ * elsewhere or Escape shuts it. ``kids`` is called the first time, so a box nobody opens costs
+ * nothing. */
+export function opens(attrs, label, kids) {
+  serial += 1;
+  const id = `over-${serial}`;
+  const box = h("div", {class: "sources", id, popover: "auto"});
+  const button = h("button", {...attrs, type: "button", popovertarget: id, "aria-expanded": "false"}, label);
+  box.addEventListener("beforetoggle", (e) => {
+    const open = e.newState === "open";
+    button.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    if (!box.childNodes.length) add(box, kids());
+    beside(box, button.getBoundingClientRect());
+  });
+  return [button, box];
+}
+const EDGE = 8, WIDE = 380;
+/** Put a box under a button, or over it where there is more room there, and inside the frame. */
+function beside(box, at) {
+  const W = window.innerWidth, H = window.innerHeight, wide = Math.min(WIDE, W - 2 * EDGE), under = H - at.bottom >= Math.min(260, at.top);
+  box.style.cssText = [`width:${wide}px`, `left:${Math.round(Math.max(EDGE, Math.min(W - wide - EDGE, at.right - wide)))}px`,
+    under ? `top:${Math.round(at.bottom + 4)}px` : `bottom:${Math.round(H - at.top + 4)}px`,
+    `max-height:${Math.round((under ? H - at.bottom : at.top) - 4 - EDGE)}px`].join(";");
+}
 /** A fact's rating as a button, and the sources it opens. */
 export function proof(item) {
   if (!item || !item.rating) return [null, null];
-  serial += 1;
-  const id = `src-${serial}`;
-  const box = h("div", {class: "sources", id, hidden: true});
-  const n = item.evidence.length;
-  const button = h("button", {class: `grade is-${item.rating}`, type: "button", "aria-expanded": "false", "aria-controls": id,
-    "aria-label": `Rated ${item.rating}. ${count(n, "source")}`, title: `${item.rating}: ${page_.ratings[item.rating]}. ${count(n, "source")}`,
-    onclick: () => {
-      const open = box.hidden;
-      if (open && !box.childNodes.length) add(box, item.evidence.map(source));
-      box.hidden = !open;
-      button.setAttribute("aria-expanded", String(open));
-    }}, item.rating);
-  return [button, box];
+  const n = count(item.evidence.length, "source");
+  return opens({class: `grade is-${item.rating}`, "aria-label": `Rated ${item.rating}. ${n}`, title: `${item.rating}: ${page_.ratings[item.rating]}. ${n}`},
+    item.rating, () => [h("p", {class: "source-top"}, h("b", null, item.rating), page_.ratings[item.rating]), item.evidence.map(source)]);
 }
 /** A link that leaves the terminal. */
 export const outside = (url, text) => h("a", {class: "outside", href: url, target: "_blank", rel: "noopener noreferrer"}, text, icon("out"));
@@ -69,8 +85,6 @@ export function dated(when, title, detail, item, mark, go) {
   return h("div", {class: "dated"}, h("div", {class: "dated-row"}, h("span", {class: "dated-when"}, when), h("span", {class: "dated-what"}, mark, h("span", null, text, detail && h("span", {class: "dated-more"}, detail))), button), box);
 }
 export const badge = (kind) => h("span", {class: "badge-tag", "data-tone": core.BADGES[kind].tone}, core.BADGES[kind].letter);
-/** What a closed section says: its answer, with the date or the label it goes by before it. */
-export const said = (key, text) => [key && h("span", {class: "brief-key"}, key), text];
 /** A site as a line to click, with the mark it has on the key plants map. */
 export function siteRow(x, figure, act, note) {
   const mark = core.markOf(page_, x, core.start(), core.largest(page_));
@@ -84,7 +98,6 @@ export function worth(id) {
   const v = page_.values.rows[String(id)];
   return v ? money(v.value, page_.values.unit) : null;
 }
-export const more = (label, ...kids) => h("details", {class: "more"}, h("summary", null, icon("down"), label), kids);
 /** Which tariff a medicine made in one country meets, and whether the company is let off it. */
 export function tariffOn(code, place) {
   const r = page_.tariff.countries[code], deal = page_.tariff.status === "agreement";

@@ -63,13 +63,7 @@ export function figureOf(row, bare = false) {
   const text = row.what === SALES ? money(row.value, row.unit) : row.value.toLocaleString("en-GB");
   return bare ? text.replace(`${row.unit} `, "") : text;
 }
-/** Everything a measure counts, in words: "$46.88bn" or "about 50,000 people". */
-export function totalOf(row) {
-  const text = worded(row) ? row.stated[0].toLowerCase() + row.stated.slice(1) : figureOf(row);
-  return row.what === SALES ? text : `${text} people`;
-}
 
-/** The two letters behind an outline's number and the country's name, where a figure counts it. */
 /** What the company leaves blank, said once for all the countries it leaves blank the same way. */
 export function blanks(page, m) {
   const by = new Map();
@@ -77,6 +71,7 @@ export function blanks(page, m) {
   return [...by].map(([note, names]) => `${list(names)}: not reported. ${note}`);
 }
 
+/** The two letters behind an outline's number and the country's name, where a figure counts it. */
 export const nameOf = (page, id) => page.people.names[id] || null;
 const idOf = (page, code) => (Object.entries(page.people.names).find(([, [c]]) => c === code) || [null])[0];
 /** The parts that count a country among others: {m, part}, one a measure at most. */

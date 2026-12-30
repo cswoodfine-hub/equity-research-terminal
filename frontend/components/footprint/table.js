@@ -6,21 +6,30 @@
 import * as core from "./core.js";
 import * as people from "./people.js";
 import * as trials from "./trials.js";
+import {chainTable} from "./chain_view.js";
+import {placeOf} from "./digest.js";
 import {h, fill, chip, icon, shapeMark} from "./dom.js";
+import {asideShort} from "./panels.js";
+
+/** How the width is shared, because the names want most of it and a rating wants none. */
+const WIDTHS = ["22.5%", "10%", "18.5%", "12.5%", "11%", "9%", "11.5%", "5%"];
 
 export function renderTable(host, page, s, sort, act) {
   const top = host.scrollTop;
+  if (s.view === "chain") { fill(host, chainTable(page, s, act)); host.scrollTop = top; return; }
   const places = s.view === "people" ? people.table(page, sort) : null;
   const of = s.view === "trials"
     ? {columns: trials.COLUMNS, rows: trials.table(page, s, sort), line: test, all: trials.under(page, s).length, noun: "trial"}
     : places ? {columns: people.columns(page), rows: places, line: (r) => place(page, r, s, act), all: places.length, noun: "place"}
-    : {columns: core.COLUMNS, rows: core.table(page, s, sort), line: site, all: page.sites.length, noun: "site"};
+    : {columns: core.COLUMNS, rows: core.table(page, s, sort), line: (r) => site(page, r, s, act), all: page.sites.length, noun: "site"};
+  const named = (c) => (c.id === "rate" && page.tariff.status === "agreement" ? "No-deal rate" : c.label);
   const by = (c) => h("button", {type: "button", class: sort && sort.by === c.id ? "is-on" : null, onclick: () => act.sort(next(c, sort))},
-    c.label, sort && sort.by === c.id && h("span", {class: sort.down ? "sort is-down" : "sort"}, icon("down")));
+    named(c), sort && sort.by === c.id && h("span", {class: sort.down ? "sort is-down" : "sort"}, icon("down")));
   const heading = (c) => h("th", {scope: "col", class: c.num ? "is-num" : null, "aria-sort": sort && [c, c.then].some((x) => x && x.id === sort.by) ? (sort.down ? "descending" : "ascending") : null},
     by(c), c.then && h("div", null, by(c.then)));
-  fill(host, h("table", {class: of.noun === "site" ? "sites" : `sites is-${of.noun}s`},
+  fill(host, h("table", {class: of.noun === "site" ? "sites is-dense" : `sites is-${of.noun}s`},
     h("caption", null, `${core.count(of.rows.length, of.noun)}${of.rows.length < of.all ? ` of ${of.all.toLocaleString("en-GB")}` : ""}`),
+    of.noun === "site" && h("colgroup", null, WIDTHS.map((w) => h("col", {style: `width:${w}`}))),
     h("thead", null, h("tr", null, of.columns.map(heading))),
     h("tbody", null, of.rows.map((r) => of.line(r, s, act)))));
   host.scrollTop = top;
@@ -55,18 +64,22 @@ function place(page, r, s, act) {
     people.split(page).map((m) => cell(r.figures[m.key])), figure(r.sites), figure(r.trials));
 }
 
-function site(r, s, act) {
-  const on = s.at && s.at.kind === "site" && s.at.id === r.id;
-  const p = r.project, type = core.TYPES.find((t) => t.id === r.types[0]);
+/** A site on one line: what it is, what uses it as a share of sales, and what is known of it. */
+function site(page, r, s, act) {
+  const x = core.siteOf(page, r.id), on = s.at && s.at.kind === "site" && s.at.id === r.id, p = r.project;
+  const type = core.TYPES.find((t) => t.id === r.types[0]), share = core.stakeOf(x, s.sure).share, made = r.products;
+  const who = x.group === "own" ? "own" : x.group ? x.operator : core.typeText(x).toLowerCase().replace("r&d", "R&D");
+  const line = (words, title) => h("td", {class: "is-cut", title: title || null}, words);
+  const sold = share ? [h("span", {class: "bar1"}, h("i", {style: `width:${Math.max(2, share * 100)}%`})), h("b", {class: "num"}, core.tight(share))]
+    : r.sales && [h("small", null, asideShort(page, x.revenue.others[0])), h("b", {class: "num"}, core.money(r.sales, page.revenue.total ? page.revenue.total.unit : "USD"))];
   return h("tr", {class: on ? "is-on" : null, "data-id": r.id, onclick: () => act.pick({kind: "site", id: r.id})},
-    h("th", {scope: "row"}, h("div", {class: "site-cell"}, type && shapeMark(type.shape, r.sales ? "up" : "muted", Boolean(r.sales)),
-      h("div", null, h("button", {type: "button", "aria-pressed": String(Boolean(on))}, r.name), h("div", {class: "soft"}, r.type)))),
-    h("td", null, two(r.country, r.town !== r.country && r.town)),
-    h("td", {class: "is-list", title: r.products.length > 3 ? r.products.join(", ") : null}, r.products.length
-      ? r.products.slice(0, 3).join(", ") + (r.products.length > 3 ? ` +${r.products.length - 3}` : "") : none()),
-    h("td", {class: "is-num"}, r.sales ? Math.round(r.sales / 1e6).toLocaleString("en-GB") : none()),
-    h("td", null, r.fda ? h("div", {class: "fda-cell"}, chip(r.fda, 14), h("div", null, two(r.fda.label, r.fda.when && core.dateText(r.fda.when)))) : none()),
+    h("th", {scope: "row", title: r.name}, h("div", {class: "one-line"}, type && shapeMark(type.shape, core.serious(page, x) ? "down" : r.sales ? "up" : "muted", Boolean(r.sales)),
+      h("button", {type: "button", "aria-pressed": String(Boolean(on))}, x.group ? placeOf(page, x) : r.name), h("small", null, who))),
+    line(r.country), line(made.length ? core.list(made.length > 3 ? [...made.slice(0, 2), `${made.length - 2} more`] : made) : none(), made.join(", ")),
+    h("td", null, sold ? h("div", {class: "share-cell"}, sold) : none()),
+    h("td", null, r.fda ? h("div", {class: "one-line"}, chip(r.fda, 13), h("span", null, r.fda.when ? core.dateText(r.fda.when) : r.fda.label)) : none()),
     h("td", {class: "is-num"}, r.rate === null ? none() : h("span", {class: "rate", "data-tone": core.rateTone(r.rate)}, `${r.rate}%`)),
-    h("td", null, p ? two(p.status, [p.amount ? core.money(p.amount, p.currency) : "", core.dateText(p.due)].filter(Boolean).join(", ")) : none()),
+    line(p ? [p.whose ? core.whose(p.whose) : p.amount ? core.money(p.amount, p.currency) : p.status, (p.due || "").slice(0, 4)].filter(Boolean).join(", ") : none(),
+      p ? `${p.whose ? `${core.whose(p.whose)} project. ` : ""}${p.name}: ${p.status}` : null),
     h("td", null, h("span", {class: `grade is-${r.rating} is-still`}, r.rating)));
 }

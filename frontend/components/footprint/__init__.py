@@ -1,4 +1,4 @@
-"""A bidirectional Streamlit component: the Footprint tab's globe, map, table and fact sheet.
+"""A bidirectional Streamlit component: the Footprint tab, from its tiles to its line of time.
 
 One iframe holds the whole tab. The payload of ``GET /companies/{t}/footprint`` arrives
 once, whole, and every choice of view, medicine, trial, filter and place is worked out

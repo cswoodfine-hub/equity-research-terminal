@@ -7,6 +7,7 @@
  * fine one once it rests, cut to what is in sight so that a close view stays quick.
  */
 
+import * as chain from "./chain.js";
 import * as core from "./core.js";
 import {h, fill, outline, GLYPHS} from "./dom.js";
 import {anchor} from "./people.js";
@@ -21,6 +22,8 @@ const WAY_UP = 80;                  // the poles stay off centre, so north is al
 const TOWNS = 2.6;                  // from this close, towns with trial sites go by name
 const REACH = 8;                    // how near a pointer has to be to a small dot
 const PLAIN = 40;                   // up to this many towns, a country's name stands clear of every one
+const CENTRES = 4;                  // from this close, treatment centres go by name
+const RUN_MS = 3600;                // how long a dot takes to run along a line of the chain
 
 /** Two colours mixed, as #rrggbb. */
 function mix(a, b, t) {
@@ -28,20 +31,28 @@ function mix(a, b, t) {
   const x = parts(a), y = parts(b);
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
 }
+/** Draws a shape into a path. The browser measures the whole path again each time a ring is closed,
+ * which over 1,400 islands was most of the time a redraw took, so a line back to the start closes it. */
+function trace(projection, shape) {
+  const path = new Path2D();
+  let x0 = 0, y0 = 0;
+  d3.geoPath(projection, {moveTo(x, y) { x0 = x; y0 = y; path.moveTo(x, y); }, lineTo(x, y) { path.lineTo(x, y); }, closePath() { path.lineTo(x0, y0); }})(shape);
+  return path;
+}
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
 const near = (lon) => ((lon + 540) % 360) - 180;
 /** A country's number in the outlines, as the payload writes it. */
 const number = (shape) => (shape.id === undefined ? "" : String(shape.id).padStart(3, "0"));
 
 export function mountMap(host, hooks) {
-  const canvas = h("canvas", {class: "map-land", "aria-hidden": "true"});
+  const canvas = h("canvas", {class: "map-land", "aria-hidden": "true"}), above = h("canvas", {class: "map-land is-above", "aria-hidden": "true"});
   const layer = h("svg", {class: "map-marks"});
   const names = h("g", {class: "map-names", "aria-hidden": "true"});
   const spots = h("g", {class: "map-spots"});
   layer.append(h("defs", null, ...["up", "muted"].map((tone) => h("linearGradient", {id: `half-${tone}`, x1: 0, y1: 1, x2: 0, y2: 0},
     h("stop", {offset: "50%", style: `stop-color:var(--${tone})`}), h("stop", {offset: "50%", style: "stop-color:var(--ground)"})))), names, spots);
-  host.append(canvas, layer);
-  const ctx = canvas.getContext("2d");
+  host.append(canvas, above, layer);
+  const ctx = canvas.getContext("2d"), run = above.getContext("2d");
 
   let W = 0, H = 0, ratio = 1;
   let at = {lon: -30, lat: 25, k: 1, mode: "globe"};
@@ -49,7 +60,9 @@ export function mountMap(host, hooks) {
   let coarse = null, fine = null, states = null, colours = null, hatch = null;
   let early = false;                // opened before the outlines came, on the marks alone
   let moving = false, resting = 0, frame = 0, flight = 0;
+  let stood = null;                 // where a view last put the map by itself, until the reader moves it
   let lights = [], over = null;     // the lit towns in sight and where they stand, and the one under the pointer
+  let tracks = [], running = 0;     // the lines things move along, on the screen, and the frame that moves them
 
   // ---- Outlines
 
@@ -75,7 +88,7 @@ export function mountMap(host, hooks) {
     return set.edge;
   }
   const read = (name) => fetch(`./vendor/${name}.json`).then((r) => { if (!r.ok) throw new Error(name); return r.json(); });
-  read("countries-110m").then((t) => { coarse = shapes(t); if (early) { early = false; Object.assign(at, opens()); } draw(); }).catch(() => hooks.failed());
+  read("countries-110m").then((t) => { coarse = shapes(t); if (early) { early = false; stood = opens(); Object.assign(at, stood); } draw(); }).catch(() => hooks.failed());
   read("countries-50m").then((t) => { fine = shapes(t); draw(); }).catch(() => {});
   read("states-10m").then((t) => { states = topojson.mesh(t, t.objects.states, (a, b) => a !== b); draw(); }).catch(() => {});
 
@@ -83,7 +96,7 @@ export function mountMap(host, hooks) {
     const css = getComputedStyle(document.documentElement);
     const t = (name) => css.getPropertyValue(`--${name}`).trim();
     const [ground, panel, faint, rule, strong, muted] = ["ground", "panel", "rule-faint", "rule", "rule-strong", "muted"].map(t);
-    colours = {ground, sea: mix(ground, panel, 0.9), grid: mix(ground, faint, 0.9), land: mix(panel, strong, 0.45),
+    colours = {ground, panel, sea: mix(ground, panel, 0.9), grid: mix(ground, faint, 0.9), land: mix(panel, strong, 0.45),
       lit: mix(rule, strong, 1), border: mix(ground, panel, 0.55), coast: mix(strong, muted, 0.18), rim: strong, state: mix(strong, muted, 0.22),
       up: t("up"), flag: t("flag"), down: t("down"), fda: t("fda"), text: t("text"), muted};
     const tile = document.createElement("canvas");
@@ -97,10 +110,14 @@ export function mountMap(host, hooks) {
 
   // ---- Projection
 
-  const globeR = () => Math.max(60, Math.min(W, H) / 2 - 18);
+  const globeR = () => Math.max(60, Math.min(W, H) / 2 - 10);
   /** The map's size against the one the dots are drawn for, at most one. */
   const room = () => (W && H ? Math.max(0.5, Math.min(1, at.mode === "globe" ? globeR() / 280 : W / 900)) : 1);
-  const FOOT = 104, HEAD = 40;      // room under the flat map for its key, and over it for the tools
+  const FOOT = 4, HEAD = 4;       // room under and over the flat map
+  // The flat map runs from the south of Chile to the north of Greenland: nobody makes or tests a
+  // medicine on the ice, and without it the rest is a quarter larger.
+  const rise = (lat) => d3.geoEqualEarthRaw(0, lat * RAD)[1], SOUTH = -56, NORTH = 79;
+  const EXTENT = [2 * d3.geoEqualEarthRaw(Math.PI, 0)[0], rise(NORTH) - rise(SOUTH)], LEVEL = d3.geoEqualEarthRaw.invert(0, (rise(NORTH) + rise(SOUTH)) / 2)[1] / RAD;
   const midY = () => (at.mode === "flat" ? (HEAD + H - FOOT) / 2 : H / 2);
   function projection(cut) {
     if (at.mode === "globe") {
@@ -108,8 +125,8 @@ export function mountMap(host, hooks) {
       return d3.geoOrthographic().translate([W / 2, H / 2]).scale(globeR() * at.k).rotate([-at.lon, -at.lat])
         .clipAngle(cut && reach < 1 ? Math.min(90, Math.asin(reach) / RAD + 4) : 90).precision(moving ? 0.8 : 0.3);
     }
-    const p = d3.geoEqualEarth().fitExtent([[12, HEAD + 12], [W - 12, H - FOOT - 12]], {type: "Sphere"});
-    p.scale(p.scale() * at.k).translate([W / 2, midY()]).rotate([-at.lon, 0]).center([0, at.lat]).precision(moving ? 0.8 : 0.3);
+    const p = d3.geoEqualEarth(), [wide, tall] = EXTENT;
+    p.scale(Math.min((W - 20) / wide, (H - HEAD - FOOT) / tall) * at.k).translate([W / 2, midY()]).rotate([-at.lon, 0]).center([0, at.lat]).precision(moving ? 0.8 : 0.3);
     return cut && at.k > 1.4 ? p.clipExtent([[-20, -20], [W + 20, H + 20]]) : p;
   }
   const depth = (site) => Math.cos(core.angle(at, site));
@@ -142,8 +159,9 @@ export function mountMap(host, hooks) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.lineJoin = "round";
-    const line = (shape, colour, width, p) => { ctx.beginPath(); d3.geoPath(p || cut, ctx)(shape); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(); };
-    const area = (shape, colour, p) => { ctx.beginPath(); d3.geoPath(p || cut, ctx)(shape); ctx.fillStyle = colour; ctx.fill(); };
+    const drawn = (shape, p) => (shape instanceof Path2D ? shape : trace(p || cut, shape));
+    const line = (shape, colour, width, p) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke(drawn(shape, p)); };
+    const area = (shape, colour, p) => { ctx.fillStyle = colour; ctx.fill(drawn(shape, p)); };
     const ball = {type: "Sphere"};
     let sea = colours.sea;
     if (at.mode === "globe") {
@@ -154,7 +172,8 @@ export function mountMap(host, hooks) {
     area(ball, sea, whole);
     line(d3.geoGraticule10(), colours.grid, 1);
     if (set) {
-      area(set.land, colours.land);
+      const ground = trace(cut, set.land);
+      area(ground, colours.land);
       const chosen = model ? model.countries : new Map(), parts = model && model.parts.length ? wholes(set) : null;
       for (const {shape, much, rest} of parts ? parts.shades : []) {
         if (rest) { ctx.globalAlpha = 0.34; area(shape, hatch); ctx.globalAlpha = 1; } else if (much) area(shape, mix(colours.land, colours.fda, much));
@@ -167,12 +186,75 @@ export function mountMap(host, hooks) {
       }
       line(parts ? parts.between : set.borders, colours.border, 0.7);
       if (parts) { ctx.globalAlpha = 0.4; line(parts.inside, colours.border, 0.7); ctx.globalAlpha = 1; }
-      line(set.land, colours.coast, 0.7);
-      if (states && at.k > 2.2 && !moving) line(states, colours.border, 0.6);
+      line(ground, colours.coast, 0.7);
+      if (states && at.k > (model && model.view === "chain" ? 1.3 : 2.2) && !moving) line(states, colours.border, 0.6);
     }
     if (model && model.outlined.length && set) line(about(set), colours.text, 1.2);
-    towns(whole);
     line(ball, colours.rim, 1, whole);
+    lines(whole);
+    towns(whole);
+  }
+
+  /** A line from one place to another as points on the screen. On the globe it stands a little off
+   * the surface, more over a long way, so that it is not taken for a border. Points behind the
+   * globe are left out, so a line may come in more than one piece. */
+  function arc([a, b], p) {
+    if (at.mode === "flat") {
+      const [x1, y1] = p(a), [x2, y2] = p(b), long = Math.hypot(x2 - x1, y2 - y1), n = Math.max(6, Math.min(40, Math.round(long / 12)));
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - long * 0.18;
+      return [Array.from({length: n + 1}, (_, i) => { const t = i / n, u = 1 - t; return [u * u * x1 + 2 * u * t * mx + t * t * x2, u * u * y1 + 2 * u * t * my + t * t * y2]; })];
+    }
+    const from = core.unit({lon: a[0], lat: a[1]}), to = core.unit({lon: b[0], lat: b[1]}), far = Math.acos(Math.max(-1, Math.min(1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2])));
+    if (far < 1e-4) return [];
+    const n = Math.max(6, Math.min(48, Math.round(far * 40))), r = globeR() * at.k, lift = Math.min(0.22, 0.24 * far), out = [];
+    const [sl, cl, sp, cp] = [Math.sin(at.lon * RAD), Math.cos(at.lon * RAD), Math.sin(at.lat * RAD), Math.cos(at.lat * RAD)];
+    let piece = null;
+    for (let i = 0; i <= n; i += 1) {
+      const t = i / n, f = Math.sin((1 - t) * far) / Math.sin(far), g = Math.sin(t * far) / Math.sin(far), up = 1 + lift * Math.sin(Math.PI * t);
+      const [x, y, z] = [0, 1, 2].map((j) => f * from[j] + g * to[j]), across = -x * sl + y * cl, near_ = x * cl + y * sl, high = z * cp - near_ * sp, front = z * sp + near_ * cp;
+      if (front < 0 && (across * across + high * high) * up * up < 1) { piece = null; continue; }
+      if (!piece) out.push(piece = []);
+      piece.push([W / 2 + across * r * up, H / 2 - high * r * up]);
+    }
+    return out.filter((q) => q.length > 1);
+  }
+  /** The order of a medicine's steps: strong between its plants, faint out to the centres. */
+  function lines(p) {
+    tracks = [];
+    if (!model || !model.arcs || !model.arcs.length) return;
+    const flow = new Set(model.flow ? model.flow.arcs : []), many = model.arcs.filter((x) => !x.strong).length;
+    ctx.lineCap = "round";
+    for (const strong of [false, true]) {
+      ctx.beginPath();
+      for (const q of model.arcs) {
+        if (q.strong !== strong) continue;
+        for (const piece of arc(q.at, p)) {
+          piece.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          if (flow.has(q)) tracks.push({piece, strong});
+        }
+      }
+      ctx.strokeStyle = strong ? colours.up : colours.fda; ctx.lineWidth = strong ? 1.5 : 0.7; ctx.globalAlpha = strong ? 0.85 : many > 60 ? 0.2 : 0.34; ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = "butt";
+  }
+  /** Small dots that run along the lines, the way the step sends things. */
+  function runs(now) {
+    running = 0;
+    run.setTransform(ratio, 0, 0, ratio, 0, 0);
+    run.clearRect(0, 0, W, H);
+    if (!tracks.length || moving || hooks.still() || !host.offsetParent) return;
+    const back = model.flow.way < 0;
+    for (const strong of [false, true]) {
+      run.fillStyle = strong ? colours.text : colours.fda; run.globalAlpha = strong ? 0.95 : 0.9;
+      tracks.forEach(({piece, strong: own}, i) => {
+        if (own !== strong) return;
+        const t = (now / RUN_MS + i * 0.381966) % 1, along = (back ? 1 - t : t) * (piece.length - 1), j = Math.min(piece.length - 2, Math.floor(along)), f = along - j;
+        const x = piece[j][0] + (piece[j + 1][0] - piece[j][0]) * f, y = piece[j][1] + (piece[j + 1][1] - piece[j][1]) * f;
+        run.beginPath(); run.arc(x, y, strong ? 2.2 : 1.3, 0, 2 * Math.PI); run.fill();
+      });
+    }
+    run.globalAlpha = 1;
+    running = requestAnimationFrame(runs);
   }
 
   /** A dot for each town with trial sites, its area by how many. They overlap where hospitals
@@ -188,6 +270,7 @@ export function mountMap(host, hooks) {
       if (front < 0.03) continue;
       const [x, y] = p([d.lon, d.lat]);
       if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+      if (d.clinic) { centre(d, x, y, front, grow); continue; }
       const r = d.lit ? size(d.n) * grow : 1.2;
       ctx.globalAlpha = (d.lit ? (model.tone === "up" ? 0.75 : 0.55) : 0.3) * Math.min(1, front * 6);
       ctx.fillStyle = d.lit ? colours[model.tone] : colours.muted;
@@ -197,11 +280,24 @@ export function mountMap(host, hooks) {
     ctx.globalAlpha = 1;
   }
 
+  /** A treatment centre: every one the same size, because no list says how many each has treated.
+   * Solid where it can give the medicine and hollow where it only collects, operates or trains. */
+  function centre(d, x, y, front, grow) {
+    const r = (d.on ? 4.4 : 2.7) * grow;
+    ctx.globalAlpha = (d.lit ? 0.95 : 0.28) * Math.min(1, front * 6);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+    if (d.hollow) { ctx.fillStyle = colours.land; ctx.fill(); ctx.strokeStyle = colours.fda; ctx.lineWidth = 1.2; ctx.stroke(); }
+    else { ctx.fillStyle = colours.fda; ctx.fill(); ctx.strokeStyle = colours.ground; ctx.lineWidth = 0.7; ctx.stroke(); }
+    if (d.on) { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 2 * Math.PI); ctx.strokeStyle = colours.text; ctx.lineWidth = 1.4; ctx.stroke(); }
+    if (d.lit || d.on) lights.push({dot: d, x, y, r, facing: front});
+  }
+
   function marks() {
     const p = projection();
     // The site being read always stands for its group, whatever else is close to it.
     const items = model.items.slice().sort((a, b) => (b.site.id === model.site) - (a.site.id === model.site));
     sets = core.groups(items, apart(p), model.view, model.page);
+    if (model.view === "chain") sets = sets.map(chain.merged);
     const ids = new Set();
     const points = [];
     for (const set of sets) {
@@ -232,7 +328,9 @@ export function mountMap(host, hooks) {
     }
     for (const [id, node] of nodes) if (!ids.has(id)) { node.remove(); nodes.delete(id); }
     if (!moving) hooks.rested(core.hidden(model.points.length ? named() : model.items, model.parts.length ? legible : inSight));
-    label([...naming(p), ...points]);
+    label(model.view === "chain" ? [...points, ...naming(p)] : [...naming(p), ...points]);
+    if (tracks.length && !running) running = requestAnimationFrame(runs);
+    else if (!tracks.length && !running) { run.setTransform(1, 0, 0, 1, 0, 0); run.clearRect(0, 0, above.width, above.height); }
   }
 
   /** The points names stand at. A region spread about the globe is named on the country of it that
@@ -249,6 +347,10 @@ export function mountMap(host, hooks) {
   /** What the dots go by: from afar the countries they stand in, and up close their towns. A
    * shaded country goes by its own name however close it is. */
   function naming(p) {
+    if (model.view === "chain") {
+      return at.k < CENTRES ? [] : lights.filter((q) => q.x > 0 && q.y > 0 && q.x < W && q.y < H).sort((a, b) => b.dot.on - a.dot.on).slice(0, 70)
+        .map((q) => ({id: q.dot.id, x: q.x, y: q.y, r: q.r + (q.dot.on ? 4 : 0), facing: q.facing, title: q.dot.name.length > 34 ? `${q.dot.name.slice(0, 32).trim()}\u2026` : q.dot.name, figure: "", worded: true}));
+    }
     if (!model.points.length) return [];
     if (at.k >= TOWNS && model.dots.length) {
       return lights.filter((q) => q.x > 0 && q.y > 0 && q.x < W && q.y < H).slice(0, 60)
@@ -274,7 +376,7 @@ export function mountMap(host, hooks) {
       const text = q.set ? core.labelFor(q.set, model.view, model.page, seen) : q;
       const chosen = q.id === model.site, more = q.set ? q.set.members.length - 1 : 0;
       const tail = more ? wide(` +${more}`, "figure") : 0, as = text.worded ? "words" : "figure";
-      return {...q, title: text.title, figure: text.figure, as, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, as) : 0) + 2 : 0, h: text.figure ? 30 : 16};
+      return {...q, title: text.title, figure: text.figure, as, more, short: tail, w: i < most || chosen ? Math.max(wide(text.title) + tail, text.figure ? wide(text.figure, as) : 0) + 8 : 0, h: text.figure ? 30 : 16};
     });
     // A mark at the rim is too far round to name, and a name must not run across it.
     const rim = points.filter((q) => q.facing > 0 && q.facing <= NAMED).map((q) => ({x: q.x - q.r, y: q.y - q.r, w: 2 * q.r, h: 2 * q.r}));
@@ -307,17 +409,20 @@ export function mountMap(host, hooks) {
       spots.appendChild(node);
     }
     node.sign = sign; node.set = set;
+    node.classList.toggle("is-faint", Boolean(mark.faint));
     node.setAttribute("aria-label", core.spoken(set, model.view));
     node.setAttribute("aria-pressed", String(on));
     const r = mark.r, far = core.reach(mark), d = outline(mark.shape, r);
     fill(node,
       h("circle", {class: "mark-hit", r: Math.max(13, r + 4)}),
       mark.ring && h("circle", {class: "mark-ring", r: far}),
+      mark.fill === "solid" && !mark.dim && ["plants", "fda", "capacity", "china", "patients"].includes(model.view) && h("circle", {class: "mark-glow", r: far * 1.75, "data-tone": mark.tone}),
       h("path", {class: "mark-halo", d}),
       mark.rough && h("path", {class: "mark-rough", d, "data-tone": mark.tone}),
       h("path", {class: `mark-body is-${mark.fill}`, d: mark.rough ? outline(mark.shape, Math.max(2.5, r - 3)) : d, "data-tone": mark.tone}),
       mark.fill === "cross" && h("path", {class: "mark-cross", d: `M${-r * 0.5} ${-r * 0.5}L${r * 0.5} ${r * 0.5}M${r * 0.5} ${-r * 0.5}L${-r * 0.5} ${r * 0.5}`}),
       mark.glyph && h("path", {class: mark.fill === "none" ? "mark-glyph is-hollow" : "mark-glyph", d: GLYPHS[mark.glyph]}),
+      mark.digits && h("text", {class: `mark-digits${mark.fill === "none" ? " is-hollow" : ""}`, y: 3.8, "text-anchor": "middle", "data-tone": mark.tone}, mark.digits),
       on && h("path", {class: "mark-on", d: reticle(far + 5)}),
       mark.badges.map((b) => h("g", {class: "badge", "data-tone": core.BADGES[b].tone},
         h("rect", {x: -7, y: -7, width: 14, height: 14}), h("text", {y: 4.2, "text-anchor": "middle"}, core.BADGES[b].letter))));
@@ -352,13 +457,13 @@ export function mountMap(host, hooks) {
     if (e.target.closest(".mark")) return;               // a site's own note is up
     const box = host.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
     let near = null, least = Infinity;
-    if (!e.target.closest("button, a, .legend")) {
+    if (!e.target.closest("button, a")) {
       for (const q of lights) {
         const away = Math.hypot(q.x - x, q.y - y);
         if (away <= Math.max(REACH, q.r) && away < least) { least = away; near = q; }
       }
     }
-    if (!near && model.parts.length && !e.target.closest("button, a, .legend")) {
+    if (!near && model.parts.length && !e.target.closest("button, a")) {
       const id = countryAt(x, y);                       // its note goes with the pointer
       over = id || null;
       hooks.tip(id && {place: id}, {x, y: y - 4, r: 18}, {w: W, h: H});
@@ -366,7 +471,14 @@ export function mountMap(host, hooks) {
     }
     if ((near && near.dot) === over) return;
     over = near && near.dot;
+    host.classList.toggle("is-near", Boolean(near && near.dot.clinic));
     hooks.tip(near && {dot: near.dot}, near && {x: near.x, y: near.y - near.r, r: 2 * near.r}, {w: W, h: H});
+  }
+  /** The treatment centre nearest a point of the screen, within a finger's reach or a pointer's. */
+  function centreAt(x, y, reach) {
+    let near = null, least = reach;
+    for (const q of lights) { const away = Math.hypot(q.x - x, q.y - y); if (q.dot.clinic && away <= Math.max(least, near ? 0 : q.r) && (!near || away < least)) { least = away; near = q; } }
+    return near && near.dot.clinic;
   }
   /** The country at a point of the screen, by its number, or nothing at sea and off the globe. */
   function countryAt(x, y) {
@@ -400,14 +512,14 @@ export function mountMap(host, hooks) {
     at.lon = near(at.lon);
     at.lat = Math.max(-WAY_UP, Math.min(WAY_UP, at.lat));
     at.k = Math.max(1, Math.min(NEAREST, at.k));
-    if (at.mode === "flat" && at.k < 1.02) at.lat = 0;
+    if (at.mode === "flat" && at.k < 1.02) at.lat = LEVEL;
     touch(); draw();
   }
   function halt() { cancelAnimationFrame(flight); flight = 0; }
   /** Turn and zoom to a place. A long way at a close zoom rises on the way, so the reader
    * sees where the map has gone. */
   function fly(to) {
-    halt();
+    halt(); stood = null;
     const from = {...at}, end = {lon: from.lon, lat: from.lat, k: from.k, ...to};
     end.k = Math.max(1, Math.min(NEAREST, end.k));
     if (hooks.still()) { put(end); return; }
@@ -442,7 +554,7 @@ export function mountMap(host, hooks) {
   const held = new Map();
   let dragging = false, dragged = false, speed = [0, 0], last = 0, pinch = 0;
   host.addEventListener("pointerdown", (e) => {
-    if (e.button || e.target.closest("button, a, .legend")) return;
+    if (e.button || e.target.closest("button, a")) return;
     halt();
     held.set(e.pointerId, [e.clientX, e.clientY]);
     dragged = false; speed = [0, 0]; last = performance.now(); pinch = 0;
@@ -452,7 +564,7 @@ export function mountMap(host, hooks) {
     if (!was) return;
     const dx = e.clientX - was[0], dy = e.clientY - was[1];
     if (!dragging && Math.hypot(dx, dy) < 4 && held.size === 1) return;
-    if (!dragging) { dragging = dragged = true; hover(null); host.classList.add("is-held"); }
+    if (!dragging) { dragging = dragged = true; stood = null; hover(null); host.classList.add("is-held"); }
     held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 2) {
       const [a, b] = [...held.values()], gap = Math.hypot(a[0] - b[0], a[1] - b[1]), box = host.getBoundingClientRect();
@@ -486,27 +598,32 @@ export function mountMap(host, hooks) {
   window.addEventListener("pointerup", release);
   window.addEventListener("pointercancel", release);
   host.addEventListener("wheel", (e) => {
-    if (e.target.closest(".legend")) return;
     if (!e.ctrlKey && !e.metaKey && hooks.scrolls()) { hooks.hint(); return; }
-    e.preventDefault(); halt(); hover(null);
+    e.preventDefault(); halt(); stood = null; hover(null);
     const box = host.getBoundingClientRect();
     zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? 0.012 : 0.0045)), e.clientX - box.left, e.clientY - box.top);
   }, {passive: false});
   host.addEventListener("dblclick", (e) => {
-    if (e.target.closest("button, .mark, .legend")) return;
+    if (e.target.closest("button, .mark")) return;
     const box = host.getBoundingClientRect(), to = projection().invert([e.clientX - box.left, e.clientY - box.top]);
     if (to && Number.isFinite(to[0])) fly({lon: to[0], lat: to[1], k: at.k * 2});
   });
   host.addEventListener("click", (e) => {
-    if (dragged || e.target.closest("button, .mark, .legend")) return;
-    const box = host.getBoundingClientRect(), code = model.known.get(countryAt(e.clientX - box.left, e.clientY - box.top));
+    if (dragged || e.target.closest("button, .mark")) return;
+    const box = host.getBoundingClientRect();
+    if (model.view === "chain") {
+      const c = centreAt(e.clientX - box.left, e.clientY - box.top, e.pointerType === "touch" ? 18 : REACH);
+      hooks.pick(c ? {kind: "clinic", i: c.i} : null);
+      return;
+    }
+    const code = model.known.get(countryAt(e.clientX - box.left, e.clientY - box.top));
     hooks.pick(code ? {kind: "country", code} : null);
   });
   host.addEventListener("keydown", (e) => {
     const turn = 14 / Math.sqrt(at.k) / Math.max(1, at.k / 4);
     const ways = {ArrowLeft: {lon: at.lon - turn}, ArrowRight: {lon: at.lon + turn}, ArrowUp: {lat: at.lat + turn}, ArrowDown: {lat: at.lat - turn}};
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (ways[e.key]) { halt(); put(ways[e.key]); }
+    if (ways[e.key]) { halt(); stood = null; put(ways[e.key]); }
     else if (e.key === "+" || e.key === "=") fly({k: at.k * 1.6});
     else if (e.key === "-") fly({k: at.k / 1.6});
     else if (e.key === "0") home();
@@ -531,12 +648,16 @@ export function mountMap(host, hooks) {
   }
   /** Turn a site into plain sight where it is near the rim or behind. */
   function see(site) { if (at.mode === "globe" ? depth(site) < 0.6 : !inSight(site)) fly({lon: site.lon, lat: site.lat}); }
-  const FLAT = {lon: 10, lat: 0, k: 1};
+  const FLAT = {lon: 10, lat: LEVEL, k: 1};
   /** Where a view opens: on a side of its own, or the middle of what it draws, with the
    * countries it asks to be taken in (``wide``) as marks at theirs. Shaded countries are seen
    * whole, so they are never opened on from close by. */
   function opens() {
-    if (at.mode === "flat") return FLAT;
+    if (at.mode === "flat") {
+      // The same place at the same size on the screen, where the globe would look at it closely.
+      const flat = model.facing && model.view === "chain" && model.facing.k >= 1.6 ? projection().scale() / at.k : 0;
+      return flat ? {lon: model.facing.lon, lat: model.facing.lat, k: model.facing.k * globeR() / flat} : FLAT;
+    }
     if (model.facing) return model.facing;
     const more = (coarse ? coarse.countries : []).filter((f) => model.wide.has(number(f)))
       .map((f) => { const [lon, lat] = d3.geoCentroid(f); return {site: {lon, lat}, mark: {dim: false, rank: 4}}; });
@@ -553,7 +674,15 @@ export function mountMap(host, hooks) {
     const all = (some) => some.reduce((n, {mark}) => n + mark.n, 0);
     if (all(model.points.filter(({site}) => plain(site))) < 0.6 * all(model.points)) home();
   }
-  function home() { fly(opens()); }
+  function home() { const to = opens(); fly(to); stood = to; }
+  /** Whether a view newly turned to should go to its own place: always where the reader has left the
+   * map as the last view put it, unless it is as good as there, and else only where the reader
+   * would see none of what weighs most. */
+  function strayed(next) {
+    if (!stood) return core.lost(next.points.length ? named() : next.items, plain, next.parts.length ? 1 : 3);
+    const to = opens();
+    return core.angle(stood, to) > 12 * RAD || Math.abs(Math.log(to.k / stood.k)) > 0.2;
+  }
 
   // ---- What the frame calls
 
@@ -561,8 +690,7 @@ export function mountMap(host, hooks) {
     const box = host.getBoundingClientRect();
     if (!box.width || !box.height) return;
     W = Math.round(box.width); H = Math.round(box.height); ratio = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = W * ratio; canvas.height = H * ratio;
-    canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+    for (const c of [canvas, above]) { c.width = W * ratio; c.height = H * ratio; c.style.width = `${W}px`; c.style.height = `${H}px`; }
     layer.setAttribute("viewBox", `0 0 ${W} ${H}`);
     colours = null; draw();
   });
@@ -577,9 +705,9 @@ export function mountMap(host, hooks) {
       const first = !model || model.ticker !== next.ticker || at.mode !== next.mode, was = model, fresh = first || was.stage !== next.stage;
       model = next;
       if (fresh) sides = new Map();                 // names are placed anew for what is newly drawn
-      if (first) { halt(); at.mode = next.mode; early = !coarse; Object.assign(at, opens()); }
-      else if (was.facing !== next.facing && at.mode === "globe") home();
-      else if (fresh && core.lost(next.points.length ? named() : next.items, plain, next.parts.length ? 1 : 3)) home();
+      if (first) { halt(); at.mode = next.mode; early = !coarse; stood = opens(); Object.assign(at, stood); }
+      else if (was.facing !== next.facing && (at.mode === "globe" || next.view === "chain")) home();
+      else if (fresh && strayed(next)) home();
       hover(null); draw();
     },
     fly, home, see, frameUp, room,
