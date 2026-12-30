@@ -1,0 +1,6 @@
+# Products before the FDA that no registry study carries under the company's name, because a
+# partner sponsors the studies. backend/curated_register.py adds each one where the company
+# holds no asset by that code or name, so the calendar can carry its decision date. A row
+# here values nothing: a value needs a seed file under data/assumptions/.
+ticker,name,internal_code,modality,source
+ATRA,tabelecleucel,tab-cel,cell therapy,"Atara's 10-Q for September 2026 (0001104659-26-125192): 'In September 2026, Pierre Fabre resubmitted the biologics license application (BLA) for tab-cel to the U.S. Food and Drug Administration (FDA). The FDA accepted the resubmission in October 2026, with a March 31, 2027 target action date.' Pierre Fabre holds the application and sponsors the studies; Atara earns milestones and royalties"
