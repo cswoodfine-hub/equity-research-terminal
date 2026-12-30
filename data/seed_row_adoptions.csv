@@ -138,3 +138,4 @@ ROG,Cellcept,US,revenue_growth_pct,-0.04,the row's last ledger entry is not the 
 CABA,CABA-201,US,pos,0.614473,"the published chance before the FDA clinical hold of 2026-12-22, restated in the seed file on 2026-12-30; the row predates the ledger for the value it holds",
 NVO,Novo Rapid And Novo Log,US,revenue_growth_pct,-0.053324,"the old rate, half-year accounts against the year before, held because the growth re-base wrote it and not the seed; the file now states the nine-month class rate (fix list V5, 2026-12-30)",
 NVO,Xultophy,US,revenue_growth_pct,0.025761,"the old rate, held because the growth re-base wrote it and not the seed; the file now states the nine-month class rate (fix list V5, 2026-12-30)",
+AZN,Savolitinib,US,forecast_start_year,2027.0,"the year read off the trial records, held because the row has no ledger entry; the file now states the first full year after the FDA decision due in the second quarter of 2027 (fix list, 2026-12-30)",

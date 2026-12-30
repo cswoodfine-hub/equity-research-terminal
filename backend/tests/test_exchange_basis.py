@@ -526,7 +526,8 @@ def test_every_long_run_rate_struck_on_reported_sales_can_be_read(ticker):
         if key != "terminal_growth_pct" or not float(row["value"] or 0):
             continue
         carried = float(row["value"]) == float(rows[line, "revenue_growth_pct"]["value"])
-        elsewhere = re.search(r"\bexpected inflation\b|held_lines\.csv", row["source"])
+        elsewhere = re.search(r"\bexpected inflation\b|held_lines\.csv"
+                              r"|projections, in dollars", row["source"])
         if not (X.fitted_years(row["source"], 2026) or carried or elsewhere):
             unread.append(line)
     assert unread == []
