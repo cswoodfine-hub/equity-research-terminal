@@ -522,11 +522,16 @@ def _snapshot(by_metric, months_by_key, fy_end_month, currency) -> dict | None:
     year, never against the quarter before it, so seasonality is not read as a trend.
     """
     revenue = by_metric.get("Revenues", {})
-    period = _latest(revenue, (statements.Q, statements.FY))
+    # The newest period with sales or with a net result: a company with no sales this year
+    # was read at its last full year with any, so Praxis's 2025 sat beside its third
+    # quarter's earnings a share.
+    found = [p for p in (_latest(by_metric.get(key, {}), (statements.Q, statements.FY))
+                         for key in ("Revenues", "NetIncomeLoss")) if p]
+    period = max(found) if found else None
     if period is None:
         return None
     end, kind = period
-    prior = _prior_period(revenue, period)
+    prior = _prior_period(revenue if period in revenue else by_metric["NetIncomeLoss"], period)
 
     def value(key, at):
         return by_metric.get(key, {}).get(at) if at else None
