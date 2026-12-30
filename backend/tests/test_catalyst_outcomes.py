@@ -54,6 +54,31 @@ def test_a_superseded_pdufa_is_slipped_and_names_its_successor(tmp_path):
     assert "catalyst 2" in CO.ledger(path)[0]["evidence"]
 
 
+def test_a_decision_in_another_disease_is_not_an_extension(tmp_path):
+    """Voxzogo: full approval in achondroplasia is due 2027-02-28 and hypochondroplasia on
+    2027-05-30. Two applications, so on 1 March the first is not the second moved. A later row
+    in the same disease still supersedes, and so does one that names no disease."""
+    after = dt.date(2027, 3, 1)
+    for later, slipped in ((21, 0), (20, 1), (None, 1)):
+        folder = tmp_path / str(later)
+        folder.mkdir()
+        path, conn = _book(folder)
+        conn.executescript(
+            "INSERT INTO indications (id, name) VALUES (5, 'Achondroplasia'), (6, 'Hypochondroplasia');"
+            "INSERT INTO asset_indications (id, asset_id, indication_id, phase)"
+            " VALUES (20, 10, 5, 'Phase 3'), (21, 10, 6, 'Phase 3');")
+        _catalyst(conn, 1, "PDUFA", "2027-02-28", "Voxzogo PDUFA, achondroplasia (full approval)")
+        _catalyst(conn, 2, "PDUFA", "2027-05-30", "Voxzogo PDUFA, hypochondroplasia")
+        conn.execute("UPDATE catalysts SET asset_indication_id = 20 WHERE id = 1")
+        conn.execute("UPDATE catalysts SET asset_indication_id = ? WHERE id = 2", (later,))
+        conn.commit()
+        assert CO.resolve(path, today=after, fetch=False)["slipped"] == slipped, later
+        assert conn.execute("SELECT status FROM catalysts WHERE id = 1").fetchone()[0] == (
+            "slipped" if slipped else "pending")
+        assert conn.execute("SELECT status FROM catalysts WHERE id = 2").fetchone()[0] == "pending"
+        conn.close()
+
+
 def test_a_regulatory_catalyst_with_no_approval_is_never_missed(tmp_path):
     """There is no free register of complete response letters, so an absent approval is
     unknown after the grace period, not a refusal the book did not read."""
