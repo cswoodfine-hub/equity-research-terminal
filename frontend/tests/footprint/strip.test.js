@@ -34,6 +34,16 @@ test("each date with a place opens it, and one without is only read", () => {
   assert.deepEqual(act.asked, [["pick", {kind: "site", id: "next"}, true]]);
 });
 
+test("a date days from today keeps its words, clear of today's line", () => {
+  const host = blank(), near = (days) => new Date(Date.parse(P.as_of) + days * 864e5).toISOString().slice(0, 10);
+  const got = renderStrip(host, {...P, due: [{date: near(6), title: "Etazol decision", kind: "decision", sites: []}],
+    changed: [{date: near(-5), title: "Warning letter", kind: "warning letter", site: "river"}]}, acting());
+  assert.equal(got.left, 0);
+  const at = (x) => Number(x.style.cssText.match(/left:([\d.]+)px/)[1]), wide = (x) => Number(x.style.cssText.match(/width:([\d.]+)px/)[1]);
+  const [now] = byClass(host, "tl-now").map(at), [letter, decision] = ["Warning letter", "Etazol"].map((w) => byClass(host, "tl-label").find((x) => words(x).includes(w)));
+  assert.ok(at(letter) + wide(letter) < now - 12 && at(decision) > now + 12);
+});
+
 test("where the page is too narrow for a line it is a list, what is due first", () => {
   const host = blank();
   host.clientWidth = 360;

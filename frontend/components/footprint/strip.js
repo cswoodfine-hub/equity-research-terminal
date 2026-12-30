@@ -180,12 +180,15 @@ export function renderStrip(host, page, act) {
         [over, ""],
         [folded(e.date, e.text, words, figures), " is-run"],
       ],
-      sides = turn % 2 ? ["down", "up"] : ["up", "down"];
+      sides = turn % 2 ? ["down", "up"] : ["up", "down"],
+      // Days from today the dot is all but on today's line, so the words stand just clear of it.
+      first = e.ahead ? Math.max(at - 4, nowBox[1] + 9) : at - 4,
+      last = e.ahead ? at + 4 : Math.min(at + 4, nowBox[0] - 9);
     let put = null;
     for (const [w, run] of ways)
       for (const side of sides)
         for (const to of ["start", "end"]) {
-          const a = to === "start" ? at - 4 : at + 4 - w,
+          const a = to === "start" ? first : last - w,
             b = a + w;
           if (!put && w <= 420 && a >= 0 && b <= W && free(side, a, b)) put = {side, to, a, b, run};
         }
