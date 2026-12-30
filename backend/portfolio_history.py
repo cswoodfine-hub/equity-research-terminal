@@ -41,9 +41,10 @@ def _json(url: str):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def closes(symbol: str, start: dt.date) -> tuple:
-    """({date: close}, currency) for one Yahoo symbol from ``start``, or ({}, None)."""
-    key = ("closes", symbol, start)
+def closes(symbol: str, start: dt.date, adjusted: bool = False) -> tuple:
+    """({date: close}, currency) for one Yahoo symbol from ``start``, or ({}, None).
+    ``adjusted`` reads the close with dividends put back."""
+    key = ("closes", symbol, start, adjusted)
     if key in _memo and time.monotonic() - _memo[key][0] < _TTL_S:
         return _memo[key][1]
     p1 = int(dt.datetime.combine(start - dt.timedelta(days=7), dt.time()).timestamp())
@@ -58,12 +59,23 @@ def closes(symbol: str, start: dt.date) -> tuple:
     if res:
         r = res[0]
         stamps = r.get("timestamp") or []
-        cl = (((r.get("indicators") or {}).get("quote") or [{}])[0].get("close")) or []
+        found = r.get("indicators") or {}
+        cl = ((found.get("adjclose") or [{}])[0].get("adjclose") if adjusted else
+              (found.get("quote") or [{}])[0].get("close")) or []
         series = {dt.datetime.utcfromtimestamp(s).date().isoformat(): c
                   for s, c in zip(stamps, cl) if c is not None}
         out = (series, (r.get("meta") or {}).get("currency"))
     _memo[key] = (time.monotonic(), out)
     return out
+
+
+def with_dividends(symbol: str, start: dt.date) -> tuple:
+    """``closes`` with dividends in, to set beside an account that is paid its own. The
+    S&P 500 has an index of its own for that; a fund's are in its adjusted close. The plain
+    closes where neither answers."""
+    series, cur = (closes("^SP500TR", start) if symbol == "^GSPC"
+                   else closes(symbol, start, adjusted=True))
+    return (series, cur) if series else closes(symbol, start)
 
 
 def _norm_currency(cur: str | None) -> str | None:
@@ -129,7 +141,7 @@ def _indices(out: dict, sp: dict, usd_on, start) -> dict:
     deposits and transfers move the value but never the price. The S&P 500 and PPH are
     rebased to 100 on the same day, in the account's currency."""
     dates, value, contrib = out["dates"], out["value"], out["contributions"]
-    pph, _cur = closes("PPH", start)
+    pph, _cur = with_dividends("PPH", start)
     first = next((i for i, v in enumerate(value) if v >= INDEX_FLOOR), None)
     index, sp_ix, pph_ix = [None] * len(dates), [None] * len(dates), [None] * len(dates)
     if first is None:
@@ -214,7 +226,7 @@ def build(today: dt.date | None = None, prices: dict | None = None) -> dict:
                                                  start))
     usd = _fx_to_account("USD", account, start)
     usd_on = (lambda day: 1.0) if usd is None else (lambda day: _on(usd, day))
-    sp, _cur = closes("^GSPC", start)
+    sp, _cur = with_dividends("^GSPC", start)
 
     days = sorted({d for series, _f in prices.values() for d in series if d >= start.isoformat()}
                   | {e[0] for e in events})
@@ -253,4 +265,5 @@ def build(today: dt.date | None = None, prices: dict | None = None) -> dict:
     return {"ok": True, "currency": account, **out, "left_out": left_out,
             "end": {"rebuilt": out["value"][-1] if out["value"] else None, "actual": actual},
             "source": "rebuilt from your Trading 212 fills, transfers, deposits and "
-                      "dividends, priced at Yahoo daily closes"}
+                      "dividends, priced at Yahoo daily closes. The S&P 500 and PPH are drawn "
+                      "with their dividends, as the account is"}

@@ -38,7 +38,7 @@ def test_the_rebuilt_value_follows_cash_shares_and_prices(monkeypatch):
         "dividends": []}[kind]})
     prices = {"AAA": ({"2026-07-02": 10.0, "2026-07-03": 12.0}, "USD"),
               "^GSPC": ({"2026-07-01": 100.0, "2026-07-03": 110.0}, "USD")}
-    monkeypatch.setattr(PH, "closes", lambda symbol, start: prices.get(symbol, ({}, None)))
+    monkeypatch.setattr(PH, "closes", lambda symbol, start, adjusted=False: prices.get(symbol, ({}, None)))
     monkeypatch.setattr(PH, "_candidates", lambda t, isin: ["AAA"])
     out = PH.build(today=dt.date(2026, 7, 3))
     assert out["ok"] and out["dates"] == ["2026-07-01", "2026-07-02", "2026-07-03"]
@@ -48,7 +48,7 @@ def test_the_rebuilt_value_follows_cash_shares_and_prices(monkeypatch):
 
 
 def test_money_put_in_moves_the_value_not_the_unit_price(monkeypatch):
-    monkeypatch.setattr(PH, "closes", lambda symbol, start: ({"2026-07-01": 50.0,
+    monkeypatch.setattr(PH, "closes", lambda symbol, start, adjusted=False: ({"2026-07-01": 50.0,
                                                               "2026-07-02": 50.0,
                                                               "2026-07-03": 55.0}, "USD"))
     out = {"dates": ["2026-07-01", "2026-07-02", "2026-07-03"],
@@ -57,3 +57,17 @@ def test_money_put_in_moves_the_value_not_the_unit_price(monkeypatch):
     ix = PH._indices(out, {"2026-07-01": 50.0, "2026-07-02": 50.0, "2026-07-03": 55.0},
                      lambda day: 1.0, None)
     assert ix["index"] == [100.0, 100.0, 110.0] and ix["sp500_index"][-1] == 110.0
+
+
+def test_the_index_beside_the_account_has_its_dividends_in(monkeypatch):
+    asked = []
+
+    def closes(symbol, start, adjusted=False):
+        asked.append((symbol, adjusted))
+        return ({"2026-07-01": 1.0}, "USD") if symbol in ("^SP500TR", "PPH") else ({}, None)
+    monkeypatch.setattr(PH, "closes", closes)
+    assert PH.with_dividends("^GSPC", None)[0] and PH.with_dividends("PPH", None)[0]
+    assert asked == [("^SP500TR", False), ("PPH", True)]
+    monkeypatch.setattr(PH, "closes", lambda symbol, start, adjusted=False: (
+        {"2026-07-01": 2.0} if symbol == "^GSPC" else {}, "USD"))
+    assert PH.with_dividends("^GSPC", None)[0] == {"2026-07-01": 2.0}
