@@ -156,6 +156,41 @@ def validate(reply: dict | None, document: str, filed_year: int) -> list[dict]:
     return out
 
 
+# "$35.00 to $36.00", and not "$91.0 billion to $92.0 billion".
+_EPS_RANGE = re.compile(r"\$\s?(\d{1,3}\.\d\d)\s*(?:to|-|\u2013|and)\s*\$?\s?(\d{1,3}\.\d\d)"
+                        r"(?!\d|\s*(?:billion|million|bn|mm))", re.I)
+
+
+def eps_from_quotes(conn) -> int:
+    """Store the EPS range a revenue reading's own quote states, where the reader took the
+    revenue and left it. Lilly's release of 29 October 2026 cut the range to $35.00 to
+    $36.00 and Bristol's of the same day to $6.35 to $6.55, each in the sentence on file
+    for revenue, and the pages went on showing the summer's. Only a quote that names EPS
+    and carries one range in dollars and cents is read; the nine readings where the model
+    took both agree with this rule on every one (2026-12-30)."""
+    wrote = 0
+    for row in conn.execute(
+            "SELECT r.* FROM consensus_estimates r WHERE r.source = ? AND r.metric = 'Revenue'"
+            " AND r.value IS NOT NULL AND r.note LIKE '%EPS%' AND NOT EXISTS (SELECT 1"
+            " FROM consensus_estimates e WHERE e.company_id = r.company_id AND e.source ="
+            " r.source AND e.metric = 'EPS' AND e.period = r.period AND e.as_of = r.as_of)",
+            (SOURCE,)).fetchall():
+        ranges = _EPS_RANGE.findall(row["note"])
+        if len(ranges) != 1:
+            continue
+        low, high = map(float, ranges[0])
+        if low > high:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO consensus_estimates (company_id, metric, period, value,"
+            " low, high, currency, source, as_of, note) VALUES (?, 'EPS', ?, ?, ?, ?, ?, ?, ?, ?)",
+            (row["company_id"], row["period"], (low + high) / 2.0, low, high,
+             row["currency"], SOURCE, row["as_of"], row["note"]))
+        wrote += 1
+    conn.commit()
+    return wrote
+
+
 def _ask(document: str, ticker: str, filed_date: str, complete=None) -> dict | None:
     complete = complete or llm.complete
     user = (f"Company: {ticker}\nFiled: {filed_date}\n\nFiling text:\n{document}\n\n"
@@ -164,6 +199,17 @@ def _ask(document: str, ticker: str, filed_date: str, complete=None) -> dict | N
 
 
 def extract(db_path=None, limit: int = MAX_PER_RUN, complete=None) -> dict:
+    """Read what is new, then complete the EPS ranges the stored quotes state."""
+    out = _extract(db_path, limit, complete)
+    conn = db.get_connection(db_path)
+    try:
+        completed = eps_from_quotes(conn)
+    finally:
+        conn.close()
+    return {**out, "eps_from_quotes": completed} if completed else out
+
+
+def _extract(db_path=None, limit: int = MAX_PER_RUN, complete=None) -> dict:
     """Read unscanned guidance-bearing sections and write what survives the gates.
 
     Every section is read at most once, ledgered in guidance_scans, so the model spend
