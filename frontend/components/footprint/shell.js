@@ -9,6 +9,7 @@
  */
 
 import * as core from "./core.js";
+import * as people from "./people.js";
 import * as trials from "./trials.js";
 import * as views from "./views.js";
 import {h, fill, icon} from "./dom.js";
@@ -62,6 +63,8 @@ const main = () => {
 function fitFrame() {
   let height = FALLBACK_H;
   try {
+    // As a line of text the frame would leave a few pixels under itself for the page to scroll by.
+    if (window.frameElement) window.frameElement.style.display = "block";
     const box = window.frameElement && window.frameElement.getBoundingClientRect();
     if (box && !box.width) return;
     const scroller = main();
@@ -100,9 +103,9 @@ function load() {
 function change(next) { s = {...s, ...next}; save(); render(); }
 
 /** What the panel is on, for Back to return to. */
-const leave = () => { if (s.at || s.product || !core.ofSites(s.view)) trail.push({view: s.view, at: s.at, product: s.product}); };
+const leave = () => { if (s.at || s.product || !core.ofSites(s.view)) trail.push({view: s.view, at: s.at, product: s.product, measure: s.measure}); };
 /** Clear what stands in the way of a place: an option that hides it, or the other medicine. */
-const cleared = () => ({...core.cleared(s), plants: s.plants, all: s.all});
+const cleared = () => ({...core.cleared(s), plants: s.plants, all: s.all, measure: s.measure});
 
 const act = {
   /** Read a place. From the panel the map turns to it, and Back returns to what it was on. */
@@ -113,7 +116,7 @@ const act = {
     }
     change({at});
     const x = at && at.kind === "site" ? core.siteOf(page, at.id) : null;
-    const to = x || (at && at.kind === "country" ? views.middleOf(page, s, at.code) : null);
+    const to = x || (at && (at.kind === "country" || at.kind === "region") ? views.middleOf(page, s, at, map.where()) : null);
     if (to && turn && s.map !== "table") map.see(to);
     el.said.textContent = x ? `Fact sheet: ${x.name}` : "";
   },
@@ -135,6 +138,8 @@ const act = {
     change({product: key, at: null});
     if (key && s.view === "trials" && s.map !== "table") map.frameUp();
   },
+  /** Shade the countries by another total. A country being read stays, with what else it has. */
+  measure(key) { trail = []; change({measure: key, at: s.at && s.at.kind === "country" ? s.at : null}); },
   sort(by) { sort = by; render(); },
   show: (id) => change({map: id}),
   opens: (ticker) => ticker !== page.ticker && (args.openable || []).includes(ticker),
@@ -153,6 +158,7 @@ function build() {
   el.views = h("div", {class: "seg", role: "group", "aria-label": "View"});
   el.product = h("select", {"aria-label": "Medicine", onchange: (e) => act.product(e.target.value)});
   el.stages = h("div", {class: "seg", role: "group", "aria-label": "Which trials"});
+  el.measures = h("div", {class: "seg", role: "group", "aria-label": "Shade countries by"});
   el.menu = h("div", {class: "menu", id: "options", hidden: true});
   el.options = h("button", {class: "btn", type: "button", "aria-expanded": "false", "aria-controls": "options", onclick: () => menu(el.menu.hidden)});
   el.reset = h("button", {class: "btn is-quiet", type: "button", onclick: reset}, "Clear");
@@ -170,9 +176,9 @@ function build() {
   const zoom = (name, label, does) => h("button", {class: "icon-btn", type: "button", "aria-label": label, title: label, onclick: does}, icon(name));
   el.stage = h("div", {class: "stage"}, el.map, el.table);
   el.pick = h("span", {class: "pick"}, el.product, icon("down"));
-  el.tools = h("div", {class: "tools", role: "group", "aria-label": "What to show"}, el.pick, el.stages, h("div", {class: "options"}, el.options, el.menu), el.reset);
+  el.tools = h("div", {class: "tools", role: "group", "aria-label": "What to show"}, el.pick, el.stages, el.measures, h("div", {class: "options"}, el.options, el.menu), el.reset);
   el.zoom = h("div", {class: "zoom"}, zoom("plus", "Zoom in", () => map.zoom(1.8)), zoom("minus", "Zoom out", () => map.zoom(1 / 1.8)), zoom("home", "Back to the start", () => map.home()));
-  el.credits = h("p", {class: "credits"}, "Natural Earth, US Census and ", h("a", {href: "https://www.geonames.org", target: "_blank", rel: "noopener noreferrer"}, "GeoNames"), ", CC BY 4.0");
+  el.credits = h("p", {class: "credits"});
   el.map.append(el.key, el.away, el.note, el.empty, el.hint, el.tip, el.zoom, el.credits);
   document.getElementById("app").append(
     h("header", {class: "head"}, h("div", {class: "told"}, el.answer, el.more), h("div", {class: "controls"}, el.views, el.maps)),
@@ -194,6 +200,16 @@ function build() {
     if (!el.menu.hidden) { menu(false); el.options.focus(); } else if (trail.length) act.back(); else if (s.at || s.product) act.close();
   });
 }
+// Whose data the map draws. Two licences ask for a notice wherever their rows are shown.
+const LICENSED = {
+  "tfda-licences": ["Taiwan FDA", "https://data.gov.tw/en/license", (on) => `Taiwan Food and Drug Administration, list of medicine licences, read ${on}, under the Open Government Data License, version 1.0`],
+  "hsa-products": ["HSA Singapore", "https://data.gov.sg/open-data-licence", (on) => `Contains information from the listing of registered therapeutic products accessed on ${on} from the Health Sciences Authority, made available under the terms of the Singapore Open Data Licence version 1.0`]};
+function credits() {
+  const to = (text, href, title) => h("a", {href, title, target: "_blank", rel: "noopener noreferrer"}, text);
+  const more = Object.entries(LICENSED).filter(([id]) => page.sources[id])
+    .map(([id, [name, href, says]]) => [", ", to(name, href, says(core.dateText(page.sources[id].retrieved)))]);
+  fill(el.credits, "Natural Earth, US Census, ", to("GeoNames", "https://www.geonames.org", "Towns and postcodes, under CC BY 4.0"), " CC BY 4.0", more);
+}
 function menu(open) { el.menu.hidden = !open; el.options.setAttribute("aria-expanded", String(open)); }
 function say(text, stays) {
   el.hint.textContent = text;
@@ -213,11 +229,13 @@ function render() {
   fill(el.answer, page.past && h("span", {class: "past-day"}, `As it stood on ${core.dateText(page.as_of)}`), told.lead);
   fill(el.more, told.more);
   controls();
+  credits();
   el.map.hidden = table; el.table.hidden = !table;
   el.map.classList.toggle("is-flat", s.map === "flat");
   if (table) renderTable(el.table, page, s, sort, act);
   else {
-    map.show({...scene, ticker: page.ticker, page, view: s.view, mode: s.map, country: scene.outlined, site: s.at && s.at.kind === "site" ? s.at.id : null});
+    const m = s.view === "people" ? core.measureOf(page, s) : null, stage = [page.ticker, page.as_of, s.view, m && m.key].join(" ");
+    map.show({...scene, stage, ticker: page.ticker, page, view: s.view, mode: s.map, site: s.at && s.at.kind === "site" ? s.at.id : null});
     key(scene);
     note();
     empty(scene);
@@ -244,15 +262,18 @@ function controls() {
   el.product.value = one ? (core.therapy(page, s) || {key: ""}).key : s.product;
   el.product.disabled = !some;
   el.pick.classList.toggle("is-on", Boolean(s.product) && !one);
-  el.pick.hidden = s.view === "china" || (one && some < 2);
+  el.pick.hidden = s.view === "china" || s.view === "people" || (one && some < 2);
   const both = s.view === "trials" && trials.mixed(page), n = core.filtersOn(s);
   if (both) keepFocus(el.stages, () => segment(el.stages, [{id: "late", label: "Late stage", asks: "Phase 3 and Phase 2/3"}, {id: "all", label: "All trials"}], s.all ? "all" : "late",
     (id) => { trail = []; change({all: id === "all", phases: null, states: null, rests: null, at: null}); }));
   el.stages.hidden = !both;
+  const by = s.view === "people" ? page.people.measures : [];
+  if (by.length > 1) keepFocus(el.measures, () => segment(el.measures, by.map((m) => ({id: m.key, label: m.label})), core.measureOf(page, s).key, act.measure));
+  el.measures.hidden = by.length < 2;
   fill(el.options, "Options", n > 0 && h("span", {class: "n"}, String(n)), icon("down"));
   el.options.classList.toggle("is-on", n > 0);
   el.options.disabled = !(s.view === "trials" ? page.trials.rows : page.sites).length;
-  el.options.parentNode.hidden = s.view === "china" || one;
+  el.options.parentNode.hidden = s.view === "china" || s.view === "people" || one;
   el.reset.hidden = one || (!n && !s.product);
   el.tools.hidden = [...el.tools.children].every((x) => x.hidden);
   el.tools.parentNode.classList.toggle("has-tools", !el.tools.hidden);
@@ -298,9 +319,10 @@ function key(scene) {
 }
 
 function note() {
-  const deal = s.view === "supply" && page.tariff.status === "agreement";
-  fill(el.note, deal && `The rates on the map are what would apply without ${page.name}'s agreement, which runs to ${core.dateText(page.tariff.until)}.`);
-  el.note.hidden = !deal;
+  const deal = s.view === "supply" && page.tariff.status === "agreement", m = s.view === "people" ? core.measureOf(page, s) : null, whole = m && !m.rows.length;
+  fill(el.note, deal && `The rates on the map are what would apply without ${core.whose(page.name)} agreement, which runs to ${core.dateText(page.tariff.until)}.`,
+    whole && `No filing read splits its ${people.nounOf(people.rowOf(page, m.total))} by country, so none is shaded.`);
+  el.note.hidden = !deal && !whole;
 }
 /** Why the map has nothing to show, where that is so. */
 function empty(scene) {
@@ -313,10 +335,10 @@ function empty(scene) {
 
 /** What the globe is hiding, as buttons that turn it to them. */
 function away(hidden) {
-  const most = 3, rest = hidden.slice(most).reduce((n, c) => n + c.n, 0);
+  const most = 3, left = hidden.slice(most), rest = left.reduce((n, c) => n + c.n, 0), shares = hidden.some((c) => c.figure);
   fill(el.away, hidden.length > 0 && h("span", {class: "soft"}, "Out of view"),
-    hidden.slice(0, most).map((c) => h("button", {class: "tag", type: "button", onclick: () => map.fly({lon: c.lon, lat: c.lat})}, c.name, h("span", {class: "tag-n"}, c.n.toLocaleString("en-GB")))),
-    rest > 0 && h("span", {class: "soft"}, `and ${core.count(rest, "more site")}`));
+    hidden.slice(0, most).map((c) => h("button", {class: "tag", type: "button", onclick: () => map.fly({lon: c.lon, lat: c.lat})}, c.name, h("span", {class: "tag-n"}, c.figure || c.n.toLocaleString("en-GB")))),
+    rest > 0 && h("span", {class: "soft"}, shares ? `and ${left.length} more` : `and ${core.count(rest, "more site")}`));
 }
 
 /** What lies over the map, as boxes a label must keep out of. */
@@ -328,8 +350,9 @@ function covers() {
 
 /** The note beside a mark, above it where there is room. */
 function tip(set, at, box) {
-  if (!set) { el.tip.hidden = true; return; }
-  fill(el.tip, tipOf(page, s, set));
+  const says = set && tipOf(page, s, set);
+  if (!says) { el.tip.hidden = true; return; }
+  fill(el.tip, says);
   el.tip.hidden = false;
   const own = el.tip.getBoundingClientRect(), gap = 10;
   const below = at.y - own.height - gap < 4;

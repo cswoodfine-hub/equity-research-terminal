@@ -12,6 +12,7 @@ country, so a sentence, a bar and a map label cannot disagree.
 from __future__ import annotations
 
 import pathlib
+import re
 import threading
 
 import footprint_registry as registry
@@ -24,6 +25,16 @@ HALF = 0.5
 PART_OF = {"PR": "US"}                      # FDA counts a site in Puerto Rico as American
 SOURCE = "ctgov-sites"
 FIRST_READ = "Trial sites were first read on 28 December 2026, so none are shown for this date."
+
+# Where a sponsor puts a study's name when it leaves the registry's own field for it empty: in
+# brackets at the end of the title, or before a colon at its start.
+CLOSING = re.compile(r"[(\[]([^()\[\]]+)(?:\([^()]*\))?[)\]]\W*$")
+OPENING = re.compile(r"([^:()]+):")
+# The first word of one, set off from what follows it: STOP in STOP-PN1, never MK in MK-3475-587.
+FIRST = re.compile(r"(?:J-)?([A-Za-z]{4,})(?![A-Za-z0-9])")
+NUMBERED = re.compile(r"[ -][A-Za-z]*[ -]?[A-Z]?\d{1,3}[A-Z]?$")
+AT_MOST = 40                                # longer is a sentence, not a name
+NOT_A_STUDY = ("COVID", "KRAS", "NRAS", "BRAF", "EGFR", "ENGOT", "NSABP", "SUBSTUDY")
 
 _lock = threading.Lock()
 _held: dict = {}
@@ -50,6 +61,36 @@ def load(root: pathlib.Path) -> tuple:
 
 def _number(text: str):
     return int(text) if text else None
+
+
+def _is_name(text: str, before: str) -> bool:
+    """Whether a bracket's words name a study. The rest are diseases (NSCLC), codes and groups."""
+    found = FIRST.match(text)
+    if not found or len(text) > AT_MOST or found[1].upper() in NOT_A_STUDY:
+        return False
+    word, rest = found[1], text[found.end():]
+    if NUMBERED.search(text) or len(word) > 4 and re.match(r"-[A-Za-z]*[A-Z]{2}", rest):
+        return True                         # STOP-PN1, Breakfree-SLE
+    coined = len(re.findall("[A-Z]", word)) > 1 and len(re.findall("[AEIOUY]", word.upper())) > 1
+    # A short one that the words before it spell is their abbreviation: "IgA Nephropathy (IgAN)".
+    near = " ".join(re.findall(r"\w+", before)[-len(word) - 1:])
+    return coined and (len(word) > 5 or not re.search(r"\b" + ".*".join(word), near, re.I))
+
+
+def study_name(title: str) -> str:
+    """The study's name where only its title gives it: "... Bladder Cancer (MK-3475-676/KEYNOTE-676)"
+    is KEYNOTE-676 and "HELIOS-B: A Study ..." is HELIOS-B. "" where nothing there reads as one."""
+    title = (title or "").strip()
+    held = CLOSING.search(title)
+    if held:
+        parts = [part.strip() for part in re.split(r"[/,]", held[1])]
+        names = [part for part in parts if _is_name(part, title[:held.start()])]
+        if names:
+            # With no code beside it the bracket is one name, slash and all: AUTOGRAPH - SLE/LN.
+            coded = any(re.search(r"\d", part) for part in parts if part not in names)
+            return "/".join(names) if coded else held[1].strip()
+    held = OPENING.match(title)
+    return held[1].strip() if held and _is_name(held[1].strip(), "") else ""
 
 
 def _packed(at: dict) -> str:
@@ -115,7 +156,8 @@ def for_page(reading, ticker: str, products: list, root: pathlib.Path) -> dict:
         by[trial["nct_id"]] = registry.unpack(row["at"])
         asset = reading.assets.get(trial["asset_id"])
         rows.append({
-            "id": trial["nct_id"], "name": trial["acronym"] or trial["nct_id"],
+            "id": trial["nct_id"],
+            "name": trial["acronym"] or study_name(trial["title"]) or trial["nct_id"],
             "title": trial["title"], "phase": trial["phase"] or "",
             "late": trial["phase"] in LATE, "state": trial["overall_status"],
             "patients": trial["enrollment"], "start": trial["start_date"] or "",

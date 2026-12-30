@@ -1,22 +1,25 @@
 /**
- * table.js: every site, or every trial, in the view as rows, in the space the map holds. The
- * same choices apply, a heading sorts, and a row opens its fact sheet.
+ * table.js: every site, trial or place in the view as rows, in the space the map holds. The same
+ * choices apply, a heading sorts, and a row opens its fact sheet.
  */
 
 import * as core from "./core.js";
+import * as people from "./people.js";
 import * as trials from "./trials.js";
 import {h, fill, chip, icon, shapeMark} from "./dom.js";
 
 export function renderTable(host, page, s, sort, act) {
   const top = host.scrollTop;
+  const places = s.view === "people" ? people.table(page, sort) : null;
   const of = s.view === "trials"
     ? {columns: trials.COLUMNS, rows: trials.table(page, s, sort), line: test, all: trials.under(page, s).length, noun: "trial"}
+    : places ? {columns: people.columns(page), rows: places, line: (r) => place(page, r, s, act), all: places.length, noun: "place"}
     : {columns: core.COLUMNS, rows: core.table(page, s, sort), line: site, all: page.sites.length, noun: "site"};
   const by = (c) => h("button", {type: "button", class: sort && sort.by === c.id ? "is-on" : null, onclick: () => act.sort(next(c, sort))},
     c.label, sort && sort.by === c.id && h("span", {class: sort.down ? "sort is-down" : "sort"}, icon("down")));
   const heading = (c) => h("th", {scope: "col", class: c.num ? "is-num" : null, "aria-sort": sort && [c, c.then].some((x) => x && x.id === sort.by) ? (sort.down ? "descending" : "ascending") : null},
     by(c), c.then && h("div", null, by(c.then)));
-  fill(host, h("table", {class: of.noun === "trial" ? "sites is-trials" : "sites"},
+  fill(host, h("table", {class: of.noun === "site" ? "sites" : `sites is-${of.noun}s`},
     h("caption", null, `${core.count(of.rows.length, of.noun)}${of.rows.length < of.all ? ` of ${of.all.toLocaleString("en-GB")}` : ""}`),
     h("thead", null, h("tr", null, of.columns.map(heading))),
     h("tbody", null, of.rows.map((r) => of.line(r, s, act)))));
@@ -39,8 +42,17 @@ function test(r, s, act) {
     h("th", {scope: "row"}, h("button", {type: "button", class: "is-line", "aria-pressed": String(on)}, r.name),
       h("div", {class: "soft is-line"}, [r.medicine, r.partner && `run by ${r.partner}`].filter(Boolean).join(", ") || core.MISSING)),
     h("td", null, two(r.phase, trials.stateLabel(r.state))), figure(r.patients), figure(r.sites),
-    h("td", {class: "is-num"}, r.us === null ? none() : r.us ? core.percent(r.us) : "None"),
-    h("td", null, r.top ? `${r.top.name} ${core.percent(r.top.share)}` : none()), h("td", null, r.reads === core.MISSING ? none() : r.reads));
+    h("td", {class: "is-num"}, r.us === null ? none() : r.us ? core.tight(r.us) : "None"),
+    h("td", null, r.top ? `${r.top.name} ${core.tight(r.top.share)}` : none()), h("td", null, r.reads === core.MISSING ? none() : r.reads));
+}
+
+/** A country or a region on one line, with its share beside each figure. */
+function place(page, r, s, act) {
+  const on = Boolean(s.at) && s.at.kind === r.at.kind && (s.at.code || s.at.id) === (r.at.code || r.at.id);
+  const cell = (row) => h("td", {class: "is-num"}, !row ? none() : [(row.what === "sales" ? Math.round(row.value / 1e6) : row.value).toLocaleString("en-GB"), h("span", {class: "of"}, core.tight(row.share))]);
+  return h("tr", {class: on ? "is-on" : null, "data-id": r.id, onclick: () => act.pick(r.at)},
+    h("th", {scope: "row"}, h("button", {type: "button", "aria-pressed": String(on)}, r.name), r.more && h("span", {class: "soft more"}, r.more)),
+    people.split(page).map((m) => cell(r.figures[m.key])), figure(r.sites), figure(r.trials));
 }
 
 function site(r, s, act) {

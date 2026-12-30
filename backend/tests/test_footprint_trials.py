@@ -18,6 +18,7 @@ import footprint
 import footprint_check
 import footprint_registry as registry
 import footprint_trials as trials
+import footprint_views as views
 
 READ = "2026-12-28"
 SAMPLE = pathlib.Path(__file__).parent / "fixtures" / "ctgov_trial_sites.json"
@@ -163,7 +164,7 @@ HELD = [("NCT01", 43, 93, "Phase 3", "Recruiting", "2x6 5x2 3x2", "HAN"),
         ("NCT09", 99, None, "Phase 3", "Recruiting", "2x3", "")]
 COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc."), (53, "KRYS", "Krystal Biotech, Inc."),
              (19, "LEGN", "Legend Biotech Corporation"), (6, "JNJ", "Johnson & Johnson"),
-             (35, "VKTX", "Viking Therapeutics, Inc."), (99, "LLY", "Eli Lilly and Company")]
+             (35, "VKTX", "Viking Therapeutics, Inc."), (99, "ZZNR", "Unread Therapeutics, Inc.")]
 
 
 @pytest.fixture(scope="module")
@@ -209,6 +210,35 @@ def page(book, monkeypatch):
     return lambda ticker, **kw: footprint.for_company(book[0], ticker, root=book[1], **kw)
 
 
+@pytest.mark.parametrize("title, name", (
+    ("Study in Bladder Cancer (MK-3475-676/KEYNOTE-676)", "KEYNOTE-676"),
+    ("Study in Endometrial Cancer (MK-3475-B21 / KEYNOTE-B21 / ENGOT-en11 / GOG-3053)", "KEYNOTE-B21"),
+    ("Study in Breast Cancer (ASCENT-05/AFT-65 OptimICE-RD/GBG 119/NSABP B-63)", "ASCENT-05"),
+    ("Study in Prurigo Nodularis (STOP-PN1)", "STOP-PN1"),
+    ("Study in Lung Cancer (TROPION-Lung02).", "TROPION-Lung02"),
+    ("Study in Lupus (Breakfree-SLE)", "Breakfree-SLE"),
+    ("Study in Lupus (AUTOGRAPH - SLE/LN)", "AUTOGRAPH - SLE/LN"),
+    ("Study in Sickle Cell Disease (RUBY)", "RUBY"),
+    ("Study in Von Willebrand Disease (VIVID)", "VIVID"),
+    ("Study in Small Cell Lung Cancer (SCLC) [EMBOLD SCLC-301]", "EMBOLD SCLC-301"),
+    ("Study in Solid Tumors [TROPION-PanTumor04 (TP04)]", "TROPION-PanTumor04"),
+    ("HELIOS-B: A Study in Amyloidosis With Cardiomyopathy (ATTR-CM)", "HELIOS-B"),
+    # A disease, a code, a gene, a group, a drug and a plain remark name no study.
+    ("Study in Non-small Cell Lung Cancer (NSCLC)", ""),
+    ("Study in Alpha-1 Antitrypsin Deficiency (AATD)", ""),
+    ("Study in Glycogen Storage Disease Type Ia (GSDIa)", ""),
+    ("Study in Prostate Cancer (MK-5684-004)", ""),
+    ("Study in Lung Cancer (KRAS G12C)", ""),
+    ("Study in Lymphoma (BMT CTN 2203)", ""),
+    ("Study in Ovarian Cancer (ENGOT-ov107)", ""),
+    ("Study of a Vaccine Against Coronavirus Disease 2019 (COVID-19)", ""),
+    ("Study in Multiple Sclerosis (Ocrelizumab)", ""),
+    ("Substudy 06E: Study in Esophageal Cancer", ""),
+    ("Study in Healthy Adults", ""), ("", ""), (None, "")))
+def test_a_studys_name_is_read_from_its_title_where_the_registry_has_none(title, name):
+    assert trials.study_name(title) == name
+
+
 def test_a_trials_sites_are_counted_by_country_once_and_stopped_trials_not_at_all(page):
     held = page("BMRN")["trials"]
     assert [r["id"] for r in held["rows"]] == ["NCT01", "NCT02", "NCT03"]       # late stage first
@@ -237,7 +267,7 @@ def test_the_evidence_is_said_by_country_with_the_us_always_named(page):
     told = page("BMRN")["answers"]["trials"]
     assert told["lead"] == ("BioMarin's two late-stage trials list 16 sites in four countries: 50% in "
                             "China, 25% in the US and 12% in Spain.")
-    assert told["more"] == ("One lists no US site. Two have most of their sites in one country, one "
+    assert told["more"] == ("One lists no US site. Both have most of their sites in one country, one "
                             "of them in the US.")
 
 
@@ -271,11 +301,26 @@ def test_china_is_read_side_by_side_and_nought_is_not_unreported(page):
         "Nothing on file rests on China for Krystal Biotech.")
 
 
+def test_a_medicine_a_partner_sells_is_not_nothing_on_sale(page):
+    viking = page("VKTX")
+
+    def sales(*kinds):
+        viking["countries"] = [{"code": "JP", "kind": k, "product": "VK2735", "text": ""}
+                               for k in kinds]
+        return {b["key"]: b for b in views.china(viking)["bars"]}["sales"]
+
+    assert sales()["text"] == "Nothing on sale yet"
+    assert sales("cleared")["text"] == "Approved, no sales reported yet"
+    sold = sales("cleared", "sold")
+    assert (sold["share"], sold["text"]) == (None, "Not reported")
+    assert sold["note"] == "VK2735 is on sale. No sales by country are on file."
+
+
 def test_a_trial_run_only_in_china_is_counted_and_an_unread_company_is_not_cleared(page):
-    lilly = page("LLY")
-    assert lilly["china"]["only"] == ["NCT09"] and lilly["china"]["resting"] == ["NCT09"]
-    told = lilly["answers"]["china"]
-    assert told["lead"] == "China accounts for 100% of Eli Lilly's late-stage trial sites."
+    unread = page("ZZNR")
+    assert unread["china"]["only"] == ["NCT09"] and unread["china"]["resting"] == ["NCT09"]
+    told = unread["answers"]["china"]
+    assert told["lead"] == "China accounts for 100% of Unread's late-stage trial sites."
     assert "have not been read yet" in told["more"]
 
 
@@ -283,11 +328,11 @@ def test_a_company_opens_on_what_matters_most_for_it(page):
     assert page("BMRN")["opens"] == "plants" and "patients" not in page("BMRN")["views"]
     for ticker in ("KRYS", "LEGN"):                 # one therapy on sale, and its chain is on file
         got = page(ticker)
-        assert got["opens"] == "patients" and got["views"][-1] == "patients"
+        assert got["opens"] == "patients" and got["views"][-2:] == ["patients", "people"]
         assert {r["step"] for r in got["delivery"]} == set(footprint.DELIVERY)
         assert got["answers"]["patients"]["lead"] and got["answers"]["patients"]["more"]
     assert page("VKTX")["opens"] == "trials"        # nothing on sale
-    assert page("LLY")["opens"] == "trials"         # no site research
+    assert page("ZZNR")["opens"] == "trials"         # no site research
 
 
 def test_a_country_where_a_therapy_is_sold_or_cleared_names_its_source(page):
@@ -306,7 +351,7 @@ def test_an_earlier_day_has_no_trial_sites_and_says_when_they_were_first_read(pa
 
 
 def test_the_new_sentences_keep_the_house_style(page):
-    for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "LLY", "JNJ"):
+    for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         got = page(ticker)["answers"]
         for view in ("china", "trials", "patients"):
             for text in filter(None, (got.get(view) or {"lead": "", "more": ""}).values()):

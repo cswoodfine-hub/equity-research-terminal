@@ -6,7 +6,7 @@
 import * as core from "./core.js";
 import {h, add, shapeMark, icon} from "./dom.js";
 
-const {dateText, money, count, percent} = core;
+const {dateText, money, count, tight} = core;
 
 export const cap = (text, note) => h("h3", {class: "cap"}, text, note && h("span", {class: "cap-note"}, note));
 export const quiet = (...text) => h("p", {class: "quiet"}, text);
@@ -88,12 +88,12 @@ export function tariffOn(code, place) {
   const r = page_.tariff.countries[code], deal = page_.tariff.status === "agreement";
   if (!r) return null;
   return fact("US tariff", [code === "US" ? "Made in the US, so none" : `${r.rate}% on a patented medicine made in ${place}`,
-    deal && code !== "US" && h("span", {class: "dated-more"}, `${page_.name}'s own agreement sets it to nothing until ${dateText(page_.tariff.until)}`)], r);
+    deal && code !== "US" && h("span", {class: "dated-more"}, `${core.whose(page_.name)} own agreement sets it to nothing until ${dateText(page_.tariff.until)}`)], r);
 }
 /** A share of a whole on one line: what, how much of it, the figure and the percent. ``full``
  * is the share that fills the bar. A line that opens something is a button. */
-export function shareRow(name, share, figure, full, go) {
-  const kids = [h("span", {class: "share-name"}, name), h("span", {class: "share-bar", "aria-hidden": "true"}, share > 0 && h("i", {style: `width:${Math.max(1, 100 * share / (full || 1)).toFixed(1)}%`})),
-    h("span", {class: "share-n num"}, figure), h("span", {class: "share-p num"}, percent(share))];
-  return go ? h("button", {class: "share", type: "button", onclick: go}, kids) : h("div", {class: "share"}, kids);
+export function shareRow(name, share, figure, full, go, cls = "") {
+  const as = `share ${cls}`.trim(), kids = [h("span", {class: "share-name"}, name), h("span", {class: "share-bar", "aria-hidden": "true"}, share > 0 && h("i", {style: `width:${Math.max(1, 100 * share / (full || 1)).toFixed(1)}%`})),
+    h("span", {class: "share-n num"}, figure), h("span", {class: "share-p num"}, tight(share))];
+  return go ? h("button", {class: as, type: "button", onclick: go}, kids) : h("div", {class: as}, kids);
 }
