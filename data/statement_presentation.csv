@@ -1,0 +1,19 @@
+# What the Statements pages show where the figure on file is not the one a reader expects.
+# Read by backend/financials_view.py for display only: no valuation reads these rows, and
+# the stored figure is never changed.
+#
+# selling_added  the filer tags its selling costs under a name of its own, which the SEC's
+#   company facts leave out, so SG&A on file is administration alone. The value is the
+#   selling line as filed; the page shows the two together. A year with no row here shows
+#   no SG&A, not administration under that name.
+# split          a share split the filer's older years on file are not restated for. The
+#   value is new shares for one old, and it applies to every year up to and including
+#   fiscal_year: shares are multiplied by it and per-share figures divided.
+ticker,kind,fiscal_year,value,source
+NVO,selling_added,2020,32928000000,"Novo Nordisk 20-F for 2022 (0001628280-23-001868), income statement: sales and distribution costs (32,928)"
+NVO,selling_added,2021,37008000000,"Novo Nordisk 20-F for 2022 (0001628280-23-001868), income statement: sales and distribution costs (37,008)"
+NVO,selling_added,2022,46217000000,"Novo Nordisk 20-F for 2022 (0001628280-23-001868), income statement: sales and distribution costs (46,217)"
+NVO,selling_added,2023,56743000000,"Novo Nordisk 20-F for 2025 (0000353278-26-000012), income statement: sales and distribution costs (56,743)"
+NVO,selling_added,2024,62101000000,"Novo Nordisk 20-F for 2025 (0000353278-26-000012), income statement: sales and distribution costs (62,101)"
+NVO,selling_added,2025,64310000000,"Novo Nordisk 20-F for 2025 (0000353278-26-000012), income statement: sales and distribution costs (64,310)"
+NVO,split,2020,2,"Novo Nordisk split its shares two for one in September 2023. The 20-F for 2023 restates 2021 and after, so diluted shares on file fall from 4,606mm in 2021 to 2,340mm in 2020, the older years as first filed"
