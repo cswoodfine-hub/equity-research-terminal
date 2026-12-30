@@ -1416,6 +1416,8 @@ train merged. Read the ones for the code you touch.
 - 2026-12-30: [claude/project-thread-odby22, the third round: site records, sales and staff](docs/changes/folded/2026-12-30/claude-footprint-sites.md)
 - 2026-12-30: [FDA decision dates the calendar lacked (claude/project-thread-odby22)](docs/changes/folded/2026-12-30/claude-fda-decision-dates.md)
 - 2026-12-30: [claude/project-thread-xfdqww: the fix list of 29 December 2026](docs/changes/folded/2026-12-30/claude-project-thread-xfdqww.md)
+- 2026-12-30: [claude/project-thread-odby22, the fifth round: the Footprint tab's new layout and each medicine's supply chain](docs/changes/folded/2026-12-30/claude-footprint-layout.md)
+- 2026-12-30: [claude/project-thread-odby22, the fourth round: keeping the site records current](docs/changes/folded/2026-12-30/claude-footprint-upkeep.md)
 
 ## House style for generated text and UI copy
 
