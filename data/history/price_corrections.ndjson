@@ -4339,3 +4339,4 @@
 {"found_at": "2026-12-17 11:34:41", "id": 4339, "kind": "gate_call", "price_date": "2026-12-15", "recorded": 0.7807000279426575, "ref_key": "AUTL|2026-12-16|1084|3310", "settled": 0.781000018119812, "ticker": "AUTL"}
 {"found_at": "2026-12-17 11:34:41", "id": 4340, "kind": "gate_call", "price_date": "2026-12-15", "recorded": 15.039999961853027, "ref_key": "BAYN|2026-12-16|267|232", "settled": 15.050000190734863, "ticker": "BAYN"}
 {"found_at": "2026-12-17 11:34:41", "id": 4341, "kind": "gate_call", "price_date": "2026-12-15", "recorded": 0.3037000000476837, "ref_key": "CABA|2026-12-16|945|2057", "settled": 0.30399999022483826, "ticker": "CABA"}
+{"found_at": "2026-12-30 06:39:36", "id": 4342, "kind": "gate_call", "price_date": "2026-10-12", "recorded": 279.375, "ref_key": "ABBV|2026-10-12|290|1579", "settled": 281.1199951171875, "ticker": "ABBV"}
