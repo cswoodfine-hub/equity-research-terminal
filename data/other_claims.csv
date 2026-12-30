@@ -6,6 +6,8 @@
 # only the fair-value table (added 2026-12-28). Two are left out, because what is paid already runs through
 # the operating cash the other-costs charge is solved on: AbbVie's $25,374mm, mostly Skyrizi royalties to
 # Boehringer Ingelheim, and GSK's GBP 5,385mm long-term part, mostly ViiV's to Shionogi.
+# GSK's part due within a year, GBP 1,348mm, is the same payments to the same owners and is taken at nil below
+# (2026-12-30): XBRL tags it, so it was deducted while the charge already carried it.
 #
 # Long-term investments are taken at carrying value where the balance sheet prints a line for them and
 # net cash does not hold it (added 2026-12-28): Pfizer, Lilly, AbbVie, AstraZeneca and GSK. Sanofi's are read
@@ -116,6 +118,7 @@ PFE,long_term_investments,"long-term investments, not in net cash",asset,1331,20
 LLY,long_term_investments,"long-term investments, not in net cash",asset,4013,2026-09-30,"Lilly 10-Q for the third quarter of 2026, accession 0000059478-26-000108, balance sheet: noncurrent investments of $4,013 million","carrying value: public equities, private stakes and funds, and equity-method holdings"
 ABBV,long_term_investments,"long-term investments, not in net cash",asset,387,2026-09-30,"AbbVie 10-Q for the third quarter of 2026, accession 0001551152-26-000037, balance sheet: investments of $387 million",""
 AZN,long_term_investments,"long-term investments, not in net cash",asset,2223,2025-12-31,"AstraZeneca 20-F for 2025, accession 0001104659-26-019130, balance sheet: non-current other investments of $2,223m (Note 13)",""
+GSK,contingent_consideration,contingent consideration owed on past deals,liability,0,2025-12-31,"GSK 20-F for 2025, accession 0001131399-26-000004: GBP 1,348mm due within a year, mostly ViiV's to Shionogi, tagged ContingentConsiderationLiabilities","filed at GBP 1,348mm, taken as nil: GSK paid Shionogi GBP 1,277mm of it in 2025 inside operating cash flow, and GSK's other-costs charge is solved on that cash flow, so a year of these payments is already in every year's costs. The long-term part has been left out for the same reason",
 GSK,noncontrolling_interests,"ViiV's outside owner, Shionogi (21.7%)",liability,3084,2026-03-31,"GSK 6-K for the first quarter of 2026 (accession 0001654954-26-004051): ViiV Healthcare issued new shares to Shionogi for ""consideration of $2.125 billion"" in place of the 11.7% Pfizer held, and on 31 March 2026 Shionogi ""increased its economic interest to 21.7%"", GSK keeping 78.3%","the price paid for 11.7% taken to 21.7%: US$3,941mm, which is GBP 3,084mm at the book's 1.2781 dollars a pound of 28 December 2026 (the owner's choice, 29 December 2026). It stands in place of the filed line of minus GBP 421mm, an accounting balance that says nothing of what the stake is worth. Pfizer received US$1.875bn for the same 11.7%, which would give GBP 2,721mm. The book's own forecast of ViiV's medicines gives GBP 3.4bn to 3.7bn once ViiV's overheads and what it owes Shionogi on HIV sales come off. Read it again when the stake next changes hands, and each year as ViiV's patents run down"
 GSK,long_term_investments,"long-term investments, not in net cash",asset,1037,2025-12-31,"GSK 20-F for 2025, accession 0001131399-26-000004, balance sheet: other investments of GBP 1,037m",""
 #

@@ -129,7 +129,9 @@ def test_the_committed_curated_file_sources_every_row():
     for ticker, lines in rows.items():
         for line in lines:
             assert line["source"], f"{ticker} {line['item']} has no source"
-            assert line["value"] > 0, "a claim is stored with its sign, not a negative value"
+            assert line["value"] >= 0, "a claim is stored with its sign, not a negative value"
+            # A nil row takes a tagged line out, so it says why.
+            assert line["value"] > 0 or line.get("note"), f"{ticker} {line['item']} says no why"
 
 
 def test_sanofis_claims_run_both_ways_and_none_is_charged_twice():
