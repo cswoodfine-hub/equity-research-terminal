@@ -31,7 +31,7 @@ function hospitals(page, rows, own, act, opened) {
 
 export function patients(page, s, act, opened) {
   const own = core.therapy(page, s), rows = trialsOf(page, s);
-  if (!own) return [head("Not read yet", `How ${page.name}'s therapies are collected, made and delivered has not been read yet.`), hospitals(page, rows, own, act, opened)];
+  if (!own) return [head("Not read yet", `How ${core.whose(page.name)} therapies are collected, made and delivered has not been read yet.`), hospitals(page, rows, own, act, opened)];
   const steps = page.delivery.filter((d) => String(d.asset_id || d.product) === own.key);
   const {lead, more} = page.answers.patients, told = `${lead} ${more}`;
   const on = core.markets(page, s).filter((c) => c.kind === "sold").sort((a, b) => (b.code === "US") - (a.code === "US")), off = core.markets(page, s).filter((c) => c.kind === "cleared");

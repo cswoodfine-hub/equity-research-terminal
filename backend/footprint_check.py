@@ -21,7 +21,10 @@ import db
 import footprint_registry as registry
 from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, OFFICIAL,
                        PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
-                       SOLE, SOURCE_KINDS, STAGES, STEPS, day, for_company, load)
+                       SOLE, SOURCE_KINDS, SPREAD, STAGES, STEPS, day, for_company, load,
+                       numbers)
+from footprint_places import GROUPS
+from footprint_views import MEASURES, NOWHERE, REST, spread
 from footprint_words import money
 
 SEED = ROOT / "data" / "companies_seed.csv"
@@ -30,7 +33,11 @@ COAST = 0.1          # degrees a harbour plant may stand off the coast the outli
 FAR = 0.5            # and a town, which the outlines leave out where its island is small
 TWICE_KM = 10        # two points of one name this close are one town
 WHY = ("name", "postcode", "region")     # how the registry's point for a town was found wrong
+MANY = 10            # plants that make one medicine alike before it can be said to rest on none
 QUOTE_WORDS = 15     # a quote from a web page is shorter than this, and there is one a page
+# How a company says there is no other plant: "our sole supplier", "we rely entirely on" one
+# firm, or "our entire supply, without an approved back-up".
+ONLY = re.compile(r"\b(only|sole|single|one of two|entire|entirely)\b", re.I)
 
 # The evidence a subject like "site:novato-biomarin" is about, and the fields of a row that
 # say more than "this exists" and so need evidence of their own.
@@ -39,6 +46,9 @@ SUBJECTS = {"site": "sites", "role": "roles", "link": "links", "event": "events"
             "tariff": "tariffs", "count": "counts", "area": "by_country", "rule": "rules",
             "delivery": "delivery"}
 FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",)}
+# Evidence about a figure by country that is not for the figure itself: that a total's document
+# gives its parts too, line by line, and that a region's countries are the company's own list.
+ASIDE = {"area": ("parts", "covers")}
 # What the page prints in our own words, held to the house style.
 OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "roles": ("uses",),
              "links": ("note",), "events": ("title", "detail"),
@@ -54,6 +64,11 @@ DATES = {"sources": ("dated", "retrieved"), "sites": ("since", "from", "until"),
          "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",),
          "by_country": ("as_of", "from", "until"), "rules": ("from", "until"),
          "delivery": ("as_of", "from", "until")}
+# What the page reads as a number. A word here would stop the company's page from opening.
+WHOLE, REAL = r"\d+", r"-?\d+(\.\d+)?"
+NUMBERS = {"sites": {"lat": REAL, "lon": REAL}, "projects": {"amount": REAL, "jobs": WHOLE},
+           "tariffs": {"rate_pct": REAL}, "agreements": {"rate_pct": REAL},
+           **{table: {"asset_id": WHOLE} for table in ("links", "events", "countries", "delivery")}}
 ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "sites": {"status": SITE_STATUS, "precision": ("address", "postcode", "city"),
                      "country": COUNTRIES},
@@ -63,7 +78,8 @@ ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "events": {"kind": ("warning_letter", "rejection", "decision", "change")},
            "projects": {"status": PROJECT_STATUS},
            "countries": {"kind": COUNTRY_KINDS, "country": COUNTRIES},
-           "by_country": {"what": ("sales", "staff"), "area": ("", "*", *COUNTRIES)},
+           "by_country": {"what": tuple(what for _, what, _ in MEASURES),
+                          "area": ("", "*", *COUNTRIES)},
            "rules": {"country": COUNTRIES}, "delivery": {"step": DELIVERY},
            "tariffs": {"scope": ("country", "company", "class")},
            "agreements": {"status": ("agreement", "listed", "none")}}
@@ -157,6 +173,9 @@ def _shape(book: dict, ids: dict) -> list:
             for field, allowed in ALLOWED.get(table, {}).items():
                 if row[field] not in allowed:
                     out.append(f"{_name(table, row)}: {field} is {row[field] or 'blank'}")
+            for field, shape in NUMBERS.get(table, {}).items():
+                if row[field] and not re.fullmatch(shape, row[field]):
+                    out.append(f"{_name(table, row)}: {field} is not a number: {row[field]}")
             for field in ("ticker", "owner_ticker"):
                 if row.get(field) and row[field] not in covered:
                     out.append(f"{_name(table, row)}: {row[field]} is not covered")
@@ -175,19 +194,23 @@ def _shape(book: dict, ids: dict) -> list:
 
 def _places(book: dict, outlines=None) -> list:
     """One row a plant, each inside the country it names."""
-    out, numbers, points = [], {}, {}
+    out, held, points = [], {}, {}
     path = outlines or OUTLINES
     shapes = rings(path) if path.exists() else {}
     for row in book["sites"]:
         name = _name("sites", row)
         if not set(row["kind"].split(";")) <= set(SITE_KINDS):
             out.append(f"{name}: kind is {row['kind'] or 'blank'}")
-        if row["fei"] and numbers.setdefault(row["fei"], row["site_id"]) != row["site_id"]:
-            out.append(f"{name}: has the FDA number of {numbers[row['fei']]}")
+        for number in numbers(row):
+            if held.setdefault(number, row["site_id"]) != row["site_id"]:
+                out.append(f"{name}: has the FDA number of {held[number]}")
         where = (row["operator"].lower(), row["address"].lower(), row["city"].lower())
         if row["address"] and points.setdefault(where, row["site_id"]) != row["site_id"]:
             out.append(f"{name}: the same firm and address as {points[where]}")
         if row["country"] not in COUNTRIES:
+            continue
+        if not all(re.fullmatch(REAL, row[f]) for f in ("lat", "lon")):
+            out.append(f"{name}: no point on the map")
             continue
         lat, lon = float(row["lat"]), float(row["lon"])
         code = "PR" if row["region"] == "Puerto Rico" else row["country"]
@@ -202,7 +225,7 @@ def _tied(book: dict, ids: dict) -> list:
     with a role there."""
     out = []
     roles = {(r["ticker"], r["site_id"]) for r in book["roles"]}
-    numbers = {r["fei"] for r in book["sites"] if r["fei"]}
+    held = {n for r in book["sites"] for n in numbers(r)}
     for table in ("roles", "links", "events", "projects"):
         out += [f"{_name(table, r)}: no site {r['site_id']}" for r in book[table]
                 if r["site_id"] not in ids["sites"]]
@@ -210,17 +233,28 @@ def _tied(book: dict, ids: dict) -> list:
             if r["geo_source"] not in ids["sources"]]
     out += [f"{_name('links', r)}: no role for {r['ticker']} there" for r in book["links"]
             if (r["ticker"], r["site_id"]) not in roles]
+    tied = {r["site_id"] for r in book["links"]}
+    out += [f"{_name('sites', r)}: its note says no medicine is named there, and a link names one"
+            for r in book["sites"] if r["site_id"] in tied and "says which medicines" in r["note"]]
     for row in book["links"]:
         markets = set(filter(None, row["market"].split(";")))
-        if not markets <= {"US", "EU", "World"} or (not markets and row["stage"] != "planned"):
+        if not markets <= {"US", "EU", "World", "Asia"} or (not markets and row["stage"] != "planned"):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
+    # The page gathers a medicine's plants, origins and dates by its name.
+    called: dict = {}
+    for table in ("links", "events", "countries", "delivery"):
+        for row in book[table]:
+            if row["asset_id"]:
+                first = called.setdefault((row["ticker"], row["asset_id"]), row["product"])
+                if row["product"] != first:
+                    out.append(f"{_name(table, row)}: {row['product']} is {first} elsewhere")
     for row in book["inspections"]:
-        if row["fei"] not in numbers or row["source_id"] not in ids["sources"]:
+        if row["fei"] not in held or row["source_id"] not in ids["sources"]:
             out.append(f"{_name('inspections', row)}: no site or no source")
     for row in book["projects"]:
         if bool(row["amount"]) != bool(row["currency"]):
             out.append(f"{_name('projects', row)}: an amount and its currency go together")
-        if row["shared_with"] and row["shared_with"] not in ids["projects"]:
+        if not set(filter(None, row["shared_with"].split(";"))) <= set(ids["projects"]):
             out.append(f"{_name('projects', row)}: shares its amount with no such project")
         if not row["due_text"]:
             out.append(f"{_name('projects', row)}: says nothing on when")
@@ -229,8 +263,9 @@ def _tied(book: dict, ids: dict) -> list:
 
 def _areas(book: dict) -> list:
     """A part of sales or staff is part of a total of its own kind, no larger than it, and one
-    nobody states says why. Two rows for one country would count it twice."""
-    out, seen, parts = [], set(), {}
+    nobody states says why. Two rows for one country would count it twice, and a region says
+    which countries it is drawn on, or that no map can draw it."""
+    out, seen, parts, split = [], set(), {}, {}
     whole = {r["fact_id"]: r for r in book["by_country"] if r["area"] == "*"}
     for row in book["by_country"]:
         name, of = _name("by_country", row), whole.get(row["of"])
@@ -248,6 +283,22 @@ def _areas(book: dict) -> list:
             out.append(f"{name}: {row['area']} twice in one total")
         seen.add((row["of"], row["area"]))
         parts[row["of"]] = parts.get(row["of"], 0.0) + float(row["value"] or 0)
+        words = set(filter(None, row["covers"].split(";")))
+        strange = sorted(words - set(GROUPS) - set(COUNTRIES) - {REST, NOWHERE})
+        if strange:
+            out.append(f"{name}: covers {', '.join(strange)}")
+        elif not row["area"] and (not words or NOWHERE in words and len(words) > 1):
+            out.append(f"{name}: does not say which countries it covers")
+        elif row["value"]:
+            split.setdefault(row["of"], []).append({**row, "id": row["fact_id"]})
+    for of, rows in split.items():
+        drawn: dict = {}
+        for key, codes in spread(rows).items():
+            for code in codes:
+                drawn.setdefault(code, []).append(key)
+        twice = sorted(c for c, keys in drawn.items() if len(keys) > 1)
+        if twice:
+            out.append(f"by_country {of}: two of its parts cover {', '.join(twice[:5])}")
     # A total is rounded where its parts are not, so they may pass it by a hair.
     out += [f"by_country {key}: its parts come to {total:,.0f}, more than it"
             for key, total in parts.items() if total > float(whole[key]["value"]) * 1.001]
@@ -313,12 +364,17 @@ def _products(book: dict, conn) -> list:
     """The book's asset is the product named. Skipped without a book to ask."""
     if conn is None:
         return []
-    names = {str(r["id"]): " ".join(x for x in tuple(r)[1:] if x).lower() for r in conn.execute(
+    names = {str(r["id"]): _bare("".join(x for x in tuple(r)[1:] if x)) for r in conn.execute(
         "SELECT id, brand_name, generic_name, internal_code FROM assets")}
     return [f"{_name(table, row)}: asset {row['asset_id']} is not {row['product']}"
             for table in ("links", "events", "countries", "delivery") for row in book[table]
             if row["asset_id"]
-            and row["product"].lower().split()[0] not in names.get(row["asset_id"], "")]
+            and _bare(row["product"].split()[0]) not in names.get(row["asset_id"], "")]
+
+
+def _bare(name: str) -> str:
+    """A name with nothing but its letters and figures, as filers space them differently."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def _evidence(book: dict, ids: dict) -> list:
@@ -350,22 +406,32 @@ def _evidence(book: dict, ids: dict) -> list:
             if not fields:
                 whole.add(subject)
             for field in fields:
-                if field not in FIELDS.get(kind, ()):
+                if field not in FIELDS.get(kind, ()) + ASIDE.get(kind, ()):
                     out.append(f"{name}: {field} takes no evidence of its own")
                 parts.setdefault((subject, field), []).append(row)
     out += [f"source {source}: {len(quoted)} different quotes, and one is the most to print"
             for source, quoted in said.items() if len(quoted) > 1]
+    alike: dict = {}
+    for row in book["links"]:
+        if row["sole"] == SPREAD and row["stage"] == "commercial":
+            alike.setdefault((row["ticker"], row["product"], row["step"]), set()).add(row["site_id"])
     for kind, table in SUBJECTS.items():
         for row in book[table]:
             subject = f"{kind}:{row[KEYS[table]]}"
-            if subject not in whole:
+            if subject not in whole and (kind != "area"
+                                         or (f"area:{row['of']}", "parts") not in parts):
                 out.append(f"{subject}: nothing backs it")
+            # Being one of many is counted from the rows themselves, where every other claim
+            # about how many plants there are is the company's to make.
+            spread = kind == "link" and row["sole"] == SPREAD
+            n = len(alike.get((row["ticker"], row["product"], row["step"]), ())) if spread else 0
+            if spread and n < MANY:
+                out.append(f"{subject}: called one of many, and {n} plants are on file")
             out += [f"{subject}: nothing backs its {field}" for field in FIELDS.get(kind, ())
-                    if row[field] and (subject, field) not in parts]
+                    if row[field] and (subject, field) not in parts and not spread]
     out += [f"{subject}: called an only plant, and no quote says so"
             for (subject, field), rows in parts.items() if field == "sole"
-            and not any(re.search(r"\b(only|sole|single|one of two)\b", r["quote"], re.I)
-                        for r in rows)]
+            and not any(ONLY.search(r["quote"]) for r in rows)]
     return out
 
 

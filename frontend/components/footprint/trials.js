@@ -4,7 +4,7 @@
  * each site enrols.
  */
 
-import {MISSING, count, dateText, middle, ordered, percent} from "./core.js";
+import {MISSING, count, dateText, middle, ordered, tight} from "./core.js";
 
 export const PHASES = ["Phase 3", "Phase 2/3", "Phase 2", "Phase 1/2", "Phase 1", "Phase 4"];
 export const STATES = [
@@ -166,7 +166,7 @@ export function landmarks(page, rows, dots_) {
   const list = tally(page, rows).filter((c) => by.has(c.code)), most = list.length ? list[0].n : 1;
   return list.map((c) => ({
     site: {id: `country-${c.code}`, country: c.code, country_id: page.trials.countries[c.code][0], country_name: c.name, ...middle(by.get(c.code), (d) => d.n)},
-    mark: {dim: false, badges: [], r: 0, n: c.n, rank: c.n / most, title: c.name, figure: all < FEW ? count(c.n, "site") : percent(c.share)}}));
+    mark: {dim: false, badges: [], r: 0, n: c.n, rank: c.n / most, title: c.name, figure: all < FEW ? count(c.n, "site") : tight(c.share)}}));
 }
 
 /** What one country holds of the trials under the switch, and the trials that rest on it. */

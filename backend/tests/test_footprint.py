@@ -8,6 +8,7 @@ their sources: BioMarin's Novato plant and Novo Nordisk's Bloomington plant.
 import csv
 import datetime as dt
 import shutil
+import sqlite3
 
 import pytest
 
@@ -23,14 +24,22 @@ BMRN = {93: ("Voxzogo", 926.923), 638: ("Vimizim", 792.051), 543: ("Naglazyme", 
         51: ("Kuvan", 99.53), 408: ("Roctavian", 35.64), 3433: ("Galafold", None),
         3435: ("Pombiliti", None)}
 OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "VK2735", None),
-          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351)}
+          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351), 1197: (6, "Caplyta", None)}
+# Regeneron's row for Eylea HD counts what Bayer sells abroad, and its note says so. The split
+# beside it gives Regeneron's own part.
+EYLEA_NOTE = ("(In millions) U.S. ROW (f) Total EYLEA HD (a) $ 1,636.9 $ 932.7 $ 2,569.6: total "
+              "sales of the Regeneron-discovered product, U.S. and the rest of the world Bayer "
+              "sells, the basis of the quarterly rows on file")
+CAPLYTA_PACE = ("a 2026 run rate, not a reported year: the nine months of 2026 as reported, "
+                "$1,029mm, and the fourth quarter at the third quarter's pace, $398mm. FY2025 is "
+                "in no row on file")
 COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc.", 3221.253),
              (53, "KRYS", "Krystal Biotech, Inc.", 389.13),
              (19, "LEGN", "Legend Biotech Corporation", 1028.9),
              (6, "JNJ", "Johnson & Johnson", 94193.0), (35, "VKTX", "Viking Therapeutics, Inc.", 0.0),
              (16, "REGN", "Regeneron Pharmaceuticals Inc", 14342.9),
              (45, "INCY", "Incyte Corporation", 5141.242), (2, "NVO", "Novo Nordisk A/S", None),
-             (12, "SNY", "Sanofi", None), (99, "LLY", "Eli Lilly and Company", None)]
+             (12, "SNY", "Sanofi", None), (99, "ZZNR", "Unread Therapeutics, Inc.", None)]
 
 
 @pytest.fixture(scope="module")
@@ -54,9 +63,15 @@ def path(tmp_path_factory):
         if sales is not None:
             out.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit)"
                         " VALUES (?, 2025, 'FY', ?, 'USD')", (key, sales * 1e6))
-    # Two products with no row of their own: Vyjuvek is all of Krystal's revenue, and
-    # Pombiliti's 2025 sales are in the report of the company that sold it then.
-    for key, value, source in ((419, 389.13, "KRYS FY2025 10-K"), (3435, 112.508, "Amicus FY2025 10-K")):
+    out.execute("UPDATE asset_revenue SET note = ? WHERE asset_id = 491", (EYLEA_NOTE,))
+    out.executemany("INSERT INTO asset_revenue_regions (asset_id, fiscal_year, member, region,"
+                    " value, unit) VALUES (491, 2025, ?, ?, ?, 'USD')",
+                    [("U.S.", "US", 1636.9e6), ("ROW (Rest of world)", "INTL", 932.7e6)])
+    # Three products with no row of their own: Vyjuvek is all of Krystal's revenue, Pombiliti's
+    # 2025 sales are in the report of the company that sold it then, and Caplyta's figure is a
+    # year at the pace of this one, whatever year its source goes on to name.
+    for key, value, source in ((419, 389.13, "KRYS FY2025 10-K"), (1197, 1427.0, CAPLYTA_PACE),
+                               (3435, 112.508, "Amicus FY2025 10-K")):
         out.execute("INSERT INTO assumptions (asset_id, scenario, key, value, unit, source)"
                     " VALUES (?, 'base', 'base_revenue', ?, 'mm USD', ?)", (key, value, source))
     out.commit()
@@ -119,14 +134,25 @@ def _planted(tmp_path, table, key, edits, extra=None):
      "is not in United States"),
     ("sites", "novato-biomarin", {"lon": "122.534498"}, None, "is not in United States"),
     ("sites", "novato-biomarin", {}, {"site_id": "novato-again"}, "has the FDA number of"),
+    ("sites", "novato-biomarin", {"fei": "1;3005949964"}, None, "has the FDA number of"),
     ("sites", "novato-biomarin", {"country": "XX"}, None, "country is XX"),
     ("sites", "novato-biomarin", {"since": "a while ago"}, None, "since is not a date"),
     ("sites", "novato-biomarin", {"owner_ticker": "ZZZZ"}, None, "ZZZZ is not covered"),
+    ("sites", "novato-biomarin", {"note": "No source read says which medicines."}, None,
+     "and a link names one"),
     ("links", "novato-biomarin.voxzogo.biologic", {"step": "mixing"}, None, "step is mixing"),
     ("links", "novato-biomarin.voxzogo.biologic", {"site_id": "nowhere"}, None, "no site nowhere"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"market": "US;Mars"}, None, "market is US;Mars"),
     ("links", "novato-biomarin.voxzogo.biologic", {}, {"link_id": "made-up"}, "nothing backs it"),
     ("projects", "krys-astra", {"amount": "5000000"}, None, "an amount and its currency"),
     ("projects", "krys-astra", {"name": "ASTRA \u2014 second plant"}, None, "a dash in name"),
+    ("projects", "krys-astra", {"jobs": "Hundreds"}, None, "jobs is not a number: Hundreds"),
+    ("projects", "krys-astra", {"amount": "$5m", "currency": "USD"}, None, "amount is not a number"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"asset_id": "Voxzogo"}, None,
+     "asset_id is not a number"),
+    ("sites", "novato-biomarin", {"lat": ""}, None, "no point on the map"),
+    ("links", "novato-biomarin.voxzogo.biologic", {"product": "voxzogo"}, None,
+     "elsewhere"),
     ("inspections", None, {"result": "FAIL"}, None, "result is FAIL"),
 ])
 def test_a_planted_fault_is_caught(tmp_path, table, key, edits, extra, said):
@@ -148,6 +174,28 @@ def test_an_only_plant_needs_the_sources_words(tmp_path):
     (root / "evidence.csv").write_text(text, encoding="utf-8")
     assert any("called an only plant, and no quote says so" in line
                for line in footprint_check.problems(footprint.load(root)))
+
+
+@pytest.mark.parametrize("quote, says", [
+    ("KKC is our sole supplier of commercial quantities of Crysvita.", True),
+    ("We rely entirely on MannKind to manufacture Tyvaso DPI", True),
+    ("We manufacture our entire supply of Orenitram without an approved back-up site.", True),
+    ("one of two manufacturing facilities for VIMIZIM", True),
+    ("We manufacture Orenitram drug product at this location.", False),
+])
+def test_how_a_company_says_there_is_no_other_plant(quote, says):
+    assert bool(footprint_check.ONLY.search(quote)) is says
+
+
+def test_a_products_name_is_read_however_it_is_spaced():
+    book = sqlite3.connect(":memory:")
+    book.row_factory = sqlite3.Row
+    book.execute("CREATE TABLE assets (id, brand_name, generic_name, internal_code)")
+    book.execute("INSERT INTO assets VALUES (754, 'Novo Rapid And Novo Log', NULL, NULL)")
+    rows = {t: [] for t in ("links", "events", "countries", "delivery")}
+    for name, faults in (("NovoRapid / NovoLog", 0), ("Novo Rapid", 0), ("Ozempic", 1)):
+        rows["links"] = [{"link_id": "one", "asset_id": "754", "product": name}]
+        assert len(footprint_check._products(rows, book)) == faults
 
 
 def test_the_registers_hold_no_contact_details():
@@ -218,11 +266,37 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
     assert novato["only"] == pytest.approx(2_054.141e6)
     assert novato["only_share"] == pytest.approx(0.638, abs=0.001)
     assert got["answers"]["plants"]["lead"] == (
-        "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines made at only one "
-        "BioMarin plant: Novato, California.")
+        "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines whose active "
+        "ingredients are made at only one BioMarin plant: Novato, California.")
     assert got["answers"]["plants"]["more"].startswith(
-        "Plants are on file for medicines that made 94% of 2025 revenue.")
+        "Plants are on file for 97% of 2025 revenue; Roctavian, $36m, is the largest gap.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
+
+
+def test_the_plant_with_no_second_is_named_beside_the_one_most_sales_pass_through():
+    """Tyvaso DPI is finished only at MannKind's plant. United makes its active ingredient, and
+    those of its other medicines, at Silver Spring."""
+    def link(step, sole=""):
+        return {"mine": True, "counted": True, "product": "Tyvaso DPI", "step": step,
+                "sole": sole, "stage": "commercial"}
+
+    def site(key, place, share, only, *links):
+        return {"id": key, "place": place, "links": list(links), "revenue": {
+            "value": share * 3.18e9, "size": share * 3.18e9, "share": share, "unit": "USD",
+            "year": 2025, "booked_by": None, "products": ["Tyvaso DPI"], "others": [],
+            "only": only * 3.18e9, "only_share": only,
+            "only_products": ["Tyvaso DPI"] if only else []}}
+
+    page = {"name": "United Therapeutics", "researched": {"on": TODAY}, "products": [],
+            "matters": ["spring", "danbury"],
+            "revenue": {"total": {"year": 2025}, "placed_share": 1.0, "unplaced": []},
+            "sites": [site("spring", "Silver Spring, Maryland", 0.98, 0, link("api")),
+                      site("danbury", "Danbury, Connecticut", 0.41, 0.41, link("fill", "only"),
+                           link("device", "only"))]}
+    lead, more = words.plants(page)
+    assert lead == ("41% of United Therapeutics' 2025 revenue, $1.30bn, comes from Tyvaso DPI, its "
+                    "finished dose made at only one plant: Danbury, Connecticut.")
+    assert more == "Medicines bringing in 98% pass through Silver Spring, Maryland."
 
 
 def test_each_product_counts_once_at_a_plant_however_many_steps_it_has_there(page):
@@ -237,16 +311,88 @@ def test_sales_another_company_booked_are_shown_apart_and_not_in_the_share(page)
     """Amicus reported Pombiliti's 2025 sales. BioMarin bought it in April 2026."""
     got = page("BMRN")
     pombiliti = next(p for p in got["products"] if p["name"] == "Pombiliti")
-    assert pombiliti["revenue"]["basis"] == "forecast base" and not pombiliti["inside"]
-    assert pombiliti["share"] is None
-    placed = sum(v[1] for k, v in BMRN.items() if v[1] and k not in (51, 408))
+    assert pombiliti["revenue"]["basis"] == "reported" and pombiliti["revenue"]["by"] == "Amicus"
+    assert pombiliti["share"] is None and not pombiliti["inside"]
+    placed = sum(v[1] for k, v in BMRN.items() if v[1] and k != 408)
     assert got["revenue"]["placed_share"] == pytest.approx(placed / 3221.253, abs=1e-6)
-    assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Kuvan", "Roctavian"]
+    assert [u["name"] for u in got["revenue"]["unplaced"]] == ["Roctavian"]
 
 
 def test_a_product_filed_nowhere_by_line_takes_the_base_its_forecast_starts_from(page):
     pittsburgh = _site(page("KRYS"), "pittsburgh-krystal")["revenue"]
     assert pittsburgh["value"] == pytest.approx(389.13e6) and pittsburgh["share"] == 1.0
+    vyjuvek = next(p for p in page("KRYS")["products"] if p["name"] == "Vyjuvek")["revenue"]
+    assert (vyjuvek["year"], vyjuvek["basis"], vyjuvek["by"]) == (2025, "reported", "")
+
+
+def test_a_years_pace_is_dated_by_its_own_year_and_is_no_share_of_the_last_one(page):
+    """Caplyta's figure is 2026 at the pace so far. Its source names FY2025 as well, which is
+    how 2026 run rates were once shown as 2025 sales."""
+    got = page("JNJ")
+    caplyta = next(p for p in got["products"] if p["name"] == "Caplyta")
+    assert (caplyta["revenue"]["year"], caplyta["revenue"]["basis"]) == (2026, "pace")
+    assert not caplyta["inside"] and caplyta["share"] is None
+    plant = _site(got, "evionnaz-siegfried")["revenue"]
+    assert plant["value"] == 0 and plant["share"] is None
+    assert plant["size"] == pytest.approx(1427e6) and plant["unit"] == "USD"
+    assert [(o["name"], o["year"], o["basis"]) for o in plant["others"]] == [
+        ("Caplyta", 2026, "pace")]
+    # A page read as of a past day has no pace to give: it was worked out this year.
+    before = page("JNJ", as_of="2026-03-01")
+    assert next(p for p in before["products"] if p["name"] == "Caplyta")["revenue"] is None
+
+
+def test_a_row_that_counts_a_partners_sales_gives_the_companys_own_part(page, conn):
+    """Bayer sells Eylea outside the US, and its sales are no part of Regeneron's revenue."""
+    got = page("REGN")
+    eylea = next(p for p in got["products"] if p["asset_id"] == 491)
+    assert eylea["revenue"]["value"] == pytest.approx(1636.9e6)
+    assert eylea["revenue"]["partner"] == "Bayer" and eylea["inside"]
+    assert eylea["share"] == pytest.approx(1636.9 / 14342.9)
+    assert got["revenue"]["placed_share"] == pytest.approx(1636.9 / 14342.9)
+    # With no split on file it is shown whole and is nobody's share.
+    reading = footprint.Reading(conn, TODAY)
+    row = {"asset_id": 491, "fiscal_year": 2024, "value": 1441e6, "unit": "USD", "note": EYLEA_NOTE}
+    assert reading._booked(row) == {"value": 1441e6, "unit": "USD", "year": 2024,
+                                    "basis": "reported", "by": "it and Bayer", "partner": ""}
+
+
+def _by_press_alone(reading, site_id, product):
+    """The same registers, with nothing better than trade press tying a medicine to a plant."""
+    press = next(key for key, s in reading.sources.items() if s["kind"] == "press")
+    for row in reading.links:
+        if row["site_id"] == site_id and row["product"] == product:
+            subject = f"link:{row['link_id']}"
+            reading.evidence[subject] = [{**r, "source_id": press}
+                                         for r in reading.evidence[subject]]
+
+
+def test_what_is_surely_made_at_a_plant_leaves_the_weaker_ties_out(conn):
+    """The page's evidence box draws a plant at what sources rated A or B tie to it."""
+    reading = footprint.Reading(conn, TODAY)
+    whole = reading.site("novato-biomarin", "BMRN")["revenue"]
+    assert whole["firm"] is None                     # nothing weaker there, so nothing to say twice
+    _by_press_alone(reading, "novato-biomarin", "Voxzogo")
+    novato = reading.site("novato-biomarin", "BMRN")["revenue"]
+    assert novato["value"] == whole["value"]
+    assert novato["firm"]["value"] == pytest.approx(whole["value"] - 926.923e6)
+    assert "Voxzogo" in novato["products"] and "Voxzogo" not in novato["firm"]["products"]
+
+
+def test_a_plant_tied_to_its_medicines_by_trade_press_alone_says_so():
+    def link(product, rating, value):
+        return {"product": product, "mine": True, "counted": True, "rating": rating,
+                "revenue": {"value": value}}
+    both = {"links": [link("One", "D", 5), link("Two", "D", 3)]}
+    assert words._by_word(both, ["One", "Two"]) == "Only trade press ties them to this plant."
+    assert words._by_word(both, ["One"]) == "Only trade press ties it to this plant."
+    most = {"links": [link("One", "D", 5), link("Two", "B", 3)]}
+    assert words._by_word(most, ["One", "Two"]) == "Only trade press ties One to this plant."
+    # A smaller medicine is marked on the plant's own card, and one better source is enough.
+    few = {"links": [link("One", "B", 5), link("Two", "D", 3)]}
+    backed = {"links": [link("One", "D", 5), link("One", "C", 5)]}
+    assert words._by_word(few, ["One", "Two"]) == ""
+    assert words._by_word(backed, ["One"]) == ""
 
 
 def test_a_partners_sales_carry_no_share_of_the_companys_own(page):
@@ -259,7 +405,8 @@ def test_packing_testing_and_release_put_no_sales_on_a_plant(page):
     sites = {s["id"]: s for s in page("LEGN")["sites"]}
     for name in ("lancaster-eurofins", "rockville-bioreliance", "leiden-janssen"):
         assert sites[name]["revenue"]["size"] == 0, name
-        assert not any(l["counted"] for l in sites[name]["links"]), name
+        ours = [l for l in sites[name]["links"] if l["product"] == "Carvykti"]
+        assert ours and not any(l["counted"] for l in ours), name
 
 
 def test_only_a_product_on_sale_counts(page):
@@ -273,26 +420,247 @@ def test_only_a_product_on_sale_counts(page):
     assert viking["matters"] and viking["answers"]["plants"]["lead"].startswith("Viking has nothing on sale")
 
 
+def _alike(tmp_path, n):
+    """The registers with Vyjuvek made at ``n`` plants alike and nowhere else."""
+    root = tmp_path / "alike"
+    shutil.copytree(footprint.REGISTERS, root)
+    book = footprint.load(root)
+    ours = [r for r in book["links"] if r["product"] == "Vyjuvek" and r["stage"] == "commercial"]
+    gone = {f"link:{r['link_id']}" for r in ours}
+    known = {r["site_id"] for r in book["roles"] if r["ticker"] == "KRYS"}
+    places = [s["site_id"] for s in book["sites"] if s["country"] == "US"
+              and s["site_id"] not in known][:n]
+    links = [{**ours[0], "link_id": f"{at}.vyjuvek.fill", "site_id": at, "step": "fill",
+              "sole": "one_of_many", "note": ""} for at in places]
+    backed = next(r for r in book["evidence"] if gone & set(r["subject"].split(";")))
+    roles = [{**next(r for r in book["roles"] if r["ticker"] == "KRYS"), "site_id": at,
+              "role_id": f"KRYS.{at}", "role": "contract"} for at in places]
+    tables = {"links": [r for r in book["links"] if r not in ours] + links,
+              "roles": book["roles"] + roles,
+              "evidence": [{**r, "subject": ";".join(s for s in r["subject"].split(";")
+                                                      if s not in gone)} for r in book["evidence"]
+                           if set(r["subject"].split(";")) - gone]
+              + [{**backed, "fields": "", "subject": f"link:{r['link_id']};role:KRYS.{r['site_id']}"}
+                 for r in links]}
+    for table, rows in tables.items():
+        with open(root / f"{table}.csv", "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+    return root, places
+
+
+def test_a_dose_made_at_many_plants_alike_rests_on_none_of_them(conn, tmp_path):
+    """A scan's dose is made at the pharmacy nearest the patient. Each is lit, none is sized,
+    and the medicine still counts as one whose plants are known."""
+    root, places = _alike(tmp_path, 12)
+    assert footprint_check.problems(footprint.load(root)) == []
+    got = footprint.for_company(conn, "KRYS", as_of=TODAY, root=root)
+    made = [s for s in got["sites"] if s["id"] in places]
+    assert len(made) == 12 and all(s["revenue"]["size"] == 0 for s in made)
+    assert made[0]["revenue"]["spread"] == [{"name": "Vyjuvek", "plants": 12}]
+    vyjuvek = next(p for p in got["products"] if p["name"] == "Vyjuvek")
+    assert vyjuvek["alike"] == 12 and vyjuvek["placed"]
+    assert got["revenue"]["placed_share"] == 1.0
+    assert got["answers"]["plants"]["lead"] == (
+        "100% of Krystal Biotech's 2025 revenue, $389m, comes from Vyjuvek, which 12 plants "
+        "each make for patients nearby.")
+
+
+def test_a_few_plants_are_not_many(tmp_path):
+    root, _ = _alike(tmp_path, 3)
+    assert any("called one of many, and 3 plants are on file" in line
+               for line in footprint_check.problems(footprint.load(root)))
+
+
+def test_what_is_left_beside_a_spread_dose_is_said():
+    top = {"id": "a", "place": "North Billerica, Massachusetts",
+           "revenue": {"value": 4e8, "size": 4e8, "share": 0.27}, "links": []}
+    scan = {"name": "Pylarify", "alike": 68, "inside": True, "share": 0.64,
+            "revenue": {"value": 9.89e8, "unit": "USD", "year": 2025}}
+    lead, more = words.plants({"name": "Lantheus", "researched": {"on": TODAY}, "matters": ["a"],
+                               "sites": [top], "products": [scan]})
+    assert lead == ("64% of Lantheus' 2025 revenue, $989m, comes from Pylarify, which 68 plants "
+                    "each make for patients nearby.")
+    assert more == ("Of the rest, North Billerica, Massachusetts matters most, with 27% of "
+                    "revenue.")
+
+
 def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_makes_it(page):
     """Krystal's second plant is built and makes nothing for sale, so it carries no revenue and
     the answer still says it is there."""
     got = page("KRYS")
     assert got["answers"]["plants"]["lead"].endswith("comes from Vyjuvek, made in Pittsburgh, Pennsylvania.")
-    assert got["answers"]["plants"]["more"].startswith("One more plant is lined up: ASTRA, Coraopolis.")
+    assert got["answers"]["plants"]["more"].startswith(
+        "No other plant on file does the same. One more plant is lined up: ASTRA, Coraopolis.")
     assert _site(got, "coraopolis-krystal")["revenue"]["size"] == 0
+
+
+# --- how the opening lines say it -------------------------------------------------------------
+
+@pytest.mark.parametrize("names, steps, said", [
+    (["A"], {"api"}, "A, its active ingredient made in Tianjin"),
+    (["A", "B"], {"fill", "device"}, "A and B, their finished doses made in Tianjin"),
+    (["A", "B", "C", "D"], {"fill"}, "four medicines whose finished doses are made in Tianjin"),
+    (["A"], {"api", "fill"}, "A, made in Tianjin"),
+    (["A"], {"cells"}, "A, made in Tianjin"),
+])
+def test_a_plant_is_said_to_make_the_half_it_makes(names, steps, said):
+    assert words._made(names, steps, "in Tianjin") == said
+
+
+def test_an_only_plant_is_said_with_the_half_it_makes():
+    assert (words._made(["A"], {"fill"}, "at only one plant: Tianjin")
+            == "A, its finished dose made at only one plant: Tianjin")
+
+
+@pytest.mark.parametrize("steps, said", [
+    ({"A": {"fill": set()}}, "No other plant on file does the same."),
+    ({"A": {"fill": {"x"}}}, "One other plant on file does the same."),
+    ({"A": {"api": {"x", "y"}, "fill": {"x", "y"}}}, "Two other plants on file do the same."),
+    ({"A": {"api": {"x"}, "fill": {"y"}}}, "Two other plants on file do the same between them."),
+    ({"A": {"api": set(), "fill": {"x"}}}, "No other plant on file makes its active ingredient."),
+    ({"A": {"fill": {"x"}}, "B": {"fill": {"y"}}}, "Other plants on file do the same for both."),
+    ({"A": {"fill": {"x"}}, "B": {"fill": set()}, "C": {"fill": set()}},
+     "Other plants on file do the same for one of the three."),
+    ({"A": {"api": set(), "fill": {"x"}}, "B": {"fill": set()}},
+     "Other plants on file do part of the work for one of the two, and all of it for none."),
+    ({"A": {"fill": set()}, "B": {"fill": set()}},
+     "No other plant on file does the same for any of them."),
+])
+def test_whether_another_plant_does_the_same_is_said(steps, said):
+    """A plant that fills the dose is no stand-in for the one that makes its ingredient."""
+    assert words._backup(steps) == said
+
+
+def _held(name="Ionis", **over):
+    """As much of a page as the opening lines read."""
+    return {"name": name, "researched": {"on": TODAY}, "gaps": [], "products": [], "sites": [],
+            "revenue": {"unplaced": []}, "by_country": [], "countries": [], "delivery": [], **over}
+
+
+def test_a_company_with_no_maker_on_file_says_what_is_not_known():
+    plant = {"group": "own", "status": "operating", "links": []}
+    page = _held(sites=[plant], gaps=["Its filings name no maker."],
+                 revenue={"unplaced": [{"name": "Tryngolza"}]})
+    assert words._nothing(page) == ("No plant on file is known to make what Ionis sells.",
+                                    "Its filings name no maker.")
+    page["revenue"]["unplaced"] = []
+    assert words._nothing(page)[0] == (
+        "No plant on file is known to make what Ionis hopes to sell.")
+    plant["status"] = "closed"
+    assert words._nothing(page)[0] == "No plant is on file for Ionis."
+
+
+def test_who_will_make_a_first_medicine_is_said_no_more_surely_than_it_is_known():
+    def plant(n, mark, group="contract", operator="Akeso"):
+        return {"group": group, "operator": operator, "place": f"Town {n}", "country": "CN",
+                "country_name": "China", "status": "operating", "links": [{
+                    "mine": True, "stage": "planned", "step": "biologic", "market": ["US"],
+                    "product": "Ivonescimab", "note": "By 2027.", "evidence": [{"mark": mark}]}]}
+    says = lambda *sites: words._lined_up(_held("Summit", sites=list(sites)))
+    assert says(plant(1, "judgement"), plant(2, "judgement")) == (
+        "Summit has nothing on sale. Akeso is lined up to make Ivonescimab, at one or more of two "
+        "plants on file.", "Both are in China.")
+    assert says(plant(1, "reported"), plant(2, "reported"))[0] == (
+        "Summit has nothing on sale. Two plants of Akeso are lined up to make Ivonescimab.")
+    assert says(plant(1, "reported")) == (
+        "Summit has nothing on sale. Akeso's plant in Town 1 is lined up to make the active "
+        "ingredient of Ivonescimab.", "By 2027.")
+    assert says(plant(1, "reported", "own", "Summit"))[0] == (
+        "Summit has nothing on sale. Its own plant in Town 1 is lined up to make the active "
+        "ingredient of Ivonescimab.")
+
+
+def _plant(product, stage, step="cells", place="Newark, California", group="own", market=("US",)):
+    return {"group": group, "operator": "Catalent", "place": place, "country": "US",
+            "country_name": "United States", "status": "operating", "built": True, "links": [{
+                "mine": True, "stage": stage, "step": step, "market": list(market), "note": "",
+                "counted": stage == "commercial", "product": product, "evidence": [{"mark": ""}]}]}
+
+
+def test_a_company_with_no_sales_at_a_plant_says_what_its_plants_do():
+    """Trials only, sold by a partner, approved and not yet sold: none of them is the same as
+    having no plant that makes what the company hopes to sell."""
+    def says(sites, *countries, name="Allogene"):
+        return words._unplaced(_held(name, sites=sites, gaps=["Not named."], countries=[
+            {"kind": kind, "product": product, "name": place} for kind, product, place in countries]))
+
+    trials = [_plant("ALLO-316", "clinical"), _plant("ALLO-329", "clinical")]
+    assert says(trials[:1]) == ("Allogene has nothing on sale. Its own plant in Newark, California "
+                                "makes ALLO-316 for trials.", "Not named.")
+    assert says(trials)[0] == ("Allogene has nothing on sale. Two plants on file make ALLO-316 and "
+                               "ALLO-329 for trials.")
+    # A plant for trials is not the maker of an approved medicine.
+    assert says(trials, ("cleared", "Kresladi", "United States"), name="Rocket")[0] == (
+        "Kresladi is approved, and no plant on file is known to make it.")
+    # A plant that already makes others for trials says so before what it is lined up for.
+    both = _plant("CNTY-813", "planned")
+    both["links"] += _plant("CNTY-101", "clinical")["links"] + _plant("CNTY-308", "clinical")["links"]
+    assert says([both], name="Century")[0] == (
+        "Century has nothing on sale. Its own plant in Newark, California makes CNTY-101 and "
+        "CNTY-308 for trials, with CNTY-813 to follow.")
+    # Sold in one place, and a plant lined up to make it for another.
+    planned = [_plant("Kostaive", "planned", "biologic", "Madison, Wisconsin", "contract", ("EU",))]
+    sold = ("sold", "Kostaive", "Japan")
+    assert says(planned, sold, name="Arcturus")[0] == (
+        "Kostaive is on sale in Japan. Catalent's plant in Madison, Wisconsin is lined up to make "
+        "its active ingredient for the EU.")
+    planned[0]["links"][0]["step"] = "vector"
+    assert says(planned, sold, name="Arcturus")[0].endswith("is lined up to make it for the EU.")
+    # On sale, made at a plant on file, and no sales figure to go with it.
+    assert says([_plant("Ebvallo", "commercial")], ("sold", "Ebvallo", "France"), name="Atara") == (
+        "One plant on file makes Ebvallo. Its sales are not on file.", "Not named.")
+    # Signing off a batch is not making it.
+    assert says([_plant("Ubeslo", "planned", "release")])[0] == (
+        "No plant on file is known to make what Allogene hopes to sell.")
+
+
+def test_a_therapy_on_sale_with_no_chain_on_file_is_not_said_to_be_missing():
+    page = _held("Atara", sites=[_plant("Ebvallo", "commercial")])
+    assert words.patients(page) == ("How Ebvallo reaches patients is not on file.", "")
+    page["sites"] = [_plant("ATA3219", "clinical")]
+    assert words.patients(page)[0] == "Atara has no cell, gene or radioligand therapy on sale."
+
+
+def test_two_plants_are_both_or_neither():
+    page = _held("Kyverna", tariff={"status": "none", "countries": {}, "from": "", "until": ""},
+                 sites=[{**_plant("KYV-101", "planned"), "fda": {"state": state}}
+                        for state in ("NAI", "unknown")])
+    page["tariff"]["countries"] = {"US": {"rate": 0.0}}
+    assert words.standing(page)[0].startswith("Neither of Kyverna's two plants on file had")
+    assert words.supply(page)[1] == "Both of its plants on file are in the US."
+
+
+def test_a_date_carried_into_a_sentence_keeps_its_capitals():
+    assert [words._lower(text) for text in ("Late 2027", "H1 2027", "Q3 2027", "2028")] == [
+        "late 2027", "H1 2027", "Q3 2027", "2028"]
+
+
+def test_a_supplier_in_china_is_said_to_make_what_it_makes():
+    made = {"mine": True, "counted": True, "step": "api"}
+    page = {"name": "Lantheus", "china": {"made": ["Pylarify"], "to_us": []}, "sites": []}
+    site = {"group": "contract", "operator": "Asymchem", "links": [made]}
+    assert words._there(page, [site]) == (
+        "One Lantheus supplier is in China: Asymchem, which makes the active ingredient of "
+        "Pylarify.")
+    site["links"].append({**made, "step": "fill"})
+    assert words._there(page, [site]).endswith("Asymchem, which makes Pylarify.")
 
 
 # --- regulators ------------------------------------------------------------------------------
 
 def test_one_plant_reaches_three_covered_companies(page):
-    """Bloomington: two official action results, a warning letter and two rejections."""
+    """Bloomington: two official action results, a warning letter and three rejections. Every
+    company that uses it sees the same record and the same list of users."""
     seen = [_site(page(t), "bloomington-novo") for t in ("NVO", "REGN", "INCY")]
     for site in seen:
-        assert {u["ticker"] for u in site["users"]} == {"NVO", "REGN", "INCY"}
+        assert [u["ticker"] for u in site["users"]] == [u["ticker"] for u in seen[0]["users"]]
+        assert {"NVO", "REGN", "INCY"} <= {u["ticker"] for u in site["users"]}
         assert site["fda"]["state"] == "OAI" and site["fda"]["ended"] == "2026-04-24"
         assert "2025-07-14" in {h["ended"] for h in site["fda"]["history"] if h["result"] == "OAI"}
         kinds = [e["kind"] for e in site["events"]]
-        assert kinds.count("rejection") == 2 and kinds.count("warning_letter") == 1
+        assert kinds.count("rejection") == 3 and kinds.count("warning_letter") == 1
 
 
 def test_no_inspection_listed_is_never_a_clean_record(page):
@@ -309,6 +677,45 @@ def test_two_areas_on_one_day_read_as_the_worse(conn):
         {"ended": "2026-01-01", "result": r, "area": a, "citations": ""}
         for r, a in (("NAI", "Drug Quality Assurance"), ("OAI", "Blood and Blood Products"))]
     assert reading.fda({"fei": "1"})["state"] == "OAI"
+
+
+def test_a_plant_under_two_fda_numbers_is_read_under_both(conn):
+    reading = footprint.Reading(conn, TODAY)
+    for number, ended, result in (("1", "2026-01-01", "NAI"), ("2", "2026-05-01", "VAI")):
+        reading.inspections[number] = [{"ended": ended, "result": result, "citations": "",
+                                        "area": "Drug Quality Assurance"}]
+    got = reading.fda({"fei": "1;2"})
+    assert (got["state"], got["ended"], len(got["history"])) == ("VAI", "2026-05-01", 2)
+    assert reading.fda({"fei": "1"})["state"] == "NAI"
+
+
+def test_a_plant_only_an_asian_licence_names_is_never_a_us_source(conn):
+    """A Taiwan or Singapore licence shows who makes it, not what is shipped to the US."""
+    reading = footprint.Reading(conn, TODAY)
+    site = reading.site("novato-biomarin", "BMRN")
+    row = next(l for l in site["links"] if l["counted"])
+
+    def named(*markets):
+        links = [{**row, "market": m.split(";")} for m in markets]
+        found = reading.products("BMRN", [{**site, "links": links}])[0][0]
+        return [k for k in ("us_named", "eu_only", "asia_only") if found[k]]
+    assert named("Asia") == ["asia_only"]
+    assert named("Asia", "EU") == named("EU;Asia") == ["eu_only"]
+    assert named("Asia", "EU", "US") == named("World;Asia") == ["us_named"]
+
+
+def test_a_medicine_two_companies_sell_is_listed_once_on_each_page(conn):
+    """Dupixent is Sanofi's asset and Regeneron's, so a plant has a row for each of them."""
+    reading = footprint.Reading(conn, TODAY)
+    row = next(l for l in reading.links
+               if l["site_id"] == "bloomington-novo" and l["ticker"] == "REGN")
+    reading.links.append({**row, "ticker": "NVO", "asset_id": ""})
+
+    def rows(ticker=None):
+        return [l["mine"] for l in reading.site("bloomington-novo", ticker)["links"]
+                if (l["product"], l["step"]) == (row["product"], row["step"])]
+    assert rows("REGN") == rows("NVO") == [True]
+    assert len(rows()) == 2 and rows("INCY") == [False, False]
 
 
 # --- tariffs and projects --------------------------------------------------------------------
@@ -329,6 +736,62 @@ def test_an_amount_printed_for_two_sites_is_counted_once():
         {"ahead": True, "amount": 5e8, "currency": "USD", "due": "", "due_text": "", "id": "three",
          "name": "Three", "shared_with": ""}]})
     assert "$2.50bn announced" in got and got.startswith("Three projects")
+    trio = [{**shared, "id": a, "name": a, "shared_with": ";".join({"one", "two", "three"} - {a})}
+            for a in ("one", "two", "three")]
+    assert "$2.00bn announced" in words.capacity({"name": "A", "researched": {}, "projects": trio})[0]
+
+
+def _project(name, status, due="", text="No date given"):
+    return {"id": name, "name": name, "status": status, "ahead": status in footprint.AHEAD,
+            "leaving": status in footprint.LEAVING, "amount": None, "currency": "", "due": due,
+            "due_text": text, "shared_with": ""}
+
+
+@pytest.mark.parametrize("projects, lead, more", [
+    ([_project("Exit from Elm", "closing", "2028-06", "By 30 June 2028")],
+     "No new capacity is on file for A, and one site or line is closing.",
+     "Exit from Elm, by 30 June 2028."),
+    ([_project("Elm sale", "selling"), _project("Oak sale", "selling", "2027-09", "By September 2027"),
+      _project("Ash closure", "closing", "2028", "In 2028")],
+     "No new capacity is on file for A, and one site or line is closing and two are being sold.",
+     "First: Oak sale, by September 2027."),
+    ([_project("Ash plant", "construction", "2029", "2029"), _project("Elm sale", "selling")],
+     "One project on file is not open yet: Ash plant.", "Due: 2029. One site is being sold."),
+    ([_project("Elm plant", "sold"), _project("Oak plant", "cancelled")],
+     "No new or changing capacity is on file for A.", ""),
+])
+def test_what_a_company_closes_or_sells_is_said_and_never_counted_as_new(projects, lead, more):
+    page = {"name": "A", "researched": {"on": "2026-12-29"}, "projects": projects}
+    assert words.capacity(page) == (lead, more)
+
+
+def test_a_date_that_has_passed_is_never_the_next_one():
+    page = {"name": "A", "researched": {"on": "2026-12-29"}, "as_of": "2026-12-29", "projects": [
+        _project("Elm plant", "built", "2025-12", "Due to run by the end of 2025"),
+        _project("Oak plant", "announced", "2032", "2032")]}
+    lead, more = words.capacity(page)
+    assert lead == "Two projects on file are not open yet."
+    assert more == ("Next due: Oak plant, 2032. One was due earlier, and no source read says it "
+                    "is open.")
+    page["projects"][1] = _project("Oak plant", "announced")
+    assert words.capacity(page)[1] == "One was due earlier, and no source read says it is open."
+
+
+def test_a_sale_ahead_is_due_under_its_own_name(page):
+    got = page("SNY")
+    due = {d["title"]: d["when"] for d in got["due"] if d["kind"] == "project"}
+    assert due["Sale of the Jurong plant"].startswith("By the third quarter of 2027")
+    named = {p["name"]: p["ahead"] for p in got["projects"]}
+    for title in due:                               # an opening is "due", a sale is itself
+        assert named.get(title) is False or named[title.removesuffix(" due")]
+
+
+def test_every_project_state_has_a_mark_on_the_map():
+    source = (footprint.ROOT / "frontend/components/footprint/core.js").read_text("utf-8")
+    drawn = source.split("PROJECT_FILL = {", 1)[1].split("}", 1)[0]
+    fills = dict(part.strip().split(": ") for part in drawn.split(",") if part.strip())
+    assert set(fills) == set(footprint.PROJECT_STATUS)
+    assert not [s for s in footprint.LEAVING if fills[s] != '"cross"']
 
 
 # --- an earlier date, and the routes ---------------------------------------------------------
@@ -346,25 +809,48 @@ def test_an_earlier_date_knows_nothing_published_after_it(page):
     assert "after this date" in was["answers"]["supply"]["lead"]
 
 
-def test_a_company_nobody_has_researched_says_so(page):
-    lilly = page("LLY")
-    assert lilly["researched"] is None and lilly["sites"] == []
-    told = lilly["answers"]
+def test_three_plants_with_official_results_are_named_by_town():
+    """Two read well as "Bloomington, Indiana and Halle, Germany". Three make a list of commas."""
+    def site(city, region):
+        return {"group": "contract", "status": "operating", "built": True, "city": city,
+                "place": f"{city}, {region}", "fda": {"state": "OAI"}}
+    three = [site("Bloomington", "Indiana"), site("Halle", "Germany"), site("Incheon", "South Korea")]
+    said = [words.standing({"name": "A", "researched": {}, "sites": three[:n]})[0] for n in (2, 3)]
+    assert said[0].endswith("latest inspection: Bloomington, Indiana and Halle, Germany.")
+    assert said[1].endswith("latest inspection: Bloomington, Halle and Incheon.")
+
+
+def _unread(tmp_path, *tickers):
+    """The registers as they stood before these companies were researched."""
+    root = tmp_path / "unread"
+    shutil.copytree(footprint.REGISTERS, root)
+    lines = (root / "coverage.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if line.split(",")[0] not in tickers]
+    assert len(kept) == len(lines) - len(tickers)
+    (root / "coverage.csv").write_text("".join(kept), encoding="utf-8")
+    return root
+
+
+def test_a_company_nobody_has_researched_says_so(page, tmp_path):
+    unread = page("ZZNR")
+    assert unread["researched"] is None and unread["sites"] == []
+    told = unread["answers"]
     assert {told[view]["lead"] for view in ("plants", "fda", "supply", "capacity")} == {
-        "No site research has been done for Eli Lilly yet."}
-    assert told["china"]["lead"] == "Nothing has been read on what rests on China for Eli Lilly."
-    assert told["trials"]["lead"] == "No active trial is on file for Eli Lilly."
-    novo = page("NVO")
+        "No site research has been done for Unread yet."}
+    assert told["china"]["lead"] == "Nothing has been read on what rests on China for Unread."
+    assert told["trials"]["lead"] == "No active trial is on file for Unread."
+    root = _unread(tmp_path, "NVO", "REGN")
+    novo = page("NVO", root=root)
     assert novo["researched"] is None and novo["sites"]
     assert "came up while others were researched" in novo["answers"]["plants"]["more"]
     # A result on a plant that came up by the way is told, and so is that it is not all of them.
-    regeneron = page("REGN")["answers"]["fda"]
+    regeneron = page("REGN", root=root)["answers"]["fda"]
     assert "Bloomington, Indiana" in regeneron["lead"] or "official action" in regeneron["lead"]
     assert "has not been researched yet" in regeneron["more"]
 
 
 def test_every_sentence_keeps_the_house_style(page):
-    for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "LLY"):
+    for ticker in ("BMRN", "KRYS", "VKTX", "LEGN", "NVO", "REGN", "INCY", "ZZNR"):
         said = page(ticker)["answers"].values()
         for text in [t["lead"] for t in said] + [t["more"] for t in said if t["more"]]:
             assert text.endswith(".") and "\u2014" not in text and "  " not in text
@@ -381,7 +867,7 @@ def test_the_routes_answer_and_are_never_cached(path, monkeypatch):
     assert client.get("/companies/ZZZZ/footprint").status_code == 404
     assert client.get("/companies/BMRN/footprint?as_of=soon").status_code == 400
     site = client.get("/sites/bloomington-novo").json()
-    assert {u["ticker"] for u in site["site"]["users"]} == {"NVO", "REGN", "INCY"}
+    assert {"NVO", "REGN", "INCY"} <= {u["ticker"] for u in site["site"]["users"]}
     assert client.get("/sites/atlantis").status_code == 404
     assert not response_cache.cacheable("/companies/BMRN/footprint", "")
     assert not response_cache.cacheable("/sites/bloomington-novo", "")

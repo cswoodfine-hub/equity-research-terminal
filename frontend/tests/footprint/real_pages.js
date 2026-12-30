@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import * as core from "../../components/footprint/core.js";
+import {MIDDLES} from "../../components/footprint/middles.js";
+import * as people from "../../components/footprint/people.js";
 import * as trials from "../../components/footprint/trials.js";
 import * as views from "../../components/footprint/views.js";
 
@@ -21,13 +23,14 @@ function check(name, page, s) {
     assert.ok(Number.isFinite(site.lat) && Number.isFinite(site.lon), say(`${site.id} has no place`));
     assert.ok(mark.r >= core.SMALL_R && mark.r <= core.LARGE_R, say(`${site.id} is drawn at ${mark.r}`));
     assert.ok(mark.title && !/undefined|NaN|null/.test(`${mark.title} ${mark.figure}`), say(`${site.id} reads ${mark.title} ${mark.figure}`));
-    assert.ok(mark.r < core.LARGE_R || s.view !== "plants" || core.sizeOf(site, s.product && core.productOf(page, s.product)) >= most, say(`${site.id} is too large`));
+    assert.ok(mark.r < core.LARGE_R || s.view !== "plants" || core.sizeOf(site, s.product && core.productOf(page, s.product), s.sure) >= most, say(`${site.id} is too large`));
   }
   const sets = core.groups(items, flat, s.view, page);
   assert.equal(sets.reduce((n, g) => n + g.members.length, 0), lit.length, say("a site is lost or drawn twice"));
   const seen = new Set();
   for (const g of sets) assert.ok(!/undefined|NaN|null/.test(core.spoken(g, s.view) + JSON.stringify(core.labelFor(g, s.view, page, seen))), say(core.spoken(g, s.view)));
   if (s.view === "trials") towns(page, s, scene, say);
+  else if (s.view === "people") shares(page, s, scene, say);
   else assert.equal(core.table(page, s, {by: "sales", down: true}).length, lit.length, say("the table and the map differ"));
   for (const x of core.matters(page, s)) assert.ok(x, say("the summary names a site that is not on the page"));
   for (const d of scene.dots) assert.ok(d.n > 0 && Number.isFinite(d.lat) && Number.isFinite(d.lon), say(`${d.name} has no place`));
@@ -49,6 +52,23 @@ function towns(page, s, scene, say) {
   for (const r of rows) assert.ok(r.name && !/undefined|NaN|null/.test(`${r.name} ${r.medicine} ${r.reads}`), say(`${r.id} reads ${r.name}, ${r.medicine}, ${r.reads}`));
 }
 
+/** The parts of a total stay inside it, no country is in two of them, and each opens a panel that
+ * can say what it is. */
+function shares(page, s, scene, say) {
+  const m = core.measureOf(page, s), list = people.parts(page, m), drawn = scene.parts.flatMap((p) => p.at);
+  assert.equal(new Set(drawn).size, drawn.length, say("a country is shaded twice"));
+  assert.ok(drawn.every((id) => MIDDLES[id] && people.nameOf(page, id)), say("a shaded country has no name or no middle"));
+  const {nowhere, unsplit} = people.off(list), shaded = list.filter((p) => p.at.length).reduce((n, p) => n + p.row.share, 0);
+  assert.ok(!list.length || Math.abs(shaded + nowhere + unsplit - 1) < 0.002, say(`the parts are ${shaded + nowhere + unsplit} of the total`));
+  assert.ok(list.every((p, i) => !i || p.rest || list[i - 1].row.share >= p.row.share), say("the parts are out of order"));
+  for (const p of list) {
+    assert.ok(!/undefined|NaN|null/.test(`${p.row.label} ${people.figureOf(p.row)} ${people.figureOf(p.row, true)}`), say(`${p.id} reads ${people.figureOf(p.row)}`));
+    assert.equal(people.partOf(page, p.id).m, m, say(`${p.id} opens another total`));
+    if (p.at.length) assert.ok(views.middleOf(page, s, {kind: "region", id: p.id}, null), say(`${p.id} is nowhere to turn to`));
+  }
+  for (const id of drawn) assert.ok(people.placeOf(page, s, id).part, say(`the pointer finds no figure on ${id}`));
+}
+
 for (const [name, page] of Object.entries(pages)) {
   const offered = core.options(page);
   assert.ok(page.views.includes(page.opens), `${name} opens on a view it does not offer`);
@@ -63,6 +83,14 @@ for (const [name, page] of Object.entries(pages)) {
     if (core.ofSites(view)) {
       for (const kind of ["types", "steps", "statuses"]) for (const t of offered[kind]) check(name, page, {...base, [kind]: [t.id]});
       check(name, page, {...base, sure: true});
+    }
+    if (view === "people") {
+      for (const m of page.people.measures) {
+        const one = {...base, measure: m.key};
+        for (const p of people.parts(page, m)) check(name, page, {...one, at: p.row.area ? {kind: "country", code: p.row.area} : {kind: "region", id: p.id}});
+        for (const x of core.ownSites(page)) check(name, page, {...one, at: {kind: "site", id: x.id}});
+      }
+      for (const r of people.table(page, {by: "name"})) assert.ok(r.name && r.at.kind, `${name}: ${r.id} opens nothing`);
     }
     if (view === "trials") {
       const wide = {...base, all: true}, options = trials.options(page, wide);

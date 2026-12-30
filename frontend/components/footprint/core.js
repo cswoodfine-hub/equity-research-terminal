@@ -19,9 +19,10 @@ export const VIEWS = [
   {id: "china", label: "China exposure", asks: "How much rests on China?"},
   {id: "trials", label: "Clinical trials", asks: "Where will the evidence come from?"},
   {id: "patients", label: "Reaching patients", asks: "Can the therapy be delivered?"},
+  {id: "people", label: "People and sales", asks: "Where does it employ and earn?"},
 ];
 // The first four read the company's sites, and the site options narrow them. The others read
-// countries, trials, or one medicine's way to its patients.
+// countries, trials, one medicine's way to its patients, or a filing's split of a total.
 const OF_SITES = new Set(["plants", "fda", "supply", "capacity"]);
 export const ofSites = (view) => OF_SITES.has(view);
 export const CHINA = "CN";          // the mainland: Hong Kong, Macau and Taiwan are counted apart
@@ -61,10 +62,10 @@ export const BADGES = {
   decision: {letter: "D", label: "Decision ahead", tone: "fda"},
 };
 // A project's stage as a fill: an outline is a plan, a half is a building site, a solid mark
-// is a finished building, and a cross is one that will not add anything.
+// is a finished building, and a cross is one that adds nothing, or takes a plant away.
 export const PROJECT_FILL = {announced: "none", construction: "half", built: "solid",
-  approved: "solid", operating: "solid", closing: "cross", closed: "cross", paused: "cross",
-  cancelled: "cross"};
+  approved: "solid", operating: "solid", closing: "cross", closed: "cross", selling: "cross",
+  sold: "cross", paused: "cross", cancelled: "cross"};
 export const STAGES = {commercial: "", clinical: "for trials", planned: "planned",
   authorised: "allowed only", ended: "ended", unstated: "use not confirmed"};
 export const MARKS = {filed: "Filed", published: "Published", judgement: "Judgement",
@@ -80,6 +81,9 @@ export function dateText(iso) {
   const month = m[2] ? MONTHS[Number(m[2]) - 1] : "";
   return [m[3] ? String(Number(m[3])) : "", month, m[1]].filter(Boolean).join(" ");
 }
+
+/** Whose a thing is, as the opening sentence writes it: BioMarin's, United Therapeutics'. */
+export const whose = (name) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
 
 /** A stated period as short as the terminal writes it: Q4 2027, H1 2028. */
 export function brief(when) {
@@ -100,6 +104,8 @@ export function percent(share) {
   const p = share * 100;
   return p > 0 && p < 1 ? "under 1%" : `${Math.round(p)}%`;
 }
+/** The same where there is only room for a figure: a column, or a label on the map. */
+export const tight = (share) => percent(share).replace("under ", "<");
 export function count(n, noun) { return `${n.toLocaleString("en-GB")} ${noun}${n === 1 ? "" : "s"}`; }
 export function list(words) {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
@@ -112,11 +118,12 @@ export const stepLabel = (id) => labelOf(STEPS, id);
 // ---------------------------------------------------------------------------------------------
 
 /** What the reader has chosen, on the view ``page`` opens on. A null set is "everything".
- * ``all`` is for early trials as well as late ones, and ``plants`` for plants drawn among the
- * trial sites, where null leaves it to the page. */
+ * ``all`` is for early trials as well as late ones, ``plants`` for plants drawn among the trial
+ * sites and ``measure`` for what the countries are shaded by, where null leaves either to the
+ * page. */
 export function start(page) {
   return {view: page ? page.opens : "plants", map: "globe", product: "", types: null, steps: null, statuses: null,
-    sure: false, all: false, phases: null, states: null, rests: null, plants: null, at: null};
+    sure: false, all: false, phases: null, states: null, rests: null, plants: null, measure: null, at: null};
 }
 /** Nothing picked and nothing held back, on the view and the map in hand. */
 export const cleared = (s) => ({...start(), view: s.view, map: s.map});
@@ -131,6 +138,11 @@ export function typeText(site) {
 }
 const bucketOf = (site) => (STATUSES.find((b) => b.of.includes(site.status)) || {}).id;
 const stepsOf = (site) => new Set(site.links.filter((l) => l.mine).map((l) => l.step));
+/** What the evidence box leaves: a plant, or a medicine's tie to one, rated A or B. */
+const firm = (row) => row.rating === "A" || row.rating === "B";
+const tiesOf = (site, sure) => site.links.filter((l) => l.mine && (!sure || firm(l)));
+/** The sales resting on a site. ``firm`` is sent only where leaving out the weaker ties changes them. */
+export const stakeOf = (site, sure) => (sure && site.revenue.firm) || site.revenue;
 
 /** The filters worth offering: only values that some site here has, each with its count. */
 export function options(page) {
@@ -141,7 +153,7 @@ export function options(page) {
     types: tally(TYPES, typesOf),
     steps: tally(STEPS, (s) => [...stepsOf(s)]),
     statuses: tally(STATUSES, (s) => [bucketOf(s)]),
-    sure: page.sites.filter((s) => s.rating === "A" || s.rating === "B").length,
+    sure: page.sites.filter(firm).length,
   };
 }
 
@@ -164,6 +176,20 @@ export function therapy(page, s) {
   const all = therapies(page);
   return all.find((t) => t.key === s.product) || all[0] || null;
 }
+/** What the people view shades countries by: the measure picked, or the one it opens on. None
+ * where no total is on file. */
+export function measureOf(page, s) {
+  const {measures, first} = page.people;
+  return measures.find((m) => m.key === s.measure) || measures.find((m) => m.key === first) || null;
+}
+/** The standing sites a company runs itself, those with a staff figure first and then its head
+ * office. */
+export function ownSites(page) {
+  const weigh = (x) => (x.facts.staff ? 2 : 0) + (x.kinds.includes("headquarters") ? 1 : 0);
+  return page.sites.filter((x) => (x.role === "owned" || x.role === "leased") && ["operating", "built", "closing"].includes(x.status))
+    .sort((a, b) => weigh(b) - weigh(a) || (a.name < b.name ? -1 : 1));
+}
+
 const MAKING = new Set(["api", "biologic", "vector", "cells", "fill", "device"]);
 /** What a site does, or is lined up to do, in making one medicine. */
 export function makingOf(site, key) {
@@ -179,18 +205,24 @@ export function shown(page, s) {
     const t = therapy(page, s);
     return page.sites.filter((x) => (t && makingOf(x, t.key).length > 0) || typesOf(x).includes("treatment"));
   }
+  if (s.view === "people") {
+    // A site says where people work and nothing about where a sale is made.
+    const m = measureOf(page, s), picked = s.at && s.at.kind === "site" ? s.at.id : "";
+    return ownSites(page).filter((x) => !m || m.key !== "sales" || !m.rows.length || x.id === picked);
+  }
   return page.sites.filter((site) => {
     if ((s.view === "fda" || s.view === "supply") && !site.built) return false;
     if (s.types && !typesOf(site).some((t) => s.types.includes(t))) return false;
     if (s.steps && ![...stepsOf(site)].some((t) => s.steps.includes(t))) return false;
     if (s.statuses && !s.statuses.includes(bucketOf(site))) return false;
-    return !s.sure || site.rating === "A" || site.rating === "B";
+    return !s.sure || firm(site);
   });
 }
 
 export function productOf(page, key) { return page.products.find((p) => p.key === key) || null; }
 export function siteOf(page, id) { return page.sites.find((x) => x.id === id) || null; }
-const makes = (site, product) => product.sites.some((x) => x.site === site.id);
+const tiedTo = (product) => (l) => String(l.asset_id || l.product) === product.key;
+const makes = (site, product, sure) => tiesOf(site, sure).some(tiedTo(product));
 
 // ---------------------------------------------------------------------------------------------
 // Marks
@@ -198,11 +230,17 @@ const makes = (site, product) => product.sites.some((x) => x.site === site.id);
 
 export const SMALL_R = 5;
 export const LARGE_R = 17;
+const BRIEF = 18;                  // letters in a staff count that a label has room for
 
-/** The sales a mark is drawn at: the site's, or one product's where it is made there. */
-export function sizeOf(site, product) {
-  if (!product) return site.revenue.size;
-  const here = product.sites.some((x) => x.site === site.id && x.counted);
+/** A dose that lasts hours is made near each patient, at many plants alike. No one of them
+ * holds up its sales, so its marks are lit and never sized. */
+export const SPREAD = "one_of_many";
+const spreads = (site, product, sure) => tiesOf(site, sure).some((l) => l.counted && l.sole === SPREAD && (!product || tiedTo(product)(l)));
+/** The sales a mark is drawn at: the site's, or one product's where it is made there. With the
+ * evidence box ticked, a medicine that nothing rated A or B ties to the site adds nothing. */
+export function sizeOf(site, product, sure = false) {
+  if (!product) return stakeOf(site, sure).size;
+  const here = tiesOf(site, sure).some((l) => l.counted && l.sole !== SPREAD && tiedTo(product)(l));
   return here && product.revenue ? product.revenue.value : 0;
 }
 /** Area follows sales, so twice the sales reads as twice the mark. */
@@ -225,9 +263,11 @@ export function badgesOf(page, site) {
   if (page.due.some((d) => d.kind === "decision" && d.sites.includes(site.id))) out.push("decision");
   return out;
 }
-/** The project that says most about a site: what is still to come, and of that the largest. */
+/** The project that says most about a site: what is still to come, then what is closing or
+ * being sold, and of each the largest. */
 export function mainProject(site) {
-  const own = site.projects.slice().sort((a, b) => (b.ahead - a.ahead) || (b.amount || 0) - (a.amount || 0));
+  const weight = (p) => (p.ahead ? 2 : p.leaving ? 1 : 0);
+  const own = site.projects.slice().sort((a, b) => weight(b) - weight(a) || (b.amount || 0) - (a.amount || 0));
   return own[0] || null;
 }
 /** Whose only plant a site is for some medicines sold from it. A company that says "our only
@@ -236,34 +276,36 @@ export function mainProject(site) {
 export function alone(page, site) {
   if (!site.revenue.only_products.length) return "";
   const own = site.links.some((l) => l.mine && l.counted && l.sole === "own_only");
-  return own ? `${page.name}'s only plant` : "Only plant";
+  return own ? `${whose(page.name)} only plant` : "Only plant";
 }
 /** A site's name inside a sentence that lists several: "Lonza (Visp)", because many names hold
  * a comma of their own. */
 export const called = (site) => site.name.replace(/^([^,]+), (.+)$/, "$1 ($2)");
 /** What a map calls a site: its town, or its own name where the town is not part of it, as
- * BioMarin's Shanbally plant stands in Ringaskiddy. */
+ * BioMarin's Shanbally plant stands in Ringaskiddy and Lilly's Lehigh Valley plant in Fogelsville. */
 export function town(site) {
-  const at = site.place.split(",")[0];
-  return site.group === "own" && !site.name.toLowerCase().includes(at.toLowerCase()) ? site.name.split(",")[0] : at;
+  const at = site.place.split(",")[0], [who, where] = site.name.split(", ");
+  if (site.group !== "own" || site.name.toLowerCase().includes(at.toLowerCase())) return at;
+  return where && (site.operator || "").includes(who) ? where : who;
 }
 
 /** One site as the view draws it. ``rank`` says which of several sites close together
  * stands for the group: the largest, or in the regulatory view the one in most trouble. */
 export function markOf(page, site, s, most) {
   const product = s.product ? productOf(page, s.product) : null;
-  const type = typesOf(site)[0];
-  const size = sizeOf(site, product);
-  const planned = site.links.some((l) => l.mine && ["planned", "clinical", "authorised"].includes(l.stage));
+  const type = typesOf(site)[0], ties = tiesOf(site, s.sure);
+  const size = sizeOf(site, product, s.sure);
+  const planned = ties.some((l) => ["planned", "clinical", "authorised"].includes(l.stage));
   const mark = {
     shape: (TYPES.find((t) => t.id === type) || {shape: "circle"}).shape,
     tone: "muted", fill: "none", glyph: "", badges: [], r: radius(size, most),
-    ring: site.revenue.only > 0 || site.links.some((l) => l.mine && l.counted && l.sole === "only"),
-    rough: site.precision === "city", dim: !!product && !makes(site, product),
+    ring: ties.some((l) => l.counted && (l.sole === "only" || (l.sole === "own_only" && stakeOf(site, s.sure).only > 0))),
+    rough: site.precision === "city", dim: !!product && !makes(site, product, s.sure),
     title: town(site), figure: "", rank: size / (most || 1),
   };
   if (s.view === "plants") {
     if (size > 0) { mark.tone = "up"; mark.fill = "solid"; mark.figure = money(size, page.revenue.total ? page.revenue.total.unit : "USD"); }
+    else if (spreads(site, product, s.sure)) { mark.tone = "up"; mark.fill = "solid"; mark.rank += 0.002; }
     else if (site.group && planned) { mark.tone = "up"; mark.rank += 0.001; }
   } else if (s.view === "fda") {
     const state = FDA[site.fda.state] || FDA.none;
@@ -274,7 +316,7 @@ export function markOf(page, site, s, most) {
     mark.figure = site.fda.ended ? dateText(site.fda.ended) : "";
   } else if (s.view === "supply") {
     // Small marks: the colour under them, which is the country's rate, is what this view says.
-    mark.tone = "text"; mark.fill = size > 0 ? "solid" : "none"; mark.r = SMALL_R + (mark.r - SMALL_R) * 0.4;
+    mark.tone = "text"; mark.fill = size > 0 || spreads(site, product, s.sure) ? "solid" : "none"; mark.r = SMALL_R + (mark.r - SMALL_R) * 0.4;
   } else if (s.view === "china") {
     const names = [...new Set(site.links.filter((l) => l.mine && l.counted).map((l) => l.product))];
     mark.dim = site.country !== CHINA; mark.ring = false; mark.r = 8;
@@ -292,6 +334,12 @@ export function markOf(page, site, s, most) {
     mark.ring = live.some((l) => l.sole === "only" || l.sole === "own_only");
     mark.figure = steps.map(stepLabel).map((t, i) => (i ? t.toLowerCase() : t)).join(", "); mark.worded = true;
     mark.rank = (live.length ? 2 : 1) + Math.min(0.9, mark.rank);
+  } else if (s.view === "people") {
+    // Small and white over the shaded countries, and solid where a count of its staff is on file.
+    const staff = site.facts.staff ? site.facts.staff.text : "";
+    mark.dim = false; mark.ring = false; mark.tone = "text"; mark.fill = staff ? "solid" : "none"; mark.r = SMALL_R + 1;
+    mark.figure = staff.length <= BRIEF ? staff : ""; mark.worded = true;
+    mark.rank = (staff ? 2 : 0) + (site.kinds.includes("headquarters") ? 1 : 0) + Math.min(0.9, mark.rank);
   } else {
     const project = mainProject(site);
     if (!project) mark.dim = true;
@@ -374,13 +422,22 @@ export function opening(items, {front = false, lean = 50} = {}) {
   return {lon: at.lon, lat: Math.max(-MOST_TILT, Math.min(MOST_TILT, at.lat)), k: Math.max(1, k)};
 }
 
+/** Whether the three heaviest things a view draws are all out of sight, so that turning to the
+ * view would open it on a side of the globe with none of what it is about. Where a view is about
+ * the largest share, ``most`` is one: the heaviest alone must be seen. */
+export function lost(items, inSight, most = 3) {
+  const top = items.filter((i) => !i.mark.dim).slice(0, most);
+  return top.length > 0 && !top.some(({site}) => inSight(site));
+}
+
 /** Lit sites a globe hides behind itself, by country and most first. A mark that stands for a
- * whole country's trial sites counts them all (``n``). */
+ * whole country's trial sites counts them all (``n``), and one that stands for a share of sales
+ * or staff says that (``figure``). */
 export function hidden(items, inSight) {
   const by = new Map();
   for (const {site, mark} of items) {
     if (mark.dim || inSight(site)) continue;
-    const have = by.get(site.country) || {code: site.country, name: site.country_name, n: 0, lon: site.lon, lat: site.lat};
+    const have = by.get(site.country) || {code: site.country, name: site.country_name, n: 0, figure: mark.share ? mark.figure : "", lon: site.lon, lat: site.lat};
     have.n += mark.n || 1; by.set(site.country, have);
   }
   return [...by.values()].sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1));
@@ -447,23 +504,32 @@ const HEAVY = 4;                   // labels that may stand off their mark on a 
  * it. ``held`` keeps the side a label had, so labels do not hop as the map turns. */
 export function placeLabels(points, box, held, covers = []) {
   const placed = covers.slice(), out = new Map();
-  const spots = points.map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
+  const spots = points.filter((p) => p.r).map((p) => ({id: p.id, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r}))
     .concat(points.flatMap((p) => (p.badges || []).map(([x, y]) => ({id: "", x: p.x + x - 8, y: p.y + y - 8, w: 16, h: 16}))));
   const free = (p, spot) => !placed.some((q) => hits(spot, q)) && !spots.some((q) => q.id !== p.id && hits(spot, q));
   const inside = (spot) => spot.x >= box.x && spot.y >= box.y && spot.x + spot.w <= box.x + box.w && spot.y + spot.h <= box.y + box.h;
+  // A country's name stood further out goes the way that leaves its nearest neighbours behind.
+  const outward = (p) => {
+    const near = points.filter((q) => q.over && q !== p).map((q) => [p.x - q.x, p.y - q.y, (p.x - q.x) ** 2 + (p.y - q.y) ** 2]).filter(([, , d]) => d > 0);
+    const [x, y] = near.reduce(([a, b], [dx, dy, d]) => [a + dx / d, b + dy / d], [0, 0]);
+    const along = (side) => { const [up, across] = sideOf(side); return (x * across + y * up) / Math.hypot(up, across); };
+    return SIDES.slice().sort((a, b) => along(b) - along(a));
+  };
   const put = (p, w, h, short, reaches) => {
-    const was = (held && held.get(p.id)) || {side: "", far: 0};
-    const tries = reaches.flatMap((far) => (p.over ? OVER : SIDES).map((side) => ({side, far})))
+    const old = held && held.get(p.id), was = old && !(p.over && old.far) ? old : {side: "", far: 0};
+    const tries = reaches.flatMap((far) => (!p.over ? SIDES : far ? outward(p) : OVER).map((side) => ({side, far})))
       .sort((a, b) => (b.side === was.side && b.far === (was.far || 0)) - (a.side === was.side && a.far === (was.far || 0)));
     for (const {side, far} of tries) {
       const spot = spotOf(p, side, w, h, far), line = far ? beads(tie(p, spot)) : [];
-      if (!inside(spot) || !free(p, spot) || !line.every((q) => free(p, q))) continue;
+      // A country's line starts among the marks that stand in it, and may run behind them.
+      const open = (q) => (p.over ? !placed.some((r) => hits(q, r)) : free(p, q));
+      if (!inside(spot) || !free(p, spot) || !line.every(open)) continue;
       placed.push(spot, ...line);
       out.set(p.id, {side, short, far});
       return;
     }
   };
-  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY && !p.over ? FURTHER : [0]); });
+  points.forEach((p, i) => { if (p.w) put(p, p.w, p.h, false, i < HEAVY ? FURTHER : [0]); });
   for (const p of points) if (p.short && !out.has(p.id)) put(p, p.short, 16, true, [0]);
   return out;
 }
@@ -487,7 +553,8 @@ export function spoken(set, view) {
     : view === "capacity" ? [(mainProject(site) || {status_text: ""}).status_text.toLowerCase(), mark.figure]
       : view === "china" ? [site.status_text.toLowerCase(), mark.figure && `makes ${mark.figure}`]
         : view === "patients" ? [mark.figure.toLowerCase(), mark.fill === "none" && "lined up"]
-          : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
+          : view === "people" ? [site.facts.staff && `staff: ${site.facts.staff.text}`]
+            : [mark.figure && `${mark.figure} of sales`, mark.ring && "the company's only plant for some of them"];
   return [site.name, site.place, ...said].filter(Boolean).join(", ") + (more ? `, and ${count(more, "more site")} close by` : "");
 }
 
@@ -502,6 +569,7 @@ export function rateTone(rate) { return rate <= 0 ? "up" : rate <= 25 ? "flag" :
  * or simply one with a site. */
 export function countries(page, s, items) {
   const out = new Map();
+  if (s.view === "people") return out;           // people.js shades them, by region and not one by one
   const put = (id, value) => out.set(id, {...(out.get(id) || {}), ...value});
   for (const {site, mark} of items) {
     if (mark.dim) continue;
@@ -528,7 +596,8 @@ export function countryOf(page, code) {
   const sites = page.sites.filter((x) => x.country === code);
   const facts = page.countries.filter((c) => c.code === code);
   const known = sites[0] && sites[0].country_name, listed = page.trials.countries[code];
-  const name = known || (facts.length ? facts[0].name : listed ? listed[1] : code);
+  const counted = Object.values(page.people.names).find(([c]) => c === code);
+  const name = known || (facts.length ? facts[0].name : listed ? listed[1] : counted ? counted[1] : code);
   return {code, name, areas: page.by_country.filter((r) => r.area === code), sites: sites.sort((a, b) => b.revenue.size - a.revenue.size || (a.name < b.name ? -1 : 1)),
     facts, rule: page.tariff.countries[code] || null};
 }
@@ -546,15 +615,15 @@ export const COLUMNS = [
 ];
 const LAST = "\uffff";
 
-export function row(page, site) {
-  const made = [...new Set(site.links.filter((l) => l.mine && l.counted).map((l) => l.product))];
+export function row(page, site, sure = false) {
+  const made = [...new Set(tiesOf(site, sure).filter((l) => l.counted).map((l) => l.product))];
   const rule = page.tariff.countries[site.country];
   const project = mainProject(site);
   const state = site.fda ? FDA[site.fda.state] || FDA.none : null;
   return {
     id: site.id, name: site.name, country: site.country_name, town: site.city, types: typesOf(site),
     type: typeText(site),
-    products: made, sales: site.revenue.size || null,
+    products: made, sales: sizeOf(site, null, sure) || null,
     fda: state && site.built ? {...state, when: site.fda.ended || ""} : null,
     rate: site.built && rule ? rule.rate : null,
     project: project ? {status: project.status_text, amount: project.amount, currency: project.currency, due: project.due} : null,
@@ -577,7 +646,7 @@ export function ordered(rows, keys, sort) {
   }).map((x) => x.r);
 }
 export function table(page, s, sort) {
-  return ordered(marks(page, s).filter((i) => !i.mark.dim).map((i) => row(page, i.site)), KEY, sort);
+  return ordered(marks(page, s).filter((i) => !i.mark.dim).map((i) => row(page, i.site, s.sure)), KEY, sort);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -600,9 +669,44 @@ export function made(page, site) {
     have.rows.push(l);
     out.set(key, have);
   }
-  return [...out.values()].map((m) => ({...m, others: elsewhere(page, site, m)}))
+  return [...out.values()].map((m) => ({...m, others: elsewhere(page, site, m), notes: [...new Set(m.rows.map((l) => l.note).filter(Boolean))]}))
     .sort((a, b) => (b.counted - a.counted) || ((b.revenue || {}).value || 0) - ((a.revenue || {}).value || 0)
       || (a.name < b.name ? -1 : 1));
+}
+
+/** Why no sales rest on a plant that is not standing: it has gone, or it is still to come. */
+export const unopened = (site) => `${site.status === "closed" ? "Closed or sold" : "Not open yet"}, so no sales rest on it.`;
+
+/** Which sales a medicine's figure is, where it is not in the company's own total for the year. */
+export function apart(page, r) {
+  const total = page.revenue.total;
+  if (!r) return "";
+  if (r.basis === "pace") return `a year at the pace of ${r.year}`;
+  if (r.by) return `${r.year}, as reported by ${r.by}`;
+  return total && r.year !== total.year ? `${r.year}, the latest on file` : "";
+}
+/** Medicines whose sales stand outside the total, said once for each reason they do. */
+export function apartFrom(page, rows) {
+  const by = new Map();
+  for (const r of rows) { const why = apart(page, r) || String(r.year); by.set(why, [...(by.get(why) || []), r.name]); }
+  return [...by].map(([why, names]) => `Sales of ${list(names)}: ${why}.`).join(" ");
+}
+
+/** What a plant with no sales on file does for the company: its surest use, and that alone. */
+export function doing(site, sure = false) {
+  for (const [stage, does] of [["commercial", "Makes"], ["planned", "Lined up for"], ["clinical", "Trial supply of"]]) {
+    const rows = tiesOf(site, sure).filter((l) => l.stage === stage), of = (key) => [...new Set(rows.map((l) => l[key]))];
+    // Signing off or packing a medicine on sale is not making it.
+    if (rows.length) return {does: stage === "commercial" && !rows.some((l) => l.counted) ? "Used for" : does, names: of("product").sort(), steps: of("step")};
+  }
+  return null;
+}
+
+/** Whose register names this plant for a medicine, where no US source does. */
+export function onlyFor(m) {
+  if (m.markets.has("US") || m.markets.has("World")) return "";
+  const asia = m.markets.has("Asia") ? "Taiwan or Singapore" : "";
+  return m.markets.has("EU") ? `the EU${asia && `, ${asia}`}` : asia;
 }
 
 /** Whether another site on file does any of the same steps for the same medicine. */
@@ -624,8 +728,8 @@ export function others(site) {
  * of what the filter leaves. */
 export function matters(page, s) {
   if (!filtersOn(s)) return page.matters.map((id) => siteOf(page, id));
-  const own = {...s, view: "plants", product: ""}, lit = marks(page, own).map((i) => i.site);
-  return (lit.some((x) => x.revenue.size) ? lit.filter((x) => x.revenue.size) : lit).slice(0, 3);
+  const own = {...s, view: "plants", product: ""}, lit = marks(page, own).map((i) => i.site), sells = lit.filter((x) => sizeOf(x, null, s.sure));
+  return (sells.length ? sells : lit).slice(0, 3);
 }
 
 export function fdaCounts(page) {
@@ -635,22 +739,24 @@ export function fdaCounts(page) {
 }
 
 /** Each product on sale with where it is made for the US and the rate that country meets.
- * ``named`` are plants a US source names, ``eu`` plants only the EU register does. Plants in
- * one town are one place, with how many there are. */
+ * ``named`` are plants a US source names, ``eu`` plants only the EU register does, ``asia``
+ * plants only a licence in Taiwan or Singapore does. Plants in one town are one place, with
+ * how many there are, and so are the many plants alike that a country has (``wide``). */
 export function supply(page) {
   const rate = (code) => (page.tariff.countries[code] || {}).rate;
-  const places = (ids) => {
-    const out = new Map();
+  const places = (p, ids) => {
+    const out = new Map(), many = new Set(p.sites.filter((x) => x.sole === SPREAD).map((x) => x.site));
     for (const x of ids.map((id) => siteOf(page, id)).filter(Boolean)) {
-      const key = `${town(x)}|${x.country}`;
+      const wide = many.has(x.id), at = wide ? `Across ${x.country === "US" ? "the US" : x.country_name}` : town(x);
+      const key = `${at}|${x.country}`;
       if (out.has(key)) out.get(key).ids.push(x.id);
-      else out.set(key, {ids: [x.id], town: town(x), country: x.country, rate: rate(x.country)});
+      else out.set(key, {ids: [x.id], town: at, country: x.country, rate: rate(x.country), wide});
     }
     return [...out.values()];
   };
-  return page.products.filter((p) => p.revenue && (p.us_named.length || p.eu_only.length || p.origin.length || p.allowed.length))
+  return page.products.filter((p) => p.revenue && [p.us_named, p.eu_only, p.asia_only, p.origin, p.allowed].some((x) => x.length))
     .map((p) => ({key: p.key, name: p.name, revenue: p.revenue,
-      named: places(p.us_named), eu: places(p.eu_only), allowed: places(p.allowed),
+      named: places(p, p.us_named), eu: places(p, p.eu_only), asia: places(p, p.asia_only), allowed: places(p, p.allowed),
       origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))}));
 }
 

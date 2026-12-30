@@ -61,7 +61,7 @@ STEPS = {"api": "Active ingredient", "biologic": "Biologic drug substance",
          "release": "Batch release"}
 # The steps that make the medicine. Packing, testing and signing off a batch do not, so a
 # product's revenue is never put on a site for them.
-MAKING = ("api", "biologic", "vector", "cells", "fill", "device")
+MAKING = words.MAKING
 STAGES = {"commercial": "On sale", "clinical": "Trials only", "planned": "Planned",
           "authorised": "Allowed, not shown to happen", "ended": "Ended",
           "unstated": "Use not confirmed"}
@@ -70,14 +70,18 @@ SITE_STATUS = {"operating": "Operating", "built": "Built, not yet approved or op
                "closing": "Closing", "closed": "Closed or sold"}
 PROJECT_STATUS = {"announced": "Announced", "construction": "Under construction",
                   "built": "Built", "approved": "Approved", "operating": "Open",
-                  "closing": "Closing", "closed": "Closed", "paused": "Paused",
-                  "cancelled": "Cancelled"}
+                  "closing": "Closing", "closed": "Closed", "selling": "Being sold",
+                  "sold": "Sold", "paused": "Paused", "cancelled": "Cancelled"}
 AHEAD = ("announced", "construction", "built", "approved")   # capacity still to come
+LEAVING = ("closing", "selling")                             # and what is on its way out
 # A plant that has been built. One still on paper has no inspection to read and ships nothing.
 BUILT = ("operating", "built", "closing")
 SOLE = {"only": "Only plant, by the company's own account",
         "own_only": "The company's only plant of its own for this",
-        "one_of_two": "One of two plants, by the company's own account"}
+        "one_of_two": "One of two plants, by the company's own account",
+        "one_of_many": "One of many plants that each make it for patients nearby"}
+SPREAD = "one_of_many"       # a dose that lasts hours is made near each patient, so no one plant
+                             # holds up its sales
 RESULTS = {"NAI": "No action", "VAI": "Voluntary action", "OAI": "Official action"}
 WORST = ("NAI", "VAI", "OAI")
 # FDA areas that look at how a product is made. Trial inspections (Bioresearch Monitoring),
@@ -116,6 +120,14 @@ PAST_LIMIT = ("The registers were first filled on 28 December 2026. An earlier d
               "today's record less whatever was not yet published or read by then, with sales "
               "for the last year that had ended 90 days before it.")
 REPORTED_AFTER = 90     # days from a year's end to the report a past date can be read from
+
+# Whose figure a forecast starts from, by the words its source opens with: "AbbVie FY2025 10-K",
+# "BIIB FY2025 reported product revenue", "Amicus FY2025 10-K". Some start from a pace and not
+# from a year: "a 2026 run rate, not a reported year".
+FILED = re.compile(r"(\S.{0,39}?),? FY ?(20\d\d) (?:10-K|20-F|reported)\b")
+PACE = re.compile(r"an? (20\d\d) run rate\b")
+# A product row that counts a partner's sales names the partner in its note.
+SHARED = re.compile(r"\bthe rest of the world (\S+) sells\b")
 
 
 _lock = threading.Lock()
@@ -215,6 +227,12 @@ def rate(rows: list, sources: dict, today: dt.date) -> str:
     return "C"
 
 
+def numbers(site: dict) -> list:
+    """FDA's numbers for a plant. It holds some plants under more than one, and the sites
+    register writes those with a semicolon between them."""
+    return [n for n in site["fei"].split(";") if n]
+
+
 def _brand(name: str | None) -> str | None:
     """A brand as a sentence writes it: the book has some in the capitals FDA's register uses."""
     return name.capitalize() if name and name.isalpha() and name.isupper() and len(name) > 4 \
@@ -248,7 +266,7 @@ class Reading:
                          if r["site_id"] in self.sites]
         self.countries = self._open(book, "countries", "country")
         self.counts = self._open(book, "counts", "count")
-        self.areas = self._open(book, "by_country", "area")
+        self.areas = [r for r in book["by_country"] if self._stands(r) and self._counted(r)]
         self.rules = self._open(book, "rules", "rule")
         self.chain = self._open(book, "delivery", "delivery")
         self.agreements = {r["ticker"]: r for r in self._open(book, "agreements", "agreement")}
@@ -287,6 +305,12 @@ class Reading:
                 out.append(row)
         return out
 
+    def _counted(self, row: dict) -> list:
+        """The evidence for a figure by country. A table read whole backs every line of it, so
+        a line with nothing of its own rests on what backs the total it is part of."""
+        return (self.backing(f"area:{row['fact_id']}")
+                or self.backing(f"area:{row['of']}", "parts"))
+
     def proof(self, rows: list) -> dict:
         """A rating and the sources behind it, newest first."""
         listed = []
@@ -322,37 +346,59 @@ class Reading:
         return dt.date(year, 12, 31) + dt.timedelta(days=wait) <= self.today
 
     def _revenue(self) -> dict:
-        """{asset id: its newest full year on file}. A product with no row of its own takes
-        the base its forecast starts from: all of Krystal's revenue is Vyjuvek and is tagged
-        to no product, and Galafold's 2025 sales are in Amicus's report."""
+        """{asset id: its newest full year on file}, with who reported it.
+
+        A product with no row of its own takes the figure its forecast starts from, which its
+        source says the origin of: Vyjuvek's is in Krystal's own report, Galafold's 2025 sales
+        are in Amicus's (``by``), and Livdelzi's is a pace and no year's sales (``basis``). Where
+        a row counts what a partner sells abroad, only the part in the US is the company's, and
+        ``partner`` names who has the rest."""
         ids = sorted({int(r["asset_id"]) for r in self.links if r["asset_id"]})
         out: dict = {}
         if not ids:
             return out
         marks = ",".join("?" * len(ids))
         for r in self.conn.execute(
-                f"SELECT asset_id, fiscal_year, value, unit FROM asset_revenue"
+                f"SELECT asset_id, fiscal_year, value, unit, note FROM asset_revenue"
                 f" WHERE period = 'FY' AND value IS NOT NULL AND asset_id IN ({marks})"
                 f" ORDER BY fiscal_year", ids):
             if self._reported(r["fiscal_year"]):
-                out[r["asset_id"]] = {"value": r["value"], "unit": r["unit"],
-                                      "year": r["fiscal_year"], "basis": "reported"}
+                out[r["asset_id"]] = self._booked(r)
         for r in self.conn.execute(
                 f"SELECT asset_id, value, unit, source FROM assumptions"
                 f" WHERE key = 'base_revenue' AND scenario = 'base' AND value IS NOT NULL"
                 f"   AND asset_id IN ({marks})", ids):
-            year = re.search(r"FY ?(20\d\d)", r["source"] or "")
+            pace, filed = PACE.match(r["source"] or ""), FILED.match(r["source"] or "")
             unit = re.fullmatch(r"mm ([A-Z]{3})", (r["unit"] or "").strip())
-            if r["asset_id"] in out or not year or not unit:
+            if r["asset_id"] in out or not unit or not (pace or filed):
                 continue
-            if self._reported(int(year.group(1))):
-                out[r["asset_id"]] = {"value": r["value"] * 1e6, "unit": unit.group(1),
-                                      "year": int(year.group(1)), "basis": "forecast base"}
+            sales = {"value": r["value"] * 1e6, "unit": unit.group(1), "by": "", "partner": ""}
+            if pace and not self.past:
+                out[r["asset_id"]] = {**sales, "year": int(pace.group(1)), "basis": "pace"}
+            elif filed and self._reported(int(filed.group(2))):
+                who, owner = filed.group(1), self.assets[r["asset_id"]]["ticker"]
+                own = who == owner or self.names.get(owner, owner).startswith(who)
+                out[r["asset_id"]] = {**sales, "year": int(filed.group(2)), "basis": "reported",
+                                      "by": "" if own else who}
+        return out
+
+    def _booked(self, row) -> dict:
+        """One year of a product's sales, less what a partner sells where its row counts that."""
+        out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
+               "basis": "reported", "by": "", "partner": ""}
+        shared = SHARED.search(row["note"] or "")
+        if shared:
+            home = self.conn.execute(
+                "SELECT value FROM asset_revenue_regions WHERE asset_id = ? AND fiscal_year = ?"
+                " AND region = 'US' AND unit = ?",
+                (row["asset_id"], row["fiscal_year"], row["unit"])).fetchone()
+            # With no split on file the figure stays whole, and is nobody's share.
+            out.update({"value": home["value"], "partner": shared.group(1)} if home else
+                       {"by": f"it and {shared.group(1)}"})
         return out
 
     def total(self, ticker: str):
-        """The company's own newest full year of revenue, and whether products are filed
-        inside it. Where they are, a product with no row that year was not in it."""
+        """The company's own newest full year of revenue, with the products filed inside it."""
         if ticker in self._totals:
             return self._totals[ticker]
         out = None
@@ -364,9 +410,15 @@ class Reading:
             if self._reported(row["fiscal_year"]):
                 rows = asset_revenue.fy_product_rows(self.conn, row["company_id"],
                                                      row["fiscal_year"])
+                # A row that counts a partner's sales is on file whole; its own part is held here.
+                own = {r["asset_id"]: self._booked(r)["value"] for r in self.conn.execute(
+                    "SELECT asset_id, fiscal_year, value, unit, note FROM asset_revenue"
+                    " WHERE period = 'FY' AND fiscal_year = ? AND note LIKE '%rest of the world%'",
+                    (row["fiscal_year"],))}
                 out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
                        "rows": [{"asset_id": r["asset_id"], "name": r["name"],
-                                 "value": r["value"], "unit": r["unit"]} for r in rows]}
+                                 "value": own.get(r["asset_id"], r["value"]), "unit": r["unit"]}
+                                for r in rows]}
                 break
         self._totals[ticker] = out
         return out
@@ -377,7 +429,7 @@ class Reading:
         total = self.total(ticker)
         return bool(sales and total and total["value"] and owner == ticker
                     and sales["year"] == total["year"] and sales["unit"] == total["unit"]
-                    and (sales["basis"] == "reported" or not total["rows"]))
+                    and sales["basis"] == "reported" and not sales["by"])
 
     def owner(self, link: dict) -> str:
         asset = self.assets.get(int(link["asset_id"])) if link["asset_id"] else None
@@ -390,11 +442,12 @@ class Reading:
 
     def fda(self, site: dict) -> dict:
         """The plant's latest manufacturing inspection. Two areas on one day read as the
-        worse of the two."""
-        fei = site["fei"]
-        if not fei:
+        worse of the two, and a plant FDA holds under several numbers is read under them all."""
+        held = numbers(site)
+        if not held:
             return {"state": "unknown", "text": "No FDA plant number on file", "history": []}
-        rows = sorted(self.inspections.get(fei, []), key=lambda r: r["ended"], reverse=True)
+        rows = sorted((r for n in held for r in self.inspections.get(n, [])),
+                      key=lambda r: r["ended"], reverse=True)
         if not rows:
             return {"state": "none", "text": "None listed", "history": []}
         latest = [r for r in rows if r["ended"] == rows[0]["ended"]]
@@ -435,11 +488,16 @@ class Reading:
 
         ``value`` is products in the company's own reported revenue, so ``share`` is a share
         of something. A product a partner books is given at the partner's figure with no
-        share. ``others`` are made there too and stand outside that total: an older year, or
-        a year when another company sold the product. ``size`` is what the marker is drawn at."""
-        made: dict = {}
+        share. ``others`` are made there too and stand outside that total: an older year, a
+        pace, or a year another company reported. ``size`` is what the marker is drawn at.
+        ``spread`` names what is made there and at many plants like it, which rests on none.
+        A site's ``firm`` is the same read from links rated A or B alone, where that differs."""
+        made, spread = {}, {}
         for row in links:
             if not (row["counted"] and row["mine"] and row["revenue"]):
+                continue
+            if row["sole"] == SPREAD:
+                spread[row["product"]] = self.alike(row["asset_id"])
                 continue
             have = made.setdefault(row["asset_id"], {
                 "name": row["product"], **row["revenue"], "owner": row["owner"], "sole": "",
@@ -450,17 +508,23 @@ class Reading:
         now = [m for m in rows if m["inside"]] or booked
         value, only = sum(m["value"] for m in now), [m for m in now
                                                      if m["sole"] in ("only", "own_only")]
-        others = [{k: m[k] for k in ("name", "value", "unit", "year", "basis")}
+        others = [{k: m[k] for k in ("name", "value", "unit", "year", "basis", "by")}
                   for m in rows if m not in now]
         total = self.total(ticker)
         share = total and now and now[0]["inside"]
-        return {"value": value, "unit": now[0]["unit"] if now else None,
+        return {"value": value, "unit": (now or rows)[0]["unit"] if rows else None,
                 "year": now[0]["year"] if now else None, "products": [m["name"] for m in now],
                 "booked_by": self.names.get(now[0]["owner"]) if now and not share else None,
                 "share": value / total["value"] if share else None,
                 "only": sum(m["value"] for m in only), "only_products": [m["name"] for m in only],
                 "only_share": sum(m["value"] for m in only) / total["value"] if share else None,
-                "others": others, "size": value or sum(m["value"] for m in others)}
+                "others": others, "size": value or sum(m["value"] for m in others),
+                "spread": [{"name": name, "plants": n} for name, n in sorted(spread.items())]}
+
+    def alike(self, asset_id: int | None) -> int:
+        """How many plants make a medicine that each of them makes for the patients nearby."""
+        return len({r["site_id"] for r in self.links if r["sole"] == SPREAD
+                    and r["asset_id"] == str(asset_id) and r["stage"] == "commercial"})
 
     def event(self, row: dict) -> dict:
         return {"id": row["event_id"], "site": row["site_id"], "ticker": row["ticker"],
@@ -471,14 +535,16 @@ class Reading:
                 **self.proof(self.backing(f"event:{row['event_id']}"))}
 
     def project(self, row: dict) -> dict:
-        twin = next((p for p in self.projects if p["project_id"] == row["shared_with"]), None)
+        shared = row["shared_with"].split(";")          # one amount, printed for several sites
+        twins = [p["name"] for p in self.projects if p["project_id"] in shared]
         return {"id": row["project_id"], "site": row["site_id"], "ticker": row["ticker"],
                 "name": row["name"], "status": row["status"],
                 "status_text": PROJECT_STATUS[row["status"]], "ahead": row["status"] in AHEAD,
+                "leaving": row["status"] in LEAVING,
                 "announced": row["announced"],
                 "amount": float(row["amount"]) if row["amount"] else None,
                 "currency": row["currency"], "shared_with": row["shared_with"],
-                "shared_name": twin["name"] if twin else "", "due": row["due"],
+                "shared_name": words.listed(twins), "due": row["due"],
                 "due_text": row["due_text"], "jobs": int(row["jobs"]) if row["jobs"] else None,
                 "purpose": row["purpose"],
                 "place": self.place(self.sites[row["site_id"]]),
@@ -497,6 +563,9 @@ class Reading:
         """One place, in full. With a ticker, revenue and role are that company's."""
         row = self.sites[site_id]
         links = [self.link(l, ticker) for l in self.links if l["site_id"] == site_id]
+        # A medicine two covered companies sell has a row for each, and a company reads its own.
+        own = {(l["product"], l["step"]) for l in links if ticker and l["mine"]}
+        links = [l for l in links if l["mine"] or (l["product"], l["step"]) not in own]
         links.sort(key=lambda l: (not l["mine"], not l["counted"],
                                   -(l["revenue"] or {}).get("value", 0), l["product"],
                                   list(STEPS).index(l["step"])))
@@ -518,7 +587,8 @@ class Reading:
                "region": row["region"], "postcode": row["postcode"], "country": code,
                "country_id": COUNTRIES[code][0], "country_name": COUNTRIES[code][1],
                "place": self.place(row), "lat": float(row["lat"]), "lon": float(row["lon"]),
-               "precision": row["precision"], "fei": row["fei"], "status": row["status"],
+               "precision": row["precision"], "fei": ", ".join(numbers(row)),
+               "status": row["status"],
                "status_text": SITE_STATUS[row["status"]], "note": row["note"], "facts": facts,
                "role": how if ticker else None, "uses": role["uses"] if role else "",
                "group": (None if not ticker or not making else
@@ -531,7 +601,11 @@ class Reading:
                **self.proof(self.backing(f"site:{site_id}"))}
         self.used.add(row["geo_source"])
         out["geo_source"] = row["geo_source"]
-        out["revenue"] = self.at_stake(links, ticker) if ticker else None
+        out["revenue"] = None
+        if ticker:
+            whole = self.at_stake(links, ticker)
+            firm = self.at_stake([l for l in links if l["rating"] in ("A", "B")], ticker)
+            out["revenue"] = {**whole, "firm": firm if firm != whole else None}
         return out
 
     # ---- One company
@@ -571,15 +645,17 @@ class Reading:
         out = []
         for have in found.values():
             made = [s for s in have["sites"] if s["counted"]]
-            have["placed"] = bool(made)
+            have["placed"], have["alike"] = bool(made), self.alike(have["asset_id"])
             have["inside"] = self.inside(have["revenue"], have["owner"], ticker)
             have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
-            # Where a US source (a US label, a filing) names a plant, and where only the EU
-            # register does. The second does not say what is shipped to the US.
-            have["us_named"] = sorted({s["site"] for s in made
-                                       if {"US", "World"} & set(s["market"])})
-            have["eu_only"] = sorted({s["site"] for s in made if s["market"] == ["EU"]}
-                                     - set(have["us_named"]))
+            # Where a US source (a US label, a filing) names a plant, where only the EU
+            # register does, and where only a licence in Taiwan or Singapore does. Neither
+            # of those two says what is shipped to the US.
+            named = {s["site"] for s in made if {"US", "World"} & set(s["market"])}
+            europe = {s["site"] for s in made if "EU" in s["market"]} - named
+            asia = {s["site"] for s in made if "Asia" in s["market"]} - named - europe
+            have["us_named"], have["eu_only"] = sorted(named), sorted(europe)
+            have["asia_only"] = sorted(asia)
             have["allowed"] = sorted({s["site"] for s in have["sites"]
                                       if s["stage"] == "authorised"})
             have["origin"] = sorted({c["country"] for c in self.countries
@@ -637,7 +713,7 @@ class Reading:
                           if r["what"] == "staff" and r["value"] and r["area"]]
         out["trials"] = footprint_trials.for_page(self, ticker, products, self.root)
         out["matters"] = self._matters(sites)
-        out["china"] = views.china(out)
+        out["china"], out["people"] = views.china(out), views.people(out)
         out["views"], out["opens"] = views.offered(out, self._engine(ticker))
         out["answers"] = words.answers(out)
         out["sources"] = self._sources()
@@ -655,11 +731,13 @@ class Reading:
             value = float(r["value"]) if r["value"] else None
             of = whole.get(r["of"])
             out.append({"id": r["fact_id"], "what": r["what"], "area": r["area"],
-                        "label": r["label"], "value": value, "unit": r["unit"],
-                        "as_of": r["as_of"], "period": r["period"], "stated": r["stated"],
-                        "note": r["note"], "share": value / of if of and value is not None else None,
+                        "covers": r["covers"], "label": r["label"], "value": value,
+                        "unit": r["unit"], "as_of": r["as_of"], "period": r["period"],
+                        "stated": r["stated"], "of": r["of"], "note": r["note"],
+                        "share": value / of if of and value is not None else None,
                         "figure": self._figure(r, value, of),
-                        **self.proof(self.backing(f"area:{r['fact_id']}"))})
+                        "listed": bool(self.backing(f"area:{r['fact_id']}", "covers")),
+                        **self.proof(self._counted(r))})
         out.sort(key=lambda r: (r["what"], r["area"] != "*", -(r["value"] or 0), r["label"]))
         return out
 
@@ -668,8 +746,8 @@ class Reading:
         """The figure in words: "$5.43bn of $46.88bn" or "Over 17,000 of 96,100"."""
         if value is None:
             return ""
-        say = (lambda v: f"{v:,.0f}") if row["what"] == "staff" else (
-            lambda v: words.money(v, row["unit"]))
+        say = (lambda v: words.money(v, row["unit"])) if row["what"] == "sales" else (
+            lambda v: f"{v:,.0f}")
         first = row["stated"] or say(value)
         return f"{first} of {say(of)}" if of else first
 
@@ -731,7 +809,7 @@ class Reading:
         return out
 
     def _ahead(self, ticker: str, sites: list, asset_ids: set) -> list:
-        """What is due next at a site on file: decisions first by date, then openings."""
+        """What is due next at a site on file: decisions, openings, closures and sales."""
         where: dict = {}
         for site in sites:
             for link in site["links"]:
@@ -755,9 +833,10 @@ class Reading:
                         "product": self.assets[row["asset_id"]]["name"],
                         "sites": sorted(where[row["asset_id"]]), "from": "calendar"})
         for row in self.projects:
-            if (row["ticker"] == ticker and row["status"] in AHEAD and row["due"]
+            if (row["ticker"] == ticker and row["status"] in AHEAD + LEAVING and row["due"]
                     and day(row["due"], end=True) >= self.today):
-                out.append({"date": row["due"], "title": f"{row['name']} due", "kind": "project",
+                title = f"{row['name']} due" if row["status"] in AHEAD else row["name"]
+                out.append({"date": row["due"], "title": title, "kind": "project",
                             "product": "", "sites": [row["site_id"]], "from": "register",
                             "when": row["due_text"]})
         return sorted(out, key=lambda d: (day(d["date"], end=True), d["title"]))
@@ -788,8 +867,9 @@ class Reading:
 
     @staticmethod
     def _matters(sites: list) -> list:
-        """The three plants with most resting on them. Where nothing is sold, the plants
-        lined up for what will be."""
+        """The three plants with most resting on them. Where no sales are placed at one, the
+        plants that make a medicine whose sales are not on file, else those lined up to make
+        one, else those that make what is in trials."""
         def firm(site):
             return (site["group"] != "own", site["rating"],
                     -len({e["origin"] for e in site["evidence"]}), site["name"])
@@ -797,12 +877,13 @@ class Reading:
         if selling:
             picked = sorted(selling, key=lambda s: (-s["revenue"]["value"],
                                                     -s["revenue"]["size"], *firm(s)))
-        else:
-            picked = sorted((s for s in sites if any(l["mine"] and l["stage"] == "planned"
-                                                     for l in s["links"])),
-                            key=lambda s: (s["status"] != "operating",
-                                           min(list(STEPS).index(l["step"]) for l in s["links"]
-                                               if l["mine"]), *firm(s)))
+            return [s["id"] for s in picked[:3]]
+        for stage in ("commercial", "planned", "clinical"):
+            picked = sorted(words.doing(sites, stage)[0], key=lambda s: (
+                s["status"] != "operating",
+                min(list(STEPS).index(l["step"]) for l in s["links"] if l["mine"]), *firm(s)))
+            if picked:
+                break
         return [s["id"] for s in picked[:3]]
 
 
