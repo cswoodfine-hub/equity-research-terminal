@@ -32,18 +32,20 @@ import pathlib
 import re
 import threading
 
+import acquired_models
 import asset_revenue
 import db
+import deal_closings
 import engines
 import footprint_chain
 import footprint_peers
 import footprint_trials
 import footprint_views as views
 import footprint_words as words
+import pending_acquisitions
 import productivity
 import readout_dates
 from footprint_places import COUNTRIES
-from pending_acquisitions import short_name
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTERS = ROOT / "footprint"
@@ -424,7 +426,8 @@ class Reading:
     # ---- What the book knows
 
     def _book_names(self) -> tuple:
-        names = {r["ticker"]: short_name(r["name"]) or r["ticker"]
+        short = pending_acquisitions.short_name
+        names = {r["ticker"]: short(r["name"]) or r["ticker"]
                  for r in self.conn.execute("SELECT ticker, name FROM companies")}
         assets = {r["id"]: {"ticker": r["ticker"],
                             "name": called(_brand(r["brand_name"]) or r["other"])}
@@ -616,6 +619,14 @@ class Reading:
                 "only_share": sum(m["value"] for m in only) / total["value"] if share else None,
                 "others": others, "size": value or sum(m["value"] for m in others),
                 "spread": [{"name": name, "plants": n} for name, n in sorted(spread.items())]}
+
+    def buying(self, ticker: str) -> set:
+        """The assets that come with a company this one has agreed to buy and does not own yet.
+        The book holds them as the buyer's, and their own maker still sells them."""
+        deals = pending_acquisitions.rows(closings=deal_closings.closed(self.conn))
+        found = [acquired_models.find_asset(self.conn, ticker, deal["asset"])
+                 for deal in deals if deal["acquirer"].upper() == ticker]
+        return {asset["id"] for asset in found if asset}
 
     def alike(self, asset_id: int | None) -> int:
         """How many plants make a medicine that each of them makes for the patients nearby."""

@@ -25,7 +25,8 @@ BMRN = {93: ("Voxzogo", 926.923), 638: ("Vimizim", 792.051), 543: ("Naglazyme", 
         3435: ("Pombiliti", None)}
 OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "VK2735", None),
           491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351), 1197: (6, "Caplyta", None),
-          3272: (44, "Ralinepag", None)}
+          3272: (44, "Ralinepag", None), 4142: (12, "Brinsupri", None),
+          4143: (12, "Arikayce Kit", None)}
 # Regeneron's row for Eylea HD counts what Bayer sells abroad, and its note says so. The split
 # beside it gives Regeneron's own part.
 EYLEA_NOTE = ("(In millions) U.S. ROW (f) Total EYLEA HD (a) $ 1,636.9 $ 932.7 $ 2,569.6: total "

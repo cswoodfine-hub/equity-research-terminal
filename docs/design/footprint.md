@@ -90,7 +90,8 @@ one another, the map first, and the page scrolls.
   known to travel, and the key says so.
 - **How a medicine is kept and taken** is from its US label. **Who sells it on** is from the company's own
   report, by name only where the company gives the name. Regeneron, Incyte, GSK and Novo Nordisk give
-  customers' shares without names, and the page leaves the names out.
+  customers' shares without names, and the page leaves the names out. A medicine that comes with a
+  purchase still open is sold by its own maker, so the buyer's line is never given for it.
 - **The centres that can give a therapy are the company's own list**, with the day it was read, how many
   the company says there are where it says, and whose list it is. Three lists could only be read in part
   (Casgevy, Zolgensma, Otarmeni) and say so: a part is a floor and never a count. A centre that only

@@ -133,6 +133,26 @@ def test_storage_and_route_come_from_the_label_and_are_one_companys_word(page):
     assert {e["origin"] for e in kept["evidence"]} == {"BioMarin"} and kept["rating"] != "A"
 
 
+def test_a_medicine_still_being_bought_is_not_sold_through_its_buyer(page, monkeypatch):
+    """Arikayce was once said to go to Sanofi's three largest customers. Insmed sells it."""
+    def told():
+        got = page("SNY")
+        return {m["name"]: next((s["text"] for s in m["steps"] if s["id"] == "sold"), None)
+                for m in got["chain"]["medicines"]}
+    said = told()
+    assert said["Arikayce"].startswith("Insmed sells it") and said["Arikayce"] == said["Brinsupri"]
+    assert said["Dupixent"].startswith("Sanofi's three largest customers")
+
+    opened = footprint.Reading._open
+    monkeypatch.setattr(footprint.Reading, "_open", lambda self, book, table, kind: [
+        r for r in opened(self, book, table, kind)
+        if not (table == "channels" and r["product"] in ("Arikayce", "Brinsupri"))])
+    said = told()
+    assert not said["Arikayce"] and not said["Brinsupri"]       # nothing, and not the buyer's
+    monkeypatch.setattr(footprint.pending_acquisitions, "rows", lambda **kw: [])
+    assert told()["Arikayce"] == said["Dupixent"]               # its own once the deal is done
+
+
 def test_a_company_nobody_has_read_has_no_chain(page):
     got = page("ZZNR")
     assert got["chain"] is None and "chain" not in got["views"] and "chain" not in got["answers"]

@@ -237,7 +237,8 @@ class Medicine:
         annual report are one company's word, so the two never make a second source."""
         reading, ticker = self.reading, self.page["ticker"]
         report = reading.channels.get((ticker, self.product["name"]))
-        if report is None and self.product["owner"] in (None, "", ticker):
+        own = self.product["owner"] in (None, "", ticker) and not self.product["buying"]
+        if report is None and own:
             report = reading.channels.get((ticker, ""))
         told = reading.backing(f"channel:{report['channel_id']}") if report else []
         whose = (told[0]["origin"] or reading.sources[told[0]["source_id"]]["origin"]
@@ -679,8 +680,9 @@ def _opens(medicines: list) -> dict:
 
 def build(reading, page: dict) -> dict | None:
     """The supply chain view for one company, or None where no medicine of its has a chain."""
-    held = _held(page)
-    made = [_medicine(reading, page, product, held.get(product["key"], []))
+    held, buying = _held(page), reading.buying(page["ticker"])
+    made = [_medicine(reading, page, {**product, "buying": product["asset_id"] in buying},
+                      held.get(product["key"], []))
             for product in _products(reading, page)]
     medicines = [m.out() for m in made if m]
     if not medicines:
