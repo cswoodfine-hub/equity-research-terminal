@@ -9,7 +9,7 @@ records `footprint/README.md`.
   the right and one line of time along the foot. The page fits the window at 1366x768 and 1280x720 and
   does not scroll, with the terminal's sidebar open or closed.
 - **A supply chain view replaces Reaching patients** (`footprint_chain.py`, `chain_view.js`). It covers
-  720 medicines at 57 companies, where there were a few cell and gene therapies: the steps from
+  722 medicines at 57 companies, where there were a few cell and gene therapies: the steps from
   ingredient to patient, the places on file for each, how the medicine is kept and taken, and who sells
   it on. A step with nothing on file is drawn and says so. A line between two places means that one step
   follows the other, never a route.
@@ -21,10 +21,19 @@ records `footprint/README.md`.
   the page already prints, left out where fewer than five companies have a figure or the record is thin.
   The 76 pages are read once, in about three seconds, and kept until a new day, a refresh or a change to
   a register.
-- **Nine registers are new and one is gone.** `labels.csv` (947 medicines), `channels.csv`,
+- **Nine registers are new and one is gone.** `labels.csv` (948 medicines), `channels.csv`,
   `therapies.csv`, `therapy_steps.csv`, `centre_lists.csv`, `centres.csv`, `centre_rows.csv`,
   `centre_stays.csv` and `programmes.csv` take the place of `delivery.csv`. Eight clinics left
   `sites.csv`: a centre is a fact from a list, never a plant.
+- **Every FDA decision ahead is on the page.** One on a medicine with no plant on file was left out
+  without a word, and the dates of #153 brought most of those: 21 of the 44 the calendar and the registers
+  hold today. Each is on the line of time, and "Not known" names the medicines. A date that is only the
+  last day of a month, a quarter or a half says the period (Litfulo, H2 2027). One record kept for two
+  brands serves both (Vyvgart and Vyvgart Hytrulo). A calendar row that gives a company another company's
+  medicine is left out: Novo Nordisk's CagriSema date sits on Neurocrine's Ingrezza.
+- **Two makers were found on the way.** Resilience's plant in Mississauga makes Arikayce (decision due 28
+  January 2027), by Insmed's report for 2025. Moderna's plant in Marlborough makes the cancer vaccine
+  Merck shares with it (28 June 2027).
 - **A label belongs to a company's own asset.** Matching labels by medicine alone tied Ozempic to its
   tablets' label and gave Merck's two Emend products each other's. The terminal's own `labels` table does
   both still. It is outside this change.

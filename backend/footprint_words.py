@@ -178,6 +178,18 @@ def _nothing(page: dict) -> tuple:
             f"{found} came up while others were researched." if page["sites"] else "")
 
 
+def undecided(due: list) -> list:
+    """The medicines FDA is to decide on that no plant on file makes: one line, or none.
+    The day is the one the company gives, or the last of the period it gives."""
+    names = [f"{d['product']} (by {_date(d['date'])})" for d in due
+             if d["kind"] == "decision" and not d["sites"]]
+    if not names:
+        return []
+    what = ("An FDA decision is due on a medicine" if len(names) == 1
+            else "FDA decisions are due on medicines")
+    return [f"{what} whose plants are not on file: {_and(names)}."]
+
+
 def answers(page: dict) -> dict:
     """What each view answers: its answer in one sentence, and what a reader should know
     beside it."""

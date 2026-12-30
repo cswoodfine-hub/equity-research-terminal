@@ -80,10 +80,21 @@ test("a decision with no plant on file says so, and one the calendar ties to ano
   const p = page();
   Object.assign(p.due[0], {sites: ["lab"], key: ""});
   const says = () => { const r = reads({...p}).find((x) => x.tone === "fda" && x.title.startsWith("FDA decision")); return [r.line, r.to]; };
-  assert.deepEqual(says(), ["Betazol. No plant for it is on file.", {view: "fda", at: null}]);
+  assert.deepEqual(says(), ["Betazol. No plant that makes it is on file.", {view: "fda", at: null}]);
   Object.assign(p.due[0], {sites: ["river", "north"], title: "Betazol decision", product: "Deltacin"});
   assert.deepEqual(says(), ["Betazol. Plants on file for Deltacin: Rivermouth and Northtown.", {view: "plants", at: {kind: "site", id: "river"}}],
     "the plant FDA wrote up leads");
+});
+
+test("the next decision is one a plant on file waits on, and a period is not said as a day", () => {
+  const p = page(), first = {...p.due[0], date: "2027-01-05", title: "Zetazol PDUFA, asthma", product: "Zetazol", key: "", sites: []};
+  p.due.unshift(first);
+  const says = () => { const r = reads({...p}).find((x) => x.title.startsWith("FDA decision")); return [r.title, r.line.split(".")[0]]; };
+  assert.match(says()[1], /^Betazol/);
+  Object.assign(p.due[1], {when: "H1 2027"});
+  assert.equal(says()[0], "FDA decision due H1 2027");
+  for (const d of p.due) if (d.kind === "decision") Object.assign(d, {sites: []});
+  assert.deepEqual(says(), ["FDA decision due 5 Jan 2027", "Zetazol in asthma"], "with none on file, the first");
 });
 
 test("a company with nothing on sale leads with who makes what it has", () => {

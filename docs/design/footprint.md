@@ -47,7 +47,8 @@ companies again. `footprint/README.md` is the contract for the registers and the
   plant with FDA's most serious finding or a recent warning letter, one place that much rests on, China,
   the tariff, sales with no plant on file, the next FDA decision, projects ahead, trials in one country
   and how many centres can give a therapy. The heaviest six stay and are then drawn worst first. A line
-  leads to the view and the plant it is about.
+  leads to the view and the plant it is about. The decision is the next one that a plant on file waits
+  on, and the next of any kind only where there is none.
 - **Against its peers** sets the company beside the others of its kind, one dot each. The kinds are the
   valuation's own three engines. There are eight measures, each a share the company's own page already
   prints, and at most six are shown. A measure is left out where the record is thin: under three fifths
@@ -55,16 +56,19 @@ companies again. `footprint/README.md` is the contract for the registers and the
   five companies with a figure. Only two have a better end, the largest plant's share of sales and the
   sales using plants with serious FDA findings, and only those are coloured. Where one company in three
   has the same figure it has no rank, and the strip says how many share it (`backend/footprint_peers.py`).
-- **Not known**, under them, is what no source read says. It leaves where there is no room, and stays one
-  click away under the map.
+- **Not known**, under them, is what no source read says, and each medicine FDA is to decide on whose
+  plants are not on file. It leaves where there is no room, and stays one click away under the map.
 - **The map** is a globe, a flat map or a table, three drawings of the same rows. One sentence over it
   answers the view, with a second for what is missing where both fit. The filters sit beside the title,
   the rarer ones behind one button.
 - **On the right**, two or three panels answer the view's question. A plant or a medicine picked anywhere
   turns the column into its card. A trial, a country, a region and a few sites close together have a fact
   sheet there.
-- **Along the foot** is one line of time: what changed in the last year and what is due. In the supply
-  chain view it is the medicine's steps instead.
+- **Along the foot** is one line of time: what changed in the last year and what is due. That is every
+  FDA decision in the terminal's calendar or the registers, and the plants due to open, close or be sold.
+  A date that is only the last day of a month, a quarter or a half is drawn there and says the period. A
+  past day shows no decision from the calendar, which keeps no record of what was pending then. In the
+  supply chain view the line is the medicine's steps instead.
 
 **The page is as tall as the window leaves under the terminal's bar, and does not scroll.** A panel never
 shows part of a row. Where rows are held back it offers "All 23", which opens that panel over the column.

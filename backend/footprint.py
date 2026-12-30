@@ -41,6 +41,7 @@ import footprint_trials
 import footprint_views as views
 import footprint_words as words
 import productivity
+import readout_dates
 from footprint_places import COUNTRIES
 from pending_acquisitions import short_name
 
@@ -104,6 +105,9 @@ RATINGS = {"A": "A regulator or filing from the last 18 months, and a second sou
            "C": "The company alone, or nothing newer than two years",
            "D": "Trade press only"}
 DECISIONS = ("PDUFA", "regulatory decision")
+# What a calendar's title says besides the medicine's name: 'zanzalintinib PDUFA, treatment of ...'
+# and 'lonvoguran ziclumeran ("lonvo-z") PDUFA, ...'.
+NOT_THE_NAME = re.compile(r"\s*\(.*?\)|\s(?:PDUFA|decision)\b.*$")
 FEED_DAYS = 120         # as far back as the feed reads material filings
 NEWER_SHOWN, NEWER_LONG = 8, 240        # sentences of newer filings on the page, and their length
 # What a fact known only to the country can be: where a label says a medicine comes from, a
@@ -707,20 +711,33 @@ class Reading:
 
     # ---- One company
 
-    def decisions(self, ticker: str, asset_ids: set) -> list:
-        """The calendar's pending regulator dates for products with a site on file. A date
-        the registers hold themselves is dropped by the caller."""
-        if not asset_ids or self.past:      # the calendar holds today's pending dates only
+    def decisions(self, ticker: str) -> list:
+        """The calendar's pending regulator dates. ``when`` is the period, where the day on file
+        is only the last of the month, quarter or half the company gave. A row tied to another
+        company's medicine is a mistake in the calendar and is left out. A date the registers
+        hold themselves is dropped by the caller."""
+        if self.past:       # the calendar holds today's pending dates only
             return []
-        marks, kinds = ",".join("?" * len(asset_ids)), ",".join("?" * len(DECISIONS))
-        return [dict(r) for r in self.conn.execute(
-            f"SELECT k.asset_id, COALESCE(k.guided_date, k.expected_date) AS date, k.title,"
-            f"       k.catalyst_type AS kind"
-            f"  FROM catalysts k JOIN companies c ON c.id = k.company_id"
-            f" WHERE c.ticker = ? AND k.status = 'pending' AND k.catalyst_type IN ({kinds})"
-            f"   AND k.asset_id IN ({marks})"
-            f"   AND COALESCE(k.guided_date, k.expected_date) >= ?"
-            f" ORDER BY 2", (ticker, *DECISIONS, *sorted(asset_ids), self.today.isoformat()))]
+        out = []
+        for row in self.conn.execute(
+                f"SELECT k.asset_id, COALESCE(k.guided_date, k.expected_date) AS date, k.title,"
+                f"       CASE WHEN k.guided_date IS NULL THEN k.date_confidence"
+                f"            ELSE k.guided_confidence END AS width"
+                f"  FROM catalysts k JOIN companies c ON c.id = k.company_id"
+                f" WHERE c.ticker = ? AND k.status = 'pending'"
+                f"   AND k.catalyst_type IN ({','.join('?' * len(DECISIONS))})"
+                f"   AND COALESCE(k.guided_date, k.expected_date) >= ?"
+                f" ORDER BY 2, k.id", (ticker, *DECISIONS, self.today.isoformat())):
+            asset = self.assets.get(row["asset_id"])
+            if asset and asset["ticker"] != ticker:
+                continue
+            name = NOT_THE_NAME.sub("", row["title"]).strip()
+            name = re.sub("^[a-z](?=[a-z])", lambda m: m[0].upper(), name)      # not mRNA-1010
+            out.append({"asset_id": row["asset_id"], "date": row["date"], "title": row["title"],
+                        "name": name,
+                        "when": (readout_dates._period_label(row["date"], row["width"])
+                                 if row["width"] in readout_dates.WIDTH_MONTHS else "")})
+        return out
 
     def products(self, ticker: str, sites: list) -> tuple:
         """Each product of the company's once, with where it is made; and the products it
@@ -773,8 +790,7 @@ class Reading:
         products, unplaced = self.products(ticker, sites)
         total = self.total(ticker)
         placed = [p for p in products if p["placed"] and p["inside"]]
-        ids = {p["asset_id"] for p in products if p["asset_id"]}
-        dated = self._ahead(ticker, sites, ids)
+        dated = self._ahead(ticker, sites)
         for site in sites:
             site["next"] = next((d for d in dated if site["id"] in d["sites"]), None)
         name = self.names.get(ticker, ticker)
@@ -816,6 +832,7 @@ class Reading:
         out["engine"] = self._engine(ticker)
         out["views"], out["opens"] = views.offered(out)
         out["answers"] = words.answers(out)
+        out["gaps"] += words.undecided(dated)       # after the answers, which open with the first
         out["sources"] = self._sources()
         return out
 
@@ -906,15 +923,19 @@ class Reading:
             out |= {"status": "before", "summary": words.not_yet(out)}
         return out
 
-    def _ahead(self, ticker: str, sites: list, asset_ids: set) -> list:
-        """What is due next at a site on file: decisions, openings, closures and sales. ``key``
-        is the medicine's own, as ``products`` gives it, whether or not the book holds it. A
-        site a past day did not know yet is never named, because nothing on the page opens it."""
-        here, where = {s["id"] for s in sites}, {}
+    def _ahead(self, ticker: str, sites: list) -> list:
+        """What is due next: the regulator's decisions, and openings, closures and sales at a
+        site on file. A decision on a medicine with no plant on file has no sites. ``key`` is the
+        medicine's own, as ``products`` gives it, whether or not the book holds it. A site a past
+        day did not know yet is never named, because nothing on the page opens it."""
+        here, where, names, pairs = {s["id"] for s in sites}, {}, {}, {}
         for site in sites:
             for link in site["links"]:
                 if link["mine"] and link["step"] in MAKING:
-                    where.setdefault(link["asset_id"] or link["product"], set()).add(site["id"])
+                    key = link["asset_id"] or link["product"]
+                    where.setdefault(key, set()).add(site["id"])
+                    names[key] = link["product"]
+                    pairs.update({name: key for name in link["product"].split(" / ")})
         out, held = [], set()
         for row in self.events:
             if (row["kind"] != "decision" or row["ticker"] != ticker
@@ -927,13 +948,16 @@ class Reading:
                         "sites": sorted(where.get(key, set()) | {row["site_id"]} & here),
                         "from": "register",
                         **self.proof(self.backing(f"event:{row['event_id']}"))})
-        for row in self.decisions(ticker, asset_ids):
-            if (str(row["asset_id"]), row["date"]) in held or row["asset_id"] not in where:
+        for row in self.decisions(ticker):
+            key = row["asset_id"]
+            if (str(key or ""), row["date"]) in held:
                 continue
+            if key not in where:        # one row of the registers can be for two brands
+                key = pairs.get(row["name"], key)
             out.append({"date": row["date"], "title": row["title"], "kind": "decision",
-                        "product": self.assets[row["asset_id"]]["name"],
-                        "key": str(row["asset_id"]),
-                        "sites": sorted(where[row["asset_id"]]), "from": "calendar"})
+                        "product": names.get(key, row["name"]), "key": str(key or ""),
+                        "sites": sorted(where.get(key, ())), "from": "calendar",
+                        **({"when": row["when"]} if row["when"] else {})})
         for row in self.projects:
             if (row["ticker"] == ticker and row["status"] in AHEAD + LEAVING and row["due"]
                     and row["site_id"] in here and day(row["due"], end=True) >= self.today):

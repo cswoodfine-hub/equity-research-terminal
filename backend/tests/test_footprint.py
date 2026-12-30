@@ -865,6 +865,67 @@ def test_a_sale_ahead_is_due_under_its_own_name(page):
         assert named.get(title) is False or named[title.removesuffix(" due")]
 
 
+@pytest.fixture
+def ahead(conn, page):
+    """A company's decisions ahead, with these rows in the book's calendar."""
+    def read(ticker, *rows):
+        key = conn.execute("SELECT id FROM companies WHERE ticker = ?", (ticker,)).fetchone()["id"]
+        conn.executemany(
+            "INSERT INTO catalysts (company_id, asset_id, title, expected_date, date_confidence,"
+            "                       guided_date, guided_confidence, catalyst_type)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 'PDUFA')", [(key, *row) for row in rows])
+        got = page(ticker)
+        return got, [d for d in got["due"] if d["kind"] == "decision" and d["from"] == "calendar"]
+    yield read
+    conn.rollback()
+
+
+def test_every_decision_ahead_is_on_the_page_whether_or_not_its_plant_is_on_file(ahead):
+    day = "confirmed"
+    got, due = ahead(
+        "BMRN", (51, "Kuvan PDUFA, phenylketonuria", "2027-03-01", day, None, None),
+        (None, "vosoritide (\"BMN 111\") PDUFA, treatment of idiopathic short stature",
+         "2027-04-01", day, None, None),
+        (None, "mRNA-1010 decision, influenza", "2027-05-01", day, None, None),
+        (None, "Oldazol PDUFA, asthma", "2026-12-01", day, None, None),     # gone by
+        (491, "Eylea Hd PDUFA, retinal vein occlusion", "2027-06-01", day, None, None))
+    # The last is Regeneron's medicine, so a row that gives it to BioMarin is a mistake.
+    assert [(d["product"], d["key"], bool(d["sites"])) for d in due] == [
+        ("Kuvan", "51", True), ("Vosoritide", "", False), ("mRNA-1010", "", False)]
+    assert not any("when" in d for d in due)        # each is a day
+    assert got["gaps"][-1] == ("FDA decisions are due on medicines whose plants are not on file: "
+                               "Vosoritide (by 1 April 2027) and mRNA-1010 (by 1 May 2027).")
+
+
+def test_a_period_is_not_shown_as_a_day(ahead):
+    _, due = ahead(
+        "BMRN", (51, "Kuvan PDUFA, one", "2027-02-28", "month", None, None),
+        (51, "Kuvan PDUFA, two", "2027-03-01", "confirmed", "2027-06-30", "quarter"),
+        (51, "Kuvan PDUFA, three", "2027-03-01", "month", "2027-07-15", "confirmed"),
+        (51, "Kuvan PDUFA, four", "2027-12-31", "half", None, None))
+    assert [(d["date"], d.get("when")) for d in due] == [
+        ("2027-02-28", "Feb 2027"), ("2027-06-30", "Q2 2027"), ("2027-07-15", None),
+        ("2027-12-31", "H2 2027")]
+
+
+def test_a_decision_is_said_once_and_finds_a_row_kept_for_two_brands(ahead, monkeypatch):
+    # Atara's is in the registers and in the calendar under another name, and the book holds
+    # the medicine under neither.
+    got, due = ahead("ATRA", (None, "Tab-cel PDUFA, a rare lymphoma", "2027-03-31", "confirmed",
+                              None, None))
+    assert not due and [d["product"] for d in got["due"]] == ["Ebvallo"]
+    assert not any("decision is due" in g for g in got["gaps"])
+    # The registers keep one row for a medicine's two brands, and the book an entry for each.
+    real = footprint.load
+    monkeypatch.setattr(footprint, "load", lambda *a: {
+        k: [{**r, "product": "Vimizim / Vimizim Sub"} if r.get("asset_id") == "638" else r
+            for r in rows] for k, rows in real(*a).items()})
+    got, due = ahead("BMRN", (None, "Vimizim Sub PDUFA, Morquio syndrome", "2027-04-01",
+                              "confirmed", None, None))
+    assert [(d["product"], d["key"]) for d in due] == [("Vimizim / Vimizim Sub", "638")]
+    assert "novato-biomarin" in due[0]["sites"]
+
+
 def test_every_project_state_has_a_mark_on_the_map():
     source = (footprint.ROOT / "frontend/components/footprint/core.js").read_text("utf-8")
     drawn = source.split("PROJECT_FILL = {", 1)[1].split("}", 1)[0]

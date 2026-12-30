@@ -237,8 +237,10 @@ export function reads(page) {
       {view: "plants", at: null},
     );
 
-  // Next decision or opening. A decision is pinned to an office where no plant is on file for it.
-  const due = page.due.find((x) => x.kind === "decision") || null;
+  // The next decision, of one that a plant on file waits on if there is any. Where none does, the register
+  // pins a decision to an office and the calendar to nothing.
+  const decisions = page.due.filter((x) => x.kind === "decision"),
+    due = decisions.find((x) => x.sites.some((id) => (core.siteOf(page, id) || {}).group)) || decisions[0];
   if (due) {
     const rank = (x) =>
       core.serious(page, x) ? 0 : x.links.some((l) => l.mine && l.product === due.product && l.sole === "only") ? 1 : 2;
@@ -252,8 +254,8 @@ export function reads(page) {
     put(
       "fda",
       66,
-      `FDA decision due ${dateText(due.date)}`,
-      `${what}. ${plants.length ? `${plants.length === 1 ? "Plant" : "Plants"} on file${told ? "" : ` for ${due.product}`}: ${few([...new Set(plants.map(core.town))])}.` : "No plant for it is on file."}`,
+      `FDA decision due ${core.brief(due.when) || dateText(due.date)}`,
+      `${what}. ${plants.length ? `${plants.length === 1 ? "Plant" : "Plants"} on file${told ? "" : ` for ${due.product}`}: ${few([...new Set(plants.map(core.town))])}.` : "No plant that makes it is on file."}`,
       page.chain && page.chain.medicines.some((m) => m.key === due.key)
         ? {view: "chain", at: null, product: due.key}
         : plants.length

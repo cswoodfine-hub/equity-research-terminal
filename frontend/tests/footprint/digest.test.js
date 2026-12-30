@@ -66,4 +66,7 @@ test("a plant goes by its town, and by its own name as well where the company ha
 test("what FDA is to decide is said without the words for a decision", () => {
   assert.deepEqual(["Betazol decision", "FDA decision due on betazol in asthma", "Betazol PDUFA, treatment of asthma", "Betazol decision, asthma"].map(decided),
     ["Betazol", "Betazol in asthma", "Betazol in asthma", "Betazol in asthma"]);
+  // A new dose or form is not something the medicine is "in", and a name keeps its own letters.
+  assert.deepEqual(["Betazol PDUFA, a dose every six weeks", "betazol PDUFA, once-weekly tablet for asthma", "mRNA-1010 decision, influenza"].map(decided),
+    ["Betazol: a dose every six weeks", "Betazol: once-weekly tablet for asthma", "mRNA-1010 in influenza"]);
 });

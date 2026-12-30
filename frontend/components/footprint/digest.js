@@ -172,10 +172,14 @@ export function placeOf(page, x) {
   );
   return twin && own ? (own.includes(town) ? own : `${own}, ${town}`) : town;
 }
-/** What FDA is to decide, without the words that say it is a decision: "Voxzogo in hypochondroplasia". */
+/** What FDA is to decide, without the words that say it is a decision: "Voxzogo in hypochondroplasia", or
+ * "Libtayo: a dose every six weeks" where it is a new dose or form and not a disease. */
 export const decided = (title) =>
   title
     .replace(/^FDA decision due on /, "")
-    .replace(/ (PDUFA|decision), (treatment of )?/, " in ")
+    .replace(
+      / (?:PDUFA|decision), (?:treatment of )?(.+)$/,
+      (all, what) => `${/^(an? |once-|twice-)/.test(what) ? ":" : " in"} ${what}`,
+    )
     .replace(/ (PDUFA|decision)$/, "")
-    .replace(/^./, (c) => c.toUpperCase());
+    .replace(/^[a-z](?=[a-z])/, (c) => c.toUpperCase());
