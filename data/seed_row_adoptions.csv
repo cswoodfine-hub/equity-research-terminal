@@ -135,3 +135,5 @@ BAYN,Adalat,US,revenue_growth_pct,0.02863,the row carries no ledger entry for th
 BAYN,Adalat,US,growth_fade_years,10,the row carries no ledger entry for the value it holds; read again in the seed file for the band Bayer's own nine-month rate sits in (2026-12-29),
 BAYN,Glucobay,US,growth_fade_years,10,the row's last ledger entry is not the value it holds; read again in the seed file for the band Bayer's own adjusted growth rate sits in (2026-12-28),
 ROG,Cellcept,US,revenue_growth_pct,-0.04,the row's last ledger entry is not the value it holds; Roche's own growth at constant exchange rates in the seed file (2026-12-28),
+NVO,Novo Rapid And Novo Log,US,revenue_growth_pct,-0.053324,"the old rate, half-year accounts against the year before, held because the growth re-base wrote it and not the seed; the file now states the nine-month class rate (fix list V5, 2026-12-30)",
+NVO,Xultophy,US,revenue_growth_pct,0.025761,"the old rate, held because the growth re-base wrote it and not the seed; the file now states the nine-month class rate (fix list V5, 2026-12-30)",
