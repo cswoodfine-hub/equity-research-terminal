@@ -131,6 +131,9 @@ _INCOME = (
     )),
     Line("NetIncomeLoss", "Net income", "income", "duration", role="total", candidates=(
         ("us-gaap", "NetIncomeLoss"),
+        # What a filer with no outside owners may tag instead: Solid Biosciences has tagged
+        # only this since 2021. Read only where the line above does not reach the period.
+        ("us-gaap", "ProfitLoss"),
         ("ifrs-full", "ProfitLoss"),
     )),
     Line("EarningsPerShareDiluted", "Diluted EPS", "income", "duration", role="memo",
