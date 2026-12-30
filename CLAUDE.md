@@ -1413,6 +1413,7 @@ train merged. Read the ones for the code you touch.
 - 2026-12-29: [claude/project-thread-g1l1nk: the Portfolio tab on one screen](docs/changes/folded/2026-12-29/claude-project-thread-g1l1nk.md)
 - 2026-12-29: [claude/project-thread-r6uygs: the Comps tab, four pages of one screen each](docs/changes/folded/2026-12-29/claude-project-thread-r6uygs.md)
 - 2026-12-29: [claude/project-thread-x8ui7y: the Forecast tab on one screen, and an asset card over it](docs/changes/folded/2026-12-29/claude-project-thread-x8ui7y.md)
+- 2026-12-30: [claude/project-thread-odby22, the third round: site records, sales and staff](docs/changes/folded/2026-12-30/claude-footprint-sites.md)
 
 ## House style for generated text and UI copy
 
