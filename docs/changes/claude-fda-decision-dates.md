@@ -70,9 +70,7 @@ as a refresh loads it, then the steppers and rules. All 76 companies, every figu
 - Odds, gates and launches of every other drug stand. No other row on the calendar moved: the
   loader wrote 30, updated one, withdrew one (Redemplo's copy) and skipped none.
 - Three decisions are on drugs the book does not hold as assets (tab-cel, vamikibart, and
-  islatravir/lenacapavir at Merck). They price nothing. The Catalysts tab listed only what has
-  an asset, so Atara's stood empty; it now lists these too, and says no value rests on them
-  (`catalysts_command._unheld`).
+  islatravir/lenacapavir at Merck). They price nothing.
 
 ## The two rules
 
@@ -89,6 +87,20 @@ as a refresh loads it, then the steppers and rules. All 76 companies, every figu
   still waits on readouts in 2028. Without this the row added $0.16 a share to Regeneron for a
   reason that is not true. A decision now counts where the forecast's first year is within two
   calendar years of it, the longest a letter would put it off (`approval_tree`, 1.28 years).
+
+## The Catalysts tab
+
+Four things the new dates showed there. None touches a figure.
+
+- It listed only what has an asset, so Atara's page stood empty. A dated row with no asset is
+  now listed, and says that no value rests on it (`catalysts_command._unheld`).
+- A filed drug whose decision the FDA has dated was listed twice, on that day with no value and
+  valued with no day (sacituzumab tirumotecan, intismeran). It is one row now
+  (`catalysts_readouts.readouts`).
+- "Drug not in our valuation" was the fallback for any reason with no words of its own, so it
+  was said of odronextamab and savolitinib, which are valued. It is kept for a drug with no
+  forecast.
+- A filing number is dropped from the sentences on that page, and one in brackets left "()".
 
 ## Left alone
 
