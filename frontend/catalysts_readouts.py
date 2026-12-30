@@ -289,12 +289,15 @@ def readouts(p) -> list:
             continue
         g = by_id.get(e.get("gate_asset"))
         # A gate read from its stake is that catalyst's own, study or not (an FDA date
-        # has none); a verdict's gate is the event's where the study and the date agree.
+        # has none); a verdict's gate is the event's where the study and the date agree, or
+        # where the event is the FDA date the gate is priced on: povetacicept's was on the
+        # page twice, once with its value and once without.
         stake_own = (g is not None and g.get("from_stake")
                      and str((g.get("stake") or {}).get("id")) == str(e.get("id")))
         own = (g is not None and g["in24"] and g["asset_id"] not in anchored
-               and (stake_own or (_gate_nct(g) is not None and e.get("nct") == _gate_nct(g)
-                                  and str(e.get("date")) == str(g.get("date")))))
+               and (stake_own or (str(e.get("date")) == str(g.get("date"))
+                                  and (e.get("nct") == _gate_nct(g) if _gate_nct(g) is not None
+                                       else bool(e.get("priced")) and e.get("kind") == "PDUFA"))))
         if own:
             anchored.add(g["asset_id"])
         rows.append(_event_row(e, d, month, g if own else None, today))

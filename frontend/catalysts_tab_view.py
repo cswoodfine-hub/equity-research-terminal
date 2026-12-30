@@ -46,7 +46,12 @@ def cap(text):
 
 def _disease(name) -> str:
     """The disease in Key insights' plain words, an abbreviation never repeated as itself."""
-    return re.sub(r"^(.+) \(\1\)$", r"\1", cap(IV.disease(name))) if name else ""
+    if not name:
+        return ""
+    # A bracket with a comma in it is cut away whole when nothing else would be left:
+    # "IgA nephropathy (glomerulonephritis, IgA)" came out blank.
+    said = IV.disease(name) or IV.disease(re.sub(r"\s*\([^)]*\)", "", name))
+    return re.sub(r"^(.+) \(\1\)$", r"\1", cap(said))
 
 
 def words(iso) -> str | None:
@@ -167,8 +172,11 @@ def _row(r: dict, extra: dict, slips: dict, tiers: dict, close, kit, error) -> d
     stake = (g or {}).get("stake") or {}
     disease = r["ind"]
     if not disease and g:
-        told = re.search(r"PDUFA,?\s*(?:treatment of\s*)?(.+)$", stake.get("title") or "") if fda else None
+        told = re.search(r"PDUFA,?\s*(?:treatment of\s*)?(.+)$",
+                         stake.get("title") or e.get("title") or "") if fda else None
         disease = told[1] if told else (extra.get("indications") or {}).get(str(asset))
+    if not disease and e.get("curated") and ", " in (e.get("title") or "") and not e.get("nct"):
+        disease = e["title"].rsplit(", ", 1)[1]           # an event entered by hand ends on its disease
     when = (e.get("when") if r["event"] else (g or {}).get("when")) or {}
     guided = r.get("guided")
     basis = ("FDA date" if when.get("basis") == "agency" else
@@ -271,7 +279,8 @@ def _results(extra: dict) -> list:
     for x in extra.get("past") or []:
         day = CV._d(x["date"])
         if day and not any(abs((day - k).days) < SAME_RESULT_DAYS for k in known):
-            out.append({"d": x["date"], "when": words(x["date"]), "drug": f"Phase {x['phase']} result", "ph": "",
+            out.append({"d": x["date"], "when": words(x["date"]), "drug": cap(x["drug"]) if x.get("drug") else f"Phase {x['phase']} result",
+                        "ph": f"Ph {x['phase']}" if x.get("drug") else "",
                         "won": x["met"], "move": x["move"], "url": link(x["url"]), "quote": "", "did": ""})
     return sorted(out, key=lambda x: x["d"], reverse=True)
 

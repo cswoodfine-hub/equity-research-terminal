@@ -87,6 +87,19 @@ def test_a_result_links_to_the_page_that_announced_it(conn):
     assert CT.results(conn, 1, "AAA", TODAY)[0]["url"] == said
 
 
+def test_a_past_move_names_its_drug_where_one_document_or_one_day_does(conn, monkeypatch):
+    import readout_moves
+    at = "https://www.sec.gov/Archives/edgar/data/1/000000000126000007/x.htm"
+    row = {"ticker": "AAA", "announced": "2026-05-01", "outcome": "pass", "phase": 2, "net_move": 0.1, "source_url": at}
+    monkeypatch.setattr(readout_moves, "load", lambda: [row, {**row, "announced": "2025-01-05", "source_url": "https://b"},
+                                                        {**row, "announced": "2024-01-05", "source_url": "https://c"}])
+    for acc, drug, day in (("0000000001-26-000007", "Onemab", "2026-05-02"), ("n1", "Two", "2025-01-05"),
+                           ("n2", "Two", "2024-01-05"), ("n3", "Three", "2024-01-05")):
+        conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome, event_date, quote)"
+                     " VALUES (?, 1, ?, 2, 'positive', ?, 'It met.')", (acc, drug, day))
+    assert [x["drug"] for x in CT.past_moves(conn, 1, "AAA")] == ["Onemab", "Two", None]
+
+
 def test_a_drugs_name_too_short_to_match_on_matches_nothing():
     said = [{"drug": "ABC-1", "quote": "It met.", "event_date": "2026-01-02", "phase": "3",
              "outcome": "positive", "source_url": "https://a.example"}]

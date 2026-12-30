@@ -1342,9 +1342,9 @@ def block(db_path=None, ticker: str | None = None, days: int = DAYS,
             if company is None:
                 return {"ticker": ticker.upper(), "days": days, "landed": [], "reported": []}
         who = (" AND cat.company_id = ?", [company["id"]]) if company else ("", [])
-        landed = []
+        landed, told = [], set()
         for r in conn.execute(
-                f"""SELECT res.outcome, res.event_date, res.source, res.evidence,
+                f"""SELECT res.outcome, res.event_date, res.source, res.evidence, a.id AS asset_id,
                            res.automated, cat.id AS catalyst_id, cat.source_url, co.ticker,
                            t.nct_id, t.title, t.acronym, t.phase,
                            COALESCE(a.brand_name, a.generic_name, a.internal_code) AS asset
@@ -1357,6 +1357,7 @@ def block(db_path=None, ticker: str | None = None, days: int = DAYS,
                        AND cat.catalyst_type = 'data readout' AND cat.status = res.outcome
                        {who[0]}
                      ORDER BY res.event_date DESC, res.id DESC""", [since, *who[1]]):
+            told.add((r["asset_id"], (r["event_date"] or "")[:10]))
             url, _, sentence = (r["evidence"] or "").partition(": ")
             if not url.startswith("http"):
                 url, sentence = None, r["evidence"] or ""
@@ -1389,6 +1390,11 @@ def block(db_path=None, ticker: str | None = None, days: int = DAYS,
                        AND COALESCE(rep.published_at, rep.first_seen) >= ? {who_rep[0]}
                      ORDER BY COALESCE(rep.published_at, rep.first_seen) DESC, rep.id DESC""",
                 [*SHOWN, since, *who_rep[1]]):
+            # A release that names no study, on the day results of its own drug were recorded, is
+            # the announcement of those: Incyte's of 2026-12-03 for STOP-PN1 and STOP-PN2.
+            if not r["nct_id"] and r["asset_id"] and (
+                    r["asset_id"], (r["published_at"] or "")[:10]) in told:
+                continue
             names = names_of({"nct_id": r["nct_id"], "title": r["title"],
                               "acronym": r["acronym"]}, curated_names()) if r["nct_id"] else []
             reported.append({

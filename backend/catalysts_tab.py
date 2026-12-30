@@ -42,6 +42,10 @@ _NCT = re.compile(r"NCT\d{8}")
 _LATE = re.compile(r"\b[23]\b")
 
 
+# An SEC address carries the accession number without its dashes.
+_ACCESSION = re.compile(r"/(\d{10})(\d{2})(\d{6})/")
+
+
 def _rows(conn, sql: str, *args) -> list:
     return [dict(r) for r in conn.execute(sql, args)]
 
@@ -313,10 +317,22 @@ def pressed(conn, company_id: int, since: str) -> list:
     return out
 
 
-def past_moves(ticker: str) -> list:
-    """The company's own rows of the readout record: its share's move on each past result."""
+def past_moves(conn, company_id: int, ticker: str) -> list:
+    """The company's own rows of the readout record: its share's move on each past result, with
+    the drug where the reader took one from the same document or from the company's one result
+    of that day."""
     import readout_moves
-    return [{"date": r["announced"], "met": r["outcome"] == "pass", "phase": r["phase"],
+    told = _rows(conn, """SELECT drug, accession, source_url, event_date FROM trial_readouts
+                           WHERE company_id = ? AND drug IS NOT NULL
+                             AND outcome IN ('positive', 'negative', 'duplicate') ORDER BY id""", company_id)
+
+    def drug(r: dict) -> str | None:
+        acc = _ACCESSION.search(r["source_url"] or "")
+        acc = "-".join(acc.groups()) if acc else None
+        same = {x["drug"] for x in told if x["source_url"] == r["source_url"] or (acc and x["accession"] == acc)}
+        same = same or {x["drug"] for x in told if (x["event_date"] or "")[:10] == r["announced"]}
+        return next(iter(same)) if len(same) == 1 else None
+    return [{"date": r["announced"], "met": r["outcome"] == "pass", "phase": r["phase"], "drug": drug(r),
              "move": r["net_move"], "url": r["source_url"]}
             for r in readout_moves.load() if r["ticker"] == ticker]
 
@@ -382,7 +398,7 @@ def build(ticker: str, today: dt.date | None = None, db_path=None) -> dict | Non
                "indications": lead_indications(conn, assets),
                "elsewhere": elsewhere(conn, cid, set(found), today),
                "drugs": track_records(conn, assets), "results": results(conn, cid, ticker, today),
-               "past": past_moves(ticker), "options": options(conn, ticker, today),
+               "past": past_moves(conn, cid, ticker), "options": options(conn, ticker, today),
                "evidence": evidence(conn, ticker)}
     finally:
         conn.close()
