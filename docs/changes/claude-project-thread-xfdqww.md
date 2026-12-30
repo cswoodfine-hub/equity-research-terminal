@@ -47,13 +47,20 @@ These are counted in the facts column of the table and can be argued with.
 
 - **Rese-cel after the FDA hold of 22 December**: 61.4% to 42.8%, launch 2029 to 2030. Of 33 cell and gene therapy holds from
   2020 to 2022, 26 were lifted and 23 programmes went on (Wills 2023, doi.org/10.1016/j.omtm.2023.101125). The book had no
-  rule for a hold, and this is a rule for one company until the owner decides.
+  rule for a hold. The owner decided on 2026-12-30 that this is the rule: while an asset is on hold its odds are multiplied by
+  23/33 and its launch moves a year, stated in its own seed. REGENXBIO's RGX-121, the other programme on hold, has no value to cut.
 - **Vertex's type 1 diabetes**: zimislecel is held at nil and VX-017 is modelled in its place at 15.2%, launch 2032, on
   zimislecel's population and price. Vertex's 10-Q says it now puts VX-017 first. `stated_phase` on a seed gives a programme
   with no registry study of its own the phase its trial costs start from; the registry's phase always stands over it.
   The reviewer questioned the odds, because the registry lists the trial the two share as Phase 3 (NCT04786262). They
   stand: the same 10-Q expects to "advance VX-017 into pivotal development in 2027". At zimislecel's 57.1%, right once that
   study starts, Vertex would be about $496. The 10-Q does not say zimislecel was stopped; both its trials are open.
+- **Amgen's three copies of biologics take the published biosimilar rate** (`biosimilar` on the seed, read by
+  `pos_granular._placed_on`; class rows in `data/pos_transitions.csv`), decided by the owner on 2026-12-30. The same
+  BIO, Informa and QLS study gives biosimilars 86.4% from Phase 3 to filing (n=81) and 93.2% from filing to approval (n=132),
+  Figure 9. The area rates measure whether a new medicine works. ABP 692 (Ocrevus) goes from 46.0% to 80.5%; ABP 234 (Keytruda)
+  and ABP 206 (Opdivo), both at the FDA's step, from 92.0% to 93.2%. Such an asset takes no other cut. Amgen +$2.75 a share, of
+  which ABP 692 is about $2.65. No other company moves, and no other company in the book has a copy in development.
 - **Oleclumab**: the Phase 3 oncology antibody rate, 53.4%, in place of the Phase 2 rate; launch 2028 to 2029.
 
 ## Display and calendar
@@ -78,7 +85,7 @@ new pages had already fixed (D7, D16, D31).
 
 All 76, on the book published on 29 December, main f54a9ae against this branch, from frozen worktrees. No market price was
 used to choose an input. Of the 64 companies not in the table, 46 move on the shared research rate alone, by less than
-1.2% each (Korro, near nil, by one cent), and 18 do not move. The facts column is a run of its own, with the three judgement
+1.2% each (Korro, near nil, by one cent), and 18 do not move. The facts column is a run of its own, with the judgement
 seeds as they stand on main, so the facts can go in alone.
 
 | Company | Before | Facts and estimates | Judgement | After | Why |
@@ -89,7 +96,7 @@ seeds as they stand on main, so the facts can go in alone.
 | GSK | 58.22 | +0.92 | 0.00 | 59.14 | payments to Shionogi counted once |
 | NVO | 56.52 | -1.89 | 0.00 | 54.63 | insulin growth |
 | PFE | 18.92 | -0.07 | 0.00 | 18.85 | regional splits |
-| AMGN | 419.24 | +1.73 | 0.00 | 420.98 | ABP 234 +1.3; shared research rate |
+| AMGN | 419.24 | +1.73 | +2.75 | 423.73 | ABP 234 met +1.3; shared research rate; the biosimilar rate |
 | LLY | 941.58 | +1.20 | 0.00 | 942.79 | ixo-vec +0.6; shared research rate |
 | BMY | 87.92 | +0.40 | 0.00 | 88.32 | milvexian; shared research rate |
 | JNJ | 173.52 | -0.11 | 0.00 | 173.41 | milvexian, less the shared research rate |
