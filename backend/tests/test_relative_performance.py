@@ -43,9 +43,10 @@ def test_the_window_is_the_days_both_of_them_traded(tmp_path):
     assert got["points"] == 2
 
 
-def test_the_benchmark_is_read_on_its_adjusted_close(tmp_path):
-    """XLV's close and adjusted close differ by 18.2% over ten years, which is the
-    dividend stream. On closes the sector's whole payout reads as underperformance."""
+def test_both_sides_are_price_moves(tmp_path):
+    """The book holds no dividend-adjusted close for a company, so the sector is read on
+    its close too. On XLV's adjusted close every company was charged the sector's
+    dividend, about two points a year."""
     path = str(tmp_path / "adj.db")
     db.init(path)
     conn = db.get_connection(path)
@@ -60,8 +61,8 @@ def test_the_benchmark_is_read_on_its_adjusted_close(tmp_path):
     conn.commit()
     conn.close()
     got = comps.relative_performance(path, "LLY", windows=((30, "1m"),))["1m"]
-    assert got["benchmark_pct"] == pytest.approx(0.10)      # not 0.0
-    assert got["relative_pct"] == pytest.approx(0.0)        # the company matched it
+    assert got["benchmark_pct"] == pytest.approx(0.0)
+    assert got["relative_pct"] == pytest.approx(0.10)
 
 
 def test_a_window_the_history_does_not_reach_says_so(tmp_path):
