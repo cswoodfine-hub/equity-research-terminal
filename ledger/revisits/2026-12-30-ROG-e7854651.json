@@ -1,0 +1,24 @@
+{
+ "id": "e7854651",
+ "ticker": "ROG",
+ "opened_at": "2026-12-30T01:35:24Z",
+ "by": "Footprint thread",
+ "trigger": "event",
+ "trigger_ref": "FDA target action date in the company's own release",
+ "scope": "FDA decision dates in data/curated_catalysts.csv: Enspryng, Lunsumio Velo, vamikibart",
+ "note": "Asked for by Charles on 30 December 2026: decisions the company has stated and the calendar did not hold. No forecast input is changed.",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 50.57256773905388,
+  "price": 59.54999923706055,
+  "price_date": "2026-12-28",
+  "gap": -0.15075451911038185
+ },
+ "closed_at": "2026-12-30T01:54:08Z",
+ "before": null,
+ "after": null,
+ "direction": "none",
+ "change_pct": 0.0,
+ "change_ref": "claude/project-thread-odby22, docs/changes/claude-fda-decision-dates.md",
+ "close_note": "Chosen because the calendar lacked the date, not by the gap to price. All 76 values were measured before and after on copies of the book of 29 December 2026"
+}
