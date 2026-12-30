@@ -164,6 +164,14 @@ test("a medicine's card counts the plants in use for it, or the ones lined up wh
   assert.deepEqual(one.asked, [["chain", "1"], ["goto", "Portfolio", 1], ["goto", "Forecast", 1]]);
 });
 
+test("a medicine with no sales on file is still told whose record names its plant", () => {
+  const p = page();
+  const says = (more) => { Object.assign(p.products[0], {revenue: null, us_named: [], eu_only: [], ...more}); return draw({product: "1"}, p).panels.forus; };
+  assert.equal(says({us_named: ["north"]}), "For the US A US source names Northtown.");
+  assert.ok(says({eu_only: ["river"]}).startsWith("For the US No US source names a plant. The EU record names Rivermouth. From abroad the rate would be 15%."));
+  assert.equal(says({}), "For the US No source read names the plant behind the US supply.");
+});
+
 test("one trial, one country and a few sites close together have a sheet of their own", () => {
   const says = (more) => words(byClass(draw(more).host, "sheet"));
   assert.ok(says({view: "trials", ...at("trial", {id: "ALPHA-1"})}).includes("6 sites in 2 countries sites, not patients United States 2 33% China 4 67%"));

@@ -341,6 +341,9 @@ class Medicine:
             return (f"No plant is on file as making {name} yet. {some} lined up, {where}."
                     if any(p["stage"] == "planned" for p in ahead) else
                     f"No plant is on file as making {name}. {some} named that may, {where}.")
+        if held and all(p["market"] == ["China"] for p in ahead if p["stage"] == LIVE):
+            when = f"FDA decides by {_day(self.due['date'])}, and no" if self.due else "No"
+            return f"{name} is made {where} for China. {when} plant for the US is on file."
         known = f"{'one known place' if len(held) == 1 else f'{len(held)} known places'} {where}"
         if able:
             centres = f"{able} named US centre{'s' if able > 1 else ''}"
@@ -370,7 +373,7 @@ class Medicine:
             live = [p for p in step["places"] if p["stage"] == LIVE]
             for place in live if self.on_sale else step["places"]:
                 self.trouble(step, what, place)
-            if len(live) == 1 and not live[0]["sole"]:
+            if len(live) == 1 and live[0]["sole"] in ("", "one_of_two"):
                 self.alone(step, what, live[0])
             if not live and step["places"] and self.on_sale:
                 self.unsure(step, what)
@@ -457,11 +460,21 @@ class Medicine:
         return f"FDA's last visit to {town}, in {seen}, found serious problems."
 
     def alone(self, step: dict, what: str, place: dict) -> None:
-        """One plant in use on file, which is not the same as the only one."""
+        """One plant in use on file, which is not the same as the only one: another may be lined
+        up, or named with no word on whether it makes this."""
         town, ahead = self.sites[place["site"]]["city"], self.coming(step)
-        self.note("flag", step["id"], 2,
-                  f"One working plant on file for {what}: {town}.{ahead}" if ahead else
-                  f"One plant on file for {what}: {town}. No source names a second.")
+        named = {p["site"] for p in step["places"] if p["stage"] == "unstated"}
+        one = f"One plant on file for {what}: {town}."
+        if place["sole"]:
+            text = f"{one} The company says it has two."
+        elif ahead:
+            text = f"One working plant on file for {what}: {town}.{ahead}"
+        elif named:
+            text = (f"One plant on file is known to make {what}: {town}. "
+                    f"{'Another is' if len(named) == 1 else 'Others are'} named but not confirmed.")
+        else:
+            text = f"{one} No source names a second."
+        self.note("flag", step["id"], 2, text)
 
     def unsure(self, step: dict, what: str) -> None:
         """Plants that are lined up, or named with no word that they make it."""

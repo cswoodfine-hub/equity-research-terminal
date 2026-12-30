@@ -36,8 +36,9 @@ WHY = ("name", "postcode", "region")     # how the registry's point for a town w
 MANY = 10            # plants that make one medicine alike before it can be said to rest on none
 QUOTE_WORDS = 15     # a quote from a web page is shorter than this, and there is one a page
 # How a company says there is no other plant: "our sole supplier", "we rely entirely on" one
-# firm, or "our entire supply, without an approved back-up".
-ONLY = re.compile(r"\b(only|sole|single|one of two|entire|entirely)\b", re.I)
+# firm, or "our entire supply, without an approved back-up". And that there is one more: "one of
+# two facilities", or "dual sourcing".
+ONLY = re.compile(r"\b(only|sole|single|one of two|dual|entire|entirely)\b", re.I)
 
 # The evidence a subject like "site:novato-biomarin" is about, and the fields of a row that
 # say more than "this exists" and so need evidence of their own.
@@ -256,7 +257,8 @@ def _tied(book: dict, ids: dict) -> list:
             for r in book["sites"] if r["site_id"] in tied and "says which medicines" in r["note"]]
     for row in book["links"]:
         markets = set(filter(None, row["market"].split(";")))
-        if not markets <= {"US", "EU", "World", "Asia"} or (not markets and row["stage"] != "planned"):
+        if (not markets <= {"US", "EU", "World", "Asia", "China"}
+                or (not markets and row["stage"] != "planned")):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
     # The page gathers a medicine's plants, origins and dates by its name.
     called: dict = {}

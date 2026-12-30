@@ -3,6 +3,7 @@ places on file for them, the centres that can give a therapy, and the words the 
 """
 
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -76,6 +77,24 @@ def test_the_only_plant_is_the_companys_word_and_one_on_file_is_not(page):
             "text": "One plant on file for the finished dose: Ravensburg. No source names a "
                     "second."} in vimizim["weak"]
     assert not any("only plant that makes" in text for text in _said(vimizim))
+
+
+def test_a_plant_named_with_no_word_that_it_makes_it_is_not_passed_over(page):
+    """The page lists such a plant as "use not confirmed", so it can't say none is named."""
+    vyjuvek = _medicine(page("KRYS"), "Vyjuvek")
+    assert {"tone": "flag", "step": "fill",
+            "text": "One plant on file is known to make the finished vials: Pittsburgh. Another is "
+                    "named but not confirmed."} in vyjuvek["weak"]
+    said = []
+    two = {"id": "ingredient", "places": [{"site": k, "stage": "unstated"} for k in "bc"]}
+    small = SimpleNamespace(sites={"a": {"city": "Torrance"}}, coming=lambda step: "",
+                            note=lambda *row: said.append(row[-1]))
+    for sole in ("", "one_of_two"):
+        chain.Medicine.alone(small, two, "the active ingredient", {"site": "a", "sole": sole})
+    assert said == ["One plant on file is known to make the active ingredient: Torrance. Others "
+                    "are named but not confirmed.",
+                    "One plant on file for the active ingredient: Torrance. The company says it "
+                    "has two."]
 
 
 def test_what_fda_found_at_a_plant_is_told_where_the_medicine_is_made(page):

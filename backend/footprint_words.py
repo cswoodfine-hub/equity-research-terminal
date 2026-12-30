@@ -700,8 +700,12 @@ def _there(page: dict, sites: list) -> str:
     lead = (f"{_upper(_number(len(sites)))} of {_owned(name)} {_number(whole)} plants on file "
             f"{'is' if len(sites) == 1 else 'are'} in China" if some else
             f"Every {name} plant on file is in China")
-    if read["to_us"]:
-        return f"{lead}, and {_and(read['to_us'])} made there {'is' if len(read['to_us']) == 1 else 'are'} sold in the US."
+    sold = read["to_us"]
+    if sold:
+        half = _half({l["step"] for s in sites for l in s["links"]
+                      if l["mine"] and l["counted"] and {"US", "World"} & set(l["market"])})
+        return (f"{lead}, and {f'the {half}' if half else 'part or all'} of {_and(sold)}, sold in "
+                "the US, is made there.")
     return f"{lead}, {'not' if len(sites) == 1 else 'none'} known to supply the US."
 
 

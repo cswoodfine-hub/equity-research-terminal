@@ -780,7 +780,8 @@ class Reading:
             have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
             # Where a US source (a US label, a filing) names a plant, where only the EU
             # register does, and where only a licence in Taiwan or Singapore does. Neither
-            # of those two says what is shipped to the US.
+            # of those two says what is shipped to the US. A plant said to make it for China
+            # is none of the three.
             named = {s["site"] for s in made if {"US", "World"} & set(s["market"])}
             europe = {s["site"] for s in made if "EU" in s["market"]} - named
             asia = {s["site"] for s in made if "Asia" in s["market"]} - named - europe
@@ -941,7 +942,8 @@ class Reading:
 
     def _ahead(self, ticker: str, sites: list) -> list:
         """What is due next: the regulator's decisions, and openings, closures and sales at a
-        site on file. A decision on a medicine with no plant on file has no sites. ``key`` is the
+        site on file. A decision on a medicine with no plant on file has no sites, and a plant
+        that makes it for China alone is not one FDA's decision turns on. ``key`` is the
         medicine's own, as ``products`` gives it, whether or not the book holds it. A site a past
         day did not know yet is never named, because nothing on the page opens it."""
         here, where, names, pairs = {s["id"] for s in sites}, {}, {}, {}
@@ -949,7 +951,8 @@ class Reading:
             for link in site["links"]:
                 if link["mine"] and link["step"] in MAKING:
                     key = link["asset_id"] or link["product"]
-                    where.setdefault(key, set()).add(site["id"])
+                    if link["market"] != ["China"]:
+                        where.setdefault(key, set()).add(site["id"])
                     names[key] = link["product"]
                     pairs.update({name: key for name in link["product"].split(" / ")})
         out, held = [], set()
@@ -998,7 +1001,10 @@ class Reading:
                               key=lambda e: e["date"], reverse=True):
                 if (row["kind"] != "decision" and since <= day(row["date"], end=True)
                         and day(row["date"]) <= self.today):
-                    add(row["date"], row["kind"], row["title"], row)
+                    # Another company's medicine, turned down over a plant this one uses too.
+                    other = row["kind"] == "rejection" and row["ticker"] not in ("", ticker)
+                    add(row["date"], row["kind"],
+                        f"{site['city']}: {row['title']}" if other else row["title"], row)
             fda = self.fda(site) if "manufacturing" in site["kind"].split(";") else {}
             if fda.get("state") == "OAI" and day(fda["ended"]) >= since:
                 add(fda["ended"], "inspection",

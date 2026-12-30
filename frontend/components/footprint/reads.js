@@ -181,18 +181,20 @@ export function reads(page) {
       {view: "china", at: null},
     );
   } else if (there) {
-    const x = d.built.filter((p) => p.site.country === core.CHINA)[0],
-      names = [...new Set(x.site.links.filter((l) => l.mine).map((l) => l.product))];
+    const here = d.built.map((p) => p.site).filter((x) => x.country === core.CHINA),
+      names = [...new Set(here.flatMap((x) => x.links.filter((l) => l.mine).map((l) => l.product)))],
+      us = page.china.to_us;
     put(
       "pipe",
-      page.china.to_us.length ? 62 : 34,
+      us.length ? 62 : 34,
       `${count(there, "plant")} in China${names.length ? ` for ${few(names, 2)}` : ""}`,
-      `${list(
-        d.built
-          .filter((p) => p.site.country === core.CHINA)
-          .slice(0, 2)
-          .map((p) => core.called(p.site)),
-      )}. ${page.china.to_us.length ? "Named on a US record." : "None is known to supply the US."}`,
+      `${list(here.slice(0, 2).map(core.called))}. ${
+        !us.length
+          ? "None is known to supply the US."
+          : us.length < names.length
+            ? `Only ${few(us, 2)} ${us.length === 1 ? "is" : "are"} on a US record.`
+            : "Named on a US record."
+      }`,
       {view: "china", at: null},
     );
   }

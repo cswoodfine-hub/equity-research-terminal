@@ -105,7 +105,9 @@ one another, the map first, and the page scrolls.
   each one's words are a click away.
 - **Where it is thin** names the steps with nothing on file, the steps with one working plant on file,
   FDA's serious findings, what the maker says of its own supply, and an FDA decision ahead. It never says
-  that a plant is the only one unless a source does.
+  that a plant is the only one unless a source does. Where the company says it has two sources and one is on
+  file, or another plant is named with no word that it makes this, the line says that in place of "No
+  source names a second".
 
 ## How a figure is made
 
@@ -155,7 +157,8 @@ one another, the map first, and the page scrolls.
 - **Which market a plant is named for** is shown with each medicine: a US label or filing, the EU's
   product information, or a licence in Taiwan or Singapore. Many companies do not say in the US which
   plant makes a medicine and must say so in Asia. A plant only an Asian licence names is on the map
-  with those words, counts towards the sales at the plant, and never counts as a US source.
+  with those words, counts towards the sales at the plant, and never counts as a US source. Nor does
+  one that a source says makes it for China, and an FDA decision is not tied to that plant.
 - **A contract plant's record belongs to every company that uses it.** A warning letter there is on
   each of their pages, worded by the plant and not by one customer.
 - **On a past date** a row is used only where evidence for it had been published by then, and nothing
@@ -200,6 +203,8 @@ one another, the map first, and the page scrolls.
   with a line back. A place too near the rim to be named is listed above the globe, "Out of view".
 - Dots shrink with the map, so a small window does not run them together. The key's circles are the
   size the map draws.
+- The line of time leads with the plant where the news is another company's: "Bloomington: FDA rejected
+  Zynyz in lung cancer" on the page of anyone else whose medicine is filled there.
 - No name or sentence ends in dots for lack of room. A name takes a second line, a paragraph stops at
   the end of a sentence, a list says how many more there are, and a heading's note leaves. Only a
   trial's registered title is cut, after two lines, and it stands whole on hover and on its own page.
