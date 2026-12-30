@@ -777,7 +777,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 def _period(text: str) -> tuple:
     """(first day, last day) of a date as the lists print it: "8 Sep 2027", "Sep 2027",
-    "Q1 2027", "H2 2027", or "2027" (the year a filer gave without a day)."""
+    "Q1 2027", "H2 2027", "mid-2027", or "2027" (the year a filer gave without a day)."""
     text = text.strip()
     m = re.fullmatch(r"(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})", text)
     if m:
@@ -795,6 +795,10 @@ def _period(text: str) -> tuple:
         last = first + months - 1
         return (dt.date(y, first, 1),
                 dt.date(y + last // 12, last % 12 + 1, 1) - dt.timedelta(days=1))
+    m = re.fullmatch(r"mid-(\d{4})", text)
+    if m:                       # May to August, as readout_dates.parse_period reads it
+        y = int(m.group(1))
+        return dt.date(y, 5, 1), dt.date(y, 8, 31)
     assert re.fullmatch(r"\d{4}", text), text
     return dt.date(int(text), 1, 1), dt.date(int(text), 12, 31)
 
