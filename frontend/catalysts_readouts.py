@@ -39,7 +39,7 @@ import re
 import catalysts_view as CV
 import odds_text as OT
 import share_range_view as SR
-from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon
+from catalysts_view import MINUS, NO_DATA, esc, usd, pct, prob, dm, dmy, mon, plain_name
 
 REVISION = 7
 
@@ -236,7 +236,7 @@ def _event_row(e, d, month, gate, today) -> dict:
             "sort": _sort_key(max(d, today), month), "when": when, "when_tip": tip,
             "guided": e.get("guided") if isinstance(e.get("guided"), dict) else None,
             "registry_date": e.get("registry_date"),
-            "drug": e.get("asset") or "unmatched", "ph": CV.phase_class(e.get("phase")),
+            "drug": plain_name(e.get("asset")) or "unmatched", "ph": CV.phase_class(e.get("phase")),
             "ph_txt": _ev_phase(e), "ind": cond, "area": e.get("area") or NO_AREA,
             "n": t.get("enrollment"), "nct": e.get("nct")}
 
@@ -260,7 +260,7 @@ def _gate_row(g, today) -> dict:
     return {"kind": "gate", "id": str(g["asset_id"]), "event": None, "gate": g, "later": later,
             "group": group, "sort": sort, "when": when, "when_tip": tip,
             "guided": g.get("guided"), "registry_date": g.get("registry_date"),
-            "drug": g.get("name") or "unmatched", "ph": g["ph"], "ph_txt": PHASE_TAG.get(g["ph"], ""),
+            "drug": plain_name(g.get("name")) or "unmatched", "ph": g["ph"], "ph_txt": PHASE_TAG.get(g["ph"], ""),
             "ind": ind, "area": g.get("area") or NO_AREA, "n": t.get("enrollment"),
             "nct": t.get("nct_id")}
 

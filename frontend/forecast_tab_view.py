@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime as dt
 
 import forecast_board_view as FB
+from catalysts_view import plain_name
 
 SYMBOL = {"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "DKK": "kr ", "CHF": "CHF ",
           "SEK": "SEK ", "KRW": "₩"}
@@ -129,7 +130,7 @@ def assets(board: dict, catalysts, today: str) -> list:
             when, words = event["date"], _event_words(event)
         series = a.get("series") or {}
         out.append({
-            "id": a["asset_id"], "n": a["name"], "k": a["kind"], "c": bool(a.get("counted")),
+            "id": a["asset_id"], "n": plain_name(a["name"]), "k": a["kind"], "c": bool(a.get("counted")),
             "pos": a.get("pos"), "od": _pick(a.get("pos_odds"), "display", "short"),
             "ps": rnd(a.get("per_share"), 4), "pss": rnd(a.get("per_share_success"), 4),
             "sh": rnd(a.get("share_of_value"), 5), "pk": rnd(a.get("peak_revenue"), 1),
@@ -247,7 +248,7 @@ def trial_costs(dev) -> dict:
     for part in ("failing", "rows", "uncosted"):
         for r in dev.get(part) or []:
             g = r.get("gate") if isinstance(r.get("gate"), dict) else {}
-            rows.append({"id": r.get("asset_id"), "n": r.get("name"), "gate": g.get("label"),
+            rows.append({"id": r.get("asset_id"), "n": plain_name(r.get("name")), "gate": g.get("label"),
                          "date": g.get("date"), "p": g.get("p"), "cost": rnd(g.get("cost"), 1),
                          "ev": rnd(g.get("ev_per_share")), "win": rnd(g.get("success_leg_per_share")),
                          "cps": rnd(g.get("cost_per_share"), 3), "net": rnd(g.get("net_per_share"), 3),
@@ -282,7 +283,7 @@ def board(read: dict, got: dict, *, today: dt.date, span, others: list = ()) -> 
         "cur": symbol(read.get("currency")), "code": read.get("currency") or "USD",
         "late": [k for k in READS if k not in got], "lost": [k for k in READS if k in got and got[k] is None],
         "strip": headline(read["strip"], reads["catalysts"],
-                          {a["asset_id"]: a.get("name") for a in read.get("assets") or []}),
+                          {a["asset_id"]: plain_name(a.get("name")) for a in read.get("assets") or []}),
         "years": years, "figs": figures(read),
         "notes": {str(i): n for i, n in
                   FB.exclusivity_notes(read, years["reported"] + years["forecast"]).items()},
