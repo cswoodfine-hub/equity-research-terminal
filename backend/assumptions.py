@@ -421,16 +421,25 @@ def _due_day(text) -> str | None:
     return text[:10] or None
 
 
-def _readout_due(conn, asset_id: int, as_of: str | None) -> str | None:
+# A launch that waits on a decision starts within two calendar years of it: a letter puts
+# approval off 1.28 years (approval_tree). A decision due before that is on another use.
+# Regeneron's odronextamab: the FDA decides on relapsed lymphoma in February 2027, and the
+# forecast is first-line lymphoma from 2030, on trials that read out in 2028.
+OTHER_USE_YEARS = 2
+
+
+def _readout_due(conn, asset_id: int, as_of: str | None, first_year=None) -> str | None:
     """The day of the drug's next Phase 2 or later readout, where its launch waits on one:
-    none where a decision on an application is pending (the launch waits on that), and
+    none where a decision on an application is pending (the launch waits on that, unless it
+    is due more than ``OTHER_USE_YEARS`` before ``first_year``, the forecast's first), and
     none past (R7's readout slip, forecast.readout_slip)."""
     try:
-        if conn.execute(
-                """SELECT 1 FROM catalysts WHERE asset_id = ? AND catalyst_type IN (?, ?)
-                     AND COALESCE(status, 'pending') = 'pending' LIMIT 1""",
-                (asset_id, *_DECISIONS)).fetchone():
-            return None
+        for r in conn.execute(
+                """SELECT expected_date FROM catalysts WHERE asset_id = ? AND catalyst_type IN (?, ?)
+                     AND COALESCE(status, 'pending') = 'pending'""", (asset_id, *_DECISIONS)):
+            due = str(r["expected_date"] or "")[:4]
+            if not (first_year and due.isdigit() and int(due) < int(first_year) - OTHER_USE_YEARS):
+                return None
         rows = conn.execute(
             """SELECT COALESCE(c.guided_date, c.expected_date) AS due, c.title, t.phase
                  FROM catalysts c LEFT JOIN trials t
@@ -1081,7 +1090,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # The approval tree (R7, forecast.approval_tree_branches): whether a decision has
         # come, the readout an unlaunched drug's launch waits on, the chance a year a
         # readout slips a year (the book's registry record) and the book's own date.
-        **_tree_inputs(conn, asset_id, asset),
+        **_tree_inputs(conn, asset_id, asset, scalars.get("forecast_start_year")),
         # Where the launch was moved to the evidence floor (W7-16), from what year.
         "launch_floor": floor_moved,
     }
@@ -1123,12 +1132,12 @@ def _time_pipeline_layers(conn, asset_id: int, indications: dict, scalars: dict,
             entry["launch_year"] = year
 
 
-def _tree_inputs(conn, asset_id: int, asset) -> dict:
+def _tree_inputs(conn, asset_id: int, asset, first_year=None) -> dict:
     if asset is None or asset["is_marketed"]:
         return {"decided": None, "readout_due": None, "slip_rates": {}, "as_of": None}
     as_of = book_as_of(conn)
     return {"decided": _decided(conn, asset_id),
-            "readout_due": _readout_due(conn, asset_id, as_of),
+            "readout_due": _readout_due(conn, asset_id, as_of, first_year),
             "slip_rates": readout_slips(), "as_of": as_of}
 
 

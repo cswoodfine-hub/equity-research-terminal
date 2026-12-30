@@ -217,7 +217,8 @@ def _row(r: dict, extra: dict, slips: dict, tiers: dict, close, kit, error) -> d
         row["whyLong"] = "We value this drug, but one side of this readout, or its odds, has no figure on file."
     else:
         key = CR._reason_key(e)
-        other = "priced once, on another study" if e.get("reason") == "stated_elsewhere" else "not valued"
+        other = {"stated_elsewhere": "priced once, on another study",
+                 "no_forecast": "not valued"}.get(e.get("reason"), "no value of its own")
         row["why"] = CR.REASON_SHORT.get(key, other)
         row["whyLong"] = e.get("why") or CR.REASON_LONG.get(key)
     near = (extra.get("elsewhere") or {}).get(nct)

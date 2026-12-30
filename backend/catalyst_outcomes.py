@@ -28,7 +28,9 @@ outcome.
 is its own row, keyed on the filing that announced it, so when the FDA extends the date a
 new row arrives and the old one is superseded: it is marked slipped with its successor
 named. Capricor's deramiocel was due 2026-08-22 on three rows and the extension to
-2026-11-22 arrived as a fourth. A derived readout is updated in place by
+2026-11-22 arrived as a fourth. A later row tied to another disease is another application
+and supersedes nothing: BioMarin's Voxzogo has two decisions due, achondroplasia on
+2027-02-28 and hypochondroplasia on 2027-05-30. A derived readout is updated in place by
 ``derive_readouts`` when the registry moves its completion date, so a terminal status
 would block its own successor; the slip is logged as an event here and the row stays
 pending at its new date.
@@ -627,15 +629,21 @@ def _regulatory(conn, cat, window, today) -> str | None:
                     accepted["day"], today)
             _close(conn, cat["id"], "met", accepted["day"], today)
             return "met"
+    # Only a row that could be the same application: a drug can have two under review at once.
     successor = conn.execute(
-        """SELECT id, expected_date FROM catalysts
-            WHERE asset_id = ? AND catalyst_type = ? AND id <> ? AND status = 'pending'
-              AND expected_date > ? ORDER BY expected_date LIMIT 1""",
-        (cat["asset_id"], cat["catalyst_type"], cat["id"], cat["expected_date"])).fetchone()
+        """SELECT later.id, later.expected_date FROM catalysts later
+             JOIN catalysts this ON this.id = ?
+            WHERE later.asset_id = ? AND later.catalyst_type = ? AND later.id <> this.id
+              AND later.status = 'pending' AND later.expected_date > ?
+              AND (this.asset_indication_id IS NULL OR later.asset_indication_id IS NULL
+                   OR later.asset_indication_id = this.asset_indication_id)
+            ORDER BY later.expected_date LIMIT 1""",
+        (cat["id"], cat["asset_id"], cat["catalyst_type"], cat["expected_date"])).fetchone()
     if successor:
         ev = f"superseded by catalyst {successor['id']} at {successor['expected_date']}"
         _record(conn, cat["id"], "slipped", "calendar", ev,
-                "a later pending row of the same kind for the same asset", None, today)
+                "a later pending row of the same kind for the same asset, and no other disease",
+                None, today)
         _close(conn, cat["id"], "slipped", None, today)
         return "slipped"
     if _shift(window[1], GRACE_DAYS) < today.isoformat():

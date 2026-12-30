@@ -299,6 +299,31 @@ def test_route_on_a_seeded_book(seeded, monkeypatch):
 
 
 # --------------------------------------------------------------------------- the book
+def test_a_dated_decision_on_a_drug_the_book_does_not_hold_is_listed(seeded):
+    """The stakes list only what has an asset, so Atara's tab stood empty while the FDA had
+    a date for tab-cel. A date that has passed and a study's own row stay off."""
+    conn = db.get_connection(seeded)
+    try:
+        company = conn.execute("SELECT id FROM companies WHERE ticker = 'ATRA'").fetchone()["id"]
+        conn.executemany(
+            "INSERT INTO catalysts (company_id, catalyst_type, expected_date, title,"
+            " is_curated, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+            [(company, "PDUFA", "2027-03-31", "Tab-cel PDUFA, EBV-positive disease", 1),
+             (company, "PDUFA", "2026-10", "Vamikibart PDUFA, uveitic macular oedema", 1),
+             (company, "PDUFA", "2026-09-30", "Kostaive PDUFA, a date gone by", 1),
+             (company, "data readout", "2027-05-01", "Phase 2, a study with no drug", 0)])
+        got = cc._unheld(conn, company, TODAY)
+        conn.rollback()
+    finally:
+        conn.close()
+    assert [r["asset_name"] for r in got] == ["Vamikibart", "Tab-cel"]
+    out = cc.assemble({**_src(), "unheld": got})
+    (e,) = [e for e in out["events"] if e["asset"] == "Tab-cel"]
+    assert (e["kind"], e["date"], e["curated"]) == ("PDUFA", "2027-03-31", True)
+    assert not e["priced"] and e["per_share"] is None and e["asset_id"] is None
+    assert e["gate_asset"] is None and (e["reason"], e["why"]) == ("no_forecast", cc.UNHELD)
+
+
 def test_book_guard_every_gate_matches_its_sources(book):
     import development
     import forecast_view

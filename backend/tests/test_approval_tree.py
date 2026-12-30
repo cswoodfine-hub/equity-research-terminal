@@ -12,6 +12,7 @@ import pytest
 
 import approval_tree as T
 import assumptions
+import db
 import dev_costs
 import forecast
 
@@ -117,6 +118,27 @@ def test_a_readout_slips_a_year_with_the_measured_chance():
                                    slip_rates=rates))
     assert filed["development"]["stages"][0]["stage"] == "the review"
     assert filed["approval_tree"]["slip_chance"] == 0.0
+
+
+def test_a_decision_on_another_use_is_not_what_the_launch_waits_on(tmp_path):
+    """Regeneron's odronextamab: the FDA decides on relapsed lymphoma in February 2027, and
+    the forecast is first-line lymphoma from 2030, which waits on a readout in 2028."""
+    path = str(tmp_path / "t.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.executescript("""
+        INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'AAA');
+        INSERT INTO assets (id, owner_company_id, generic_name, is_marketed) VALUES (10, 1, 'odronextamab', 0);
+        INSERT INTO catalysts (company_id, asset_id, catalyst_type, expected_date, title, status)
+            VALUES (1, 10, 'data readout', '2028-02-29', 'Phase 3, odronextamab', 'pending');""")
+    due = lambda first: assumptions._readout_due(conn, 10, "2026-12-30", first)  # noqa: E731
+    assert due(2030) == due(2027) == "2028-02-29"
+    conn.execute("INSERT INTO catalysts (company_id, asset_id, catalyst_type, expected_date, title, status)"
+                 " VALUES (1, 10, 'PDUFA', '2027-02-28', 'Odronextamab PDUFA, relapsed lymphoma', 'pending')")
+    assert due(2030) == "2028-02-29"
+    # Within two calendar years, or with no year to set it against, the launch waits on it.
+    assert due(2029) is None and due(2027) is None and due(None) is None
+    conn.close()
 
 
 def test_no_tree_for_a_product_on_sale_an_approved_drug_or_a_branch_build():

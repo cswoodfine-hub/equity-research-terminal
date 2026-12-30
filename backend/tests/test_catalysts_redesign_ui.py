@@ -622,6 +622,22 @@ def test_a_gate_rides_on_its_own_studys_row(payload):
         assert r["group"] == CR._quarter(max(r["gate"]["fl"], dt.date.fromisoformat(payload["today"])))
 
 
+def test_a_decision_the_fda_has_dated_is_one_row_on_that_date(payload):
+    """Merck's sacituzumab tirumotecan was listed twice: on the FDA's day with no value, and
+    valued with no day. The gate's stake names the row of the calendar it is priced on."""
+    q = copy.deepcopy(payload)
+    g = next(g for g in q["gates"] if g["gate"] == "nda_to_approval" and g["floor"] and not g["date"])
+    q["events"].append({**q["events"][0], "id": 990001, "kind": "PDUFA", "date": g["floor"], "nct": None,
+                        "asset_id": g["asset_id"], "asset": g["name"], "gate_asset": g["asset_id"],
+                        "priced": True, "reason": None, "trial": None, "guided": None, "when": None})
+    g["stake"] = {**(g["stake"] or {}), "id": 990001, "catalyst_type": "PDUFA"}
+    rows, before = CR.readouts(q), CR.readouts(payload)
+    assert [(r["kind"], r["id"]) for r in rows if r["gate"] and r["gate"]["asset_id"] == g["asset_id"]] == [
+        ("event", "990001")]
+    assert len(rows) == len(before)
+    assert CR.totals(rows, q)["gain"] == pytest.approx(CR.totals(before, payload)["gain"])
+
+
 def test_the_24_month_rule(payload):
     """A gate landing within 24 months counts, a due readout as landing now under Overdue;
     one later or undated is listed last and never summed."""

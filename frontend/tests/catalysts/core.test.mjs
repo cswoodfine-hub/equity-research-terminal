@@ -78,6 +78,7 @@ test("text from a source is escaped and only a web link is a link", () => {
 test("a date is put in words and an accession number is not read as one", () => {
   assert.equal(K.plainDate("due 2027-03-05"), "due 5 Mar 2027");
   assert.equal(K.plainDate("in the filing, 0001171843-26-008183"), "in the filing");
+  assert.equal(K.plainDate("the 10-Q (0001082554-26-000035): accepted"), "the 10-Q: accepted");
   assert.equal(K.plainDate(null), "");
 });
 

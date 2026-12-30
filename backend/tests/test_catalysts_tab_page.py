@@ -51,6 +51,19 @@ def test_every_readout_is_one_row_with_the_books_own_figures(view):
     json.dumps(data)                                       # what Streamlit sends must be plain
 
 
+def test_only_a_drug_with_no_forecast_is_said_to_be_unvalued(view):
+    """Odronextamab's decision read "Drug not in our valuation" above its own valued readout."""
+    event = next(e for e in view["events"] if not e["priced"] and not e["gate_asset"])
+    said = {}
+    for reason in ("no_forecast", "stated_elsewhere", "regulatory_not_gate", "not_a_gate", "nil"):
+        event["reason"] = reason
+        row = next(r for r in TV.payload(view, {})["rows"] if r["id"] == str(event["id"]))
+        said[reason] = row["why"]
+    assert said == {"no_forecast": "not valued", "stated_elsewhere": "priced once, on another study",
+                    "regulatory_not_gate": "not the event our odds turn on",
+                    "not_a_gate": "not the event our odds turn on", "nil": "no value of its own"}
+
+
 def test_a_gate_with_a_side_missing_is_listed_and_not_drawn(view):
     first = next(r for r in TV.payload(view, {})["rows"] if r.get("g"))
     next(g for g in view["gates"] if g["asset_id"] == first["aid"])["success"] = None
