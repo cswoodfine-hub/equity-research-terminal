@@ -400,6 +400,7 @@ bitterfeld-wolfen-bayer.xarelto.release,BAYN,1015,Xarelto,bitterfeld-wolfen-baye
 blackrock-curium.neuraceq.release,LNTH,108,Neuraceq,blackrock-curium,release,EU,,commercial,,,
 bloomington-novo.abrilada.fill,PFE,432,Abrilada,bloomington-novo,fill,Asia,,commercial,,,
 bloomington-novo.darzalex.biologic,JNJ,472,Darzalex,bloomington-novo,biologic,US,,unstated,,,"Most likely makes the enzyme that lets Darzalex Faspro go under the skin, not the antibody. No sales are counted here for it."
+bloomington-novo.exondys-51.fill,SRPT,106,Exondys 51,bloomington-novo,fill,US,one_of_two,commercial,,,Sarepta says it has two sources for the filled medicine. It names neither.
 bloomington-novo.eylea-hd.fill,REGN,491,Eylea HD,bloomington-novo,fill,US,,planned,,,"The prefilled syringe only, which FDA has not approved. The vial is on sale and its filler is not on file."
 bloomington-novo.eylea.fill,REGN,490,Eylea,bloomington-novo,fill,US,,commercial,,,
 bloomington-novo.eylea.fill.bayn,BAYN,1014,Eylea,bloomington-novo,fill,Asia,,commercial,,,
@@ -438,6 +439,7 @@ boudry-bms.zeposia.fill,BMY,45,Zeposia,boudry-bms,fill,Asia,,commercial,,,
 boulder-agilent.amvuttra.api,ALNY,121,Amvuttra,boulder-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
 boulder-agilent.givlaari.api,ALNY,123,Givlaari,boulder-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
 boulder-agilent.onpattro.api,ALNY,109,Onpattro,boulder-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
+boulder-agilent.redemplo.api,ARWR,3426,Redemplo,boulder-agilent,api,US,,unstated,,,Agilent makes the active ingredient. No source read says at which of its two Colorado plants. Its contract with Arrowhead gives Boulder as the address for letters.
 boulder-corden.vk2735.api,VKTX,3275,VK2735,boulder-corden,api,,,planned,,,"Viking's filing names this company, not what the plant will do. The step is read from CordenPharma's own list of what each plant makes."
 bourgoin-jallieu-patheon.adempas.pack,BAYN,175,Adempas,bourgoin-jallieu-patheon,pack,Asia,,commercial,,,
 bourgoin-jallieu-patheon.akeega.test,JNJ,177,Akeega,bourgoin-jallieu-patheon,test,US,,commercial,,,
@@ -549,6 +551,7 @@ carrigtohill-gilead.vemlidy.release,GILD,300,Vemlidy,carrigtohill-gilead,release
 carrigtohill-gilead.viread.release,GILD,1071,Viread,carrigtohill-gilead,release,EU,,commercial,,,
 carrigtohill-gilead.vosevi.fill,GILD,307,Vosevi,carrigtohill-gilead,fill,Asia,,commercial,,,
 carrigtohill-gilead.vosevi.release,GILD,307,Vosevi,carrigtohill-gilead,release,EU,,commercial,,,
+carrigtohill-gilead.yeztugo.release,GILD,137,Yeztugo,carrigtohill-gilead,release,EU,,planned,,,Approved in the EU in August 2025 as Yeytuo. No source read says that sales there have begun.
 carrigtohill-gilead.zydelig.release,GILD,316,Zydelig,carrigtohill-gilead,release,EU,,commercial,,,
 castres-pierre-fabre.ebvallo.release,ATRA,,Ebvallo,castres-pierre-fabre,release,EU,,commercial,,,
 catania-pfizer.torisel.pack,PFE,1394,Torisel,catania-pfizer,pack,US,,commercial,,,
@@ -588,6 +591,7 @@ chongqing-porton.prezista-prezcobix-symtuza.api,JNJ,731,Prezista / Prezcobix / S
 chongqing-porton.sirturo.api,JNJ,276,Sirturo,chongqing-porton,api,US,,commercial,,,
 choutuppal-divis.auvelity.api,AXSM,156,Auvelity,choutuppal-divis,api,US,,commercial,,,
 cikarang-azn.crestor.pack,AZN,961,Crestor,cikarang-azn,pack,Asia,,commercial,,,
+cincinnati-patheon.idvynso.fill,MRK,219,Idvynso,cincinnati-patheon,fill,US,,commercial,,,"On FDA's product list since July 2026, three months after Merck's own plant."
 cincinnati-patheon.koselugo.fill,AZN,26,Koselugo,cincinnati-patheon,fill,Asia,,commercial,,,
 cincinnati-patheon.tavneos.fill,AMGN,3584,Tavneos,cincinnati-patheon,fill,Asia,,commercial,,,
 cincinnati-patheon.viberzi.fill,ABBV,304,Viberzi,cincinnati-patheon,fill,US,,commercial,,,From the US label of July 2024.
@@ -608,6 +612,8 @@ cleveland-petnet.pylarify.fill,LNTH,1215,Pylarify,cleveland-petnet,fill,US,one_o
 clinton-pps.lenvima.pack,MRK,1246,Lenvima,clinton-pps,pack,US,,commercial,,,
 clinton-pps.rezurock.pack,SNY,1536,Rezurock,clinton-pps,pack,US,,commercial,,,
 clonmel-merck.delstrigo.fill,MRK,198,Delstrigo,clonmel-merck,fill,Asia,,commercial,,,
+clonmel-merck.idvynso.api,MRK,219,Idvynso,clonmel-merck,api,US,,commercial,,,"Islatravir, one of its two ingredients. FDA's product list names Merck's Irish company, not the plant. The same firm code covers the tablets made here."
+clonmel-merck.idvynso.fill,MRK,219,Idvynso,clonmel-merck,fill,US,,commercial,,,"FDA's papers name Merck's Irish company, not the plant. Of that company's plants in FDA's register, this is the one that makes tablets."
 clonmel-merck.isentress-isentress-hd.fill,MRK,740,Isentress / Isentress HD,clonmel-merck,fill,Asia,,commercial,,,
 clonmel-merck.prevymis.fill,MRK,71,Prevymis,clonmel-merck,fill,Asia,,commercial,,,
 clonmel-merck.welireg.fill,MRK,310,Welireg,clonmel-merck,fill,Asia,,commercial,,,
@@ -830,6 +836,7 @@ eberbach-catalent.lynkuet.release,BAYN,30,Lynkuet,eberbach-catalent,release,EU,,
 eberbach-catalent.rydapt.fill,NVS,36,Rydapt,eberbach-catalent,fill,Asia,,commercial,,,
 edinburgh-roslinct.casgevy.cells,CRSP,423,Casgevy,edinburgh-roslinct,cells,EU,,commercial,,,
 edmonton-gilead.prezista-prezcobix-symtuza.api,JNJ,731,Prezista / Prezcobix / Symtuza,edmonton-gilead,api,US,,commercial,,,
+edmonton-gilead.sunlenca.api,GILD,131,Sunlenca,edmonton-gilead,api,US,,commercial,,,"The US label says it is made in Canada and names no plant. This is Gilead's plant there, and the World Health Organization lists it for this ingredient."
 el-segundo-kite.tecartus.cells,GILD,406,Tecartus,el-segundo-kite,cells,EU;World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 el-segundo-kite.yescarta.cells,GILD,398,Yescarta,el-segundo-kite,cells,EU;World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 elk-grove-village-petnet.pylarify.fill,LNTH,1215,Pylarify,elk-grove-village-petnet,fill,US,one_of_many,commercial,,,
@@ -845,7 +852,8 @@ ennigerloh-rottendorf.descovy.fill,GILD,199,Descovy,ennigerloh-rottendorf,fill,A
 ennigerloh-rottendorf.jardiance.fill,LLY,1212,Jardiance,ennigerloh-rottendorf,fill,Asia,,commercial,,,Boehringer Ingelheim holds the Singapore licence.
 ennigerloh-rottendorf.jardiance.release,LLY,1212,Jardiance,ennigerloh-rottendorf,release,EU,,commercial,,,Boehringer Ingelheim holds the EU licence.
 ennigerloh-rottendorf.odefsey.fill,GILD,253,Odefsey,ennigerloh-rottendorf,fill,Asia,,commercial,,,Johnson & Johnson holds the Taiwan and Singapore licences.
-ennigerloh-rottendorf.sunlenca.fill,GILD,131,Sunlenca,ennigerloh-rottendorf,fill,Asia,,commercial,,,
+ennigerloh-rottendorf.sunlenca.fill,GILD,131,Sunlenca,ennigerloh-rottendorf,fill,US;Asia,,commercial,,,
+ennigerloh-rottendorf.yeztugo.fill,GILD,137,Yeztugo,ennigerloh-rottendorf,fill,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 espoo-orion.nubeqa.fill,BAYN,252,Nubeqa,espoo-orion,fill,US,,commercial,,,
 etten-leur-tjoapack.cabometyx.pack,EXEL,191,Cabometyx,etten-leur-tjoapack,pack,Asia,,commercial,,,Ipsen holds the Taiwan and Singapore licences.
 etten-leur-tjoapack.iclusig.release,INCY,1080,Iclusig,etten-leur-tjoapack,release,EU,,commercial,,,
@@ -948,6 +956,7 @@ frederick-co-agilent.amvuttra.api,ALNY,121,Amvuttra,frederick-co-agilent,api,US;
 frederick-co-agilent.givlaari.api,ALNY,123,Givlaari,frederick-co-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
 frederick-co-agilent.livsayis.api,REGN,4223,Livsayis,frederick-co-agilent,api,US,,commercial,,,
 frederick-co-agilent.onpattro.api,ALNY,109,Onpattro,frederick-co-agilent,api,US;World,,unstated,,,Alnylam says Agilent alone makes the active ingredient. It does not say which of Agilent's two Colorado plants does.
+frederick-co-agilent.redemplo.api,ARWR,3426,Redemplo,frederick-co-agilent,api,US,,unstated,,,Agilent makes the active ingredient. No source read says at which of its two Colorado plants. Its contract with Arrowhead gives Boulder as the address for letters.
 frederick-kite.anito-cel.cells,GILD,4255,Anitocabtagene autoleucel (Zenddmya),frederick-kite,cells,US,,planned,,,"Kite said in April 2026 that Frederick would supply the launch. FDA approved it on 21 December 2026, and its letter prints no town."
 frederick-kite.tecartus.cells,GILD,406,Tecartus,frederick-kite,cells,World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
 frederick-kite.yescarta.cells,GILD,398,Yescarta,frederick-kite,cells,World,,commercial,,,"Gilead says the plant makes its cell therapies for sale. It sells two, so both are shown."
@@ -1246,6 +1255,8 @@ huningue-novartis.cosentyx.biologic,NVS,467,Cosentyx,huningue-novartis,biologic,
 huningue-novartis.ilaris.biologic,NVS,513,Ilaris,huningue-novartis,biologic,EU,,commercial,,,
 huningue-novartis.simulect.biologic,NVS,607,Simulect,huningue-novartis,biologic,EU,,commercial,,,
 huningue-novartis.xolair.biologic,NVS,798,Xolair,huningue-novartis,biologic,EU,,commercial,,,
+hwaseong-yuhan.sunlenca.api,GILD,131,Sunlenca,hwaseong-yuhan,api,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
+hwaseong-yuhan.yeztugo.api,GILD,137,Yeztugo,hwaseong-yuhan,api,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 hyderabad-granules.invokamet-xr.api,JNJ,157,Invokamet XR,hyderabad-granules,api,US,,commercial,,,
 hyderabad-sms.symbravo.api,AXSM,286,Symbravo,hyderabad-sms,api,US,,commercial,,,
 idron-eurofins.uptravi.fill,JNJ,730,Uptravi,idron-eurofins,fill,US,,commercial,,,
@@ -1530,6 +1541,7 @@ latina-bsp.inlexzo.fill,JNJ,153,Inlexzo,latina-bsp,fill,US,,commercial,,,
 latina-bsp.keytruda-qlex.fill,MRK,526,Keytruda Qlex,latina-bsp,fill,Asia,,commercial,,,
 latina-bsp.mounjaro.fill,LLY,126,Mounjaro,latina-bsp,fill,Asia,,commercial,,,
 latina-bsp.padcev.biologic,PFE,1484,Padcev,latina-bsp,biologic,EU,,unstated,,,The EU register names this plant for Astellas's EU product. No source read says it makes what Pfizer sells.
+latina-bsp.sacituzumab-tirumotecan.fill,MRK,2498,Sacituzumab tirumotecan,latina-bsp,fill,US,,planned,,,"On FDA's product list since November 2026, before any approval. Who makes the antibody and the drug it carries is not on file."
 latina-bsp.trodelvy.biologic,GILD,631,Trodelvy,latina-bsp,biologic,EU,,commercial,,,
 latina-janssen.akeega.pack,JNJ,177,Akeega,latina-janssen,pack,US,,commercial,,,
 latina-janssen.akeega.release,JNJ,177,Akeega,latina-janssen,release,EU,,commercial,,,
@@ -1828,6 +1840,7 @@ mississauga-patheon.erivedge.fill,ROG,19,Erivedge,mississauga-patheon,fill,Asia,
 mississauga-patheon.genvoya.fill,GILD,213,Genvoya,mississauga-patheon,fill,Asia,,commercial,,,
 mississauga-patheon.iclusig.fill,INCY,1080,Iclusig,mississauga-patheon,fill,US,,unstated,,,Named on Takeda's US label. No source read says it makes what Incyte sells.
 mississauga-patheon.iclusig.pack,INCY,1080,Iclusig,mississauga-patheon,pack,US,,unstated,,,Named on Takeda's US label. No source read says it makes what Incyte sells.
+mississauga-patheon.jideytro.fill,GSK,4177,Jideytro,mississauga-patheon,fill,US,,commercial,,,"FDA's product list names Patheon Inc., not the plant. The firm code on the entry also covers Sprycel and Sotyktu, which are made here. Patheon's Whitby plant lists under another."
 mississauga-patheon.krazati.fill,BMY,235,Krazati,mississauga-patheon,fill,Asia,,commercial,,,
 mississauga-patheon.lenvima.fill,MRK,1246,Lenvima,mississauga-patheon,fill,US,,commercial,,,
 mississauga-patheon.letairis.fill,GILD,239,Letairis,mississauga-patheon,fill,Asia,,unstated,,,GSK holds the Taiwan and Singapore licences. No source read says this plant makes what Gilead sells.
@@ -1847,7 +1860,9 @@ mississauga-patheon.zytiga.pack,JNJ,1184,Zytiga,mississauga-patheon,pack,US,,com
 mississauga-resilience.arikayce.fill,SNY,4143,Arikayce,mississauga-resilience,fill,World,,commercial,,,In February 2026 Insmed named no other maker in use. Patheon was to start once building work and the transfer were done.
 mobile-jubilant-pet.neuraceq.fill,LNTH,108,Neuraceq,mobile-jubilant-pet,fill,US,one_of_many,commercial,,,
 mobile-jubilant-pet.pylarify.fill,LNTH,1215,Pylarify,mobile-jubilant-pet,fill,US,one_of_many,commercial,,,
+montecchio-maggiore-fis.sunlenca.api,GILD,131,Sunlenca,montecchio-maggiore-fis,api,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 montecchio-maggiore-fis.trikafta.api,VRTX,61,Trikafta,montecchio-maggiore-fis,api,US,,commercial,,,
+montecchio-maggiore-fis.yeztugo.api,GILD,137,Yeztugo,montecchio-maggiore-fis,api,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 montes-claros-novo.levemir.fill,NVO,530,Levemir,montes-claros-novo,fill,Asia,,commercial,,,
 montes-claros-novo.novomix-novolog-mix.fill,NVO,753,NovoMix / NovoLog Mix,montes-claros-novo,fill,Asia,,commercial,,,
 montes-claros-novo.novorapid-novolog.fill,NVO,754,NovoRapid / NovoLog,montes-claros-novo,fill,Asia,,commercial,,,
@@ -1867,9 +1882,11 @@ monza-patheon.shingrix.fill,GSK,397,Shingrix,monza-patheon,fill,Asia,,commercial
 monza-patheon.skyrizi.fill,ABBV,608,Skyrizi,monza-patheon,fill,Asia,,commercial,,,
 monza-patheon.soliris.fill,AZN,971,Soliris,monza-patheon,fill,Asia,,commercial,,,
 monza-patheon.strensiq.fill,AZN,972,Strensiq,monza-patheon,fill,Asia,,commercial,,,
+monza-patheon.sunlenca.fill,GILD,131,Sunlenca,monza-patheon,fill,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 monza-patheon.tygacil.fill,PFE,1349,Tygacil,monza-patheon,fill,US,,commercial,,,
 monza-patheon.tygacil.pack,PFE,1349,Tygacil,monza-patheon,pack,US,,commercial,,,
 monza-patheon.winrevair.fill,MRK,643,Winrevair,monza-patheon,fill,Asia,,commercial,,,
+monza-patheon.yeztugo.fill,GILD,137,Yeztugo,monza-patheon,fill,US,,commercial,,,Yeztugo and Sunlenca are the same medicine. FDA's product list names neither brand.
 morgantown-sofie.neuraceq.fill,LNTH,108,Neuraceq,morgantown-sofie,fill,US,one_of_many,commercial,,,
 morgantown-sofie.pylarify.fill,LNTH,1215,Pylarify,morgantown-sofie,fill,US,one_of_many,commercial,,,
 morris-plains-novartis.carvykti.cells,LEGN,414,Carvykti,morris-plains-novartis,cells,US,,commercial,,,
@@ -2235,6 +2252,7 @@ ravensburg-vetter-schuetzen.trulicity.fill,LLY,632,Trulicity,ravensburg-vetter-s
 ravensburg-vetter-schuetzen.vyvgart-vyvgart-hytrulo.fill,ARGX,639,Vyvgart / Vyvgart Hytrulo,ravensburg-vetter-schuetzen,fill,US;Asia,,commercial,,,
 ravensburg-vetter-schuetzen.wainua-autoinjector.fill,AZN,135,Wainua (Autoinjector),ravensburg-vetter-schuetzen,fill,Asia,,commercial,,,
 ravensburg-vetter.faslodex.fill,AZN,924,Faslodex,ravensburg-vetter,fill,US,,commercial,,,From the US label of September 2020.
+redmond-evotec.povetacicept.biologic,VRTX,3290,Povetacicept,redmond-evotec,biologic,US,,planned,,,Evotec said in November 2026 that Vertex had chosen it.
 regensburg-aenova.dojolvi.fill,RARE,3314,Dojolvi,regensburg-aenova,fill,US,,commercial,,,
 reinach-allpack.opsumit.pack,JNJ,1201,Opsumit,reinach-allpack,pack,US,,commercial,,,
 renigunta-malladi.ambelvist.api,BAYN,103,Ambelvist,renigunta-malladi,api,US,,commercial,,,
@@ -2462,8 +2480,10 @@ shanbally-biomarin.vimizim.biologic,BMRN,638,Vimizim,shanbally-biomarin,biologic
 shanbally-biomarin.vimizim.release,BMRN,638,Vimizim,shanbally-biomarin,release,EU,,commercial,,,
 shanbally-biomarin.voxzogo.pack,BMRN,93,Voxzogo,shanbally-biomarin,pack,World;Asia,,commercial,,,
 shanbally-biomarin.voxzogo.release,BMRN,93,Voxzogo,shanbally-biomarin,release,EU,,commercial,,,
+shanghai-hutchmed.savolitinib.fill,AZN,1700,Savolitinib,shanghai-hutchmed,fill,China,,commercial,,,HUTCHMED makes the tablets here for AstraZeneca to sell in China as Orpathys. No source read says who would supply the US.
 shanghai-wuxi-biologics.imaavy.biologic,JNJ,514,Imaavy,shanghai-wuxi-biologics,biologic,US,,commercial,,,
 shanghai-wuxi-sta.akeega.api,JNJ,177,Akeega,shanghai-wuxi-sta,api,US,,commercial,,,
+shanghai-wuxi-sta.jideytro.api,GSK,4177,Jideytro,shanghai-wuxi-sta,api,US,,commercial,,,
 shanghai-wuxi-sta.trikafta.api,VRTX,61,Trikafta,shanghai-wuxi-sta,api,US,,commercial,,,
 shannon-bms.reyataz.release,BMY,1047,Reyataz,shannon-bms,release,EU,,commercial,,,
 shannon-bms.sprycel.release,BMY,279,Sprycel,shannon-bms,release,EU,,commercial,,,
@@ -2669,6 +2689,10 @@ toronto-sanofi.pentacel.fill,SNY,377,Pentacel,toronto-sanofi,fill,US,,commercial
 toronto-sanofi.quadracel.fill,SNY,391,Quadracel,toronto-sanofi,fill,US,,commercial,,,
 toronto-sanofi.tenivac.fill,SNY,330,Tenivac,toronto-sanofi,fill,US,,commercial,,,
 toronto-sanofi.tubersol.fill,SNY,364,Tubersol,toronto-sanofi,fill,US,,commercial,,,
+torrance-bachem.amondys-45.api,SRPT,104,Amondys 45,torrance-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
+torrance-bachem.exondys-51.api,SRPT,106,Exondys 51,torrance-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
+torrance-bachem.vyondys-53.api,SRPT,114,Vyondys 53,torrance-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
+torrance-polypeptide.exondys-51.api,SRPT,106,Exondys 51,torrance-polypeptide,api,US,one_of_two,commercial,,,
 torre-annunziata-novartis.diovan.fill,NVS,1274,Diovan,torre-annunziata-novartis,fill,Asia,,commercial,,,
 torre-annunziata-novartis.entresto.fill,NVS,204,Entresto,torre-annunziata-novartis,fill,Asia,,commercial,,,
 torre-annunziata-novartis.entresto.release,NVS,204,Entresto,torre-annunziata-novartis,release,EU,,commercial,,,
@@ -2781,7 +2805,10 @@ visp-lonza.padcev.biologic,PFE,1484,Padcev,visp-lonza,biologic,EU;Asia,,unstated
 visp-lonza.polivy.biologic,ROG,581,Polivy,visp-lonza,biologic,EU,,commercial,,,
 visp-lonza.tivdak.biologic,PFE,1485,Tivdak,visp-lonza,biologic,EU,,unstated,,,The EU register names this plant for Genmab's EU product. No source read says it makes what Pfizer sells.
 visp-lonza.vyvgart-vyvgart-hytrulo.biologic,ARGX,639,Vyvgart / Vyvgart Hytrulo,visp-lonza,biologic,World,,commercial,,,argenx names the plant as one of its makers. Vyvgart is its only medicine on sale.
+vista-bachem.amondys-45.api,SRPT,104,Amondys 45,vista-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
+vista-bachem.exondys-51.api,SRPT,106,Exondys 51,vista-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
 vista-bachem.glemway.api,NVO,4585,Glemway,vista-bachem,api,US,,commercial,,,
+vista-bachem.vyondys-53.api,SRPT,114,Vyondys 53,vista-bachem,api,US,,unstated,,,FDA's product list names Bachem for the active ingredient. It does not say which of Bachem's two California plants makes it.
 vitry-sur-seine-sanofi.kevzara.biologic,SNY,524,Kevzara,vitry-sur-seine-sanofi,biologic,EU,,commercial,,,
 vitry-sur-seine-sanofi.praluent.biologic,REGN,583,Praluent,vitry-sur-seine-sanofi,biologic,US;EU,,commercial,,,Sanofi holds the EU licence.
 vitry-sur-seine-sanofi.sarclisa.biologic,SNY,603,Sarclisa,vitry-sur-seine-sanofi,biologic,US;EU,,commercial,,,

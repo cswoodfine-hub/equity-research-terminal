@@ -48,7 +48,7 @@ file under `data/`, so a corrected address there would make the terminal value 7
 2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
    `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
    `one_of_two` one of two. "We rely entirely on" one firm, or an entire supply made with no approved
-   back-up, says it too.
+   back-up, says it too, and "dual sourcing" says two.
    `one_of_many` is the exception and needs no quote: ten or more plants on file each make the
    same dose for the patients nearby, as a pharmacy does for a scan. No one of them holds up its
    sales, so the page lights each and counts the sales at none.
@@ -63,10 +63,10 @@ file under `data/`, so a corrected address there would make the terminal value 7
    does not show use. A site that only signs off batches for sale (`release`) is not a maker.
    A site's own note never says that no source names its medicines where a link names one.
 6. **`market` is whose record names the plant**, not where its output goes: `US` for a US label or filing, `EU`
-   for the EU register, `Asia` for a licence in Taiwan or Singapore, `World` where the company says it serves
-   every market. The page never counts `EU` or `Asia` as a US source. Taiwan's register lists a licence's
-   makers without pairing them with steps, so where it names several and nothing else settles which does
-   what, the evidence row's basis is `judgement`.
+   for the EU register, `Asia` for a licence in Taiwan or Singapore, `China` where the source says it is made for
+   China, `World` where the company says it serves every market. Only `US` and `World` count as a US source.
+   Taiwan's register lists a licence's makers without pairing them with steps, so where it names several and
+   nothing else settles which does what, the evidence row's basis is `judgement`.
 7. **`origin` is who knows the thing, not who printed it.** A trade paper quoting a release speaks for
    the company. Two rows with one origin are one source.
 8. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
@@ -104,6 +104,12 @@ file under `data/`, so a corrected address there would make the terminal value 7
    weakest source, and `stated` keeps the maker's own count beside it. `kind` says what the centre does:
    `gives`, `trained`, `named` or `network` can give the therapy, while `training`, `collects` and
    `surgery` can't yet or don't. The rating is for the names, not for the count the maker states.
+19. **FDA's product list names the firm that makes a drug, not the plant and not the buyer.** The entry
+   (`fda-ndc`) is the maker's own and FDA does not vouch for it, so the maker is its `origin`. Where the
+   firm has one plant in FDA's register, that plant has the link. Where it has several and nothing else
+   settles which, each has one, `unstated` and a `judgement`. A source that names the firm and not the
+   medicine backs the role and not the link. Makers of generics are on the list too, so tie an entry to
+   a brand only where no copy of it is on sale.
 
 ## Sales and staff by place
 
@@ -229,3 +235,7 @@ available under the terms of the
 [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
 
 The map names both, with these notices, on any page that shows such a row.
+
+Makers of unfinished drugs are from FDA's drug listing, as read on 30 December 2026. Data provided by
+the U.S. Food and Drug Administration (https://open.fda.gov). It is in the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), and FDA endorses nothing here.

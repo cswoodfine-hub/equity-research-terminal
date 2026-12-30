@@ -1283,6 +1283,8 @@ link:blackrock-curium.neuraceq.release;site:blackrock-curium;role:LNTH.blackrock
 link:bloomington-novo.abrilada.fill;role:PFE.bloomington-novo,,hsa-products,,,reported,"Catalent Indiana, LLC",data,"Licence SIN16562P, Abrilada Solution For Injection In Single-Dose Prefilled Pen. The licence names it without a town."
 link:bloomington-novo.darzalex.biologic,,halozyme-10k-2025,,,judgement,Catalent currently produces bulk rHuPH20 for use in Hylenex and collaboration products,reader,Read through a web page reader
 link:bloomington-novo.darzalex.biologic;site:bloomington-novo;role:JNJ.bloomington-novo,,label-darzalex-faspro,,,reported,,data,The label lists this plant for making the active ingredient
+link:bloomington-novo.exondys-51.fill;link:torrance-polypeptide.exondys-51.api,sole,srpt-10q-2026q3,,,judgement,we have dual sourcing for the APIs for all three of our PMO commercial products and EXONDYS 51 drug product,text,Sarepta names neither firm. FDA's product list ties these two plants to it
+link:bloomington-novo.exondys-51.fill;role:SRPT.bloomington-novo,,fda-ndc,Novo Nordisk,,reported,"Novo Nordisk Production Indiana, LLC: eteplirsen 500 mg/10mL, 288 VIAL in 1 CASE. Listed to 12/31/2027",data,"NDC 61434-035 and 61434-003, from 2016-09-19"
 link:bloomington-novo.eylea.fill,,label-eylea,,,reported,,data,The label lists this plant for manufacture
 link:bloomington-novo.eylea.fill.bayn;role:BAYN.bloomington-novo,,hsa-products,,,reported,"Catalent Indiana, LLC",data,"Licence SIN17040P, Eylea Solution For Injection In Vial 8Mg. The licence names it without a town."
 link:bloomington-novo.eylea.fill.bayn;site:bloomington-novo;role:BAYN.bloomington-novo,,tfda-licences,,,reported,"Catalent Indiana LLC, 1300 South Patterson Drive, Bloomington, IN 47403, United States",data,"Licence 001257, EYLEA 114.3 mg/ml solution for injection. One of four makers named."
@@ -1326,6 +1328,7 @@ link:boudry-bms.zeposia.fill,,tfda-licences,,,reported,"CELGENE INTERNATIONAL SA
 link:boulder-agilent.amvuttra.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
 link:boulder-agilent.givlaari.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
 link:boulder-agilent.onpattro.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
+link:boulder-agilent.redemplo.api;role:ARWR.boulder-agilent,,fda-ndc,Agilent,,judgement,"Agilent Technologies Inc.: Plozasiran, 2000 g in 1 BOTTLE. Listed to 12/31/2027",data,"NDC 70596-1006, from 2025-11-18. Names Agilent, not the plant"
 link:boulder-corden.vk2735.api;link:muttenz-corden.vk2735.api,,corden-viking-20250311,,,reported,CordenPharma provides large-scale peptide manufacturing,text,For the drug substance of VK2735
 link:bourgoin-jallieu-patheon.adempas.pack;site:bourgoin-jallieu-patheon;role:BAYN.bourgoin-jallieu-patheon,,tfda-licences,,,judgement,"PATHEON FRANCE, 40 BOULEVARD DE CHAMPARET, 38300 BOURGOIN JALLIEU, FRANCE.",data,"Licence 026412 and 2 more, Adempas film-coated tablets 1.5mg. One of two makers named. The register does not say which maker does which step, so the step is our reading."
 link:bourgoin-jallieu-patheon.akeega.test;site:bourgoin-jallieu-patheon;role:JNJ.bourgoin-jallieu-patheon,,label-akeega,,,reported,,data,The label lists this plant for testing
@@ -1461,6 +1464,7 @@ link:carrigtohill-gilead.viread.release,,ema-viread,,,reported,Gilead Sciences I
 link:carrigtohill-gilead.vosevi.fill,,hsa-products,,,reported,Gilead Sciences Ireland UC,data,"Licence SIN15705P, Vosevi Film-Coated Tablets 400Mg/100Mg/100Mg. The licence names it without a town."
 link:carrigtohill-gilead.vosevi.fill,,tfda-licences,,,reported,"GILEAD SCIENCES IRELAND UC, IDA BUSINESS & TECHNOLOGY PARK, CARRIGTOHILL COUNTY CORK, IRELAND",data,"Licence 027915, Vosevi Film-Coated Tablets. One of three makers named."
 link:carrigtohill-gilead.vosevi.release,,ema-vosevi,,,reported,Gilead Sciences Ireland UC IDA Business & Technology Park Carrigtohill County Cork IRELAND,text,Named for batch release in the EU
+link:carrigtohill-gilead.yeztugo.release,,ema-yeytuo,,,reported,Gilead Sciences Ireland UC IDA Business & Technology Park Carrigtohill County Cork Ireland,text,Named for batch release in the EU
 link:carrigtohill-gilead.zydelig.release,,ema-zydelig,,,reported,Gilead Sciences Ireland UC IDA Business & Technology Park Carrigtohill County Cork Ireland,text,Named for batch release in the EU
 link:castres-pierre-fabre.ebvallo.release,,ema-ebvallo,,,reported,Pierre Fabre Médicament Production,reader,Read through a web page reader
 link:catania-pfizer.torisel.pack;site:catania-pfizer;role:PFE.catania-pfizer,,label-torisel,,,reported,,data,The label lists this plant for testing and labelling
@@ -1506,6 +1510,7 @@ link:chongqing-porton.prezista-prezcobix-symtuza.api;site:chongqing-porton;role:
 link:chongqing-porton.sirturo.api,,label-sirturo,,,reported,,data,The label lists this plant for making the active ingredient
 link:choutuppal-divis.auvelity.api;site:choutuppal-divis;role:AXSM.choutuppal-divis,,label-auvelity,,,reported,,data,The label lists this plant for making the active ingredient
 link:cikarang-azn.crestor.pack;site:cikarang-azn;role:AZN.cikarang-azn,,tfda-licences,,,judgement,"PT ASTRAZENECA INDONESIA, TECHNOPARK BLOCK B1A-B1B, JABABEKA INDUSTRIAL PARK, CIKARANG, BEKASI, INDONESIA",data,"Licence 024131 and 1 more, CRESTOR 10MG FILM-COATED TABLETS. One of two makers named. The register does not say which maker does which step, so the step is our reading."
+link:cincinnati-patheon.idvynso.fill;role:MRK.cincinnati-patheon,,fda-ndc,Patheon,,reported,"Patheon Pharmaceuticals Inc.: doravirine, islatravir, 22000 TABLET, FILM COATED in 1 DRUM. Listed to 12/31/2027",data,"NDC 67651-0416, from 2026-07-13"
 link:cincinnati-patheon.koselugo.fill;site:cincinnati-patheon;role:AZN.cincinnati-patheon,,hsa-products,,,reported,Patheon Pharmaceuticals Inc.,data,"Licence SIN16275P and 1 more, Koselugo Hard Capsules 10Mg. The licence names it without a town."
 link:cincinnati-patheon.koselugo.fill;site:cincinnati-patheon;role:AZN.cincinnati-patheon,,tfda-licences,,,reported,"PATHEON PHARMACEUTICALS INC., 2110 EAST GALBRAITH ROAD, CINCINNATI, OHIO 45237,USA",data,"Licence 028198 and 1 more, Koselugo capsules 10mg. One of two makers named."
 link:cincinnati-patheon.tavneos.fill;site:cincinnati-patheon;role:AMGN.cincinnati-patheon,,hsa-products,,,reported,Patheon Pharmaceuticals Inc.,data,"Licence SIN17150P, Tavneos Hard Capsule 10Mg. The licence names it without a town."
@@ -1534,6 +1539,9 @@ link:cleveland-petnet.pylarify.fill;site:cleveland-petnet;role:LNTH.cleveland-pe
 link:clinton-pps.lenvima.pack;site:clinton-pps;role:MRK.clinton-pps,,label-lenvima,,,reported,,data,The label lists this plant for labelling
 link:clinton-pps.rezurock.pack;role:SNY.clinton-pps,,label-rezurock,,,reported,,data,The label lists this plant for packing and labelling
 link:clonmel-merck.delstrigo.fill,,tfda-licences,,,judgement,"MSD International GmbH, Ballydine, Kilsheelan, Clonmel, Co. Tipperary, Ireland",data,"Licence 027739, DELSTRIGO Tablet. One of three makers named. The register does not say which maker does which step, so the step is our reading."
+link:clonmel-merck.idvynso.api,,fda-ndc,Merck,,judgement,"MSD International GmbH: ISLATRAVIR MONOHYDRATE, 13 kg in 1 BAG. Listed to 12/31/2027",data,"NDC 50473-0935, from 2026-04-20. Names Merck's Irish company, not the plant"
+link:clonmel-merck.idvynso.fill,,fda-idvynso-chemistry,Merck,,judgement,"in parallel with the proposed initial site, MSD Ireland",reader,"On a second maker of the tablets. Names MSD Ireland, not the plant"
+link:clonmel-merck.idvynso.fill,,fda-ndc,Merck,,judgement,"MSD International GmbH: Doravirine and Islatravir Monohydrate, 25725 TABLET, FILM COATED in 1 BAG. Listed to 12/31/2027",data,"NDC 50473-0934, from 2026-04-20. Names Merck's Irish company, not the plant"
 link:clonmel-merck.isentress-isentress-hd.fill,,hsa-products,,,reported,MSD International GmbH (Ballydine),data,"Licence SIN13568P, Isentress® 400Mg Tablet."
 link:clonmel-merck.prevymis.fill;site:clonmel-merck;role:MRK.clonmel-merck,,hsa-products,,,reported,MSD International GmbH T/A MSD Ireland (Ballydine),data,"Licence SIN15757P and 1 more, Prevymis Film Coated Tablet 240Mg."
 link:clonmel-merck.prevymis.fill;site:clonmel-merck;role:MRK.clonmel-merck,,tfda-licences,,,reported,"MSD International GmbH, Ballydine, Kilsheelan, Clonmel, Co. Tipperary, Ireland",data,"Licence 027555 and 1 more, Prevymis F.C. Tablets 240mg. One of two makers named."
@@ -1789,6 +1797,8 @@ link:eberbach-catalent.rydapt.fill;site:eberbach-catalent;role:NVS.eberbach-cata
 link:edinburgh-roslinct.casgevy.cells;site:edinburgh-roslinct;role:VRTX.edinburgh-roslinct,,ema-casgevy,,,reported,Roslin Cell Therapies Limited BioCube 2 Edinburgh BioQuarter 11 Little France Road Edinburgh EH16 4UX United Kingdom,text,Named for making the active substance
 link:edmonton-gilead.prezista-prezcobix-symtuza.api,,label-prezcobix,,,reported,,data,The label lists this plant for making the active ingredient
 link:edmonton-gilead.prezista-prezcobix-symtuza.api;site:edmonton-gilead;role:JNJ.edmonton-gilead,,label-symtuza,,,reported,,data,The label lists this plant for making the active ingredient
+link:edmonton-gilead.sunlenca.api,,label-sunlenca,,,judgement,Made in Canada,data,"Gives the country, not the plant"
+link:edmonton-gilead.sunlenca.api,,who-ha810,,,reported,"Gilead Alberta, ULC, 1021 Hayter Road, Alberta, Edmonton, Alberta T6S 1A1, Canada",reader,Named as a maker of the active ingredient of lenacapavir tablets and injection
 link:el-segundo-kite.tecartus.cells,,gild-10k-2025,,,judgement,"El Segundo, California: We utilize the facility for clinical and commercial manufacturing and processing of our cell therapy products.",text,
 link:el-segundo-kite.tecartus.cells;site:el-segundo-kite;role:GILD.el-segundo-kite,,ema-tecartus,,,reported,"Kite Pharma, Inc. 2355 Utah Avenue El Segundo California CA 90245 United States",text,Named for making the active substance
 link:el-segundo-kite.yescarta.cells,,ema-yescarta,,,reported,"Kite Pharma, Inc. 2355 Utah Avenue El Segundo California CA 90245 United States",text,Named for making the active substance
@@ -1810,8 +1820,12 @@ link:ennigerloh-rottendorf.jardiance.fill;site:ennigerloh-rottendorf;role:LLY.en
 link:ennigerloh-rottendorf.jardiance.release;role:LLY.ennigerloh-rottendorf,,ema-jardiance,,,reported,Rottendorf Pharma GmbH Ostenfelder Strasse 51 – 61 59320 Ennigerloh Germany,text,Named for batch release in the EU
 link:ennigerloh-rottendorf.odefsey.fill,,hsa-products,,,reported,Rottendorf Pharma GmbH,data,"Licence SIN16015P, Odefsey Film-Coated Tablet 200Mg/25Mg/25Mg. The licence names it without a town."
 link:ennigerloh-rottendorf.odefsey.fill;role:GILD.ennigerloh-rottendorf,,tfda-licences,,,reported,"ROTTENDORF PHARMA GMBH, OSTENFELDER STRASSE 51-61 59320 ENNIGERLOH, GERMANY",data,"Licence 027505, Odefsey Film-coated tablets. One of four makers named."
+link:ennigerloh-rottendorf.sunlenca.fill,,fda-ndc,Rottendorf,,reported,"Rottendorf Pharma GmbH: Lenacapavir sodium 300 mg, 12818 TABLET, FILM COATED in 1 BAG. Listed to 12/31/2027",data,"NDC 49629-042, from 2022-12-22"
 link:ennigerloh-rottendorf.sunlenca.fill,,hsa-products,,,reported,Rottendorf Pharma GmbH,data,"Licence SIN17188P, Sunlenca film-coated tablet 300mg. The licence names it without a town."
 link:ennigerloh-rottendorf.sunlenca.fill,,tfda-licences,,,reported,"ROTTENDORF PHARMA GMBH, OSTENFELDER STRASSE 51-61 59320 ENNIGERLOH, GERMANY",data,"Licence 028748, SUNLENCA Tablets. One of three makers named."
+link:ennigerloh-rottendorf.sunlenca.fill,,who-ha810,,,reported,"Rottendorf Pharma GmbH, Ostenfelder Strasse 51-61, Ennigerloh, Nordrhein-Westfalen, 59320, Germany",reader,Named as a maker of the tablets
+link:ennigerloh-rottendorf.yeztugo.fill,,fda-ndc,Rottendorf,,reported,"Rottendorf Pharma GmbH: Lenacapavir sodium 300 mg, 12818 TABLET, FILM COATED in 1 BAG. Listed to 12/31/2027",data,"NDC 49629-042, from 2022-12-22"
+link:ennigerloh-rottendorf.yeztugo.fill,,who-ha810,,,reported,"Rottendorf Pharma GmbH, Ostenfelder Strasse 51-61, Ennigerloh, Nordrhein-Westfalen, 59320, Germany",reader,Named as a maker of the tablets
 link:espoo-orion.nubeqa.fill;site:espoo-orion;role:BAYN.espoo-orion,,label-nubeqa,,,reported,,data,The label lists this plant for manufacture and testing
 link:etten-leur-tjoapack.cabometyx.pack;site:etten-leur-tjoapack;role:EXEL.etten-leur-tjoapack,,tfda-licences,,,judgement,"TJOAPACK NETHERLANDS B.V., NIEUWE DONK 9, 4879 AC ETTEN-LEUR, THE NETHERLANDS",data,"Licence 027511 and 2 more, CABOMETYX film-coated tablet 20mg. One of four makers named. The register does not say which maker does which step, so the step is our reading."
 link:etten-leur-tjoapack.iclusig.release;site:etten-leur-tjoapack;role:INCY.etten-leur-tjoapack,,ema-iclusig,,,reported,Tjoapack Netherlands B.V. Nieuwe Donk 9 4879 AC Etten-Leur Netherlands,text,Named for batch release in the EU
@@ -1927,6 +1941,7 @@ link:frederick-co-agilent.amvuttra.api,,alny-10k-2025,,,judgement,"Currently, Ag
 link:frederick-co-agilent.givlaari.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
 link:frederick-co-agilent.livsayis.api;site:frederick-co-agilent;role:REGN.frederick-co-agilent,,label-livsayis,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:frederick-co-agilent.onpattro.api,,alny-10k-2025,,,judgement,"Currently, Agilent is the sole manufacturer of the API for AMVUTTRA, ONPATTRO and GIVLAARI",text,"Names Agilent, not the plant"
+link:frederick-co-agilent.redemplo.api;role:ARWR.frederick-co-agilent,,fda-ndc,Agilent,,judgement,"Agilent Technologies Inc.: Plozasiran, 2000 g in 1 BOTTLE. Listed to 12/31/2027",data,"NDC 70596-1006, from 2025-11-18. Names Agilent, not the plant"
 link:frederick-kite.anito-cel.cells,,fda-zenddmya-20261221,,,reported,,reader,"Names Kite Pharma as the maker, with no town"
 link:frederick-kite.anito-cel.cells,,fierce-kite-20260428,,,reported,,reader,Kite's head of technical operations names Frederick for the launch
 link:frederick-kite.tecartus.cells,,gild-10k-2025,,,judgement,,text,The section on manufacturing lists Frederick for the same work
@@ -2232,6 +2247,10 @@ link:huningue-novartis.cosentyx.biologic;site:huningue-novartis;role:NVS.huningu
 link:huningue-novartis.ilaris.biologic,,ema-ilaris,,,reported,"Novartis Pharma S.A.S. Centre de Biotechnologie 8, rue de l’Industrie 68330 Huningue France",text,Named for making the active substance
 link:huningue-novartis.simulect.biologic,,ema-simulect,,,reported,Novartis Pharma S.A.S. Centre de Biotechnologie 8 rue de l’Industrie 68330 Huningue France,text,Named for making the active substance
 link:huningue-novartis.xolair.biologic,,ema-xolair,,,reported,"Novartis Pharma S.A.S. Centre de Biotechnologie 8, rue de l’Industrie F-68330 Huningue France",text,Named for making the active substance
+link:hwaseong-yuhan.sunlenca.api;role:GILD.hwaseong-yuhan,,fda-ndc,Yuhan,,reported,"Yuhan Chemical Inc: Lenacapavir, 20 kg in 1 DRUM. Listed to 12/31/2027",data,"NDC 66721-830, from 2022-08-17"
+link:hwaseong-yuhan.sunlenca.api;site:hwaseong-yuhan,,who-ha810,,,reported,"Yuhan Chemical, Inc, 162 Cheongwonsandan 8-gil, Hwaseong-si, Mado-myeon, 18543, Republic of Korea",reader,Named as a maker of the active ingredient of lenacapavir tablets and injection
+link:hwaseong-yuhan.yeztugo.api,,fda-ndc,Yuhan,,reported,"Yuhan Chemical Inc: Lenacapavir, 20 kg in 1 DRUM. Listed to 12/31/2027",data,"NDC 66721-830, from 2022-08-17"
+link:hwaseong-yuhan.yeztugo.api,,who-ha810,,,reported,"Yuhan Chemical, Inc, 162 Cheongwonsandan 8-gil, Hwaseong-si, Mado-myeon, 18543, Republic of Korea",reader,Named as a maker of the active ingredient of lenacapavir tablets and injection
 link:hyderabad-granules.invokamet-xr.api;site:hyderabad-granules;role:JNJ.hyderabad-granules,,label-invokamet-xr,,,reported,,data,The label lists this plant for making the active ingredient and testing
 link:hyderabad-sms.symbravo.api;site:hyderabad-sms;role:AXSM.hyderabad-sms,,label-symbravo,,,reported,,data,The label lists this plant for making the active ingredient
 link:idron-eurofins.uptravi.fill;site:idron-eurofins;role:JNJ.idron-eurofins,,label-uptravi,,,reported,,data,The label lists this plant for manufacture
@@ -2520,6 +2539,7 @@ link:latina-bsp.keytruda-qlex.fill;role:MRK.latina-bsp,,tfda-licences,,,judgemen
 link:latina-bsp.mounjaro.fill;site:latina-bsp;role:LLY.latina-bsp,,hsa-products,,,reported,BSP Pharmaceuticals SpA,data,"Licence SIN17351P and 5 more, Mounjaro Solution For Injection In Vial 2.5Mg / 0.5Ml. The licence names it without a town."
 link:latina-bsp.mounjaro.fill;site:latina-bsp;role:LLY.latina-bsp,,tfda-licences,,,reported,"BSP Pharmaceuticals S.p.A., Via Appia km 65,561 04013 Latina Scalo (LT), ITALY",data,"Licence 028774 and 5 more, MOUNJARO Injection vial 2.5 mg/0.5 mL. One of two makers named."
 link:latina-bsp.padcev.biologic;role:PFE.latina-bsp,,ema-padcev,,,reported,"BSP Pharmaceuticals S.p.A Via Appia Km. 65,561 04013 Latina Scalo (LT) Italy",text,Named for making the active substance
+link:latina-bsp.sacituzumab-tirumotecan.fill,,fda-ndc,BSP,,reported,"BSP Pharmaceuticals S.p.A.: Sacituzumab Tirumotecan Drug Product, 56 VIAL in 1 TRAY. Listed to 12/31/2027",data,"NDC 43624-045, from 2026-11-11"
 link:latina-bsp.trodelvy.biologic;site:latina-bsp;role:GILD.latina-bsp,,ema-trodelvy,,,reported,"BSP Pharmaceuticals S.p.A. Via Appia km 65,561 04013 Latina Scalo (LT) Italy",text,Named for making the active substance
 link:latina-janssen.akeega.pack,,label-akeega,,,reported,,data,The label lists this plant for packing
 link:latina-janssen.akeega.release,,ema-akeega,,,reported,Janssen Cilag SpA Via C. Janssen Borgo San Michele Latina 04100 Italy,text,Named for batch release in the EU
@@ -2849,6 +2869,7 @@ link:mississauga-patheon.erivedge.fill;role:ROG.mississauga-patheon,,tfda-licenc
 link:mississauga-patheon.genvoya.fill,,tfda-licences,,,reported,"PATHEON INC., 2100 SYNTEX COURT MISSISSAUGA, ONTARIO, CANADA L5N 7K9",data,"Licence 027001, GENVOYA Film-coated Tablets. The only maker named."
 link:mississauga-patheon.iclusig.fill,,label-iclusig,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
 link:mississauga-patheon.iclusig.pack,,label-iclusig,,,reported,,data,"The label lists this plant for manufacture, testing, packing and labelling"
+link:mississauga-patheon.jideytro.fill;role:GSK.mississauga-patheon,,fda-ndc,Patheon,,judgement,"Patheon Inc.: zidesamtinib 100 mg, 30 TABLET, FILM COATED in 1 BOTTLE. Listed to 12/31/2027",data,"NDC 63285-936 and 63285-935, from 2026-07-22. Names Patheon Inc., not the plant"
 link:mississauga-patheon.krazati.fill,,tfda-licences,,,judgement,"Patheon Inc., 2100 Syntex Court, Mississauga, Ontario L5N 7K9, Canada",data,"Licence 028871, KRAZATI Film-coated Tablets 200 mg. One of three makers named. The register does not say which maker does which step, so the step is our reading."
 link:mississauga-patheon.lenvima.fill;role:MRK.mississauga-patheon,,label-lenvima,,,reported,,data,The label lists this plant for manufacture and testing
 link:mississauga-patheon.letairis.fill,,hsa-products,,,reported,"Patheon, Inc.",data,"Licence SIN15093P and 1 more, Volibris Film-Coated Tablet 5Mg. The licence names it without a town."
@@ -2871,7 +2892,11 @@ link:mississauga-patheon.zytiga.fill;link:mississauga-patheon.zytiga.pack,,label
 link:mississauga-resilience.arikayce.fill;role:SNY.mississauga-resilience,,insm-10k-2025,,,judgement,"in Resilience's existing manufacturing facility in Mississauga, Ontario, Canada",text,"The report gives the town and not the street. Resilience has two registered plants there, and FDA's records show inspections of only this one."
 link:mobile-jubilant-pet.neuraceq.fill;site:mobile-jubilant-pet;role:LNTH.mobile-jubilant-pet,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:mobile-jubilant-pet.pylarify.fill;site:mobile-jubilant-pet;role:LNTH.mobile-jubilant-pet,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
+link:montecchio-maggiore-fis.sunlenca.api,,who-ha810,,,reported,"Fabbrica Italiana Sintetici S.p.A. (F.I.S.), Viale Milano 26, Alte di Montecchio Maggiore, Vicenza, 36075, Italy",reader,Named as a maker of the active ingredient of lenacapavir tablets and injection
+link:montecchio-maggiore-fis.sunlenca.api;role:GILD.montecchio-maggiore-fis,,fda-ndc,FIS,,reported,"F.I.S. - Fabbrica Italiana Sintetici S.p.A.: LENACAPAVIR SODIUM, 20 kg in 1 DRUM. Listed to 12/31/2027",data,"NDC 48087-0172, from 2026-05-13"
 link:montecchio-maggiore-fis.trikafta.api;site:montecchio-maggiore-fis;role:VRTX.montecchio-maggiore-fis,,label-trikafta,,,reported,,data,"The label lists this plant for making the active ingredient and testing, for all four packs"
+link:montecchio-maggiore-fis.yeztugo.api,,fda-ndc,FIS,,reported,"F.I.S. - Fabbrica Italiana Sintetici S.p.A.: LENACAPAVIR SODIUM, 20 kg in 1 DRUM. Listed to 12/31/2027",data,"NDC 48087-0172, from 2026-05-13"
+link:montecchio-maggiore-fis.yeztugo.api,,who-ha810,,,reported,"Fabbrica Italiana Sintetici S.p.A. (F.I.S.), Viale Milano 26, Alte di Montecchio Maggiore, Vicenza, 36075, Italy",reader,Named as a maker of the active ingredient of lenacapavir tablets and injection
 link:montes-claros-novo.levemir.fill,,hsa-products,,,reported,Novo Nordisk Producão Farmacêutica do Brasil Ltda.,data,"Licence SIN13115P and 1 more, Levemir® Flexpen® 100U/Ml, 3Ml. The licence names it without a town."
 link:montes-claros-novo.levemir.fill,,tfda-licences,,,reported,"Novo Nordisk Producao Farmaceutica do Brasil Ltda, Avenida C, 1413-Distrito Industrial – Montes Claros, Minas Gerais, Brazil 39404-004",data,"Licence 000810, LEVEMIR FLEX PEN. One of three makers named."
 link:montes-claros-novo.novomix-novolog-mix.fill,,hsa-products,,,reported,Novo Nordisk Producao Farmaceutica do Brasil Ltda,data,"Licence SIN12190P and 1 more, NOVOMIX 30 FLEXPEN INJECTION 100 u/ml. The licence names it without a town."
@@ -2901,9 +2926,13 @@ link:monza-patheon.soliris.fill;site:monza-patheon;role:AZN.monza-patheon,,hsa-p
 link:monza-patheon.soliris.fill;site:monza-patheon;role:AZN.monza-patheon,,tfda-licences,,,reported,"PATHEON ITALIA S.P.A., VIALE G.B. STUCCHI, 110-20900 MONZA (MB), ITALY",data,"Licence 000016, Soliris 300 mg concentrate for solution for infusion. One of five makers named."
 link:monza-patheon.strensiq.fill,,hsa-products,,,reported,Patheon Italia S.p.A,data,"Licence SIN17127P and 1 more, Strensiq Solution For Injection 40 Mg/Ml. The licence names it without a town."
 link:monza-patheon.strensiq.fill,,tfda-licences,,,reported,"PATHEON ITALIA S.P.A., VIALE G.B. STUCCHI, 110-20900 MONZA (MB), ITALY",data,"Licence 000052 and 1 more, STRENSIQ 40 mg/ml solution for subcutaneous injection. One of five makers named."
+link:monza-patheon.sunlenca.fill,,who-ha811,,,reported,"Patheon Italia S.p.A, Monza, Italy",reader,Named as a maker of the injection
+link:monza-patheon.sunlenca.fill;role:GILD.monza-patheon,,fda-ndc,Patheon,,reported,"Patheon Italia S.p.A.: lenacapavir sodium 463.5 mg/1.5mL, 288 VIAL in 1 BOX. Listed to 12/31/2027",data,"NDC 68225-234, from 2022-12-22"
 link:monza-patheon.tygacil.fill;link:monza-patheon.tygacil.pack;role:PFE.monza-patheon,,label-tygacil,,,reported,,data,"The label lists this plant for manufacture, testing and packing"
 link:monza-patheon.winrevair.fill,,hsa-products,,,reported,Patheon Italia S.p.A,data,"Licence SIN17094P and 3 more, Winrevair® Powder For Solution For Injection 60Mg (Vial Only. The licence names it without a town."
 link:monza-patheon.winrevair.fill,,tfda-licences,,,reported,"PATHEON ITALIA S.P.A., VIALE G.B. STUCCHI, 110-20900 MONZA (MB), ITALY",data,"Licence 000057 and 1 more, WINREVAIR OD powder for solution for injection 50mg/mL. One of four makers named."
+link:monza-patheon.yeztugo.fill,,fda-ndc,Patheon,,reported,"Patheon Italia S.p.A.: lenacapavir sodium 463.5 mg/1.5mL, 288 VIAL in 1 BOX. Listed to 12/31/2027",data,"NDC 68225-234, from 2022-12-22"
+link:monza-patheon.yeztugo.fill,,who-ha811,,,reported,"Patheon Italia S.p.A, Monza, Italy",reader,Named as a maker of the injection
 link:morgantown-sofie.neuraceq.fill;site:morgantown-sofie;role:LNTH.morgantown-sofie,,label-neuraceq,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:morgantown-sofie.pylarify.fill;site:morgantown-sofie;role:LNTH.morgantown-sofie,,label-pylarify,,,reported,,data,"The label lists it for making the dose, from isotope to finished vial"
 link:morris-plains-novartis.carvykti.cells;link:ghent-technologiepark.carvykti.cells;link:ghent-tassierstraat.carvykti.cells,,legn-6k-202601-deck,,,reported,,reader,"The January 2026 slides list Raritan, both Ghent plants and Morris Plains as online"
@@ -3331,6 +3360,7 @@ link:ravensburg-vetter-schuetzen.vyvgart-vyvgart-hytrulo.fill;site:ravensburg-ve
 link:ravensburg-vetter-schuetzen.wainua-autoinjector.fill;site:ravensburg-vetter-schuetzen;role:AZN.ravensburg-vetter-schuetzen,,hsa-products,,,reported,Vetter Pharma-Fertigung GmbH & Co KG,data,"Licence SIN17311P, Wainua Solution For Injection In Autoinjector 45Mg/0.8Ml. The licence names it without a town."
 link:ravensburg-vetter-schuetzen.wainua-autoinjector.fill;site:ravensburg-vetter-schuetzen;role:AZN.ravensburg-vetter-schuetzen,,tfda-licences,,,reported,"VETTER PHARMA-FERTIGUNG GMBH & CO. KG, SCHUTZENSTRASSE 87 AND 99/101, D-88212 RAVENSBURG, GERMANY",data,"Licence 000101, WAINUA Solution for Injection 45mg. One of four makers named."
 link:ravensburg-vetter.faslodex.fill;site:ravensburg-vetter;role:AZN.ravensburg-vetter,,label-faslodex,,,reported,"By: Vetter Pharma-Fertigung GMBH & Co. KG Ravensburg, Germany",data,
+link:redmond-evotec.povetacicept.biologic;site:redmond-evotec;role:VRTX.redmond-evotec,,evotec-6k-20261105,,,reported,Evotec Biologics has been selected by Vertex Pharmaceuticals for commercial manufacturing of povetacicept at its J.POD® Redmond facility,text,
 link:regensburg-aenova.dojolvi.fill;site:regensburg-aenova;role:RARE.regensburg-aenova,,label-dojolvi,,,reported,,data,The label lists this plant for manufacture
 link:reinach-allpack.opsumit.pack;site:reinach-allpack;role:JNJ.reinach-allpack,,label-opsumit,,,reported,,data,The label lists this plant for packing and labelling
 link:renigunta-malladi.ambelvist.api;site:renigunta-malladi;role:BAYN.renigunta-malladi,,label-ambelvist,,,reported,,data,The label lists this plant for making the active ingredient
@@ -3595,8 +3625,12 @@ link:shanbally-biomarin.vimizim.biologic;site:shanbally-biomarin;role:BMRN.shanb
 link:shanbally-biomarin.vimizim.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-vimizim,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy, Co. Cork Ireland P43 R298",text,Named for batch release in the EU
 link:shanbally-biomarin.voxzogo.pack,,tfda-licences,,,judgement,"BioMarin International Limited, Shanbally, Ringaskiddy, County Cork, Ireland",data,"Licence 000049 and 1 more, Voxzogo powder and solvent for solution for injection 2 mg/m. One of four makers named. The register does not say which maker does which step, so the step is our reading."
 link:shanbally-biomarin.voxzogo.release;site:shanbally-biomarin;role:BMRN.shanbally-biomarin,,ema-voxzogo,,,reported,"BioMarin International Limited Shanbally, Ringaskiddy County Cork P43 R298 Ireland",text,Named for batch release in the EU
+link:shanghai-hutchmed.savolitinib.fill,,hcm-20f-2025,,,reported,"In the end of 2024, our first commercial batch of savolitinib, which previously relied on third-party manufacturer, was produced in the Shanghai facility and supplied to our partner.",text,The partner is AstraZeneca
+link:shanghai-hutchmed.savolitinib.fill,,hcm-6k-20250114,,,reported,"HUTCHMED is responsible for the marketing authorization, manufacturing and supply of ORPATHYS® in China.",text,Says for which country it is made
+link:shanghai-hutchmed.savolitinib.fill;site:shanghai-hutchmed;role:AZN.shanghai-hutchmed,,hcm-6k-20260730,,,reported,"Commercial supplies of savolitinib and surufatinib were manufactured in the Shanghai facility, fully meeting commercial needs.",text,
 link:shanghai-wuxi-biologics.imaavy.biologic;site:shanghai-wuxi-biologics;role:JNJ.shanghai-wuxi-biologics,,label-imaavy,,,reported,,data,The label lists this plant for making the active ingredient
 link:shanghai-wuxi-sta.akeega.api;site:shanghai-wuxi-sta;role:JNJ.shanghai-wuxi-sta,,label-akeega,,,reported,,data,The label lists this plant for making the active ingredient and testing
+link:shanghai-wuxi-sta.jideytro.api;role:GSK.shanghai-wuxi-sta,,fda-ndc,WuXi STA,,reported,"Shanghai SynTheAll Pharmaceutical Co., Ltd.: Zidesamtinib, 12 kg in 1 DRUM. Listed to 12/31/2027",data,"NDC 24538-520, from 2025-04-03"
 link:shanghai-wuxi-sta.trikafta.api;site:shanghai-wuxi-sta;role:VRTX.shanghai-wuxi-sta,,label-trikafta,,,reported,,data,"The label lists this plant for making the active ingredient and testing, for all four packs"
 link:shannon-bms.reyataz.release;site:shannon-bms;role:BMY.shannon-bms,,ema-reyataz,,,reported,"Swords Laboratories Unlimited Company T/A Lawrence Laboratories Unit 12 & 15, Distribution Centre Shannon Industrial Estate Shannon, Co. Clare, V14 DD39 Ireland",text,Named for batch release in the EU
 link:shannon-bms.sprycel.release,,ema-sprycel,,,reported,"SPRYCEL 10 mg/mL powder for oral suspension Swords Laboratories Unlimited Company T/A Lawrence Laboratories Unit 12 & 15, Distribution Centre Shannon Industrial Estate Shannon, Co. Clare, V14 DD39 Ireland",text,Named for batch release in the EU
@@ -3879,6 +3913,10 @@ link:toronto-sanofi.pentacel.fill,,label-pentacel,,,reported,,data,The label lis
 link:toronto-sanofi.quadracel.fill,,label-quadracel,,,reported,,data,The label lists this plant for manufacture
 link:toronto-sanofi.tenivac.fill;site:toronto-sanofi;role:SNY.toronto-sanofi,,label-tenivac,,,reported,,data,The label lists this plant for manufacture
 link:toronto-sanofi.tubersol.fill,,label-tubersol,,,reported,,data,The label lists this plant for manufacture
+link:torrance-bachem.amondys-45.api,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: CASIMERSEN, 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-132, from 2025-06-02. Names Bachem, not the plant"
+link:torrance-bachem.exondys-51.api;role:SRPT.torrance-bachem,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: AVI-4658 (ETEPLIRSEN), 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-130, from 2022-02-18. Names Bachem, not the plant"
+link:torrance-bachem.vyondys-53.api,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: GOLODIRSEN, 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-133, from 2024-11-12. Names Bachem, not the plant"
+link:torrance-polypeptide.exondys-51.api;role:SRPT.torrance-polypeptide,,fda-ndc,PolyPeptide,,reported,"Polypeptide Laboratories Inc: ETEPLIRSEN, 400 g in 1 BAG. Listed to 12/31/2027",data,"NDC 63557-2072, from 2016-09-01"
 link:torre-annunziata-novartis.diovan.fill,,hsa-products,,,reported,Novartis Farma S.p.A,data,"Licence SIN12011P and 4 more, Co-Diovan 160/25 Tablet. The licence names it without a town."
 link:torre-annunziata-novartis.diovan.fill,,tfda-licences,,,reported,"NOVARTIS FARMA S.P.A., VIA PROVINCIALE SCHITO 131,80058 TORRE ANNUNZIATA, ITALY",data,"Licence 023109 and 5 more, Co-Diovan 80/12.5 mg Film Coated Tablets. The only maker named."
 link:torre-annunziata-novartis.entresto.fill;site:torre-annunziata-novartis;role:NVS.torre-annunziata-novartis,,hsa-products,,,reported,Novartis Farma SpA,data,"Licence SIN14947P and 2 more, Entresto Film Coated Tablet 50Mg. The licence names it without a town."
@@ -4011,7 +4049,10 @@ link:visp-lonza.padcev.biologic;site:visp-lonza;role:PFE.visp-lonza,,tfda-licenc
 link:visp-lonza.polivy.biologic;role:ROG.visp-lonza,,ema-polivy,,,reported,Lonza Ltd. Lonzastrasse CH-3930 Visp Switzerland,text,Named for making the active substance
 link:visp-lonza.tivdak.biologic,,ema-tivdak,,,reported,Lonza AG Lonzastrasse 3930 Visp Switzerland,text,Named for making the active substance
 link:visp-lonza.vyvgart-vyvgart-hytrulo.biologic,,argx-20f-2025,,,judgement,"we contract with Lonza for their manufacturing sites in Slough, UK, Portsmouth, U.S., Singapore and Visp, Switzerland as well as with Fujifilm, based in Denmark",text,"Names the plant, not the medicine"
+link:vista-bachem.amondys-45.api,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: CASIMERSEN, 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-132, from 2025-06-02. Names Bachem, not the plant"
+link:vista-bachem.exondys-51.api;role:SRPT.vista-bachem,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: AVI-4658 (ETEPLIRSEN), 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-130, from 2022-02-18. Names Bachem, not the plant"
 link:vista-bachem.glemway.api;site:vista-bachem;role:NVO.vista-bachem,,label-glemway,,,reported,,data,The label lists this plant for making the active ingredient
+link:vista-bachem.vyondys-53.api,,fda-ndc,"Bachem Americas, Inc.",,judgement,"Bachem Americas, Inc.: GOLODIRSEN, 1 g in 1 BAG. Listed to 12/31/2027",data,"NDC 52416-133, from 2024-11-12. Names Bachem, not the plant"
 link:vitry-sur-seine-sanofi.kevzara.biologic;site:vitry-sur-seine-sanofi;role:SNY.vitry-sur-seine-sanofi,,ema-kevzara,,,reported,Sanofi Winthrop Industrie 9 quai Jules Guesde 94403 Vitry-sur-Seine Cedex France,text,Named for making the active substance
 link:vitry-sur-seine-sanofi.praluent.biologic;role:REGN.vitry-sur-seine-sanofi,,ema-praluent,,,reported,Sanofi Winthrop Industrie 9 Quai Jules Guesde 94403 Vitry-sur-Seine France,text,Named for making the active substance
 link:vitry-sur-seine-sanofi.praluent.biologic;role:REGN.vitry-sur-seine-sanofi,,label-praluent,,,reported,,data,The label lists this plant for making the active ingredient and testing
@@ -4438,6 +4479,8 @@ role:ALT.morristown-altimmune,,alt-10q-2026q3,,,reported,"On June 15, 2026, the 
 role:ARCT.dublin-mias;site:dublin-mias,,ema-kostaive,,,reported,Mias Pharma Limited,reader,Read through a web page reader
 role:ARCT.madison-catalent;site:madison-catalent,,ema-kostaive,,,reported,Catalent Pharma Solutions,reader,Read through a web page reader
 role:ARCT.minamisoma-arcalis;site:minamisoma-arcalis,,arct-10k-2025,,,reported,"Domestically produced products with active pharmaceutical ingredients manufactured at ARCALIS's Minami-soma facilities, and formulated at Meiji Seika Pharmatech, have been shipped for commercial use in Japan for the 2024-25 and 2025-26 seasons.",text,
+role:ARWR.boulder-agilent,,arwr-agilent-20250807,,,judgement,"Commercial Manufacturing and Supply Agreement by and between Arrowhead Pharmaceuticals, Inc. and Agilent Technologies, Inc.",text,The published copy blanks out the medicine and the plant
+role:ARWR.frederick-co-agilent,,arwr-agilent-20250807,,,judgement,"Commercial Manufacturing and Supply Agreement by and between Arrowhead Pharmaceuticals, Inc. and Agilent Technologies, Inc.",text,The published copy blanks out the medicine and the plant
 role:ATRA.castres-pierre-fabre,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
 role:ATRA.castres-pierre-fabre;site:castres-pierre-fabre,,ema-ebvallo,,,reported,Pierre Fabre Médicament Production,reader,Read through a web page reader
 role:ATRA.memphis-rose,,atra-10q-2026q3,,,reported,Pierre Fabre is now responsible for manufacturing and supplying tabelecleucel for development and commercialization worldwide at its cost.,text,
@@ -4458,6 +4501,7 @@ role:CRSP.geleen-lonza,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorpor
 role:CRSP.memphis-rose;site:memphis-rose,,criver-casgevy-20231218,,,reported,Our team in Memphis is proud to receive regulatory approval to manufacture CASGEVY,reader,Read through a web page reader
 role:CRSP.portsmouth-lonza,,crsp-10k-2025,,,reported,Vertex Pharmaceuticals Incorporated is the manufacturer and exclusive license holder of CASGEVY.,text,
 role:GSK.rockville-gsk,,pharmamfg-gsk-rockville-20251222,GSK,,reported,,reader,"$280m, and it goes on supplying GSK"
+role:GSK.shanghai-wuxi-sta,,nuvl-10k-2025,,,judgement,"product candidates and materials that we import from China, including pursuant to our manufacturing service arrangements with WuXi",text,"Names WuXi, not the medicine or the plant"
 role:INCY.bloomington-novo;link:bloomington-novo.zynyz.fill,,incy-8k-20260227,,,reported,as the sole approvability issue,reader,"The filing names Catalent Indiana, LLC"
 role:INCY.bray-takeda,,label-iclusig,,,reported,,data,On Takeda's US label for Iclusig
 role:INCY.mississauga-patheon,,label-iclusig,,,reported,,data,On Takeda's US label for Iclusig
@@ -5191,6 +5235,8 @@ site:houston-united,size,uthr-10k-2025,,,reported,"We are constructing a 65,000 
 site:huningue-novartis,,fda-inspections,,2025-05-23,reported,,data,"FEI 3004864869: FDA has inspected this plant, most recently to 2025-05-23"
 site:huningue-novartis,size,nvs-20f-2025,,,reported,"Huningue, France | 41 000 | Production of drug substances for clinical and commercial supply",text,
 site:huningue-novartis;role:NVS.huningue-novartis,,fda-register,Novartis,,reported,NOVARTIS PHARMA SAS: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3004864869
+site:hwaseong-yuhan,,fda-inspections,,2024-01-12,reported,,data,"FEI 3008853591: FDA has inspected this plant, most recently to 2024-01-12"
+site:hwaseong-yuhan,,fda-register,Yuhan Corporation,,reported,Yuhan Chemical Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 3008853591
 site:hyderabad-bms,since,bmy-10k-2025,,,reported,"opened R&D facilities in Cambridge, Massachusetts in 2023 and Hyderabad, India in 2024",text,
 site:hyderabad-bms;role:BMY.hyderabad-bms,,bmy-10k-2025,,,reported,"opened R&D facilities in Cambridge, Massachusetts in 2023 and Hyderabad, India in 2024",text,
 site:hyderabad-granules,,fda-inspections,,2023-06-23,reported,,data,"FEI 3001319869: FDA has inspected this plant, most recently to 2023-06-23"
@@ -5716,6 +5762,7 @@ site:ravensburg-vetter-mooswiesen,,fda-inspections,,2023-07-21,reported,,data,"F
 site:ravensburg-vetter-mooswiesen,,fda-register,Vetter Pharma Fertigung GmbH & Co. KG,,reported,Vetter Pharma Fertigung GmbH & Co. KG (Ravensburg Mooswiesen): ANALYSIS; LABEL; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3005987757
 site:ravensburg-vetter-schuetzen,,fda-inspections,,2022-07-13,reported,,data,"FEI 3002270322: FDA has inspected this plant, most recently to 2022-07-13"
 site:ravensburg-vetter-schuetzen,,fda-register,Vetter Pharma Fertigung GmbH & Co. KG,,reported,Vetter Pharma Fertigung GmbH & Co. KG (Ravensburg Schuetzenstrasse): ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3002270322
+site:redmond-evotec,,fda-register,Evotec,,reported,"Just-Evotec Biologics, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 3016543615
 site:redwood-city-azn,,fda-inspections,,2021-10-25,reported,,data,"FEI 3011389428: FDA has inspected this plant, most recently to 2021-10-25"
 site:redwood-city-azn;role:AZN.redwood-city-azn,,fda-register,AstraZeneca,,reported,AstraZeneca Pharmaceuticals LP: ANALYSIS; API MANUFACTURE; PARTICLE SIZE REDUCTION. Registered to 12/31/2027,data,FEI 3011389428
 site:redwood-city-revolution,size,rvmd-10k-2025,,,reported,"we lease and occupy approximately 293,906 square feet of office and laboratory space",text,
@@ -5875,6 +5922,8 @@ site:shanghai-azn,staff,azn-rnd-centres,,,reported,,reader,"More than 1,000 acro
 site:shanghai-azn-cell;project:azn-shanghai-cell,,azn-6k-20260129,,,reported,AstraZeneca will also become the first global biopharmaceutical leader with end-to-end cell therapy capabilities in China,text,
 site:shanghai-azn-cell;role:AZN.shanghai-azn-cell;project:azn-shanghai-cell,,fierce-shanghai-20260319,,,reported,,reader,
 site:shanghai-azn;role:AZN.shanghai-azn;area:azn-staff-cn,,azn-6k-20260129,,,reported,"Headquartered in Shanghai, AstraZeneca employs over 17,000 people in China",text,
+site:shanghai-hutchmed,,fda-register,HUTCHMED,,reported,HUTCHMED Limited - Shanghai Plant: ANALYSIS; MANUFACTURE; PACK. Registered to 12/31/2027,data,FEI 3036900512
+site:shanghai-hutchmed,,hcm-20f-2025,,,reported,The Shanghai facility passed Pre-Approval Inspection of FDA with zero observations in January 2026,text,
 site:shanghai-novartis,size,nvs-20f-2025,,,reported,"Shanghai, China | 105 614 | China country headquarters; research and development",text,
 site:shanghai-novartis;role:NVS.shanghai-novartis,,nvs-20f-2025,,,reported,"Shanghai, China | 105 614 | China country headquarters; research and development",text,
 site:shanghai-roche;role:ROG.shanghai-roche,,rog-rnd,,,reported,,reader,Names the China Innovation Center in Shanghai
@@ -6049,6 +6098,10 @@ site:tokyo-chugai,,fda-inspections,,2023-10-27,reported,,data,"FEI 3004109596: F
 site:tokyo-chugai;role:ROG.tokyo-chugai,,fda-register,Roche,,reported,"Chugai Pharma Manufacturing Co., Ltd: ANALYSIS; API MANUFACTURE; MANUFACTURE. Registered to 12/31/2027",data,FEI 3004109596
 site:toronto-sanofi,,fda-inspections,,2025-03-18,reported,,data,"FEI 3002888623: FDA has inspected this plant, most recently to 2025-03-18"
 site:toronto-sanofi;role:SNY.toronto-sanofi,,fda-register,Sanofi,,reported,Sanofi Vaccines Canada Ltd.: MANUFACTURE. Registered to 12/31/2027,data,FEI 3002888623
+site:torrance-bachem,,fda-inspections,,2026-05-04,reported,,data,"FEI 2024023: FDA has inspected this plant, most recently to 2026-05-04"
+site:torrance-bachem,,fda-register,"Bachem Americas, Inc.",,reported,"Bachem Americas, Inc.: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027",data,FEI 2024023
+site:torrance-polypeptide,,fda-inspections,,2024-05-10,reported,,data,"FEI 1000519239: FDA has inspected this plant, most recently to 2024-05-10"
+site:torrance-polypeptide,,fda-register,PolyPeptide,,reported,Polypeptide Laboratories Inc: ANALYSIS; API MANUFACTURE. Registered to 12/31/2027,data,FEI 1000519239
 site:torre-annunziata-novartis,,fda-inspections,,2023-09-22,reported,,data,"FEI 3002807747: FDA has inspected this plant, most recently to 2023-09-22"
 site:torre-annunziata-novartis;role:NVS.torre-annunziata-novartis,,fda-register,Novartis,,reported,NOVARTIS FARMA SPA: ANALYSIS; MANUFACTURE. Registered to 12/31/2027,data,FEI 3002807747
 site:torrile-gsk,,fda-inspections,,2023-10-26,reported,,data,"FEI 3002807114: FDA has inspected this plant, most recently to 2023-10-26"
