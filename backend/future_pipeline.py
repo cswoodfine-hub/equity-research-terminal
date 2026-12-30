@@ -170,6 +170,23 @@ def partner_funded(path=None) -> dict:
     return out
 
 
+def partner_shares(path=None) -> dict:
+    """{(ticker, product): share} for a launch a collaborator paid only part of: Sanofi
+    paid half of Libtayo's development. A launch with no share stated is all the
+    partner's and is not listed."""
+    source = pathlib.Path(path) if path else PARTNER_FUNDED
+    out: dict = {}
+    if not source.exists():
+        return out
+    with source.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(line for line in handle if not line.lstrip().startswith("#")):
+            stated = (row.get("partner_share") or "").strip()
+            if stated:
+                out[((row.get("ticker") or "").strip().upper(),
+                     (row.get("product") or "").strip().lower())] = float(stated)
+    return out
+
+
 def acquired_launches(path=None) -> dict:
     """{(ticker, product): the company it came with} for launches a filer bought."""
     source = pathlib.Path(path) if path else ACQUIRED
@@ -263,6 +280,7 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
     ticker = (ticker_row["ticker"] if ticker_row else "").upper()
     forms = switch_forms() if switches is None else switches
     partners = partner_funded() if funded is None else funded
+    shares = partner_shares() if funded is None else {}
     acquired = acquired_launches() if bought is None else bought
     rows = conn.execute(
         """SELECT ar.asset_id, ar.value, ar.unit,
@@ -304,8 +322,13 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
             purchased.append({"name": row["name"], "approved": approved[:10],
                               "revenue": value, "acquired_from": came_with})
         elif approved >= cutoff and partner:
+            share = shares.get((ticker, (row["name"] or "").lower()), 1.0)
             partnered.append({"name": row["name"], "approved": approved[:10],
-                              "revenue": value, "partner": partner})
+                              "revenue": value * share, "partner": partner})
+            if share < 1.0:             # the part the filer's own R&D paid for
+                fresh += value * (1.0 - share)
+                launches.append({"name": row["name"], "approved": approved[:10],
+                                 "revenue": value * (1.0 - share)})
         elif approved >= cutoff:
             fresh += value
             launches.append({"name": row["name"], "approved": approved[:10],
