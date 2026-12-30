@@ -415,8 +415,13 @@ def build_feed(db_path=None, days=30, catalyst_days=60,
         items = [it for it in items
                  if (it.get("kind") == "market" and not it.get("ticker"))
                  or (it.get("ticker") or "").upper() == want]
-    items.sort(key=_rank)
-    return items
+    return ranked(items)
+
+
+def ranked(items: list) -> list:
+    """The feed's order, for a caller that adds lines of its own (the plants and sites, which
+    the API's route adds so that nothing a value is made from reads the site records)."""
+    return sorted(items, key=_rank)
 
 
 def _rank(item):
@@ -427,6 +432,8 @@ def _rank(item):
     the furthest-out expiry at the top, which is the least urgent item in the feed.
     """
     date = (item.get("date") or "")[:10]
-    ordinal = int(date.replace("-", "")) if date[:4].isdigit() else 0
-    backwards = item.get("kind") in ("change", "filing", "market")
-    return (_SIG_RANK.get(item.get("significance"), 3), -ordinal if backwards else ordinal)
+    digits = date.replace("-", "") if date[:4].isdigit() else "0"
+    backwards = item.get("kind") in ("change", "filing", "market", "site")
+    # Something known to its month alone is as old as the month's start.
+    return (_SIG_RANK.get(item.get("significance"), 3),
+            -int(digits.ljust(8, "0")) if backwards else int(digits))

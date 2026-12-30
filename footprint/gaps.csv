@@ -16,7 +16,7 @@ arct-1,ARCT,"Kostaive for Japan is filled at Meiji Seika Pharmatech. Arcturus do
 arct-2,ARCT,"Thermo Fisher is to make ARCT-032, its cystic fibrosis medicine, for the last stage of trials. Arcturus does not say at which plant."
 argx-1,ARGX,argenx says it depends on one source for some of its raw materials. It names neither the materials nor the firms.
 argx-2,ARGX,The US label lists two plants for Vyvgart Hytrulo that most likely make its enzyme. No source read says so of this medicine by name.
-arwr-1,ARWR,"Outside firms make every part of Redemplo, one firm for each step. Arrowhead names none of them, so its FDA decision due in 2027 cannot be tied to a plant."
+arwr-1,ARWR,"Outside firms make every part of Redemplo, one firm for each step. Arrowhead names none of them."
 atra-1,ATRA,"Pierre Fabre has run all making of tab-cel, sold in Europe as Ebvallo, since March 2025. No source says which plant would supply the US."
 atra-2,ATRA,"FDA's first refusal of tab-cel, in January 2025, followed an inspection of an outside plant, whose name the letter blanks out. FDA said in January 2026 that those faults were put right, and refused tab-cel again over its trial."
 autl-1,AUTL,"FDA's approval letter blanks out the plant that makes the virus for Aucatzyl. Autolus names the firm, AGC Biologics, and not the address."
@@ -24,7 +24,7 @@ autl-2,AUTL,The EU approved Aucatzyl in July 2025. No source read says it is on 
 autl-3,AUTL,FDA's inspection record lists no visit to the Stevenage plant under its number.
 axsm-1,AXSM,"Axsome says it may have only one maker for a medicine at times. Its filings name none, so the plants here come from US labels and EU licences."
 axsm-2,AXSM,Axsome says one outside firm keeps much of its stock in a single warehouse. It names neither.
-axsm-3,AXSM,"No source read names a maker of AXS-12, so its FDA decision due in May 2027 cannot be tied to a plant."
+axsm-3,AXSM,No source read names a maker of AXS-12.
 azn-1,AZN,"AstraZeneca says it has 31 operations sites in 15 countries but publishes no list. It names six countries where no address was found: Australia, Brazil, Egypt, Japan, Mexico and Russia."
 azn-2,AZN,"Most of its US labels name no plant. Taiwan and Singapore name Södertälje for Tagrisso and Barceloneta for Lynparza. The US plants on file for them are ones allowed to make them, which does not show that they do."
 azn-3,AZN,"AstraZeneca buys in most of its active ingredients. Of its tablets, only Etcamah and Voydeya have a named maker for them."
@@ -47,10 +47,10 @@ capr-2,CAPR,Capricor gets some materials from single suppliers. It names none.
 crbu-1,CRBU,"Caribou is winding down both trials. Outside firms in the US made the trial doses, and it does not name them."
 crsp-1,CRSP,FDA blanked out the plants that make Casgevy for the US. The plants shown come from the EU record and Charles River's own release.
 crsp-2,CRSP,CRISPR gives no staff number in its 2025 annual report.
-dyn-1,DYN,"Outside firms make every part of z-rostudirsen. Dyne names none of them, so its FDA decision due in January 2027 cannot be tied to a plant."
+dyn-1,DYN,Outside firms make every part of z-rostudirsen. Dyne names none of them.
 edit-1,EDIT,"Editas has no plant of its own. It names none of the outside firms that make EDIT-401, its lead medicine."
 exel-1,EXEL,Exelixis has no plant of its own. It has hired back-up makers for Cabometyx and its active ingredient and names none of them. The plants here come from US labels.
-exel-2,EXEL,"No source read names a maker of zanzalintinib, so its FDA decision due in March 2027 cannot be tied to a plant."
+exel-2,EXEL,No source read names a maker of zanzalintinib.
 fate-1,FATE,"Fate makes its trial cells itself. Outside firms and hospital cell laboratories do some of the steps, and it names none of them."
 gild-1,GILD,Gilead buys in much of its HIV active ingredient. Its reports name no supplier. The ones shown come from the EU and Asian registers.
 gpcr-1,GPCR,"WuXi STA makes every Structure medicine, from ingredient to finished dose. Structure does not say at which plant."
@@ -74,7 +74,7 @@ kytx-1,KYTX,Oxford Biomedica makes the virus that carries the gene in miv-cel. K
 legn-1,LEGN,"The two Ghent plants are called Obelisc and Tech Lane. No source read says which is at which address, and FDA lists neither."
 legn-2,LEGN,"The US label names the Bern plant without saying what it makes. Johnson & Johnson says it makes Carvykti's virus itself in Switzerland, so we read Bern as that plant."
 legn-3,LEGN,"FDA lists no inspection of the Raritan plant under Legend's own registration, which is new. Johnson & Johnson's registration next door has one of October 2026."
-legn-4,LEGN,"Only Carvykti's US centres are named, on its own website. The hospitals on this map are the ones in its trials, which are not the same."
+legn-4,LEGN,Only Carvykti's US centres are named. Legend counts 373 sites in 20 markets and names none of those abroad.
 legn-5,LEGN,Legend counts 20 markets for Carvykti and has named 19 of them in the documents read.
 lly-1,LLY,"Lilly says it also leases research sites in California, Colorado and New York. It does not name the towns."
 lly-2,LLY,No filing or US label read says which plants make Mounjaro and Zepbound for the US. Trade press names the two in North Carolina.
@@ -88,7 +88,7 @@ mrna-1,MRNA,Moderna blanks out its filling plants in the FDA papers read. US lab
 mrna-2,MRNA,Moderna says some raw materials may have one supplier. It names none.
 nams-1,NAMS,"NewAmsterdam says obicetrapib, its lead medicine, is made in the US, Canada, Austria and India. It names none of the firms or towns."
 nbix-1,NBIX,"Ingrezza is about 90% of the sales of its medicines. Neurocrine has no plant, and no source read names who makes Ingrezza, Crenessity or Vykat XR."
-ntla-1,NTLA,"Outside firms make every part of lonvo-z. Intellia names none of them, so its FDA decision due in March 2027 cannot be tied to a plant."
+ntla-1,NTLA,Outside firms make every part of lonvo-z. Intellia names none of them.
 nvo-1,NVO,"Novo wrote off DKK 4.1bn on its manufacturing network in the third quarter of 2026. It does not say which plants, so some of the building work shown may be smaller now."
 nvo-2,NVO,Novo gives no address for its research centres.
 nvo-3,NVO,FDA is holding up denecimig in the US over faults at a plant and has given no new date. Novo does not say which plant.
@@ -97,7 +97,7 @@ pcvx-1,PCVX,"Vaxcyte planned to supply the first US launch of VAX-31 in adults w
 pepg-1,PEPG,"WuXi AppTec makes the active ingredient of PGN-EDODM1, its lead medicine. PepGen does not say at which plant, or who fills the doses."
 pfe-1,PFE,Pfizer has 36 plants and publishes no list of what each makes. Its US fact sheet of 2024 describes the work at each US plant without naming medicines.
 pfe-2,PFE,"Astellas makes Xtandi and Padcev, and Takeda sells Adcetris abroad. The plants shown for Padcev and Adcetris are those firms' own. None was found for what Pfizer sells."
-prax-1,PRAX,"Outside firms make all its medicines and some raw materials have one supplier. Praxis names none, so its FDA decision due in January 2027 cannot be tied to a plant."
+prax-1,PRAX,Outside firms make all its medicines and some raw materials have one supplier. Praxis names none.
 prme-1,PRME,Prime uses outside firms for its trial supply and makes some early material itself. It names none of them and does not say where its own work is done.
 qure-1,QURE,uniQure stopped supplying Hemgenix to CSL in October 2026. No source read says which plant supplies it now.
 rare-1,RARE,Ultragenyx is suing Catalent's Maryland company over a contract to make its gene therapies. Bedford and Andelyn make the two on sale.
@@ -115,7 +115,8 @@ sldb-1,SLDB,"An outside plant makes SGT-003, its lead medicine, for trials. Soli
 smmt-1,SMMT,Summit does not say which Akeso plant makes ivonescimab. FDA lists no inspection of any of the three.
 sny-1,SNY,"Regeneron makes the antibody in Dupixent. The other firms that fill it are named in the EU register, not by Sanofi."
 sny-2,SNY,"Sanofi says it had 37 plants in 19 countries at the end of 2025, and no source read lists them all."
-srpt-1,SRPT,"Sarepta has one source for Elevidys and two each for Exondys 51, Vyondys 53 and Amondys 45. It names only the Elevidys makers, so the February 2027 decisions on the other two cannot be tied to a plant."
+sny-3,SNY,Insmed has hired Patheon as a second maker of Arikayce. Its report for 2025 names no plant for it and says supply has yet to start.
+srpt-1,SRPT,"Sarepta has one source for Elevidys and two each for Exondys 51, Vyondys 53 and Amondys 45. It names only the Elevidys makers."
 stok-1,STOK,"Stoke says several contractors could make zorevunersen, its lead medicine, and names none of them."
 tsha-1,TSHA,Taysha says Catalent and other firms make its medicines. It names only Catalent.
 uthr-1,UTHR,"Outside firms make the devices: DEKA and ICU Medical the pumps for Remodulin, Forj Medical and Phillips-Medisize the inhaler for nebulised Tyvaso. No source read names their plants."

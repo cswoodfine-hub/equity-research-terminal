@@ -41,7 +41,7 @@ LINEAGE = (
      "sources": ("financials", "financials_esef", "financials_ir", "filings", "filing_text",
                  "product_revenue")},
     {"key": "trials", "label": "Trials", "from": "ClinicalTrials.gov", "cadence": "daily",
-     "sources": ("trials", "trials_completed", "trial_results")},
+     "sources": ("trials", "trials_completed", "trial_results", "trial_sites")},
     {"key": "regulators", "label": "Regulators",
      "from": "openFDA, DailyMed, the EMA, the PMDA, the Federal Register", "cadence": "daily",
      "sources": ("approvals", "labels", "ndc_marketing", "pharmacology", "eu_medicines",
@@ -459,6 +459,7 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_decisions_tile(conn))
     out.append(_held_tile(conn))
     out.append(_silent_tile(conn))
+    out.append(_sites_tile(conn))
     return out
 
 
@@ -596,6 +597,26 @@ def _silent_tile(conn) -> dict:
                          "url": (i["leads"][0]["url"] if i["leads"] else None)}
                         for i in sorted(items, key=lambda i: (not (i["at_gate"] and i["pivotal"]),
                                                               -(i["rnpv"] or 0.0)))])
+
+
+def _sites_tile(conn, root=None, today=None) -> dict:
+    """Companies whose site records are as new as their last report, and the outside registers
+    due to be read again (footprint_upkeep.py). The Footprint tab's records are read by hand, so
+    without this a new report makes them old and nothing says so."""
+    import footprint_upkeep
+    label = "companies whose site records are current"
+    try:
+        got = footprint_upkeep.standing(conn, root=root, today=today)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("sites", label, None, None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    lists = got["lists"]
+    note = (f"{len(lists)} of {got['registers']} outside registers are due to be read again"
+            if lists else f"all {got['registers']} outside registers read on time")
+    return _tile("sites", label, got["companies"] - len(got["due"]), got["companies"],
+                 items=[{"name": r["source"], "why": r["why"]} for r in lists] + got["due"],
+                 note=f"{note}; python backend/footprint_upkeep.py says what to read",
+                 complete=not got["due"] and not lists)
 
 
 def _review_tile(conn) -> dict:

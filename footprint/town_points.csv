@@ -392,3 +392,56 @@ ZA,-33.96,18.47,Rosebank,21,Johannesburg,-26.20,28.04,993800,postcode
 ZA,-33.55,18.58,Chatsworth,40,Durban,-29.86,31.03,1007311,postcode
 ZA,-29.83,30.85,Pinelands,74,Cape Town,-33.93,18.42,3369157,postcode
 ZA,-28.75,31.89,Panorama,,Cape Town,-33.93,18.42,3369157,postcode
+JP,35.53,139.42,Bunkyō City,,Tokyo,35.69,139.69,1850147,postcode
+JP,35.38,139.93,Bunkyō,113,Tokyo,35.69,139.69,1850147,postcode
+JP,36.20,140.28,Suginami City,,Tokyo,35.69,139.69,1850147,postcode
+JP,36.48,139.00,Shibukawa,150,Tokyo,35.69,139.69,1850147,postcode
+JP,35.60,140.12,Chiba,277,Kashiwa,35.86,139.98,1859924,postcode
+JP,35.60,140.12,Chiba,296,Kamogawa,35.10,140.10,2112297,postcode
+JP,35.60,140.12,Chiba,286,Narita,35.78,140.32,2111684,postcode
+JP,34.98,138.38,Shizuoka,411,Nagaizumi,35.14,138.90,10642464,postcode
+JP,34.98,138.38,Shizuoka,430 431 432 433 434 435,Hamamatsu,34.70,137.73,1863289,postcode
+JP,34.98,138.38,Shizuoka,410,Izunokuni,35.04,138.95,6822191,postcode
+JP,36.05,140.17,Naka,,Naka,36.43,140.52,2112624,postcode
+JP,33.60,130.42,Fukuoka,830 839,Kurume,33.32,130.52,1858088,postcode
+JP,33.60,130.42,Fukuoka,800 802 803 804 805 806 807 808,Kitakyushu,33.85,130.85,1859307,postcode
+JP,33.60,130.42,Fukuoka,820,Iizuka,33.64,130.69,1861835,postcode
+JP,39.97,141.22,Numakunai,,Yahaba,39.61,141.15,13156692,postcode
+JP,35.67,139.78,Chūō,409,Chūō,35.59,138.50,11612585,postcode
+JP,34.18,131.47,Yamaguchi,755 775,Ube,33.94,131.25,1849498,postcode
+JP,34.18,131.47,Yamaguchi,740,Iwakuni,34.16,132.22,1861212,postcode
+JP,34.18,131.47,Yamaguchi,750 751,Shimonoseki,33.96,130.94,1852225,postcode
+JP,35.42,136.76,Gifu,5096,Mizunami,35.37,137.25,1856667,postcode
+JP,37.75,140.47,Fukushima,963,Koriyama,37.40,140.38,2112141,postcode
+JP,36.65,138.18,Nagano,390 399,Matsumoto,36.23,137.97,1857519,postcode
+JP,36.65,138.18,Nagano,392,Suwa,36.04,138.11,1851368,postcode
+JP,36.65,138.18,Nagano,395,Iida,35.52,137.82,1861864,postcode
+JP,37.92,139.04,Niigata,940,Nagaoka,37.45,138.85,1856199,postcode
+JP,27.02,127.94,Shimajiri,,Haebaru,26.20,127.73,1860214,postcode
+JP,37.24,138.96,Uonuma,371,Maebashi,36.40,139.08,1857843,postcode
+JP,37.24,138.96,Uonuma,377,Shibukawa,36.48,139.00,1852595,postcode
+JP,35.56,139.72,Ōta-ku,373,Ōta,36.30,139.37,1853677,postcode
+JP,40.82,140.73,Aomori,036,Hirosaki,40.59,140.47,2130057,postcode
+JP,38.59,140.97,Ōsaki,541,Osaka,34.69,135.50,1853909,postcode
+JP,36.60,136.62,Kanazawa,216,Kawasaki,35.52,139.72,1859642,postcode
+JP,36.60,136.62,Kanazawa,220 241,Yokohama,35.43,139.65,1848354,postcode
+JP,36.60,136.62,Kanazawa,259,Isehara,35.40,139.31,1861449,postcode
+JP,35.75,139.73,Kita-ku,761,Miki,34.27,134.13,9199689,postcode
+JP,35.75,139.73,Kita-ku,530,Osaka,34.69,135.50,1853909,postcode
+JP,35.75,139.73,Kita-ku,603,Kyoto,35.02,135.75,1857910,postcode
+KR,37.59,126.77,Gyeonggi-do,134 135 136 463,Seongnam-si,37.44,127.14,1897000,postcode
+KR,37.59,126.77,Gyeonggi-do,162 163 164 165 166 442 443,Suwon,37.28,127.03,1835553,postcode
+KR,37.59,126.77,Gyeonggi-do,140 141 431,Anyang-si,37.39,126.93,1846898,postcode
+KR,37.59,126.77,Gyeonggi-do,153,Ansan-si,37.32,126.82,1846918,postcode
+DE,53.14,8.21,Oldenburg,237,Oldenburg in Holstein,54.29,10.89,2857451,postcode
+US,40.48,-74.49,Voorhees Township,,Voorhees,39.84,-74.96,4501919,postcode
+US,40.21,-74.08,Hamilton,,Hamilton,40.23,-74.67,7258271,postcode
+US,40.81,-74.44,Monroe,088,Monroe Township,40.35,-74.44,5099795,postcode
+US,25.75,-80.37,University Park,342,University Park,27.37,-82.49,4153186,postcode
+US,30.23,-85.02,Orange,327,Orange City,28.95,-81.30,4167055,postcode
+US,30.23,-85.02,Orange,928,Orange,33.79,-117.85,5379513,postcode
+US,43.15,-77.62,Rochester,559,Rochester,44.02,-92.47,5043473,postcode
+GB,52.72,-2.60,Withington,,Withington,53.44,-2.22,6691252,postcode
+BE,50.73,3.30,Dottignies,1340,Ottignies,50.67,4.57,2789570,postcode
+BE,50.91,4.44,Machelen,9870,Machelen,50.96,3.49,2791950,postcode
+SK,48.12,18.32,Komárno,,Komárno,47.76,18.12,3059436,postcode

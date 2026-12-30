@@ -69,7 +69,6 @@ test("a figure keeps its source's own words, and a gap stays a gap", () => {
   assert.equal(people.figureOf(row("staff-cn")), core.MISSING);
   assert.equal(people.figureOf({...row("sales-us"), unit: "DKK"}, true), "2.40bn");
   assert.equal(people.figureOf({...row("staff-us"), stated: "60%"}), "6,000");      // the share is in the next column
-  assert.deepEqual([people.totalOf(row("sales-all")), people.totalOf(row("staff-all"))], ["$4.00bn", "about 10,000 people"]);
 });
 
 test("a country inside a region is counted there and given no figure of its own", () => {

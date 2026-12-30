@@ -19,10 +19,10 @@ import sys
 
 import db
 import footprint_registry as registry
-from footprint import (COUNTRIES, COUNTRY_KINDS, DELIVERY, KEYS, MAKING_AREAS, OFFICIAL,
-                       PROJECT_STATUS, REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS,
-                       SOLE, SOURCE_KINDS, SPREAD, STAGES, STEPS, day, for_company, load,
-                       numbers)
+from footprint import (COUNTRIES, COUNTRY_KINDS, KEYS, MAKING_AREAS, OFFICIAL, PROJECT_STATUS,
+                       REGISTERS, RESULTS, ROLES, ROOT, SITE_KINDS, SITE_STATUS, SOLE,
+                       SOURCE_KINDS, SPREAD, STAGES, STEPS, day, for_company, load, numbers)
+from footprint_chain import CENTRE_KINDS, GIVES, KEEP, MADE_FROM, STATES, THERAPIES, TOLD
 from footprint_places import GROUPS
 from footprint_views import MEASURES, NOWHERE, REST, spread
 from footprint_words import money
@@ -44,8 +44,10 @@ ONLY = re.compile(r"\b(only|sole|single|one of two|entire|entirely)\b", re.I)
 SUBJECTS = {"site": "sites", "role": "roles", "link": "links", "event": "events",
             "project": "projects", "country": "countries", "agreement": "agreements",
             "tariff": "tariffs", "count": "counts", "area": "by_country", "rule": "rules",
-            "delivery": "delivery"}
-FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",)}
+            "therapy": "therapies", "step": "therapy_steps", "channel": "channels",
+            "list": "centre_lists"}
+FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",),
+          "therapy": ("centres_note", "ready", "given"), "list": ("stated",)}
 # Evidence about a figure by country that is not for the figure itself: that a total's document
 # gives its parts too, line by line, and that a region's countries are the company's own list.
 ASIDE = {"area": ("parts", "covers")}
@@ -56,19 +58,30 @@ OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "
              "tariffs": ("label", "basis", "note"), "agreements": ("summary",),
              "counts": ("what", "stated", "note"), "gaps": ("text",), "coverage": ("note",),
              "by_country": ("label", "period", "stated", "note"), "rules": ("title", "text"),
-             "delivery": ("headline", "text"), "evidence": ("note",)}
+             "therapies": ("what", "centres_note"), "therapy_steps": ("headline", "text", "named"),
+             "channels": ("text", "named"), "labels": ("kept", "taken"),
+             "centre_lists": ("name", "by", "stated"), "centre_rows": ("listed_as",),
+             "centres": ("name", "note"), "programmes": ("organisation",),
+             "evidence": ("note",), "upkeep": ("name", "how")}
 DATES = {"sources": ("dated", "retrieved"), "sites": ("since", "from", "until"),
          "roles": ("from", "until"), "links": ("from", "until"), "inspections": ("ended",),
          "events": ("date",), "projects": ("announced", "due", "from", "until"),
          "countries": ("from", "until"), "tariffs": ("from", "until"),
          "agreements": ("from", "until"), "counts": ("as_of",), "coverage": ("researched_on",),
          "by_country": ("as_of", "from", "until"), "rules": ("from", "until"),
-         "delivery": ("as_of", "from", "until")}
+         "therapies": ("from", "until"), "therapy_steps": ("as_of", "from", "until"),
+         "channels": ("as_of", "from", "until"), "labels": ("dated", "retrieved"),
+         "centre_lists": ("from", "until"), "centre_rows": ("from", "until"),
+         "programmes": ("from", "until"), "upkeep": ("done",)}
 # What the page reads as a number. A word here would stop the company's page from opening.
-WHOLE, REAL = r"\d+", r"-?\d+(\.\d+)?"
+WHOLE, REAL, SPAN = r"\d+", r"-?\d+(\.\d+)?", r"\d+(\.\d+)?(-\d+(\.\d+)?)?"
 NUMBERS = {"sites": {"lat": REAL, "lon": REAL}, "projects": {"amount": REAL, "jobs": WHOLE},
            "tariffs": {"rate_pct": REAL}, "agreements": {"rate_pct": REAL},
-           **{table: {"asset_id": WHOLE} for table in ("links", "events", "countries", "delivery")}}
+           "upkeep": {"every_days": WHOLE}, "centre_stays": {"year": r"\d{4}", "stays": WHOLE},
+           "therapies": {"asset_id": WHOLE, "ready": SPAN, "given": SPAN},
+           **{table: {"lat": REAL, "lon": REAL} for table in ("centres", "programmes")},
+           **{table: {"asset_id": WHOLE} for table in ("links", "events", "countries", "channels",
+                                                       "labels")}}
 ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "sites": {"status": SITE_STATUS, "precision": ("address", "postcode", "city"),
                      "country": COUNTRIES},
@@ -80,7 +93,12 @@ ALLOWED = {"sources": {"kind": SOURCE_KINDS, "standing": ("living", "dated")},
            "countries": {"kind": COUNTRY_KINDS, "country": COUNTRIES},
            "by_country": {"what": tuple(what for _, what, _ in MEASURES),
                           "area": ("", "*", *COUNTRIES)},
-           "rules": {"country": COUNTRIES}, "delivery": {"step": DELIVERY},
+           "rules": {"country": COUNTRIES}, "labels": {"keep": ("", *KEEP)},
+           "therapies": {"kind": tuple(THERAPIES), "made_from": MADE_FROM},
+           "therapy_steps": {"step": TOLD}, "centre_lists": {"whole": ("yes", "no")},
+           "centre_rows": {"kind": CENTRE_KINDS},
+           **{table: {"state": (*STATES, "DC", "PR"), "precision": ("address", "postcode", "city")}
+              for table in ("centres", "programmes")},
            "tariffs": {"scope": ("country", "company", "class")},
            "agreements": {"status": ("agreement", "listed", "none")}}
 
@@ -143,7 +161,7 @@ def problems(book: dict | None = None, conn=None, outlines=None) -> list:
     book = book or load()
     ids = {table: {row[key] for row in book[table]} for table, key in KEYS.items()}
     return (_shape(book, ids) + _places(book, outlines) + _tied(book, ids) + _areas(book)
-            + _products(book, conn) + _evidence(book, ids))
+            + _chains(book, ids, outlines) + _products(book, conn) + _evidence(book, ids))
 
 
 def _name(table: str, row: dict) -> str:
@@ -242,12 +260,16 @@ def _tied(book: dict, ids: dict) -> list:
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
     # The page gathers a medicine's plants, origins and dates by its name.
     called: dict = {}
-    for table in ("links", "events", "countries", "delivery"):
+    holds: dict = {}
+    for table in ("links", "events", "countries", "therapies", "channels"):
         for row in book[table]:
             if row["asset_id"]:
                 first = called.setdefault((row["ticker"], row["asset_id"]), row["product"])
                 if row["product"] != first:
                     out.append(f"{_name(table, row)}: {row['product']} is {first} elsewhere")
+                other = holds.setdefault((row["ticker"], row["product"]), row["asset_id"])
+                if row["asset_id"] != other:
+                    out.append(f"{_name(table, row)}: {row['product']} is asset {other} elsewhere")
     for row in book["inspections"]:
         if row["fei"] not in held or row["source_id"] not in ids["sources"]:
             out.append(f"{_name('inspections', row)}: no site or no source")
@@ -305,9 +327,70 @@ def _areas(book: dict) -> list:
     return out
 
 
-def trials(places: list, sites: list, wrong: list, outlines=None) -> list:
+CONTACT = re.compile(r"@|\b\d{3}[-. ]\d{3}[-. ]\d{4}\b|^Dr\.? |, ?(MD|PhD|RN|M\.D|Ph\.D|R\.N)\b")
+
+
+def _chains(book: dict, ids: dict, outlines=None) -> list:
+    """What a medicine goes through besides its plants. Every step, list and centre lands on a
+    row, a centre stands inside its own country, a list that gives nothing is no list, and
+    nobody's name, telephone or address for letters is kept."""
+    out = []
+    for table, field, of in (("therapy_steps", "therapy_id", "therapies"),
+                             ("therapies", "list_id", "centre_lists"),
+                             ("therapies", "rule_id", "rules"),
+                             ("centre_rows", "list_id", "centre_lists"),
+                             ("centre_rows", "centre_id", "centres"),
+                             ("centre_stays", "centre_id", "centres"),
+                             ("centre_stays", "source_id", "sources"),
+                             ("programmes", "centre_id", "centres"),
+                             ("programmes", "source_id", "sources"),
+                             ("programmes", "geo_source", "sources"),
+                             ("centres", "geo_source", "sources")):
+        needed = (table, field) not in (("therapies", "list_id"), ("therapies", "rule_id"),
+                                        ("programmes", "centre_id"))
+        out += [f"{_name(table, r)}: {field} is {r[field] or 'blank'}" for r in book[table]
+                if (r[field] or needed) and r[field] not in ids[of]]
+    given = {(r["list_id"], r["kind"] in GIVES) for r in book["centre_rows"]}
+    out += [f"{_name('centre_lists', r)}: names nobody who can give it"
+            for r in book["centre_lists"] if (r["list_id"], True) not in given]
+    named = {r["centre_id"] for r in book["centre_rows"]}
+    out += [f"{_name('centres', r)}: on no list" for r in book["centres"]
+            if r["centre_id"] not in named]
+    out += [f"{_name('therapies', r)}: a list of centres and a word on why there is none"
+            for r in book["therapies"] if r["list_id"] and r["centres_note"]]
+    # A row's own id says what it is a row of, so the same place can't be on a list twice.
+    for table, made in (("therapy_steps", ("therapy_id", "step")),
+                        ("centre_rows", ("list_id", "centre_id")),
+                        ("centre_stays", ("centre_id", "year"))):
+        out += [f"{_name(table, r)}: its id is not {'.'.join(r[k] for k in made)}"
+                for r in book[table] if r[KEYS[table]] != ".".join(r[k] for k in made)]
+    path = outlines or OUTLINES
+    shapes = rings(path) if path.exists() else {}
+    for table, name in (("centres", "name"), ("programmes", "organisation")):
+        for row in book[table]:
+            if CONTACT.search(row[name]) or CONTACT.search(row.get("address", "")):
+                out.append(f"{_name(table, row)}: a person or a way to reach one")
+            shape = shapes.get(COUNTRIES["PR" if row["state"] == "PR" else "US"][0])
+            if shape and re.fullmatch(REAL, row["lat"]) and re.fullmatch(REAL, row["lon"]):
+                lat, lon = float(row["lat"]), float(row["lon"])
+                if not inside(lon, lat, shape) and not near(lon, lat, shape):
+                    out.append(f"{_name(table, row)}: {lat}, {lon} is not in the US")
+    once: set = set()
+    for row in book["labels"]:
+        of = (row["ticker"], row["asset_id"] or row["brand"])
+        if of in once or not (row["kept"] or row["taken"]):
+            out.append(f"{_name('labels', row)}: twice, or says nothing")
+        once.add(of)
+        if bool(row["kept"]) != bool(row["keep"]) or not re.fullmatch(r"[0-9a-f-]{36}",
+                                                                     row["setid"]):
+            out.append(f"{_name('labels', row)}: how it is kept, or whose label, is not clear")
+    return out
+
+
+def trials(places: list, sites: list, wrong: list, names: list = (), outlines=None) -> list:
     """The registry's towns and trials: each town once, inside its country and off the points
-    the registry is known to get wrong, and each trial's sites adding up to what it says."""
+    the registry is known to get wrong, each spelling leading to one town of its own country,
+    and each trial's sites adding up to what it says."""
     out = []
     path = outlines or OUTLINES
     shapes = rings(path) if path.exists() else {}
@@ -342,6 +425,15 @@ def trials(places: list, sites: list, wrong: list, outlines=None) -> list:
         if (row["country"], row["to_lat"], row["to_lon"]) in left:
             out.append(f"{name}: moved onto another wrong point")
     ids = {r["place_id"] for r in places}
+    town = {r["place_id"]: (r["country"], r["city"]) for r in places if r["lat"]}
+    once: set = set()
+    for row in names:
+        name = f"town name {row['country']} {row['region']} {row['city']}"
+        if town.get(row["place_id"]) != (row["country"], row["town"]):
+            out.append(f"{name}: {row['town']} is not trial place {row['place_id']}")
+        if registry.spelling(row) in once or not row["city"]:
+            out.append(f"{name}: twice, or blank")
+        once.add(registry.spelling(row))
     for row in sites:
         at = registry.unpack(row["at"])
         name = f"trial {row['nct_id']}"
@@ -367,7 +459,8 @@ def _products(book: dict, conn) -> list:
     names = {str(r["id"]): _bare("".join(x for x in tuple(r)[1:] if x)) for r in conn.execute(
         "SELECT id, brand_name, generic_name, internal_code FROM assets")}
     return [f"{_name(table, row)}: asset {row['asset_id']} is not {row['product']}"
-            for table in ("links", "events", "countries", "delivery") for row in book[table]
+            for table in ("links", "events", "countries", "therapies", "channels")
+            for row in book[table]
             if row["asset_id"]
             and _bare(row["product"].split()[0]) not in names.get(row["asset_id"], "")]
 
@@ -499,7 +592,7 @@ def main(argv: list) -> int:
             return 0
         found = problems(conn=conn) + trials(
             *(registry.rows(REGISTERS / f) for f in (registry.PLACES, registry.SITES,
-                                                     registry.WRONG)))
+                                                     registry.WRONG, registry.NAMES)))
         print("\n".join(found) or "no problems")
         return 1 if found else 0
     finally:

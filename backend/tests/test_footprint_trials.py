@@ -89,6 +89,70 @@ def test_a_town_with_no_point_takes_the_one_it_has_elsewhere(sites):
     assert [(p["city"], p["lat"]) for p in used if p["country"] == "GB"] == [("", "")]
 
 
+def test_a_spelling_on_file_places_a_site_a_small_load_could_not():
+    towns = [{"place_id": n, "city": city, "region": "", "country": code, "lat": lat, "lon": lon}
+             for n, city, code, lat, lon in (("25", "Tokyo", "JP", "35.69", "139.69"),
+                                             ("80", "Sapporo", "JP", "43.07", "141.35"),
+                                             ("155", "Daegu", "KR", "35.87", "128.60"))]
+    known = [
+        {"country": "JP", "region": "", "city": "Shinjuku-Ku", "town": "Tokyo", "place_id": "25"},
+        {"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu", "place_id": "155"}]
+    book = registry.Places(towns, known)
+    def at(city, code, region=""):
+        return book.find({"code": code, "city": city, "state": region, "lat": "", "lon": ""})
+    assert at("Shinjuku-ku", "JP") == "25"                      # however it is typed
+    assert at("Shinjuku-ku", "JP", "Shinanomachi") == "25"      # and whatever region it is given
+    assert at("Buk-gu", "KR", "Taegu") == "155"
+    # Four Korean cities have a Buk-gu, so one named with its city speaks for that city alone.
+    assert at("Buk-gu", "KR", "Gwangju") not in {"25", "80", "155"}
+
+
+def test_a_load_writes_down_the_spellings_only_it_can_place():
+    load = [_site("Shinjuku-Ku", "Japan", "", ""), _site("Tokyo", "Japan", 35.69, 139.69),
+            _site("Shinjuku-ku", "Japan", "", "", state="Tokyo", nct="NCT00000002")]
+    towns, _, _ = registry.build(load, [], [])
+    new = registry.taught(load, towns)
+    assert [(r["country"], r["region"], r["city"], r["town"]) for r in new] == [
+        ("JP", "", "Shinjuku-Ku", "Tokyo")]
+    assert registry.taught(load, towns, known=new) == new       # once is enough
+    small, _, _ = registry.build(load[:1], towns, [], known=new)
+    assert small == towns                                       # and no new place is made for it
+
+
+def _town(n, city, code, lat, lon, region=""):
+    return {"place_id": str(n), "city": city, "region": region, "country": code, "lat": lat,
+            "lon": lon}
+
+
+def test_a_town_the_registry_has_moved_stays_where_it_is_on_file():
+    held = [_town(1, "Gurgaon", "IN", "28.46", "77.03"),
+            _town(2, "Taizhou", "CN", "28.66", "121.43"),
+            _town(3, "Taizhou", "CN", "32.49", "119.91"),
+            _town(4, "Portland", "US", "45.52", "-122.68", "Oregon"),
+            _town(5, "Daegu", "KR", "35.87", "128.60")]
+    known = [{"country": "KR", "region": "Taegu", "city": "Buk-gu", "town": "Daegu",
+              "place_id": "5"}]
+    def at(*sites, wrong=()):
+        towns, rows, _ = registry.build(list(sites), held, [], wrong, known)
+        of = {p["place_id"]: (p["city"], p["lat"]) for p in towns}
+        return [of[p] for p in registry.unpack(rows[0]["at"])], len(towns) - len(held)
+    # 200 km away under the same name on 2026-12-29, and however the name is typed.
+    assert at(_site("Gurgaon", "India", 28.43549, 79.13486)) == ([("Gurgaon", "28.46")], 0)
+    assert at(_site("Gūrgaon", "India", 28.43549, 79.13486)) == ([("Gurgaon", "28.46")], 0)
+    # A spelling on file speaks as well, in its own region.
+    assert at(_site("Buk-gu", "South Korea", 37.69, 126.60, state="Taegu")) == (
+        [("Daegu", "35.87")], 0)
+    # Two towns share the name, or the state is another one: the new point stands.
+    assert at(_site("Taizhou", "China", 30.10, 120.50)) == ([("Taizhou", "30.10")], 1)
+    assert at(_site("Portland", "United States", 43.66, -70.26, state="Maine")) == (
+        [("Portland", "43.66")], 1)
+    # So does one a correction gives, which has been read and is never overruled by a name.
+    moved = [{"country": "IN", "lat": "21.00", "lon": "80.00", "called": "Gurgaon", "zips": "441",
+              "town": "Gurgaon", "to_lat": "21.15", "to_lon": "79.08"}]
+    assert at(_site("Gurgaon", "India", 21.0, 80.0, zip="441108"), wrong=moved) == (
+        [("Gurgaon", "21.15")], 1)
+
+
 def test_an_american_town_is_matched_only_in_its_own_state():
     portland = [_site("Portland", "United States", 45.52, -122.68, state="Oregon"),
                 _site("Portland", "United States", 43.66, -70.26, state="Maine"),
@@ -126,7 +190,7 @@ def test_the_sites_of_a_town_are_packed_and_unpacked():
 @pytest.fixture(scope="module")
 def on_file():
     return [registry.rows(footprint.REGISTERS / f)
-            for f in (registry.PLACES, registry.SITES, registry.WRONG)]
+            for f in (registry.PLACES, registry.SITES, registry.WRONG, registry.NAMES)]
 
 
 def test_the_trial_registers_pass_their_own_checks(on_file):
@@ -138,12 +202,15 @@ def test_the_trial_registers_pass_their_own_checks(on_file):
     (0, {"lat": "42.78", "lon": "12.60"}, "on a point the registry gets wrong"),
     (1, {"sites": "9999"}, "sites"),
     (2, {"why": "a guess"}, "town point"),
+    (3, {"place_id": "1"}, "is not trial place 1"),
+    (3, {"country": "JP", "region": "", "city": "SHINJUKU KU"}, "twice"),
 ])
 def test_a_planted_fault_in_the_trials_is_caught(on_file, which, edit, said):
-    places, held, wrong = ([dict(r) for r in rows] for rows in on_file)
-    row = {0: next(p for p in places if p["city"] == "Milan"), 1: held[0], 2: wrong[0]}[which]
+    places, held, wrong, names = ([dict(r) for r in rows] for rows in on_file)
+    row = {0: next(p for p in places if p["city"] == "Milan"), 1: held[0], 2: wrong[0],
+           3: names[0]}[which]
     row.update(edit)
-    assert any(said in line for line in footprint_check.trials(places, held, wrong))
+    assert any(said in line for line in footprint_check.trials(places, held, wrong, names))
 
 
 # --- what the page says ----------------------------------------------------------------------------
@@ -192,8 +259,8 @@ def book(tmp_path_factory):
             out.writerow([nct_id, READ, READ, n, n if state == "Recruiting" else "", "", at])
             conn.execute(
                 "INSERT INTO trials (nct_id, sponsor_company_id, asset_id, title, acronym, phase,"
-                " overall_status, enrollment) VALUES (?, ?, ?, 'A trial', ?, ?, ?, 100)",
-                (nct_id, company, asset, acronym, phase, state))
+                " overall_status, enrollment, fetched_at) VALUES (?, ?, ?, 'A trial', ?, ?, ?, 100,"
+                " ?)", (nct_id, company, asset, acronym, phase, state, READ))
         out.writerow(["NCT01", "2027-01-31", "2027-01-31", 1, 1, 0, "1"])   # read after the page's day
     conn.commit()
     yield conn, root
@@ -325,12 +392,10 @@ def test_a_trial_run_only_in_china_is_counted_and_an_unread_company_is_not_clear
 
 
 def test_a_company_opens_on_what_matters_most_for_it(page):
-    assert page("BMRN")["opens"] == "plants" and "patients" not in page("BMRN")["views"]
-    for ticker in ("KRYS", "LEGN"):                 # one therapy on sale, and its chain is on file
+    assert page("BMRN")["opens"] == "plants" and page("BMRN")["views"][1] == "chain"
+    for ticker in ("KRYS", "LEGN"):                 # therapies are all it sells
         got = page(ticker)
-        assert got["opens"] == "patients" and got["views"][-2:] == ["patients", "people"]
-        assert {r["step"] for r in got["delivery"]} == set(footprint.DELIVERY)
-        assert got["answers"]["patients"]["lead"] and got["answers"]["patients"]["more"]
+        assert got["opens"] == "chain" and got["answers"]["chain"]["lead"]
     assert page("VKTX")["opens"] == "trials"        # nothing on sale
     assert page("ZZNR")["opens"] == "trials"         # no site research
 
@@ -353,7 +418,7 @@ def test_an_earlier_day_has_no_trial_sites_and_says_when_they_were_first_read(pa
 def test_the_new_sentences_keep_the_house_style(page):
     for ticker in ("BMRN", "KRYS", "LEGN", "VKTX", "ZZNR", "JNJ"):
         got = page(ticker)["answers"]
-        for view in ("china", "trials", "patients"):
+        for view in ("china", "trials", "chain"):
             for text in filter(None, (got.get(view) or {"lead": "", "more": ""}).values()):
                 assert text.endswith(".") and "\u2014" not in text and "  " not in text
                 assert "{" not in text and "None of its" not in text

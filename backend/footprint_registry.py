@@ -7,6 +7,9 @@ how many are open. So some 280,000 rows come down to two files.
 ``footprint/trial_places.csv``  a town once, under a number that never changes
 ``footprint/trial_sites.csv``   a trial on the day it was read: its sites, and where they are
 
+``backend/fetchers/trial_sites_ctgov.py`` reads the trials that change between two loads, a
+hundred or so on a working day, by the same rules.
+
 A trial is written again only when its list has changed, so an earlier date still reads the
 list as it stood and the file grows with the news. Three things the numbers do not say:
 
@@ -16,12 +19,19 @@ list as it stood and the file grows with the news. Three things the numbers do n
    is unknown and never nought.
 
 A town the registry gives no point for takes the point the registry gives that town elsewhere.
-Failing that it counts in its country and is never drawn.
+Failing that it counts in its country and is never drawn. ``footprint/town_names.csv`` holds the
+spellings only a load of every trial teaches ("Shinjuku-ku" is in Tokyo), so a load of a few
+trials places them the same way.
 
 The registry places some towns wrongly: on 2026-12-28 it had Milan in Umbria, Rome by the Po and
 Munich in Brandenburg, 3% of the sites outside the US. ``footprint/town_points.csv`` lists the
 points found wrong and the right ones, which are GeoNames'. The sites' own postcodes showed most
 of them. A row with ``zips`` speaks only for the sites whose postcode starts that way.
+
+It also moves towns without notice: on 2026-12-29 Gurgaon had gone from one wrong place to another.
+So a new point for a town whose name is on file once is taken to be that town. Tried on every site
+with each point left out in turn, the two disagreed on 3,552 sites: the name was right for 3,381 of
+them and the new point for 131.
 """
 
 from __future__ import annotations
@@ -29,6 +39,7 @@ from __future__ import annotations
 import collections
 import csv
 import gzip
+import json
 import pathlib
 import re
 import sys
@@ -38,7 +49,9 @@ from footprint_places import code_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "footprint"
 PLACES, SITES, WRONG = "trial_places.csv", "trial_sites.csv", "town_points.csv"
+NAMES = "town_names.csv"
 PLACE_FIELDS = ("place_id", "city", "region", "country", "lat", "lon")
+NAME_FIELDS = ("country", "region", "city", "town", "place_id")
 SITE_FIELDS = ("nct_id", "read", "updated", "sites", "open", "waiting", "at")
 LEFT_OUT = "WITHDRAWN"
 
@@ -77,6 +90,11 @@ def plain(name: str) -> str:
     return re.sub(r"[^a-z0-9?]+", " ", flat.encode("ascii", "ignore").decode().lower()).strip()
 
 
+def spelling(row: dict) -> tuple:
+    """A town as the registry writes it, to compare by."""
+    return row["country"], plain(row["region"]), plain(row["city"])
+
+
 def point_of(site: dict) -> tuple:
     """The town a site is at, as its country and its point to about a kilometre."""
     return site["code"], f"{float(site['lat']):.2f}", f"{float(site['lon']):.2f}"
@@ -94,19 +112,23 @@ def put_right(site: dict, wrong: dict) -> dict:
 
 
 class Places:
-    """The towns on file, and the new ones a load brings."""
+    """The towns on file, and the new ones a load brings, numbered from ``first`` or from the
+    highest number on file, whichever is later. ``known`` is the spellings on file."""
 
-    def __init__(self, rows: list):
+    def __init__(self, rows: list, known: list = (), first: int = 1):
         self.rows = [dict(r) for r in rows]
+        self.known = {spelling(r): r["place_id"] for r in known}
         self.by_point, self.unplaced = {}, {}
         self.names: dict = collections.defaultdict(collections.Counter)
+        self.held: dict = collections.defaultdict(list)     # the towns on file, by country and name
         for row in self.rows:
             if row["lat"]:
                 self.by_point[point_of({**row, "code": row["country"]})] = row
                 self._name(row["country"], row["city"], row["region"], row, 1)
+                self.held[(row["country"], plain(row["city"]))].append(row)
             else:
                 self.unplaced[row["country"]] = row
-        self.next = max((int(r["place_id"]) for r in self.rows), default=0) + 1
+        self.next = max([first - 1, *(int(r["place_id"]) for r in self.rows)]) + 1
 
     def _name(self, code: str, city: str, region: str, row: dict, n: int) -> None:
         for key in {(code, plain(region), plain(city)), (code, None, plain(city))}:
@@ -116,6 +138,7 @@ class Places:
         """Take in every point a load gives, the busiest towns first, and what each is called."""
         seen: dict = {}
         named: dict = collections.defaultdict(collections.Counter)
+        sure = {point_of(s) for s in sites if s.get("town")}        # where a correction put it
         for site in sites:
             if site["lat"] not in ("", None):
                 point, state = point_of(site), site["state"].strip()
@@ -126,22 +149,36 @@ class Places:
             code, lat, lon = point
             if point not in self.by_point:
                 (city, region), _ = min(named[point].items(), key=lambda kv: (-kv[1], kv[0]))
-                self.by_point[point] = self._add(city, region if code == "US" else "", code,
-                                                 lat, lon)
+                have = None if point in sure else self._on_file(code, city, region)
+                self.by_point[point] = have or self._add(city, region if code == "US" else "",
+                                                         code, lat, lon)
             for (city, region), n in called.items():
                 self._name(code, city, region, self.by_point[point], n)
         # A district found by its region ("Shinjuku-ku", Tokyo) then stands without one.
         for site in sites:
             if site["lat"] in ("", None) and site["state"]:
-                found = self._by_name(site["code"], site["city"], site["state"])
+                found = self._named(site)
                 if found:
                     self.names[(site["code"], None, plain(site["city"]))][found] += 1
+
+    def _on_file(self, code: str, city: str, region: str) -> dict | None:
+        """The one town on file by this name, in the site's own state in the US. None where there
+        is no such town, or more than one."""
+        have = [r for r in self.held.get((code, plain(city)), ())
+                if code != "US" or plain(r["region"]) == plain(region)]
+        if not have:
+            spelt = (self.known.get((code, plain(region), plain(city)))
+                     or self.known.get((code, "", plain(city))))
+            have = [r for r in self.rows if spelt and r["place_id"] == spelt]
+        return have[0] if len(have) == 1 else None
 
     def _add(self, city: str, region: str, code: str, lat: str, lon: str) -> dict:
         row = {"place_id": str(self.next), "city": city, "region": region, "country": code,
                "lat": lat, "lon": lon}
         self.next += 1
         self.rows.append(row)
+        if lat:
+            self._name(code, city, region, row, 1)
         return row
 
     def find(self, site: dict) -> str:
@@ -149,12 +186,19 @@ class Places:
         code = site["code"]
         if site["lat"] not in ("", None):
             return self.by_point[point_of(site)]["place_id"]
-        found = self._by_name(code, site["city"], site["state"])
+        found = self._named(site)
         if found:
             return found
         if code not in self.unplaced:
             self.unplaced[code] = self._add("", "", code, "", "")
         return self.unplaced[code]["place_id"]
+
+    def _named(self, site: dict) -> str | None:
+        """The place a site with no point is at, by the name of its town."""
+        code, city = site["code"], site["city"]
+        return (self.known.get(spelling({**site, "country": code, "region": site["state"]}))
+                or self._by_name(code, city, site["state"])
+                or self.known.get((code, "", plain(city))))
 
     def _by_name(self, code: str, city: str, region: str) -> str | None:
         first, city, region = plain(city.split(",")[0]), plain(city), plain(region)
@@ -194,13 +238,19 @@ def unpack(text: str) -> dict:
     return out
 
 
-def build(sites: list, places: list, held: list, wrong: list = ()) -> tuple:
-    """The two registers with a load's rows taken in: (places, trials, how many trials were
-    new or had changed). ``sites`` is one row a site, as ``sites_of`` gives them, and ``wrong``
-    the points the registry gets wrong."""
-    unknown = sorted({s["country"] for s in sites if s["country"] and not code_of(s["country"])})
-    if unknown:
-        raise ValueError(f"countries to add to footprint_places: {', '.join(unknown)}")
+def unknown_countries(sites: list) -> dict:
+    """{a country's name ``footprint_places`` has no code for: the trials that list it}."""
+    out: dict = {}
+    for site in sites:
+        if site["country"] and not code_of(site["country"]):
+            out.setdefault(site["country"], set()).add(site["nct_id"])
+    return out
+
+
+def counted(sites: list, book: Places, wrong: list = ()) -> list:
+    """A load as the register's own rows, one a trial. ``sites`` is one row a site, as
+    ``sites_of`` gives them, ``wrong`` the points the registry gets wrong, and ``book`` takes in
+    the towns the load brings."""
     moved = collections.defaultdict(list)
     for row in sorted(wrong, key=lambda r: not r["zips"]):      # a postcode's own row speaks first
         moved[point_of({**row, "code": row["country"]})].append(row)
@@ -210,29 +260,113 @@ def build(sites: list, places: list, held: list, wrong: list = ()) -> tuple:
                                                   "updated": site["updated"], "sites": []})
         if site["country"] and site["status"] != LEFT_OUT:
             have["sites"].append(put_right({**site, "code": code_of(site["country"])}, moved))
-    book = Places(places)
     book.learn([s for t in trials.values() for s in t["sites"]])
-    newest = {}
-    for row in sorted(held, key=lambda r: r["read"]):
-        newest[row["nct_id"]] = row
-    out, fresh = list(held), 0
+    out = []
     for nct_id, trial in sorted(trials.items()):
         states = collections.Counter(s["status"] for s in trial["sites"])
         told = any(states[s] for s in states if s)      # the registry gave a state to any site
-        row = {"nct_id": nct_id, "read": trial["read"], "updated": trial["updated"],
-               "sites": str(len(trial["sites"])),
-               "open": str(states["RECRUITING"]) if told else "",
-               "waiting": str(states["NOT_YET_RECRUITING"]) if told else "",
-               "at": pack(collections.Counter(book.find(s) for s in trial["sites"]))}
-        was = newest.get(nct_id)
-        if was and all(was[k] == row[k] for k in ("sites", "open", "waiting", "at")):
-            continue
-        fresh += 1
-        # A second read on one day replaces the first.
-        out = [r for r in out if (r["nct_id"], r["read"]) != (nct_id, row["read"])] + [row] \
-            if was and was["read"] == row["read"] else out + [row]
-    out.sort(key=lambda r: (r["nct_id"], r["read"]))
-    return book.rows, out, fresh
+        out.append({"nct_id": nct_id, "read": trial["read"], "updated": trial["updated"],
+                    "sites": str(len(trial["sites"])),
+                    "open": str(states["RECRUITING"]) if told else "",
+                    "waiting": str(states["NOT_YET_RECRUITING"]) if told else "",
+                    "at": pack(collections.Counter(book.find(s) for s in trial["sites"]))})
+    return out
+
+
+def newest(held: list) -> dict:
+    """{trial: its latest row}. On one day the row that comes last is the latest."""
+    out = {}
+    for row in sorted(held, key=lambda r: r["read"]):
+        out[row["nct_id"]] = row
+    return out
+
+
+def same_list(was: dict | None, row: dict) -> bool:
+    """Whether a trial's sites stand as they did when they were last written down."""
+    return bool(was) and all(was[k] == row[k] for k in ("sites", "open", "waiting", "at"))
+
+
+def build(sites: list, places: list, held: list, wrong: list = (), known: list = ()) -> tuple:
+    """The two registers with a load's rows taken in: (places, trials, how many trials were
+    new or had changed)."""
+    unknown = sorted(unknown_countries(sites))
+    if unknown:
+        raise ValueError(f"countries to add to footprint_places: {', '.join(unknown)}")
+    book = Places(places, known)
+    last, out, fresh = newest(held), {(r["nct_id"], r["read"]): r for r in held}, 0
+    for row in counted(sites, book, wrong):
+        if not same_list(last.get(row["nct_id"]), row):
+            fresh += 1
+            out[(row["nct_id"], row["read"])] = row     # a day's second read replaces its first
+    return book.rows, [out[key] for key in sorted(out)], fresh
+
+
+def taught(sites: list, places: list, wrong: list = (), known: list = ()) -> list:
+    """``town_names.csv`` with the spellings only this load places: the ones ``places`` alone
+    would leave without a town or put in another."""
+    whole, alone = Places(places, known), Places(places, known)
+    counted(sites, whole, wrong)
+    town, new = {r["place_id"]: r for r in whole.rows if r["lat"]}, {}
+    for site in sites:
+        if site["country"] and site["status"] != LEFT_OUT and site["lat"] in ("", None):
+            row = {"country": code_of(site["country"]), "region": site["state"].strip(),
+                   "city": site["city"].strip()}
+            at = whole.find({**site, "code": row["country"]})
+            if at in town and alone.find({**site, "code": row["country"]}) != at:
+                new.setdefault(spelling(row), {**row, "town": town[at]["city"], "place_id": at})
+    return sorted([*known, *new.values()], key=lambda r: (r["country"], r["region"], r["city"]))
+
+
+# ---- What the daily refresh has read since ------------------------------------------------------
+
+FIRST_OWN = 100001          # the book numbers its own towns from here, clear of the registers'
+READS, TOWNS = "trial_site_reads", "trial_site_places"
+
+
+def from_book(conn, places: list, trials: list | None = None) -> tuple:
+    """(towns, rows) read since the registers were made, in the registers' own shape: every
+    trial's, or only those named. A town the registers have since taken in goes by their number.
+    Nothing from a book made before the two tables."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                        (READS,)).fetchone():
+        return [], []
+    named, given = "", ()
+    if trials is not None:
+        named, given = " WHERE nct_id IN (SELECT value FROM json_each(?))", (json.dumps(trials),)
+    held = [_told(r, SITE_FIELDS) for r in conn.execute(
+        f"SELECT {', '.join(SITE_FIELDS)} FROM {READS}{named} ORDER BY nct_id, read", given)]
+    towns = [_told(r, PLACE_FIELDS) for r in conn.execute(
+        f"SELECT {', '.join(PLACE_FIELDS)} FROM {TOWNS} ORDER BY place_id")] if held else []
+    if not towns:
+        return [], held
+    spot = {(r["country"], r["lat"], r["lon"]): r["place_id"] for r in places}
+    now = {r["place_id"]: spot.get((r["country"], r["lat"], r["lon"])) for r in towns}
+    for row in held if any(now.values()) else ():
+        at: collections.Counter = collections.Counter()
+        for place, n in unpack(row["at"]).items():
+            at[now.get(place) or place] += n
+        row["at"] = pack(at)
+    return [r for r in towns if not now[r["place_id"]]], held
+
+
+def _told(row, fields: tuple) -> dict:
+    return {f: "" if row[f] is None else str(row[f]) for f in fields}
+
+
+def next_own(conn) -> int:
+    """The number the book's next town takes. One it has given is never given again, though the
+    town may by now go by the registers' number."""
+    return max(FIRST_OWN - 1, conn.execute(f"SELECT MAX(place_id) FROM {TOWNS}").fetchone()[0]
+               or 0) + 1
+
+
+def keep(conn, towns: list, trials: list) -> None:
+    """Write a load's rows to the book. A trial's row for a day replaces that day's."""
+    conn.executemany(f"INSERT OR REPLACE INTO {TOWNS} ({', '.join(PLACE_FIELDS)})"
+                     " VALUES (?, ?, ?, ?, ?, ?)", [[r[f] for f in PLACE_FIELDS] for r in towns])
+    conn.executemany(
+        f"INSERT OR REPLACE INTO {READS} ({', '.join(SITE_FIELDS)}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [[r[f] if r[f] != "" or f == "at" else None for f in SITE_FIELDS] for r in trials])
 
 
 # ---- The files --------------------------------------------------------------------------------
@@ -272,10 +406,14 @@ def saved(folder: pathlib.Path) -> list:
 def load(sites: list, root: pathlib.Path = ROOT) -> str:
     """Take a load into the registers, and say what it changed."""
     places, held = rows(root / PLACES), rows(root / SITES)
-    towns, trials, fresh = build(sites, places, held, rows(root / WRONG))
+    wrong, known = rows(root / WRONG), rows(root / NAMES)
+    towns, trials, fresh = build(sites, places, held, wrong, known)
+    names = taught(sites, towns, wrong, known)
     _write(root / PLACES, PLACE_FIELDS, towns)
     _write(root / SITES, SITE_FIELDS, trials)
+    _write(root / NAMES, NAME_FIELDS, names)
     return (f"{fresh} trials written, {len(towns) - len(places)} new places, "
+            f"{len(names) - len(known)} new spellings, "
             f"{len(trials)} rows and {len(towns)} places on file")
 
 

@@ -40,20 +40,6 @@ export function part(key, title, rank, opened, brief, kids, aside = null) {
   return box;
 }
 
-/** A line that opens more under it, as its button and its box. One that is ``spare`` stands
- * open by itself wherever the sheet has room for it. */
-export function disclose(key, label, opened, kids, spare = false) {
-  const box = h("div", {class: "disclosed", "data-key": key, "data-spare": spare, hidden: !opened.has(key)}, kids);
-  const button = h("button", {class: "disclose", type: "button", "aria-expanded": String(opened.has(key)), onclick: () => {
-    if (box.hidden) opened.add(key); else opened.delete(key);
-    show(button, box, box.hidden);
-    if (!box.hidden) box.scrollIntoView({block: "nearest"});
-  }}, icon("down"), label);
-  box.button = button;
-  return {button, box};
-}
-function show(button, box, open) { box.hidden = !open; button.setAttribute("aria-expanded", String(open)); }
-
 /** Make the sheet fit its room: lists shorten first, the longest before the others, and then
  * sections close, the least important before the others and what the reader opened last. In the
  * smallest window the lines then move closer together, and a list may shorten to one row. */
@@ -74,9 +60,6 @@ export function foldTo(host, opened) {
     return {box, rows, n: rows.length, least: Number(box.dataset.least), weight: Number(box.dataset.weight), rank: home ? home.rank : 0,
       whole: opened.has(box.dataset.key), inside: Boolean(home), more: null};
   });
-  const spare = [...host.querySelectorAll('.disclosed[data-spare="true"]')];
-  for (const box of spare) show(box.button, box, true);
-  if (over()) for (const box of spare) show(box.button, box, false);
 
   /** How many rows to hold back next: one, or two where one would free no more than the line
    * that says so takes. None where the list is as short as it may be. */
@@ -112,7 +95,6 @@ export function foldTo(host, opened) {
   }
   // Outside a section, a list the reader has opened is shown whole and closes nothing else.
   for (const list of lists) if (list.more && list.whole) cut(host, list, list.rows.length, opened);
-  for (const box of spare) if (opened.has(box.dataset.key)) show(box.button, box, true);
 }
 
 /** Show the first ``n`` rows of a list, and under them how many are held back. */

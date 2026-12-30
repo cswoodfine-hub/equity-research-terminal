@@ -30,8 +30,22 @@ test("a saved state keeps only what this page still offers", () => {
 
 test("a view this company is not offered is not one a saved state can open", () => {
   const small = {...page(), views: ["plants", "trials"], opens: "trials"};
-  assert.equal(views.restore({view: "patients"}, small).view, "trials");
+  assert.equal(views.restore({view: "chain"}, small).view, "trials");
   assert.equal(core.start(small).view, "trials");
+});
+
+test("what was open opens again, where the view still has it", () => {
+  const back = (view, at, more) => views.restore({view, at, ...more}, P).at;
+  assert.deepEqual(back("plants", {kind: "group", ids: ["river", "river2"]}), {kind: "group", ids: ["river", "river2"]});
+  assert.equal(back("plants", {kind: "group", ids: ["river", "gone"]}), null);
+  assert.deepEqual([back("china", {kind: "country", code: "CN"}), back("plants", {kind: "country", code: "ZZ"})], [{kind: "country", code: "CN"}, null]);
+  assert.deepEqual([back("people", {kind: "region", id: "sales-eu"}), back("people", {kind: "region", id: "sales-mars"})], [{kind: "region", id: "sales-eu"}, null]);
+  // A step, a state and a centre belong to the medicine whose chain was open.
+  const therapy = {product: "3"};
+  assert.deepEqual(back("chain", {kind: "step", id: "ingredient"}), {kind: "step", id: "ingredient"});
+  assert.deepEqual([back("chain", {kind: "step", id: "ingredient"}, therapy), back("plants", {kind: "step", id: "ingredient"})], [null, null]);
+  assert.deepEqual([back("chain", {kind: "state", code: "MA"}, therapy), back("chain", {kind: "state", code: "MA"})], [{kind: "state", code: "MA"}, null]);
+  assert.deepEqual([back("chain", {kind: "clinic", i: 4}, therapy), back("chain", {kind: "clinic", i: 9}, therapy)], [{kind: "clinic", i: 4}, null]);
 });
 
 test("a saved trial opens again only where the options still show it", () => {
@@ -46,15 +60,22 @@ test("each view offers the medicines it can say something about", () => {
   assert.deepEqual(names("plants"), ["Alphamab, $2.00bn", "Betazol, $500m", "Gammavec"]);
   assert.deepEqual(names("trials"), ["Alphamab, 1 trial", "Betazol, 1 trial"]);
   assert.deepEqual(names("trials", {all: true}), ["Betazol, 2 trials", "Alphamab, 1 trial", "Gammavec, 1 trial"]);
-  assert.deepEqual(names("patients"), ["Alphamab", "Gammavec"]);
+  // The therapy comes first there, because its way to a patient is the longest.
+  assert.deepEqual(names("chain"), ["Gammavec", "Alphamab, $2.00bn", "Betazol, $500m"]);
+  assert.deepEqual(views.medicines(P, at({view: "chain"})).map((g) => g.label), ["Cell, gene and radioactive", "Other medicines on sale"]);
   assert.deepEqual(names("china"), []);
 });
 
 test("a medicine or a place is kept on a new view only where it still means something", () => {
   const turn = (s, view) => views.turnTo(P, at(s), view);
   assert.equal(turn({product: "2"}, "trials").product, "2");
-  assert.equal(turn({product: "2"}, "patients").product, "");      // no way to its patients is on file
+  assert.equal(turn({product: "2"}, "chain").product, "2");
+  const less = {...P, chain: {...P.chain, medicines: P.chain.medicines.slice(0, 1)}};
+  assert.equal(views.turnTo(less, at({product: "2"}), "chain").product, "");      // no chain of its own is on file
   assert.deepEqual(turn({at: {kind: "country", code: "IE"}}, "trials").at, {kind: "country", id: undefined, code: "IE"});
+  assert.equal(turn({at: {kind: "country", code: "IE"}}, "chain").at, null);      // a chain is read by its steps, not by country
+  const river = {at: {kind: "site", id: "river"}};
+  assert.deepEqual([turn({...river, product: "2"}, "chain").at.id, turn(river, "chain").at], ["river", null]);      // it makes Betazol, and no Alphamab
   assert.equal(turn({at: {kind: "site", id: "shut"}}, "fda").at, null);
   assert.equal(turn({view: "trials", at: {kind: "trial", id: "ALPHA-1"}}, "china").at, null);
 });
@@ -87,15 +108,16 @@ test("the China view lights China and counts what its bar counts", () => {
   assert.deepEqual(views.chinaTrials(P).map((r) => r.id), ["BETA-2", "ALPHA-1"]);   // the one that runs only there leads
 });
 
-test("reaching patients draws one medicine's plants and where it is sold", () => {
-  const s = at({view: "patients"}), scene = views.scene(P, s);
-  assert.equal(core.therapy(P, s).name, "Alphamab");
-  assert.deepEqual(scene.items.map((i) => [i.site.id, i.mark.fill, i.mark.ring, i.mark.figure]), [["north", "solid", true, "Biologic drug substance, filling or finishing"]]);
-  assert.deepEqual([scene.countries.get("276").quiet, scene.countries.get("826").quiet], [false, true]);
-  assert.deepEqual([...scene.wide], ["276"]);                     // approved and not on sale is not a market to keep in sight
-  const next = views.scene(P, {...s, product: "3"});
-  assert.deepEqual(next.items.map((i) => [i.site.id, i.mark.fill]), [["next", "none"]]);
-  assert.deepEqual([views.trialsOf(P, {...s, product: "3"}).map((r) => r.id), next.tested], [["GAMMA"], 2]);
+test("the supply chain draws one medicine's places by their steps, in the order they follow", () => {
+  const s = at({view: "chain"}), scene = views.scene(P, s);
+  assert.deepEqual(scene.items.map((i) => [i.site.id, i.mark.digits, i.mark.fill, i.mark.ring]), [["north", "1 2", "solid", true], ["dock", "4", "solid", false]]);
+  assert.deepEqual([scene.dots, scene.arcs.length, scene.points, scene.parts], [[], 1, [], []]);
+  assert.ok(core.angle(scene.facing, core.siteOf(P, "north")) < 0.8 && core.angle(scene.facing, core.siteOf(P, "dock")) < 0.8);
+  // A country is not something to pick there, and none is shaded as being read.
+  assert.deepEqual([scene.known.size, scene.outlined], [0, []]);
+  const other = views.scene(P, {...s, product: "2"});
+  assert.deepEqual(other.items.map((i) => [i.site.id, i.mark.digits, i.mark.fill, i.mark.tone]),
+    [["north", "1", "solid", "up"], ["river", "1", "solid", "down"], ["river2", "2", "none", "up"]]);
 });
 
 test("a click on Puerto Rico opens the United States, which its sites are counted in", () => {

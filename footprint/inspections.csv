@@ -488,6 +488,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1100335-drug-quality-assurance,3002806390,2018-04-27,VAI,Drug Quality Assurance,,fda-inspections
 1100357-drug-quality-assurance,3012897823,2019-07-19,NAI,Drug Quality Assurance,,fda-inspections
 1100574-drug-quality-assurance,3002807401,2019-07-19,NAI,Drug Quality Assurance,,fda-inspections
+1100759-drug-quality-assurance,3007503037,2019-08-28,VAI,Drug Quality Assurance,,fda-inspections
 1100819-drug-quality-assurance,3000234005,2018-12-13,VAI,Drug Quality Assurance,,fda-inspections
 1100975-drug-quality-assurance,3010175147,2019-09-03,VAI,Drug Quality Assurance,21 CFR 211.80(b) Handling and Storage to Prevent Contamination | 21 CFR 211.110(a) Written in-process control procedures | 21 CFR 211.113(b) Procedures for sterile drug products | 21 CFR 211.160(b) Scientifically sound laboratory controls,fda-inspections
 1101056-drug-quality-assurance,3003063819,2018-12-21,VAI,Drug Quality Assurance,,fda-inspections
@@ -947,6 +948,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1221498-vaccines-and-allergenic-products,3002972083,2023-09-29,VAI,Vaccines and Allergenic Products,,fda-inspections
 1222057-drug-quality-assurance,3003468553,2023-02-02,VAI,Drug Quality Assurance,,fda-inspections
 1222107-drug-quality-assurance,3004620772,2023-10-30,VAI,Drug Quality Assurance,,fda-inspections
+1222580-drug-quality-assurance,3007503037,2023-11-10,VAI,Drug Quality Assurance,"21 CFR 211.113(b) Procedures for sterile drug products | 21 CFR 211.192 Investigations of discrepancies, failures",fda-inspections
 1222873-drug-quality-assurance,3002807097,2023-05-11,VAI,Drug Quality Assurance,,fda-inspections
 1223315-drug-quality-assurance,3011263308,2023-11-16,NAI,Drug Quality Assurance,,fda-inspections
 1223617-drug-quality-assurance,1222181,2023-10-13,NAI,Drug Quality Assurance,,fda-inspections

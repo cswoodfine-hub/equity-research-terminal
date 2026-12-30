@@ -1877,8 +1877,16 @@ def write_theme_brief(theme: str, days: int = Query(default=90)) -> dict:
 @app.get("/changes")
 def changes(days: int = Query(default=30),
             ticker: Optional[str] = Query(default=None)) -> list[dict]:
-    """The ranked feed. Pass ``ticker`` to narrow it to one company."""
-    return whatchanged_module.build_feed(days=days, ticker=ticker)
+    """The ranked feed, with what happened at the companies' plants and sites. Pass
+    ``ticker`` to narrow it to one company."""
+    feed = whatchanged_module.build_feed(days=days, ticker=ticker)
+    try:
+        # Added here and not in build_feed, which valuations and notes read too: nothing a
+        # value is made from reads the site records.
+        feed += footprint_module.for_feed(None, max(days, footprint_module.FEED_DAYS), ticker)
+    except Exception as exc:  # noqa: BLE001  a fault in the records costs their lines alone
+        print(f"site changes left out of the feed: {type(exc).__name__}: {exc}", flush=True)
+    return whatchanged_module.ranked(feed)
 
 
 class ConfirmGradeIn(BaseModel):

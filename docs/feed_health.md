@@ -77,3 +77,18 @@ What to watch:
   must not mark a release read with nothing kept.
 - A brand with no RxNorm code yet (493 of the 1,488 marketed assets on the 2026-10-05
   copy) shows that reason rather than an empty panel.
+
+## Trial sites (added 2026-12-29)
+
+`trial_sites` (`fetchers/trial_sites_ctgov.py`) runs after the payer feeds and keeps the
+Footprint tab's trials current. Its guard is the registry's own date: it asks only for the
+trials never read and the ones whose record the run's own trials fetch has just found posted
+again, fifty to a request. That is one to four requests on a working day. When nothing has
+changed it asks nothing and writes a `cache` snapshot.
+
+- The registers in `footprint/` hold every trial as last loaded; the book holds what has changed
+  since (`trial_site_reads`), and the page shows the later of the two.
+- A note that a country has no code means a line to add in `backend/footprint_places.py`. The
+  trial keeps its last reading until then.
+- Six or more trials asked for and none returned is an error; up to five is a record taken down.
+- No value reads it: Tier B in `data/source_tiers.csv`.

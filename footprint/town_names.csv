@@ -1,0 +1,98 @@
+country,region,city,town,place_id
+AU,New South Wales,Saint Leonards,St Leonards,439
+AU,Queensland,Saint Leonards,St Leonards,439
+CN,,Haerbin,Harbin,196
+CN,,Haidian District,Beijing,6
+CN,Fujian,Fujian,Fuzhou,147
+CN,Guangdong,Guangdong,Guangzhou,14
+CN,Heilongjiang,Haerbin,Harbin,196
+CN,Liaoning,Shengyang,Shenyang,145
+CN,Shandong,Shandong,Jinan,92
+CN,Shanxi,Shanxi,Taiyuan,336
+CN,Shanxi,Xian,Xi'an,116
+CN,Sichuan,Sichuan,Chengdu,42
+CO,,Bogota D.C,Bogotá,297
+CO,Bogota D.C.,Bogotá D.C.,Bogotá,297
+DE,,Homburg / Saar,Homburg,726
+DE,Hesse,Giesen,Giessen,698
+DE,Saarland,Homburg/Saar,Homburg,726
+ES,,Badalona Barcelona,Badalona,183
+ES,,Elche Alicante,Elche,926
+ES,,La Laguna-Tenerife,San Cristóbal de La Laguna,1148
+ES,,Sabadell Barcelona,Sabadell,542
+ES,,Vigo Pontevedra,Vigo,685
+ES,,Álava,Vitoria-Gasteiz,1641
+ES,Santa CRUZ DE Tenerife,La Laguna Tenerife,San Cristóbal de La Laguna,1148
+GR,Attica,Chaidari/Athens,Chaïdári,608
+GR,Attikí,Chaidari/Athens,Chaïdári,608
+IT,,Aviano PN,Aviano,622
+IT,,Candiolo to,Candiolo,723
+IT,,Meldola FC,Meldola,279
+IT,,Monserrato CA,Monserrato,1847
+IT,,Monza MB,Monza,426
+IT,,Orbassano to,Orbassano,425
+IT,,Rozzano MI,Rozzano,164
+IT,Emilia-Romagna,Rome,Roma,13
+IT,Lombardy,Rozzano MI,Rozzano,164
+IT,The Marches,Torrette,Ancona,458
+JP,,Adachi-ku,Tokyo,25
+JP,,Chiyoda-ku,Tokyo,25
+JP,,Cho-ku,Tokyo,25
+JP,,Chuo Ku Niigata-shi,Niigata,265
+JP,,"Chuo-ku, Fukuoka-shi",Fukuoka,57
+JP,,"Chuo-ku, Sapporo-shi",Sapporo,80
+JP,,Chuo-shi,Chūō,1984
+JP,,Meguro Ku,Tokyo,25
+JP,,Nerima-Ku,Tokyo,25
+JP,,Sapporo Hokkaido,Sapporo,80
+JP,,Sayama-shi,Sayama,4819
+JP,,Setagaya-ku,Tokyo,25
+JP,,Shibuya-ku,Tokyo,25
+JP,,Shinagawa-KU,Tokyo,25
+JP,,Shinjuku-Ku,Tokyo,25
+JP,,Shinjyu-Ku,Tokyo,25
+JP,,Shinjyuku,Tokyo,25
+JP,,Shinjyuku-ku,Tokyo,25
+JP,,"Shizuoka-shi, Shizuoka",Shizuoka,529
+JP,,Sumida Ku,Tokyo,25
+JP,,Toshima-ku,Tokyo,25
+JP,,Toshimaku,Tokyo,25
+JP,Hokkaido,"Chuo-ku, Sapporo-shi",Sapporo,80
+JP,Saitama,Sayama-shi,Sayama,4819
+JP,Shinanomachi,Shinjuku-Ku,Tokyo,25
+JP,Yamanashi,Chuo-shi,Chūō,1984
+KR,,Bupyeong-gu,Incheon,256
+KR,,Dongdaemun-gu,Seoul,1
+KR,,Dongjak-gu,Seoul,1
+KR,,Gangnam-Gu,Seoul,1
+KR,,Haeundae-Gu,Busan,152
+KR,,Jongno-Gu,Seoul,1
+KR,,Namdong-gu,Incheon,256
+KR,,Seocho-Gu,Seoul,1
+KR,,Seodaemun-gu,Seoul,1
+KR,,Seongbuk-Gu,Seoul,1
+KR,,Seongdong-gu,Seoul,1
+KR,,Seongnam-si Gyeonggi-do,Seongnam-si,154
+KR,,Songpa-Gu,Seoul,1
+KR,Busan,Seogu,Busan,152
+KR,Daejeon,Junggu,Daejeon,446
+KR,Kyongsangbuk-do,Buk-gu,Daegu,155
+KR,Pusan-Kwangyǒkshi,Haeundae-gu,Busan,152
+KR,Taegu-Kwangyokshi,Buk-Gu,Daegu,155
+KR,VIC,Seodaemun-Gu,Seoul,1
+MX,,Mexico D F,Mexico City,50
+MX,Mexico City,México D.F.,Mexico City,50
+MX,Mexico City,Querétaro,Santiago de Querétaro,769
+MX,Tlaxcala,Mexico,Mexico City,50
+MY,,"Ampang, Selangor",Ampang,2304
+PE,,"La Victoria, Lima",Lima,100
+RU,Moscow Oblast,Moskva,Moscow,126
+TH,,Bangkoknoi,Bangkok,82
+TH,,Pathumwan,Bangkok,82
+TR,,Altindağ,Altındağ,4925
+TR,,Sihhiye/Ankara,Ankara,19
+TR,Ankara,Altindağ,Altındağ,4925
+UA,Kyiv Oblast,Kiev,Kyiv,130
+UA,Vinnytsia Oblast,Kiev,Kyiv,130
+ZA,Gauteng,Parktown-Johannesburg,Parktown,2362
+ZA,Western Cape,Panorama,Cape Town,214

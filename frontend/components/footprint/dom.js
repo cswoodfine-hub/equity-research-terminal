@@ -63,7 +63,7 @@ export function shapeMark(shape, tone, filled) {
 const ICONS = {
   close: "M3 3L11 11M11 3L3 11", plus: "M7 2.5V11.5M2.5 7H11.5", minus: "M2.5 7H11.5",
   home: "M2.5 7L7 2.8L11.5 7M4 6.2V11.2H10V6.2", out: "M5 3H11V9M11 3L3.5 10.5", back: "M8.5 3L4.5 7L8.5 11",
-  down: "M3.5 5.5L7 9L10.5 5.5",
+  down: "M3.5 5.5L7 9L10.5 5.5", filter: "M1.5 3.5H12.5M3.7 7H10.3M5.8 10.5H8.2",
 };
 export function icon(name) {
   return h("svg", {class: "icon", width: 14, height: 14, viewBox: "0 0 14 14", "aria-hidden": "true"},

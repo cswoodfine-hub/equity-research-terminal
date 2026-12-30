@@ -181,7 +181,7 @@ athlone-alexion.kanuma.biologic,AZN,,Kanuma,athlone-alexion,biologic,EU,,commerc
 athlone-alexion.soliris.fill,AZN,971,Soliris,athlone-alexion,fill,Asia,,commercial,,,
 athlone-alexion.strensiq.fill,AZN,972,Strensiq,athlone-alexion,fill,Asia,,commercial,,,
 athlone-alexion.ultomiris.fill,AZN,974,Ultomiris,athlone-alexion,fill,Asia,,commercial,,,
-athlone-novo.emend.fill,MRK,1228,Emend,athlone-novo,fill,Asia,,commercial,,,
+athlone-novo.emend.fill,MRK,18,Emend,athlone-novo,fill,Asia,,commercial,,,
 atlanta-petnet.pylarify.fill,LNTH,1215,Pylarify,atlanta-petnet,fill,US,one_of_many,commercial,,,
 atlanta-pharmalogic.pylarify.fill,LNTH,1215,Pylarify,atlanta-pharmalogic,fill,US,one_of_many,commercial,,,
 audubon-almac.mepsevii.fill,RARE,3313,Mepsevii,audubon-almac,fill,US,,commercial,,,
@@ -774,6 +774,7 @@ dun-laoghaire-amgen.vectibix.release,AMGN,636,Vectibix,dun-laoghaire-amgen,relea
 dun-laoghaire-amgen.xgeva.release,AMGN,743,Xgeva,dun-laoghaire-amgen,release,EU,,commercial,,,
 duncan-pharmalogic.pylarify.fill,LNTH,1215,Pylarify,duncan-pharmalogic,fill,US,one_of_many,commercial,,,
 dundalk-almac.alyftrek.release,VRTX,178,Alyftrek,dundalk-almac,release,EU,,commercial,,,
+dundalk-almac.arikayce.release,SNY,4143,Arikayce,dundalk-almac,release,EU,,commercial,,,Insmed holds the EU licence.
 dundalk-almac.brineura.pack,BMRN,463,Brineura,dundalk-almac,pack,US;Asia,,commercial,,,
 dundalk-almac.cresemba.release,PFE,708,Cresemba,dundalk-almac,release,EU,,commercial,,,Basilea holds the EU licence.
 dundalk-almac.elahere.pack,ABBV,908,Elahere,dundalk-almac,pack,Asia,,commercial,,,
@@ -1066,7 +1067,7 @@ greenville-patheon.31-valent-pneumococcal-vaccine-vax-31.fill,PCVX,2843,31-valen
 greenville-patheon.beyfortus.fill,AZN,785,Beyfortus,greenville-patheon,fill,US;Asia,,commercial,,,Sanofi holds the Taiwan and Singapore licences.
 greenville-patheon.beyfortus.fill.sny,SNY,457,Beyfortus,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.bridion.fill,MRK,105,Bridion,greenville-patheon,fill,Asia,,commercial,,,
-greenville-patheon.emend.fill,MRK,1228,Emend,greenville-patheon,fill,Asia,,commercial,,,
+greenville-patheon.emend.fill,MRK,1228,Emend for injection,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.kyprolis.fill,AMGN,85,Kyprolis,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.mvasi.fill,AMGN,540,Mvasi,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.talvey.fill,JNJ,617,Talvey,greenville-patheon,fill,US,,commercial,,,
@@ -1802,6 +1803,7 @@ marcy-l-etoile-sanofi.imovax-rabies.fill,SNY,358,Imovax Rabies,marcy-l-etoile-sa
 marcy-l-etoile-sanofi.typhim-vi.fill,SNY,361,Typhim Vi,marcy-l-etoile-sanofi,fill,US,,commercial,,,
 marietta-gsk.penmenvy.fill,GSK,427,Penmenvy,marietta-gsk,fill,US,,commercial,,,GSK names three plants that supplied it together and does not say what each did.
 marietta-gsk.priorix.fill,GSK,415,Priorix,marietta-gsk,fill,Asia,,commercial,,,
+marlborough-moderna.intismeran.biologic,MRK,2518,Intismeran autogene,marlborough-moderna,biologic,US,,clinical,,,Moderna makes it and Merck leads most of its trials.
 marlborough-moderna.mrna-4157.biologic,MRNA,2633,mRNA-4157,marlborough-moderna,biologic,US,,clinical,,,Also called intismeran.
 mcpherson-pfizer.abrysvo.fill,PFE,417,Abrysvo,mcpherson-pfizer,fill,US,,commercial,,,
 mcpherson-pfizer.abrysvo.pack,PFE,417,Abrysvo,mcpherson-pfizer,pack,US,,commercial,,,
@@ -1842,6 +1844,7 @@ mississauga-patheon.xarelto.pack,JNJ,311,Xarelto,mississauga-patheon,pack,US,,co
 mississauga-patheon.xtandi.fill,PFE,713,Xtandi,mississauga-patheon,fill,Asia,,unstated,,,Astellas holds the Taiwan and Singapore licences. No source read says this plant makes what Pfizer sells.
 mississauga-patheon.zytiga.fill,JNJ,1184,Zytiga,mississauga-patheon,fill,US,,commercial,,,
 mississauga-patheon.zytiga.pack,JNJ,1184,Zytiga,mississauga-patheon,pack,US,,commercial,,,
+mississauga-resilience.arikayce.fill,SNY,4143,Arikayce,mississauga-resilience,fill,World,,commercial,,,In February 2026 Insmed named no other maker in use. Patheon was to start once building work and the transfer were done.
 mobile-jubilant-pet.neuraceq.fill,LNTH,108,Neuraceq,mobile-jubilant-pet,fill,US,one_of_many,commercial,,,
 mobile-jubilant-pet.pylarify.fill,LNTH,1215,Pylarify,mobile-jubilant-pet,fill,US,one_of_many,commercial,,,
 montecchio-maggiore-fis.trikafta.api,VRTX,61,Trikafta,montecchio-maggiore-fis,api,US,,commercial,,,

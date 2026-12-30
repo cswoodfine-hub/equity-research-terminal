@@ -1,9 +1,8 @@
 """What the later views of the Footprint tab read, worked out once from the rows on file.
 
-Four things: how much of a company rests on China, how a cell, gene or radioligand therapy
-gets to a patient, which countries each figure for sales or staff is drawn on, and which views
-a company is offered. The page draws these and works none of them out again, so a sentence, a
-bar and a mark on the map cannot disagree.
+Three things: how much of a company rests on China, which countries each figure for sales or
+staff is drawn on, and which views a company is offered. The page draws these and works none of
+them out again, so a sentence, a bar and a mark on the map cannot disagree.
 
 Nothing is estimated. A share is one stated figure over another, and where a company does not
 give one the row says so and says where the figure is hidden, if that is known.
@@ -13,6 +12,7 @@ from __future__ import annotations
 
 import footprint_trials as trials
 import footprint_words as words
+from footprint_chain import THERAPIES
 from footprint_places import COUNTRIES, GROUPS
 
 CHINA = "CN"            # the mainland; Hong Kong, Macau and Taiwan are counted apart
@@ -163,23 +163,20 @@ def people(page: dict) -> dict:
 
 # ---- Which views, and which one first -----------------------------------------------------------
 
-def offered(page: dict, engine: str | None) -> tuple:
+def offered(page: dict) -> tuple:
     """(the views this company is offered, the one its page opens on).
 
-    Reaching patients is offered where there is a delivery chain on file, or the company is a
-    cell and gene developer. A page opens on what matters most for the kind of company: how a
-    therapy reaches a patient where that is all it sells, the plants its sales rest on, or,
-    with nothing on sale or no site research yet, where its evidence will come from."""
-    ids = ["plants", "fda", "supply", "capacity", "china", "trials"]
-    chained = {r["product"] for r in page["delivery"]}
-    if chained or engine == "cellgene":
-        ids.append("patients")
-    if page["researched"]:
-        ids.append("people")
+    A page opens on what matters most for the kind of company: a therapy's way to a patient
+    where that is all it sells, the plants its sales rest on, or, with nothing on sale or no
+    site research yet, where its evidence will come from."""
+    chain = page["chain"]["medicines"] if page["chain"] else []
+    ids = ["plants", *(["chain"] if chain else []), "fda", "supply", "capacity", "china", "trials",
+           *(["people"] if page["researched"] else [])]
+    therapies = {m["name"] for m in chain if m["sold"] and m["kind"] in THERAPIES}
     sold = {p["name"] for p in page["products"]
             if p["revenue"] or any(s["stage"] == "commercial" for s in p["sites"])}
-    if chained and sold <= chained:
-        first = "patients"
+    if therapies and sold <= therapies:
+        first = "chain"
     elif page["researched"] and (sold or not page["trials"]["rows"]):
         first = "plants"
     else:

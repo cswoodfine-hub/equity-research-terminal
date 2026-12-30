@@ -4,6 +4,7 @@
  * mark and the list of what is out of view can never tell different stories.
  */
 
+import * as chain from "./chain.js";
 import * as core from "./core.js";
 import {MIDDLES} from "./middles.js";
 import * as people from "./people.js";
@@ -19,25 +20,35 @@ export function restore(saved, page) {
   if (offers(page, s, saved.product)) s.product = saved.product;
   if (typeof saved.plants === "boolean") s.plants = saved.plants;
   if (page.people.measures.some((m) => m.key === saved.measure)) s.measure = saved.measure;
-  const offered = {...core.options(page), ...trials.options(page, s)};
+  const offered = {...core.options(page, s.view), ...trials.options(page, s)};
   for (const key of ["types", "steps", "statuses", "phases", "states", "rests"]) {
     if (!Array.isArray(saved[key])) continue;
     const kept = saved[key].filter((id) => offered[key].some((t) => t.id === id));
     if (kept.length && kept.length < offered[key].length) s[key] = kept;
   }
   s.sure = saved.sure === true && offered.sure > 0;
-  const at = saved.at || {};
-  if (at.kind === "site" && page.sites.some((x) => x.id === at.id)) s.at = {kind: "site", id: at.id};
-  if (at.kind === "trial" && s.view === "trials" && trials.kept(page, s).some((r) => r.id === at.id)) s.at = {kind: "trial", id: at.id};
+  const at = saved.at || {}, still = OPENED[at.kind];
+  if (still) s.at = still(page, s, at) || null;
   return s;
 }
+/** What was open, where this page and this view still have it. */
+const OPENED = {
+  site: (page, s, {id}) => core.siteOf(page, id) && {kind: "site", id},
+  group: (page, s, {ids}) => Array.isArray(ids) && ids.length > 1 && ids.every((id) => core.siteOf(page, id)) && {kind: "group", ids},
+  country: (page, s, {code}) => s.view !== "chain" && ([...known(page, s).values()].includes(code) || page.by_country.some((r) => r.area === code)) && {kind: "country", code},
+  region: (page, s, {id}) => s.view !== "chain" && people.partOf(page, id) && {kind: "region", id},
+  trial: (page, s, {id}) => s.view === "trials" && trials.kept(page, s).some((r) => r.id === id) && {kind: "trial", id},
+  step: (page, s, {id}) => s.view === "chain" && chain.stepOf(chain.medicineOf(page, s), id) && {kind: "step", id},
+  state: (page, s, {code}) => s.view === "chain" && chain.centres(page, chain.medicineOf(page, s)).some((q) => q.state === code) && {kind: "state", code},
+  clinic: (page, s, {i}) => s.view === "chain" && chain.centres(page, chain.medicineOf(page, s))[i] && {kind: "clinic", i},
+};
 
 /** The medicines the view lets a reader pick out, in groups. Nothing in China is about one, and
  * no company splits its staff by medicine. */
 export function medicines(page, s) {
   if (s.view === "china" || s.view === "people") return [];
   if (s.view === "trials") return [{label: "", of: trials.medicines(page, s).map((m) => ({key: m.key, text: `${m.name}, ${core.count(m.n, "trial")}`}))}];
-  if (s.view === "patients") return [{label: "", of: core.therapies(page).map((t) => ({key: t.key, text: t.name}))}];
+  if (s.view === "chain") return chain.groups(page).map(([label, of]) => ({label, of: of.map((m) => ({key: m.key, text: m.value ? `${m.name}, ${core.money(m.value, m.unit)}` : m.name}))}));
   const named = (p) => ({key: p.key, text: p.revenue ? `${p.name}, ${core.money(p.revenue.value, p.revenue.unit)}` : p.name});
   const own = page.products.filter((p) => p.owner === page.ticker), rest = page.products.filter((p) => p.owner !== page.ticker);
   return [{label: "", of: own.map(named)}, {label: own.length ? "Sold by others" : "", of: rest.map(named)}].filter((g) => g.of.length);
@@ -48,7 +59,8 @@ const offers = (page, s, key) => medicines(page, s).some((g) => g.of.some((m) =>
 export function turnTo(page, s, view) {
   const next = {...s, view}, at = s.at;
   if (!offers(page, next, s.product)) next.product = "";
-  const stays = at && (at.kind === "country" || (at.kind === "site" && core.shown(page, next).some((x) => x.id === at.id)));
+  const drawn = () => (view === "chain" ? chain.marks(page, next).map((i) => i.site) : core.shown(page, next));
+  const stays = at && ((at.kind === "country" && view !== "chain") || (at.kind === "site" && drawn().some((x) => x.id === at.id)));
   return {...next, at: stays ? {kind: at.kind, id: at.id, code: at.code} : null};
 }
 
@@ -64,13 +76,16 @@ const FACING_CHINA = {lon: 104, lat: 32, k: 1.7};
  * keep in sight as it opens. ``tested`` is how many trial sites are being read, with those the
  * registry gives no position. */
 export function scene(page, s) {
+  if (s.view === "chain") return chained(page, s);
   const items = core.marks(page, s), at = s.at || {};
   const out = {items, dots: [], points: [], parts: [], tone: "text", tested: 0, facing: null, wide: new Set(), countries: core.countries(page, s, items)};
   const light = (id, code, name) => { if (!out.countries.has(id)) out.countries.set(id, {code, name, sites: true}); };
   if (s.view === "trials") {
     const read = trials.focus(page, s), rows = at.kind === "trial" ? read : trials.kept(page, s);
     out.dots = trials.dots(page, rows, read);
-    out.points = trials.landmarks(page, read, out.dots);
+    // The names on the map are the countries that hold a twentieth of the sites or more, where three do.
+    const all = trials.landmarks(page, read, out.dots), much = all.filter((p) => p.mark.rank >= 0.05);
+    out.points = much.length >= 3 ? much : all;
     out.tested = trials.sitesIn(read);
     if (s.product || at.kind === "trial") out.tone = "up";
     for (const {site} of out.points) light(site.country_id, site.country, site.country_name);
@@ -80,10 +95,6 @@ export function scene(page, s) {
     out.facing = FACING_CHINA;
     const [id, name] = page.trials.countries[core.CHINA] || ["156", "China"];
     light(id, core.CHINA, name);
-  } else if (s.view === "patients") {
-    out.dots = trials.dots(page, trialsOf(page, s));
-    out.tested = trials.sitesIn(trialsOf(page, s));
-    out.wide = new Set(core.markets(page, s).filter((c) => c.kind === "sold").map((c) => c.id));
   } else if (s.view === "people") {
     const list = people.parts(page, core.measureOf(page, s));
     out.parts = list.filter((p) => p.at.length).map((p) => ({at: p.at, rest: p.rest, much: p.rest ? 0 : people.shade(p.row.share)}));
@@ -93,6 +104,14 @@ export function scene(page, s) {
   const code = at.kind === "country" ? at.code : s.view === "china" ? core.CHINA : "";
   out.outlined = at.kind === "region" ? people.partOf(page, at.id).part.at : [...out.known].filter(([, c]) => c === code).slice(0, 1).map(([id]) => id);
   return out;
+}
+
+/** One medicine's places with the numbers of its steps, its treatment centres as dots, and lines
+ * for the order it all happens in. A country is not something to pick here. */
+function chained(page, s) {
+  const items = chain.marks(page, s);
+  return {items, ...chain.drawn(page, s), points: [], parts: [], tone: "fda", tested: 0, wide: new Set(),
+    countries: core.countries(page, s, items), known: new Map(), outlined: []};
 }
 
 /** Where a country or a region is, seen from the middle of the view: among its trial sites, at
@@ -105,11 +124,6 @@ export function middleOf(page, s, at, from) {
   return MIDDLES[id] ? {lat: MIDDLES[id][0], lon: MIDDLES[id][1]} : null;
 }
 
-/** The trials whose hospitals the patients view draws: the medicine's own, or every one. */
-export function trialsOf(page, s) {
-  const own = core.therapy(page, s);
-  return own ? page.trials.rows.filter((r) => r.medicine === own.key) : page.trials.rows;
-}
 /** The trials the China view counts, which are the ones its bar does. */
 const forChina = (page) => (page.china.late ? page.trials.rows.filter((r) => r.late) : page.trials.rows);
 function inChina(page) {
