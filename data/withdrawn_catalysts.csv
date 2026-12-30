@@ -1,0 +1,6 @@
+# Calendar rows entered by mistake, or left behind when an entry was corrected, taken off every
+# book. backend/curated_catalysts.py deletes a pending row of the company, type and title named
+# here on every refresh, before it writes the file's own rows. A row that has resolved is part of
+# the record and is never deleted, so correct that one in data/readout_corrections.csv.
+ticker,catalyst_type,title,withdrawn_on,reason
+NVO,regulatory decision,"CagriSema (cagrilintide) decision, obesity",2026-12-30,"An earlier wording of the CagriSema decision, which curated_catalysts.csv now titles 'CagriSema decision, obesity'. The old row stayed in the book, tied to Neurocrine's Ingrezza, and went on awaiting a decision the FDA made on 2026-12-17 (Glemway, NDA220573). The decision's own row, 'CagriSema decision, obesity', is recorded as met."

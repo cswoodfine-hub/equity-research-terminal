@@ -50,6 +50,7 @@ import re
 from pathlib import Path
 
 CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "curated_catalysts.csv"
+WITHDRAWN_PATH = CSV_PATH.with_name("withdrawn_catalysts.csv")
 _MOVABLE = ("expected_date", "date_confidence", "description", "source_url")
 _NCT = re.compile(r"NCT\d{8}")
 _GUIDED = ("guided_date", "guided_confidence", "guided_source_url", "guided_note")
@@ -121,9 +122,10 @@ def _norm(text) -> str:
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
 
-def rows(path: Path | None = None) -> list[dict]:
+def rows(path: Path | None = None, comments: bool = False) -> list[dict]:
     with open(path or CSV_PATH, newline="", encoding="utf-8") as handle:
-        return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(handle)]
+        lines = (line for line in handle if not (comments and line.startswith("#")))
+        return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(lines)]
 
 
 def _asset(conn, company_id: int, name: str):
@@ -181,12 +183,31 @@ def _withdraw_copies(conn, company_id: int, kept: int, r: dict, asset_id) -> int
     return gone
 
 
+def withdraw(conn, path: Path | None = None) -> int:
+    """Delete each pending row ``data/withdrawn_catalysts.csv`` names. Returns how many.
+
+    A row the file renames is a new row to ``load``, and the old one stays pending for good:
+    CagriSema's stood awaiting a decision after the FDA had made it. Only a pending row goes,
+    since a resolved one is part of the record."""
+    gone = 0
+    for r in rows(path or WITHDRAWN_PATH, comments=True):
+        cur = conn.execute(
+            "DELETE FROM catalysts WHERE catalyst_type = ? AND title = ?"
+            "   AND company_id = (SELECT id FROM companies WHERE ticker = ?)"
+            "   AND COALESCE(status, 'pending') = 'pending'",
+            (r["catalyst_type"], r["title"], r["ticker"]))
+        gone += cur.rowcount
+    return gone
+
+
 def load(conn, path: Path | None = None, today: dt.date | None = None) -> dict:
     """Write the file's catalysts into the book. {"written", "updated", "guided",
     "withdrawn", "skipped"}; "guided" counts the registry readouts given, or moved to,
     a company's date."""
     today = today or dt.date.today()
     out = {"written": 0, "updated": 0, "guided": 0, "withdrawn": 0, "skipped": []}
+    if path is None:
+        out["withdrawn"] += withdraw(conn)
     guided: set = set()
     for r in rows(path):
         company = conn.execute("SELECT id FROM companies WHERE ticker = ?",
