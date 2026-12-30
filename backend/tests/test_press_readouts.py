@@ -112,3 +112,27 @@ def test_a_release_keeps_the_size_of_its_result(tmp_path, monkeypatch):
                        " FROM trial_readouts WHERE accession = 'news:1'").fetchone()
     conn.close()
     assert tuple(row) == ("positive", "overall survival", "placebo", None, sized)
+
+
+def test_a_filing_read_after_its_release_is_not_a_second_result(tmp_path):
+    db_file = tmp_path / "t.db"
+    azn, _ = _seed(db_file)
+    said = ("Results from the trial showed that Klygefa met its primary endpoint, demonstrating "
+            "improvement in MG-ADL total score at week 26.")
+    other = ("Results from the trial showed that Klygefa met its primary endpoint, demonstrating "
+             "improvement in a second study of children.")
+    conn = db.get_connection(db_file)
+    for acc, drug, day, quote in (("news:7", "gefurulimab", "2026-11-16", said),
+                                  ("0001", "Klygefa (gefurulimab)", "2026-11-17", said),
+                                  ("0002", "gefurulimab", "2026-12-30", said),
+                                  ("0003", "Baxfendy", "2026-11-16", other)):
+        conn.execute("INSERT INTO trial_readouts (accession, company_id, drug, phase, outcome,"
+                     " event_date, quote) VALUES (?, ?, ?, 3, 'positive', ?, ?)",
+                     (acc, azn, drug, day, quote))
+    conn.commit()
+    assert PR.mark_repeats(db_file) == 1
+    got = {r["accession"]: r["outcome"] for r in conn.execute(
+        "SELECT accession, outcome FROM trial_readouts")}
+    assert got == {"news:7": "positive", "0001": "duplicate", "0002": "positive", "0003": "positive"}
+    assert PR.mark_repeats(db_file) == 0
+    conn.close()
