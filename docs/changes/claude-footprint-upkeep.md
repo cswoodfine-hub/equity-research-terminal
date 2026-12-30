@@ -23,7 +23,7 @@ valued with and without it, on one copy of the book, and every figure is the sam
 - **What newer filings say about a company's plants** (`backend/footprint_upkeep.py`). It compares each
   sentence on a plant, a site or staff with the year of filings before, and lists the new ones with the
   headlines and with what the records expected by now. Headlines alone miss most of it. The page shows
-  them as "newer items to check", eight sentences at most, and they are never drawn on the map. Run
+  them as "newer items", eight sentences at most, and they are never drawn on the map. Run
   with no ticker it says what is due for every company.
 - **FDA's saved files against the plants on file** (`backend/footprint_fda.py`): new and changed
   inspections, warning letters, and plants whose registration has run out. FDA's site turns programs
