@@ -1,0 +1,24 @@
+{
+ "id": "66b2025b",
+ "ticker": "REGN",
+ "opened_at": "2026-12-30T01:35:23Z",
+ "by": "Footprint thread",
+ "trigger": "event",
+ "trigger_ref": "FDA target action date in the company's own filing",
+ "scope": "FDA decision dates in data/curated_catalysts.csv: odronextamab in diffuse large B-cell lymphoma, Libtayo every six weeks",
+ "note": "Asked for by Charles on 30 December 2026: decisions the company has stated and the calendar did not hold. No forecast input is changed.",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 1133.791977497209,
+  "price": 1040.0,
+  "price_date": "2026-12-28",
+  "gap": 0.09018459374731647
+ },
+ "closed_at": "2026-12-30T01:54:08Z",
+ "before": null,
+ "after": null,
+ "direction": "none",
+ "change_pct": 0.0,
+ "change_ref": "claude/project-thread-odby22, docs/changes/claude-fda-decision-dates.md",
+ "close_note": "Chosen because the calendar lacked the date, not by the gap to price. All 76 values were measured before and after on copies of the book of 29 December 2026"
+}

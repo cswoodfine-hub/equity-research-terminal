@@ -77,6 +77,8 @@ REASON_SHORT = {
     "programme_stopped": "a programme written off",
     "settled_nil": "read, and it decides nothing",
     "no_free_data": "read; no free source prices it",
+    "regulatory_not_gate": "not the event our odds turn on",
+    "not_a_gate": "not the event our odds turn on",
 }
 REASON_LONG = {
     "no_gate_marketed": "A marketed line: the readout is label work, outside the gate model.",
@@ -289,8 +291,9 @@ def readouts(p) -> list:
             continue
         g = by_id.get(e.get("gate_asset"))
         # A gate read from its stake is that catalyst's own, study or not (an FDA date
-        # has none); a verdict's gate is the event's where the study and the date agree.
-        stake_own = (g is not None and g.get("from_stake")
+        # has none), and so is a filed drug's decision, once the FDA has dated it; a
+        # verdict's gate is the event's where the study and the date agree.
+        stake_own = (g is not None and (g.get("from_stake") or g["ph"] == "filed")
                      and str((g.get("stake") or {}).get("id")) == str(e.get("id")))
         own = (g is not None and g["in24"] and g["asset_id"] not in anchored
                and (stake_own or (_gate_nct(g) is not None and e.get("nct") == _gate_nct(g)

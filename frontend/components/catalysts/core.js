@@ -123,7 +123,7 @@ export const recordable = (r) => !!(r?.g && r.g.rec != null);
 
 /* ---- the sentences ---- */
 /* An accession number says nothing to a reader, and its digits must not be read as a date. */
-const ACCESSION = /[;,]? ?(accession )?\d{10}-\d\d-\d{6}/g;
+const ACCESSION = / ?\(\d{10}-\d\d-\d{6}\)|[;,]? ?(accession )?\d{10}-\d\d-\d{6}/g;
 export const plainDate = (s) =>
   String(s || "")
     .replace(ACCESSION, "")
