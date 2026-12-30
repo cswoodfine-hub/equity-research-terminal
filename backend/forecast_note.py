@@ -92,6 +92,11 @@ def headline(v: dict) -> str:
         return (f"{v['name']} carries {_mm(v.get('owner_rnpv'))} of risk-adjusted value. "
                 f"No diluted share count is on file, so it cannot be put per share.")
     price = v.get("close")
+    if not v["per_share"]:
+        # Kalydeco and Orkambi: Vertex reports them inside "other product revenues", which
+        # the book values as a line of its own. The page answered with an error.
+        return (f"{v['name']} carries no value of its own in this forecast: no revenue "
+                f"is on file for it alone.")
     if not price:
         return (f"{v['name']} carries {_per_share(v['per_share'])} a share of "
                 f"risk-adjusted value, {_mm(v.get('owner_rnpv'))} in total.")

@@ -41,6 +41,14 @@ def test_it_declines_to_go_per_share_without_a_share_count():
     assert "no diluted share count" in line.lower()
 
 
+def test_a_product_with_no_revenue_of_its_own_reads_as_that():
+    """Kalydeco: a value of nil against a price once stopped the whole page."""
+    out = forecast_note.write(_verdict(per_share=0.0, pct_of_price=None, owner_rnpv=0.0,
+                                       peak_revenue=0.0, spread={}, levers=[],
+                                       next_catalyst=None, has_range=False))
+    assert "carries no value of its own" in out["headline"]
+
+
 def test_the_body_carries_the_peak_the_range_and_the_lever():
     body = " ".join(forecast_note.write(_verdict())["body"])
     assert "$1.5bn in 2031" in body

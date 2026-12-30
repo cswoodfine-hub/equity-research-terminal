@@ -3144,7 +3144,7 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
         "economics_share": share,
         "diluted_shares": shares, "per_share": per_share,
         "close": close, "close_date": close_date,
-        "pct_of_price": (per_share / close) if (per_share and close) else None,
+        "pct_of_price": (per_share / close) if (per_share is not None and close) else None,
         "peak_revenue": peak, "peak_year": peak_year,
         "terminal_share": (built["terminal_pv"] / built["npv"]
                            if built.get("npv") else None),
