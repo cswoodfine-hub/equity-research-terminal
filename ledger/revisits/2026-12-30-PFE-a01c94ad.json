@@ -16,9 +16,9 @@
  },
  "closed_at": "2026-12-30T03:08:38Z",
  "before": 18.9224,
- "after": 18.8806,
+ "after": 18.8509,
  "direction": "down",
- "change_pct": -0.0022090221113599817,
+ "change_pct": -0.0037785904536422623,
  "change_ref": "claude/project-thread-xfdqww",
  "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
 }
