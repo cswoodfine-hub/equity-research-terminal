@@ -70,7 +70,9 @@ as a refresh loads it, then the steppers and rules. All 76 companies, every figu
 - Odds, gates and launches of every other drug stand. No other row on the calendar moved: the
   loader wrote 30, updated one, withdrew one (Redemplo's copy) and skipped none.
 - Three decisions are on drugs the book does not hold as assets (tab-cel, vamikibart, and
-  islatravir/lenacapavir at Merck). They show on the calendar and price nothing.
+  islatravir/lenacapavir at Merck). They price nothing. The Catalysts tab listed only what has
+  an asset, so Atara's stood empty; it now lists these too, and says no value rests on them
+  (`catalysts_command._unheld`).
 
 ## The two rules
 
