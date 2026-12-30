@@ -1,7 +1,8 @@
 # Footprint registers
 
-Where each company's medicines are made, tested, sold and delivered, and why each row is believed. The Footprint tab reads
-these files through `backend/footprint.py`. Nothing here reaches a forecast or a value.
+Where each company's medicines are made, tested, sold and delivered, who can give them, and why each row
+is believed. The Footprint tab reads these files through `backend/footprint.py`. Nothing here reaches a
+forecast or a value.
 
 They sit outside `data/` on purpose. The response cache stamps every valuation against the newest
 file under `data/`, so a corrected address there would make the terminal value 76 companies again.
@@ -20,7 +21,15 @@ file under `data/`, so a corrected address there would make the terminal value 7
 | `tariffs.csv`, `agreements.csv` | The US tariff rule for a country or a company |
 | `counts.csv` | Staff and site counts as the company states them |
 | `by_country.csv` | Sales or staff in one country or region, with the total they are part of (see below) |
-| `delivery.csv` | One step of a cell, gene or radioactive medicine's way to a patient: collect, make, ship, treat (rule 13) |
+| `labels.csv` | How a medicine is kept and taken, as its US label says (rule 17) |
+| `channels.csv` | Who a company sells through, as its own report says |
+| `therapies.csv` | A cell, gene or radioactive medicine: what it is, what it is made from, and its days from cells taken to dose |
+| `therapy_steps.csv` | One step of such a medicine's way to a patient, in our words (rule 13) |
+| `centre_lists.csv` | A list of the centres that can give a therapy: whose it is, and whether it is whole (rule 18) |
+| `centres.csv` | A hospital or clinic, once, whichever lists name it |
+| `centre_rows.csv` | A centre on a list, and what it does there |
+| `centre_stays.csv` | Medicare's CAR-T stays at a centre in one year |
+| `programmes.csv` | A hospital programme accredited for cell therapy by FACT, for a medicine with no list |
 | `rules.csv` | A country's rule that a reader needs beside the facts, such as the BIOSECURE Act |
 | `trial_places.csv` | A town where a trial has a site, once, under a number that never changes |
 | `trial_sites.csv` | A trial on the day it was read: how many sites, how many open, and in which towns |
@@ -62,23 +71,39 @@ file under `data/`, so a corrected address there would make the terminal value 7
    the company. Two rows with one origin are one source.
 8. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
    may carry one sentence.
-9. **No people.** FDA's registration file holds contact names and emails. None is copied here.
+9. **No people.** FDA's registration file and some clinic lists hold names, emails and phone numbers.
+   None is copied here, and the check refuses them in a centre's row.
 10. **Nothing licensed.** The repository is public.
 11. **`owned` means the company runs the site itself.** It says nothing on who holds the freehold.
    `leased` is used only where a source says so. The page says "own plant" and "Runs it".
 12. **A letter on file is about a plant.** FDA also writes to head offices about advertising, and those
    letters are left out. Warning letters go back three years. A letter to an outside manufacturer has a
    blank `ticker`. A rejection is tied to a plant only where the company, FDA or the press names it.
-13. **The `treat` text opens the Reaching patients view and the `make` text follows it**, away from
-   their headlines. Each has to read on its own, so it names the medicine.
-14. **One medicine has one name on a company's rows.** The page joins its plants, events and
-   countries by that name.
+13. **A step's `headline` and `text` each read on their own**, because the page shows either without the
+   other. Give the text in our words, name nobody as the only one unless the source does, and list in
+   `named` who the step's source names (`;` between them).
+14. **One medicine has one name on a company's rows, and one name is one medicine.** The page joins its
+   plants, events and countries by that name.
 15. **A company's first gap stands under the opening sentence** where no plant is known to make what
    it sells or hopes to sell. Put the one that matters most first.
 16. **What a company plans to close or sell is a project too.** Its status is `closing` or `selling`
    until it happens, then `closed` or `sold`, and `due_text` says by when. The place itself is
    `closing` only where all of it goes. One being sold stays `operating` until it changes hands, and
-   so does one that only loses a line.
+   so does one that only loses a line. A project belongs to the company in its `ticker`. Where others
+   use the plant, their pages draw it grey with the owner's name and list it apart, so a project two
+   companies share needs one row, and its `purpose` says who shares it.
+17. **A label belongs to a company's own product.** `labels.csv` is keyed by company and asset, so a
+   partner's asset for the same medicine needs its own row, and so does a group such as "Invega
+   Sustenna family". Read the label of the form that is sold: Ozempic's tablets and injection, and
+   Merck's two Emend products, each have their own, kept in different ways. `kept` is the label's
+   storage in a few words, `keep` one of `fridge`, `room`, `frozen` or `cool`, and `taken` how the
+   patient gets it. `dated` is the label's effective date. In the rows read on 30 December 2026 it is
+   the day DailyMed last updated the page.
+18. **A centre is a fact from a list, never a plant.** Clinics stay out of `sites.csv`. `whole` is `yes`
+   only where the maker's own list was read to its end. A part of a list is a floor, is rated by its
+   weakest source, and `stated` keeps the maker's own count beside it. `kind` says what the centre does:
+   `gives`, `trained`, `named` or `network` can give the therapy, while `training`, `collects` and
+   `surgery` can't yet or don't. The rating is for the names, not for the count the maker states.
 
 ## Sales and staff by place
 
@@ -152,10 +177,10 @@ backend/.venv/bin/python backend/footprint_check.py show BMRN    # what the tab 
 ```
 
 The check refuses a point outside its country, a plant listed twice, a row with no evidence, an
-unknown product or company, one medicine under two names, a word where the page reads a number, a
-country counted twice in one total, a site note its own links contradict, and an "only plant" with no
-words behind it. A row that stops being true
-gets an `until` date rather than being deleted, so an earlier date still reads as it did.
+unknown product or company, one medicine under two names or two under one, a word where the page reads a
+number, a country counted twice in one total, a site note its own links contradict, and an "only plant"
+with no words behind it. A row that stops being true gets an `until` date rather than being deleted, so an
+earlier date still reads as it did.
 
 ## Keeping the rows current
 
@@ -175,12 +200,16 @@ backend/.venv/bin/python backend/footprint_fda.py FOLDER         # FDA's saved f
 - **Write what changed, then move `researched_on`** in `coverage.csv` to the day you read it. A line
   that needs no row still has to be read, and moving the day is what clears it.
 - **An outside register is due** by its own row in `upkeep.csv`. Put the day in `done` once it is read.
+- **Clinic lists and labels are read each quarter**, by the addresses in `sources.csv`. A centre that
+  has left its list gets an `until`, a new one a `from`. A list whose site refuses, wants a sign-in or
+  shows a bot check is left alone, and the page says it has none. A medicine with sales and no row in
+  `labels.csv` reads "Storage not on file": look first for a partner's asset or a name in two forms.
 - FDA's site turns programs away, so its files are saved by hand from a browser. `--write` adds the new
   inspections. A warning letter, and a plant that has left FDA's register, are listed for reading. The
   register holds names and emails: never commit it.
 - Company, site and trial names go into these files. The people named in a filing never do.
 
-The company's page lists the same lines as "newer items to check". The API's `/book/data` counts the
+The company's page lists the same lines as "newer items". The API's `/book/data` counts the
 companies whose records are current. No page draws that count, so run the first script to see it.
 
 ## Credits

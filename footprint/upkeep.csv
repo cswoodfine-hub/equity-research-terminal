@@ -1,12 +1,14 @@
 check_id,name,every_days,done,how
+asia-licences,Taiwan's and Singapore's medicine registers,183,2026-12-29,"Dataset 9123 on data.gov.tw and the listing on data.gov.sg. In Taiwan's, leave out cancelled licences"
+biosecure-list,The first US list of named Chinese suppliers,31,2026-12-28,The BIOSECURE Act asked for it by 18 December 2026 and none had been published ten days later. Look for the notice from the Office of Management and Budget
+cart-stays,Medicare's count of CAR-T stays by hospital,366,2026-12-29,"data.cms.gov, inpatient hospitals by provider and service, DRG 018. A new year is one more set of rows in centre_stays.csv"
+cell-programmes,Accredited cell therapy programmes,183,2026-12-29,"accredited.factglobal.org, the US programmes accredited for immune effector cells. Then programmes.csv"
+centre-lists,Lists of centres that can give a cell or gene therapy,92,2026-12-29,"The addresses behind centre_lists.csv. Leave any that refuse, and never add a person's name, phone or email"
+eu-documents,"EU product information, for the makers it names",183,2026-12-29,"Annex II on ema.europa.eu. A document can go on naming a plant years after the work there ended, so check a change against the company"
 fda-inspections,FDA inspections and warning letters,31,2026-12-28,"In a browser, save the data sets from datadashboard.fda.gov/oii/cd/inspections.htm and complianceactions.htm, then run backend/footprint_fda.py on the folder. FDA's site turns programs away"
 fda-register,FDA's register of drug plants,31,2026-12-28,"Save the ZIP from FDA's Drug Establishments Current Registration Site into the same folder. Registrations lapse each 31 December, so January's reading matters most"
 fda-rejections,FDA's published rejection letters,31,2026-12-29,open.fda.gov/apis/transparency/completeresponseletters. Look for a covered medicine and a plant among the reasons
-biosecure-list,The first US list of named Chinese suppliers,31,2026-12-28,The BIOSECURE Act asked for it by 18 December 2026 and none had been published ten days later. Look for the notice from the Office of Management and Budget
-tariffs,"US drug tariffs, and which companies have agreed terms",31,2026-12-29,"Federal Register notices under Section 232, Customs guidance and company releases. Then tariffs.csv and agreements.csv"
 plant-news,Plant news at the large companies and their main contractors,31,2026-12-29,"Company newsrooms, Fierce Pharma, BioSpace and Pharma Manufacturing. Most of it never reaches the terminal's own news"
-us-labels,"US labels, for the makers they name",92,2026-12-29,"DailyMed, for each medicine on sale. A new label version may name another plant"
-centre-lists,Lists of centres that can give a cell or gene therapy,92,2026-12-29,The pages delivery.csv cites. Leave any that refuse
-eu-documents,"EU product information, for the makers it names",183,2026-12-29,"Annex II on ema.europa.eu. A document can go on naming a plant years after the work there ended, so check a change against the company"
-asia-licences,Taiwan's and Singapore's medicine registers,183,2026-12-29,"Dataset 9123 on data.gov.tw and the listing on data.gov.sg. In Taiwan's, leave out cancelled licences"
 staff-reports,Tax reports that give staff by country,366,2026-12-29,"Each EU group's country-by-country report, published within a year of its year end"
+tariffs,"US drug tariffs, and which companies have agreed terms",31,2026-12-29,"Federal Register notices under Section 232, Customs guidance and company releases. Then tariffs.csv and agreements.csv"
+us-labels,"US labels, for the makers, storage and route they give",92,2026-12-29,"DailyMed, for each medicine on sale. A new version may name another plant, and labels.csv is read from the same pages"

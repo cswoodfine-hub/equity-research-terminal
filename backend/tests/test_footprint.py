@@ -24,7 +24,8 @@ BMRN = {93: ("Voxzogo", 926.923), 638: ("Vimizim", 792.051), 543: ("Naglazyme", 
         51: ("Kuvan", 99.53), 408: ("Roctavian", 35.64), 3433: ("Galafold", None),
         3435: ("Pombiliti", None)}
 OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "VK2735", None),
-          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351), 1197: (6, "Caplyta", None)}
+          491: (16, "Eylea Hd", 2569.6), 654: (45, "Zynyz", 66.351), 1197: (6, "Caplyta", None),
+          3272: (44, "Ralinepag", None)}
 # Regeneron's row for Eylea HD counts what Bayer sells abroad, and its note says so. The split
 # beside it gives Regeneron's own part.
 EYLEA_NOTE = ("(In millions) U.S. ROW (f) Total EYLEA HD (a) $ 1,636.9 $ 932.7 $ 2,569.6: total "
@@ -39,7 +40,9 @@ COMPANIES = [(43, "BMRN", "BioMarin Pharmaceutical Inc.", 3221.253),
              (6, "JNJ", "Johnson & Johnson", 94193.0), (35, "VKTX", "Viking Therapeutics, Inc.", 0.0),
              (16, "REGN", "Regeneron Pharmaceuticals Inc", 14342.9),
              (45, "INCY", "Incyte Corporation", 5141.242), (2, "NVO", "Novo Nordisk A/S", None),
-             (12, "SNY", "Sanofi", None), (99, "ZZNR", "Unread Therapeutics, Inc.", None)]
+             (12, "SNY", "Sanofi", None), (44, "UTHR", "United Therapeutics Corporation", None),
+             (59, "ATRA", "Atara Biotherapeutics, Inc.", None),
+             (99, "ZZNR", "Unread Therapeutics, Inc.", None)]
 
 
 @pytest.fixture(scope="module")
@@ -94,6 +97,21 @@ def page(conn, monkeypatch):
             return cls.fromisoformat(TODAY)
     monkeypatch.setattr(footprint.dt, "date", Day)
     return lambda ticker, **kw: footprint.for_company(conn, ticker, **kw)
+
+
+@pytest.mark.parametrize("name, said", [
+    ("Denecimig (Frehemgo)", "Frehemgo"),                       # its brand, once it has one
+    ("KYV-101 (miv-cel)", "KYV-101 (miv-cel)"),                 # a second name, and not a brand
+    ("Wainua (Autoinjector)", "Wainua"),                        # how it is given
+    ("Insulinotropic Polypeptide (GIP)", "Insulinotropic Polypeptide (GIP)"),   # its letters
+    ("Drug: EDIT-401", "EDIT-401"),                             # the registry's kind of thing
+    ("NT-112: Autologous, engineered T cells", "NT-112"),       # a code, then what it is
+    ("RP-A701 is a recombinant viral vector", "RP-A701"),
+    ("PF-07055480 (giroctocogene fitelparovec): AAV2/6",
+     "PF-07055480 (giroctocogene fitelparovec)"),
+    ("Voxzogo", "Voxzogo")])
+def test_a_medicine_goes_by_the_name_a_reader_knows(name, said):
+    assert footprint.called(name) == said
 
 
 def _site(page, site_id):
@@ -153,7 +171,26 @@ def _planted(tmp_path, table, key, edits, extra=None):
     ("sites", "novato-biomarin", {"lat": ""}, None, "no point on the map"),
     ("links", "novato-biomarin.voxzogo.biologic", {"product": "voxzogo"}, None,
      "elsewhere"),
+    ("links", "greenville-patheon.emend.fill", {"product": "Emend"}, None,
+     "Emend is asset 18 elsewhere"),
     ("inspections", None, {"result": "FAIL"}, None, "result is FAIL"),
+    ("therapies", "carvykti", {"kind": "herbal"}, None, "kind is herbal"),
+    ("therapies", "carvykti", {"ready": "about 30"}, None, "ready is not a number"),
+    ("therapies", "carvykti", {"rule_id": "us-nothing"}, None, "rule_id is us-nothing"),
+    ("therapies", "carvykti", {"list_id": "nobody"}, None, "list_id is nobody"),
+    ("therapies", "carvykti", {"centres_note": "None listed."}, None,
+     "a word on why there is none"),
+    ("therapy_steps", "carvykti.ship", {"step": "post"}, None, "step is post"),
+    ("therapy_steps", "carvykti.ship", {"therapy_id": "yescarta"}, None,
+     "its id is not yescarta.ship"),
+    ("centre_lists", "carvykti", {}, {"list_id": "empty"}, "names nobody who can give it"),
+    ("centres", None, {"lat": "48.85", "lon": "2.35"}, None, "is not in the US"),
+    ("centres", None, {"name": "Mercy Hospital, 555-010-0000"}, None, "a way to reach one"),
+    ("centres", None, {}, {"centre_id": "new-hospital"}, "on no list"),
+    ("centre_rows", None, {"centre_id": "nowhere"}, None, "centre_id is nowhere"),
+    ("channels", "abbv", {"asset_id": "nine"}, None, "asset_id is not a number"),
+    ("labels", None, {"keep": ""}, None, "is not clear"),
+    ("labels", None, {}, {"label_id": "again"}, "twice, or says nothing"),
 ])
 def test_a_planted_fault_is_caught(tmp_path, table, key, edits, extra, said):
     if key is None:
@@ -192,7 +229,7 @@ def test_a_products_name_is_read_however_it_is_spaced():
     book.row_factory = sqlite3.Row
     book.execute("CREATE TABLE assets (id, brand_name, generic_name, internal_code)")
     book.execute("INSERT INTO assets VALUES (754, 'Novo Rapid And Novo Log', NULL, NULL)")
-    rows = {t: [] for t in ("links", "events", "countries", "delivery")}
+    rows = {t: [] for t in ("links", "events", "countries", "therapies", "channels")}
     for name, faults in (("NovoRapid / NovoLog", 0), ("Novo Rapid", 0), ("Ozempic", 1)):
         rows["links"] = [{"link_id": "one", "asset_id": "754", "product": name}]
         assert len(footprint_check._products(rows, book)) == faults
@@ -536,7 +573,7 @@ def test_whether_another_plant_does_the_same_is_said(steps, said):
 def _held(name="Ionis", **over):
     """As much of a page as the opening lines read."""
     return {"name": name, "researched": {"on": TODAY}, "gaps": [], "products": [], "sites": [],
-            "revenue": {"unplaced": []}, "by_country": [], "countries": [], "delivery": [], **over}
+            "revenue": {"unplaced": []}, "by_country": [], "countries": [], **over}
 
 
 def test_a_company_with_no_maker_on_file_says_what_is_not_known():
@@ -614,13 +651,6 @@ def test_a_company_with_no_sales_at_a_plant_says_what_its_plants_do():
     # Signing off a batch is not making it.
     assert says([_plant("Ubeslo", "planned", "release")])[0] == (
         "No plant on file is known to make what Allogene hopes to sell.")
-
-
-def test_a_therapy_on_sale_with_no_chain_on_file_is_not_said_to_be_missing():
-    page = _held("Atara", sites=[_plant("Ebvallo", "commercial")])
-    assert words.patients(page) == ("How Ebvallo reaches patients is not on file.", "")
-    page["sites"] = [_plant("ATA3219", "clinical")]
-    assert words.patients(page)[0] == "Atara has no cell, gene or radioligand therapy on sale."
 
 
 def test_two_plants_are_both_or_neither():
@@ -728,6 +758,23 @@ def test_a_tariff_is_a_rate_and_never_an_amount(page):
     assert "$" not in text
 
 
+def test_a_day_before_the_tariff_says_so_and_names_no_rate(page):
+    got = page("BMRN", as_of="2026-06-30")
+    tariff = got["tariff"]
+    assert (tariff["status"], tariff["countries"], tariff["rules"]) == ("before", {}, [])
+    assert "until 29 September 2026" in tariff["summary"]
+    assert got["answers"]["supply"]["lead"] == tariff["summary"]
+
+
+@pytest.mark.parametrize("day", ["2024-12-31", "2026-06-30", "2026-12-20"])
+def test_a_past_day_never_leads_to_a_site_it_did_not_know(page, day):
+    """Sanofi's Modulus plant had an opening date on file before the plant itself was."""
+    for _, ticker, _, _ in COMPANIES:
+        got = page(ticker, as_of=day)
+        named = {s for d in got["due"] for s in d["sites"]} | {c["site"] for c in got["changed"]}
+        assert named | {p["site"] for p in got["projects"]} <= {s["id"] for s in got["sites"]}
+
+
 def test_an_amount_printed_for_two_sites_is_counted_once():
     shared = {"ahead": True, "amount": 2e9, "currency": "USD", "due": "2029", "due_text": "2029"}
     got, _ = words.capacity({"name": "A", "researched": {}, "projects": [
@@ -763,6 +810,38 @@ def _project(name, status, due="", text="No date given"):
 def test_what_a_company_closes_or_sells_is_said_and_never_counted_as_new(projects, lead, more):
     page = {"name": "A", "researched": {"on": "2026-12-29"}, "projects": projects}
     assert words.capacity(page) == (lead, more)
+
+
+def test_another_companys_project_says_whose_it_is(conn):
+    """Two companies share many plants. A project belongs to one of them, and the map of the
+    other draws it: argenx's once showed Regeneron's $3bn contract as if it were its own."""
+    reading, seen = footprint.Reading(conn, TODAY), 0
+    for ticker in sorted({c[1] for c in COMPANIES} & set(reading.coverage)):
+        page = reading.company(ticker)
+        assert all(p["whose"] == "" for p in page["projects"])
+        for site in page["sites"]:
+            owners = [p["whose"] for p in site["projects"]]
+            assert owners == sorted(owners, key=bool)            # its own come first
+            for p in site["projects"]:
+                name = reading.names.get(p["ticker"], p["ticker"])
+                assert p["whose"] == ("" if p["ticker"] == ticker else name)
+                seen += p["ticker"] != ticker
+    assert seen > 0
+
+
+@pytest.mark.parametrize("owners, more", [
+    ([], ""), ([""], ""),
+    (["Lilly"], "The map shows Lilly's project at a plant it uses."),
+    (["Lilly", "Lilly", ""], "The map shows Lilly's projects at two plants it uses."),
+    (["Lilly", "Novartis"], "The map shows other companies' projects at two plants it uses."),
+    (["Lilly;Novartis"], "The map shows other companies' projects at a plant it uses."),
+    (["Lilly;Lilly"], "The map shows Lilly's projects at a plant it uses."),
+])
+def test_a_company_that_builds_nothing_says_whose_projects_the_map_shows(owners, more):
+    sites = [{"projects": [{"whose": name} for name in names.split(";")]} for names in owners]
+    page = {"name": "A", "researched": {"on": "2026-12-29"}, "projects": [],
+            "sites": [{"projects": []}] + sites}
+    assert words.capacity(page) == ("No new or changing capacity is on file for A.", more)
 
 
 def test_a_date_that_has_passed_is_never_the_next_one():
@@ -845,7 +924,7 @@ def test_a_company_nobody_has_researched_says_so(page, tmp_path):
     assert "came up while others were researched" in novo["answers"]["plants"]["more"]
     # A result on a plant that came up by the way is told, and so is that it is not all of them.
     regeneron = page("REGN", root=root)["answers"]["fda"]
-    assert "Bloomington, Indiana" in regeneron["lead"] or "official action" in regeneron["lead"]
+    assert "Bloomington, Indiana" in regeneron["lead"] or "serious findings" in regeneron["lead"]
     assert "has not been researched yet" in regeneron["more"]
 
 

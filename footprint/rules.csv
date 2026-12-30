@@ -1,3 +1,5 @@
 rule_id,country,title,text,from,until
-cn-biosecure,CN,BIOSECURE Act,"US law since December 2025. It will stop federal agencies buying from Chinese biotechnology suppliers put on a list, and from firms that use them on federal contracts. The list was due by 18 December 2026, and none had been found by 28 December. The bans need new purchasing rules first.",2025-12-18,
+cn-biosecure,CN,BIOSECURE Act,"It will stop US federal agencies buying from Chinese biotech suppliers on a list. The list was due by 18 December 2026, and none had been found by 28 December. Firms that use those suppliers on federal contracts are covered too. Law since December 2025, but the bans need new purchasing rules first.",2025-12-18,
 cn-fda-data,CN,Trial data from abroad,"FDA can approve on foreign data alone only where it applies to US patients and US practice, comes from competent investigators and can be checked. The rule sets no minimum share of US patients.",,
+us-cart-centres,US,Who says which centres can give it,The company decides which centres can give it. FDA dropped its own certification on 26 June 2025.,,
+us-lot-release,US,Every batch is tested,"Each dose is made for one patient, so it is a batch of its own. US rules require every batch to pass its tests before it leaves.",,

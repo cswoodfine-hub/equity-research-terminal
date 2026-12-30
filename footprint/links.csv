@@ -181,7 +181,7 @@ athlone-alexion.kanuma.biologic,AZN,,Kanuma,athlone-alexion,biologic,EU,,commerc
 athlone-alexion.soliris.fill,AZN,971,Soliris,athlone-alexion,fill,Asia,,commercial,,,
 athlone-alexion.strensiq.fill,AZN,972,Strensiq,athlone-alexion,fill,Asia,,commercial,,,
 athlone-alexion.ultomiris.fill,AZN,974,Ultomiris,athlone-alexion,fill,Asia,,commercial,,,
-athlone-novo.emend.fill,MRK,1228,Emend,athlone-novo,fill,Asia,,commercial,,,
+athlone-novo.emend.fill,MRK,18,Emend,athlone-novo,fill,Asia,,commercial,,,
 atlanta-petnet.pylarify.fill,LNTH,1215,Pylarify,atlanta-petnet,fill,US,one_of_many,commercial,,,
 atlanta-pharmalogic.pylarify.fill,LNTH,1215,Pylarify,atlanta-pharmalogic,fill,US,one_of_many,commercial,,,
 audubon-almac.mepsevii.fill,RARE,3313,Mepsevii,audubon-almac,fill,US,,commercial,,,
@@ -1066,7 +1066,7 @@ greenville-patheon.31-valent-pneumococcal-vaccine-vax-31.fill,PCVX,2843,31-valen
 greenville-patheon.beyfortus.fill,AZN,785,Beyfortus,greenville-patheon,fill,US;Asia,,commercial,,,Sanofi holds the Taiwan and Singapore licences.
 greenville-patheon.beyfortus.fill.sny,SNY,457,Beyfortus,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.bridion.fill,MRK,105,Bridion,greenville-patheon,fill,Asia,,commercial,,,
-greenville-patheon.emend.fill,MRK,1228,Emend,greenville-patheon,fill,Asia,,commercial,,,
+greenville-patheon.emend.fill,MRK,1228,Emend for injection,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.kyprolis.fill,AMGN,85,Kyprolis,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.mvasi.fill,AMGN,540,Mvasi,greenville-patheon,fill,Asia,,commercial,,,
 greenville-patheon.talvey.fill,JNJ,617,Talvey,greenville-patheon,fill,US,,commercial,,,
