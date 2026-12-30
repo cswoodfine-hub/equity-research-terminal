@@ -139,6 +139,9 @@ def assets(board: dict, catalysts, today: str) -> list:
             "ev": a.get("evidence") or {}, "as": rnd(a.get("assumption_share"), 4),
             "ys": (a.get("years") or [None])[0], "rev": rnd(series.get("revenue") or [], 1),
             "fcf": rnd(series.get("free_cash_flow") or [], 1),
+            # Reported sales are the whole product's and the forecast is this company's
+            # part of it, so the page takes the same part of both (Casgevy for CRISPR).
+            "cut": rnd(a.get("share"), 4) if a.get("share") is not None else 1,
             "rep": {y: rnd(v, 1) for y, v in (a.get("reported") or {}).items()}})
     return out
 
@@ -284,6 +287,7 @@ def board(read: dict, got: dict, *, today: dt.date, span, others: list = ()) -> 
         "late": [k for k in READS if k not in got], "lost": [k for k in READS if k in got and got[k] is None],
         "strip": headline(read["strip"], reads["catalysts"],
                           {a["asset_id"]: plain_name(a.get("name")) for a in read.get("assets") or []}),
+        "shares": read.get("diluted_shares"),
         "years": years, "figs": figures(read),
         "notes": {str(i): n for i, n in
                   FB.exclusivity_notes(read, years["reported"] + years["forecast"]).items()},

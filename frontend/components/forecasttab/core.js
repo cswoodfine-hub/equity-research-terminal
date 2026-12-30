@@ -147,11 +147,14 @@ export function path(d = D) {
 export const kind = (a) => (a.k === "pipeline" ? "pipeline" : "marketed");
 /** An asset's sales in a year: as reported where they are, else as forecast. */
 export function salesIn(a, y) {
-  if (a.rep?.[y] != null) return a.rep[y];
+  if (a.rep?.[y] != null) return a.rep[y] * (a.cut ?? 1);
   const i = y - a.ys;
   return i >= 0 && i < a.rev.length ? a.rev[i] : null;
 }
-export const lastSales = (a, d = D) => a.rep?.[d.years.reported.at(-1)] ?? null;
+export const lastSales = (a, d = D) => {
+  const v = a.rep?.[d.years.reported.at(-1)];
+  return v == null ? null : v * (a.cut ?? 1);
+};
 export const MEASURE = {value: "$ a share", peak: "Peak sales", year: "Sales in the year",
   fcfy: "Cash in the year", chance: "Odds", loe: "Exclusive to"};
 export const measured = (a, k) => ({value: a.ps, peak: a.pk, year: salesIn(a, S.yr),
@@ -190,7 +193,7 @@ export function steps(rows, runs) {
 export const scaleTo = (a, x) => (x?.ps ? a.ps / x.ps : 1);
 /** What the company keeps of each risked dollar, on the page's own value. */
 export function kept(a, x) {
-  const whole = x.shares ? (x.rnpv * 1e6) / x.shares : 0;
+  const count = D?.shares || x.shares, whole = count ? (x.rnpv * 1e6) / count : 0;
   return x.share != null && x.share < 1 && whole ? a.ps / whole : 1;
 }
 /** From discounted cash to a value a share: [label, amount, colour, what it is]. */
