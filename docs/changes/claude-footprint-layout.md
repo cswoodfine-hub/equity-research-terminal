@@ -26,12 +26,12 @@ records `footprint/README.md`.
   `centre_stays.csv` and `programmes.csv` take the place of `delivery.csv`. Eight clinics left
   `sites.csv`: a centre is a fact from a list, never a plant.
 - **Every FDA decision ahead is on the page.** One on a medicine with no plant on file was left out
-  without a word, and the dates of #153 brought most of those: 21 of the 44 the calendar and the registers
+  without a word, and the dates of #153 brought most of those: 21 of the 43 the calendar and the registers
   hold today. Each is on the line of time, and "Not known" names the medicines. A date that is only the
   last day of a month, a quarter or a half says the period (Litfulo, H2 2027), and one a few days off
   keeps its words, clear of today's line. One record kept for two
   brands serves both (Vyvgart and Vyvgart Hytrulo). A calendar row that gives a company another company's
-  medicine is left out: Novo Nordisk's CagriSema date sits on Neurocrine's Ingrezza.
+  medicine is left out: Novo Nordisk's CagriSema date sat on Neurocrine's Ingrezza until #154.
 - **Two makers were found on the way.** Resilience's plant in Mississauga makes Arikayce (decision due 28
   January 2027), by Insmed's report for 2025. Moderna's plant in Marlborough makes the cancer vaccine
   Merck shares with it (28 June 2027).
@@ -39,6 +39,10 @@ records `footprint/README.md`.
   Sanofi's three largest customers. Insmed sells both until Sanofi's deal closes, and its own report says
   through whom. An asset of an open deal (`data/pending_acquisitions.csv`, less what
   `deal_closings` has seen close) never takes the buyer's line.
+- **A figure for the US alone says so.** #154 gave Regeneron rows of its own for Eylea, Eylea HD and
+  Praluent, which hold its US sales and say in their note who sells the rest. The page read only the
+  older wording, and from the refresh of 31 December would have printed Eylea's $2.75bn as its sales with
+  no "in the US" and no Bayer. It reads both, and names Sanofi for Praluent.
 - **A label belongs to a company's own asset.** Matching labels by medicine alone tied Ozempic to its
   tablets' label and gave Merck's two Emend products each other's. The terminal's own `labels` table does
   both still. It is outside this change.

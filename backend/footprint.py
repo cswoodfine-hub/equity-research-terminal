@@ -137,8 +137,10 @@ REPORTED_AFTER = 90     # days from a year's end to the report a past date can b
 # from a year: "a 2026 run rate, not a reported year".
 FILED = re.compile(r"(\S.{0,39}?),? FY ?(20\d\d) (?:10-K|20-F|reported)\b")
 PACE = re.compile(r"an? (20\d\d) run rate\b")
-# A product row that counts a partner's sales names the partner in its note.
+# A product row names the partner that sells the medicine abroad in its note: where the row counts
+# the partner's sales too, and where it holds the company's own part in the US and nothing else.
 SHARED = re.compile(r"\bthe rest of the world (\S+) sells\b")
+HOME = re.compile(r"\bUS sales, the part [^:]+ records: (.{2,40}?) sells the rest of the world\b")
 
 
 _lock = threading.Lock()
@@ -482,14 +484,17 @@ class Reading:
         """One year of a product's sales, less what a partner sells where its row counts that."""
         out = {"value": row["value"], "unit": row["unit"], "year": row["fiscal_year"],
                "basis": "reported", "by": "", "partner": ""}
-        shared = SHARED.search(row["note"] or "")
-        if shared:
-            home = self.conn.execute(
+        note = row["note"] or ""
+        home, shared = HOME.search(note), SHARED.search(note)
+        if home:
+            out["partner"] = home.group(1)
+        elif shared:
+            own = self.conn.execute(
                 "SELECT value FROM asset_revenue_regions WHERE asset_id = ? AND fiscal_year = ?"
                 " AND region = 'US' AND unit = ?",
                 (row["asset_id"], row["fiscal_year"], row["unit"])).fetchone()
             # With no split on file the figure stays whole, and is nobody's share.
-            out.update({"value": home["value"], "partner": shared.group(1)} if home else
+            out.update({"value": own["value"], "partner": shared.group(1)} if own else
                        {"by": f"it and {shared.group(1)}"})
         return out
 

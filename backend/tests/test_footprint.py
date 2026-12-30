@@ -32,6 +32,10 @@ OTHERS = {419: (53, "Vyjuvek", None), 414: (6, "Carvykti", 1887.0), 3275: (35, "
 EYLEA_NOTE = ("(In millions) U.S. ROW (f) Total EYLEA HD (a) $ 1,636.9 $ 932.7 $ 2,569.6: total "
               "sales of the Regeneron-discovered product, U.S. and the rest of the world Bayer "
               "sells, the basis of the quarterly rows on file")
+# The same product's row since the fix list: Regeneron's own part and nothing else.
+EYLEA_HOME = ("Net product sales consist of the following: (In millions) 2025 2024 2023 EYLEA HD "
+              "U.S. $ 1,636.9 $ 1,201.1 $ 165.8 (US sales, the part Regeneron records: Bayer sells "
+              "the rest of the world and its profit share is a company line)")
 CAPLYTA_PACE = ("a 2026 run rate, not a reported year: the nine months of 2026 as reported, "
                 "$1,029mm, and the fourth quarter at the third quarter's pace, $398mm. FY2025 is "
                 "in no row on file")
@@ -393,6 +397,22 @@ def test_a_row_that_counts_a_partners_sales_gives_the_companys_own_part(page, co
     row = {"asset_id": 491, "fiscal_year": 2024, "value": 1441e6, "unit": "USD", "note": EYLEA_NOTE}
     assert reading._booked(row) == {"value": 1441e6, "unit": "USD", "year": 2024,
                                     "basis": "reported", "by": "it and Bayer", "partner": ""}
+
+
+def test_a_row_of_the_companys_own_part_still_names_who_sells_the_rest(page, conn):
+    """A row can hold the US sales alone. The page says "in the US", and who sells it elsewhere."""
+    conn.execute("UPDATE asset_revenue SET value = 1636.9e6, note = ? WHERE asset_id = 491"
+                 " AND fiscal_year = 2025 AND period = 'FY'", (EYLEA_HOME,))
+    eylea = next(p for p in page("REGN")["products"] if p["asset_id"] == 491)
+    assert eylea["revenue"]["value"] == pytest.approx(1636.9e6)
+    assert eylea["revenue"]["partner"] == "Bayer" and eylea["inside"]
+    assert eylea["share"] == pytest.approx(1636.9 / 14342.9)
+    # Every row the register words so is read: one worded another way would pass for all sales.
+    with (db.BACKEND_DIR.parent / "data" / "product_revenue.csv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(line for line in handle if not line.startswith("#")))
+    named = [r for r in rows if "sells the rest of the world" in r["quote"]]
+    assert not [(r["ticker"], r["brand"], r["period_end"]) for r in named
+                if not footprint.HOME.search(r["quote"])]
 
 
 def _by_press_alone(reading, site_id, product):
