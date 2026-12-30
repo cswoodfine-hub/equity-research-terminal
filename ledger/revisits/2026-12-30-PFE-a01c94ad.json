@@ -1,0 +1,24 @@
+{
+ "id": "a01c94ad",
+ "ticker": "PFE",
+ "opened_at": "2026-12-30T03:08:38Z",
+ "by": "fix list thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "the fix list of 29 December 2026",
+ "scope": "United States and international split of 20 products",
+ "note": "Set off by errors the redesign threads found, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 18.922984973870953,
+  "price": 26.719999313354492,
+  "price_date": "2026-12-28",
+  "gap": -0.2918044363716221
+ },
+ "closed_at": "2026-12-30T03:08:38Z",
+ "before": 18.9224,
+ "after": 18.8806,
+ "direction": "down",
+ "change_pct": -0.0022090221113599817,
+ "change_ref": "claude/project-thread-xfdqww",
+ "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "284b610f",
+ "ticker": "LLY",
+ "opened_at": "2026-12-30T03:08:37Z",
+ "by": "fix list thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "the fix list of 29 December 2026",
+ "scope": "ixo-vec read at Phase 3",
+ "note": "Set off by errors the redesign threads found, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 941.6772820986073,
+  "price": 1346.239990234375,
+  "price_date": "2026-12-28",
+  "gap": -0.3005130668160697
+ },
+ "closed_at": "2026-12-30T03:08:37Z",
+ "before": 941.5823,
+ "after": 943.5226,
+ "direction": "up",
+ "change_pct": 0.002060680197577991,
+ "change_ref": "claude/project-thread-xfdqww",
+ "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "716d79d2",
+ "ticker": "VRTX",
+ "opened_at": "2026-12-30T03:08:37Z",
+ "by": "fix list thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "the fix list of 29 December 2026",
+ "scope": "type 1 diabetes: zimislecel to nil, VX-017 modelled in its place",
+ "note": "Set off by errors the redesign threads found, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 496.9896175056858,
+  "price": 522.510009765625,
+  "price_date": "2026-12-28",
+  "gap": -0.04884192031342427
+ },
+ "closed_at": "2026-12-30T03:08:37Z",
+ "before": 496.9896,
+ "after": 492.8456,
+ "direction": "down",
+ "change_pct": -0.008338202650518212,
+ "change_ref": "claude/project-thread-xfdqww",
+ "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
+}

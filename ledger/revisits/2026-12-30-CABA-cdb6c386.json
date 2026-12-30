@@ -1,0 +1,24 @@
+{
+ "id": "cdb6c386",
+ "ticker": "CABA",
+ "opened_at": "2026-12-30T03:08:37Z",
+ "by": "fix list thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "the fix list of 29 December 2026",
+ "scope": "rese-cel (CABA-201): odds and launch after the FDA clinical hold of 22 December 2026",
+ "note": "Set off by errors the redesign threads found, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": -0.8164993028439979,
+  "price": 0.4429999887943268,
+  "price_date": "2026-12-28",
+  "gap": -2.843113597059428
+ },
+ "closed_at": "2026-12-30T03:08:37Z",
+ "before": -0.8165,
+ "after": -1.0002,
+ "direction": "down",
+ "change_pct": 0.22498469075321492,
+ "change_ref": "claude/project-thread-xfdqww",
+ "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
+}
