@@ -101,6 +101,14 @@ def test_a_trial_name_is_not_a_compound():
     assert "XB-628" in codes
 
 
+def test_a_sentence_opening_on_studies_does_not_make_the_drug_one():
+    """CNTY-308 was read as a trial because a sentence about it opens "In ... studies,"."""
+    text = ("We also continue to advance CNTY-308, being developed as a potential treatment "
+            "for B-cell-mediated diseases. In previously presented nonclinical studies, "
+            "CNTY-308 demonstrated persistence. We expect CNTY-308 to enter the clinic.")
+    assert "CNTY-308" in _by_code(text, "Century Therapeutics, Inc.")
+
+
 def test_a_capsid_is_not_a_compound():
     text = ("In March of 2026, we began using the mark POLARIS-101 to represent our "
             "AAV capsid. We license POLARIS-101 broadly to institutions. "
