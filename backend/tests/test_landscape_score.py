@@ -814,9 +814,17 @@ def test_the_book_guard(book, disease, capsys):
         assert 14 <= tirz["effect"] <= 22 and tirz["k"] >= 5
     if disease == "Diabetes Mellitus, Type 2":
         cell = built["pooled"][("change in HbA1c", "placebo alone")]
-        first = max(cell, key=lambda aid: cell[aid]["shrunk"])
-        assert names[first] == "Tirzepatide"
-        assert cell[first]["effect"] == pytest.approx(1.73, abs=0.01) and cell[first]["k"] == 5
+        # Tirzepatide led this cell alone until the refresh of 2026-12-31, which joined
+        # retatrutide's Phase 2 (NCT04867785, 184 people, 24 weeks) to the drug: 1.745
+        # points on one trial (1.15 to 2.34) against tirzepatide's 1.730 on five (1.50 to
+        # 1.96). A gap of 0.015 is no order, so the guard is tirzepatide's own figure, a
+        # place in the first two, nobody clear of its interval, and first place overall.
+        tirz = next(aid for aid in cell if names[aid] == "Tirzepatide")
+        leaders = sorted(cell, key=lambda aid: -cell[aid]["shrunk"])
+        assert tirz in leaders[:2]
+        assert cell[leaders[0]]["shrunk"] <= cell[tirz]["hi"]
+        assert cell[tirz]["effect"] == pytest.approx(1.73, abs=0.01) and cell[tirz]["k"] == 5
+        assert order[0] == "Tirzepatide"
     if disease == "Carcinoma, Non-Small-Cell Lung":
         # Osimertinib leads and pembrolizumab is among the leaders. "Both in the top
         # three" held until the refresh of 2026-11-25, the first to read posted results
