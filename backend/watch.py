@@ -122,6 +122,9 @@ def _append_log(result: dict) -> None:
             "unchanged": look_.get("unchanged", 0),
             "new": look_.get("new") or {}, "skipped": result.get("skipped"),
             "read": bool(result.get("read")), "carried_over": result.get("carried_over"),
+            "decisions": ((result.get("read") or {}).get("regulatory_events") or {}).get(
+                "decisions", 0),
+            "changed": _changes(result.get("read") or {}), "held": len(result.get("held") or []),
             "closed": result.get("closed") or [],
             "errors": (len(look_.get("errors") or [])
                        + len((result.get("read") or {}).get("errors") or [])),
@@ -429,11 +432,25 @@ def sentence(result: dict) -> str:
     look_ = result.get("look") or {}
     new = look_.get("new") or {}
     found = sum(new.values())
+    read_ = result.get("read") or {}
     unchanged = look_.get("unchanged") or 0
     line = (f"watch asked {look_.get('asked', 0)} sources in {result.get('seconds')}s"
             + (f" ({unchanged} feeds answered unchanged)" if unchanged else "") + ": "
             + (f"{new.get('press', 0)} new releases and {new.get('filings', 0)} new filings"
-               if found else "nothing new"))
+               if found else "nothing new")
+            + "".join(f" and {new[k]} from {k.upper()}" for k in ("fda", "ema") if new.get(k)))
+    # A pass also reads what an older reader left. On 2026-12-31 one read 20 releases again
+    # and took a drug to nil, and its line said "0 new releases and 0 new filings".
+    news = read_.get("regulatory_events") or {}
+    if news.get("read"):
+        line += (f"; read {news['read']} announcements for a decision, "
+                 f"{news.get('decisions', 0)} carried one")
+    changed = _changes(read_)
+    if changed:
+        line += "; changed " + _few(changed)
+    held = result.get("held") or []
+    if held:
+        line += f"; {len(held)} wait{'s' if len(held) == 1 else ''} for a person"
     closed = result.get("closed") or []
     if closed:
         line += "; closed " + ", ".join(
@@ -442,7 +459,7 @@ def sentence(result: dict) -> str:
     if completed:
         line += "; deal completed " + ", ".join(
             f"{d['ticker']} buys {d['target']} ({d['closed_on']})" for d in completed)
-    problems = (len(look_.get("errors") or []) + len((result.get("read") or {}).get("errors") or [])
+    problems = (len(look_.get("errors") or []) + len(read_.get("errors") or [])
                 + len((result.get("deals") or {}).get("errors") or []))
     return line + (f"; {problems} steps did not answer" if problems else "")
 
@@ -576,6 +593,12 @@ def _untold(lines: list) -> list:
     return fresh
 
 
+def _changes(read_: dict) -> list:
+    """What the readers wrote to the book, a line each; not what waits for a person."""
+    return [line for name in ("stepper", "sizer", "asset_rules", "company_events")
+            for line in ((read_.get(name) or {}).get("lines") or []) if WAITS not in line]
+
+
 def _few(lines: list, shown: int = 3) -> str:
     more = f"; and {len(lines) - shown} more" if len(lines) > shown else ""
     return "; ".join(lines[:shown]) + more
@@ -589,8 +612,7 @@ def _tell(result: dict) -> None:
     import notify
     closed = result.get("closed") or []
     read_ = result.get("read") or {}
-    steps = [line for name in ("stepper", "sizer", "asset_rules", "company_events")
-             for line in ((read_.get(name) or {}).get("lines") or []) if WAITS not in line]
+    steps = _changes(read_)
     if closed or steps:
         text = "; ".join([f"{c['ticker']} {c['kind']} {c['outcome']}" for c in closed[:4]]
                          + steps[:3])

@@ -125,3 +125,17 @@ def test_the_early_window_covers_the_european_releases():
     at = lambda d, h, m: watch.full_every(dt.datetime(2026, 12, d, h, m, tzinfo=dt.timezone.utc))  # noqa: E731
     assert at(31, 7, 0) == at(31, 5, 0) == watch.BUSY_MINUTES
     assert at(31, 9, 0) == at(26, 7, 0) == 60             # later, and on a Saturday
+
+
+def test_the_line_of_a_pass_says_what_it_read_again_and_changed():
+    """2026-12-31 14:17: 20 releases read again, volrustomig taken to nil, and the line said
+    0 new releases and 0 new filings."""
+    said = watch.sentence({
+        "seconds": 336.6, "look": {"asked": 146, "new": {"press": 0, "filings": 0, "fda": 1}},
+        "held": [{"ticker": "CABA", "name": "rese-cel", "reason": "paused"}],
+        "read": {"errors": [], "regulatory_events": {"read": 20, "decisions": 9},
+                 "asset_rules": {"lines": ["AZN Volrustomig: pos 0.05 to 0 (rule)",
+                                           "CABA rese-cel waits for you: paused"]}}})
+    assert "and 1 from FDA" in said and "read 20 announcements for a decision, 9 carried" in said
+    assert "changed AZN Volrustomig: pos 0.05 to 0 (rule)" in said
+    assert "1 waits for a person" in said and "CABA" not in said
