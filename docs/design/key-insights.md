@@ -36,6 +36,7 @@ A drug's name opens its card over the whole page: from Key assets, Loss of exclu
 | Foot | trials and results; rivals by disease; how we value it; news | the same |
 
 - One screen, no scroll. A list turns pages (`packed`), text ends on a whole line, a hint that does not fit is not drawn, and an empty panel gives its room away. Under 1,000 pixels a row of buttons picks the panel.
+- What it is and treats (31 Dec 2026): the mechanism; the approved uses by the label's own headings, one to a row, each opening its wording in place; what it is in trials for beyond the label, on one line with the phase; the boxed warning by its risk, only from the drug's own label; and one strip of dates, the label's a link to it.
 - The ring of colour is the page's: green for marketed, violet for pipeline. Reported sales are grey, the forecast is the drug's colour, and it fades after protection ends.
 - Every figure the page also shows is the page's own. The rest is `GET /companies/{t}/drugs`, which holds rows on file and says nothing where there is none.
 

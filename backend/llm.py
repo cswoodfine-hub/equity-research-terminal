@@ -471,6 +471,9 @@ def anthropic_text(message) -> str:
     stop = getattr(message, "stop_reason", None)
     if stop == "refusal":
         raise ValueError("anthropic declined the request (stop_reason refusal)")
+    if stop == "schema_enforcement_failed":
+        raise ValueError("anthropic's answer did not hold to the schema "
+                         "(stop_reason schema_enforcement_failed)")
     if not text and stop == "max_tokens":
         raise ValueError("anthropic used the whole token allowance before answering "
                          "(stop_reason max_tokens, no text)")
@@ -503,13 +506,19 @@ def _anthropic(system: str, user: str, max_tokens: int, reader: bool = False,
 SIZER_MODEL = os.getenv("SIZER_MODEL", "claude-opus-5-5")
 SIZER_CHECK_MODEL = os.getenv("SIZER_CHECK_MODEL", "claude-sonnet-5-5")
 SIZER_EFFORT = os.getenv("SIZER_EFFORT", "high")
+# The morning note and the morning read (morning.py): writing from facts already gathered, at
+# this model's own default effort.
+MORNING_MODEL = os.getenv("MORNING_MODEL", "claude-opus-5-6")
+MORNING_EFFORT = os.getenv("MORNING_EFFORT", "medium")
 
 
 def judge(system: str, user: str, schema: dict, model: str | None = None,
-          max_tokens: int = 4000) -> str:
+          max_tokens: int = 4000, effort: str | None = None, spent: dict | None = None) -> str:
     """One structured answer from a named Anthropic model, on record and cached
     (read_log): the sizer's call and its check. Raises where there is no key or the
-    call fails; the sizer then decides nothing and asks again on the next pass."""
+    call fails; the sizer then decides nothing and asks again on the next pass. ``effort``
+    is the sizer's unless given. ``spent`` is filled with the tokens the call used, and is
+    left empty where the answer came from the record."""
     import anthropic  # lazy, so the app runs without the SDK
 
     model = model or SIZER_MODEL
@@ -521,7 +530,7 @@ def judge(system: str, user: str, schema: dict, model: str | None = None,
     started = time.monotonic()
     request = {"model": model, "max_tokens": max_tokens, "system": system,
                "messages": [{"role": "user", "content": user}],
-               "output_config": {"effort": SIZER_EFFORT,
+               "output_config": {"effort": effort or SIZER_EFFORT,
                                  "format": {"type": "json_schema", "schema": schema}}}
     meta = {}
     try:
@@ -530,6 +539,8 @@ def judge(system: str, user: str, schema: dict, model: str | None = None,
         meta = {"model": getattr(message, "model", None),
                 "input_tokens": getattr(usage, "input_tokens", None),
                 "output_tokens": getattr(usage, "output_tokens", None)}
+        if spent is not None:
+            spent.update(meta)
         text = anthropic_text(message)
     except Exception as exc:
         _counted(exc)

@@ -292,9 +292,10 @@ def board_payload(api_base: str, p: dict, engine: str) -> dict:
     names = [t for t in p.get("tickers") or [] if t in p["companies"]]
     stakes = _together(api_base, {t: _company_path(t, "catalysts/stakes") for t in names},
                        STAKES_S)
-    runways = _together(api_base, {"all": "/runway"}, STAKES_S).get("all")
+    wide = _together(api_base, {"all": "/runway", "morning": "/morning/read"}, STAKES_S)
+    runways = wide.get("all")
     return BV.board(p, stakes, runways if isinstance(runways, list) else [], engine=engine,
-                    waiting=[t for t in names if stakes.get(t) is None])
+                    waiting=[t for t in names if stakes.get(t) is None], morning_read=wide.get("morning"))
 
 
 def card_payload(api_base: str, ticker: str) -> dict:

@@ -148,10 +148,14 @@ function lead() {
   $(".call").innerHTML = `<div class="top"><button class="w ${c.tone}" data-open="tier"${c.why ? ` title="${esc(c.why)}"` : ""}>${esc(c.word)}</button>${c.value ? `<button class="big" ${c.ours ? 'data-drop="value"' : 'data-open="note"'} title="${esc(c.tip)}">${esc(c.value)}</button>` : ""}
     <p class="say"><b>${esc(l.lead)}${l.move ? `<span class="${c.moveTone}">${esc(l.move)}</span>` : ""}${esc(l.rest)}</b>${c.asks ? ` ${esc(c.asks)}` : ""}</p></div>
     <div class="figs">${A.figures.map((x) => `<${x.go ? `button data-${ALL[x.go] ? "drop" : "open"}="${x.go}"` : "div"} title="${esc(x.tip)}"><b class="${x.tone || ""}">${esc(x.v).replace(" to ", "<em> to </em>")}</b><span class="el">${esc(x.k)}</span></${x.go ? "button" : "div"}>`).join("")}</div>`;
-  $(".lead .src").textContent = A.note.lead ? "" : A.note.source;
+  $(".lead .src").textContent = A.note.by || (A.note.lead ? "" : A.note.source);
 }
+/* A note in rows: the bottom line, then what changed, who else, our read and what is next.
+   A rewritten note has no rows and reads as paragraphs. */
+const inRows = (rows) => linkDrugs(`${A.note.lead ? `<p class="nl"><b>${esc(A.note.lead)}</b></p>` : ""}${rows.map(([k, t]) => `<div class="nr"><span class="m">${esc(k)}</span><span>${esc(t)}</span></div>`).join("")}`);
+const sentences = (t) => t.split(/(?<=[.;])(?<!\best\.) (?=[A-Z])/);
 const paras = () => A.note.paras.map((p, i) => [i === 0 && A.note.lead ? `<b>${esc(A.note.lead)}</b> ` : "", p]);
-const whole = () => linkDrugs(paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join(""));
+const whole = () => (A.note.rows || []).length ? inRows(A.note.rows) : linkDrugs(paras().map(([b, p]) => `<p>${b}${esc(p)}</p>`).join(""));
 const writeNote = (size, lines, html) => { const el = $(".note"); el.innerHTML = `<div class="tx" style="font-size:max(10.5px,${size}rem);line-height:${lines}">${html}</div>`; return el.firstChild.offsetHeight; };
 const noteHeight = () => { writeNote(1, 1.42, whole()); return $(".note").firstChild.offsetHeight; };
 /* The note at the largest size that fills its box. Where the smallest does not fit, whole
@@ -162,13 +166,22 @@ function note() {
   const fits = (size, lines, html) => writeNote(size, lines, html) <= el.clientHeight;
   for (let size = 1.1; size > 0.96; size -= 0.02) if (fits(size, 1.46, whole())) return;
   if (fits(0.96, 1.36, whole())) return;
-  const said = all.map(([b, p]) => [b, p.split(/(?<=[.;])(?<!\best\.) (?=[A-Z])/)]);
+  const more = '<button class="lk m" data-open="note">Read the rest</button>';
+  if ((A.note.rows || []).length) {                  // the longest row gives up a sentence first
+    const kept = A.note.rows.map(([k, t]) => [k, sentences(t)]);
+    while (kept.some((r) => r[1].length > 1)) {
+      kept.reduce((a, b) => (b[1].length > 1 && (a[1].length < 2 || b[1].join().length > a[1].join().length) ? b : a))[1].pop();
+      if (fits(0.96, 1.36, inRows(kept.map(([k, s]) => [k, s.join(" ").replace(/;$/, ".")])) + more)) return;
+    }
+    return;
+  }
+  const said = all.map(([b, p]) => [b, sentences(p)]);
   let left = said.reduce((n, p) => n + p[1].length, 0);
   while (left > 1) {
     left -= 1;
     let room = left;
     const html = said.map(([b, p]) => { const kept = p.slice(0, Math.max(0, room)); room -= p.length; return kept.length ? `<p>${b}${esc(kept.join(" ").replace(/;$/, "."))}</p>` : ""; }).join("");
-    if (fits(0.96, 1.36, linkDrugs(html) + '<button class="lk m" data-open="note">Read the rest</button>')) return;
+    if (fits(0.96, 1.36, linkDrugs(html) + more)) return;
   }
 }
 
@@ -445,7 +458,7 @@ const sentence = (t) => `${t[0].toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? 
 const list = (title, sub, body, cls = "") => `<h2>${title}</h2>${sub ? `<p class="m sub">${sub}</p>` : ""}<div class="full ${cls}">${body}</div>`;
 const pair = (k, v, tip) => `<div class="row pair"${tip ? ` title="${esc(tip)}"` : ""}><span class="m">${esc(k)}</span><span class="r">${esc(v)}</span></div>`;
 function openNote() {
-  drawer(`<h2>Morning note</h2><p class="m sub">${esc(A.note.source)}</p><div class="read">${whole()}</div>
+  drawer(`<h2>Morning note</h2><p class="m sub">${esc(A.note.source)}</p><div class="read">${whole()}</div>${A.note.sources ? `<h3>What each line rests on</h3>${A.note.sources.map(([k, from]) => `<div class="nr src"><span class="m">${esc(k)}</span><span>${from.map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.text)}</a>` : esc(x.text)).join(", ")}</span></div>`).join("")}` : ""}
     <p class="acts"><button class="btn" data-do="note">${asked === "note" ? "Writing the note" : "Rewrite note"}</button><button class="btn" data-do="sheet">${asked === "sheet" ? "Writing the tearsheet" : "Tearsheet"}</button></p><p class="m" role="status">${esc(A.said)}</p>
     <h3>All figures</h3>${A.note.figures.map(([k, v, tip]) => pair(k[0].toUpperCase() + k.slice(1), v, tip)).join("")}`);
   st.open = "note";

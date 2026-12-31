@@ -1,7 +1,7 @@
 name: Daily refresh
 # The title each run is listed under, by kind. deploy/trigger_refresh.py and the gate
 # job below both tell a refresh from a pulse pass by it.
-run-name: ${{ (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || (github.event.schedule == '30 12 * * 1-5' || github.event.schedule == '30 14 * * 1-5' || github.event.schedule == '45 21 * * 1-5' || inputs.news_only) && 'News pass' || 'Daily refresh' }}
+run-name: ${{ inputs.morning_trial && 'Morning notes trial' || (github.event.schedule == '17 9 * * 1-5' || inputs.pulse_only) && 'Daily pulse' || (github.event.schedule == '30 12 * * 1-5' || github.event.schedule == '30 14 * * 1-5' || github.event.schedule == '45 21 * * 1-5' || inputs.news_only) && 'News pass' || 'Daily refresh' }}
 
 # The differentiator is accumulated snapshot history, and a missed day is a hole no
 # source can backfill. This runs the whole-universe refresh on a schedule and commits
@@ -50,10 +50,14 @@ on:
         description: "Read the news (press feeds, filings, FDA and EMA, the readers) and publish, with no prices"
         type: boolean
         default: false
+      morning_trial:
+        description: "Write one morning's notes on the published database to see them and their cost; publish nothing"
+        type: boolean
+        default: false
 
 # One refresh at a time; a slow run must not overlap the next tick.
 concurrency:
-  group: daily-refresh
+  group: ${{ inputs.morning_trial && 'morning-notes-trial' || 'daily-refresh' }}
   cancel-in-progress: false
 
 permissions:
@@ -111,9 +115,40 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # One morning's notes on the published database, to read them and see what they cost. It
+  # restores that database, asks the model and prints the notes, the tokens and the cost in the
+  # run's log. It publishes nothing and commits nothing: its token can only read.
+  morning-trial:
+    if: inputs.morning_trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      MORNING_NOTES: 'on'
+      MORNING_BUDGET_USD: '5'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Restore the published database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download data-latest --pattern 'er_tool.db.gz' --dir "$RUNNER_TEMP"
+          gunzip -c "$RUNNER_TEMP/er_tool.db.gz" > backend/er_tool.db
+      - name: Write one morning's notes
+        run: python backend/morning.py --trial --print
+
   refresh:
     needs: gate
-    if: needs.gate.outputs.run == 'true'
+    if: needs.gate.outputs.run == 'true' && !inputs.morning_trial
     runs-on: ubuntu-latest
     env:
       # Which of the two schedules fired, as one flag the steps below read. A pulse pass
@@ -285,6 +320,21 @@ jobs:
         # actually fetched (backend/pulse_refresh.py).
         if: env.PULSE_ONLY == 'true'
         run: python backend/pulse_refresh.py
+
+      - name: Write the morning notes
+        # The morning note on each company and the morning read on the Universe tab
+        # (backend/morning.py), once the briefing above is in, so they reach the Mac with
+        # the database this pass publishes. Off until the owner sets the repository variable
+        # MORNING_NOTES to "on" (Settings > Secrets and variables > Actions > Variables):
+        # it asks a paid model, up to MORNING_BUDGET_USD a morning. A failure costs the day's
+        # notes and never the pass: the pages then show what they build themselves.
+        if: env.PULSE_ONLY == 'true' && vars.MORNING_NOTES == 'on'
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          MORNING_NOTES: 'on'
+          MORNING_BUDGET_USD: ${{ vars.MORNING_BUDGET_USD || '5' }}
+        run: python backend/morning.py
 
       - name: Read the news
         # The news pass in place of the refresh: one watch pass over the restored book

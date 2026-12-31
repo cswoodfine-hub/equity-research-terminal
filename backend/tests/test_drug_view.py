@@ -70,10 +70,36 @@ def test_only_a_web_address_is_a_link():
     assert not DV._safe("javascript:alert(1)")
 
 
-def test_a_label_filed_twice_is_printed_once():
-    once = "ACME is a vaccine indicated for prevention of herpes zoster in adults aged 50 years and older."
-    assert DV._once(f"{once} {once} 1 INDICATIONS") == once
-    assert DV._once(once) == once and DV._once(None) == ""
+def test_a_labels_heading_reads_as_a_line():
+    assert DV.use_title("Neoadjuvant Treatment of Resectable Non-Small Cell Lung Cancer (NSCLC)") == "Neoadjuvant treatment of resectable NSCLC"
+    assert DV.use_title("Classical Hodgkin Lymphoma (cHL)") == "Classical Hodgkin lymphoma"
+    assert DV.use_title("HER2-Positive Breast Cancer") == "HER2-positive breast cancer"
+    assert DV.use_title(None) == ""
+
+
+def test_a_use_is_its_lead_and_its_list():
+    row = lambda words: DV._uses([{"title": None, "words": words}])[0]
+    assert row("In combination with diet: to reduce excess body weight in adults. to treat sleep apnea in adults.") == {
+        "t": "", "lead": "In combination with diet:", "w": ["To reduce excess body weight in adults.", "To treat sleep apnea in adults."]}
+    assert row("\u2022 one thing it treats; or \u2022 another thing")["w"] == ["One thing it treats", "Another thing"]
+    assert row("Adults with H. pylori infection.") == {"t": "", "lead": "", "w": ["Adults with H. pylori infection."]}
+    # items of one list, with nothing standing over them, are all items; and two that differ by a word both stay
+    near = row("to treat squamous lung cancer after platinum. to treat non-squamous lung cancer after platinum.")
+    assert near["lead"] == "" and len(near["w"]) == 2
+    assert DV._uses(None) == []
+
+
+def test_a_boxed_warning_opens_with_its_risk():
+    said = DV._warning("RISK OF THYROID C-CELL TUMORS In rats, it causes tumors [see Warnings and Precautions (5.1)].", ["Acme"])
+    assert said == ["Risk of thyroid C-cell tumors", "In rats, it causes tumors."]
+    assert DV._warning("SERIOUS INFECTIONS ACME, an inhibitor, raises the risk.", ["Acme"]) == ["Serious infections", "ACME, an inhibitor, raises the risk."]
+    assert DV._warning("HEPATITIS B IN PATIENTS WITH HCV WARNING: HEPATITIS B IN PATIENTS WITH HCV Test all patients.", [])[0] == "Hepatitis B in patients with HCV"
+    assert DV._warning("Not suitable for direct injection.", ["Acme"]) == ["", "Not suitable for direct injection."]
+
+
+def test_a_diseases_own_name_keeps_its_capital():
+    assert DV.plain("Glycogen Storage Disease Type II") == "Glycogen storage disease type II"
+    assert DV.plain("Lymphoma, Hodgkin") == "Hodgkin lymphoma"
 
 
 def test_a_name_opens_its_own_drug():

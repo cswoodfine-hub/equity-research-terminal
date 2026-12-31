@@ -9118,6 +9118,10 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
         facts.append("not modelled; no consensus on file")
     paras.append(" ".join(p1))
 
+    # The same lines under the headings the morning note uses (morning.py), for a company
+    # with no note on file: the page keeps one layout whoever wrote it.
+    read_rest = " ".join(p1)[len(lead):].strip()
+
     # 2. The trading, with the month's news beside it.
     p2 = []
     day, month, year = series.get("day_move"), _ki_month_move(series), series.get("year_move")
@@ -9290,11 +9294,13 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
                   for e in ahead_ev]
     lose = loss.get("text") or ""
     facts += loss.get("facts") or []
+    rests = " ".join(p3)
     if nxt and lose:
         p3.append(f"{nxt[:1].upper() + nxt[1:]}; {lose}.")
     elif nxt or lose:
         text = nxt or lose
         p3.append(text[:1].upper() + text[1:] + ".")
+    ahead_line = " ".join(p3)[len(rests):].strip()
     co = company or {}
     if co.get("rank") is not None and (cohort or {}).get("noun"):
         g = _ki_metric(co, ("rev_growth",))
@@ -9337,7 +9343,10 @@ def _ki_brief(ticker: str, series: dict, rated: dict, call: dict, rel_3m: dict,
                          breaks, events, risks, company, cohort, street, modelled, unrated,
                          failed, rel_1m, expiries, rating_failed, coverage, business,
                          news_said=1)
-    return {"paragraphs": paras, "lead": lead, "facts": "\n".join(facts)}
+    rows = [[k, v] for k, v in (("Changed", " ".join(p2)),
+                                ("Our read", f"{read_rest} {rests}".strip()),
+                                ("Next", ahead_line)) if v]
+    return {"paragraphs": paras, "lead": lead, "rows": rows, "facts": "\n".join(facts)}
 
 
 def _ki_standing(metric: dict, margin: bool = False) -> str:
@@ -10138,6 +10147,7 @@ _KI_READS = {
     "exclusivities": "exclusivities", "breakpoints": "breakpoints", "events": "comps-context",
     "programmes": "programmes", "trial costs": "development", "sales forecast": "forecast-board",
     "readout odds": "catalysts/stakes", "share moves": "readout-ranges", "recent sales": "sales-to-date", "deals": "acquisitions",
+    "morning": "morning",
     "China deals": "china-bd", "news": "news", "chart events": "price-events", "drugs": "drugs",
 }
 
@@ -10330,7 +10340,9 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
             paras[0] = paras[0][len(lead):].strip()
         else:
             lead = ""
-        note = {"lead": lead, "paras": paras, "source": "From the figures on this page"}
+        note = {"lead": lead, "paras": paras, "rows": brief.get("rows") or [],
+                "source": "From the figures on this page"}
+        note = IV.morning(got["morning"], sotp.get("equity_per_share")) or note
     note["figures"] = [[str(k).split(" · ")[0], " · ".join([str(v)] + str(k).split(" · ")[1:]), tip]
                        for v, k, _, tip in figures + business if v and v != _KI_EMPTY]
 

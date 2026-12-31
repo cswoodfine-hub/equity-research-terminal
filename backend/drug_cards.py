@@ -22,6 +22,7 @@ import db
 import fx
 import indication_mapping
 import ira
+import label_uses
 import landscape
 import loe
 
@@ -58,6 +59,8 @@ def clip(text, most: int) -> str:
 
 
 # ---- what a label treats -------------------------------------------------------------------
+# One word, so that small cell lung cancer is not read out of "non-small cell lung cancer".
+_NON_SMALL = re.compile(r"\bnon[- \u2010-\u2013]small\b", re.I)
 # A label also names diseases it does not treat: what its patients have as well, and the
 # events it lowers the risk of. Those words are cut before a disease is looked for.
 _ASIDE = re.compile(r"\b(?:associated with|(?:to )?reduc(?:e|ing) the risk of|"
@@ -75,6 +78,7 @@ def _label_sentences(text: str) -> tuple:
     # A number is a disease's own only after "type" or "stage": a section's number, or the 1
     # of "peptide-1", would read type 2 diabetes as type 1 as well.
     said = re.sub(r"(?<!type )(?<!type)(?<!stage )\b\d[\d.]*\b", " ", said, flags=re.I)
+    said = _NON_SMALL.sub("nonsmall", said)
     for part in re.split(r"(?<=[.;:])\s+|\u2022|\(\s*[, ]*\)", said):
         if _NOT_FOR.search(part):
             continue
@@ -88,19 +92,24 @@ def _label_sentences(text: str) -> tuple:
 
 @functools.lru_cache(maxsize=4096)
 def _disease_words(name: str) -> frozenset:
-    return frozenset(indication_mapping.tokens(name or ""))
+    return frozenset(indication_mapping.tokens(_NON_SMALL.sub("nonsmall", name or "")))
 
 
 def treats(text: str, name: str) -> bool:
     """Whether one sentence of the label carries every word of the disease's name."""
     want = _disease_words(name)
     want = want - {"disorder"} or want
+    # The registry's "Carcinoma, Non-Small-Cell Lung" is a label's "non-small cell lung cancer".
+    # Only where three other words name it: "squamous cell" alone is said of many cancers.
+    if "carcinoma" in want and len(want) > 3:
+        want = (want - {"carcinoma"}) | {"neoplasm"}
     return bool(want) and any(want <= s for s in _label_sentences(text or ""))
 
 
 _YOUNG = {"pediatric", "paediatric", "childhood"}
 # Names in the book's list that are a sign or a tissue and not a disease of their own.
-_LOOSE = {"body weight", "fibrosis", "adenocarcinoma", "carcinoma in situ", "neoplastic processes"}
+_LOOSE = {"body weight", "fibrosis", "adenocarcinoma", "carcinoma in situ", "neoplastic processes",
+          "death", "neoplasm, residual"}
 # Weight lost to an illness is a label's own use (Megace) and the opposite of obesity's.
 _ON_TRIALS_ONLY = {"weight loss", "body weight changes"}
 _NOT_FOR = re.compile(r"\bnot (?:limited|recommended|for use|indicated|been|studied|established)\b|should not", re.I)
@@ -327,7 +336,9 @@ def _diseases(conn, ids: list, vocabulary: dict, labels: dict, marketed: set) ->
                                                        "phase": None, "label": False, "lead": 0})
             row.update(phase=r["phase"], lead=r["is_lead"] or 0)
         rank = landscape._PHASE_RANK
+        # Hepatocellular carcinoma is the registry's "Liver Neoplasms" by its closer name.
         words = {i: _disease_words(d["name"]) for i, d in held.items()}
+        words = {i: w | {"liver"} if "hepatocellular" in w else w for i, w in words.items()}
         # A wider name goes where a closer one is as far along: it is the same studies.
         kept = [d for i, d in held.items() if d["label"] or not any(
             j != i and _wider(words[i], words[j])
@@ -622,6 +633,9 @@ def cards(db_path, ticker: str) -> dict | None:
                    ("mechanism", "target", "route", "molecule_type", "epc_class")}
             warning = next(iter(held.get("boxed_warning", [])), None)
             lab = label_rows.get(a)
+            # The warning is stored by ingredient, off the first label found: Jardiance's was a
+            # metformin combination's. Only one read off the drug's own label is its own.
+            own = bool(warning and lab and lab["setid"] and lab["setid"] in (warning.get("url") or ""))
             mine, targets = {n.casefold() for n in names[a]}, {x.casefold() for x in say["target"]}
             rivals, seen = [], set()
             for d in first[a]:
@@ -640,9 +654,10 @@ def cards(db_path, ticker: str) -> dict | None:
                     re.sub(r"\s*\[EPC\]", "", x) for x in say["epc_class"]],
                 "mechanismSource": (held.get("mechanism") or held.get("epc_class") or [{}])[0].get("url") or "",
                 "warning": clip(re.sub(r"^\s*(?:BOXED )?WARNING:?\s*", "", warning["value"], flags=re.I), 360)
-                if warning else "",
-                "label": {"text": clip(re.sub(r"^\s*1\s+INDICATIONS\s+(?:AND|&)\s+USAGE\s*", "",
-                                              labels[a] or "", flags=re.I), 900),
+                if own else "",
+                "warningElsewhere": bool(warning and r["is_marketed"]) and not own,
+                "label": {"uses": [dict(u) for u in label_uses.uses(
+                              labels[a], (r["brand_name"] or "", r["generic_name"] or ""))],
                           "as_of": lab["effective_time"] or "",
                           "url": f"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={lab['setid']}"
                           if lab["setid"] else ""} if lab and labels[a] else None,
