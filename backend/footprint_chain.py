@@ -320,7 +320,8 @@ class Medicine:
         return min(at, key=lambda s: (_km(middle, s), s["id"]))["id"]
 
     def say(self, able: int) -> str:
-        """The chain in a sentence: how many places it passes through, and who can give it."""
+        """The chain in a sentence: how many places are on file for it, and who can give it. Never
+        that it goes through them all, since several can do the same step."""
         name = self.product["name"]
         held = sorted({p["site"] for s in self.steps for p in s["places"]
                        if (p["stage"] == LIVE) == self.on_sale})
@@ -344,15 +345,14 @@ class Medicine:
         if held and all(p["market"] == ["China"] for p in ahead if p["stage"] == LIVE):
             when = f"FDA decides by {_day(self.due['date'])}, and no" if self.due else "No"
             return f"{name} is made {where} for China. {when} plant for the US is on file."
-        known = f"{'one known place' if len(held) == 1 else f'{len(held)} known places'} {where}"
+        known = (f"{'One place is' if len(held) == 1 else f'{len(held)} places are'} on file "
+                 f"for {name}, {where}")
         if able:
             centres = f"{able} named US centre{'s' if able > 1 else ''}"
             if not held:
                 return f"No plant is on file for {name}. {centres} can give it."
-            return (f"{name} goes through {known}, then to {'one of ' if able > 1 else ''}"
-                    f"{centres} that can give it.")
-        return (f"{name} goes through {known} on its way to patients." if held else
-                f"No plant is on file for {name} yet.")
+            return f"{known}, and {centres} that can give it."
+        return f"{known}." if held else f"No plant is on file for {name} yet."
 
     def where(self, held: list) -> str:
         """The town of a single place, the country several share, or how many countries."""
@@ -373,7 +373,9 @@ class Medicine:
             live = [p for p in step["places"] if p["stage"] == LIVE]
             for place in live if self.on_sale else step["places"]:
                 self.trouble(step, what, place)
-            if len(live) == 1 and live[0]["sole"] in ("", "one_of_two"):
+            if any(self.links[i]["part"] for p in live for i in p["links"]):
+                self.several(step)
+            elif len(live) == 1 and live[0]["sole"] in ("", "one_of_two"):
                 self.alone(step, what, live[0])
             if not live and step["places"] and self.on_sale:
                 self.unsure(step, what)
@@ -473,8 +475,42 @@ class Medicine:
             text = (f"One plant on file is known to make {what}: {town}. "
                     f"{'Another is' if len(named) == 1 else 'Others are'} named but not confirmed.")
         else:
-            text = f"{one} No source names a second."
+            text = f"{one} No second is on file."
         self.note("flag", step["id"], 2, text)
+
+    def several(self, step: dict) -> None:
+        """A medicine of several active ingredients: each with a single plant in use on file, the
+        plants whose source does not say which they make, and how many have no plant at all."""
+        rows = [row for row in self.product["sites"] if row.get("jobs")]
+        live = [row for row in rows if row["counted"]]
+        of = next(row["part"]["of"] for row in rows if row.get("part"))
+        made = {job: job.split(":")[1] for row in live for job in row["jobs"] if ":" in job}
+        left = of - len([name for name in made.values() if name])
+        rest = "ingredient" if left == 1 else f"{words.SMALL[left]} ingredients"
+        unsaid = [self.sites[row["site"]]["city"] for row in live
+                  if row.get("part") and not row["part"]["names"]]
+        towns = words.listed(list(dict.fromkeys(unsaid)))
+        for job, name in sorted(made.items()):
+            what = name or f"its other {rest}"
+            who = {row["site"] for row in rows if job in row["jobs"]}
+            places = [p for p in step["places"] if p["site"] in who]
+            using = [p for p in places if p["stage"] == LIVE]
+            if len(using) == 1 and unsaid:
+                self.note("flag", step["id"], 2, f"One plant on file is known to make {what}: "
+                          f"{self.sites[using[0]['site']]['city']}. {towns} may too.")
+            elif len(using) == 1:
+                self.alone({**step, "places": places}, what, using[0])
+        if unsaid and made:
+            makes = "plant" if len(unsaid) == 1 else "plants"
+            self.note("flag", step["id"], 2, f"{words.SMALL[len(unsaid)].capitalize()} more "
+                      f"{makes}, in {towns}, {'makes' if len(unsaid) == 1 else 'make'} an "
+                      "ingredient, and no source read says which.")
+        elif unsaid:
+            self.note("flag", step["id"], 2, f"No source read says which of its {words.SMALL[of]} "
+                      f"ingredients are made at {towns}.")
+        elif left and "" not in made.values():
+            self.note("muted", step["id"], 5,
+                      f"No source read names a plant for its other {rest}.")
 
     def unsure(self, step: dict, what: str) -> None:
         """Plants that are lined up, or named with no word that they make it."""

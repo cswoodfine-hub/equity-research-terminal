@@ -26,6 +26,19 @@ test("a medicine is as safe as its thinnest step, and only a source makes a plan
   assert.equal(digest(lost).medicine("3").verdict, "none");
 });
 
+test("a medicine of several ingredients is as safe as the one that fewest plants make", () => {
+  const verdict = (...jobs) => {
+    const p = page(), [first] = p.products[1].sites;
+    p.products[1].sites = jobs.map((made, i) => ({...first, site: ["north", "river", "river2"][i], jobs: made}));
+    return digest(p).medicine("2").verdict;
+  };
+  assert.equal(verdict(["api:salt"], ["api:base"]), "one", "two plants, and one for each ingredient");
+  assert.equal(verdict(["api:base", "api:salt"], ["api:base", "api:salt"]), "more");
+  assert.equal(verdict(["api:salt"], ["api:salt"], ["api:base"]), "one");
+  assert.equal(verdict(["api?north"], ["api?river"]), "unsure", "no source says which either makes");
+  assert.equal(verdict(["api:salt"], ["api?river"]), "one");
+});
+
 test("a plant weighs what uses it, and apart from that what has no other plant on file", () => {
   const d = digest(P), {plants} = d;
   assert.deepEqual(plants.slice(0, 2).map((x) => [x.id, x.share, x.aloneShare, x.uses.map((m) => m.name), x.alone.map((m) => m.name)]),

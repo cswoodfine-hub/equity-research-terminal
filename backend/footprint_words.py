@@ -101,9 +101,56 @@ def _half(steps: set) -> str:
             "finished dose" if steps <= FINISHED else "")
 
 
-def _made(names: list, steps: set, where: str) -> str:
-    """Medicines and where they are made, naming the half where the plant does only one."""
-    half = _half(steps)
+# How a row's note says that a plant makes some of a medicine's several active ingredients, all of
+# them, or an unknown one (footprint/README.md, rule 20).
+SOME = re.compile(r"(?:^|\. )([^.]+), (one|two|three) of its (two|three|four) ingredients\b")
+UNSAID = re.compile(r"\bwhich of its (two|three|four) ingredients\b")
+EVERY = re.compile(r"\b(Both|All (?:three|four)) of its ingredients\b")
+
+
+def part(note: str) -> dict | None:
+    """Which of a medicine's active ingredients a plant makes, where it is not said to make them
+    all: their names, none where the source does not say, and how many the medicine has."""
+    some, unsaid = SOME.search(note), UNSAID.search(note)
+    if some:
+        return {"names": [_lower(name) for name in re.split(", | and ", some[1])],
+                "of": SMALL.index(some[3])}
+    return {"names": [], "of": SMALL.index(unsaid[1])} if unsaid else None
+
+
+def jobs(rows: list) -> None:
+    """What each plant does for a medicine with several active ingredients, one job an ingredient
+    (``api:emtricitabine``), so that a plant is only ever a second for the same one. Where the
+    source does not say which it makes, the job is its own (``api?ansan-yuhan``), and only a plant
+    that makes them all is known to do it too. Any other row's one job is its step."""
+    for step in {row["step"] for row in rows if row.get("part")}:
+        here = [row for row in rows if row["step"] == step]
+        some = [row for row in here if row.get("part")]
+        names = sorted({name for row in some for name in row["part"]["names"]})
+        for row in some:
+            row["jobs"] = ([f"{step}:{name}" for name in row["part"]["names"]]
+                           or [f"{step}?{row['site']}"])
+        every = sorted({job for row in some for job in row["jobs"]})
+        if len(names) < some[0]["part"]["of"]:
+            every.append(f"{step}:")            # the ingredients that no row names
+        for row in here:
+            row.setdefault("jobs", every)
+
+
+def _made(names: list, does: dict, where: str, some: set = frozenset()) -> str:
+    """Medicines and where they are made, naming the half where the plant does only one.
+    ``does`` is the steps done there for each, and ``some`` the medicines with more active
+    ingredients than the plant is known to make: nothing may read as all of those made there."""
+    halves, partly = {_half(does[name]) for name in names}, bool(some & set(names))
+    half = halves.pop() if len(halves) == 1 else None
+    if partly and half and does[names[0]] <= INGREDIENT:
+        return (f"{_medicines(names)} at least one of its active ingredients made {where}"
+                if len(names) == 1 else
+                f"{_medicines(names).rstrip(',')}, each with at least one active ingredient "
+                f"made {where}")
+    if half is None or partly:
+        how = "partly" if len(names) == 1 else "wholly or partly"
+        return f"{_medicines(names)} made {how} {where}"
     if not half:
         return f"{_medicines(names)} made {where}"
     if len(names) > 3:
@@ -228,9 +275,10 @@ def _covered(page: dict) -> str:
     if not revenue["total"] or revenue["placed_share"] is None or not revenue["unplaced"]:
         return ""
     largest = revenue["unplaced"][0]
+    # Not "the largest gap": sales that a company does not split by product can be far larger.
     return (f"Plants are on file for {revenue['placed_share']:.0%} of {revenue['total']['year']} "
-            f"revenue; {largest['name']}, {money(largest['value'], largest['unit'])}, is the "
-            "largest gap.")
+            f"revenue; the largest product without one is {largest['name']}, "
+            f"{money(largest['value'], largest['unit'])}.")
 
 
 def _coming(page: dict, drugs: list) -> str:
@@ -252,21 +300,30 @@ def _whereabouts(sites: list) -> str:
     return f"{every} are in {spoken(sites[0]['country_name'])}."
 
 
+def _step(job: str) -> str:
+    """The step a job is part of."""
+    return re.split("[:?]", job)[0]
+
+
 def _steps(page: dict, site: str, drugs: list) -> dict:
-    """Each medicine made at a site: the steps done there, and the other plants on file that
-    do each of them."""
+    """Each medicine made at a site: the jobs done there, and the other plants on file that do
+    each of them. A job is a step, or one ingredient of a medicine that has several."""
     out: dict = {}
     for product in page["products"]:
         if product["name"] in drugs:
-            made = [x for x in product["sites"] if x["counted"]]
+            made = [(x["site"], x.get("jobs") or [x["step"]]) for x in product["sites"]
+                    if x["counted"]]
             out[product["name"]] = {
-                step: {x["site"] for x in made if x["step"] == step and x["site"] != site}
-                for step in {x["step"] for x in made if x["site"] == site}}
+                job: {other for other, does in made if job in does and other != site}
+                for here, mine in made if here == site for job in mine}
     return out
 
 
 def _backup(steps: dict) -> str:
-    """Whether another plant on file does the same for the medicines a plant makes."""
+    """Whether another plant on file does the same for the medicines a plant makes. Where no
+    source says which ingredient a plant makes, another is only not known to make the same."""
+    unsure = any("?" in job for of in steps.values() for job, others in of.items() if not others)
+    does, do = ("is known to do", "are known to do") if unsure else ("does", "do")
     backed = [name for name, of in steps.items() if of and all(of.values())]
     if len(steps) == 1:
         of = next(iter(steps.values()))
@@ -275,19 +332,29 @@ def _backup(steps: dict) -> str:
             split = "" if all(doing == others for doing in of.values()) else " between them"
             return (f"{_upper(_count(len(others), 'other plant'))} on file "
                     f"{'does' if len(others) == 1 else 'do'} the same{split}.")
-        half = _half({step for step, others in of.items() if not others})
-        return ("No other plant on file does the same." if not half or not any(of.values()) else
+        alone = [job for job, others in of.items() if not others]
+        half = _half({_step(job) for job in alone})
+        if not half or unsure or not any(of.values()):
+            return f"No other plant on file {does} the same."
+        named = [job.split(":")[1] for job in alone if ":" in job]
+        return (f"No other plant on file makes its {_and(named)}." if all(named) and named else
                 f"No other plant on file makes its {half}.")
     some, whole = _number(len(backed)), _number(len(steps))
     if not backed:
         part = sum(any(of.values()) for of in steps.values())
         return (f"Other plants on file do part of the work for {_number(part)} of the {whole}, "
                 "and all of it for none." if part else
-                "No other plant on file does the same for any of them.")
+                f"No other plant on file {does} the same for any of them.")
     if some == whole:
         some = "both" if len(steps) == 2 else f"all {whole}"
         return f"Other plants on file do the same for {some}."
-    return f"Other plants on file do the same for {some} of the {whole}."
+    return f"Other plants on file {do} the same for {some} of the {whole}."
+
+
+def _some(page: dict, site: str) -> set:
+    """The medicines with more active ingredients than a plant is known to make."""
+    return {p["name"] for p in page["products"]
+            if any(x["site"] == site and x["counted"] and x.get("part") for x in p["sites"])}
 
 
 def doing(sites: list, stage: str) -> tuple:
@@ -406,8 +473,9 @@ def plants(page: dict) -> tuple:
     share = sole["revenue"]["only_share"] or 0
     if share < LEADS:
         does = _steps(page, top["id"], held["products"])
-        said = _made(held["products"], {step for of in does.values() for step in of},
-                     f"in {top['place']}")
+        said = _made(held["products"], {name: {_step(job) for job in of}
+                                        for name, of in does.items()},
+                     f"in {top['place']}", _some(page, top["id"]))
         return (f"{held['share']:.0%} of {_owned(name)} {held['year']} revenue, "
                 f"{money(held['value'], held['unit'])}, comes from {said}.",
                 " ".join(filter(None, (
@@ -419,7 +487,8 @@ def plants(page: dict) -> tuple:
     alone = [l for l in sole["links"] if l["mine"] and l["counted"] and l["product"] in drugs
              and l["sole"] in ("only", "own_only")]
     whose = f"{name} plant" if any(l["sole"] == "own_only" for l in alone) else "plant"
-    said = _made(drugs, {l["step"] for l in alone}, f"at only one {whose}: {sole['place']}")
+    said = _made(drugs, {name: {l["step"] for l in alone if l["product"] == name}
+                         for name in drugs}, f"at only one {whose}: {sole['place']}")
     # The plant with no second is not always the one that most of the sales pass through.
     wider = (f"Medicines bringing in {held['share']:.0%} pass through {top['place']}."
              if top["id"] != sole["id"] and held["share"] - share >= LEADS else "")
@@ -687,13 +756,21 @@ def china(page: dict) -> tuple:
     return facts[0], " ".join(facts[1:3])
 
 
+def _of_them(links: list) -> str:
+    """What these rows make of their medicines, to go before the names, or nothing where they
+    make both halves. A plant can make one of a medicine's several active ingredients."""
+    half = _half({l["step"] for l in links})
+    if half == "active ingredient" and any(l.get("part") for l in links):
+        return f"at least one {half} of "
+    return f"the {half} of " if half else ""
+
+
 def _there(page: dict, sites: list) -> str:
     """Its plants and suppliers in China, and whether one is known to supply the US."""
     name, read = page["name"], page["china"]
     if len(sites) == 1 and sites[0]["group"] == "contract":
-        half = _half({l["step"] for l in sites[0]["links"] if l["mine"] and l["counted"]})
-        made = (f", which makes {f'the {half} of ' if half else ''}{_and(read['made'])}"
-                if read["made"] else "")
+        done = _of_them([l for l in sites[0]["links"] if l["mine"] and l["counted"]])
+        made = f", which makes {done}{_and(read['made'])}" if read["made"] else ""
         return f"One {name} supplier is in China: {sites[0]['operator']}{made}."
     whole = sum(1 for s in page["sites"] if s["built"])
     some = len(sites) < whole
@@ -702,10 +779,10 @@ def _there(page: dict, sites: list) -> str:
             f"Every {name} plant on file is in China")
     sold = read["to_us"]
     if sold:
-        half = _half({l["step"] for s in sites for l in s["links"]
-                      if l["mine"] and l["counted"] and {"US", "World"} & set(l["market"])})
-        return (f"{lead}, and {f'the {half}' if half else 'part or all'} of {_and(sold)}, sold in "
-                "the US, is made there.")
+        done = _of_them([l for s in sites for l in s["links"]
+                         if l["mine"] and l["counted"] and {"US", "World"} & set(l["market"])])
+        return (f"{lead}, and {done or 'part or all of '}{_and(sold)}, sold in the US, is made "
+                "there.")
     return f"{lead}, {'not' if len(sites) == 1 else 'none'} known to supply the US."
 
 

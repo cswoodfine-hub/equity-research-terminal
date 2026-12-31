@@ -655,7 +655,7 @@ function placesPanel(page, m, act) {
       ? [h("p", {class: "sc-named"}, `${x.id === "sold" ? "Sold on by" : "Named without a plant:"} ${list(x.named)}`)]
       : []),
   ]);
-  return panel("places", "Every place it goes through", null, null, {
+  return panel("places", "Every place on file for it", null, null, {
     grow: 6,
     cls: "sc-places",
     rows,

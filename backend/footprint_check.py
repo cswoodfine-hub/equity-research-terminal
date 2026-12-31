@@ -25,7 +25,7 @@ from footprint import (COUNTRIES, COUNTRY_KINDS, KEYS, MAKING_AREAS, OFFICIAL, P
 from footprint_chain import CENTRE_KINDS, GIVES, KEEP, MADE_FROM, STATES, THERAPIES, TOLD
 from footprint_places import GROUPS
 from footprint_views import MEASURES, NOWHERE, REST, spread
-from footprint_words import money
+from footprint_words import EVERY, INGREDIENT, SMALL, SOME, money, part
 
 SEED = ROOT / "data" / "companies_seed.csv"
 OUTLINES = ROOT / "frontend" / "components" / "footprint" / "vendor" / "countries-50m.json"
@@ -49,9 +49,10 @@ SUBJECTS = {"site": "sites", "role": "roles", "link": "links", "event": "events"
             "list": "centre_lists"}
 FIELDS = {"site": ("since", "size", "staff", "capacity", "hazard"), "link": ("sole",),
           "therapy": ("centres_note", "ready", "given"), "list": ("stated",)}
-# Evidence about a figure by country that is not for the figure itself: that a total's document
-# gives its parts too, line by line, and that a region's countries are the company's own list.
-ASIDE = {"area": ("parts", "covers")}
+# Evidence about a row that is not for the row itself: that a total's document gives its parts
+# too, line by line, that a region's countries are the company's own list, and which of a
+# medicine's ingredients a plant makes, read from another medicine's record or FDA's list.
+ASIDE = {"area": ("parts", "covers"), "link": ("part",)}
 # What the page prints in our own words, held to the house style.
 OWN_WORDS = {"sites": ("name", "size", "staff", "capacity", "hazard", "note"), "roles": ("uses",),
              "links": ("note",), "events": ("title", "detail"),
@@ -161,8 +162,9 @@ def problems(book: dict | None = None, conn=None, outlines=None) -> list:
     """Every fault found, one line each. An empty list is a pass."""
     book = book or load()
     ids = {table: {row[key] for row in book[table]} for table, key in KEYS.items()}
-    return (_shape(book, ids) + _places(book, outlines) + _tied(book, ids) + _areas(book)
-            + _chains(book, ids, outlines) + _products(book, conn) + _evidence(book, ids))
+    return (_shape(book, ids) + _places(book, outlines) + _tied(book, ids) + _parts(book)
+            + _areas(book) + _chains(book, ids, outlines) + _products(book, conn)
+            + _evidence(book, ids))
 
 
 def _name(table: str, row: dict) -> str:
@@ -257,7 +259,7 @@ def _tied(book: dict, ids: dict) -> list:
             for r in book["sites"] if r["site_id"] in tied and "says which medicines" in r["note"]]
     for row in book["links"]:
         markets = set(filter(None, row["market"].split(";")))
-        if (not markets <= {"US", "EU", "World", "Asia", "China"}
+        if (not markets <= {"US", "EU", "World", "Asia", "China", "NZ"}
                 or (not markets and row["stage"] != "planned")):
             out.append(f"{_name('links', row)}: market is {row['market'] or 'blank'}")
     # The page gathers a medicine's plants, origins and dates by its name.
@@ -282,6 +284,35 @@ def _tied(book: dict, ids: dict) -> list:
             out.append(f"{_name('projects', row)}: shares its amount with no such project")
         if not row["due_text"]:
             out.append(f"{_name('projects', row)}: says nothing on when")
+    return out
+
+
+def _parts(book: dict) -> list:
+    """Where a medicine has several active ingredients and one plant is not known to make them
+    all, every plant that makes one says which (footprint/README.md, rule 20)."""
+    out, held = [], {}
+    for row in book["links"]:
+        made, every = part(row["note"]), EVERY.search(row["note"])
+        have = made["of"] if made else 2 if every and every[1] == "Both" else \
+            SMALL.index(every[1].split()[1]) if every else 0
+        if row["step"] in INGREDIENT:
+            held.setdefault((row["ticker"], row["product"], row["step"]), []).append((row, have))
+        elif have:
+            out.append(f"{_name('links', row)}: says which ingredient, and makes none")
+        if made and made["names"]:
+            told = SMALL.index(SOME.search(row["note"])[2])
+            if len(made["names"]) != told or told >= have:
+                out.append(f"{_name('links', row)}: names {len(made['names'])}, and says "
+                           f"{told} of {have}")
+        if made and row["sole"] in ("only", "own_only"):
+            out.append(f"{_name('links', row)}: the only plant, and not of every ingredient")
+    for rows in held.values():
+        counts = {have for _, have in rows if have}
+        if len(counts) > 1:
+            out.append(f"{_name('links', rows[0][0])}: its rows give {sorted(counts)} ingredients")
+        if any(part(row["note"]) for row, _ in rows):
+            out += [f"{_name('links', row)}: does not say which ingredient, and others do"
+                    for row, have in rows if not have]
     return out
 
 

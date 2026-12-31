@@ -9,6 +9,7 @@ import pytest
 
 import footprint
 import footprint_chain as chain
+import footprint_words as words
 from test_footprint import conn, page, path  # noqa: F401  the small book and its pages
 
 PILOT = ("BMRN", "KRYS", "LEGN", "JNJ", "VKTX", "REGN", "INCY", "NVO", "SNY")
@@ -74,8 +75,8 @@ def test_the_only_plant_is_the_companys_word_and_one_on_file_is_not(page):
         "text": "Novato is the only plant that makes the active ingredient, by the company's own "
                 "account."}
     assert {"tone": "flag", "step": "fill",
-            "text": "One plant on file for the finished dose: Ravensburg. No source names a "
-                    "second."} in vimizim["weak"]
+            "text": "One plant on file for the finished dose: Ravensburg. No second is on "
+                    "file."} in vimizim["weak"]
     assert not any("only plant that makes" in text for text in _said(vimizim))
 
 
@@ -95,6 +96,40 @@ def test_a_plant_named_with_no_word_that_it_makes_it_is_not_passed_over(page):
                     "are named but not confirmed.",
                     "One plant on file for the active ingredient: Torrance. The company says it "
                     "has two."]
+
+
+def test_a_second_plant_for_one_ingredient_is_no_second_for_another():
+    """Akeega holds two. Geel makes one of them and two plants the other, so two more that make an
+    ingredient and don't say which can't be passed over, and can't be counted either."""
+    def said(**makes):
+        """The notes for a medicine of two: what each plant makes, "" where it isn't said."""
+        rows = [{"site": k, "step": "api", "counted": True,
+                 "part": {"names": v.split(";") if v else [], "of": 2} if v != "both" else None}
+                for k, v in makes.items()]
+        words.jobs(rows)
+        out = []
+        made = SimpleNamespace(sites={k: {"city": k.capitalize()} for k in makes},
+                               product={"sites": rows}, coming=lambda step: "",
+                               note=lambda *row: out.append(row[-1]))
+        made.alone = lambda *row: chain.Medicine.alone(made, *row)
+        chain.Medicine.several(made, {"id": "ingredient", "places": [
+            {"site": k, "stage": "commercial", "sole": ""} for k in makes]})
+        return out
+
+    assert said(geel="abiraterone", shanghai="niraparib", changzhou="niraparib") == [
+        "One plant on file for abiraterone: Geel. No second is on file."]
+    assert said(geel="abiraterone", shanghai="niraparib", linhai="", xianju="") == [
+        "One plant on file is known to make abiraterone: Geel. Linhai and Xianju may too.",
+        "One plant on file is known to make niraparib: Shanghai. Linhai and Xianju may too.",
+        "Two more plants, in Linhai and Xianju, make an ingredient, and no source read says which."]
+    assert said(limerick="", rensselaer="") == [
+        "No source read says which of its two ingredients are made at Limerick and Rensselaer."]
+    assert said(brandon="estrogens", newbridge="estrogens") == [
+        "No source read names a plant for its other ingredient."]
+    # A plant that makes both is a second for either, and the one plant for what no other makes.
+    assert said(geel="abiraterone", shanghai="both") == [
+        "One plant on file for its other ingredient: Shanghai. No second is on file."]
+    assert said(geel="abiraterone", shanghai="both", changzhou="niraparib") == []
 
 
 def test_what_fda_found_at_a_plant_is_told_where_the_medicine_is_made(page):
@@ -227,7 +262,8 @@ def test_a_list_counts_the_centres_that_can_give_it(page):
     assert len(chain.STATES) == 50 and has <= set(chain.STATES) | {"DC", "PR"}
     assert set(listed["without"]) == set(chain.STATES) - has    # the capital is not a state
     assert listed["rating"] and listed["evidence"]
-    assert "one of 172 named US centres" in _medicine(page("LEGN"), "Carvykti")["say"]
+    assert _medicine(page("LEGN"), "Carvykti")["say"].endswith(
+        " countries, and 172 named US centres that can give it.")
     mine = [row for row in got["compare"] if row["mine"]]
     assert [(r["key"], r["n"]) for r in mine] == [("carvykti", 172)]
 

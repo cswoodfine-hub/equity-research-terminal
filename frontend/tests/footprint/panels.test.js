@@ -120,12 +120,33 @@ test("a plant's card says what a stop would touch, by what each medicine has els
   const stop = (id, p) => draw(plant(id), p).panels.stop;
   assert.equal(stop("north"), "If this plant stopped what it would touch, not a forecast 50% of sales, Alphamab: no other plant, by the company's own account. "
     + "13% of sales, Betazol: another plant on file does the same.");
-  assert.equal(stop("river"), "If this plant stopped what it would touch, not a forecast 13% of sales use it: Betazol. It has another plant on file for the same step.");
+  assert.equal(stop("river"), "If this plant stopped what it would touch, not a forecast 13% of sales use it: Betazol. It has another plant on file that does the same.");
   const quiet = page();
   Object.assign(core.siteOf(quiet, "north").revenue, {only: 0, only_share: 0});
   quiet.products[0].sites[0].sole = "";
-  assert.ok(stop("north", quiet).includes("Alphamab: no second plant on file for the step."));
+  assert.ok(stop("north", quiet).includes("Alphamab: no second plant on file that does the same."));
   assert.deepEqual([stop("next"), stop("lab")], [undefined, undefined], "nothing on sale would stop");
+});
+
+test("a plant that makes one of several ingredients is no second for another, and its card says which", () => {
+  const several = (north, river) => {                                   // what each plant makes of Betazol's two ingredients
+    const p = page();
+    for (const [id, names] of [["north", north], ["river", river]]) {
+      const said = {part: names && {names, of: 2}, jobs: names ? (names.length ? names.map((n) => `api:${n}`) : [`api?${id}`]) : ["api:", "api:salt", "api?river"]};
+      Object.assign(p.products[1].sites.find((x) => x.site === id), said);
+      Object.assign(core.siteOf(p, id).links.find((l) => l.product === "Betazol"), {part: said.part});
+    }
+    return p;
+  };
+  const uses = (id, p) => byClass(draw(plant(id), p).host, "uses-step").map((q) => words(q)).pop();
+  const steps = (p) => byClass(draw({product: "2"}, p).host, "is-part").map((q) => words(q));
+  const apart = several(["salt"], ["base"]);
+  assert.equal(uses("north", apart), "1 of 2 ingredients");
+  assert.deepEqual(steps(apart), ["salt", "base"]);
+  assert.ok(draw(plant("river"), apart).panels.stop.includes("Betazol: no second plant on file that does the same."));
+  const unsure = several(null, []);
+  assert.deepEqual(steps(unsure), ["all of them", "not said which"]);
+  assert.ok(uses("river", unsure).endsWith("not said which"));
 });
 
 test("a plant's card says what each letter was about, with what is ahead of it first", () => {
