@@ -2,7 +2,7 @@
 
 /** What is being drawn: the board, its companies and their order, and the reader's choices. */
 export let G = null, C = {}, O = [];
-export const S = {w: "y", col: "move", sort: "w", wk: "lead", yrs: 2};
+export const S = {w: "y", col: "move", sort: "w", wk: "lead", yrs: 2, ww: 30};
 export function use(board) { G = board; C = board?.cos || {}; O = board?.order || []; }
 
 export const WINDOWS = {
@@ -194,6 +194,37 @@ export const beyond = (told, n) => {
   return G.sector.map((x, si) => ({...x, si, c: TONE[x.tone] || TONE.plain}))
     .filter((x) => x.tier < 4 && !x.tk.some((t) => C[t]) && !shown.has(x.si)).slice(0, n);
 };
+/** Every sector story of the fortnight about companies outside the group, by the day of the
+    briefing that carried it, newest first; ``kind`` keeps one kind. */
+export const sectorDays = (kind = "") => {
+  const out = [];
+  beyond([], Infinity).filter((x) => !kind || KIND[kind].test(x.kw)).forEach((x) => {
+    if (out.at(-1)?.d !== x.d) out.push({d: x.d, rows: []});
+    out.at(-1).rows.push(x);
+  });
+  return out;
+};
+export const KIND = {Trials: /Trial/, Regulators: /Approval|Regulator|Rejection|FDA|Policy|Labels/, Deals: /Deal/, Financing: /Financing/, Market: /Market|Moves/};
+
+/* ---- what to watch ---- */
+export const SIG = {Data: "#62B08F", Management: "#ABA2DE", Ownership: "#A9B5B8", Policy: "#D9B26B", Deals: "#D9B26B"};
+const inDays = (n) => { const d = new Date(`${G.today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/** The dated events of the next ``days`` days, and what has just happened or is late. One
+    with no date is in the whole list alone. */
+export const watching = (days) => { const end = inDays(days); return G.watch.filter((r) => r.st !== "ahead" || r.by <= end); };
+/** The ``n`` of them most worth a line, still in date order. A signal that has a row keeps
+    one: with every stake in, trial readouts alone would fill the panel. */
+export const worth = (rows, n) => {
+  const ranked = rows.map((r, i) => [r.k, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[1]);
+  const pick = ranked.slice(0, n), sig = (i) => rows[i].sig;
+  for (const i of ranked.slice(n)) {
+    if (rows[i].k < 2 || pick.some((j) => sig(j) === sig(i))) continue;
+    const out = pick.findLastIndex((j) => rows[j].st === "ahead" && pick.filter((q) => sig(q) === sig(j)).length > 1);
+    if (out >= 0) pick.splice(out, 1, i);
+  }
+  return rows.filter((_, i) => pick.includes(i));
+};
+
 /** The board's rows in the order picked, and how many of them beat the sector fund's week. */
 export const boardRows = () => {
   const key = {w: (t) => -(C[t].w ?? -9), y: (t) => -(C[t].y ?? -9), nw: (t) => -C[t].nw,

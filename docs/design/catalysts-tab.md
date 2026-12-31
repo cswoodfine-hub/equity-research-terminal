@@ -17,7 +17,8 @@ One screen with no scrolling down to 1000px wide; narrower, the panels stack. On
 | Readouts and decisions | Every readout and decision, the biggest first; soonest first, one area, one month or all of them a press away. Paged, never scrolled | `/catalysts/view` |
 | Selected | The one chosen: its two outcomes drawn to size by their odds, the share's likely move, the model's figures, the study, the same disease at other companies | both reads |
 | Results | Every result in two years with the share's move over two sessions less its sector, then the company's older rows of the readout record; reports held for a person | `/catalysts/tab` |
-| Exclusivity, crowding, undated events, dates that moved, FDA news | One line each, opening over the column | `/catalysts/view` |
+| What else to watch | The dated events that are not this company's own readouts: a partner's study, results day, officers, deals, the 13F deadline, policy (31 Dec 2026, `what-to-watch.md`) | `/calendar` |
+| Exclusivity, crowding, undated events, dates that moved, FDA news | One line each, opening over the column. Dates that moved have a panel of their own where the calendar has not answered | `/catalysts/view` |
 
 "Everything on this readout" opens a sheet over the page: whether it is likely to pass, what points each
 way, what the earlier trials showed, a chart of the doses, others that have tried, what to look for, the

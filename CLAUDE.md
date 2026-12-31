@@ -42,6 +42,10 @@ ER Tool/
     scheduled_refresh.py    # the whole-universe refresh with no server, for a schedule
     pulse_refresh.py        # reads the daily pulse; opens no refresh_runs row
     watch.py                # press feeds and filing lists between refreshes; writes only what is new
+    event_calendar.py       # What to watch: one list of dated events, by company and for the universe
+    recent_news.py          # the fortnight's headlines for every company, for the Universe day strip
+    watch_dates.py          # the dates no catalyst row holds: partners, deals, officers, results, 13F, policy
+    watch_events.py         # checks and writes the weekly task's rows for events no feed carries
     history.py              # export and rebuild data/history/*.ndjson
     diff.py                 # snapshot -> changes engine
     insights.py             # rules layer + note generation
@@ -112,6 +116,7 @@ ER Tool/
       news_pulse.py         # the daily pulse's briefings, from claude/pulse-feed
       adcomm_fedreg.py, policy_fedreg.py
       consensus_fmp.py, consensus_nasdaq.py
+      results_dates_nasdaq.py  # the day each company reports next, projected or not
       codes_rxnav.py        # RxCUIs and NDC product codes per marketed asset
       prescribers_cms.py    # Medicare Part D Prescribers, per brand
       formulary_cms.py      # Part D formulary, read from the ZIP by HTTP Range
@@ -568,6 +573,45 @@ Confirm every endpoint against its live docs before relying on it. The specifics
     reads as one log. A run under five minutes prints nothing new.
   - Why: the scheduled run printed "fetch mode" when it began and nothing more until it ended,
     so a stuck source had to be found from outside.
+
+### What to watch (the dated events on three pages)
+
+- One list (`backend/event_calendar.py`, `/companies/{ticker}/calendar`,
+  `/calendar?days=`), turned into rows by `frontend/watch_view.py` and drawn by three
+  frames: "What to watch" on the Universe board, "What else to watch" on Key insights and
+  Catalysts, which leave out what those pages list already. The contract is
+  `docs/design/what-to-watch.md`. A row has a
+  date, how firm the date is, a signal (Data, Management, Ownership, Deals and policy), a
+  status (ahead, due, reported, landed) and its source. Display only: nothing on it
+  writes a value, an outcome or a catalyst. A new kind of date is a reader in
+  `watch_dates.py`, never a second calendar.
+- A date says no more than its source: a firm day, a company period, a registry estimate, a
+  rule (a filing deadline or a statute), projected, a patent or exclusivity, or stated. The
+  pulse marks a row "reported" and never "landed".
+- `pdufa.py` reads a company's own releases as well as its 8-Ks and 6-Ks
+  (`press_candidates`, 2026-12-23), where the headline names an acceptance, a priority
+  review or a goal date. Large filers announce it that way and file nothing: the book held no
+  date for Gilead's weekly Yeztugo or Merck's intismeran. A release that gives a quarter and
+  no day (AstraZeneca's all do) writes nothing. Valued on a copy of 2026-12-22 with nine such
+  dates in, none of the 76 companies moved. Those dates have since been entered by hand, and
+  a date already on file is not written again.
+- A results day is the one the company's headline gives (`watch_dates.results_days`), else
+  Nasdaq's, read daily into `results_dates` (migration 202612311200) and marked projected where
+  Nasdaq's asterisk says so. Nasdaq times out on the
+  scheduled run, so the source is muted to 2027-01-31 with the other two of that host and
+  the fetcher has been tested on a saved payload only.
+- `data/event_partners.csv` names a covered company that watches another's study (Bristol
+  Myers Squibb and J&J's milvexian). It moves no share, odds or economics.
+- `data/watch_events.csv` holds events no feed carries, each with its source, the day it was
+  checked and the day to check it again by. It is only added to: the last row written for a
+  company and its words is the one that stands. A weekly task on the Mac drafts rows with a
+  second, independent read (`deploy/watch_events_task.md`) and `watch_events.py add` writes
+  one only where its quoted sentence is on the page; it shows at once, marked unreviewed, and
+  Reverse on News to value takes it out.
+
+- The Universe tab's day strip reads `/news/recent` (`backend/recent_news.py`), and
+  `universe_board_view.news_days` tells each story once with Key insights' own rules. FDA's
+  drug news feed (`fda_drugs`) dates a page by its last edit, so it is left out there.
 
 ### RxNav (drug codes for the payer files)
 

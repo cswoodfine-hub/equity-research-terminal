@@ -16,7 +16,7 @@ const SPANS = {"3M": 92, "1Y": 366, "5Y": 1827, "10Y": 3653};
 /* ---- data ---- */
 export function render(args) {
   const first = !A || A.ticker !== args.ticker;
-  A = args;
+  A = {watch: [], ...args};
   const near = C.withSector(A.graph.daily.map(([d, c]) => ({d, c})), A.graph.sector);
   rows = near.map((b) => [b.d, b.c, b.s]);
   if (first) {
@@ -50,7 +50,7 @@ const movedOn = (day) => { const i = rows.findIndex((p) => p[0] >= day); return 
 const panel = (cls, title, list) => `<section class="p ${cls}"><div class="h"><h2>${title}</h2><span class="m s el sub"></span><button class="all dd" data-drop="${list}" aria-expanded="false"></button></div><div class="fill t-${list}" data-list="${list}"></div></section>`;
 function page() {
   $("#page").className = "insights";
-  $("#page").innerHTML = `<div class="col"><section class="p lead"><div class="call"></div><div class="h"><h2>Morning note</h2><span class="m s src el sub"></span><button class="all" data-open="note">Rewrite or tearsheet</button></div><div class="fill note"></div></section>${panel("nx", "Readouts and decisions", "next")}${panel("ev", "Latest events", "events")}</div>
+  $("#page").innerHTML = `<div class="col"><section class="p lead"><div class="call"></div><div class="h"><h2>Morning note</h2><span class="m s src el sub"></span><button class="all" data-open="note">Rewrite or tearsheet</button></div><div class="fill note"></div></section>${panel("nx", "Readouts and decisions", "next")}${panel("wa", "What else to watch", "watch")}${panel("ev", "Latest events", "events")}</div>
     <div class="col"><section class="p graph"><div class="bar0"></div><div class="plot"></div></section>${panel("ne", "News", "news")}${panel("as", "Key assets", "assets")}</div>
     <div class="col">${panel("vl", "Where the value comes from", "value")}${panel("pe", "Peers", "peers")}${panel("lo", "Loss of exclusivity", "loe")}${panel("de", "Acquisitions", "deals")}</div>`;
   const el = $("#page");
@@ -71,17 +71,21 @@ function stack(col, parts) {
 }
 const HEAD = 3.1, ROW = 1.62, RAIL = 2.8, TWO = 2.95;  // a panel's own heading with its padding, a row, the months and a readout's row, in rem
 const STORY = 4.72;                                    // a story: its line of facts and two of headline
+const WATCHED = 6;                                     // the dated events that keep their lines however long the note runs
 const forRows = (n, extra = 0) => (n ? HEAD + extra + n * ROW : HEAD) * rem();
 function heights() {
   const cols = document.querySelectorAll(".col"), r = rem(), H = cols[0].clientHeight, big = Math.round(H * 0.385);
   const m = A.assets.marketed.length, p = A.assets.pipeline.length, n = {next: A.next.length, peers: A.peers.rows.length, loe: A.loe.length, deals: A.deals.length};
   $(".ev").hidden = true;
+  $(".wa").hidden = !A.watch.length;
   if (stacked()) { document.querySelectorAll(".col > .p").forEach((q) => { q.style.height = ""; }); return; }
   /* the note first, then the readouts; where both are short the latest events fill the column */
   const said = $(".call").offsetHeight + $(".lead .h").offsetHeight + 1.6 * r + noteHeight();
-  const ahead = (k) => (HEAD + 1.4 + (n.next ? RAIL + 1.5 + k * TWO : 1.4)) * r, next = ahead(n.next), spare = H - said - next - r, more = spare > forRows(4) && events().length > 2;
+  const watch = A.watch.length ? forRows(Math.min(A.watch.length, WATCHED)) + r : 0;
+  const ahead = (k) => (HEAD + 1.4 + (n.next ? RAIL + 1.5 + k * TWO : 1.4)) * r, next = ahead(n.next), spare = H - said - next - watch - r, more = spare > forRows(4) && events().length > 2;
   $(".ev").hidden = !more;
-  const some = ahead(Math.min(n.next, 4)), one = [{el: ".lead", least: Math.min(said, H - some - r), want: said, more: more ? 0.15 : 0.5}, {el: ".nx", least: some, want: next, more: more ? 0.1 : 0.5}];
+  const some = ahead(Math.min(n.next, 4)), one = [{el: ".lead", least: Math.min(said, H - some - watch - r), want: said, more: more ? 0.15 : 0.5}, {el: ".nx", least: some, want: next, more: more ? 0.1 : 0.5}];
+  if (watch) one.push({el: ".wa", least: watch - r});
   stack(cols[0], more ? [...one, {el: ".ev", least: forRows(4), more: 0.75}] : one);
   /* the value and the graph keep one height, and give a little for a third row in the lists */
   const groups = new Set(A.peers.rows.map((q) => q.group)).size, tight = (k) => (k ? 3.13 + k * 1.39 : HEAD) * r;
@@ -111,6 +115,7 @@ export function layout() {
   graph();
   assets();
   next();
+  watch();
   bridge($("[data-list=value]"));
   peers();
   listed("loe", A.loe, loeRow, without("exclusivities", "did not load, reload in a minute", "none ahead on file"));
@@ -342,6 +347,18 @@ function next() {
   filled(el, show.length, show[0][0].card);
 }
 
+/* ---- what else to watch: the dated events that are not this company's own readouts ---- */
+const watchRow = (r) => { const at = /^https?:/.test(r.u), tag = at ? "a" : "div"; return `<${tag} class="row" title="${esc(r.tip)}"${at ? ` href="${esc(r.u)}" target="_blank" rel="noopener"` : ""}><span class="s n mo ${r.st === "ahead" ? "" : "m"}">${esc(r.w)}</span><span class="el">${r.word ? `<b class="${r.tone}">${esc(r.word)}</b> ` : ""}${esc(r.x)}${r.n ? ` <span class="m">${esc(r.n)}</span>` : ""}${r.flag ? ` <span class="flag s">${esc(r.flag)}</span>` : ""}</span><span class="sg ${r.sig.toLowerCase()}">${esc(r.sig)}</span></${tag}>`; };
+function watch() {
+  const el = $("[data-list=watch]"), own = A.watch.filter((r) => !r.all), n = fit(el, A.watch.length, 0);
+  if (!A.watch.length) return;
+  count("wa", A.watch.length);
+  $(".wa .sub").textContent = "beyond this company\u2019s own readouts";
+  /* the company's own first; where there is room, what is dated for every company, in date order */
+  const some = new Set([...own, ...A.watch.filter((r) => r.all)].slice(0, n));
+  el.innerHTML = A.watch.filter((r) => some.has(r)).map(watchRow).join("");
+}
+
 /* ---- peers, expiries, deals and news ---- */
 const peerDots = (p) => {
   const all = [...p.peers.map((q) => q[1]), p.value], spread = Math.max(...all) - Math.min(...all) || Math.abs(all[0]) || 1;
@@ -459,6 +476,7 @@ const ALL = {
   assets: () => ["Key assets", A.assets.modelled ? "$ a share. A pipeline drug is counted at the odds shown." : "Each product\u2019s share of revenue.", ["marketed", "pipeline"].filter((k) => A.assets[k].length).map((k, j) => assetHead(k, j > 0) + A.assets[k].map((a, i) => assetRow(a, i, k)).join("")).join(""), "as"],
   next() { const rs = A.next.map((r, i) => [r, i]); return ["Readouts and decisions", "Soonest first. Most dates are registry estimates.", nextHead() + nextRows(rs), "nx"]; },
   events: () => ["Events", "Newest first, with the share price\u2019s move that day or at the next session.", events().map((e, i) => eventRow(e, i, true)).reverse().join(""), "t-events"],
+  watch: () => ["What else to watch", "By date, the next twelve months. A quarter is the company\u2019s own; point at a row for how firm its date is.", A.watch.map(watchRow).join(""), "t-watch"],
   loe: () => ["Loss of exclusivity", "Soonest first, with what protects each product until then.", loeHead() + A.loe.map((r, i) => deep(loeRow(r, i), r.why)).join(""), "t-loe"],
   deals: () => ["Acquisitions", "Solid is paid, outline still to pay at most, grey not split.", A.deals.map((r, i) => deep(dealRow(r, i), r.tip)).join("") + (A.china.length ? `<h3>With a Chinese party</h3><p class="m s">In the company\u2019s own words. Which way the rights went is not claimed.</p>${A.china.map((d) => `<p class="why"><span class="m">${esc(d.when)}, ${esc(d.what)}</span><br>${esc(d.quote)}</p>`).join("")}` : ""), "t-deals"],
   news: () => ["News", "Newest first. The company\u2019s own releases and filings, FDA, and the daily pulse, an AI summary of the trade press.", A.news.slice(0, 60).map(newsRow).join(""), "t-news"],

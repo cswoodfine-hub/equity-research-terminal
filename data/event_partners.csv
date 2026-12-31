@@ -1,0 +1,15 @@
+# A study registered under one covered company whose result another one is owed or owes on.
+#
+# The registry files a study under its sponsor, so its readout sits on that company's
+# calendar alone. Johnson & Johnson sponsors the milvexian studies and Bristol Myers Squibb,
+# which shares the drug, had none of them on its calendar. A row puts the owner's readouts of
+# the asset on the watching company's list, marked as the owner's.
+#
+# Display only (backend/watch_dates.py). No economics, share of a product or odds is read
+# from here: a partner's share of a product's value is ``partner_ticker`` in the assumptions,
+# and the pairs named there are read as links without a row.
+#
+# Columns: ticker (who watches), owner (whose calendar holds the study), asset (its name in
+# the owner's book), source.
+ticker,owner,asset,source
+BMY,JNJ,Milvexian,https://singjupost.com/bristol-myers-squibb-bmy-q3-2026-earnings-call-transcript/

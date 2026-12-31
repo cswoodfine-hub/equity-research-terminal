@@ -23,7 +23,7 @@ REVIEW = {"stands": "read: stands", "reversed": "read: reversed"}
 REGISTERS = {"pending_acquisitions.csv": "pending acquisitions",
              "pending_takeovers.csv": "pending takeovers",
              "issued_after_balance_sheet.csv": "shares issued after the balance sheet",
-             "deal_payments.csv": "deal payments"}
+             "deal_payments.csv": "deal payments", "watch_events.csv": "what to watch"}
 
 
 def esc(text) -> str:
@@ -101,8 +101,10 @@ def item_lead(item: dict) -> str:
     if kind == "register":
         row = item.get("row") or {}
         reg = REGISTERS.get(item.get("input"), item.get("input"))
-        party = row.get("target") or row.get("acquirer") or row.get("ticker") or ""
-        terms = row.get("terms") or row.get("amount_text") or row.get("proceeds_usd") or ""
+        party = (row.get("target") or row.get("acquirer") or row.get("what")
+                 or row.get("ticker") or "")
+        terms = (row.get("terms") or row.get("amount_text") or row.get("proceeds_usd")
+                 or row.get("outcome") or row.get("date") or "")
         return (f'<b>{esc(item.get("ticker"))}</b> {esc(reg)}: {esc(party)}'
                 + (f', {esc(_short(terms, 80))}' if terms else ""))
     if kind == "close":

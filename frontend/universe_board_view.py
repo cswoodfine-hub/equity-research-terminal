@@ -20,9 +20,11 @@ The payload, by key:
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 import universe_cc as UC
+import watch_view as WV
 
 # A name the sources write out in full, by the short one its own company uses.
 SHORT_NAMES = {
@@ -349,6 +351,149 @@ def stories(p, names: dict, wider: list) -> list[dict]:
     return out[:24]
 
 
+# ---- every story of a day -----------------------------------------------------------------
+# A story's kind on Key insights, in the word and colour this board uses, and the order a
+# day's list takes: what can move a share first, an appearance at a conference last.
+DAY_KINDS = {
+    "Approval": ("Approval", "approval"), "Turned down": ("Rejection", "fail"),
+    "Trial": ("Trial", "trial"), "Regulatory": ("Regulator", "fda"), "Deal": ("Deal", "deal"),
+    "Results": ("Results", "plain"), "Pricing": ("Policy", "fda"), "Safety": ("Safety", "fail"),
+    "People": ("People", "plain"), "Legal": ("Legal", "plain"), "Shares": ("Shares", "plain"),
+    "News": ("News", "plain"), "Filing": ("Filing", "plain"), "Diary": ("Event", "plain")}
+_DAY_ORDER = list(DAY_KINDS)
+_FROM = {"Release": "release", "Filing": "filing", "FDA": "FDA", "Pulse": "pulse (AI)"}
+# Words long enough to look like a drug's or a target's name, and are not.
+_NOT_NAMES = {"development", "programme", "program", "product", "decision", "european", "commission",
+              "meeting", "pivotal", "statement", "regulation", "disclosure", "announcement", "receives",
+              "financial", "business", "holdings", "medicines", "priority", "investor", "conference",
+              "healthcare", "completes", "completion", "acquisition", "acquires", "strategic",
+              "collaboration", "collaborate", "licensing", "licenses", "exclusive", "partnership",
+              "accelerated", "approximately", "including", "expanding", "pipeline", "provides",
+              "reports", "leadership", "ongoing", "evaluating", "designation", "executive", "million",
+              "billion", "upfront", "revenue", "guidance", "patient", "registrational", "significant"}
+# A filing's heading that is only the form's own item names: it says that something was filed.
+_ITEM = (r"(?:6-k|8-k|other events|regulation fd disclosure|material agreement signed|"
+         r"director or officer change|results of operations|financial statements and exhibits|"
+         r"completion of acquisition or disposition[^,;]*|unregistered sales? of equity[^,;]*|"
+         r"amendments? to articles[^,;]*|submission of matters[^,;]*|shareholder vote[^,;]*)")
+_BARE = re.compile(rf"^{_ITEM}(?:\s*[,;]\s*{_ITEM})*$", re.I)
+
+
+def _names_in(words: set, company: str) -> set:
+    """The words of a headline that name something: long or carrying a number, and neither
+    everyday words nor the company's own name."""
+    own = set(re.findall(r"[a-z0-9-]+", (company or "").lower()))
+    return {w for w in words - _NOT_NAMES - own if len(w) > 6 or re.search(r"[a-z]-?\d", w)}
+
+
+def _one_story(a: dict, b: dict) -> bool:
+    """Whether two lines of one day tell the same story. One company: they share a name
+    (Saphnelo, VX-670), or two telling words. Two companies: three telling words, and neither
+    is a filing's heading or an appearance at a conference."""
+    kinds, shared = {a["row"]["kind"], b["row"]["kind"]}, a["words"] & b["words"]
+    if a["t"] == b["t"]:
+        # A company puts out one release a story, so two releases are two stories.
+        if "Diary" in kinds or ("Release" in a["from"] and "Release" in b["from"]):
+            return False
+        return bool(_names_in(shared, a["name"])) or len(shared - _NOT_NAMES) >= 2
+    return len(shared) >= 3 and not kinds & {"Diary", "Filing"}
+
+
+def _headline(text: str, filed: bool) -> str:
+    text = re.sub(r"^(?:8-K|6-K)(?:/A)?:\s*", "", text)
+    if filed and text.isupper():                    # a 6-K's cover is set in capitals
+        text = text[:1] + text[1:].lower()
+    return text
+
+
+def _said(pulse: str) -> str:
+    """A pulse line without the company it opens with, which the row names already."""
+    text = re.sub(r"^[^:]{2,60}\([A-Z]{1,5}\)[^:]{0,40}:\s*(?=[A-Za-z])", "", pulse or "")
+    text = re.sub(r"\s*\([A-Z]{1,5}\)", "", text)
+    return text[:1].upper() + text[1:]
+
+
+def _day_move(moves: list, day: str) -> float | None:
+    """The shares on that day, or at the next session for a day the market was shut."""
+    return next((m for d, m in moves or [] if d >= day), None)
+
+
+def news_days(read: dict | None) -> list[dict]:
+    """[{"d", "rows"}], oldest day first and every day of the fortnight in it: each covered
+    company's stories, told once. The lines a company's page would keep (``ki_news``), made
+    into stories as it makes them (``insights_view.news``), then a filing joined to the
+    release it covers and one story told by two companies made one. A pulse story that names
+    a covered company without being about it is listed once, under everyone it names.
+
+    FDA's drug news feed is left out: it dates a page by its last edit, and on 29 December
+    2026 it carried approvals of 2022 as that day's. A real approval comes with the company's
+    own release, FDA's press release or the pulse."""
+    if not read:
+        return []
+    import insights_view as IV
+    import ki_news as KN
+    names, moves, held, full = read.get("names") or {}, read.get("moves") or {}, {}, {}
+    for r in read.get("news") or []:
+        if r.get("source") == "fda_drugs" or _BARE.match(_headline(str(r.get("title") or ""), False)):
+            continue
+        held.setdefault(r["ticker"], []).append(r)
+        full[(r["ticker"], r.get("url"))] = str(r.get("title") or "")
+    by_day, led = {}, set()
+
+    def add(t, x, tickers, about=True):
+        said = [x] + x["also"]
+        words = set().union(*(IV._tokens(full.get((t, q["url"])) or q["title"], t) for q in said))
+        by_day.setdefault(x["date"], []).append({
+            "t": t, "name": names.get(t) or "", "row": x, "words": words,
+            "from": [q["from"] for q in said], "tk": tickers, "about": about,
+            # The pulse says what happened where a release's title may only say "update".
+            "pulse": next((full.get((t, q["url"])) or q["title"] for q in said
+                           if q["from"] == "Pulse"), "")})
+
+    for t, rows in held.items():
+        kept = KN.relevant({"news": rows}, t, names.get(t) or "")
+        led |= {r["url"] for r in kept if r["source"] == "pulse"}
+        for x in IV.news(kept, t):
+            add(t, x, [t])
+    named: dict = {}
+    for t, rows in held.items():
+        for r in rows:
+            if r["source"] == "pulse" and r["url"] not in led:
+                named.setdefault(r["url"], [r, []])[1].append(t)
+    for r, tickers in named.values():
+        for x in IV.news([r], tickers[0]):
+            add(tickers[0], x, tickers, about=False)
+    first, last = dt.date.fromisoformat(read["from"]), dt.date.fromisoformat(read["to"])
+    out = []
+    for n in range((last - first).days + 1):
+        day, told = (first + dt.timedelta(days=n)).isoformat(), []
+        # A story is led by the line that says what it is; a filing's heading rarely does.
+        for x in sorted(by_day.get(day) or [], key=lambda x: (x["row"]["kind"] == "Filing",
+                                                              x["row"]["from"] == "Pulse")):
+            same = next((y for y in told if _one_story(x, y)), None)
+            if same is None:
+                told.append(x)
+                continue
+            same["words"] |= x["words"]
+            same["from"] += x["from"]
+            same["pulse"], same["about"] = same["pulse"] or x["pulse"], same["about"] or x["about"]
+            same["tk"] += [t for t in x["tk"] if t not in same["tk"]]
+        drawn = []
+        for x in told:
+            r, (word, tone) = x["row"], DAY_KINDS.get(x["row"]["kind"], ("News", "plain"))
+            said = [_FROM[k] for k in _FROM if k in x["from"]]
+            title = _headline(r["title"], r["kind"] == "Filing")
+            drawn.append({"kw": word, "tone": tone, "tk": x["tk"], "full": x["pulse"] or title,
+                          "h": _said(x["pulse"]) or title,
+                          "from": ", ".join(said), "u": r["url"],
+                          # No move where the story is another company's.
+                          "m": _day_move(moves.get(x["tk"][0]), day) if x["about"] else None,
+                          "o": _DAY_ORDER.index(r["kind"]) if r["kind"] in DAY_KINDS else 99})
+        drawn.sort(key=lambda r: (r["o"], -abs(r["m"] or 0), r["tk"][0]))
+        out.append({"d": day, "rows": [{k: v for k, v in r.items() if k != "o"} for r in drawn]})
+    return out
+
+
 def _partial(p: dict, order: list) -> str:
     """What the top line says while the API is still valuing the group."""
     if p.get("complete", True):
@@ -358,9 +503,16 @@ def _partial(p: dict, order: list) -> str:
 
 
 # ---- the whole board ----------------------------------------------------------------------
-def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=()) -> dict:
+def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=(), watch=None,
+          news=None) -> dict:
     """The frame's payload. ``reads`` is {ticker: its stakes read}; ``waiting`` names the
-    companies whose stakes had not answered, which the readouts panel says."""
+    companies whose stakes had not answered, which the readouts panel says. ``watch`` is the
+    universe's calendar and ``news`` the fortnight's headlines; ``late`` names whichever of
+    the two has not answered, so its panel never says that nothing is on file."""
+    try:
+        today = dt.date.fromisoformat(str((watch or {}).get("from") or p.get("today"))[:10])
+    except ValueError:
+        today = dt.date.today()
     order = [t for t in p.get("tickers") or [] if t in (p.get("companies") or {})]
     held = p.get("closes") or {}
     days = [d for d, _ in max((held.get(t) or [] for t in order), key=len, default=[])]
@@ -389,4 +541,6 @@ def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=()) -> di
                       for a in (p.get("lanes") or {}).get("approvals") or []],
         "since": p.get("week_since"), "until": week.get("to"),
         "closed": p.get("price_date"), "today": p.get("today"),
-        "partial": _partial(p, order)}
+        "partial": _partial(p, order),
+        "watch": WV.for_universe(watch, today), "days": news_days(news),
+        "late": [k for k, v in (("watch", watch), ("news", news)) if v is None]}

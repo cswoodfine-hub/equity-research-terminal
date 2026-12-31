@@ -34,6 +34,19 @@ def _stake(**over):
             "catalyst_type": "readout", "title": "Phase 3, baxdrostat", **over}
 
 
+# The calendar and the fortnight's headlines, with a source's own markup in one of each.
+_EVENT = {"signal": "Data", "kind": "PDUFA", "what": "Enspryng PDUFA", "asset": "Enspryng", "date": "2026-10-10",
+          "order": "2026-10-10", "firm": "firm day", "status": "ahead", "tickers": ["ROG"], "source_url": "https://x.test/1"}
+WATCH = {"from": "2026-09-28", "events": [_EVENT, {**_EVENT, "kind": "policy", "signal": "Deals and policy",
+                                                    "what": "<b>A list</b>", "date": "2026-12-20", "order": "2026-12-20",
+                                                    "tickers": [], "scope": "all"}],
+         "due": [], "reported": [], "landed": [], "undated": []}
+NEWS = {"from": "2026-09-15", "to": "2026-09-28", "names": {"GILD": "Gilead Sciences, Inc."},
+        "moves": {"GILD": [["2026-09-22", -.0189]]},
+        "news": [{"ticker": "GILD", "source": "press_ir", "title": "FDA approves <i>Zenddmya</i> for myeloma",
+                  "url": "https://x.test/2", "published_at": "2026-09-22"}]}
+
+
 @pytest.fixture(scope="module")
 def read():
     return json.loads(FIXTURE.read_text())
@@ -44,7 +57,7 @@ def board(read):
     first = read["tickers"][0]
     return BV.board(read, {first: {"priced": [_stake()]}},
                     [{"ticker": first, "runway_months": 14.24, "available": 5e8,
-                      "cash_out": "2028-02"}], engine="pharma", waiting=["AZN"])
+                      "cash_out": "2028-02"}], engine="pharma", waiting=["AZN"], watch=WATCH, news=NEWS)
 
 
 def test_the_board_holds_the_group_and_its_own_figures(read, board):
@@ -57,6 +70,13 @@ def test_the_board_holds_the_group_and_its_own_figures(read, board):
         assert len(c["cl"]) <= len(board["dates"])
     assert board["waiting"] == ["AZN"]
     assert board["cos"][board["order"][0]]["rw"] == {"m": 14.2, "cash": 5e8, "out": "2028-02"}
+
+
+def test_a_read_that_has_not_answered_is_named_and_never_said_to_be_empty(read, board):
+    bare = BV.board(read, {}, [], engine="pharma")
+    assert bare["late"] == ["watch", "news"] and bare["watch"] == [] and bare["days"] == []
+    assert board["late"] == [] and [r["x"] for r in board["watch"]] == ["FDA: Enspryng", "<b>A list</b>"]
+    assert [d["d"] for d in board["days"] if d["rows"]] == ["2026-09-22"]
 
 
 def test_building_the_board_changes_nothing_it_was_given(read):

@@ -11,12 +11,23 @@ Four columns, 28, 16, 21 and 35 parts of 100, filling the window from 1000px wid
 | Morning read | the day's AI summary of the trade press, set as large as the box allows |
 | Equal-weighted index | the group set to 100 at the window's start, against the sector fund and the S&P 500 |
 | Market map | each company by size, coloured by its move, our 12-month value or the analysts' |
-| This week, ranked | stories at one size; hover lifts one, a click keeps it open |
-| Sector news, or cash runway | news beyond our coverage for big pharma; months of cash for the other two groups |
+| This week, ranked | a button a day for the last fortnight, with how many stories it holds; under them the week's stories at one size; hover lifts one, a click keeps it open |
+| What to watch | the dated events of every covered company, 30 days or 90 (`what-to-watch.md`) |
+| Sector news, or cash runway | news beyond our coverage for big pharma, with "All" for the fortnight; months of cash for the other two groups |
 | Company board | a row a company: its year, its week, its next date and its news |
 | Readouts ahead | what each does to our value, as a share of the price, if it works and if it fails |
 | FDA approvals | the year's, by day |
 | Cheap to expensive | the group in the order of our 12-month value against the price |
+
+## Lists that open over the panels (31 Dec 2026)
+
+- **A day** opens every story of that day over the week and the readouts: what it is, whose, the headline, who says so and the shares' move that session. It covers every company we follow, not the open group alone.
+- **Sector news, All** opens the fortnight's stories on companies outside the group, by the briefing that carried them, whole or one kind.
+- **What to watch, "more"** opens every dated event of the window, in date order.
+- One is open at a time. Its button, Close, Escape or a click outside shuts it. Where the panels stack it opens in the side panel.
+- **A story is told once.** A release, its filing and the pulse's line on it are one row, joined on a name they share; one story told by two companies is one row naming both. The pulse's words head a story it tells, because a release may say no more than "update", and the row links to the company's own release.
+- **No move is shown on a story that only names the company.** Otherwise the move is the session's and claims no cause.
+- FDA's drug news feed is left out of the day lists: it dates a page by its last edit, and on 29 December it carried approvals of 2022.
 
 ## Rules
 

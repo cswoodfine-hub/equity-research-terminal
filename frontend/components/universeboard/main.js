@@ -1,7 +1,7 @@
 // The Universe tab: the board's shell, what a hover or a click does, and the company card.
 import {$, rem, still, say, start, cover, uncover, stacked} from "./frame.js";
-import {G, C, O, S, use, WINDOWS, GROUP, E, pc, cl, dm, my, bn, mon, mv, idx, last, clean, first} from "./core.js";
-import {P, pool, tone, evs, cells, lastRead, useTips} from "./panels.js";
+import {G, C, O, S, use, WINDOWS, GROUP, E, pc, cl, dm, my, bn, mon, mv, idx, last, clean, first, beyond, KIND} from "./core.js";
+import {P, pool, tone, evs, cells, lastRead, useTips, dayStrip, dayList, dayWords, sectorList, watchList} from "./panels.js";
 import {card, strip} from "./card.js";
 
 /* ---- what the reader chose, kept while the browser tab lives ---- */
@@ -28,9 +28,9 @@ useTips(tip, notip);
 const sw = (k, options) => `<div class="sw" role="group" data-sw="${k}">${options.map(([v, n]) =>
   `<button data-v="${v}" aria-pressed="${v === S[k]}">${n}</button>`).join("")}</div>`;
 const drawn = [];
-const panel = (area, title, end, draw, beside = "", under = "") => {
+const panel = (area, title, end, draw, beside = "", under = "", name = "") => {
   drawn.push(draw);
-  return `<section class="p" style="grid-area:${area}"><div class="h"><h2>${title}</h2>${beside}<span class="end">${end}</span></div>${under}<div class="f"></div></section>`;
+  return `<section class="p"${name ? ` data-p="${name}"` : ""} style="grid-area:${area}"><div class="h"><h2>${title}</h2>${beside}<span class="end">${end}</span></div>${under}<div class="f"></div></section>`;
 };
 
 /* The line under the index's name: the group against its peers over the window, where the
@@ -58,13 +58,14 @@ function draw() {
     panel("1/2/2/4", '<span class="wide">Equal-weighted </span>index', sw("w", [["d", "Day"], ["w", "Week"], ["m1", "1M"], ["m3", "3M"], ["y", "1Y"]]), P.index,
       `<span class="big">${last(I.avg).toFixed(1)}</span><span class="pill ${cl(group)}" style="background:${group < 0 ? "#3A2019" : "#17332B"}">${pc(group)}</span>`, lead(group, I, big)) +
     panel("1/4/2/5", "Market map", sw("col", [["move", "Move"], ["ours", "Novatalis"], ["st", "Analysts"]]), P.map) +
-    panel("2/1/3/3", "This week, ranked", `${dm(G.since)} to ${dm(G.until)}` + sw("wk", [["lead", "Headlines"], ["type", "By type"]]), P.week) +
-    (big ? panel("2/3/3/4", "Sector news", "beyond our coverage", P.sec)
-      : panel("2/3/3/4", "Cash runway", "at current burn", P.cashs)) +
+    panel("2/1/3/3", "This week, ranked", (G.days.length ? "" : `${dm(G.since)} to ${dm(G.until)}`) + sw("wk", [["lead", "Headlines"], ["type", "By type"]]), P.week, "", G.days.length ? dayStrip() : "", "week") +
+    panel("2/3/3/4", "What to watch", sw("ww", [[30, "30 days"], [90, "90 days"]]), P.watch, "", "", "watch") +
+    (big ? panel("3/3/4/4", "Sector news", `<button class="pill2" data-drop="sector" aria-expanded="false">All ${beyond([], Infinity).length}<i></i></button>`, P.sec, "", "", "sector")
+      : panel("3/3/4/4", "Cash runway", "at current burn", P.cashs)) +
     panel("2/4/4/5", "Company board", (S.sort === "w" ? `<span class="bmk">${E(G.bench.name)} ${pc(G.bench.week)}</span>` : "") +
       sw("sort", [["w", "Week"], ["y", "Year"], ["nw", "News"], ["nx", "Next date"]]), P.brd) +
-    panel("3/1/4/4", "Readouts ahead", (late ? `<span class="flag">still reading ${late} of ${O.length}</span>` : "change in our value, % of share price") +
-      sw("yrs", [[1, "1 year"], [2, "2 years"]]), P.sky) +
+    panel("3/1/4/3", "Readouts ahead", (late ? `<span class="flag">still reading ${late} of ${O.length}</span>` : "change in our value, % of share price") +
+      sw("yrs", [[1, "1 year"], [2, "2 years"]]), P.sky, "", "", "ahead") +
     (fda ? `<section class="strip" style="grid-row:4"><div class="lab"><h2>FDA approvals ${G.today.slice(0, 4)}</h2><p>${G.approvals.length} this year</p><p><span style="color:#5B9BE6">●</span> drug <span style="color:#4FB3BF">◆</span> biologic</p></div><div class="f" id="fda"></div></section>` : "") +
     `<section class="strip" style="grid-row:${fda ? 5 : 4}"><div class="lab"><h2>Cheap to expensive</h2><p>${O.every((t) => C[t].call) ? "Novatalis, 12 months ahead" : "our 12 months, grey: not rated"}</p></div><div class="cells">${cells()}</div></section>`;
   // Before the frame has its height a panel has none either: it is drawn once it does.
@@ -72,6 +73,39 @@ function draw() {
     if (el.clientHeight > 40) drawn[i](el, el.clientWidth, el.clientHeight);
   });
   if (fda) P.fda($("fda"), $("fda").clientWidth, $("fda").clientHeight);
+  if (down) openDown(down);
+}
+
+/* ---- the lists that open over the panels: a day's stories, the sector's fortnight, every
+   dated event. One at a time; its button, Close, Escape or a click outside shuts it. ---- */
+let down = "", kind = "";
+function shutDown() {
+  down = "";
+  document.querySelector("main > .over")?.remove();
+  document.querySelectorAll('[data-drop][aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+function openDown(key) {
+  shutDown();
+  const at = (n) => document.querySelector(`main [data-p="${n}"]`), day = G.days.find((x) => x.d === key);
+  if (!at(day ? "week" : key)) return;
+  const n = beyond([], Infinity).length;
+  const [title, sub, tools, body, cls] = day
+    ? [dayWords(key), `${day.rows.length} ${day.rows.length === 1 ? "story" : "stories"}, each told once`, "", dayList(key) + `<p class="m s foot">Companies we cover, with the shares’ move that day.${at("sector") ? " Everyone else is in Sector news." : ""}</p>`, "day"]
+    : key === "sector"
+      ? ["Sector news", "last two weeks, AI summary of trade press", `<div class="ks">${["", ...Object.keys(KIND)].map((k) => `<button class="pill2" data-kind="${k}" aria-pressed="${k === kind}">${k || `All ${n}`}</button>`).join("")}</div>`, sectorList(kind), "sec"]
+      : ["What to watch", `next ${S.ww} days, by date`, "", watchList(), "wat"];
+  if (stacked()) { down = key; return drawer(`<h2>${title}</h2><p class="m">${sub}</p>${tools}<div class="${cls}">${body}</div>`); }
+  const el = document.createElement("section"), host = $("main").getBoundingClientRect(), box = (e) => e.getBoundingClientRect();
+  el.className = `p over ${cls}`;
+  el.setAttribute("aria-label", title);
+  el.innerHTML = `<div class="h"><h2>${title}</h2><span class="m s el">${sub}</span><span class="end"><button class="pill2 on" data-shut>Close<i></i></button></span></div>${tools}<div class="fl">${body}</div>`;
+  const [a, b] = day ? [box(at("week")), box(at("ahead"))] : [box(at("watch")), box(document.querySelector('main [style*="3/3/4/4"]'))];
+  const top = day ? box(document.querySelector(".days")).bottom + 3 : a.top, wide = day ? 0 : Math.min(10.5 * rem(), a.left - host.left);
+  el.style.cssText = `left:${a.left - host.left - wide}px;top:${top - host.top}px;width:${a.width + wide}px;height:${b.bottom - top}px`;
+  $("main").append(el);
+  down = key;
+  document.querySelectorAll(`main [data-drop="${key}"]`).forEach((x) => x.setAttribute("aria-expanded", "true"));
+  return undefined;
 }
 
 /* ---- a story lifts into a larger card on hover; a click keeps it open ---- */
@@ -199,10 +233,14 @@ document.addEventListener("click", (e) => {
   if ((b = q("[data-co]"))) return openCard(b.dataset.co);
   if ((b = q("main [data-w]"))) { clearTimeout(wait); return pinned && from === b ? unpop() : popup(b, true); }
   if (pinned && !q("#pop")) unpop();
-  if (q("[data-x]")) { $("dr").hidden = true; return undefined; }
+  if (q("[data-x]")) { $("dr").hidden = true; down = ""; return undefined; }
+  if (q("[data-shut]")) return shutDown();
+  if ((b = q("[data-kind]"))) { kind = b.dataset.kind; return openDown("sector"); }
+  if ((b = q("[data-drop]"))) { unpop(); return down === b.dataset.drop && !stacked() ? shutDown() : openDown(b.dataset.drop); }
+  if (down && !q(".over,#dr")) shutDown();
   if ((b = q("[data-sw] [data-v]"))) {
     const k = b.closest("[data-sw]").dataset.sw;
-    S[k] = k === "yrs" ? +b.dataset.v : b.dataset.v;
+    S[k] = k === "yrs" || k === "ww" ? +b.dataset.v : b.dataset.v;
     keep();
     return draw();
   }
@@ -213,7 +251,7 @@ document.addEventListener("click", (e) => {
   return undefined;
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (open) closeCard(); $("dr").hidden = true; unpop(); }
+  if (e.key === "Escape") { if (open) closeCard(); else shutDown(); $("dr").hidden = true; unpop(); }
   if (e.key === "Enter" && e.target.matches?.("g[data-c]")) openCard(e.target.dataset.c);
 });
 
@@ -222,7 +260,7 @@ start({
   /** Take what Python sent. True when the board itself has to be drawn again. */
   render(args) {
     const fresh = args.stamp !== stamp;
-    if (fresh) { stamp = args.stamp; use(args.board); details.clear(); if (open) closeCard(); }
+    if (fresh) { stamp = args.stamp; use({watch: [], days: [], late: [], ...args.board}); details.clear(); if (open) closeCard(); }
     if (args.card?.t) {
       details.set(args.card.t, args.card);
       if (open === args.card.t) drawCard(false);

@@ -8,7 +8,7 @@ Three columns (36.5, 35 and 28.5 parts). Nothing sits behind a tab.
 
 | Column | Panels, top to bottom |
 |---|---|
-| Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
+| Left | the call, twelve figures and the note; readouts and decisions; what else to watch (31 Dec 2026, `what-to-watch.md`), at least six lines; the latest events, where the rest leave room |
 | Middle | the graph; the four newest stories, two by two (six where there are one or two assets, ten where there are none): kind, day, source, the shares' move, two lines of headline; key assets, marketed and pipeline together |
 | Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
 

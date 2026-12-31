@@ -10139,6 +10139,7 @@ _KI_READS = {
     "programmes": "programmes", "trial costs": "development", "sales forecast": "forecast-board",
     "readout odds": "catalysts/stakes", "share moves": "readout-ranges", "recent sales": "sales-to-date", "deals": "acquisitions",
     "China deals": "china-bd", "news": "news", "chart events": "price-events", "drugs": "drugs",
+    "dated events": "calendar",
 }
 
 
@@ -10211,6 +10212,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
     import drug_view as DV
     import insights_view as IV
     import ki_news as KN
+    import watch_view as WV
     from components import companypage
 
     key = f"insights_frame_{ticker}"
@@ -10378,6 +10380,7 @@ def _key_insights_frame(api_base: str, ticker: str, feed: list, prices: dict,
         "peersFailed": problem or "",
         "loe": IV.expiries((expiries or {}).get("all") or [], _ki_expiry_near(today)),
         "deals": IV.deals(got["deals"]), "china": IV.china(got["China deals"]),
+        "watch": WV.for_company(got["dated events"], today, [r.get("name") for r in ahead]),
         "news": IV.news(KN.relevant({"news": rows}, ticker,
                                     (company or {}).get("name") or record.get("name") or ""),
                         ticker),

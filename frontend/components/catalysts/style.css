@@ -142,3 +142,5 @@ table { border-collapse: collapse; width: 100%; } td, th { text-align: left; ver
 @media (max-width: 999px) { .cols.low, .vd.half { grid-template-columns: 1fr; } .vd.half .od2 { border: 0; padding: 0; } }
 .side .pes { grid-template-columns: 1fr; }
 .two2 > .bx:first-child .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.8rem; } @media (max-width: 999px) { .two2 > .bx:first-child .g2 { grid-template-columns: 1fr; } }
+#else { flex: 0 1 auto; } .wr { grid-template-columns: 6.2rem minmax(0, 1fr) auto; border-top: 1px solid var(--rule); text-decoration: none; } .wr:first-child { border: 0; } a.wr:hover { background: #ffffff09; }
+.sg { justify-self: end; padding: 0 .4rem; border-radius: 3px; font-size: var(--sm); line-height: 1.22rem; white-space: nowrap; background: #8D9EA52b; color: var(--soft); } .sg.data { background: #4C9A7A2e; color: var(--upt); } .sg.management { background: #8B7FC733; color: var(--pipet); } .sg.policy, .sg.deals { background: #D9B26B26; color: var(--flag); }

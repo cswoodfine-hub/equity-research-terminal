@@ -447,10 +447,15 @@ export function rail() {
     ? `The studies, earlier trials and results did not load: ${C.failed}.`
     : `No Phase 2, Phase 3 or FDA result on file for ${C.name}.`;
   el.innerHTML = `<section class="p${cls}" id="move" style="flex:${few ? "1 0 auto" : "none"}">${move()}</section>
-  <section class="p${cls}" id="results" style="flex:${!res.length ? "none" : few ? "1 0 auto" : "1 1 0"}"><div class="h"><h2>Results</h2><span class="m x">share move over two sessions</span>${res.length ? `<button class="pick" data-drop="res">All ${res.length} <i class="dd"></i></button>` : ""}</div><div class="fill">${res.length ? res.map(resRow).join("") : `<p class="m">${esc(none)}</p>`}</div></section>
+  <section class="p${cls}" id="results" style="flex:${!res.length ? "none" : few ? "1 0 auto" : "1 1 0"}${C.watch?.length && !few && res.length ? ";min-height:10.5rem" : ""}"><div class="h"><h2>Results</h2><span class="m x">share move over two sessions</span>${res.length ? `<button class="pick" data-drop="res">All ${res.length} <i class="dd"></i></button>` : ""}</div><div class="fill">${res.length ? res.map(resRow).join("") : `<p class="m">${esc(none)}</p>`}</div></section>
   ${C.reported.length ? `<section class="p" id="held" style="flex:none"><div class="h"><h2>Reported, not yet recorded</h2><span class="m x">for you to settle</span>${C.reported.length > 3 ? `<button class="pick" data-drop="held">All ${C.reported.length} <i class="dd"></i></button>` : ""}</div>${C.reported.slice(0, 3).map(heldRow).join("")}</section>` : ""}
   ${
-    C.slips.length
+    C.watch?.length
+      ? `<section class="p" id="else"><div class="h"><h2>What else to watch</h2><span class="m x">next 12 months</span><button class="pick" data-drop="watch">All ${C.watch.length} <i class="dd"></i></button></div><div class="fill" style="flex:0 1 auto">${watchFew(C.watch, innerHeight < 695 ? 5 : 12).map(watchRow).join("")}</div></section>`
+      : ""
+  }
+  ${
+    C.slips.length && !C.watch?.length
       ? `<section class="p" style="flex:0 1 auto"><div class="h"><h2>Date changes</h2><span class="m x">last 30 days</span><button class="pick" data-drop="slip">All ${C.slips.length} <i class="dd"></i></button></div><div class="fill" style="flex:0 1 auto">${C.slips
           .slice(0, innerHeight < 695 ? 3 : 5)
           .map(slipRow)
@@ -482,6 +487,13 @@ const resRow = (r) => {
     q = plainDate(r.quote) || [r.study, r.ind].filter(Boolean).join(", ");
   return `<${u ? `a href="${u}" target="_blank" rel="noopener"` : "div"} class="res"><span class="mo s m n">${esc(r.when)}</span><span class="el"><b>${esc(r.drug)}</b> ${r.ph ? `<span class="m">${esc(r.ph)}${r.study && r.quote ? ", " + esc(r.study) : ""}</span>` : ""}</span><span class="n"><span class="tag ${r.won ? "up" : "down"}">${r.ph === "FDA" ? (r.won ? "Approved" : "Refused") : r.won ? "Met" : "Missed"}</span> <span class="mo">${r.move == null ? "" : pc(r.move)}</span></span>${q ? `<span class="q two">${esc(q)}</span>` : ""}${r.did ? `<span class="q s">${esc(cap(r.did))}</span>` : ""}</${u ? "a" : "div"}>`;
 };
+/* A dated event that is not a readout of this company's own. */
+const watchRow = (r) => {
+  const u = http(r.u);
+  return `<${u ? `a href="${u}" target="_blank" rel="noopener"` : "div"} class="row wr" data-tip="${esc(esc(r.tip))}"><span class="mo s n ${r.st === "ahead" ? "" : "m"}">${esc(r.w)}</span><span class="el">${r.word ? `<b class="${r.tone}">${esc(r.word)}</b> ` : ""}${esc(r.x)}${r.n ? ` <span class="m">${esc(r.n)}</span>` : ""}${r.flag ? ` <span class="flag s">${esc(r.flag)}</span>` : ""}</span><span class="sg ${r.sig.toLowerCase()}">${esc(r.sig)}</span></${u ? "a" : "div"}>`;
+};
+/** The first ``n``, the company's own before what is dated for every company, in date order. */
+export const watchFew = (L, n) => { const some = new Set([...L.filter((r) => !r.all), ...L.filter((r) => r.all)].slice(0, n)); return L.filter((r) => some.has(r)); };
 const slipRow = (s) =>
   `<div class="row" style="grid-template-columns:3rem minmax(0,1fr) auto 3.9rem"${s.gate ? ' data-tip="This one decides a value"' : ""}><span class="ch pi" style="justify-self:start">${esc(s.ph)}</span><span class="el">${s.gate ? "<b>" : ""}${esc(s.drug)}${s.gate ? "</b>" : ""}</span><span class="mo s m n">${esc(s.old.replace(/^\d+ /, ""))} to ${esc(s.new.replace(/^\d+ /, ""))}</span><span class="mo r flag">+${s.days >= 60 ? Math.round(s.days / 30.4) + " mo" : s.days + " d"}</span></div>`;
 function more() {
@@ -499,6 +511,8 @@ function more() {
       c ? `${esc(c.ind)}, ${c.pool.claimants} drugs from ${c.of_companies} companies` : "no crowded disease here",
     ],
     ["reg", "Undated events", C.reg.length ? `${C.reg.length} at a regulator, no date` : "every event has a date"],
+    // The dated events take this list's place in the rail, so it is a line with the others.
+    ...(C.slips.length && C.watch?.length ? [["slip", "Date changes", `${C.slips.length} in 30 days, largest ${esc([...C.slips].sort((a, b) => b.days - a.days)[0].drug)}`]] : []),
   ];
 }
 function move() {
@@ -581,6 +595,7 @@ export function drop(k) {
       `<p class="m s" style="margin-bottom:.4rem">Primary completion dates moved later on the trial registry in the last 30 days. Bold ones decide a value.</p>` +
         C.slips.map(slipRow).join(""),
     ],
+    watch: ["What else to watch", (C.watch || []).map(watchRow).join("")],
     held: ["Reported, not yet recorded", C.reported.map(heldRow).join("")],
     like: [
       "Similar past results",

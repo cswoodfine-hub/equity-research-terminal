@@ -35,6 +35,7 @@ adcomm,A,,,writes catalysts which the value reads; 60 of 61
 consensus_nasdaq,B,,,consensus_estimates is read by the lenses and the rating page only never by the value
 consensus_fmp,B,,,as consensus_nasdaq
 earnings_nasdaq,B,,,earnings_surprises is read by no valuation
+results_dates_nasdaq,B,,,results_dates is read by the watch list only
 holders_13f,B,,,institutional_holdings is read by no valuation
 insiders,B,,,insider_transactions is read by no valuation
 pharmacology,B,,,asset_pharmacology is read by the landscape and class views and by no valuation

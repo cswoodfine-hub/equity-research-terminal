@@ -12,7 +12,7 @@ const BAD = /NaN|undefined|Infinity|\bnull\b|—/;
 
 const small = () => ({engine: "biotech", order: ["A", "B"], dates: ["2026-12-21", "2026-12-22", "2026-12-23"],
   today: "2026-12-28", starts: {y: "2026-12-21", w: "2026-12-21"}, bench: {week: .01, closes: [["2026-12-21", 50], ["2026-12-23", 55]]},
-  market: [], stories: [], sector: [], stakes: [],
+  market: [], stories: [], sector: [], stakes: [], watch: [], days: [], late: [],
   cos: {A: {cl: [10, 11, 12], w: .2, y: .1, nw: 1}, B: {cl: [20, 20, 18], w: -.1, y: null, nw: 3, nx: {iso: "2027-01-01"}}}});
 
 test("a missing figure is said to be missing and is never a zero", () => {
@@ -99,4 +99,39 @@ test("every panel draws at each window and each switch", {skip}, async () => {
     }
     assert.ok(!BAD.test(cells()));
   }
+});
+
+test("what to watch keeps to its window, and what is late or just in is always there", () => {
+  const w = (by, st = "ahead", k = 1) => ({by, st, k});
+  K.use({...small(), watch: [w("2026-12-14", "landed", 3), w("2026-12-20", "due", 3), w("2027-01-10"), w("2027-02-20"), w("9999")]});
+  assert.deepEqual(K.watching(30).map((r) => r.by), ["2026-12-14", "2026-12-20", "2027-01-10"]);
+  assert.deepEqual(K.watching(90).map((r) => r.by), ["2026-12-14", "2026-12-20", "2027-01-10", "2027-02-20"]);
+});
+
+test("a short panel keeps the rows most worth a line, still in date order", () => {
+  const rows = [["a", 1], ["b", 3], ["c", 1], ["d", 2], ["e", 3]].map(([x, k]) => ({x, k}));
+  assert.deepEqual(K.worth(rows, 3).map((r) => r.x), ["b", "d", "e"]);
+  assert.deepEqual(K.worth(rows, 4).map((r) => r.x), ["a", "b", "d", "e"]);
+  // Four readouts do not crowd out the one meeting, and a row of little weight does not get in.
+  const mixed = [["a", 3, "Data"], ["b", 3, "Data"], ["m", 2, "Management"], ["c", 3, "Data"], ["o", 1, "Ownership"]].map(([x, k, sig]) => ({x, k, sig, st: "ahead"}));
+  assert.deepEqual(K.worth(mixed, 3).map((r) => r.x), ["a", "b", "m"]);
+});
+
+test("the sector's fortnight is told by day, whole or one kind", () => {
+  const n = (h, d, kw) => ({h, d, kw, tk: [], tier: 3, tone: "deal"});
+  K.use({...small(), sector: [n("a", "2026-12-28", "Trial"), n("b", "2026-12-28", "Deal"), n("c", "2026-12-24", "Trial")]});
+  assert.deepEqual(K.sectorDays().map((d) => [d.d, d.rows.length]), [["2026-12-28", 2], ["2026-12-24", 1]]);
+  assert.deepEqual(K.sectorDays("Trials").map((d) => d.rows.map((x) => x.h)), [["a"], ["c"]]);
+});
+
+test("the day strip, a day's list, the sector's and the calendar's draw whole and escaped", {skip}, async () => {
+  const Q = await import("../../components/universeboard/panels.js");
+  K.use(load("board"));
+  const strip = Q.dayStrip();
+  assert.equal((strip.match(/data-drop=/g) || []).length, 14);
+  assert.equal((strip.match(/ disabled/g) || []).length, 13);          // a day with nothing cannot be pressed
+  const day = Q.dayList("2026-09-22"), watch = Q.watchList();
+  assert.ok(day.includes("−1.9%") && day.includes('href="https://x.test/2"') && !day.includes("<i>Zen"));
+  assert.ok(watch.includes("FDA: Enspryng") && !watch.includes("<b>A list"));
+  for (const m of [strip, day, watch, Q.sectorList(""), Q.sectorList("Trials")]) assert.ok(!BAD.test(m), m.match(/.{60}(NaN|undefined|null|Infinity|—).{20}/)?.[0]);
 });
