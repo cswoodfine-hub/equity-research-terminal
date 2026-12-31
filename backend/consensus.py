@@ -32,33 +32,98 @@ SEED_DIR = pathlib.Path(__file__).resolve().parent.parent / "data" / "consensus"
 METRICS = ("Revenue", "EPS", "RevenueGrowth", "PriceTarget", "ProductSales")
 
 
-MIXED_UNITS = pathlib.Path(__file__).resolve().parent.parent / "data" / "target_mixed_units.csv"
+# Each broker target behind the street's mean, where some are set for the home share.
+TARGET_UNITS = pathlib.Path(__file__).resolve().parent.parent / "data" / "target_units.csv"
+
+TARGET_WITHHELD = ("The feed's average mixes targets set for the home share with targets set "
+                   "for the US-listed share, and they cannot be told apart, so none is shown")
 
 
-def mixed_unit_targets(path=None) -> dict:
-    """{ticker: first as_of} of price targets known to mix units (data/target_mixed_units.csv)."""
-    import csv
-    out = {}
+def target_units(path=None) -> dict:
+    """{ticker: [target]} from data/target_units.csv, whose header says what a row is."""
+    out: dict = {}
     try:
-        with open(path or MIXED_UNITS, newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(l for l in handle if not l.startswith("#")):
-                if (row.get("ticker") or "").strip() and (row.get("from_as_of") or "").strip():
-                    out[row["ticker"].strip().upper()] = row["from_as_of"].strip()[:10]
+        with open(path or TARGET_UNITS, newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(line for line in handle if not line.startswith("#")):
+                share = row["share"].strip()
+                out.setdefault(row["ticker"].strip().upper(), []).append({
+                    "first": row["from_as_of"].strip(), "last": row["to_as_of"].strip() or "9999",
+                    "amount": float(row["amount"]), "currency": row["currency"].strip(),
+                    "share": share, "home": share != "US"})
     except FileNotFoundError:
         pass
     return out
 
 
-def target_usable(ticker: str | None, as_of: str | None, register: dict | None = None) -> bool:
-    """False for a price target row the register says mixes units: such a mean is in no
-    one unit, so a reader shows no target rather than a wrong one."""
-    start = (mixed_unit_targets() if register is None else register).get((ticker or "").upper())
-    return not (start and str(as_of or "")[:10] >= start)
+def _converted(value) -> bool:
+    """A figure the feed turned into dollars: it prints those to six decimals, and a target
+    set in dollars to two at most."""
+    return value is not None and abs(value - round(value, 2)) > 1e-6
+
+
+def _restated(row: dict, listed: list, ratio: float) -> dict | None:
+    """The row with its home targets at ``ratio`` home shares to one US-listed share, or None
+    unless the ``listed`` targets, at one exchange rate read from a converted end of the
+    row's own range, give back its mean, low and high to the cent."""
+    home = [t for t in listed if t["home"]]
+    if len({t["currency"] for t in home}) != 1:
+        return None
+    ends = [v for v in (row["low"], row["high"]) if _converted(v)]
+    for rate in (end / t["amount"] for end in ends for t in home):
+        if abs(rate - round(rate, 6)) > 1e-9:
+            continue                              # the feed's exchange rates have six decimals
+        fed = [t["amount"] * (rate if t["home"] else 1.0) for t in listed]
+        said = ((sum(fed) / len(fed), row["value"]), (min(fed), row["low"]),
+                (max(fed), row["high"]))
+        if any(printed is None or abs(got - printed) > 0.0051 for got, printed in said):
+            continue
+        true = [f * (ratio if t["home"] else 1.0) for f, t in zip(fed, listed)]
+        verb = "is" if len(home) == 1 else "are"
+        note = (f"{len(home)} of {len(listed)} targets {verb} set for the {home[0]['share']} "
+                f"share and {verb} restated at {ratio:g} to one US-listed share; the feed's "
+                f"own mean is {row['value']:.2f}")
+        return dict(row, value=round(sum(true) / len(true), 2), low=round(min(true), 2),
+                    high=round(max(true), 2),
+                    note=f"{row['note']}; {note}" if row["note"] else note)
+    return None
+
+
+def target_reader(conn, units: dict | None = None):
+    """``read(ticker, row)``: a price target row in dollars per US-listed share, or None
+    where its mean mixes share units and the register does not prove which target is which.
+
+    Nasdaq's feed labels every target "per US-listed share". A target set for the home share
+    it turns into dollars and leaves at one share: GSK's mean counted 1,900p on a London
+    share as $24.38, where one US-listed share is two of them. AstraZeneca's and Novo's
+    converted targets are right as they stand, one share there being one.
+
+    Every reader of a target comes through here, ``latest`` included. Until 2026-12-31 each
+    one had to ask a register for itself, and the street view did not: the pages that read it
+    showed Sanofi's mean of mixed units while the others left it out.
+    """
+    ratios = {r["ticker"]: r["ordinary_per_adr"]
+              for r in conn.execute("SELECT ticker, ordinary_per_adr FROM adr_ratios")}
+    units = target_units() if units is None else units
+
+    def read(ticker: str, row) -> dict | None:
+        row, day = dict(row), str(row["as_of"])[:10]
+        if row.get("source", "nasdaq") != "nasdaq":
+            return row                            # the register lists this feed's targets
+        ratio = ratios.get(ticker.upper())
+        listed = [t for t in units.get(ticker.upper(), []) if t["first"] <= day <= t["last"]]
+        mixed = (any(t["home"] for t in listed)
+                 or any(_converted(row[k]) for k in ("value", "low", "high")))
+        if ratio == 1 or not mixed:
+            return row
+        return _restated(row, listed, ratio) if ratio else None
+
+    return read
 
 
 def latest(conn, company_id: int) -> list[dict]:
-    """The newest row per (metric, period, source). Revisions stay in the table."""
-    return [dict(r) for r in conn.execute(
+    """The newest row per (metric, period, source). Revisions stay in the table. A price
+    target is in dollars per US-listed share, or left out (``target_reader``)."""
+    rows = [dict(r) for r in conn.execute(
         """SELECT e.* FROM consensus_estimates e
             WHERE e.company_id = ? AND e.as_of = (
                   SELECT MAX(e2.as_of) FROM consensus_estimates e2
@@ -66,6 +131,13 @@ def latest(conn, company_id: int) -> list[dict]:
                      AND e2.period = e.period
                      AND COALESCE(e2.source, '') = COALESCE(e.source, ''))
             ORDER BY e.period, e.metric, e.source""", (company_id,))]
+    if not any(r["metric"] == "PriceTarget" for r in rows):
+        return rows
+    ticker = conn.execute("SELECT ticker FROM companies WHERE id = ?",
+                          (company_id,)).fetchone()["ticker"]
+    read = target_reader(conn)
+    rows = [read(ticker, r) if r["metric"] == "PriceTarget" else r for r in rows]
+    return [r for r in rows if r is not None]
 
 
 def street_view(db_path, ticker: str):
@@ -89,6 +161,10 @@ def street_view(db_path, ticker: str):
         if company is None:
             return None
         estimates = latest(conn, company["id"])
+        withheld = (not any(e["metric"] == "PriceTarget" for e in estimates)
+                    and conn.execute("SELECT 1 FROM consensus_estimates WHERE company_id = ?"
+                                     " AND metric = 'PriceTarget' LIMIT 1",
+                                     (company["id"],)).fetchone() is not None)
         reported = {}
         for row in conn.execute(
                 """SELECT fiscal_year, metric, value, unit FROM financials
@@ -164,6 +240,7 @@ def street_view(db_path, ticker: str):
             "mine_lines": mine_lines,
             "rests_on_street": (f"Mine is not set against the street: {rests_on_street}."
                                 if rests_on_street else None),
+            "target_withheld": TARGET_WITHHELD if withheld else None,
             "reporting_currency": company["reporting_currency"]}
 
 

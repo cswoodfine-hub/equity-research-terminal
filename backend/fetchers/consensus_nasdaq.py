@@ -8,8 +8,10 @@ target with its low, high and the buy, hold and sell count. It carries no revenu
 consensus, so the street's revenue stays empty rather than being backed out of EPS.
 
 The endpoint is unofficial, like the Yahoo chart the price fetcher reads. It can change
-or refuse without notice, so a failure is a soft, reported error, never a crash. Figures
-are per share of the US listing, the ADR where the company has one, in dollars.
+or refuse without notice, so a failure is a soft, reported error, never a crash. The feed
+calls every figure per share of the US listing, in dollars. That is not so of a target a
+broker set for the home share, so targets are read through ``consensus.target_reader`` and
+a mean it cannot put in one unit is named in the run's notes.
 
 Revisions are kept the way the FMP fetcher keeps them: a row is written only when a
 figure differs from the newest one stored, dated the day it was read.
@@ -142,6 +144,7 @@ class ConsensusNasdaqFetcher(BaseFetcher):
             conn.close()
 
     def upsert(self, rows: list[dict]) -> RefreshResult:
+        import consensus
         today = dt.date.today().isoformat()
         conn = db.get_connection(self.db_path)
         written = 0
@@ -168,7 +171,13 @@ class ConsensusNasdaqFetcher(BaseFetcher):
                      row["low"], row["high"], row["currency"], today, row["note"]))
                 written += cursor.rowcount
             conn.commit()
+            read = consensus.target_reader(conn)
+            withheld = [r for r in rows if r["metric"] == "PriceTarget"
+                        and read(self.ticker, {**r, "as_of": today}) is None]
         finally:
             conn.close()
         notes = [f"{self.ticker}: {written} estimate revisions"] if written else []
+        if withheld:
+            notes.append(f"{consensus.TARGET_WITHHELD}: list each target in "
+                         "data/target_units.csv")
         return RefreshResult(SOURCE, written, notes=notes)

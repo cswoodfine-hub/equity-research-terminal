@@ -54,3 +54,22 @@ def test_only_a_changed_figure_earns_a_row(tmp_path):
                     _load("nasdaq_targetprice_lly.json"))
     assert fetcher.upsert(rows).rows_fetched == 5
     assert fetcher.upsert(rows).rows_fetched == 0
+
+
+def test_a_target_that_mixes_share_units_is_named_in_the_runs_notes(tmp_path):
+    """The row is stored as the feed gave it, and the note says to list its targets."""
+    path = str(tmp_path / "g.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (4, 'GSK', 'GSK')")
+    conn.execute("INSERT OR REPLACE INTO adr_ratios (ticker, ordinary_per_adr)"
+                 " VALUES ('GSK', 2.0)")
+    conn.commit()
+    conn.close()
+
+    rows = CN.parse(4, None, {"data": {"consensusOverview": {
+        "priceTarget": 44.0, "lowPriceTarget": 25.0004, "highPriceTarget": 55.9,
+        "buy": 0, "hold": 1, "sell": 2}}})
+    got = CN.ConsensusNasdaqFetcher("GSK", path).upsert(rows)
+    assert got.rows_fetched == 1
+    assert any("data/target_units.csv" in note for note in got.notes)

@@ -1,0 +1,23 @@
+# The broker targets behind the street's mean for a company listed at home and in the US,
+# where one US-listed share is not one home share (backend/consensus.py, target_reader).
+# Nasdaq's feed labels every target "per US-listed share", but it turns a target set for the
+# home share into dollars and leaves out the share ratio: a 19.00 pound target on GSK, whose
+# US share is two London shares, went into the mean as $24.38 and not $48.75. The reader
+# takes the feed's exchange rate from the end of its range that is such a target, counts home
+# targets at the ratio in adr_ratios, and shows the result only where the targets listed here
+# for that day give back the feed's own mean, low and high to the cent. Otherwise the company
+# shows no target.
+# One row a target. from_as_of and to_as_of are the first and last day the feed was read with
+# it in (blank: from the start, or still in). share is US, or the city of the home share.
+# When a broker changes a target, close its row and add the new one, with the evidence.
+ticker,from_as_of,to_as_of,amount,currency,share,evidence
+GSK,,2026-12-15,60.00,USD,US,"top of the feed's range from 2026-11-03 to 2026-12-15; with 55.90 it is the whole mean of 57.95 on 2026-11-03"
+GSK,,,55.90,USD,US,"bottom of the feed's range to 2026-11-03 and the top from 2026-12-16"
+GSK,2026-12-03,,19.00,GBP,London,"Bank of America's 1,900p of 1 December 2026, cut from 2,350p (https://www.asktraders.com/analysis/gsk-shares-fall-2-6-as-bank-of-america-downgrades/). The feed's low over 19 is a six-decimal exchange rate on all 12 rows, 1.283025 on 2026-12-17"
+GSK,2026-12-10,,49.20,USD,US,"the feed's mean on its six rows from 2026-12-10 to 2026-12-17 leaves 49.20 or 49.21 for this target: two London shares at the 1,890p Exane BNP cut to that week (https://global.morningstar.com/en-gb/news/alliance-news/1796899370711372900/london-broker-ratings-hsbc-lifts-gsk-astrazeneca-exane-bnp-cuts-gsk)"
+SNY,,2026-11-29,57.00,USD,US,"the feed's only target on 2026-11-25, then the bottom of its range"
+SNY,2026-11-26,,125,EUR,Paris,"the feed's high over 125 is a six-decimal exchange rate on all 17 rows, 1.075442 on 2026-12-17. Paris targets ran from 105 to 125 euros at a 96 euro share price (https://aktiencheck.de/artikel/sanofi-aktie-prognose-kursziele-von-105-bis-125-euro-bei-96-euro-traegt-der)"
+SNY,2026-11-27,,105,EUR,Paris,"with 125 euros and the dollar targets it gives the feed's mean on all 16 rows. TipRanks, the feed's source, listed both unconverted for the US share on 31 December 2026, as $112.26 and $133.65 (https://www.tipranks.com/stocks/sny/forecast)"
+SNY,2026-11-27,,65.90,USD,US,"bottom of the feed's range from 2026-12-01 to 2026-12-04; on the same TipRanks page"
+SNY,2026-12-05,,62.00,USD,US,"bottom of the feed's range from 2026-12-05 to 2026-12-09; on the same TipRanks page"
+SNY,2026-12-10,,57.00,USD,US,"bottom of the feed's range from 2026-12-10 to 2026-12-17"

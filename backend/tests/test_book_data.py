@@ -111,6 +111,22 @@ def test_the_call_tables_are_read_against_the_record_file(book, tmp_path):
     assert got["calls"]["state"] == "warn"
 
 
+def test_a_broker_target_that_mixes_share_units_is_named(book, tmp_path):
+    conn = db.get_connection(book)
+    conn.execute("INSERT INTO adr_ratios (ticker, ordinary_per_adr) VALUES ('AAA', 2.0)")
+    for ticker, mean, low, high in (("AAA", 44.0, 25.0004, 55.9), ("BBB", 12.5, 10.0, 15.0)):
+        conn.execute(
+            """INSERT INTO consensus_estimates (company_id, metric, period, value, low, high,
+                   source, as_of) SELECT id, 'PriceTarget', '12M', ?, ?, ?, 'nasdaq',
+                   '2026-12-17' FROM companies WHERE ticker = ?""", (mean, low, high, ticker))
+    conn.commit()
+    conn.close()
+    got = {t["key"]: t for t in B.build(book, cached=_cached({}),
+                                        history_dir=tmp_path)["tiles"]}["targets"]
+    assert (got["count"], got["whole"], got["state"]) == (1, 2, "warn")
+    assert [i["ticker"] for i in got["items"]] == ["AAA"]
+
+
 def test_the_page_reads_and_never_writes(book, tmp_path):
     import os
     before = os.stat(book).st_mtime_ns

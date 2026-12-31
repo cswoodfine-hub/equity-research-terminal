@@ -370,6 +370,9 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                            f"{pr.get('last')}; left as written and scored both ways")
                      if pr.get("rows") else "none on file"))
 
+    # 6a. Broker targets in one share unit (consensus.target_reader).
+    out.append(_targets_tile(conn))
+
     # 6b. The options record: how much of the calendar ahead has a figure on file, and
     # whether the last read is recent. Amber when it has stopped: a token refused or a
     # day's credits gone shows here and not only in a run's log line.
@@ -461,6 +464,24 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_silent_tile(conn))
     out.append(_sites_tile(conn))
     return out
+
+
+def _targets_tile(conn) -> dict:
+    """Companies whose newest broker target is in dollars per US-listed share. The feed
+    averages targets set for a home share with those set for the US one, and until 2026-12-31
+    GSK's mean of the two was shown as it came."""
+    import consensus
+    read = consensus.target_reader(conn)
+    newest = {r["ticker"]: r for r in conn.execute(
+        """SELECT c.ticker, e.* FROM consensus_estimates e
+             JOIN companies c ON c.id = e.company_id
+            WHERE e.metric = 'PriceTarget' ORDER BY e.as_of, e.id""")}
+    withheld = [t for t in sorted(newest) if read(t, newest[t]) is None]
+    return _tile("targets", "broker targets in one share unit", len(newest) - len(withheld),
+                 len(newest), items=[{"ticker": t, "why": consensus.TARGET_WITHHELD}
+                                     for t in withheld],
+                 note="each target of a company named here belongs in data/target_units.csv"
+                 if withheld else None)
 
 
 def _random_audit_tile(today=None, path=None, universe_path=None) -> dict:

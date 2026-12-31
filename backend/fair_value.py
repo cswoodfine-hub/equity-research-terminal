@@ -798,19 +798,16 @@ def provenance_view(book: B.Book) -> dict | None:
 
 # --- the market's own markers -----------------------------------------------------
 def price_targets(book: B.Book) -> dict | None:
+    import consensus
     conn = db.get_connection(book.db_path)
     try:
-        row = conn.execute(
-            """SELECT value, low, high, as_of, note FROM consensus_estimates
-                WHERE company_id = ? AND metric = 'PriceTarget' AND source IN ('nasdaq', 'fmp', 'manual')
-                ORDER BY as_of DESC LIMIT 1""", (book.company_id,)).fetchone()
+        rows = [r for r in consensus.latest(conn, book.company_id)
+                if r["metric"] == "PriceTarget" and r["source"] in ("nasdaq", "fmp", "manual")]
     finally:
         conn.close()
+    row = max(rows, key=lambda r: r["as_of"], default=None)
     if row is None or row["low"] is None or row["high"] is None:
         return None
-    import consensus
-    if not consensus.target_usable(book.ticker, row["as_of"]):
-        return None                       # a mean of mixed units (data/target_mixed_units.csv)
     return {"lens": "analyst price targets", "key": "targets", "low": row["low"],
             "mid": row["value"], "high": row["high"],
             "basis": f"consensus price target, lowest to highest, as of {row['as_of']} ({row['note']})"}
