@@ -354,3 +354,18 @@ def test_a_step_too_small_to_draw_still_counts_in_the_bridges_end():
     assert [b["label"] for b in got["bars"]] == ["Marketed", "Cash", "Today"]
     assert got["bars"][-1]["value"] == pytest.approx(50.0018)
     assert sum(b["value"] for b in got["bars"][:-1]) == pytest.approx(got["bars"][-1]["value"], abs=1e-4)
+
+
+def test_the_morning_note_on_file_is_shown_only_on_the_value_it_was_written_on():
+    got = {"lead": "One decision.", "rows": [["Next", "June."]], "by": "claude-opus-5-6", "date": "2026-12-31",
+           "basis": {"value": 24.0}, "sources": {"lead": [
+               {"source": "SEC filing", "url": "https://x.test/a", "day": "2026-12-22", "press": False}] * 2}}
+    note = IV.morning(got, 24.3)
+    assert note["by"] == "by Claude, 31 Dec" and note["rows"] == [["Next", "June."]]
+    assert note["sources"] == [["Bottom line", [{"text": "SEC filing, 22 Dec", "url": "https://x.test/a"}]]]
+    assert "Code checked each figure" in note["source"]
+    assert IV.morning(got, 25.0) is None                      # the value has moved since
+    assert IV.morning(got, None) is None and IV.morning({"lead": ""}, 24.0) is None
+    assert IV.morning(dict(got, by="rules"), 24.0)["by"] == "31 Dec"
+    unsafe = dict(got, sources={"Next": [{"source": "x", "url": "javascript:alert(1)", "day": None}]})
+    assert IV.morning(unsafe, 24.0)["sources"] == [["Next", [{"text": "x", "url": ""}]]]

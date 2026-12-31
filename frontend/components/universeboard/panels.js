@@ -327,7 +327,27 @@ P.brd = (el, W, H) => {
     }).join("");
 };
 /* the note's type grows or shrinks until it fills the box */
+export const inRows = (lead, rows) => `<p class="nl">${E(lead)}</p>${rows.map(([k, t]) => `<div class="nr"><span class="mo">${E(k)}</span><span>${E(t)}</span></div>`).join("")}`;
+/* The read in rows: the bottom line, a row a story, then what moves nothing. Where it does not
+   fit, the longest row gives up a sentence first, and a link opens the whole of it. */
+const readRows = (el, H) => {
+  const fs = rem(), kept = G.morning.rows.map(([k, t]) => [k, t.split(/(?<=[.!?]) (?=[A-Z])/)]);
+  el.innerHTML = '<div class="read"></div>';
+  const box = el.firstChild,
+    fill = (more) => { box.innerHTML = inRows(G.morning.lead, kept.map(([k, s]) => [k, s.join(" ")])) + (more ? '<button class="lk" data-read="1">Read the rest</button>' : ""); },
+    fit = (s, l) => { box.style.fontSize = `${s}px`; box.style.lineHeight = l; return box.getBoundingClientRect().height <= H; };
+  let lo = Math.max(9.5, 0.88 * fs), hi = 1.7 * fs;
+  fill(false);
+  while (!fit(lo, 1.34) && kept.some((r) => r[1].length > 1)) {
+    kept.reduce((a, b) => (b[1].length > 1 && (a[1].length < 2 || b[1].join().length > a[1].join().length) ? b : a))[1].pop();
+    fill(true);
+  }
+  for (let k = 0; k < 12; k++) { const c = (lo + hi) / 2; fit(c, 1.4) ? (lo = c) : (hi = c); }
+  const s = Math.floor(lo * 20) / 20;
+  fit(s, 1.4) || fit(s, 1.34);
+};
 P.read = (el, W, H) => {
+  if (G.morning) { readRows(el, H); return; }
   const d = lastRead(),
     t = d ? G.reads[d] : "",
     fs = rem();

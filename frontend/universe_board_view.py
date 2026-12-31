@@ -358,7 +358,16 @@ def _partial(p: dict, order: list) -> str:
 
 
 # ---- the whole board ----------------------------------------------------------------------
-def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=()) -> dict:
+def morning(got: dict | None, reads: dict) -> dict | None:
+    """The morning read on file (backend/morning.py), or None where there is none or a later
+    briefing has come in since."""
+    if not (got or {}).get("lead") or got.get("date", "") < max(reads or {}, default=""):
+        return None
+    return {"d": got["date"], "lead": got["lead"], "rows": got.get("rows") or [],
+            "ai": got.get("by") != "rules"}
+
+
+def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=(), morning_read=None) -> dict:
     """The frame's payload. ``reads`` is {ticker: its stakes read}; ``waiting`` names the
     companies whose stakes had not answered, which the readouts panel says."""
     order = [t for t in p.get("tickers") or [] if t in (p.get("companies") or {})]
@@ -376,6 +385,7 @@ def board(p: dict, reads: dict, runways: list, *, engine: str, waiting=()) -> di
         "dates": days, "stakes": ahead, "waiting": sorted(waiting),
         "stories": stories(p, names, wider), "sector": wider,
         "reads": (p.get("sector") or {}).get("reads") or {},
+        "morning": morning(morning_read, (p.get("sector") or {}).get("reads") or {}),
         "bench": {"name": p.get("benchmark_symbol"), "week": _round(bench.get("change")),
                   "closes": [[d, _round(v, 2)] for d, v in p.get("benchmark") or []]},
         "market": [[d, _round(v, 2)] for d, v in p.get("market") or []],

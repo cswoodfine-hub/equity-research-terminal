@@ -111,6 +111,7 @@ svg text { font: 400 max(10px, .88rem) var(--ui); fill: var(--muted); }
 .figs span { display: block; color: var(--muted); font-size: var(--sm); line-height: 1.15rem; }
 .figs button:hover span { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .tx { text-wrap: pretty; } .tx p + p { margin-top: .45em; } .tx b { font-weight: 600; } .tx .lk { margin-top: .3em; }
+.nr { display: grid; grid-template-columns: 4.9em 1fr; gap: .5em; margin-top: .5em; } .nl { margin: 0; } .tx .nl b { font-size: 1.1em; line-height: 1.3; }
 
 .graph { container-type: inline-size; }
 .bar0 { flex: none; display: flex; align-items: center; gap: .9rem; padding: 0 .95rem 0 .7rem; } .bar0 .ret { margin-right: auto; } .bar0 .ret b { font-weight: 600; margin-right: .3rem; }

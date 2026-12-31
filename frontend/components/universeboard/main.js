@@ -1,7 +1,7 @@
 // The Universe tab: the board's shell, what a hover or a click does, and the company card.
 import {$, rem, still, say, start, cover, uncover, stacked} from "./frame.js";
 import {G, C, O, S, use, WINDOWS, GROUP, E, pc, cl, dm, my, bn, mon, mv, idx, last, clean, first} from "./core.js";
-import {P, pool, tone, evs, cells, lastRead, useTips} from "./panels.js";
+import {P, pool, tone, evs, cells, lastRead, inRows, useTips} from "./panels.js";
 import {card, strip} from "./card.js";
 
 /* ---- what the reader chose, kept while the browser tab lives ---- */
@@ -54,7 +54,7 @@ function draw() {
   $("main").style.gridTemplateRows = stacked() ? "" :
     `minmax(0,37fr) minmax(0,37fr) minmax(0,22fr) ${fda ? "4.4rem " : ""}3.3rem`;
   $("main").innerHTML =
-    panel("1/1/2/2", "The morning read", read ? `AI summary of trade press, ${dm(read)}` : "", P.read) +
+    panel("1/1/2/2", "The morning read", G.morning ? `${G.morning.ai ? "AI, from news and our values" : "From news and our values"}, ${dm(G.morning.d)}` : read ? `AI summary of trade press, ${dm(read)}` : "", P.read) +
     panel("1/2/2/4", '<span class="wide">Equal-weighted </span>index', sw("w", [["d", "Day"], ["w", "Week"], ["m1", "1M"], ["m3", "3M"], ["y", "1Y"]]), P.index,
       `<span class="big">${last(I.avg).toFixed(1)}</span><span class="pill ${cl(group)}" style="background:${group < 0 ? "#3A2019" : "#17332B"}">${pc(group)}</span>`, lead(group, I, big)) +
     panel("1/4/2/5", "Market map", sw("col", [["move", "Move"], ["ours", "Novatalis"], ["st", "Analysts"]]), P.map) +
@@ -122,7 +122,7 @@ const story = (i) => `<h2>${E(i.si != null ? i.full : i.b)}</h2>${i.si != null ?
   .filter((r) => r[0] !== "In brief").slice(0, 7).map((r) => kv(E(r[0]), E(r[1]))).join("")}<p class="m">${E(i.src)}${i.si != null ? ". Not a source: nothing in it moves a value." : ""}</p>${link(i.url, i.si != null ? "Read the article" : "Source")}`;
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 const readout = (x) => `<h2>${E(x.a)}</h2><p class="m">${E(C[x.t].name)}</p><p>${E(x.ttl)}</p>${kv("Due", `${my(x.d)}, ${x.co ? "the company’s own date" : "registry or model date"}`)}${kv("Odds", (x.p * 100).toFixed(0) + "%" + (x.implied ? ", implied by the values we set" : ""))}${kv("If it works", `<span class="up">${pc(x.w)}</span>, ${mon(x.wu)} a share`)}${kv("If it fails", `<span class="down">${pc(x.f)}</span>, ${mon(Math.abs(x.fu))} a share`)}<p class="m">This is our model’s change in value as a share of today’s price. It is not a forecast of the share move, and our odds have not yet beaten a simple average.</p>${link(x.src, "Source")}<button class="go" data-co="${x.t}">Open ${x.t} card</button>`;
-const reads = () => `<h2>The morning read</h2>${Object.keys(G.reads).sort().reverse().slice(0, 5).map((d) =>
+const reads = () => `<h2>The morning read</h2>${G.morning ? `<h3>${dm(G.morning.d)}</h3><div class="read">${inRows(G.morning.lead, G.morning.rows)}</div><p class="m">${G.morning.ai ? "Written by Claude from the morning's news and our values. Code checked each figure." : "Put together by rule from the morning's news and our values."} It moves no value.</p><h2>The trade press, day by day</h2>` : ""}${Object.keys(G.reads).sort().reverse().slice(0, 5).map((d) =>
   `<h3>${dm(d)}</h3><p>${E(G.reads[d])}</p>`).join("")}<p class="m">AI summary of the trade press. Nothing in it moves a value.</p>`;
 
 /* ---- the company card, over the whole window ---- */

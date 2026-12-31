@@ -30,6 +30,43 @@ def _num(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
 
 
+def morning(got: dict, value) -> dict | None:
+    """The morning note on file as the page draws it, or None where there is none, or where it
+    was written on a value the page no longer shows (more than 2% away): its figures would then
+    contradict the ones beside it."""
+    if not (got or {}).get("lead"):
+        return None
+    was = (got.get("basis") or {}).get("value")
+    if not _num(was) or not _num(value) or abs(was - value) > 0.02 * max(1.0, abs(value)):
+        return None
+    day = _short_day(got.get("date"))
+    model = got.get("by") != "rules"
+    names = {"lead": "Bottom line"}
+    sources = []
+    for k, found in (got.get("sources") or {}).items():
+        listed, seen = [], set()
+        for s in found:
+            text = s["source"] + (f", {_short_day(s['day'])}" if s.get("day") else "")
+            if (text, s.get("url")) not in seen:
+                seen.add((text, s.get("url")))
+                url = s.get("url") or ""
+                listed.append({"text": text, "url": url if url.startswith("http") else ""})
+        sources.append([names.get(k, k), listed])
+    return {"lead": got["lead"], "rows": got.get("rows") or [], "paras": [],
+            "by": f"by Claude, {day}" if model else day, "sources": sources,
+            "source": (f"Written by Claude on {day} from our values and the sources below. Code checked each "
+                       "figure against them. It is commentary and moves no value." if model else
+                       f"Put together by rule on {day} from our values and the sources below.")}
+
+
+def _short_day(day) -> str:
+    try:
+        d = dt.date.fromisoformat(str(day)[:10])
+    except ValueError:
+        return ""
+    return f"{d.day} {d:%b}"
+
+
 def money(v, places: int | None = None) -> str:
     """A figure a share: whole above 100, two places below, unless told."""
     if not _num(v):

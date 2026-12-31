@@ -525,6 +525,11 @@ def test_the_morning_note_states_the_tier_and_never_rates_a_tier_3(ki):
                             "model audit of 2026-12-18; not rated") for f in facts)
     assert "buy" not in first.lower() and "sell" not in first.lower()
     _house(" ".join(out["paragraphs"]))
+    # The same lines under the note's headings, for a company with no note on file.
+    assert out["rows"][0][0] == "Changed"
+    said = f"{out['lead']} " + " ".join(t for _, t in out["rows"])
+    assert "Tier 3" in dict(out["rows"])["Our read"] and out["lead"] not in dict(out["rows"])["Our read"]
+    assert sorted(said.split()) == sorted(" ".join(out["paragraphs"]).split())
     held = brief(_rated_for("NBIX", 161.27, 160.06, 140.52, 187.62))
     assert held["paragraphs"][0].startswith("Hold, with a 12-month value")
     assert "grades the value Tier 2: restricted, indicative only pending remediation." in \

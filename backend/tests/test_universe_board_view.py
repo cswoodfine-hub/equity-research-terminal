@@ -158,3 +158,12 @@ def test_the_frame_draws_what_the_builders_make(board, tmp_path):
     result = subprocess.run([NODE, "--test", JS], cwd=ROOT, capture_output=True, text=True,
                             timeout=300, env={**os.environ, "ER_BOARD_DIR": str(tmp_path)})
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
+
+
+def test_the_morning_read_on_file_stands_until_a_later_briefing():
+    got = {"lead": "One date.", "rows": [["DYN", "x"]], "by": "claude-opus-5-6", "date": "2026-12-31"}
+    assert BV.morning(got, {"2026-12-31": "p"}) == {"d": "2026-12-31", "lead": "One date.",
+                                                    "rows": [["DYN", "x"]], "ai": True}
+    assert BV.morning(got, {"2027-01-04": "p"}) is None
+    assert BV.morning(None, {}) is None and BV.morning({"lead": ""}, {}) is None
+    assert BV.morning(dict(got, by="rules"), {})["ai"] is False
