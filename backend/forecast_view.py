@@ -23,6 +23,7 @@ import catalyst_scenarios
 import company_lines
 import db
 import discontinued
+import extension_studies
 import forecast
 import approved_indications
 import indication_layer
@@ -32,6 +33,7 @@ import other_claims
 import loe_link
 import odds_display
 import pos_granular
+import product_areas
 import settled_readouts
 
 _log = logging.getLogger(__name__)
@@ -127,8 +129,12 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
                     "template": _template()}
         _with_linked(conn, asset_id, result)
         # The full years the product actually reported, in the engine's millions, so
-        # the path can be drawn from where it came rather than from where it starts.
-        actuals = [{"fiscal_year": a["fiscal_year"], "value": a["value"]}
+        # the path can be drawn from where it came rather than from where it starts. As
+        # filed, which is what a reader can check; the forecast beside them stands at
+        # today's exchange rates and says so in its notes (exchange_basis). What a year
+        # comes to at those rates is kept beside it where the two differ.
+        actuals = [{"fiscal_year": a["fiscal_year"], "value": a.get("reported", a["value"]),
+                    **({"at_today": a["value"]} if a.get("reported") is not None else {})}
                    for a in inputs.get("actuals") or []
                    if a.get("period") == "FY" and a.get("value") is not None]
         # The earliest approval the evidence allows, beside the seeded start: a flag,
@@ -146,6 +152,8 @@ def asset_forecast(db_path, ticker: str, asset_id: int, scenario: str = "base", 
         return {**base, "ok": True, "result": result, "actuals": actuals,
                 "provenance": parts,
                 "scalars": inputs.get("scalars") or {},
+                # What today's exchange rates moved among them, None where nothing did.
+                "exchange": inputs.get("exchange"),
                 # What the gate views gather the placement's legs from.
                 "phase": inputs.get("phase"),
                 "therapeutic_area": inputs.get("therapeutic_area"),
@@ -652,7 +660,9 @@ def _db_of(conn):
 
 
 def price_unit_rate(conn, company_id: int) -> dict:
-    """{currency, rate, as_of} for the translation a per-share figure used.
+    """{currency, rate, as_of} for the translation a per-share figure used, and
+    ``elsewhere``: the share of the filer's sales made in other currencies, which stand at
+    the same day's rates and so do not move with this one (exchange_basis).
 
     Split out so the figure can say which day's rate made it. A dollar filer needs no
     rate and says so rather than reporting one it did not use.
@@ -663,10 +673,12 @@ def price_unit_rate(conn, company_id: int) -> dict:
     currency = (company["reporting_currency"] or "USD") if company else "USD"
     if currency == "USD":
         return {"currency": "USD", "rate": None, "as_of": None}
+    import exchange_basis
     import fx as fx_module
     rates = fx_module.latest_usd_rates(_db_of(conn))
     return {"currency": currency, "rate": rates.get(currency),
-            "as_of": rates.get("as_of")}
+            "as_of": rates.get("as_of"),
+            "elsewhere": exchange_basis.sold_elsewhere(conn, company_id)}
 
 
 # The limit comps_valuation already applies when it compares two share counts for the
@@ -705,9 +717,14 @@ def share_count_pick(conn, company_id: int):
     cover against 151.0mm weighted, which counts the 40.1mm warrants), it carries no
     option dilution, and it can be years old (Regeneron's is from 2012).
 
-    A nine-month or six-month average is never read: it is staler than the quarter that
-    ends it. A filer with no quarterly XBRL (a 20-F filer, Roche, Bayer) has no
-    quarter's row and stays on what it had.
+    A cumulative average is staler than the quarter that ends it, so a nine-month one is
+    never read: a quarterly filer has the quarter, and where that quarter is missing the
+    year stands. A six-month one is read only where no quarter ends on its day, which is a
+    filer that reports by the half year (a 6-K filer: AstraZeneca, Sanofi, argenx; Roche
+    from its workbook). It has no quarter's row, and its first half is newer than its year
+    (argenx's first half of 2026, 64.41mm, against 66.03mm for 2025; audit BS-5,
+    2026-12-27). A filer with no interim figures on file (GSK, Novo, Bayer) stays on its
+    year's.
 
     What the rule does not reach. An average over the quarter carries only part of the
     shares issued inside it: Cabaletta's warrants were exercised around 12 September
@@ -715,11 +732,15 @@ def share_count_pick(conn, company_id: int):
     10-K until the first quarter's 10-Q the newest period is the year again.
     """
     weighted = conn.execute(
-        """SELECT value, period_type, period_end FROM financials
-            WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares'
-              AND period_type IN ('FY', 'Q') AND value > 0
+        """SELECT value, period_type, period_end FROM financials f
+            WHERE company_id = ? AND metric = 'WeightedAverageDilutedShares' AND value > 0
+              AND (period_type IN ('FY', 'Q')
+                   OR (period_type = 'YTD' AND fiscal_period = '6M' AND NOT EXISTS (
+                         SELECT 1 FROM financials q WHERE q.company_id = f.company_id
+                            AND q.metric = f.metric AND q.period_type = 'Q'
+                            AND q.period_end = f.period_end)))
             ORDER BY period_end DESC,
-                     CASE period_type WHEN 'Q' THEN 0 ELSE 1 END LIMIT 1""",
+                     CASE period_type WHEN 'Q' THEN 0 WHEN 'FY' THEN 1 ELSE 2 END LIMIT 1""",
         (company_id,)).fetchone()
     outstanding = conn.execute(
         """SELECT value, period_type, period_end FROM financials
@@ -1176,9 +1197,24 @@ def _catalyst_trial(conn, row: dict) -> tuple:
     if not nct:
         return None, None
     trial = conn.execute(
-        "SELECT nct_id, asset_id, phase, primary_completion_date FROM trials"
-        " WHERE nct_id = ?", (nct,)).fetchone()
+        "SELECT nct_id, asset_id, phase, primary_completion_date, title, primary_outcome"
+        "  FROM trials WHERE nct_id = ?", (nct,)).fetchone()
     return nct, (dict(trial) if trial else None)
+
+
+NOT_REGISTRATIONAL = ("The study is an extension, a long-term follow-up or a safety study "
+                      "by its registry title and primary outcome. It does not test "
+                      "whether the drug works, so its readout is not the gate.")
+
+
+def _not_registrational(conn, row: dict) -> bool:
+    """Whether a catalyst's study cannot be a gate (extension_studies.not_registrational):
+    an extension, a rollover, a long-term follow-up or a safety study. On 2026-12-26 at
+    least twelve were priced as Phase 3 gates: efimosfermin's sat on a study of adverse
+    events dated five days ahead of the study of fibrosis, 9.25% of GSK's price."""
+    _nct, trial = _catalyst_trial(conn, row)
+    return bool(trial) and extension_studies.not_registrational(
+        trial.get("title"), trial.get("primary_outcome"))
 
 
 def _filing_in_model(conn, row: dict, gathered: dict) -> tuple:
@@ -1269,6 +1305,8 @@ def _gate_reason(conn, row: dict, state: dict) -> tuple:
                     "Phase 3 readout is ahead of the gate the model prices.", nct, trial)
         return ("not_gate_phase", f"A {phase} readout does not decide the asset's "
                 f"{label.lower()}.", nct, trial)
+    if extension_studies.not_registrational(trial.get("title"), trial.get("primary_outcome")):
+        return "not_a_gate", NOT_REGISTRATIONAL, nct, trial
     # A study an analyst has filed as a sub-population the forecast does not value is in
     # that sub-population, whatever broader descriptor the registry also gives it: the
     # chronic low back pain study of LY4065967 files 'Chronic Pain' too, and priced the
@@ -1463,6 +1501,9 @@ def _published_odds(table: dict, gate: str, area) -> tuple | None:
     every transition between it and approval. Shared by the two places that risk a
     marketed product's expansion, because an indication layer and a scenario are the
     same bet at the same gate and must not be risked two different ways.
+
+    ``area`` is the report's name for it (``_report_area``); a missing one reads the
+    All indications rows.
     """
     ahead = pos_granular.CHAIN[pos_granular.CHAIN.index(gate):]
     odds = [(table.get(("area", area, step))
@@ -1476,23 +1517,121 @@ def _published_odds(table: dict, gate: str, area) -> tuple | None:
     return odds[0], after
 
 
-def _layer_gate(conn, rows: list, approved: set) -> list:
-    """[(row, priced)] for readouts that decide an unapproved indication on a product
-    that already sells something else.
+def _report_area(conn, asset_id: int):
+    """The published table's area for an asset, or None where the book states none or
+    the report has no such cut. The table is keyed by the report's names ("Autoimmune"),
+    the book by its own ("Immunology and inflammation"); ``indications.therapeutic_area``
+    is empty on every row, so the asset's own area is the one on file (audit OG-3)."""
+    try:
+        area = product_areas.area_for(conn, asset_id)
+    except Exception:                                      # noqa: BLE001 no area, no cut
+        return None
+    return pos_granular.AREA_TO_REPORT.get(area or "")
 
-    The expansion is valued as its own bottom-up build (``indication_layer``) and the
-    odds are the published transitions, taken the way any pipeline asset's are: the
-    chain ahead of the indication's phase. A Phase 3 readout leaves the FDA decision, so
-    the success leg is that transition alone and the failure leg is nil, which is the
-    convention the derived legs already use everywhere else.
 
-    One readout per indication. Several studies can read out in the same disease and
-    the layer is worth what it is worth once; the earliest decides it and the rest are
-    left for the caller to refuse as it refuses any other same-gate repeat.
+# How close a layer's odds must sit to a published chain to be read as that chain: the
+# research writes them to three places (0.439 for 0.477 x 0.92 = 0.43884).
+_CHAIN_TOL = 1e-3
+# How close to a published filing rate to be read as one.
+_FILED_TOL = 5e-4
+
+
+def _layer_chain(table: dict, gate: str, odds: float, area) -> tuple | None:
+    """(the report area read, the gate's published rate, everything after the gate) for
+    an indication layer the value carries at ``odds``.
+
+    The layer's odds are the research's, written against the disease's own cut of the
+    published table, which need not be the product's: Sunosi's binge-eating layer is
+    risked on the Psychiatry rows and Wayrilz's haemolytic anaemia on the Hematology
+    ones. So the chain is the one whose product from this gate is those odds, the
+    product's own area asked first, then All indications, then the rest in name order.
+    Where none makes them (a judgement set below the chain, a patient-weighted mix) the
+    product's own area gives what is left after the gate."""
+    areas = sorted({group for (cut, group, _step) in table if cut == "area"})
+    order = [a for a in (area, "All indications") if a] + [
+        a for a in areas if a not in (area, "All indications")]
+    for group in order:
+        got = _published_odds(table, gate, group)
+        if got and ("area", group, gate) in table \
+                and abs(got[0] * got[1] - odds) <= _CHAIN_TOL:
+            return group, got[0], got[1]
+    got = _published_odds(table, gate, area)
+    if got is None:
+        return None
+    named = area if ("area", area, gate) in table else "All indications"
+    return named, got[0], got[1]
+
+
+def _layer_past(table: dict, odds: float, after: float) -> bool:
+    """Whether the value already carries a layer at or past what its gate would leave:
+    at the success leg or above it, or at any area's published filing rate (the layer
+    has read out and is risked at the regulator's step alone)."""
+    if odds >= after - 1e-6:
+        return True
+    return any(cut == "area" and step == "nda_to_approval" and row.get("pos") is not None
+               and abs(odds - row["pos"]) <= _FILED_TOL
+               for (cut, _group, step), row in table.items())
+
+
+def _layer_value_odds(loaded: dict, indication_id: int) -> tuple:
+    """(the odds the value carries an unapproved indication of a selling product at,
+    None, None) or (None, why it carries none, the keys that would add it).
+
+    The same three tests the forecast applies before it adds a layer to the line
+    (``forecast._indication_layers``, ``forecast._risk_patient_layers``): the label does
+    not cover the indication, the share of its pool already inside the business is
+    stated, and so are its odds. A gate may stake only what the value holds, at the odds
+    the value holds it (audit OG-3)."""
+    entry = next((e for e in (loaded or {}).get("indications") or []
+                  if e.get("indication_id") == indication_id), None)
+    if entry is None:
+        return None, "The indication carries no assumptions of its own.", ["pos"]
+    own = entry.get("scalars") or {}
+    if entry.get("approved") is not False:
+        return None, ("The forecast reads this indication as inside the label, so it "
+                      "adds no layer for the setting this study is in and the value "
+                      "holds nothing the readout could move."), []
+    lacking = [key for key in ("base_pool_overlap_pct",) if own.get(key) is None]
+    odds = forecast.layer_pos(own, True)
+    if odds is None:
+        lacking.append("pos")
+    if lacking:
+        return None, ("The forecast adds an unapproved indication to the line only once "
+                      "its odds and the share of its pool already inside the business "
+                      "are stated, so the value holds nothing here for the readout to "
+                      "move."), lacking
+    return float(odds), None, None
+
+
+def _layer_gate(conn, rows: list, approved: set) -> tuple:
+    """([(row, priced)], [(row, reason, why, missing)]) for readouts and decisions on an
+    unapproved indication of a product that already sells something else.
+
+    The expansion is valued as its own bottom-up build (``indication_layer``) and staked
+    at the odds the value carries it at, the layer's own ``pos`` (``forecast.layer_pos``),
+    never at a table row the value does not use: until audit OG-3 every layer gate read
+    the All indications rows, so 71 of 95 priced odds the value did not hold, and eight
+    priced a pending Phase 3 on a layer that had read out, been filed or been approved.
+
+    - A readout: the success leg is what the published chain leaves after the gate
+      (``_layer_chain``), the failure leg nil, because an indication that misses its
+      pivotal readout does not launch, and the gate's own odds are the ones the two
+      imply.
+    - A regulator's decision: the approval tree's legs (R7), approval on the first cycle
+      against the odds after a complete response letter. The layer's value is linear in
+      its odds, so the later launch a letter brings is not in the failure leg.
+    - A layer the value holds nothing for (no odds stated, or read as inside the label)
+      is not staked, and one the value already carries at or past the gate has no gate
+      left. Both are handed back with their reason.
+
+    One gate per indication. Several studies can read out in the same disease and the
+    layer is worth what it is worth once; the earliest decides it and the rest are left
+    for the caller to refuse as it refuses any other same-gate repeat.
     """
     table = pos_granular.transitions()
     area = None
-    priced, seen = [], set()
+    loaded: dict = {}
+    priced, turned, seen = [], [], set()
     for row in sorted(rows, key=lambda r: r.get("expected_date") or ""):
         # One pair where the catalyst names a disease, several where one randomised
         # population covers several of them. Every leg has to clear every test: the
@@ -1501,15 +1640,21 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
                     else _one_population_legs(conn, row))
         if not pair_ids or any(p in approved or p in seen for p in pair_ids):
             continue
+        decision = row.get("catalyst_type") in approval_tree.DECISION_TYPES
+        if not decision and _not_registrational(conn, row):
+            # Not the layer's gate, and it does not take the layer from the study that
+            # is: the next readout in the indication is asked.
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
+            continue
         legs = []
         for pair_id in pair_ids:
             pair = conn.execute(
-                "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-                "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
-                " WHERE ai.id = ?", (pair_id,)).fetchone()
+                "SELECT ai.asset_id, ai.indication_id, ai.phase"
+                "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
             if pair is None:
                 break
-            leg_gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
+            leg_gate = ("nda_to_approval" if decision
+                        else _LAYER_GATE_PHASES.get(pair["phase"] or ""))
             if leg_gate is None:
                 break
             built = indication_layer.build(conn, pair["asset_id"], pair["indication_id"])
@@ -1524,40 +1669,82 @@ def _layer_gate(conn, rows: list, approved: set) -> list:
         if len(gates) != 1:
             continue
         pair, gate, built = legs[0]
+        asset_id = pair["asset_id"]
+        if asset_id not in loaded:
+            loaded[asset_id] = assumptions_module.load(conn, asset_id)
+        held = [_layer_value_odds(loaded[asset_id], p["indication_id"])
+                for p, _g, _b in legs]
+        if any(odds is None for odds, _why, _keys in held):
+            why = next(w for odds, w, _keys in held if odds is None)
+            keys = sorted({k for odds, _w, ks in held if odds is None for k in ks})
+            turned.append((row, "needs_layer", why, keys))
+            continue
         npv = sum(b["npv"] for _p, _g, b in legs)
         peak = sum((b.get("peak_revenue") or 0.0) for _p, _g, b in legs) or None
         binds = any(b.get("ceiling_binds") for _p, _g, b in legs)
+        # One event, so one figure: the legs' own odds weighted by what each is worth.
+        value_odds = sum(b["npv"] * odds for (_p, _g, b), (odds, _w, _k)
+                         in zip(legs, held)) / npv
         if area is None:
-            area = pair["therapeutic_area"] or _asset_area(conn, pair["asset_id"])
-        odds = _published_odds(table, gate, area)
-        if odds is None:
-            continue
-        p_gate, after = odds
+            area = _report_area(conn, asset_id)
+        label = pos_granular.GATE_LABELS.get(gate)
+        several = len(legs) > 1
+        what = (f"{len(legs)} unapproved indications of a marketed product that one "
+                f"randomised population covers, each valued bottom-up over its own pool"
+                if several else
+                "an unapproved indication on a marketed product, valued bottom-up over "
+                "its own pool")
+        if decision:
+            if value_odds >= 1.0 - 1e-6:
+                turned.append((row, "past_gate",
+                               "The value already carries this indication as approved, "
+                               "so no decision is left for it to turn on.", []))
+                continue
+            share = approval_tree.FIRST_CYCLE_SHARE
+            p_gate = approval_tree.first_cycle(value_odds, share)
+            success, failure = 1.0, approval_tree.after_crl(value_odds, share)
+            published = None
+            basis = (f"{what} and carried in the value at {value_odds:.1%}; a "
+                     f"regulator's decision, so the legs are the approval tree's: "
+                     f"approval on the first cycle ({share:.1%} of eventual approvals) "
+                     f"against the odds after a complete response letter")
+        else:
+            chain = _layer_chain(table, gate, value_odds, area)
+            if chain is None:
+                continue
+            named, published, after = chain
+            if _layer_past(table, value_odds, after):
+                turned.append((row, "past_gate",
+                               f"The value already carries this indication at "
+                               f"{value_odds:.1%}, at or past the {after:.1%} a positive "
+                               f"readout at this gate would leave, so the readout "
+                               f"decides nothing the value does not already hold.", []))
+                continue
+            p_gate = value_odds / after
+            success, failure = after, 0.0
+            basis = (f"{what} and risked at the odds the value carries it at, "
+                     f"{value_odds:.1%}; a positive readout leaves the published "
+                     f"{named} transitions after the gate")
         seen.update(pair_ids)
         priced.append((row, {
-            "npv": npv, "pos_now": p_gate * after,
+            "npv": npv, "pos_now": value_odds,
             # The gate passing leaves what is still ahead of it; failing leaves nothing,
-            # because an indication that misses its pivotal readout does not launch.
-            "pos_success": after, "pos_failure": 0.0,
+            # because an indication that misses its pivotal readout does not launch. A
+            # decision's legs are the approval tree's.
+            "pos_success": success, "pos_failure": failure,
             "card": {
                 "legs_basis": "indication layer",
-                "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
-                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
-                "basis": ((f"{len(legs)} unapproved indications of a marketed product "
-                           f"that one randomised population covers, each valued "
-                           f"bottom-up over its own pool and risked together at the "
-                           f"published {area or 'All indications'} transitions")
-                          if len(legs) > 1 else
-                          (f"an unapproved indication on a marketed product, valued "
-                           f"bottom-up over its own pool and risked at the published "
-                           f"{area or 'All indications'} transitions")),
+                "gate": gate, "gate_label": label,
+                "p_gate": p_gate, "p_gate_published": published, "held": None,
+                "basis": basis,
+                "layer_value_odds": value_odds,
                 "layer_peak_revenue": peak,
                 "layer_ceiling_binds": binds,
                 "resolvable": False,
-                "resolve_note": ("The layer is derived, so there is no stated "
-                                 "probability to step."),
+                "resolve_note": ("The layer's odds are its own row, which a result on "
+                                 "its own study steps (asset_rules), not this button."),
             }}))
-    return priced
+    return priced, turned
 
 
 def _lead_layers(conn, asset_id: int) -> dict:
@@ -1577,8 +1764,9 @@ def _lead_layers(conn, asset_id: int) -> dict:
             and keys["base_pool_overlap_pct"] < 1.0}
 
 
-def _lead_layer_gate(conn, rows: list, state: dict) -> list:
-    """[(row, priced)] for readouts in a layer on an asset not yet approved.
+def _lead_layer_gate(conn, rows: list, state: dict) -> tuple:
+    """([(row, priced)], [(row, reason, why, missing)]) for readouts in a layer on an
+    asset not yet approved.
 
     The forecast carries such a layer at its odds given the lead's approval times the
     asset's own odds (``forecast._risk_patient_layers``), so the readout is a gate of its
@@ -1588,44 +1776,58 @@ def _lead_layer_gate(conn, rows: list, state: dict) -> list:
     date and staked nothing, though it decides a pool twenty times the lead's.
 
     One readout per layer; a later one in the same layer is the same gate again.
+
+    The value carries the layer at its stated odds given the lead. Where those are at or
+    past what the gate would leave (relutrigine's broad DEE layer is stated at 1.0: one
+    study carries both), a success leg below the odds in force would pay less than
+    nothing is at stake, so there is no gate to price and the row says so (audit OG-3).
     """
     asset_id, built = state["asset_id"], state["built"]
     if built is None or built.get("pos") is None:
-        return []
+        return [], []
     asset = conn.execute("SELECT is_marketed FROM assets WHERE id = ?",
                          (asset_id,)).fetchone()
     if asset is None or asset["is_marketed"]:
-        return []
+        return [], []
     marked = _lead_layers(conn, asset_id)
     if not marked:
-        return []
+        return [], []
     table = pos_granular.transitions()
     lead_pos = built["pos"]
-    priced, seen = [], set()
+    priced, turned, seen = [], [], set()
     for row in sorted(rows, key=lambda r: (r.get("expected_date") or "", r["id"])):
         pair_id = row.get("asset_indication_id")
         if not pair_id or pair_id in seen:
             continue
         pair = conn.execute(
-            "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-            "  FROM asset_indications ai JOIN indications i ON i.id = ai.indication_id"
-            " WHERE ai.id = ?", (pair_id,)).fetchone()
+            "SELECT ai.asset_id, ai.indication_id, ai.phase"
+            "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
         if pair is None or pair["asset_id"] != asset_id \
                 or pair["indication_id"] not in marked:
             continue
         gate = _LAYER_GATE_PHASES.get(pair["phase"] or "")
         if gate is None:
             continue
+        if _not_registrational(conn, row):
+            turned.append((row, "not_a_gate", NOT_REGISTRATIONAL, []))
+            continue
         layer = indication_layer.build(conn, asset_id, pair["indication_id"])
         if not layer or not layer.get("ok") or not layer.get("npv"):
             continue
-        area = (pair["therapeutic_area"] or pos_granular.AREA_TO_REPORT.get(
-            assumptions_module.load(conn, asset_id).get("therapeutic_area") or ""))
-        odds = _published_odds(table, gate, area)
-        if odds is None:
-            continue
-        p_gate, after = odds
+        area = pos_granular.AREA_TO_REPORT.get(
+            assumptions_module.load(conn, asset_id).get("therapeutic_area") or "")
         given = marked[pair["indication_id"]]
+        chain = _layer_chain(table, gate, given, area)
+        if chain is None:
+            continue
+        area, published, after = chain
+        if _layer_past(table, given, after):
+            turned.append((row, "past_gate",
+                           f"The value already carries this layer at {given:.1%} once "
+                           f"the lead is approved, at or past the {after:.1%} a positive "
+                           f"readout at this gate would leave, so the readout decides "
+                           f"nothing the value does not already hold.", []))
+            continue
         seen.add(pair_id)
         priced.append((row, {
             "npv": layer["npv"], "pos_now": given * lead_pos,
@@ -1633,28 +1835,20 @@ def _lead_layer_gate(conn, rows: list, state: dict) -> list:
             "card": {
                 "legs_basis": "indication layer",
                 "gate": gate, "gate_label": pos_granular.GATE_LABELS.get(gate),
-                "p_gate": p_gate, "p_gate_published": p_gate, "held": None,
+                "p_gate": given / after, "p_gate_published": published, "held": None,
                 "basis": (f"an indication layered on an asset not yet approved, valued "
                           f"bottom-up over its own pool at {given:.1%} odds given the "
                           f"lead's approval and the asset's own {lead_pos:.1%} on top; the "
                           f"legs are the published {area or 'All indications'} "
                           f"transitions after the gate, times the asset's own odds"),
+                "layer_value_odds": given * lead_pos,
                 "layer_peak_revenue": layer.get("peak_revenue"),
                 "layer_ceiling_binds": layer.get("ceiling_binds"),
                 "resolvable": False,
-                "resolve_note": ("The layer is derived, so there is no stated "
-                                 "probability to step."),
+                "resolve_note": ("The layer's odds are its own row, which a result on "
+                                 "its own study steps (asset_rules), not this button."),
             }}))
-    return priced
-
-
-def _asset_area(conn, asset_id: int):
-    row = conn.execute(
-        "SELECT i.therapeutic_area FROM asset_indications ai"
-        "  JOIN indications i ON i.id = ai.indication_id"
-        " WHERE ai.asset_id = ? AND i.therapeutic_area IS NOT NULL LIMIT 1",
-        (asset_id,)).fetchone()
-    return row["therapeutic_area"] if row else None
+    return priced, turned
 
 
 def _scenario_stake(conn, row: dict, state: dict, named: dict, pair) -> dict | None:
@@ -1686,7 +1880,7 @@ def _scenario_stake(conn, row: dict, state: dict, named: dict, pair) -> dict | N
         # A Phase 4 study has no regulatory gate ahead of it and so no published
         # transition to risk the case at. The scenario stands; the odds do not.
         return None
-    area = pair["therapeutic_area"] or _asset_area(conn, asset_id)
+    area = _report_area(conn, asset_id)
     odds = _published_odds(pos_granular.transitions(), gate, area)
     if odds is None:
         return None
@@ -1854,7 +2048,14 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
 
     # A layer on an asset not yet approved is its own gate, whatever prices the lead:
     # the stated legs are one event's answer and the layer is another event.
-    led = _lead_layer_gate(conn, rows, state)
+    led, led_past = _lead_layer_gate(conn, rows, state)
+    if led_past:
+        for row, reason, why, keys in led_past:
+            refuse(row, reason, why, keys)
+        done = {r["id"] for r, *_ in led_past}
+        rows = [r for r in rows if r["id"] not in done]
+        if not rows:
+            return priced, unpriced
     if led:
         for row, got in led:
             priced.append({**out(row), "priced": True, **money(
@@ -1924,7 +2125,21 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                 stopped.append(row["id"])
         if stopped:
             rows = [r for r in rows if r["id"] not in stopped]
-        layered = _layer_gate(conn, rows, approved)
+        # Only a product on sale has a selling line for an expansion to be a layer on.
+        # Before audit OG-3 any asset without legs fell in here, and a pipeline asset
+        # the book values at nil or at its own odds was staked as a layer at the table's
+        # (camlipixant, [18F]PI-2620, VGA039).
+        selling = bool(asset_id and conn.execute(
+            "SELECT is_marketed FROM assets WHERE id = ?", (asset_id,)).fetchone()[0])
+        layered, turned = _layer_gate(conn, rows, approved) if selling else ([], [])
+        if turned:
+            # Not staked, with the reason: the value holds nothing for the layer, or
+            # holds it at or past the gate. A later catalyst on the same indication is
+            # still asked (a decision after a readout the value has already taken).
+            for row, reason, why, keys in turned:
+                refuse(row, reason, why, keys)
+            done = {id(r) for r, *_ in turned}
+            rows = [r for r in rows if id(r) not in done]
         if layered:
             for row, got in layered:
                 priced.append({**out(row), "priced": True, **money(
@@ -1964,16 +2179,18 @@ def _price_asset(conn, rows: list, state: dict, company_id: int, shares) -> tupl
                 continue
             if pair_id not in layers:
                 pair = conn.execute(
-                    "SELECT ai.asset_id, ai.indication_id, ai.phase, i.therapeutic_area"
-                    "  FROM asset_indications ai"
-                    "  JOIN indications i ON i.id = ai.indication_id"
-                    " WHERE ai.id = ?", (pair_id,)).fetchone()
+                    "SELECT ai.asset_id, ai.indication_id, ai.phase"
+                    "  FROM asset_indications ai WHERE ai.id = ?", (pair_id,)).fetchone()
                 pairs[pair_id] = pair
                 layers[pair_id] = (indication_layer.build(conn, pair["asset_id"],
                                                           pair["indication_id"])
                                    if pair else None)
             layer = layers[pair_id]
             gaps = list((layer or {}).get("missing") or [])
+            if not selling and layer is not None and layer.get("ok"):
+                # A pipeline asset whose own pool builds: it is not a layer on anything
+                # and is left to the reason an asset without legs gets.
+                continue
             if layer is not None and not gaps:
                 # The layer refused on the evidence rather than for want of a seed: the
                 # research has already said this indication is the product's own
@@ -2355,8 +2572,8 @@ def _shared_company_read(build):
     return read
 
 
-COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct",
-                  "other_costs_pct", "tax_rate", "rd_pct")
+COST_RATE_KEYS = ("cogs_pct", "sga_pct", "selling_pct", "selling_fixed_pct", "royalty_pct", "partner_booked",
+                  "cogs_usual", "other_costs_pct", "tax_rate", "rd_pct")
 
 
 def cost_rates(scalars: dict) -> dict:
@@ -2512,6 +2729,12 @@ def company_rollup(db_path, ticker: str):
                       # share of the company's costs the book carries (company_bridge).
                       "base_revenue": (((state.get("scalars") or {}).get("base_revenue")
                                         or 0.0) * share if marketed else None),
+                      # Its filed years at this company's share, as filed and at today's
+                      # exchange rates: what a growth rate is read over (_path_growth).
+                      "reported_years": [
+                          {"fiscal_year": a["fiscal_year"], "value": a["value"] * share,
+                           "at_today": a.get("at_today", a["value"]) * share}
+                          for a in state.get("actuals") or []],
                       "revenue_share": [v * share for v in revenue]})
     # Streams: lines the company reports that no asset carries, run through the same
     # engine as a marketed product. They count in full; a stream is the company's own.
@@ -2539,10 +2762,13 @@ def company_rollup(db_path, ticker: str):
         rnpv_total += result["rnpv"]
         streams.append({"line": built["line"], "rnpv": result["rnpv"],
                         "base_revenue": entry["scalars"].get("base_revenue"),
+                        # As filed, for what is set against the filer's own totals.
+                        "base_revenue_reported": entry.get("base_revenue_reported"),
                         "buys_launches": entry["scalars"].get("buys_launches", 1) != 0,
                         "in_reported_revenue":
                             entry["scalars"].get("in_reported_revenue", 1) != 0,
                         "carries_product": entry["scalars"].get("carries_product"),
+                        "revenue_class": entry["scalars"].get("revenue_class"),
                         "loe_year": entry["scalars"].get("loe_year"),
                         "terminal_tail": result.get("terminal_tail"),
                         "years": result["years"], "revenue": result["revenue_after_loe"],
@@ -2716,36 +2942,10 @@ def apply_lever(inputs, key: str, value):
     if key == "growth_fade_years":
         scalars[key] = max(1, int(round(scalars[key])))
     if key == "revenue_ceiling_musd":
-        solved = _resolved_growth(inputs.get("scalars") or {}, value)
+        solved = forecast.resolved_growth(inputs.get("scalars") or {}, value)
         if solved is not None:
             scalars["revenue_growth_pct"] = solved
     return {**inputs, "scalars": scalars}
-
-
-def _resolved_growth(scalars: dict, ceiling: float):
-    """The growth rate that reaches ``ceiling`` by the end of the fade, where the product's
-    own rate was solved to reach its stated ceiling that way; None where it was not.
-
-    A launch product's growth is not observed. It is the rate that carries its run rate
-    to a published peak by a year, fading to nought as it arrives (Kisunla, Foundayo). A
-    higher ceiling alone moves nothing there, since the path stops growing exactly at the
-    old one, so asking what peak the price needs has to move the rate with it. A product
-    whose growth is read off its filings (Mounjaro) keeps its rate, and the ceiling binds
-    or does not."""
-    base, growth = scalars.get("base_revenue"), scalars.get("revenue_growth_pct")
-    old, fade_to = scalars.get("revenue_ceiling_musd"), scalars.get("terminal_growth_pct")
-    fade = int(scalars.get("growth_fade_years") or 5)
-    if None in (base, growth, old, fade_to) or not base or old <= base or ceiling <= 0:
-        return None
-    reach = forecast.grown_revenue(base, growth, fade, fade_to=fade_to, fade_years=fade)[-1]
-    if abs(reach / old - 1.0) > 0.005:
-        return None
-    lo, hi = -0.99, 10.0
-    for _ in range(80):
-        mid = (lo + hi) / 2.0
-        got = forecast.grown_revenue(base, mid, fade, fade_to=fade_to, fade_years=fade)[-1]
-        lo, hi = (mid, hi) if got < ceiling else (lo, mid)
-    return (lo + hi) / 2.0
 
 
 # A PoS band narrower than this is one number printed twice, so the verdict does not draw
@@ -2835,6 +3035,10 @@ def _gate(legs: dict | None, built: dict, shares, share, scalars: dict | None = 
         "stated_pos": legs.get("stated"),
         "share": cut,
         "rnpv_now": built["rnpv"] * cut, "linked_rnpv": linked * cut,
+        # The layers approved without the lead, worth the same on both legs
+        # (forecast._with_alone_layers, R7): named so a reader can take them off a leg,
+        # as the cost view's commercial leg leaves them out (development._for_asset).
+        "alone_rnpv": (built.get("alone_value") or 0.0) * cut,
         "rnpv_success": value(pos_success, letter=False) * cut,
         "rnpv_failure": value(pos_failure, letter=True) * cut,
         "per_share_now": per_share(built["pos"]),
@@ -2901,8 +3105,13 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
     finally:
         conn.close()
 
+    # This company's part: the owner takes economics_share (or all of it) and a partner the
+    # rest, as the company sum does. Read on CRISPR, Casgevy showed Vertex's 60% over
+    # CRISPR's shares, $14.11, beside the $9.41 its own value holds.
     share = built.get("economics_share")
-    owner = built["owner_rnpv"] if share is not None else built["rnpv"]
+    if share is not None and asset["owner_company_id"] != company["id"]:
+        share = 1.0 - share
+    owner = built["rnpv"] * (share if share is not None else 1.0)
     per_share = (owner * 1e6 / shares) if shares else None
     revenue = built["revenue_after_loe"]
     peak = max(revenue) if revenue else None
@@ -2940,7 +3149,7 @@ def verdict(db_path, ticker: str, asset_id: int, scenario: str = "base"):
         "economics_share": share,
         "diluted_shares": shares, "per_share": per_share,
         "close": close, "close_date": close_date,
-        "pct_of_price": (per_share / close) if (per_share and close) else None,
+        "pct_of_price": (per_share / close) if (per_share is not None and close) else None,
         "peak_revenue": peak, "peak_year": peak_year,
         "terminal_share": (built["terminal_pv"] / built["npv"]
                            if built.get("npv") else None),
@@ -3009,8 +3218,8 @@ def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
     # A product row whose revenue a company line carries is the line's, named on the
     # line (company_lines "carries_product"): counted once, as the stream, and not listed
     # as revenue valued at nothing beside the line that values it.
-    carried = {s["carries_product"].strip().lower() for s in (streams or [])
-               if isinstance(s.get("carries_product"), str)} - {""}
+    carried = {name for s in (streams or [])
+               for name in company_lines.carried(s.get("carries_product"))}
     rows = [r for r in rows if r["id"] not in twice
             and (r["brand_name"] or "").strip().lower() not in carried]
     tagged = sum(r["value"] for r in rows)
@@ -3021,13 +3230,17 @@ def _revenue_coverage(conn, company_id: int, modelled_ids: list, streams=None):
     reported = reported["value"] if reported and reported["value"] else None
     covered = sum(r["value"] for r in rows if r["id"] in set(modelled_ids))
     # Streams run in millions, everything in asset_revenue and financials in dollars.
+    # Each at what the filer reported: the total it is set against is as filed too.
     # A line the filer earns outside its reported top line (Sanofi's other revenues sit
     # beside net sales) is valued and named, but it is not coverage of that total.
-    stream_rows = [{"name": s["line"], "revenue": s["base_revenue"] * 1e6}
-                   for s in (streams or []) if s.get("base_revenue") is not None
+    def filed(stream):
+        got = stream.get("base_revenue_reported")
+        return got if got is not None else stream.get("base_revenue")
+    stream_rows = [{"name": s["line"], "revenue": filed(s) * 1e6}
+                   for s in (streams or []) if filed(s) is not None
                    and s.get("in_reported_revenue", True)]
-    outside = [{"name": s["line"], "revenue": s["base_revenue"] * 1e6}
-               for s in (streams or []) if s.get("base_revenue") is not None
+    outside = [{"name": s["line"], "revenue": filed(s) * 1e6}
+               for s in (streams or []) if filed(s) is not None
                and not s.get("in_reported_revenue", True)]
     from_streams = sum(s["revenue"] for s in stream_rows)
     denominator = reported if reported else tagged
@@ -3216,7 +3429,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
 
     And the proceeds of an issue the register holds that closed after the balance sheet
     (issued_after.py), whose shares the divisor adds on the same rule, so the two move
-    together. A raise entered there is not also taken from the filing text."""
+    together. A raise entered there is not also taken from the filing text.
+
+    And an upfront under a licence received since, after tax (agreement_payments.py)."""
+    import agreement_payments
     import financings
     import issued_after
     try:
@@ -3243,6 +3459,10 @@ def _balance_sheet(conn, db_path, ticker: str, company_id: int):
         listed = [{"closed_month": r["closed"][:7], "amount_usd": r["proceeds_usd"],
                    "kind": r["security"], "evidence": r["quote"], "filed_date": None,
                    "form_type": "register"} for r in entered["rows"]]
+        listed += [{"closed_month": r["paid"][:7], "amount_usd": r["net_usd"],
+                    "kind": f"Upfront from {r['counterparty']}, after tax",
+                    "evidence": r["quote"], "filed_date": None, "form_type": "register"}
+                   for r in agreement_payments.after(ticker, as_of)["received"]]
         raised = {"total": (sum(r["amount_usd"] for r in kept + listed) or None),
                   "rows": kept + listed}
     extra = (raised["total"] or 0.0) / 1e6
@@ -3271,7 +3491,11 @@ def _paid_after(conn, db_path, ticker: str, as_of, currency: str) -> dict:
     currency's change rather than by the price. No rate, nothing netted, and the row
     says so."""
     import acquisitions
-    got = acquisitions.paid_after(ticker, as_of)
+    import agreement_payments
+    got = acquisitions.paid_after(ticker, as_of) + [
+        {"target": r["counterparty"], "asset": "licence upfront", "closed": r["paid"],
+         "upfront_musd": -r["net_usd"] / 1e6, "source": r["source"]}
+        for r in agreement_payments.after(ticker, as_of)["paid"]]
     if not got:
         return {"total": None, "rows": []}
     rate, rate_as_of = 1.0, None
@@ -3335,7 +3559,10 @@ def _pending_deals(ticker: str, lines: list) -> dict:
     ledger = acquisitions.rows()
     deals: dict = {}
     import acquired_models
+    import deal_carry
     for r in rows:
+        if deal_carry.ledger_row(ticker, r["target"], r["announced"], ledger):
+            continue        # closed on the ledger: held at the price paid (deal_carry)
         line = by_name.get(r["asset"].strip().lower())
         if line is None:
             # The register names the asset as the release does, 'ofirnoflast (HT-6184)',
@@ -3451,6 +3678,38 @@ def _dividends(conn, company_id: int):
     return abs(row["value"]) / 1e6, row["fiscal_year"]
 
 
+def _dividends_after(conn, company_id: int, yearly, sheet_date, close_date) -> float:
+    """The dividends paid between the balance sheet and the close, in millions.
+
+    The last full year's dividends for every year between the two dates, as the rule has
+    always been, except on a half year's balance sheet with the half year's payments on
+    file. Then what is still to come this year is the year's dividends less what the half
+    year paid, never below nil and never more than the time rule gives, and every year
+    after this one is taken at the full rate. Novartis, Sanofi and Roche pay the year's
+    dividend in March and AstraZeneca two-thirds of its own then: on a 30 June 2026
+    balance sheet the time rule would have taken half a year's dividend off again,
+    $3.8bn for Novartis that its June net debt already holds (audit BS-2 and BS-3,
+    2026-12-27). A quarterly payer reports nine months on its September balance sheet and
+    keeps the time rule.
+    """
+    if not yearly or not (sheet_date and close_date):
+        return 0.0
+    years = _years_between(sheet_date, close_date)
+    if years <= 0:
+        return 0.0
+    paid = conn.execute(
+        """SELECT value FROM financials WHERE company_id = ? AND metric = 'DividendsPaid'
+            AND period_type = 'YTD' AND fiscal_period = '6M' AND period_end = ?
+            AND value IS NOT NULL""", (company_id, str(sheet_date)[:10])).fetchone()
+    if paid is None:
+        return yearly * years
+    year_end = f"{str(sheet_date)[:4]}-12-31"
+    rest_of_year = max(0.0, yearly - abs(paid["value"]) / 1e6)
+    if str(close_date)[:10] <= year_end:
+        return min(rest_of_year, yearly * years)
+    return rest_of_year + yearly * _years_between(year_end, close_date)
+
+
 def _valuation_anchor(conn):
     """The date every rNPV stands at: 31 December of the valuation year, the same year
     assumptions.load hands the engine as its valuation base (assumptions.valuation_year,
@@ -3564,6 +3823,51 @@ def _opening_nol(conn, company_id: int) -> dict:
     return {"value": abs(row["value"]) / 1e6, "as_of": row["period_end"]}
 
 
+TO_DATE_METRICS = ("Revenues", "OperatingIncomeLoss")
+TO_DATE_SPANS = {"12M": 12, "FY": 12, "9M": 9, "6M": 6, "3M": 3}
+
+
+def _filed_to_date(conn, company_id: int, from_year: int | None) -> dict:
+    """The company's filed revenue and operating result by fiscal year and span, in
+    millions, for the year-one check: {(metric, fiscal_year, months): value}, and under
+    ``"ends"`` the month and day each fiscal year ends on. Year-to-date spans as the filer tags
+    them (six and nine months), the first quarter as three, and the full year as twelve.
+    A filer with no interim rows (a 20-F filer until its interim statements are read)
+    has its full years and nothing else."""
+    out: dict = {"ends": {}}
+    for r in conn.execute(
+            """SELECT metric, period_type, fiscal_year, fiscal_period, period_end, value
+                 FROM financials
+                WHERE company_id = ? AND metric IN (?, ?) AND value IS NOT NULL
+                  AND fiscal_year >= ? AND period_type IN ('FY', 'YTD', 'Q')
+                ORDER BY period_end, period_type""",
+            (company_id, *TO_DATE_METRICS, (from_year or 0) - 1)):
+        months = TO_DATE_SPANS.get(str(r["fiscal_period"] or ""))
+        if r["period_type"] == "FY":
+            months = 12
+        end = str(r["period_end"] or "")
+        if r["period_type"] == "Q":
+            # A quarter is a span from the start of the year only where it is the first.
+            if months != 3 or end[5:7] not in ("01", "02", "03", "04"):
+                continue
+        if not months or r["fiscal_year"] is None:
+            continue
+        out[(r["metric"], int(r["fiscal_year"]), months)] = r["value"] / 1e6
+        if months == 12 and len(end) >= 10:
+            out["ends"][int(r["fiscal_year"])] = end[5:10]
+    return out
+
+
+def _calendar_year(ends_on: str | None) -> bool:
+    """Whether a fiscal year ending on this month and day is the calendar year the
+    forecast's years are: 31 December, or within a week of it for a filer on a 52 or 53
+    week year (Exelixis's 2025 ended on 2 January 2026). Not known reads as yes."""
+    if not ends_on:
+        return True
+    month, day = ends_on[:2], int(ends_on[3:5] or 0)
+    return (month == "12" and day >= 24) or (month == "01" and day <= 7)
+
+
 def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
                      balance: dict | None, ke, close_date, opening=None) -> dict:
     """What the company carries that no trial changes, read once: its filed cost lines,
@@ -3573,9 +3877,18 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
     import cost_structure as CS
     import future_pipeline as FP
     from fetchers import rates_fred
+    import exchange_basis
     anchor = _valuation_anchor(conn)
     base_year = int(anchor[:4]) if anchor else None
-    co = CS.company(conn, company_id, ticker, base_year)
+    # The filed lines at the exchange rates the value is read in dollars at, each over the
+    # twelve months it covers, at the mix of currencies the company sells in: the products
+    # they are set against stand at those rates (exchange_basis).
+    reporting = conn.execute("SELECT reporting_currency FROM companies WHERE id = ?",
+                             (company_id,)).fetchone()
+    reporting = reporting[0] if reporting else None
+    sold_where = exchange_basis.company_mix(conn, company_id)
+    co = exchange_basis.company_figures(
+        conn, CS.company(conn, company_id, ticker, base_year), sold_where, reporting)
     breakeven = rates_fred.latest(db_path, "T10YIE")
     bounds = FP.defaults()
     if breakeven:
@@ -3594,6 +3907,9 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "ticker": ticker.upper(), "anchor": anchor, "base_year": base_year,
         "company": co, "coverage": min(1.0, share) if share else 1.0,
         "coverage_reported": share,
+        # What the filer has reported of each year so far, for the year-one check.
+        "to_date": exchange_basis.company_to_date(
+            conn, _filed_to_date(conn, company_id, base_year), sold_where, reporting),
         "growth": growth_share(conn, ticker), "opening": opening,
         "long_run": long_run, "long_run_basis": long_run_basis,
         "pool": pool, "own": own, "bounds": bounds,
@@ -3603,7 +3919,9 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "net_cash": (balance or {}).get("net_cash"),
         "sheet_date": (balance or {}).get("as_of"),
         "ke": ke, "close_date": close_date,
-        "ga_share": CS.value("ga_share", 0.407),
+        "ga_share": CS.ga_share_for(ticker)[0],
+        "ga_share_basis": CS.ga_share_for(ticker)[1],
+        "ga_elasticity": CS.value("ga_elasticity", 0.0),
         "hold_years": int(CS.value("envelope_hold_years", 5)),
         "blend_years": int(CS.value("envelope_blend_years", 5)),
         "rd_intensity_median": CS.value("rd_intensity_median", 0.2012),
@@ -3643,8 +3961,12 @@ def _cost_ratios(parts: list) -> dict:
     at its probability over its forecast: cost of sales, royalties and the other-costs
     charge as the rows carry them, selling at its rate at the base (fixed and variable
     together, as a launch carries it at peak), and the tax rate. The launches the research
-    buys are costed on these."""
-    totals = {"revenue": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
+    buys are costed on these. They are the company's own to make, so cost of sales is taken over
+    the revenue that carries one: a partner's sales it only shares in (``partner_booked``) have
+    none and would make the next launch look cheaper. And it is taken at the usual rate
+    (``cogs_usual``) where products on sale carry one of their own: that moves cost between them
+    and says nothing of the next one."""
+    totals = {"revenue": 0.0, "made": 0.0, "cogs": 0.0, "royalty": 0.0, "other": 0.0, "sga": 0.0,
               "tax_w": 0.0, "tax": 0.0}
     for part in parts:
         odds = part.get("pos") if part.get("pos") is not None else 1.0
@@ -3653,7 +3975,11 @@ def _cost_ratios(parts: list) -> dict:
         if revenue <= 0:
             continue
         totals["revenue"] += revenue
+        totals["made"] += revenue * (1.0 - (rates.get("partner_booked") or 0.0))
         for key in ("cogs", "royalty", "other"):
+            if key == "cogs" and rates.get("cogs_usual") is not None:
+                totals[key] += rates["cogs_usual"] * revenue
+                continue
             totals[key] += sum((r.get(key) or 0.0) for r in part.get("pnl_share") or []) * odds
         selling = rates.get("selling_pct")
         if selling is None:
@@ -3666,7 +3992,7 @@ def _cost_ratios(parts: list) -> dict:
     if not revenue:
         return {"cogs": 0.0, "sga": 0.0, "royalty": 0.0, "other": 0.0, "tax": 0.0,
                 "rd": 0.0}
-    return {"cogs": totals["cogs"] / revenue, "sga": totals["sga"] / revenue,
+    return {"cogs": totals["cogs"] / (totals["made"] or revenue), "sga": totals["sga"] / revenue,
             "royalty": max(0.0, totals["royalty"] / revenue),
             "other": totals["other"] / revenue,
             "tax": (totals["tax"] / totals["tax_w"]) if totals["tax_w"] else 0.0, "rd": 0.0}
@@ -3703,8 +4029,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
 
     - **General and administrative**: the filed SG&A less selling, the share
       ``ga_share`` (all of it where nothing sells; the filer's own administration line
-      where it files one), at the share of revenue the book models, held in real terms and
-      at the chance the company is still spending. After tax as deducted.
+      where it files one), at the share of revenue the book models, moving ``ga_elasticity``
+      with the company's real revenue and at the chance the company is still spending.
+      After tax as deducted.
     - **The research programme**: the filed R&D run-rate, the named pipeline's development
       taken out of it, buys the launches beyond the named pipeline (future_pipeline.
       programme). Reported net, launches less spend, with both beside it. The launches are
@@ -3755,11 +4082,25 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
                  + sum((p.get("base_revenue") or 0.0) for p in parts
                        if "line" in p and p.get("in_reported_revenue", True)))
     book_share = (book_base / co["revenue"]) if co.get("revenue") else None
-    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0)) if has_sales else 1.0)
+    #
+    # Only where the filings show a business at scale (cost_structure.company's ``mature``,
+    # the test the room cap and the own R&D share already use). The rule carves out the
+    # costs of products the book does not model. A company living on collaboration and
+    # licence income has no such business: its SG&A and R&D are the cost of the pipeline
+    # and the launch the book does model. Arrowhead's first Redemplo row ($6.6mm against
+    # $451mm of reported revenue) made the share 1.5%, its G&A base 82mm to 1mm and its
+    # financing nil; Ionis carried its costs at 21% (2026-12-27, S3's dated bases).
+    at_scale = bool(co.get("mature"))
+    coverage = (min(1.0, max(ctx["coverage"], book_share or 0.0))
+                if has_sales and at_scale else 1.0)
     out["coverage"] = {"share": coverage, "tagged": ctx["coverage"], "book": book_share,
+                       "applies": bool(has_sales and at_scale),
                        "basis": ("the larger of the tagged product rows' share of the "
                                  "reported revenue and the book's own anchor-year revenue "
-                                 "against the filed twelve months, at most the whole")}
+                                 "against the filed twelve months, at most the whole"
+                                 if has_sales and at_scale else
+                                 "the whole: its filings show no business at scale whose "
+                                 "unmodelled products would carry the rest")}
 
     # General and administrative, in real terms, while the company is going. A line that
     # is not a medicine (a device or crop business) keeps its own stack, its SG&A included
@@ -3773,35 +4114,30 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     if not has_sales:
         ga_base, ga_how = sga, "all of the filed SG&A: nothing it sells is modelled"
     elif co.get("admin_only"):
-        ga_base = max(0.0, sga * coverage - ctx["ga_share"] * other_sga)
+        # The administration line the filer files: its whole SG&A where that is
+        # administration alone (Novo), its general and administrative half where it tags
+        # the two halves of SG&A apart (cost_structure.own_halves).
+        admin = co.get("admin") if co.get("admin") is not None else sga
+        ga_base = max(0.0, admin * coverage - ctx["ga_share"] * other_sga)
         ga_how = "the filer's own administration line" + (
             f", less {ctx['ga_share']:.1%} of the {other_sga:,.0f}mm of SG&A the lines that "
             "are not medicines carry in their own stack" if other_sga else "")
     else:
         ga_base = ctx["ga_share"] * max(0.0, sga * coverage - other_sga)
-        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, the general and "
-                  "administrative share measured on the filers that report it apart")
-    ga_flows, ga_pv = [], 0.0
-    for y in span:
-        cost = ga_base * (1.0 + inflation) ** (y - first) * going[y]
-        after = cost * (1.0 - tax_rate)
-        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
-        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
-    out["g_and_a"] = {
-        "value": ga_pv, "base": ga_base, "basis": (
-            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
-            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
-               and coverage < 1.0 else "")
-            + ", held in real terms at expected inflation"
-            + ("" if has_sales else ", at the chance a programme is still alive")),
-        "flows": ga_flows}
+        ga_how = (f"{ctx['ga_share']:.1%} of the filed SG&A{other_how}, "
+                  + (ctx.get("ga_share_basis")
+                     or "the share measured on the filers that report it apart"))
 
     # The research budget: the filed R&D run-rate, real to the end of the visible
     # pipeline, then the company's own share of revenue; less the named development.
     other_rd = sum((rows[0].get("rd") or 0.0) for rows in
                    ((p.get("pnl_share") or []) for p in other_lines) if rows)
+    # Only a line the filed revenue holds comes out of it. Sanofi and Novartis report other
+    # revenues beside net sales, so taking those lines out of net sales as well read
+    # Sanofi's R&D share at 18.1% where its filings give 16.9% (2026-12-28).
     other_revenue = sum((rows[0].get("revenue") or 0.0) for rows in
-                        ((p.get("pnl_share") or []) for p in other_lines) if rows)
+                        ((p.get("pnl_share") or []) for p in other_lines
+                         if p.get("in_reported_revenue", True)) if rows)
     rd_base = max(0.0, (co.get("rd") or 0.0) * coverage - other_rd)
     # The medicines' own R&D share: the group's less what its other lines carry, on the
     # group's revenue less theirs (Johnson & Johnson's MedTech spends 9% of its sales on
@@ -3843,7 +4179,6 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     # away 53% to 93% of what its research bought while the spend stayed charged. Eleven
     # of the 17 values below nil on 2026-12-26 were there for that alone (decided with the
     # analyst that day, AUDIT-2026-12-18/outputs/research_line_2026-12-26).
-    at_scale = bool(co.get("mature"))
     growth = ctx.get("growth") or {}
     research = {"value": None, "reason": None}
     if rate_used is None:
@@ -3870,6 +4205,9 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "rate": pool.get("rate"), "rate_used": rate_used,
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
+            "own_launches_on_file": (own.get("launches_on_file", own["launch_count"])
+                                     if own else 0),
+            "own_record_unread": own.get("own_record_unread") if own else None,
             "credibility": own["credibility"] if own else 0.0,
             "credibility_k": (pool.get("credibility") or {}).get("k"),
             "own_counted": bool(own and own["counted"]),
@@ -3906,6 +4244,59 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             "flows": [f for f in got["flows"] if f["revenue"] or f["spend"]][:60]}
     out["research"] = research
     flows_by_year = {f["year"]: f for f in research.get("flows") or []}
+
+    # The general and administrative cost follows the company's size (accuracy plan D2,
+    # decided 2026-12-27). Over five years the filers' G&A has moved about 0.4 with their
+    # real revenue, up and down (AUDIT-2026-12-18/outputs/s4), so each year's cost is the
+    # base times that year's real revenue over the first year's, to the power 0.4. Held
+    # flat in real terms it was charged for sixty years to a company whose revenue halves.
+    # The revenue is the medicines' risked path with its tails plus the launches the
+    # research buys: on the named products alone G&A would run off with them while the
+    # company goes on. A company with nothing on sale has no size to follow: its cost runs
+    # at the chance a programme is alive.
+    elasticity = ctx.get("ga_elasticity") or 0.0
+    size = {}
+    if has_sales and elasticity and book:
+        # A product on sale whose forecast opens a year late (Alnylam's Amvuttra) is in the
+        # company from the start: at its base until its rows begin, or the year it opens
+        # would read as the company growing by it.
+        waiting = {y: sum((p.get("base_revenue") or 0.0) for p in medicines
+                          if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")
+                          and y < min(p["dcf_years"])) for y in span}
+        path = {y: book.get(y, 0.0) + waiting[y]
+                + ((flows_by_year.get(y) or {}).get("revenue") or 0.0) for y in span}
+        opens = next((y for y in span if path[y] > 0), None)
+        # A company not at scale carries its whole cost base (``coverage`` above), and much
+        # of what it earns can be partners' money the book does not model. That income is
+        # part of the size the cost base was read at, held in real terms. Measured on its
+        # modelled products alone, Arrowhead's G&A came to $4.3bn at present value against
+        # $1.0bn this way, on collaboration income of about $450mm the book does not carry.
+        unmodelled = (max(0.0, (co.get("revenue") or 0.0) - path[opens])
+                      if opens is not None and not at_scale else 0.0)
+        for y in span:
+            if opens is not None and y > opens:
+                real = path[y] / (1.0 + inflation) ** (y - opens)
+                size[y] = max(0.0, (real + unmodelled)
+                              / (path[opens] + unmodelled)) ** elasticity
+    ga_flows, ga_pv = [], 0.0
+    for y in span:
+        cost = (ga_base * (1.0 + inflation) ** (y - first) * going[y]
+                * size.get(y, 1.0))
+        after = cost * (1.0 - tax_rate)
+        ga_pv += after / (1.0 + wacc) ** ((y - base_year) - 0.5)
+        ga_flows.append({"year": y, "cost": cost, "after_tax": after})
+    out["g_and_a"] = {
+        "value": ga_pv, "base": ga_base, "elasticity": elasticity if size else None,
+        # The cost against its base in real terms ten and twenty-five years out.
+        "size_10y": size.get(first + 9), "size_25y": size.get(first + 24), "basis": (
+            f"{ga_how}, {co.get('sga_basis') or 'no SG&A on file'}"
+            + (f", at the {coverage:.0%} of revenue the book models" if has_sales
+               and coverage < 1.0 else "")
+            + ", grown at expected inflation"
+            + (f" and moving {elasticity:g} with the company's real revenue, up and down"
+               if size else ", held in real terms")
+            + ("" if has_sales else ", at the chance a programme is still alive")),
+        "flows": ga_flows}
 
     # The capital the book's own growth takes.
     charged = growth_charge(parts, anchor, wacc, growth, ctx.get("opening"))
@@ -3975,13 +4366,63 @@ YEAR_ONE_REVENUE_TOLERANCE = 0.05     # W6-11: within 5% of what the company rep
 YEAR_ONE_RESULT_TOLERANCE = 0.25      # W4-05: an operating result within 25% of revenue
 
 
+SPAN_WORDS = {3: "three months", 6: "six months", 9: "nine months", 12: "twelve months"}
+
+
+def _to_date_basis(to_date: dict | None, year: int) -> dict | None:
+    """The longest span of ``year`` the filer has reported that it also reported a year
+    earlier, with that earlier year's full figure: {months, revenue, prior, prior_year,
+    share, operating}. ``share`` is the span's share of the earlier year's revenue, the
+    company's own seasonality. None where the year has nothing on file, the earlier year
+    lacks the same span or its full figure, or the fiscal year does not end in December
+    (the forecast's years are calendar years)."""
+    if not to_date:
+        return None
+    ends = to_date.get("ends") or {}
+    if not (_calendar_year(ends.get(year - 1)) and _calendar_year(ends.get(year))):
+        return None
+    full = to_date.get(("Revenues", year - 1, 12))
+    for months in (12, 9, 6, 3):
+        now = to_date.get(("Revenues", year, months))
+        before = to_date.get(("Revenues", year - 1, months))
+        if now is None or before is None or not full or full <= 0 or before <= 0:
+            continue
+        share = before / full
+        if not 0.02 < share <= 1.0 + 1e-9:
+            continue
+        return {"months": months, "revenue": now, "prior": before, "prior_year": full,
+                "share": share,
+                "operating": to_date.get(("OperatingIncomeLoss", year, months))}
+    return None
+
+
 def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, development: dict,
               development_rd: dict, other_lines: list, tax_flows: list) -> dict | None:
-    """The first full forecast year as the model costs it, beside the company's filed
-    trailing twelve months (audit W6-11 and the opinion's second test: a cost model whose
+    """The first full forecast year as the model costs it, beside what the company has
+    filed of that same year (audit W6-11 and the opinion's second test: a cost model whose
     implied P&L reconciles to the filed one). Shown, never charged. The modelled figures
     are the book's, so where the book models part of the company the filed ones are
-    scaled to the share it models before the gap is read."""
+    scaled to the share it models before the gap is read.
+
+    Like for like (swarm findings SC-3 and FC-6, 2026-12-26). The filed figure is the
+    forecast year itself at the pace of what has been reported of it: the months filed so
+    far over the same months a year earlier, times that earlier year, which is the
+    company's own seasonality. Until 2026-12-27 it was the trailing twelve months, a
+    quarter of a year's growth away from the calendar year the model forecasts (Lilly read
+    +10.7% and is -1.3% on its nine months), or the last full year for a filer with no
+    interim rows (argenx +57%). Where the year has nothing on file the older basis stands
+    and ``like_for_like`` is False: that gap holds growth and is flagged as such, not as
+    an error of the model.
+
+    A product on sale whose forecast opens a year later (Alnylam's Amvuttra) has no row in
+    the year read. ``revenue_gap`` takes its base out of the filed figure, as the model
+    opens; ``revenue_gap_gross`` counts it at its base on the model's side instead, so
+    the lines that open later are tested and not only set aside.
+
+    A line the filer reports beside its net sales (Sanofi's and Novartis's other revenues)
+    is not in the filed revenue, so neither gap counts it: it comes out of the modelled
+    side and is named in ``beside_filed_revenue``. Its costs and its profit are in the
+    filed ones, and stay on both sides."""
     co = ctx["company"]
     selling_parts = [p for p in parts
                      if (p.get("is_marketed") or "line" in p) and p.get("dcf_years")]
@@ -3994,8 +4435,12 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
     # filed revenue it is set against, and it is named, rather than the year moving on to
     # one the filings do not reach and reading growth as a gap.
     later = [p for p in selling_parts if min(p["dcf_years"]) > year]
-    later_base = sum((p.get("base_revenue") or 0.0) for p in later)
+    beside = [p for p in selling_parts
+              if "line" in p and not p.get("in_reported_revenue", True)]
+    later_base = sum((p.get("base_revenue") or 0.0) for p in later
+                     if not any(p is q for q in beside))
     revenue = _by_year(parts, "revenue").get(year, 0.0)
+    compared = revenue - _by_year(beside, "revenue").get(year, 0.0)
     cogs = _by_year(parts, "cogs").get(year, 0.0) + _by_year(parts, "royalty").get(year, 0.0)
     selling = _by_year(parts, "sga").get(year, 0.0)
     ga = next((f["cost"] for f in ga_flows if f["year"] == year), 0.0)
@@ -4004,32 +4449,77 @@ def _year_one(parts: list, ctx: dict, research: dict, ga_flows: list, developmen
           + _by_year(other_lines, "rd").get(year, 0.0))
     result = next((f["ebit"] for f in tax_flows if f["year"] == year), None)
     share = ctx.get("coverage") or 1.0
-    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"), "sga": co.get("sga"),
+    filed = {"revenue": co.get("revenue"), "cogs": co.get("cogs"),
+             "sga": co["sga_filed"] if co.get("sga_filed") is not None else co.get("sga"),
              "rd": co.get("rd_trailing"), "operating": co.get("operating")}
     scaled = {k: (v * share if v is not None else None) for k, v in filed.items()}
-    against = (scaled["revenue"] - later_base) if scaled["revenue"] else None
+    span = _to_date_basis(ctx.get("to_date"), year)
+    if span:
+        # The year at the pace of its filed months: FY(year - 1) x months now / months then.
+        whole = span["revenue"] / span["share"]
+        operating = (span["operating"] / span["share"]
+                     if span["operating"] is not None else None)
+        words = SPAN_WORDS[span["months"]]
+        at_today = ctx["to_date"].get("at_today")
+        basis = (f"FY{year} as filed" if span["months"] == 12 else
+                 f"FY{year} at the pace of its first {words}: {span['revenue']:,.0f}mm "
+                 f"against {span['prior']:,.0f}mm a year earlier, on FY{year - 1} of "
+                 f"{span['prior_year']:,.0f}mm") + (
+            f", all at the exchange rates of {at_today}" if at_today else "")
+        against_words = (f"FY{year} as filed" if span["months"] == 12
+                         else f"the filed {words} of {year}")
+    else:
+        whole, operating = filed["revenue"], filed["operating"]
+        basis = co.get("revenue_basis")
+        against_words = "the filed twelve months"
+    whole_scaled = whole * share if whole else None
+    operating_scaled = operating * share if operating is not None else None
+    against = (whole_scaled - later_base) if whole_scaled else None
     flags = []
+    gap = gross = result_gap = None
     if against and against > 0:
-        gap = revenue / against - 1.0
+        gap = compared / against - 1.0
+        gross = (compared + later_base) / whole_scaled - 1.0
         if abs(gap) > YEAR_ONE_REVENUE_TOLERANCE:
-            flags.append(f"revenue {gap:+.0%} against the filed twelve months")
+            flags.append(f"revenue {gap:+.0%} against {against_words}"
+                         + (f" as the model opens ({gross:+.0%} with the lines that open "
+                            "later at their base)" if later else "")
+                         + ("" if span else
+                            f", which is not the year the model forecasts ({year})"))
     # The operating result is read only where every product on sale is in the year.
-    if (against and against > 0 and not later and scaled["operating"] is not None
+    if (against and against > 0 and not later and operating_scaled is not None
             and result is not None):
-        gap = (result - scaled["operating"]) / against
-        if abs(gap) > YEAR_ONE_RESULT_TOLERANCE:
-            flags.append(f"operating result {gap:+.0%} of revenue against the filed one")
+        result_gap = (result - operating_scaled) / against
+        if abs(result_gap) > YEAR_ONE_RESULT_TOLERANCE:
+            flags.append(f"operating result {result_gap:+.0%} of revenue against the "
+                         "filed one")
     return {"year": year, "coverage": share, "filed_revenue_compared": against,
+            "like_for_like": bool(span),
+            "revenue_gap": gap, "revenue_gap_gross": gross, "operating_gap": result_gap,
+            "to_date": ({"months": span["months"], "revenue": span["revenue"],
+                         "prior": span["prior"], "prior_year": span["prior_year"],
+                         "share": span["share"], "operating": span["operating"],
+                         "year_at_this_pace": whole} if span else None),
+            "opens_later_base": later_base,
             "opens_later": [{"name": p.get("name") or p.get("line"),
+                             "asset_id": p.get("asset_id"),
                              "first_year": min(p["dcf_years"]),
                              "base_revenue": p.get("base_revenue")} for p in later],
+            "beside_filed_revenue": [
+                {"name": p["line"], "revenue": _by_year([p], "revenue").get(year, 0.0)}
+                for p in beside],
             "modelled": {"revenue": revenue, "cogs": cogs, "sga": selling + ga,
                          "selling": selling, "g_and_a": ga, "rd": rd,
                          "development": development.get(year, 0.0), "operating": result},
             "filed": filed, "filed_scaled": scaled,
-            "filed_basis": co.get("revenue_basis"), "flags": flags,
-            "basis": ("the first year the book models, against the filed trailing twelve "
-                      "months at the share of revenue the book models; shown, not charged")}
+            "filed_basis": basis, "flags": flags,
+            "basis": ("the first year the book models, against what the company has filed "
+                      "of that year carried to the full year at its own seasonality, at "
+                      "the share of revenue the book models; shown, not charged"
+                      if span else
+                      "the first year the book models, against the filed trailing twelve "
+                      "months at the share of revenue the book models, since nothing of "
+                      "that year is on file; shown, not charged")}
 
 
 def _financing(cash: dict, ctx: dict) -> dict:
@@ -4147,9 +4637,60 @@ def growth_charge(parts: list, anchor, wacc, got: dict, opening=None) -> dict:
             "charges": charges}
 
 
+def _path_growth(path: list, marketed: list, streams: list, last: dict | None) -> dict:
+    """Each year's growth on the lines that sold in both years, written on the rows of the
+    revenue path as ``growth``, and what the reported year was read as.
+
+    The bars do not divide into one another for this (found on the page while the Sanofi
+    audit's fixes were checked, 2026-12-29). The reported year is the filer's own top line
+    at that year's exchange rates. The forecast stands at today's (exchange_basis), holds
+    what the filer earns beside its net sales, and a product on sale whose base runs past
+    the reported year opens a year after the rest. Divided through, Sanofi's 2026 read +25%
+    and its 2027 +13%, neither of which is how fast anything it sells is growing.
+
+    So the reported year is each line's own: a product's filed year at today's exchange
+    rates, or the base its forecast starts from where that year is not on file, and a
+    company line's base. Something on sale that opens later is counted in neither year
+    until the year after it opens. A launch is growth, and counts from its first year. Shown,
+    never read by a value."""
+    if not path:
+        return {}
+    first, year = path[0]["year"], (last or {}).get("fiscal_year")
+    selling = [(l.get("name"), l.get("years") or [], l.get("revenue_share") or [],
+                next((r for r in l.get("reported_years") or []
+                      if r["fiscal_year"] == year), None)
+                or {"value": l.get("base_revenue"), "at_today": l.get("base_revenue")}, False)
+               for l in marketed]
+    selling += [(s.get("line"), s.get("years") or [], s.get("revenue") or [],
+                 {"value": s.get("base_revenue_reported")
+                  if s.get("base_revenue_reported") is not None else s.get("base_revenue"),
+                  "at_today": s.get("base_revenue")},
+                 not s.get("in_reported_revenue", True)) for s in streams]
+    selling = [x for x in selling if x[1] and (x[3]["at_today"] or 0.0) > 0.0]
+    opened = [x for x in selling if min(x[1]) <= first]
+    later = sorted((x for x in selling if min(x[1]) > first),
+                   key=lambda x: -x[3]["at_today"])
+    sold = sum(x[3]["at_today"] for x in opened)
+    filed = sum(x[3]["value"] or 0.0 for x in opened)
+    before = {"year": year, "total_risked": sold} if year is not None else None
+    for row in path:
+        joins = sum(value for _n, years, revenue, _r, _b in later if min(years) == row["year"]
+                    for y, value in zip(years, revenue) if y == row["year"])
+        row["growth"] = ((row["total_risked"] - joins) / before["total_risked"] - 1.0
+                         if before and before["year"] == row["year"] - 1
+                         and before["total_risked"] > 0 else None)
+        before = row
+    shown = {row["year"] for row in path}
+    return {"fiscal_year": year, "revenue": sold,
+            "exchange": (sold / filed - 1.0) if filed else None,
+            "beside_net_sales": [x[0] for x in opened if x[4]],
+            "opens_later": [{"name": x[0], "first_year": min(x[1])} for x in later
+                            if min(x[1]) in shown]}
+
+
 def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: list,
           shares, close, reported_revenue: list, coverage, close_date=None,
-          count_pending: bool = True):
+          count_pending: bool = False):
     """The sum of the parts, and the twelve-month value it rolls to.
 
     Marketed products count at their rNPV, which for an approved product is its NPV.
@@ -4168,22 +4709,30 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         return (mm * 1e6 / shares) if (shares and mm is not None) else None
 
     counted = [l for l in lines if l.get("counted", True)]
-    # A deal agreed and not completed counts in the headline: its assets, held in this
-    # company's name, are valued as the company's, and the price agreed comes off the
-    # equity as a claim of its own (pending_price below), so the value is the business
-    # the company will own and not the business plus a free purchase. The value without
-    # the deal is stated beside it. A deal whose price the ledger does not state is left
-    # out altogether, since its assets cannot be counted without the price.
+    # A deal agreed and not completed is carried at its price on both sides until it
+    # closes (accuracy plan D5, decided 2026-12-27): what the company will own is held at
+    # what it has agreed to pay, so the two cancel, and the headline is the company
+    # without the deal. Counted at the book's own value of the target instead, a purchase
+    # was a loss or a gain the day it was signed: Insmed took 21% off Sanofi, at 0.41 times
+    # its price. That sum, the assets at the book's value less the price, is
+    # ``count_pending`` and is stated beside the headline.
     pending = _pending_deals(ticker, counted)
     out_ids = {a["asset_id"] for d in pending["deals"]
                if not count_pending or d["price_musd"] is None for a in d["assets"]}
+    # A deal that has closed keeps the price paid until there is evidence of its own
+    # (deal_carry, decided 2026-12-28): the cash has left the balance sheet, and what it
+    # bought stands at that cash in place of the book's own value of it.
+    import deal_carry
+    bought_at_price = [d for d in deal_carry.closed_deals(conn, ticker, counted, close_date)
+                       if d["evidence"] is None]
+    if not count_pending:
+        out_ids |= {a["asset_id"] for d in bought_at_price for a in d["assets"]}
     counted = [l for l in counted if l.get("asset_id") not in out_ids]
     # And a deal none of whose assets the book models is left out too: its price would
     # come off the equity with nothing beside it (Halia, 2026-12-10, before ofirnoflast
     # had a seed). It is listed in ``left_out`` until an asset is modelled.
-    priced = {**pending, "deals": [d for d in pending["deals"]
-                                   if count_pending and d["price_musd"] is not None
-                                   and d["assets"]]}
+    at_price = [d for d in pending["deals"] if d["price_musd"] is not None and d["assets"]]
+    priced = {**pending, "deals": at_price if count_pending else []}
     # Approved against not yet approved, not how revenue is built: Casgevy is on sale
     # and patient-built, and its 81% is durability and reimbursement, not approval.
     marketed = [l for l in counted if l.get("is_marketed")]
@@ -4197,9 +4746,14 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # from nil to a launch was charged nowhere but in the old launch line (audit W5-07,
     # W7-10); that line no longer buys launches from R&D already spent, so the step is
     # charged here as any other.
-    reported_now = next((r["value"] for r in sorted(reported_revenue,
-                                                    key=lambda r: -r["fiscal_year"])
-                         if r.get("value") is not None), None)
+    latest = next((r for r in sorted(reported_revenue, key=lambda r: -r["fiscal_year"])
+                   if r.get("value") is not None), None)
+    reported_now = latest["value"] if latest else None
+    if reported_now:
+        # At the exchange rates the parts it is set against stand at.
+        import exchange_basis
+        reported_now *= exchange_basis.company_multiplier(
+            conn, company_id, exchange_basis.year_months(latest["fiscal_year"]))
     # Revenue the book carries that the reported total never held (Sanofi's other
     # revenues, the products an acquisition brought) is part of where the book starts,
     # not growth it has to build for.
@@ -4296,8 +4850,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # Cash and debt are not the only claims between the enterprise and the shareholders.
     # A pension deficit, a deal instalment still owed, a minority's slice of a
     # consolidated subsidiary and a business held at equity are all filed, and all sit
-    # outside net cash (other_claims).
-    claims = other_claims.for_company(conn, ticker)
+    # outside net cash (other_claims). What is owed in another currency is read at today's
+    # rate, and what the rates did to such debt since the balance sheet is a claim too.
+    claims = other_claims.for_company(conn, ticker, balance["as_of"] if balance else None)
     claims_total = claims["total"] if not claims.get("reason") else 0.0
     # What the company still owes on its closed deals, each tranche risk-weighted on the
     # bought asset's own line (deal_owed.py). It stands at the valuation anchor like an
@@ -4344,13 +4899,13 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # The price of the deals counted, in the reporting currency at the rate the netting
     # uses, off the equity like the upfront of a deal closed after the balance sheet. A
     # price that cannot be turned into the reporting currency (no rate on file) cannot be
-    # taken off, so the sum is the one without the deal.
-    pending_view = _pending_view(conn, db_path, priced,
+    # taken off, so no sum with the deal is stated.
+    pending_view = _pending_view(conn, db_path, {**pending, "deals": at_price},
                                  balance.get("currency") if balance else "USD")
-    if priced["deals"] and pending_view["price_local"] is None:
-        return _sotp(conn, db_path, ticker, company_id, lines, streams, shares, close,
-                     reported_revenue, coverage, close_date=close_date, count_pending=False)
-    pending_price = pending_view["price_local"] or 0.0
+    pending_price = (pending_view["price_local"] or 0.0) if count_pending else 0.0
+    paid_view = _pending_view(conn, db_path, {"deals": bought_at_price},
+                              balance.get("currency") if balance else "USD")
+    paid_held = (paid_view["price_local"] or 0.0) if not count_pending else 0.0
     # The cost of raising what the expected cash path runs short of (_financing). The
     # spend itself is in the parts' development, G&A and research above; until
     # 2026-12-23 a clinical-stage company's spend was one trailing burn to its first
@@ -4361,11 +4916,18 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     # and the price no longer holds them, at the last full year's rate. A 20-F filer
     # valued on its year-end sheet kept a year of them: AstraZeneca about 3 a share.
     dividends, div_year = _dividends(conn, company_id)
-    paid_out = ((dividends or 0.0) * _years_between(sheet_date, close_date)
-                if dividends else 0.0)
-    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price
+    paid_out = _dividends_after(conn, company_id, dividends, sheet_date, close_date)
+    equity = ((enterprise_today + net_cash + claims_total - owed_today - pending_price + paid_held
                - launch_cost - paid_out)
               if net_cash is not None and not sells_unmodelled else None)
+    # A minority in a subsidiary whose products the book values at 100% holds a share of
+    # that value, not of the subsidiary's book: Roche's Chugai is taken at its outside
+    # owners' share of the group's earnings applied to the group's equity
+    # (other_claims.minority_at_value; the owner's decision of 2026-12-27, audit BS-6).
+    minority = other_claims.minority_at_value(ticker, claims, equity)
+    if minority:
+        equity, claims = minority["equity"], minority["claims"]
+        claims_total = claims["total"]
     # The share awards a loss-maker's own count leaves out (award_overhang), counted by
     # the treasury method at the model's own value. Every figure a share below is read
     # against the divisor that puts the headline there, so the bridge still ends on it.
@@ -4383,25 +4945,46 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
     equity_ps = per_share(equity)
     import provenance as provenance_module
     provenance = provenance_module.split(
-        provenance_lines, streams_today=streams_today, research_today=research_today,
+        provenance_lines, streams_today=streams_today,
+        streams_c=[(s["line"], today) for s, today in zip(streams, after_lines)
+                   if s.get("revenue_class") == "C"],
+        research_today=research_today,
         costs_today=sum(company_costs_today), enterprise_today=enterprise_today,
         equity=equity, per_share=per_share(1.0))
-    # The value without the deals agreed: the whole sum again with their assets left out
-    # and no price. The whole sum, not the assets' rNPV taken off: the bought products
-    # also size the book's future pipeline and its growth charge, so on 2026-12-04
-    # Insmed's three assets are 5.21 a Sanofi share at their rNPV and 6.97 of the sum.
-    # The target's own cash and debt are not added: the book does not hold its balance
-    # sheet, and the price is the equity value the filing states.
-    without = None
-    if priced["deals"] and equity is not None:
-        without = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
-                        close, reported_revenue, coverage, close_date=close_date,
-                        count_pending=False).get("equity")
-    pending_view["value"] = ((equity + pending_price - without)
-                             if without is not None else None)
+    # The value with the deals agreed: the whole sum again with their assets at the book's
+    # own value and the price off. The whole sum, not the assets' rNPV added on: the bought
+    # products also size the book's G&A, tax and growth charge. The target's own cash and
+    # debt are not added: the book does not hold its balance sheet, and the price is the
+    # equity value the filing states.
+    with_deals = None
+    if ((at_price or bought_at_price) and not count_pending and equity is not None
+            and (not at_price or pending_view["price_local"] is not None)):
+        with_deals = _sotp(conn, db_path, ticker, company_id, lines, streams, shares_filed,
+                           close, reported_revenue, coverage, close_date=close_date,
+                           count_pending=True)
+    # What the book makes of the assets of every deal held at its price, agreed or closed.
+    pending_view["value"] = ((with_deals["equity"] + (pending_view["price_local"] or 0.0)
+                              + paid_held - equity)
+                             if with_deals and with_deals.get("equity") is not None
+                             else None)
+    # A company that has itself agreed to be bought for cash is carried at that cash until
+    # the deal closes, the other side of the same rule. What its own business is worth, the
+    # value a holder keeps if the deal breaks, is the sum above and stays beside it. The
+    # contingent right is left out, as an acquirer's is. Only where the bid is in the
+    # currency the company is valued in.
+    alone = bid_step = None
+    bid = _takeover_bid(ticker, close, None) if equity_ps is not None else None
+    if bid and (bid.get("currency") or "USD").upper() == (
+            (price_unit_rate(conn, company_id) or {}).get("currency") or "USD").upper():
+        alone = {"equity": equity, "per_share": equity_ps}
+        bid_step = bid["cash_per_share"] - equity_ps
+        equity_ps = bid["cash_per_share"]
+        equity = equity_ps * shares / 1e6
     dps = per_share(dividends)
     forward = None
-    if equity_ps is not None and ke is not None:
+    if alone is not None:
+        forward = equity_ps                 # the cash agreed: it earns nothing on the way
+    elif equity_ps is not None and ke is not None:
         forward = equity_ps * (1.0 + ke) - (dps or 0.0)
 
     # Revenue by year, split the same way, for the next three years beside the last
@@ -4433,6 +5016,7 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
                          "total": entry["marketed"] + entry["pipeline"] + entry["lines"],
                          "total_risked": (entry["marketed"] + entry["pipeline_risked"]
                                           + entry["lines"])})
+    growth_basis = _path_growth(path, marketed, streams, last)
     not_valued = [{"name": u["name"], "revenue": u["revenue"] / 1e6}
                   for u in ((coverage or {}).get("unmodelled") or [])]
     return {
@@ -4504,6 +5088,9 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash": net_cash, "net_cash_per_share": per_share(net_cash),
         "other_claims": claims, "other_claims_total": claims_total,
         "other_claims_per_share": per_share(claims_total),
+        # What is owed in currencies other than the reporting one, debt and claims, at
+        # today's rates: the dollars do not move with the reporting currency.
+        "owed_elsewhere_per_share": per_share(claims.get("owed_elsewhere") or 0.0),
         "cash": cash, "cash_per_share": per_share(cash),
         "balance_sheet_as_of": balance["as_of"] if balance else None,
         "debt_basis": balance.get("debt_basis") if balance else None,
@@ -4526,17 +5113,17 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "net_cash_filed_per_share": (per_share(net_cash + paid)
                                      if net_cash is not None else None),
         "paid_after_per_share": per_share(-paid) if paid else None,
-        # Deals agreed and not completed, counted: their assets in the value (and in the
-        # acquired bar), their price a step of its own after net cash, and the value
-        # without them beside it. A deal with no price on the ledger is listed in
-        # ``left_out`` and not counted.
-        "pending": {**pending_view, "deals": priced["deals"],
+        # Deals agreed and not completed: carried at their price on both sides, so nothing
+        # of them is in the value above. ``value`` is what the book makes of the assets,
+        # and ``with_pending_per_share`` the company's value were they counted at that and
+        # the price taken off. A deal with no price on the ledger is in ``left_out``.
+        "pending": {**pending_view, "deals": at_price, "counted": count_pending,
                     "left_out": [d["target"] for d in pending["deals"]
-                                 if d not in priced["deals"]],
+                                 if d not in at_price],
                     "value_per_share": per_share(pending_view["value"])
                     if pending_view["value"] is not None else None,
                     "assets_per_share": per_share(pending_view["assets_rnpv"])
-                    if priced["deals"] else None,
+                    if at_price else None,
                     "price_per_share": per_share(pending_view["price_local"])
                     if pending_view["price_local"] is not None else None},
         "pending_price_per_share": per_share(-pending_price) if pending_price else None,
@@ -4544,7 +5131,18 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         # own after net cash (_financing), with each raise.
         "financing": financing,
         "financing_per_share": per_share(-launch_cost) if launch_cost else None,
-        "without_pending_per_share": per_share(without) if without is not None else None,
+        "pending_price": pending_price or None,
+        # Deals closed and still held at the price paid: the price, a step of its own after
+        # net cash, which it has left.
+        "bought_at_price": {"deals": bought_at_price, "price_local": paid_held or None},
+        "bought_at_price_per_share": per_share(paid_held) if paid_held else None,
+        "without_pending_per_share": equity_ps if with_deals else None,
+        "with_pending_per_share": with_deals["equity_per_share"] if with_deals else None,
+        # Under an agreed cash bid the equity below is the bid; the company's own sum, which
+        # every step above adds to, and the step from it to the bid.
+        "stand_alone_equity": alone["equity"] if alone else None,
+        "stand_alone_per_share": alone["per_share"] if alone else None,
+        "agreed_bid_per_share": bid_step,
         "owed_on_deals": owed_today or None,
         "owed_on_deals_per_share": per_share(-owed_today) if owed_today else None,
         "owed_rows": owed["rows"],
@@ -4563,11 +5161,13 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         "upside_today": (equity_ps / close - 1.0)
         if (equity_ps is not None and close) else None,
         "revenue_path": path,
+        # What each row's growth is read over: the same lines a year earlier.
+        "growth_basis": growth_basis,
         "last_reported": ({"fiscal_year": last["fiscal_year"], "value": last["value"]}
                           if last else None),
-        # The modelled book's own revenue in the reported year, the like-for-like base
-        # for a growth rate. Dividing the modelled forecast by the whole company's total
-        # showed Sanofi falling 21.5% when the book it models grows 15%.
+        # The modelled book's own revenue in the reported year, as filed: the grey bar the
+        # forecast years stand beside. Dividing the modelled forecast by the whole company's
+        # total showed Sanofi falling 21.5% when the book it models grows 15%.
         "last_modelled": ((((coverage or {}).get("modelled_revenue") or 0.0)
                            + ((coverage or {}).get("stream_revenue") or 0.0)) / 1e6
                           if (coverage or {}).get("fiscal_year") else None),
@@ -4625,7 +5225,22 @@ def company_verdict(db_path, ticker: str):
     finally:
         conn.close()
 
-    per_share = rollup.get("rnpv_per_share")
+    # An asset held for a deal at the deal's price, not at the book's value of it (_sotp), is
+    # shown and not counted: until the deal closes, and then until there is evidence of it.
+    import deal_carry
+    real = [l for l in rollup["lines"] if l.get("counted", True)]
+    conn = db.get_connection(db_path)
+    try:
+        closed = [d for d in deal_carry.closed_deals(conn, rollup["ticker"], real, close_date)
+                  if d["evidence"] is None]
+    finally:
+        conn.close()
+    held = {a["asset_id"]: d["target"]
+            for d in _pending_deals(rollup["ticker"], real)["deals"] + closed
+            for a in d["assets"]}
+    total = rollup["rnpv_total"] - sum(l["rnpv_share"] or 0.0 for l in rollup["lines"]
+                                       if l["asset_id"] in held)
+    per_share = (total * 1e6 / shares) if shares else None
     lines = []
     for line in rollup["lines"]:
         gate = line.get("gate") or {}
@@ -4665,14 +5280,23 @@ def company_verdict(db_path, ticker: str):
                 "is low by what it is worth" for u in unvalued)
     finally:
         conn.close()
+    # One count on the page. The lines were struck on the filed count, and the sum divides
+    # by the count with a loss-maker's awards in it (award_overhang): Praxis's drugs came
+    # to $201.64 beside $195.32 for the same drugs in the company's own value.
+    divisor = (sotp or {}).get("diluted_shares") or shares
+    if divisor and shares and divisor != shares:
+        lines, streams = _on_count(lines, shares / divisor), _on_count(streams, shares / divisor)
+        per_share = total * 1e6 / divisor
     return {
         "ok": True, "ticker": rollup["ticker"], "name": company["name"],
         "sotp": sotp,
-        "modelled": lines, "refused": rollup.get("refused") or [],
-        "rnpv_total": rollup["rnpv_total"], "per_share": per_share,
+        "modelled": [{**l, "counted": False, "held_at_price": held[l["asset_id"]]}
+                     if l["asset_id"] in held else l for l in lines],
+        "refused": rollup.get("refused") or [],
+        "rnpv_total": total, "per_share": per_share,
         # The divisor the headline is read against, the awards a loss kept out of the
         # filed count included (award_overhang); the filed count beside it.
-        "diluted_shares": ((sotp or {}).get("diluted_shares") or shares),
+        "diluted_shares": divisor,
         "diluted_shares_filed": shares,
         "close": close, "close_date": close_date,
         "pct_of_price": (per_share / close) if (per_share and close) else None,
@@ -4687,6 +5311,21 @@ def company_verdict(db_path, ticker: str):
         # drugs. None where no bid is on file.
         "takeover_bid": _takeover_bid(rollup["ticker"], close, company["name"]),
     }
+
+
+def _on_count(rows: list, ratio: float) -> list:
+    """Each row with every figure a share, its next gate's legs and band among them, moved
+    by ``ratio``: the same money over another share count."""
+    def moved(row):
+        out = {}
+        for key, value in row.items():
+            if key.startswith("per_share") and isinstance(value, (int, float)):
+                value = value * ratio
+            elif key in ("gate", "band") and isinstance(value, dict):
+                value = moved(value)
+            out[key] = value
+        return out
+    return [moved(row) for row in rows]
 
 
 def _takeover_bid(ticker: str, close, name: str | None):

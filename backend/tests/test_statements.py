@@ -7,6 +7,7 @@ tools/refresh_fixtures.py.
 import json
 from pathlib import Path
 
+import companyfacts
 import statements
 from fetchers.financials_edgar import (
     parse_statements,
@@ -343,3 +344,153 @@ def test_debt_securities_held_to_maturity_count_as_runway():
     noncurrent = statements.LINES_BY_KEY["MarketableSecuritiesNoncurrent"].candidates
     assert companyfacts.select_instant(facts, current, "2026-09-30")[0] == 570.0e6
     assert companyfacts.select_instant(facts, noncurrent, "2026-09-30")[0] == 100.0e6
+
+
+# --- dividends paid, under IFRS ---------------------------------------------------------
+def _year(end, value, form="20-F"):
+    return {"start": f"{end[:4]}-01-01", "end": end, "val": value, "form": form,
+            "filed": f"{int(end[:4]) + 1}-02-15"}
+
+
+def _dividends_paid(concepts):
+    facts = {"facts": {"ifrs-full": {name: {"units": {"USD": entries}}
+                                     for name, entries in concepts.items()}}}
+    periods = parse_statements(facts)["lines"].get("DividendsPaid", {}).get("periods", {})
+    return {end: (entry["val"], entry["concept"]) for (end, kind), entry in periods.items()
+            if kind == statements.FY}
+
+
+def test_dividends_paid_to_the_parents_holders_are_read():
+    """Novartis and Sanofi tag dividends paid as paid to the equity holders of the parent
+    and tag nothing under the concept the line began with, so neither had a dividend on
+    file: $7,818mm and EUR 4,772mm of 2025 stayed in values struck on their year-end
+    balance sheets a year later (audit BS-2)."""
+    parent = "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"
+    got = _dividends_paid({parent: [_year("2024-12-31", 7_624e6), _year("2025-12-31", 7_818e6)],
+                           "DividendsPaid": [_year("2025-12-31", 7_818e6)]})
+    assert got["2025-12-31"] == (7_818e6, parent)
+    assert got["2024-12-31"] == (7_624e6, parent)
+
+
+def test_a_dividend_tag_a_filer_left_years_ago_does_not_stand_for_today():
+    """GSK tagged the financing concept until 2017 (and signed it as an outflow), and tags
+    the parent's holders now: GBP 2,564mm in 2025. The newest year is read from the tag
+    that reaches it."""
+    parent = "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"
+    got = _dividends_paid({
+        "DividendsPaidClassifiedAsFinancingActivities": [_year("2017-12-31", -3_906e6)],
+        parent: [_year("2024-12-31", 2_444e6), _year("2025-12-31", 2_564e6)],
+        "DividendsPaid": [_year("2024-12-31", 2_444e6), _year("2025-12-31", 2_564e6)]})
+    assert got["2025-12-31"] == (2_564e6, parent)
+    assert "2017-12-31" not in got           # the two tags disagree on no year: not merged
+
+
+def test_the_financing_concept_still_wins_where_a_filer_tags_it():
+    """AstraZeneca and Novo tag the concept the line began with, and read as before."""
+    got = _dividends_paid({
+        "DividendsPaidClassifiedAsFinancingActivities": [_year("2025-12-31", 4_971e6)],
+        "DividendsPaid": [_year("2025-12-31", 4_846e6)]})
+    assert got["2025-12-31"] == (4_971e6, "DividendsPaidClassifiedAsFinancingActivities")
+
+
+def test_the_plain_dividends_tag_is_read_where_it_is_all_a_filer_tags():
+    got = _dividends_paid({"DividendsPaid": [_year("2025-12-31", 51_763e6)]})
+    assert got["2025-12-31"] == (51_763e6, "DividendsPaid")
+
+
+# --- short-term investments -----------------------------------------------------------------
+def _instants(taxonomy, concepts, end="2026-09-27"):
+    return {"facts": {taxonomy: {name: {"units": {"USD": [
+        {"end": end, "val": value, "form": "10-Q", "filed": "2026-11-03"}]}}
+        for name, value in concepts.items()}}}
+
+
+def _instant_line(payload, key, end="2026-09-27"):
+    entry = parse_statements(payload)["lines"][key]["periods"][(end, statements.INSTANT)]
+    return entry["val"], entry["concept"]
+
+
+def test_the_face_total_of_short_term_investments_wins_over_a_part_of_it():
+    """Pfizer's face line is "Short-term investments", tagged OtherShortTermInvestments,
+    $12,448mm at 2026-09-27. Its notes tag the available-for-sale debt securities inside
+    it, $9,118mm, and the held-to-maturity ones, and the part listed first took the line:
+    $3.3bn of its cash was missing (audit BS-4)."""
+    payload = _instants("us-gaap", {
+        "OtherShortTermInvestments": 12_448e6,
+        "AvailableForSaleSecuritiesDebtSecuritiesCurrent": 9_118e6,
+        "HeldToMaturitySecuritiesCurrent": 1_680e6})
+    assert _instant_line(payload, "ShortTermInvestments") == (
+        12_448e6, "OtherShortTermInvestments")
+    # A filer that tags only the kind of security is read from it, as before.
+    alone = _instants("us-gaap", {"AvailableForSaleSecuritiesDebtSecuritiesCurrent": 449e6})
+    assert _instant_line(alone, "ShortTermInvestments")[0] == 449e6
+
+
+def test_marketable_securities_tagged_without_accrued_interest_are_read():
+    """Incyte tags its marketable securities under the concept that leaves accrued interest
+    out, $578.7mm at 2026-09-30, and no candidate read it: its cash stood at $3,275.9mm
+    against the $3.9bn of cash and marketable securities its 10-Q states."""
+    payload = _instants("us-gaap", {
+        "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent": 578.7e6},
+        end="2026-09-30")
+    assert _instant_line(payload, "ShortTermInvestments", "2026-09-30") == (
+        578.7e6, "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent")
+
+
+# --- SG&A from its two halves --------------------------------------------------------------
+def _years(taxonomy, concepts):
+    def entry(value):
+        return {"start": "2025-01-01", "end": "2025-12-31", "val": value, "form": "10-K",
+                "filed": "2026-02-15"}
+    return {"facts": {taxonomy: {name: {"units": {"EUR": [entry(value)]}}
+                                 for name, value in concepts.items()}}}
+
+
+def _sga(payload):
+    entry = parse_statements(payload)["lines"]["SellingGeneralAndAdministrative"][
+        "periods"][("2025-12-31", statements.FY)]
+    return entry["val"], entry["concept"]
+
+
+def test_sga_is_the_sum_of_its_halves_where_no_combined_line_is_tagged():
+    """BioNTech files EUR 110.0mm of sales and marketing and EUR 514.4mm of general and
+    administrative cost for 2025 and no combined line, under two IFRS concepts the SG&A
+    line did not read: no SG&A on file, so nil G&A in its value and a business that read
+    as at scale (audit CR-6). Lantheus's SG&A read its general and administrative cost
+    without the $178.7mm of sales and marketing beside it."""
+    assert _sga(_years("ifrs-full", {"SalesAndMarketingExpense": 110.0e6,
+                                     "GeneralAndAdministrativeExpense": 514.4e6})) == (
+        624.4e6, "SalesAndMarketingExpense + GeneralAndAdministrativeExpense")
+    assert _sga(_years("us-gaap", {"SellingAndMarketingExpense": 178.7e6,
+                                   "GeneralAndAdministrativeExpense": 275.1e6}))[0] == 453.8e6
+
+
+def test_a_combined_sga_line_and_a_filer_with_no_selling_line_read_as_before():
+    # The combined figure is the filer's own total: its parts, tagged in a note, add nothing.
+    assert _sga(_years("us-gaap", {"SellingGeneralAndAdministrativeExpense": 1_376.2e6,
+                                   "SellingAndMarketingExpense": 900e6,
+                                   "GeneralAndAdministrativeExpense": 476.2e6})) == (
+        1_376.2e6, "SellingGeneralAndAdministrativeExpense")
+    # A company with nothing on sale has general and administrative cost alone.
+    assert _sga(_years("us-gaap", {"GeneralAndAdministrativeExpense": 65.0e6})) == (
+        65.0e6, "GeneralAndAdministrativeExpense")
+    # And both halves are on file as lines of their own, the filer's own split.
+    lines = parse_statements(_years("ifrs-full", {
+        "SalesAndMarketingExpense": 110.0e6, "GeneralAndAdministrativeExpense": 514.4e6}))["lines"]
+    assert lines["GeneralAndAdministrativeExpense"]["periods"][
+        ("2025-12-31", statements.FY)]["val"] == 514.4e6
+    assert lines["SellingAndMarketingExpense"]["periods"][
+        ("2025-12-31", statements.FY)]["val"] == 110.0e6
+
+
+def test_a_filer_that_moved_its_net_income_to_the_profit_loss_tag_still_has_one():
+    def fact(start, end, value):
+        return {"start": start, "end": end, "val": value, "form": "10-K", "filed": end,
+                "accn": end, "fy": int(end[:4]), "fp": "FY"}
+    facts = {"us-gaap": {
+        "NetIncomeLoss": {"units": {"USD": [fact("2019-01-01", "2019-12-31", -5.0)]}},
+        "ProfitLoss": {"units": {"USD": [fact("2019-01-01", "2019-12-31", -5.0),
+                                         fact("2025-01-01", "2025-12-31", -9.0)]}}}}
+    _unit, series = companyfacts.pick_annual_series(
+        facts, statements.LINES_BY_KEY["NetIncomeLoss"].candidates)
+    assert series[max(series)]["val"] == -9.0

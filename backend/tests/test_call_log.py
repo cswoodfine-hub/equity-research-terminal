@@ -59,11 +59,64 @@ def test_a_day_is_recorded_once_and_never_rewritten(book):
         and gate["per_share_success"] == 8.0
 
 
-def test_a_company_the_model_cannot_value_is_left_out(book):
+REFUSED = {"ok": False, "ticker": "BBB", "tier": None,
+           "reason": "no value against a price: enterprise value is not on file"}
+
+
+def test_a_company_the_model_cannot_value_is_a_refusal_with_its_reason(book):
+    """No value on the page is a refusal on the record, not a missing row: 69 of 76 were
+    on the record on 2026-12-26, and a company the run missed read the same as one it
+    refused. ``model_calls`` still holds valued calls and nothing else."""
     out = call_log.record(book, as_of="2026-01-02", tickers=["AAA", "BBB"],
-                          fair_fn=lambda t: {"ok": False} if t == "BBB" else _fair(10.0, 0.1),
-                          stakes_fn=lambda t: {})
-    assert out["calls"] == 1 and call_log.history(book, "BBB") == []
+                          fair_fn=lambda t: REFUSED if t == "BBB" else _fair(10.0, 0.1),
+                          stakes_fn=lambda t: _stakes(0.6))
+    assert (out["calls"], out["refused"], out["errors"]) == (1, 1, [])
+    assert call_log.history(book, "BBB") == []
+    (refusal,) = call_log.refusals(book, "2026-01-02")
+    assert (refusal["ticker"], refusal["reason"]) == ("BBB", REFUSED["reason"])
+    assert refusal["source"] == "scheduled" and refusal["price"] is None
+    assert refusal["code_fingerprint"] is not None
+    conn = db.get_connection(book)
+    try:
+        # A refused company prices no gate that day.
+        assert {r[0] for r in conn.execute("SELECT ticker FROM gate_calls")} == {"AAA"}
+    finally:
+        conn.close()
+
+
+def test_a_refusal_is_written_once_a_day_like_a_call(book):
+    for reason in ("first", "second"):
+        out = call_log.record(book, as_of="2026-01-02", tickers=["BBB"],
+                              fair_fn=lambda t, r=reason: {"ok": False, "reason": r},
+                              stakes_fn=lambda t: {})
+    assert out["refused"] == 0
+    assert [r["reason"] for r in call_log.refusals(book)] == ["first"]
+    call_log.record(book, as_of="2026-01-03", tickers=["BBB"],
+                    fair_fn=lambda t: {"ok": False, "reason": "third", "close": 2.5,
+                                       "price_date": "2026-01-02"},
+                    stakes_fn=lambda t: {})
+    (newest,) = call_log.refusals(book)
+    assert (newest["as_of"], newest["reason"], newest["price"], newest["price_date"]) == (
+        "2026-01-03", "third", 2.5, "2026-01-02")
+
+
+def test_the_day_asks_every_company_the_book_covers(book):
+    """One the model values makes a call, one it does not makes a refusal, and a ticker
+    the book does not hold makes neither. Five of the 76 had no modelled asset on
+    2026-12-27 and were never asked."""
+    asked = []
+
+    def fair(ticker):
+        asked.append(ticker)
+        return REFUSED if ticker in ("BBB", "EEE") else _fair(10.0, 0.1)
+
+    out = call_log.record(book, as_of="2026-01-02", fair_fn=fair, stakes_fn=lambda t: {})
+    assert asked == TICKERS
+    assert (out["calls"], out["refused"]) == (4, 2)
+    assert [r["ticker"] for r in call_log.refusals(book)] == ["BBB", "EEE"]
+    out = call_log.record(book, as_of="2026-01-03", tickers=["ZZZ"],
+                          fair_fn=lambda t: None, stakes_fn=lambda t: {})
+    assert (out["calls"], out["refused"]) == (0, 0)
 
 
 def test_off_when_the_environment_says_so(book, monkeypatch):

@@ -129,13 +129,18 @@ _RESEARCH_CSS = (_ASSETS / "research.css").read_text()
 _UNIVERSE_CSS = (_ASSETS / "universe.css").read_text()
 # The stylesheets are read once, on import. Bumped when one changes, so a running server
 # reloads this module and serves the new text (streamlit_app.py).
-REVISION = 2
+REVISION = 5
 # The redesigned Catalysts tab's own rules (.cx-), read and injected the same way; its click
 # component receives the same text.
 _CATALYSTS_CSS = (_ASSETS / "catalysts.css").read_text()
 # The drug card of Comps > Indications (.dc-) and the scorecard's click affordances, read
 # and injected the same way.
 _DRUGCARD_CSS = (_ASSETS / "drugcard.css").read_text()
+# The top bar (.tb-) and the tab strip it carries.
+_TOPBAR_CSS = (_ASSETS / "topbar.css").read_text()
+_FIXEDPAGE_CSS = (_ASSETS / "fixedpage.css").read_text()
+# The Holdings tab around its frame.
+_HOLDINGS_CSS = (_ASSETS / "holdings.css").read_text()
 
 
 # The ring's key rows each light their own wedge: one pair of rules a row, for as many
@@ -160,6 +165,8 @@ def css() -> str:
 {_UNIVERSE_CSS}
 {_CATALYSTS_CSS}
 {_DRUGCARD_CSS}
+{_TOPBAR_CSS}
+{_HOLDINGS_CSS}
 
 /* Legacy variable names, aliased onto the tokens so existing rules keep reading. */
 :root {{
@@ -203,12 +210,6 @@ header[data-testid="stHeader"] {{
 }}
 header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 [data-testid="stAppDeployButton"] {{ display: none !important; }}
-/* Both controls sit level with the top bar, in the room its padding leaves them. */
-[data-testid="stToolbar"] {{ position: fixed !important; top: 12px !important; right: 6px !important;
-  bottom: auto !important; left: auto !important; height: auto !important; width: auto !important; }}
-[data-testid="stExpandSidebarButton"] {{ position: fixed !important; top: 20px !important;
-  left: 6px !important; z-index: 130; }}
-
 /* Density: an instrument, not a landing page. 8px base scale. */
 [data-testid="stMainBlockContainer"], .block-container {{
   padding: 0 16px 0.6rem !important; max-width: 100% !important;
@@ -227,28 +228,6 @@ h1, h2, h3, h4, h5 {{
 h1 {{ font-size: 1.15rem; }}
 h2 {{ font-size: 1.0rem; }}
 h3 {{ font-size: 0.9rem; }}
-
-/* --- Top bar ----------------------------------------------------------- */
-/* Sticky so the ticker, refresh state and search survive any scroll. Sits under
-   Streamlit's transparent 48px header. */
-[data-testid="stHorizontalBlock"]:has(.topbar-anchor) {{
-  position: sticky; top: 0; z-index: 120;
-  background: var(--ground);
-  border-bottom: 1px solid var(--rule-strong);
-  padding: 6px 40px 6px 34px;
-  align-items: center !important;
-}}
-/* The selector's column holds the bar's anchor and its wrapper, both empty: no gap for
-   them, so the selector sits at the top of the bar. */
-[data-testid="stHorizontalBlock"]:has(.topbar-anchor) > [data-testid="stColumn"]:first-child
-  [data-testid="stVerticalBlock"] {{ gap: 0; }}
-.topbar-name {{ display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }}
-.topbar-name .nm {{ font-size: 0.95rem; font-weight: 600; }}
-.topbar-name .meta {{ font-size: 11px; color: var(--muted); }}
-.topbar-run {{ font-family: var(--font-mono); font-size: 10.5px; color: var(--muted);
-              text-align: right; line-height: 1.5; padding-top: 3px; }}
-.topbar-run .ok {{ color: var(--up); }}
-.topbar-run .bad {{ color: var(--down); }}
 
 /* Inputs are square everywhere: radius 0 is the terminal's whole border language.
    Styled globally because a markdown-injected wrapper div is closed by the
@@ -458,7 +437,7 @@ h3 {{ font-size: 0.9rem; }}
    ending two thirds down with a band of empty page under it, which is the state this
    layout was built to get rid of. A note longer than the screen still wins: min-height
    cannot shrink content, so the note is never the thing that gives. */
-[data-testid="stHorizontalBlock"]:has(.note-fit) {{ min-height: calc(100vh - 405px); }}
+[data-testid="stHorizontalBlock"]:has(.note-fit) {{ min-height: calc(100vh - 405px + var(--bar-saved)); }}
 /* The list takes the free space its column has left, which is what makes it the element
    that gives: flex-basis zero, so its own content length never widens the column. */
 [data-testid="stElementContainer"]:has(.changes-block) {{ flex: 1 1 0; min-height: 5rem; }}
@@ -498,7 +477,7 @@ h3 {{ font-size: 0.9rem; }}
 
 /* The announcements list scrolls inside itself so the filing-text section under it stays
    on the screen. Forty headlines down the page pushed it two screens away. */
-.feed.news {{ max-height: clamp(12rem, calc(100vh - 330px), 34rem);
+.feed.news {{ max-height: clamp(12rem, calc(100vh - 330px + var(--bar-saved)), 34rem);
              overflow-y: auto; scrollbar-width: thin; }}
 
 /* The label's own sentence on what the drug is, set as prose above the figures. */
@@ -971,7 +950,7 @@ details.prof-summary.long[open] > summary {{ display: none; }}
    and the table once the head line, the figures, the scorecard's head and the card row
    are drawn; the chart keeps its own shape at that height and the table fills the rest of
    the width, scrolling inside it, down and across, its head held at the top. */
-:root {{ --sc-h: clamp(250px, calc(100vh - 432px), 620px); }}
+:root {{ --sc-h: clamp(250px, calc(100vh - 432px + var(--bar-saved)), 620px); }}
 @media (min-width: 1100px) {{
   .st-key-sc_map [data-testid="stColumn"]:first-child {{
     flex: 0 0 calc(var(--sc-h) * 1.5) !important; width: auto !important; min-width: 0; }}
@@ -1053,7 +1032,7 @@ details.prof-summary.long[open] > summary {{ display: none; }}
 /* --ar-h is --sc-h for this view: the same head, figures, scorecard head and card row,
    measured to end inside the screen at 1366x768, 1440x780, 1440x840 and 1440x900 with
    the company header at its taller height (every ticker but the default one). */
-:root {{ --ar-h: clamp(250px, calc(100vh - 402px), 660px); }}
+:root {{ --ar-h: clamp(250px, calc(100vh - 402px + var(--bar-saved)), 660px); }}
 @media (min-width: 1100px) {{
   .st-key-area_map [data-testid="stColumn"]:first-child {{
     flex: 0 0 calc(var(--ar-h) * 1.5) !important; width: auto !important; min-width: 0; }}
@@ -1168,6 +1147,10 @@ details.prof-summary.long[open] > summary {{ display: none; }}
    one line a read. No bubbles and no avatars: the rest of the terminal has neither, and
    a column of rounded balloons would be the one thing on the page dressed as a different
    product. */
+/* The Ask tab's own page is a frame (components/askboard). A rerun dims what it has not
+   drawn again yet, and an answer is a rerun of half a minute: the page stays lit. */
+.st-key-askboard iframe {{ display: block; }}
+.st-key-askboard, .st-key-askboard[data-stale] {{ opacity: 1 !important; }}
 /* One measure for the question, its answer, its reads and the box, so the column has an
    edge: about seventy characters of the answer's size, which is the line a paragraph of
    figures is read at. */
@@ -1935,32 +1918,42 @@ a.td-lead:hover .t {{ color: var(--up); }}
 
 /* Lifecycle studies scroll inside their own box. A large filer has over a hundred and
    they sit at the foot of the tab, so unbounded they were most of its height. */
-.feed.post-approval {{ max-height: clamp(9rem, calc(100vh - 460px), 22rem);
+.feed.post-approval {{ max-height: clamp(9rem, calc(100vh - 460px + var(--bar-saved)), 22rem);
                       overflow-y: auto; scrollbar-width: thin; }}
 
 /* The revenue donuts read at a glance and do not get better with size. Left to scale to
    the column they came out near five hundred pixels tall each and were most of the tab;
    capped, they still carry every label and the rest of the page fits behind them. */
-.mix-donut svg {{ max-height: clamp(160px, calc(100vh - 560px), 240px);
+.mix-donut svg {{ max-height: clamp(160px, calc(100vh - 560px + var(--bar-saved)), 240px);
                  width: auto; max-width: 100%; }}
 /* Left-aligned, not centred: two donuts centred in their own halves left a channel of
    empty page down the middle of the pair. */
 .mix-donut {{ display: flex; justify-content: flex-start; }}
 
+/* An inline frame leaves a line of text's descent under itself, five pixels the page
+   would scroll by. */
+iframe[title*="components.financials"], iframe[title*="components.catalysts"],
+iframe[title*="components.compsboard"], iframe[title*="components.tradingboard"] {{ display: block; }}
+/* The Comps board says which of its panels is still being read; the page stays lit meanwhile. */
+[data-testid="stElementContainer"]:has(iframe[title*="components.compsboard"]) {{ opacity: 1 !important; }}
+/* A rerun dims what it has not drawn again yet. The trading board reruns to read, each
+   minute while the market is open, and stays as it is; its Ask panel says it is reading. */
+.st-key-trading_board, .st-key-trading_board[data-stale] {{ opacity: 1 !important; }}
+.st-key-tb_ask_wait {{ display: none; }}
 /* The product card grid scrolls inside its own box. One franchise can hold sixteen
    products, which is four hundred and seventy pixels of cards before the tables under
    them begin; the component sizes its own iframe, so the cap goes on the slot. */
 [data-testid="stElementContainer"]:has(iframe[title$="prodcards"]) {{
   /* Three rows of two cards before anything scrolls. Two rows was the whole of a
      franchise on a screen and the fourth product needed a scrollbar to reach. */
-  max-height: clamp(26rem, calc(100vh - 400px), 36rem);
+  max-height: clamp(26rem, calc(100vh - 400px + var(--bar-saved)), 36rem);
   overflow-y: auto; scrollbar-width: thin;
 }}
 /* The detail panel under the cards takes what is left of the screen, not what its own
    table wants. Medicare demand runs to forty drugs and was the tallest thing on the tab
    once the cards were capped. */
 [data-baseweb="tab-panel"]:has(.no-rail) [data-testid="stDataFrame"] {{
-  max-height: clamp(8rem, calc(100vh - 600px), 16rem);
+  max-height: clamp(8rem, calc(100vh - 600px + var(--bar-saved)), 16rem);
 }}
 
 /* Comps draws four cross-sectional charts and a reference grid. Each is read as a shape
@@ -2069,6 +2062,12 @@ a.td-lead:hover .t {{ color: var(--up); }}
    spacing they stood further from each other than from the chart they change. Rows of
    choices sit close together, a section sits further from the one before it, and a
    chart sits directly under its choices. */
+/* The Forecast page's frame (components/forecasttab): never dimmed while a rerun reads on. */
+[class*="st-key-forecasttab_"], [class*="st-key-forecasttab_"][data-stale] {{ opacity: 1 !important; }}
+[class*="st-key-forecasttab_"] iframe {{ display: block; }}
+/* It fits the window, so the page behind it holds still. Its frame takes the mark off on a phone. */
+[data-testid="stMain"]:has([role="tabpanel"]:not([hidden]) [class*="st-key-forecasttab_"] iframe[data-fixed]) {{
+  overflow: hidden; overscroll-behavior: none; }}
 [class*="st-key-fcb_page_"] [data-testid="stVerticalBlock"] {{ gap: 0.45rem; }}
 [data-baseweb="tab-panel"]:has(.no-rail) [class*="st-key-fcb_page_"]
   [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]),
@@ -2384,8 +2383,8 @@ table.pt-tbl td.d .was {{ display: block; font-size: 10px; color: var(--flag); }
    the window less the top bar, the tabs, the figures and the filters above the grid.
    Streamlit sizes the grid's wrapper by its flex basis, so that is what is set. */
 div:has(> [class*="st-key-pipe_grid_"]) {{
-  flex: 0 0 max(300px, calc(100vh - 360px)) !important;
-  height: max(300px, calc(100vh - 360px)) !important; }}
+  flex: 0 0 max(300px, calc(100vh - 360px + var(--bar-saved))) !important;
+  height: max(300px, calc(100vh - 360px + var(--bar-saved))) !important; }}
 [class*="st-key-pipe_grid_"] {{ height: 100% !important; }}
 .apie-key {{ width: 100%; display: flex; flex-direction: column; gap: 1px; }}
 .apie-key .kr {{ display: flex; align-items: center; gap: 7px; font-size: 11.5px;
@@ -2572,21 +2571,12 @@ table.cov td.s.bad {{ color: var(--down); }}
 table.cov td.g, table.cov td.w {{ color: var(--muted); }}
 table.cov tbody tr:hover td {{ background: var(--panel); }}
 
-.st-key-engine_chip button {{
-  min-height: 20px; padding: 0.02rem 0.4rem; line-height: 1.2;
-  font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
-  letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
-  color: var(--muted); background: transparent;
-  border: 1px solid var(--rule); border-left: 2px solid var(--chip, var(--muted));
-}}
-.st-key-engine_chip button:hover {{
-  background: var(--panel); border-color: var(--chip, var(--muted));
-  color: var(--text);
-}}
 .st-key-gen_note {{ margin-bottom: 3px; }}
 section[data-testid="stSidebar"] {{ background: var(--panel);
   border-right: 1px solid var(--rule-strong); }}
 section[data-testid="stSidebar"] .block-container {{ padding-top: 1.2rem; }}
+/* The Portfolio tab's frame, the same way as the Financials one above. */
+iframe[title*="components.portfolio"] {{ display: block; }}
 
 /* Radios and pills follow the same quiet square language. */
 .stRadio [role="radiogroup"] label, .stPills [data-baseweb] {{ border-radius: var(--radius); }}
@@ -2606,6 +2596,7 @@ section[data-testid="stSidebar"] .block-container {{ padding-top: 1.2rem; }}
      than four and two. The second count is computed alongside the first. */
   .leads {{ grid-template-columns: repeat(var(--lead-cols-narrow, 2), minmax(0, 1fr)); }}
 }}
+{_FIXEDPAGE_CSS}
 </style>
 """
 

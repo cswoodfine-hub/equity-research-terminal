@@ -247,3 +247,11 @@ def test_funded_to_readout_compares_the_last_day_the_date_could_mean(tmp_path):
     window = runway.date_window("2027-01")
     assert (window[1] <= "2027-01-23") is False       # the month's end runs past the cash
     assert (window[0] <= "2027-01-23") is True        # which the old compare called funded
+
+
+def test_the_cash_runs_out_counted_from_the_balance_sheet():
+    """24.1 months of cash at 30 September 2026 is October 2028, whatever day it is read.
+    Counted from the day of reading, the spending since the balance sheet was free."""
+    assert runway.cash_out_date("2026-09-30", 24.1) == "2028-10-02"
+    assert runway.cash_out_date(None, 24.1) is None
+    assert runway.cash_out_date("2026-09-30", None) is None

@@ -1,0 +1,18 @@
+count_id,ticker,what,stated,as_of,note
+abeo-centres,ABEO,Treatment centres in the US,8,2026-09-30,Four had treated patients
+amgn-sites,AMGN,Properties of every kind,About 160,2025-12-31,
+autl-centres,AUTL,Treatment centres in the US,90,2026-09-30,
+azn-operations,AZN,Operations sites,31 in 15 countries,2025-12-31,Three of them under construction
+azn-us-sites,AZN,US sites,"19, 23 or 24",2026-06-30,"AstraZeneca's own pages disagree. Its 2025 filings say 19 and its 2026 US report says 23, 12 of them for manufacturing and supply"
+bmy-plants,BMY,Main manufacturing plants,"8, 4 of them in the US",2025-12-31,
+bmy-rnd,BMY,Main R&D sites,"8, 7 of them in the US",2025-12-31,
+crsp-centres,CRSP,Treatment centres worldwide,More than 75,2025-08-04,Vertex runs them. No newer count was found.
+gsk-plants,GSK,Manufacturing sites,"33, with more than 24,000 people",2025-12-31,
+iova-centres,IOVA,Treatment centres,"More than 100, in the US, Canada and Australia",2026-11-05,
+jnj-plants,JNJ,"Manufacturing plants, medicines and devices",63,2025-12-31,19 of them are for medicines: 3 in the US and 16 abroad
+mrk-us-plants,MRK,Plants for human medicines in the US and Puerto Rico,5 locations,2025-12-31,
+nvs-plants,NVS,Manufacturing sites,31,2025-12-31,"Six were closed, exited, merged or sold in the three years to the end of 2025"
+pfe-plants,PFE,Manufacturing plants,36,2025-12-31,
+pfe-sites,PFE,Properties of every kind,"245, about 36 million sq ft",2025-12-31,
+rckt-centres,RCKT,US centres ready to give Kresladi,2,2026-11-12,Rocket does not name them.
+sny-plants,SNY,Industrial sites,37 in 19 countries,2025-12-31,13 more left with the sale of Opella in 2025

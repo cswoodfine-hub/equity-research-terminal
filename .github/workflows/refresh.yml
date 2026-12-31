@@ -257,6 +257,9 @@ jobs:
         # folder: the refresh reads the committed data/local_*.csv as before.
         run: |
           if git fetch --depth=1 origin mac-edits; then
+            # When the Mac's decisions last travelled, for the freshness check: past
+            # twelve hours this run decides the news itself (backend/freshness.py).
+            echo "ER_MAC_EDITS_AT=$(git log -1 --format=%cI FETCH_HEAD)" >> "$GITHUB_ENV"
             mkdir -p "$RUNNER_TEMP/mac"
             git archive FETCH_HEAD data/mac \
               | tar -x -C "$RUNNER_TEMP/mac" --strip-components=2 \
@@ -398,3 +401,16 @@ jobs:
           else
             echo "::warning::The slow reads could not be saved; the deployed app computes them on its first pages."
           fi
+
+      - name: Check freshness
+        # Each input a value rests on against the age it must not pass, and each source
+        # against the runs it may fail or return nothing (backend/freshness.py). The
+        # refresh printed the same lines under its health; this step is what turns the
+        # run red, so GitHub's own email reaches the owner on a day the Mac is off. It
+        # fails only for a check whose alert the owner has switched on in
+        # data/freshness_alerts.csv, and none is switched on yet. Last, so nothing is
+        # skipped behind it: the book is published and the history committed by now.
+        # The Mac's sync still waits for a green run, so no alert goes on before the
+        # sync takes a published book whatever this step says.
+        if: env.PULSE_ONLY != 'true' && env.NEWS_ONLY != 'true'
+        run: python backend/freshness.py check --mac-at "$ER_MAC_EDITS_AT"

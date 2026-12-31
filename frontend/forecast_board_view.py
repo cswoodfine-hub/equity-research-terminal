@@ -1101,6 +1101,8 @@ def asset_format(measure: str, values: list):
 
 
 def _qualifier(asset: dict, measure: str) -> str:
+    if asset.get("held_at_price"):
+        return "held at the deal price"
     if not asset.get("counted"):
         return "placeholder"
     if measure != "value" and asset.get("per_share") is not None:
@@ -1279,7 +1281,8 @@ def asset_table(board: dict, this_year: int) -> str:
         body += "<tr>" + "".join([
             cell(a.get("name")),
             cell("on sale" if a.get("kind") == "marketed" else "pipeline"
-                 + ("" if a.get("counted") else ", placeholder")),
+                 + (", held at the deal price" if a.get("held_at_price") else
+                    "" if a.get("counted") else ", placeholder")),
             cell(a.get("area") or "·"),
             cell(f"{a['per_share']:,.2f}" if a.get("per_share") is not None else "·", True),
             cell(f"{a['share_of_value']:.1%}" if a.get("share_of_value") is not None

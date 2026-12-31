@@ -57,6 +57,7 @@ REG_KINDS = (
     (re.compile(r"\b(?:accepted|acceptance)\b", re.I), "filing accepted"),
     (re.compile(r"\bcomplete response\b", re.I), "complete response letter"),
 )
+UNHELD = "The book holds no record of this drug, so no value rests on the date."
 # The fields of a trial row the page reads.
 TRIAL_FIELDS = ("nct_id", "title", "phase", "overall_status", "enrollment", "conditions",
                 "primary_completion_date", "primary_completion_type", "start_date",
@@ -194,6 +195,23 @@ def _trials(conn, ncts) -> dict:
     return out
 
 
+def _unheld(conn, company_id: int, today: dt.date) -> list:
+    """The dated events a person has put on the calendar for a drug the book does not hold,
+    each as an unpriced stake reads. The stakes list only what has an asset, so Atara's tab
+    stood empty while the FDA had a date for tab-cel, the one drug it has."""
+    rows = [dict(r) for r in conn.execute(
+        """SELECT id, catalyst_type, expected_date, date_confidence, title, description,
+                  source_url, is_curated
+             FROM catalysts
+            WHERE company_id = ? AND asset_id IS NULL AND is_curated = 1
+              AND status = 'pending' AND substr(expected_date || '-31', 1, 10) >= ?
+            ORDER BY expected_date, id""", (company_id, today.isoformat()))]
+    for r in rows:      # a title opens with the drug: "Tab-cel PDUFA, EBV-positive ..."
+        r["asset_name"] = r["title"].split(f" {r['catalyst_type']}")[0].split(",")[0]
+        r["reason"], r["why"] = "no_forecast", UNHELD
+    return rows
+
+
 def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dict:
     """Every input the page draws, read from the modules that own it."""
     import comps_context
@@ -203,6 +221,7 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
     import loe
     import pipeline
     import product_areas
+    import readout_moves
     import trial_readouts
     import whatchanged
 
@@ -251,6 +270,7 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
         src["assets"] = [dict(r) for r in conn.execute(
             """SELECT id, brand_name, generic_name, modality, is_marketed FROM assets
                 WHERE owner_company_id = ?""", (company["id"],))] if company else []
+        src["unheld"] = _unheld(conn, company["id"], today) if company else []
         rows = (stakes or {}).get("priced", []) + (stakes or {}).get("unpriced", [])
         ncts = [r.get("description") for r in rows]
         for m in (verdict or {}).get("modelled") or []:
@@ -269,6 +289,12 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
         ids |= {m.get("asset_id") for m in (verdict or {}).get("modelled") or []}
         ids |= {a.get("asset_id") for a in src["exclusivities"]}
         ids |= {r.get("asset_id") for r in src["trials"].values()}
+        # How far the share is likely to move on a pass and on a miss, from past results.
+        # It reads no value and no value reads it.
+        try:
+            src["ranges"] = readout_moves.for_company(conn, t)
+        except Exception as exc:  # noqa: BLE001  one block of the page, never the page
+            src["ranges"] = {"by_phase": {}, "why": f"the ranges did not read: {exc}"}
         src["areas"] = {aid: product_areas.area_for(conn, aid) for aid in ids if aid}
         known = {a["id"] for a in src["assets"]}
         extra = sorted(i for i in ids if i and i not in known)
@@ -283,6 +309,18 @@ def read_sources(ticker: str, today: dt.date | None = None, db_path=None) -> dic
 
 
 # --------------------------------------------------------------------------- assemble
+def _one_count(stakes: dict, verdict: dict) -> dict:
+    """The stakes on the share count the company's value is struck on. They come over the
+    filed count, and the value's count carries a loss-maker's awards as well."""
+    ours, theirs = _num(verdict.get("diluted_shares")), _num(stakes.get("diluted_shares"))
+    if not ours or not theirs or ours == theirs:
+        return stakes
+    return {**stakes, "diluted_shares": ours, "priced": [
+        {**r, **{k: v * theirs / ours for k, v in r.items()
+                 if k.startswith("per_share") and _num(v) is not None}}
+        for r in stakes.get("priced") or []]}
+
+
 def _dev_by_asset(dev: dict) -> dict:
     """The development view per asset, trimmed to what the card and the dialog read: the
     gate's cost and net, the ladder, the studies, or the refusal and why."""
@@ -495,7 +533,8 @@ def _events(src: dict, lines: dict, gated: set, by_nct: dict, areas: dict, trial
     stakes = src.get("stakes") or {}
     priced_ids = {r.get("id") for r in stakes.get("priced") or []}
     out = []
-    for r in (stakes.get("priced") or []) + (stakes.get("unpriced") or []):
+    for r in ((stakes.get("priced") or []) + (stakes.get("unpriced") or [])
+              + (src.get("unheld") or [])):
         aid = r.get("asset_id")
         nct = r.get("description") if str(r.get("description") or "").startswith("NCT") else None
         trial = _trial(trials.get(nct)) if nct else None
@@ -620,7 +659,8 @@ def assemble(src: dict) -> dict:
     today = _date(src.get("today")) or dt.date(1970, 1, 1)
     ticker = src.get("ticker")
     verdict = src.get("verdict") or {}
-    stakes = src.get("stakes") or {}
+    stakes = _one_count(src.get("stakes") or {}, verdict)
+    src = {**src, "stakes": stakes}
     trials = src.get("trials") or {}
     areas = {}
     for k, v in (src.get("areas") or {}).items():
@@ -694,6 +734,7 @@ def assemble(src: dict) -> dict:
         "crowding": _crowding(src.get("competition") or {}),
         "unpriced_reasons": reasons, "repeat_dates": repeats,
         "calibration": src.get("calibration"),
+        "ranges": src.get("ranges"),
     }
 
 

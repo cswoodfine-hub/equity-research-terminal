@@ -1,0 +1,24 @@
+{
+ "id": "c1dd0339",
+ "ticker": "AMGN",
+ "opened_at": "2026-12-28T09:29:58Z",
+ "by": "S7 evidence, local_0f19d937",
+ "trigger": "audit_finding",
+ "trigger_ref": "accuracy swarm 2026-12-26, SM-2 (system-map F2): amgn_be_one.csv never loads",
+ "scope": "company line Other revenues (base_revenue, revenue_growth_pct); seed amgn_be_one.csv deleted",
+ "note": "chosen by the error budget's list of unloaded seed files, not by the gap to price",
+ "book": {
+  "as_of": "2026-12-27",
+  "fair_value": 411.0007384753819,
+  "price": 476.44000244140625,
+  "price_date": "2026-12-24",
+  "gap": -0.13735048197190836
+ },
+ "closed_at": "2026-12-28T13:31:23Z",
+ "before": 412.25,
+ "after": 414.68,
+ "direction": "up",
+ "change_pct": 0.005894481503941895,
+ "change_ref": "claude/seed-triage",
+ "close_note": "measured on a clone of the 28 Dec 13:24Z copy of the live book, main ea28161d against the branch, each tree's own files loaded: +0.59%, +$1.33bn; 3 of 76 move (AMGN, NVS, and LLY by $1mm through the pool pacibekitug shares with clazakizumab)"
+}

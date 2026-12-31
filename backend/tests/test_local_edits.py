@@ -110,3 +110,36 @@ def test_a_status_no_resolution_backs_is_put_back_so_the_result_can_close_it(tmp
     assert pub.execute("SELECT status FROM catalysts WHERE id = 10").fetchone()[0] == "missed"
     assert L.apply_resolutions(pub, res)["unbacked"] == 0
     pub.close()
+
+
+def test_the_calendars_own_unknown_does_not_close_a_readout_the_book_holds_open(tmp_path):
+    """SM-7: the run reopened 12 readouts whose dates had moved, and every morning the
+    Mac's carry closed them again with the calendar's old "unknown", and its travel did
+    the same on the runner. The calendar reads the same dates on both writers, so where
+    a book holds the readout open, its own dates stand."""
+    mac = _book(str(tmp_path / "mac.db"))
+    mac.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                " title, status) VALUES (11, 1, 7, 'data readout', '2027-08', 'Phase 2, HELD',"
+                " 'pending')")
+    for cat, source in ((9, "calendar"), (10, "trial_readouts"), (11, "phase1:held")):
+        mac.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date,"
+                    " resolved_at, source, evidence, basis, dedupe) VALUES (?, 'unknown', NULL,"
+                    " '2026-12-20', ?, 'no announced result and no registry move', 'calendar',"
+                    " ?)", (cat, source, f"d{cat}"))
+        mac.execute("UPDATE catalysts SET status = 'unknown' WHERE id = ?", (cat,))
+    mac.commit()
+    edits, res = tmp_path / "edits.csv", tmp_path / "res.csv"
+    mac.close()
+    L.export(str(tmp_path / "mac.db"), edits, res)
+    # The published book holds both open: the run reopened them when their dates moved.
+    pub = _book(str(tmp_path / "pub.db"))
+    pub.execute("INSERT INTO catalysts (id, company_id, asset_id, catalyst_type, expected_date,"
+                " title, status) VALUES (11, 1, 7, 'data readout', '2027-08', 'Phase 2, HELD',"
+                " 'pending')")
+    got = L.apply(pub, edits, res)
+    pub.commit()
+    status = dict(pub.execute("SELECT id, status FROM catalysts").fetchall())
+    pub.close()
+    # The calendar's and the backfill hold's are not carried; a reader's close still is.
+    assert status == {9: "pending", 10: "unknown", 11: "pending"}
+    assert got["resolutions"]["closed"] == 1 and got["resolutions"]["already"] == 2

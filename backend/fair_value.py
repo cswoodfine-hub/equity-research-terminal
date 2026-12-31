@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 import statistics
 import time
 import threading
@@ -40,6 +41,7 @@ import pathlib
 
 import breakpoints as B
 import db
+import exchange_basis
 import forecast
 import forecast_view as V
 import growth_analogues as GA
@@ -121,6 +123,25 @@ def guidance(conn, company_id: int, year: int, prior_revenue: float | None,
             "basis": "revenue as guided"}
 
 
+_AT_CLOSING = re.compile(r"\bclosing rates on ([A-Z][a-z]+) \d{1,2}, (\d{4})")
+_MONTHS = {name: i for i, name in enumerate(
+    ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+     "October", "November", "December"), 1)}
+
+
+def guide_rates(conn, company_id: int, year: int, guided: dict) -> tuple:
+    """(multiplier, months): what a guide in the filer's own currency comes to at the rates
+    the book's revenue stands at (exchange_basis). A guide struck at the closing rates of a
+    day is read at that month's average; any other at the average of the guided year's
+    months on file. One for a filer whose sales have no currency on file."""
+    found = _AT_CLOSING.search(guided.get("note") or "")
+    if found and found.group(1) in _MONTHS:
+        months = [(int(found.group(2)), _MONTHS[found.group(1)])]
+    else:
+        months = exchange_basis.months_on_file(conn, year)
+    return exchange_basis.company_multiplier(conn, company_id, months), months
+
+
 def model_revenue(book: B.Book, year: int) -> dict:
     """The modelled book's revenue in a year, millions of the reporting currency.
 
@@ -193,13 +214,24 @@ def revenue_split(book: B.Book, year: int = GUIDED_YEAR) -> dict:
             (book.company_id, year - 1)).fetchone()
         guided = guidance(conn, book.company_id, year, prior["value"] if prior else None,
                           prior["unit"] if prior else None)
+        if "reason" in guided:
+            return {"ok": False, "reason": guided["reason"]}
+        # The guide and the revenue no product carries are the filer's own figures; the
+        # book's revenue stands at today's exchange rates, so both are read there.
+        of, struck = guide_rates(conn, book.company_id, year, guided)
+        carried_at = exchange_basis.company_multiplier(
+            conn, book.company_id, exchange_basis.year_months(year - 1))
+        if abs(of - 1.0) > 1e-9:
+            guided = {**guided, "stated_mid": guided["mid"],
+                      **{key: guided[key] * of for key in ("mid", "low", "high")},
+                      "basis": (f"{guided['basis']}, {guided['mid']:,.0f}mm at the rates of "
+                                f"{exchange_basis.said_months(struck)} and "
+                                f"{guided['mid'] * of:,.0f}mm at today's")}
     finally:
         conn.close()
-    if "reason" in guided:
-        return {"ok": False, "reason": guided["reason"]}
     modelled = model_revenue(book, year)
     coverage = book.verdict.get("coverage") or {}
-    unmodelled = max(0.0, (coverage.get("untagged_revenue") or 0.0) / 1e6)
+    unmodelled = max(0.0, (coverage.get("untagged_revenue") or 0.0) / 1e6) * carried_at
     if not modelled["total"]:
         return {"ok": False, "reason": f"no modelled revenue in {year}"}
 
@@ -524,26 +556,43 @@ def translation_range(book) -> dict | None:
     None for a dollar filer, which has no translation to vary, and that is most of the
     universe: this lens reaches Novo, Sanofi and GSK.
 
-    Exact rather than measured, and it is the only lens here that can be. The rate is
-    folded into the divisor as ``shares / rate``, so equity per share is value times
-    rate over shares, linear in the rate, and nothing else in the valuation touches it.
-    The business is unchanged in its own currency; only the dollars it is read in move.
+    Worked out rather than measured. The rate is folded into the divisor as ``shares /
+    rate``, so whatever the filer sells and owes in its own currency is worth 5% more or
+    less in dollars. What it sells and owes in other currencies is not: a dollar sale is
+    read at the same day's rate and is the same dollar whatever the euro does, and so is a
+    dollar debt (exchange_basis, 2026-12-28 and 2026-12-29). Until then the whole value
+    moved one for one. The share of the business that stands still is taken as the share of
+    its sales made in other currencies, and what it owes in them stands still with it.
+    Held to a run of the whole valuation on 2026-12-29, a reporting currency 5% stronger:
+    Sanofi 2.4% here against 2.1%, GSK 0.3% against 0.3%, Bayer 3.8% against 3.8%, Novo
+    1.5% against 1.3%, Roche 1.1% against 0.6%.
     """
-    fx_used = (book.sotp or {}).get("fx") or {}
+    sotp = book.sotp or {}
+    fx_used = sotp.get("fx") or {}
     if fx_used.get("currency") in (None, "USD") or not fx_used.get("rate"):
         return None
     if book.equity is None:
         return None
+    elsewhere = fx_used.get("elsewhere") or 0.0
+    owed = sotp.get("owed_elsewhere_per_share") or 0.0
+    still = elsewhere * (sotp.get("enterprise_today_per_share") or 0.0) - owed
+    swing = TRANSLATION_SHIFT * (book.equity - still)
     return {"lens": f"the {fx_used['currency']} translation ±5%",
             "key": "translation",
-            "low": book.equity * (1.0 - TRANSLATION_SHIFT),
+            "low": book.equity - abs(swing),
             "mid": book.equity,
-            "high": book.equity * (1.0 + TRANSLATION_SHIFT),
+            "high": book.equity + abs(swing),
             "basis": (f"the reference rate {TRANSLATION_SHIFT:.0%} stronger and weaker, "
                       f"the business unchanged: {fx_used['currency']} at "
                       f"{fx_used['rate']:.4f} USD on {fx_used['as_of']}, folded into "
-                      "the per-share divisor, so dollar value per share moves with it "
-                      "one for one")}
+                      "the per-share divisor"
+                      + (f". {elsewhere:.0%} of its sales are made in other currencies and "
+                         "stand at the same day's rates, so that share of the business is "
+                         "worth the same in dollars"
+                         + (", and so is what it owes in them" if owed > 0 else "")
+                         + ". The rest moves one for one"
+                         if elsewhere else
+                         ", so dollar value per share moves with it one for one"))}
 
 
 def cached_universe(db_path=None) -> list[dict]:
@@ -924,6 +973,39 @@ def no_programme(book: B.Book) -> dict:
     return out
 
 
+def _on_its_balance_sheet(book: B.Book) -> bool:
+    """Whether the company is valued by the no-programme register and not by a model:
+    its filings say no programme is left, and nothing is in the enterprise."""
+    return book.no_programme is not None and not book.sotp.get("enterprise")
+
+
+def headline(book: B.Book) -> dict | None:
+    """The one figure the company's page shows, or why it shows none: {value, reason,
+    basis}. None for an unknown ticker.
+
+    ``company`` reads the same three cases in the same order, and the record keeps this
+    figure (``valuation_history.record``), so the page and the record cannot say two
+    things. They did for nine companies with nothing modelled: the record kept the sum of
+    the parts' net cash as a call, +309% "upside" on Adaptimmune, where the page refused
+    seven of them and showed the register's liquidation figure for Caribou and Sangamo
+    (swarm findings SM-1 and OUT-7, 2026-12-26).
+
+    ``basis`` is ``sum of the parts``, ``agreed bid`` for a company that has agreed to be
+    bought for cash (accuracy plan D5), or the register's ``net_cash``, ``liquidation`` or
+    ``none``; None on a refusal."""
+    if book.verdict is None:
+        return None
+    if not book.ok:
+        return {"value": None, "reason": book.reason, "basis": None}
+    if _on_its_balance_sheet(book):
+        shown = no_programme(book)
+        return {"value": shown["equity_per_share"], "reason": shown.get("reason"),
+                "basis": book.no_programme["value_on"]}
+    under_bid = book.sotp.get("stand_alone_per_share") is not None
+    return {"value": book.headline, "reason": None,
+            "basis": "agreed bid" if under_bid else "sum of the parts"}
+
+
 def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_only: bool = False) -> dict | None:
     """Every lens for one company. None for an unknown ticker."""
     book = B.Book(db_path, ticker)
@@ -932,7 +1014,7 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
     if not book.ok:
         return {"ok": False, "ticker": book.verdict["ticker"], "reason": book.reason,
                 "tier": reliability.grade(book.verdict["ticker"])}
-    if book.no_programme is not None and not book.sotp.get("enterprise"):
+    if _on_its_balance_sheet(book):
         return no_programme(book)
     lenses = [{"lens": "sum of the parts, discount rate ±1 point", "key": "sotp_wacc",
                **discount_range(book)}]
@@ -982,13 +1064,19 @@ def company(db_path, ticker: str, peers: list[dict] | None = None, *, rating_onl
                 lens["not_comparison"] = f"Not a comparison: {gate}."
     # The value is labelled with its audit tier wherever it is shown, and the call is the
     # one the tier and the value's provenance allow (reliability.py, roadmaps R11a and R5).
-    # No figure here moves.
+    # No figure here moves. A company under an agreed cash bid is carried at the bid and
+    # not rated: its price is the bid less the chance it fails, and every lens but the bid
+    # is of the value left if it does.
+    alone = sotp.get("stand_alone_per_share")
+    call = (rating(book.equity, book.close, sotp.get("cost_of_equity"), sotp.get("dps"),
+                   lenses) if alone is None else
+            {"ok": False, "reason": "not rated: it has agreed to be bought for "
+                                    f"{book.headline:,.2f} a share in cash, and is carried "
+                                    "at that until the deal closes"})
     return {"ok": True, "ticker": book.ticker, "name": book.name, "close": book.close,
-            "price_date": sotp.get("price_date"), "equity_per_share": book.equity,
+            "price_date": sotp.get("price_date"), "equity_per_share": book.headline,
+            "stand_alone_per_share": alone,
             "revenue_split": split, "lenses": lenses,
             "tier": reliability.grade(book.ticker),
             "provenance": provenance_view(book),
-            "rating": reliability.shown(rating(book.equity, book.close,
-                                               sotp.get("cost_of_equity"),
-                                               sotp.get("dps"), lenses), book.ticker,
-                                        provenance=prov)}
+            "rating": reliability.shown(call, book.ticker, provenance=prov)}

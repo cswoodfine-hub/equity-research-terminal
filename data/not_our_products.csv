@@ -1,0 +1,11 @@
+# Products filed under a company that never owned them. Each came in through a manufacturer
+# search under the name of a company the holder had bought one other product from, and the
+# automatic clean-up (acquired_sponsors._retire_sellers_assets) reaches a product only
+# through a study, which these have none of. backend/curated_register.py takes the row out,
+# snapshotted first, unless an assumption or a revenue line rests on it.
+ticker,brand,internal_code,owner,source
+AXSM,Rylaze,BLA761179,Jazz Pharmaceuticals,"openFDA drugsfda BLA761179, sponsor JAZZ PHARMS (read 2026-12-30). Axsome bought Sunosi from Jazz in 2022 (data/acquisitions.csv) and nothing else of Jazz's"
+AXSM,Xyrem,NDA21196,Jazz Pharmaceuticals,"openFDA drugsfda NDA021196, sponsor JAZZ PHARMS (read 2026-12-30). Axsome bought Sunosi from Jazz in 2022 (data/acquisitions.csv) and nothing else of Jazz's"
+AXSM,Vyxeos,NDA209401,Jazz Pharmaceuticals,"openFDA drugsfda NDA209401, sponsor JAZZ PHARMS THERAP (read 2026-12-30). Axsome bought Sunosi from Jazz in 2022 (data/acquisitions.csv) and nothing else of Jazz's"
+AXSM,Defitelio,NDA208114,Jazz Pharmaceuticals,"openFDA drugsfda NDA208114, sponsor JAZZ PHARMS (read 2026-12-30). Axsome bought Sunosi from Jazz in 2022 (data/acquisitions.csv) and nothing else of Jazz's"
+IOVA,Foscavir,NDA20068,Clinigen,"openFDA drugsfda NDA020068, sponsor CLINIGEN HLTHCARE (read 2026-12-30). Iovance bought Proleukin from Clinigen in 2023 (data/acquisitions.csv) and nothing else of Clinigen's"

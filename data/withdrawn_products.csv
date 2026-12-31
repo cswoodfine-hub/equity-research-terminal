@@ -5,3 +5,4 @@
 # snapshotted before the change.
 ticker,brand,internal_code,withdrawn_on,source
 PFE,BEQVEZ,BLA125786,2025-02,"Pfizer discontinued Beqvez (fidanacogene elaparvovec) in all global markets in February 2025, citing weak demand (https://www.cgtlive.com/view/pfizer-jettisons-fda-approved-hemophilia-b-gene-therapy-beqvez)"
+LNTH,Techne Lite,,2026-01-01,"Sold, not withdrawn. Lantheus's 10-Q for September 2026 (0001193125-26-448622): 'TechneLite was sold in connection with the Company's sale of its single-photon emission computerized tomography (SPECT) business to SHINE Technologies, LLC, a wholly-owned subsidiary of Illuminated Holdings, Inc., on January 1, 2026.' No FDA application is on file for the row, so it is named by brand"

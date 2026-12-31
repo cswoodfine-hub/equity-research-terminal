@@ -1,0 +1,24 @@
+{
+ "id": "3614928d",
+ "ticker": "SNY",
+ "opened_at": "2026-12-28T20:30:18Z",
+ "by": "Sanofi audit thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "independent Sanofi audit, 28 December 2026: https://claude.ai/artifact/T2FhPBRZbeWmZAPC5DJJca",
+ "scope": "the audit's 14 fixes: Dupixent, Kevzara, Toujeo, Fluzone, Brinsupri, VaxServe, the Amvuttra royalty, Beyfortus, Aldurazyme, efdoralprin, Launches, Wayrilz, riliprubart, the bridge's claims, and one exchange rate from base to value, its two long-run rates and what it owes in other currencies among them",
+ "note": "Chosen by Charles on 28 December 2026, all 14. Most raise the value and the company sat below its price; each fix is measured on its own and cites its source, and the audit's own value was locked before the model was opened",
+ "book": {
+  "as_of": "2026-12-28",
+  "fair_value": 40.2994500215238,
+  "price": 54.189998626708984,
+  "price_date": "2026-12-24",
+  "gap": -0.25633048453961127
+ },
+ "closed_at": "2026-12-29T07:59:47Z",
+ "before": 58.87,
+ "after": 61.29,
+ "direction": "up",
+ "change_pct": 0.04110752505520643,
+ "change_ref": "claude/project-thread-g2jakx",
+ "close_note": "All 14 fixes, plus one bug found on the way. Insmed at its agreed price; at our own estimate of it 50.23 to 55.30. Measured on the book published 29 Dec 06:24Z, main 9909519b against this branch. Every fix, step by step, is in docs/changes/claude-project-thread-g2jakx.md."
+}

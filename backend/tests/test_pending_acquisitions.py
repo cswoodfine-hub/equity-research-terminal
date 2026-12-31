@@ -28,14 +28,14 @@ def test_the_deal_is_found_by_acquirer_and_by_asset(tmp_path):
     assert P.for_company("NVS", f) == []
 
 
-def test_the_sentence_says_the_value_counts_the_deal_and_states_it_without(tmp_path):
+def test_the_sentence_says_the_deal_is_held_at_its_price(tmp_path):
     """Until 2026-12-04 the value counted an asset the company had not bought, without the
     price it agreed to pay. Since deal step 6 it counts both, the asset in and the price
     off, and states the value without the deal beside it, and the sentence says which."""
     said = P.sentence(P.for_asset("VRTX", "Palsonify", _file(tmp_path)), "Vertex")
     assert "has not completed its acquisition of Crinetics Pharmaceuticals" in said
-    assert "counts the asset and takes the price off" in said
-    assert "without the deal beside it" in said
+    assert "holds the deal at its price on both sides" in said
+    assert "is stated beside it" in said
 
 
 def test_the_note_states_the_deal_first_on_both_pages():
@@ -54,6 +54,19 @@ def test_a_company_reads_by_its_name_in_a_sentence():
     assert P.short_name("Vertex Pharmaceuticals Inc") == "Vertex"
     assert P.short_name("Eli Lilly and Company") == "Eli Lilly"
     assert P.short_name("Novartis AG") == "Novartis"
+    assert P.short_name("Novo Nordisk A/S") == "Novo Nordisk"
+    assert P.short_name("Merck & Co Inc") == "Merck"
+    assert P.short_name("Johnson & Johnson") == "Johnson & Johnson"
+    assert P.short_name("Roche Holding AG") == "Roche"
+    assert P.short_name("uniQure N.V.") == "uniQure"
+
+
+def test_a_name_that_is_an_ordinary_word_keeps_its_trade():
+    """"United leads at 70" does not say which company does."""
+    assert P.short_name("United Therapeutics Corporation") == "United Therapeutics"
+    assert P.short_name("Structure Therapeutics Inc.") == "Structure Therapeutics"
+    assert P.short_name("Fate Therapeutics, Inc.") == "Fate Therapeutics"
+    assert P.short_name("Summit Therapeutics Inc") == "Summit"
 
 
 def test_the_shipped_register_cites_the_filing_that_proves_the_deal_is_open():

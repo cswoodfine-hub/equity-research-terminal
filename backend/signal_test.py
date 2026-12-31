@@ -476,7 +476,18 @@ def short_runway(conn, months: float = 12.0) -> list:
     return sorted(out, key=lambda e: (e["day"], e["company_id"]))
 
 
-SOURCES = {"officer_purchase": officer_purchases, "short_runway": short_runway}
+def _news_move(kind: str):
+    """A big move on news (backend/opportunities.py), the Trading tab's funnel's own rule."""
+    def source(conn) -> list:
+        import opportunities
+        return opportunities.events(conn, kind)
+    return source
+
+
+SOURCES = {"officer_purchase": officer_purchases, "short_runway": short_runway,
+           "news_fall": _news_move("news_fall"), "news_rise": _news_move("news_rise"),
+           "priced_news_fall": _news_move("priced_news_fall"),
+           "priced_news_rise": _news_move("priced_news_rise")}
 
 
 def build(db_path=None, register_path=None) -> dict:

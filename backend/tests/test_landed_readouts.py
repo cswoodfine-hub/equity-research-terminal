@@ -251,6 +251,21 @@ def test_a_result_naming_only_the_asset_is_reported_and_never_landed(tmp_path):
         L.record_report(path, rep["id"], "met", today=TODAY, step=False)
 
 
+def test_a_release_naming_no_study_is_answered_by_the_drugs_results_of_that_day(tmp_path):
+    path, conn = _one(tmp_path, "Merck Announces Positive Topline Results From TroFuse-015")
+    L.run(path, today=TODAY, step=False, set_aside_path=NONE)
+    asset = _reports(conn)["MRK"]["asset_id"]
+    conn.execute("UPDATE readout_reports SET nct_id = NULL, state = 'not_tied'")
+    conn.commit()
+    assert asset and len(L.block(path, "MRK", today=TODAY)["reported"]) == 1
+    conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, source, dedupe)"
+                 " VALUES (1462, 'met', '2026-11-18', 'hand', 'x')")
+    conn.execute("UPDATE catalysts SET status = 'met', asset_id = ? WHERE id = 1462", (asset,))
+    conn.commit()
+    got = L.block(path, "MRK", today=TODAY)
+    assert len(got["landed"]) == 1 and got["reported"] == []
+
+
 @pytest.mark.parametrize("headline", [
     "Merck to Present TroFuse-015 Data at ESMO",
     "Merck Presents Five-Year Phase 3 Data for Sacituzumab Tirumotecan",

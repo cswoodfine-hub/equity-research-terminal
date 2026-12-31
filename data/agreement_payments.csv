@@ -1,0 +1,10 @@
+# Cash that changed hands under a licence or collaboration after the newest balance sheet of the company named, one row a
+# company and payment (backend/agreement_payments.py). A purchase of a company goes in acquisitions.csv and a sale of shares
+# in issued_after_balance_sheet.csv; neither holds an upfront paid for a licence. amount_usd is above nought where the
+# company received it and below where it paid. A row counts until a balance sheet dated on or after `paid` arrives.
+# Leave `paid` at the first day of the month where the filing gives the month alone. tax_rate is the company's own rate from
+# the filing named in the note, taken off a receipt; it is left blank on a payment, whose deduction no filing states.
+# Milestones still to come are said in the note and are not counted.
+ticker,counterparty,paid,amount_usd,tax_rate,source,quote,note
+REGN,Sanofi,2026-10-01,1000000000,0.144,0000872589-26-000034,"In October 2026, the parties amended the collaboration agreement to include four additional long-acting, Regeneron-invented antibodies (the ""New Licensed Products""). Under the terms of the amendment, the Company received an up-front payment of $ 1.0 billion from Sanofi (which will be recorded to Collaboration revenue in the fourth quarter of 2026)","Third-quarter 2026 10-Q, note 3a. The filing gives the month. Tax at the company's effective rate for the nine months to 30 September 2026, 14.4%, note 8 of the same filing. Up to $7.0 billion more on development, regulatory and sales milestones is not counted: the four antibodies are not valued in the book."
+SNY,Regeneron,2026-10-01,-1000000000,,0000872589-26-000034,"Under the terms of the amendment, the Company received an up-front payment of $ 1.0 billion from Sanofi","Regeneron's third-quarter 2026 10-Q, note 3a, and its 8-K of 6 October 2026 (0001104659-26-113895): 'Sanofi will make an upfront payment to Regeneron of $1.0 billion'. Taken before tax: no filing says what Sanofi may deduct. Up to $7.0 billion more on milestones is not counted."

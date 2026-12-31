@@ -110,7 +110,8 @@ def test_the_tile_shows_patients_only_when_like_for_like(view):
 
 # --- the tab, through AppTest ----------------------------------------------------------
 @pytest.mark.skipif(not api_up(), reason="ER_TOOL_APPTEST is unset or the API is down")
-def test_the_portfolio_has_a_medicare_layer_for_bmy_and_not_crispr():
+def test_the_portfolio_has_a_medicare_layer_for_bmy_and_not_crispr(monkeypatch):
+    monkeypatch.setenv("ER_PORTFOLIO_PAGE", "0")        # the layer is the older page's
     from streamlit.testing.v1 import AppTest
 
     def tabs_for(ticker):

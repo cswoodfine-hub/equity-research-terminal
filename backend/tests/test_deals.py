@@ -834,3 +834,41 @@ def test_a_short_first_word_does_not_name_the_company():
     assert deals.names_buyer("Maryland Firm Scores Early Exit as Eli Lilly and Company",
                              "Eli Lilly and Company", "LLY")
     assert not deals.names_buyer("Double play: Thermo", "Sanofi", "SNY")
+
+
+def test_another_partys_clause_after_as_is_not_the_companys_deal():
+    """AstraZeneca's purchase of Rhythm was filed as Novo Nordisk's, whose trials reader
+    then took Rhythm's studies for its own."""
+    headline = ("Novo Nordisk Receives Glemway Approval as AstraZeneca Acquires Rhythm "
+                "Pharmaceuticals for $10.1 Billion")
+    assert deals.headline_buyer_named(headline, "Novo Nordisk A/S", "NVO") is False
+    assert deals.headline_buyer_named(headline, "AstraZeneca PLC", "AZN") is True
+
+
+def test_prune_clears_a_grant_and_the_company_named_as_its_own_party(tmp_path):
+    db_file, conn, cid = _deals_db(tmp_path)
+    name = conn.execute("SELECT name FROM companies WHERE id = ?", (cid,)).fetchone()[0]
+    for party, quote, accession in (
+            ("DePauw", "Wabash Awarded $30.2 Million Grant from Lilly Endowment to Fund a "
+                       "Collaboration with DePauw", None),
+            (name, "Agreement and Plan of Merger with the Company", "0004-1")):
+        conn.execute(
+            "INSERT INTO deals (company_id, deal_type, counterparty, event_date, quote,"
+            "  accession, event_date_source) VALUES (?, 'acquisition', ?, '2026-07-28', ?,"
+            "  ?, 'news')", (cid, party, quote, accession))
+    conn.commit()
+    conn.close()
+    assert deals.prune_parties(db_file)["dropped"] == 2
+
+
+def test_terms_whose_total_is_under_their_upfront_are_read_again(tmp_path):
+    db_file, conn, cid = _deals_db(tmp_path)
+    conn.execute(
+        "INSERT INTO deals (company_id, deal_type, counterparty, event_date, quote,"
+        "  upfront_usd, milestones_usd, total_usd, headline_usd, terms_evidence,"
+        "  terms_source) VALUES (?, 'collaboration', 'Souffle', '2026-12-21', 'q', 500e6,"
+        "  7.1e9, 200e6, 200e6, 'Amgen to pay Souffle', '0005-1')", (cid,))
+    conn.commit()
+    assert deals.clear_misread_terms(conn) == 1
+    assert conn.execute("SELECT total_usd FROM deals").fetchone()[0] is None
+    conn.close()

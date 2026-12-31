@@ -1,0 +1,949 @@
+label_id,ticker,asset_id,brand,setid,dated,kept,keep,taken,retrieved
+abbv-124,ABBV,124,Kybella,fe431ed4-ea6f-4e99-b4bc-ec25ae7b8553,2026-09-11,"Room temperature, 20 to 25 °C",room,Injected under the skin,2026-12-29
+abbv-134,ABBV,134,Vyalev,28e806e4-951c-40a9-9f0c-d0929caf054c,2026-03-19,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+abbv-142,ABBV,142,Canasa,89d91601-152b-4398-bebe-af1c023e9935,2026-10-14,"Room temperature, up to 25 °C",room,Put into the rectum,2026-12-29
+abbv-155,ABBV,155,Atelvia,c8b9ab88-1a26-46c3-80ec-4eaa45202021,2026-02-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-163,ABBV,163,Rinvoq,2966aec7-2ef0-923c-d8ff-fe1a957bf095,2026-11-19,2 to 25 °C,room,Taken by mouth,2026-12-29
+abbv-240,ABBV,240,Lexapro,13bb8267-1cab-43e5-acae-55a4d957630a,2023-10-01,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+abbv-242,ABBV,242,Lo Loestrin Fe,c33072cf-625d-4b4a-981e-ec049c5d78aa,2025-03-07,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-257,ABBV,257,Orilissa,a86757b3-09c5-fd3b-1223-244e94f50a66,2025-12-19,2 to 30 °C,room,Swallowed as a tablet,2026-12-29
+abbv-269,ABBV,269,Qulipta,8c8ab8f4-32bd-497a-befa-70c8a51d8d52,2025-09-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-27,ABBV,27,Linzess,09beda19-56d6-4a56-afdc-9a77b70b2ef3,2026-10-09,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-273,ABBV,273,Savella,16a4a314-f97e-4e91-95e9-576a3773d284,2025-09-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-296,ABBV,296,Ubrelvy,36106b14-d410-4faf-a361-2871de8198c3,2026-09-29,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-301,ABBV,301,Venclexta,b118a40d-6b56-cee3-10f6-ded821a97018,2026-12-10,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+abbv-304,ABBV,304,Viberzi,7821bd40-4c84-4984-951b-6436ae20421a,2024-07-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-318,ABBV,318,Saphris,5429f134-839f-4ffc-9944-55f51238def8,2025-01-31,"Room temperature, 20 to 25 °C",room,Dissolved under the tongue,2026-12-29
+abbv-3398,ABBV,3398,Delzicol,3479cbf1-434e-417f-be73-7c75139013f0,2016-08-06,,,Swallowed as a capsule,2026-12-29
+abbv-3402,ABBV,3402,Oxytrol For Women,8cdc5b4d-ff8d-4010-97d7-313422a0b868,2024-08-15,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+abbv-3407,ABBV,3407,Celexa,4259d9b1-de34-43a4-85a8-41dd214e9177,2023-10-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-3408,ABBV,3408,Fml Forte,b810b4c3-ac7a-4ba5-85bf-ebfaf3b1dabf,2025-02-13,2 to 25 °C,room,Eye drops,2026-12-29
+abbv-3410,ABBV,3410,Rectiv,603aa9ed-54c4-4a35-ade4-690fa44850e4,2026-12-18,"Room temperature, 20 to 25 °C",room,Put into the rectum,2026-12-29
+abbv-3414,ABBV,3414,Atropine,700aad61-fa8c-4ded-87b8-da966093075a,2026-11-02,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-3417,ABBV,3417,Pred Forte,00a5aa88-e361-4ea7-8922-530c738b726e,2024-02-02,"Room temperature, up to 25 °C",room,Eye drops,2026-12-29
+abbv-3419,ABBV,3419,Namenda Xr,1fa2b7bc-94e5-4566-a7c5-419f8fd393a7,2017-12-28,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-3580,ABBV,3580,Combigan,feaf1480-a4b8-4486-992a-96be3a596243,2026-03-17,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-3583,ABBV,3583,Zymaxid,1160b16c-929a-4e85-9c0b-1d8c96a7678b,2016-09-08,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-3915,ABBV,3915,Hydrocodone Bitartrate And Acetaminophen,89b8145f-5310-4b58-a65d-586dc90d642d,2026-04-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-42,ABBV,42,Vraylar,4b5f7c65-aa2d-452a-b3db-bc85c06ff12f,2025-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-462,ABBV,462,Botox,33d066a9-34ff-4a1a-b38b-d10983df3300,2023-11-18,"Fridge, 2 to 8 °C",fridge,Injected into a muscle or the skin,2026-12-29
+abbv-482,ABBV,482,Emrelis,bc04f980-3957-4e35-ab81-8ec2ffe87215,2025-05-25,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+abbv-49,ABBV,49,Restasis Multidose,7224d810-bb96-4682-a942-3355e6e8061a,2025-08-21,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-508,ABBV,508,Humira,4977567e-3525-44ac-9ff5-f1e74b053950,2025-12-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+abbv-608,ABBV,608,Skyrizi,7148c8eb-b39e-e20a-6494-a6df82392858,2026-10-23,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+abbv-614,ABBV,614,Survanta,7ef9e3a5-fc39-4ae1-0dad-6b47a1684635,2020-10-15,"Fridge, 2 to 8 °C",fridge,Given into the windpipe,2026-12-29
+abbv-63,ABBV,63,Durysta,3f59da84-0bcc-4c84-b3e2-e215681ef341,2024-10-16,"Fridge, 2 to 8 °C",fridge,Placed inside the eye,2026-12-29
+abbv-64,ABBV,64,Lupron Depot,cbc8f94e-7330-4465-05ad-16d64493a5dd,2026-03-15,"Room temperature, 20 to 25 °C",room,Injected into a muscle,2026-12-29
+abbv-659,ABBV,659,Decnupaz,508b6ff8-601d-4901-a7a5-816141134054,2026-05-27,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+abbv-678,ABBV,678,Creon,073201aa-556d-4a70-918e-84e9616fd88d,2024-02-28,"Room temperature, 15 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-7,ABBV,7,Fetzima,f371258d-91b3-4b6a-ac99-434a1964c3af,2024-04-30,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-70,ABBV,70,Mavyret,7bf99777-0401-9095-8645-16c6e907fcc0,2025-06-25,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+abbv-8,ABBV,8,Namzaric,90fedc32-19e5-480c-afc6-f35a5cf4b9aa,2026-03-06,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-815,ABBV,815,Ultane,c9aa6489-5a36-44ed-9512-b996833d82f7,2025-02-12,"Room temperature, 15 to 30 °C",room,Inhaled,2026-12-29
+abbv-816,ABBV,816,Norvir,2849298e-de6e-47bb-8194-56e075b33fc3,2026-07-23,Up to 30 °C,room,Taken by mouth,2026-12-29
+abbv-817,ABBV,817,Depakote Er,0dc024ce-efc8-4690-7cb5-639c728fccac,2026-03-31,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-819,ABBV,819,Kaletra,8290add3-4449-4e58-6c97-8fe1eec972e3,2026-07-16,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+abbv-82,ABBV,82,Avycaz,d9c2803f-dc9c-4b19-b4a3-8303bc8c15fd,2025-04-30,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+abbv-821,ABBV,821,Duopa,7066d371-dc6a-0d6f-7bed-e5dd4ee912da,2026-03-19,"Frozen, −20 °C or colder",frozen,Taken by mouth,2026-12-29
+abbv-822,ABBV,822,Zemplar,7259652f-81bc-4ad1-bba5-d01f9fac1b80,2024-08-01,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+abbv-823,ABBV,823,Depakote,08a65cf4-7749-4ceb-6895-8f4805e2b01f,2026-03-31,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+abbv-828,ABBV,828,Gengraf,e896cbfe-4745-4088-82a3-8dc10b75c41f,2024-08-21,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-83,ABBV,83,Dalvance,4b4674d8-4d1e-4728-8465-d42ada33fa5c,2025-01-13,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+abbv-830,ABBV,830,Synthroid,1e11ad30-1041-4520-10b0-8f9d30d30fcc,2024-02-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-831,ABBV,831,Vaniqa,a2c3d206-b893-4f65-a2f6-c11fa9a0e486,2012-09-18,"Room temperature, 25 °C",room,Put on the skin,2026-12-29
+abbv-832,ABBV,832,Juvmo,1ae6df6e-6ca0-420f-bec9-effa7acdd085,2026-10-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-833,ABBV,833,Crinone,75e97aa1-daa4-45f9-b2e2-1a371302914e,2024-05-21,"Room temperature, 20 to 25 °C",room,Placed in the vagina,2026-12-29
+abbv-834,ABBV,834,Cyclosporine,c36132b2-3ec7-4c43-a25e-75cbdbe3d88d,2026-08-27,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-835,ABBV,835,Viibryd,4c55ccfb-c4cf-11df-851a-0800200c9a66,2023-10-01,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-836,ABBV,836,Carafate,c87c6b50-6977-4fa7-ae98-40c0753f7aee,2024-05-21,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+abbv-838,ABBV,838,K-Tab,d87dff5c-4e55-480d-b8ee-ab19d2280f92,2014-04-11,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-84,ABBV,84,Emblaveo,be1a6c99-d4b3-46d7-9e99-6e5f9fab556a,2026-06-24,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+abbv-840,ABBV,840,Fml,c374d65a-35b5-4c9e-9069-5148875dc4df,2023-12-01,2 to 25 °C,room,Eye drops,2026-12-29
+abbv-841,ABBV,841,Gelnique,a2a2ca0b-a685-4a60-b9c9-ffc3b6666c97,2009-01-15,"Room temperature, 25 °C",room,Put on the skin,2026-12-29
+abbv-843,ABBV,843,Rapaflo,96425d91-cfe1-477d-a130-b58c330ca8a3,2012-02-15,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-844,ABBV,844,Teveten,b1dfcac3-ef66-4d3e-9d58-37d3f516eb31,2012-01-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-846,ABBV,846,Biaxin,2e899f4a-a2e9-445c-a0ed-6ad811e997e6,2012-02-22,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-848,ABBV,848,Namenda,74ce605d-b493-4b95-9d59-9253f81f4e20,2010-12-29,,,Swallowed as a tablet,2026-12-29
+abbv-849,ABBV,849,Tral,a49ffb90-f307-433e-a86e-aaea6d6a9982,2024-07-01,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+abbv-854,ABBV,854,Enablex,a293cece-e97a-4e67-be72-b187568e3b11,2010-01-01,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-857,ABBV,857,Pred Mild,4fcce64a-94ea-4031-ad5a-c4eddc73a910,2025-11-25,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-858,ABBV,858,Tricor,84b2af1b-365e-4723-ac5f-bc826ec47772,2024-04-29,,,Swallowed as a tablet,2026-12-29
+abbv-866,ABBV,866,Ozurdex,4b204f44-6e8a-4d17-803c-268f0b04679f,2026-03-11,"Room temperature, 15 to 30 °C",room,Injected into the eye,2026-12-29
+abbv-871,ABBV,871,Timolol Maleate,78f39126-3e3b-4633-a4e0-c1f09a794eec,2026-04-30,"Room temperature, 20 to 25 °C",room,Eye drops,2026-12-29
+abbv-874,ABBV,874,Alphagan P,264c4494-c225-486f-888a-caaf36be46b3,2025-09-18,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-88,ABBV,88,Teflaro,3ecde48b-75a2-4beb-9999-369f3f61bb8a,2024-11-20,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+abbv-881,ABBV,881,Tarka,3b4b1dd5-8a6f-4f0e-a2ea-506c60d6fce9,2012-02-13,"Room temperature, 15 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-882,ABBV,882,Latisse,34f83d9d-2c64-463e-8a90-9a460fedfead,2024-07-01,2 to 25 °C,room,Eye drops,2026-12-29
+abbv-883,ABBV,883,Vicoprofen,f914699b-12a7-44f1-846f-e6437a16e35d,2011-08-12,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-885,ABBV,885,Acular,c94644d3-7b64-4f3d-a0c7-12c77466a0fc,2025-09-08,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-886,ABBV,886,Trilipix,3057fc9c-ff77-43eb-b687-776660423742,2011-12-14,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-891,ABBV,891,Acyclovir,8d4c9317-7475-42ec-a0b0-d43929114369,2026-10-12,,,Swallowed as a tablet,2026-12-29
+abbv-894,ABBV,894,Mavik,bcaffc12-69af-46a8-a092-b3f66a0508d5,2012-02-14,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-897,ABBV,897,Femcon Fe,8df6c027-eb7e-4f8d-9f06-61da861b660c,2009-04-01,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-898,ABBV,898,Actonel,24ed00e0-25e2-49a8-97fc-66c1b417dc0b,2026-02-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-900,ABBV,900,Norco,136bbd47-7a54-493f-9158-a84d39221d6c,2026-10-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-904,ABBV,904,Taytulla,2fa8e8dc-f7b0-429a-b554-0e3c4291c92c,2024-10-25,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+abbv-906,ABBV,906,Femhrt,434511bb-ebf9-4e25-9ef8-90e4c6786361,2008-10-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-907,ABBV,907,Asacol,a97c3815-a0d5-4763-8c3f-9caa5dd9b01b,2014-03-07,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+abbv-908,ABBV,908,Elahere,00c424b5-6ccd-48ab-9e88-1986451120e2,2026-11-24,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+abbv-94,ABBV,94,Acular Ls,4fad0873-f79c-4f07-9fac-5060be6b38fe,2024-06-12,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-95,ABBV,95,Acuvail,3cea5803-a446-4d2c-9747-f3fb034332c8,2024-05-31,"Room temperature, 15 to 30 °C",room,Eye drops,2026-12-29
+abbv-96,ABBV,96,Lastacaft,17d37e8d-7825-424b-b6ca-0a85d0bf4694,2020-06-01,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+abbv-97,ABBV,97,Lumigan,a5e67c75-db88-4372-bb07-c8dd15c97631,2024-06-22,2 to 25 °C,room,Eye drops,2026-12-29
+alny-109,ALNY,109,Onpattro,e87ec36f-b4b4-49d4-aea4-d4ffb09b0970,2025-09-08,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+alny-121,ALNY,121,Amvuttra,8db0facb-81b6-4006-9239-27dc6409c5d3,2025-11-06,2 to 30 °C,room,Injected under the skin,2026-12-29
+alny-123,ALNY,123,Givlaari,167e663c-11e1-497b-a3fc-951d65d58eaa,2025-09-10,2 to 25 °C,room,Injected under the skin,2026-12-29
+alny-127,ALNY,127,Oxlumo,16985a31-f5e4-4557-9266-fc78d4bc5055,2025-12-01,2 to 25 °C,room,Injected under the skin,2026-12-29
+amgn-110,AMGN,110,Parsabiv,cd270093-c6a8-4596-a4ab-e6aa0a2c8a0c,2026-03-08,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-162,AMGN,162,Otezla,f6b1f516-4972-4d82-bced-113e47b41cc5,2026-09-02,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+amgn-244,AMGN,244,Lumakras,c80a362c-7ac3-4894-a076-0691e68ef8c1,2026-11-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+amgn-3420,AMGN,3420,Actimmune,5d0b1256-1981-4519-94f4-a4a2f98bd8a3,2026-03-30,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-3421,AMGN,3421,Procysbi,d3a3ec28-f746-463a-bb92-3bc8826db09e,2026-06-25,"Fridge, 2 to 8 °C",fridge,Swallowed as a capsule,2026-12-29
+amgn-3422,AMGN,3422,Ravicti,900e7dc0-9afe-4f50-80de-90567bb78519,2025-10-29,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+amgn-3423,AMGN,3423,Buphenyl,463a36fa-3eb2-4326-8bd0-c8c7a11bca3a,2026-11-05,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+amgn-3584,AMGN,3584,Tavneos,c93cbc0b-29a3-46a5-9c85-41815ea5cf4a,2026-06-02,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+amgn-3777,AMGN,3777,Uplizna,834db232-afb0-4dcf-93e0-009ce8245c20,2026-09-21,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-440,AMGN,440,Aimovig,b998ed05-94b0-47fd-b28f-cddd1e128fd8,2026-12-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-443,AMGN,443,Amjevita,9c44bd5b-4464-40a4-8933-8680950f00f2,2026-11-11,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-445,AMGN,445,Aranesp,0fd36cb9-c4f6-4167-93c9-8530865db3f9,2026-07-07,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+amgn-449,AMGN,449,Avsola,de34bcb7-b524-45c8-9181-61c6f48d540e,2026-07-22,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-458,AMGN,458,Bkemv,002f9748-b0e8-4b6e-a38b-56930a839491,2026-07-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-461,AMGN,461,Blincyto,38b482a8-960b-4591-9857-5031ecb830aa,2026-04-14,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-487,AMGN,487,Evenity,471baba2-7154-4488-9891-0db2f46791e7,2026-07-16,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-515,AMGN,515,Imdelltra,1e7b6163-5d83-42ea-82c9-cf7620cdc782,2026-09-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-523,AMGN,523,Kanjinti,9a94f5b2-b84e-4987-8ea1-c4346db5a5fa,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-540,AMGN,540,Mvasi,0a562b4e-67ce-4bab-852c-d9ee71e55fb8,2026-06-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-544,AMGN,544,Neulasta,fdfe5d72-6b80-435a-afa4-c5d74dd852ce,2026-12-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-546,AMGN,546,Neupogen,97cc73cc-b5b7-458a-a933-77b00523e193,2026-07-23,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+amgn-558,AMGN,558,Nplate,c45f9a58-37c1-4f76-8e36-97d38c577037,2026-06-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-573,AMGN,573,Pavblu,c61062f3-80ec-4a20-8c28-46e468592a06,2026-10-29,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+amgn-585,AMGN,585,Prolia,49e5afe9-a0c7-40c4-af9f-f287a80c5c88,2026-06-26,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-591,AMGN,591,Repatha,cd61e902-166d-4aa6-9f3c-a18c1008d07e,2026-10-12,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-594,AMGN,594,Riabni,da1c4de7-0e5b-4f72-97ec-7a8d368f085f,2026-10-01,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-636,AMGN,636,Vectibix,e0fa4bca-f245-4d92-ae29-b0c630a315c2,2026-06-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-641,AMGN,641,Wezlana,a6c23978-09f0-4796-88f7-d0ce7e3ed04e,2026-06-03,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+amgn-743,AMGN,743,Xgeva,628f0998-1206-4001-aeee-18133aa9f3bf,2026-06-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-745,AMGN,745,TEZSPIRE,60f0aa03-ad25-4d48-80ce-7fcfa76f325f,2025-10-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-85,AMGN,85,Kyprolis,ea66eb30-e665-4693-99a1-a9d3b4bbe2d6,2025-06-18,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-911,AMGN,911,Corlanor,92018a65-38f6-45f7-91d4-a34921b81d0d,2026-11-09,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+amgn-913,AMGN,913,Sensipar,45028573-13c4-4c8b-ae62-6c75bba97c81,2025-12-07,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+amgn-914,AMGN,914,Enbrel,a002b40c-097d-47a5-957f-7a7b1807af7f,2024-10-31,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+amgn-915,AMGN,915,Krystexxa,6e566303-d93a-4130-b764-25749829aa95,2026-11-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+amgn-916,AMGN,916,Tepezza,3e6c54a1-cefd-4a5b-a855-ab9f268b6cce,2026-09-28,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+argx-639,ARGX,639,Vyvgart,8aefc8e3-26d6-4ff6-aab9-a7542927e084,2026-11-17,"Fridge, 2 to 8 °C",fridge,Given into a vein; Hytrulo under the skin,2026-12-29
+argx-640,ARGX,640,Vyvgart Hytrulo,7104d9e5-9910-47f5-9a93-741ac50f43b6,2026-11-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+arwr-3426,ARWR,3426,Redemplo,7fd37993-f85a-4af1-8bbe-133299f226ed,2026-08-25,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+axsm-156,AXSM,156,Auvelity,dcefda7c-9a68-278e-e053-2995a90aec79,2026-08-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+axsm-285,AXSM,285,Sunosi,362f206b-73e7-4009-8c34-5a9df55679ab,2026-05-05,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+axsm-286,AXSM,286,Symbravo,dcf1ecd1-08a0-8e47-e053-2a95a90abdc7,2026-10-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-1,AZN,1,Airsupra,e60aa9f9-5139-44df-b886-ebddc3c7eb13,2025-09-18,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-12,AZN,12,Calquence,b1409184-3267-4d8c-8f17-4e01f69828b1,2026-02-19,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-135,AZN,135,Wainua (Autoinjector),d7dcb847-71dd-4fff-82d0-d43a465fc096,2026-04-15,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-168,AZN,168,Xigduo Xr,ac8a0f7b-9f69-4495-abbc-3a47cd75a859,2026-08-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-182,AZN,182,Baxfendy,b1fc1ee7-facc-4099-b3db-a4c1daeaa4be,2026-08-07,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-190,AZN,190,Brilinta,f7b3f443-e83d-4bf2-0e96-023448fed9a8,2026-05-07,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-2,AZN,2,Bevespi Aerosphere,ae02436e-9528-490e-a844-0c0f6f2843f9,2023-03-24,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-207,AZN,207,Etcamah,c54223d3-f3c7-4186-afa0-429d84805826,2026-09-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-210,AZN,210,Farxiga,ef9e9c8c-5460-4193-952a-0c249dd071bd,2026-09-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-245,AZN,245,Lynparza,741ff3e3-dc1a-45a6-84e5-2481b27131aa,2025-07-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-26,AZN,26,Koselugo,7d042c61-f28f-4ab5-ab10-d7558c0d49ff,2026-05-26,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+azn-290,AZN,290,Tagrisso,5e81b4a7-b971-45e1-9c31-29cea8c87ce7,2026-09-14,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-294,AZN,294,Truqap,d698c106-2322-401e-b738-cbd83c843ecf,2026-09-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-3429,AZN,3429,Nexium 24Hr,61f67858-ba2f-449b-8b30-c15cdaf49222,2025-01-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-3804,AZN,3804,Imcivree,70c3ccf7-4df0-4c75-ba07-fede9970c8d9,2026-11-18,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-395,AZN,395,Andexxa,2d9d90a6-63e6-46ef-96ff-dd6519ae7b6c,2025-05-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-4038,AZN,4038,Breztri,715433dc-cb2b-43ea-b6df-c5b4177adc6c,2026-04-27,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-4476,AZN,4476,Voydeya,ab8d1cbd-a28b-4d49-82ab-5c7460719ac7,2026-05-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-493,AZN,493,Fasenra,da6aca1a-19ed-44a4-abb7-696c7d58b784,2026-05-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-516,AZN,516,Imfinzi,8baba4ea-2855-42fa-9bd9-5a7548d4cec3,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-517,AZN,517,Imjudo,6690679c-be2f-4588-a2e4-89fff74dd6be,2026-08-31,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-534,AZN,534,Lumoxiti,8ddffb08-aab1-41f5-bbc6-09457e4e80ca,2020-09-03,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-55,AZN,55,Lokelma,90bf8e28-748d-4e4b-a19f-9cf483370eff,2026-11-11,"Room temperature, 15 to 30 °C",room,Taken by mouth,2026-12-29
+azn-601,AZN,601,Saphnelo,d6203302-2128-41a7-b0b4-0e6c0704d4dc,2026-09-25,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+azn-622,AZN,622,Tezspire,60f0aa03-ad25-4d48-80ce-7fcfa76f325f,2025-10-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-777,AZN,777,Zoladex,294b168b-6e5f-4db9-bf70-d599271458b3,2026-03-24,"Room temperature, up to 25 °C",room,Injected under the skin,2026-12-29
+azn-781,AZN,781,Datroway,2950227c-6230-4ca4-a135-46e44d9424a0,2026-12-18,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-785,AZN,785,Beyfortus,2f08fa60-f674-432d-801b-1f9514bd9b39,2026-11-23,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+azn-788,AZN,788,Flumist,b8f34cfb-ee00-4b4a-aff8-643fe6f1d9e1,2026-07-22,"Fridge, 2 to 8 °C",fridge,Sprayed into the nose,2026-12-29
+azn-791,AZN,791,Nexium,f4853677-1622-4037-688b-fdf533a11d96,2025-12-19,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+azn-918,AZN,918,Seroquel,8ae62aaf-f8c5-417f-baac-0098369ca322,2026-12-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-919,AZN,919,Iressa,827d60e8-7e07-41b7-c28b-49ef1c4a5a41,2023-02-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-920,AZN,920,Symbicort,a645756c-c692-4bc6-a858-7e7e249561bd,2026-03-12,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-922,AZN,922,Symlin,4aea30ff-eb0d-45c1-b114-3127966328ff,2019-12-18,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-923,AZN,923,Seroquel Xr,ab959a35-d0ba-4f18-8f2e-6619d88b16e3,2026-12-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-924,AZN,924,Faslodex,83d7a440-e904-4e36-afb5-cb02b1c919f7,2020-09-25,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+azn-926,AZN,926,Daliresp,c9a1d0a8-581f-4f91-a2b8-f419192d0ebf,2020-03-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-927,AZN,927,Pulmicort Respules,33cd9834-76df-4f26-3fa2-aab6b9eee8f2,2019-10-11,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-928,AZN,928,Byetta,53d03c03-ebf7-418d-88a8-533eabd2ee4f,2025-09-02,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-929,AZN,929,Xylocaine,1414bcfc-1543-4ad4-83bd-4fc444a02e92,2026-08-27,"Room temperature, 20 to 25 °C",room,Injected around a nerve,2026-12-29
+azn-932,AZN,932,Pulmicort,ae1105cd-69fc-4c15-937f-c535304341c2,2026-12-15,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+azn-936,AZN,936,Arimidex,acbfaaa9-503c-4691-9828-76a7146ed6de,2026-03-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-938,AZN,938,Tenormin,6e850b1e-28a4-4ff8-8ed7-bb0b29faa28a,2025-09-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-939,AZN,939,Prilosec,b6761f84-53ac-4745-a8c8-1e5427d7e179,2024-03-19,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+azn-940,AZN,940,Prilosec Otc,37291cab-e350-d8e3-e063-6294a90a9cb1,2026-10-06,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-941,AZN,941,Elavil,cb986e14-d618-4021-91d7-599e038d9d39,2016-04-13,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-943,AZN,943,Casodex,dfee4fe7-8478-4a3e-925d-00be3cd0ab67,2026-02-27,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-944,AZN,944,Citanest Plain,db23a56f-1e41-4843-9220-1b2e3059db41,2021-11-10,"Room temperature, 20 to 25 °C",room,Injected into the gum,2026-12-29
+azn-956,AZN,956,Droperidol,147e033d-d997-4ef6-8bb5-a9ba372590b2,2023-03-20,"Room temperature, 20 to 25 °C",room,Given into a vein or into a muscle,2026-12-29
+azn-958,AZN,958,Rhinocort,ffca32a2-fbef-40bb-b0f0-73f63e18e747,2012-02-07,"Room temperature, 20 to 25 °C",room,Sprayed into the nose,2026-12-29
+azn-961,AZN,961,Crestor,325a5d0e-9a72-4015-9fcd-1655fb504cee,2026-09-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+azn-970,AZN,970,Enhertu,7e67e73e-ddf4-4e4d-8b50-09d7514910b6,2026-05-15,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-971,AZN,971,Soliris,ebcd67fa-b4d1-4a22-b33d-ee8bf6b9c722,2026-07-08,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-972,AZN,972,Strensiq,3387574f-5eaa-4501-a71d-4cbfbd563031,2025-12-12,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+azn-974,AZN,974,Ultomiris,a9a590d9-0217-43c7-908d-e62a71279791,2026-10-29,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+azn-klygefa,AZN,,Klygefa,97c5f200-b851-4d03-ad33-1ecd15089f0f,2026-11-18,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+bayn-1000,BAYN,1000,Miralax,d69ce3d4-7ca4-4fe3-b49e-6655e48d6963,2026-05-04,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+bayn-1001,BAYN,1001,Lotrimin Ultra,d11dfdf6-9b36-03bc-e053-2995a90a0bc3,2026-12-14,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+bayn-1002,BAYN,1002,Loratadine,232053f0-737b-46b0-959f-9edb26d82cbf,2026-10-25,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-1003,BAYN,1003,Yaz,065f33e4-b587-4e66-b896-ca9ab7b7c876,2025-05-29,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-1005,BAYN,1005,Aleve,590f3be2-20df-4643-9114-e7ed4cf9155c,2026-04-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-1006,BAYN,1006,Claritin-D 24 Hour,f046a807-ab8c-0620-e053-2a95a90a9d3c,2025-12-05,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-1007,BAYN,1007,Eovist,6218b1e1-cbc3-4c14-bec7-528ac163a561,2026-03-02,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+bayn-1013,BAYN,1013,Aleve-D Sinus & Cold,599ea6c8-03ad-536e-e053-2991aa0a83a3,2026-12-14,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-1015,BAYN,1015,Xarelto,d0e105f6-28f3-45ee-83bd-7d458835242b,2026-12-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-103,BAYN,103,Ambelvist,fac80f5d-8d37-4237-bb52-0faef0dd46aa,2025-06-12,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+bayn-139,BAYN,139,Astepro Allergy,e0640846-19a6-7f79-e053-2995a90a8176,2026-11-16,"Room temperature, 20 to 25 °C",room,Sprayed into the nose,2026-12-29
+bayn-150,BAYN,150,Kyleena,2e07c155-21e1-4781-9633-ce8bddd47080,2025-10-23,"Room temperature, 25 °C",room,Placed in the womb,2026-12-29
+bayn-151,BAYN,151,Mirena,dcbd6aa2-b3fa-479a-a676-56ea742962fc,2025-10-29,"Room temperature, 25 °C",room,Placed in the womb,2026-12-29
+bayn-152,BAYN,152,Skyla,9f44ff35-e052-49cd-a1c2-0bfd87d49309,2026-03-04,"Room temperature, 25 °C",room,Placed in the womb,2026-12-29
+bayn-175,BAYN,175,Adempas,7b57509a-3d5d-41d4-8fed-1471e26372a3,2026-08-13,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-179,BAYN,179,Angeliq,761834c2-6b61-4583-84c2-f1ca4a97c4f2,2026-03-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-184,BAYN,184,Beyaz,8132454a-6135-4bac-b206-83a55eb8dbc6,2026-03-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-215,BAYN,215,Hyrnuo,d7a11334-6e7a-445b-9a16-bdcd9acbe61f,2026-09-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-232,BAYN,232,Kerendia,fc726765-5d5a-4d6e-b037-b847bda9fb7c,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-237,BAYN,237,Lampit,90d09714-a8b1-4696-8ada-f99dc54d0721,2026-03-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-250,BAYN,250,Natazia,02c91fba-9c47-43ef-ac78-e82369798834,2024-06-26,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-251,BAYN,251,Nexavar,b50667e4-5ebc-4968-a646-d605058dbef0,2023-08-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-252,BAYN,252,Nubeqa,1a7cb212-56e4-4b9d-a73d-bfee7fe4735e,2026-09-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-272,BAYN,272,Safyral,97563516-306a-4e17-9690-edbda49ecd83,2026-03-04,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-282,BAYN,282,Stivarga,824f19c9-0546-4a8a-8d8f-c4055c04f7c7,2026-02-09,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-30,BAYN,30,Lynkuet,f42884ff-7dff-419c-8a0c-affe2ed73818,2026-06-16,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bayn-3427,BAYN,3427,Adalat,8d247bfb-8309-4cb8-847c-b4619a3d36d8,2014-05-14,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+bayn-3805,BAYN,3805,Menostar,a78708cd-04d4-4221-a4e4-53680bbe2912,2026-03-12,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+bayn-394,BAYN,394,Kovaltry,89ba5048-469c-4f08-a173-81b0c6f3004d,2026-03-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bayn-3962,BAYN,3962,Sunharbo,f48aee87-69a8-45a6-afa5-0917807efb70,2026-11-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-400,BAYN,400,Jivi,f04e5bd5-d7e2-453b-a407-2616d81a695d,2026-03-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bayn-41,BAYN,41,Vitrakvi,0c8ca614-58b2-4aa4-83d3-0387a8f782fd,2026-05-22,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+bayn-455,BAYN,455,Betaseron,66311f74-0472-4fa3-848a-06002ca0def5,2026-03-03,2 to 30 °C,room,Injected under the skin,2026-12-29
+bayn-978,BAYN,978,Polyethylene Glycol 3350,2f5c975f-0d35-4f68-a27c-28af9a898733,2026-10-13,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+bayn-979,BAYN,979,Naproxen Sodium,5ea3217d-845d-4781-b849-6b00babdc214,2026-10-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-980,BAYN,980,Yasmin,d7ea6a60-5a56-4f81-b206-9b27b7e58875,2023-05-19,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-981,BAYN,981,Claritin,60178dbc-8dd1-71ef-e063-6294a90ab210,2026-11-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bayn-983,BAYN,983,Aleve Pm,82891458-ab0d-459a-8602-dcebd22c3010,2025-12-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-984,BAYN,984,Gadavist,3c5101a0-0c7e-4078-8dc3-a57beb9a0e92,2026-07-28,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+bayn-985,BAYN,985,Climara,1e9702c4-f2d7-4ea8-b6e8-7dca31671864,2026-03-26,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+bayn-986,BAYN,986,Diclofenac Sodium,d46a4841-2f86-4e0e-ac79-9b1444ed4f79,2026-10-28,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+bayn-987,BAYN,987,Ultravist,df917c3a-59a2-4ed1-8470-8a5394c73325,2026-11-17,"Room temperature, 25 °C",room,Given into a vein or an artery,2026-12-30
+bayn-990,BAYN,990,Claritin-D,a7125705-01ff-4418-8c53-9209c2bbb484,2025-12-05,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-992,BAYN,992,Biltricide,34ce1cdd-648e-4f1e-8512-bf3d4cc22eb9,2026-03-02,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+bayn-993,BAYN,993,Climara Pro,184d3092-7fc6-4375-816b-1ab06bb99cfd,2026-03-26,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+bayn-995,BAYN,995,Acetaminophen,07d34e7a-c0c6-f3c4-e063-6294a90aa5c3,2026-10-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bayn-996,BAYN,996,Claritin Reditabs,7dc04b48-f053-4e4b-a493-9e8286d2a791,2025-12-05,"Room temperature, 20 to 25 °C",room,Dissolved on the tongue,2026-12-29
+bayn-997,BAYN,997,Cipro,5f69b7b6-6fb8-417a-bc0e-995419b952b7,2026-10-21,"Room temperature, 20 to 25 °C",room,Ear drops,2026-12-29
+bayn-999,BAYN,999,Naproxen Sodium And Pseudoephedrine Hydrochloride,a973cb82-1e00-4706-8b96-648135ea48a1,2026-06-15,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+biib-100,BIIB,100,Qalsody,81356b45-1cb7-4eef-88ea-e44cc18b47c5,2026-10-23,"Fridge, 2 to 8 °C",fridge,Injected into the spinal fluid,2026-12-29
+biib-101,BIIB,101,Spinraza,dd70cd5f-b0fc-4ba4-a5ea-89a34778bd94,2026-03-31,"Fridge, 2 to 8 °C",fridge,Injected into the spinal fluid,2026-12-29
+biib-1020,BIIB,1020,Byooviz,77b53b2c-da0e-44b2-ade4-b08ff75a7584,2026-12-10,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+biib-3431,BIIB,3431,Empaveli,c23d89e9-b00b-4520-e053-2995a90a95af,2026-08-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+biib-3432,BIIB,3432,Syfovre,b4434e61-9ec9-4e0e-bd60-45aaa0a87e64,2025-09-16,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+biib-37,BIIB,37,Skyclarys,2709e870-df3d-f30f-e063-6394a90aeda1,2026-04-06,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+biib-448,BIIB,448,Avonex,d70a39cc-de15-4c12-a1ec-8063b69ea0e1,2025-11-19,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+biib-47,BIIB,47,Zurzuvae,f18e53b0-d0bb-422d-8de7-ab64b7292b29,2026-11-19,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+biib-5,BIIB,5,Tecfidera,665d7e74-036c-5f68-5b67-ab84b9b49151,2025-06-04,"Room temperature, 15 to 30 °C",room,Swallowed as a capsule,2026-12-29
+biib-580,BIIB,580,Plegridy,08f0ea03-4e6d-195d-aef4-886e32befa95,2025-11-12,"Fridge, 2 to 8 °C",fridge,Injected under the skin or into a muscle,2026-12-29
+biib-6,BIIB,6,Vumerity,2d74414f-6b83-4ea2-9a95-3cecabbce774,2025-05-29,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+biib-625,BIIB,625,Tofidence,1ab3207a-ebfe-4565-9ce5-3a1538815c83,2026-05-22,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+biib-633,BIIB,633,Tysabri,c5fdde91-1989-4dd2-9129-4f3323ea2962,2026-10-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmrn-3433,BMRN,3433,Galafold,66dbd928-0f1c-48b1-a832-54e4abd9f1db,2025-08-28,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmrn-3434,BMRN,3434,Opfolda,d7c38298-37db-5a80-e053-2995a90aee40,2026-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmrn-3435,BMRN,3435,Pombiliti,d77aa596-910d-516b-e053-2995a90a0839,2026-12-18,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmrn-441,BMRN,441,Aldurazyme,a80ac249-cae4-41f3-88bb-344088b20e60,2026-09-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmrn-463,BMRN,463,Brineura,485ab3c5-0359-4878-872f-2fe1e7df4047,2024-08-05,"Frozen, −25 to −15 °C",frozen,Given into the fluid around the brain,2026-12-29
+bmrn-51,BMRN,51,Kuvan,af38711e-8873-4790-a92d-4d583e23fb89,2024-08-26,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+bmrn-543,BMRN,543,Naglazyme,59341250-deac-ed71-3823-a4f5d64dbd77,2024-09-18,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmrn-572,BMRN,572,Palynziq,6dba844a-db02-44f8-8593-ce497ed9406c,2025-10-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+bmrn-638,BMRN,638,Vimizim,0caa2565-12b2-0ad0-1f9a-273e81c3d4cc,2025-10-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmrn-93,BMRN,93,Voxzogo,228e8560-04a4-4bb1-a81f-29531a9e4d27,2025-11-25,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+bmy-1021,BMY,1021,Coumadin,91fa852c-b43d-4a55-983b-74aa6827125d,2012-11-15,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+bmy-1026,BMY,1026,Baraclude,046e61c9-9298-4b2e-b76e-b26b81fecd20,2019-11-06,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+bmy-1032,BMY,1032,Narcan,a0ebc83d-2892-40de-bc0a-775ce90b30db,2026-08-17,2 to 25 °C,room,Sprayed into the nose,2026-12-29
+bmy-1034,BMY,1034,Sustiva,04b5c345-c446-43a4-83f0-509bc287e10b,2013-01-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-1036,BMY,1036,Glucovance,ff281ebd-29c2-4852-a8ab-c4f21abe8b7c,2012-04-23,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-1039,BMY,1039,Buspar,33accd6b-10a6-5bd3-e054-00144ff88e88,2016-05-25,,,Swallowed as a tablet,2026-12-29
+bmy-1042,BMY,1042,Estrace,dfc41fcd-c5ba-4b25-b647-cf04d3988b3e,2024-05-29,"Room temperature, 25 °C",room,Placed in the vagina,2026-12-29
+bmy-1046,BMY,1046,Megace,33bc102c-31a3-4fd9-9702-c1193d7699a3,2009-10-27,"Room temperature, 15 to 25 °C",room,Taken by mouth,2026-12-29
+bmy-1047,BMY,1047,Reyataz,165cff62-b284-4a27-a65d-9ec8a5bfcdd8,2026-11-19,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-11,BMY,11,Augtyro,fb526827-40ba-4462-94cf-179ae3b0cb8a,2024-06-13,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-13,BMY,13,Camzyos,669c936b-3ee6-4e36-8a22-79dd11b1255b,2026-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-15,BMY,15,Cobenfy,8f0e73bf-6025-44f6-ab64-0983322de0df,2026-11-25,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-208,BMY,208,Evotaz,83db29d7-5d85-49d6-8cb6-740473365cf8,2026-11-19,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-218,BMY,218,Idhifa,a5b4cdf0-3fa8-4c6c-80f6-8d8a00e3a5b6,2025-01-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-235,BMY,235,Krazati,0b8bf078-34c2-4f45-9012-38a8ac082b01,2026-08-31,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-25,BMY,25,Inrebic,f0f55a2a-4e0c-4cba-8571-03e1424486d7,2026-12-17,Up to 30 °C,room,Swallowed as a capsule,2026-12-29
+bmy-256,BMY,256,Onureg,0e95e33f-8aba-4f19-b332-2416580d358b,2026-06-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-277,BMY,277,Sotyktu,ff4d7258-5068-4cdf-9692-8cae04c3198e,2026-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-279,BMY,279,Sprycel,4764f37b-c9e6-4ede-bcc2-8a03b7c521df,2026-10-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-32,BMY,32,Pomalyst,2b25ef01-5c9e-11e1-b86c-0800200c9a66,2025-02-26,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-34,BMY,34,Revlimid,5fa97bf5-28a2-48f1-8955-f56012d296be,2023-03-24,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-44,BMY,44,Zenbexus,3663d9cb-3f66-48ae-bf0a-6958bc0888de,2026-08-13,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-45,BMY,45,Zeposia,93ce2fab-edfb-4804-8074-963071de51e4,2026-12-10,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+bmy-481,BMY,481,Empliciti,80686b7e-f6f4-4154-b5c0-c846425e2d91,2022-03-22,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmy-54,BMY,54,Eliquis,41a133ef-e461-48ad-8221-b735bdd0ec25,2026-09-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+bmy-561,BMY,561,Nulojix,c16ac648-d5d2-9f7d-8637-e2328572754e,2021-07-28,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmy-568,BMY,568,Opdivo,f570b9c4-6846-4de2-abfa-4d0a4ae4e394,2026-08-12,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmy-569,BMY,569,Opdivo Qvantig,7f8c38fa-42f4-4387-9e8c-7a1c66855d8b,2026-05-12,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+bmy-570,BMY,570,Opdualag,b22c9d83-3256-4e17-85f7-f331a504adc6,2026-06-08,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmy-571,BMY,571,Orencia,0836c6ac-ee37-5640-2fed-a3185a0b16eb,2025-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+bmy-588,BMY,588,Reblozyl,82f4d266-3f52-41eb-86ba-0abf3cf468e8,2026-10-20,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+bmy-648,BMY,648,Yervoy,2265ef30-253e-11df-8a39-0800200c9a66,2026-08-20,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+bmy-81,BMY,81,Abraxane,24d10449-2936-4cd3-b7db-a7683db721e4,2022-10-31,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+bmy-91,BMY,91,Vidaza,3495a71a-cc04-4776-851f-f185956f32af,2024-01-29,"Room temperature, 25 °C",room,Given into a vein or under the skin,2026-12-29
+bntx-413,BNTX,413,Comirnaty,48c86164-de07-4041-b9dc-f2b5744714e5,2026-09-02,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+exel-16,EXEL,16,Cometriq,1a0c3bea-c87b-4d25-bb44-5f0174da6b34,2026-11-30,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+exel-191,EXEL,191,Cabometyx,3850cce2-6137-42e5-a792-d318c4a4b3b5,2026-11-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-1071,GILD,1071,Viread,33fd6418-fbdc-42ca-a50d-ce2a476a5418,2026-12-08,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-1072,GILD,1072,Tybost,3784c35c-e87f-410c-900b-8fd6313c6010,2026-02-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-1073,GILD,1073,Cayston,67300ca3-8c53-4ce4-8e86-2c03be1f9b8a,2026-12-08,"Fridge, 2 to 8 °C",fridge,Inhaled,2026-12-29
+gild-1075,GILD,1075,Truvada,54e82b13-a037-49ed-b4b3-030b37c0ecdd,2026-12-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-1076,GILD,1076,Hepsera,80595d45-2224-47d1-bd5c-4b11a824e5bd,2009-10-27,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-1077,GILD,1077,Emtriva,d6599395-3944-44f9-97f2-e0424c6b6a1f,2026-12-01,"Fridge, 2 to 8 °C",fridge,Taken by mouth,2026-12-29
+gild-131,GILD,131,Sunlenca,e5652804-29c4-40d7-aeb2-0142ed2a7b5b,2026-12-07,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given under the skin",2026-12-29
+gild-137,GILD,137,Yeztugo,1c241af1-ce62-4b0a-9eb7-f6b626174f01,2026-12-07,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given under the skin",2026-12-29
+gild-185,GILD,185,Biktarvy,664cb8f0-1f65-441b-b0d9-ba3d798be309,2026-12-08,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-186,GILD,186,Bixlenvo,072a3c7e-33fb-4a87-ba21-3d8dad3f5c48,2026-12-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-195,GILD,195,Complera,d637cfab-f1e8-4eb3-a1b3-f85ca3bec612,2026-12-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-199,GILD,199,Descovy,06f66e98-e6ee-4538-9506-6c1282cc14c1,2026-12-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-213,GILD,213,Genvoya,34784acf-15ed-4715-b504-eb30430518e9,2026-12-04,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-239,GILD,239,Letairis,725d4e73-6c83-477a-adc6-0ae4a133a844,2026-12-16,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-253,GILD,253,Odefsey,ea3b9ec8-e04a-412c-8b3f-e5cbc7e641d5,2026-12-10,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-283,GILD,283,Stribild,74ae2a93-b267-444c-8f0f-a2a6522260ee,2026-12-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gild-29,GILD,29,Livdelzi,89f79d98-135c-40b2-a585-6996c04e599c,2026-02-03,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+gild-300,GILD,300,Vemlidy,72e6b33c-0351-4070-9172-eeaa186c01d2,2026-12-15,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-307,GILD,307,Vosevi,17ffc094-8ca7-45d2-80d8-fd043bc9a221,2025-07-14,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-316,GILD,316,Zydelig,efbdafa9-d18c-4e85-b4a2-1e620fc74e50,2026-12-16,"Room temperature, 20 to 30 °C",room,Swallowed as a tablet,2026-12-29
+gild-631,GILD,631,Trodelvy,57a597d2-03f0-472e-b148-016d7169169d,2026-12-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+gild-658,GILD,658,Hepcludex,12391cc2-38c2-4cf5-86d3-2be9370127fc,2026-05-22,"Room temperature, 20 to 25 °C",room,Injected under the skin,2026-12-29
+gild-68,GILD,68,Epclusa,7f30631a-ee3b-4cfe-866b-964df3f0a44f,2024-06-05,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-69,GILD,69,Harvoni,f4ec77e4-bae8-4db0-b3d5-bde09c5fa075,2026-12-01,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-73,GILD,73,Sovaldi,80beab2c-396e-4a37-a4dc-40fdb62859cf,2026-12-02,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-771,GILD,771,Epclusa,7f30631a-ee3b-4cfe-866b-964df3f0a44f,2024-06-05,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gild-89,GILD,89,Veklury,c0978fa8-53ff-4ca2-82a7-567fd3e958ca,2026-12-16,Up to 30 °C,room,Given into a vein,2026-12-29
+gsk-1082,GSK,1082,Lamictal,d7e3572d-56fe-4727-2bb4-013ccca22678,2025-10-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1085,GSK,1085,Valtrex,56a62c21-bead-4f3b-a24e-c3fd0b4a732f,2026-10-05,"Room temperature, 15 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1086,GSK,1086,Advair Hfa,dfaca6f9-3277-47b2-319d-1377917cb54c,2024-05-23,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1088,GSK,1088,Ventolin Hfa,adb8d669-b91c-46f1-8a86-19f504840eff,2026-09-24,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1089,GSK,1089,Serevent,12d9728e-6b5c-4aee-bfb0-745e542ed2e4,2022-10-10,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1090,GSK,1090,Mepron,b426b6bf-f07e-4580-97ae-dfca1ddf5b8f,2026-03-20,"Room temperature, 15 to 25 °C",room,Taken by mouth,2026-12-29
+gsk-1091,GSK,1091,Imitrex,584abe73-8290-4484-ff8e-5890831c095e,2025-12-09,2 to 30 °C,room,Swallowed as a tablet,2026-12-29
+gsk-1092,GSK,1092,Relenza,b4e68930-4e6d-4d27-b1f0-abf60d12e28d,2026-07-23,"Room temperature, up to 25 °C",room,Inhaled,2026-12-29
+gsk-1093,GSK,1093,Wellbutrin Sr,cbc8c074-f080-4489-a5ae-207b5fadeba3,2025-11-05,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1094,GSK,1094,Krintafel,5cf989d5-36f5-4561-a30b-9fcb9deb6b6a,2023-08-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1095,GSK,1095,Jesduvroq,d82aa06e-5a33-4844-99b7-4701313455a4,2023-08-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1096,GSK,1096,Advair Hfa,dfaca6f9-3277-47b2-319d-1377917cb54c,2024-05-23,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1098,GSK,1098,Ventolin,f1e8b8d9-e3aa-45fd-9db3-1c288789d279,2026-12-18,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1101,GSK,1101,Loratadine,1dd299e7-dfdd-459b-bb2b-83e37dd2e63d,2026-10-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1107,GSK,1107,Beconase,6e8f7981-f2ca-4b56-8759-4f18cf9706c8,2010-09-08,"Room temperature, 15 to 30 °C",room,Sprayed into the nose,2026-12-29
+gsk-1111,GSK,1111,Nix,d6dfa64a-bb88-4438-b4e2-30c6fbb28f3e,2025-10-23,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+gsk-1118,GSK,1118,Dexedrine,cc717b9b-22ea-4c60-a1d4-ee38a40bce78,2025-09-25,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+gsk-1119,GSK,1119,Bactroban,b5777cde-7cd5-4fc8-a5a1-0ef4ddf6b5b1,2012-10-24,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+gsk-1121,GSK,1121,Flovent,038e6c40-9421-40ef-874b-8f4d7110a74a,2024-01-11,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-1144,GSK,1144,Cefazolin Sodium,d91a8d13-99a0-4d87-88dc-71cbd37922b4,2026-08-31,"Frozen, −20 °C or colder",frozen,Given into a vein,2026-12-29
+gsk-1147,GSK,1147,Amoxil,ec7dd735-dc92-3d29-e053-2a95a90af549,2025-01-22,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+gsk-1148,GSK,1148,Tagamet,e6401e0a-8612-42e8-bf89-2d67243f28dc,2024-06-10,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1153,GSK,1153,Zovirax,125dbe4e-94ba-45bd-a714-f9c4b8e8b5c2,2021-02-01,"Room temperature, up to 25 °C",room,Put on the skin,2026-12-29
+gsk-1165,GSK,1165,Retrovir,6df09f15-b102-431c-adde-d7aeef6f5d84,2024-11-13,"Room temperature, 15 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+gsk-1168,GSK,1168,Trizivir,3354e50f-4dc5-413f-b5ae-87353ab8913d,2014-04-24,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1171,GSK,1171,Lexiva,b919bb7e-75f8-4df4-924c-54e829be0607,2015-01-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1172,GSK,1172,Ziagen,ca73b519-015a-436d-aa3c-af53492825a1,2023-09-29,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+gsk-1174,GSK,1174,Selzentry,46f30ac5-c96b-429e-976d-8c5ee1c0761b,2022-09-26,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+gsk-1175,GSK,1175,Epzicom,080e3423-5962-4465-8e78-cd8793699336,2010-07-01,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-1176,GSK,1176,Epivir,89226149-47fa-4f7d-bb1f-1aa7034486b8,2024-08-15,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+gsk-1178,GSK,1178,Combivir,16da660b-9981-4d24-a14a-94c7744fce4f,2023-08-22,2 to 30 °C,room,Swallowed as a tablet,2026-12-29
+gsk-143,GSK,143,Apretude,4338428e-43d4-4e02-ac9d-bd98e738a7da,2026-11-16,2 to 25 °C,room,Injected into a muscle,2026-12-29
+gsk-144,GSK,144,Cabenuva,1698baf3-f895-4c42-a1b1-e9ee3f20da36,2026-11-16,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-30
+gsk-160,GSK,160,Lamictal Xr,3e2c9a35-6a39-41d7-ad84-3c0bb8894b09,2025-10-10,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-164,GSK,164,Rukobia,a21006b7-6d6f-4f06-81b4-17978756452b,2024-02-13,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-172,GSK,172,Tivicay Pd,63df5af3-b8ac-4e76-9830-2dbb340af922,2026-08-25,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-173,GSK,173,Triumeq Pd,2997739a-aa91-42aa-a206-a70e2db7b84f,2024-07-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-188,GSK,188,Blujepa,80b57cfe-7819-4d95-a57d-014af42f118d,2026-02-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-200,GSK,200,Dovato,68e45422-43ed-4cfb-9356-fae88d14a53a,2025-10-29,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gsk-230,GSK,230,Juluca,806653d1-bf35-4924-b999-ad5d21821cc1,2025-10-29,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-254,GSK,254,Ojjaara,4a672fd1-eb7b-4aa9-9b23-845e4b5dc400,2026-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-291,GSK,291,Tivicay,485bc9db-8665-9f5a-e063-6394a90a7921,2026-05-22,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-293,GSK,293,Triumeq Pd,2997739a-aa91-42aa-a206-a70e2db7b84f,2024-07-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-297,GSK,297,Utebzi,f0511453-5f6f-4e3a-b7d0-a5cfde985656,2026-06-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-306,GSK,306,Vocabria,66d450fb-cca4-476c-b0c7-c0730e3e4cf3,2026-11-16,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+gsk-314,GSK,314,Zejula,b7f675e2-159c-490c-b6f4-3f16d9492b7d,2026-07-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-332,GSK,332,Engerix-B,2ec65f7e-4aa2-4b41-b578-885ea59d6e9d,2026-05,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-30
+gsk-334,GSK,334,Havrix,f9499a4d-1288-4bd3-9d59-1d72092c38cd,2026-05,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-30
+gsk-338,GSK,338,Infanrix,de16dd6a-859b-4180-c6af-f930be14f26a,2026-05-14,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-343,GSK,343,Twinrix,18e8f9fc-4d62-4d30-4ab7-bac03336171e,2026-05-14,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-346,GSK,346,Pediarix,dd047022-e51c-4aa1-bd68-bc23161c3ce3,2026-09-18,,,Injected into a muscle,2026-12-29
+gsk-370,GSK,370,Boostrix,cd98bff9-4602-4268-d68d-029a14a5513b,2026-07-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-3778,GSK,3778,Hibsago,2cca7226-d8f9-4917-8d10-83e216acf393,2026-10-20,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+gsk-380,GSK,380,Kinrix,6b5f89e9-1292-4f13-5590-44c874bf299c,2026-05-14,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-382,GSK,382,Rotarix,f3182470-1965-4e20-dbaf-e3506f893ea5,2026-09-25,"Fridge, 2 to 8 °C",fridge,Taken by mouth,2026-12-29
+gsk-383,GSK,383,Menveo,2dc730d5-55fd-4e98-8c8a-daa7d8f872b0,2025-03-31,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-385,GSK,385,Hiberix,745ff8df-1618-4b76-9aa1-6f42752c0dda,2025-01-21,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-392,GSK,392,Bexsero,f70cf2fc-6e6d-4a74-9f7a-db8fec072fd7,2024-08-19,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-397,GSK,397,Shingrix,0280849d-5c78-4a9d-8941-4eab429f6bd8,2026-08-31,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-415,GSK,415,PRIORIX,95c6fdb6-b587-4413-92f9-d592b9f7a23e,2026-03-27,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+gsk-4177,GSK,4177,Jideytro,3760e421-b523-4d9b-e063-6394a90ab94b,2026-11-01,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-420,GSK,420,Arexvy,1e50f275-002e-413f-a840-66ee3cb3740c,2026-07-27,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-4262,GSK,4262,Nelkarmi,cbfdd79a-13c5-42f4-b8a2-4586f5b32c7b,2026-11-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+gsk-427,GSK,427,PENMENVY,6b2c9ee3-ae88-46f1-9b3f-fc9e9e716cbf,2025-08-01,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+gsk-451,GSK,451,Benlysta,2fa3c528-1777-4628-8a55-a69dae2381a3,2026-10-30,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+gsk-459,GSK,459,Blenrep,aef7c34c-fef8-407c-99c0-a68aded53c60,2025-10-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+gsk-521,GSK,521,Jemperli,095eab9f-545a-4f12-bfb7-19477fb901a5,2026-10-19,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+gsk-559,GSK,559,Nucala,fefb887c-e4ac-431e-8893-e9d1a5a63fea,2025-08-06,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+gsk-655,GSK,655,Exdensur,30332b20-2ac0-42ad-a775-d3ca7f5fe29f,2026-06-10,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+gsk-74,GSK,74,Anoro Ellipta,2dbd0671-c565-40c5-bf0f-e324db26799c,2023-06-02,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-75,GSK,75,Arnuity Ellipta,50f193ee-1691-486d-9370-a664df63695c,2023-10-18,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-76,GSK,76,Breo Ellipta,96428df1-ea05-431a-98d3-1ec2c4b63878,2024-11-07,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-77,GSK,77,Incruse Ellipta,dbb64747-1505-49d7-9a33-99dd402e96d3,2023-12-13,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+gsk-78,GSK,78,Trelegy Ellipta,b5a81d5a-4648-4c7a-951d-33c014a63c7e,2023-06-02,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+incy-1080,INCY,1080,Iclusig,16d804b6-4957-43ee-b18c-3b36ec37c5ac,2026-08-14,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+incy-1081,INCY,1081,Olumiant,866e9f35-9035-4581-a4b1-75a621ab55cf,2026-10-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+incy-158,INCY,158,Jakafi Xr,f1c82580-87ae-11e0-bc84-0002a5d5c51b,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+incy-226,INCY,226,Jakafi Xr,f1c82580-87ae-11e0-bc84-0002a5d5c51b,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+incy-262,INCY,262,Pemazyre,9e1f2222-1d89-4e63-989c-ccebe2ab1eb4,2026-06-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+incy-48,INCY,48,Opzelura,24da5509-6631-4795-9d42-273faecd08e7,2026-12-18,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+incy-539,INCY,539,Monjuvi,ec13ac6b-bfde-4e84-907a-83bd69584d95,2026-02-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+incy-549,INCY,549,Niktimvo,bb6dba23-e7a6-4765-a1e6-b9e277ce0381,2026-09-25,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+incy-654,INCY,654,Zynyz,109648d0-d30a-42fc-8273-39cb1540a751,2026-05-18,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+incy-767,INCY,767,Monjuvi,ec13ac6b-bfde-4e84-907a-83bd69584d95,2026-02-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+incy-768,INCY,768,TABRECTA,455892c3-d144-4ba8-9ab4-79cabff9876d,2026-10-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+ions-102,IONS,102,Zanvastro,af6ca330-46d3-4ed6-b2af-bd6db3133fd1,2026-09-14,"Fridge, 2 to 8 °C",fridge,Injected into the spinal fluid,2026-12-29
+ions-122,IONS,122,Dawnzera,3ff501e0-f75f-07da-e063-6294a90a0cb7,2026-08-31,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-30
+ions-132,IONS,132,Tryngolza,0f51aa8e-8475-8cf9-e063-6394a90a6848,2026-07-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-30
+iova-1181,IOVA,1181,Proleukin,f3c516ad-d405-4fbe-af6a-962080dbfa7d,2024-12-20,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+jnj-1182,JNJ,1182,Intelence,6a9cbc29-9f15-4b24-8d86-206b82887f3d,2023-08-15,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-1183,JNJ,1183,Concerta,1a88218c-5b18-4220-8f56-526de1a276cd,2026-04-20,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-1184,JNJ,1184,Zytiga,4e338e89-3cf2-48eb-b6e2-a06c608c6513,2025-03-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-1186,JNJ,1186,Risperdal,7e117c7e-02fc-4343-92a1-230061dfc5e0,2026-11-23,"Room temperature, 15 to 25 °C",room,Taken by mouth,2026-12-29
+jnj-1187,JNJ,1187,Elmiron,f0ba651e-3d8a-11df-8fbe-119855d89593,2024-09-18,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+jnj-1190,JNJ,1190,Invega,7b8e5b26-b9e4-4704-921b-3c3c0d159916,2025-01-31,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-1192,JNJ,1192,Ponvory,0c025ba8-ba51-272e-e063-6294a90ad120,2025-12-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-1193,JNJ,1193,Risperdal Consta,bb34ee82-d2c2-43b8-ba21-2825c0954691,2025-11-05,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+jnj-1194,JNJ,1194,Vermox,a720c424-517a-461b-8e13-6c37caf8aa3f,2021-10-05,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+jnj-1197,JNJ,1197,Caplyta,db730b06-6351-47fd-8183-e61e61bbead5,2025-12-15,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+jnj-1201,JNJ,1201,Opsumit,1e484a50-55db-4b85-8c57-6cd1b0353abd,2025-04-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-141,JNJ,141,Spravato,d81a6a79-a74a-44b7-822c-0dfa3036eaed,2026-09-22,"Room temperature, 20 to 25 °C",room,Sprayed into the nose,2026-12-29
+jnj-145,JNJ,145,Invega Hafyera,6cd61892-d2cb-434d-83ed-5c1b2c4e7a0b,2025-02-18,"Room temperature, 20 to 25 °C",room,Injected into a muscle,2026-12-29
+jnj-146,JNJ,146,Invega Sustenna,1af14e42-951d-414d-8564-5d5fce138554,2025-02-14,"Room temperature, 25 °C",room,Injected into a muscle,2026-12-29
+jnj-149,JNJ,149,Prezista,814301f9-c990-46a5-b481-2879a521a16f,2026-12-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-153,JNJ,153,Inlexzo,3aef8dbc-34d0-4150-89f0-3b16cf0fbfdb,2026-10-26,"Room temperature, 20 to 25 °C",room,,2026-12-29
+jnj-157,JNJ,157,Invokamet Xr,6868666b-c25e-40d1-9d1f-306bbe9390c1,2026-08-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-169,JNJ,169,Edurant Ped,03880372-2c68-45c6-a53a-f420c49541d6,2025-08-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-177,JNJ,177,Akeega,8245a990-3268-4613-b5c5-9537858a1eb9,2025-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-181,JNJ,181,Balversa,2a8aa5c0-6c92-4566-8c45-e8f4d1fc20ee,2025-10-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-206,JNJ,206,Erleada,d1cda4f7-cb33-46ea-b9ac-431f6452b1a5,2026-07-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-217,JNJ,217,Icotyde,aee3c963-edc0-4252-8769-cdf6c7cdc21a,2026-11-19,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-222,JNJ,222,Invokana,4e946ba3-02c4-4a10-9d5e-f2d87b534dc3,2026-09-21,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-266,JNJ,266,Prezcobix,9c38fdb6-d0ba-4f16-a0e3-85d9ec334d9f,2026-02-01,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-276,JNJ,276,Sirturo,1534c9ae-4948-4cf4-9f66-222a99db6d0e,2025-10-17,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-288,JNJ,288,Symtuza,85a17d00-6b7c-41ea-a6b3-5ad924820dab,2026-12-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-311,JNJ,311,Xarelto,10db92f9-2300-4a80-836b-673e1ae91610,2026-09-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-3779,JNJ,3779,Topamax,21628112-0c47-11df-95b3-498d55d89593,2026-03-12,"Room temperature, 15 to 30 °C",room,Taken by mouth,2026-12-29
+jnj-4085,JNJ,4085,Simponi Simponi Aria,f86cb4a7-c358-4136-ae57-b32bda9bba00,2026-11-02,"Fridge, 2 to 8 °C",fridge,Injected under the skin; Aria into a vein,2026-12-29
+jnj-4119,JNJ,4119,Rybrevant / Lazcluze,9e58b045-e352-4f62-99bf-77fae1bebc69,2026-12-18,"Fridge, 2 to 8 °C",fridge,Under the skin or into a vein; Lazcluze by mouth,2026-12-29
+jnj-472,JNJ,472,Darzalex,a4d0efe9-5e54-467e-9eb4-56fa7d53b60b,2026-11-10,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+jnj-473,JNJ,473,Darzalex Faspro,4bb241af-4299-4373-8762-2d6709515db0,2026-10-12,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+jnj-514,JNJ,514,Imaavy,8886274c-f2b2-48af-85c1-2f90bfe304b8,2026-08-21,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+jnj-589,JNJ,589,Remicade,a0a046c1-056d-45a9-bfd9-13b47c24f257,2025-06-03,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+jnj-606,JNJ,606,Simponi Aria,9e260a47-55af-4c92-8d88-a86ccc767fff,2025-09-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+jnj-612,JNJ,612,Stelara,c77a9664-e3bb-4023-b400-127aa53bca2b,2026-09-08,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+jnj-617,JNJ,617,Talvey,9001355e-003d-4d4e-b4ce-337e0fd14952,2026-12-15,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+jnj-621,JNJ,621,Tecvayli,54e0f974-ccee-44ea-9254-40e9883cee1e,2026-12-14,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+jnj-629,JNJ,629,Tremfya,1e6dc9ae-1c4c-42d9-87aa-c315ecc51b56,2026-10-20,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+jnj-723,JNJ,723,Edurant Ped,03880372-2c68-45c6-a53a-f420c49541d6,2025-08-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-726,JNJ,726,Concerta,1a88218c-5b18-4220-8f56-526de1a276cd,2026-04-20,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-727,JNJ,727,IMBRUVICA,0dfd0279-ff17-4ea9-89be-9803c71bab44,2025-10-21,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+jnj-729,JNJ,729,Invega Sustenna,1af14e42-951d-414d-8564-5d5fce138554,2025-02-14,"Room temperature, 25 °C",room,Injected into a muscle,2026-12-29
+jnj-730,JNJ,730,UPTRAVI,a7a23b87-f892-4e2c-8e2e-ebf841220f90,2026-05-28,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+jnj-731,JNJ,731,Prezista,814301f9-c990-46a5-b481-2879a521a16f,2026-12-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+jnj-90,JNJ,90,Yondelis,472bd78e-be17-4b9d-90f4-9482c3aec9ff,2026-01-06,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+lly-1204,LLY,1204,Amyvid,bb5a5043-0f51-11df-8a39-0800200c9a66,2025-12-11,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+lly-1206,LLY,1206,Reyvow,aea3358c-ff41-4490-9e6d-c7bf7b3de13f,2026-01-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-1207,LLY,1207,Evista,fcaaa6dc-74e8-4fb8-800c-5574bf0f8de9,2026-02-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-1208,LLY,1208,Forteo,aae667c5-381f-4f92-93df-2ed6158d07b0,2026-08-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-1209,LLY,1209,Tauvid,b483abad-5230-462a-adfb-1a65160f01d0,2025-12-30,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+lly-1210,LLY,1210,Cialis,bcd8f8ab-81a2-4891-83db-24a0b0e25895,2026-06-03,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-1211,LLY,1211,Strattera,309de576-c318-404a-bc15-660c2b1876fb,2026-06-30,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+lly-1212,LLY,1212,Jardiance,59ed43d9-b4e0-72a2-e063-6394a90a327d,2026-08-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-126,LLY,126,Mounjaro,d2d7da5d-ad07-4228-955f-cf7e355c8cc0,2026-12-08,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-138,LLY,138,Zepbound,487cd7e7-434c-4925-99fa-aa80b1cc776b,2026-12-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-212,LLY,212,Foundayo,8ac446c5-feba-474f-a103-23facb9b5c62,2026-12-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-220,LLY,220,Inluriyo,5bc172e4-e8a2-441a-be52-279a7f890196,2026-09-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-255,LLY,255,Olumiant,866e9f35-9035-4581-a4b1-75a621ab55cf,2026-10-09,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-303,LLY,303,Verzenio,be4bc0de-0fdc-4d46-8d25-be43c79e6a06,2026-09-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-319,LLY,319,Onswik,6e02229e-262c-4e25-9240-9e9de4eb7c1d,2026-09-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-33,LLY,33,Retevmo,7fa848ba-a59c-4144-9f52-64d090f4d828,2026-11-16,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+lly-3783,LLY,3783,Jaypirca,bd551845-0878-49a4-860f-839b83f6b801,2026-10-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+lly-450,LLY,450,Basaglar,0ad21db3-2b1c-4ed9-a687-bdd6a74d0aae,2026-06-16,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-471,LLY,471,Cyramza,c6080942-dee6-423e-b688-1272c2ae90d4,2026-06-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+lly-475,LLY,475,Ebglyss,7a774ea2-acde-4aaa-9a8f-ccba5a5b1d5f,2026-09-30,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-480,LLY,480,Emgality,33a147be-233a-40e8-a55e-e40936e28db0,2026-06-05,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-486,LLY,486,Erbitux,8bc6397e-4bd8-4d37-a007-a327e4da34d9,2026-04-16,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+lly-502,LLY,502,Humalog,c8ecbd7a-0e22-4fc7-a503-faa58c1b6f3f,2026-06-16,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+lly-503,LLY,503,Humalog Kwikpen,51d3dc11-52b9-4296-a2f4-58c770d4448d,2024-01-24,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+lly-506,LLY,506,Humatrope,a774e1ae-3997-49ee-8b0e-99a2b315d409,2026-08-20,"Fridge, 2 to 8 °C",fridge,Injected under the skin or into a muscle,2026-12-29
+lly-509,LLY,509,Humulin 70/30,e245e0c5-b2d6-418b-baa4-1c3324292885,2026-06-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-527,LLY,527,Kisunla,190352d4-ef62-4679-b4fa-e846e2766afa,2026-10-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+lly-537,LLY,537,Lyumjev,c5a056e2-b568-4ca6-9ed8-79c010942d00,2026-06-16,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+lly-567,LLY,567,Omvoh,472cbe04-263e-433d-9a0f-58c1b50b715a,2026-06-16,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+lly-593,LLY,593,Rezvoglar,f6af8706-2058-4fe1-99c8-43684c20bfa2,2024-08-09,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-616,LLY,616,Taltz,ac96658a-d7dc-4c7c-8928-2adcdf4318b2,2026-01-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-632,LLY,632,Trulicity,463050bd-2b1c-40f5-b3c3-0a04bb433309,2026-11-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lly-663,LLY,663,Humulin N,f6edd793-440b-40c2-96b5-c16133b7a921,2026-06-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+lnth-108,LNTH,108,Neuraceq,b0915068-cfd4-4d72-b9f8-7e31fe83cd1e,2026-07-24,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+lnth-1217,LNTH,1217,Thallous Chloride Tl 201,0da81fc0-a137-46d3-9378-d8053a82e61a,2025-12-22,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+lnth-65,LNTH,65,Definity,8ab9c79c-1b5c-4e86-899c-cc74686f070a,2024-03-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-105,MRK,105,Bridion,5171d883-fe8f-482c-97ab-40b00975b64a,2026-03-13,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+mrk-1220,MRK,1220,Sivextro,75672079-589f-451a-bdbf-eaebcfcc80a9,2026-02-27,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+mrk-1221,MRK,1221,Temodar,046a9011-3911-4d3f-a15f-fbb56d5aad56,2026-02-20,"Room temperature, 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+mrk-1223,MRK,1223,Stromectol,681888c9-af79-4b7d-ae80-c3f4f6f1effd,2024-09-20,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+mrk-1224,MRK,1224,Noxafil,b073b082-7b57-4423-8c06-4fd4263d6f84,2026-02-13,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+mrk-1227,MRK,1227,Zepatier,164dc02a-9180-426a-b8b5-04ab39d2bbd4,2026-03-13,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-1228,MRK,1228,Emend for injection,8d66803a-6811-4c29-9c57-e16acfa87f21,2026-02-20,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-1230,MRK,1230,Invanz,33f3b99b-fa82-42e0-26bf-f49891ae3d22,2026-02-04,"Room temperature, up to 25 °C",room,Given into a vein or into a muscle,2026-12-29
+mrk-1232,MRK,1232,Zerbaxa,70ac1d90-eff3-4f0b-9f46-5846c571b32f,2026-05-12,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-1238,MRK,1238,Celestone,95a19c2f-c329-4ce1-a0a7-174814aac3ad,2026-04-24,"Room temperature, 25 °C",room,,2026-12-29
+mrk-1239,MRK,1239,Crixivan,83aeddf8-6fed-487c-858b-2240f0a0e8af,2012-06-14,"Room temperature, 15 to 30 °C",room,Swallowed as a capsule,2026-12-29
+mrk-1244,MRK,1244,Dificid,dd966338-c820-4270-b704-09ef75fa3ceb,2024-10-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-1246,MRK,1246,Lenvima,f4bedd21-efde-44c6-9d9c-b48b78d7ed1e,2026-10-14,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+mrk-147,MRK,147,Ohtuvayre,e6433c98-41a0-4f99-8f7f-d0e9db6e3f40,2026-10-13,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+mrk-159,MRK,159,Janumet Xr,64beb3d2-3aeb-4cd5-ba11-dacf6c9a5b50,2026-08-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-18,MRK,18,Emend,696f9e80-9cae-403b-de9e-078343ce4713,2024-07-05,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+mrk-183,MRK,183,Belsomra,e5b72731-1acb-45b7-9c13-290ad12d3951,2025-03-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-198,MRK,198,Delstrigo,cd1e9f84-607a-46d3-b01e-2736018d67b6,2026-07-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-219,MRK,219,Idvynso,11aaeb53-9848-433c-be7f-db8a5bc0b26f,2026-04-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-227,MRK,227,Janumet,d19c7ed0-ad5c-426e-b2df-722508f97d67,2026-08-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-228,MRK,228,Januvia,1b03c82f-b52e-4092-b9dc-f2c9b0d6ab40,2026-07-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-263,MRK,263,Pifeltro,76ce1f00-28c0-4314-bd2c-d473fe3d0970,2026-07-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-275,MRK,275,Segluromet,a6aeb99a-ce49-4125-90ce-642df3f1ebad,2026-08-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-280,MRK,280,Steglatro,e6f3e718-bb99-48f1-ab94-b9f0af05fed6,2026-06-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-281,MRK,281,Steglujan,c2c553d8-5a9d-4366-bf53-8bdb5a876d19,2026-06-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-302,MRK,302,Verquvo,17056d73-1b1b-4bf2-9c07-b7a9367f0d6d,2026-01-21,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-310,MRK,310,Welireg,13e15ee0-d679-4fa9-9430-e2e2170474da,2026-11-06,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-321,MRK,321,"Recombivax, Recombivax Hb",4c4c3b6a-0522-51a3-e063-6394a90ac5ed,2026-03-05,,,Injected under the skin or into a muscle,2026-12-29
+mrk-323,MRK,323,M-M-R Ii,0a9e384f-e717-436b-b9a0-15e53cef0862,2026-12-04,−50 to 8 °C,frozen,Injected under the skin or into a muscle,2026-12-29
+mrk-327,MRK,327,Pneumovax 23,bb362a20-6d91-4ae8-bebb-9ee8b2591814,2024-10-24,"Fridge, 2 to 8 °C",fridge,Injected under the skin or into a muscle,2026-12-29
+mrk-331,MRK,331,Pedvaxhib,9dff46c6-4b15-4d10-aca6-d5ef3735a530,2024-10-22,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-335,MRK,335,Varivax,524cf052-e90e-4595-af0a-608edbe9bd31,2026-12-04,"Frozen, −50 to −15 °C",frozen,Injected under the skin,2026-12-29
+mrk-336,MRK,336,Vaqta,89191ae9-7f2b-4206-8397-bf7fce3436ac,2025-09-16,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-371,MRK,371,Proquad,73eae9fc-507b-4c9c-883d-63eb2e3cc6f6,2026-12-04,"Frozen, −50 to −15 °C",frozen,Injected under the skin or into a muscle,2026-12-29
+mrk-373,MRK,373,Rotateq,aaf3b24e-85fd-43ee-b657-2ee4df312ec3,2026-05-15,"Fridge, 2 to 8 °C",fridge,Taken by mouth,2026-12-29
+mrk-375,MRK,375,Gardasil,30952400-0572-4431-9150-3a41affffb9a,2025-04-02,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-3784,MRK,3784,Recarbrio,be32f468-738b-40df-a425-591e12f65159,2025-12-09,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+mrk-3785,MRK,3785,Primaxin,f41d8abd-7792-4918-1b93-bd83ea01955e,2024-07-05,"Room temperature, up to 25 °C",room,Given into a vein,2026-12-29
+mrk-3786,MRK,3786,Cancidas,3bad23a6-09a6-4194-9182-093ed61bc71c,2024-10-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-389,MRK,389,Gardasil 9,a21f4f4b-b891-4f25-b747-cb9ec7d865d6,2026-07-13,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-403,MRK,403,Ervebo,2b1db7a1-c3f2-42e5-8499-91724edbf65e,2026-04-20,"Frozen, −80 to −60 °C",frozen,Injected into a muscle,2026-12-29
+mrk-412,MRK,412,Vaxneuvance,1158fa93-ef41-4a29-8252-9251f94c53c8,2026-06-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-425,MRK,425,CAPVAXIVE,1a264c2f-d2f8-4ab5-bc5e-fbed0001ede6,2026-06-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-46,MRK,46,Zolinza,cd86ee78-2781-468b-930c-3c4677bcc092,2024-11-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+mrk-483,MRK,483,Enflonsia,c9004a92-40e8-4cdb-b22d-d07929f8fc3b,2026-10-14,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-496,MRK,496,Follistim AQ,48489027-e52b-4b10-ae74-4ba03839150c,2026-05-26,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+mrk-525,MRK,525,Keytruda,9333c79b-d487-4538-a9f0-71b91a02b287,2026-10-16,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-526,MRK,526,Keytruda Qlex,097d166f-b73b-41d3-9b37-7653cd2a0c41,2026-10-16,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+mrk-584,MRK,584,Pregnyl,1e94155f-19be-4944-b197-be4edbb4faf9,2025-12-02,"Room temperature, 15 to 25 °C",room,Injected into a muscle,2026-12-29
+mrk-643,MRK,643,Winrevair,21693ee2-cd23-4137-ac67-066bb3a4a9b7,2026-09-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+mrk-652,MRK,652,Zinplava,8f479bfe-2bfa-4cc5-9aee-1357364480b0,2024-11-12,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+mrk-71,MRK,71,Prevymis,1b49df80-be4f-47e0-a0b7-123f3e69395b,2026-01-14,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+mrk-733,MRK,733,Gardasil 9,a21f4f4b-b891-4f25-b747-cb9ec7d865d6,2026-07-13,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+mrk-734,MRK,734,Proquad,73eae9fc-507b-4c9c-883d-63eb2e3cc6f6,2026-12-04,"Frozen, −50 to −15 °C",frozen,Injected under the skin or into a muscle,2026-12-29
+mrk-735,MRK,735,Verquvo,17056d73-1b1b-4bf2-9c07-b7a9367f0d6d,2026-01-21,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-737,MRK,737,Reblozyl,82f4d266-3f52-41eb-86ba-0abf3cf468e8,2026-10-20,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+mrk-738,MRK,738,Lynparza,741ff3e3-dc1a-45a6-84e5-2481b27131aa,2025-07-10,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrk-740,MRK,740,Isentress / Isentress HD,89a5ec53-d956-4329-8004-0f40f51c88a3,2024-10-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+mrna-416,MRNA,416,Spikevax,f96b315c-fa57-4876-a7e5-a9b584d8e6e6,2026-08-17,"Frozen, −50 to −15 °C",frozen,Injected into a muscle,2026-12-29
+mrna-424,MRNA,424,mresvia,e5c837e7-41e8-496a-9c85-6b0453b35948,2026-08-07,"Frozen, −40 to −15 °C",frozen,Injected into a muscle,2026-12-29
+mrna-428,MRNA,428,mnexspike,97c27eb6-1d2e-4953-afac-882ada70c6f8,2026-08-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+nbix-166,NBIX,166,Vykat Xr,0e745e85-9512-e360-e063-6394a90aebf1,2025-03-26,"Room temperature, 20 to 25 °C",room,,2026-12-29
+nbix-17,NBIX,17,Crenessity,fd3a6fbd-9137-428a-ba46-df6606f07d28,2024-12-24,"Room temperature, 15 to 25 °C",room,Taken by mouth,2026-12-29
+nbix-23,NBIX,23,Ingrezza,4c970164-cafb-421f-9eb5-c226ef0a3417,2026-04-17,"Room temperature, 15 to 30 °C",room,Swallowed as a capsule,2026-12-29
+nvo-1247,NVO,1247,Zegalogue,14704879-872c-4967-8779-04a3bbdfb4e6,2023-01-01,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-1248,NVO,1248,Vagifem,e5ad3cf6-dd96-4e64-af21-c1eee38d0b88,2025-02-10,"Room temperature, 20 to 25 °C",room,Placed in the vagina,2026-12-29
+nvo-1249,NVO,1249,Macrilen,aeb30f1a-4815-47ae-a2cb-b6b4e26372e1,2026-02-18,"Fridge, 2 to 8 °C",fridge,Taken by mouth,2026-12-29
+nvo-1250,NVO,1250,Activella,d4b0c1dd-aae9-4ca2-958c-71dbe5d0fab0,2023-11-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvo-128,NVO,128,Ozempic,adec4fd2-6858-4c99-91d4-531f5f2a2d79,2026-12-24,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-30
+nvo-130,NVO,130,Saxenda,3946d389-0926-4f77-a708-0acb8153b143,2026-12-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-133,NVO,133,Victoza,5a9ef4ea-c76a-4d34-a604-27c5b505f5a4,2026-12-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-136,NVO,136,Wegovy,ee06186f-2aa3-4990-a760-757579d8f77b,2026-12-24,"Fridge, 2 to 8 °C",fridge,"Taken by mouth, or given under the skin",2026-12-29
+nvo-339,NVO,339,"Novoseven, Novoseven Rt",ea65c32f-8518-4383-b621-17056c0eebc0,2020-07-10,2 to 25 °C,room,Given into a vein,2026-12-29
+nvo-3392,NVO,3392,Fiasp,834e7efc-393f-4c55-9125-628562a8a5cf,2023-06-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-387,NVO,387,Tretten,8664978e-1814-4930-aca5-97a24455f6df,2020-06-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvo-388,NVO,388,Novoeight,0a19a631-f494-48ac-8cab-7d572bf7b03d,2020-07-31,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvo-396,NVO,396,Rebinyn,0ea37235-35fd-410d-b8c4-40ba15fe1294,2022-08-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvo-401,NVO,401,Esperoct,562f94e8-825f-4d7f-b93c-b783ac3a43bc,2024-07-01,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvo-4042,NVO,4042,Rybelsus,27f15fac-7d98-4114-a2ec-92494a91da98,2026-12-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-30
+nvo-442,NVO,442,Alhemo,156f6404-1f6f-417f-bcf8-f07a27a82cc1,2025-07-01,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-4585,NVO,4585,Glemway,74b84f50-f8c6-43f9-97a0-5e3f83b4990e,2026-12-17,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-494,NVO,494,Fiasp,834e7efc-393f-4c55-9125-628562a8a5cf,2023-06-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-530,NVO,530,Levemir,82192527-99aa-4b53-8ce9-9173668d309c,2024-10-09,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-551,NVO,551,Norditropin,1058e17c-9261-459c-a3e6-fae38d196c14,2025-07-07,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-552,NVO,552,Novolin 70/30,508a2763-3cb7-4be5-9e53-544e84cd9b1f,2022-11-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-553,NVO,553,Novolin N,82f1445c-b2c6-445a-82cf-ba8825fac776,2022-11-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-555,NVO,555,Novolog,3a1e73a2-3009-40d0-876c-b4cb2be56fc5,2023-02-28,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+nvo-557,NVO,557,Novolog Mix 70/30,1861fcee-7673-4afe-a206-08fa05c0add2,2023-02-28,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-610,NVO,610,Sogroya,eadd03b4-adc3-4b88-8a24-9d205c5b85aa,2026-11-20,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-630,NVO,630,Tresiba,e8ccd2f4-6ba9-4839-87f8-4742dc9b1c17,2024-02-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-647,NVO,647,Xultophy 100/3.6,21335fe4-d395-4501-ac2a-2f20d7520da9,2026-12-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-657,NVO,657,Awiqli,5162b93e-5775-4581-a5e9-e8783ae0acd7,2026-03-26,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-666,NVO,666,Novolin R,aee7f1f3-612c-4027-8ce9-4fd1f41eed71,2022-11-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-749,NVO,749,Novolin 70/30,508a2763-3cb7-4be5-9e53-544e84cd9b1f,2022-11-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-753,NVO,753,Novolog Mix 70/30,1861fcee-7673-4afe-a206-08fa05c0add2,2023-02-28,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-754,NVO,754,Novolog,3a1e73a2-3009-40d0-876c-b4cb2be56fc5,2023-02-28,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+nvo-756,NVO,756,Xultophy 100/3.6,21335fe4-d395-4501-ac2a-2f20d7520da9,2026-12-21,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvo-757,NVO,757,"Novoseven, Novoseven Rt",ea65c32f-8518-4383-b621-17056c0eebc0,2020-07-10,2 to 25 °C,room,Given into a vein,2026-12-29
+nvo-99,NVO,99,Rivfloza,ace9d4bc-4d20-4beb-9e9d-888690424833,2025-03-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-125,NVS,125,Leqvio,6fc0afca-4513-4c35-b594-6544aee29a44,2026-08-19,"Room temperature, 20 to 25 °C",room,Injected under the skin,2026-12-29
+nvs-1253,NVS,1253,Tobradex,7f310e0e-0d3b-493d-b6c4-238493a2a9b9,2026-07-22,2 to 25 °C,room,Put on the eye,2026-12-29
+nvs-1254,NVS,1254,Sandimmune,5e5926a7-1de0-4b54-a5c0-286b6200ff82,2026-07-10,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+nvs-1255,NVS,1255,Focalin Xr,9cf76f62-48aa-4065-94fd-6fc910391ab5,2025-09-23,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-1256,NVS,1256,Hycamtin,b23b46f5-c276-47f5-8bbd-940680b3f579,2023-09-18,"Fridge, 2 to 8 °C",fridge,Swallowed as a capsule,2026-12-29
+nvs-1257,NVS,1257,Xiidra,8589d376-ac10-4ddb-9c53-2e0c8d5675c4,2025-08-18,"Room temperature, 20 to 25 °C",room,Eye drops,2026-12-29
+nvs-1258,NVS,1258,Maxitrol,ecfb954f-5554-0ad2-e053-2995a90a7516,2025-10-24,8 to 27 °C,room,Eye drops,2026-12-29
+nvs-1259,NVS,1259,Sandostatin,4e2c9856-1836-49f0-9472-4dbeeb408f39,2026-07-22,"Fridge, 2 to 8 °C",fridge,Under the skin or into a vein; LAR into a muscle,2026-12-29
+nvs-1260,NVS,1260,Ilevro,10f411d3-a81e-074a-e063-6294a90ab547,2026-04-01,2 to 25 °C,room,Eye drops,2026-12-29
+nvs-1261,NVS,1261,Exjade,3495a70c-870c-4968-940e-8baea152cf85,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1262,NVS,1262,Coartem,7866ec19-dfac-47d4-a53f-511a12643cbf,2026-03-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1263,NVS,1263,Neoral,94461af3-11f1-4670-95d4-2965b9538ae3,2026-08-10,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+nvs-1265,NVS,1265,Tegretol,8d409411-aa9f-4f3a-a52c-fbcb0c3ec053,2026-08-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1267,NVS,1267,Exforge Hct,18d7820d-471f-4ee2-9ec6-25d8d27c77de,2026-10-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1268,NVS,1268,Desferal,38eff751-96c5-c48a-e063-6294a90a0e48,2026-11-19,"Room temperature, 20 to 25 °C",room,Given into a vein or under the skin,2026-12-29
+nvs-1269,NVS,1269,Gleevec,211ef2da-2868-4a77-8055-1cb2cd78e24b,2026-12-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1271,NVS,1271,Exforge,d0caec89-96ec-411d-a933-63eda74a6da7,2026-02-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1273,NVS,1273,Myfortic,eed26501-890d-4ff6-88e7-6dbea4726e53,2026-07-29,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1274,NVS,1274,Diovan,5ddba454-f3e6-43c2-a7a6-58365d297213,2026-08-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1277,NVS,1277,Trileptal,4c5c86c8-ab7f-4fcf-bc1b-5a0b1fd0691b,2026-10-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1278,NVS,1278,Diovan Hct,d76a0419-05ee-437e-884c-65807aea9569,2026-02-13,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1279,NVS,1279,Lamprene,2e07448f-f888-4747-80ab-570c1b621250,2026-08-17,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-1280,NVS,1280,Triesence,2267978c-72ad-9229-e063-6394a90a09d0,2026-06-05,4 to 25 °C,room,Eye drops,2026-12-29
+nvs-1281,NVS,1281,Sandostatin Lar,d0b7fe9e-7000-4b79-ba3b-291ce92c14f9,2026-12-18,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+nvs-1284,NVS,1284,Votrient,eeaaaf38-fb86-4d9f-a19d-0f61daac2fd7,2026-11-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1286,NVS,1286,Exelon,07c12e14-bbd5-4ec8-84e4-fbe7b5ba10e0,2024-05-08,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+nvs-1287,NVS,1287,Femara,82b77d74-085f-45ac-a7dd-1f5c038bf406,2026-06-11,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1289,NVS,1289,Lamisil,21f1bf77-4338-4b75-b513-80a0d98a722a,2025-12-12,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+nvs-1301,NVS,1301,Vasocon,0f25812f-96ab-44f4-bacf-2eb012cbddc7,2006-08-31,"Room temperature, 15 to 30 °C",room,Eye drops,2026-12-29
+nvs-1303,NVS,1303,Ocupress,5f82e53e-d6db-432f-af68-9de88d1b1720,2006-09-19,"Room temperature, 15 to 25 °C",room,Eye drops,2026-12-29
+nvs-1304,NVS,1304,Foradil,04212000-ec03-42a3-8b9e-3a28237f415e,2012-03-01,"Fridge, 2 to 8 °C",fridge,Inhaled,2026-12-29
+nvs-1311,NVS,1311,Miochol,e701ef07-9499-4b56-931f-f4eb3eedbe24,2023-03-17,4 to 25 °C,room,,2026-12-29
+nvs-1312,NVS,1312,Patanase,24fb7339-f5a9-4d02-a492-43617729412b,2012-01-16,4 to 25 °C,room,Sprayed into the nose,2026-12-29
+nvs-1316,NVS,1316,Vivelle,5ccb77f9-d47b-4381-ad5c-5b92524e1c4a,2026-10-30,"Room temperature, 20 to 25 °C",room,Worn on the skin as a patch,2026-12-29
+nvs-1320,NVS,1320,Lioresal,6f3bdcc0-ffc8-4911-8c35-958c8103a2c5,2022-12-09,Up to 30 °C,room,Injected into the spinal fluid,2026-12-29
+nvs-1330,NVS,1330,Voltaren,32b988ec-61f9-603f-e054-00144ff88e88,2023-03-31,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-1331,NVS,1331,Zortress,e082a024-7850-400b-a5c2-2a140612562a,2026-09-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-176,NVS,176,Afinitor,2150f73a-179b-4afc-b8ce-67c85cc72f04,2026-06-01,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-20,NVS,20,Fabhalta,a76b5845-6e21-4d3b-ad07-cd8df1b60bee,2026-12-08,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-203,NVS,203,Egaten,5552884e-10ea-450c-9658-d3d4f33c946e,2026-06-04,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+nvs-204,NVS,204,Entresto,000dc81d-ab91-450c-8eae-8eb74e72296f,2026-11-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-21,NVS,21,Gilenya,cc9e1c8c-0e2b-44e2-878b-27057f786be9,2026-07-22,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-225,NVS,225,Jadenu,fee89140-fff1-4443-9f42-24ac004fcda1,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-233,NVS,233,Kisqali,aaeaef94-f3f5-4367-8ea2-b181d7be2da8,2026-07-01,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-247,NVS,247,Mayzent,44492772-5aed-4627-bd85-e8e89f308bb3,2026-06-30,"Fridge, 2 to 8 °C",fridge,Swallowed as a tablet,2026-12-29
+nvs-268,NVS,268,Promacta,7714a0ed-34bb-46e6-a0a5-b363908b22c2,2026-12-18,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+nvs-271,NVS,271,Rhapsido,e5e89bff-6ced-4165-acc5-fb13136b3a3d,2026-11-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-274,NVS,274,Scemblix,e33001e7-3650-42b1-ae56-cddb5c43aa2b,2026-09-22,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-295,NVS,295,Tykerb,eee37f88-ec6a-4c30-b8aa-e2c71f93088c,2026-01-27,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-298,NVS,298,Vanrafia,9a7e7f85-bfd0-44a0-beda-3bcfa8215c64,2026-06-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-317,NVS,317,Zykadia,fff5d805-4ffd-4e8e-8e63-6f129697563e,2026-10-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-3459,NVS,3459,Lescol,e38126a5-9d6a-422f-812c-a01610108162,2011-03-23,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-3477,NVS,3477,Tobrex,5b66bba3-cf97-4a9c-b618-ba5f277f20f6,2026-10-26,2 to 25 °C,room,Put on the eye,2026-12-29
+nvs-3587,NVS,3587,Lopressor,b5f4fed2-369c-4808-a682-8a5b8cfdbb4f,2026-01-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-3598,NVS,3598,Tofranil,e6aba45c-9e3c-4d14-82ce-fda3ba771fe1,2016-12-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-3599,NVS,3599,Cafergot,4db7eece-2eef-bc1b-e063-6394a90a98cb,2026-03-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-38,NVS,38,Tafinlar,fee1e6b1-e1a5-4254-9f2e-a70e0f8dbdea,2026-05-20,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+nvs-40,NVS,40,Tasigna,6093952a-5248-45cb-ad17-33716a411146,2026-12-03,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+nvs-4126,NVS,4126,Piqray Vijoice,638069a4-aee0-46c9-9e21-54ad449c163c,2026-12-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-436,NVS,436,Adakveo,b2b7f8b4-fe9a-4a86-8129-9e43f99a20c6,2026-06-04,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvs-446,NVS,446,Kesimpta,6a8a3f53-2062-48ff-9dbe-b939df133ca3,2026-04-01,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-453,NVS,453,Beovu,5d1dc1fa-a2d3-46ed-9e9a-c1a036590d3d,2026-10-26,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+nvs-4539,NVS,4539,Khondaya,b91656b2-3cbd-4b69-a716-80afd2095495,2026-12-14,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-467,NVS,467,Cosentyx,77c4b13e-7df3-42d4-81db-3d0cddb7f67a,2026-11-16,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+nvs-513,NVS,513,Ilaris,7d271f3b-e4f9-4d80-8dcf-28d49123f80e,2026-06-08,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-607,NVS,607,Simulect,1af01887-b69d-444b-91ed-ebfe12784440,2026-10-26,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+nvs-798,NVS,798,Xolair,7f6a2191-adfb-48b9-9bfa-0d9920479f0d,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-801,NVS,801,Lucentis,de4e66cc-ca05-4dc9-8262-e00e9b41c36d,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+nvs-803,NVS,803,Gleevec,211ef2da-2868-4a77-8055-1cb2cd78e24b,2026-12-08,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+nvs-86,NVS,86,Locametz,8683b06e-4901-4526-89ad-23a8fe2d1331,2026-01-15,2 to 25 °C,room,Given into a vein,2026-12-29
+nvs-87,NVS,87,Netspot,b2b3be70-17d8-4093-896c-f1c54a2cf242,2026-07-06,"Room temperature, up to 25 °C",room,Given into a vein,2026-12-29
+pfe-119,PFE,119,Xeljanz,68e3d6b2-7838-4d2d-a417-09d919b43e13,2026-11-10,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+pfe-1341,PFE,1341,Eucrisa,609b77de-1ca3-4783-b8f5-01a9c0f1d77d,2025-09-23,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+pfe-1342,PFE,1342,Revatio,3bb9363e-b28d-4019-8aae-539233dca214,2026-12-09,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+pfe-1343,PFE,1343,Inlyta,8a903e31-936e-4ed7-8a59-59f32374f338,2026-03-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1345,PFE,1345,Doxorubicin Hydrochloride,ed634b03-87cf-4a1c-a513-f34196dabd6f,2026-05-06,"Fridge, 2 to 8 °C",fridge,,2026-12-29
+pfe-1346,PFE,1346,Lyrica,60185c88-ecfd-46f9-adb9-b97c6b00a553,2020-06-15,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+pfe-1347,PFE,1347,Neurontin,97935fd9-1d4a-43b6-a5d9-de994591187b,2026-11-15,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+pfe-1348,PFE,1348,Zarontin,0e008f33-70a1-4bc6-b3a0-d45214418ab6,2026-05-25,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1349,PFE,1349,Tygacil,2ccdb48e-c14a-4eeb-348c-4920ccfd7465,2025-11-18,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+pfe-1350,PFE,1350,Fragmin,23527b8b-9b28-4e6d-9751-33b143975ac7,2026-12-08,"Room temperature, 20 to 25 °C",room,Injected under the skin,2026-12-29
+pfe-1351,PFE,1351,Arthrotec,600fe842-45d9-4d68-9ef2-456dbbebaa11,2025-08-14,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1352,PFE,1352,Nardil,513a41d0-37d4-4355-8a6d-a2c643bce6fa,2026-11-05,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1353,PFE,1353,Celontin,64a6ee88-c6b1-4e13-8208-b6772ef65a74,2026-04-07,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1354,PFE,1354,Bicillin C-R,ba7b9199-4710-4189-a85d-77ed75befe4d,2026-07-21,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-1355,PFE,1355,Premarin,258e1602-a3cf-4ccc-ca80-73dbbfb812ff,2026-06-04,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1356,PFE,1356,Bicillin L-A,012d46f1-d0a0-4676-a879-cd320297ab16,2026-07-21,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-1357,PFE,1357,Dilantin,db8c69b0-4697-433e-98c7-b0b2d2c52a83,2026-12-02,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1358,PFE,1358,Heparin Sodium,cece935c-1c0a-4949-b023-d6df3d53fbfa,2026-12-03,"Room temperature, 20 to 25 °C",room,Given into a vein or under the skin,2026-12-29
+pfe-1359,PFE,1359,Cerebyx,d4c36fad-0ba2-4cd4-9c5e-dcf843f38a5a,2025-08-28,"Fridge, 2 to 8 °C",fridge,Given into a vein or into a muscle,2026-12-29
+pfe-1360,PFE,1360,Zithromax,8d24bacb-feff-4c6a-b8df-625e1435387a,2026-09-09,Up to 30 °C,room,Given into a vein,2026-12-29
+pfe-1361,PFE,1361,Flagyl,a2883ca1-5a9a-4259-9d80-46ab67274384,2026-05-22,"Room temperature, 15 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1363,PFE,1363,Lomotil,f170584a-1072-4fd7-b1dc-6756703483b9,2026-02-23,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1364,PFE,1364,Cytomel,51452b31-ff68-4e0c-b982-c15502ebf1d3,2026-05-18,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1366,PFE,1366,Vizimpro,4ab27d2f-e385-4e9c-b324-fa69c10b855a,2026-06-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1367,PFE,1367,Idarubicin Hydrochloride,0a5a6d93-cc1e-4d7f-8da1-446c134503b3,2026-12-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-1368,PFE,1368,Caduet,164394b3-d7ba-4bbf-b64b-e2dd15735ea8,2026-09-30,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1369,PFE,1369,Chantix,f0ff4f27-5185-4881-a749-c6b7a0ca5696,2026-01-23,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1370,PFE,1370,Sutent,43a4d7f8-48ae-4a63-9108-2fa8e3ea9d9c,2026-02-20,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1373,PFE,1373,Xalkori,2a51b0de-47d6-455e-a94c-d2c737b04ff7,2026-10-29,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1374,PFE,1374,Silvadene,c437213a-1cd4-445e-a39f-bbcacb9f746f,2026-01-26,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+pfe-1376,PFE,1376,Cytotec,4ab12da7-5731-4e06-bf1c-bc3f2e711f12,2026-06-04,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1377,PFE,1377,Vyndamax,1b4121ee-a733-4456-a917-be2603477839,2026-05-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1379,PFE,1379,Pristiq,0f43610c-f290-46ea-d186-4f998ed99fce,2026-04-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1381,PFE,1381,Prempro,3aff3442-641c-4639-8273-cf0347d8e4c8,2021-02-05,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1382,PFE,1382,Levoxyl,758588c3-c63e-491b-0aa2-4f50d80cb174,2026-11-06,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1383,PFE,1383,Synarel,d0aa57cb-d2f4-46d7-af43-7c8b06aa81a6,2026-03-05,"Room temperature, 25 °C",room,Sprayed into the nose,2026-12-29
+pfe-1385,PFE,1385,Aldactone,0fed2822-3a03-4b64-9857-c682fcd462bc,2026-11-18,"Room temperature, up to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1388,PFE,1388,Azulfidine En-Tabs,b9ef541a-93c8-4428-ba45-398aa0b327d1,2026-10-27,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1389,PFE,1389,Cyklokapron,6e89a7d9-4da4-42aa-b7f8-c602c24eefe5,2025-09-03,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+pfe-1394,PFE,1394,Torisel,95b7dc92-2180-42f1-8699-3c28f609e674,2025-12-26,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-1395,PFE,1395,Viagra,0b0be196-0c62-461c-94f4-9a35339b4501,2017-12-15,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1397,PFE,1397,Norvasc,7367289c-b0b0-466a-83e2-558e2985c29f,2023-02-15,"Room temperature, 15 to 30 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1399,PFE,1399,Estring,110b9865-5a07-4d45-b560-e89947f12600,2026-04-23,"Room temperature, 15 to 25 °C",room,Placed in the vagina,2026-12-29
+pfe-140,PFE,140,Zavzpret,1191475f-e999-49f4-a805-93ad08596b1b,2025-12-26,"Room temperature, 20 to 25 °C",room,Sprayed into the nose,2026-12-29
+pfe-1400,PFE,1400,Norpace,e2aa1642-d262-4520-bc6a-9fd3ad795677,2026-08-24,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1402,PFE,1402,Tikosyn,02438044-d6a3-49e9-a1ac-3aad21ef2c8c,2026-04-21,"Room temperature, 15 to 30 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1404,PFE,1404,Depo-Provera,199cf13e-0859-4a73-9b45-e700d0cd1049,2026-08-25,"Room temperature, 20 to 25 °C",room,Injected into a muscle,2026-12-29
+pfe-1411,PFE,1411,Cleocin T,4a3901a4-194f-4a15-9c85-3d0982afcf31,2026-11-17,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+pfe-1413,PFE,1413,Glucotrol,eed99b60-d043-4249-9b2a-f05e46fb588d,2026-07-21,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1415,PFE,1415,Prepidil,ab03de5b-782c-4f81-a8dc-7ef9969dd0cf,2025-10-22,"Fridge, 2 to 8 °C",fridge,Placed in the vagina,2026-12-29
+pfe-1416,PFE,1416,Feldene,9d3e528b-a748-4bc5-b604-e7e9c5ab9183,2010-02-09,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1418,PFE,1418,Pfizerpen,efef4846-9497-41af-8dd6-518f86eca7f2,2026-11-04,Up to 30 °C,room,,2026-12-29
+pfe-1421,PFE,1421,Zyvox,3e5e9975-6f36-42e4-ab46-0e75dda83592,2026-11-25,"Room temperature, 25 °C",room,Given into a vein,2026-12-29
+pfe-1427,PFE,1427,Vfend,08d08721-1f4c-478a-8abf-d9c402d50553,2026-03-20,"Room temperature, 15 to 30 °C",room,Given into a vein,2026-12-29
+pfe-1429,PFE,1429,Medrol,7e38b09c-da41-4ee3-8f99-812d3276d551,2026-10-13,"Room temperature, 20 to 25 °C",room,Given into a vein or into a muscle,2026-12-29
+pfe-1432,PFE,1432,Cleocin,3db26227-208d-4fdd-8426-1d9be5cda9b4,2026-03-09,"Room temperature, 25 °C",room,Placed in the vagina,2026-12-29
+pfe-1437,PFE,1437,Cleocin Hydrochloride,df9a2a41-b132-4f43-8940-b2d773b1369a,2026-12-16,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1439,PFE,1439,Mycobutin,2e050d5e-3175-2c6d-e054-00144ff88e88,2016-03-11,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-1446,PFE,1446,Diflucan,f694c617-3383-416c-91b6-b94fda371204,2026-04-02,Up to 30 °C,room,Taken by mouth,2026-12-29
+pfe-1453,PFE,1453,Psorcon,de40cc65-f955-423f-9cbd-bc2245c4f982,2025-07-02,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+pfe-1454,PFE,1454,Caverject,a295fc1e-d82c-4f44-bc2d-a552bf594c98,2024-05-13,"Room temperature, 20 to 25 °C",room,Injected into the penis,2026-12-29
+pfe-1455,PFE,1455,Depo-Medrol,9f1b7ce6-0733-47fa-8a14-a29a4d026992,2026-03-27,"Room temperature, 20 to 25 °C",room,,2026-12-29
+pfe-1457,PFE,1457,Caverject Impulse,4dec1dbd-c63b-4a1b-81cb-c8d29696cc40,2024-02-29,"Room temperature, 20 to 25 °C",room,Injected into the penis,2026-12-29
+pfe-1458,PFE,1458,Colestid,3e270911-f27b-44d4-b0a2-33506418cc1d,2024-10-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1459,PFE,1459,Terramycin,74171457-4a03-439b-a6fa-8ddae738df5d,2026-10-13,"Room temperature, 15 to 25 °C",room,Put on the skin,2026-12-29
+pfe-1462,PFE,1462,Renese,abd6ecf0-dc8e-41de-89f2-1e36ed9d6535,2005-12-14,,,Swallowed as a tablet,2026-12-29
+pfe-1464,PFE,1464,Depo-Estradiol,9a4229fd-fecd-4ac1-9c4f-6d442533457f,2024-02-28,"Room temperature, 20 to 25 °C",room,Injected into a muscle,2026-12-29
+pfe-1465,PFE,1465,Atarax,7eaf5043-5c73-47af-904b-8e1fae02af2e,2006-06-20,,,Swallowed as a tablet,2026-12-29
+pfe-1466,PFE,1466,Lincocin,c01906fa-2c73-4c13-9765-2fd06628d263,2025-03-10,"Room temperature, 20 to 25 °C",room,,2026-12-29
+pfe-1468,PFE,1468,Eraxis,a88d9010-55fb-4a02-baff-042cd27688ea,2025-08-19,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-1472,PFE,1472,Nicotrol,acb7d02d-249b-4645-ac1b-8ff9a56dd244,2025-05-29,"Room temperature, 25 °C",room,Sprayed into the nose,2026-12-29
+pfe-1480,PFE,1480,Aromasin,cf066b7a-032a-416c-8d40-15ba581423e3,2025-12-24,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-1483,PFE,1483,Orgovyx,077a92f6-9f1b-479a-87c7-c92b5db6aa9c,2026-10-08,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+pfe-1484,PFE,1484,Padcev,b5631d3e-4604-4363-8f20-11dfc5a4a8ed,2026-08-04,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-30
+pfe-1485,PFE,1485,Tivdak,c9fe3f32-4219-466e-acb9-3f609b4f4df1,2026-10-16,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-1486,PFE,1486,Tukysa,f27eb1b9-b7fc-424e-988f-84dd7bb195a3,2026-10-14,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-165,PFE,165,Toviaz,5be745f0-8ae7-4c3c-9962-37d6263326f1,2026-04-07,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-167,PFE,167,Xeljanz Xr,cf74ba2f-afc5-4baa-8594-979c889a5831,2026-11-10,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+pfe-194,PFE,194,Cibinqo,16c12a56-4550-414b-ac9d-b785b41fea6b,2026-12-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-197,PFE,197,Daurismo,204a6f7e-c9a4-472b-abd2-9527bda64d17,2025-12-12,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-201,PFE,201,Duavee,e16705d8-4472-4f83-96ac-69fa2be066cb,2026-07-31,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-22,PFE,22,Ibrance,89a142d5-7e61-48bf-9e77-e2cd124c4792,2026-11-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-243,PFE,243,Lorbrena,2b34d62d-e02a-4af3-bc0d-1571dd4ee76d,2026-06-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-261,PFE,261,Paxlovid (Copackaged),8a99d6d6-fd9e-45bb-b1bf-48c7f761232a,2026-02-19,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-28,PFE,28,Litfulo,1882f799-61b0-4813-965a-4910c4ae419c,2026-06-17,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-299,PFE,299,Velsipity,65171e4a-d136-4abc-b08c-c40c1b486ff6,2025-08-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-341,PFE,341,Benefix,85faa5bc-cee5-4ef1-8d80-bdbcb7eba1e4,2025-02-24,2 to 30 °C,room,Given into a vein,2026-12-29
+pfe-3485,PFE,3485,Corvert,2428969a-7431-4e94-9503-ad5c680e2ea4,2024-01-25,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+pfe-3494,PFE,3494,Cleocin Phosphate,184acaee-6129-479e-850f-d89575b8b391,2026-10-27,"Room temperature, 20 to 25 °C",room,Given into a vein or into a muscle,2026-12-29
+pfe-3496,PFE,3496,Renese-R,b503fa5e-5726-426d-867c-e8fe59ed3ead,2006-02-06,,,Swallowed as a tablet,2026-12-29
+pfe-3505,PFE,3505,Procardia,8ebcb33c-f43b-4b36-9f94-9774b2a59e06,2026-09-21,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+pfe-3509,PFE,3509,Prostin Vr Pediatric,930f8c02-46a8-4cff-a484-660468ab23c3,2026-11-10,"Fridge, 2 to 8 °C",fridge,,2026-12-29
+pfe-3510,PFE,3510,Penicillin G Potassium,9e58122f-5c75-4905-a774-d3a4dae4ff8c,2026-07-24,"Frozen, −20 °C or colder",frozen,Given into a vein,2026-12-29
+pfe-3618,PFE,3618,Depo-Testosterone,cfbb53d4-b868-4a28-8436-f9112eb01c39,2026-12-15,"Room temperature, 20 to 25 °C",room,Injected into a muscle,2026-12-29
+pfe-3621,PFE,3621,Penicillin G Procaine,b5640fc6-76d8-428d-80e6-760d769af8bb,2026-07-21,Fridge,fridge,Injected into a muscle,2026-12-29
+pfe-3622,PFE,3622,Hemabate,3d282998-ff0c-480a-bd80-155606ef0a65,2026-03-30,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-3631,PFE,3631,Psorcon E,5c3c2527-0fc0-4c13-a551-3b80e527bfe5,2007-08-04,"Room temperature, 20 to 25 °C",room,Put on the skin,2026-12-29
+pfe-3632,PFE,3632,Sonata,43ac81cb-1e3f-4d44-86bd-13db2721d060,2010-05-27,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-3633,PFE,3633,Unasyn,12eeb72a-403d-41be-bae4-4cb930862884,2026-07-09,Up to 30 °C,room,Given into a vein or into a muscle,2026-12-29
+pfe-3634,PFE,3634,Provera,a586be28-96af-4fed-a13f-9b94fd4c7405,2026-12-03,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-3642,PFE,3642,Terramycin,005daa15-2e24-4aa8-890a-1970b110edb1,2026-12-08,"Room temperature, up to 25 °C",room,Taken by mouth,2026-12-29
+pfe-384,PFE,384,Prevnar 13,e8c6b638-c22f-4c20-ba40-b9d5e85c9541,2024-05-24,,,Injected into a muscle,2026-12-29
+pfe-39,PFE,39,Talzenna,13839d4f-6acf-4ffb-a128-79df59319273,2026-11-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-393,PFE,393,Trumenba,bcaf5f75-caaf-41fd-875b-5800310070d1,2026-01-19,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-409,PFE,409,Prevnar 20,d4e2cf51-e6a8-4103-bb1d-6120c6474ff8,2026-07-24,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-411,PFE,411,Ticovac,da102644-62a9-41c2-8a91-6fc19a03e6f1,2026-03-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-4117,PFE,4117,Nurtec ODT / Vydura,9ef08e09-1098-35cc-e053-2a95a90a3e1d,2026-06-04,"Room temperature, 20 to 25 °C",room,Dissolved on the tongue,2026-12-29
+pfe-417,PFE,417,Abrysvo,be18292e-b1a2-4815-a0ed-003efaa6bea3,2026-07-14,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-418,PFE,418,PENBRAYA,fd5652b6-5ae4-437e-a456-47deaf500794,2026-11-19,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-43,PFE,43,Vyndamax,1b4121ee-a733-4456-a917-be2603477839,2026-05-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+pfe-432,PFE,432,Abrilada,1602cfaf-9ddd-4eb6-b847-10a4eebcf5e5,2026-08-07,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-454,PFE,454,Besponsa,cc7014b1-c775-411d-b374-8113248b4077,2026-02-06,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-477,PFE,477,Elelyso,fa3cbd5d-677c-4b19-9032-d9182cb69a83,2025-12-29,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-479,PFE,479,Elrexfio,f6fea598-ff58-4a20-b5e8-8a51f37d8beb,2026-09-14,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-512,PFE,512,Hympavzi,a2cc631e-13a6-40c2-acf9-065ccedfb90a,2026-11-26,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-53,PFE,53,Protonix,50802e19-72d3-4130-8d14-eb94361b38e7,2026-04-06,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+pfe-541,PFE,541,Mylotarg,32fd2bb2-1cfa-4250-feb8-d7956c794e05,2025-12-19,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-548,PFE,548,Ngenla,06dce529-b741-4a1b-8842-3ad77be6e308,2026-08-14,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-550,PFE,550,Nivestym,d23ab39c-b6ec-41cf-a529-9dd2852c9d9a,2025-08-12,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+pfe-564,PFE,564,Nyvepria,99d30b99-2743-446b-98f3-0430bf4ea869,2026-06-02,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-592,PFE,592,Retacrit,3af26b0d-8ad0-44e1-a538-8bdb5ab39374,2025-06-22,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+pfe-598,PFE,598,Ruxience,f941fc61-f7a3-4e4a-ab7c-87c1667fa05b,2026-10-02,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-628,PFE,628,Trazimera,b9c5e894-27d2-4245-a653-df986fed3c56,2026-04-10,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-653,PFE,653,Zirabev,aa27acbd-d117-4350-aeee-17bc2e2c0ca4,2026-07-21,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-696,PFE,696,Inflectra / Remsima,37eaca10-d812-48bc-8b8e-b836bfa9968f,2026-10-29,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+pfe-701,PFE,701,Eliquis,e9481622-7cc6-418a-acb6-c5450daae9b0,2026-08-17,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+pfe-703,PFE,703,Zithromax,db52b91e-79f7-4cc1-9564-f2eee8e31c45,2026-07-24,"Room temperature, 15 to 30 °C",room,Taken by mouth,2026-12-30
+pfe-704,PFE,704,Braftovi,235dfc38-0f0b-4037-b501-7a9f4294740c,2026-02-26,"Room temperature, 20 to 25 °C",room,Swallowed as capsules and tablets,2026-12-30
+pfe-705,PFE,705,Prevnar 20,d4e2cf51-e6a8-4103-bb1d-6120c6474ff8,2026-07-24,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-706,PFE,706,Genotropin,ffebf88b-d257-4542-9808-74d9b7167765,2026-08-04,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+pfe-708,PFE,708,Cresemba,8f7f73b8-586a-4df0-935f-fecd4696c16c,2025-04-25,"Room temperature, 20 to 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+pfe-710,PFE,710,Comirnaty,48c86164-de07-4041-b9dc-f2b5744714e5,2026-09-02,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-711,PFE,711,Ticovac,da102644-62a9-41c2-8a91-6fc19a03e6f1,2026-03-17,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+pfe-713,PFE,713,Xtandi,b129fdc9-1d8e-425c-a5a9-8a2ed36dfbdf,2026-07-28,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+pfe-715,PFE,715,Bosulif,d5929f91-6496-4c0e-97e8-0bd524e15763,2026-05-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+pfe-717,PFE,717,Adcetris,3904f8dd-1aef-3490-e48f-bd55f32ed67f,2025-11-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rare-3312,RARE,3312,Crysvita,102f96a0-6e3a-4fc1-b204-34d604683af6,2026-04-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rare-3313,RARE,3313,Mepsevii,925d4e21-fd98-474d-a34d-a0b3558ed750,2026-11-23,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rare-3314,RARE,3314,Dojolvi,4cfeb8bd-143e-4dd7-bc34-b0bcda02460d,2025-06-10,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+regn-4223,REGN,4223,Livsayis,122beaf9-5add-45ae-9a2e-457af1a7dddf,2026-11-18,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+regn-474,REGN,474,Dupixent,595f437d-2729-40bb-9c62-c8ece1f82780,2026-04-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+regn-488,REGN,488,Evkeeza,73412138-6d8f-4ea6-bb72-a740190470ff,2026-12-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+regn-490,REGN,490,Eylea,f96cfd69-da34-41ee-90a9-610a4655cd1c,2026-07-07,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+regn-491,REGN,491,Eylea Hd,86d8848b-111b-4da9-8957-7cccef1b8f66,2026-04-06,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+regn-518,REGN,518,Inmazeb,0536b6fe-6fe5-4fd6-8cc6-1b481945c1fa,2025-12-15,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+regn-531,REGN,531,Libtayo,4347ae1f-d397-4f18-8b70-03897e1c054a,2026-08-31,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+regn-536,REGN,536,Lynozyfic,e9fd0739-1b3f-4b8b-824a-1f0a902384d3,2025-07-07,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+regn-583,REGN,583,Praluent,446f6b5c-0dd4-44ff-9bc2-c2b41f2806b4,2026-07-07,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+regn-637,REGN,637,Veopoz,a8d6f10e-9430-450a-a3dd-b538f9b2a308,2025-12-04,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+regn-660,REGN,660,Pasatru,0d5cec96-b02b-4f1d-bc66-51e62ce04e3c,2026-08-14,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-10,ROG,10,Alecensa,42c49deb-713b-427a-9670-08af08adcffb,2026-08-21,Up to 30 °C,room,Swallowed as a capsule,2026-12-29
+rog-1490,ROG,1490,Esbriet,2e8c3537-36d7-4de5-9b5c-7a624b9a9e6e,2026-11-12,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-1491,ROG,1491,Cellcept,37241e87-4af4-4dc3-a1aa-ea6f20d8dc40,2026-12-03,"Room temperature, 25 °C",room,"Taken by mouth, or given into a vein",2026-12-29
+rog-1493,ROG,1493,Tamiflu,ee3c9555-60f2-4f82-a760-11983c86e97b,2025-12-15,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+rog-1499,ROG,1499,Boniva,d6d7711f-541b-47d1-b937-2c6a021eb6c3,2010-12-02,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-1503,ROG,1503,Invirase,b8b53129-06ab-4143-b9b7-7675e49a52ef,2010-09-20,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-1504,ROG,1504,Accutane,5b524a51-a16b-496e-b764-11c98c479c36,2026-01-30,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+rog-19,ROG,19,Erivedge,eb368bb6-80e3-4df9-8a85-91df0a2ada6a,2026-11-12,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+rog-196,ROG,196,Cotellic,c387579e-cee0-4334-bd1e-73f93ac1bde6,2026-12-09,Up to 30 °C,room,Swallowed as a tablet,2026-12-29
+rog-224,ROG,224,Itovebi,5de59f5b-e5db-410f-b692-658686ef4107,2026-04-21,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-315,ROG,315,Zelboraf,38eea320-7e0c-485a-bc30-98c3c45e2763,2026-08-28,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-35,ROG,35,Rozlytrek,c7c71b0c-2549-4495-86b6-c2807fa54908,2026-11-13,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+rog-4272,ROG,4272,Wilserdly,2ff7bdd3-dd8b-43e5-b249-15b5483e4658,2026-11-25,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+rog-433,ROG,433,Actemra,2e5365ff-cb2a-4b16-b2c7-e35c6bf2de13,2026-11-09,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+rog-435,ROG,435,Activase,c669f77c-fa48-478b-a14b-80b20a0139c2,2026-11-09,Up to 30 °C,room,Given into a vein,2026-12-29
+rog-447,ROG,447,Avastin,939b5d1f-9fb2-4499-80ef-0607aa6b114e,2026-10-06,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-466,ROG,466,Columvi,3516e753-f064-4d30-9bd5-e3f2e143f75d,2026-11-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-484,ROG,484,Enspryng,64c156a4-9bad-4d45-a294-0733c141f47b,2026-10-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-498,ROG,498,Gazyva,df12ceb2-5b4b-4ab5-a317-2a36bf2a3cda,2026-12-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-499,ROG,499,Hemlibra,2483adba-fab6-4d1b-96c5-c195577ed071,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-50,ROG,50,Evrysdi,eceb9a99-7191-4be5-87c3-0102707cf98e,2026-11-02,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+rog-500,ROG,500,Herceptin,492dbdb2-077e-4064-bff3-372d6af0a7a2,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-501,ROG,501,Herceptin Hylecta,ebf30894-41cf-480c-8bc3-56f592a13813,2026-09-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-522,ROG,522,Kadcyla,23f3c1f4-0fc8-4804-a9e3-04cf25dd302e,2026-10-15,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-535,ROG,535,Lunsumio Velo,6a2b6dc2-48bd-4da7-a611-bc6bae2893c8,2026-12-14,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-565,ROG,565,Ocrevus,9da42362-3bb5-4b83-b4bb-b59fd4e55f0d,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-566,ROG,566,Ocrevus Zunovo,b216af61-99d0-42a3-afc2-b5bf86df1ec0,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-57,ROG,57,Xofluza,b58b2899-4d22-41e1-8f0c-bdead8917694,2026-04-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-577,ROG,577,Perjeta,17f85d17-ab71-4f5b-9fe3-0b8c822f69ff,2026-04-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-578,ROG,578,Phesgo,27dd5e6b-72cd-458d-a015-cf4dab5800da,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-579,ROG,579,Piasky,2597efc2-a97b-487c-b500-a67fd282a73b,2025-11-11,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-581,ROG,581,Polivy,20a16ab2-f338-4abb-9dcd-254bd949a2bc,2026-08-24,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-586,ROG,586,Pulmozyme,d8c78a7e-ff99-48f3-8952-643ec2ea0f86,2025-12-17,"Fridge, 2 to 8 °C",fridge,Inhaled,2026-12-29
+rog-595,ROG,595,Rituxan,b172773b-3905-4a1c-ad95-bab4b6126563,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-596,ROG,596,Rituxan Hycela,3e5b7e82-f018-4eaf-ae78-d6145a906b20,2026-09-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-615,ROG,615,Susvimo,9c6d9e2a-9a77-4d11-b692-de87cfde3444,2025-11-21,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+rog-619,ROG,619,Tecentriq,6fa682c9-a312-4932-9831-f286908660ee,2026-11-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+rog-620,ROG,620,Tecentriq Hybreza,a617b089-ce66-464b-987b-b45d029b4d6f,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rog-624,ROG,624,Tnkase,e647640d-c395-4b4b-a0be-1162f9c21d84,2025-12-15,Up to 30 °C,room,Given into a vein,2026-12-29
+rog-635,ROG,635,Vabysmo,04cc9ef7-c02a-4e92-a655-0062674e8487,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+rog-646,ROG,646,Xolair,7f6a2191-adfb-48b9-9bfa-0d9920479f0d,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+rvmd-3648,RVMD,3648,Rasonque,13a65923-d072-4dac-8620-8eabbf8c3641,2026-11-19,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-107,SNY,107,Jevtana,de3d9c26-572b-4ea4-9b2d-dd58a2b3e8fa,2025-10-07,"Room temperature, 25 °C",room,Given into a vein,2026-12-30
+sny-120,SNY,120,Xyzal Allergy 24Hr,8be45c2a-1eca-4a00-81b9-f7babdbdcd41,2026-11-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-129,SNY,129,Qfitlia,6dd2f8ac-6f90-4cbf-b197-97d74964135c,2025-09-16,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-14,SNY,14,Cerdelga,819f828a-b888-4e46-83fc-94d774a28a83,2024-03-03,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-29
+sny-1510,SNY,1510,Arava,320f63f2-fac3-4aee-aff8-85724e00ef52,2025-06-04,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1512,SNY,1512,Plavix,de8b0b67-eb25-4684-83b5-7ad785314227,2025-05-30,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1513,SNY,1513,Mozobil,0ed08d2b-5051-46b2-aa37-1d6275bf9003,2025-09-22,"Room temperature, 25 °C",room,Injected under the skin,2026-12-29
+sny-1514,SNY,1514,Renvela,e6328460-a57b-450b-a48c-6dcd4b476360,2025-11-25,"Room temperature, 25 °C",room,Taken by mouth,2026-12-29
+sny-1517,SNY,1517,Cablivi,2348f06e-8004-4040-832e-e9e86a39f905,2026-12-23,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+sny-1518,SNY,1518,Priftin,3a64fb70-b85e-43d9-8bcd-7e893f568ae1,2026-02-06,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1519,SNY,1519,Avapro,7885b2a8-be4e-48ab-8113-4e6ab791eb98,2026-08-24,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1520,SNY,1520,Ferrlecit,1fe028ff-42ac-4329-b1a5-a9dadfcb79f6,2025-10-07,"Room temperature, 20 to 25 °C",room,Given into a vein,2026-12-29
+sny-1521,SNY,1521,Avalide,0d91895e-c869-4b33-9b83-d55c1ad6317e,2025-10-07,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1523,SNY,1523,Flomax,b3384748-92f1-0b49-e053-2a95a90abc73,2024-07-25,"Room temperature, 25 °C",room,Swallowed as a capsule,2026-12-29
+sny-1527,SNY,1527,Leuprolide Acetate,35634415-000f-47db-9bd7-9e16eef3f02e,2026-05-25,"Room temperature, up to 25 °C",room,Injected under the skin,2026-12-29
+sny-1530,SNY,1530,Allegra Hives,ff50d9cd-d849-43e8-b32a-4dcde798d3eb,2026-05-01,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+sny-1534,SNY,1534,Xyzal,1673f7ff-0c7c-4403-86cf-c05eb1475222,2025-07-22,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+sny-1536,SNY,1536,Rezurock,102e4ef4-7f84-4e34-8df1-479c24d1575d,2026-04-07,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-1537,SNY,1537,Tzield,e8a39a5f-139c-4510-9777-71cbb00138fa,2026-11-06,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-180,SNY,180,Aubagio,4650d12c-b9c8-4525-b07f-a2d773eca155,2026-02-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-193,SNY,193,Caprelsa,e5721cb8-4185-47b9-bbb3-1c587e558a03,2026-10-30,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-249,SNY,249,Multaq,3bd4006a-8bad-4909-ac6d-b6d84390155c,2026-12-01,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-308,SNY,308,Wayrilz,95ffd367-9b0c-4f75-8487-5d8f3c0a5ad0,2025-08-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-330,SNY,330,Tenivac,1a87f53c-0c8a-4c66-9048-2a0cf60a6a5c,2026-11-23,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-340,SNY,340,Daptacel,06f34d0f-4e72-41d3-967f-8abf3f2005c1,2026-09-02,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-344,SNY,344,Thymoglobulin,bbd8ab99-552e-4b81-aca4-6b0c7af8b9ae,2026-06-24,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-349,SNY,349,Yf-Vax,613aaac9-ec18-4b22-addb-599e1193e6f5,2026-06-16,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-357,SNY,357,Ipol,6979f24b-5f49-4190-a4e6-c1523e0d3108,2026-09-21,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-358,SNY,358,Imovax Rabies,ba8d4e72-f452-4859-ae6f-3644b4b0a78c,2026-10-28,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-361,SNY,361,Typhim Vi,ad1fbe7f-2995-45dd-92f3-7baccaab85d9,2026-07-30,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-364,SNY,364,Tubersol,a4a732e9-b8ee-4e6d-8b9a-6a9d2c36bfcd,2026-05-01,"Fridge, 2 to 8 °C",fridge,Injected into the skin,2026-12-29
+sny-369,SNY,369,Menactra,4d8781ff-9366-462c-8161-6e958f44fcb4,2026-04-28,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-377,SNY,377,Pentacel,67d5c665-ca88-49ba-b7d3-7145d9878cf0,2026-11-20,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-391,SNY,391,Quadracel,76798bc5-6752-4c02-9f03-68a361eea66b,2026-11-19,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-4002,SNY,4002,Ayvakit,645c887c-8cd4-4623-8da9-ac223d71a8b9,2026-10-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-405,SNY,405,Menquadfi,ab1c3318-578e-4d0c-a21e-fc6df07e9fb7,2026-04-23,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-4142,SNY,4142,Brinsupri,b56986ae-e7db-421e-b622-a7f41e321f3d,2026-03-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-4143,SNY,4143,Arikayce,499ab990-2b21-474f-aaba-d86388965f40,2026-08-04,"Fridge, 2 to 8 °C",fridge,Inhaled,2026-12-30
+sny-438,SNY,438,Admelog,12ec9e3f-e2ac-43a1-b334-8b6538cf2bb0,2026-09-03,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-444,SNY,444,Apidra,e7af6a7a-8046-4fb4-9979-4ec4230b23aa,2025-11-25,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+sny-4496,SNY,4496,Infilbray,46d0c64b-2eb5-4f3c-b7c2-aaff221b5e8e,2026-11-18,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+sny-457,SNY,457,Beyfortus,2f08fa60-f674-432d-801b-1f9514bd9b39,2026-11-23,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-464,SNY,464,Campath,4f5f7255-7abc-4328-bd1a-ceaf139ef3e0,2025-11-05,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-465,SNY,465,Cerezyme,df60f030-866b-4374-a31f-8ae3f6b45c38,2026-08-27,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-478,SNY,478,Elitek,0ae10bc4-6b65-402f-9db5-2d7753054922,2026-07-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-492,SNY,492,Fabrazyme,988513ab-b06f-4dd0-93f7-d2d4531dcce4,2025-08-22,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-524,SNY,524,Kevzara,827bc01c-d379-4266-a18c-c7f904b76af3,2026-02-27,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-533,SNY,533,Lumizyme,d6bfbc45-2d34-439e-8aad-59ee2d53d4df,2025-01-10,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-538,SNY,538,Merilog,eee07a52-1102-4d48-9782-26061db175ad,2025-10-07,"Fridge, 2 to 8 °C",fridge,Given into a vein or under the skin,2026-12-29
+sny-542,SNY,542,Lumizyme,d6bfbc45-2d34-439e-8aad-59ee2d53d4df,2025-01-10,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-547,SNY,547,Nexviazyme,80eb3c9c-01d3-44fe-90ef-81df101b954d,2025-06-05,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-603,SNY,603,Sarclisa,a0473462-6f9d-4eca-a5bf-8620aea68e8a,2026-07-07,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-604,SNY,604,Sarclisa Escena,07730e8c-1340-4d30-8d71-e20f850db8da,2026-07-10,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-611,SNY,611,Soliqua 100/33,4bba538b-cf7c-4310-ae8f-cb711ed21bcc,2026-12-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-623,SNY,623,Thyrogen,b52dfa36-f90b-4e19-9b5e-26db9d04df2b,2023-02-24,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-29
+sny-626,SNY,626,Toujeo,c9561d96-124d-48ca-982f-0aa1575bff36,2025-05-30,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-30
+sny-644,SNY,644,Xenpozyme,01a910ee-a33e-4be3-ac41-322d64c34311,2025-12-11,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-649,SNY,649,Zaltrap,f6725df6-50ee-4b0a-b900-d02ba634395d,2026-12-07,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-683,SNY,683,Lantus Solostar,d5e07a0c-7e14-4756-9152-9fea485d654a,2026-11-23,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+sny-810,SNY,810,ALTUVIIIO,01411972-df40-4ccf-88f0-d3220e5abda9,2026-10-20,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+sny-813,SNY,813,Dupixent,595f437d-2729-40bb-9c62-c8ece1f82780,2026-04-22,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+srpt-104,SRPT,104,Amondys 45,e9e5fd44-eeda-4580-bba1-a734828bbcc3,2026-01-09,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+srpt-106,SRPT,106,Exondys 51,33bff678-7829-479e-9110-b8e33a0bc0aa,2025-06-30,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+srpt-114,SRPT,114,Vyondys 53,35c227d1-5b24-44b0-b5d3-f0f6b1c46bd5,2025-03-13,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+uthr-1539,UTHR,1539,Adcirca,ff61b237-be8e-461b-8114-78c52a8ad0ae,2026-12-09,"Room temperature, 25 °C",room,Swallowed as a tablet,2026-12-29
+uthr-161,UTHR,161,Orenitram,8ed2003a-c801-411e-831e-d06079bb0d7c,2024-11-20,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+uthr-634,UTHR,634,Unituxin,d66bdf0d-9d65-45de-ae5b-a58617c27492,2026-07-06,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-29
+uthr-67,UTHR,67,Remodulin,6c80bb38-e8db-4138-9f0d-dbbf9c673185,2026-07-02,"Room temperature, 25 °C",room,Given into a vein or under the skin,2026-12-29
+uthr-79,UTHR,79,Tyvaso Dpi,ddc3d400-bcb3-4b09-aae2-0768b10a5b0f,2026-11-25,"Fridge, 2 to 8 °C",fridge,Inhaled,2026-12-29
+uthr-98,UTHR,98,Tyvaso,cbc31ab1-a80f-4b50-a3b1-39910b0fb609,2026-04-14,"Room temperature, 20 to 25 °C",room,Inhaled,2026-12-29
+vrtx-178,VRTX,178,Alyftrek,7e635909-c6fd-4f0d-ae77-cdff03653a20,2026-12-17,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+vrtx-229,VRTX,229,Journavx,f0976da4-1d20-4517-945c-b60ed2f41c12,2026-10-02,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+vrtx-3518,VRTX,3518,Palsonify,8a6d2ce0-a621-4ee7-983c-977cd948ff4d,2025-09-16,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-30
+vrtx-58,VRTX,58,Kalydeco,0ab0c9f8-3eee-4e0f-9f3f-c1e16aaffe25,2026-03-23,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+vrtx-60,VRTX,60,Orkambi,3fc1c40e-cfac-47a1-9e1a-61ead3570600,2026-03-24,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+vrtx-61,VRTX,61,Trikafta,f354423a-85c2-41c3-a9db-0f3aee135d8d,2026-06-22,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-30
+abbv-imbruvica,ABBV,,Imbruvica,0dfd0279-ff17-4ea9-89be-9803c71bab44,2025-10-21,"Room temperature, 20 to 25 °C",room,Taken by mouth,2026-12-29
+nvo-684,NVO,684,Norditropin Flexpro,1058e17c-9261-459c-a3e6-fae38d196c14,2025-07-07,"Fridge, 2 to 8 °C",fridge,Injected under the skin,2026-12-29
+nvs-289,NVS,289,Tabrecta,455892c3-d144-4ba8-9ab4-79cabff9876d,2026-10-26,"Room temperature, 20 to 25 °C",room,Swallowed as a tablet,2026-12-29
+rog-532,ROG,532,Lucentis,de4e66cc-ca05-4dc9-8262-e00e9b41c36d,2026-11-13,"Fridge, 2 to 8 °C",fridge,Injected into the eye,2026-12-29
+lly-1205,LLY,1205,Alimta,f5a860f3-37ec-429c-ae04-9c88d7c55c08,2023-05,"Room temperature, 25 °C",room,Given into a vein,2026-12-30
+nvs-1272,NVS,1272,Travatan Z,028455e0-ae77-4213-8819-3b58ef7d6a14,2023-06-27,2 to 25 °C,room,Eye drops,2026-12-30
+nvs-36,NVS,36,Rydapt,11fa3fc9-6776-49a6-b1c1-653f627c3e58,2026-06-08,"Room temperature, 20 to 25 °C",room,Swallowed as a capsule,2026-12-30
+sny-3918,SNY,3918,Lemtrada,6236b0bc-82e9-4447-9a78-f57d94770269,2024-04,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-30
+azn-kanuma,AZN,,Kanuma,83a77b9d-42f0-4645-8420-786285da7326,2024-07,"Fridge, 2 to 8 °C",fridge,Given into a vein,2026-12-30
+azn-973,AZN,973,Synagis,3a0096c7-8139-44cd-bba4-520ab05c2cb2,2026-01-21,"Fridge, 2 to 8 °C",fridge,Injected into a muscle,2026-12-30

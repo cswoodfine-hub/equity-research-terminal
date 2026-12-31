@@ -118,6 +118,56 @@ def _instant_at(conn, cid, metric, period_end, within_days=0):
 # an annual filer whose latest quarter tags cash and not borrowings.
 DEBT_WITHIN_DAYS = 400
 
+# Past a quarter the line is still netted, and said to be old (audit BS-1, 2026-12-27):
+# borrowings move inside a quarter, and nothing in a debt line says it has not. Ionis
+# repaid $432.5mm of notes in April 2026, and its 2025-12-31 line, the newest its tags
+# gave, stood against its 2026-09-30 cash. A quarter and a few days, so a filer one
+# report behind is not named, and a 52-week filer's quarter is not either.
+DEBT_STALE_DAYS = 100
+
+
+def _days_between(earlier: str | None, later: str | None) -> int:
+    """Whole days from one ISO date to another, nought where either does not parse."""
+    import datetime as dt
+    try:
+        return (dt.date.fromisoformat(str(later)[:10])
+                - dt.date.fromisoformat(str(earlier)[:10])).days
+    except (TypeError, ValueError):
+        return 0
+
+
+# The other lines a balance sheet shows outside current assets that the book reads. What is
+# left of total assets after current assets and these is the most a non-current securities
+# line can be.
+_NONCURRENT_LINES = ("PropertyPlantAndEquipmentNet", "Goodwill", "IntangibleAssets")
+
+
+def _fits_outside_current_assets(conn, cid, balance_date: str, value: float) -> bool:
+    """Whether a long-term securities figure can be a line of its own on the balance sheet.
+
+    The long-term marketable securities line is read from tags, and a filer may tag the
+    securities it holds beyond a year in a note while its balance sheet shows every
+    security as a current asset. Ionis does: its notes tag $560.9mm of available-for-sale
+    debt securities as non-current at 2026-09-30, and its balance sheet has no such line:
+    total assets $2,912.6mm less current assets $2,361.5mm leaves $551.1mm, of which
+    $162.1mm is plant. The $560.9mm is inside the $1,587.6mm of short-term investments,
+    and adding it counted it twice (audit BS-4, 2026-12-27).
+
+    So a figure larger than everything the filer holds outside current assets, less its
+    plant, goodwill and intangibles, is not a line beside the current ones. A test of what
+    cannot be, not of what is: it never refuses a line the balance sheet does carry, and
+    where the totals are not on file it refuses nothing.
+    """
+    assets = _instant_at(conn, cid, "Assets", balance_date)
+    current = _instant_at(conn, cid, "TotalCurrentAssets", balance_date)
+    if assets is None or current is None:
+        return True
+    room = assets["value"] - current["value"]
+    for metric in _NONCURRENT_LINES:
+        row = _instant_at(conn, cid, metric, balance_date)
+        room -= (row["value"] or 0.0) if row else 0.0
+    return value <= room * 1.0005
+
 
 def _ratio(numerator, denominator):
     if numerator is None or denominator in (None, 0):
@@ -134,6 +184,7 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
         if company is None:
             return None
         cid = company["id"]
+        inside_current = 0.0
 
         revenue = _fy(conn, cid, "Revenues")
         net_income = _fy(conn, cid, "NetIncomeLoss")
@@ -162,6 +213,12 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
                     and long_term_as_cash(ticker, balance_date)):
                 cash_rows["LongTermInvestments"] = _instant_at(
                     conn, cid, "LongTermInvestments", balance_date)
+            held_long = cash_rows.get("MarketableSecuritiesNoncurrent")
+            if (held_long is not None and held_long["value"]
+                    and not _fits_outside_current_assets(conn, cid, balance_date,
+                                                         held_long["value"])):
+                inside_current = held_long["value"]
+                cash_rows["MarketableSecuritiesNoncurrent"] = None
         else:
             debt, cash_rows = None, {name: None for name in _CASH_LINES}
         rates = fx.latest_usd_rates(db_path)
@@ -190,13 +247,16 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
     # than guessed, which is the rule every ratio here follows; the basis names the
     # missing line so the blank can be read.
     debt_value, debt_as_of = val(debt), (debt["period_end"] if debt else None)
-    debt_basis = ("filed" if debt_value is not None
+    debt_age = _days_between(debt_as_of, balance_date) if debt_value is not None else 0
+    debt_basis = ((f"filed, at {debt_as_of}: {debt_age} days before the balance sheet"
+                   if debt_age > DEBT_STALE_DAYS else "filed")
+                  if debt_value is not None
                   else "no debt line filed within a year of the balance sheet"
                   if cash_value is not None else None)
     stated = (stated_no_borrowings(ticker, balance_date)
               if debt_value is None and cash_value is not None else None)
     if stated:
-        debt_value, debt_as_of = 0.0, balance_date
+        debt_value, debt_as_of, debt_age = 0.0, balance_date, 0
         debt_basis = (f"no borrowings, as the filer states for {balance_date} "
                       f"({stated.get('accession')})")
     net_debt = (debt_value - cash_value
@@ -280,8 +340,16 @@ def build_cashflow(db_path=None, ticker: str = "") -> dict | None:
             "acquisitions_assets": assets_bought,
             "total_debt": debt_value, "cash": cash_value,
             "cash_lines": cash_lines_used,
+            # Long-term securities tagged in a note and held inside a current line of
+            # the balance sheet, so left out of cash here rather than counted twice
+            # (_fits_outside_current_assets). Nought where there are none.
+            "long_term_securities_in_current_assets": inside_current,
             "balance_sheet_as_of": balance_date,
             "debt_as_of": debt_as_of,
             "debt_basis": debt_basis,
+            # Days the debt line is older than the balance sheet: nought where it is the
+            # balance sheet's own or there is none. Never null, so a page that lists the
+            # missing inputs does not list it.
+            "debt_age_days": debt_age,
         },
     }

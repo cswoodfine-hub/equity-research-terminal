@@ -34,6 +34,13 @@ What makes a run abnormal, and what does not:
 * a source has been quiet for ``QUIET_RUNS`` runs in a row (``refresh.went_quiet``).
   A shorter spell is listed and is not abnormal: most are a quiet day at the source;
 * a reader's every model call failed, or no model is configured at all.
+
+Since 2026-12-27 only a source a value rests on can make a run abnormal by failing or
+going quiet (``counted``, which the refresh fills from ``freshness.counts``: Tier A, or
+a mute that has lapsed). Read back that week, 19 of the 20 runs from 160 to 179 were
+abnormal, on two Nasdaq pages and the 13F reader that no value reads, and the FDA read
+that had been empty for 17 runs sat in the same line unseen. A display source or a muted
+one that fails is still in the line, after the words "not counted".
 """
 
 from __future__ import annotations
@@ -90,7 +97,8 @@ def _source_rows(sources) -> list[dict]:
 
 
 def summarise(started_at, sources, quiet=None, readers=None, model=None,
-              job_started_at=None, no_model=None, registers=None, decisions=None) -> dict:
+              job_started_at=None, no_model=None, registers=None, decisions=None,
+              counted=None, seeds=None, quarters=None) -> dict:
     """The health summary for one finished run.
 
     ``sources`` is the run's source list as it goes into the detail. ``quiet`` is what
@@ -106,7 +114,13 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     ``decisions`` is ``asset_rules.stale_decisions``: a regulator's decision on an
     unlaunched drug more than a day old whose odds were not written after it. Any one
     makes the run abnormal (R7: a decision reaches the odds the same day).
+    ``counted`` says whether a fault at a source may make the run abnormal (a source's
+    name in, True or False out); left out, every source counts, as before.
+    ``seeds`` is ``seed_check.summary``: the seed files that load nothing and the
+    corrections the book keeps. Only one its register does not list makes the run
+    abnormal; the counts are in the line while any is left out.
     """
+    counted = counted or (lambda _source: True)
     started = parse_utc(started_at)
     session = in_us_session(started)
     quiet_runs = {q["source"]: int(q.get("quiet_runs") or 1) for q in quiet or []}
@@ -141,6 +155,11 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
     reasons = []
     clock = started.strftime("%H:%M") if started else "an unknown hour"
     job = parse_utc(job_started_at)
+    # Only a source a value rests on makes the run abnormal: see the module docstring.
+    failed_all, quiet_long_all = failed, quiet_long
+    failed = [n for n in failed_all if counted(n)]
+    quiet_long = [n for n in quiet_long_all if counted(n)]
+    not_counted = sorted(set(failed_all + quiet_long_all) - set(failed + quiet_long))
     if failed:
         reasons.append(f"{len(failed)} source{'s' if len(failed) != 1 else ''} fetched "
                        f"nothing and erred: {', '.join(failed)}")
@@ -166,6 +185,23 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             "no-borrowings row for it has not been read (data/no_borrowings.csv; "
             "backend/register_renewal.py lists the filings): " + ", ".join(newly))
 
+    quarters_new = sorted((quarters or {}).get("new") or [])
+    if quarters_new:
+        reasons.append(
+            f"{len(quarters_new)} compan{'y has' if len(quarters_new) == 1 else 'ies have'} newly"
+            " no product at the quarter their filed results cover: " + ", ".join(quarters_new))
+    sheets_new = sorted((registers or {}).get("sheets_new") or [])
+    if sheets_new:
+        reasons.append(
+            f"{len(sheets_new)} compan{'y is' if len(sheets_new) == 1 else 'ies are'} newly valued"
+            " on a balance sheet a filed report has overtaken (python"
+            " backend/register_renewal.py lists the filings): " + ", ".join(sheets_new))
+    debt_new = sorted((registers or {}).get("debt_new") or [])
+    if debt_new:
+        reasons.append(
+            f"{len(debt_new)} compan{'y newly nets' if len(debt_new) == 1 else 'ies newly net'}"
+            " debt from a report more than 100 days older than the cash: " + ", ".join(debt_new))
+
     if decisions:
         reasons.append(
             f"{len(decisions)} regulatory decision{'s' if len(decisions) != 1 else ''} "
@@ -173,6 +209,24 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
             + ", ".join(f"{d['ticker']} {d['name']} ({d['outcome']} {d['day']}"
                         + (", held for a person" if d.get("held") else "") + ")"
                         for d in decisions))
+
+    seeds = seeds or {}
+
+    def _n(count, one, many):
+        return f"{count} {one if count == 1 else many}"
+    if seeds.get("new_orphans"):
+        reasons.append(
+            _n(len(seeds["new_orphans"]), "seed file loads", "seed files load")
+            + " nothing that data/unloaded_seed_files.txt does not list: "
+            + ", ".join(seeds["new_orphans"]))
+    if seeds.get("new_withheld"):
+        reasons.append(
+            _n(len(seeds["new_withheld"]), "seed correction is", "seed corrections are")
+            + " withheld that data/withheld_seed_rows.csv does not list: "
+            + ", ".join(seeds["new_withheld"]))
+    left_out = (f"; seeds left out: {_n(len(seeds.get('orphans') or []), 'file', 'files')}, "
+                f"{_n(len(seeds.get('withheld') or []), 'correction', 'corrections')}"
+                if seeds.get("orphans") or seeds.get("withheld") else "")
 
     abnormal = bool(reasons)
     where = {True: "inside", False: "outside"}.get(session)
@@ -185,14 +239,18 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
                 for n in quiet_names) or "none")
             + f"; readers failing every call: {', '.join(readers_failed) or 'none'}"
             + ("" if model else "; readers did not run: no model")
-            + (f"; register rows lapsed: {len(lapsed)}" if lapsed else ""))
+            + (f"; register rows lapsed: {len(lapsed)}" if lapsed else "")
+            + left_out
+            + (f"; not counted (display only or muted): {', '.join(not_counted)}"
+               if not_counted else ""))
     out = {"abnormal": abnormal, "line": line, "reasons": reasons,
            "started_at": started.strftime(_STAMP) if started else None,
            "start_hour_utc": started.hour if started else None,
            "in_us_session": session,
-           "sources_erred": erred, "sources_failed": failed,
+           "sources_erred": erred, "sources_failed": failed_all,
+           "sources_not_counted": not_counted,
            "sources_quiet": [{"source": n, "runs": quiet_runs[n]} for n in quiet_names],
-           "sources_quiet_long": quiet_long,
+           "sources_quiet_long": quiet_long_all,
            "model": model, "readers": asked, "readers_failed": readers_failed}
     if job_started_at:
         out["job_started_at"] = str(job_started_at)
@@ -200,6 +258,12 @@ def summarise(started_at, sources, quiet=None, readers=None, model=None,
         out["registers"] = registers
     if decisions is not None:
         out["decisions"] = decisions
+    if seeds:
+        out["seeds"] = seeds
+    if quarters is not None:
+        # The list, not the rows: what the next run diffs against (refresh._quarters_behind).
+        out["quarters"] = {"company_behind": quarters.get("company_behind") or [],
+                           "new": quarters.get("new") or []}
     return out
 
 

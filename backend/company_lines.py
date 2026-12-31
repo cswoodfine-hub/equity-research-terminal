@@ -33,6 +33,14 @@ KEYS = ("therapy_mode", "base_revenue", "revenue_growth_pct", "terminal_growth_p
         "tax_rate", "wacc", "risk_free", "erp", "beta", "cost_of_debt", "debt_weight",
         "forecast_start_year", "forecast_years", "pos",
         "loe_year", "erosion_year1_pct", "erosion_decay_pct",
+        # A royalty on a product its own seller means to replace (forecast.succeeded): the year
+        # the newer drug is launched, the chance it is approved, and how fast the old one
+        # falls if it is. Alnylam's nucresiran pays Sanofi nothing; its Amvuttra does.
+        "successor_year", "successor_odds", "successor_year1_pct", "successor_decay_pct",
+        # Text: C where a broker's, an aggregator's or the consensus's figure sets the
+        # line's level (provenance.py). A line without it is read as its own reported
+        # revenue carried on.
+        "revenue_class",
         # 0 for revenue that is not a medicine the filer sells or co-sells: royalties,
         # and profit or revenue shares on a medicine another company sells; contract
         # manufacturing; distribution and other services; devices (Johnson & Johnson's
@@ -53,12 +61,32 @@ KEYS = ("therapy_mode", "base_revenue", "revenue_growth_pct", "terminal_growth_p
         # line: Sanofi's and Novartis's other revenues sit beside net sales, not in
         # them, so counting them in coverage would read past 100%. Absent means 1.
         "in_reported_revenue",
-        # Text: the brand name of the asset whose reported revenue is this line's. GSK's
-        # Seretide/Advair row is written to its Advair Diskus 500/50 asset for the launch
-        # record (data/product_revenue.csv) and valued here, so coverage counted it once
-        # as a stream and again as a product valued at nothing. Coverage leaves that
-        # asset's row to the line (forecast_view._revenue_coverage); nothing else reads it.
+        # Text: the asset whose reported revenue is this line's, named as its own seed file
+        # names it, with ";" between two. GSK's Seretide/Advair row is written to its
+        # Advair Diskus 500/50 asset for the launch record (data/product_revenue.csv) and
+        # valued here, so coverage counted it once as a stream and again as a product
+        # valued at nothing. Coverage leaves that asset's row to the line
+        # (forecast_view._revenue_coverage), and a product built from patients leaves its
+        # approved business to it (carrier, forecast._risk_patient_layers).
         "carries_product")
+
+
+def carried(text) -> set:
+    """The products a ``carries_product`` value names, lower-cased."""
+    return {name.strip().lower() for name in str(text or "").split(";")} - {""}
+
+
+def carrier(conn, company_id: int, *names) -> str | None:
+    """The company line whose reported revenue already holds a product, asked by any of
+    the product's own names, or None."""
+    wanted = {(name or "").strip().lower() for name in names} - {""}
+    for row in conn.execute(
+            "SELECT line, text_value FROM company_lines WHERE company_id = ?"
+            " AND scenario = 'base' AND key = 'carries_product' ORDER BY line",
+            (company_id,)):
+        if wanted & carried(row["text_value"]):
+            return row["line"]
+    return None
 
 
 def rows(conn, company_id: int, scenario: str = "base") -> list[dict]:
@@ -70,7 +98,11 @@ def rows(conn, company_id: int, scenario: str = "base") -> list[dict]:
 
 
 def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
-    """[{line, scalars, unsourced}] for every line the company has, scenario over base."""
+    """[{line, scalars, unsourced}] for every line the company has, scenario over base.
+
+    The scalars stand at the exchange rates the value is read in dollars at
+    (exchange_basis): ``base_revenue_reported`` keeps the base as filed, and ``exchange``
+    says what moved."""
     merged: dict = {}
     for row in rows(conn, company_id, "base") + (
             rows(conn, company_id, scenario) if scenario != "base" else []):
@@ -102,8 +134,46 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
     valuation_year = assumptions_module.valuation_year(conn)
     import cost_of_debt
     import cost_structure
-    general = cost_structure.value("ga_share", 0.407)
+    owner = conn.execute("SELECT ticker, reporting_currency FROM companies WHERE id = ?",
+                         (company_id,)).fetchone()
+    ticker, reporting = (owner[0], owner[1]) if owner else (None, None)
+    general, _ = cost_structure.ga_share_for(ticker)
+    import exchange_basis
     for entry in lines.values():
+        # The line's own reported figures at today's rates, as a product's are.
+        entry["base_revenue_reported"] = entry["scalars"].get("base_revenue")
+        sold_where, said = exchange_basis.mix_of(
+            (), ticker, (entry["line"],),
+            medicine=entry["scalars"].get("buys_launches", 1) != 0)
+        entry["exchange"] = exchange_basis.restate(
+            conn, reported=reporting, scalars=entry["scalars"],
+            words={(None, key): (row["source"], row["note"])
+                   for (line, key), row in merged.items() if line == entry["line"]},
+            mix=sold_where, said=said)
+        # A line pays the company's tax like the products beside it: the guided rate where
+        # its filings give one, never below the floor (cost_structure.tax_rate_for).
+        taxed, why = cost_structure.tax_rate_for(ticker, entry["scalars"].get("tax_rate"))
+        if why:
+            entry["scalars"]["tax_rate_seed"] = entry["scalars"]["tax_rate"]
+            entry["scalars"]["tax_rate"] = taxed
+            entry["scalars"]["tax_basis"] = why
+        # The other-costs charge is the company's, so every line of it takes the rebuilt one
+        # (cost_structure.charge_for), a line that sells no medicine included.
+        charge, why = cost_structure.charge_for(ticker, entry["scalars"].get("other_costs_pct"))
+        if why:
+            entry["scalars"]["other_costs_pct_seed"] = entry["scalars"]["other_costs_pct"]
+            entry["scalars"]["other_costs_pct"] = charge
+            entry["scalars"]["other_costs_basis"] = why
+        if entry["scalars"].get("cogs_pct") is not None:
+            usual = cost_structure.usual_cost_of_sales(
+                ticker, entry["scalars"]["cogs_pct"], entry["line"])
+            entry["scalars"]["cogs_pct"] = cost_structure.own_cost_of_sales(
+                ticker, entry["scalars"]["cogs_pct"], entry["line"])
+            if entry["scalars"]["cogs_pct"] != usual:
+                entry["scalars"]["cogs_usual"] = usual
+            if cost_structure.partner_booked_share(ticker, entry["line"]):
+                entry["scalars"]["partner_booked"] = cost_structure.partner_booked_share(
+                    ticker, entry["line"])
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
@@ -123,8 +193,12 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
                     scalars[f"{key}_seed"] = scalars[key]
             if scalars.get("rd_pct") is not None:
                 scalars["rd_pct"] = 0.0
-            if scalars.get("sga_pct") is not None:
-                scalars["sga_pct"] = (1.0 - general) * scalars["sga_pct"]
+            cash_sga, charge = cost_structure.cash_costs(
+                ticker, scalars.get("sga_pct"), scalars.get("other_costs_pct"))
+            if cash_sga is not None:
+                scalars["sga_pct"] = (1.0 - general) * cash_sga
+            if charge is not None:
+                scalars["other_costs_pct"] = charge
     return list(lines.values())
 
 
@@ -136,9 +210,10 @@ def reported(conn, company_id: int, scenario: str = "base") -> list[dict]:
     product carried as a single anonymous wedge. The wedge is not anonymous any more, and
     naming it is the whole point of writing the lines down.
 
-    ``base_revenue`` is the last completed year, which is the year before the forecast
-    starts. A line with no start year cannot be placed against a fiscal year, so it is
-    returned with ``base_year`` None and the caller leaves it out rather than guessing.
+    ``base_revenue`` is the last completed year as the filer reported it, which is the year
+    before the forecast starts. A line with no start year cannot be placed against a
+    fiscal year, so it is returned with ``base_year`` None and the caller leaves it out
+    rather than guessing.
     """
     detail = {}
     for row in rows(conn, company_id, "base") + (
@@ -146,7 +221,7 @@ def reported(conn, company_id: int, scenario: str = "base") -> list[dict]:
         detail[(row["line"], row["key"])] = row
     out = []
     for entry in load(conn, company_id, scenario):
-        base = entry["scalars"].get("base_revenue")
+        base = entry["base_revenue_reported"]
         if base is None:
             continue
         start = entry["scalars"].get("forecast_start_year")
@@ -167,6 +242,7 @@ def build(entry: dict) -> dict:
                                  "loe": None, "actuals": [], "phase": None,
                                  "erosion_defaults": assumptions_module.erosion_defaults(),
                                  "growth_investment": entry.get("growth_investment"),
+                                 "exchange": entry.get("exchange"),
                                  "valuation_year": entry.get("valuation_year")})
 
     except forecast.ForecastError as err:
@@ -212,13 +288,20 @@ def load_seeds(conn, directory=None) -> dict:
     run restores yesterday's book, so Lilly's five lines sat on their first-half anchors
     for as long as the file said otherwise. A row whose value, text, unit, source or note
     differs from the file's is now brought into line with it; the evidence grade and its
-    review flag are left alone, since those are the reviewer's. Returns counts, with
-    ``corrected`` for the rows moved.
+    review flag are left alone, since those are the reviewer's.
+
+    A row the file no longer states comes out of the book too, for each company the files
+    name. Until 2026-12-28 a line taken out of its file stayed in every book that already
+    held it, so Sanofi's launches line, which repeated two products with models of their
+    own, could be deleted here and go on being valued. A company no file names is left as
+    it stands. Returns counts, with ``corrected`` for the rows moved and ``retracted`` for
+    the rows taken out.
     """
     source_dir = pathlib.Path(directory) if directory else SEED_DIR
-    written = skipped = corrected = 0
+    written = skipped = corrected = retracted = 0
+    stated_rows: dict = {}
     if not source_dir.exists():
-        return {"written": 0, "skipped": 0, "corrected": 0}
+        return {"written": 0, "skipped": 0, "corrected": 0, "retracted": 0}
     for path in sorted(source_dir.glob("*.csv")):
         with path.open(newline="", encoding="utf-8") as handle:
             lines = [line for line in handle if not line.lstrip().startswith("#")]
@@ -232,6 +315,7 @@ def load_seeds(conn, directory=None) -> dict:
                 continue
             scenario = (row.get("scenario") or "base").strip() or "base"
             value = (row.get("value") or "").strip()
+            stated_rows.setdefault(company["id"], set()).add((line, scenario, key))
             held = conn.execute(
                 "SELECT value, text_value, unit, source, note FROM company_lines"
                 " WHERE company_id = ? AND line = ? AND scenario = ? AND key = ?",
@@ -264,5 +348,15 @@ def load_seeds(conn, directory=None) -> dict:
                  stated or evidence.grade(row.get("source"), row.get("note"), key),
                  1 if stated else 0))
             written += 1
+    for company_id, rows in stated_rows.items():
+        for r in conn.execute("SELECT line, scenario, key FROM company_lines"
+                              " WHERE company_id = ?", (company_id,)).fetchall():
+            if (r["line"], r["scenario"], r["key"]) in rows:
+                continue
+            conn.execute("DELETE FROM company_lines WHERE company_id = ? AND line = ?"
+                         "  AND scenario = ? AND key = ?",
+                         (company_id, r["line"], r["scenario"], r["key"]))
+            retracted += 1
     conn.commit()
-    return {"written": written, "skipped": skipped, "corrected": corrected}
+    return {"written": written, "skipped": skipped, "corrected": corrected,
+            "retracted": retracted}

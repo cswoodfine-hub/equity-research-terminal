@@ -24,7 +24,13 @@ FIELDS = ("ticker", "target", "kind", "amount_musd", "amount_text", "trigger", "
 # ``milestone`` is a payment the filing does not say the kind of ("contingent milestone
 # payments"; Gilead's Tubulis, Lilly's Curevo): named as the filing names it rather than
 # filed under a kind it does not state.
-KINDS = ("development", "regulatory", "commercial", "cvr", "deferred", "milestone")
+# ``licence`` is the milestones a company owes on a product it licensed in, which
+# company_events.py writes here when it reads the announcement. The kind was missing from
+# this list until 2026-12-27, so ``rows`` dropped every such row without a word while the
+# review list said it had been written: Amgen's up to $6.35bn to Soufflé Therapeutics,
+# written 2026-12-21, reached no page (audit BS-8).
+KINDS = ("development", "regulatory", "commercial", "cvr", "deferred", "milestone",
+         "licence")
 # The event a tranche waits on, in a form a forecast can place: a trial phase starting
 # (``phase`` names it; dosing the first or fifth participant is a start), an approval
 # (``region`` names where), annual net sales passing ``sales_musd``, a first commercial

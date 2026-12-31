@@ -42,7 +42,7 @@ LINEAGE = (
      "sources": ("financials", "financials_esef", "financials_ir", "filings", "filing_text",
                  "product_revenue")},
     {"key": "trials", "label": "Trials", "from": "ClinicalTrials.gov", "cadence": "daily",
-     "sources": ("trials", "trials_completed", "trial_results")},
+     "sources": ("trials", "trials_completed", "trial_results", "trial_sites")},
     {"key": "regulators", "label": "Regulators",
      "from": "openFDA, DailyMed, the EMA, the PMDA, the Federal Register", "cadence": "daily",
      "sources": ("approvals", "labels", "ndc_marketing", "pharmacology", "eu_medicines",
@@ -342,6 +342,10 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      note="research owed: a sourced ceiling or a population build"
                      if held else None))
 
+    # 4c. This month's random audit: three companies drawn by a hash of the month, never
+    # by value or price (random_audit.py, R5; audit LEAD-02 and W5-17).
+    out.append(_random_audit_tile())
+
     # 5. The last full refresh's sources.
     src = sources(conn)
     rows = [r for f in src["families"] for r in f["sources"]]
@@ -352,6 +356,10 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                      len(rows), items=bad,
                      note=f"run {src['run']['id']}, {src['run']['started_at']} UTC"
                      if src.get("run") else None))
+
+    # 5a. Seed rows left out of the book: files that load nothing and corrections the
+    # book keeps (seed_check.py). Amber on one the registers do not list.
+    out.append(_seeds_tile(conn))
 
     # 6. Recorded prices that were not closes: a record kept, not a fault to clear.
     pr = price_record.summary(db_path)
@@ -385,6 +393,18 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
                          note=f"pulse readouts and decisions of the last "
                               f"{results_check.LEAD_DAYS} days with nothing from the "
                               f"company's own sources within {results_check.CONFIRM_DAYS} days"))
+        # A study whose result the company's own 10-Q or 10-K says it announced, still a
+        # pending readout (filed_results.py): a lead to the company's release, which
+        # closes nothing. AbbVie's AFFIRM and CERVINO sat pending for months this way.
+        filed = check.get("filed") or {}
+        leads = filed.get("items") or []
+        out.append(_tile("filed", "results a 10-Q or 10-K states, readout still pending",
+                         len(leads), None, items=leads,
+                         complete=not leads and not filed.get("error"),
+                         note=(f"could not check: {filed['error']}" if filed.get("error")
+                               else "the MD&A of each filer's newest 10-K and the 10-Qs "
+                                    "after it; a lead to the company's release, which "
+                                    "closes nothing")))
         quiet, in_fact = check["quiet"], check.get("quiet_in_fact") or []
         out.append(_tile("feeds", "companies with a live press feed",
                          check["companies"] - len(quiet), check["companies"],
@@ -438,7 +458,73 @@ def tiles(conn, db_path=None, cached=None, history_dir: Path | None = None) -> l
     out.append(_latency_tile(conn))
     out.append(_review_tile(conn))
     out.append(_decisions_tile(conn))
+    out.append(_held_tile(conn))
+    out.append(_silent_tile(conn))
+    out.append(_sites_tile(conn))
     return out
+
+
+def _random_audit_tile(today=None, path=None, universe_path=None) -> dict:
+    """This month's random audit and whether each drawn company's audit is done, with any
+    earlier one still open (random_audit.py). Reads the register and the universe file only:
+    the tile shows no value, price or gap, since the draw is the one list the gap may not
+    reach. Amber until every audit of the month and before it is done."""
+    import random_audit
+    label = "this month's random audits done"
+    try:
+        got = random_audit.status(today, path=path, universe_path=universe_path)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("random_audit", label, None, None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    if not got["started"]:
+        return _tile("random_audit", label, None, None, complete=True,
+                     note=f"the first draw is {got['first_month']}")
+    words = {"open": "open", "not recorded": "drawn, not in the register yet"}
+    items = [{"ticker": c["ticker"],
+              "why": (f"{c['status']}: {c['findings']}" if c["findings"]
+                      else words.get(c["status"], c["status"]))}
+             for c in got["companies"]]
+    items += [{"ticker": e["ticker"], "why": f"{e['month']} draw, still open"}
+              for e in got["earlier_open"]]
+    if got["recorded"]:
+        note = (f"{got['month']}, seed {got['seed']}: the smallest SHA-256 of seed:ticker, "
+                "drawn without reference to value or price")
+    else:
+        note = (f"{got['month']} is not in the register: "
+                "python backend/random_audit.py draw")
+    if got["earlier_open"]:
+        note += f"; {len(got['earlier_open'])} from earlier months still open"
+    return _tile("random_audit", label, got["done"], got["whole"], items=items, note=note,
+                 complete=(got["recorded"] and got["done"] == got["whole"]
+                           and not got["earlier_open"]))
+
+
+def _seeds_tile(conn) -> dict:
+    """The last full refresh's seed files that load nothing and corrections withheld,
+    against their registers (``seed_check``). Known ones are listed; a new one is amber.
+    Until 2026-12-27 the refresh kept only the count it wrote, and ten files (236 rows)
+    and seven corrections were left out of the book with nothing to say so."""
+    run = _last_full_run(conn)
+    seeds = (((run or {}).get("detail") or {}).get("health") or {}).get("seeds")
+    if not seeds:
+        return _tile("seeds", "seed rows left out of the book, none new", None, None,
+                     note="no refresh since seeds were checked")
+    new_files, new_rows = seeds.get("new_orphans") or [], seeds.get("new_withheld") or []
+    items = ([{"file": f, "why": "loads nothing", "new": f in new_files}
+              for f in seeds.get("orphans") or []]
+             + [{"row": f"{w.get('ticker')} {w.get('asset')} {w.get('key')}"
+                        + (f" {w.get('year')}" if w.get("year") else ""),
+                 "why": f"withheld: the file says {w.get('file')}, the book keeps {w.get('book')}",
+                 "new": False} for w in seeds.get("withheld") or []])
+    new = len(new_files) + len(new_rows)
+    files, rows = len(seeds.get("orphans") or []), len(seeds.get("withheld") or [])
+    note = (f"run {run['id']}: {files} file{'s' if files != 1 else ''} "
+            f"({seeds.get('orphan_rows') or 0} rows) load{'s' if files == 1 else ''} nothing, "
+            f"{rows} correction{'s' if rows != 1 else ''} withheld"
+            + (f"; new: {', '.join(new_files + new_rows)}" if new else "; all listed in the"
+               " registers (data/unloaded_seed_files.txt, data/withheld_seed_rows.csv)"))
+    return _tile("seeds", "seed rows left out of the book, none new", new, None, items=items,
+                 note=note, complete=not new, value=len(items))
 
 
 def _decisions_tile(conn) -> dict:
@@ -456,6 +542,82 @@ def _decisions_tile(conn) -> dict:
     return _tile("decisions", "decisions reached the odds", 0 if stale else 1, 1,
                  items=[{"name": f"{r['ticker']} {r['name']}", "why": r["why"]}
                         for r in stale], note=note, complete=not stale)
+
+
+HELD_DAYS = 2            # a hold older than this has waited too long for its answer
+
+
+def _held_tile(conn, today=None) -> dict:
+    """How long the results held for a person have waited (catalyst_outcomes.held_queue;
+    audit OG-4). A hold is the reader finding a result and leaving the tie to a person,
+    so it is only as good as the day somebody answers it: tulisokibart's own study sat in
+    the queue for twelve days beside seventeen correct holds, and no view gave an age."""
+    import catalyst_outcomes
+    try:
+        queue = catalyst_outcomes.held_queue(conn, today)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("held_results", "held results answered", 0, 1,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    if not queue:
+        return _tile("held_results", "held results answered", 1, 1,
+                     note="no result is held for a person")
+    ages = sorted(r["age_days"] for r in queue)
+    late = [r for r in queue if r["age_days"] > HELD_DAYS]
+    median = ages[len(ages) // 2] if len(ages) % 2 else (
+        ages[len(ages) // 2 - 1] + ages[len(ages) // 2]) / 2
+    note = (f"{len(queue)} result(s) held for a person; the oldest has waited {ages[-1]} "
+            f"day(s), the median {median:g}; {len(late)} for more than {HELD_DAYS} days")
+    return _tile("held_results", "held results answered", len(queue) - len(late), len(queue),
+                 value=ages[-1], unit="days",
+                 items=[{"name": f"{r['ticker']} {r['name'] or ''}".strip(),
+                         "why": (f"held {r['held_at']}, {r['age_days']} day(s): "
+                                 f"{r['title']} (catalyst {r['catalyst_id']}); {r['basis']}")}
+                        for r in queue], note=note, complete=not late)
+def _silent_tile(conn) -> dict:
+    """Readout windows that closed with nothing seen on a drug not yet approved, the ones
+    at the drug's own gate counted (silent_windows.py; audit FR-8). The calendar reads
+    silence as no result and the odds stay where they were; until 2026-12-28 nobody was
+    asked. Each item carries the value on the drug's odds and any sentence the company
+    has since filed that states a result for the drug."""
+    try:
+        import silent_windows
+        got = silent_windows.build(conn)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("silent_windows", "readout windows closed with nothing seen", None,
+                     None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    items = got["items"]
+    led = sum(1 for i in items if i["leads"])
+    note = (f"{len(items)} window(s) on {got['drugs']} unapproved drug(s) closed silently and "
+            f"are unanswered; {got['at_gate']} at the drug's own gate; {led} where a filing "
+            "since states a result for the drug" if items
+            else "no readout window on an unapproved drug has closed unanswered")
+    return _tile("silent_windows", "readout windows closed with nothing seen",
+                 got["at_gate"], None, complete=not got["at_gate"], note=note,
+                 items=[{"name": f"{i['ticker']} {i['name']}", "why": i["why"],
+                         "url": (i["leads"][0]["url"] if i["leads"] else None)}
+                        for i in sorted(items, key=lambda i: (not (i["at_gate"] and i["pivotal"]),
+                                                              -(i["rnpv"] or 0.0)))])
+
+
+def _sites_tile(conn, root=None, today=None) -> dict:
+    """Companies whose site records are as new as their last report, and the outside registers
+    due to be read again (footprint_upkeep.py). The Footprint tab's records are read by hand, so
+    without this a new report makes them old and nothing says so."""
+    import footprint_upkeep
+    label = "companies whose site records are current"
+    try:
+        got = footprint_upkeep.standing(conn, root=root, today=today)
+    except Exception as exc:                                       # noqa: BLE001
+        return _tile("sites", label, None, None, complete=False,
+                     note=f"could not be read: {type(exc).__name__}: {exc}"[:200])
+    lists = got["lists"]
+    note = (f"{len(lists)} of {got['registers']} outside registers are due to be read again"
+            if lists else f"all {got['registers']} outside registers read on time")
+    return _tile("sites", label, got["companies"] - len(got["due"]), got["companies"],
+                 items=[{"name": r["source"], "why": r["why"]} for r in lists] + got["due"],
+                 note=f"{note}; python backend/footprint_upkeep.py says what to read",
+                 complete=not got["due"] and not lists)
 
 
 def _review_tile(conn) -> dict:

@@ -1,0 +1,22 @@
+# Minorities valued at their share of the group's earnings, applied to the equity the sum of the
+# parts gives the whole group, in place of their carrying amount (other_claims.minority_at_value).
+#
+# The owner's decision of 27 December 2026 (audit BS-6): a minority in a profitable subsidiary
+# whose products the book values at 100% holds a share of that value, not of the subsidiary's book
+# equity. Roche's minority is almost all Chugai's other shareholders, and every Chugai product is in
+# the book at 100%. The share of earnings is an estimate of the share of value, and says so: it is
+# the filer's own figure, not a market price.
+#
+# Before a row goes in, set what it gives against a price from outside. The rule values the
+# subsidiary's profit at the group's own multiple, which is wrong where the subsidiary's products
+# lose their patents sooner than the group's. Checked on 29 December 2026:
+#   Roche: 6.66% of the group is $25.2bn. The 38.9% of Chugai that Roche does not own is worth
+#     $28.0bn at Chugai's market value of $71.9bn, so the rule is 10% under the market's figure.
+#   GSK's ViiV Healthcare is not here: 573 of 6,289 (GBP mm, 2025) gave $11.3bn, against $3.9bn at
+#     the price Shionogi paid for part of that stake on 31 March 2026.
+#
+# minority_profit and group_profit are the year's profit attributable to non-controlling interests
+# and the group's whole profit, in millions of the filer's currency. Renew a row when the year's
+# results are filed.
+ticker,item,minority_profit,group_profit,year,source,note
+ROG,noncontrolling_interests,919,13799,2025,"Roche Finance Information Tool, group financial data workbook (the workbook roche.py reads), 2025: net income CHF 13,799mm, of which attributable to non-controlling interests CHF 919mm (to Roche shareholders CHF 12,880mm); stored by the refresh as NetIncomeLoss and NetIncomeAttributableToNci","almost all of it the 38.9% of Chugai Roche does not own"

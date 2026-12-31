@@ -131,10 +131,15 @@ def _names_an_artefact(text: str, code: str) -> bool:
     trial once, "Our first such trial, STELLAR-303, was initiated in June 2022", and then
     lists STELLAR-001 through STELLAR-316 without the word again. A token is one kind of
     thing or the other throughout, so one sighting settles it everywhere.
+
+    A comma between the two counts only in an apposition, "trial, STELLAR-303, was".
+    "In previously presented nonclinical studies, CNTY-308 demonstrated" opens a sentence
+    about a drug, and read as a trial it kept Century's second programme off the book.
     """
     escaped = re.escape(code)
     adjacent = (rf"{escaped}\W{{0,{_ADJACENT}}}{_ARTEFACT}\b"
-                rf"|\b{_ARTEFACT}\W{{0,{_ADJACENT}}}{escaped}")
+                rf"|\b{_ARTEFACT}[^\w,]{{0,{_ADJACENT}}}{escaped}"
+                rf"|\b{_ARTEFACT},\s*{escaped}\s*,")
     return bool(re.search(adjacent, text, re.IGNORECASE))
 
 

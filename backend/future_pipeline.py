@@ -170,6 +170,23 @@ def partner_funded(path=None) -> dict:
     return out
 
 
+def partner_shares(path=None) -> dict:
+    """{(ticker, product): share} for a launch a collaborator paid only part of: Sanofi
+    paid half of Libtayo's development. A launch with no share stated is all the
+    partner's and is not listed."""
+    source = pathlib.Path(path) if path else PARTNER_FUNDED
+    out: dict = {}
+    if not source.exists():
+        return out
+    with source.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(line for line in handle if not line.lstrip().startswith("#")):
+            stated = (row.get("partner_share") or "").strip()
+            if stated:
+                out[((row.get("ticker") or "").strip().upper(),
+                     (row.get("product") or "").strip().lower())] = float(stated)
+    return out
+
+
 def acquired_launches(path=None) -> dict:
     """{(ticker, product): the company it came with} for launches a filer bought."""
     source = pathlib.Path(path) if path else ACQUIRED
@@ -263,6 +280,7 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
     ticker = (ticker_row["ticker"] if ticker_row else "").upper()
     forms = switch_forms() if switches is None else switches
     partners = partner_funded() if funded is None else funded
+    shares = partner_shares() if funded is None else {}
     acquired = acquired_launches() if bought is None else bought
     rows = conn.execute(
         """SELECT ar.asset_id, ar.value, ar.unit,
@@ -304,8 +322,13 @@ def filer_productivity(conn, company_id: int, rates, name_index, segment=None,
             purchased.append({"name": row["name"], "approved": approved[:10],
                               "revenue": value, "acquired_from": came_with})
         elif approved >= cutoff and partner:
+            share = shares.get((ticker, (row["name"] or "").lower()), 1.0)
             partnered.append({"name": row["name"], "approved": approved[:10],
-                              "revenue": value, "partner": partner})
+                              "revenue": value * share, "partner": partner})
+            if share < 1.0:             # the part the filer's own R&D paid for
+                fresh += value * (1.0 - share)
+                launches.append({"name": row["name"], "approved": approved[:10],
+                                 "revenue": value * (1.0 - share)})
         elif approved >= cutoff:
             fresh += value
             launches.append({"name": row["name"], "approved": approved[:10],
@@ -451,6 +474,33 @@ def covers_company(got: dict) -> bool:
     return share is not None and share >= productivity.MIN_REVENUE_COVERAGE
 
 
+def own_record(got: dict) -> tuple[bool, str | None]:
+    """(whether the filer's own launch record can be read, why not).
+
+    The blend weighs a filer's own rate by the launches it rests on, and two kinds of
+    filer have a record that is not what their research bought:
+
+    - product lines that are a corner of its reported revenue (``covers_company``, the
+      rule that already keeps such a filer out of the pool). Ionis reports royalties and
+      collaboration income; its two own products read as 2 cents a dollar of R&D;
+    - a partner funded more of its fresh revenue than its own launches earn, while its
+      R&D line still carries the work. Regeneron's Dupixent is left out of its launches
+      as Sanofi's to fund, so on the 2026-12-27 book its record was nil launches and it
+      took the pool. Dating Evkeeza and Inmazeb ($200mm between them against $30bn of
+      R&D) gave it two launches, an own rate of 0.7 cents at 6% credibility, and took
+      its research line from $7.9bn to $2.7bn.
+
+    Such a filer takes the pool's rate. It stays in the pool where it was counted: the
+    pool's own definition is a separate question (audit SG-1, OUT-2)."""
+    if not covers_company(got):
+        return False, "its product lines cover under half its reported revenue"
+    partnered = sum((r.get("revenue") or 0.0) for r in got.get("partner_funded") or [])
+    if partnered > (got.get("fresh_revenue") or 0.0):
+        return False, ("a partner funded more of its fresh revenue than its own launches "
+                       "earn, and its R&D line carries that work")
+    return True, None
+
+
 def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict:
     """The universe rate: fresh revenue over R&D, summed across the large filers whose
     R&D window, dated revenue and coverage of reported revenue are complete enough to
@@ -477,12 +527,17 @@ def pooled(db_path=None, refresh: bool = False, year: int | None = None) -> dict
             counted = (got["rd_years"] >= min_years and got["revenue"] >= min_revenue
                        and got["dated_share"] >= productivity.MIN_REVENUE_COVERAGE
                        and covers_company(got))
+            readable, why_not = own_record(got)
             filers.append({"ticker": company["ticker"], "rate": got["rate"],
                            "counted": counted, "rd_years": got["rd_years"],
                            "revenue": got["revenue"], "rd": got["rd"],
                            "reported_coverage": got["reported_coverage"],
-                           "launch_count": got["launch_count"],
-                           "launch_revenues": got["launch_revenues"],
+                           # The launches the blend weighs: none where the own record
+                           # cannot be read (own_record), so the filer takes the pool.
+                           "launch_count": got["launch_count"] if readable else 0,
+                           "launch_revenues": got["launch_revenues"] if readable else [],
+                           "launches_on_file": got["launch_count"],
+                           "own_record_unread": why_not,
                            # The rate divides by a medicines segment's R&D, not the
                            # company's (forecast_view.company_bridge reads it).
                            "rd_segment": got.get("rd_segment", False)})

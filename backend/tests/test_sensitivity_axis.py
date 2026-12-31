@@ -194,11 +194,13 @@ def test_the_growth_slider_still_moves_a_marketed_product(tmp_path):
 # --- the book ------------------------------------------------------------------
 
 def _nil_whatever_the_axis(built: dict, inputs: dict) -> bool:
-    """Worth nothing at any value of the axis: a programme whose probability is nil, or a
-    marketed line held at no revenue (Vertex's CF products reported as one line)."""
+    """Worth nothing at any value of the axis: a programme whose probability is nil, a
+    marketed line held at no revenue (Vertex's CF products reported as one line), or a
+    product whose sales a company line already holds (Fluzone, on Sanofi's vaccines)."""
     scalars = inputs["scalars"]
-    return (not built["pos"]) or (built["mode"] == "marketed"
-                                  and not scalars.get("base_revenue"))
+    return ((not built["pos"])
+            or (built["mode"] == "marketed" and not scalars.get("base_revenue"))
+            or bool(inputs.get("carried_by_line") and not any(built["revenue"])))
 
 
 def _loses_money_at_its_stated_costs(built: dict) -> bool:

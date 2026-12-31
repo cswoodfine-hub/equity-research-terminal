@@ -12,13 +12,29 @@ program made from one set of inputs.
 The code fingerprint (``code``) is the commit, and where the tree has uncommitted changes
 to what the engine runs or reads, a hash of those changes: ``f1e41ee83fb8`` for a clean
 checkout, ``f1e41ee83fb8+3f9a0c1d2b4e5f60`` for the same commit with edits. The scope is
-``backend/`` and ``data/``, less ``backend/tests`` and ``data/history`` (the record the
-calls are written to, exported after them). A change is a tracked file modified or
+``backend/`` and ``data/``, less ``backend/tests``, ``data/history`` (the record the
+calls are written to, exported after them) and ``data/random_audits.csv`` (the random
+audit register, a record no value reads). A change is a tracked file modified or
 deleted, or a file git does not track and does not ignore, and the hash is taken over
 each such path and its content in the working tree, so two runs on one commit with
 different edits differ, the same edits staged or not do not, and git's diff settings
 play no part. None where git cannot answer, which is the honest value for code nobody
 can identify.
+
+The engine fingerprint (``engine``) is the identity of a model version: what the commit
+holds of that same scope, whatever the commit's number. The commit alone cannot say
+whether the model changed. The scheduled refresh and the news passes commit the day's
+``data/history`` to ``main``, so the commit moves every day: 79 of them in 78 call days,
+of which 44 were different engines, and 11 of the 26 pairs of days since 30 November
+differed only in the history files (accuracy swarm, 2026-12-26, findings SC-1 and SC-7).
+The engine fingerprint is two hashes joined by a dot, ``backend.data``: git's own blob
+ids for every file the commit holds under ``backend/`` and under ``data/``, less the same
+paths the code fingerprint leaves out, followed by the same ``+`` and hash of
+uncommitted changes. Two values with one engine fingerprint were made by the same code
+from the same data files; where they differ, the side of the dot that moved says whether
+it was the program or a seed or register. It sits beside the other two on every recorded
+row (the ``engine_fingerprint`` column, added by the migration of that name) and on the
+value a page shows (``made_by``).
 
 Read once a process, at the first call, and a refresh makes that call before it writes
 anything (``refresh.run_refresh_all``): the code is the checkout as the run found it. A
@@ -38,8 +54,8 @@ The inputs fingerprint (``Inputs``) is two hashes joined by a dot, ``own.book``:
   ``fair_value.company`` read when it valued all 76 companies on the 2026-12-23 book,
   with the two the Medicare negotiated price added on 2026-12-24 (``drug_demand``,
   ``negotiated_prices``; roadmap R8) (``BOOK_TABLES``), and every file under ``data/``
-  but the history and the compressed
-  book. The value reads across companies (competitors that share an indication, the
+  but the history, the compressed book and the random audit register. The value reads
+  across companies (competitors that share an indication, the
   pool of filers behind the launch line, the patent and approval registers), so no list
   of one company's rows could vouch for it. It is the same for every company in one
   recording and changes with any of it, the prices included, so every trading day.
@@ -82,13 +98,19 @@ import db
 REPO = db.BACKEND_DIR.parent
 DATA_DIR = REPO / "data"
 
-# The columns migration 136 adds to model_calls and valuation_snapshots.
-COLUMNS = ("code_fingerprint", "inputs_fingerprint")
+# The columns migration 136 adds to model_calls and valuation_snapshots, and the one the
+# engine_fingerprint migration adds beside them and on the two tables of first_call_stands.
+COLUMNS = ("code_fingerprint", "inputs_fingerprint", "engine_fingerprint")
 
 # --- the code ------------------------------------------------------------------------
 # What the engine runs and reads out of the checkout, and what inside that is not its.
 CODE_SCOPE = ("backend", "data")
-CODE_LEFT_OUT = ("backend/tests", "data/history")
+# The random audit register is a record like the history: nothing valued reads it, and a
+# mark of done left uncommitted on the Mac would otherwise stamp every value made there as
+# made by an edited checkout (random_audit.py). The record of past readouts and their share
+# moves is read by the ranges alone (readout_moves.py), and no value reads a range.
+CODE_LEFT_OUT = ("backend/tests", "data/history", "data/random_audits.csv",
+                 "data/readout_moves.csv")
 # Git's repository variables. A hook started from a linked worktree exports GIT_DIR, and
 # every `git -C <path>` would then answer for that repository rather than this one.
 _GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
@@ -128,26 +150,65 @@ def _content(path: Path) -> bytes:
 
 
 class Tree(NamedTuple):
-    """A checkout at one moment: its commit, to 12 characters, and each changed path in
-    the scope as git lists it, with what the working tree holds there (``_content``)."""
+    """A checkout at one moment: its commit, to 12 characters, each changed path in the
+    scope as git lists it, with what the working tree holds there (``_content``), and
+    what the commit itself holds of the scope (``_committed``)."""
     commit: str
     changed: dict
+    committed: str | None = None
+
+    @property
+    def edits(self) -> str | None:
+        """A hash of every changed path and its content, None for a clean checkout."""
+        if not self.changed:
+            return None
+        h = hashlib.sha256()
+        for rel in sorted(self.changed):
+            h.update(rel + b"\0" + self.changed[rel] + b"\n")
+        return h.hexdigest()[:16]
 
     @property
     def code(self) -> str:
         """The code fingerprint: the commit, then ``+`` and a hash of every changed path
         and its content where there are any."""
-        if not self.changed:
-            return self.commit
-        h = hashlib.sha256()
-        for rel in sorted(self.changed):
-            h.update(rel + b"\0" + self.changed[rel] + b"\n")
-        return f"{self.commit}+{h.hexdigest()[:16]}"
+        return self.commit if not self.changed else f"{self.commit}+{self.edits}"
+
+    @property
+    def engine(self) -> str | None:
+        """The engine fingerprint: what the commit holds of the scope (``backend.data``),
+        then the same ``+`` and hash of uncommitted changes. None where git could not
+        list the commit."""
+        if self.committed is None:
+            return None
+        return self.committed if not self.changed else f"{self.committed}+{self.edits}"
 
     @property
     def paths(self) -> list:
         """The changed paths, names only."""
         return [os.fsdecode(rel) for rel in sorted(self.changed)]
+
+
+def _left_out(rel: str) -> bool:
+    return any(rel == path or rel.startswith(path + "/") for path in CODE_LEFT_OUT)
+
+
+def _committed(top_dir) -> str | None:
+    """What the commit holds of the scope, a hash a part of it (``backend.data``): each
+    file's mode, git's blob id and its path, less CODE_LEFT_OUT. The blob id is git's own
+    hash of the content, so nothing is read from the working tree and a commit that adds
+    a day to ``data/history`` and touches nothing else leaves this as it was. None where
+    git cannot list the commit."""
+    listed = _git(top_dir, "ls-tree", "-r", "-z", "HEAD", "--", *CODE_SCOPE)
+    if listed is None:
+        return None
+    parts = {scope: hashlib.sha256() for scope in CODE_SCOPE}
+    for entry in sorted(e for e in listed.split(b"\0") if e):
+        meta, _, path = entry.partition(b"\t")
+        rel = os.fsdecode(path)
+        scope = rel.split("/", 1)[0]
+        if scope in parts and not _left_out(rel):
+            parts[scope].update(meta + b"\0" + path + b"\n")
+    return ".".join(parts[scope].hexdigest()[:12] for scope in CODE_SCOPE)
 
 
 def tree_of(root) -> Tree | None:
@@ -170,13 +231,19 @@ def tree_of(root) -> Tree | None:
         held = {rel: _content(top_dir / os.fsdecode(rel)) for rel in changed}
     except OSError:
         return None
-    return Tree(head.decode().strip()[:12], held)
+    return Tree(head.decode().strip()[:12], held, _committed(top_dir))
 
 
 def code_of(root) -> str | None:
     """The code fingerprint of the checkout at ``root``, computed now."""
     tree = tree_of(root)
     return tree.code if tree is not None else None
+
+
+def engine_of(root) -> str | None:
+    """The engine fingerprint of the checkout at ``root``, computed now."""
+    tree = tree_of(root)
+    return tree.engine if tree is not None else None
 
 
 @functools.lru_cache(maxsize=1)
@@ -191,6 +258,13 @@ def code() -> str | None:
     (``at_start``)."""
     tree = at_start()
     return tree.code if tree is not None else None
+
+
+def engine() -> str | None:
+    """The engine fingerprint of the checkout this module runs from, once a process
+    (``at_start``): the identity of the model version that made a value."""
+    tree = at_start()
+    return tree.engine if tree is not None else None
 
 
 # Paths a report's line names before it counts the rest; its lists hold every one.
@@ -215,7 +289,8 @@ def report() -> dict:
     registers its readers appended to, which its history commit leaves behind."""
     first = at_start()
     if first is None:
-        return {"fingerprint": None, "dirty": None, "changed_since": None, "now": None,
+        return {"fingerprint": None, "engine": None, "dirty": None, "changed_since": None,
+                "now": None, "engine_now": None,
                 "line": "not known: git did not answer, or a changed file could not "
                         "be read"}
     now = tree_of(db.BACKEND_DIR)
@@ -223,15 +298,16 @@ def report() -> dict:
     if now is not None:
         since = [os.fsdecode(rel) for rel in sorted(set(first.changed) | set(now.changed))
                  if first.changed.get(rel) != now.changed.get(rel)]
-    line = (f"{first.code}, "
+    line = (f"{first.code}, engine {first.engine or 'not known'}, "
             + (f"dirty at the start: {_named(first.paths)}" if first.changed
                else "clean at the start")
             + "; changed in the checkout since: "
             + (_named(since) if since is not None else "not known"))
     if now is not None and now.commit != first.commit:
         line += f"; the checkout is now at {now.commit}"
-    return {"fingerprint": first.code, "dirty": first.paths, "changed_since": since,
-            "now": now.code if now is not None else None, "line": line}
+    return {"fingerprint": first.code, "engine": first.engine, "dirty": first.paths,
+            "changed_since": since, "now": now.code if now is not None else None,
+            "engine_now": now.engine if now is not None else None, "line": line}
 
 
 # --- the inputs ----------------------------------------------------------------------
@@ -254,9 +330,11 @@ BOOK_TABLES = (
     "refresh_runs",
 )
 
-# Under data/ and not an input: the record the calls are written to, and the compressed
-# copy of the book the deployed app reads, whose rows are the tables above.
-FILES_LEFT_OUT = ("history", "er_tool.db.gz")
+# Under data/ and not an input: the record the calls are written to, the compressed copy
+# of the book the deployed app reads, whose rows are the tables above, and the random
+# audit register and the record of past readouts' share moves, which no value reads
+# (random_audit.py, readout_moves.py).
+FILES_LEFT_OUT = ("history", "er_tool.db.gz", "random_audits.csv", "readout_moves.csv")
 
 # A company's own rows, table by table: the column that makes a row the company's, what
 # that column holds (its id, its ticker, one of its assets' ids or one of their
@@ -446,7 +524,7 @@ class Inputs:
 
 
 class Stamp:
-    """Both fingerprints for the rows one recording writes to ``table``, as columns.
+    """The fingerprints for the rows one recording writes to ``table``, as columns.
 
     Empty for a table without them (a book migration 136 has not reached), so a writer
     can add the result to its row unconditionally. A fingerprint that fails is null,
@@ -455,6 +533,7 @@ class Stamp:
     def __init__(self, conn, table: str, data_dir=None):
         self.columns: list[str] = []
         self.code = None
+        self.engine = None
         self.inputs = None
         self.errors: list[str] = []
         try:
@@ -467,6 +546,7 @@ class Stamp:
             return
         try:
             self.code = code()
+            self.engine = engine()
         except Exception as exc:                              # noqa: BLE001
             self.errors.append(f"code fingerprint: {type(exc).__name__}: {exc}")
         try:
@@ -484,8 +564,82 @@ class Stamp:
             except Exception as exc:                          # noqa: BLE001
                 self.errors.append(f"{ticker or company_id}: inputs fingerprint: "
                                    f"{type(exc).__name__}: {exc}")
-        got = {"code_fingerprint": self.code, "inputs_fingerprint": inputs}
+        got = {"code_fingerprint": self.code, "inputs_fingerprint": inputs,
+               "engine_fingerprint": self.engine}
         return {c: got[c] for c in self.columns}
+
+
+# --- what made the value a page shows ------------------------------------------------------
+# The book's half of the inputs fingerprint for a page, kept against the times the book
+# and the data files were last written: hashing every table the call reads takes about a
+# second and a half, and a page asks for one company at a time.
+_BOOK_HALF: dict = {}
+_DATA_SEEN: list = [0.0, None]
+DATA_SEEN_TTL_S = 2.0
+
+
+def _written(path) -> tuple:
+    """When the book at ``path`` and the files under ``data/`` were last written."""
+    import time
+    times = []
+    for suffix in ("", "-wal"):
+        try:
+            times.append(os.stat(str(path) + suffix).st_mtime_ns)
+        except OSError:
+            times.append(0)
+    if _DATA_SEEN[1] is None or time.monotonic() - _DATA_SEEN[0] > DATA_SEEN_TTL_S:
+        newest = 0
+        for folder, dirs, files in os.walk(DATA_DIR):
+            rel = Path(folder).relative_to(DATA_DIR)
+            dirs[:] = [d for d in dirs if not d.startswith(".")
+                       and not (rel == Path(".") and d in FILES_LEFT_OUT)]
+            for name in files:
+                if name.startswith(".") or (rel == Path(".") and name in FILES_LEFT_OUT):
+                    continue
+                try:
+                    newest = max(newest, os.stat(os.path.join(folder, name)).st_mtime_ns)
+                except OSError:
+                    pass
+        _DATA_SEEN[0], _DATA_SEEN[1] = time.monotonic(), newest
+    return (*times, _DATA_SEEN[1])
+
+
+def made_by(db_path=None, ticker: str | None = None) -> dict:
+    """What made the value a page shows for a company: {code, engine, inputs}, the same
+    three a recorded row carries, so a page and the record can be set side by side and a
+    value served by other code or from other inputs than the record's reads as such
+    (swarm finding SM-1: the page and the record are computed apart, and the page carried
+    nothing that said from what).
+
+    ``inputs`` is ``own.book`` as ``Inputs`` makes it. The book's half is hashed once for
+    each state of the book and the data files and kept. Any part that cannot be worked
+    out is None, with the reason under ``errors``; this never raises."""
+    out = {"code": None, "engine": None, "inputs": None}
+    errors = []
+    try:
+        out["code"], out["engine"] = code(), engine()
+    except Exception as exc:                                  # noqa: BLE001
+        errors.append(f"code: {type(exc).__name__}: {exc}")
+    try:
+        path = str(db_path if db_path is not None else db.DB_PATH)
+        seen = _written(path)
+        conn = db.get_connection(db_path)
+        try:
+            held = _BOOK_HALF.get(path)
+            if held is None or held[0] != seen:
+                held = (seen, Inputs(conn))
+                _BOOK_HALF[path] = held
+            if ticker:
+                out["inputs"] = held[1].of(conn, ticker=ticker.upper())
+            else:
+                out["inputs"] = held[1].book
+        finally:
+            conn.close()
+    except Exception as exc:                                  # noqa: BLE001
+        errors.append(f"inputs: {type(exc).__name__}: {exc}")
+    if errors:
+        out["errors"] = errors
+    return out
 
 
 # --- keeping the lists honest ----------------------------------------------------------
@@ -573,7 +727,7 @@ if __name__ == "__main__":
     if args[:1] == ["check"]:
         print(json.dumps(check(tickers=[t.upper() for t in args[1:]] or None), indent=2))
     else:
-        out = {"code": code()}
+        out = {"code": code(), "engine": engine()}
         if args:
             conn = db.get_connection()
             try:

@@ -1,6 +1,7 @@
 """Each day's value carries what made it: the code, uncommitted edits included, and the
 inputs it read (fingerprint.py, migration 136, roadmap R12 of the 2026-12-18 audit)."""
 
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ import valuation_history
 from test_forecast import _sotp_db
 
 MIGRATION = "136_value_fingerprints.sql"
+ENGINE_MIGRATION = "202612271431_engine_fingerprint.sql"
 PRINTS = {"code_fingerprint": "f1e41ee83fb8+0123456789abcdef",
           "inputs_fingerprint": "00112233aabbccdd.44556677eeff0011"}
 OTHER = {"code_fingerprint": "aa24d06a1b2c",
@@ -80,6 +82,8 @@ def test_a_file_added_or_deleted_is_a_change_and_the_tests_the_record_and_the_ui
     (repo / "frontend" / "page.py").write_text("TITLE = 'other'\n")
     (repo / "data" / "book.db").write_bytes(b"ignored by git")
     (repo / "notes.txt").write_text("outside the scope")
+    # The random audit register is a record no value reads, like the history.
+    (repo / "data" / "random_audits.csv").write_text("month,ticker,status\n2026-12,AAA,done\n")
     assert fingerprint.code_of(repo) == clean
     (repo / "data" / "new_register.csv").write_text("ticker\nBBB\n")
     added = fingerprint.code_of(repo)
@@ -107,6 +111,68 @@ def test_the_code_fingerprint_is_read_once_a_process(monkeypatch):
         assert len(seen) == 1
     finally:
         fingerprint.at_start.cache_clear()
+
+
+# --- the engine fingerprint: the identity of a model version -----------------------------
+
+def _commit(repo, message):
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", message)
+    return _git(repo, "rev-parse", "HEAD")[:12]
+
+
+def test_a_commit_that_only_adds_a_day_of_history_is_the_same_engine(tmp_path):
+    """The scheduled refresh commits data/history every day, so the commit moved daily:
+    79 commits in 78 call days where 44 engines had run. The engine fingerprint reads
+    what the commit holds of backend/ and data/, so a day of history, a test or a page
+    leaves it where it was, and the code fingerprint still names the new commit."""
+    repo = _repo(tmp_path)
+    first, engine = fingerprint.code_of(repo), fingerprint.engine_of(repo)
+    assert len(engine) == 25 and engine[12] == "."
+    (repo / "data" / "history" / "model_calls.ndjson").write_text('{"id": 1}\n')
+    (repo / "backend" / "tests" / "test_engine.py").write_text("def test_rate():\n    1\n")
+    (repo / "frontend" / "page.py").write_text("TITLE = 'other'\n")
+    (repo / "data" / "random_audits.csv").write_text("month,ticker,status\n")
+    head = _commit(repo, "chore(history): daily refresh")
+    assert fingerprint.code_of(repo) == head != first
+    assert fingerprint.engine_of(repo) == engine
+
+
+def test_the_side_of_the_dot_that_moves_says_whether_it_was_the_code_or_the_data(tmp_path):
+    repo = _repo(tmp_path)
+    code, data = fingerprint.engine_of(repo).split(".")
+    (repo / "backend" / "engine.py").write_text("RATE = 0.10\n")
+    _commit(repo, "the model")
+    moved_code, same_data = fingerprint.engine_of(repo).split(".")
+    assert moved_code != code and same_data == data
+    (repo / "data" / "register.csv").write_text("ticker,value\nAAA,2\n")
+    _commit(repo, "a register row")
+    same_code, moved_data = fingerprint.engine_of(repo).split(".")
+    assert same_code == moved_code and moved_data != data
+    # The same files committed another way are the same engine.
+    other = _repo(tmp_path / "other")
+    (other / "backend" / "engine.py").write_text("RATE = 0.10\n")
+    (other / "data" / "register.csv").write_text("ticker,value\nAAA,2\n")
+    _commit(other, "both at once")
+    assert fingerprint.engine_of(other) == fingerprint.engine_of(repo)
+    assert fingerprint.code_of(other) != fingerprint.code_of(repo)
+
+
+def test_uncommitted_edits_are_part_of_the_engine_as_they_are_of_the_code(tmp_path):
+    repo = _repo(tmp_path)
+    clean = fingerprint.engine_of(repo)
+    (repo / "backend" / "engine.py").write_text("RATE = 0.10\n")
+    edited, code = fingerprint.engine_of(repo), fingerprint.code_of(repo)
+    assert edited.startswith(clean + "+") and edited.split("+")[1] == code.split("+")[1]
+    (repo / "backend" / "engine.py").write_text("RATE = 0.09\n")
+    assert fingerprint.engine_of(repo) == clean
+
+
+def test_no_repository_is_no_engine_fingerprint(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    plain = tmp_path / "plain"
+    (plain / "backend").mkdir(parents=True)
+    assert fingerprint.engine_of(plain) is None
 
 
 # --- the code a run's values carry: the checkout as the run found it --------------------
@@ -176,11 +242,17 @@ def test_a_register_row_the_run_appends_is_an_input_and_its_values_carry_the_com
     read_now = fingerprint.tree_of(repo)
     assert read_now.paths == ["data/readout_timing.csv"] and read_now.code != head
     assert out["stamp"].code == fingerprint.code() == head and out["stamp"].errors == []
+    engine = fingerprint.engine()
+    assert engine and "+" not in engine and out["stamp"].engine == engine
+    # The register row the run appended is not committed, so it is no part of the commit's
+    # engine; read now, the checkout carries it as an edit.
+    assert read_now.engine.startswith(engine + "+")
     assert fingerprint.report() == {
-        "fingerprint": head, "dirty": [], "changed_since": ["data/readout_timing.csv"],
-        "now": read_now.code,
-        "line": f"{head}, clean at the start; changed in the checkout since: "
-                "data/readout_timing.csv"}
+        "fingerprint": head, "engine": engine, "dirty": [],
+        "changed_since": ["data/readout_timing.csv"],
+        "now": read_now.code, "engine_now": read_now.engine,
+        "line": f"{head}, engine {engine}, clean at the start; changed in the checkout "
+                "since: data/readout_timing.csv"}
 
 
 def test_a_whole_run_keeps_its_commit_and_its_health_names_the_register_it_wrote(
@@ -226,9 +298,11 @@ def test_an_edit_in_the_checkout_as_the_run_starts_is_code_and_is_named(tmp_path
     assert report["dirty"] == ["backend/engine.py", "data/register.csv"]
     assert report["changed_since"] == ["backend/engine.py"]
     assert report["now"] == fingerprint.code_of(repo) != stamped
-    assert report["line"] == (f"{stamped}, dirty at the start: backend/engine.py, "
-                              "data/register.csv; changed in the checkout since: "
-                              "backend/engine.py")
+    assert report["engine"] == fingerprint.engine() and report["engine"].endswith(
+        "+" + stamped.split("+")[1])
+    assert report["line"] == (f"{stamped}, engine {report['engine']}, dirty at the start: "
+                              "backend/engine.py, data/register.csv; changed in the "
+                              "checkout since: backend/engine.py")
 
 
 def test_a_long_list_is_counted_in_the_line_and_whole_in_the_report(tmp_path, run_on):
@@ -250,9 +324,10 @@ def test_a_checkout_git_cannot_read_reports_that_it_does_not_know(
     plain = tmp_path / "plain"
     (plain / "backend").mkdir(parents=True)
     run_on(plain)
-    assert fingerprint.code() is None
+    assert fingerprint.code() is None and fingerprint.engine() is None
     report = fingerprint.report()
     assert report["fingerprint"] is None and report["line"].startswith("not known")
+    assert report["engine"] is None and report["engine_now"] is None
 
 
 def test_a_databases_sidecars_are_not_code_under_this_repositorys_ignore_rules(tmp_path):
@@ -415,6 +490,7 @@ def test_what_is_not_an_input_under_data_leaves_the_fingerprint_alone(tmp_path):
     (data / "history" / "model_calls.ndjson").write_text('{"id": 1}\n')
     (data / "er_tool.db.gz").write_bytes(b"another compressed book")
     (data / ".DS_Store").write_bytes(b"finder again")
+    (data / "random_audits.csv").write_text("month,ticker,status\n2026-12,TST,open\n")
     assert _prints(path, data) == before
 
 
@@ -583,6 +659,7 @@ def test_each_call_carries_the_code_and_the_inputs_that_made_it(tmp_path, monkey
         for ticker in ("TST", "OTH"):
             call = call_log.history(path, ticker)[0]
             assert call["code_fingerprint"] == fingerprint.code()
+            assert call["engine_fingerprint"] == fingerprint.engine() is not None
             assert call["inputs_fingerprint"] == inputs.of(conn, ticker=ticker)
     finally:
         conn.close()
@@ -597,30 +674,138 @@ def test_a_book_without_the_columns_still_records_its_calls(tmp_path, monkeypatc
     assert [c["as_of"] for c in call_log.history(path, "AAA")] == ["2026-12-22", "2026-12-23"]
 
 
-def test_a_valuation_snapshot_carries_both_and_a_second_run_in_the_day_replaces_them(
-        tmp_path):
+def test_a_valuation_snapshot_carries_both_and_a_second_run_keeps_its_own(tmp_path):
+    """The call carries the fingerprints of the run that made it, and a later run under
+    the same price date carries its own on the revision it writes (migration ``first_call_stands``): the
+    first call's are never replaced, as the call is not."""
     path = _sotp_db(tmp_path)
 
-    def stored():
+    def stored(table):
         conn = db.get_connection(path)
         try:
             rows = [dict(r) for r in conn.execute(
-                "SELECT equity_per_share, code_fingerprint, inputs_fingerprint"
-                " FROM valuation_snapshots")]
+                "SELECT equity_per_share, code_fingerprint, inputs_fingerprint,"
+                f" engine_fingerprint FROM {table}")]
             return rows, fingerprint.Inputs(conn).of(conn, ticker="TST")
         finally:
             conn.close()
 
-    assert valuation_history.record(path) == {"written": 1, "refused": 0, "skipped": 0}
-    (first,), expected = stored()
+    assert valuation_history.record(path) == {
+        "written": 1, "revised": 0, "refused": 0, "skipped": 0}
+    (first,), expected = stored("valuation_snapshots")
     assert first["code_fingerprint"] == fingerprint.code()
+    assert first["engine_fingerprint"] == fingerprint.engine() is not None
     assert first["inputs_fingerprint"] == expected
     _write(path, "UPDATE assumptions SET value = 1100.0"
                  " WHERE asset_id = 1 AND key = 'base_revenue'")
-    valuation_history.record(path)
-    (second,), expected = stored()
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    assert valuation_history.record(path, now=later)["revised"] == 1
+    (still,), _ = stored("valuation_snapshots")
+    assert still == first
+    (second,), expected = stored("valuation_snapshot_revisions")
     assert second["equity_per_share"] != first["equity_per_share"]
     assert second["inputs_fingerprint"] == expected != first["inputs_fingerprint"]
+    # The same engine made both: what moved the value was the book.
+    assert second["engine_fingerprint"] == first["engine_fingerprint"]
+
+
+def test_a_refusal_carries_the_engine_too(tmp_path, monkeypatch):
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    path = _book(tmp_path)
+    call_log.record(path, as_of="2026-09-11", tickers=["TST"],
+                    fair_fn=lambda t: {"ok": False, "reason": "no value"},
+                    stakes_fn=lambda t: {})
+    (refusal,) = call_log.refusals(path, "2026-09-11")
+    assert refusal["engine_fingerprint"] == fingerprint.engine() is not None
+
+
+def test_a_book_before_the_engine_column_still_records(tmp_path, monkeypatch):
+    """Migration ``engine_fingerprint`` not applied: the row is written with the fingerprints the table has."""
+    monkeypatch.setenv("ER_TOOL_CALL_LOG", "1")
+    older = tmp_path / "migrations"
+    older.mkdir()
+    for sql in db.MIGRATIONS_DIR.glob("*.sql"):
+        if sql.name != ENGINE_MIGRATION:
+            shutil.copy(sql, older / sql.name)
+    path = tmp_path / "old.db"
+    with monkeypatch.context() as m:
+        m.setattr(db, "MIGRATIONS_DIR", older)
+        db.init(path)
+        conn = db.get_connection(path)
+        conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'AAA', 'A Inc')")
+        conn.commit()
+        conn.close()
+        out = call_log.record(path, as_of="2026-12-28", tickers=["AAA"],
+                              fair_fn=lambda t: _fair(), stakes_fn=lambda t: {})
+        assert (out["calls"], out["errors"]) == (1, [])
+        (call,) = call_log.history(path, "AAA")
+        assert "engine_fingerprint" not in call and call["code_fingerprint"] == fingerprint.code()
+    db.init(path)                       # the migration arrives: the old row carries none
+    (call,) = call_log.history(path, "AAA")
+    assert call["engine_fingerprint"] is None
+
+
+# --- what made the value a page shows ------------------------------------------------------
+
+def test_the_page_s_stamp_is_the_one_a_row_recorded_from_the_same_book_carries(tmp_path):
+    """SM-1: the page and the record are computed apart, and the page said nothing of
+    what made its figure. With the same three on both, the two can be set side by side."""
+    path = _sotp_db(tmp_path)
+    fingerprint._BOOK_HALF.clear()
+    valuation_history.record(path)
+    conn = db.get_connection(path)
+    try:
+        row = dict(conn.execute("SELECT code_fingerprint, engine_fingerprint,"
+                                " inputs_fingerprint FROM valuation_snapshots").fetchone())
+    finally:
+        conn.close()
+    got = fingerprint.made_by(path, "TST")
+    assert got == {"code": row["code_fingerprint"], "engine": row["engine_fingerprint"],
+                   "inputs": row["inputs_fingerprint"]}
+    # The book moves: the page's inputs move with it, and the engine does not.
+    _write(path, "UPDATE assumptions SET value = 1100.0"
+                 " WHERE asset_id = 1 AND key = 'base_revenue'")
+    after = fingerprint.made_by(path, "TST")
+    assert after["inputs"] != got["inputs"] and after["engine"] == got["engine"]
+    assert fingerprint.made_by(path, "NOPE")["inputs"] is None
+
+
+def test_the_book_s_half_is_hashed_once_for_a_state_of_the_book(tmp_path, monkeypatch):
+    path = _sotp_db(tmp_path)
+    fingerprint._BOOK_HALF.clear()
+    made = []
+    real = fingerprint.Inputs
+
+    class Counted(real):
+        def __init__(self, *args, **kwargs):
+            made.append(1)
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(fingerprint, "Inputs", Counted)
+    first = fingerprint.made_by(path, "TST")
+    assert fingerprint.made_by(path, "TST") == first and len(made) == 1
+    _write(path, "UPDATE assumptions SET value = 1100.0"
+                 " WHERE asset_id = 1 AND key = 'base_revenue'")
+    fingerprint.made_by(path, "TST")
+    assert len(made) == 2
+
+
+def test_the_fair_value_route_says_what_made_its_figure(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import fair_value
+    import main
+    monkeypatch.setattr(fair_value, "company",
+                        lambda db_path, ticker, rating_only=False: {
+                            "ok": True, "ticker": ticker.upper(), "equity_per_share": 12.5})
+    monkeypatch.setattr(fingerprint, "made_by", lambda db_path, ticker: {
+        "code": "f1e41ee83fb8", "engine": "3f9a0c1d2b4e.77aa01bc93de",
+        "inputs": f"own-{ticker}.book"})
+    got = TestClient(main.app).get("/companies/tst/fair-value",
+                                   headers={"x-cache-bypass": "1"}).json()
+    assert got["equity_per_share"] == 12.5
+    assert got["made_by"] == {"code": "f1e41ee83fb8", "engine": "3f9a0c1d2b4e.77aa01bc93de",
+                              "inputs": "own-tst.book"}
 
 
 # --- the committed record: export, rebuild and the call sync ---------------------------

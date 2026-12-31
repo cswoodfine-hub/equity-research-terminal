@@ -1,3 +1,69 @@
+# Key insights, revision 6: revision 4's page inside revision 5's frame
+
+Revision 6 (28 Dec 2026) puts back the structure and the density of the original page. The user found revision 5 too large and missed what its tabs hid: "more like the original with our changes ... more informative". Everything R5.2 says still holds, and so do the call and the note in one panel, the graph with both 12-month targets, sales and peak sales in the row, and one screen with no scrolling.
+
+### R6.1 Layout
+
+Three columns (36.5, 35 and 28.5 parts). Nothing sits behind a tab.
+
+| Column | Panels, top to bottom |
+|---|---|
+| Left | the call, twelve figures and the note; readouts and decisions; the latest events, where the first two leave room |
+| Middle | the graph; the four newest stories, two by two (six where there are one or two assets, ten where there are none): kind, day, source, the shares' move, two lines of headline; key assets, marketed and pipeline together |
+| Right | where the value comes from; the peers; loss of exclusivity; acquisitions |
+
+### R6.2 Rules
+
+- Type is 11 to 15px with the window (11.65px at 1440 by 790), the size the rest of the terminal is set in; figures are IBM Plex Mono and headings Archivo capitals, as on every other tab. The Price tab shares the scale.
+- `heights()` shares each column out: every panel is given its least, then what it wants, and only then is anything left over. The graph and the value keep one height, 38.5% of the column, and give up to a twelfth of it for a third row of expiries and deals.
+- Key assets gives each kind half the rows, and what one does not need goes to the other.
+- An empty list is one line that says so beside its heading.
+- The readouts open with a strip of the next thirteen months, a block a readout; a month pressed starts the list there. A row then says what is due and when; how big an event it is, one word from Minor to Huge beside a five-step meter (`share_range_view.event_size`: the larger of the shares' usual move on results like it and the move in our own value on this one, both shares of the price); the odds it works, over a bar split between the two outcomes; and what the shares have usually done if it fails and if it works, the middle move large and the point one in ten goes past small, on one scale for every company. Where our own value set the size, or no past record exists, the cell says what our value would do and names it as ours. The card gives each outcome as a price. Where the panel is narrow, as with the sidebar open, the bar goes so that the drug's name keeps its room. Where the next result has no odds of its own the drug's odds stand there and say "to approval". An FDA decision has no past record and says so. One line over the rows says how to read the figures, beside the middle move over two ordinary days.
+- A list's button drops the whole list down over its own column, from the panel's top and up from there where it needs the room (`drop`, `ALL`): expiries with what protects each product, deals with what is paid and owed, peers with the best and the weakest. The button, a click outside or Escape shuts it. Where the panels stack it opens in the side panel.
+- The bridge hangs each step from where the last ended, over a shaded run of the total so far, with the price marked across it; pointing at a bar says what it is and the running total. A bar still starts where the last one ended, and nothing is scaled for looks.
+- Nothing is drawn on the price line but the price. Events are ticks in a row under it, on the Price tab lettered marks, and a tick pointed at names the event and draws a line to its day.
+- A story in the news is told once. An AI summary says that it is one. The shares' move is that session's and claims no cause.
+- Checked on all 76 companies at 1440 by 790: no panel overflows and no figure is cut.
+
+### R6.3 The drug card (29 Dec 2026)
+
+A drug's name opens its card over the whole page: from Key assets, Loss of exclusivity, a readout's name, the morning note, or the button in a readout's side panel. Close or Escape shuts it and the page is as it was.
+
+| Row | Marketed | Pipeline |
+|---|---|---|
+| Head | name, what it is, value a share, share of the price, sales, growth, peak, protected to | the same with odds and first year of sales |
+| Top | sales by year; what it is and treats; protection and use | sales if approved; what it is, with results so far; what comes next |
+| Foot | trials and results; rivals by disease; how we value it; news | the same |
+
+- One screen, no scroll. A list turns pages (`packed`), text ends on a whole line, a hint that does not fit is not drawn, and an empty panel gives its room away. Under 1,000 pixels a row of buttons picks the panel.
+- The ring of colour is the page's: green for marketed, violet for pipeline. Reported sales are grey, the forecast is the drug's colour, and it fades after protection ends.
+- Every figure the page also shows is the page's own. The rest is `GET /companies/{t}/drugs`, which holds rows on file and says nothing where there is none.
+
+# Key insights, revision 5: everything on one screen, as built
+
+Revision 5 (28 Dec 2026) redraws the tab as one frame (`frontend/components/companypage`, `insights.js`). It keeps the format of panels and the colours, and every figure revision 4 worked out; it supersedes R4.1, R4.2 and the markup in the sections below. The user asked for: one screen with no scrolling; the chart at about a quarter of the page and the information the rest; the call and the morning note in one panel; sales and peak sales in the row without a click; "Marketed" and "Pipeline"; the dashed line from today's price to our 12-month value, labelled "Novatalis"; and a first screen that does not draw the eye to how much the model has moved lately.
+
+### R5.1 Layout
+
+A grid of 100 columns and two rows (57 to 43) that fills the window from 1000px wide. Narrower, the panels stack and the page scrolls.
+
+| Panel | Place | What it holds |
+|---|---|---|
+| The call and the note | row 1, columns 1 to 46 | the word, the 12-month value, one sentence against the price, what the price pays for pipeline and research, six figures, the note |
+| The graph | row 1, columns 47 to 100 | price with events and both 12-month targets, or sales by product, reported and forecast |
+| Key assets | row 2, columns 1 to 41 | value a share, sales, peak sales, protection; for the pipeline, odds and next readout |
+| What comes next | row 2, columns 42 to 71 | date, readout, what a share gains or loses, odds; biggest or soonest first |
+| Tabs | row 2, columns 72 to 100 | events, value, peers, exclusivity, deals, news |
+
+### R5.2 Rules
+
+- A list shows the whole rows its panel has room for. The rest opens in the side panel, as do each asset, readout and deal.
+- The note takes the largest type that fits. Where the smallest does not, it stops at a sentence and offers the rest.
+- A list too short to fill its panel is followed by the other kind of asset, or by the first row's own card.
+- Odds print to two significant figures; their sampling interval is in the tooltip and on the card.
+- A value is never shown without its audit tier: "Reliability" is one of the six figures, and opens to why.
+- With no value of ours the analysts' target leads and is named as theirs. With neither, the panel says so.
+
 # Key insights, revision 4: the note open, and one screen
 
 Revision 4 (2 to 5 Oct 2026) keeps revision 3's call and price chart and replaces everything below them. The user asked for four things:

@@ -285,6 +285,24 @@ def date_window(expected_date) -> tuple[str, str] | None:
     return text, text
 
 
+DAYS_A_MONTH = 365.25 / 12
+
+
+def cash_out_date(balance_date, months) -> str | None:
+    """The day the cash runs out at the trailing burn: the balance sheet's date plus the
+    months of cash it held.
+
+    Counted from the balance sheet, never from today. The money is what the company had on
+    that day (with anything raised since added), so the spending since then comes out of
+    it. Counted from today until 2026-12-30, every company burning cash read about a
+    quarter late: Dyne's cash at 30 September ran to 31 December 2028 where it is mid
+    October."""
+    if not balance_date or months is None:
+        return None
+    start = dt.date.fromisoformat(str(balance_date)[:10])
+    return (start + dt.timedelta(days=int(months * DAYS_A_MONTH))).isoformat()
+
+
 def _row(conn, company, today) -> dict:
     money = liquidity(conn, company["id"])
     burn = trailing_burn(conn, company["id"])
@@ -301,7 +319,7 @@ def _row(conn, company, today) -> dict:
     catalysts = []
     cash_out = None
     if months:
-        cash_out = (today + dt.timedelta(days=int(months * 30.4))).isoformat()
+        cash_out = cash_out_date(money["as_of"], months)
         catalysts = [dict(r) for r in conn.execute(
             "SELECT title, expected_date, catalyst_type, date_confidence FROM catalysts"
             "  WHERE company_id = ? AND expected_date IS NOT NULL"

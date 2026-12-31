@@ -891,7 +891,8 @@ TOOLS = [
                                           "description": "From a previous query."}})},
     {"name": "lens_changes", "title": "What changed", "handler": changes,
      "description": "The change feed: what the book detected in the last days (trial "
-                    "status and date changes, filings, approvals, label changes), for "
+                    "status and date changes, filings, approvals, label changes, and "
+                    "FDA findings, openings, sales and closures at plants), for "
                     "one company or the universe, and for one company the edits made to "
                     "its assumptions.",
      "schema": _schema({"ticker": {**_T, "description": "Omit for the whole universe."},

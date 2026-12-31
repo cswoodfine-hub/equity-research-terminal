@@ -50,7 +50,12 @@ ROLES = (
     # The plain price of a company bought outright: "for $1 billion in cash". No bare
     # "for $" pattern, because "an option to acquire Sail for $2.58 billion" also reads
     # that way and the option is the more specific fact about the same figure.
-    ("total", (r"\bin cash\b", r"purchase price", r"transaction valued at",
+    # A figure the release itself calls the deal's total is that and nothing else: "potential
+    # milestone payments represent a total potential transaction value of up to $7.1 billion"
+    # has the word milestone in reach, and Amgen's Soufflé deal carried its total there.
+    ("total", (r"total (?:potential )?(?:deal |transaction |consideration )?value of "
+               r"(?:up to |approximately )*(?=\$)",
+               r"\bin cash\b", r"purchase price", r"transaction valued at",
                r"all[- ]cash", r"cash consideration", r"acquisition price")),
 )
 
@@ -114,12 +119,20 @@ def _named_near(body: str, position: int, words: list[str],
 # The words a filing uses when it is stating the whole size of the deal at once.
 _TOTAL = re.compile(r"total (?:deal |transaction |consideration )?value|"
                     r"total potential (?:value|consideration)|"
-                    r"aggregate (?:consideration|value)|"
-                    r"up to \$", re.I)
+                    r"aggregate (?:consideration|value)", re.I)
+# "up to" says so only of the figure it stands in front of.
+_UP_TO = re.compile(r"up to $", re.I)
 
 
 def _clean(text: str) -> str:
     return " ".join((text or "").split())
+
+
+# The top of a range is one commitment with the figure before it, not a figure of its own:
+# "an equity investment of at least $150 million and up to $200 million". The floor is what
+# was agreed, so it is the one kept.
+_RANGE_TOP = re.compile(r"at least \$\s?[\d,.]+\s*(?:billion|bn|b|million|mn|m)\s+and up to $",
+                        re.I)
 
 
 def _figures(body: str) -> list:
@@ -130,6 +143,8 @@ def _figures(body: str) -> list:
     out = []
     for match in _MONEY.finditer(body):
         if _NOT_A_TERM.search(body[match.end(): match.end() + 24]):
+            continue
+        if _RANGE_TOP.search(body[max(0, match.start() - 60): match.start()]):
             continue
         amount = float(match.group(1).replace(",", "")) * _SCALE[match.group(2).lower()]
         out.append((match.start(), amount))
@@ -234,9 +249,13 @@ def parse(text: str, party: str | None = None) -> dict:
         if position in claimed:
             continue
         around = body[max(0, position - WINDOW): position + WINDOW]
-        if _TOTAL.search(around) and (out["total"] is None or amount > out["total"]):
+        framed = _TOTAL.search(around) or _UP_TO.search(body[max(0, position - 8): position])
+        if framed and (out["total"] is None or amount > out["total"]):
             out["total"] = amount
             out["evidence"] = out["evidence"] or _terms_sentence(body, position)
+    # A total under its own upfront or milestones is some other figure in the release.
+    if out["total"] and out["total"] < max(out["upfront"] or 0, out["milestones"] or 0):
+        out["total"] = None
     if words and out["evidence"]:
         out["evidence"] = _evidence_naming(body, out["evidence"], words, sentences)
     return out

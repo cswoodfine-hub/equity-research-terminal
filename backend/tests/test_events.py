@@ -94,10 +94,12 @@ def test_an_unknown_row_does_not_close_a_catalyst_met(tmp_path):
     catalyst later met on the Mac closed it met with no met resolution behind it."""
     pub = _book(str(tmp_path / "pub.db"), status="pending", stepped=False)
     res = tmp_path / "res.csv"
+    # A stopped study's "unknown": the calendar's own is no longer carried onto a readout
+    # the book holds open (local_edits.AUTOMATIC_UNKNOWN, SM-7).
     L._write(res, L.RES_FIELDS, [{"ticker": "PEPG", "title": "Phase 2, FREEDOM2",
                                    "expected_date": "2027-03", "outcome": "unknown",
                                    "status": "met", "resolved_at": "2026-11-09",
-                                   "source": "calendar"}])
+                                   "source": "registry:stopped"}])
     L._write(tmp_path / "edits.csv", L.EDIT_FIELDS, [])
     L.apply(pub, tmp_path / "edits.csv", res)
     assert pub.execute("SELECT status FROM catalysts WHERE id = 9").fetchone()[0] == "unknown"

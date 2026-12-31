@@ -29,7 +29,7 @@
      at 651px at 1440 wide, and Streamlit keeps 9px under it), so the page never scrolls:
      120px at 780 tall, which holds every change, and 240px at 900, which holds the
      tallest tab (the approvals lanes). A shorter screen scrolls inside the panel. */
-  --uv-panel-h: clamp(96px, calc(100vh - 660px), 440px);
+  --uv-panel-h: clamp(96px, calc(100vh - 660px + var(--bar-saved, 0px)), 440px);
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -65,18 +65,9 @@
    and below, which here would push the band away from the row. */
 .stApp [data-testid="stLayoutWrapper"]:has(.st-key-uv_window) { margin-top: 0;
   margin-bottom: 0; }
-/* With the command centre drawn, the Universe view switch (Overview, Markets, Policy,
-   Coverage, Book and data) moves
-   to the right end of the window control's row, so the page opens on one control line.
-   The row keeps an empty last column where it sits. Any other view, and any other
-   company, keeps the switch where it was. */
-[data-baseweb="tab-panel"]:has(.st-key-uv_window) { position: relative; }
-[data-baseweb="tab-panel"]:has(.st-key-uv_window) .st-key-universe_view {
-  position: absolute; top: 6px; right: 0; width: auto; z-index: 3; }
 /* The window leads the row at the left, then the week; each is as wide as it needs, so
    the window's three options never wrap. The lead takes the rest, which puts the close
-   at the right, and the last column stands under the view switch, which is drawn over
-   it. The column ratios universe_page.py passes are only the fallback. */
+   at the right. The column ratios universe_page.py passes are only the fallback. */
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
   > [data-testid="stColumn"] { flex: 0 0 auto !important; width: auto !important; }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
@@ -84,8 +75,6 @@
 /* The window switch keeps its three buttons on one line; the regional line beside it is
    the column that gives way (it ends in an ellipsis, its full text on hover). */
 .st-key-uv_window div { flex-wrap: nowrap !important; }
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-uv_window)
-  > [data-testid="stColumn"]:last-child { flex: 0 0 420px !important; }
 .uv-lead { font-family: var(--font-ui); font-size: 13px; line-height: 20px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uv-lead b { font-family: var(--font-mono); font-weight: 600; letter-spacing: -0.01em; }
@@ -773,7 +762,7 @@ div[role="dialog"]:has(.uv-dg) [data-testid="stHorizontalBlock"]:has(button) {
 
 /* The group's equal-weighted index, the head of the tab: as tall as the screen leaves
    above the frame. The lines stretch with the box; every label is HTML, never scaled. */
-.uw-idx { display: flex; flex-direction: column; height: clamp(100px, calc(100vh - 668px), 330px);
+.uw-idx { display: flex; flex-direction: column; height: clamp(100px, calc(100vh - 668px + var(--bar-saved, 0px)), 330px);
   margin: 2px 0 6px; padding: 8px 12px 0; box-sizing: border-box;
   background: linear-gradient(180deg, color-mix(in oklab, var(--panel) 85%, transparent),
     transparent 80%);
@@ -875,3 +864,11 @@ div[role="dialog"]:has(.uv-dg) [data-testid="stHorizontalBlock"]:has(button) {
 .uw-fda .fl i { font-style: normal; font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); }
 .uw-fda .fl.ahead { color: var(--fda); }
 .uw-fda .fl b { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; }
+
+/* ---------------------------------------------------------------------------------- */
+/* The board on one screen (components/universeboard, 2026-12-28)                      */
+/* ---------------------------------------------------------------------------------- */
+.st-key-universeboard iframe { display: block; }
+/* A rerun dims what it has not drawn again yet. The board stays as it is, and so does the
+   card over it while its own figures are read. */
+.st-key-universeboard, .st-key-universeboard[data-stale] { opacity: 1 !important; }

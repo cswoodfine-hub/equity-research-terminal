@@ -12,9 +12,14 @@
 # product takes. It holds biosimilars and products past their patents alongside Tavneos
 # and the Horizon rare disease brands, and carries no date: a basket has none of its own.
 #
-# Other revenues is $1,603mm, less the $266mm the axis tags to BeOne, which is modelled on
-# its own asset. The 10-Q prints Other revenues with BeOne inside it, so the line grows at
-# FY2025 over FY2024 rather than on a 2026 anchor.
+# Other revenues is $1,603mm, the whole of the line the 10-K prints. Until 2026-12-28 the
+# $266mm the SEC product axis tags to BeOne was taken out, to be modelled on an asset of
+# its own, and no such asset can exist: data/not_a_product.csv bars BeOne as a company, not
+# a drug, so data/assumptions/amgn_be_one.csv never loaded and the $266mm sat nowhere. It
+# is Amgen's revenue from the BeOne collaboration in China (BeOne sells XGEVA, BLINCYTO and
+# KYPROLIS there, Amgen manufactures and supplies them and shares profits and losses
+# equally: FY2025 10-K, Item 1 and Note 9), so it is back in this line. The line grows at
+# FY2025 over FY2024, both as the 10-K prints them.
 #
 # Margins and the discount rate are Amgen's own, copied unchanged from the Tezspire seed.
 #
@@ -36,8 +41,8 @@ AMGN,Other products,base,erp,0.0414,,,"Damodaran implied US equity risk premium,
 AMGN,Other products,base,beta,0.61,,,"computed from 261 weekly returns vs S&P 500, 2021-W35 to 2026-W36, Blume-adjusted (0.41 raw)",
 AMGN,Other products,base,cost_of_debt,0.056,,,"ICE BofA A-rated US corporate effective yield (FRED BAMLC0A3CAEY), 2026-09-16: 5.60%. Refreshed with the data (fetchers/rates_fred.py), so the rate a valuation uses is the one the market last quoted rather than the one it was written on",
 AMGN,Other products,base,debt_weight,0.194802,,,"filed TotalDebt of $57,304mm over debt plus market capitalisation: 540.6mm shares at 2026-07-30 at the $438.12 close of 2026-09-01",
-AMGN,Other revenues,base,base_revenue,1337,,mm USD,"Amgen FY2025 10-K (0000318154-26-000010): Other revenues $1,603mm in FY2025 against $1,398mm in FY2024, less the $266mm and $259mm the SEC product axis tags to BeOne, which is modelled on its own asset","royalty, collaboration and other revenue Amgen does not break out"
-AMGN,Other revenues,base,revenue_growth_pct,0.173837,,"annual, near term","the same lines a year earlier: 1,337mm in FY2025 against 1,139mm in FY2024","the years, not a 2026 anchor, because the 10-Q prints Other revenues with BeOne inside it (917mm in the first half of 2026)"
+AMGN,Other revenues,base,base_revenue,1603,,mm USD,"Amgen FY2025 10-K (0000318154-26-000010): Other revenues $1,603mm in FY2025 against $1,398mm in FY2024, as printed","royalty, collaboration and other revenue Amgen does not break out, with the $266mm from the BeOne collaboration in China that was held out until 2026-12-28 for an asset the book cannot carry (1,337 before)"
+AMGN,Other revenues,base,revenue_growth_pct,0.146638,,"annual, near term","the same line a year earlier: 1,603mm in FY2025 against 1,398mm in FY2024, both as the 10-K prints them","re-struck 2026-12-28 from 0.173837, which was the line without BeOne (1,337 against 1,139). The 10-Q prints the same line (917mm in the first half of 2026), so a 2026 anchor can now be struck on it"
 AMGN,Other revenues,base,terminal_growth_pct,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
 AMGN,Other revenues,base,growth_fade_years,5,,years,"convention: a recent rate describes next year, not the decade after it",
 AMGN,Other revenues,base,forecast_start_year,2026,,year,the year after the last reported full year,

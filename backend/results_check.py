@@ -11,7 +11,7 @@ only when someone read the pulse and asked why nothing happened:
   ICONIC-CD), or the feed had been dead for years (Novartis's, last item 2021).
 
 The resolver now closes a study a release names, whatever its date
-(``catalyst_outcomes._named_results``). This is the check behind it: three lists the
+(``catalyst_outcomes._named_results``). This is the check behind it: four lists the
 book-data page shows as tiles, each amber while it holds anything, so a result that
 moved nothing is named the day it happens and not found a week later.
 
@@ -25,6 +25,9 @@ moved nothing is named the day it happens and not found a week later.
   never evidence (pulse.py); here it is a lead that the book's own sources missed.
 - **Quiet press feeds.** A company whose newest release from its own feed is older
   than ``QUIET_DAYS``, or that has no feed.
+- **Results a filing states, still pending** (2026-12-26). A study whose result the
+  company's own 10-Q or 10-K says it announced, held by the book as a pending readout
+  with nothing on the record (``filed_results.py``). A lead, like the pulse's.
 
 Reads; never writes, and never fetches: an announcement's text is read only where the
 resolver has already cached it.
@@ -461,9 +464,22 @@ def quiet_feeds(conn, today: dt.date, register: dict | None = None,
     return out, len(rows)
 
 
+def filed(conn) -> dict:
+    """Results a company's own 10-Q or 10-K says it announced, whose readout the book
+    still holds pending (filed_results.py, 2026-12-26): AbbVie's AFFIRM and CERVINO sat
+    pending for months while its 10-Qs said both were positive. A lead, like the pulse's:
+    it closes nothing. Soft, so a fault in it leaves the other lists standing."""
+    import filed_results
+    try:
+        return {"items": filed_results.leads(conn), "error": None}
+    except Exception as exc:                                      # noqa: BLE001
+        return {"items": [], "error": str(exc)}
+
+
 def build(conn, today: dt.date | None = None) -> dict:
     today = today or dt.date.today()
     in_fact: list = []
     quiet, companies = quiet_feeds(conn, today, settled=in_fact)
     return {"unapplied": unapplied(conn, today), "unconfirmed": unconfirmed(conn, today),
-            "quiet": quiet, "quiet_in_fact": in_fact, "companies": companies}
+            "quiet": quiet, "quiet_in_fact": in_fact, "companies": companies,
+            "filed": filed(conn)}

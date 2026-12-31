@@ -366,6 +366,9 @@ def _subject(before: str, company_names) -> bool:
     alone. "Tempus announces collaboration with Moderna and Merck" is Tempus's deal, and
     "Halozyme and Vertex sign deal for Hypercon" names its party before the verb, where
     the reader does not look."""
+    # "Novo Nordisk Receives Glemway Approval as AstraZeneca Acquires Rhythm": what follows
+    # "as" is another party's clause, and the verb belongs to it.
+    before = re.split(r"\s[Aa]s\s(?=[A-Z])", before)[-1]
     low = before.lower()
     if not any(re.search(rf"(?<![\w-]){re.escape(n.lower())}(?![\w-])", low)
                for n in company_names if n):

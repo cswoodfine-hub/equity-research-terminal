@@ -10,6 +10,7 @@ ceiling, or a mis-tagged quarter firing the rule."""
 import copy
 import csv
 import math
+import pathlib
 
 import pytest
 
@@ -253,6 +254,19 @@ def test_the_split_reconciles_to_the_enterprise_and_gates_above_a_quarter():
     assert out["c_parts"][0]["name"] == "B"
 
 
+def test_a_company_line_set_by_an_aggregator_counts_as_borrowed():
+    """Sanofi's royalty from Alnylam goes where Evaluate's forecast of Amvuttra goes."""
+    lines = [(_line("A", [("base", "D", 1.0)]), 600.0, 0.0)]
+    given = dict(streams_today=300.0, research_today=0.0, costs_today=-100.0,
+                 enterprise_today=800.0, equity=800.0, per_share=1.0)
+    plain = P.split(lines, **given)
+    out = P.split(lines, **given, streams_c=[("Amvuttra royalty", 80.0)])
+    assert plain["by_class"]["C"] == 0.0 and plain["by_class"]["D"] == 900.0
+    assert out["by_class"]["C"] == 80.0 and out["by_class"]["D"] == 820.0
+    assert out["unreconciled"] == pytest.approx(0.0) and out["c_share"] == pytest.approx(0.10)
+    assert out["c_parts"][0]["name"] == "Amvuttra royalty"
+
+
 def test_equity_below_nil_is_measured_by_its_size():
     lines = [(_line("A", [("base", "C", 1.0)]), 10.0, 0.0)]
     small = P.split(lines, streams_today=0, research_today=0, costs_today=-110.0,
@@ -402,6 +416,34 @@ def test_book_and_data_lists_the_values_resting_on_the_street_and_the_held_lines
     held = got["ceiling_rule"]
     assert (held["count"], held["whole"]) == (1, 2)
     assert held["items"][0]["name"] == "Grower" and "4.1x" in held["items"][0]["why"]
+
+
+# --- seeds rebuilt from patients ----------------------------------------------------------
+SEEDS = pathlib.Path(P.__file__).resolve().parent.parent / "data" / "assumptions"
+
+
+def _seed(name):
+    with (SEEDS / name).open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(l for l in handle if not l.lstrip().startswith("#")))
+
+
+def test_ulixacaltamide_is_built_from_patients_and_names_the_broker_only_to_compare():
+    """Audit W5-02: Guggenheim's US peak set 89% of the size of Praxis's equity. The seed
+    builds the asset from a sourced pool, a measured uptake, persistence and a price, and
+    the broker's figure stands only after the cross-check, where the rule stops reading."""
+    rows = _seed("prax_ulixacaltamide.csv")
+    asset = {r["key"]: r for r in rows if not r["indication"]}
+    pool = {r["key"]: r for r in rows if r["indication"] == "Essential Tremor"}
+    assert asset["therapy_mode"]["text_value"] == "chronic"
+    assert "peak_revenue_musd" not in asset and "years_to_peak" not in asset
+    for key in ("list_price_per_patient", "gross_to_net_pct", "discontinuation_pct"):
+        assert asset[key]["value"] and asset[key]["source"], key
+    for key in ("prevalence", "incidence", "eligible_pct", "penetration_peak_pct",
+                "ramp_midpoint_year", "ramp_steepness", "exus_multiple"):
+        assert pool[key]["value"] and pool[key]["source"], key
+    text = P._text(pool["penetration_peak_pct"])
+    assert P.uptake_class(text)[0] == "A"
+    assert text.index("Guggenheim") > P.CROSS.search(text).start()
 
 
 # --- the register and the book --------------------------------------------------------

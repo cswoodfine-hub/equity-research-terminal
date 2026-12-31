@@ -57,6 +57,56 @@ def _cell(value, most: int):
     return value if ok else None
 
 
+# A board as rows and columns of panels, each with its share of the space: how the board of
+# 2026-12-29 lays panels out (frontend/components/tradingboard/tree.js).
+MAX_DEPTH = 8
+_OPTION = re.compile(r"^[a-zA-Z][a-zA-Z0-9]{0,11}$")
+_WORD = re.compile(r"^[A-Za-z0-9 ]{1,16}$")
+
+
+def _option(value):
+    """A panel's own setting: a short word, a yes or no, a small whole number, or a short
+    list of words. Anything else is None."""
+    if isinstance(value, bool) or (isinstance(value, int) and abs(value) < 1000):
+        return value
+    if isinstance(value, str):
+        return value if _WORD.match(value) else None
+    if isinstance(value, list) and len(value) <= 8:
+        return value if all(isinstance(v, str) and _WORD.match(v) for v in value) else None
+    return None
+
+
+def clean_tree(node, depth: int = 0, left: list | None = None) -> dict | None:
+    """The tree reduced to its shape, or None where it is not one. A panel that is not a
+    kind is left out, a row or column left with one member is that member, and past
+    ``MAX_PANELS`` nothing more is taken."""
+    left = [MAX_PANELS] if left is None else left
+    if not isinstance(node, dict) or depth > MAX_DEPTH:
+        return None
+    if isinstance(node.get("p"), str):
+        if not _KIND.match(node["p"]) or left[0] <= 0:
+            return None
+        left[0] -= 1
+        ticker, options = node.get("c"), node.get("o")
+        kept = {k: _option(v) for k, v in list(options.items())[:8]
+                if isinstance(k, str) and _OPTION.match(k)} if isinstance(options, dict) else {}
+        return {"p": node["p"],
+                "c": ticker if isinstance(ticker, str) and _TICKER.match(ticker) else None,
+                "o": {k: v for k, v in kept.items() if v is not None}}
+    if node.get("t") not in ("r", "c") or not isinstance(node.get("k"), list) \
+            or not isinstance(node.get("w"), list) or len(node["k"]) != len(node["w"]):
+        return None
+    members = []
+    for weight, child in zip(node["w"][:MAX_PANELS], node["k"][:MAX_PANELS]):
+        ok = isinstance(weight, (int, float)) and not isinstance(weight, bool) and 0 < weight < 1e6
+        kept = clean_tree(child, depth + 1, left)
+        if kept is not None:
+            members.append((round(weight, 3) if ok else 1, kept))
+    if len(members) < 2:
+        return members[0][1] if members else None
+    return {"t": node["t"], "w": [w for w, _ in members], "k": [k for _, k in members]}
+
+
 def clean_board(layout) -> dict | None:
     """A board reduced to its shape, or None where it is not a board. Nothing is
     repaired: a panel that is not a kind and a company is left out, and a place that is
@@ -85,6 +135,9 @@ def clean_board(layout) -> dict | None:
     board = {"panels": panels}
     if layout.get("columns") in (1, 2, 3):
         board["columns"] = layout["columns"]
+    tree = clean_tree(layout.get("tree"))
+    if tree:
+        board["tree"] = tree
     return board
 
 

@@ -10,7 +10,8 @@ A read here depends on three things only: the database, the curated files under 
 and the date. So a response is kept against a stamp of exactly those, and served again for
 as long as the stamp is unchanged, which makes a hit exact rather than merely recent. The
 stamp is the database file and its write-ahead log's modification times, the newest
-modification time under ``data/``, and today's date.
+modification time under ``data/`` (less ``STAMP_LEFT_OUT``, files no read is made from),
+and today's date.
 
 When the stamp moves, company and theme reads recompute before serving so related
 figures cannot silently mix old cached values with current ones. Broad universe reads
@@ -75,13 +76,18 @@ NEVER_PATHS = ("/health", "/runs/latest", "/as-of", "/book/revision", "/news/val
                "/desk/",
                # The Strategy lab's drafts and tries are files beside the book that no
                # stamp covers, and a test is a measurement, not a read to hold.
-               "/lab/")
+               "/lab/",
+               # The Footprint registers sit outside data/, so no stamp covers them, and
+               # a read of them takes milliseconds.
+               "/sites/")
 # The positioning read is short interest and an options chain, which move with the market
 # and not with the book, so no stamp of the book can say when it is out of date.
 # The live price read is Yahoo's bars as they stand this minute. It keeps its own hold
 # of about a minute (prices_live.py), and stored here it would be served for as long as
 # the book did not change, which is the opposite of what it is for.
-NEVER_SUFFIXES = ("/note", "/intraday", "/tearsheet", "/positioning", "/prices/live")
+# The footprint read is left out for the same reason as /sites/ above.
+NEVER_SUFFIXES = ("/note", "/intraday", "/tearsheet", "/positioning", "/prices/live",
+                  "/footprint", "/catalysts/tab")
 # Writes that change nothing a cached read is computed from. A thesis is appended to a
 # ledger beside the book (thesis_log.py); clearing every valuation for it would cost
 # minutes of recomputation to protect reads it cannot have changed.
@@ -107,6 +113,10 @@ REVALIDATE_FLOOR_S = 60.0
 # The data directory holds several hundred files; its newest mtime is re-read at most this
 # often rather than on every request.
 DATA_STAMP_TTL_S = 2.0
+# Files at the top of data/ that no cached read is computed from, so a write to one moves
+# no stamp. The random audit register is read only by /book/data, which is never cached,
+# and marking an audit done would otherwise revalue all 76 companies (random_audit.py).
+STAMP_LEFT_OUT = ("random_audits.csv",)
 
 # Where the responses are kept between processes. Outside data/, whose newest file is part
 # of the stamp, and ignored by git.
@@ -154,7 +164,10 @@ def _newest_data_file() -> int:
         return _data_stamp[1]
     newest = 0
     for root, _dirs, files in os.walk(DATA_DIR):
+        top = root == os.fspath(DATA_DIR)          # os.walk yields its own top unchanged
         for name in files:
+            if top and name in STAMP_LEFT_OUT:
+                continue
             newest = max(newest, _mtime(os.path.join(root, name)))
     _data_stamp[0], _data_stamp[1] = now, newest
     return newest
@@ -505,7 +518,10 @@ COMPANY_READS = ("/companies/{t}/forecast-verdict", "/companies/{t}/fair-value",
                  "/companies/{t}/comps-context")
 # Global reads that embed the company reads above through ``cached_json``, so they are
 # warmed after every one of them. Warmed first, they would be built from missing entries.
-LATE_GLOBAL_READS = ("/comps/valuation",)
+LATE_GLOBAL_READS = ("/comps/valuation",
+                     # The Trading tab's first paint: the funnel reads every company's
+                     # value, and the closes sit beside the comps figures.
+                     "/trading/opportunities", "/trading/universe", "/trading/record")
 
 
 # The Universe tab's read, for every company in its cohort. It embeds each company's value

@@ -1,0 +1,18 @@
+# Clinical holds in force, read from the company's own filing. backend/clinical_holds.py reads
+# this file and the calendar says of each study named that it is on hold, because the registry
+# goes on calling it recruiting and goes on estimating a completion date that was set before the
+# hold. A hold is display only: what it does to an asset's odds is stated in the asset's own seed.
+# The rule there (the owner's decision of 2026-12-30): while the hold stands the odds are multiplied
+# by 23/33, the share of cell and gene therapy holds of 2020 to 2022 after which the programme went
+# on (Wills et al. 2023, doi:10.1016/j.omtm.2023.101125), and the launch moves a year.
+#
+# One row a study. placed_on is the day the FDA told the company, lifted_on the day it lifted the
+# hold and blank while the hold stands; a row stays once lifted. quote is the filing's words.
+ticker,asset,nct_id,placed_on,lifted_on,quote,source_url
+CABA,CABA-201,NCT06154252,2026-12-22,,"On December 22, 2026, the U.S. Food and Drug Administration (the ""FDA"") verbally informed Cabaletta Bio, Inc. that the FDA has placed a clinical hold on the Company's Investigational New Drug (""INDs"") applications for resecabtagene autoleucel (""rese-cel""), including all ongoing clinical trials in the RESET clinical trial program",https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm
+CABA,CABA-201,NCT06121297,2026-12-22,,"including all ongoing clinical trials in the RESET clinical trial program, which were already subject to a voluntary pause implemented by the Company",https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm
+CABA,CABA-201,NCT06359041,2026-12-22,,"including all ongoing clinical trials in the RESET clinical trial program, which were already subject to a voluntary pause implemented by the Company",https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm
+CABA,CABA-201,NCT06328777,2026-12-22,,"including all ongoing clinical trials in the RESET clinical trial program, which were already subject to a voluntary pause implemented by the Company",https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm
+CABA,CABA-201,NCT04422912,2026-12-22,,"including all ongoing clinical trials in the RESET clinical trial program, which were already subject to a voluntary pause implemented by the Company",https://www.sec.gov/Archives/edgar/data/1759138/000119312526507402/d140504d8k.htm
+RGNX,clemidsogene lanparvovec,NCT03566043,2026-08-24,,"the Company's Investigational New Drug application for its Phase I/II/III trial of RGX-121 for MPS II was placed on clinical hold and that the Company does not expect to resubmit the RGX-121 BLA in the near term",https://www.sec.gov/Archives/edgar/data/1590877/000119312526363786/rgnx-20260824.htm
+RGNX,clemidsogene lanparvovec,NCT07236606,2026-08-24,,"In August 2026, we announced that the FDA placed a clinical hold on RGX-121 following the discovery of asymptomatic spine MRI findings in five participants in the CAMPSIITE study. (placed_on is the day of the announcement)",https://www.sec.gov/Archives/edgar/data/1590877/000119312526448581/rgnx-20260930.htm

@@ -54,6 +54,10 @@ HISTORY_TABLES = [
     # falls through to the rebuild path, and the twelve-month clock would start again
     # from nothing.
     "valuation_snapshots",
+    # What a later run made of a price date that already had its call, and the companies
+    # a day's call log could not value (migration ``first_call_stands``). A call is written once and never
+    # replaced, so the rerun is kept beside it; no source hands either back.
+    "valuation_snapshot_revisions", "call_refusals",
     # What became of each catalyst (catalyst_outcomes.py). The same reason again: a
     # resolution is dated by an approval or an announcement and no source hands the
     # calendar's own record back, so it travels with the snapshots rather than living
@@ -68,6 +72,10 @@ HISTORY_TABLES = [
     # the market expected a month ago, so the record travels with the calls it is read
     # beside.
     "implied_moves",
+    # The share move the record of past results gave for each company's readouts, on the day
+    # it was worked out (readout_range_log.py). A result is scored against the row from
+    # before it, so the rows travel with the results they are scored on.
+    "readout_range_calls",
     # Every change to an analyst assumption (assumption_log.py). The assumptions table
     # itself reseeds from data/assumptions/*.csv, so the seeds and this ledger together
     # carry the model through a rebuild; the ledger alone carries what the seeds cannot,
@@ -126,12 +134,15 @@ SAME_ROW = {
     "model_calls": (("as_of", "ticker"), True),
     "gate_calls": (("as_of", "ticker", "catalyst_id"), True),
     "valuation_snapshots": (("company_id", "as_of"), True),
+    "valuation_snapshot_revisions": (("company_id", "as_of", "captured_at"), True),
+    "call_refusals": (("as_of", "ticker"), True),
     "catalyst_resolutions": (("catalyst_id", "outcome", "dedupe"), True),
     # A correction is named by what it corrects, never by a number (migration 115).
     "price_corrections": (("kind", "ref_key"), True),
     # An implied move is named by its event's company, title and day, never by the
     # catalyst's number, which the two books give apart (migration 119).
     "implied_moves": (("as_of", "ticker", "title", "options_from"), True),
+    "readout_range_calls": (("as_of", "ticker", "phase"), True),
     "trial_readouts": (("accession",), True),
     "consensus_estimates": (("company_id", "metric", "period", "as_of"), True),
 }
@@ -144,7 +155,8 @@ SAME_ROW = {
 # the book is not a continuation of the files (``_Compared``).
 NEVER_DELETED = frozenset({"refresh_runs", "snapshots", "fx_rates", "model_calls",
                            "gate_calls", "valuation_snapshots", "price_corrections",
-                           "implied_moves"})
+                           "implied_moves", "valuation_snapshot_revisions",
+                           "call_refusals", "readout_range_calls"})
 
 
 class Parted(Exception):

@@ -33,6 +33,12 @@ priced the day's calls off the last trade, and the benchmark leg and the end of 
 are both closes. Neither replaces the other: ``settled`` sits beside the recorded scores
 with the number of calls it repriced.
 
+A company the page shows no value for is recorded too, in ``call_refusals`` with the
+page's reason (migration ``first_call_stands``), so a day's record is every company the book covers: its
+calls and its refusals. ``model_calls`` still holds a valued call and nothing else. Until
+2026-12-27 a refused company left no row at all, 69 of 76 on the record, and a company
+the run missed could not be told from one it refused.
+
 Off when ``ER_TOOL_CALL_LOG=0``, which the test suite sets, so a test that runs the
 scheduled refresh never values the book.
 """
@@ -90,6 +96,14 @@ def modelled_tickers(conn) -> list[str]:
     return sorted(modelled | (set(no_programme_left.load()) & listed))
 
 
+def covered_tickers(conn) -> list[str]:
+    """Every company the book covers. The day's record asks each of them for its value:
+    one the model values makes a call, one it does not makes a refusal with the reason
+    (``modelled_tickers`` is the first kind, and five of the 76 on 2026-12-27 were of
+    the second and never asked)."""
+    return [r[0] for r in conn.execute("SELECT ticker FROM companies ORDER BY ticker")]
+
+
 def _cohort(conn, ticker: str, db_path) -> str | None:
     try:
         import engines
@@ -137,6 +151,21 @@ def _call_row(as_of, ticker, fair, cohort, version, run_id,
     return row
 
 
+def _refusal_row(as_of, ticker, fair, version, run_id,
+                 source: str = "scheduled") -> dict | None:
+    """The day's refusal where ``fair_value.company`` gave no value, in the page's own
+    words. None for a ticker the book does not hold, and for a company that was valued."""
+    if not isinstance(fair, dict):
+        return None
+    if fair.get("ok") and fair.get("equity_per_share") is not None:
+        return None
+    return {"as_of": as_of, "ticker": ticker,
+            "reason": str(fair.get("reason") or "no value was given, and no reason"),
+            "price": fair.get("close"),
+            "price_date": str(fair.get("price_date") or "")[:10] or None,
+            "code_version": version, "refresh_run_id": run_id, "source": source}
+
+
 def _gate_rows(as_of, ticker, stakes, price, version, run_id,
                source: str = "scheduled") -> list[dict]:
     """The day's priced gates from ``forecast_view.catalyst_stakes``, each leg a share."""
@@ -171,6 +200,11 @@ def _gate_rows(as_of, ticker, stakes, price, version, run_id,
     return out
 
 
+def _has_table(conn, table: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                        (table,)).fetchone() is not None
+
+
 def _insert(conn, table: str, row: dict) -> bool:
     cols = list(row)
     cur = conn.execute(
@@ -182,7 +216,8 @@ def _insert(conn, table: str, row: dict) -> bool:
 def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
            tickers: list[str] | None = None, fair_fn=None, stakes_fn=None,
            source: str = "scheduled") -> dict:
-    """Write the day's calls: one per modelled company and one per priced gate. A company
+    """Write the day's calls: one per company the model values and one per priced gate,
+    and a refusal for each company it does not value (``call_refusals``). A company
     already recorded for the day is left as it was, so a second run never rewrites a call.
     ``fair_fn`` and ``stakes_fn`` are injectable for tests."""
     if not enabled():
@@ -195,18 +230,28 @@ def record(db_path=None, as_of: str | None = None, run_id: int | None = None,
     as_of = as_of or dt.datetime.now(dt.timezone.utc).date().isoformat()
     version = code_version()
     conn = db.get_connection(db_path)
-    written = {"as_of": as_of, "calls": 0, "gates": 0, "kept": 0, "errors": []}
+    written = {"as_of": as_of, "calls": 0, "gates": 0, "kept": 0, "refused": 0,
+               "errors": []}
     try:
         # What made each call: the code, uncommitted edits included, and the inputs it
         # read (fingerprint.py, migration 136). Null where either cannot be computed.
         import fingerprint
         stamp = fingerprint.Stamp(conn, "model_calls")
-        for ticker in tickers if tickers is not None else modelled_tickers(conn):
+        refusals = _has_table(conn, "call_refusals")
+        for ticker in tickers if tickers is not None else covered_tickers(conn):
             try:
-                row = _call_row(as_of, ticker, fair_fn(ticker),
+                fair = fair_fn(ticker)
+                row = _call_row(as_of, ticker, fair,
                                 _cohort(conn, ticker, db_path), version, run_id,
                                 source)
                 if row is None:
+                    # No value on the page is a refusal on the record, with the reason,
+                    # and not a missing row. Written once a day like a call.
+                    refusal = _refusal_row(as_of, ticker, fair, version, run_id, source)
+                    if refusal is not None and refusals:
+                        refusal.update(stamp.of(conn, ticker=ticker))
+                        written["refused"] += int(_insert(conn, "call_refusals", refusal))
+                        conn.commit()
                     continue
                 row.update(stamp.of(conn, ticker=ticker))
                 if _insert(conn, "model_calls", row):
@@ -545,6 +590,20 @@ def score(db_path=None, today: dt.date | None = None, cohort: str | None = None)
                     "reading": ("model and street are scored from the price each call "
                                 "recorded; settled scores the same calls from the close "
                                 "of that session, restating the upside against it")}}
+    finally:
+        conn.close()
+
+
+def refusals(db_path=None, as_of: str | None = None) -> list[dict]:
+    """The companies a day's record could not value, with the reason; the newest day
+    where none is named."""
+    conn = db.get_connection(db_path)
+    try:
+        if not _has_table(conn, "call_refusals"):
+            return []
+        day = as_of or conn.execute("SELECT MAX(as_of) FROM call_refusals").fetchone()[0]
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM call_refusals WHERE as_of = ? ORDER BY ticker", (day,))]
     finally:
         conn.close()
 

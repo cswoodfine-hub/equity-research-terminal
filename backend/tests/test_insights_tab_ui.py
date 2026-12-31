@@ -162,10 +162,6 @@ def test_the_call_leads_with_the_models_value_its_word_and_its_range(view):
     assert (call["value"], call["move"], call["move_tone"]) == ("192.49", "+22.1%", "up")
     assert call["sub"] == "against 157.70 · 163 to 231 in 12 months"
     assert call["tip"] == "rolled a year at the 7.6% cost of equity, less the 3.18 dividend"
-    markup = view["_ki_call_html"](call, [])
-    assert 'class="pos ki-call"' in markup
-    text = _text(markup)
-    assert text.index("Buy") < text.index("192.49") < text.index("+22.1%")
     sell = view["_ki_call"](dict(AZN_RATED, rating="Sell", upside_12m=-0.52), None,
                             {"close": 1149.85}, None)
     assert sell["word_tone"] == "down" and sell["move"] == "−52.0%"
@@ -183,14 +179,56 @@ def test_without_a_model_the_call_is_the_street_or_a_dot_with_its_reason(view):
     assert none["source"] is None and none["value"] == ""
     assert none["sub"] == "Not modelled, and no consensus on file."
     assert none["tip"] == "no value against a price; no consensus on file"
-    markup = view["_ki_call_html"](none, [])
-    assert '<span class="ki-fig' not in markup and "ki-sub-lead" in markup
 
 
 def test_a_rating_that_did_not_load_is_said_to_have_failed_not_replaced(view):
     call = view["_ki_call_failed"]("timed out")
     assert call["source"] is None and call["value"] == ""
     assert call["sub"] == "The rating did not load; reload in a minute."
+
+
+def test_a_rating_still_being_worked_out_is_not_said_to_have_failed(view):
+    """2026-12-29: Pfizer's first load after a restart read "No value: the rating did not
+    load; reload in a minute", when it was on its way."""
+    import insights_view as IV
+    call = IV.call(view["_ki_call_waiting"](), {}, None, 10.0)
+    assert call["word"] == "Working it out" and not call["value"]
+    assert "fills in here by itself" in call["line"]["lead"]
+    assert "did not load" not in str(call)
+    assert IV.call(view["_ki_call_failed"]("timed out"), {}, None, 10.0)["word"] == "No value"
+
+
+def test_the_page_draws_each_slow_read_as_it_lands_and_asks_for_none_twice(view, monkeypatch):
+    """The slowest read used to hold back all the others for up to two minutes."""
+    import threading
+    gates = {"fair-value?rating_only=true": threading.Event(), "breakpoints": threading.Event()}
+    calls = []
+
+    def api_get(base, path, timeout=30):
+        name = path.split("/", 3)[-1]
+        calls.append(name)
+        if name in gates and not gates[name].wait(10):
+            raise TimeoutError
+        if name == "news":
+            raise OSError("refused.")
+        return {"read": name}
+
+    space = view["_ki_read_all"].__globals__
+    for name, value in (("api_get", api_get), ("threading", threading), ("urllib", urllib),
+                        ("_KI_QUICK_S", 0.3), ("_KI_PATIENT_S", 20)):
+        monkeypatch.setitem(space, name, value)
+    monkeypatch.setitem(space, "socket", __import__("socket"))
+    held = {"nonce": None}
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held)
+    assert set(late) == {"value", "breakpoints"} and failed == {"news": "refused"}
+    assert got["forecast"] == {"read": "forecast-verdict"} and got["value"] == {}
+    gates["fair-value?rating_only=true"].set()                 # the value lands, the rest is slow
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held, True)
+    assert got["value"] and late == ["breakpoints"]
+    gates["breakpoints"].set()
+    got, failed, late = view["_ki_read_all"]("http://x", "PFE", held, True)
+    assert got["breakpoints"] and not late and got["value"] and not held["asked"] and not held["landed"]
+    assert {calls.count(c) for c in set(calls) - {"news"}} == {1}
 
 
 def test_a_range_is_whole_figures_only_where_its_low_end_is_100_or_more(view):
@@ -374,23 +412,6 @@ def test_revenue_in_an_unknown_currency_is_never_said_to_be_dollars(view):
     assert "USD" not in cell[3]
 
 
-def test_the_call_draws_the_market_row_then_the_business_row(view, board):
-    series = _azn_series(view)
-    call = view["_ki_call"](AZN_RATED, None, series, AZN_STREET)
-    figures = view["_ki_figures"](series, call, None, AZN_STREET, None, None)
-    business = view["_ki_business_figures"](_business_record(), AZN_REVENUE,
-                                            board["companies"]["AZN"], False, [])
-    markup = view["_ki_call_html"](call, figures, business)
-    assert markup.count('<div class="ki-figs">') == 1
-    assert markup.count('<div class="ki-figs ki-biz">') == 1
-    assert markup.index('<div class="ki-figs">') < markup.index("ki-biz")
-    cells = re.findall(r'<div class="ki-f" title="[^"]*"><span class="v ?([a-z]*)">([^<]*)'
-                       r'</span><span class="k">([^<]*)</span></div>', markup)
-    assert [c[1] for c in cells] == [f[0] for f in figures] + [b[0] for b in business]
-    assert cells[1] == ("down", "−2.3%", "24 hours")
-    assert cells[7] == ("none", "·", "products on sale")
-    # Without a business row, one grid.
-    assert "ki-biz" not in view["_ki_call_html"](call, figures)
 
 
 # --- where the value comes from ---------------------------------------------------------------
@@ -796,6 +817,11 @@ def test_medicare_selection_and_deselection_read_as_what_cms_did(view):
     ("press_deal", "AZN AstraZeneca acquires Summit", ""),
     ("material event", "AZN 8-K: Material agreement signed", ""),
     ("status_change", "AZN trial NCT1: Phase 2 -> Phase 3", ""),
+    ("site_rejection", "AZN FDA rejected Betamab", "down"),
+    ("site_warning_letter", "AZN FDA warning letter to The Mill", "down"),
+    ("site_inspection", "AZN FDA inspection of The Mill, Dublin: official action indicated",
+     "down"),
+    ("site_project", "AZN Sale of The Mill announced", ""),
 ])
 def test_news_reads_up_down_or_neither_for_the_holder(view, change_type, headline, tone):
     """A judgement on the news, from its kind and, for a readout, its own words."""
@@ -879,6 +905,26 @@ def test_a_material_filing_in_the_feed_ranks_as_a_filing(view):
     news = view["_ki_month_news"](rows, "AZN")
     assert news["said"] == ["an 8-K filing (material agreement signed) (27 Sep)",
                             "a trial (NCT06455449) moved from Phase 2 to Phase 2/3 (29 Sep)"]
+
+
+def test_trouble_at_a_plant_ranks_with_approvals_and_a_plants_sale_is_not_said(view):
+    """The plant lines the Footprint registers add to the feed (footprint.for_feed)."""
+    def plant(change_type, headline, date, significance="high"):
+        return dict(_news(change_type, headline, date, kind="site"), significance=significance)
+    rows = [
+        plant("site_project", "AZN Sale of The Mill announced", "2026-09-28", "medium"),
+        _news("new_filing", "AZN 8-K: Material agreement signed", "2026-09-27"),
+        plant("site_inspection", "AZN FDA inspection of The Mill, Dublin: official action "
+                                 "indicated", "2026-09-26"),
+        plant("site_warning_letter", "AZN FDA warning letter to The Mill", "2026-09-10"),
+        _news("press_deal", "AZN AstraZeneca acquires Summit", "2026-09-12")]
+    news = view["_ki_month_news"](rows, "AZN", limit=10)
+    assert news["said"] == [
+        "AstraZeneca acquires Summit (12 Sep)",
+        "FDA warning letter to The Mill (10 Sep)",
+        "FDA inspection of The Mill, Dublin: official action indicated (26 Sep)",
+        "an 8-K filing (material agreement signed) (27 Sep)"]
+    assert news["tones"] == ["", "down", "down", ""]
 
 
 def test_the_note_says_at_most_two_pieces_of_news_and_counts_the_rest(view):
@@ -1976,23 +2022,6 @@ def test_the_note_never_gives_a_move_a_cause_and_keeps_house_style(view, board):
         _house_style(brief["facts"])
 
 
-def test_the_note_opens_as_built_with_its_lead_in_bold_or_as_the_rewrite(view):
-    brief = {"paragraphs": ["One <b>. Two.", "Three."], "lead": "One <b>."}
-    built = view["_ki_brief_html"](brief, "from the figures on this page")
-    assert '<span class="sec-label">Morning note</span>' in built
-    assert '<span class="sec-basis">from the figures on this page</span>' in built
-    assert re.findall(r"<p>(.*?)</p>", built, re.S) == [
-        "<b>One &lt;b&gt;.</b> Two.", "Three."]
-    # A lead that does not open the first paragraph is not bolded elsewhere.
-    other = view["_ki_brief_html"]({"paragraphs": ["One. Two."], "lead": "Two."}, "x")
-    assert "<b>" not in other
-    # The rewrite is a paragraph a line, whatever the blank lines between.
-    rewrite = view["_ki_brief_html"](brief, "gemini · 22 Sep 2026",
-                                     "First.\n\nSecond line\nsame paragraph.\n  \n\nThird.\n")
-    assert re.findall(r"<p>(.*?)</p>", rewrite, re.S) == [
-        "First.", "Second line", "same paragraph.", "Third."]
-    assert '<div class="ki-brief">' in rewrite and "One" not in rewrite
-    assert "<b>" not in rewrite
 
 
 # --- key assets ------------------------------------------------------------------------------
@@ -2189,11 +2218,6 @@ def test_with_no_modelled_compound_the_pipeline_is_the_registrys_programmes(view
         ("Late2", "Ph 3", "Nov 2026"), ("Late", "Ph 3", "Mar 2027"), ("Mid", "Ph 2", "Dec 2026"),
         ("Nodate", "Ph 2", ""), ("Early", "Ph 1", "Nov 2026")]
     assert all(r["value"] is None for r in assets["pipeline"]["rows"])
-    markup = view["_ki_key_assets_html"](assets)
-    # Phases, not values, so the head says so and no risking is claimed.
-    assert "Pipeline, risked" not in markup
-    assert re.search(r'<span>Pipeline</span><span></span><span class="v">phase</span>'
-                     r'<span>readout, est\.</span>', markup)
 
 
 def _programmes():
@@ -2243,37 +2267,11 @@ def test_not_modelled_key_assets_are_revenue_shares_and_phases(view):
     assert marketed["more_n"] == 0 and marketed["more_value"] is None
     assert [r["name"] for r in assets["pipeline"]["rows"]] == ["Late2", "Late", "Mid", "Nodate",
                                                                "Early"]
-    text = _text(view["_ki_key_assets_html"](assets))
-    assert text.startswith("Marketed of revenue LOE Alpha 40% 2029 Beta 10% ·")
-    assert "Epsilon <1% · rest of revenue 49% Pipeline phase readout, est. Late2 Ph 3 Nov 2026" \
-        in text
     # No product table: the rest is not claimed.
     bare = view["_ki_key_assets"]({}, {}, [], [], dt.date(2026, 10, 2), False)
     assert "rest" not in bare["marketed"] and bare["marketed"]["rows"] == []
 
 
-def test_key_assets_draw_two_tables_on_one_scale(view):
-    assets = view["_ki_key_assets"](_azn_verdict(), {}, AZN_PROGRAMMES, AZN_EXCLUSIVITIES,
-                                    dt.date(2026, 10, 2), True)
-    markup = view["_ki_key_assets_html"](assets)
-    text = _text(markup)
-    assert text.startswith("Marketed value LOE Tagrisso 10.29 Aug 2032 Imfinzi 8.89 2031 "
-                           "Symbicort 7.04 lapsed")
-    assert "3 more 15.04 Pipeline, risked value readout, est. Elecoglipron 4.66 Ph 3 · " \
-           "Jun 2027 AZD6234 3.74 ·" in text
-    assert text.endswith("Compound E 1.50 · 2 more 5.10")
-    bars = re.findall(r'<i class="(\w+)" style="width:([\d.]+)%"></i>', markup)
-    assert bars[0] == ("marketed", "100.0")
-    assert bars[5] == ("pipeline", f"{4.66 / 10.29 * 100:.1f}")  # the pipeline on the same scale
-    assert re.search(r'<span class="n">3 more</span><span class="b"></span>'
-                     r'<span class="v">15.04</span>', markup)
-    # Nothing on file: each part says so in one line.
-    empty = view["_ki_key_assets_html"]({"modelled": False, "marketed": {"rows": []},
-                                         "pipeline": {"rows": []}})
-    assert re.findall(r'<div class="ki-ka-h"><span>([^<]*)</span></div>', empty) == [
-        "Marketed", "Pipeline"]
-    assert re.findall(r'<div class="ki-ka none">([^<]*)</div>', empty) == [
-        "No product revenue on file.", "No compound in trials on file."]
 
 
 # --- key assets: the next gate's whisker, the launch floor's underline ------------------------
@@ -2320,27 +2318,8 @@ def test_the_scale_takes_the_whiskers_so_none_is_clipped(view):
     maritide = assets["pipeline"]["rows"][0]
     assert maritide["name"] == "Maridebart Cafraglutide"
     assert assets["top"] == pytest.approx(maritide["success"])   # 45.97 over every value
-    markup = view["_ki_key_assets_html"](assets)
-    w = maritide["value"] / assets["top"] * 100
-    assert (f'<i class="pipeline" style="width:{w:.1f}%"></i><i class="whisker" '
-            f'style="left:{w:.1f}%;width:{100 - w:.1f}%"></i>') in markup
 
 
-def test_the_whisker_sits_inside_the_bar_cell_and_adds_no_height(view):
-    markup = view["_ki_key_assets_html"](_gate_assets(view, "LLY"))
-    rows = re.findall(r'<div class="ki-ka" title="[^"]*">(.*?)</div>', markup)
-    whiskered = [r for r in rows if "whisker" in r]
-    assert len(whiskered) == 5                                    # every pipeline row shown
-    for row in rows:                                              # four cells, as before
-        assert len(re.findall(r'<span class="(?:n|b|v|m)[ "]', row)) == 4, row
-        assert re.fullmatch(r'<span class="n [a-z]+">.*?</span><span class="b">.*?</span>'
-                            r'<span class="v">.*?</span><span class="m">.*?</span>', row), row
-    css = (FRONTEND / "assets" / "research.css").read_text()
-    assert ".ki-ka { height: 21px;" in css                       # the row keeps its height
-    assert ".ki-ka .b { height: 8px; position: relative; }" in css
-    rule = re.search(r"\.ki-ka \.b i\.whisker \{([^}]*)\}", css).group(1)
-    assert "position: absolute" in rule and "height: 1px" in rule
-    assert "var(--purple-book)" in rule and "#" not in rule       # a token, no colour literal
 
 
 def test_a_launch_before_the_floor_is_underlined_and_said_in_the_one_tooltip(view):
@@ -2349,18 +2328,12 @@ def test_a_launch_before_the_floor_is_underlined_and_said_in_the_one_tooltip(vie
     assert lep["flag"] == "red"
     assert lep["tip"].endswith("which puts the earliest approval from it at Jul 2030.")
     assert "2027 in the model, but the earliest approval is Oct 2029" in lep["tip"]
-    markup = view["_ki_key_assets_html"](assets)
-    # The mark carries no title of its own: the row's tooltip says everything once.
-    assert '<span class="v"><span class="u-flagged red">2.03</span></span>' in markup
-    assert markup.count("u-flagged") == 1
     vrtx = _gate_assets(view, "VRTX")
     flags = {r["name"]: r["flag"] for r in vrtx["pipeline"]["rows"]}
     assert flags["Povetacicept"] == "amber" and flags["VX-147"] == "amber"
     assert flags["Atumelnant"] == ""                             # clear
     vx147 = next(r for r in vrtx["pipeline"]["rows"] if r["name"] == "VX-147")
     assert vx147["success"] is None                              # flagged with no gate legs
-    assert "whisker" not in view["_ki_key_assets_html"]({"modelled": True, "top": 10.0,
-                                                          "pipeline": {"rows": [vx147]}})
 
 
 def test_a_gate_that_costs_more_than_it_is_worth_is_a_fact_in_the_tooltip_and_no_mark(view):
@@ -2377,8 +2350,6 @@ def test_a_gate_that_costs_more_than_it_is_worth_is_a_fact_in_the_tooltip_and_no
             assert a["tip"].startswith(b["tip"]) and a["tip"] != b["tip"]
         else:
             assert a == b
-    assert (view["_ki_key_assets_html"](with_costs).count("ki-ka")
-            == view["_ki_key_assets_html"](without).count("ki-ka"))
     for r in with_costs["pipeline"]["rows"]:
         _house_style(r["tip"])
 
@@ -2642,22 +2613,16 @@ def test_the_readouts_list_marks_an_estimated_date_and_says_how_many_more(view, 
     out = view["_ki_readouts"](_ctx("LLY")["catalysts"]["items"], _today(board),
                                prose=drivers.indication_prose, min_pct=drivers.DRIVER_MIN_PCT,
                                shown=5)
-    markup = view["_ki_readouts_html"](out)
-    pattern = (r'<div class="ki-ro" title="[^"]*"><span class="d"><i>(.)</i>([^<]*)</span>'
-               r'<span class="n( pipeline)?">([^<]*)</span><span class="w">([^<]*)</span>')
-    rows = re.findall(pattern, markup)
-    assert rows[0] == ("○", "Nov 2026", "", "Foundayo", "Ph 3 · overweight")
-    assert rows[1] == ("○", "Nov 2026", " pipeline", "Retatrutide", "Ph 3 · obesity")
-    assert rows[4] == ("○", "Dec 2026", " pipeline", "Ixo-vec", "Ph 3")  # the phase alone
-    assert f'<div class="ki-ro more">{out["more"]} more on Catalysts</div>' in markup
-    # A confirmed date is a filled mark and its day.
-    confirmed = view["_ki_readouts_html"](view["_ki_readouts"](
+    rows = [(r["when"], bool(r.get("pipeline")), r["asset"], r["estimated"]) for r in out["rows"]]
+    assert rows[0] == ("Nov 2026", False, "Foundayo", True)
+    assert rows[1] == ("Nov 2026", True, "Retatrutide", True)
+    assert rows[4] == ("Dec 2026", True, "Ixo-vec", True)
+    assert out["more"] > 0
+    confirmed = view["_ki_readouts"](
         [_event("2026-11-20", kind="pdufa", phase=None, name="Reg", marketed=False, reg=True)],
-        dt.date(2026, 10, 2)))
-    assert re.findall(pattern, confirmed) == [("●", "20 Nov 2026", " pipeline", "Reg", "PDUFA")]
-    assert "more on Catalysts" not in confirmed
-    assert _text(view["_ki_readouts_html"]({})) == (
-        "No late-stage readout or regulatory date is on file for the next 12 months.")
+        dt.date(2026, 10, 2))["rows"]
+    assert [(r["when"], r["asset"], r["estimated"]) for r in confirmed] == [
+        ("20 Nov 2026", "Reg", False)]
 
 
 # --- loss of exclusivity ---------------------------------------------------------------------
@@ -2860,23 +2825,15 @@ def test_the_expiries_list_reads_date_product_kind_share_and_value(view):
     losses = [{"asset_id": 67, "share_text": "5.6%"}]
     out = view["_ki_expiries"](EXPIRY_EXCLUSIVITIES, EXPIRY_VERDICT, _expiry_record(), losses,
                                dt.date(2026, 10, 2), True, shown=3)
-    markup = view["_ki_expiries_html"](out)
-    rows = re.findall(r'<div class="ki-ex" title="([^"]*)"><span class="d">([^<]*)</span>'
-                      r'<span class="n">([^<]*)</span><span class="w">([^<]*)</span>'
-                      r'<span class="v">([^<]*)</span></div>', markup)
-    assert rows == [
-        ("Farxiga · compound patent", "4 Apr 2027", "Farxiga", "patent · 8.0% of revenue", ""),
-        ("Lynparza · drug substance patent", "8 Sep 2027", "Lynparza",
-         "patent · 5.6% of revenue", ""),
-        ("Koselugo · drug substance patent", "13 Mar 2028", "Koselugo",
-         "patent · 1.1% of revenue", "")]
-    assert '<div class="ki-ex more">2 more on Portfolio</div>' in markup
-    # A value a share is printed beside the product the model values.
-    imfinzi = view["_ki_expiries_html"](view["_ki_expiries"](
-        EXPIRY_EXCLUSIVITIES[4:5], EXPIRY_VERDICT, {}, [], dt.date(2026, 10, 2), True))
-    assert re.search(r'<span class="d">2031</span><span class="n">Imfinzi</span>'
-                     r'<span class="w">patent</span><span class="v">8.89</span>', imfinzi)
-    assert _text(view["_ki_expiries_html"]({})) == "No loss of exclusivity ahead is on file."
+    assert [(r["when"], r["asset"], r["share_text"]) for r in out["rows"]] == [
+        ("4 Apr 2027", "Farxiga", "8.0%"), ("8 Sep 2027", "Lynparza", "5.6%"),
+        ("13 Mar 2028", "Koselugo", "1.1%")]
+    assert out["more"] == 2
+    # A value a share is held beside the product the model values.
+    imfinzi = view["_ki_expiries"](EXPIRY_EXCLUSIVITIES[4:5], EXPIRY_VERDICT, {}, [],
+                                   dt.date(2026, 10, 2), True)["rows"][0]
+    assert (imfinzi["when"], imfinzi["asset"]) == ("2031", "Imfinzi")
+    assert imfinzi["value"] == pytest.approx(8.89, abs=0.01)
 
 
 # --- against the cohort ------------------------------------------------------------------------
@@ -2953,10 +2910,7 @@ def test_a_commercial_company_reads_its_unscored_exclusivity_and_says_why_when_n
     assert [(g["title"], [(r["id"], r["text"]) for r in g["rows"]]) for g in incy] == [
         ("Marketed", [("loe_years", "2.6y"), ("top_product", "60%")])]
     alny = view["_ki_cohort_table"](board, "ALNY", {}, {})
-    markup = view["_ki_cohort_html"](alny, {})
-    # A group with no measure on file is one line with the reason, not a row of dots.
-    assert re.findall(r'<div class="ki-ct none">([^<]*)</div>', markup) == ["No product revenue"]
-    assert 'class="v none"' not in markup
+    assert all(r["value"] is None for g in alny for r in g["rows"])
 
 
 def test_revenue_is_labelled_in_the_currency_its_rows_are_filed_in(view, board):
@@ -2987,13 +2941,7 @@ def test_a_measure_with_no_value_prints_a_dot_and_its_reason(view, board):
     fin = groups[0]
     assert fin["title"] == "Financials" and [r["id"] for r in fin["rows"]] == [
         "rev_growth", "op_margin", "runway"]
-    strips = {"runway": "<svg>strip</svg>"}
-    markup = view["_ki_cohort_html"]([fin], strips)
-    assert markup.count('class="v none"') == 2
-    assert f'<div class="ki-ct" title="{html.escape(row["reason"], quote=True)}">' in markup
-    # The measure on file is drawn: its strip, its value and its place.
-    assert re.search(r'<span class="s"><svg>strip</svg></span><span class="v">2mo</span>'
-                     r'<span class="p down">worst of 19</span>', markup)
+    assert [r["value"] is None for r in fin["rows"]] == [True, True, False]
 
 
 def test_a_reason_is_filled_never_a_template(view):
@@ -3079,11 +3027,11 @@ def test_every_string_the_tab_adds_is_in_house_style(view, board):
         mult = (company.get("facts") or {}).get("multiple")
         business = view["_ki_business_figures"](_business_record(), AZN_REVENUE, company,
                                                 ticker == "AZN", EXPIRY_EXCLUSIVITIES)
-        made.append(_text(view["_ki_call_html"](call, view["_ki_figures"](
-            series, call, mom, AZN_STREET, mult, None), business)))
+        made += [str(x) for f in view["_ki_figures"](series, call, mom, AZN_STREET, mult, None)
+                 for x in f if x]
         made += [tip for *_, tip in business]
-        made.append(_text(view["_ki_cohort_html"](
-            view["_ki_cohort_table"](board, ticker, _record(), {}), {})))
+        made += [r.get("full") or "" for g in view["_ki_cohort_table"](board, ticker, _record(), {})
+                 for r in g["rows"]]
         cohort = board["cohorts"][company["cohort"]]
         for kw in ({"modelled": False, "street": {"value": 60.0}}, {"modelled": False},
                    {"rated": {"ok": False, "reason": "no share price on file"}},
@@ -3093,14 +3041,13 @@ def test_every_string_the_tab_adds_is_in_house_style(view, board):
         readouts = view["_ki_readouts"](_ctx(ticker)["catalysts"]["items"], today,
                                         prose=drivers.indication_prose,
                                         min_pct=drivers.DRIVER_MIN_PCT)
-        made.append(_text(view["_ki_readouts_html"](readouts)))
         changes = view["_ki_changes"](_saved_feed(ticker), ticker, today)
         made += [view["_ki_event_words"](it, ticker, cut) for it in changes
                  for cut in (True, False)]
         brief = _brief(view, ticker, series=_trading(-0.029, -0.065), changes=changes,
                        events=readouts["rows"], company=board["companies"][ticker],
                        cohort=board["cohorts"][board["companies"][ticker]["cohort"]])
-        made.append(_text(view["_ki_brief_html"](brief, "from the figures on this page")))
+        made += brief["paragraphs"]
         made.append(brief["facts"])
     azn = _azn_brief(view, board)
     made += azn["paragraphs"] + [azn["facts"]]
@@ -3117,14 +3064,6 @@ def test_every_string_the_tab_adds_is_in_house_style(view, board):
     made += _brief(view, modelled=False, failed="timed out")["paragraphs"]
     modelled = view["_ki_key_assets"](_azn_verdict(), {}, AZN_PROGRAMMES, AZN_EXCLUSIVITIES,
                                       today, True)
-    plain = view["_ki_key_assets"]({}, _mix_record(), _programmes(), [], today, False)
-    made += [_text(view["_ki_key_assets_html"](modelled)),
-             _text(view["_ki_key_assets_html"](plain)),
-             _text(view["_ki_expiries_html"](view["_ki_expiries"](
-                 EXPIRY_EXCLUSIVITIES, EXPIRY_VERDICT, _expiry_record(), [], today, True))),
-             _text(view["_ki_expiries_html"](view["_ki_expiries"](
-                 EXPIRY_EXCLUSIVITIES, {}, {}, [], today, False))),
-             view["_ki_changes_basis"](10)]
     made += [r["tip"] for part in ("marketed", "pipeline") for r in modelled[part]["rows"]]
     # The sentences this revision added: a model that values nothing on sale, one short of
     # revenue, the business read alone, news rated lower, the losses grouped and the largest.
@@ -3165,12 +3104,8 @@ def test_every_string_the_tab_adds_is_in_house_style(view, board):
         _house_style(text)
     # Sentence case: the fixed sentences and the empty states open on a capital and carry
     # no other title case, bar the names of the tabs they point to.
-    for name in ("_KI_FAILED", "_KI_NO_CHANGES", "_KI_NO_BRIDGE", "_KI_NOT_MODELLED"):
+    for name in ("_KI_NO_CHANGES", "_KI_NOT_MODELLED"):
         _sentence_case(view[name])
-    empty = view["_ki_key_assets_html"]({})
-    for text in (re.findall(r'<div class="ki-ka none">([^<]*)</div>', empty)
-                 + [_text(view["_ki_readouts_html"]({})), _text(view["_ki_expiries_html"]({}))]):
-        _sentence_case(text)
 
 
 # --- the pictures ---------------------------------------------------------------------------
@@ -3386,29 +3321,12 @@ def _tab(app, label):
     return found[0]
 
 
-def _markdown(block) -> list:
-    """The tab's markup in drawing order: each markdown block, and each row of the click
-    lists Key insights draws its lists through (readouts and expiries, key assets), which
-    are components and so not markdown."""
-    import json as _json
-    out = []
-    for e in _walk(block):
-        kind = getattr(e, "type", "")
-        if kind == "markdown":
-            out.append(str(e.value))
-        elif kind == "component_instance":
-            proto = getattr(e, "proto", None)
-            if proto is None or "clicklist" not in proto.component_name \
-                    or "-ki_" not in proto.id:
-                continue
-            rows = (_json.loads(proto.json_args or "{}").get("rows") or [])
-            out.append("".join(str(r.get("html") or "") for r in rows))
-    return out
-
-
-def _labels(md: list) -> list:
-    return [html.unescape(x) for m in md
-            for x in re.findall(r'<span class="sec-label">([^<]*)</span>', m)]
+def _payload(block) -> dict:
+    """What the tab gave its frame (components/companypage), which draws everything on it."""
+    found = [e.proto for e in _walk(block) if getattr(e, "type", "") == "component_instance"
+             and "companypage" in e.proto.component_name]
+    assert len(found) == 1, "Key insights is one frame"
+    return json.loads(found[0].json_args or "{}")
 
 
 live = pytest.mark.skipif(not _api_up(), reason="API not running on 8000")
@@ -3423,13 +3341,16 @@ def tab(request):
     ticker = request.param
     test = AppTest.from_file(str(APP), default_timeout=180)
     test.query_params["ticker"] = ticker
+    # No frame here to ask again for a read that was slow on arrival: wait for every one.
+    test.session_state[f"insights_tab_{ticker}"] = {"wait": 120, "nonce": None}
     test.run()
     assert not test.exception, [str(e.value)[:400] for e in test.exception]
     t = urllib.parse.quote(ticker)
     payload = _get("/comps/valuation")
     record = next((c for c in payload.get("companies") or []
                    if isinstance(c, dict) and c.get("ticker") == ticker), None) or {}
-    return {"ticker": ticker, "app": test, "tab": _tab(test, "Key insights"),
+    return {"ticker": ticker, "app": test,
+            "page": _payload(_tab(test, "Key insights")),
             "company": payload["scorecard"]["companies"][ticker],
             "today": dt.date.fromisoformat(str(payload["scorecard"]["today"])[:10]),
             "record": record,
@@ -3441,35 +3362,36 @@ def tab(request):
 
 @live
 def test_the_live_call_reads_the_models_value_or_says_why_not(tab):
-    body = "\n".join(_markdown(tab["tab"]))
-    assert 'class="pos ki-call"' in body
-    # Two rows of five figures under it: the market, then the business.
-    assert 'class="ki-figs ki-biz"' in body
-    assert body.count('<div class="ki-f" ') >= 10
-    fv = _get(f"/companies/{tab['ticker']}/fair-value")
-    rated = fv.get("rating") or {}
+    page = tab["page"]
+    assert not page["late"] and not page["failed"], (page["late"], page["failed"])
+    assert 6 <= len(page["figures"]) <= 12
+    assert all(x["v"] and x["k"] and x["tip"] for x in page["figures"])
+    call = page["call"]
+    rated = _get(f"/companies/{tab['ticker']}/fair-value").get("rating") or {}
     if rated.get("ok") and rated.get("forward_12m") is not None:
-        assert f">{rated['forward_12m']:,.2f}<" in body
-        if rated.get("rating"):
-            assert f">{rated['rating']}<" in body
-        else:    # a Tier 3 name keeps its value and takes no call (R11a)
-            assert "not rated" in body
+        assert call["value"].replace("\u2212", "-") == f"{rated['forward_12m']:,.2f}"
+        # A Tier 3 name keeps its value and takes no call (R11a).
+        assert call["word"] == (rated.get("rating") or "Not rated")
+        assert page["tier"]["label"], "a value is shown with its audit tier"
     else:
-        assert ("not rated" in body or "Not modelled" in body
-                or "did not load" in body), "the call must say why there is no rating"
+        assert call["word"] in ("Not rated", "No value"), "the call must say it has no rating"
 
 
 @live
-def test_the_live_bridge_is_drawn_and_titled_by_its_own_end(tab, view):
-    body = "\n".join(_markdown(tab["tab"]))
-    v = tab["verdict"]
+def test_the_live_bridge_ends_on_the_calls_own_value(tab, view):
+    value, v = tab["page"]["value"], tab["verdict"]
     if view["_ki_forecast_state"](v) != "modelled":
+        assert not value["bars"] and value["why"]
         return
-    rated = _get(f"/companies/{tab['ticker']}/fair-value").get("rating") or {}
-    b = view["_ki_bridge"](v["sotp"], rated.get("forward_12m") if rated.get("ok") else None)
-    assert b["ok"], b["reason"]
-    assert "ki-bridge" in body and "does not add up" not in body
-    assert f"Where {b['end']:,.2f} comes from" in body
+    bars = value["bars"]
+    assert len(bars) <= 10 and value["end"] == tab["page"]["call"]["value"]
+    assert bars[-1]["end"] and bars[-1]["value"] == pytest.approx(
+        _get(f"/companies/{tab['ticker']}/fair-value")["rating"]["forward_12m"], abs=0.005)
+    run = 0.0
+    for b in bars:                    # each bar starts where the last one ended
+        if b.get("end"):
+            assert b["value"] == pytest.approx(run, abs=0.002)
+        run = b["value"] if b.get("end") else run + b["value"]
 
 
 @live
@@ -3491,25 +3413,23 @@ def test_the_bridge_reconciles_for_every_modelled_company(view):
     assert checked >= 15 and not failed, failed
 
 
-def test_a_deal_agreed_is_a_step_of_its_own_and_the_bridge_still_adds_up(view):
-    """Since 2026-12-04 a deal agreed and not completed counts in the headline: its
-    assets in the acquired bar and its price a step after net cash. Read off the book
-    in-process, so the test needs no API."""
+@pytest.mark.parametrize("ticker, step", [("SNY", None), ("LNTH", "to the bid")])
+def test_a_deal_agreed_leaves_a_bridge_that_still_adds_up(view, ticker, step):
+    """Accuracy plan D5 (2026-12-28): an acquirer's deal is held at its price on both
+    sides, so it is no step; a company agreed to be bought ends on the cash agreed. Read
+    off the book in-process, so the test needs no API."""
     import db as db_
     import forecast_view as fv
-    v = json.loads(json.dumps(fv.company_verdict(str(db_.DB_PATH), "SNY"), default=str))
+    v = json.loads(json.dumps(fv.company_verdict(str(db_.DB_PATH), ticker), default=str))
     s = (v or {}).get("sotp") or {}
-    if not s.get("pending_price_per_share"):
-        pytest.skip("no deal agreed and counted for Sanofi on this machine's book")
+    if s.get("with_pending_per_share") is None and s.get("agreed_bid_per_share") is None:
+        pytest.skip(f"no deal agreed for {ticker} on this machine's book")
     b = view["_ki_bridge"](s)
     assert b["ok"], b["reason"]
     labels = [st["label"] for st in b["steps"]]
-    assert "acquired" in labels and "price agreed" in labels
-    agreed = next(st for st in b["steps"] if st["label"] == "price agreed")
-    assert agreed["value"] == pytest.approx(s["pending_price_per_share"])
-    assert "Insmed" in agreed["tip"]
-    acquired = next(st for st in b["steps"] if st["label"] == "acquired")
-    assert "agreed, not closed" in acquired["tip"]
+    assert "price agreed" not in labels
+    if step:
+        assert step in labels and b["end"] == pytest.approx(s["equity_per_share"])
 
 
 @live
@@ -3540,111 +3460,54 @@ def test_no_company_prices_an_equity_value_its_own_business_is_missing_from():
 
 @live
 def test_the_live_note_is_open_on_arrival_and_written_from_the_page(tab):
-    body = "\n".join(_markdown(tab["tab"]))
-    note = re.search(r'<span class="sec-label">Morning note</span>'
-                     r'(?:<span class="sec-basis">([^<]*)</span>)?</div>'
-                     r'<div class="ki-brief">(.*?)</div>', body, re.S)
-    assert note, "the morning note must be in the band, not folded away"
-    paras = re.findall(r"<p>(.*?)</p>", note.group(2), re.S)
-    assert paras
-    if note.group(1) == "from the figures on this page":
-        # As built: the call, the trading, then what drives it, the opening sentence bold.
-        lead = re.match(r"<b>([^<]+)</b>", paras[0])
-        assert lead and lead.group(1).endswith("."), paras[0]
-        assert 2 <= len(paras) <= 3
-        for para in paras:
-            _house_style(html.unescape(re.sub(r"</?b>", "", para)))
-    notes = [e for e in _walk(tab["tab"]) if getattr(e, "type", "") == "expander"
-             and str(getattr(e, "label", "")).startswith("Morning note")]
-    assert not notes
+    note = tab["page"]["note"]
+    assert note["paras"]
+    if note["source"] == "From the figures on this page":
+        # As built: the call, the trading, then what drives it, the opening sentence first.
+        assert note["lead"].endswith(".") and 2 <= len(note["paras"]) <= 3
+        for text in [note["lead"], *note["paras"]]:
+            _house_style(text)
+    for name, text, _ in note["figures"]:
+        assert name and text
 
 
 @live
-def test_the_live_readouts_list_the_soonest_events_that_can_move_the_value(tab, view):
-    body = "\n".join(_markdown(tab["tab"]))
-    assert "What to watch" in _labels(_markdown(tab["tab"]))
-    context = tab["context"]
-    items = (((context.get("catalysts") or {}).get("items") or [])
-             if drivers.context_error(context) is None else [])
-    readouts = view["_ki_readouts"](items, tab["today"], prose=drivers.indication_prose,
-                                    min_pct=drivers.DRIVER_MIN_PCT,
-                                    programmes=tab["programmes"])
-    if not readouts["rows"]:
-        assert "No late-stage readout or regulatory date is on file" in body
+def test_the_live_readouts_are_every_dated_event_ahead_soonest_first(tab):
+    rows, today = tab["page"]["next"], tab["today"].isoformat()
+    if not rows:
+        assert not (_get(f"/companies/{tab['ticker']}/catalysts/stakes").get("priced") or [])
         return
-    for r in readouts["rows"]:
-        cls = "n pipeline" if r.get("pipeline") else "n"
-        assert (f'{view["html_escape"](r["when"])}</span><span class="{cls}">'
-                f'{view["html_escape"](r["asset"])}</span>') in body, r["asset"]
+    assert [r["date"] for r in rows] == sorted(r["date"] for r in rows)
+    for r in rows:
+        assert r["date"][:7] >= today[:7] and r["name"] and r["when"] and r["card"]
+        if "up" in r:                 # priced: it gains if it works, and its odds are said
+            assert r["up"] >= 0 >= r["down"] and r["odds"].endswith("%") and "(" not in r["odds"]
 
 
 @live
-def test_the_live_key_assets_and_expiries_are_the_models_largest_parts(tab, view):
-    body = "\n".join(_markdown(tab["tab"]))
-    labels = _labels(_markdown(tab["tab"]))
-    assert "Key assets" in labels and "Loss of exclusivity" in labels
+def test_the_live_key_assets_and_expiries_are_the_models_own(tab, view):
+    page = tab["page"]
     modelled = view["_ki_forecast_state"](tab["verdict"]) == "modelled"
     assets = view["_ki_key_assets"](tab["verdict"], tab["record"], tab["programmes"],
-                                    tab["exclusivities"], tab["today"], modelled)
+                                    tab["exclusivities"], tab["today"], modelled, shown=10_000)
     for kind in ("marketed", "pipeline"):
-        assert len(assets[kind]["rows"]) <= view["_KI_ASSETS_SHOWN"]
-        for r in assets[kind]["rows"]:
-            assert f'<span class="n {kind}">{view["html_escape"](r["name"])}</span>' in body, \
-                r["name"]
+        assert [(r["name"], r["value"]) for r in page["assets"][kind]] == [
+            (r["name"], r["text"]) for r in assets[kind]["rows"]]
     expiries = view["_ki_expiries"](tab["exclusivities"], tab["verdict"], tab["record"],
                                     tab["company"].get("exclusivity_losses"), tab["today"],
-                                    modelled)
-    for r in expiries["rows"]:
-        tail = (f'{view["html_escape"](r["when"])}</span>'
-                f'<span class="n">{view["html_escape"](r["asset"])}</span>')
-        # a loss inside the year carries the "near" class
-        assert (f'<span class="d">{tail}' in body
-                or f'<span class="d near">{tail}' in body), r["asset"]
+                                    modelled, shown=10_000)
+    assert [(r["when"], r["name"]) for r in page["loe"]] == [
+        (r["when"], r["asset"]) for r in expiries["rows"]]
 
 
 @live
-def test_the_live_cohort_table_names_its_rank_without_a_score(tab, view):
-    body = "\n".join(_markdown(tab["tab"]))
-    company = tab["company"]
-    assert "ki-cohort" in body
+def test_the_live_peers_name_the_rank_without_a_score(tab, view):
+    company, peers = tab["company"], tab["page"]["peers"]
     if company.get("rank") is not None:
-        # The chip is the rank alone; "right is better" heads the first group instead.
-        chip = f"{view['_ki_ord'](company['rank'])} of {company['ranked_of']}"
-        assert f'<span class="sec-basis">{chip}</span>' in body
-        assert '<b class="rb">right is better</b>' in body
-    assert f"of {company.get('ranked_of')} · score" not in body
-
-
-@live
-def test_the_live_news_is_six_lines_in_two_columns(tab):
-    # The tab is drawn to fit the window (_key_insights_tab, fit): News runs the full
-    # width in two columns of three.
-    block = next((m for m in _markdown(tab["tab"]) if "ki-news" in m), "")
-    assert block.count('class="fitem') <= 6
-    assert "ki-news2" in block or 'class="fitem' not in block
-
-
-@live
-def test_the_live_tab_drops_the_old_blocks(tab):
-    md = _markdown(tab["tab"])
-    labels = _labels(md)
-    for gone in ("Company score", "Positives and negatives", "Next", "What it rests on",
-                 "Drivers, risks and catalysts", "Upcoming readouts", "Patent expiries"):
-        assert gone not in labels
-    for kept in ("Morning note", "What to watch", "Key assets",
-                 "Loss of exclusivity", "News"):
-        assert kept in labels
-    assert "What changed" not in labels           # replaced by News on 2026-12-03
-    for kept in ():
-        assert kept in labels
-    for label in labels:
-        _sentence_case(label)
-    body = "\n".join(md)
-    for gone in ("ki-track", "ki-strip", "ki-sentence", 'class="ki-rests', 'class="ki-col',
-                 'class="ki-brk', 'class="ki-key'):
-        assert gone not in body, gone
-    assert "What it rests on" not in body
-
+        assert (f"{view['_ki_ord'](company['rank'])} of {company['ranked_of']} overall"
+                in peers["title"])
+    assert "score" not in peers["title"]
+    assert all(r["text"] and r["place"] for r in peers["rows"])
 
 
 def test_with_nothing_past_phase_1_the_registry_fill_takes_phase_1_but_never_volunteers(view):

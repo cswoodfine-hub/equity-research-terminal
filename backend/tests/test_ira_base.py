@@ -13,6 +13,7 @@ import pytest
 
 import breakpoints as B
 import db
+import exchange_basis
 import ira
 from fetchers.negotiated_prices_cms import NegotiatedPricesCmsFetcher
 from test_breakpoints import _company
@@ -100,9 +101,12 @@ def test_a_selected_drug_takes_its_cycles_cut_on_its_medicare_share(tmp_path):
         assert got["net_cut"] == pytest.approx(0.22)
         assert got["factor"] == pytest.approx(0.22 * share)
         assert not got["share_default"] and "2024 US line" in got["share_basis"]
-        # Ozempic, 2027, in kroner: the US line is put in dollars before the share.
+        # Ozempic, 2027, in kroner: the US line is put back in the dollars it was sold for
+        # before the share, at 2024's average rate and not at today's 0.15 (exchange_basis).
         got = ira.price_step(conn, 3)
-        share = 1.0 * r27 / (40000e6 * 0.15 / 1e9)
+        then = exchange_basis.average(conn, "DKK", exchange_basis.year_months(2024))
+        assert then == pytest.approx(0.1451, abs=5e-4)
+        share = 1.0 * r27 / (40000e6 * then / 1e9)
         assert got["from_year"] == 2027
         assert got["medicare_share"] == pytest.approx(share)
         assert got["factor"] == pytest.approx(0.36 * share)

@@ -105,7 +105,8 @@ def test_read_heading_takes_the_last_one():
     (3, 9, "Q3"),
     (3, 12, "Q4"),
     (6, 6, "H1"),
-    (9, 9, None),        # year to date is neither a quarter nor a year
+    (9, 9, "9M"),        # the year to date, read to settle the third quarter, never stored
+    (9, 6, None),        # nine months to June runs across two calendar years
     (6, 12, None),       # a second half is not a period any caller here asks for
 ])
 def test_span_to_period(months, end_month, expected):
@@ -115,6 +116,25 @@ def test_span_to_period(months, end_month, expected):
 def test_quarter_label_heading():
     assert RE.read_heading("Second Quarter 2026") == ("Q2", "2026-06-30", 2026)
     assert RE.read_heading("Q4 2025") == ("Q4", "2025-12-31", 2025)
+
+
+# AbbVie's Q3 2026 release (8-K exhibit 0001551152-26-000033), the quarter's product table
+# and the head of the nine months' beneath it.
+ABBV_Q3 = (Path(__file__).parent / "fixtures" / "abbv_8k_q3_quarter_ended.txt").read_text()
+
+
+def test_a_quarter_ended_on_a_day_is_a_quarter_heading():
+    """AbbVie heads its quarter "Quarter Ended September 30, 2026" and its year to date
+    "Nine Months Ended September 30, 2026". The first was no heading, so every row of the
+    quarter's table went unread; the second still heads nothing and fences."""
+    assert RE.read_heading("Quarter Ended September 30, 2026") == ("Q3", "2026-09-30", 2026)
+    found = RE.parse(ABBV_Q3, ["Skyrizi", "Rinvoq", "Humira", "Creon", "Linzess"])
+    assert found["Skyrizi"] == {"value": 5_776e6, "period": "Q3",
+                                "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Rinvoq"]["value"] == 2_706e6
+    assert found["Humira"]["value"] == 683e6
+    assert found["Creon"]["value"] == 361e6        # "Creon 361 — 361 (2.2) n/m ..."
+    assert found["Linzess"]["value"] == 339e6
 
 
 def test_extract_writes_quarters_and_is_idempotent(tmp_path):
@@ -224,6 +244,23 @@ def test_worldwide_row_drops_a_row_that_does_not_reconcile():
     """United States plus international must equal worldwide."""
     broken = "Eliquis (b)\n9,999 1,923 13% 8% 1,435 1,299 10% 731 624 17% 4%\n"
     assert RE.read_worldwide_rows(broken) == {}
+
+
+# Regeneron's Q3 2026 release (8-K exhibit 0000872589-26-000032), Table 5's three months.
+REGN_Q3 = (Path(__file__).parent / "fixtures" / "regn_8k_q3_us_row_total.txt").read_text()
+
+
+def test_a_row_of_regions_and_their_total_is_not_a_worldwide_row():
+    """Regeneron prints the United States, the rest of the world and the total, this
+    quarter and last: "Lynozyfic $ 18.6 $ 0.4 $ 19.0 $ 0.8 $ — $ 0.8". Read as Pfizer's
+    shape, 19.0 and 0.8 made the 18.6 in front within one and a half, and the United
+    States column passed for the product. Three figures printed to one decimal are good
+    to 0.15, and 19.8 is not 18.6."""
+    assert "Lynozyfic" not in RE.read_worldwide_rows(REGN_Q3)
+    # The table is still read, by the reader its shape belongs to, and the total taken.
+    found = RE.read_table(REGN_Q3, ["Lynozyfic", "Libtayo", "Praluent"])
+    assert found["Lynozyfic"] == pytest.approx(19.0e6)
+    assert found["Libtayo"] == pytest.approx(550.0e6)
 
 
 def test_read_table_only_returns_names_it_was_given():
@@ -436,9 +473,9 @@ def test_a_span_headed_with_years_alone_is_a_heading():
         "THREE MONTHS 2026 and 2025\nEliquis 2,425 2,003\n")] == [("Q1", "2026-03-31", 2026)]
 
 
-def test_nine_months_is_not_a_period_and_fences_instead():
-    """Nine months is neither a quarter nor a year, so it heads nothing. Without the
-    fence the quarterly heading above reached down and took the cumulative column."""
+def test_nine_months_heads_its_own_table_and_never_the_quarter():
+    """Nine months is the year to date: it heads its own table, as the nine months, so
+    the quarterly heading above no longer reaches down and takes the cumulative column."""
     # A table's worth of rows between the two headings, because that is what separates
     # them in the filing. Two headings closer together than that are one header over one
     # table's columns, which is the Vertex and BioMarin case and is collapsed instead.
@@ -446,8 +483,9 @@ def test_nine_months_is_not_a_period_and_fences_instead():
     text = ("THIRD-QUARTER 2025 and 2024 - (UNAUDITED)\n" + quarter + "\nEliquis 2,015 1,900\n"
             "NINE MONTHS 2025 and 2024 - (UNAUDITED)\n" + quarter + "\nEliquis 5,941 5,600\n")
     heads = RE.tables(text)
-    assert [(p, e) for p, e, _, _ in heads] == [("Q3", "2025-09-30")]
+    assert [(p, e) for p, e, _, _ in heads] == [("Q3", "2025-09-30"), ("9M", "2025-09-30")]
     assert "5,941" not in heads[0][3]
+    assert "5,941" in heads[1][3]
 
 
 def test_the_prose_that_names_a_span_is_not_a_heading():
@@ -495,6 +533,24 @@ def test_a_nil_printed_as_a_dash_does_not_end_the_row():
     """Ventolin 703 – 3 365: the dash is nil growth, and a pattern that stopped at it
     left a single bare 703, which is refused on its own."""
     assert _by_period(GSK, GSK_BRANDS)["FY"]["Ventolin"] == pytest.approx(703e6)
+
+
+# Novartis's Q3 2026 release (6-K exhibit_2 0001114448-26-000014), the appendix's quarter
+# table, narrow spaces as filed.
+NVS_Q3 = (Path(__file__).parent / "fixtures" / "nvs_6k_q3_en_dash_falls.txt").read_text()
+
+
+def test_a_fall_printed_with_an_en_dash_does_not_end_the_row():
+    """Novartis prints a fall as an en dash and a narrow space, "Xolair 2 331 440 –25 –25"
+    once the space is closed up. "–25" was no minus a reader knew, the row's cells ended
+    at it, and 331 and 440 alone are no row: Xolair's and Promacta's quarters went
+    unread. A dash standing alone is still a nil (Ventolin above)."""
+    found = RE.parse(NVS_Q3, ["Xolair", "Promacta", "Entresto", "Kesimpta"])
+    assert found["Xolair"] == {"value": 331e6, "period": "Q3",
+                               "period_end": "2026-09-30", "fiscal_year": 2026}
+    assert found["Promacta"]["value"] == 142e6     # "Promacta/Revolade 4 142 362 –61 –61"
+    assert found["Entresto"]["value"] == 1_165e6
+    assert found["Kesimpta"]["value"] == 1_484e6
 
 
 def test_two_growth_rates_do_not_add_up_to_a_total():
@@ -567,3 +623,304 @@ def test_narrow_space_thousands_are_one_number():
     """Novartis prints "Pluvicto 674 564 20 20 1 967": 1,967 is nine months, 674 the quarter."""
     assert RE._THIN_THOUSANDS.sub(",", "Pluvicto 674 564 20 20 1 967 1 389 42 41") == \
         "Pluvicto 674 564 20 20 1,967 1,389 42 41"
+
+
+# --- A year to date is never a quarter: Novartis and Regeneron (2026-12-26) -------------
+#
+# Novartis heads each table of its interim report with a label on a line of its own, "Q3
+# 2026" over the quarter and "9M 2026" over the nine months, and only the quarter's was a
+# heading. The quarter's reached down into the nine months, and on 2026-10-29 the third
+# quarters of Pluvicto, Leqvio, Scemblix and Ilaris were stored at their nine months (1,967
+# for 674) and Kesimpta's at 1, read off "1 484". Regeneron's Libtayo was stored at 202,
+# the first three digits of "2026" in a sentence under its revenue table. The reader never
+# replaced a figure it had stored, so the fixes made since never reached the book.
+#
+# The fixtures are cut from the filings as the book stores them: Novartis's 6-K exhibit_2
+# of 2026-10-27 (0001114448-26-000014: the summary rows, then the quarter's and the nine
+# months' product tables, narrow spaces kept), of 2026-07-21 (0001114448-26-000012: the
+# quarter's and the half's tables, a cell to a line) and of 2026-04-28
+# (0001114448-26-000010: two product tables and the commentary between them); and
+# Regeneron's 8-K exhibit of 2026-10-30 (0000872589-26-000032: the revenue table, the
+# sentences under it, and Table 5, three months above nine under one title).
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+NVS_Q3 = (_FIXTURES / "nvs_6k_q3_nine_months.txt").read_text(encoding="utf-8")
+NVS_Q2 = (_FIXTURES / "nvs_6k_q2_half_year.txt").read_text(encoding="utf-8")
+NVS_Q1 = (_FIXTURES / "nvs_6k_q1_cell_per_line.txt").read_text(encoding="utf-8")
+REGN_Q3 = (_FIXTURES / "regn_8k_q3_libtayo.txt").read_text(encoding="utf-8")
+
+NVS_BRANDS = ["Entresto", "Leqvio", "Cosentyx", "Ilaris", "Xolair", "Kesimpta",
+              "Zolgensma Group", "Aimovig", "Kisqali", "Pluvicto", "Scemblix", "Promacta"]
+REGN_BRANDS = ["Dupixent", "EYLEA HD", "EYLEA", "Libtayo", "Praluent", "Kevzara",
+               "Lynozyfic"]
+
+# As printed, in millions: the third quarter, and the nine months to September.
+NVS_QUARTER = {"Pluvicto": 674, "Leqvio": 506, "Scemblix": 593, "Ilaris": 591,
+               "Kesimpta": 1484, "Xolair": 331, "Zolgensma Group": 404, "Aimovig": 87}
+NVS_NINE_MONTHS = {"Pluvicto": 1967, "Leqvio": 1438, "Scemblix": 1588, "Ilaris": 1616,
+                   "Kesimpta": 4072, "Xolair": 1061, "Zolgensma Group": 1071, "Aimovig": 270}
+
+NVS_Q3_ACCESSION = "0001114448-26-000014"
+NVS_Q3_STAMP = f"6-K exhibit_2 {NVS_Q3_ACCESSION}, filed 2026-10-27"
+REGN_Q3_ACCESSION = "0000872589-26-000032"
+REGN_Q3_STAMP = f"8-K exhibit {REGN_Q3_ACCESSION}, filed 2026-10-30"
+
+
+def _nine_months(text, brands):
+    """What the nine-month tables of ``text`` state, as read for settling a quarter."""
+    out = {}
+    for period, _end, _year, body, heading_at in RE._table_spans(RE._clean(text)):
+        if period == RE.NINE_MONTHS:
+            out.update(RE.read_table(body, brands, None, period, heading_at))
+    return out
+
+
+def test_the_nine_month_label_heads_its_own_table():
+    heads = RE.tables(RE._clean(NVS_Q3))
+    assert ("9M", "2026-09-30", 2026) in [head[:3] for head in heads]
+    for period, _end, _year, body in heads:
+        if period == "Q3":
+            assert "1,967" not in body          # no quarter's table reaches the nine months
+
+
+def test_a_third_quarter_is_the_quarter_and_never_the_nine_months():
+    found = RE.parse(NVS_Q3, NVS_BRANDS)
+    for brand, millions in NVS_QUARTER.items():
+        if brand == "Xolair":
+            continue
+        assert found[brand]["period"] == "Q3", brand
+        assert found[brand]["value"] == pytest.approx(millions * 1e6), brand
+    # Xolair prints its fall as "–25" with an en dash. A reader that takes the dash for a
+    # minus reads the quarter row, 331; one that does not leaves the row unread, and the
+    # nine months come back as the nine months. Either way they are never the quarter, as
+    # they were stored on 2026-10-29 (the book holds 331 by hand).
+    xolair = found["Xolair"]
+    assert (xolair["period"], round(xolair["value"] / 1e6)) in {
+        ("Q3", 331), (RE.NINE_MONTHS, 1061)}
+
+
+def test_a_quarter_not_read_is_the_nine_months_less_the_half(tmp_path):
+    """Xolair's 1,061 less 388 and 342 on file is 331, the quarter Novartis prints, and a
+    reader that reads the quarter row itself stores the same 331."""
+    rows = [("Xolair", "Q1", 388, RE.SOURCE, "6-K exhibit_2 0001114448-26-000010, filed 2026-04-28", 0),
+            ("Xolair", "Q2", 342, RE.SOURCE, "6-K exhibit_2 0001114448-26-000012, filed 2026-07-21", 0)]
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", NVS_Q3,
+                 NVS_BRANDS, rows)
+    RE.extract(path)
+    assert _quarters(path, "Q3")["Xolair"]["value"] == pytest.approx(331e6)
+
+
+def test_the_nine_months_are_read_as_the_nine_months():
+    got = _nine_months(NVS_Q3, NVS_BRANDS)
+    for brand, millions in NVS_NINE_MONTHS.items():
+        assert got[brand] == pytest.approx(millions * 1e6), brand
+
+
+def test_the_quarter_and_the_quarters_before_it_add_to_the_nine_months():
+    """The arithmetic the corrections rest on, within the rounding of each figure."""
+    assert RE._agree(1967e6, [674e6, 642e6, 651e6])
+    assert RE._agree(1477.6e6, [550.0e6, 438.2e6, 489.4e6])
+    assert not RE._agree(1967e6, [1e6, 642e6, 651e6])           # Kesimpta's 1 does not
+    assert not RE._agree(4072e6, [1967e6, 642e6, 651e6])        # nor a nine months as Q3
+    # Four figures rounded to the million: Pfizer's Tivdak, 79 + 37 + 32 printed for 147.
+    assert RE._agree(147e6, [32e6, 79e6, 37e6])
+
+
+def _book(tmp_path, ticker, accession, form, filed, section, text, brands, rows):
+    """A book holding one release and the rows on file before it is read."""
+    import db
+
+    path = tmp_path / "t.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, ?, ?)", (ticker, ticker))
+    ids = {}
+    for i, brand in enumerate(brands, start=1):
+        conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, generic_name)"
+                     " VALUES (?, 1, ?, ?)", (i, brand, brand.lower()))
+        ids[brand] = i
+    conn.execute(
+        "INSERT INTO filing_sections (company_id, accession, form_type, filed_date,"
+        "                             section, char_count, text)"
+        " VALUES (1, ?, ?, ?, ?, ?, ?)", (accession, form, filed, section, len(text), text))
+    for brand, period, millions, source, note, curated in rows:
+        conn.execute(
+            "INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source,"
+            "                           note, is_curated)"
+            " VALUES (?, 2026, ?, ?, 'USD', ?, ?, ?)",
+            (ids[brand], period, millions * 1e6, source, note, curated))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _quarters(path, period):
+    import db
+
+    conn = db.get_connection(path)
+    try:
+        return {r["brand_name"]: dict(r) for r in conn.execute(
+            "SELECT a.brand_name, r.value, r.note, r.source FROM asset_revenue r"
+            "  JOIN assets a ON a.id = r.asset_id WHERE r.fiscal_year = 2026"
+            "   AND r.period = ?", (period,))}
+    finally:
+        conn.close()
+
+
+def _first_half(brand, q1, q2):
+    """Q1 read from the first-quarter release and Q2 entered by hand, as Novartis's are."""
+    return [(brand, "Q1", q1, RE.SOURCE, "6-K exhibit_2 0001114448-26-000010, filed 2026-04-28", 0),
+            (brand, "Q2", q2, "filing table 0001114448-26-000012", "as printed", 1)]
+
+
+NVS_HALF = {"Pluvicto": (642, 651), "Leqvio": (452, 480), "Scemblix": (433, 562),
+            "Ilaris": (475, 550), "Kesimpta": (1164, 1424), "Zolgensma Group": (302, 365),
+            "Aimovig": (95, 88)}
+
+
+def test_a_quarter_stored_from_the_nine_months_is_corrected(tmp_path):
+    """The rows the book held on 2026-12-26, read again: the quarter plus the two before it
+    is the nine months the same release prints, so the quarter replaces what was stored."""
+    stored = {"Pluvicto": 1967, "Leqvio": 1438, "Scemblix": 1588, "Ilaris": 1616, "Kesimpta": 1}
+    rows = [row for brand in stored for row in _first_half(brand, *NVS_HALF[brand])]
+    rows += [(brand, "Q3", value, RE.SOURCE, NVS_Q3_STAMP, 0) for brand, value in stored.items()]
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", NVS_Q3,
+                 NVS_BRANDS, rows)
+
+    assert RE.extract(path)["corrected"] == len(stored)
+    q3 = _quarters(path, "Q3")
+    for brand in stored:
+        assert q3[brand]["value"] == pytest.approx(NVS_QUARTER[brand] * 1e6), brand
+        assert "read again" in q3[brand]["note"], brand
+    assert "1,967.0mm stored, 674.0mm" in q3["Pluvicto"]["note"]
+    assert RE.extract(path)["corrected"] == 0                  # settled once, then left
+
+
+def test_what_the_arithmetic_does_not_settle_is_left_alone(tmp_path):
+    rows = (_first_half("Pluvicto", 642, 651) + _first_half("Leqvio", 452, 480)
+            + [
+                # A hand entered figure is a correction, whatever it says.
+                ("Pluvicto", "Q3", 1967, "filing table x", "by hand", 1),
+                # Read from another release: not this release's to correct.
+                ("Leqvio", "Q3", 1438, RE.SOURCE,
+                 "6-K exhibit_2 0001114448-26-000099, filed 2026-11-02", 0),
+                # Nothing on file before it: nothing proves the quarter.
+                ("Scemblix", "Q3", 1588, RE.SOURCE, NVS_Q3_STAMP, 0),
+            ])
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", NVS_Q3,
+                 NVS_BRANDS, rows)
+    RE.extract(path)
+    q3 = _quarters(path, "Q3")
+    assert q3["Pluvicto"]["value"] == pytest.approx(1967e6)
+    assert q3["Leqvio"]["value"] == pytest.approx(1438e6)
+    assert q3["Scemblix"]["value"] == pytest.approx(1588e6)
+
+
+def test_a_product_stated_only_for_the_nine_months_gets_its_quarter(tmp_path):
+    """The nine months less the half on file. Without its line in the quarter's table,
+    Zolgensma's 1,071 less 302 and 365 is 404, which is the quarter Novartis prints."""
+    text = NVS_Q3.replace("Zolgensma Group 404 301 34 35\n", "")
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", text,
+                 NVS_BRANDS, _first_half("Zolgensma Group", 302, 365))
+    result = RE.extract(path)
+    row = _quarters(path, "Q3")["Zolgensma Group"]
+    assert row["value"] == pytest.approx(404e6)
+    assert "the nine months of 1,071.0mm less 667.0mm on file before it" in row["note"]
+    assert result["derived"] == 1
+
+
+def test_nothing_is_made_where_the_quarters_before_are_not_on_file(tmp_path):
+    """Q1 on file and Q2 missing: the nine months less one quarter is not a quarter."""
+    text = NVS_Q3.replace("Zolgensma Group 404 301 34 35\n", "")
+    rows = _first_half("Zolgensma Group", 302, 365)[:1]
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", text,
+                 NVS_BRANDS, rows)
+    RE.extract(path)
+    assert "Zolgensma Group" not in _quarters(path, "Q3")
+
+
+def test_a_stored_nine_months_with_no_quarter_printed_becomes_the_quarter(tmp_path):
+    text = NVS_Q3.replace("Aimovig 87 86 1 2\n", "")
+    rows = _first_half("Aimovig", 95, 88) + [("Aimovig", "Q3", 270, RE.SOURCE, NVS_Q3_STAMP, 0)]
+    path = _book(tmp_path, "NVS", NVS_Q3_ACCESSION, "6-K", "2026-10-27", "exhibit_2", text,
+                 NVS_BRANDS, rows)
+    assert RE.extract(path)["corrected"] == 1
+    assert _quarters(path, "Q3")["Aimovig"]["value"] == pytest.approx(87e6)
+
+
+def test_a_sentence_naming_a_region_is_not_a_geography_block():
+    """"Libtayo U.S. net product sales increased in the third quarter of 2026" opened a
+    block, the next sentence closed it, and 202 of 2026 was both leg and total."""
+    found = RE.read_geography_blocks(REGN_Q3)
+    assert "Libtayo" not in found and "EYLEA HD" not in found
+
+
+def test_a_year_is_one_number():
+    assert RE._figures("increased in the third quarter of 2026") == [2026.0]
+
+
+def test_one_region_is_a_sub_line_and_never_the_product():
+    assert RE.read_geography_blocks("Libtayo U.S. 396 219\n396 219\n") == {}
+    assert RE.read_geography_blocks(
+        "Libtayo U.S. 396 219\nRest of World 154 146\n550 365\n") == {"Libtayo": 550.0}
+
+
+def test_libtayo_is_read_from_its_table():
+    found = RE.parse(REGN_Q3, REGN_BRANDS)
+    assert found["Libtayo"]["period"] == "Q3"
+    assert found["Libtayo"]["value"] == pytest.approx(550.0e6)       # not 202, not 396
+    assert found["EYLEA HD"]["value"] == pytest.approx(1082.8e6)
+
+
+def test_nine_months_under_the_title_of_the_three_are_read_from_their_own_heading():
+    got = _nine_months(REGN_Q3, REGN_BRANDS)
+    assert got["Libtayo"] == pytest.approx(1477.6e6)
+    assert got["Dupixent"] == pytest.approx(17418.8e6)
+    assert got["EYLEA HD"] == pytest.approx(2846.3e6)
+
+
+def test_libtayo_stored_from_a_sentence_is_corrected(tmp_path):
+    rows = [("Libtayo", "Q1", 438.2, RE.SOURCE, "8-K exhibit 0000872589-26-000014, filed 2026-04-29", 0),
+            ("Libtayo", "Q2", 489.4, RE.SOURCE, "8-K exhibit 0000872589-26-000023, filed 2026-07-30", 0),
+            ("Libtayo", "Q3", 202.0, RE.SOURCE, REGN_Q3_STAMP, 0)]
+    path = _book(tmp_path, "REGN", REGN_Q3_ACCESSION, "8-K", "2026-10-30", "exhibit", REGN_Q3,
+                 REGN_BRANDS, rows)
+    assert RE.extract(path)["corrected"] == 1
+    row = _quarters(path, "Q3")["Libtayo"]
+    assert row["value"] == pytest.approx(550.0e6)
+    assert "202.0mm stored, 550.0mm" in row["note"]
+
+
+def test_a_cell_to_a_line_keeps_its_thousands():
+    """Kesimpta read 1 (and before that 164) off "Kesimpta / 1 164" once the commentary
+    under the table, "more than 200,000 patients", made the window a comma table."""
+    found = RE.parse(NVS_Q1, ["Kesimpta", "Zolgensma Group", "Aimovig", "Kisqali", "Pluvicto",
+                              "Tafinlar + Mekinist", "Fabhalta"])
+    assert found["Kesimpta"]["value"] == pytest.approx(1164e6)
+    assert found["Kisqali"]["value"] == pytest.approx(1516e6)
+    assert found["Fabhalta"]["value"] == pytest.approx(169e6)          # marker 2 dropped
+    assert found["Tafinlar + Mekinist"]["value"] == pytest.approx(493e6)   # marker 1 dropped
+
+
+def test_a_marker_ends_the_names_line_and_a_thousand_never_does():
+    assert RE._clean("Kisqali\n1 516\n956\n") == "Kisqali\n1,516\n956\n"
+    assert RE._clean("Fabhalta 2\n169\n81\n").startswith("Fabhalta 169")
+    # Gilead's two-column total is two figures, and the next line is a product's row.
+    gild = "Rest of World 23 27\n807 586\nGenvoya U.S. 215 305\n"
+    assert RE._clean(gild) == gild
+    # A marker beside its figure is dropped only where thousands take a narrow space.
+    assert RE._clean("Kisqali 1 516 956 59 55\n") == "Kisqali 1 516 956 59 55\n"
+
+
+def test_the_half_year_heads_its_own_table():
+    """"First half / H1 2026" had no heading, so Promacta's half of 363 read as its
+    second quarter, 179, and Ilaris's growth of 25 as its quarter of 550."""
+    found = {}
+    for period, _end, _year, body in RE.tables(RE._clean(NVS_Q2)):
+        for brand, value in RE.read_table(
+                body, ["Promacta", "Pluvicto", "Kesimpta", "Ilaris"]).items():
+            found.setdefault(period, {}).setdefault(brand, value)
+    assert found["Q2"]["Promacta"] == pytest.approx(179e6)
+    assert found["Q2"]["Ilaris"] == pytest.approx(550e6)
+    assert found["H1"]["Promacta"] == pytest.approx(363e6)
+    assert found["H1"]["Kesimpta"] == pytest.approx(2588e6)

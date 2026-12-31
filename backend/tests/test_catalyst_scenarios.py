@@ -105,6 +105,12 @@ def test_a_readout_inside_the_base_is_priced_from_the_case_the_file_names(tmp_pa
     assert row["scenario"] == "victorion_2p"
 
 
+def _steps(step, area="Cardiovascular"):
+    """One published transition of the fixture product's own area."""
+    import pos_granular
+    return pos_granular.transitions()[("area", area, step)]["pos"]
+
+
 def test_the_stake_is_the_difference_between_the_two_builds_and_nothing_else(
         tmp_path, monkeypatch):
     """The whole claim of the mechanism: the engine computes both ends, so the stake
@@ -117,9 +123,10 @@ def test_the_stake_is_the_difference_between_the_two_builds_and_nothing_else(
     assert case > base
     # Success is the case, failure is base, so the swing is the delta times the odds
     # still ahead of the gate. Failure leaves base, which is nil on the delta.
-    assert row["rnpv_success"] == pytest.approx((case - base) * 0.906)
+    after = _steps("nda_to_approval")
+    assert row["rnpv_success"] == pytest.approx((case - base) * after)
     assert row["rnpv_failure"] == 0.0
-    assert row["swing"] == pytest.approx((case - base) * 0.906)
+    assert row["swing"] == pytest.approx((case - base) * after)
     assert row["scenario_npv"] == pytest.approx(case)
     assert row["base_npv"] == pytest.approx(base)
 
@@ -133,9 +140,14 @@ def test_the_case_is_risked_at_the_published_transitions_like_any_layer(tmp_path
     _file(tmp_path, _ROW, monkeypatch)
     row = V.catalyst_stakes(path, "NVS")["priced"][0]
     assert row["gate"] == "p3_to_nda"
-    assert row["p_gate"] == pytest.approx(0.578)            # All indications, published
-    assert row["pos_success"] == pytest.approx(0.906)       # the FDA decision still ahead
-    assert row["pos_now"] == pytest.approx(0.578 * 0.906)
+    # The product's own area, published: the fixture's disease is cardiovascular, and
+    # the table is keyed by the report's area names (audit OG-3). Before the areas were
+    # mapped every case read the All indications rows.
+    gate, after = _steps("p3_to_nda"), _steps("nda_to_approval")
+    assert (gate, after) != (0.578, 0.906)
+    assert row["p_gate"] == pytest.approx(gate)
+    assert row["pos_success"] == pytest.approx(after)       # the FDA decision still ahead
+    assert row["pos_now"] == pytest.approx(gate * after)
     assert row["resolvable"] is False
 
 
@@ -144,7 +156,8 @@ def test_a_phase_2_readout_takes_the_longer_chain(tmp_path, monkeypatch):
     _file(tmp_path, _ROW, monkeypatch)
     row = V.catalyst_stakes(path, "NVS")["priced"][0]
     assert row["gate"] == "p2_to_p3"
-    assert row["pos_success"] == pytest.approx(0.578 * 0.906)
+    assert row["pos_success"] == pytest.approx(_steps("p3_to_nda")
+                                               * _steps("nda_to_approval"))
 
 
 def test_a_phase_without_a_gate_stays_refused(tmp_path, monkeypatch):

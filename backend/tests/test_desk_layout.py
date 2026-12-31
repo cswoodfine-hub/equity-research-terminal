@@ -92,6 +92,30 @@ def test_a_board_saved_before_the_grid_keeps_what_says_how_it_was_drawn():
         {"panel": "price", "ticker": None, "wide": True}, {"panel": "news", "ticker": None}]}
 
 
+def test_a_board_of_rows_and_columns_is_kept_as_its_shape_and_cleaned():
+    tree = {"t": "r", "w": [60, 40], "x": 1, "k": [
+        {"p": "price", "c": "AZN", "o": {"span": "3M", "on": True, "bad": "<b>", "n": 9999}},
+        {"t": "c", "w": [50, "wide", 10], "k": [
+            {"p": "news", "c": "azn"}, {"p": "ask"}, {"p": "Not A Kind"}]}]}
+    out = DL.save("Tree", {"tree": tree, "panels": [{"panel": "price", "ticker": "AZN"}]})
+    assert out["boards"]["Tree"]["tree"] == {"t": "r", "w": [60, 40], "k": [
+        {"p": "price", "c": "AZN", "o": {"span": "3M", "on": True}},
+        {"t": "c", "w": [50, 1], "k": [{"p": "news", "c": None, "o": {}},
+                                       {"p": "ask", "c": None, "o": {}}]}]}
+
+
+def test_a_tree_that_is_not_one_is_left_out_and_a_deep_or_large_one_is_cut():
+    for bad in (None, 7, {"t": "z", "w": [1], "k": []}, {"t": "r", "w": [1], "k": [{}, {}]},
+                {"p": "Not A Kind"}):
+        assert DL.clean_tree(bad) is None
+    deep = {"p": "news"}
+    for _ in range(DL.MAX_DEPTH + 2):
+        deep = {"t": "r", "w": [1, 1], "k": [deep, {"p": "ask"}]}
+    assert str(DL.clean_tree(deep)).count("'p'") == DL.MAX_DEPTH
+    many = DL.clean_tree({"t": "c", "w": [1] * 40, "k": [{"p": "news"}] * 40})
+    assert len(many["k"]) == DL.MAX_PANELS
+
+
 def test_a_board_and_the_file_are_both_held_to_a_size():
     many = {"panels": [{"panel": "news"}] * (DL.MAX_PANELS + 10)}
     assert len(DL.save("Big", many)["boards"]["Big"]["panels"]) == DL.MAX_PANELS

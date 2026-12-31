@@ -30,10 +30,24 @@ it costs.
                code actually uses, so the two disagree by 13% and that gap is real.
 ``opening``    True carries Zepbound's 2023 revenue into the opening stock. The seeds
                dropped it, which flatters 2024 from 1.36% to 1.38%.
+``pool``       "shared", the default since 2026-12-26 (roadmap R5, audit W3-05), also
+               takes out of the anchor year's denominator the patients every other
+               marketed incretin held at the end of the year before (Mounjaro, Wegovy,
+               Ozempic and the rest of data/pool_incumbents.csv, each at its own sourced
+               price), because pool_crowding now counts them out of the pool the pipeline
+               draws on. Measured on "untreated", the anchor counted them as untreated, and
+               a pipeline drug at parity with Zepbound would have drawn less than
+               Zepbound's share of the people actually left: 3.2576% on "untreated" is
+               3.3944% on "shared" on the 2026-12-26 book, with the incumbents at a labelled
+               year net of their makers' own gross-to-net and the diabetes brands at their
+               patients with obesity (3.5629% at the CMS spend a beneficiary halved, the
+               first basis). The earlier years of the series stay on the untreated pool,
+               since the anchor is the last year's rate.
 
 The default reproduces what the book already carries, so importing this module changes no
 valuation. Moving the convention is a decision with a measured cost, not a refactor, and
-it belongs to whoever owns the book rather than to whoever tidied it.
+it belongs to whoever owns the book rather than to whoever tidied it. The move to "shared"
+was the owner's, on 2026-12-26, with the obesity penetrations rebased onto it.
 
 WHAT IT IS NOT. It is not a forecast and it is not any asset's penetration. An asset's
 own rate is this anchor times a multiple that says how it expects to fare against the
@@ -92,6 +106,32 @@ def usd_per_unit(conn, asset_id: int) -> float | None:
     return rate["rate"] if rate else None
 
 
+def price_rate(conn, asset_id: int) -> float | None:
+    """What one unit of the asset's price currency was worth in dollars when the price was
+    turned into it, as the price's own words state it, and today's rate where they state
+    none (exchange_basis, 2026-12-28).
+
+    The price began as dollars and Zepbound's revenue is in dollars, so what the kroner
+    has done since is no part of the measurement: CagriSema's row, turned at 0.1526 dollars
+    and read back at 0.1431, measured 3.63% where every dollar row measured 3.39%.
+    """
+    import exchange_basis
+    now = usd_per_unit(conn, asset_id)
+    if now is None or now == 1.0:
+        return now
+    owner = conn.execute(
+        "SELECT c.reporting_currency FROM assets a JOIN companies c"
+        "  ON c.id = a.owner_company_id WHERE a.id = ?", (asset_id,)).fetchone()
+    rows = {r["key"]: r for r in conn.execute(
+        "SELECT key, source, note FROM assumptions WHERE asset_id = ? AND scenario = 'base'"
+        "   AND year IS NULL AND indication_id IS NULL AND value IS NOT NULL"
+        "   AND key IN ('list_price_per_patient', 'net_price_per_patient')", (asset_id,))}
+    row = rows.get("net_price_per_patient") or rows.get("list_price_per_patient")
+    stated = row and exchange_basis.stated_rate(row["source"], row["note"],
+                                                owner["reporting_currency"], now)
+    return stated or now
+
+
 def zepbound_id(conn) -> int | None:
     """Zepbound's asset id in this database, or None where it is not held.
 
@@ -126,7 +166,17 @@ def _revenue(conn, zepbound: int, annualise: str) -> dict:
     return out
 
 
-def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "untreated",
+def other_incumbents(conn) -> tuple:
+    """(patients, names): those every marketed incretin other than Zepbound held at the end
+    of the year before its forecast, at its own sourced price (pool_crowding.incumbents),
+    the stock pool_crowding takes out of the obesity pool from the start."""
+    import pool_crowding
+    held = [c for c in pool_crowding.incumbents(conn, "obesity", first=LAST_YEAR)
+            if (c.get("name") or "").lower() != ZEPBOUND[1].lower()]
+    return sum(c.get("opening") or 0.0 for c in held), [c["name"] for c in held]
+
+
+def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "shared",
             opening: bool = False) -> dict | None:
     """The capture rate and everything behind it, or None where an input is missing.
 
@@ -140,7 +190,7 @@ def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "unt
     if zepbound is None:
         return None
     local = net_price(conn, asset_id)
-    rate = usd_per_unit(conn, asset_id)
+    rate = price_rate(conn, asset_id)
     if not local or not rate:
         return None
     price = local * rate        # dollars, the unit Zepbound's revenue is in
@@ -159,6 +209,7 @@ def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "unt
 
     stock = {y: revenue[y] / price for y in range(FIRST_YEAR, LAST_YEAR + 1)}
     prior = (revenue.get(FIRST_YEAR - 1, 0.0) / price) if opening else 0.0
+    others, other_names = other_incumbents(conn) if pool == "shared" else (0.0, [])
     series, remaining, held = [], float(prevalence), prior
     for year in range(FIRST_YEAR, LAST_YEAR + 1):
         # Those still on therapy from last year, and the starts needed to reach this
@@ -166,6 +217,8 @@ def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "unt
         carried = held * (1.0 - stop)
         starts = max(0.0, stock[year] - carried)
         denominator = remaining + (incidence if pool == "engine" else 0.0)
+        if year == LAST_YEAR:
+            denominator -= others
         rate = starts / denominator if denominator else 0.0
         series.append({"year": year, "revenue": revenue[year], "stock": stock[year],
                        "starts": starts, "pool": denominator, "rate": rate})
@@ -173,7 +226,8 @@ def measure(conn, asset_id: int, *, annualise: str = "quarter", pool: str = "unt
         held = stock[year]
     return {"rate": series[-1]["rate"], "series": series, "price": price,
             "discontinuation": stop, "prevalence": prevalence, "incidence": incidence,
-            "annualise": annualise, "pool": pool, "opening": opening}
+            "annualise": annualise, "pool": pool, "opening": opening,
+            "others": others, "other_incumbents": other_names}
 
 
 def basis(got: dict) -> str:
@@ -184,8 +238,12 @@ def basis(got: dict) -> str:
     path = ", ".join(f"{s['rate'] * 100:.2f}% in {s['year']}" for s in got["series"])
     tail = "the latest quarter annualised" if got["annualise"] == "quarter" \
         else "the first half doubled"
+    shared = (f"; the {got['series'][-1]['year']} rate against the pool less the "
+              f"{got['others'] / 1e6:,.2f}mm patients every other marketed incretin held at "
+              f"the end of the year before, each at its own price (data/pool_incumbents.csv)"
+              if got.get("pool") == "shared" and got.get("others") else "")
     return (f"Zepbound's observed capture of the untreated obese pool, computed in "
             f"capture_anchor from Eli Lilly's reported revenue ({'; '.join(FILINGS)}) "
             f"at a net {got['price'] * 1e6:,.0f} per patient-year, net of the "
             f"{got['discontinuation']:.1%} who stop each year, against a pool of "
-            f"{got['prevalence'] / 1e6:,.1f}mm: {path}, on {tail}")
+            f"{got['prevalence'] / 1e6:,.1f}mm: {path}, on {tail}{shared}")

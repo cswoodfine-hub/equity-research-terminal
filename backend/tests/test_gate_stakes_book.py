@@ -71,12 +71,16 @@ def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
                 assert 0.0 < row["pos_failure"] < row["pos_now"]
                 assert row["evidence"]["p_gate"] == "first cycle", (ticker, row["id"])
                 assert row["evidence"]["failure"] == "letter"
-                assert row["p_gate"] < row["p_gate_published"] + 1e-12
+                odds, published = row["p_gate_odds"], row["p_gate_published"]
+                assert row["p_gate"] < (row["pos_now"] if published is None else published) + 1e-12
                 # Printed with the product's interval where the odds are the published
                 # rate at CDER's share, else as the figure they rest on (odds_display).
-                odds = row["p_gate_odds"]
-                if row["p_gate"] == pytest.approx(
-                        row["p_gate_published"] * approval_tree.FIRST_CYCLE_SHARE, abs=5e-5):
+                # A drug whose filing the seed states has no published rate beside it:
+                # savolitinib, filed in lung cancer where the book's lead is kidney cancer.
+                if published is None:
+                    assert odds["kind"] == "stated", (ticker, row["id"])
+                elif row["p_gate"] == pytest.approx(
+                        published * approval_tree.FIRST_CYCLE_SHARE, abs=5e-5):
                     assert odds["kind"] == "published" and odds["interval"], (ticker,
                                                                               row["id"])
                     assert odds["interval"][0] < row["p_gate"] < odds["interval"][1]
@@ -96,6 +100,45 @@ def test_a_derived_stake_is_npv_times_the_success_leg(stakes):
                 row["pos_now"], rel=1e-12)
             assert row["resolvable"] == (V.DERIVED_RESOLVE and row["gate"] == "p3_to_nda"), \
                 (ticker, row["id"])
+
+
+def test_every_layer_gate_carries_the_odds_the_value_does(stakes):
+    """A layer gate stakes what the forecast holds for the indication, at the odds the
+    forecast holds it (audit OG-3). Until 2026-12-28 every one read the All indications
+    rows instead: 71 of 95 disagreed with the value, eight priced a readout on a layer
+    already read out, filed or approved, and eight staked a layer the value left out."""
+    import approval_tree
+    import assumptions as A
+    import forecast
+    conn = db.get_connection()
+    try:
+        for ticker, got in stakes.items():
+            for row in (r for r in got["priced"] if r["legs_basis"] == "indication layer"):
+                where = (ticker, row["id"])
+                assert row["pos_failure"] <= row["pos_now"] <= row["pos_success"], where
+                assert 0.0 < row["p_gate"] < 1.0, where
+                assert (row["p_gate"] * row["pos_success"]
+                        + (1 - row["p_gate"]) * row["pos_failure"]) == pytest.approx(
+                    row["pos_now"], rel=1e-9), where
+                assert row["pos_now"] == pytest.approx(row["layer_value_odds"]), where
+                if row["catalyst_type"] in approval_tree.DECISION_TYPES:
+                    assert row["gate"] == "nda_to_approval" and row["pos_success"] == 1.0
+                    assert row["pos_failure"] > 0.0, where
+                pair_id = row.get("asset_indication_id")
+                loaded = A.load(conn, row["asset_id"])
+                if pair_id is None or not loaded.get("is_marketed"):
+                    continue          # one population over several, or a lead's layer
+                indication = conn.execute(
+                    "SELECT indication_id FROM asset_indications WHERE id = ?",
+                    (pair_id,)).fetchone()[0]
+                entry = next(e for e in loaded["indications"]
+                             if e.get("indication_id") == indication)
+                own = entry.get("scalars") or {}
+                assert entry.get("approved") is False, where
+                assert own.get("base_pool_overlap_pct") is not None, where
+                assert row["pos_now"] == pytest.approx(forecast.layer_pos(own, True)), where
+    finally:
+        conn.close()
 
 
 def test_every_unpriced_catalyst_names_a_published_reason(stakes):

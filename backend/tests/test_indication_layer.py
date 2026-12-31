@@ -256,13 +256,15 @@ def test_the_layer_is_risked_at_its_own_odds():
 
 
 def test_the_other_modes_are_untouched():
-    """chronic and one_time already build every indication bottom-up. A layer there
-    would count the same patients twice."""
+    """chronic and one_time already build every indication bottom-up. Marketed mode's own
+    layer there would count the same patients twice, so the only trace of the marking is
+    its odds (_risk_patient_layers)."""
     inputs = _marketed_inputs(scalars={"therapy_mode": "chronic"})
     for key in ("base_revenue", "revenue_growth_pct", "revenue_ceiling_musd"):
         inputs["scalars"].pop(key)
     built = forecast.build(inputs)
-    assert not any("added as a layer" in n for n in built["notes"])
+    assert not any("its own pool, at" in n for n in built["notes"])
+    assert [c["part"] for c in built["components"]] == ["Pediatric Crohn's disease"]
 
 
 def test_a_wholly_overlapping_indication_says_so_without_a_pool():
@@ -336,16 +338,47 @@ def test_a_layer_with_no_pos_is_left_out_and_one_wholly_inside_adds_nothing():
         pytest.approx(base[-1])
 
 
-def test_a_product_whose_every_indication_reads_as_a_layer_is_left_alone():
-    """A selling product sells something, so a marking that would leave it nothing is
-    the label test missing an approval, not a finding."""
+def _only_use(**scalars):
+    """A selling product whose one use on file the research marked with an overlap."""
     one = _patient_inputs({})
     one["indications"] = [dict(one["indications"][0])]
-    one["indications"][0]["scalars"] = {**one["indications"][0]["scalars"],
-                                        "base_pool_overlap_pct": 0.0, "pos": 0.0}
+    one["indications"][0]["scalars"] = {**one["indications"][0]["scalars"], **scalars}
+    return one
+
+
+def test_a_lone_use_inside_the_business_is_the_business():
+    """A selling product sells something. Where nothing else is on file for it to sell, a
+    pool stated as wholly inside its business is that business (Augtyro, Lipfendra)."""
     plain = _patient_inputs({})
     plain["indications"] = plain["indications"][:1]
-    assert _revenue(one)[-1] == pytest.approx(_revenue(plain)[-1])
+    assert _revenue(_only_use(base_pool_overlap_pct=1.0, pos=0.0))[-1] == \
+        pytest.approx(_revenue(plain)[-1])
+
+
+def test_a_lone_use_outside_the_label_is_priced_at_its_odds():
+    """Balversa's bladder implant is the only use its file builds, stated as wholly
+    outside the label at 79% odds. The rule stood aside for a product whose every use was
+    marked, so it was in Johnson & Johnson's value at certainty."""
+    plain = _patient_inputs({})
+    plain["indications"] = plain["indications"][:1]
+    got = _revenue(_only_use(base_pool_overlap_pct=0.0, pos=0.792))
+    assert got[-1] == pytest.approx(0.792 * _revenue(plain)[-1])
+
+
+def test_a_product_a_company_line_carries_adds_only_what_lies_beyond_it():
+    """US flu vaccine was in Sanofi's vaccines line at what the company reports, and again
+    as Fluzone built from patients. Carried by a line, the product's own business is the
+    line's and only a new use adds to it."""
+    inside = {**_only_use(base_pool_overlap_pct=1.0), "carried_by_line": "Vaccines other"}
+    assert _revenue(inside) == [0.0] * 10
+    assert forecast.build(inside)["rnpv"] == 0
+    layer = {"base_pool_overlap_pct": 0.0, "pos": 0.5}
+    core_only = _patient_inputs({})
+    core_only["indications"] = core_only["indications"][:1]
+    own = _revenue(core_only)[-1]
+    alone = _revenue(_patient_inputs(layer))[-1]
+    carried = _revenue({**_patient_inputs(layer), "carried_by_line": "Vaccines other"})[-1]
+    assert carried == pytest.approx(alone - own)
 
 
 def test_a_pipeline_asset_keeps_every_indication():

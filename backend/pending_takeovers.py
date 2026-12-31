@@ -4,9 +4,10 @@
 book. This is the other side. Curium agreed on 2026-08-03 to buy Lantheus for cash, and from
 that day Lantheus traded on the bid, not on its drugs: the size screen of 5 December 2026
 read its value at a fraction of the share price and called it a gap, when the price was the
-offer less the chance it fails. The company's own value is still worked out, because it
-is what a holder is left with if the deal breaks, but every page that sets it against the
-price says first that the price is a bid.
+offer less the chance it fails. Since 2026-12-28 the company is carried at the cash agreed
+until the deal closes (accuracy plan D5), and is not rated. The company's own value is still
+worked out and stated beside it, because it is what a holder is left with if the deal
+breaks, and every page says first that the price is a bid.
 
 ``data/pending_takeovers.csv`` holds the deals, one row a target, each quoting the Item
 1.01. A row comes out when the target files its Item 2.01, or when the deal breaks.
@@ -64,8 +65,9 @@ def sentence(entry: dict, target_name: str | None = None) -> str:
     return (f"{who} has agreed to be bought by {entry['acquirer']} for "
             f"${entry['cash_per_share']:,.2f} a share in cash{cvr} (agreed "
             f"{entry['announced']}{when}), so its share price is the bid less the chance "
-            f"the deal fails, not a view of its drugs. The value below is what a holder "
-            f"keeps if the deal breaks.")
+            f"the deal fails, not a view of its drugs. Its value here is the cash agreed "
+            f"until the deal closes. The sum of its parts, stated beside it, is what a "
+            f"holder keeps if the deal breaks.")
 
 
 def bid(ticker: str, close: float | None, target_name: str | None = None,

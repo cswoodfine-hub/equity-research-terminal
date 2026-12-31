@@ -8,11 +8,11 @@ Crinetics and the register carried Palsonify as open for weeks after it closed.
 This reads each pending target's EDGAR filing list by its CIK (the register's
 ``target_cik``), which states every 8-K's items, and records the first 8-K carrying 2.01
 filed on or after the announcement as the closing. From then on the deal reads as
-completed on that day: the pending register leaves it out, so its assets count in the
-acquirer's equity, and the acquisition ledger reads it as completed, so its upfront
-comes off net cash until a balance sheet dated after the closing arrives
-(acquisitions.paid_after). The register row stays in the file as the record of what
-was agreed; take it out when convenient.
+completed on that day: the pending register leaves it out, and the acquisition ledger reads
+it as completed, so its upfront comes off net cash until a balance sheet dated after the
+closing arrives (acquisitions.paid_after). The register row stays in the file: the deal is
+held at the price paid until the first evidence after closing (deal_carry.py), and the row is
+what says so.
 
 It is run by the hourly watch and by the refresh. One request a pending target, and a
 pass that finds no completion writes nothing, as the watch requires. The day recorded is

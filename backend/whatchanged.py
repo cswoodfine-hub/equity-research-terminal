@@ -13,6 +13,7 @@ import re
 import sqlite3
 
 import db
+import diff
 import edgar_items
 import loe as loe_module
 import materiality
@@ -90,6 +91,20 @@ def _event_dates(conn) -> dict:
     return dates
 
 
+def _revenue_headline(r) -> str:
+    """A row written before 2026-12-30 said "restated Calquence FY2026: 3009000000.0 ->
+    1065000000.0" of a quarter the book had read wrong. Said again as diff says it now."""
+    said = re.match(r"^(\S+) restated (.+) FY(\d{4}): (\S+) -> (\S+)$", r["new_value"] or "")
+    if not said:
+        return r["new_value"]
+    ticker, brand, year, old, new = said.groups()
+    try:
+        return diff.revenue_headline(ticker, brand, year,
+                                     (r["entity_key"] or "").split(":")[-1], old, new)
+    except ValueError:                        # a figure that was not on file
+        return r["new_value"]
+
+
 def _recent_changes(conn, days):
     nct_ticker = {
         r["nct_id"]: r["ticker"]
@@ -109,6 +124,7 @@ def _recent_changes(conn, days):
         (f"-{int(days)} days",),
     ):
         date_key = (r["entity_type"], r["entity_key"])
+        significance = r["significance"]
         if r["entity_type"] == "market":
             # A rate move belongs to the whole universe, so it carries no ticker and
             # is not fanned out to nineteen identical rows. The headline is composed
@@ -158,6 +174,8 @@ def _recent_changes(conn, days):
         else:  # filing / approval headlines already carry the ticker prefix
             ticker = (r["new_value"] or "").split(" ", 1)[0] or None
             headline = r["new_value"]
+            if r["change_type"] == "revenue_restatement":
+                headline, significance = _revenue_headline(r), "low"
         # A trial change has no date of its own beyond when the registry was updated,
         # so it keeps the detection time. An approval and a filing both do.
         happened = event_dates.get(date_key)
@@ -170,7 +188,7 @@ def _recent_changes(conn, days):
             **extra,
             "kind": {"market": "market", "policy": "policy"}.get(
                 r["entity_type"], "change"),
-            "significance": r["significance"],
+            "significance": significance,
             "date": happened or r["detected_at"], "detected_at": r["detected_at"],
             "ticker": ticker, "change_type": r["change_type"], "headline": headline,
             "change_id": r["id"],  # ties a generated note back to its evidence
@@ -397,8 +415,13 @@ def build_feed(db_path=None, days=30, catalyst_days=60,
         items = [it for it in items
                  if (it.get("kind") == "market" and not it.get("ticker"))
                  or (it.get("ticker") or "").upper() == want]
-    items.sort(key=_rank)
-    return items
+    return ranked(items)
+
+
+def ranked(items: list) -> list:
+    """The feed's order, for a caller that adds lines of its own (the plants and sites, which
+    the API's route adds so that nothing a value is made from reads the site records)."""
+    return sorted(items, key=_rank)
 
 
 def _rank(item):
@@ -409,6 +432,8 @@ def _rank(item):
     the furthest-out expiry at the top, which is the least urgent item in the feed.
     """
     date = (item.get("date") or "")[:10]
-    ordinal = int(date.replace("-", "")) if date[:4].isdigit() else 0
-    backwards = item.get("kind") in ("change", "filing", "market")
-    return (_SIG_RANK.get(item.get("significance"), 3), -ordinal if backwards else ordinal)
+    digits = date.replace("-", "") if date[:4].isdigit() else "0"
+    backwards = item.get("kind") in ("change", "filing", "market", "site")
+    # Something known to its month alone is as old as the month's start.
+    return (_SIG_RANK.get(item.get("significance"), 3),
+            -int(digits.ljust(8, "0")) if backwards else int(digits))

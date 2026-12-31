@@ -184,6 +184,28 @@ def test_a_launch_a_partner_funded_is_not_in_the_filers_record(tmp_path):
     assert own["partner_funded"] == [{"name": "Dupixent", "approved": "2017-03-28", "revenue": 5884.0e6, "partner": "Sanofi"}]
 
 
+def test_a_launch_a_partner_paid_half_of_counts_at_half(tmp_path, monkeypatch):
+    """Libtayo: Sanofi paid half its development, Regeneron books all of its sales."""
+    import db
+    path = str(tmp_path / "half.db")
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'REGN', 'Regeneron')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, brand_name, is_marketed) VALUES (2, 1, 'Libtayo', 1)")
+    conn.execute("INSERT INTO approvals (asset_id, region, agency, approval_date, application_number) VALUES"
+                 " (2, 'US', 'FDA', '2018-09-28', 'BLA761097')")
+    conn.execute("INSERT INTO asset_revenue (asset_id, fiscal_year, period, value, unit, source) VALUES (2, 2025, 'FY', 1452.2e6, 'USD', 't')")
+    conn.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year, period_end, value, unit)"
+                 " VALUES (1, 'ResearchAndDevelopmentExpense', 'FY', 2024, '2024-12-31', 5000e6, 'USD')")
+    conn.commit()
+    register = tmp_path / "partners.csv"
+    register.write_text("# terms\nticker,product,partner,partner_share,note\nREGN,Libtayo,Sanofi,0.5,filed\n")
+    monkeypatch.setattr(FP, "PARTNER_FUNDED", register)
+    got = FP.filer_productivity(conn, 1, {}, {}, segment={}, switches={})
+    assert got["fresh_revenue"] == pytest.approx(726.1e6) and got["launch_count"] == 1
+    assert got["partner_funded"][0]["revenue"] == pytest.approx(726.1e6)
+
+
 def test_rd_history_reads_the_net_figure_and_the_medicines_segment(tmp_path):
     import db
     path = str(tmp_path / "rh.db")
@@ -378,3 +400,33 @@ def test_a_different_figure_on_the_same_application_is_still_two_launches(tmp_pa
     got = _read_twice_filer(tmp_path, monkeypatch, 120.0e6)
     assert got["launch_count"] == 2
     assert got["fresh_revenue"] == pytest.approx(766.0e6)
+
+
+def test_an_own_record_is_read_only_where_the_lines_cover_the_filer():
+    """Ionis: two own products against royalties and collaboration income."""
+    got = {"reported_coverage": 0.12, "fresh_revenue": 100.0, "partner_funded": []}
+    readable, why = FP.own_record(got)
+    assert readable is False and "under half" in why
+    assert FP.own_record({**got, "reported_coverage": 0.9}) == (True, None)
+
+
+def test_an_own_record_a_partner_mostly_funded_is_not_read():
+    """Regeneron: Dupixent is Sanofi's to fund and is left out of its launches, so two
+    small launches of its own must not be read as all its research bought."""
+    got = {"reported_coverage": 0.9, "fresh_revenue": 200.0,
+           "partner_funded": [{"name": "Dupixent", "revenue": 5884.0}]}
+    readable, why = FP.own_record(got)
+    assert readable is False and "partner" in why
+    assert FP.own_record({**got, "fresh_revenue": 6000.0}) == (True, None)
+
+
+def test_a_filer_whose_record_cannot_be_read_takes_the_pool(tmp_path, monkeypatch):
+    conn = _filer(tmp_path, range(2013, 2025))
+    _revenues(conn, (2025, 30000e6))            # the lines are a corner of its revenue
+    conn.close()
+    monkeypatch.setattr(FP.fx, "latest_usd_rates", lambda *_: {})
+    out = FP.pooled(str(tmp_path / "fp.db"), refresh=True)
+    (filer,) = out["filers"]
+    assert filer["launches_on_file"] >= 1 and filer["launch_count"] == 0
+    assert filer["launch_revenues"] == [] and filer["own_record_unread"]
+    assert filer["credibility"] == 0.0

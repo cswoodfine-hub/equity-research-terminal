@@ -31,6 +31,7 @@ import re
 import statistics
 
 import db
+import implied_record
 
 SCHEMA = 1
 WINDOWS = (("1m", "1 month"), ("3m", "3 months"), ("1y", "1 year"))
@@ -102,10 +103,6 @@ DUE_DAYS = 14
 # same binary events, share moves, money raised, analysts and shorts.
 FOCUS_ENGINES = ("biotech", "cellgene")
 BINARY_DAYS = 90            # an FDA decision or pivotal readout this close is the story
-# A registry date is the study's primary completion, and the topline follows it: eight
-# matched toplines came 0 to 127 days after (event_moves.READOUT_LAG_DAYS), so the options
-# move for a registry-dated readout is read to an expiry that late.
-TOPLINE_LAG_DAYS = 120
 BINARY_ITEMS = 3
 MOVE_MIN = 0.10             # a day move this large is news for a biotech
 MOVE_ITEMS = 3
@@ -612,8 +609,8 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
                      "month": len(d) < 10, "regulatory": regulatory,
                      "type": c.get("catalyst_type"), "title": c.get("title"),
                      "confidence": c.get("date_confidence"), "registry": registry,
-                     "options_from": (day + dt.timedelta(days=TOPLINE_LAG_DAYS)).isoformat()
-                     if registry else day.isoformat()})
+                     "options_from": implied_record.options_from(
+                         day, registry, today).isoformat()})
     stakes = {}
     for t in sorted({n["ticker"] for n in near}):
         stakes[t] = _stakes(t, db_path)
@@ -630,7 +627,6 @@ def _focus_reads(conn, db_path, cohort: list, today: dt.date, catalysts: list) -
                      or stored.get((n["ticker"], n["title"])))
     # The event's own share of each move: the whole move runs to the expiry and holds
     # the ordinary days to it (implied_record.event_only).
-    import implied_record
     series: dict = {}
     for n in near:
         m = n.get("move")
@@ -660,7 +656,6 @@ def _recorded_moves(db_path, today: dt.date) -> dict:
     figure there is. Only a row read in the last ``RECORDED_DAYS`` days is shown, and it
     carries the day it was read as ``recorded`` and the time of its quote as
     ``quoted_at``, which the source's delay puts a session or two before that."""
-    import implied_record
     try:
         conn = db.get_connection(db_path)
     except Exception:
@@ -1559,7 +1554,7 @@ def _binary_items(src: dict, companies: dict, today: dt.date) -> list:
         rows = [["Date", f"{n['date'][:7] if n['month'] else n['date']}, "
                          f"{n.get('confidence') or 'estimated'}"
                          + (", the registry's primary completion: a topline follows it, "
-                            f"so the options are read to {TOPLINE_LAG_DAYS} days later"
+                            f"so the options are read to {implied_record.REGISTRY_LAG_DAYS} days later"
                             if n.get("registry") else "")],
                 ["What it is", n.get("title")],
                 ["Model odds now", f"{stake['pos_now']:.0%}" if stake.get("pos_now") is not None

@@ -17,7 +17,7 @@ import pytest
 
 FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
 APP = FRONTEND / "streamlit_app.py"
-HELPERS = ("_revenue_bars", "_mix_hex")
+HELPERS = ("_revenue_bars", "_mix_hex", "_growth_basis")
 
 
 def _tokens():
@@ -37,6 +37,7 @@ def bars():
     assert {n.name for n in keep} == set(HELPERS)
     space = {"html_escape": lambda t: html.escape(str(t), quote=True), "TK": TK}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(APP), "exec"), space)
+    space["_revenue_bars"].said = space["_growth_basis"]
     return space["_revenue_bars"]
 
 
@@ -89,3 +90,30 @@ def test_the_reported_year_is_one_bar_and_the_company_a_line(bars):
 
 def test_no_revenue_draws_nothing(bars):
     assert bars([], None, None, [], False, False) == ""
+
+
+def test_the_page_says_what_the_growth_is_read_over_where_it_is_not_the_bars(bars):
+    """The bars do not divide into the growth under them where the reported year is at other
+    exchange rates, leaves out what is earned beside net sales, or lacks what opens later."""
+    said = bars.said
+    assert said(None) is None
+    assert said({"fiscal_year": 2025, "exchange": 0.0001, "beside_net_sales": [],
+                 "opens_later": []}) is None
+    assert said({"fiscal_year": 2025, "exchange": 0.0291,
+                 "beside_net_sales": ["Royalties", "VaxServe"],
+                 "opens_later": [{"name": "Ayvakit", "first_year": 2027},
+                                 {"name": "Wayrilz", "first_year": 2027},
+                                 {"name": "Qfitlia", "first_year": 2027}]}) == (
+        "growth is on the same lines a year apart: FY2025 is read at today's exchange rates "
+        "(+2.9%) and with Royalties and VaxServe, which net sales leave out; Ayvakit, "
+        "Wayrilz and Qfitlia join in FY2027 and count in the growth from FY2028")
+    assert "with Royalties and more, and VaxServe, which" in said(
+        {"fiscal_year": 2025, "beside_net_sales": ["Royalties and more", "VaxServe"]})
+    assert said({"fiscal_year": 2025, "exchange": 0.0, "beside_net_sales": [],
+                 "opens_later": [{"name": "Amvuttra", "first_year": 2027}]}) == (
+        "growth is on the same lines a year apart: Amvuttra joins in FY2027 and counts in "
+        "the growth from FY2028")
+    many = said({"fiscal_year": 2025, "exchange": 0.0, "beside_net_sales": [],
+                 "opens_later": [{"name": n, "first_year": 2027} for n in "ABCDEF"]})
+    assert many == ("growth is on the same lines a year apart: A, B, C and 3 more join in "
+                    "FY2027 and count in the growth from FY2028")

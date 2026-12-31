@@ -100,6 +100,23 @@ BASIS = {
 }
 
 
+def revenue_basis(sotp: dict | None) -> str | None:
+    """What sets the reported revenue apart from the forecast drawn beside it, or None
+    where nothing does. A filer's own top line stands at each year's exchange rates and
+    leaves out what is earned beside net sales; the forecast stands at today's and holds it
+    (Sanofi: 43.6bn reported for 2025 beside a 2026 of 54.0bn, growth of 13%, not 24%)."""
+    basis = (sotp or {}).get("growth_basis") or {}
+    said = []
+    if abs(basis.get("exchange") or 0.0) >= 0.0005:
+        said.append("is at today's exchange rates")
+    beside = basis.get("beside_net_sales") or []
+    if beside:
+        names = beside[0] if len(beside) == 1 else (
+            ", ".join(beside[:-1]) + " and " + beside[-1])
+        said.append(f"holds {names}, which net sales leave out")
+    return ("reported as filed; the forecast " + " and ".join(said)) if said else None
+
+
 def _mm(value) -> float | None:
     return None if value is None else value / 1e6
 
@@ -489,6 +506,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
         return {
             "asset_id": part["id"], "name": part["name"], "kind": part["kind"],
             "counted": part["counted"],
+            "held_at_price": (part.get("row") or {}).get("held_at_price"),
             "pos": part["pos"], "per_share": row.get("per_share"),
             # The chance as a page prints it, beside the float (odds_display, R7).
             "pos_odds": row.get("pos_odds"), "pos_display": row.get("pos_display"),
@@ -505,6 +523,9 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
             "modelled_to": (part["years"][part["modelled"] - 1] if part["modelled"]
                             else None),
             "series": {m: [r.get(k) for r in part["rows"]] for m, k in ROW_KEY.items()},
+            # The company's part of the product: ``reported`` is the whole product's sales
+            # and ``series`` is already this part of the forecast.
+            "share": row.get("share"),
             "reported": seen.get(part["id"]) or {},
         }
 
@@ -537,10 +558,14 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
              ("Other claims", sotp.get("other_claims_per_share") or None),
              ("Owed on deals", sotp.get("owed_on_deals_per_share") or None),
              ("Price of deals agreed", sotp.get("pending_price_per_share") or None),
+             ("Companies just bought, at the price paid",
+              sotp.get("bought_at_price_per_share") or None),
              ("Cost of raising the shortfall", sotp.get("financing_per_share") or None),
-             ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None)]
+             ("Dividends since the balance sheet", sotp.get("paid_out_per_share") or None),
+             ("To the agreed bid", sotp.get("agreed_bid_per_share"))]
     close, equity = verdict.get("close"), sotp.get("equity_per_share")
     coverage = verdict.get("coverage") or {}
+    apart = revenue_basis(sotp)
     return {
         **base, "ok": True, "currency": (sotp.get("fx") or {}).get("currency"),
         "strip": {"value": equity, "price": close, "close_date": verdict.get("close_date"),
@@ -548,6 +573,8 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
                   "twelve_month": sotp.get("forward_12m"),
                   "coverage": coverage.get("share"), "rests_on_assumption": rests,
                   "next_catalyst": verdict.get("next_catalyst")},
+        # The count every figure a share on the page is struck on.
+        "diluted_shares": shares,
         "years": {"reported": list(range(r_first, r_last + 1)),
                   "forecast": list(range(f_first, f_last + 1)),
                   # the first year some part is carried on its terminal path
@@ -568,6 +595,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
                   "source": [{"label": lab, "per_share": v} for lab, v in value
                              if v is not None]},
         "by_phase": by_phase(parts, list(range(f_first, f_last + 1))),
-        "capex_rule": rule, "basis": BASIS,
+        "capex_rule": rule,
+        "basis": {**BASIS, **({"revenue": apart} if apart else {})},
         "not_valued": [u.get("name") for u in (coverage.get("unmodelled") or [])],
     }

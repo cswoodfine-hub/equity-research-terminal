@@ -39,6 +39,12 @@ mapping trial-design records this repository does not hold. A title containing a
 name is not that. The cut applies only where a person has recorded on the asset that
 its pivotal trial selected patients on a biomarker, as a ``biomarker_selected`` row.
 
+A copy of a biologic takes the report's biosimilar rate and nothing else (the owner's
+decision of 2026-12-30). Its risk is showing it matches a medicine that already works,
+not whether the medicine works, so the disease area and every other cut describe a
+different question: ABP 692, a copy of Ocrevus, stood at the 46% of a new neurology
+drug. Applied only where a ``biosimilar`` row is recorded on the asset by hand.
+
 Big pharma only, and Phase 2 or 3 only, by construction: everywhere else the book
 behaves as it did.
 
@@ -100,6 +106,9 @@ STATED_PAST_GATE = 1e-3
 # for its 48 approvals would move the book for no new evidence.
 MIN_N = 50
 
+# The report's class cut a copy of a biologic takes (Figure 9).
+BIOSIMILAR = "Biosimilar"
+
 # A Phase 3 that is still open when another has read out negative. The negative is
 # one trial's answer and these are the others still asking. Open on the registry is not
 # enough to be asking: see still_asking.
@@ -135,12 +144,20 @@ _STEMS = (
     (re.compile(r"(mig|xizumab)$"), "Monoclonal antibody",
      "a bispecific antibody by its stem, folded into the report's antibody class"),
     (re.compile(r"(mab)$"), "Monoclonal antibody", "a monoclonal antibody by its stem"),
+    # -bart is the WHO's stem for an artificial antibody (the 2021 scheme that replaced
+    # -mab), and -kibart one against an interleukin or cytokine: tulisokibart and
+    # afimkibart bind TL1A, zigakibart APRIL, dazukibart interferon beta. Until
+    # 2026-12-28 "kibart" sat in the small-molecule pattern below, so six antibodies
+    # took the Small molecule cut. Only -kibart is read here: the other -bart names on
+    # the book (empasiprubart, riliprubart) had no cut and are left as they were.
+    (re.compile(r"(kibart)$"), "Monoclonal antibody",
+     "a monoclonal antibody by its stem"),
     (re.compile(r"(siran)$"), "siRNA/RNAi", "an siRNA by its stem"),
     (re.compile(r"(rsen|nersen)$"), "Antisense", "an antisense oligonucleotide by its stem"),
     (re.compile(r"(cept)$"), "Protein", "a fusion protein by its stem"),
     (re.compile(r"(tide|glutide|relin|pressin)$"), "Peptide", "a peptide by its stem"),
     (re.compile(r"autogene|(cel)$"), "Gene therapy", "a gene or cell therapy by its stem"),
-    (re.compile(r"(nib|mib|ciclib|lisib|stat|sib|domide|rasib|kibart|parib|degib|"
+    (re.compile(r"(nib|mib|ciclib|lisib|stat|sib|domide|rasib|parib|degib|"
                 r"tinib|ostat|vir|prazole|sartan|gliptin|gliflozin|lutamide)$"),
      "Small molecule", "a small molecule by its stem"),
 )
@@ -523,6 +540,26 @@ def _area_chain(table: dict, report_area: str | None, gates: tuple) -> tuple:
     return None, [], None
 
 
+def _copy_chain(table: dict, gates: tuple) -> tuple:
+    """(product, used rows, label) at the report's biosimilar rate, or (None, [], None)
+    where a step rests on too few programmes (Phase 2 to 3 is n=4), so the area stands."""
+    point, used, _ = _chain(table, "class", BIOSIMILAR, gates)
+    return (point, used, "biosimilars") if point is not None else (None, [], None)
+
+
+def _placed_on(table: dict, gates: tuple, attributes: dict) -> tuple:
+    """((product, used rows, label), cuts, refused) for an asset from ``gates``: a copy of
+    a biologic on the biosimilar chain alone, anything else on its area's with its cuts."""
+    if attributes["biosimilar"]:
+        copied = _copy_chain(table, gates)
+        if copied[0] is not None:
+            return copied, [], []
+    base = _area_chain(table, attributes["report_area"], gates)
+    cuts, refused = _cuts(table, gates, **{k: v for k, v in attributes.items()
+                                           if k != "biosimilar"})
+    return base, cuts, refused
+
+
 def _product(values) -> float:
     total = 1.0
     for v in values:
@@ -535,7 +572,8 @@ def resolve(conn, asset_id: int, *, area: str | None, phase: str | None,
             biomarker_selected: bool, conditions_text: str = "",
             stored_modality: str | None = None, lead_indication_id=None,
             today=None, table=None, at_gate: str | None = None,
-            modelled_mesh=None, also_known: list | None = None) -> dict | None:
+            modelled_mesh=None, also_known: list | None = None,
+            biosimilar: bool = False) -> dict | None:
     """The probability, its band, and everything it rests on. None where not applicable.
 
     Applies only from Phase 2, Phase 2/3 or Phase 3, and only where the area chain can
@@ -553,6 +591,9 @@ def resolve(conn, asset_id: int, *, area: str | None, phase: str | None,
 
     ``modelled_mesh`` is handed to stage_of so a resolved readout catalyst counts only
     in an indication the forecast values; without it none counts.
+
+    ``biosimilar`` puts a copy of a biologic on the report's biosimilar chain in place of
+    its area's and takes no cut.
     """
     table = table if table is not None else transitions()
     first = FROM_PHASE.get(phase or "")
@@ -576,15 +617,13 @@ def resolve(conn, asset_id: int, *, area: str | None, phase: str | None,
     gates = CHAIN[CHAIN.index(start):]
 
     report_area = AREA_TO_REPORT.get(area or "", None)
-    point, used, label = _area_chain(table, report_area, gates)
-    if point is None:
-        return None
-
     attributes = {"names": names, "stored_modality": stored_modality,
                   "report_area": report_area, "conditions_text": conditions_text,
                   "prevalence_us": prevalence_us, "biomarker_selected": biomarker_selected,
-                  "also_known": also_known}
-    cuts, refused = _cuts(table, gates, **attributes)
+                  "also_known": also_known, "biosimilar": biosimilar}
+    (point, used, label), cuts, refused = _placed_on(table, gates, attributes)
+    if point is None:
+        return None
 
     # The point is the central tendency of every published rate this asset belongs to,
     # not the area rate alone.
@@ -677,8 +716,7 @@ def _mixed_split(table: dict, used: list, point: float, attributes: dict) -> lis
     later = tuple(gate for gate, _ in used[1:])
     tail = []
     if later:
-        _, rows, _ = _area_chain(table, attributes["report_area"], later)
-        cuts, _ = _cuts(table, later, **attributes)
+        (_, rows, _), cuts, _ = _placed_on(table, later, attributes)
         tail = _split(rows, cuts)
     gate, row = used[0]
     head = {"gate": gate, "label": GATE_LABELS.get(gate),
@@ -768,7 +806,7 @@ def _adult_mesh(asset_id: int, terms: set) -> set:
 # The keys of a _gather result that resolve() takes; the rest are for the gate views.
 _RESOLVE_KEYS = ("area", "phase", "names", "company_id", "prevalence_us",
                  "biomarker_selected", "conditions_text", "stored_modality",
-                 "lead_indication_id", "modelled_mesh", "also_known")
+                 "lead_indication_id", "modelled_mesh", "also_known", "biosimilar")
 
 
 def _gather(conn, asset_id: int, *, area: str | None, phase: str | None,
@@ -819,6 +857,7 @@ def _gather(conn, asset_id: int, *, area: str | None, phase: str | None,
             "company_id": asset["owner_company_id"],
             "prevalence_us": (prevalence["value"] if prevalence else None),
             "biomarker_selected": bool((scalars or {}).get("biomarker_selected")),
+            "biosimilar": bool((scalars or {}).get("biosimilar")),
             "conditions_text": conditions_text(conn, asset_id, mesh),
             "stored_modality": asset["modality"],
             "lead_indication_id": (lead["id"] if lead else None),
@@ -1033,7 +1072,13 @@ def next_gate(conn, asset_id: int, placement: dict | None, modelled_mesh, today=
                     f"{first['nct_id']} passed primary completion but {blind}, so it "
                     f"cannot be matched to an indication the forecast values")
     rows = _trials(conn, asset_id, _GATE_PHASES[gate], mesh, spoken)
-    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES]
+    # An extension, a long-term follow-up or a safety study is open and dated like any
+    # other and is never the gate (extension_studies.not_registrational): efimosfermin's
+    # study of adverse events was dated five days ahead of its study of fibrosis and
+    # was named the gate.
+    open_rows = [t for t in rows if t["status"] in OPEN_STATUSES
+                 and not extension_studies.not_registrational(t["title"],
+                                                              t["primary_outcome"])]
     # The day a study's result is expected: the company's date where it has given one,
     # else the registry's primary completion. The registry dates the last measurement
     # and the company dates the announcement, so a study past the first and short of

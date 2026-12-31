@@ -216,6 +216,19 @@ def test_a_condition_the_book_cannot_judge_is_unknown_and_not_counted():
     assert got["count"] == 1      # only the shared platform is known and holds
 
 
+def test_each_company_has_its_own_closest_pairs_and_a_buyer_only_small_targets():
+    def pair(target, buyer, cap, count):
+        return {"target": target, "target_name": target, "acquirer": buyer, "acquirer_name": buyer,
+                "market_cap": cap, "met": {}, "count": count, "lead": {"name": "Drug " + target}}
+    pairs = [pair("BIG", "BUY", S.SME_CAP * 2, 6), pair("SME", "BUY", S.SME_CAP / 2, 5),
+             pair("SME", "OTH", S.SME_CAP / 2, 4), pair("UNK", "BUY", None, 3)]
+    best = S.best_by_company(pairs)
+    assert [p["acquirer"] for p in best["SME"]] == ["BUY", "OTH"]
+    assert [p["target"] for p in best["BUY"]] == ["SME"]
+    assert best["BIG"][0]["lead"] == "Drug BIG" and best["UNK"][0]["market_cap"] is None
+    assert len(S.best_by_company(pairs[1:2] * 40)["BUY"]) == S.BEST_SHOWN
+
+
 def test_the_lab_keeps_targets_under_the_cap_and_orders_by_conditions_met():
     other = dict(TARGET, ticker="CCC", name="Gamma", market_cap=1e9,
                  lead={"name": "Drug C", "stage": "Phase 1", "area": "Neuroscience"},
@@ -382,3 +395,28 @@ def test_a_date_carries_the_sentence_and_page_it_rests_on():
                           "source_url": "v"}) == ("PDUFA text", "v")
     assert S.date_source({"study": "NCT05678673", "date_confidence": "estimated"}) == \
         (None, "https://clinicaltrials.gov/study/NCT05678673")
+
+
+def test_a_second_reader_never_gets_a_half_filled_read(monkeypatch):
+    """The page raised KeyError: 'record' when it was opened while another request was still
+    filling the memo: the entry went in before its record did."""
+    seen = []
+
+    class Conn:
+        def close(self):
+            pass
+
+    def record(_db):
+        seen.append(dict(S._MEMO))              # what another request would find just now
+        return {"scores": []}
+    S._MEMO.clear()
+    monkeypatch.setattr(S, "_stamp", lambda db: ("s",))
+    monkeypatch.setattr(S.db, "get_connection", lambda db: Conn())
+    monkeypatch.setattr(S, "load", lambda conn, today: {"today": today})
+    monkeypatch.setattr(S, "_record", record)
+    try:
+        got = S.inputs_for(None, TODAY)
+        assert seen == [{}] and got["record"] == {"scores": []}
+        assert S.inputs_for(None, TODAY) is got and len(seen) == 1
+    finally:
+        S._MEMO.clear()

@@ -645,3 +645,164 @@ narrower than 0.3; q lies inside 0.03 to 0.97; the readout is the company's only
 event in that expiry window; the book's gap on it is 5% of the price or more (the event can
 move the share). On the first run one readout passes (uniQure's AMT-130, q 0.33 against the
 book's 0.94). Rows that fail are kept on the local ledger with the reason.
+
+## Amendment, 28 December 2026, the value call (B3, step 7): which record is read, and the reads on the way (no month read)
+
+Written before any month was logged: `value_call_ledger.ndjson` holds no line, and the
+first is written on the first run after 31 December 2026's closes are in the book. Step 7
+stands as written except where this says otherwise. Nothing in the book changes.
+
+Known before writing, and the reason for it. The committed call record was made by 44
+versions of the valuation code in 78 call days (9 October to 26 December 2026), 17 of them
+since 30 November, and the fixes merged between 18 and 26 December moved the book's equity
+by $474bn net. The first registered month end, 30 November 2026, holds 36 companies valued
+by the code of that day, before those fixes. Read on that record, the test scores no one
+model. The same calls have shown a daily information coefficient at one month in the
+terminal since October (`call_log.score`): −0.16 on the book of 27 December 2026, over 52
+call days of which two are a month apart, against +0.12 for the analysts' targets on the
+same days. That is on the changing code: known, and not a read of this test.
+
+### 1. Series P, the scored version, is the primary series
+
+- **A scored version** is an annotated tag `scored-YYYY-MM` on `main`: the code and every
+  data file at that commit, valued from a checkout of the tag that is never changed. The
+  first is `scored-2026-12`, cut on 30 December 2026.
+- **Its record** is its own ledger, `prospective/<tag>/companies.ndjson` under the
+  application's support folder, written once a day by the audit's recorder
+  (`W7_prospective/record.py`) from that checkout on a copy of the morning's published
+  book, append-only and hash-chained. Each line carries the tag, the code fingerprint, the
+  book's fingerprint, the company's price date and close, and the value a share the
+  company's page would show under that code. A company the page shows no value for is a
+  line with its reason and no value.
+- **Facts flow in and model changes do not.** Before valuing, the recorder puts the tag's
+  seed files back on its copy of the book and reverses every assumption edit made after
+  the cut that is a model change: a seed load, or an edit by a person that follows no
+  event. Edits a rule made from an event (a readout, a regulator's decision) stay. Each
+  line carries the count of edits reversed and their effect on the company's value. A day
+  on which that effect exceeds 0.1% of any company's value is marked.
+- **Data files a refresh loads** (added on 28 December 2026, before any month of P was
+  read). The product revenue, regional sales and claims rows a person keeps in the tag's
+  data files are put back each day as the book held them at the cut, with the tag's own
+  files loaded over them. The rows put back count towards the day's reversed total and
+  its effect. Rows a fetcher or a parser wrote are filed facts and flow in. Measured on
+  28 December 2026 with January's queued changes: without this 67 of 76 values of the
+  scored version would have moved, with it none. What can still reach a scored version is
+  a rule's write from an event, whatever version of the rule wrote it, and a change to
+  the code that parses filings: each day's run line lists the changes it detects.
+- **The version in force** at a month end is the newest scored tag cut at least one day
+  before that month end. A version is cut at most once a month. A defect found in a
+  scored version is written on a register against it, with its effect measured on a copy
+  of the book, and fixed in the next version. The one exception is a crash or a value
+  that is not a number: it may be patched (`.1`) only where the patch moves no company by
+  more than 0.1% on the cut day's book. Otherwise the version's series ends, and the month
+  is scored as missing.
+- **Each month of P** is built as step 7 builds a month, with the scored ledger in place
+  of the committed call record: each company's newest line dated on or before the month
+  end and no more than 7 days before it; the value gap is that value over the settled
+  close of the line's price date, less one; the return, the 5-day rule, the 10-company
+  minimum and the freeze are step 7's. The pairs are frozen in `value_call_ledger.ndjson`
+  as forecaster `P`, each line naming the version that made it.
+- **The first month of P is 31 December 2026**, on `scored-2026-12`. The registered read
+  on 31 October 2028 covers its months from 31 December 2026 to 30 September 2028, 22
+  months, at the registered bar: adopted only with t > 3 and p < 0.01.
+- **Series L, the live book.** The registered series on the committed call record goes on
+  exactly as step 7 has it, as forecaster `book`, from 30 November 2026. It is read on the
+  same days as P and reported beside it. Nothing is adopted from L: it is the record of
+  what the terminal showed, made by code that changed inside its months. The 12-month
+  draw of 1 December 2027 is L's, as registered, and stays one draw.
+- The lenses (L1, L2, L3, L5) and the L4 split stay on the live book's rows, as
+  registered.
+
+### 2. One cut
+
+Every scorer of the value gap cuts at the month end as step 7 defines it. The audit's own
+scorer (`W7_prospective/score.py`) cut at the first recorded day of each calendar month,
+which would have set a section starting 30 December beside one of 1 January. It now cuts
+at the month end.
+
+### 3. Indicative reads at 12 and 20 months
+
+Step 7 computes no correlation before 31 October 2028. Two reads are added, and nothing
+else is computed early.
+
+- **When.** Once 12 months of P have ended (the months 31 December 2026 to 30 November
+  2027, read in January 2028) and once 20 have (to 31 July 2028, read in September 2028).
+- **What.** For P and for L: the mean monthly Spearman, its standard error from the
+  monthly series, the interval of two standard errors either side, the Fama-MacBeth t, the
+  placebo's p, and the company-months. Each is printed with the words "indicative, not a
+  test".
+- **What it may change.** Nothing, apart from the stop rule below. No input, no rule of
+  the model and no claim in the terminal is changed on an indicative read. Adoption stays
+  with the registered read.
+- **The spread, read blind.** From the sixth month of P the script may print the standard
+  deviation of P's monthly correlations and nothing else: not their mean, not their sign,
+  not any one month. It is used only to restate how many months a given strength of signal
+  needs (the table in section 6). It changes no threshold and no date.
+
+### 4. The stop rule (futility)
+
+If at the 20-month read the mean monthly Spearman of P is at or below nought and its t is
+below −1, the value gap is not presented as a signal anywhere in the terminal: no list is
+ordered by it, no page calls a company cheap or dear on it, and the rating is shown as the
+model's arithmetic with the record's own line beside it. The values themselves stay. The
+series is still logged to the registered read, so the rule can be seen to have been right
+or wrong.
+
+Under a true correlation of +0.10 the rule fires less than once in 3,000 times at the
+widest spread measured so far; under none, about one time in six; under −0.05, three
+times in five to four in five (simulated with the monthly t, 400,000 draws).
+
+### 5. Reads after October 2028
+
+If the registered read neither adopts P nor follows a stop, P goes on being logged and is
+read again once 36 months have ended and once 44 have, each at the same bar (t > 3 and
+p < 0.01). There are no other reads. Three reads at t > 3 adopt a signal that is not
+there about one time in 170, before the placebo's condition, which can only lower it.
+
+### 6. What the registered read can and cannot see
+
+Stated now so that a quiet result is not read as proof of no signal. With M monthly
+sections of N companies and a spread of τ between months beyond sampling, the mean
+correlation has standard error √((1/(N−1) + τ²)/M). On the record so far τ is not pinned
+down: one weekly phase gives 0.12 to 0.13, driven by one 20-name section, and four other
+phases and all 70 overlapping call days give about nought.
+
+| | τ = 0 | τ = 0.13 |
+|---|---|---|
+| Months for an even chance of t > 3 at a true correlation of 0.10 (N = 69) | about 13 | about 28 |
+| Months for four chances in five | about 23 | about 48 |
+| Smallest correlation the 22-month read detects four times in five | 0.10 | 0.15 |
+| Two standard errors at the 12-month read | 0.07 | 0.10 |
+| Two standard errors at the 20-month read | 0.05 | 0.08 |
+
+The "about 20 monthly cross-sections" in the audit's roadmap (R12) was a count at two
+standard errors with a month-to-month standard deviation of 0.22 in all. At the
+registered bar of t > 3 the same figure needs about 44 months.
+
+### 7. A second statistic, reported beside and never decisive
+
+A pooled regression over every company-month of the series: the next month's return less
+XBI's on the company's value gap ranked within its month (0 to 1), with a fixed effect for
+each month, by least squares, the slope's standard error clustered by company (and, on a
+second line, by month). Reported for P and for L at each indicative read and at each
+registered read. It decides nothing: adoption and the stop rule read the monthly Spearman
+alone.
+
+### 8. How the record is kept
+
+- The scored ledger is checked against its hash chain before every read, and a copy of it
+  leaves this machine each day. A month whose lines fail the chain is not read.
+- `research/edge/value_call.py` logs P beside the registered forecasters and refuses the
+  same reads on the same dates, with the two indicative reads and the blind spread added.
+
+## Correction, 28 December 2026, steps 5 and 10b: the cut is the day of the event
+
+Step 5 scores each gate "on its newest row logged before the day of its result" and step 10b
+"from the newest row before the event". Both were coded to the time the book resolved the
+row (`catalyst_resolutions.resolved_at`) or last changed it (`catalysts.updated_at`), which
+can follow the event by days: a row logged after the news and before the book caught up
+counted as a forecast of it. On the record to 26 December, 8 of 14 scored rows differed
+between the two cuts; on the ledgers to 27 December, step 5 counted five resolved gates, three
+of them on rows logged after their event. Since 28 December both scorers take the event's day
+as `call_log` dates it and score the newest row strictly before it
+(`research/edge/ledger_io.in_force`). No score had been read at a registered look.

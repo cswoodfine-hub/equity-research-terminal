@@ -9,9 +9,26 @@ read back.
 
 Two halves, and only the first can run today.
 
-``record`` writes one row per company per price date on every refresh. A refusal is
-written too, with its reason, because a refusal is a call as much as a number is and a
+``record`` writes one row per company per price date, and the first one stands. A refusal
+is written too, with its reason, because a refusal is a call as much as a number is and a
 book that remembered only its answers would flatter itself.
+
+The first call stands because the price date is not the day the call was made. Every run
+until the next close sees the same price date, so the Saturday, Sunday and Monday morning
+runs all value Friday's close, and until 2026-12-27 each replaced the row the one before
+had written: 1,129 rows over 12 price dates between 20 November and 26 December, and on
+26 December all 76 calls of the 24th, rewritten by code merged after that close (swarm
+finding SM-3). A call read against the return from a close has to be the one made on
+that close's information. So a row is written once and never replaced (``first_call``,
+migration ``first_call_stands``), and what a later run makes of the same price date is kept beside it
+(``valuation_snapshot_revisions``), which also shows how far the same close moved between
+two runs. Rows written before the rule are left as they are and carry no ``first_call``:
+which run wrote each cannot be read back, so ``build`` counts them and does not score
+them.
+
+The figure kept is the one the company's page shows (``fair_value.headline``), so the
+record and the page cannot differ. A company with nothing modelled is a refusal here as
+it is there, where the sum of the parts alone would have recorded its net cash as a call.
 
 ``build`` reads those rows back against the price series, the way ``backtest`` reads a
 change: the company's own return over the window less the equal-weight return of the rest
@@ -48,120 +65,135 @@ WINDOWS = (
 MIN_OBSERVATIONS = 20
 
 
-def record(db_path=None, run_id: int | None = None, tickers=None) -> dict:
+TABLE, REVISIONS = "valuation_snapshots", "valuation_snapshot_revisions"
+
+
+def _columns(conn, table: str) -> set:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _insert(conn, table: str, row: dict, held: set) -> bool:
+    """One row, in the columns the table has; False where its key is already taken. Never
+    replaces: a row of the record is written once."""
+    cols = [c for c in row if c in held]
+    if not cols:
+        return False                       # a book the table's migration has not reached
+    cur = conn.execute(
+        f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) "
+        f"VALUES ({', '.join('?' * len(cols))})", [row[c] for c in cols])
+    return cur.rowcount == 1
+
+
+def record(db_path=None, run_id: int | None = None, tickers=None,
+           now: dt.datetime | None = None) -> dict:
     """Write today's call for every company the book covers. Returns counts.
 
-    Keyed on (company, price date), so a refresh run twice in a day replaces its own row
-    rather than writing a second one for the same call.
+    Keyed on (company, price date), and the first call stands: a run that finds a price
+    date already called writes its figure to ``valuation_snapshot_revisions`` and leaves
+    the call alone. ``written`` counts first calls, ``revised`` the reruns kept beside
+    one, ``refused`` the rows of either kind that carry no value. ``now`` is the time of
+    the run, for a test that records on two days.
     """
+    import breakpoints
+    import fair_value
     import fingerprint
-    import forecast_view
 
     conn = db.get_connection(db_path)
     try:
         rows = conn.execute(
             "SELECT id, ticker FROM companies ORDER BY ticker").fetchall()
         wanted = {t.upper() for t in tickers} if tickers else None
-        written = refused = skipped = 0
-        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        written = revised = refused = skipped = 0
+        stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%d %H:%M:%S")
         # What made each figure: the code, uncommitted edits included, and the inputs it
         # read (fingerprint.py, migration 136). The book's half is hashed once, here.
-        made_by = fingerprint.Stamp(conn, "valuation_snapshots")
+        made_by = fingerprint.Stamp(conn, TABLE)
+        held = {table: _columns(conn, table) for table in (TABLE, REVISIONS)}
         for row in rows:
             if wanted and row["ticker"].upper() not in wanted:
                 continue
             try:
-                verdict = forecast_view.company_verdict(db_path, row["ticker"])
+                # The book the page's value is read from, which values the company once:
+                # its verdict is the sum of the parts, and the headline is what the page
+                # shows of it.
+                book = breakpoints.Book(db_path, row["ticker"])
+                shown = fair_value.headline(book)
             except Exception:                                      # noqa: BLE001
                 skipped += 1
                 continue
+            verdict = book.verdict
             sotp = (verdict or {}).get("sotp") or {}
             close = sotp.get("close")
-            if not close:
+            if not close or shown is None:
                 skipped += 1
                 continue
-            equity = sotp.get("equity_per_share")
+            equity = shown["value"]
             # Every reason, where there is no figure, not the first one the list happens
             # to hold: BioMarin is refused because none of what it sells is modelled and
             # also carries no CAPM components, and recording either alone would send a
-            # later reader after the wrong thing.
+            # later reader after the wrong thing. The page's reason leads, since it is
+            # the one the analyst reads: "enterprise value is not on file" for a company
+            # with nothing modelled, whose net cash the sum of the parts would otherwise
+            # have left here as a call.
             missing = sotp.get("missing") or []
-            why = None if equity is not None else ("; ".join(missing) or "no equity value")
-            conn.execute(
-                """INSERT INTO valuation_snapshots
-                       (company_id, as_of, captured_at, close, equity_per_share, upside,
-                        coverage_share, marketed_per_share, pipeline_per_share,
-                        future_per_share, acquired_per_share, paid_after_per_share,
-                        owed_on_deals_per_share, pending_price_per_share,
-                        without_pending_per_share, refused, refresh_run_id,
-                        research_per_share, g_and_a_per_share, financing_per_share,
-                        tax_adjustment_per_share, development_per_share)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                           ?, ?, ?, ?, ?)
-                   ON CONFLICT (company_id, as_of) DO UPDATE SET
-                       captured_at = excluded.captured_at,
-                       close = excluded.close,
-                       equity_per_share = excluded.equity_per_share,
-                       upside = excluded.upside,
-                       coverage_share = excluded.coverage_share,
-                       marketed_per_share = excluded.marketed_per_share,
-                       pipeline_per_share = excluded.pipeline_per_share,
-                       future_per_share = excluded.future_per_share,
-                       acquired_per_share = excluded.acquired_per_share,
-                       paid_after_per_share = excluded.paid_after_per_share,
-                       owed_on_deals_per_share = excluded.owed_on_deals_per_share,
-                       pending_price_per_share = excluded.pending_price_per_share,
-                       without_pending_per_share = excluded.without_pending_per_share,
-                       refused = excluded.refused,
-                       refresh_run_id = excluded.refresh_run_id,
-                       research_per_share = excluded.research_per_share,
-                       g_and_a_per_share = excluded.g_and_a_per_share,
-                       financing_per_share = excluded.financing_per_share,
-                       tax_adjustment_per_share = excluded.tax_adjustment_per_share,
-                       development_per_share = excluded.development_per_share""",
-                (row["id"], sotp.get("price_date") or stamp[:10], stamp, close, equity,
-                 sotp.get("upside_today"),
-                 ((verdict or {}).get("coverage") or {}).get("share"),
-                 (sotp.get("marketed") or {}).get("per_share"),
-                 (sotp.get("pipeline") or {}).get("per_share"),
-                 # From 2026-12-23 the launches the research budget buys, gross
-                 # (migration 135); the net programme is research_per_share.
-                 (sotp.get("research") or {}).get("launches_per_share"),
-                 # The deals, so a later reader can tell a call moved by a purchase from
-                 # one moved by the model: the bought assets inside the value, the price
-                 # of deals closed after the balance sheet, the tranches still owed (both
-                 # negative, as the bridge shows them), the price of deals agreed and
-                 # counted (negative), and the value without them (migration 124).
-                 (sotp.get("acquired") or {}).get("per_share"),
-                 sotp.get("paid_after_per_share"),
-                 sotp.get("owed_on_deals_per_share"),
-                 sotp.get("pending_price_per_share"),
-                 sotp.get("without_pending_per_share"),
-                 why, run_id,
-                 # The company's own lines (roadmap R2 to R4, migration 135).
-                 (sotp.get("research") or {}).get("per_share"),
-                 (sotp.get("g_and_a") or {}).get("per_share"),
-                 sotp.get("financing_per_share"),
-                 (sotp.get("tax_adjustment") or {}).get("per_share"),
-                 (sotp.get("development") or {}).get("per_share")))
-            # Set on every write, nulls included, so a figure replaced by a second run in
-            # the day never keeps the first run's fingerprints.
-            prints = made_by.of(conn, ticker=row["ticker"], company_id=row["id"])
-            if prints:
-                try:
-                    conn.execute(
-                        "UPDATE valuation_snapshots SET "
-                        + ", ".join(f"{c} = ?" for c in prints)
-                        + " WHERE company_id = ? AND as_of = ?",
-                        (*prints.values(), row["id"], sotp.get("price_date") or stamp[:10]))
-                except Exception as exc:                           # noqa: BLE001
-                    made_by.errors.append(f"{row['ticker']}: fingerprints not written: {exc}")
-            written += 1
+            why = None
+            if equity is None:
+                said = [shown.get("reason")] + [m for m in missing
+                                                if m != shown.get("reason")]
+                why = "; ".join(s for s in said if s) or "no equity value"
+            # The sum of the parts' own upside where it is the figure shown, to the last
+            # digit as before; the same ratio on the register's figure where that is.
+            upside = None
+            if equity is not None:
+                upside = (sotp.get("upside_today")
+                          if equity == sotp.get("equity_per_share")
+                          else equity / close - 1.0)
+            call = {
+                "company_id": row["id"],
+                "as_of": sotp.get("price_date") or stamp[:10],
+                "captured_at": stamp, "close": close, "equity_per_share": equity,
+                "upside": upside,
+                "coverage_share": ((verdict or {}).get("coverage") or {}).get("share"),
+                "marketed_per_share": (sotp.get("marketed") or {}).get("per_share"),
+                "pipeline_per_share": (sotp.get("pipeline") or {}).get("per_share"),
+                # From 2026-12-23 the launches the research budget buys, gross
+                # (migration 135); the net programme is research_per_share.
+                "future_per_share": (sotp.get("research") or {}).get("launches_per_share"),
+                # The deals, so a later reader can tell a call moved by a purchase from
+                # one moved by the model: the bought assets inside the value, the price
+                # of deals closed after the balance sheet, the tranches still owed (both
+                # negative, as the bridge shows them), the price of deals agreed and
+                # counted (negative), and the value without them (migration 124).
+                "acquired_per_share": (sotp.get("acquired") or {}).get("per_share"),
+                "paid_after_per_share": sotp.get("paid_after_per_share"),
+                "owed_on_deals_per_share": sotp.get("owed_on_deals_per_share"),
+                "pending_price_per_share": sotp.get("pending_price_per_share"),
+                "without_pending_per_share": sotp.get("without_pending_per_share"),
+                "refused": why, "refresh_run_id": run_id,
+                # The company's own lines (roadmap R2 to R4, migration 135).
+                "research_per_share": (sotp.get("research") or {}).get("per_share"),
+                "g_and_a_per_share": (sotp.get("g_and_a") or {}).get("per_share"),
+                "financing_per_share": sotp.get("financing_per_share"),
+                "tax_adjustment_per_share": (sotp.get("tax_adjustment") or {}).get("per_share"),
+                "development_per_share": (sotp.get("development") or {}).get("per_share"),
+            }
+            # Each row carries the fingerprints of the run that wrote it, nulls included:
+            # the call its own, a revision its own, so neither ever reads as the other's.
+            call.update(made_by.of(conn, ticker=row["ticker"], company_id=row["id"]))
+            if _insert(conn, TABLE, {**call, "first_call": 1}, held[TABLE]):
+                written += 1
+            elif _insert(conn, REVISIONS, call, held[REVISIONS]):
+                revised += 1
+            else:
+                # The same run recorded twice in one second, or a book migration ``first_call_stands`` has
+                # not reached: nothing to keep that is not already kept.
+                skipped += 1
+                continue
             refused += 1 if equity is None else 0
         conn.commit()
     finally:
         conn.close()
-    out = {"written": written, "refused": refused, "skipped": skipped}
+    out = {"written": written, "revised": revised, "refused": refused, "skipped": skipped}
     if made_by.errors:
         out["fingerprint_errors"] = made_by.errors
     return out
@@ -214,18 +246,33 @@ ORDER = ("cheap by 30% or more", "cheap", "dear", "dear by 30% or more")
 
 
 def build(db_path=None) -> dict:
-    """Did the book's upside rank what the price did next? {windows, rows, coverage}."""
+    """Did the book's upside rank what the price did next? {windows, rows, coverage}.
+
+    Only first calls are scored: rows written since each price date keeps the first call
+    made on it (``first_call``, migration ``first_call_stands``). The rows before that are counted in
+    ``before_the_rule`` and left out. A later run could replace them, up to three days
+    after the close on a weekend, with code merged since, and nine companies with nothing
+    modelled were kept at their net cash as calls."""
     conn = db.get_connection(db_path)
     try:
         series = _series(conn)
         bars = benchmark_series.series(conn, benchmark_series.BENCHMARK)
+        first = " AND first_call = 1" if "first_call" in _columns(conn, TABLE) else ""
         calls = [dict(r) for r in conn.execute(
             "SELECT company_id, as_of, upside FROM valuation_snapshots"
-            " WHERE upside IS NOT NULL ORDER BY as_of")]
+            f" WHERE upside IS NOT NULL{first} ORDER BY as_of")]
         refusals = conn.execute(
-            "SELECT COUNT(*) FROM valuation_snapshots WHERE upside IS NULL").fetchone()[0]
+            "SELECT COUNT(*) FROM valuation_snapshots"
+            f" WHERE upside IS NULL{first}").fetchone()[0]
         days = conn.execute(
-            "SELECT COUNT(DISTINCT as_of) FROM valuation_snapshots").fetchone()[0]
+            "SELECT COUNT(DISTINCT as_of) FROM valuation_snapshots"
+            f" WHERE 1 = 1{first}").fetchone()[0]
+        earlier = dict(conn.execute(
+            "SELECT COUNT(*) AS n_rows, MIN(as_of) AS first, MAX(as_of) AS last,"
+            " COUNT(DISTINCT as_of) AS days FROM valuation_snapshots"
+            " WHERE first_call IS NULL").fetchone()) if first else None
+        revisions = (conn.execute(f"SELECT COUNT(*) FROM {REVISIONS}").fetchone()[0]
+                     if _columns(conn, REVISIONS) else 0)
     finally:
         conn.close()
 
@@ -261,6 +308,24 @@ def build(db_path=None) -> dict:
             rows.append({"bucket": bucket, "windows": windows})
 
     measured = max((w["n"] for r in rows for w in r["windows"].values()), default=0)
+    left_out = None
+    if earlier and earlier["n_rows"]:
+        left_out = {**earlier, "reading": (
+            f"{earlier['n_rows']:,} rows for {earlier['days']} price dates from "
+            f"{earlier['first']} to {earlier['last']} were written before each price date "
+            "kept its first call. A later run could replace them, with other code, so "
+            "they are kept and not scored")}
+    if measured >= MIN_OBSERVATIONS:
+        reason = None
+    elif not calls:
+        reason = ("no calls recorded yet; the book starts keeping them on the next refresh"
+                  if not left_out else
+                  "no first call is on file yet; the book keeps one for each price date "
+                  "from the next refresh. " + left_out["reading"])
+    else:
+        reason = (f"only {measured} call-windows have a forward return on file, under the "
+                  f"{MIN_OBSERVATIONS} this reports on. A twelve-month window needs twelve "
+                  f"months of calls, and the first was {calls[0]['as_of']}")
     return {
         "benchmark": benchmark_series.BENCHMARK if bars else "universe",
         "windows": [{"key": w["key"], "label": w["label"]} for w in WINDOWS],
@@ -270,13 +335,11 @@ def build(db_path=None) -> dict:
         "days": days,
         "first": calls[0]["as_of"] if calls else None,
         "last": calls[-1]["as_of"] if calls else None,
+        # The rows the first-call rule leaves out, and the reruns kept beside a call.
+        "before_the_rule": left_out,
+        "revisions": revisions,
         # Said plainly, because the honest answer for the first year is that there is
         # not enough history, and a mean over four weeks reads like evidence when it is
         # a coincidence.
-        "reason": None if measured >= MIN_OBSERVATIONS else (
-            "no calls recorded yet; the book starts keeping them on the next refresh"
-            if not calls else
-            f"only {measured} call-windows have a forward return on file, under the "
-            f"{MIN_OBSERVATIONS} this reports on. A twelve-month window needs twelve "
-            f"months of calls, and the first was {calls[0]['as_of']}"),
+        "reason": reason,
     }

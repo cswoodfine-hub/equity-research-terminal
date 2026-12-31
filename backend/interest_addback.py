@@ -65,12 +65,12 @@ def _fy_sum(conn, company_id: int, metric: str, first: int, last: int):
             {r["unit"] for r in series.values()})
 
 
-def measure(conn, ticker: str) -> dict:
+def measure(conn, ticker: str, window: tuple | None = None) -> dict:
     """Interest paid inside operating cash flow over the company's window, as a share of
     its revenue over the same years. ``share`` is None, with ``reason``, wherever the
     add-back does not apply or cannot be computed."""
     ticker = ticker.upper()
-    window = WINDOWS.get(ticker)
+    window = window or WINDOWS.get(ticker)
     company = conn.execute("SELECT id FROM companies WHERE ticker = ?", (ticker,)).fetchone()
     if not window or company is None:
         return {"ticker": ticker, "share": None, "reason": "no calibration window on file"}

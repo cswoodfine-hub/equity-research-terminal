@@ -26,6 +26,8 @@ import calendar
 import datetime as dt
 import re
 
+import clinical_holds
+
 # The days after a primary completion a result is owed by. The same 120 the resolver
 # allows after an actual completion (catalyst_outcomes.LATE_ACTUAL_DAYS): Amgen's
 # dazodalibep study completed on 2026-07-23 and its result came 111 days on.
@@ -337,10 +339,16 @@ def for_company(conn, company_id: int) -> dict:
                   AND COALESCE(status, 'pending') = 'pending'""", (company_id,)).fetchall()
     except Exception:                                               # noqa: BLE001
         return out
+    held = clinical_holds.in_force()
     for r in rows:
         got = basis(dict(r))
         out["by_id"][str(r["id"])] = got
         nct = str(r["description"] or "")
+        if nct[:11] in held:
+            # A date set before the hold is not when the result comes, and says so.
+            got["hold"] = held[nct[:11]]
+            got["label"] = (f"{clinical_holds.words(held[nct[:11]])}. "
+                            f"Dated before it: {got['label'] or 'no date on file'}")
         if nct.startswith("NCT") and r["catalyst_type"] == "data readout":
             out["by_nct"][nct[:11]] = got
     return out

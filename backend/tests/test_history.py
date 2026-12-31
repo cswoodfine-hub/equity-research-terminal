@@ -147,6 +147,53 @@ def test_the_valuation_calls_travel_in_git_and_not_only_in_the_release(tmp_path)
         conn.close()
 
 
+def test_revisions_and_refusals_travel_with_the_calls(tmp_path):
+    """What a later run made of a price date that already had its call, and the companies
+    a day's call log could not value (migration ``first_call_stands``). Both are written once and never
+    replaced, and no source hands either back."""
+    src = tmp_path / "src.db"
+    db.init(src)
+    seed.load_companies(src)
+    conn = db.get_connection(src)
+    cid = conn.execute("SELECT id FROM companies WHERE ticker='LLY'").fetchone()[0]
+    conn.execute(
+        "INSERT INTO valuation_snapshots (company_id, as_of, captured_at, close,"
+        " equity_per_share, upside, first_call) VALUES (?, '2026-12-31',"
+        " '2027-01-01 07:18:00', 1000.0, 900.0, -0.1, 1)", (cid,))
+    for day, value in (("2027-01-02", 905.0), ("2027-01-03", 911.0)):
+        conn.execute(
+            "INSERT INTO valuation_snapshot_revisions (company_id, as_of, captured_at,"
+            " close, equity_per_share, upside) VALUES (?, '2026-12-31', ?, 1000.0, ?, ?)",
+            (cid, f"{day} 07:18:00", value, value / 1000.0 - 1))
+    conn.execute(
+        "INSERT INTO call_refusals (as_of, ticker, reason) VALUES ('2026-12-31', 'SANA',"
+        " 'no value against a price: enterprise value is not on file')")
+    conn.commit()
+    conn.close()
+
+    out = tmp_path / "history"
+    written = history.export(src, out)
+    assert (written["valuation_snapshots"], written["valuation_snapshot_revisions"],
+            written["call_refusals"]) == (1, 2, 1)
+    dest = tmp_path / "dest.db"
+    loaded = history.rebuild(dest, out)
+    assert (loaded["valuation_snapshot_revisions"], loaded["call_refusals"]) == (2, 1)
+    conn = db.get_connection(dest)
+    try:
+        call = conn.execute("SELECT equity_per_share, first_call FROM valuation_snapshots"
+                            ).fetchone()
+        assert (call["equity_per_share"], call["first_call"]) == (900.0, 1)
+        assert [r[0] for r in conn.execute(
+            "SELECT equity_per_share FROM valuation_snapshot_revisions ORDER BY captured_at"
+        )] == [905.0, 911.0]
+        assert conn.execute("SELECT reason FROM call_refusals").fetchone()[0].startswith(
+            "no value against a price")
+    finally:
+        conn.close()
+    history.rebuild(dest, out)                    # twice is a no-op
+    assert history.parted(dest, out) == {}
+
+
 def test_a_second_run_in_a_day_replaces_its_call_rather_than_doubling_it(tmp_path):
     """The table is keyed on (company, price date) and the export is loaded with INSERT
     OR REPLACE, so a rebuild onto a database that already holds the day cannot leave two

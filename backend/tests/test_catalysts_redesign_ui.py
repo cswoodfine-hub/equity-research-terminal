@@ -549,7 +549,8 @@ def test_the_readout_builders_touch_no_streamlit_network_or_clock():
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
     assert names <= {"__future__", "datetime", "re", "json", "catalysts_view",
-                     "odds_text"}, names
+                     "odds_text", "share_range_view"}, names
+    assert _imports(FRONTEND / "share_range_view.py") <= {"__future__", "catalysts_view"}
     for call in ("date.today(", "datetime.now(", "time.time(", "open("):
         assert call not in READOUTS.read_text(), call
 
@@ -619,6 +620,22 @@ def test_a_gate_rides_on_its_own_studys_row(payload):
     for r in fda:
         assert r["ph_txt"] == "FDA" and r["when"].startswith("<i>≥</i>")
         assert r["group"] == CR._quarter(max(r["gate"]["fl"], dt.date.fromisoformat(payload["today"])))
+
+
+def test_a_decision_the_fda_has_dated_is_one_row_on_that_date(payload):
+    """Merck's sacituzumab tirumotecan was listed twice: on the FDA's day with no value, and
+    valued with no day. The gate's stake names the row of the calendar it is priced on."""
+    q = copy.deepcopy(payload)
+    g = next(g for g in q["gates"] if g["gate"] == "nda_to_approval" and g["floor"] and not g["date"])
+    q["events"].append({**q["events"][0], "id": 990001, "kind": "PDUFA", "date": g["floor"], "nct": None,
+                        "asset_id": g["asset_id"], "asset": g["name"], "gate_asset": g["asset_id"],
+                        "priced": True, "reason": None, "trial": None, "guided": None, "when": None})
+    g["stake"] = {**(g["stake"] or {}), "id": 990001, "catalyst_type": "PDUFA"}
+    rows, before = CR.readouts(q), CR.readouts(payload)
+    assert [(r["kind"], r["id"]) for r in rows if r["gate"] and r["gate"]["asset_id"] == g["asset_id"]] == [
+        ("event", "990001")]
+    assert len(rows) == len(before)
+    assert CR.totals(rows, q)["gain"] == pytest.approx(CR.totals(before, payload)["gain"])
 
 
 def test_the_24_month_rule(payload):
@@ -878,31 +895,39 @@ def _tab_block():
     ("CRSP", True, ["redesign"]), ("DYN", True, ["redesign"]),
     ("AZN", True, ["redesign"]), ("LLY", True, ["redesign"]),
     ("AZN", False, ["redesign", "today"]), ("CRSP", False, ["redesign", "today"])])
-def test_todays_tab_draws_only_where_the_redesign_cannot(switch, ticker, drawn, want):
+@pytest.mark.parametrize("new", ["drawn", "cannot", "off"])
+def test_todays_tab_draws_only_where_the_redesign_cannot(switch, ticker, drawn, want, new):
     calls = []
+    frame = types.SimpleNamespace(          # the one-screen page, tests/test_catalysts_tab_page.py
+        on=lambda: new != "off",
+        render=lambda api_base, t, kit, moved: calls.append("frame") or new == "drawn")
     page = types.SimpleNamespace(
         render=lambda api_base, t, kit: calls.append("redesign") or drawn,
-        watch_block=lambda api_base, t: calls.append("watch"),
         landed_block=lambda api_base, t: calls.append("proposals"))
     space = {"ticker": ticker, "api_base": "http://api.invalid", "feed": [],
              "_catalysts_redesigned": switch["_catalysts_redesigned"],
              "catalysts_page": page, "_CATALYSTS_KIT": object(),
+             "catalysts_tab_page": frame, "api_get": types.SimpleNamespace(clear=None),
              "_catalysts_today": lambda a, t, f: calls.append("today")}
-    pick = _tab_block()[:4]
+    pick = _tab_block()[:3]
     exec(compile(ast.Module(body=pick, type_ignores=[]), str(APP), "exec"), space)
-    # What to watch, then the proposals block, draw first and for every company: which catalyst view wins is
-    # not its business, and a readout that has landed is worth the same on either.
-    assert calls == ["watch", "proposals"] + want
+    # The one-screen page carries its own results, so nothing is drawn beside it. Where it is
+    # off or cannot be read, the proposals block draws first and for every company: which of
+    # the older views wins is not its business.
+    if new == "drawn":
+        assert calls == ["frame"]
+    else:
+        assert calls == (["frame"] if new == "cannot" else []) + ["proposals"] + want
 
 
 def test_the_calendar_fold_is_drawn_only_where_the_area_page_is_not():
     """The readout list's calendar is a click on its index, so the fold under the tab is
     drawn for every company the page does not draw, and only for those."""
     body = _tab_block()
-    fold = body[4]
+    fold = body[3]
     assert isinstance(fold, ast.If) and ast.unparse(fold.test) == "not drawn"
     assert "st.expander(calendar_view.expander_label" in ast.unparse(fold)
-    assert len(body) == 5, "what to watch, the proposals block, the switch, the fallback, the fold"
+    assert len(body) == 4, "the switch, the older page, today's tab, the fold"
 
 
 def test_todays_tab_is_drawn_as_before():
@@ -1188,7 +1213,14 @@ def _catalysts_markdown(ticker):
     from streamlit.testing.v1 import AppTest
     test = AppTest.from_file(str(APP), default_timeout=600)
     test.query_params["ticker"] = ticker
-    test.run()
+    before = os.environ.get("ER_CATALYSTS_PAGE")
+    os.environ["ER_CATALYSTS_PAGE"] = "0"             # the page before the one-screen frame
+    try:
+        test.run()
+    finally:
+        os.environ.pop("ER_CATALYSTS_PAGE")
+        if before is not None:
+            os.environ["ER_CATALYSTS_PAGE"] = before
     assert not test.exception, test.exception
     tab = next(t for t in test.tabs if t.label == "Catalysts")
     return "".join(str(n.value) for n in _walk(tab) if getattr(n, "type", "") == "markdown")
@@ -1350,8 +1382,8 @@ def test_the_lead_sentence_is_the_totals_in_words(payload):
     t = CR.totals(rows, payload)
     text = _said(CR.lead_html(rows, t))
     assert text.startswith(f"{t['n_gates']} priced readouts in the next 24 months:")
-    assert f"{CR._sgn_usd(t['gain'])} to gain if every one passes" in text
-    assert f"{CR._sgn_usd(-t['risk'])} at risk if every one fails" in text
+    assert f"our value changes by {CR._sgn_usd(t['gain'])} a share if every one passes" in text
+    assert f"{CR._sgn_usd(-t['risk'])} if every one fails" in text
     assert f"against a {CV.usd(t['close'])} share" in text
     assert f"A lone study miss takes {CV.usd(t['risk'] - t['held'])}" in text
     # it is the page's opening words
@@ -1370,7 +1402,7 @@ def test_the_lead_names_one_readout_only_where_it_is_half_of_the_total():
     assert "past the registry date" not in text
     even = [_sum_row(1, 2.0, 3.0), _sum_row(2, 2.0, 3.0), _sum_row(3, 2.0, 2.9, when="12 Feb", day=12)]
     text = _said(CR.lead_html(even, _sum_totals(even)))
-    assert "The largest single move is Drug 1: Phase 3, Obesity, in Mar 2027." in text
+    assert "The largest single change is Drug 1: Phase 3, Obesity, in Mar 2027." in text
     assert "of that risk" not in text and "of that gain" not in text
     gain = [_sum_row(1, 9.0, 1.0, when="<i>est.</i> 30 Sep", day=30), _sum_row(2, 1.0, 1.0),
             _sum_row(3, 1.0, 1.0)]
@@ -1534,7 +1566,7 @@ def test_the_strip_has_one_mark_a_priced_readout_at_its_date(payload):
     text = _visible(strip)
     assert f"the tallest is {CV.usd(vmax)}" in text
     unpriced = sum(1 for r in rows if r["gate"] is None and not r["later"])
-    assert f"The small ticks are the {unpriced} readouts with no price move." in text
+    assert f"The small ticks are the {unpriced} readouts with no value on file." in text
     assert "today" in text and "Q1 2027" in text
 
 

@@ -245,7 +245,8 @@ def test_a_brand_still_wins_over_a_compound_of_the_same_name(tmp_path):
         "VRTX,Casgevy,,US,base,tax_rate,,0.15,,,workbook,\n", encoding="utf-8")
     A.load_seeds(conn, directory)
 
-    assert A.load(conn, 1)["scalars"].get("tax_rate") == 0.15   # the marketed row
+    # The marketed row: the seed's 0.15 is on it, taxed at the rate Vertex guides.
+    assert A.load(conn, 1)["scalars"].get("tax_rate_seed") == 0.15
     assert not A.load(conn, 3)["scalars"]
     conn.close()
 
@@ -524,3 +525,19 @@ def test_an_asset_no_file_resolves_to_is_left_whole(tmp_path):
     assert A.load_seeds(conn, seeds)["retracted"] == 0
     assert _row(conn, "other_costs_pct")["value"] == -0.0017
     conn.close()
+
+
+def test_a_programme_with_no_study_of_its_own_states_its_phase_and_pays_its_trials(tmp_path):
+    path, conn = _seed(tmp_path)
+    conn.execute("UPDATE assets SET is_marketed = 0")
+    conn.commit()
+    assert A.load(conn, 1)["development"] is None
+    A.save(conn, 1, [{"key": "stated_phase", "text_value": "Phase 1/2", "source": "10-Q"}])
+    conn.commit()
+    got = A.load(conn, 1)
+    assert got["phase"] == "Phase 1/2" and got["development"]
+    # The registry's own phase stands over a stated one.
+    conn.execute("INSERT INTO asset_indications (asset_id, indication_id, phase)"
+                 " VALUES (1, 1, 'Phase 3')")
+    conn.commit()
+    assert A.load(conn, 1)["phase"] == "Phase 3"

@@ -55,6 +55,7 @@ for _p in (str(FRONTEND), str(BACKEND)):
 import calendar_view  # noqa: E402
 import company_score as CS  # noqa: E402
 import drivers as D  # noqa: E402
+import insights_view as IV  # noqa: E402
 
 BANNED = ("additionally", "highlight", "underscore", "pivotal", "showcase", "testament")
 EM_DASH = "—"
@@ -384,38 +385,33 @@ def _fixed_strings(frame_copy, app_copy) -> list:
             out.append((f"Key insights.{where}[{i}].key", key, "label"))
             if tip:
                 out.append((f"Key insights.{where}[{i}].tip", tip, "sentence"))
-    # The lines the lists print when they have no row, from the builders themselves.
-    for name, arg in (("_ki_readouts_html", {}), ("_ki_expiries_html", {}),
-                      ("_ki_key_assets_html", {"marketed": {}, "pipeline": {}})):
-        out.append((f"Key insights.{name}(empty)", _plain(view[name](arg)), "sentence"))
     return out
 
 
-# Key insights' fixed headings, chips, column heads and list words, as the renderer and the
-# list builders pass them (key-insights.md R4). Each is in streamlit_app.py as written here,
-# so a heading renamed on the page fails ``test_the_key_insights_labels_are_the_pages``
-# rather than leaving this list to lint a string the page no longer prints.
+# Key insights' fixed headings, tabs and column heads (key-insights.md R5), and the keys its
+# figures lead with. Each is written as here in the page's own source, so a heading renamed
+# on the page fails ``test_the_key_insights_labels_are_the_pages`` rather than leaving this
+# list to lint a string the page no longer prints.
+KI_SOURCES = (APP, APP.parent / "insights_view.py",
+              APP.parent / "components" / "companypage" / "insights.js")
 KI_LABELS = (
     # the call's figure rows
     "close", "24 hours", "1 year", "street target", "52 weeks", "multiple", "market cap",
     "revenue", "products on sale", "approved products", "product on sale", "approved product",
     "late-stage", "in trials",
-    # the three columns' sections and their chips
-    "Morning note", "from the figures on this page",
-    "What to watch", "soonest first · ○ estimated date",
-    "Key assets", "$ a share", "not modelled", "the forecast did not load",
-    "Loss of exclusivity", "next two · $ a share",
-    "Where the value comes from", "What the street expects", "Against its cohort",
-    "right is better",
-    # Key assets' heads and its rest row
-    "Marketed", "Pipeline, risked", "Pipeline", "value", "of revenue", "phase", "LOE",
-    "readout, est.", "rest of revenue",
+    # the panels, their switches and their column heads
+    "Morning note", "Key assets", "Readouts and decisions", "Marketed", "Pipeline", "Biggest",
+    "Soonest", "Price", "Sales", "Bigger graph", "in 12 months",
+    "$ a share", "Of revenue", "Odds", "Peak", "Next readout", "Protected to", "Due",
+    "Readout", "How big", "Shares if it fails", "If it works", "Our value", "Acquisitions",
+    "Every step",
+    # the panel of tabs, and what opens beside the page
+    "Events", "Value", "Peers", "Exclusivity", "Deals", "News", "All figures",
+    "Loss of exclusivity", "Where the value comes from",
     # what an exclusivity date is
     "patent", "12y biologic", "orphan", "settlement", "model year", "exclusivity",
-    # the cohort table's groups
-    "Financials", "Funding",
-    # the foot
-    "What changed", "Note", "Rewrite note", "Tearsheet",
+    # the note's own actions
+    "Rewrite note", "Tearsheet",
 )
 
 
@@ -461,7 +457,7 @@ def _ki_figure_cells(view: dict) -> list:
 def test_the_key_insights_labels_are_the_pages():
     """Every fixed label held to the house style above is one the page prints: it is in
     the script as written, and the figure rows' keys lead with one of them."""
-    source = APP.read_text()
+    source = "".join(p.read_text() for p in KI_SOURCES)
     missing = [label for label in KI_LABELS if label not in source]
     assert not missing, missing
     for where, cells in _ki_figure_cells(_ki_view()):
@@ -579,14 +575,13 @@ def _frame_records() -> dict:
 
 @pytest.mark.parametrize("ticker", BUDGET_TICKERS)
 def test_key_insights_cohort_table_is_within_its_budget(board, ticker):
-    """key-insights.md 8: the words of the table against the cohort, each group's label and
-    its revenue or compounds line, then a row a measure (label, value, place), about 85 for
-    the whole of it. The dot strips carry no prose."""
+    """key-insights.md 8: the words of the Peers tab, a row a measure (label, value, place).
+    The dot strips carry no prose."""
     view = _ki_view()
     record = _frame_records().get(ticker) or {}
     groups = view["_ki_cohort_table"](board, ticker, record, {})
     assert groups, ticker
-    text = _plain(view["_ki_cohort_html"](groups, {}))
+    text = " ".join(f"{r['label']} {r['text']} {r['place']}" for r in IV.peers(groups, "")["rows"])
     assert words(text) <= KI_COHORT_MAX_WORDS, (ticker, words(text), text)
 
 

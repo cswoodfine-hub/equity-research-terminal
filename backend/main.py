@@ -7,6 +7,7 @@ source end to end for one company; the refresh endpoint runs the real fetcher.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -27,9 +28,13 @@ import backtest as backtest_module
 import base_rates as base_rates_module
 import comparable_readouts as comparable_readouts_module
 import gate_calibration as gate_calibration_module
+import ask_board
 import desk_chat
+import chart_drawings
+import chart_reads
 import desk_layout
 import event_calendar as event_calendar_module
+import footprint as footprint_module
 import holders as holders_module
 import insiders as insiders_module
 import positioning as positioning_module
@@ -54,6 +59,7 @@ import cashflow as cashflow_module
 import earnings_report as earnings_report_module
 import comps as comps_module
 import catalysts_command as catalysts_command_module
+import catalysts_tab as catalysts_tab_module
 import comps_context as comps_context_module
 import comps_valuation as comps_valuation_module
 import company_score as company_score_module
@@ -72,7 +78,9 @@ import forecast_view as forecast_view_module
 import trial_readouts as trial_readouts_module
 import trial_report as trial_report_module
 import universe_command as universe_command_module
+import class_view as class_view_module
 import valuation as valuation_module
+import financials_tab as financials_tab_module
 import financials_view as financials_view_module
 import insights as insights_module
 import ira
@@ -97,6 +105,7 @@ import portfolio_history
 import reliability
 import landscape as landscape_module
 import drug_card
+import drug_cards
 import landscape_overview
 import landscape_score
 import fx as fx_module
@@ -110,6 +119,8 @@ import refresh as refresh_module
 import response_cache
 import regulatory as regulatory_module
 import screen as screen_module
+import opportunities as opportunities_module
+import trading_universe as trading_universe_module
 import slippage as slippage_module
 import tearsheet as tearsheet_module
 import whatchanged as whatchanged_module
@@ -351,6 +362,34 @@ def company_prices_live(ticker: str, fresh: int = Query(default=0)) -> dict:
     return prices_live.read(ticker, yahoo_symbol(ticker), fresh=bool(fresh))
 
 
+@app.get("/companies/{ticker}/price-events")
+def company_price_events(ticker: str) -> dict:
+    """What the price chart marks: approvals, refusals, readouts, deals, results and lapsed
+    exclusivity, each dated and with the words behind it (chart_reads.py)."""
+    found = chart_reads.events(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
+
+
+@app.get("/companies/{ticker}/sales-to-date")
+def company_sales_to_date(ticker: str) -> dict:
+    """The newest quarters of each product with no recent full year on file, added up."""
+    found = chart_reads.sales_to_date(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
+
+
+@app.get("/benchmarks/{symbol}/closes")
+def benchmark_closes(symbol: str) -> dict:
+    """A benchmark's daily closing price, for a line beside a share price."""
+    found = chart_reads.closes(None, symbol)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"no closes on file for {symbol}")
+    return found
+
+
 @app.get("/companies/{ticker}/financials")
 def company_financials(ticker: str) -> dict:
     ticker = ticker.upper()
@@ -426,6 +465,16 @@ def company_statements(
     """
     built = financials_view_module.build_statements(
         None, ticker, basis=basis, limit=max(1, min(periods, 12)))
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return built
+
+
+@app.get("/companies/{ticker}/financials-tab")
+def company_financials_tab(ticker: str) -> dict:
+    """What the Financials tab draws beside the statements: products by period, the year so
+    far, the filing behind each period, the guidance readings and the company's group."""
+    built = financials_tab_module.build(None, ticker)
     if built is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return built
@@ -537,6 +586,17 @@ def company_programmes(ticker: str) -> dict:
     if rows is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return {"ticker": ticker.upper(), "programmes": rows}
+
+
+@app.get("/companies/{ticker}/drugs")
+def company_drugs(ticker: str) -> dict:
+    """What is on file about each of a company's drugs, as the drug card on Key insights
+    shows it: label, studies, results, rivals, the inputs behind our value, protection,
+    Medicare and news."""
+    found = drug_cards.cards(None, ticker)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return found
 
 
 @app.get("/loe")
@@ -993,6 +1053,20 @@ def indications_list(limit: int = 250) -> list:
     return landscape_module.indications(None, limit=limit)
 
 
+@app.get("/indications/{indication_id}/class")
+def indication_class(indication_id: int) -> dict:
+    """The class the indication's population belongs to, against that population
+    (backend/class_view.py): its revenue by year, the share of the population on drug,
+    and outside forecasts drawn beside it as a cross-check that never binds (roadmap R5,
+    audit W3-05). The Comps tab's indication landscape draws it as its Class view. 404
+    where the population has no class (only obesity has one)."""
+    out = class_view_module.for_indication(None, indication_id)
+    if out is None:
+        raise HTTPException(status_code=404,
+                            detail=f"no class for indication {indication_id}")
+    return out
+
+
 @app.get("/indications/{indication_id}/landscape")
 def indication_landscape(indication_id: int) -> dict:
     """Every big pharma candidate for one indication, whatever its modality: what it is,
@@ -1079,7 +1153,10 @@ def company_fair_value(ticker: str, rating_only: bool = False) -> dict:
     out = fair_value.company(None, ticker, rating_only=rating_only)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker}")
-    return out
+    # What made the figure: the code, the engine and the inputs, the same three a recorded
+    # row carries, so the page and the record can be set side by side (fingerprint.py).
+    import fingerprint
+    return {**out, "made_by": fingerprint.made_by(None, ticker)}
 
 
 @app.get("/companies/{ticker}/forecast/{asset_id}/verdict")
@@ -1169,6 +1246,15 @@ def portfolio_history_view() -> dict:
     return portfolio_history.build()
 
 
+@app.get("/portfolio/board")
+def portfolio_board() -> dict:
+    """The Holdings tab in one read (backend/holdings_board.py): the account, its holdings
+    with their daily prices, the trades from the terminal and the model's view of each.
+    Read live, never cached or stored."""
+    import holdings_board
+    return holdings_board.build()
+
+
 @app.get("/portfolio/performance")
 def portfolio_performance() -> dict:
     """How the user's Trading 212 account has done: the money-weighted return from its
@@ -1234,6 +1320,18 @@ def company_catalysts_view(ticker: str):
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
     return JSONResponse(payload, headers=headers)
+
+
+@app.get("/companies/{ticker}/catalysts/tab")
+def company_catalysts_tab(ticker: str):
+    """What the Catalysts tab draws beside the view (backend/catalysts_tab.py): the study
+    behind each readout, the drug's earlier trials, the same disease at other companies,
+    results with the share's move, held reports and the evidence read by hand. The book is
+    read and nothing is worked out, so it is never cached: a new reading shows at once."""
+    payload = catalysts_tab_module.build(ticker)
+    if payload is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return payload
 
 
 @app.get("/companies/{ticker}/readout-reports")
@@ -1779,8 +1877,16 @@ def write_theme_brief(theme: str, days: int = Query(default=90)) -> dict:
 @app.get("/changes")
 def changes(days: int = Query(default=30),
             ticker: Optional[str] = Query(default=None)) -> list[dict]:
-    """The ranked feed. Pass ``ticker`` to narrow it to one company."""
-    return whatchanged_module.build_feed(days=days, ticker=ticker)
+    """The ranked feed, with what happened at the companies' plants and sites. Pass
+    ``ticker`` to narrow it to one company."""
+    feed = whatchanged_module.build_feed(days=days, ticker=ticker)
+    try:
+        # Added here and not in build_feed, which valuations and notes read too: nothing a
+        # value is made from reads the site records.
+        feed += footprint_module.for_feed(None, max(days, footprint_module.FEED_DAYS), ticker)
+    except Exception as exc:  # noqa: BLE001  a fault in the records costs their lines alone
+        print(f"site changes left out of the feed: {type(exc).__name__}: {exc}", flush=True)
+    return whatchanged_module.ranked(feed)
 
 
 class ConfirmGradeIn(BaseModel):
@@ -2132,6 +2238,33 @@ def street_view() -> dict:
     return street_module.build(None)
 
 
+@app.get("/trading/opportunities")
+def trading_opportunities_view():
+    """The Trading tab's funnel for every covered company (backend/opportunities.py): a big
+    move on news, a value that can be rated, a price 15% from it, and a move larger than
+    the book carries for the drug in the news. A body built before every value it reads was
+    warm is marked incomplete and is never cached."""
+    payload = opportunities_module.build()
+    headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
+    return JSONResponse(payload, headers=headers)
+
+
+@app.get("/trading/record")
+def trading_record_view() -> dict:
+    """How big moves on news have gone since 2021, by the harness every signal goes through:
+    against XBI and beside other shares on the same day. A backtest, and it says so."""
+    return opportunities_module.record()
+
+
+@app.get("/trading/universe")
+def trading_universe_view():
+    """A year of closes for every covered company with the figures the Compare board sets
+    beside them. Never cached before the comps valuation it reads is warm."""
+    payload = trading_universe_module.build()
+    headers = {} if payload["complete"] else {response_cache.SKIP: "1"}
+    return JSONResponse(payload, headers=headers)
+
+
 @app.get("/refusal-calendar")
 def refusal_calendar_view() -> dict:
     """The products the book refused to value, each with the condition that would make
@@ -2335,6 +2468,22 @@ def _unless_cold(got: dict) -> JSONResponse:
     return JSONResponse(got, headers={} if got["complete"] else {response_cache.SKIP: "1"})
 
 
+@app.get("/companies/{ticker}/readout-ranges")
+def company_readout_ranges(ticker: str) -> dict:
+    """How far the share is likely to move on a Phase 2 or 3 result, one range if it passes
+    and one if it misses, from past results at similar companies (readout_moves.py), with
+    those results, the inputs and how the method has tested. Reads no valuation."""
+    import readout_moves
+    conn = db.get_connection()
+    try:
+        got = readout_moves.for_company(conn, ticker.strip())
+    finally:
+        conn.close()
+    if got is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return got
+
+
 @app.get("/companies/{ticker}/implied")
 def company_implied(ticker: str) -> dict:
     """The move the options priced for each of a company's events, by the day it was
@@ -2393,6 +2542,34 @@ def company_holders(ticker: str, top: int = Query(default=15, ge=1, le=50)) -> d
     if not out["available"] and out["reason"] == holders_module.NOT_IN_UNIVERSE:
         raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
     return out
+
+
+@app.get("/companies/{ticker}/footprint")
+def company_footprint(ticker: str, as_of: Optional[str] = Query(default=None)) -> dict:
+    """Where the company's medicines are made and what rests on each place, every fact with
+    its sources and a rating (backend/footprint.py). Display only: the value beside a
+    product is the last valuation computed, and none is computed here. ``as_of`` reads the
+    registers as they stood on a past day."""
+    verdict = response_cache.cached_json(f"/companies/{ticker.upper()}/forecast-verdict")
+    try:
+        built = footprint_module.for_company(None, ticker, as_of=as_of, verdict=verdict)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"not an ISO date: {as_of}")
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticker {ticker.upper()}")
+    return built
+
+
+@app.get("/sites/{site_id}")
+def footprint_site(site_id: str, as_of: Optional[str] = Query(default=None)) -> dict:
+    """One plant, laboratory or office with every covered company and product tied to it."""
+    try:
+        built = footprint_module.for_site(None, site_id, as_of=as_of)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"not an ISO date: {as_of}")
+    if built is None:
+        raise HTTPException(status_code=404, detail=f"no site {site_id} on file")
+    return built
 
 
 @app.get("/strategy")
@@ -2507,6 +2684,14 @@ def lab_gates_calibration(since: str = Query(default=gate_calibration_module.SIN
     return gate_calibration_module.build(None, since=since)
 
 
+@app.get("/lab/readout-ranges/score")
+def lab_readout_ranges_score() -> dict:
+    """Each result since the call log began beside what was on file before it: the pass or
+    miss range, the options' price of the event, and the change in the model's own value."""
+    import readout_range_log
+    return readout_range_log.score()
+
+
 @app.get("/lab/gates/{ticker}/{asset_id}")
 def lab_gate(ticker: str, asset_id: int,
              peak: Optional[float] = Query(default=None),
@@ -2587,6 +2772,18 @@ class AskIn(BaseModel):
     # The Strategy page's horizon, risk and engine, when asked from there. Words only:
     # desk_chat.lab_line keeps the known values and drops the rest.
     strategy: Optional[dict] = None
+    # "ask" from the Ask tab's own page, which draws the answer with its figures traced and
+    # a picture beside it, and the opening question it was picked from (ask_board.CARDS).
+    page: Optional[str] = None
+    card: Optional[str] = None
+
+
+@app.get("/ask/board")
+def ask_board_read(ticker: str, request: Request) -> dict:
+    """The Ask tab's opening screen for one company: the questions it offers, each with a
+    figure and a small picture, and how much the reads hold (ask_board.py). No model."""
+    return ask_board.board(ticker, desk_chat.api_fetch(str(request.base_url)),
+                           holdings=os.getenv("CHAT_ALLOW_PORTFOLIO") == "1")
 
 
 @app.get("/ask/status")
@@ -2604,7 +2801,7 @@ def ask(body: AskIn, request: Request) -> dict:
     return desk_chat.answer(
         body.question, history=body.history,
         context={"ticker": body.ticker, "name": body.name, "showing": body.showing,
-                 "strategy": body.strategy},
+                 "strategy": body.strategy, "page": body.page, "card": body.card},
         fetch=desk_chat.api_fetch(str(request.base_url)))
 
 
@@ -2633,6 +2830,27 @@ def desk_layouts_save(body: BoardIn) -> dict:
 @app.delete("/desk/layouts/{name}")
 def desk_layouts_delete(name: str) -> dict:
     out = desk_layout.remove(name)
+    if not out["ok"]:
+        raise HTTPException(status_code=422, detail=out["reason"])
+    return out
+
+
+class DrawingsIn(BaseModel):
+    drawings: list
+
+
+@app.get("/desk/drawings/{ticker}")
+def desk_drawings(ticker: str) -> dict:
+    """What the reader has drawn on a company's price chart. Kept on this machine, beside
+    the book and not in it (chart_drawings.py)."""
+    return chart_drawings.load(ticker)
+
+
+@app.put("/desk/drawings/{ticker}")
+def desk_drawings_save(ticker: str, body: DrawingsIn) -> dict:
+    """Keep one company's drawings. Changes nothing the book computes, so it clears no held
+    read (response_cache.QUIET_WRITES)."""
+    out = chart_drawings.save(ticker, body.drawings)
     if not out["ok"]:
         raise HTTPException(status_code=422, detail=out["reason"])
     return out

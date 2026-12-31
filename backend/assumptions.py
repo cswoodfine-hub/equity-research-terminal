@@ -16,6 +16,7 @@ import pathlib
 import re
 
 import assumption_log
+import company_lines
 import db
 import dev_costs as dev_costs_module
 import dose_route
@@ -420,16 +421,25 @@ def _due_day(text) -> str | None:
     return text[:10] or None
 
 
-def _readout_due(conn, asset_id: int, as_of: str | None) -> str | None:
+# A launch that waits on a decision starts within two calendar years of it: a letter puts
+# approval off 1.28 years (approval_tree). A decision due before that is on another use.
+# Regeneron's odronextamab: the FDA decides on relapsed lymphoma in February 2027, and the
+# forecast is first-line lymphoma from 2030, on trials that read out in 2028.
+OTHER_USE_YEARS = 2
+
+
+def _readout_due(conn, asset_id: int, as_of: str | None, first_year=None) -> str | None:
     """The day of the drug's next Phase 2 or later readout, where its launch waits on one:
-    none where a decision on an application is pending (the launch waits on that), and
+    none where a decision on an application is pending (the launch waits on that, unless it
+    is due more than ``OTHER_USE_YEARS`` before ``first_year``, the forecast's first), and
     none past (R7's readout slip, forecast.readout_slip)."""
     try:
-        if conn.execute(
-                """SELECT 1 FROM catalysts WHERE asset_id = ? AND catalyst_type IN (?, ?)
-                     AND COALESCE(status, 'pending') = 'pending' LIMIT 1""",
-                (asset_id, *_DECISIONS)).fetchone():
-            return None
+        for r in conn.execute(
+                """SELECT expected_date FROM catalysts WHERE asset_id = ? AND catalyst_type IN (?, ?)
+                     AND COALESCE(status, 'pending') = 'pending'""", (asset_id, *_DECISIONS)):
+            due = str(r["expected_date"] or "")[:4]
+            if not (first_year and due.isdigit() and int(due) < int(first_year) - OTHER_USE_YEARS):
+                return None
         rows = conn.execute(
             """SELECT COALESCE(c.guided_date, c.expected_date) AS due, c.title, t.phase
                  FROM catalysts c LEFT JOIN trials t
@@ -611,6 +621,71 @@ def base_period_end(conn, asset_id: int, year_end: str) -> str:
     return f"{found.group(4)}-{_QUARTER_END[int(found.group(3))]}"
 
 
+# A growth rate struck on the first forecast year's own filed periods, read from the row's
+# own words as the base's period is (``base_period_end``), so the citation and what the
+# engine makes of it cannot drift apart. Never a rate somebody solved, held or judged.
+_NOT_A_MEASURE = re.compile(r"^\W*(?:solved, not observed|held at|judgement\b|derived from)",
+                            re.I)
+_COMPARED = re.compile(r"\bagainst\b|\ba year (?:earlier|before)\b", re.I)
+_ORDINAL_QUARTER = {"first": 1, "second": 2, "third": 3, "fourth": 4}
+
+
+def _periods_named(text: str, year: int) -> list:
+    """[(kind, where it ends in the text)] for each part-year of ``year`` the text names:
+    "9M" the nine months, "H1" the first half, "Q1" to "Q4" a quarter."""
+    y, out = str(year), []
+    for kind, pattern in (
+            ("9M", rf"\b(?:first )?nine months (?:of |to September |ended September 30, )?{y}\b"),
+            ("9M", rf"\bnine months to {y}-09-30\b"),
+            ("9M", rf"\b9M {y}\b"),
+            ("H1", rf"\bfirst half of {y}\b"),
+            ("H1", rf"\bH1 {y}\b"),
+            ("H1", rf"\bsix months (?:of |to June |ended June 30, )?{y}\b")):
+        out += [(kind, m.end()) for m in re.finditer(pattern, text, re.I)]
+    out += [(f"Q{m.group(1)}", m.end()) for m in re.finditer(rf"\bQ([1-4]) {y}\b", text)]
+    out += [(f"Q{_ORDINAL_QUARTER[m.group(1).lower()]}", m.end()) for m in re.finditer(
+        rf"\b(first|second|third|fourth) quarter of {y}\b", text, re.I)]
+    return out
+
+
+def growth_period_end(source: str | None, first_year) -> str | None:
+    """The last day of the newest part of ``first_year`` a growth rate was struck on, where
+    its source sets that part of the year against the same part a year before; else None.
+
+    Half the marketed book's growth rows were re-struck in November 2026 on the nine
+    months of 2026: "$7,114mm in the nine months of 2026 against $5,941mm in the nine
+    months of 2025", or "the 2026 the filed quarters imply against the FY2025 reported
+    22,966mm: the nine months of 2026 as reported ...". Such a rate is the first forecast
+    year over the year before it, measured on what that year has filed. The engine has to
+    know, because the year it implies is last year's filed revenue grown once by it,
+    whatever the base has been re-dated to since, and because that year already carries
+    what happened in it (``forecast.growth_own_year``; audit FC-4, FC-3).
+
+    Read conservatively: a period of the year counts only where the text sets it against
+    the same period of the year before (named, or "a year earlier"), or follows it with
+    "against", or the row is the implied-year form. A document's title ("Q3 2026 results")
+    is not a comparison. A rate somebody solved to a peak, held at a run rate or judged is
+    not a measure, and a guided rate names no period. None is the reading before this
+    existed, so a row this cannot read loses nothing."""
+    text = str(source or "")
+    if not text or first_year is None or _NOT_A_MEASURE.search(text):
+        return None
+    year = int(first_year)
+    implied = re.search(
+        rf"\bthe {year} the filed quarters imply against the FY{year - 1} reported\b", text)
+    before = {kind for kind, _ in _periods_named(text, year - 1)}
+    ends = []
+    for kind, at in _periods_named(text, year):
+        twin = kind in before or re.match(rf"\s+and {year - 1}\b", text[at:at + 12])
+        ahead = text[at:at + 160]
+        stop = re.search(r"\.\s+[A-Z]", ahead)
+        ahead = ahead[:stop.start()] if stop else ahead
+        if implied or twin or _COMPARED.search(ahead):
+            ends.append({"9M": "09-30", "H1": "06-30"}.get(kind)
+                        or _QUARTER_END[int(kind[1])])
+    return f"{year}-{max(ends)}" if ends else None
+
+
 def load(conn, asset_id: int, scenario: str = "base") -> dict:
     """The engine's input dict for one asset: scalars, indications, LOE, actuals, phase.
 
@@ -641,7 +716,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
 
     asset = conn.execute(
         "SELECT a.modality, a.brand_name, a.generic_name, a.owner_company_id,"
-        "       a.is_marketed, c.ticker"
+        "       a.is_marketed, c.ticker, c.reporting_currency"
         "  FROM assets a LEFT JOIN companies c ON c.id = a.owner_company_id"
         " WHERE a.id = ?", (asset_id,)).fetchone()
 
@@ -679,7 +754,21 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # currency's forward rates make of the dollar rate (roadmap R9; cost_of_debt.py,
     # currency_rates.py). Read once here, so a trial that rebuilds the product keeps them.
     regions = regional_loe.for_asset(conn, asset_id) if asset else []
+    # Every reported figure, and every price typed from dollars, at the exchange rates the
+    # value is read in dollars at (exchange_basis, 2026-12-28): the base over the months it
+    # covers, growth with the rates between its two periods taken out, prices and peaks
+    # from the rate they were typed at, and each region's share as those rates leave it.
+    exchange = sold_where = None
     if asset is not None:
+        import exchange_basis
+        sold_where, said = exchange_basis.mix_of(
+            regions, asset["ticker"], (asset["brand_name"], asset["generic_name"]))
+        exchange = exchange_basis.restate(
+            conn, reported=asset["reporting_currency"], scalars=scalars,
+            words={(row["indication_id"], key): (row["source"], row["note"])
+                   for (_ind, _region, key, year), row in merged.items() if year is None},
+            mix=sold_where, said=said, indications=list(indications.values()),
+            regions=regions)
         import cost_of_debt
         import currency_rates
         scalars = cost_of_debt.issuer(conn, asset["owner_company_id"], scalars)
@@ -713,14 +802,15 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         scalars = cost_structure.for_asset(
             conn, asset["owner_company_id"], asset["ticker"], scalars,
             modality=_modality(asset, asset["ticker"]),
-            name=asset["generic_name"] or asset["brand_name"],
+            name=asset["generic_name"] or asset["brand_name"], brand=asset["brand_name"],
             is_marketed=bool(asset["is_marketed"]), anchor_year=valuation_year(conn))
 
     import loe as loe_module
     found = loe_module.for_assets(conn, [asset_id], exclude_orphan=True).get(asset_id)
     loe = ({"loe": found.get("date"), "basis": found["basis"],
             "observed": bool(found.get("observed")),
-            "past": bool(found.get("past"))} if found else {})
+            "past": bool(found.get("past")),
+            "stated": found.get("stated")} if found else {})
     loe_year = int(loe["loe"][:4]) if loe.get("loe") else None
     actuals = [dict(r) for r in conn.execute(
         "SELECT fiscal_year, period, value FROM asset_revenue"
@@ -728,6 +818,9 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
     # Actuals are stored in dollars; assumptions and the workbook run in millions.
     for row in actuals:
         row["value"] = row["value"] / 1e6 if row["value"] is not None else None
+    # Each at today's rates like the base it is set against, with what was filed beside it.
+    if asset is not None:
+        exchange_basis.restate_actuals(conn, actuals, sold_where, asset["reporting_currency"])
     phase = conn.execute(
         """SELECT phase FROM asset_indications WHERE asset_id = ?
             ORDER BY CASE phase WHEN 'Phase 4' THEN 6 WHEN 'Phase 3' THEN 5
@@ -830,6 +923,19 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         scalars_here["penetration_peak_pct"] = peak * factor
         crowding.append({"indication": entry["name"], "factor": factor,
                          "stated": peak, "applied": peak * factor})
+    # A marketed incumbent in a shared pool (data/pool_incumbents.csv) holds the patients
+    # its own forecast does, and is cut only in a year the claims on the pool run past what
+    # is left, by the same factor as every claimant (pool_crowding.incumbent_kept). No
+    # book has had such a year; this is what makes the rule hold for every claimant.
+    pool_kept = (pool_crowding.incumbent_kept(conn, asset_id, scenario)
+                 if asset is not None and asset["is_marketed"] else {})
+
+    # A programme no registry study is mapped to has no phase for its development cost to
+    # start from, so its seed states one (VX-017, tested in a part of zimislecel's study).
+    # A phase the registry gives always stands.
+    stated_phase = (scalars.get("stated_phase") or "").strip()
+    if phase is None and stated_phase in dev_costs_module.FIRST_STAGE:
+        phase = {"phase": stated_phase}
 
     floor_moved = launch_floor(conn, asset_id, asset, scalars, scenario, indications)
     therapeutic_area = product_areas.area_for(conn, asset_id) if asset else None
@@ -868,11 +974,22 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # shape (forecast.build reads it as a cliff that happened).
         # The date itself goes with the year, so the cliff falls on its day
         # (forecast.cliff_instant) rather than at the end of its year.
+        # ``stated``: the period a filer gave the date as, where the date is that
+        # period's last day, so December alone is not read as a year alone
+        # (forecast.record_instant).
         "loe": ({"year": loe_year, "date": loe.get("loe"), "basis": loe.get("basis"),
-                 **({"observed": True} if loe.get("observed") else {})} if loe_year
+                 **({"observed": True} if loe.get("observed") else {}),
+                 **({"stated": loe["stated"]} if loe.get("stated") else {})} if loe_year
                 else {"year": None, "basis": loe.get("basis"), "in_base": True}
                 if loe.get("past") else None),
         "is_marketed": bool(asset["is_marketed"]) if asset else None,
+        # The company line whose reported revenue already holds what this product sells,
+        # so a build from patients does not count it a second time
+        # (forecast._risk_patient_layers).
+        "carried_by_line": (company_lines.carrier(conn, asset["owner_company_id"],
+                                                  asset["brand_name"],
+                                                  asset["generic_name"])
+                            if asset else None),
         # Whether a generic or biosimilar is selling against it in the United States,
         # and since when: a cliff behind a product with a competitor on the market goes
         # on falling, where one with nothing copying it holds (competitors.selling).
@@ -890,15 +1007,28 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         "price_step": _price_step(conn, asset_id, regions) if asset else None,
         "loe_defaults": loe_defaults(),
         "actuals": actuals,
+        # What the exchange rates moved among the inputs, and why (exchange_basis); None
+        # where nothing did, which is every filer of dollars that splits out no currency.
+        "exchange": exchange,
         "valuation_year": base_year,
         # The last day of the revenue the product is grown from, so the first forecast
         # year is grown from where the base stands and not a whole year past it
         # (forecast.first_growth_step).
         "base_period_end": (base_period_end(conn, asset_id, f"{base_year}-12-31")
                             if base_year and asset else None),
+        # The last day of the part of the first forecast year the growth rate was struck
+        # on, where it was struck on that year's own filed periods (growth_period_end);
+        # None for every other rate, and the engine then reads the row as it always did.
+        "growth_period_end": growth_period_end(
+            next((row["source"] for (ind, _r, key, year), row in merged.items()
+                  if ind is None and year is None and key == "revenue_growth_pct"), None),
+            scalars.get("forecast_start_year")),
         "phase": phase["phase"] if phase else None,
         # What each shared-pool indication kept, so the forecast can say so.
         "crowding": crowding,
+        # {year: share of its forecast patients} a marketed incumbent keeps where its pool
+        # runs short; empty otherwise (forecast.build applies it to the approved business).
+        "pool_kept": pool_kept,
         # Pool figures taken from the disease rather than from a row on this asset.
         "epidemiology": filled,
         # Stated where the book states one, and otherwise read from the INN stem. The
@@ -960,7 +1090,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # The approval tree (R7, forecast.approval_tree_branches): whether a decision has
         # come, the readout an unlaunched drug's launch waits on, the chance a year a
         # readout slips a year (the book's registry record) and the book's own date.
-        **_tree_inputs(conn, asset_id, asset),
+        **_tree_inputs(conn, asset_id, asset, scalars.get("forecast_start_year")),
         # Where the launch was moved to the evidence floor (W7-16), from what year.
         "launch_floor": floor_moved,
     }
@@ -1002,12 +1132,12 @@ def _time_pipeline_layers(conn, asset_id: int, indications: dict, scalars: dict,
             entry["launch_year"] = year
 
 
-def _tree_inputs(conn, asset_id: int, asset) -> dict:
+def _tree_inputs(conn, asset_id: int, asset, first_year=None) -> dict:
     if asset is None or asset["is_marketed"]:
         return {"decided": None, "readout_due": None, "slip_rates": {}, "as_of": None}
     as_of = book_as_of(conn)
     return {"decided": _decided(conn, asset_id),
-            "readout_due": _readout_due(conn, asset_id, as_of),
+            "readout_due": _readout_due(conn, asset_id, as_of, first_year),
             "slip_rates": readout_slips(), "as_of": as_of}
 
 

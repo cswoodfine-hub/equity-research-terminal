@@ -8,6 +8,7 @@ list did not already hold, and says "not on file" where the row has none.
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import re
 
@@ -25,6 +26,11 @@ def _num(v) -> bool:
 
 def dollars(v) -> str:
     return f"${v:,.2f}" if _num(v) else NO_DATA
+
+
+def signed(v) -> str:
+    """A change in dollars a share: +$31.86, \u2212$21.20."""
+    return f"{'+' if v >= 0 else chr(0x2212)}${abs(v):,.2f}" if _num(v) else ""
 
 
 def pct(v) -> str:
@@ -65,13 +71,23 @@ def _more(where: str) -> str:
     return f'<p class="dq-meta">The whole record is on {esc(where)}.</p>'
 
 
+def _stated(url) -> str:
+    """Where the company gave the date, linked where the page is on file."""
+    said = "stated by the company"
+    return (f'<a href="{esc(url)}" target="_blank" rel="noopener">{said}</a>'
+            if str(url or "").startswith(("https://", "http://")) else said)
+
+
 def readout_card(r: dict) -> str:
     """A readout or a regulatory date."""
     if not r:
         return ""
     event = r.get("event") or "readout"
     about = r.get("indication") or r.get("area")
-    when = (f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
+    day = re.match(r"\d{1,2} ", str(r.get("when") or ""))
+    when = (f"expected {'on' if day else 'in'} {r.get('when')}, the company's own timing"
+            if r.get("guided")
+            else f"expected about {r.get('when')}, a registry estimate" if r.get("estimated")
             else f"on {r.get('when')}")
     lede = f"{r.get('asset')}: {event}{f' in {about}' if about else ''}, {when}."
     title = re.sub(r"\s*·\s*NCT\d{8}.*$", "", str(r.get("tip") or "")).strip()
@@ -80,13 +96,17 @@ def readout_card(r: dict) -> str:
             + _figs([("Date", r.get("date_text") or r.get("when")),
                      ("Event", r.get("short")),
                      ("Compound", "in the pipeline" if r.get("pipeline")
-                      else "approved, a new use")])
+                      else "approved, a new use"),
+                     ("Odds", r.get("odds") or ""),
+                     ("Our value, if it works", signed(r.get("up"))),
+                     ("Our value, if it fails", signed(r.get("down")))])
             + _rows("What is read out", [
                 ("Indication", esc(about) if about else ""),
                 ("Study", esc(title) if title else ""),
                 ("Registry", _trial(r.get("tip"))),
-                ("Date", "estimated from the registry" if r.get("estimated")
-                 else "confirmed")])
+                ("Date", _stated(r.get("guided_url")) if r.get("guided")
+                 else "estimated from the registry" if r.get("estimated") else "confirmed"),
+                ("A miss", esc(r["note"]) if r.get("note") else "")])
             + _more("Catalysts") + "</div>")
 
 
@@ -107,6 +127,18 @@ def expiry_card(r: dict) -> str:
                 ("Value", "" if _num(r.get("value")) else
                  "the model holds no separate value for this product")])
             + _more("Portfolio") + "</div>")
+
+
+def _gate(gate) -> str:
+    """The event an asset waits on, "Phase 3 readout, Jun 2027": the tab hands it over as
+    its name and its month, and either can be missing."""
+    if not isinstance(gate, dict):
+        return str(gate or "")
+    try:
+        month = dt.date.fromisoformat(f"{gate.get('month')}-01").strftime("%b %Y")
+    except ValueError:
+        month = ""
+    return ", ".join(p for p in (str(gate.get("label") or ""), month) if p)
 
 
 def asset_card(r: dict) -> str:
@@ -135,6 +167,7 @@ def asset_card(r: dict) -> str:
             ("If the gate passes", dollars(r["success"]) if _num(r.get("success")) else ""),
             ("If it fails", dollars(r["failure"]) if _num(r.get("failure")) else ""),
             ("Of revenue", pct(r["share"]) if _num(r.get("share")) else ""),
+            ("Sales", (r.get("sales") or ("",))[0]), ("Peak sales", (r.get("peak") or ("",))[0]),
             (when_label, r.get("meta") or "")]
     # The tooltip's parts the strip and the rows above already say are not said again.
     said = ("exclusivity:", "chance of approval", "next readout", "of revenue")
@@ -145,9 +178,11 @@ def asset_card(r: dict) -> str:
             f'<p class="dq-lede">{esc(lede)}</p>'
             + _figs(figs)
             + _rows("What the value rests on", [
-                ("Next gate", esc(r.get("gate")) if r.get("gate") else ""),
+                ("Next gate", esc(_gate(r.get("gate")))),
                 ("Exclusivity", esc(r.get("basis")) if r.get("basis") else ""),
                 ("Registry", _trial(r.get("nct") or r.get("tip"))),
                 ("Launch", esc(r.get("launch")) if r.get("launch") else ""),
+                ("Sales cover", esc(r["sales"][1]) if r.get("sales") else ""),
+                ("Peak sales", esc(r["peak"][1]) if r.get("peak") else ""),
                 ("Notes", esc(" · ".join(tip_parts)) if tip_parts else "")])
             + _more("Forecast" if pipeline else "Portfolio") + "</div>")

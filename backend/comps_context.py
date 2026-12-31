@@ -460,7 +460,7 @@ def _pool(conn, members: list) -> dict:
                 "order": [], "total": 0.0}
     tickers: dict = {}
     for member in members:
-        claims = pool_crowding.claimants(conn, member["id"])
+        claims = pool_crowding.group_claims(conn, member["id"])
         if claims:
             tickers = {c["asset_id"]: c["ticker"] for c in claims}
             break

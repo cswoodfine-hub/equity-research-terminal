@@ -1,0 +1,82 @@
+#!/bin/sh
+# One full suite at a time on this Mac: run a command holding the machine's suite slot.
+#
+#   tools/slot <command> [args...]   wait for the slot, run the command, give it back
+#   tools/slot --status              whether it is held, by what and since when
+#
+# `make verify` and the pre-push hook take the slot themselves, so two pushes started
+# together run their suites one after the other with no message between sessions. A
+# live update takes the same slot, so no suite is running when the app restarts. To
+# queue before git opens its connection, which then sits idle only for your own suite:
+#
+#   tools/slot git push origin claude/my-branch
+#
+# The slot is a lock on one file outside every checkout (lockf(1), a flock(2) lock). It
+# belongs to the process that took it and goes when that process ends, however it ends,
+# so there is never a stale lock to clear. Where lockf is not installed (the GitHub
+# runner, which has the machine to itself) the command just runs.
+#
+# To stop a suite that holds the slot, stop pytest, not lockf: lockf dying frees the
+# slot while the suite it started runs on.
+dir="${ER_LOCK_DIR:-$HOME/Library/Application Support/NovatalisLens/locks}"
+lock="$dir/suite.lock"
+holder="$dir/suite.holder"
+
+have_lockf() { command -v lockf >/dev/null 2>&1; }
+free() { lockf -s -t 0 -k "$lock" true 2>/dev/null; }
+note() { if [ -s "$holder" ]; then cat "$holder"; else echo "by a process that has left no note"; fi; }
+
+if [ "${1:-}" = "--status" ]; then
+    if ! have_lockf; then
+        echo "slot: no lockf on this machine, so nothing queues"
+        exit 0
+    fi
+    mkdir -p "$dir" || exit 1
+    if free; then
+        echo "slot: free"
+    else
+        echo "slot: held $(note)"
+    fi
+    exit 0
+fi
+if [ $# -eq 0 ]; then
+    echo "usage: tools/slot <command> [args...] | --status" >&2
+    exit 64
+fi
+# Whether a process above this one is a lockf holding this slot's lock. lockf runs its
+# command only once it holds the lock, so an ancestor lockf on this file means the slot is
+# already ours. Without this, a push wrapped in `lockf -k <the lock> git push` and no
+# ER_SUITE_SLOT waited in the hook for the lock its own wrapper held, for ever, and every
+# suite on the Mac waited behind it.
+held_above() {
+    pid=$PPID
+    hops=0
+    while [ "${pid:-0}" -gt 1 ] && [ "$hops" -lt 30 ]; do
+        line=$(ps -o args= -p "$pid" 2>/dev/null) || return 1
+        case "$line" in
+            *lockf*"$lock"*) return 0 ;;
+        esac
+        pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+        hops=$((hops + 1))
+    done
+    return 1
+}
+
+# Already inside the slot: the hook under `tools/slot git push`, make verify under the hook,
+# or anything under a lockf of this lock taken by hand.
+if [ -n "${ER_SUITE_SLOT:-}" ] || ! have_lockf || held_above; then
+    exec "$@"
+fi
+mkdir -p "$dir" || exit 1
+if ! free; then
+    echo "slot: waiting; held $(note)" >&2
+fi
+ER_SUITE_SLOT="$lock"
+export ER_SUITE_SLOT
+# $0 inside is the holder's note: written on entry, emptied on the way out.
+exec lockf -k "$lock" sh -c '
+    printf "since %s by pid %s in %s: %s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "$PWD" "$*" > "$0"
+    "$@"
+    rc=$?
+    : > "$0"
+    exit $rc' "$holder" "$@"

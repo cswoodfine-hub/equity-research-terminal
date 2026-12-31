@@ -30,18 +30,28 @@ model here.
 Beside the Trading tab's board the box is also told which panels the reader has open, by
 name and company and nothing more (``on_screen``). It is told nothing a panel shows: a
 figure still has to be read through a tool.
+
+The Ask tab's own page (``"page": "ask"`` in the context) gets three things more. A
+question picked from its opening screen (``ask_board.py``) has its reads made before the
+model is asked, so the figures on the card and in the answer are the same ones. The answer
+comes back laid out with each figure traced to the read it is in (``ask_answer.py``). And
+it carries a picture cut from those reads. None of the three is the model's.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
+import ask_answer
+import ask_board
 import llm
 import mcp_tools
 
@@ -68,9 +78,10 @@ STYLE = (
     "tables wider than four columns, and no preamble about what you are going to do. "
     "Write in sentence case, without em dashes, direct and unhedged: lead with the number "
     "or the change. Give money with its currency, rounded to a readable figure with its "
-    "unit ($114.0m, not $113,996,479.65); never round a per-share value, a price or a "
-    "probability, and give a probability as a percentage. Any other figure takes one "
-    "decimal place (24.1 months, not 24.113255). "
+    "unit ($114.0m, not $113,996,479.65). A per-share value or a price takes two decimal "
+    "places ($7.61, not $7.61019188), neither more nor fewer. Give a probability as a "
+    "percentage, as the read displays it where it does. Any other figure takes one decimal "
+    "place (24.1 months, not 24.113255). "
     "Say which as-of date the figures carry, once. "
     "If the tools returned nothing for part of the question, say the book holds nothing "
     "on it. Never fill a gap from memory, and never state a figure no tool returned. "
@@ -81,14 +92,41 @@ STYLE = (
 )
 
 
+# What the Ask tab's page asks for on top. It sets the first sentence large and the rest in
+# paragraphs beside a picture, and prints what the reads did not hold on a line of its own.
+PAGE_STYLE = (
+    "On this page the first sentence is printed large, so make it the answer on its own, in "
+    "under thirty words. Then two to four short paragraphs of plain prose, each a step of the "
+    "reasoning, written as you would say it to a colleague. No lists unless the question asks "
+    "for one. Work out nothing you can read. If something the question needs is not in the "
+    "reads, end with one line that starts \"Not in these reads:\" and says what it is."
+)
+
+
 _EM_DASH = re.compile(r"\s*\u2014\s*")
+# A figure copied out of a read with its whole tail: money past the cent, or five places and
+# more on anything else. Four places are left: an exchange rate is quoted to four.
+_TAIL = re.compile(r"(?<![\w.,/])((?:[$\u20ac\u00a3]|(?:US|DKK|CHF|SEK) ?\$?)[-\u2212]?)?"
+                   r"(\d[\d,]*\.\d{3,})(?![\w.]*\d)")
+_UNIT = re.compile(r"\s?(?:k|m|bn|mm|tn|thousand|million|billion|trillion)\b", re.I)
+
+
+def _untailed(m) -> str:
+    money, digits = m.group(1) or "", m.group(2)
+    value, places = float(digits.replace(",", "")), len(digits.split(".")[1])
+    if places < (3 if money and not _UNIT.match(m.string, m.end()) else 5):
+        return m.group(0)
+    if value >= 1:
+        return money + f"{value:,.2f}"
+    return money + f"{value:.{2 - math.floor(math.log10(value))}f}" if value else money + "0"
 
 
 def house_style(text: str) -> str:
-    """The answer with the one mark the house style bans taken out. The prompt asks for
-    no em dashes and a model writes them anyway, about one answer in two, so the rule is
-    kept here and not left to the asking. A comma is what the sentence wanted."""
-    return _EM_DASH.sub(", ", text or "").strip()
+    """The answer with what the house style bans taken out. The prompt asks for no em dashes
+    and a model writes them anyway, about one answer in two, so the rule is kept here and not
+    left to the asking. A comma is what the sentence wanted. The same goes for a figure
+    copied out with its tail: $7.61019188466279 a share is $7.61."""
+    return _TAIL.sub(_untailed, _EM_DASH.sub(", ", text or "")).strip()
 
 
 # The panels of the Trading tab's board that the model may be told are open, and the name
@@ -97,14 +135,23 @@ def house_style(text: str) -> str:
 # prompt as they came. A panel built on the reader's own holdings is not in it and so is
 # never named, whatever CHAT_ALLOW_PORTFOLIO says: that switch offers a tool, which the
 # model has to ask for, and this would tell it unasked. The frontend's registry
-# (frontend/trading_view.PANELS) is held to this list by a test.
+# (frontend/trading_view.PANELS, and trading_tab_view's) is held to this list by a test.
 ON_SCREEN = {"price": "Price chart", "fundamentals": "Fundamentals",
              "news": "Company news",
              "results": "Latest results", "trend": "Growth and margin",
              "filings": "Filings",
              "strategy_growth": "Growth read",
              "strategy_catalysts": "Catalysts and volatility",
-             "strategy_buyouts": "Buyouts and fit"}
+             "strategy_buyouts": "Buyouts and fit",
+             # The board of 2026-12-29 (frontend/trading_tab_view.PANELS).
+             "check": "Buy or sell?", "next": "Next events", "trades": "How it trades",
+             "owners": "Who holds it", "impact": "What each event could do",
+             "like": "Past results like these",
+             "options": "What the options price, day by day",
+             "cash": "Cash and the events it reaches", "four": "Last four results",
+             "days": "Largest days of the year", "growth": "Growth read",
+             "compare": "Against its peers", "peers": "Peer table",
+             "buyouts": "Buyouts and fit"}
 ON_SCREEN_MAX = 12
 _PANEL_TICKER = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
 
@@ -194,6 +241,8 @@ def system_prompt(context: dict | None = None, today: dt.date | None = None) -> 
         lines.append(f"The analyst is on the page for {ticker}"
                      + (f" ({name})" if name else "")
                      + ". A question that names no company is about this one.")
+    if (context or {}).get("page") == "ask":
+        lines.append(PAGE_STYLE)
     page = lab_line((context or {}).get("strategy"))
     if page:
         lines.append(page)
@@ -265,17 +314,103 @@ def _history(conversation, history) -> None:
             conversation.user(text)
 
 
+def _run(name: str, args: dict, allowed: set, titles: dict, fetch) -> dict:
+    """One read: the step the page is shown, with what came back under ``data``."""
+    step = {"tool": name, "title": titles.get(name, name), "args": args}
+    try:
+        if name in mcp_tools.BY_NAME and name not in allowed:
+            raise mcp_tools.ToolError(f"{name} is not offered here")
+        data = mcp_tools.call(name, args, fetch)
+        step.update(ok=True, as_of=_as_of(data), data=data,
+                    chars=len(json.dumps(data, default=str)))
+    except mcp_tools.ToolError as exc:
+        step.update(ok=False, error=str(exc))
+    return step
+
+
+def _card_reads(card, ticker: str, allowed: set, titles: dict, fetch, today) -> list:
+    """The reads behind an opening question, made side by side before the model is asked."""
+    if not isinstance(card, str) or not fetch:
+        return []
+    asked = ask_board.wanted(card, ask_board.Reads(ticker, fetch, today))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(lambda t: _run(t[0], t[1], allowed, titles, fetch), asked))
+
+
+def _handed(steps: list) -> str:
+    """Reads already made, as the model is handed them with the question."""
+    made = [{"tool": s["tool"], "args": s["args"], "result": s["data"]}
+            for s in steps if s["ok"]]
+    return ("\n\nThese reads have been made for this question already. Answer from them, and "
+            "make another only for something they do not hold.\n"
+            + json.dumps(made, default=str)) if made else ""
+
+
+def _page(out: dict, steps: list, context: dict, fetch, today) -> dict:
+    """The parts of a reply the Ask tab draws: the answer laid out with its figures traced,
+    the picture, and each read in words. A picture that cannot be drawn is left out."""
+    good = [s for s in steps if s.get("ok")]
+    names = {}
+    for s in good:
+        for row in _named_assets(s.get("data")):
+            names.setdefault(*row)
+    for n, s in enumerate(good):
+        s["n"] = n
+    for s in steps:
+        source, tab = ask_board.SOURCES.get(s["tool"], ("the book", None))
+        s.update(src=source, tab=tab, said=ask_board.step_words(s, names))
+    try:
+        out["exhibit"] = ask_board.exhibit(steps, fetch, context.get("card"), today)
+    except Exception:
+        out["exhibit"] = None
+    if out.get("answer"):
+        out["view"] = ask_answer.layout(out["answer"], [s.get("data") for s in good])
+    return out
+
+
+def _named_assets(node, depth: int = 0):
+    """(asset_id, its short name) for every row of a read that carries both."""
+    if depth > 6:
+        return
+    if isinstance(node, dict):
+        name = node.get("asset_name") or node.get("generic_name") or node.get("name")
+        if node.get("asset_id") and isinstance(name, str):
+            yield node["asset_id"], ask_board.drug_name(name)
+        for value in node.values():
+            yield from _named_assets(value, depth + 1)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _named_assets(value, depth + 1)
+
+
 def answer(question: str, history: list | None = None, context: dict | None = None,
            fetch=None, conversation_factory=None, today: dt.date | None = None) -> dict:
     """One question answered. {"ok", "answer", "steps", "model", "provider", "rounds"},
     or {"ok": False, "reason"} where it could not be: no key, an empty question, or a
-    provider that failed. Never raises on those, so the box can say what happened."""
+    provider that failed. Never raises on those, so the box can say what happened.
+
+    Asked from the Ask tab's page the reply also carries ``view`` and ``exhibit``, and one
+    that could not be written still carries the reads and the picture of its card."""
+    steps: list = []
+    out = _answer(question, history, context or {}, fetch, conversation_factory, today, steps)
+    if (context or {}).get("page") == "ask":
+        out = _page({**out, "steps": steps}, steps, context, fetch, today)
+    for step in steps:
+        step.pop("data", None)
+    return out
+
+
+def _answer(question, history, context, fetch, conversation_factory, today, steps) -> dict:
     question = " ".join((question or "").split())
     if not question:
         return {"ok": False, "reason": "Ask a question."}
     question = question[:QUESTION_CHARS]
     offered = tools()
     allowed = {t["name"] for t in offered}
+    titles = _titles()
+    if context.get("page") == "ask" and context.get("card"):
+        steps += _card_reads(context["card"], context.get("ticker") or "", allowed, titles,
+                             fetch, today)
     factory = conversation_factory or (
         lambda system, tool_list: llm.conversation(system, tool_list, prefer=CHAT_PROVIDER,
                                                    max_tokens=MAX_TOKENS))
@@ -285,9 +420,11 @@ def answer(question: str, history: list | None = None, context: dict | None = No
         return {"ok": False, "no_provider": True,
                 "reason": f"The Ask box needs a model key and none is set: {exc}."}
     _history(conversation, history)
-    conversation.user(question)
+    # Groq's hosted model takes a few thousand characters a read, so there it makes its own.
+    small = getattr(conversation, "provider", None) == "groq"
+    conversation.user(question + ("" if small else _handed(steps)))
 
-    titles, steps, text, rounds = _titles(), [], "", 0
+    text, rounds = "", 0
     try:
         for rounds in range(1, MAX_ROUNDS + 1):
             out = conversation.step()
@@ -298,20 +435,14 @@ def answer(question: str, history: list | None = None, context: dict | None = No
             results = []
             for call in calls[:MAX_CALLS_A_ROUND]:
                 name, args = call.get("name") or "", call.get("args") or {}
-                step = {"tool": name, "title": titles.get(name, name), "args": args}
-                try:
-                    if name in mcp_tools.BY_NAME and name not in allowed:
-                        raise mcp_tools.ToolError(f"{name} is not offered here")
-                    data = mcp_tools.call(name, args, fetch)
-                    step.update(ok=True, as_of=_as_of(data),
-                                chars=len(json.dumps(data, default=str)))
-                    content, failed = data, False
-                except mcp_tools.ToolError as exc:
-                    step.update(ok=False, error=str(exc))
-                    content, failed = {"error": str(exc)}, True
-                steps.append(step)
-                results.append({"id": call.get("id"), "name": name, "content": content,
-                                "is_error": failed})
+                step = _run(name, args, allowed, titles, fetch)
+                # A read the card had already made is not listed twice.
+                if not (context.get("card") and any(
+                        s["ok"] and s["tool"] == name and s["args"] == args for s in steps)):
+                    steps.append(step)
+                results.append({"id": call.get("id"), "name": name,
+                                "content": step["data"] if step["ok"]
+                                else {"error": step["error"]}, "is_error": not step["ok"]})
             for call in calls[MAX_CALLS_A_ROUND:]:
                 # Every call the model made must be answered or the provider refuses the
                 # next turn; the ones over the limit are answered with the limit.

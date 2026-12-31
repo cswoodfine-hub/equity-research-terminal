@@ -131,6 +131,9 @@ _INCOME = (
     )),
     Line("NetIncomeLoss", "Net income", "income", "duration", role="total", candidates=(
         ("us-gaap", "NetIncomeLoss"),
+        # What a filer with no outside owners may tag instead: Solid Biosciences has tagged
+        # only this since 2021. Read only where the line above does not reach the period.
+        ("us-gaap", "ProfitLoss"),
         ("ifrs-full", "ProfitLoss"),
     )),
     Line("EarningsPerShareDiluted", "Diluted EPS", "income", "duration", role="memo",
@@ -138,11 +141,17 @@ _INCOME = (
              ("us-gaap", "EarningsPerShareDiluted"),
              ("ifrs-full", "DilutedEarningsLossPerShare"),
          )),
+    # The IFRS element is AdjustedWeightedAverageShares, the weighted average adjusted
+    # for the effects of dilutive potential shares (IAS 33). The name this line read
+    # before 2026-12-27, WeightedAverageNumberOfDilutedOrdinarySharesOutstanding, is in
+    # no release of the taxonomy, so every IFRS filer fell to its cover count or to net
+    # income over earnings per share: argenx's divisor was its 61.88mm shares in issue
+    # against 66.03mm diluted, GSK's its 4,315mm in issue, treasury shares included,
+    # against 4,117mm (audit BS-5).
     Line("WeightedAverageDilutedShares", "Diluted shares", "income", "duration",
          role="memo", additive=False, candidates=(
              ("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"),
-             ("ifrs-full",
-              "WeightedAverageNumberOfDilutedOrdinarySharesOutstanding"),
+             ("ifrs-full", "AdjustedWeightedAverageShares"),
          )),
 )
 
@@ -158,14 +167,24 @@ _BALANCE = (
     # with put Intellia's liquidity at 135m against a real 376m, and its runway at four
     # months against twelve, which is the difference between a going-concern alarm and a
     # normal financing calendar.
+    #
+    # A line's total first, then the kinds of security it is made of. The candidate that
+    # reaches the newest balance sheet wins, so a part listed ahead of the total takes the
+    # line from it: Pfizer's face line is "Short-term investments", tagged
+    # OtherShortTermInvestments ($12,448mm at 2026-09-27), and its notes tag the
+    # available-for-sale debt securities inside it ($9,118mm), which read as the whole
+    # until the order was put right (audit BS-4, 2026-12-27). Incyte's marketable
+    # securities sit under the concept that leaves accrued interest out, $579mm at
+    # 2026-09-30 that no candidate read.
     Line("ShortTermInvestments", "Short-term investments", "balance", "instant",
          candidates=(
              ("us-gaap", "ShortTermInvestments"),
-             ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+             ("us-gaap", "OtherShortTermInvestments"),
              ("us-gaap", "MarketableSecuritiesCurrent"),
+             ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+             ("us-gaap", "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"),
              ("us-gaap", "AvailableForSaleSecuritiesCurrent"),
              ("us-gaap", "DebtSecuritiesAvailableForSaleCurrent"),
-             ("us-gaap", "OtherShortTermInvestments"),
              # Debt securities held to maturity, at amortised cost. uniQure moved its runway
              # into them in Q3 2026 and tags nothing else: reading only the tags above put
              # its cash at 98m against a filed 768m (10-Q 0001104659-26-122367).
@@ -381,12 +400,24 @@ _CASHFLOW = (
              ("us-gaap", "ShareBasedCompensation"),
              ("ifrs-full", "ShareBasedPaymentsExpense"),
          )),
+    # What the shareholders were paid, which the sum of the parts takes off for the time
+    # since the balance sheet (forecast_view._dividends). An IFRS filer tags the line one
+    # of four ways. Read under the first alone, Novartis ($7,818mm in 2025), Sanofi
+    # (EUR 4,772mm) and GSK (GBP 2,564mm) had no dividend on file, and a value struck on
+    # their year-end balance sheets a year later still held it (audit BS-2, 2026-12-27).
+    # The parent's holders first, where a filer splits them from its minorities'; the
+    # plain DividendsPaid last, since a statement of changes in equity may carry the
+    # minorities' in it.
     Line("DividendsPaid", "Dividends paid", "cashflow", "duration", role="memo",
          note="Reported as a positive outflow.", candidates=(
              ("us-gaap", "PaymentsOfDividends"),
              ("us-gaap", "PaymentsOfOrdinaryDividends"),
              ("us-gaap", "PaymentsOfDividendsCommonStock"),
              ("ifrs-full", "DividendsPaidClassifiedAsFinancingActivities"),
+             ("ifrs-full",
+              "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"),
+             ("ifrs-full", "DividendsPaidClassifiedAsOperatingActivities"),
+             ("ifrs-full", "DividendsPaid"),
          )),
     Line("ShareRepurchases", "Buybacks", "cashflow", "duration", role="memo",
          note="Reported as a positive outflow.", candidates=(
@@ -408,6 +439,26 @@ _REFERENCE = (
     Line("ResearchExcludingAcquiredIprd", "R&D excluding acquired in-process cost",
          "reference", "duration", role="memo", candidates=(
              ("us-gaap", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"),
+         )),
+    # Selling and marketing, and general and administrative, where a filer shows them on
+    # lines of their own. The SG&A line above is their sum where the filer tags no
+    # combined figure (companyfacts.sga_from_parts): BioNTech files EUR 110.0mm and
+    # EUR 514.4mm for 2025 and nothing combined, so it had no SG&A on file at all, and
+    # Lantheus's SG&A read its $275.1mm of general and administrative cost without its
+    # $178.7mm of sales and marketing (audit CR-6, 2026-12-27). Kept as lines so the
+    # filer's own split is on file beside the pooled one the cost stack uses.
+    Line("SellingAndMarketingExpense", "Selling and marketing", "reference", "duration",
+         role="memo", candidates=(
+             ("us-gaap", "SellingAndMarketingExpense"),
+             ("us-gaap", "SellingExpense"),
+             ("ifrs-full", "SalesAndMarketingExpense"),
+             ("ifrs-full", "SellingExpense"),
+         )),
+    Line("GeneralAndAdministrativeExpense", "General and administrative", "reference",
+         "duration", role="memo", candidates=(
+             ("us-gaap", "GeneralAndAdministrativeExpense"),
+             ("ifrs-full", "GeneralAndAdministrativeExpense"),
+             ("ifrs-full", "AdministrativeExpense"),
          )),
     # The R&D line with acquired in-process R&D taken out wherever it sits inside it, for
     # every year, and for each year-to-date span whose in-process amount the filer tags (a

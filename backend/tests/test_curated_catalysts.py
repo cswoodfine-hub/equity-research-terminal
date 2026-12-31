@@ -309,3 +309,24 @@ def test_a_guided_readout_is_listed_and_priced_on_the_companys_date(tmp_path):
     assert (row["expected_date"], row["registry_date"], row["date_confidence"]) == (
         "2999-12-31", "2020-01-15", "quarter")
     assert row["guided_source_url"] == "https://sec.gov/x"
+
+
+def test_a_withdrawn_row_goes_while_it_is_pending_and_stays_once_resolved(tmp_path):
+    """CagriSema's renamed row stood awaiting a decision the FDA had made."""
+    conn = _book(tmp_path)
+    C.load(conn, _file(tmp_path, ROW))
+    listed = tmp_path / "withdrawn.csv"
+    listed.write_text('# a comment\nticker,catalyst_type,title,withdrawn_on,reason\n'
+                      'NVO,regulatory decision,"CagriSema (cagrilintide) decision, obesity",'
+                      '2026-12-30,renamed\n')
+    conn.execute("UPDATE catalysts SET status = 'met'")
+    assert C.withdraw(conn, listed) == 0 and len(_catalysts(conn)) == 1
+    conn.execute("UPDATE catalysts SET status = 'pending'")
+    assert C.withdraw(conn, listed) == 1 and _catalysts(conn) == []
+
+
+def test_no_withdrawn_row_is_one_the_register_still_writes():
+    wanted = {(r["ticker"], r["catalyst_type"], r["title"]) for r in C.rows()}
+    gone = {(r["ticker"], r["catalyst_type"], r["title"])
+            for r in C.rows(C.WITHDRAWN_PATH, comments=True)}
+    assert gone and not gone & wanted

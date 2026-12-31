@@ -39,6 +39,7 @@ SOURCES = ("press_ir", "press_page")
 LOOKBACK_DAYS = trial_readouts.LOOKBACK_DAYS
 MAX_PER_RUN = 150
 DUPLICATE_DAYS = 10          # a release and its filing can sit a week apart
+REPEAT_WORDS = 50         # letters of a quoted sentence that make two rows one result
 _TIMEOUT_S = 30
 # A page shorter than this is a shell or an interstitial, not a release.
 _SHELL_CHARS = 1_500
@@ -147,6 +148,65 @@ def _duplicate_of(conn, company_id, result: dict, day: str):
     return None
 
 
+def _words(quote: str | None, most: int | None = REPEAT_WORDS) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (quote or "").lower()).strip()[:most]
+
+
+def _told_twice(a: dict, b: dict) -> bool:
+    """Whether two rows whose sentences open alike are one result: within DUPLICATE_DAYS, and
+    of one drug by name or by the whole sentence, since one filing says gefurulimab where the
+    next says Klygefa."""
+    apart = dt.date.fromisoformat(a["event_date"][:10]) - dt.date.fromisoformat(b["event_date"][:10])
+    if abs(apart.days) > DUPLICATE_DAYS:
+        return False
+    x, y = trial_readouts._normalise(a["drug"]), trial_readouts._normalise(b["drug"])
+    return bool(x and y and (x in y or y in x)) or _words(a["quote"], None) == _words(b["quote"], None)
+
+
+def mark_repeats(db_path=None) -> int:
+    """Mark a result told twice. ``_duplicate_of`` looks once, when a release is read, so a
+    filing read after its release, or a second filing of the same news, counted the result
+    again: argenx's empasiprubart on 2026-12-02 and AstraZeneca's Klygefa on 2026-11-16.
+
+    Two rows are one result where the company, the phase and the outcome agree, the
+    quoted sentence opens with the same words and ``_told_twice`` holds, so two studies of one
+    drug announced together stay two. The row a resolution cites is the one kept, else the
+    first read. Writes nothing where nothing repeats."""
+    conn = db.get_connection(db_path)
+    try:
+        rows = [dict(r) for r in conn.execute(
+            """SELECT id, accession, company_id, drug, phase, outcome, event_date, quote
+                 FROM trial_readouts WHERE outcome IN ('positive', 'negative')
+                  AND drug IS NOT NULL AND quote IS NOT NULL AND event_date IS NOT NULL
+                ORDER BY id""")]
+        groups: dict = {}
+        for r in rows:
+            words = _words(r["quote"])
+            if len(words) == REPEAT_WORDS:
+                groups.setdefault((r["company_id"], r["phase"], r["outcome"], words), []).append(r)
+        marked = 0
+        for same in groups.values():
+            if len(same) < 2:
+                continue
+            cited = {r["id"]: conn.execute(
+                "SELECT 1 FROM catalyst_resolutions WHERE instr(evidence, ?) > 0 LIMIT 1",
+                (r["accession"],)).fetchone() is not None for r in same}
+            kept: list = []
+            for r in sorted(same, key=lambda x: (not cited[x["id"]], x["id"])):
+                first = next((k for k in kept if _told_twice(k, r)), None)
+                if first is None or cited[r["id"]]:
+                    kept.append(r)
+                    continue
+                conn.execute("UPDATE trial_readouts SET outcome = 'duplicate', quote = ? WHERE id = ?",
+                             (f"duplicate of {first['accession']}: {r['quote']}", r["id"]))
+                marked += 1
+        if marked:
+            conn.commit()
+        return marked
+    finally:
+        conn.close()
+
+
 def _store(conn, row: dict, result: dict | None, duplicate: str | None,
            lead: str | None = None) -> None:
     """The row for one release. The effect fields the classifier validated against this
@@ -168,7 +228,14 @@ def _store(conn, row: dict, result: dict | None, duplicate: str | None,
 
 
 def extract(db_path=None, limit: int = MAX_PER_RUN, today=None, get=None) -> dict:
-    """Read the candidate releases and record the results found. Idempotent."""
+    """Read the candidate releases, record the results found and mark any told twice.
+    Idempotent."""
+    out = _read(db_path, limit, today, get)
+    out["repeats"] = mark_repeats(db_path)
+    return out
+
+
+def _read(db_path, limit: int, today, get) -> dict:
     if llm.provider() is None:
         return {"status": "no key", "read": 0, "positive": 0, "negative": 0, "duplicate": 0,
                 "detail": "No model provider configured, so no press releases were read."}

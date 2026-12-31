@@ -73,15 +73,21 @@ def test_shares_come_from_attributable_earnings_over_the_per_share_figure():
     assert round(shares[2025] / 1e6, 1) == 803.0
 
 
-def test_balance_sheet_keeps_year_ends_and_adds_the_two_debt_maturities():
+def test_balance_sheet_keeps_year_ends_and_half_years_and_adds_the_two_debt_maturities():
+    """Each balance sheet under its own date. The half years were dropped until 2026-12-27,
+    so Roche was valued on its year-end net debt of CHF 16,160mm a year on, against
+    CHF 22,071mm at 30 June 2026 in the same workbook (audit BS-3)."""
     records = roche.parse_balance(_sheets()["balance"])
-    assert {r["period_end"] for r in records} == {"2025-12-31", "2024-12-31"}
-    debt = {r["fiscal_year"]: r["value"] for r in records if r["metric"] == "TotalDebt"}
-    assert debt[2025] == 27_430_000_000 + 4_206_000_000
-    assert debt[2024] == 30_722_000_000 + 3_932_000_000
-    equity = {r["fiscal_year"]: r["value"] for r in records
+    assert {r["period_end"] for r in records} == {
+        "2026-06-30", "2025-12-31", "2025-06-30", "2024-12-31"}
+    debt = {r["period_end"]: r["value"] for r in records if r["metric"] == "TotalDebt"}
+    assert debt["2025-12-31"] == 27_430_000_000 + 4_206_000_000
+    assert debt["2024-12-31"] == 30_722_000_000 + 3_932_000_000
+    assert debt["2026-06-30"] == 25_222_000_000 + 6_583_000_000
+    equity = {r["period_end"]: r["value"] for r in records
               if r["metric"] == "StockholdersEquity"}
-    assert equity[2025] == 37_880_000_000
+    assert equity["2025-12-31"] == 37_880_000_000
+    assert equity["2026-06-30"] == 36_716_000_000
 
 
 # --- the products ---------------------------------------------------------
@@ -198,13 +204,18 @@ def test_upsert_is_idempotent(tmp_path):
     path = _seeded(tmp_path)
     fetcher = FinancialsIrFetcher("ROG", path)
     rows = fetcher.normalise([{"bytes": _BOOK.read_bytes()}])
+    count = """SELECT COUNT(*) FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
+                WHERE a.brand_name='Ocrevus'"""
     fetcher.upsert(rows)
+    conn = db.get_connection(path)
+    once = conn.execute(count).fetchone()[0]
+    conn.close()
     fetcher.upsert(rows)
     conn = db.get_connection(path)
     try:
-        assert conn.execute(
-            """SELECT COUNT(*) FROM asset_revenue r JOIN assets a ON a.id = r.asset_id
-                WHERE a.brand_name='Ocrevus'""").fetchone()[0] == 1
+        # the year and the six quarters the sheet proves, once each, however often written
+        assert once == 7 and conn.execute(count).fetchone()[0] == once
+        assert conn.execute(count + " AND r.period = 'FY'").fetchone()[0] == 1
     finally:
         conn.close()
 
@@ -223,8 +234,16 @@ def test_the_share_count_is_written_under_the_name_the_book_reads(tmp_path):
         row = conn.execute(
             """SELECT f.value FROM financials f JOIN companies c ON c.id = f.company_id
                 WHERE c.ticker='ROG' AND f.metric='WeightedAverageDilutedShares'
-                  AND f.fiscal_year=2025""").fetchone()
+                  AND f.fiscal_year=2025 AND f.period_type='FY'""").fetchone()
         assert round(row["value"] / 1e6, 1) == 803.0
+        # And the first half's, a six-month row, which the divisor reads as the newer
+        # (forecast_view.share_count_pick): 6,871 / 8.52.
+        half = conn.execute(
+            """SELECT f.value, f.fiscal_period FROM financials f
+                 JOIN companies c ON c.id = f.company_id
+                WHERE c.ticker='ROG' AND f.metric='WeightedAverageDilutedShares'
+                  AND f.period_end='2026-06-30' AND f.period_type='YTD'""").fetchone()
+        assert round(half["value"] / 1e6, 1) == 806.5 and half["fiscal_period"] == "6M"
         # The fallback would have given 860.3mm, so the wrong branch is visibly different.
         assert round(13_799_000_000 / 16.04 / 1e6, 1) == 860.3
         # The reader takes this branch rather than the fallback, which is the whole point.
@@ -275,7 +294,9 @@ def test_a_balance_sheet_line_is_stored_as_an_instant(tmp_path):
     for metric in ("TotalDebt", "CashAndEquivalents", "ShortTermInvestments"):
         assert rows[metric]["period_type"] == "instant" and rows[metric]["fiscal_period"] is None
     assert rows["Revenues"]["period_type"] == "FY"            # a flow stays a year
+    assert round((rows["TotalDebt"]["value"] - rows["CashAndEquivalents"]["value"]
+                  - rows["ShortTermInvestments"]["value"]) / 1e6) == 16_160
+    # The newest balance sheet is the half year's, and net debt is read on it.
     built = cashflow.build_cashflow(path, "ROG")
-    assert built["net_debt"] == (rows["TotalDebt"]["value"] - rows["CashAndEquivalents"]["value"]
-                                 - rows["ShortTermInvestments"]["value"])
-    assert round(built["net_debt"] / 1e6) == 16_160
+    assert built["inputs"]["balance_sheet_as_of"] == "2026-06-30"
+    assert round(built["net_debt"] / 1e6) == 22_071

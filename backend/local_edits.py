@@ -46,6 +46,11 @@ EDITS = DATA / "local_edits.csv"
 RESOLUTIONS = DATA / "local_resolutions.csv"
 # The writes a seed load makes, which the seed files carry already.
 SEEDED = ("initial_seed", "seed_correction", "seed_retraction")
+# The sources of an "unknown" a rule made from dates alone, with no result read: the
+# calendar's (no announced result and no registry move inside the window) and the Phase 1
+# backfill's hold of 2026-12-10. Where a book holds such a readout open, its dates have
+# moved since, and they stand (apply_resolutions).
+AUTOMATIC_UNKNOWN = ("calendar", "phase1:held")
 EDIT_FIELDS = ("ticker", "asset", "indication", "region", "scenario", "key", "year",
                "value", "text_value", "unit", "source", "note", "reason", "changed_by",
                "changed_at", "rationale",
@@ -122,6 +127,81 @@ def hand_edits(conn) -> list:
         rows = conn.execute(query.format(provenance="NULL AS origin, NULL AS event_id,"
                                                     " NULL AS rule_id"), SEEDED).fetchall()
     return [dict(r) for r in rows]
+
+
+def seed_loads(new, local_path) -> list:
+    """Seed loads made on this Mac that the new book does not hold, as rows to write.
+
+    A pull request's seeds reach the published book only at the next refresh, so a live
+    update loads them onto this Mac's book by hand. ``hand_edits`` leaves seed loads out,
+    since the seed files carry them, and the swap therefore dropped them: a book the run
+    published from a checkout taken before the merge, or a pulse pass that reseeds
+    nothing, put the new code on the old seeds until the next morning (accuracy swarm,
+    the verifier's missed item under SM-1).
+
+    A row comes across where its latest write here is a seed load, the new book reads it
+    differently, and the new book last wrote it before this Mac did. One the new book
+    wrote later is the new book's: an older seed must never undo a newer one. ``new`` is
+    a connection to the new book; this Mac's book is attached beside it."""
+    marks = ",".join("?" * len(SEEDED))
+    new.execute("ATTACH DATABASE ? AS here", (str(local_path),))
+    try:
+        rows = new.execute(
+            f"""WITH latest AS (
+                    SELECT e.*, ROW_NUMBER() OVER (
+                        PARTITION BY e.asset_id, IFNULL(e.indication_id, 0), e.region,
+                                     e.scenario, e.key, IFNULL(e.year, 0)
+                        ORDER BY e.changed_at DESC, e.id DESC) AS n
+                      FROM here.assumption_edits e),
+                mine AS (
+                    SELECT c.ticker, COALESCE(x.brand_name, x.generic_name) AS asset,
+                           i.name AS indication, a.region, a.scenario, a.key, a.year,
+                           a.value, a.text_value, a.unit, a.source, a.note, l.reason,
+                           l.changed_by, l.changed_at, l.rationale
+                      FROM latest l
+                      JOIN here.assumptions a ON a.asset_id = l.asset_id
+                       AND IFNULL(a.indication_id, 0) = IFNULL(l.indication_id, 0)
+                       AND a.region = l.region AND a.scenario = l.scenario
+                       AND a.key = l.key AND IFNULL(a.year, 0) = IFNULL(l.year, 0)
+                      JOIN here.assets x ON x.id = a.asset_id
+                      JOIN here.companies c ON c.id = x.owner_company_id
+                      LEFT JOIN here.indications i ON i.id = a.indication_id
+                     WHERE l.n = 1 AND l.op != 'delete'
+                       AND COALESCE(l.reason, '') IN ({marks}))
+                SELECT DISTINCT m.* FROM mine m
+                  JOIN main.companies c2 ON c2.ticker = m.ticker
+                  JOIN main.assets x2 ON x2.owner_company_id = c2.id
+                   AND (x2.brand_name = m.asset OR x2.generic_name = m.asset)
+                  LEFT JOIN main.indications i2 ON i2.name = m.indication
+                  LEFT JOIN main.assumptions a2 ON a2.asset_id = x2.id
+                   AND IFNULL(a2.indication_id, 0) = IFNULL(i2.id, 0)
+                   AND a2.region = m.region AND a2.scenario = m.scenario
+                   AND a2.key = m.key AND IFNULL(a2.year, 0) = IFNULL(m.year, 0)
+                 WHERE (m.indication IS NULL OR i2.id IS NOT NULL)
+                   AND NOT (a2.asset_id IS NOT NULL
+                            AND (a2.value IS m.value OR ABS(a2.value - m.value) < 1e-9)
+                            AND IFNULL(a2.text_value, '') = IFNULL(m.text_value, ''))
+                   AND IFNULL((SELECT MAX(e2.changed_at) FROM main.assumption_edits e2
+                                WHERE e2.asset_id = x2.id
+                                  AND IFNULL(e2.indication_id, 0) = IFNULL(i2.id, 0)
+                                  AND e2.region = m.region AND e2.scenario = m.scenario
+                                  AND e2.key = m.key
+                                  AND IFNULL(e2.year, 0) = IFNULL(m.year, 0)), '')
+                       < m.changed_at
+                 ORDER BY m.ticker, m.asset, m.key""", SEEDED).fetchall()
+    finally:
+        new.commit()
+        new.execute("DETACH DATABASE here")
+    out = []
+    for row in rows:
+        row = dict(row)
+        # Written back as the seed's own correction, so the reconcile still owns the row
+        # and a later change to the file reaches it.
+        row["reason"] = "seed_correction"
+        row["rationale"] = (f"a seed load on this Mac at {row['changed_at']}, carried at the"
+                            " swap: the new book last wrote this row before it")
+        out.append(row)
+    return out
 
 
 def resolutions(conn) -> list:
@@ -284,6 +364,16 @@ def apply_resolutions(conn, path=None) -> dict:
         if row["outcome"] not in ("met", "missed", "unknown"):
             held += 1
             continue
+        # A rule's "unknown" from dates alone is not carried onto a readout this book
+        # holds pending. The rules read the same dates on both writers, so where this book
+        # holds it open its dates have moved since, and they stand. Carried, they closed 12
+        # readouts on the Mac each morning that the run had reopened, and the Mac's travel
+        # closed them again on the runner: the two books never met (SM-7). A result read,
+        # a stopped study or a person's ruling is still carried.
+        if (row["outcome"] == "unknown" and row.get("source") in AUTOMATIC_UNKNOWN
+                and (cat["status"] or "pending") == "pending"):
+            held += 1
+            continue
         # An unknown is the one close an observation overturns (catalyst_outcomes).
         if (cat["status"] or "pending") != "pending" and not (
                 cat["status"] == "unknown" and row["outcome"] in ("met", "missed")):
@@ -387,8 +477,13 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     ``apply_edits``, which logs each as the hand edit it is, so the guard still finds it
     on the next sync and ``make export-edits`` still exports it. Every readout resolution
     on this Mac goes with them through ``apply_resolutions``, which closes only what the
-    new book holds pending and reopens only what a person reopened here. Only the named
-    edits travel: the published book's own values stand everywhere else."""
+    new book holds pending and reopens only what a person reopened here. So does what the
+    Mac read, which the published book never holds: readout timing's documents and
+    statements, so the next reading pass reads only what is new and the statements keep
+    travelling, with the Mac's timing register put back on the readouts it dates
+    (``readout_timing.carry``), and the Mac's own model reads (``read_log.carry``). Only
+    the named edits travel and only the register's dates are put back: the published
+    book's own values stand everywhere else."""
     work = pathlib.Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
     edits_path, res_path = work / "carry_edits.csv", work / "carry_resolutions.csv"
@@ -407,6 +502,12 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
     new = db.get_connection(new_path)
     try:
         got = apply(new, edits_path, res_path)
+        # And the seed loads made here that the new book does not hold (seed_loads):
+        # a live update's hand-loaded seeds, which the guard does not name.
+        seeds_path = work / "carry_seeds.csv"
+        _write(seeds_path, EDIT_FIELDS, seed_loads(new, local_path))
+        got["seeds"] = apply_edits(new, seeds_path)
+        seeds_path.unlink()
         # Every event this book holds, whoever saw it: first sight survives the swap.
         # And every verdict given on the review list here, after the resolutions it may
         # name are carried (review.travelling).
@@ -414,12 +515,24 @@ def carry(local_path, new_path, pairs, work_dir) -> dict:
         local = db.get_connection(local_path)
         try:
             got["events"] = {"merged": events.merge(local, new)}
+            # And the items of FDA's and EMA's feeds the watch read here, which the run's
+            # own read may not hold: without them the first pass after a swap found them
+            # new again and ran every reader (news_fda.carry_feeds).
+            from fetchers import news_fda
+            got["feeds"] = news_fda.carry_feeds(local, new)
             got["reviews"] = review.apply_travelled(new, review.travelling(local))
             # And the acquired models written here, with any withdrawn since.
             import acquired_models
             with tempfile.TemporaryDirectory() as tmp:
                 acquired_models.export_into(pathlib.Path(tmp))
                 got["models"] = acquired_models.apply_folder(new, pathlib.Path(tmp))
+            # And what the Mac read: readout timing's documents and statements, then its
+            # register on the new book, and its own model reads. Both soft, so neither can
+            # cost the edits and resolutions above.
+            import read_log
+            import readout_timing
+            got["timing"] = readout_timing.carry(local, new)
+            got["model_reads"] = read_log.carry(local, new)
         finally:
             local.close()
         new.commit()

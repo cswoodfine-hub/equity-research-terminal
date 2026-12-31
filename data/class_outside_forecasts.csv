@@ -1,0 +1,13 @@
+# Outside forecasts of a crowded class, shown beside the book's own class total as a
+# cross-check that never binds (backend/class_view.py, roadmap R5, audit W3-05).
+#
+# The bound on a class comes from its population (backend/pool_crowding.py). A broker's
+# market forecast used as the bound would make every member's revenue broker-set,
+# provenance C, which is what R5 removes; so these rows are drawn, never applied. Each is
+# the firm's public summary, read in full on the day stated, not the research note.
+# Figures in billions of US dollars. us_treated_pct is the share of the US population the
+# firm counts as treated in that year, where it states one.
+group_key,publisher,published,year,low_usd_bn,base_usd_bn,high_usd_bn,scope,us_treated_pct,url,read_on,note
+obesity,Morgan Stanley Research,2026-04-22,2035,170,190,240,"global market for treatments of type 2 diabetes and obesity; $79bn in 2025",0.30,https://www.morganstanley.com/insights/articles/glp1-weight-loss-market-may-double-190-billion-2035,2026-12-26,"base case, with a conservative and an optimistic case; nearly 30% of the obese or diabetic US population treated by 2035"
+obesity,Morgan Stanley Research,2026-04-22,2025,,79,,"global sales of treatments of type 2 diabetes and obesity recorded in 2025",0.06,https://www.morganstanley.com/insights/articles/glp1-weight-loss-market-may-double-190-billion-2035,2026-12-26,"about 6% of the obese or diabetic US population treated in 2025"
+obesity,Goldman Sachs Research,2025-05-22,2030,,95,,"global market for anti-obesity drugs, cut from $130bn; a US peak of $70bn and $50bn outside the US",,https://www.goldmansachs.com/insights/articles/the-anti-obesity-drug-market-may-prove-smaller-than-expected,2026-12-26,"obesity only, so it reads against the class's obesity lines"

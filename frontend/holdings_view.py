@@ -1,25 +1,35 @@
-"""Your holdings: the user's own Trading 212 account beside the model, on the Universe tab.
+"""Your holdings: the user's own Trading 212 account beside the model, on the Holdings tab.
 
-Reads ``/portfolio/performance`` and ``/portfolio/mine`` (backend/my_portfolio.py), both
-live and never cached by the API; held here so a rerun does not call Trading
-212 again within five minutes. Every figure is from the payloads; nothing here computes one. The model's view
-beside a holding is the model's, not a recommendation to buy or sell.
+The tab is one screen, drawn by ``components/holdingsboard`` from one read,
+``/portfolio/board`` (backend/holdings_board.py; docs/design/holdings.md). Where that read
+fails, or with ``ER_HOLDINGS_BOARD=0``, the page it replaced is drawn instead: the trades
+from ``/portfolio/journal``, then the account from ``/portfolio/performance`` and
+``/portfolio/mine`` (backend/my_portfolio.py).
+
+All are live and never cached by the API; they are held here so a rerun does not call
+Trading 212 again within five minutes. Every figure is from the payloads; nothing here
+computes one. The model's view beside a holding is the model's, not a recommendation to buy
+or sell.
 """
 
 from __future__ import annotations
 
 # Bumped when the tab's layout changes, for a server that holds the module in memory.
-REVISION = 4
+REVISION = 6
 
 import datetime as _dt
+import hashlib
 import json
+import os
 import urllib.error
 import urllib.request
+from contextlib import nullcontext
 from html import escape
 from zoneinfo import ZoneInfo as _ZoneInfo
 
 import streamlit as st
 
+import holdings_lock
 import odds_text as OT
 
 _CSS = """<style>
@@ -53,7 +63,7 @@ _CSS = """<style>
   font-size:10px;color:var(--muted)}
 .hd .hd-c .xl{position:absolute;top:calc(100% + 4px);font-size:10px;color:var(--muted)}
 .hd .hd-c .cap{font-size:11px;color:var(--muted)}
-.hd .hd-t{max-height:calc(100vh - 530px);overflow:auto;border-top:1px solid var(--rule)}
+.hd .hd-t{max-height:calc(100vh - 530px + var(--bar-saved, 0px));overflow:auto;border-top:1px solid var(--rule)}
 .hd table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
   table-layout:fixed;border:none}
 .hd table th,.hd table td{border-left:none;border-right:none;border-top:none}
@@ -446,7 +456,51 @@ def journal_html(journal: dict | None) -> str:
     return "".join(out)
 
 
+def _board(api_base: str) -> bool:
+    """The tab on one screen. False where its read fails, for the page below to be drawn."""
+    # No spinner over a board already up: it would push the board down the page.
+    wait = nullcontext() if _BOARD in st.session_state else st.spinner(
+        "Reading your Trading 212 account")
+    try:
+        with wait:
+            payload = _read(api_base, "/portfolio/board")
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+    if not payload.get("ok") or not payload.get("acct"):
+        return False
+    from components import holdingsboard
+    stamp = hashlib.sha1(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    holdingsboard.show(payload, stamp=stamp, key=_BOARD)
+    return True
+
+
+_BOARD, _HEARD = "holdingsboard", "holdings_heard"
+
+
+def _hear() -> None:
+    """What the board last said, taken once: to lock, or that it is in use. Read before the
+    lock is looked at, so that Lock takes the account off the page in the run it starts."""
+    heard = st.session_state.get(_BOARD)
+    if not isinstance(heard, dict) or heard.get("nonce") == st.session_state.get(_HEARD):
+        return
+    st.session_state[_HEARD] = heard.get("nonce")
+    if heard.get("lock"):
+        holdings_lock.shut()
+    else:
+        holdings_lock.used()
+
+
+# A fragment, so that a passcode given or the board's Lock button runs this tab and not the
+# whole app, which on Streamlit 1.50 draws every tab again.
+@st.fragment
 def render(api_base: str) -> None:
+    _hear()
+    # Nothing is asked of the API until the passcode is given (holdings_lock.py).
+    if not holdings_lock.gate():
+        return
+    if os.getenv("ER_HOLDINGS_BOARD") != "0" and _board(api_base):
+        return
+    holdings_lock.button()
     # The trades the terminal led to lead the tab; the whole account is folded under them,
     # since most of it was bought before the terminal existed.
     try:

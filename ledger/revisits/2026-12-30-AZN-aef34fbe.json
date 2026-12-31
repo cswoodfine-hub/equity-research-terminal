@@ -1,0 +1,24 @@
+{
+ "id": "aef34fbe",
+ "ticker": "AZN",
+ "opened_at": "2026-12-30T03:08:37Z",
+ "by": "fix list thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "the fix list of 29 December 2026",
+ "scope": "oleclumab, savolitinib, sonesitatug, and the sales printed in six other groups",
+ "note": "Set off by errors the redesign threads found, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-29",
+  "fair_value": 187.78547169243876,
+  "price": 178.17999267578125,
+  "price_date": "2026-12-28",
+  "gap": 0.053908852909966054
+ },
+ "closed_at": "2026-12-30T03:08:37Z",
+ "before": 182.443,
+ "after": 185.0817,
+ "direction": "up",
+ "change_pct": 0.014463147393980585,
+ "change_ref": "claude/project-thread-xfdqww",
+ "close_note": "Measured on the book published 29 Dec 2026, main f54a9ae against this branch; each change is in docs/changes/claude-project-thread-xfdqww.md"
+}

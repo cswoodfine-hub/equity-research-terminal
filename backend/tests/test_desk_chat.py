@@ -384,13 +384,20 @@ def test_the_api_names_every_panel_the_board_can_show_and_names_it_the_same():
     frontend = pathlib.Path(__file__).resolve().parents[2] / "frontend"
     if str(frontend) not in sys.path:
         sys.path.insert(0, str(frontend))
+    import trading_tab_view
     import trading_view
     # The Ask box is a panel, and the box is not something on screen to be told of.
     public = {p["id"]: p["title"] for p in trading_view.PANELS
               if not p["private"] and p["id"] != trading_view.ASK}
     private = {p["id"] for p in trading_view.PANELS if p["private"]}
-    assert D.ON_SCREEN == public
-    assert not private & set(D.ON_SCREEN)
+    # The board since 2026-12-29 and the page it falls back to: one list tells of both, and a
+    # panel on both keeps the name it had.
+    board = {k: p[0] for k, p in trading_tab_view.PANELS.items()
+             if k not in trading_tab_view.UNNAMED}
+    assert D.ON_SCREEN == {**board, **public}
+    assert not private & (set(D.ON_SCREEN) | set(trading_tab_view.PANELS))
+    assert not set(trading_tab_view.UNNAMED) & set(D.ON_SCREEN)
+    assert trading_tab_view.MAX_PANELS == D.ON_SCREEN_MAX
     assert D.ON_SCREEN_MAX == trading_view.MAX_PANELS
     assert D._PANEL_TICKER.pattern == trading_view.TICKER.pattern
 
@@ -427,3 +434,93 @@ def test_the_system_prompt_carries_the_lab_line_only_when_the_page_sends_it():
     with_page = D.system_prompt({"strategy": {"tab": "record"}})
     assert "Strategy lab, on Record" in with_page
     assert "Strategy lab" not in D.system_prompt({"ticker": "LLY"})
+
+
+# --- the Ask tab's own page -----------------------------------------------------------
+def _dyne():
+    import test_ask_board
+    return test_ask_board.saved()
+
+
+_ASK = {"ticker": "DYN", "name": "Dyne Therapeutics, Inc.", "page": "ask"}
+
+
+def test_a_picked_question_has_its_reads_made_before_the_model_is_asked():
+    talk = Scripted([{"text": "Yes. It holds $1,134m, enough for 24.1 months.", "calls": []}])
+    out = D.answer("Is the next readout funded?", None, {**_ASK, "card": "funded"},
+                           fetch=_dyne(), conversation_factory=talk,
+                           today=dt.date(2026, 12, 29))
+    assert [s["tool"] for s in out["steps"]] == ["lens_runway", "lens_gates"]
+    handed = talk.turns[-1][1]
+    assert handed.startswith("Is the next readout funded?") and "1134386000" in handed
+    assert out["exhibit"]["kind"] == "runway"
+    assert (out["view"]["matched"], out["view"]["stated"]) == (2, 2)
+    assert out["steps"][0]["tab"] and out["steps"][0]["src"]
+    # The reads themselves stay behind: the page gets what they were, not all they held.
+    assert all("data" not in s for s in out["steps"])
+
+
+def test_a_model_with_a_short_memory_is_not_handed_the_reads():
+    talk = Scripted([{"text": "Yes.", "calls": []}])
+    talk.provider = "groq"
+    D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                     conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert talk.turns[-1] == ("user", "Funded?")
+
+
+def test_with_no_key_a_picked_question_still_brings_its_reads_and_picture():
+    def none(system, tools):
+        raise RuntimeError("no key")
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=none, today=dt.date(2026, 12, 29))
+    assert out["ok"] is False and out["no_provider"] is True
+    assert out["exhibit"]["kind"] == "runway" and len(out["steps"]) == 2
+    assert "view" not in out
+
+
+def test_a_read_the_card_made_is_not_listed_again_when_the_model_repeats_it():
+    talk = Scripted([{"text": "", "calls": [_call("lens_runway", ticker="DYN")]},
+                     {"text": "Yes.", "calls": []}])
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert [s["tool"] for s in out["steps"]] == ["lens_runway", "lens_gates"]
+
+
+def test_an_unknown_card_is_a_typed_question():
+    talk = Scripted([{"text": "Fine.", "calls": []}])
+    out = D.answer("Hello?", None, {**_ASK, "card": "nonsense"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert out["ok"] and out["steps"] == [] and out["exhibit"] is None
+
+
+def test_the_other_boxes_get_the_answer_they_always_got():
+    """The Trading and Strategy boxes send no page, so nothing is added to a reply there."""
+    talk = Scripted([{"text": "It holds $1,134m.", "calls": []}])
+    out = D.answer("Cash?", None, {"ticker": "DYN", "card": "funded"}, fetch=_dyne(),
+                           conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert out["steps"] == [] and "view" not in out and "exhibit" not in out
+    assert D.PAGE_STYLE not in talk.system
+
+
+@pytest.mark.parametrize("said, printed", [
+    ("It is worth $7.61019188466279 a share.", "It is worth $7.61 a share."),
+    ("Up $1,187.794 or -$3.5049999.", "Up $1,187.79 or -$3.50."),
+    ("Odds of 6.4070912%, 0.06407091 as a fraction.",
+     "Odds of 6.41%, 0.0641 as a fraction."),
+    ("24.113255474918027 months.", "24.11 months."),
+    ("DKK 143.98765 a share", "DKK 143.99 a share"),
+    # Left alone: a rate quoted to four places, money in its unit, codes, versions, dates.
+    ("1.0851 dollars to the euro, $1.134bn, $12.40, NCT05481879, v1.2.3456, 2026-12-29",
+     "1.0851 dollars to the euro, $1.134bn, $12.40, NCT05481879, v1.2.3456, 2026-12-29"),
+])
+def test_a_figure_copied_out_with_its_tail_is_rounded(said, printed):
+    assert D.house_style(said) == printed
+
+
+def test_a_rounded_figure_is_still_traced_to_its_read():
+    talk = Scripted([{"text": "It holds $1,134.386000001m. That is 24.113255474918 months.",
+                      "calls": []}])
+    out = D.answer("Funded?", None, {**_ASK, "card": "funded"}, fetch=_dyne(),
+                   conversation_factory=talk, today=dt.date(2026, 12, 29))
+    assert "24.11 months" in out["answer"] and "$1,134.39m" in out["answer"]
+    assert (out["view"]["matched"], out["view"]["stated"]) == (2, 2)

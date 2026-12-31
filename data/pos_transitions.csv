@@ -35,6 +35,10 @@
 #              identified by the report through Trialtrove, 767 of 12,728 transitions.
 #              Not inferred here from a title: a caller applies it only where a person
 #              has recorded that the trial selected patients on one.
+#   class      Figure 9, page 15. Only the biosimilar row: copies of a licensed biologic. Read
+#              for an asset with a biosimilar row recorded by hand, in place of its area and
+#              every other cut (the owner's decision of 2026-12-30). Phase 2 to 3 rests on 4
+#              programmes and is never used.
 cut,group,transition,pos,n,source
 area,Hematology,p1_to_p2,0.696,92,Figure 2 p7
 area,Hematology,p2_to_p3,0.481,106,Figure 2 p7
@@ -168,3 +172,7 @@ biomarker,No biomarkers,p1_to_p2,0.520,4000,Figure 11 p18
 biomarker,No biomarkers,p2_to_p3,0.283,4784,Figure 11 p18
 biomarker,No biomarkers,p3_to_nda,0.571,1799,Figure 11 p18
 biomarker,No biomarkers,nda_to_approval,0.903,1378,Figure 11 p18
+class,Biosimilar,p1_to_p2,0.800,60,Figure 9 p15
+class,Biosimilar,p2_to_p3,0.500,4,Figure 9 p15
+class,Biosimilar,p3_to_nda,0.864,81,Figure 9 p15
+class,Biosimilar,nda_to_approval,0.932,132,Figure 9 p15

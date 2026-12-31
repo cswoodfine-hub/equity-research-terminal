@@ -66,22 +66,26 @@ def sentence(entry: dict, acquirer_name: str | None = None) -> str:
     return (f"{entry['asset']} is held in {who}'s book, but {who} has not completed its "
             f"acquisition of {entry['target']}: the deal was agreed on "
             f"{entry['announced']} for {entry['terms']}, and no completion has been "
-            f"filed. The company's value counts the asset and takes the price off, and "
-            f"states its value without the deal beside it.")
+            f"filed. Until it closes the company's value holds the deal at its price on "
+            f"both sides, so it adds and takes nothing; what the book makes of the assets "
+            f"is stated beside it.")
 
 
 _FORMS = {"inc", "incorporated", "corp", "corporation", "co", "company", "plc", "ag",
-          "sa", "se", "nv", "ltd", "limited", "llc", "holdings", "group", "and"}
+          "sa", "se", "nv", "a/s", "ltd", "limited", "llc", "holding", "holdings", "group",
+          "and", "&"}
 _TRADES = {"pharmaceuticals", "pharmaceutical", "therapeutics", "biosciences",
            "biotherapeutics", "pharma"}
+_PLAIN = {"united", "structure", "solid", "century", "fate"}    # words before they are companies
 
 
 def short_name(name: str | None) -> str | None:
-    """A company as a sentence names it: "Vertex Pharmaceuticals Inc" reads "Vertex"."""
+    """A company as a sentence names it: "Vertex Pharmaceuticals Inc" reads "Vertex",
+    "Merck & Co Inc" reads "Merck", and United Therapeutics keeps both its words."""
     words = (name or "").replace(",", " ").split()
-    while words and words[-1].lower().strip(".") in _FORMS:
+    while words and words[-1].lower().replace(".", "") in _FORMS:
         words.pop()
-    if len(words) > 1 and words[-1].lower() in _TRADES:
+    if len(words) > 1 and words[-1].lower() in _TRADES and " ".join(words[:-1]).lower() not in _PLAIN:
         words.pop()
     return " ".join(words) or name
 

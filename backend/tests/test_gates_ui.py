@@ -553,7 +553,8 @@ def api_up() -> bool:
 
 
 @pytest.mark.skipif(not api_up(), reason="ER_TOOL_APPTEST is unset or the API is down")
-def test_the_forecast_tab_has_a_next_gate_layer_for_a_pipeline_asset_only():
+def test_the_forecast_tab_has_a_next_gate_layer_for_a_pipeline_asset_only(monkeypatch):
+    monkeypatch.setenv("ER_FORECAST_PAGE", "0")          # the card behind the switch
     from streamlit.testing.v1 import AppTest
 
     def page(asset_id):

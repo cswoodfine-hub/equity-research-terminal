@@ -271,11 +271,13 @@ def seed_text(draft: dict, brand: str, today: dt.date) -> str:
 
 def _value(db_path: str, ticker: str) -> dict:
     """The company's sum on the book at db_path: equity a share, the modelled assets'
-    value, and the deals counted."""
+    value, a pending deal's among them though the headline holds it at its price, and the
+    deals agreed."""
     import forecast_view
     s = (forecast_view.company_verdict(db_path, ticker) or {}).get("sotp") or {}
     return {"equity_per_share": s.get("equity_per_share"),
-            "assets_rnpv": sum((s.get(k) or {}).get("rnpv") or 0.0 for k in ("pipeline", "marketed")),
+            "assets_rnpv": (sum((s.get(k) or {}).get("rnpv") or 0.0 for k in ("pipeline", "marketed"))
+                            + ((s.get("pending") or {}).get("assets_rnpv") or 0.0)),
             "pending": s.get("pending") or {}}
 
 

@@ -604,6 +604,12 @@ def tick(db_path=None, state: dict | None = None, now: dt.datetime | None = None
 CODE_CHANGED = 3        # the exit status that asks run.sh for a fresh watch
 
 
+def _say(line: str) -> None:
+    """A line for the watch's log, with the time on it. The travel lines had none, so a
+    push that failed for days could not be dated from the log (FR-5)."""
+    print(f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC  {line}", flush=True)
+
+
 def code_stamp(root: pathlib.Path | None = None) -> float:
     """The newest modification time among the backend's own modules. The API reloads
     itself when one is saved; the watch has no reloader, and left alone it read the
@@ -630,14 +636,32 @@ def loop(db_path=None, every_minutes: float | None = None, first_after: float = 
     done = 0
     while ticks is None or done < ticks:
         for line in tick(db_path, state):
-            print(line, flush=True)
+            _say(line)
         try:
             import one_writer
             sent = one_writer.maybe_push(state, time.time())
         except Exception as exc:                                     # noqa: BLE001
             sent = f"travel: {type(exc).__name__}: {exc}"
         if sent:
-            print(sent, flush=True)
+            _say(sent)
+        # Each value input against its limit, once an hour, and a notification for an
+        # alert the owner has switched on (freshness.py). Never the reason the loop stops.
+        try:
+            import freshness
+            freshness.note_travel(state, sent, time.time())
+            for line in freshness.watch_tick(state, db_path):
+                _say(line)
+        except Exception as exc:                                     # noqa: BLE001
+            _say(f"freshness: {type(exc).__name__}: {exc}"[:200])
+        # The book follows the published one on state: the live head where the sync can
+        # read it, and a quiet look for a newer book every half hour (sync_watch.py).
+        try:
+            import sync_watch
+            sync_watch.keep_head(state)
+            for line in sync_watch.look(state, time.time()):
+                _say(line)
+        except Exception as exc:                                     # noqa: BLE001
+            _say(f"sync look: {type(exc).__name__}: {exc}"[:200])
         done += 1
         if code_stamp() > started:
             print("watch: the backend's code changed; stopping for a fresh start",

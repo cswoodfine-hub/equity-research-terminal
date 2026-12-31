@@ -34,6 +34,7 @@ Big pharma owners only for now, the same rule as the engine split.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections import defaultdict
@@ -60,6 +61,9 @@ _SYNONYMS = {"cancer": "neoplasm", "cancers": "neoplasm", "carcinoma": "neoplasm
              "tumors": "neoplasm", "tumour": "neoplasm", "tumours": "neoplasm",
              "mellitus": None}
 _PLACEBO = re.compile(r"\b(placebo|vehicle|sham|dummy)\b", re.I)
+# "PBO QD", "Pbo+Palbo+Fulv": a placebo written short. Read only once the arm is known to be
+# the trial's one comparator, and never in a sequence ("PBO/PBO/EW") that ends on the drug.
+_PBO = re.compile(r"^(?!.*/).*\bpbo\b", re.I)
 # An arm the sponsor names as the control, which in oncology is rarely a placebo.
 _CONTROL = re.compile(r"\b(standard of care|soc|control|best supportive care|"
                       r"investigator'?s choice|physician'?s choice|observation|"
@@ -92,6 +96,26 @@ def condition_matches(condition: str, indication: str) -> bool:
     if ("non" in ind) != ("non" in cond):
         return False            # small cell is not non-small cell, Hodgkin not non-Hodgkin
     return len(ind & cond) / len(ind) >= CONDITION_MATCH
+
+
+# A disease the condition match cannot part from the page's own, since both sit under one
+# broader name: (the page's indication, a study of the other disease, unless it says this).
+# "Lung Neoplasms" is grouped with non-small cell lung cancer and matches a small cell
+# study; "Juvenile Rheumatoid Arthritis" holds every word of the adult disease.
+_OTHER_DISEASE = (
+    (re.compile(r"non[- ]small[- ]cell", re.I), re.compile(r"small[- ]cell", re.I),
+     re.compile(r"non[- ]?small", re.I)),
+    (re.compile(r"^(?!.*juvenile).*rheumatoid", re.I), re.compile(r"\bjuvenile\b", re.I), None),
+)
+
+
+def another_disease(lead: str | None, title: str | None, names: list[str]) -> bool:
+    """Whether a study's first condition or title says it is of a sister disease of the
+    page's, not of the page's own."""
+    text = f"{lead or ''} {title or ''}"
+    return any(any(page.search(n or "") for n in names) and other.search(text)
+               and not (unless and unless.search(text))
+               for page, other, unless in _OTHER_DISEASE)
 
 
 def is_placebo(title: str | None, names=()) -> bool:
@@ -249,7 +273,8 @@ def comparator(arms: list[dict], names) -> tuple[dict | None, str | None]:
                            for a in core if a is not others[0])
         if by_plain and _DEV_CODE.search(others[0]["group_title"] or ""):
             return None, None
-        return others[0], "comparator"
+        return others[0], ("placebo" if _PBO.search(others[0]["group_title"] or "")
+                           else "comparator")
     return None, None
 
 
@@ -309,6 +334,14 @@ def _members(conn, indication_id: int) -> list[dict]:
     if own:
         out[own["id"]] = own["name"]
     return [{"id": k, "name": v} for k, v in out.items()]
+
+
+def _has_class(conn, indication_id: int) -> bool:
+    try:
+        import class_view
+        return class_view.available(pool_crowding.group_of(conn, indication_id))
+    except Exception:                           # noqa: BLE001 - a view, never a refusal
+        return False
 
 
 def indications(db_path=None, limit: int = 250) -> list[dict]:
@@ -433,6 +466,8 @@ def candidates(conn, members: list[dict]) -> dict:
             if not (any(condition_matches(c, n) for c in lead for n in names)
                     or any(condition_matches(r["title"] or "", n) for n in names)):
                 continue
+            if another_disease(lead[0] if lead else None, r["title"], names):
+                continue
             if r["phase"] not in LATE and r["asset_id"] not in found:
                 continue            # an early study alone does not make a candidate
             add(r["asset_id"], "trial", r["phase"] if r["phase"] in _PHASE_RANK else None)
@@ -478,19 +513,106 @@ def candidates(conn, members: list[dict]) -> dict:
             if v.get("is_marketed") or v["phase_here"] in LATE or "model" in v["linked_by"]}
 
 
+def _compound_key(generic: str | None) -> str:
+    """A generic name with its salt and biologic suffix off, to find a compound's other rows."""
+    return (_clean_generic(generic) or "").lower()
+
+
+# Words of a disease's name that many diseases share: a label holding one says nothing about
+# which it treats. What is left ("breast", "migraine", "rheumatoid") is the disease's own.
+_SHARED_WORDS = _words(
+    "neoplasms carcinoma tumor cells diseases disorders syndrome infections chronic acute type "
+    "primary multiple arthritis systemic positive negative non small large with without failure "
+    "pediatric human idiopathic stage advanced metastatic of the in and or a b")
+
+
+def _near(own: set, words: set) -> bool:
+    """Whether a text holds one of these words in another form: "pancreas" for "pancreatic",
+    "diabetic" for "diabetes", and never "rheumatica" for "rheumatoid"."""
+    return any(len(pre) >= 6 and len(pre) >= 0.75 * min(len(a), len(b))
+               for a in own if len(a) >= 6 for b in words if a[:6] == b[:6]
+               for pre in (os.path.commonprefix([a, b]),))
+
+
+def label_reads(conn, ids: list[int], names: list[str]) -> dict:
+    """{asset_id: what the US labels of the compound say of the disease}, for each marketed
+    product with a label on file: True where one names it; False where none holds a word of
+    the disease's own; None where one holds some and not enough ("migraine" against "Migraine
+    Disorders", "diabetes mellitus" with no type), which settles nothing.
+
+    A product two companies sell sits on two rows and its label on one of them (Tezspire's is
+    on Amgen's, Olumiant's on Incyte's), and one compound's brands carry different labels
+    (Pulmicort's names asthma), so the labels of every row with the same brand or the same
+    generic name are read."""
+    if not ids:
+        return {}
+    wanted = [w for w in (_words(n) for n in names) if w]
+    own = {w for ws in wanted for w in ws if not w.isdigit()} - _SHARED_WORDS
+    by_brand, by_generic = defaultdict(list), defaultdict(list)
+    for r in conn.execute(
+            """SELECT a.brand_name, a.generic_name, l.indications_text
+                 FROM labels l JOIN assets a ON a.id = l.asset_id
+                WHERE l.indications_text IS NOT NULL"""):
+        brand, key = (r["brand_name"] or "").strip().lower(), _compound_key(r["generic_name"])
+        if brand:
+            by_brand[brand].append(r["indications_text"])
+        if key:
+            by_generic[key].append(r["indications_text"])
+    read: dict = {}
+
+    def names_it(text):
+        if text not in read:
+            words = _words(text)
+            read[text] = (True if any(len(w & words) / len(w) >= CONDITION_MATCH for w in wanted)
+                          else None if not own or own & words or _near(own, words)
+                          else False)
+        return read[text]
+    out: dict = {}
+    for r in conn.execute(f"SELECT id, brand_name, generic_name FROM assets"
+                          f" WHERE id IN ({','.join('?' * len(ids))})", ids):
+        texts = (by_brand.get((r["brand_name"] or "").strip().lower(), [])
+                 + by_generic.get(_compound_key(r["generic_name"]), []))
+        if texts:
+            out[r["id"]] = _any_label([names_it(t) for t in texts])
+    return out
+
+
+def _any_label(reads: list) -> bool | None:
+    """Several labels' readings as one: True where any names the disease, False only where
+    every one is of something else, None otherwise or with none on file."""
+    if any(reads):
+        return True
+    return False if reads and all(r is False for r in reads) else None
+
+
 def on_label(conn, ids: list[int], names: list[str]) -> set:
     """The marketed products whose own label's indications name the disease."""
-    if not ids:
-        return set()
-    wanted = [w for w in (_words(n) for n in names) if w]
-    out = set()
-    for r in conn.execute(
-            f"SELECT asset_id, indications_text FROM labels WHERE asset_id IN"
-            f" ({','.join('?' * len(ids))}) AND indications_text IS NOT NULL", ids):
-        text = _words(r["indications_text"])
-        if any(len(w & text) / len(w) >= CONDITION_MATCH for w in wanted):
-            out.add(r["asset_id"])
-    return out
+    return {a for a, here in label_reads(conn, ids, names).items() if here}
+
+
+def _book_day(conn) -> str | None:
+    """The day of the book's newest price or refresh, so a rebuilt book reads the same."""
+    row = conn.execute("SELECT MAX(started_at) AS d FROM refresh_runs").fetchone()
+    return row["d"][:10] if row and row["d"] else None
+
+
+# A study that may still report, and how long after the last one closed a filing for the
+# disease could still be with a regulator.
+_OPEN_STATUS = re.compile(r"recruit|invitation|active", re.I)
+RECENT_YEARS = 3
+
+
+def in_use_here(cand: dict, today: str | None) -> bool:
+    """Whether a marketed product is a treatment for this disease or being made one: its US
+    label names the disease, or no label settles that it does not, or a study here is open
+    or closed within ``RECENT_YEARS``. Zolinza is approved for a skin lymphoma and its last
+    myeloma study is long finished, so it is not a myeloma drug. ``today`` is the book's own
+    day, never the clock; with none, every study is taken as recent."""
+    if not cand.get("is_marketed") or cand.get("label_names_disease") is not False:
+        return True
+    since = f"{int(today[:4]) - RECENT_YEARS}{today[4:]}" if today else ""
+    return any(_OPEN_STATUS.search(t.get("status") or "") or (t.get("completion") or "") >= since
+               for t in cand.get("trials") or [])
 
 
 def _pharmacology(conn, ids: list[int]) -> dict:
@@ -534,7 +656,9 @@ def _pool(conn, members: list[dict]) -> dict:
     """The patient pool the modelled claimants share, and each one's peak share of the
     patients it starts, before and after the pool is counted once."""
     for m in members:
-        claims = pool_crowding.claimants(conn, m["id"])
+        # The claims the valuation solves, the marketed incumbents of the group included
+        # (pool_crowding.group_claims), so the pool drawn is the pool valued.
+        claims = pool_crowding.group_claims(conn, m["id"])
         if not claims:
             continue
         starts = [c["start"] for c in claims if c["start"]]
@@ -669,9 +793,16 @@ def claimed_by_other(title: str | None, ref_title: str | None, aid, idents: dict
         theirs = names_drug(text, ident)
         if not theirs or all(any(t.lower() in m for m in mine) for t in theirs):
             continue
-        if not names_drug(ref_title, ident):
+        if not names_drug(ref_title, ident) and not _shortened(ref_title, theirs):
             return True
     return False
+
+
+def _shortened(title: str | None, names) -> bool:
+    """Whether a title holds one of these names cut short ("Daratumumab + Bor + Dex" gives
+    bortezomib): a word of three letters or more that a name begins with."""
+    words = re.findall(r"[a-z]{3,}", (title or "").lower())
+    return any(n.lower().startswith(w) for w in words for n in names)
 
 
 def endpoints(cands: dict, outcomes: dict, analyses: dict) -> list[dict]:
@@ -1024,7 +1155,7 @@ def compound_groups(cands: dict, pharm: dict) -> list[list[int]]:
 
 
 def _merge(ids: list[int], cands: dict, pharm: dict, lines: dict, pool: dict,
-           quotes: dict, labelled: set) -> dict:
+           quotes: dict, labels: dict) -> dict:
     """One compound from its brands: trials and links pooled, the furthest stage, the
     model's values summed across brands, the pharmacology unioned."""
     members = [cands[a] for a in ids]
@@ -1073,7 +1204,9 @@ def _merge(ids: list[int], cands: dict, pharm: dict, lines: dict, pool: dict,
     pooled = [(pool.get("assets") or {}).get(a) for a in ids]
     pooled = [x for x in pooled if x]
     return {"_cand": base, "_pharm": p, "_line": line, "asset_ids": sorted(ids),
-            "brands": brands, "on_label": any(a in labelled for a in ids),
+            "brands": brands, "on_label": any(labels.get(a) for a in ids),
+            # None where no label of the compound is on file, or one says something near.
+            "label_names_disease": _any_label([labels[a] for a in ids if a in labels]),
             "pool": max(pooled, key=lambda x: x.get("peak_uncrowded") or 0) if pooled else None,
             "readouts": sorted((q for a in ids for q in quotes.get(a, [])),
                                key=lambda q: q.get("date") or "", reverse=True)[:3]}
@@ -1087,6 +1220,7 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
         if not members:
             return None
         own = next(m for m in members if m["id"] == indication_id)
+        has_class = _has_class(conn, indication_id)
         cands = candidates(conn, members)
         ids = list(cands)
         pharm = _pharmacology(conn, ids)
@@ -1102,8 +1236,9 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
             f" ({','.join('?' * len(ncts)) or 'NULL'})", ncts)} if ncts else set()
         outcomes, analyses, safety_rows, events = _results(conn, sorted(have))
         quotes = _readout_quotes(conn, cands)
-        labelled = on_label(conn, [a for a, c in cands.items() if c.get("is_marketed")],
-                            [m["name"] for m in members])
+        labels = label_reads(conn, [a for a, c in cands.items() if c.get("is_marketed")],
+                             [m["name"] for m in members])
+        today = _book_day(conn)
     finally:
         conn.close()
     lines = _model_lines(db_path, {c["ticker"] for c in cands.values()}, verdict_for)
@@ -1119,7 +1254,7 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
     merged: dict = {}
     for members_ids in groups:
         rep = min(members_ids, key=lambda a: (not cands[a].get("is_marketed"), a))
-        merged[rep] = _merge(members_ids, cands, pharm, lines, pool, quotes, labelled)
+        merged[rep] = _merge(members_ids, cands, pharm, lines, pool, quotes, labels)
     cands_by_rep = {rep: m["_cand"] for rep, m in merged.items()}
     pharm_by_rep = {rep: m["_pharm"] for rep, m in merged.items()}
 
@@ -1138,7 +1273,7 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
                           m["on_label"] or not c["phase_here"])
                       else f'Marketed · {c["phase_here"]} here' if c["is_marketed"]
                       else (c["phase_here"] or "not staged")),
-            "on_label": m["on_label"],
+            "on_label": m["on_label"], "label_names_disease": m["label_names_disease"],
             "phase_here": c["phase_here"], "is_marketed": c["is_marketed"],
             "phase_elsewhere": bool(c.get("phase_elsewhere")),
             "linked_by": c["linked_by"], "modality": c.get("modality"),
@@ -1152,6 +1287,11 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
             "pharmacology_source": sorted({x["source"] for k in p for x in p[k]}),
             "trials": sorted(c["trials"].values(), key=lambda t: t["completion"] or "",
                              reverse=True),
+            # Read by the scorecard, which ranks treatments for the disease and not a product
+            # once tried here and sold for something else.
+            "in_use_here": in_use_here(
+                {"is_marketed": c["is_marketed"], "trials": list(c["trials"].values()),
+                 "label_names_disease": m["label_names_disease"]}, today),
             "with_results": sum(1 for n in c["trials"] if n in have),
             "model": line,
             "pool": m["pool"],
@@ -1164,7 +1304,10 @@ def landscape(db_path, indication_id: int, verdict_for=None) -> dict | None:
     return {
         "ok": True,
         "indication": {"id": own["id"], "name": own["name"],
-                       "members": [m["name"] for m in members]},
+                       "members": [m["name"] for m in members],
+                       # Whether its population has a class to draw (class_view): the
+                       # Comps tab offers a Class view beside the landscape where it does.
+                       "class_view": has_class},
         "candidates": rows,
         "companies": sorted({r["ticker"] for r in rows}),
         "pool": {k: v for k, v in pool.items() if k != "assets"} if pool else None,

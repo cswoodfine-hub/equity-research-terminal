@@ -28,8 +28,9 @@
 # years, held available for sale, so they are carried as the long-term marketable securities line, as for Krystal.
 #
 # Columns: ticker, period_end, metric, value_musd (millions as printed), unit, accession,
-# caption (as the filing prints it), quote.
-ticker,period_end,metric,value_musd,unit,accession,caption,quote
+# caption (as the filing prints it), quote, period (blank for a balance sheet line; 3M, 6M, 9M or
+# 12M for a figure over the months ending on period_end, such as a quarter's weighted share count).
+ticker,period_end,metric,value_musd,unit,accession,caption,quote,period
 BIIB,2026-06-30,CashAndEquivalents,1285.0,USD,0000875045-26-000075,Cash and cash equivalents,"ASSETS Current assets: Cash and cash equivalents $ 1,285.0 $ 3,008.5"
 BIIB,2026-06-30,ShortTermInvestments,0.0,USD,0000875045-26-000075,Current portion of marketable securities,"Current portion of marketable securities — 807.2, where an em dash is nil: ""As of June 30, 2026, we have sold all of our marketable debt securities."""
 BIIB,2026-06-30,MarketableSecuritiesNoncurrent,0.0,USD,0000875045-26-000075,Marketable securities,"Marketable securities — 431.9, where an em dash is nil: ""As of June 30, 2026, we have sold all of our marketable debt securities."""
@@ -81,3 +82,28 @@ ADAPY,2025-12-31,CashAndEquivalents,25.951,USD,Companies House 09338148 AA made 
 ADAPY,2025-12-31,TotalDebt,0.0,USD,Companies House 09338148 AA made up to 2025-12-31 (filed 2026-05-31),Loans and borrowings,"Consolidated statement of financial position, page 32, $'000: non-current ""Loans and borrowings 21 — 50,237"" (2025, 2024), and no borrowing among the current liabilities (trade and other payables 16,609, lease liability 4,930, restructuring provision 696). The report, page 15: the loan with Hercules Capital ""was repaid in July 2025""; and ""The Group's borrowings (fully repaid at year end)"""
 SGMOQ,2026-10-31,CashAndEquivalents,110.32429,USD,0001193125-26-482010,Cash balance end of month (monthly operating report),"UST Form 11-MOR for the period ended 10/31/2026, Case No. 26-10989 (8-K filed 2026-11-30, Exhibit 99.1): ""d. Cash balance end of month (a+b-c) $ 110,324,290"". The debtor files no 10-Q in Chapter 11 (NT 10-Q 0001193125-26-354282), so the court report is the newest balance it publishes. It is not audited and not GAAP, as the report says"
 SGMOQ,2026-10-31,TotalDebt,0.0,USD,0001193125-26-482010,Prepetition secured debt; DIP obligations satisfied,"Same report, Part 2: ""k. Prepetition secured debt $ 0""; its notes: ""During the Reporting Period, the Debtor repaid approximately $17.55 million of DIP Obligations, thereby satisfying all remaining DIP Obligations."" The report's other liabilities (postpetition payables $8,696,694, taxes $71,823, prepetition priority $32,543, prepetition unsecured $61,287,377; total $70,088,437) are not borrowings and are not here; data/no_programme_left.csv takes them off in the liquidation figure"
+#
+# Ionis's two series of convertible notes still outstanding are tagged with a dimension alone, one
+# member a series, which companyfacts drop. So its newest debt line was 31 December 2025's,
+# $1,760.1mm, and it stood against the 30 September 2026 cash after the 0% notes due April 2026
+# ($431.9mm carried, $432.5mm of principal) had been repaid: debt overstated by $0.43bn (audit BS-1
+# of the 2026-12-26 review). The two lines are read off the face of the third-quarter 10-Q. The
+# building mortgage, $8.9mm at 31 December 2025 and due within a year by September, is on no line
+# of its own (it is inside other current liabilities and long-term obligations), so it is not in
+# the figure.
+IONS,2026-09-30,TotalDebt,1324.263,USD,0000874015-26-000271,"Convertible senior notes, net: 0% Notes due 2030 plus 1.75% Notes due 2028","CONDENSED CONSOLIDATED BALANCE SHEETS, $ in thousands, Sep. 30, 2026 and Dec. 31, 2025: 0 percent convertible senior notes due April 2026, net 0 431,948 ... 0% Notes due 2030 [Member] Convertible senior notes, net 754,289 751,495; 1.75% Notes due 2028 [Member] Convertible senior notes, net 569,974 567,830. MD&A: ""In April 2026, we paid the remaining principal balance of our 0% Notes due 2026 upon maturity."""
+IONS,2026-06-30,TotalDebt,1322.611,USD,0000874015-26-000251,"Convertible senior notes, net: 1.75% Notes due 2028 plus 0% Notes due 2030","Balance sheet at June 30, 2026 as tagged in the 10-Q (SEC financial statement data set 2026q3), $ in thousands: 0 percent convertible senior notes due April 2026, net 0; Convertible senior notes, net, ConvertibleSeniorNotesDue2028 569,255 and ConvertibleSeniorNotesDue2030 753,356."
+#
+# Novartis tags its financial debts on the face of its half-year statement under the taxonomy's
+# other financial liabilities, with no borrowings concept beside them and no member splitting the
+# derivatives out of the current line, so no basis of the debt ladder resolves its debt at 30 June
+# 2026 (its year end resolves: the same two lines and its Borrowings tag agree there at $33,456mm).
+# Its derivative financial liabilities are in the fair value table of the same 6-K, $113mm at 30 June
+# 2026 ($81mm at 31 December 2025). Financial debts: 37,489 + 9,588 - 113.
+NVS,2026-06-30,TotalDebt,46964,USD,0001114448-26-000012,"Financial debts (non-current) plus financial debts and derivative financial instruments (current), less the derivatives","Condensed interim consolidated balance sheet, USD millions, Jun 30, 2026: Financial debts 37,489 ... Financial debts and derivative financial instruments 9,588. Financial instruments note, financial liabilities at fair value, Jun 30, 2026 and Dec 31, 2025: Derivative financial instruments -113 -81."
+#
+# BioNTech's interim reports are 6-Ks with no XBRL, so the newest diluted share count on file was
+# 2025's average, 241.7mm, which holds only a few days of the shares it issued in the CureVac
+# exchange offer: its cover count was 251.2mm in March 2026. Its third-quarter 2026 results give the
+# quarter's weighted average, in a quarter it made a profit, so the diluted figure.
+BNTX,2026-09-30,WeightedAverageDilutedShares,251,shares,0001776985-26-000080,"Weighted average number of shares outstanding (in millions), third quarter 2026, IFRS","in millions EUR, except per share data, Third Quarter 2026 Third Quarter 2025 IFRS Results Adjusted Results ... Net profit / (loss) 184.5 440.9 (28.7) 752.5 Diluted profit / (loss) per share 0.73 1.76 (0.12) 3.11 Weighted average number of shares outstanding (in millions) 5 251 251 241 242; footnote 5: 'Only basic EPS are calculated in loss making periods. Diluted EPS include outstanding instruments from BioNTech's share-based payment programs.' 'Shares outstanding as of September 30, 2026 were 247,928,180, excluding 11,099,307 shares held in treasury.'",3M

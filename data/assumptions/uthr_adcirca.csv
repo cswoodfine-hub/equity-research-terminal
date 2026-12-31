@@ -9,9 +9,9 @@
 ticker,brand,indication,region,scenario,key,year,value,text_value,unit,source,note
 UTHR,Adcirca,,US,base,therapy_mode,,,marketed,,approved and selling,no patient funnel is rebuilt for a product that files its own sales
 UTHR,Adcirca,,US,base,base_revenue,,30.0,,mm USD,"UTHR FY2025 reported product revenue, from the annual report product axis (sec_fsds)",the anchor
-UTHR,Adcirca,,US,base,revenue_growth_pct,,0.260504,,"annual, near term","the same product axis a year earlier: 30 against 24 a year before, both in USD from the SEC financial statement data sets, tagged in the same filing",the last reported year over the one before it
+UTHR,Adcirca,,US,base,revenue_growth_pct,,-0.364865,,"annual, near term","filed nine-month growth, the same months a year apart: 14.1mm in the nine months of 2026 against 22.2mm in the nine months of 2025 (USD m), -36.49%; 0001082554-26-000035: ""Unituxin 157.9 13.2 171.1 158.8 5.7 164.5 Adcirca 14.1 — 14.1 22.2 — 22.2""","the nine months of 2026 over the same nine months of 2025, as filed (S3 task 7, FC-1)"
 UTHR,Adcirca,,US,base,terminal_growth_pct,,0.0,,"annual, long run",the engine's terminal value is a zero-growth perpetuity,faded to flat
-UTHR,Adcirca,,US,base,growth_fade_years,,5,,years,"measured from 52 drugs that grew 25% to 50% a year: the median took 4.5 years of fading growth to reach its peak revenue (quartiles 2.5 to 8), each fitted to its own climb in data/growth_analogues.csv. Kaplan-Meier across drugs, 22 of them censored because they are still near their best or lost exclusivity at their peak",
+UTHR,Adcirca,,US,base,growth_fade_years,,5,,years,"convention: a recent rate describes next year, not the decade after it",
 UTHR,Adcirca,,US,base,forecast_start_year,,2026,,year,the year after the last reported full year,
 UTHR,Adcirca,,US,base,forecast_years,,10,,years,no exclusivity on file,
 UTHR,Adcirca,,US,base,pos,,1.0,,,approved and selling,"stated, because no development phase applies"

@@ -1,0 +1,447 @@
+country,lat,lon,called,zips,town,to_lat,to_lon,geoname_id,why
+AR,-40.73,-64.95,San Antonio Oeste,,Buenos Aires,-34.61,-58.38,3435910,postcode
+AR,-40.16,-71.35,San Martín de los Andes,,Buenos Aires,-34.61,-58.38,3435910,postcode
+AR,-36.86,-57.88,Maipu,,Maipú,-32.98,-68.79,3845247,postcode
+AR,-35.03,-57.75,San Martín,,San Martín,-34.58,-58.54,3433779,postcode
+AR,-35.02,-58.42,San Vicente,,Córdoba,-31.41,-64.19,3860259,postcode
+AR,-33.77,-69.04,San Carlos,,San Nicolás de los Arroyos,-33.33,-60.21,3836846,postcode
+AR,-33.08,-68.47,San Martin,,San Martín,-34.58,-58.54,3433779,postcode
+AR,-32.89,-60.69,Alberdi,,Córdoba,-31.41,-64.19,3860259,postcode
+AR,-32.82,-60.72,Capitán Bermúdez,10 11 C,Buenos Aires,-34.61,-58.38,3435910,postcode
+AR,-31.44,-64.45,San Nicolás,,San Nicolás,-33.33,-60.21,3836846,name
+AR,-27.05,-65.40,Famailla,,Buenos Aires,-34.61,-58.38,3435910,postcode
+AR,-25.45,-65.63,Entre Ríos,,Paraná,-31.73,-60.53,3841956,region
+AT,48.00,12.97,Ried,,Ried,48.21,13.49,2767471,name
+AU,-38.17,144.72,Saint Leonards,,St Leonards,-33.82,151.20,8029783,postcode
+AU,-34.95,138.60,Hyde Park,,Townsville,-19.27,146.81,2146142,postcode
+AU,-33.84,151.22,Kurraba Point,,Adelaide,-34.93,138.60,2078025,postcode
+AU,-33.77,151.08,Epping,,Epping,-37.65,145.03,2167279,postcode
+AU,-33.62,150.80,South Windsor,,Adelaide,-34.93,138.60,2078025,postcode
+AU,-32.18,115.77,Henderson,,Brisbane,-27.47,153.03,2174003,postcode
+AU,-31.94,115.95,Redcliffe,40,Brisbane,-27.47,153.03,2174003,postcode
+AU,-31.86,115.76,North Beach,,Adelaide,-34.93,138.60,2078025,postcode
+AU,-27.69,153.08,Crestmead,,Westmead,-33.80,150.99,2143973,postcode
+AU,-27.57,152.95,Darra,,Canberra,-35.28,149.13,2172517,postcode
+AU,-23.04,148.34,Tieri,,Darwin,-12.46,130.84,2073124,postcode
+BR,-29.23,-51.19,São Paulo,,São Paulo,-23.55,-46.64,3448439,name
+BR,-24.21,-47.89,Rio Preto,,Rio Preto,-20.82,-49.38,3448639,name
+BR,-23.57,-47.44,Vila Olímpia,,São Paulo,-23.55,-46.64,3448439,postcode
+BR,-23.53,-46.41,Lajeado,,Lajeado,-29.47,-51.96,3459035,postcode
+BR,-23.04,-49.17,Cerqueira César,,São Paulo,-23.55,-46.64,3448439,postcode
+BR,-22.88,-45.17,São José,,São José do Rio Preto,-20.82,-49.38,3448639,postcode
+BR,-22.49,-47.83,Belo Horizonte,,Belo Horizonte,-19.92,-43.94,3470127,name
+BR,-22.43,-43.24,Santa Catarina,,Itajaí,-26.91,-48.66,3460845,postcode
+BR,-22.13,-57.45,Pôrto Alegre,,Pôrto Alegre,-30.03,-51.23,3452925,name
+BR,-21.68,-48.08,Santa Lúcia,,Belo Horizonte,-19.92,-43.94,3470127,postcode
+BR,-20.68,-47.15,Lajeados,,Lajeado,-29.47,-51.96,3459035,postcode
+BR,-8.97,-72.78,Minas Gerais,,Belo Horizonte,-19.92,-43.94,3470127,postcode
+BR,-6.98,-71.48,Pernambuco,,Pernambuco,-8.05,-34.88,3390760,name
+BR,-6.49,-38.31,Paraná,,Curitiba,-25.43,-49.27,3464975,region
+BR,-5.87,-36.71,Petrópolis,,Natal,-5.79,-35.21,3394023,postcode
+BR,-4.95,-60.23,Vila São José,,São José do Rio Preto,-20.82,-49.38,3448639,postcode
+BR,-4.47,-71.30,Campina,,Campinas,-22.91,-47.06,3467865,postcode
+BR,-3.55,-40.24,Bahia,,Bahia,-12.98,-38.49,3450554,name
+BR,-1.00,-50.88,Porto Alegre,,Porto Alegre,-30.03,-51.23,3452925,name
+BY,51.86,26.76,Lesnoy,,Lesnoy,54.01,27.70,8247407,name
+CA,43.41,-81.71,St. Joseph,,St. John's,47.56,-52.71,6324733,postcode
+CA,48.95,-79.46,Saint-Lambert,,Longueuil,45.52,-73.47,6059891,postcode
+CA,60.00,-96.00,Scarborough,,Scarborough,43.77,-79.26,,postcode
+CN,19.52,109.58,Danzhou,63,Dazhou,31.21,107.46,1813325,postcode
+CN,21.79,112.02,Beijin,,Beijing,39.91,116.40,1816670,postcode
+CN,24.17,116.60,Fuzhou,,Guangzhou,23.12,113.25,1809858,postcode
+CN,24.74,103.10,Suzhu,,Suzhou,31.30,120.60,1886760,postcode
+CN,24.91,118.51,Changchun,,Changchun,43.88,125.32,2038180,name
+CN,25.32,105.58,Zhejiang,,Hangzhou,30.29,120.16,1808926,region
+CN,25.84,109.03,Guandong,,Guangzhou,23.12,113.25,1809858,region
+CN,25.94,116.18,Hebei,,Shijiazhuang,38.04,114.48,1795270,region
+CN,26.08,119.29,Fuzhou,,Fuzhou,26.06,119.31,1810821,name
+CN,26.12,116.74,Xiamen,,Xiamen,24.48,118.08,1790645,name
+CN,26.35,119.48,Danyang,21,Zhenjiang,32.21,119.46,1784642,postcode
+CN,26.37,115.34,Chengdu,,Chengdu,30.67,104.07,1815286,name
+CN,26.39,112.38,Yiyang,,Yiyang,28.57,112.35,1808316,postcode
+CN,26.78,115.00,Gannan,,Ganzhou,25.85,114.93,1810638,region
+CN,27.60,103.50,Heilongjiang,,Harbin,45.75,126.65,2037013,region
+CN,27.67,120.05,Shanxi,,Taiyuan,37.87,112.56,1793511,region
+CN,28.22,106.50,Shaxi,,Xi’an,34.26,108.93,1790630,region
+CN,28.42,109.02,Guanzhou,,Guangzhou,23.12,113.25,1809858,postcode
+CN,28.66,121.46,Shandong,,Jinan,36.67,117.00,1805753,region
+CN,28.72,118.83,Hunan,,Changsha,28.20,112.97,1815577,region
+CN,28.74,121.61,Binhai,,Tianjin,39.14,117.18,1792947,postcode
+CN,28.93,106.13,Fujian,,Fuzhou,26.06,119.31,1810821,region
+CN,28.99,111.46,Yuanjiagang,,Chongqing,29.56,106.56,1814906,postcode
+CN,28.99,112.96,Changshan,,Changsha,28.20,112.97,1815577,postcode
+CN,29.85,105.88,Pingtan,33,Pingxiang,27.62,113.85,1798654,postcode
+CN,30.40,104.53,Shengyang,,Shenyang,41.79,123.43,2034937,postcode
+CN,30.45,114.80,Huangzhou,31,Hangzhou,30.29,120.16,1808926,postcode
+CN,30.47,120.44,Xinjiang,,Ürümqi,43.80,87.60,1529102,region
+CN,31.02,110.58,Guizhou,,Guiyang,26.58,106.72,1809461,region
+CN,31.05,113.14,Xinshi,71,Xi’an,34.26,108.93,1790630,postcode
+CN,31.40,109.57,Chengxiang,,Nanning,22.82,108.32,1799869,postcode
+CN,31.47,120.77,Tianjing,,Tianjing,39.14,117.18,1792947,name
+CN,31.68,118.68,Shang’ai,,Shang’ai,31.22,121.46,1796236,name
+CN,31.87,101.74,Ha’erbin,,Ha’erbin,45.75,126.65,2037013,name
+CN,32.09,120.24,Guangxi,,Nanning,22.82,108.32,1799869,region
+CN,32.27,120.89,Nangang,,Harbin,45.75,126.65,2037013,postcode
+CN,32.49,119.91,Taizhou,31,Taizhou,28.66,121.43,8400694,postcode
+CN,33.82,112.14,Henan,,Zhengzhou,34.76,113.65,1784658,region
+CN,34.00,105.20,Jiangxi,,Nanchang,28.68,115.85,1800163,region
+CN,35.12,105.48,Sichuan,,Chengdu,30.67,104.07,1815286,region
+CN,36.00,113.52,Xi’an,,Xi’an,34.26,108.93,1790630,name
+CN,36.41,107.61,Yanbian,,Yanji,42.89,129.50,2033467,region
+CN,36.65,117.93,Zichuan,,Chengdu,30.67,104.07,1815286,postcode
+CN,37.92,112.22,Henan,,Zhengzhou,34.76,113.65,1784658,region
+CN,38.33,116.19,Xicheng,,Beijing,39.91,116.40,1816670,postcode
+CN,39.00,112.01,Hubei,,Wuhan,30.58,114.27,1791247,region
+CN,39.24,112.53,Jiazhuang,,Shijiazhuang,38.04,114.48,1795270,postcode
+CN,41.57,120.46,Chaoyang,10,Beijing,39.91,116.40,1816670,postcode
+CN,42.75,126.25,Ch’ang-ch’un,,Changchun,43.88,125.32,2038180,postcode
+CN,42.77,129.34,Guangdong,,Guangzhou,23.12,113.25,1809858,region
+CN,44.06,85.80,Dongwan,,Dongguan,23.02,113.75,1812545,postcode
+CO,2.49,-76.57,Santiago de Cali,,Santiago de Cali,3.43,-76.52,3687925,name
+CO,4.60,-74.40,Antioquia,,Medellín,6.25,-75.57,3674962,region
+DE,47.80,12.53,Bayern,,Munich,48.14,11.58,2867714,region
+DE,47.82,9.06,Ludwigshafen,,Ludwigshafen,49.48,8.45,2875376,name
+DE,48.03,12.18,Limburg,,Limburg,50.38,8.05,2877648,name
+DE,48.31,10.46,Münsterhausen,,Münster,51.96,7.63,2867543,postcode
+DE,48.48,9.10,Immenhausen,,Immenhausen,51.43,9.48,2896279,name
+DE,48.70,13.46,München,,München,48.14,11.58,2867714,name
+DE,49.68,10.53,Frankfurt,,Frankfurt,50.12,8.68,2925533,name
+DE,49.97,7.94,Kempten,,Kempten,47.73,10.31,2891621,name
+DE,50.37,10.45,Höchheim,,Hochheim am Main,50.01,8.35,2903175,postcode
+DE,50.70,6.14,Brandenburg,,Brandenburg,52.42,12.55,2945358,name
+DE,50.71,6.74,Mülheim,,Mülheim,51.43,6.88,2867838,name
+DE,50.83,9.57,Kirchheim,,Kirchheim unter Teck,48.65,9.45,2890473,postcode
+DE,50.88,6.60,Manheim,,Mannheim,49.49,8.47,2873891,postcode
+DE,50.90,11.96,Rüdersdorf,15,Berlin,52.52,13.41,2950159,postcode
+DE,50.94,6.95,Neumarkt,,Neumarkt,49.28,11.46,2864549,name
+DE,51.53,12.16,Landsberg,86,Landsberg am Lech,48.05,10.88,2881509,postcode
+DE,51.61,13.31,München,,München,48.14,11.58,2867714,name
+DE,52.02,10.78,Hessen,,Frankfurt am Main,50.12,8.68,2925533,postcode
+DE,52.20,9.90,Giesen,,Gießen,50.59,8.68,2920512,postcode
+DE,52.35,14.55,Frankfurt (Oder),,Frankfurt am Main,50.12,8.68,2925533,postcode
+DE,52.99,10.09,Munster,48,Münster,51.96,7.63,2867543,postcode
+DE,53.00,9.09,Baden,,Stuttgart,48.78,9.18,2825297,region
+DE,53.17,8.51,Hannover,,Hannover,52.37,9.73,2910831,name
+DK,56.08,12.32,Søborg,,Copenhagen,55.68,12.57,2618425,postcode
+ES,28.58,-16.17,Las Palmas,,Las Palmas,28.10,-15.42,2515270,name
+ES,38.02,-1.06,Santa Cruz,,Santa Cruz de Tenerife,28.47,-16.25,2511174,postcode
+ES,38.73,-7.22,Villarreal,12,Vila-real,39.94,-0.10,2509509,postcode
+ES,40.43,-3.68,Salamanca,37,Salamanca,40.97,-5.66,3111108,postcode
+ES,41.08,-3.96,La Cuesta (Santa Cruz de Tenerife),,Santa Cruz de Tenerife,28.47,-16.25,2511174,postcode
+ES,42.53,-7.64,Castillón,,Castellón de la Plana,39.99,-0.05,2519752,postcode
+ES,43.34,-1.79,Santiago(A Coruña),,Santiago de Compostela,42.88,-8.55,3109642,postcode
+ES,43.36,-6.20,Alava,,Vitoria-Gasteiz,42.85,-2.67,3104499,postcode
+ES,43.57,-5.90,San Sebastián,,San Sebastián,43.31,-1.97,3110044,name
+FR,44.54,1.54,Gironde,,Bordeaux,44.84,-0.58,3031582,region
+FR,44.59,5.14,Bourdeaux,,Bordeaux,44.84,-0.58,3031582,postcode
+FR,45.97,5.91,Clermont,,Clermont,45.78,3.09,3024635,name
+FR,46.79,-1.32,Boulogne,,Boulogne-Billancourt,48.84,2.24,3031137,postcode
+FR,47.28,-1.78,Saint-Étienne-de-Montluc,,Saint-Étienne,45.43,4.39,2980291,postcode
+FR,47.71,5.15,Vaillant,,Villejuif,48.79,2.36,2968705,postcode
+FR,47.92,3.44,Neuilly,,Neuilly,48.88,2.27,2990611,name
+FR,48.32,3.20,Bordeau,,Bordeaux,44.84,-0.58,3031582,postcode
+FR,49.38,2.41,Clermont,63,Clermont-Ferrand,45.78,3.09,3024635,postcode
+FR,50.95,2.37,Steene,,Saint-Étienne,45.43,4.39,2980291,postcode
+GB,50.38,-4.18,Devonport,EX TQ,Exeter,50.72,-3.53,2649808,region
+GB,51.15,0.83,Great Chart,BL,Bury,53.60,-2.30,2654187,postcode
+GB,51.52,-0.32,Cleveland,TS,Stockton-on-Tees,54.57,-1.32,2636876,postcode
+GB,51.60,-0.22,Hendon,SR,Sunderland,54.90,-1.38,2636531,postcode
+GB,52.12,-3.08,Whitney,OX,Witney,51.78,-1.49,2633729,postcode
+GB,52.27,-1.36,Stockton,TS,Stockton-on-Tees,54.57,-1.32,2636876,postcode
+GB,52.46,1.27,Hardwick,TS,Stockton-on-Tees,54.57,-1.32,2636876,postcode
+GB,52.50,-0.76,Cottingham,HU,Cottingham,53.78,-0.42,2652262,postcode
+GB,53.17,-2.97,Bretton,PE,Peterborough,52.57,-0.25,2640354,postcode
+GB,53.24,-1.70,Great Longstone,,London,51.51,-0.13,2643743,postcode
+GB,53.25,-2.87,Stoke,ST,Stoke-on-Trent,53.00,-2.19,2636841,postcode
+GB,54.22,-5.89,Newcastle,,Newcastle upon Tyne,54.97,-1.61,2641673,postcode
+GB,54.62,-5.93,Cliftonville,NN,Northampton,52.25,-0.88,2641430,postcode
+GB,54.63,-2.72,Clifton,M2,Swinton,53.50,-2.35,2636373,postcode
+GB,54.66,-5.67,Bangor,LL,Bangor,53.23,-4.13,2656397,postcode
+GB,54.98,-1.58,Heaton,WV,Wolverhampton,52.59,-2.12,2633691,postcode
+GB,55.32,-5.63,Southend,,Southend,51.54,0.71,2637433,name
+GB,58.54,-4.31,Skerray,,Sutton,51.35,-0.20,2636503,postcode
+GR,36.83,25.90,Amorgós (Katapola),,Athens,37.98,23.73,264371,postcode
+GR,38.05,23.77,Irakleio,71,Irákleion,35.33,25.14,261745,postcode
+GR,39.59,19.81,Glyfada,,Glyfada,37.86,23.76,262036,name
+ID,0.17,101.07,Kota Padang,,Kota Padang,-0.95,100.35,1633419,name
+IN,11.60,92.73,Calicut,,Calicut,11.25,75.78,1265873,name
+IN,17.59,76.51,Hubli,,Hubli,15.35,75.13,1269920,name
+IN,18.64,76.22,Hubli,,Hubli,15.35,75.13,1269920,name
+IN,19.27,83.65,Khurda,,Khurda,20.18,85.62,1266616,name
+IN,20.04,79.15,Goraj,39,Vadodara,22.30,73.21,1253573,postcode
+IN,22.24,68.97,Dwārka,11,Delhi,28.65,77.23,1273294,postcode
+IN,25.10,78.39,Thāna,,Nagpur,21.15,79.08,1262180,postcode
+IN,25.37,83.07,Sion,40,Mumbai,19.07,72.88,1275339,postcode
+IN,25.50,76.65,Baroda,,Vadodara,22.30,73.21,1253573,postcode
+IN,25.50,82.16,Gurgaon,,Gurgaon,28.46,77.03,1270642,name
+IN,26.59,81.22,Dehli,,Dehli,28.65,77.23,1273294,name
+IN,28.50,77.86,Ludhiāna,,Ludhiāna,30.91,75.85,1264728,name
+IN,29.22,78.38,Allahābād,,Allahābād,25.44,81.84,1278994,name
+IN,31.40,77.15,Sūrat,,Sūrat,21.20,72.83,1255364,name
+IN,32.18,75.56,Gujrāt,,Rajkot,22.29,70.79,1258847,postcode
+IN,32.56,75.25,Sola,,Ahmedabad,23.03,72.59,1279233,postcode
+IT,38.85,16.64,Barone,,Pisa,43.71,10.40,3170647,postcode
+IT,40.53,15.02,Torrette,,Ancona,43.61,13.51,3183089,postcode
+IT,42.77,12.55,Piemonte,,Turin,45.07,7.69,3165524,region
+IT,42.78,12.60,Milan,,Milan,45.46,9.19,3173435,name
+IT,44.89,11.99,Torino,,Torino,45.07,7.69,3165524,name
+IT,44.97,7.55,Palmero,,Palermo,38.12,13.36,2523920,postcode
+IT,44.99,11.11,Roma,,Roma,41.89,12.51,3169070,name
+IT,45.05,11.80,San Sisto,,Perugia,43.11,12.39,3171180,postcode
+IT,45.18,12.02,Cona (Ferrara),,Ferrara,44.84,11.62,3177090,postcode
+IT,45.22,11.87,Genova,,Genova,44.40,8.94,3176219,name
+IT,45.27,11.77,Padova,,Padua,45.41,11.89,3171728,postcode
+IT,45.50,9.23,Padova,,Padova,45.41,11.89,3171728,name
+IT,45.77,12.24,Roma,,Roma,41.89,12.51,3169070,name
+IT,46.02,11.11,Romagnano,00,Rome,41.89,12.51,3169070,postcode
+IT,46.39,11.12,Romeno,00,Rome,41.89,12.51,3169070,postcode
+IT,46.54,11.21,Nals,80,Naples,40.85,14.27,3172394,postcode
+JP,25.95,131.31,Nakano,,Tokyo,35.69,139.69,1850147,postcode
+JP,26.42,127.82,Ishikawa,92,Kanazawa,36.60,136.62,1860243,region
+JP,26.63,128.18,Miyagi,98,Sendai,38.27,140.87,2111149,region
+JP,30.43,130.46,Yoshida,,Fukui,36.06,136.22,1863985,postcode
+JP,32.04,130.63,Yakushi,,Yao,34.62,135.60,1848522,postcode
+JP,32.41,130.56,Nishiku,00,Sapporo,43.07,141.35,2128295,postcode
+JP,32.41,130.56,Nishiku,59,Sakai,34.58,135.47,1853195,postcode
+JP,32.52,130.62,Aichi,,Nagoya,35.18,136.91,1856057,region
+JP,32.57,130.59,Minatoku,,Tokyo,35.69,139.69,1850147,postcode
+JP,32.64,130.82,Nishi,,Hiroshima,34.40,132.45,1862415,postcode
+JP,32.73,129.85,Ōtao,,Ōta,36.30,139.37,1853677,postcode
+JP,32.78,130.75,Kōtō City,13,Tokyo,35.69,139.69,1850147,postcode
+JP,32.97,131.58,Mie,,Tsu,34.73,136.52,1849796,region
+JP,33.38,132.15,Natori,,Natori,38.17,140.88,2111669,name
+JP,33.41,132.71,Sakaishi,,Sakai,34.58,135.47,1853195,postcode
+JP,33.64,130.67,Chūōku,26,Chiba,35.60,140.12,2113015,postcode
+JP,33.64,130.67,Chūōku,54,Osaka,34.69,135.50,1853909,postcode
+JP,33.64,130.67,Chūōku,81,Fukuoka,33.60,130.42,1863967,postcode
+JP,33.64,130.67,Chūōku,86,Kumamoto,32.81,130.69,1858421,postcode
+JP,33.64,130.67,Chūōku,,Tokyo,35.69,139.69,1850147,postcode
+JP,33.64,133.01,Shinagawa City,,Tokyo,35.69,139.69,1850147,postcode
+JP,33.71,130.43,Shingū,02,Morioka,39.70,141.15,2111834,postcode
+JP,33.71,130.95,Nakagawa,,Nakagawa,33.52,130.42,9888360,name
+JP,33.95,135.78,Kashihara,,Kashihara,34.51,135.79,1859951,name
+JP,34.03,132.17,Yūmachi,,Yufu,33.20,131.38,11612342,postcode
+JP,34.07,131.03,Kagawa,,Takamatsu,34.33,134.05,1851100,region
+JP,34.10,135.16,Shimotsuchō-obara,32,Shimotsuke,36.41,139.87,6822175,postcode
+JP,34.22,135.15,Minato,10,Tokyo,35.69,139.69,1850147,postcode
+JP,34.25,134.68,Tottori,683,Yonago,35.43,133.33,1848277,postcode
+JP,34.25,134.68,Tottori,,Tottori,35.50,134.23,1849892,region
+JP,34.82,135.57,Ibaraki,30,Tsukuba,36.08,140.12,2110681,region
+JP,34.82,135.57,Ibaraki,31,Mito,36.35,140.45,2111901,region
+JP,34.84,135.55,Fukui,,Fukui,36.06,136.22,1863985,name
+JP,35.15,134.43,Chikusa,,Nagoya,35.18,136.91,1856057,postcode
+JP,35.26,139.89,Sanuki,,Sanuki,34.32,134.17,1852561,name
+JP,35.72,139.75,Hakusan,,Hakusan,36.52,136.57,1857470,name
+JP,35.78,139.80,Shimane,69,Izumo,35.37,132.77,1861084,region
+JP,35.86,139.52,Ureshino,,Ureshino,33.14,130.06,1849183,name
+JP,36.02,138.13,Shiga,,Ōtsu,35.00,135.87,1853574,region
+JP,36.13,139.69,Midori,,Saitama,35.91,139.66,6940394,postcode
+JP,36.20,139.71,Higashi,,Mito,36.35,140.45,2111901,postcode
+JP,36.32,139.98,Chikusei,81,Chikushino,33.50,130.52,1864572,postcode
+JP,37.13,138.35,Nishiki,,Sakai,34.58,135.47,1853195,postcode
+JP,37.41,139.55,Tamanashi,,Tamana,32.95,130.57,1850745,postcode
+JP,37.58,139.92,Kanagawa,21,Kawasaki,35.52,139.72,1859642,postcode
+JP,37.58,139.92,Kanagawa,252,Sagamihara,35.57,139.24,1865689,postcode
+JP,37.58,139.92,Kanagawa,259,Isehara,35.40,139.31,1861449,postcode
+JP,37.58,139.92,Kanagawa,,Yokohama,35.43,139.65,1848354,region
+JP,38.44,141.24,Minamiku,73,Hiroshima,34.40,132.45,1862415,postcode
+JP,38.44,141.24,Minamiku,86,Kumamoto,32.81,130.69,1858421,postcode
+JP,38.44,141.24,Minamiku,,Fukuoka,33.60,130.42,1863967,postcode
+JP,38.45,141.22,Nakaku,,Hiroshima,34.40,132.45,1862415,postcode
+JP,38.47,141.06,Fukaya,,Fukaya,36.20,139.28,1864031,name
+JP,39.20,139.56,Hōki,,Sapporo,43.07,141.35,2128295,region
+JP,40.78,140.79,Abeno,,Osaka,34.69,135.50,1853909,postcode
+JP,42.50,143.14,Kōtoku,,Tokyo,35.69,139.69,1850147,postcode
+JP,43.01,142.88,Shimizu,41,Mishima,35.12,138.92,1856977,postcode
+JP,43.37,144.43,Hyōgo,66,Nishinomiya,34.72,135.33,1855207,postcode
+JP,43.37,144.43,Hyōgo,67,Akashi,34.66,135.01,1847966,postcode
+JP,43.37,144.43,Hyōgo,,Kobe,34.69,135.18,1859171,region
+JP,43.52,143.80,Sakushu,,Saku,36.22,138.48,1853081,postcode
+KR,34.72,127.12,Yongsan,,Cheonan,36.81,127.15,1845759,postcode
+KR,34.83,127.74,Sangam-dong,,Hwasun,35.06,126.99,1843841,postcode
+KR,34.89,128.07,Taegu,,Taegu,35.87,128.59,1835329,name
+KR,34.99,127.14,Taejŏn,,Taejŏn,36.35,127.38,1835235,name
+KR,35.14,128.46,Pusan,,Pusan,35.10,129.03,1838524,name
+KR,35.24,126.60,Hwaseong,,Hwaseong,37.21,126.82,1843847,name
+KR,35.39,129.35,Ganggu,,Seoul,37.57,126.98,1835848,postcode
+KR,35.54,127.40,Seongnam,,Seongnam,37.44,127.14,1897000,name
+KR,35.55,126.63,Inchon,,Inchon,37.46,126.71,1843564,name
+KR,35.55,127.49,Jungbuk,,Cheongju,36.64,127.49,1845604,postcode
+KR,35.65,126.73,Gyeongsan,,Jinju,35.19,128.08,1846052,region
+KR,36.22,127.20,Goyang,,Goyang,37.66,126.83,1842485,name
+KR,36.38,128.37,Pusan,,Pusan,35.10,129.03,1838524,name
+KR,36.67,128.31,Icheon,,Incheon,37.46,126.71,1843564,postcode
+KR,36.74,127.14,Seogu,49,Busan,35.10,129.03,1838524,postcode
+KR,36.74,127.14,Seogu,,Daejeon,36.35,127.38,1835235,postcode
+KR,36.86,126.95,Yŏngin,,Yongin-si,37.30,127.08,,postcode
+KR,36.92,126.73,Soeul,,Soeul,37.57,126.98,1835848,name
+KR,36.96,127.15,Anyang,,Anyang,37.39,126.93,1846898,name
+KR,37.37,127.46,Ansan,,Ansan,37.32,126.82,1846918,name
+KR,37.69,126.60,Junggu,22 40,Incheon,37.46,126.71,1843564,postcode
+KR,37.69,126.60,Junggu,34 35,Daejeon,36.35,127.38,1835235,postcode
+KR,37.69,126.60,Junggu,,Daegu,35.87,128.60,1835329,postcode
+KR,37.87,127.35,Donggu,61,Gwangju,35.15,126.92,1841811,postcode
+KR,37.87,127.35,Donggu,,Ulsan,35.54,129.31,1833747,postcode
+KR,37.88,127.73,Chuncheon,28,Cheongju,36.64,127.49,1845604,postcode
+MX,15.84,-92.76,Querétaro,,Santiago de Querétaro,20.59,-100.39,3991164,postcode
+MX,16.03,-91.97,Chihuahua,,Chihuahua,28.64,-106.09,4014338,postcode
+MX,16.11,-91.51,Acapulco,,Acapulco,16.85,-99.91,3533462,name
+MX,16.26,-97.38,Centro,,Oaxaca,17.06,-96.73,3522507,postcode
+MX,16.43,-91.97,Jalisco,,Guadalajara,20.68,-103.35,4005539,region
+MX,16.59,-93.03,Distrito Federal,,Mexico City,19.43,-99.13,3530597,name
+MX,17.87,-92.67,Gustavo A. Madero,,Gustavo A. Madero,19.49,-99.11,3514674,name
+MX,18.02,-90.88,Estado de México,,Toluca,19.29,-99.65,3515302,region
+MX,19.34,-96.36,Yucatán,,Mérida,20.97,-89.62,3523349,region
+MX,19.65,-101.24,Morelos,,Cuernavaca,18.93,-99.23,3529947,region
+MX,19.69,-99.12,México,,México,19.43,-99.13,3530597,name
+MX,20.44,-103.54,Santa Cecilia,,Guadalajara,20.68,-103.35,4005539,postcode
+MX,22.83,-98.59,Atizapán de Zaragoza,,Atizapán de Zaragoza,19.56,-99.26,3532624,name
+MX,24.29,-103.81,Cuauhtémoc,,Mexico City,19.43,-99.13,3530597,postcode
+MX,25.60,-103.48,León,,León,21.12,-101.68,3998655,name
+MX,25.67,-97.80,Madero,,Ciudad Madero,22.25,-97.84,3530594,postcode
+MX,25.97,-100.45,Hidalgo,,Pachuca de Soto,20.12,-98.73,3522210,region
+MX,27.53,-99.98,San Nicolás,,San Nicolás de los Garza,25.74,-100.30,3985241,postcode
+MX,31.00,-108.15,México,,México,19.43,-99.13,3530597,name
+MX,31.75,-106.50,Durango,,Durango,24.02,-104.66,4011743,name
+MX,32.41,-115.19,Nuevo León,,Monterrey,25.68,-100.32,3995465,region
+MX,32.63,-115.45,Mexicali,01 03 04 06 07 11 14,Mexico City,19.43,-99.13,3530597,postcode
+MY,3.55,102.57,Pulau Pinang,,George Town,5.41,100.34,1735106,region
+MY,3.77,100.99,Sabak Bernam,88,Kota Kinabalu,5.97,116.07,1733432,region
+MY,3.87,102.59,Perak,30,Ipoh,4.58,101.08,1734634,region
+MY,4.93,100.47,Sugar Village,,Kuala Terengganu,5.33,103.14,1734705,postcode
+NO,69.34,18.82,Nordby,14,Oslo,59.91,10.75,3143244,postcode
+PE,-15.48,-70.12,San Miguel,15,Lima,-12.04,-77.03,3936456,postcode
+PE,-12.98,-76.39,La Victoria,,Lima,-12.04,-77.03,3936456,postcode
+PE,-11.84,-75.30,La Libertad,,Trujillo,-8.12,-79.03,3691175,region
+PE,-11.48,-77.14,Pueblo Libre,,Lima,-12.04,-77.03,3936456,postcode
+PE,-11.45,-76.63,San Miguel,,Lima,-12.04,-77.03,3936456,postcode
+PE,-11.10,-77.43,San Martín de Porres,,Lima,-12.04,-77.03,3936456,postcode
+PE,-9.10,-77.96,Chorrillos,,Lima,-12.04,-77.03,3936456,postcode
+PE,-8.40,-74.57,San Martín de Porres,,Lima,-12.04,-77.03,3936456,postcode
+PE,-7.14,-76.74,La Victoria,,Lima,-12.04,-77.03,3936456,postcode
+PE,-7.06,-76.59,Bellavista,,Callao,-12.05,-77.13,3946083,postcode
+PE,-5.80,-77.27,Surquillo,,Lima,-12.04,-77.03,3936456,postcode
+PH,7.73,125.10,Quezon,,Quezon City,14.65,121.05,1692192,postcode
+PH,8.12,123.92,Bacolod,,Bacolod City,10.67,122.95,1729564,postcode
+PH,10.90,122.72,Ermita,,Manila,14.60,120.98,1701668,postcode
+PH,13.48,122.02,Lipa,,Lipa,13.94,121.16,1706090,name
+PH,14.12,121.99,Angeles,,Angeles,15.15,120.58,1730737,name
+PH,15.55,120.81,Quezon,,Quezon City,14.65,121.05,1692192,postcode
+PH,15.68,120.77,Cavite,,Cavite City,14.48,120.90,1717641,region
+PH,16.41,121.12,Makati,,Makati,14.55,121.03,1703417,name
+PH,16.75,121.60,Cebu,,Cebu,10.32,123.89,1717512,name
+PL,50.41,16.47,Bystra,,Bystra,49.76,19.06,3101987,name
+PL,51.06,22.63,Piotrków,,Piotrków,51.41,19.70,3088972,name
+PL,51.84,14.62,Późna,,Poznań,52.41,16.93,3088171,postcode
+PL,53.04,17.82,Skórzewo,,Skórzewo,52.39,16.79,,postcode
+PL,53.92,17.86,Wiele,,Wieliszew,52.45,20.97,755886,postcode
+PL,54.17,17.97,Skorzewo,,Skórzewo,52.39,16.79,,postcode
+RO,44.51,25.70,Florești,40,Floreşti,46.75,23.49,678050,postcode
+RO,45.05,25.78,Floreşti,40,Floreşti,46.75,23.49,678050,postcode
+RO,45.52,23.07,Galați,,Galați,45.44,28.05,677697,name
+RO,45.77,25.43,Dumbrăviţa,30,Dumbrăviţa,45.80,21.24,678688,postcode
+RO,47.48,27.12,Onești,,Onești,46.25,26.75,677463,name
+RU,53.43,50.12,Volzhskiy,,Volzhsky,48.79,44.78,472231,postcode
+RU,56.13,53.37,Tatarstan,,Kazan,55.79,49.12,551487,region
+RU,56.92,32.17,Moskva,,Moskva,55.75,37.62,524901,name
+TR,36.70,35.09,Tuzla,34,Istanbul,41.01,28.95,745044,postcode
+TR,37.09,37.70,Altındağ,,Ankara,39.92,32.85,323786,postcode
+TR,37.11,36.98,Kartal,34,Istanbul,41.01,28.95,745044,postcode
+TR,37.23,32.96,Kazımkarabekir,01,Adana,36.99,35.33,325363,postcode
+TR,37.99,41.18,Bayraklı,35,İzmir,38.41,27.14,311046,postcode
+TR,38.35,44.23,Turanköy,,İzmir,38.41,27.14,311046,postcode
+TR,38.40,27.10,Hatay,,Hatay,36.21,36.16,323779,name
+TR,38.62,34.87,Ortahisar,61,Trabzon,41.01,39.73,738648,postcode
+TR,38.72,36.22,Melikgazi,,Melikgazi,38.75,35.45,318580,name
+TR,39.09,38.69,Topkapı,,Istanbul,41.01,28.95,745044,postcode
+TR,39.50,32.08,Sakarya,,Sakarya,40.78,30.40,752850,name
+TR,39.56,43.75,Yıldırım,,Yıldırım,40.19,29.11,8521963,name
+TR,39.62,27.51,Kocaeli,,İzmit,40.76,29.93,745028,region
+TR,40.09,26.39,Kepez,,Kepez,36.92,30.71,10377367,name
+TR,40.23,27.42,Yenimahalle,,Yenimahalle,39.98,32.80,,postcode
+TR,40.62,29.23,Kadıköy,,Istanbul,41.01,28.95,745044,postcode
+TR,40.77,31.31,Sariyer,34,Istanbul,41.01,28.95,745044,postcode
+TR,40.77,31.32,Center,23,Elazığ,38.67,39.22,315808,postcode
+TR,40.77,31.32,Center,53,Rize,41.02,40.52,740483,postcode
+TR,40.77,31.32,Center,58,Sivas,39.75,37.02,300619,postcode
+TR,40.77,31.32,Center,59,Tekirdağ,40.98,27.51,738927,postcode
+TR,40.77,31.32,Center,78,Karabük,41.20,32.63,744562,postcode
+TR,41.07,41.01,Kadiköy,,Istanbul,41.01,28.95,745044,postcode
+TR,41.14,28.36,Kadıköy,,Istanbul,41.01,28.95,745044,postcode
+TR,41.24,41.81,Bakırköy,,Istanbul,41.01,28.95,745044,postcode
+TR,41.49,32.37,Mamak,06,Ankara,39.92,32.85,323786,postcode
+TR,41.63,34.67,Çapa,,Istanbul,41.01,28.95,745044,postcode
+TW,22.60,120.30,Dalin,62,Chiayi,23.48,120.45,1678836,postcode
+TW,23.60,120.59,Taoyuan,,Taoyuan,24.99,121.30,6696918,name
+TW,24.45,118.39,Liuying,,Tainan,22.99,120.21,1668355,postcode
+TW,24.99,121.34,Guishan,83,Kaohsiung,22.62,120.31,1673820,postcode
+UA,49.85,37.72,Vinnitsa,,Vinnytsia,49.23,28.47,689558,postcode
+UA,50.67,31.72,Mykolaiv,,Mykolaiv,46.98,31.99,700569,name
+US,30.16,-95.59,Oklahoma,731,Oklahoma City,35.47,-97.52,4544349,postcode
+US,31.06,-89.19,Brooklyn,112,Brooklyn,40.65,-73.95,5110302,postcode
+US,32.84,-116.97,Santee,875,Santa Fe,35.69,-105.94,5490263,postcode
+US,33.92,-118.26,Willowbrook,605,Willowbrook,41.77,-87.94,4916709,postcode
+US,34.69,-120.44,Mission Hills,913,San Fernando,34.28,-118.44,5391945,postcode
+US,37.20,-105.42,San Luis,631,St. Louis,38.63,-90.20,4407066,postcode
+US,39.58,-123.77,Newport,926,Newport Beach,33.62,-117.93,5376890,postcode
+US,41.16,-79.65,Saint Petersburg,337,St. Petersburg,27.77,-82.68,4171563,postcode
+US,41.92,-77.24,Farmington Hill,483,Farmington Hills,42.49,-83.38,4992523,postcode
+US,46.49,-87.76,Greenwood,461,Greenwood,39.61,-86.11,4258313,postcode
+VN,20.47,106.02,Hà Nội,,Hà Nội,21.02,105.84,1581130,name
+ZA,-33.96,18.47,Rosebank,21,Johannesburg,-26.20,28.04,993800,postcode
+ZA,-33.55,18.58,Chatsworth,40,Durban,-29.86,31.03,1007311,postcode
+ZA,-29.83,30.85,Pinelands,74,Cape Town,-33.93,18.42,3369157,postcode
+ZA,-28.75,31.89,Panorama,,Cape Town,-33.93,18.42,3369157,postcode
+JP,35.53,139.42,Bunkyō City,,Tokyo,35.69,139.69,1850147,postcode
+JP,35.38,139.93,Bunkyō,113,Tokyo,35.69,139.69,1850147,postcode
+JP,36.20,140.28,Suginami City,,Tokyo,35.69,139.69,1850147,postcode
+JP,36.48,139.00,Shibukawa,150,Tokyo,35.69,139.69,1850147,postcode
+JP,35.60,140.12,Chiba,277,Kashiwa,35.86,139.98,1859924,postcode
+JP,35.60,140.12,Chiba,296,Kamogawa,35.10,140.10,2112297,postcode
+JP,35.60,140.12,Chiba,286,Narita,35.78,140.32,2111684,postcode
+JP,34.98,138.38,Shizuoka,411,Nagaizumi,35.14,138.90,10642464,postcode
+JP,34.98,138.38,Shizuoka,430 431 432 433 434 435,Hamamatsu,34.70,137.73,1863289,postcode
+JP,34.98,138.38,Shizuoka,410,Izunokuni,35.04,138.95,6822191,postcode
+JP,36.05,140.17,Naka,,Naka,36.43,140.52,2112624,postcode
+JP,33.60,130.42,Fukuoka,830 839,Kurume,33.32,130.52,1858088,postcode
+JP,33.60,130.42,Fukuoka,800 802 803 804 805 806 807 808,Kitakyushu,33.85,130.85,1859307,postcode
+JP,33.60,130.42,Fukuoka,820,Iizuka,33.64,130.69,1861835,postcode
+JP,39.97,141.22,Numakunai,,Yahaba,39.61,141.15,13156692,postcode
+JP,35.67,139.78,Chūō,409,Chūō,35.59,138.50,11612585,postcode
+JP,34.18,131.47,Yamaguchi,755 775,Ube,33.94,131.25,1849498,postcode
+JP,34.18,131.47,Yamaguchi,740,Iwakuni,34.16,132.22,1861212,postcode
+JP,34.18,131.47,Yamaguchi,750 751,Shimonoseki,33.96,130.94,1852225,postcode
+JP,35.42,136.76,Gifu,5096,Mizunami,35.37,137.25,1856667,postcode
+JP,37.75,140.47,Fukushima,963,Koriyama,37.40,140.38,2112141,postcode
+JP,36.65,138.18,Nagano,390 399,Matsumoto,36.23,137.97,1857519,postcode
+JP,36.65,138.18,Nagano,392,Suwa,36.04,138.11,1851368,postcode
+JP,36.65,138.18,Nagano,395,Iida,35.52,137.82,1861864,postcode
+JP,37.92,139.04,Niigata,940,Nagaoka,37.45,138.85,1856199,postcode
+JP,27.02,127.94,Shimajiri,,Haebaru,26.20,127.73,1860214,postcode
+JP,37.24,138.96,Uonuma,371,Maebashi,36.40,139.08,1857843,postcode
+JP,37.24,138.96,Uonuma,377,Shibukawa,36.48,139.00,1852595,postcode
+JP,35.56,139.72,Ōta-ku,373,Ōta,36.30,139.37,1853677,postcode
+JP,40.82,140.73,Aomori,036,Hirosaki,40.59,140.47,2130057,postcode
+JP,38.59,140.97,Ōsaki,541,Osaka,34.69,135.50,1853909,postcode
+JP,36.60,136.62,Kanazawa,216,Kawasaki,35.52,139.72,1859642,postcode
+JP,36.60,136.62,Kanazawa,220 241,Yokohama,35.43,139.65,1848354,postcode
+JP,36.60,136.62,Kanazawa,259,Isehara,35.40,139.31,1861449,postcode
+JP,35.75,139.73,Kita-ku,761,Miki,34.27,134.13,9199689,postcode
+JP,35.75,139.73,Kita-ku,530,Osaka,34.69,135.50,1853909,postcode
+JP,35.75,139.73,Kita-ku,603,Kyoto,35.02,135.75,1857910,postcode
+KR,37.59,126.77,Gyeonggi-do,134 135 136 463,Seongnam-si,37.44,127.14,1897000,postcode
+KR,37.59,126.77,Gyeonggi-do,162 163 164 165 166 442 443,Suwon,37.28,127.03,1835553,postcode
+KR,37.59,126.77,Gyeonggi-do,140 141 431,Anyang-si,37.39,126.93,1846898,postcode
+KR,37.59,126.77,Gyeonggi-do,153,Ansan-si,37.32,126.82,1846918,postcode
+DE,53.14,8.21,Oldenburg,237,Oldenburg in Holstein,54.29,10.89,2857451,postcode
+US,40.48,-74.49,Voorhees Township,,Voorhees,39.84,-74.96,4501919,postcode
+US,40.21,-74.08,Hamilton,,Hamilton,40.23,-74.67,7258271,postcode
+US,40.81,-74.44,Monroe,088,Monroe Township,40.35,-74.44,5099795,postcode
+US,25.75,-80.37,University Park,342,University Park,27.37,-82.49,4153186,postcode
+US,30.23,-85.02,Orange,327,Orange City,28.95,-81.30,4167055,postcode
+US,30.23,-85.02,Orange,928,Orange,33.79,-117.85,5379513,postcode
+US,43.15,-77.62,Rochester,559,Rochester,44.02,-92.47,5043473,postcode
+GB,52.72,-2.60,Withington,,Withington,53.44,-2.22,6691252,postcode
+BE,50.73,3.30,Dottignies,1340,Ottignies,50.67,4.57,2789570,postcode
+BE,50.91,4.44,Machelen,9870,Machelen,50.96,3.49,2791950,postcode
+SK,48.12,18.32,Komárno,,Komárno,47.76,18.12,3059436,postcode

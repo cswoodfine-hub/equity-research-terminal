@@ -86,6 +86,11 @@ EVIDENCE = {"published": "published", "convention": "convention", "implied": "im
 
 
 # ------------------------------------------------------------------------------ helpers
+def plain_name(name):
+    """The product's name without FDA's packaging note: "Trikafta (Copackaged)"."""
+    return re.sub(r"\s*\(copackaged\)$", "", name, flags=re.I) if name else name
+
+
 def esc(s) -> str:
     return html.escape("" if s is None else str(s), quote=True)
 

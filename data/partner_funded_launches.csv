@@ -12,6 +12,10 @@
 # collaborator's own record, where the funding is in its R&D (Sanofi books Dupixent's sales
 # and pays for its development).
 #
-# Columns: ticker, product (as the revenue line is named), partner, note (the filed terms).
-ticker,product,partner,note
-REGN,Dupixent,Sanofi,"The line is Regeneron's total Sanofi collaboration revenue, its profit share on Dupixent and Kevzara. Regeneron's FY2025 10-K (0000872589-26-000008): ""Sanofi is generally responsible for funding 80% to 100% of agreed-upon development expenses as incurred"", and it lists ""Reimbursement of Regeneron's research and development expenses"" as a ""Reduction to Research and development expense"". Regeneron repays 30% to 50% of that funding out of its share of profits, not through R&D: a development balance of about $595 million at December 31, 2025."
+# Columns: ticker, product (as the revenue line is named), partner, partner_share (the part of
+# the launch the partner paid for, left out of the fresh revenue; blank is all of it), note (the
+# filed terms).
+ticker,product,partner,partner_share,note
+REGN,Dupixent,Sanofi,,"The line is Regeneron's total Sanofi collaboration revenue, its profit share on Dupixent and Kevzara. Regeneron's FY2025 10-K (0000872589-26-000008): ""Sanofi is generally responsible for funding 80% to 100% of agreed-upon development expenses as incurred"", and it lists ""Reimbursement of Regeneron's research and development expenses"" as a ""Reduction to Research and development expense"". Regeneron repays 30% to 50% of that funding out of its share of profits, not through R&D: a development balance of about $595 million at December 31, 2025."
+REGN,Praluent,Sanofi,,"Developed under the same agreement as Dupixent. Regeneron's FY2015 10-K (0001532176-16-000045), the year of approval: costs were Sanofi's until the first positive Phase 3 results and then shared ""80% by Sanofi and 20% by us"", with half repaid out of Regeneron's share of profits, not through R&D."
+REGN,Libtayo,Sanofi,0.5,"Regeneron's FY2022 10-K (0001804220-23-000008): ""The parties shared equally, on an ongoing basis, development and commercialization expenses for Libtayo"" until 1 July 2022, when Regeneron bought the other half of the rights for $900.0 million and milestones. Regeneron now books all of the sales, so the half Sanofi paid to develop is left out: a purchase price bought it, not Regeneron's R&D."

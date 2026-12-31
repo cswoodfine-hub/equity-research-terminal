@@ -182,6 +182,26 @@ def test_a_biomarker_cut_is_taken_only_from_a_hand_entered_row(tmp_path):
     assert with_row["high"] == pytest.approx(0.682 * 0.960, abs=1e-4)
 
 
+def test_a_copy_of_a_biologic_takes_the_biosimilar_chain_and_no_cut(tmp_path):
+    """The owner's decision of 2026-12-30: 86.4% x 93.2% whatever the area, the antibody
+    stem or the pool say, because the copied medicine already works."""
+    conn = _seed(tmp_path, trials=(("NCT1", "Recruiting", "2028-01-01", 150, None),))
+    kw = dict(area="Neuroscience", names=["ocrelizumab"], prevalence_us=900_000,
+              conditions_text="multiple sclerosis")
+    new_drug = _resolve(conn, **kw)
+    copy = _resolve(conn, biosimilar=True, **kw)
+    after = _resolve(conn, biosimilar=True, at_gate="nda_to_approval", **kw)
+    early = _resolve(conn, **{**kw, "phase": "Phase 2"}, biosimilar=True)
+    conn.close()
+    assert new_drug["area"] == "Neurology" and new_drug["pos"] < 0.75
+    assert copy["pos"] == pytest.approx(0.864 * 0.932, abs=1e-4)
+    assert copy["area"] == "biosimilars" and copy["cuts"] == []
+    assert [g["pos"] for g in copy["gates"]] == [0.864, 0.932]
+    assert after["pos"] == pytest.approx(0.932, abs=1e-4)
+    # Phase 2 to 3 rests on four programmes, so the area's chain stands there.
+    assert early["area"] == "Neurology"
+
+
 def test_prevalence_cuts_rare_and_chronic_and_leaves_the_middle_alone(tmp_path):
     conn = _seed(tmp_path, trials=(("NCT1", "Recruiting", "2028-01-01", 500, None),))
     rare = _resolve(conn, area="Haematology", prevalence_us=100_000,
@@ -1288,3 +1308,17 @@ def test_a_guided_study_takes_its_place_among_the_upcoming_by_the_companys_date(
     got = PG.next_gate(conn, 7, placement, gathered["modelled_mesh"], TODAY)
     assert got["trial"]["nct_id"] == "NCT1" and got["date"] == "2026-12-31" and not got["due"]
     conn.close()
+
+
+def test_kibart_is_an_antibody_stem_not_a_small_molecules():
+    """-bart is the WHO's stem for an artificial antibody and -kibart one against a
+    cytokine. It sat in the small-molecule pattern, so tulisokibart, afimkibart,
+    zigakibart, dazukibart, eltrekibart and zumilokibart took the Small molecule cut."""
+    for name in ("tulisokibart", "Afimkibart", "zigakibart", "dazukibart", "eltrekibart",
+                 "zumilokibart"):
+        assert PG.modality_of(name)[0] == "Monoclonal antibody", name
+    # The small-molecule stems beside it are untouched, and a -bart with no cut before
+    # has none now.
+    assert PG.modality_of("sotorasib")[0] == "Small molecule"
+    assert PG.modality_of("olaparib")[0] == "Small molecule"
+    assert PG.modality_of("empasiprubart")[0] is None

@@ -10,6 +10,7 @@ import pytest
 
 import assumptions
 import company_lines
+import cost_structure
 import db
 import forecast
 from fetchers import rates_fred
@@ -90,7 +91,9 @@ def test_the_fetched_rate_replaces_the_seeded_one_and_dates_itself(tmp_path):
 
     rate, basis = forecast.wacc(scalars)
     ke = 0.0501 + 0.69 * 0.0414
-    kd = 0.0559 * (1 - 0.16)
+    # Amgen's debt is sheltered at the rate it guides, not the seeded 16% (tax_rate_for).
+    assert scalars["tax_rate"] == cost_structure.forward_tax()["AMGN"]["rate"]
+    kd = 0.0559 * (1 - scalars["tax_rate"])
     assert rate == pytest.approx(0.95 * ke + 0.05 * kd)
     assert "risk-free DGS10 2026-09-18" in basis
     assert "cost of debt BAMLC0A3CAEY 2026-09-18" in basis
@@ -269,6 +272,7 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                               # then uniQure's AMT-130, the same day,
                               # then Summit's ivonescimab, 2026-10-13,
                               # then Praxis's relutrigine and ulixacaltamide, 2026-10-13,
+                              # then VX-017, AstraZeneca's other medicines and Heplisav-B, 2026-12-30,
                               # then Vaxcyte's VAX-31, 2026-10-13,
                               # then NewAmsterdam's obicetrapib, 2026-10-13,
                               # then Ultragenyx's seven (Crysvita, Dojolvi, Evkeeza, Mepsevii, Genglycos, Fayuvi, DTX301), 2026-10-14
@@ -301,3 +305,5 @@ def test_the_committed_seeds_carry_a_dated_premium_and_no_round_number():
                               # then Bristol's golcadomide, a Phase 3 readout with no model, 2026-12-11
                               # then Veradermics' VDPHL01, the first model of a company new to the book, 2026-12-12
                               # then Rhythm's Imcivree and bivamelagon, held in AstraZeneca's name while its purchase is pending, 2026-12-16
+                              # less three seed files that bound to no asset and are gone, 2026-12-28: Amgen's Be One,
+                              # Pfizer CentreOne and the Tyvaso fibrosis duplicate (audit SM-2)

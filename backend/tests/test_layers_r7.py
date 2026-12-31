@@ -113,6 +113,45 @@ def test_a_layer_approved_without_its_lead_is_valued_beside_the_odds_and_rides_b
             == pytest.approx(got["rnpv"], rel=1e-9))
 
 
+def test_the_rollup_gate_names_the_alone_value_its_legs_carry():
+    """The rollup gate's success leg is the cost view's commercial leg (NPV at the leg's
+    odds at the company's share, development._for_asset) less the development, plus the
+    layers approved without the lead. The gate names that last part, so the cost view's
+    book test can take it off: sac-TMT's four layers broke the comparison on the
+    2026-12-26 book, the first to hold them as layer_pos. A Phase 3 readout, and a
+    decision on a drug whose development is the review alone, as sac-TMT's is."""
+    import forecast_view as V
+    cut = 0.6
+    layers = [_ind("lead", "Phase 3"),
+              _ind("layer", "Phase 3", base_pool_overlap_pct=0.0, layer_pos=0.30)]
+    readout = forecast.build(_pipeline(layers))
+    filed_inputs = _pipeline(layers, first_cycle_pct=T.FIRST_CYCLE_SHARE)
+    review = [s for s in filed_inputs["development"]["stages"] if s["stage"] == "review"]
+    filed_inputs["development"] = {**filed_inputs["development"], "stages": review}
+    filed = forecast.build(filed_inputs)
+    assert filed["approval_tree"]["slip_chance"] == 0.0
+    cases = ((readout, {"gate": "p3_to_nda", "pos_success": 0.8, "pos_failure": 0.0,
+                        "p_gate": 0.625}, False),
+             (filed, {"gate": "nda_to_approval", "pos_success": 1.0, "pos_failure": None,
+                      "p_gate": None}, True))
+    for built, legs, decision in cases:
+        assert built["alone_value"] > 0
+        gate = V._gate({**legs, "label": legs["gate"], "p_gate_published": legs["p_gate"],
+                        "basis": "test"}, built, 1000.0, cut)
+        assert gate["alone_rnpv"] == pytest.approx(built["alone_value"] * cut, rel=1e-12)
+        dev = built["development"]
+        q, now = gate["pos_success"], gate["pos_now"]
+        post = dev["pv_post"] - ((dev.get("pv_extra_cycle") or 0.0) if decision else 0.0)
+        back = (dev["pv_pre"] + post * q / now) * cut
+        npv = built["approval_tree"]["npv_first_cycle"] if decision else built["npv"]
+        assert gate["rnpv_success"] - gate["alone_rnpv"] + back == pytest.approx(
+            npv * q * cut, rel=1e-9), legs["gate"]
+        # Both legs carry it, so they still average back to the rNPV, which holds it too.
+        assert (gate["p_gate"] * gate["rnpv_success"]
+                + (1 - gate["p_gate"]) * gate["rnpv_failure"]) == pytest.approx(
+            gate["rnpv_now"], rel=1e-9), legs["gate"]
+
+
 def test_an_earlier_phase_indication_takes_its_own_odds_not_the_leads():
     """W2-12: povorcitinib's Phase 2 asthma was priced at its Phase 3 odds."""
     same = forecast.build(_pipeline([_ind("lead", "Phase 3"), _ind("second", "Phase 3")]))
