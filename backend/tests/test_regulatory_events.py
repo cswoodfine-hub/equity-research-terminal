@@ -202,3 +202,53 @@ def test_a_decision_left_on_a_row_that_is_gone_goes_to_the_drug(tmp_path):
     conn.commit()
     assert RE.rematch(conn) == 1 and _only(conn)["asset_id"] == 10
     assert RE.rematch(conn) == 0
+
+
+def _partner(conn):
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (2, 'BBB', 'Beta Sciences')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name, is_marketed)"
+                 " VALUES (20, 2, 'ONE/TWO', 0), (21, 2, 'onetravir', 0)")
+    conn.commit()
+
+
+PARTNERED = ("Acme and Beta today announced that the FDA has accepted for review the application"
+             " for oneatravir 2 mg/twoacapavir 300 mg (ONE/TWO) for adults with HIV.")
+
+
+def _accepted(system, user, max_tokens, schema=None):
+    return json.dumps({"kind": "filing_accepted", "drug": "oneatravir/twoacapavir (ONE/TWO)",
+                       "indication": "HIV", "decision_date": None, "quote": PARTNERED})
+
+
+def test_a_partner_s_drug_is_placed_with_the_company_that_holds_it(tmp_path):
+    """Merck's release on islatravir/lenacapavir, which the book holds under Gilead."""
+    path, conn = _book(tmp_path)
+    _partner(conn)
+    _news(conn, title="FDA accepts application for ONE/TWO")
+    read = dict(today=dt.date(2026, 12, 8), complete=_accepted, text_of=lambda row: PARTNERED)
+    got = RE.extract(path, **read)
+    row = _only(conn)
+    # Never put on another company's drug: only said where it is.
+    assert row["asset_id"] is None and row["asset_match"] == "BBB holds it, as ONE/TWO"
+    assert len(got["unmatched"]) == 1 and "no such news on file" in got["unmatched"][0]
+
+
+def test_a_partner_that_has_the_news_itself_leaves_nothing_to_tell(tmp_path):
+    path, conn = _book(tmp_path)
+    _partner(conn)
+    RE._store(conn, {"event_key": "url:b", "source": "company", "company_id": 2,
+                     "ticker": "BBB", "kind": "filing_accepted", "drug": "ONE/TWO",
+                     "asset_id": 20, "event_date": "2026-12-08"})
+    _news(conn, title="FDA accepts application for ONE/TWO")
+    got = RE.extract(path, today=dt.date(2026, 12, 8), complete=_accepted,
+                     text_of=lambda row: PARTNERED)
+    assert got["decisions"] == 1 and got["unmatched"] == []
+
+
+def test_another_company_s_drug_needs_the_company_named_and_its_whole_name(tmp_path):
+    _path, conn = _book(tmp_path)
+    _partner(conn)
+    drug = "oneatravir/twoacapavir (ONE/TWO)"
+    assert RE.held_elsewhere(conn, 1, drug, PARTNERED)["asset_id"] == 20
+    assert RE.held_elsewhere(conn, 1, drug, PARTNERED.replace("Beta", "its partner")) is None
+    assert RE.held_elsewhere(conn, 1, "onetravir/threevir", PARTNERED) is None

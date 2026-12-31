@@ -355,6 +355,34 @@ def match_in_words(conn, company_id: int, drug: str, document: str) -> tuple:
     return found.pop(), f"matched on the name {where} introduces it by"
 
 
+def held_elsewhere(conn, company_id: int, drug: str, document: str) -> dict | None:
+    """{asset_id, ticker, name}: the one drug of another covered company that this company's
+    release names, where the release names that company too. A partner announces a decision
+    on a drug the book holds, and values, under the other: Merck and Gilead both announced
+    the acceptance of islatravir/lenacapavir on 2026-12-14 and it is Gilead's row. Whole
+    names only, so a combination never reaches one of its parts."""
+    import applications as apps
+    wanted = {n for piece in re.split(r"[()\[\]]", drug or "")
+              for n in (apps._norm(piece), apps._core(piece)) if len(n) >= 5}
+    said, hits = set(quote_match.words(document)), []
+    for a in conn.execute(
+            """SELECT a.id, a.generic_name, a.brand_name, a.internal_code, c.ticker,
+                      c.name AS company
+                 FROM assets a JOIN companies c ON c.id = a.owner_company_id
+                WHERE a.owner_company_id != ?""", (company_id,)):
+        called = [n for n in (a["brand_name"], a["generic_name"], a["internal_code"]) if n]
+        first = (quote_match.words(a["company"]) or [""])[0]
+        if first in said and wanted & {f(n) for n in called for f in (apps._norm, apps._core)}:
+            hits.append({"asset_id": a["id"], "ticker": a["ticker"], "name": called[0]})
+    return hits[0] if len(hits) == 1 else None
+
+
+def _told_there(conn, ev: dict, there: dict) -> bool:
+    """Whether the company that holds the drug has the same decision on file."""
+    return bool(duplicate_of(conn, {**ev, "ticker": there["ticker"],
+                                    "asset_id": there["asset_id"]}))
+
+
 def rematch(conn) -> int:
     """Put each decision whose asset row is gone back on the asset its drug name reaches
     now. A row can go by a merge, by a remapping of the registry's names or by a rebuild,
@@ -404,6 +432,7 @@ def extract(db_path=None, today=None, complete=None, text_of=None,
         conn.close()
     got = {"read": 0, "decisions": 0, "closed": 0, "moved": 0, "errors": [],
            "dropped": [], "unread": [], "unmatched": [], "rematched": rematched}
+    partners = []
     for row in todo:
         key = events.event_id(url=row["url"])
         conn = db.get_connection(db_path)
@@ -469,12 +498,18 @@ def extract(db_path=None, today=None, complete=None, text_of=None,
                 if asset_id is None and "ambiguous" not in how:
                     known, says = match_in_words(conn, row["company_id"], found["drug"], evidence)
                     asset_id, how = (known, says) if known else (asset_id, how)
+                there = None
+                if asset_id is None and "ambiguous" not in how:
+                    there = held_elsewhere(conn, row["company_id"], found["drug"], evidence)
+                    how = f"{there['ticker']} holds it, as {there['name']}" if there else how
                 ev.update(found, asset_id=asset_id, asset_match=how)
                 same = duplicate_of(conn, ev)
                 if same:
                     # The same decision from another copy of the news (GSK's Jideytro
                     # acceptance came as two releases): kept, and sized once only.
                     ev.update(asset_id=None, asset_match=f"duplicate of {same}")
+                elif there:
+                    partners.append((ev, there))
                 elif asset_id is None and found["kind"] in STOPS:
                     # A stop on a drug the book cannot place would move nothing in silence.
                     got["unmatched"].append(
@@ -498,6 +533,16 @@ def extract(db_path=None, today=None, complete=None, text_of=None,
         finally:
             conn.close()
         time.sleep(0.2)
+    # Once every release is read, so that the partner's own is on file if it came too.
+    conn = db.get_connection(db_path)
+    try:
+        for ev, there in partners:
+            if not _told_there(conn, ev, there):
+                got["unmatched"].append(
+                    f"{ev['ticker']}: {ev['kind'].replace('_', ' ')} on {ev['drug']}: "
+                    f"{ev['asset_match']}, and has no such news on file"[:300])
+    finally:
+        conn.close()
     return got
 
 
