@@ -43,6 +43,7 @@ ER Tool/
     pulse_refresh.py        # reads the daily pulse; opens no refresh_runs row
     watch.py                # press feeds and filing lists between refreshes; writes only what is new
     event_calendar.py       # What to watch: one list of dated events, by company and for the universe
+    recent_news.py          # the fortnight's headlines for every company, for the Universe day strip
     watch_dates.py          # the dates no catalyst row holds: partners, deals, officers, results, 13F, policy
     watch_events.py         # checks and writes the weekly task's rows for events no feed carries
     history.py              # export and rebuild data/history/*.ndjson
@@ -575,9 +576,11 @@ Confirm every endpoint against its live docs before relying on it. The specifics
 
 ### What to watch (the dated events on three pages)
 
-- One list, drawn on Key insights, Catalysts and the Universe tab's Overview
-  (`backend/event_calendar.py`, `/companies/{ticker}/calendar`, `/calendar?days=`,
-  `frontend/watch_view.py`; the contract is `docs/design/what-to-watch.md`). A row has a
+- One list (`backend/event_calendar.py`, `/companies/{ticker}/calendar`,
+  `/calendar?days=`), turned into rows by `frontend/watch_view.py` and drawn by three
+  frames: "What to watch" on the Universe board, "What else to watch" on Key insights and
+  Catalysts, which leave out what those pages list already. The contract is
+  `docs/design/what-to-watch.md`. A row has a
   date, how firm the date is, a signal (Data, Management, Ownership, Deals and policy), a
   status (ahead, due, reported, landed) and its source. Display only: nothing on it
   writes a value, an outcome or a catalyst. A new kind of date is a reader in
@@ -589,10 +592,11 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   (`press_candidates`, 2026-12-23), where the headline names an acceptance, a priority
   review or a goal date. Large filers announce it that way and file nothing: the book held no
   date for Gilead's weekly Yeztugo or Merck's intismeran. A release that gives a quarter and
-  no day (AstraZeneca's all do) writes nothing. Valued on a copy with the nine such dates and
-  the milvexian stroke result in, none of the 76 companies moved.
+  no day (AstraZeneca's all do) writes nothing. Valued on a copy of 2026-12-22 with nine such
+  dates in, none of the 76 companies moved. Those dates have since been entered by hand, and
+  a date already on file is not written again.
 - A results day is the one the company's headline gives (`watch_dates.results_days`), else
-  Nasdaq's, read daily into `results_dates` (migration 138) and marked projected where
+  Nasdaq's, read daily into `results_dates` (migration 202612311200) and marked projected where
   Nasdaq's asterisk says so. Nasdaq answered nothing when this was written, so the
   fetcher has been tested on a saved payload only.
 - `data/event_partners.csv` names a covered company that watches another's study (Bristol
@@ -603,6 +607,10 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   second, independent read (`deploy/watch_events_task.md`) and `watch_events.py add` writes
   one only where its quoted sentence is on the page; it shows at once, marked unreviewed, and
   Reverse on News to value takes it out.
+
+- The Universe tab's day strip reads `/news/recent` (`backend/recent_news.py`), and
+  `universe_board_view.news_days` tells each story once with Key insights' own rules. FDA's
+  drug news feed (`fda_drugs`) dates a page by its last edit, so it is left out there.
 
 ### RxNav (drug codes for the payer files)
 

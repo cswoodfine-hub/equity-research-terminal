@@ -18,6 +18,7 @@ import catalysts_view as CV
 import insights_view as IV
 import odds_text as OT
 import share_range_view as SR
+import watch_view as WV
 
 SAME_RESULT_DAYS = 4          # a row of the readout record this near a listed result is that result
 STUDIES_SHOWN = 9
@@ -332,9 +333,10 @@ def _cliff(c: dict) -> dict:
             "s": c["share_of_revenue"], "v": c["model_per_share"], "past": c["passed"]}
 
 
-def payload(p: dict, extra: dict | None, kit=None, failed: str = "") -> dict:
+def payload(p: dict, extra: dict | None, kit=None, failed: str = "", calendar=None) -> dict:
     """The frame's page for one company. ``extra`` empty costs the studies, the earlier trials
-    and the results, and ``failed`` names them; the readouts and their values stand."""
+    and the results, and ``failed`` names them; the readouts and their values stand.
+    ``calendar`` holds the dated events that are not readouts of the company's own."""
     extra = extra or {}
     rows, close, error = CR.readouts(p), CV._close(p), p.get("development_error")
     totals, tiers = CR.totals(rows, p), CR.tiers(rows)
@@ -368,6 +370,8 @@ def payload(p: dict, extra: dict | None, kit=None, failed: str = "") -> dict:
                   **{k: pool.get(k) for k in ("share_of_claims", "rank", "of_companies", "keeps")}} if crowd else None,
         "reg": [{"when": words(x["date"]), "k": x["kind"], "drug": x["asset"], "h": x["headline"], "url": link(x.get("url"))}
                 for x in p.get("regulatory") or []],
+        "watch": WV.for_company(calendar, dt.date.fromisoformat(p["today"][:10]),
+                                [r["drug"] for r in out]),
         "wide": wide, "book": _book(extra, {r["aid"] for r in out if r["aid"]}),
         "src": {k: v for k, v in ((extra.get("evidence") or {}).get("sources") or {}).items() if link(v[1])},
         "line": OT.caveat(record), "scored": record.get("n"), "edge": OT.edge_shown(record), "failed": failed,

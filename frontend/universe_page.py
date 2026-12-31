@@ -246,6 +246,7 @@ def _pill_picked() -> None:
 
 # ------------------------------------------------------------------------- the board
 STAKES_S = 8         # what a page load waits for the companies' readouts
+WATCH_DAYS = 90      # how far ahead What to watch is read; the panel shows 30 of them or all
 CARD_S = 60          # what an opened card waits for its own figures
 AGAIN_S = 15         # how soon a board still missing some asks again
 CARD_READS = {"verdict": "forecast-verdict", "forecast": "forecast", "revenue": "revenue",
@@ -292,9 +293,12 @@ def board_payload(api_base: str, p: dict, engine: str) -> dict:
     names = [t for t in p.get("tickers") or [] if t in p["companies"]]
     stakes = _together(api_base, {t: _company_path(t, "catalysts/stakes") for t in names},
                        STAKES_S)
-    runways = _together(api_base, {"all": "/runway"}, STAKES_S).get("all")
+    got = _together(api_base, {"all": "/runway", "watch": f"/calendar?days={WATCH_DAYS}",
+                               "news": "/news/recent"}, STAKES_S)
+    runways = got.get("all")
     return BV.board(p, stakes, runways if isinstance(runways, list) else [], engine=engine,
-                    waiting=[t for t in names if stakes.get(t) is None])
+                    waiting=[t for t in names if stakes.get(t) is None],
+                    watch=got.get("watch"), news=got.get("news"))
 
 
 def card_payload(api_base: str, ticker: str) -> dict:
@@ -347,7 +351,7 @@ def _board(api_base: str, p: dict, engine: str) -> None:
             st.rerun()
     # A first load after the API restarts can outrun some companies' readouts. The page then
     # asks again on a timer, which only a whole run can start or stop.
-    waiting = bool(payload["waiting"]) or not p.get("complete", True)
+    waiting = bool(payload["waiting"] or payload["late"]) or not p.get("complete", True)
     if waiting != bool(st.session_state.get("_uv_waiting")):
         st.session_state["_uv_waiting"] = waiting
         st.rerun()

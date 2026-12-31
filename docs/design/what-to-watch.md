@@ -6,24 +6,28 @@ note on Bristol Myers Squibb.
 
 ## Where it is drawn
 
-- **Key insights.** The "What to watch" list in the lower grid: the rows that matter soonest.
-  The page stays one screen at 1440 by 900, so the list shows what fits.
-- **Catalysts.** A block above the dated list, next 12 months. Data on the left; management,
-  ownership, and deals and policy on the right. What has landed, been reported or fallen due
-  comes first in its own group.
-- **Universe, Overview.** A band under the index, 30 days or 90. The nearest events across
-  every covered company; what just happened; the largest at stake; the companies with the
-  most to watch. Registry estimates for studies the model puts no price on are counted
-  under the list, not drawn.
+Redrawn on 31 December 2026 for the one-screen pages. `frontend/watch_view.py` turns the
+calendar into rows and each page's frame draws them.
+
+- **Universe, "What to watch".** Every covered company, 30 days or 90. The panel holds about
+  ten rows, so it leads with what has just happened or is late, FDA days and stakes of 3% of
+  the price or more, then other firm days, then periods and estimates; what it shows stays
+  in date order. The last line opens the whole list. Officers count here only at the head of
+  a company.
+- **Key insights and Catalysts, "What else to watch".** One company, twelve months. Those
+  pages list its own readouts, FDA dates and exclusivity losses already, so this holds the
+  rest. Where there is room for a few, the company's own come before what is dated for every
+  company. A partner's study of a drug the page lists itself appears only once it has a
+  result.
 
 ## What a row says
 
 | Part | Rule |
 |---|---|
 | Date | In the fewest words its source supports: "21 Jan", "Q1 2027", "11 to 14 Jan", "by 31 Dec", "no date". It links to the source. |
-| Mark | A filled dot; an open one for a registry estimate, which is when the last patient is measured and not when the result is public. |
+| Hover | How firm the date is, in words, and when a hand-kept row was last checked. A registry estimate is a month, since it is when the last patient is measured and not when the result is public. |
 | Event | The drug, then the event, the study and the condition in plain words. A partner's study says whose it is. |
-| At stake | What a result moves, as a share of the price, from the cached stakes. A cold cache leaves it blank and never starts a valuation. |
+| Signal | Data, Management, Ownership, Policy or Deals: a label on a company's page, the edge's colour on Universe. |
 
 The words for how firm a date is: firm day, company period, registry estimate, rule,
 projected, patent or exclusivity, stated.

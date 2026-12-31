@@ -29,16 +29,21 @@ def on() -> bool:
 
 
 def read(api_base: str, ticker: str) -> tuple:
-    """(the view, the tab's second read, why the second failed). The second costs its own
-    panels only."""
-    path = f"/companies/{urllib.parse.quote(ticker)}/catalysts/tab"
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        asked = pool.submit(catalysts_page._get_json, api_base, path)
+    """(the view, the tab's second read, why the second failed, the calendar). The second
+    read and the calendar cost their own panels only."""
+    path = f"/companies/{urllib.parse.quote(ticker)}"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        asked = pool.submit(catalysts_page._get_json, api_base, path + "/catalysts/tab")
+        dated = pool.submit(catalysts_page._get_json, api_base, path + "/calendar")
         view = catalysts_page.fetch(api_base, ticker)
         try:
-            return view, asked.result(), ""
+            calendar = dated.result()
+        except FAILED:
+            calendar = None
+        try:
+            return view, asked.result(), "", calendar
         except FAILED as exc:
-            return view, {}, str(exc) or type(exc).__name__
+            return view, {}, str(exc) or type(exc).__name__, calendar
 
 
 def takes(data: dict, asked) -> bool:
@@ -73,12 +78,12 @@ def render(api_base: str, ticker: str, kit=None, moved=None) -> bool:
     caller can draw the older page. ``moved`` is called once an outcome is recorded, for the
     caller's own caches."""
     try:
-        view, extra, failed = read(api_base, ticker)
+        view, extra, failed, calendar = read(api_base, ticker)
     except FAILED:
         return False
     if not view or not view.get("model_ok"):
         return False
-    data = TV.payload(view, extra, kit, failed)
+    data = TV.payload(view, extra, kit, failed, calendar)
     held = "_catalysts_recorded"
     asked = catalysts.show(data, key="catalysts_frame", done=st.session_state.get(held))
     if isinstance(asked, dict) and asked.get("nonce") and asked["nonce"] != st.session_state.get(held):

@@ -1,7 +1,7 @@
 // The board's panels. Each takes its box and the box's size in pixels, and fills it.
 import {rem} from "./frame.js";
 import {G, C, O, S, E, MO, idx, last, path, spark, mv, mix, heat, heat2, q85, pc, cl, dm, my, mon, ser, tc, clean,
-  treemap, stakesAhead, ranked, beyond, boardRows} from "./core.js";
+  treemap, stakesAhead, ranked, beyond, boardRows, sectorDays, watching, worth, SIG, TONE} from "./core.js";
 
 /** The stories drawn now, by the number each card carries, for the card that grows on hover. */
 export const pool = [];
@@ -291,9 +291,40 @@ P.week = (el, W, H) => {
     h = (H - gap * (rows - 1)) / rows;
   el.innerHTML = `<div class="wk4" style="gap:${gap}px;grid-auto-rows:${h}px">${L.map((i) => `<button class="wc" data-w="${wid(i)}" style="--c:${i.c}"><span class="tl"><span class="kw">${E(i.kw)}</span>${i.who ? `<b class="mo">${i.tk[0] === "ALL" ? "All" : i.tk[0]}${i.tk.length > 1 ? ` <span class="m s">+${i.tk.length - 1}</span>` : ""}</b>` : ""}<span class="mo fgr ${tone(i.fig) || (i.fig ? "" : "m")}">${E(i.fig || dm(i.d))}</span></span><span class="l2 hl3">${E(clean(i.b))}</span></button>`).join("")}</div>`;
 };
+/* the last fortnight, a button a day with how many stories it holds */
+const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const dow = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
+export const dayStrip = () => `<div class="days" role="group" aria-label="Every story of one day">${G.days.map(({d, rows}) =>
+  `<button data-drop="${d}" aria-expanded="false"${rows.length ? "" : " disabled"} aria-label="${dm(d)}, ${rows.length} stories"><span>${DOW[dow(d)]} ${+d.slice(8)}</span><b class="mo">${rows.length || "–"}</b></button>`).join("")}</div>`;
+const link = (u, cls, inner, tip = "", css = "") => (/^https?:\/\//.test(u || "") ? `<a class="${cls}" href="${E(u)}" target="_blank" rel="noopener"` : `<div class="${cls}"`) + `${tip ? ` data-tt="${E(tip)}"` : ""} style="${css}">${inner}</${/^https?:\/\//.test(u || "") ? "a" : "div"}>`;
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const dayWords = (d) => `${DAYS[dow(d)]} ${dm(d)}`;
+const many = (tk) => (tk.length < 3 ? tk.join(" ") : `${tk[0]} +${tk.length - 1}`);
+/** One day's stories, a line each: what it is, whose, the headline, who says so, the shares. */
+export const dayList = (d) => {
+  const rows = G.days.find((x) => x.d === d)?.rows || [];
+  return rows.map((r) => link(r.u, "dr1", `<span class="kw">${E(r.kw)}</span><b class="mo">${E(many(r.tk))}</b><span class="el">${E(r.h)}</span><span class="m s el">${E(r.from)}</span><span class="mo r ${r.m == null ? "m" : cl(r.m)}">${r.m == null ? "" : pc(r.m)}</span>`,
+    r.tk.length > 2 ? `${r.full} (${r.tk.join(", ")})` : r.full, `--c:${TONE[r.tone] || TONE.plain}`)).join("");
+};
+/** The fortnight's sector news under its days. */
+export const sectorList = (kind) => sectorDays(kind).map(({d, rows}) =>
+  `<h3 class="dy">${dayWords(d)}<span class="mo m">${rows.length}</span></h3>${rows.map((x) => link(x.u, "sr1", `<span class="kw">${E(x.kw)}</span><span class="l2">${E(clean(x.full))}</span>`, x.x, `--c:${x.c}`)).join("")}`).join("")
+  || '<p class="m">Nothing of this kind in the last two weeks.</p>';
+
+/* what to watch: the dated events, whoever they belong to */
+const watchRow = (r, h = "") => link(r.u, "ww1", `<span class="mo ${r.fda ? "fdat" : r.st === "ahead" ? "" : "m"}">${E(r.w)}</span><b class="mo">${E(r.t)}</b><span class="el">${r.word ? `<b class="${r.tone}">${E(r.word)}</b> ` : ""}${E(r.x)}${r.flag ? ` <span class="flag s">${E(r.flag)}</span>` : ""}</span>`,
+  `${r.sig}. ${r.tip}`, `--c:${SIG[r.sig]};${h}`);
+P.watch = (el, W, H) => {
+  const rows = watching(S.ww), n = Math.max(3, Math.floor(H / (2.02 * rem())));
+  if (!rows.length) { el.innerHTML = `<p class="m">${G.late.includes("watch") ? "Still reading the dated events." : `Nothing dated in the next ${S.ww} days.`}</p>`; return; }
+  const cut = rows.length > n, L = cut ? worth(rows, n - 1) : rows, h = `height:${Math.min(2.3 * rem(), H / Math.min(n, L.length + (cut ? 1 : 0)))}px`;
+  el.innerHTML = L.map((r) => watchRow(r, h)).join("") + (cut ? `<button class="ww1 more" data-drop="watch" aria-expanded="false" style="${h}">${rows.length - L.length} more in ${S.ww} days</button>` : "");
+};
+export const watchList = () => { const undated = G.watch.filter((r) => r.by >= "9999" && r.st === "ahead"); return [...watching(S.ww).filter((r) => r.by < "9999" || r.st !== "ahead"), ...undated].map((r) => watchRow(r)).join(""); };
+
 /* what moved outside the group, beside the ranked week */
 P.sec = (el, W, H) => {
-  const n = Math.max(3, Math.floor(H / (3.5 * rem()))), L = beyond(pool, n);
+  const n = Math.max(2, Math.floor(H / (3.5 * rem()))), L = beyond(pool, n);
   el.innerHTML = L.map((x) => `<button class="s2" data-w="${wid({...x, b: x.h, who: x.co.join(", ") || x.tk.join(" "), url: x.u, fig: "", rows: [], src: "Daily pulse (AI summary)"})}" style="height:${H / n}px;--c:${x.c}"><span class="tl"><span class="kw">${E(x.kw)}</span><span class="mo m s" style="margin-left:auto">${dm(x.d)}</span></span><span class="l2">${E(clean(x.h))}</span></button>`).join("") || '<p class="m">Nothing on file this week.</p>';
 };
 /* the board, cleaned: week tinted, year in colour only, one phrase for what is next */

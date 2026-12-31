@@ -34,6 +34,7 @@ import chart_drawings
 import chart_reads
 import desk_layout
 import event_calendar as event_calendar_module
+import recent_news as recent_news_module
 import footprint as footprint_module
 import holders as holders_module
 import insiders as insiders_module
@@ -2458,6 +2459,13 @@ def universe_calendar(days: int = Query(default=event_calendar_module.UNIVERSE_D
     """The nearest dated events across every covered company, one row an event."""
     return _unless_cold(event_calendar_module.for_universe(None, days,
                                                            stakes_for=_cached_stakes))
+
+
+@app.get("/news/recent")
+def recent_news(days: int = Query(default=recent_news_module.DAYS)) -> dict:
+    """Every covered company's headlines of the last ``days`` days, with each one's daily
+    moves, for the Universe tab's day list (recent_news.py)."""
+    return recent_news_module.build(None, days)
 
 
 def _cached_stakes(ticker: str):
