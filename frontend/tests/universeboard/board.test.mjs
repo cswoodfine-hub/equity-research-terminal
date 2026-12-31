@@ -112,6 +112,9 @@ test("a short panel keeps the rows most worth a line, still in date order", () =
   const rows = [["a", 1], ["b", 3], ["c", 1], ["d", 2], ["e", 3]].map(([x, k]) => ({x, k}));
   assert.deepEqual(K.worth(rows, 3).map((r) => r.x), ["b", "d", "e"]);
   assert.deepEqual(K.worth(rows, 4).map((r) => r.x), ["a", "b", "d", "e"]);
+  // Four readouts do not crowd out the one meeting, and a row of little weight does not get in.
+  const mixed = [["a", 3, "Data"], ["b", 3, "Data"], ["m", 2, "Management"], ["c", 3, "Data"], ["o", 1, "Ownership"]].map(([x, k, sig]) => ({x, k, sig, st: "ahead"}));
+  assert.deepEqual(K.worth(mixed, 3).map((r) => r.x), ["a", "b", "m"]);
 });
 
 test("the sector's fortnight is told by day, whole or one kind", () => {

@@ -11,8 +11,8 @@ calendar into rows and each page's frame draws them.
 
 - **Universe, "What to watch".** Every covered company, 30 days or 90. The panel holds about
   ten rows, so it leads with what has just happened or is late, FDA days and stakes of 3% of
-  the price or more, then other firm days, then periods and estimates; what it shows stays
-  in date order. The last line opens the whole list. Officers count here only at the head of
+  the price or more, then other firm days, then periods and estimates. A signal with a row worth
+  showing keeps one, so readouts do not crowd out a meeting. What it shows stays in date order. The last line opens the whole list. Officers count here only at the head of
   a company.
 - **Key insights and Catalysts, "What else to watch".** One company, twelve months. Those
   pages list its own readouts, FDA dates and exclusivity losses already, so this holds the

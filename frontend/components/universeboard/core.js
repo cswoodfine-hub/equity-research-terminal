@@ -212,10 +212,17 @@ const inDays = (n) => { const d = new Date(`${G.today}T00:00:00Z`); d.setUTCDate
 /** The dated events of the next ``days`` days, and what has just happened or is late. One
     with no date is in the whole list alone. */
 export const watching = (days) => { const end = inDays(days); return G.watch.filter((r) => r.st !== "ahead" || r.by <= end); };
-/** The ``n`` of them most worth a line, still in date order. */
+/** The ``n`` of them most worth a line, still in date order. A signal that has a row keeps
+    one: with every stake in, trial readouts alone would fill the panel. */
 export const worth = (rows, n) => {
-  const pick = new Set(rows.map((r, i) => [r.k, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, n).map((x) => x[1]));
-  return rows.filter((_, i) => pick.has(i));
+  const ranked = rows.map((r, i) => [r.k, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[1]);
+  const pick = ranked.slice(0, n), sig = (i) => rows[i].sig;
+  for (const i of ranked.slice(n)) {
+    if (rows[i].k < 2 || pick.some((j) => sig(j) === sig(i))) continue;
+    const out = pick.findLastIndex((j) => rows[j].st === "ahead" && pick.filter((q) => sig(q) === sig(j)).length > 1);
+    if (out >= 0) pick.splice(out, 1, i);
+  }
+  return rows.filter((_, i) => pick.includes(i));
 };
 
 /** The board's rows in the order picked, and how many of them beat the sector fund's week. */
