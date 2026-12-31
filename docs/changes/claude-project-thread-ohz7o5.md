@@ -1,6 +1,6 @@
 # claude/project-thread-ohz7o5: Bristol Myers Squibb on the evidence of its audit
 
-Label: `model`. Bristol only. Fair value a share goes from $87.90 to $49.61, against a close of $56.04 on
+Label: `model`. Bristol only. Fair value a share goes from $87.90 to $53.20, against a close of $56.04 on
 30 December 2026. The other 75 values are identical to the last digit, part by part.
 
 The analyst chose this on 31 December 2026 ("About $51, evidence only") over a version that takes research to
@@ -20,26 +20,26 @@ Book published 31 December 2026, with each side's own files loaded as the mornin
 | Medicines Bristol reports and the book never valued: Zenbexus, the Winrevair royalty, other growth and legacy products | 74.02 | +14.52 | 2025 sales are filed, the years after are a judgement |
 | Medicines in trials the book left out or undersized: pumitamig, RYZ101, BMS-986365, milvexian's half, about 40 others | 83.01 | +9.00 | judgement |
 | Studies of the medicines in the forecast charged as a cost | 66.73 | -16.29 | judgement: Bristol does not report research by medicine |
-| A dollar of research with no named medicine earns back 76 cents | 49.61 | -17.12 | judgement |
+| A dollar of research with no named medicine earns back 86 cents | 53.20 | -13.53 | judgement |
 
-So the facts alone give $86.01, and $36.40 of the fall is judgement. The two research rows are $33.41 of it. The
+So the facts alone give $86.01, and $32.81 of the fall is judgement. The two research rows are $29.82 of it. The
 judgements are the settled figures of the independent audit of 31 December: three separate valuations and a
 review of 19 points, **all four of them Claude's**. No person has checked them.
 
-**The 76 cents is struck at another rate.** The audit's valuers discounted at 7.6% to 7.8%, and this book
-discounts Bristol at 6.6%. A return that pays about twelve years on is worth more at the lower rate: the same
-view of research is about 86 cents here, which gives $53.20. 100 cents gives $58.48. The register keeps the 76
-cents the analyst chose until the analyst says otherwise.
+**The 86 cents is the audit's 76 at this book's rate.** The audit's valuers settled on 76 cents and discounted
+at 7.6% to 7.8%. This book discounts Bristol at 6.6%, and a return that pays about twelve years on is worth more
+at the lower rate: 0.756 x (1.077 / 1.066)^12 is 0.855. The analyst chose the restated figure on 31 December
+2026 ("86 cents, about $53 a share"). Kept at 76 cents the value is $49.61; at 100 cents, $58.48.
 
 The fair value range already prices the launches at Bristol's own record (seven launches, no weight on other
-companies): $49.56 on the new book, and $71.55 at the pool of large companies' rate. That is weak support for
-the 76 cents. The record is seven launches, and the test of 10 December found that a company's own record
-predicted its later launches no better than the pool.
+companies), which gives $49.56, and at the pool of large companies' rate, $71.55. The value sits near the low
+end. The record is seven launches, and the test of 10 December found that a company's own record predicted its
+later launches no better than the pool.
 
 ## The separate check of 31 December 2026
 
 A second Claude read the change without the author's notes, reproduced both values and the 75 that do not move,
-and found eleven points. No person has. What changed for them (from $50.46 to $49.61):
+and found eleven points. No person has. What changed for them (from $50.46 to $49.61, both at 76 cents):
 
 - News moved a chance the wrong way: the book's own odds replaced the row's once they had moved two points, so
   worse news raised a medicine whose row stood below the book. The step is now carried in log-odds.
@@ -101,7 +101,7 @@ refresh. Between the two Bristol would read $31. Run `curated_register.apply`, t
 ## Known and not fixed
 
 - **The research budget is the book's, larger and longer than the audit's**: $11.5bn in 2030 against $8.8bn, and
-  charged past 2045 where the audit stopped. At 76 cents a dollar that costs about $3 a share.
+  charged past 2045 where the audit stopped. At 86 cents a dollar that costs about $2 a share.
 - **A row that covers several uses is one chance.** The first approval takes all of it to one, worth about $1.34
   too much on admilparant and $0.68 on arlo-cel until the row is split.
 - **A trial that fails leaves its cost in `named_trials`** until the register is read again.

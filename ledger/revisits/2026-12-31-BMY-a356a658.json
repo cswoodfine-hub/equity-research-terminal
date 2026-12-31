@@ -14,11 +14,11 @@
   "price_date": "2026-12-30",
   "gap": 0.5687416562801908
  },
- "closed_at": "2026-12-31T15:15:00Z",
+ "closed_at": "2026-12-31T15:33:00Z",
  "before": 87.9038,
- "after": 49.607,
+ "after": 53.1971,
  "direction": "down",
- "change_pct": -0.4356671725226896,
+ "change_pct": -0.3948259347149953,
  "change_ref": "claude/project-thread-ohz7o5",
- "close_note": "Measured on the book of 2026-12-31 with each side's files loaded; the other 75 values are identical. First closed at 50.4614; closed again after a separate check of the change moved it to 49.6070"
+ "close_note": "Measured on the book of 2026-12-31 with each side's files loaded; the other 75 values are identical. First closed at 50.4614; closed again after a separate check of the change moved it to 49.6070, and the analyst's choice of 86 cents for the return on research to 53.1971"
 }
