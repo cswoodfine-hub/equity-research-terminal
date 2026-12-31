@@ -1,0 +1,24 @@
+{
+ "id": "c47895bc",
+ "ticker": "GPCR",
+ "opened_at": "2026-12-31T11:00:01Z",
+ "by": "GSK and Sanofi audit thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "GSK audit of 31 December 2026: a broker target counted in the wrong share unit",
+ "scope": "how many ordinary shares one US-listed share is (adr_ratios)",
+ "note": "Found by checking every covered company's per-share figures for the unit mistake found in GSK's broker targets, not by the gap to the price.",
+ "book": {
+  "as_of": "2026-12-31",
+  "fair_value": 16.81345431841598,
+  "price": 18.739999771118164,
+  "price_date": "2026-12-30",
+  "gap": -0.10280392082348622
+ },
+ "closed_at": "2026-12-31T11:17:30Z",
+ "before": 16.81,
+ "after": 50.44,
+ "direction": "up",
+ "change_pct": 2.0005948839976204,
+ "change_ref": "claude/project-thread-g2jakx, docs/changes/claude-project-thread-g2jakx.md",
+ "close_note": "Structure's US-listed share is three ordinary shares (8-K of 2026-05-07). The book had no ratio, so its value was per ordinary share and stood beside a price for three. The value of the company is unchanged at 3,831mm dollars. Nothing about the drug, its odds or its sales was touched."
+}

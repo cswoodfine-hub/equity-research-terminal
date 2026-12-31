@@ -484,8 +484,11 @@ def test_market_cap_uses_the_adr_ratio_not_a_currency_match():
 
 
 def test_adr_ratios_are_seeded_for_every_foreign_issuer(tmp_path):
-    """A foreign issuer without a ratio would silently lose its market cap."""
-    import db, seed
+    """A foreign issuer without a ratio would silently lose its market cap. A company listed
+    here as a depositary share needs one too, whatever forms it files: Structure files 10-Qs,
+    had no row, and its value a share was per ordinary share, a third of what its price is
+    for, until 2026-12-31."""
+    import cusips, db, seed
     db_file = tmp_path / "test.db"
     db.init(db_file)
     seed.load_companies(db_file)
@@ -493,8 +496,14 @@ def test_adr_ratios_are_seeded_for_every_foreign_issuer(tmp_path):
     missing = [r["ticker"] for r in conn.execute(
         """SELECT ticker FROM companies WHERE is_foreign_private_issuer = 1
              AND ticker NOT IN (SELECT ticker FROM adr_ratios)""")]
+    held = {r["ticker"]: r["ordinary_per_adr"] for r in conn.execute(
+        "SELECT ticker, ordinary_per_adr FROM adr_ratios")}
     conn.close()
     assert missing == [], f"foreign issuers with no ADR ratio: {missing}"
+    listed = {c["ticker"] for c in cusips.load() if cusips.is_depositary(c["class_title"])}
+    assert {"GPCR", "ARGX", "AUTL"} <= listed
+    assert listed - set(held) == set(), "depositary shares with no ratio"
+    assert (held["GPCR"], held["ARGX"], held["AUTL"]) == (3.0, 1.0, 1.0)
 
 
 def _seed_cashflow_company(tmp_path, **lines):
