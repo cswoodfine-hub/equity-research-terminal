@@ -597,8 +597,9 @@ Confirm every endpoint against its live docs before relying on it. The specifics
   a date already on file is not written again.
 - A results day is the one the company's headline gives (`watch_dates.results_days`), else
   Nasdaq's, read daily into `results_dates` (migration 202612311200) and marked projected where
-  Nasdaq's asterisk says so. Nasdaq answered nothing when this was written, so the
-  fetcher has been tested on a saved payload only.
+  Nasdaq's asterisk says so. Nasdaq times out on the
+  scheduled run, so the source is muted to 2027-01-31 with the other two of that host and
+  the fetcher has been tested on a saved payload only.
 - `data/event_partners.csv` names a covered company that watches another's study (Bristol
   Myers Squibb and J&J's milvexian). It moves no share, odds or economics.
 - `data/watch_events.csv` holds events no feed carries, each with its source, the day it was

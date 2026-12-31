@@ -4,4 +4,5 @@
 source,why,until,muted_on,by
 consensus_nasdaq,"Nasdaq's analyst page times out for all 76 companies from the hosted runner on every run since 2026-12-18 (403 on eight runs in November); display only",2027-01-31,2026-12-27,S6
 earnings_nasdaq,"Nasdaq's earnings page times out for all 76 companies from the hosted runner on every run since 2026-12-18; display only",2027-01-31,2026-12-27,S6
+results_dates_nasdaq,"Nasdaq's earnings date page is on the host that times out for all 76 companies from the hosted runner on every run since 2026-12-18; display only, and a results day still comes from the company's own headline",2027-01-31,2026-12-31,watch board
 holders_13f,"the 13F reader stops on 'SEC_USER_AGENT is not set' on the runner on every run since 2026-12-13 though the secret is set; display only",2027-01-31,2026-12-27,S6
