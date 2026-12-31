@@ -94,7 +94,7 @@ test("a state or a centre that is picked is turned to, and closer", () => {
 });
 
 test("whose record a place is on is said, never that its output goes there", () => {
-  assert.deepEqual([["US"], ["US", "EU"], ["Asia"], ["China"], []].map((market) => chain.records({market})), ["US record", "US and EU records", "Asian record", "China record", ""]);
+  assert.deepEqual([["US"], ["US", "EU"], ["Asia"], ["China"], ["NZ"], []].map((market) => chain.records({market})), ["US record", "US and EU records", "Asian record", "China record", "New Zealand record", ""]);
   const says = (kind) => chain.kindOf({kind}, "Gammavec");
   assert.deepEqual(["gives", "network", "collects", "training"].map(says), ["can give Gammavec", "can give Gammavec, by an insurer's network", "collects cells only", "in training"]);
 });

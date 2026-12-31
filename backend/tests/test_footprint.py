@@ -167,6 +167,16 @@ def _planted(tmp_path, table, key, edits, extra=None):
     ("links", "novato-biomarin.voxzogo.biologic", {"site_id": "nowhere"}, None, "no site nowhere"),
     ("links", "novato-biomarin.voxzogo.biologic", {"market": "US;Mars"}, None, "market is US;Mars"),
     ("links", "novato-biomarin.voxzogo.biologic", {}, {"link_id": "made-up"}, "nothing backs it"),
+    ("links", "sant-celoni-uquifa.biktarvy.api", {"note": ""}, None,
+     "does not say which ingredient, and others do"),
+    ("links", "sant-celoni-uquifa.biktarvy.api",
+     {"note": "Emtricitabine, two of its three ingredients."}, None, "names 1, and says 2 of 3"),
+    ("links", "sant-celoni-uquifa.biktarvy.api",
+     {"note": "Emtricitabine, one of its two ingredients."}, None, "give [2, 3] ingredients"),
+    ("links", "sant-celoni-uquifa.biktarvy.api", {"step": "fill"}, None,
+     "says which ingredient, and makes none"),
+    ("links", "sant-celoni-uquifa.biktarvy.api", {"sole": "only"}, None,
+     "the only plant, and not of every ingredient"),
     ("projects", "krys-astra", {"amount": "5000000"}, None, "an amount and its currency"),
     ("projects", "krys-astra", {"name": "ASTRA \u2014 second plant"}, None, "a dash in name"),
     ("projects", "krys-astra", {"jobs": "Hundreds"}, None, "jobs is not a number: Hundreds"),
@@ -300,6 +310,21 @@ def test_a_rating_follows_the_rule_the_plan_set(sources, rating):
     assert footprint.rate(rows, SOURCES, dt.date.fromisoformat(TODAY)) == rating
 
 
+def test_what_settles_an_ingredient_is_listed_and_never_rated(conn):
+    """That Lantus's label names Frankfurt for insulin glargine says which half of Soliqua it
+    makes. It is no second source that the plant makes Soliqua."""
+    book = footprint.Reading(conn)
+    found = {r["link_id"]: r for r in book.links if book.backing(f"link:{r['link_id']}", "part")}
+    assert "frankfurt-sanofi.soliqua-100-33.biologic" in found and len(found) > 10
+    for key, row in found.items():
+        whole, aside = (book.backing(f"link:{key}", field) for field in ("", "part"))
+        got = book.link(row)
+        assert whole and got["rating"] == footprint.rate(whole, book.sources, book.today)
+        assert [e["source"] for e in got["evidence"]][len(whole):] == [
+            e["source_id"] for e in aside]
+        assert {e["basis"] for e in aside} == {"judgement"}
+
+
 # --- what rests on a plant -------------------------------------------------------------------
 
 def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
@@ -312,7 +337,8 @@ def test_novato_is_biomarins_only_plant_for_64_percent_of_its_sales(page):
         "64% of BioMarin's 2025 revenue, $2.05bn, comes from four medicines whose active "
         "ingredients are made at only one BioMarin plant: Novato, California.")
     assert got["answers"]["plants"]["more"].startswith(
-        "Plants are on file for 97% of 2025 revenue; Roctavian, $36m, is the largest gap.")
+        "Plants are on file for 97% of 2025 revenue; the largest product without one is "
+        "Roctavian, $36m.")
     assert "earthquake" in _site(got, "novato-biomarin")["facts"]["hazard"]["text"].lower()
 
 
@@ -565,12 +591,55 @@ def test_a_plant_lined_up_for_the_same_medicine_is_named_beside_the_one_that_mak
     (["A"], {"cells"}, "A, made in Tianjin"),
 ])
 def test_a_plant_is_said_to_make_the_half_it_makes(names, steps, said):
-    assert words._made(names, steps, "in Tianjin") == said
+    assert words._made(names, dict.fromkeys(names, steps), "in Tianjin") == said
 
 
 def test_an_only_plant_is_said_with_the_half_it_makes():
-    assert (words._made(["A"], {"fill"}, "at only one plant: Tianjin")
+    assert (words._made(["A"], {"A": {"fill"}}, "at only one plant: Tianjin")
             == "A, its finished dose made at only one plant: Tianjin")
+
+
+@pytest.mark.parametrize("does, said", [
+    ({"A": {"api"}}, "A, at least one of its active ingredients made in Ansan"),
+    ({"A": {"api"}, "B": {"api"}},
+     "A and B, each with at least one active ingredient made in Ansan"),
+    ({"A": {"api"}, "B": {"api"}, "C": {"api"}, "D": {"api"}},
+     "four medicines, each with at least one active ingredient made in Ansan"),
+    ({"A": {"api", "fill"}}, "A, made partly in Ansan"),
+    ({"A": {"api", "fill"}, "B": {"fill"}}, "A and B, made wholly or partly in Ansan"),
+])
+def test_a_plant_that_makes_one_of_several_ingredients_is_never_said_to_make_them_all(does, said):
+    assert words._made(list(does), does, "in Ansan", {"A"}) == said
+
+
+@pytest.mark.parametrize("note, names, of", [
+    ("Emtricitabine, one of its three ingredients.", ["emtricitabine"], 3),
+    ("Cobicistat, elvitegravir and emtricitabine, three of its four ingredients.",
+     ["cobicistat", "elvitegravir", "emtricitabine"], 4),
+    ("Ono holds the licence. Nivolumab, one of its two ingredients.", ["nivolumab"], 2),
+    ("The US label does not say which of its two ingredients.", [], 2),
+])
+def test_a_rows_note_says_which_ingredients_the_plant_makes(note, names, of):
+    assert words.part(note) == {"names": names, "of": of}
+
+
+@pytest.mark.parametrize("note", [
+    "", "Both of its ingredients.", "All three of its ingredients.", "Ono holds the licence.",
+    "Lazertinib, the ingredient of Lazcluze."])
+def test_a_row_that_says_nothing_of_the_kind_is_for_the_whole_step(note):
+    assert words.part(note) is None
+
+
+def test_each_ingredient_is_a_job_of_its_own():
+    def row(site, step="api", names=None):
+        return {"site": site, "step": step, "part": names if names is None else
+                {"names": names, "of": 3}}
+
+    rows = [row("ansan", names=["emtricitabine"]), row("edmonton"), row("linhai", names=[]),
+            row("foster", step="fill")]
+    words.jobs(rows)
+    assert [set(r.get("jobs", ())) for r in rows] == [
+        {"api:emtricitabine"}, {"api:", "api:emtricitabine", "api?linhai"}, {"api?linhai"}, set()]
 
 
 @pytest.mark.parametrize("steps, said", [
@@ -586,6 +655,14 @@ def test_an_only_plant_is_said_with_the_half_it_makes():
      "Other plants on file do part of the work for one of the two, and all of it for none."),
     ({"A": {"fill": set()}, "B": {"fill": set()}},
      "No other plant on file does the same for any of them."),
+    # One plant of a medicine with several active ingredients
+    ({"A": {"api:emtricitabine": set(), "api:cobicistat": {"x"}}},
+     "No other plant on file makes its emtricitabine."),
+    ({"A": {"api:emtricitabine": {"x"}, "api:cobicistat": {"y"}}},
+     "Two other plants on file do the same between them."),
+    ({"A": {"api?a": set()}}, "No other plant on file is known to do the same."),
+    ({"A": {"api?a": set()}, "B": {"api": {"x"}}},
+     "Other plants on file are known to do the same for one of the two."),
 ])
 def test_whether_another_plant_does_the_same_is_said(steps, said):
     """A plant that fills the dose is no stand-in for the one that makes its ingredient."""
@@ -748,8 +825,8 @@ def test_a_plant_under_two_fda_numbers_is_read_under_both(conn):
     assert reading.fda({"fei": "1"})["state"] == "NAI"
 
 
-def test_a_plant_only_an_asian_licence_names_is_never_a_us_source(conn):
-    """A Taiwan or Singapore licence shows who makes it, not what is shipped to the US."""
+def test_a_plant_only_a_licence_abroad_names_is_never_a_us_source(conn):
+    """A Taiwan, Singapore or New Zealand licence shows who makes it, not what goes to the US."""
     reading = footprint.Reading(conn, TODAY)
     site = reading.site("novato-biomarin", "BMRN")
     row = next(l for l in site["links"] if l["counted"])
@@ -758,9 +835,10 @@ def test_a_plant_only_an_asian_licence_names_is_never_a_us_source(conn):
         links = [{**row, "market": m.split(";")} for m in markets]
         found = reading.products("BMRN", [{**site, "links": links}])[0][0]
         return [k for k in ("us_named", "eu_only", "asia_only") if found[k]]
-    assert named("Asia") == ["asia_only"]
+    assert named("Asia") == named("NZ") == named("Asia;NZ") == ["asia_only"]
     assert named("Asia", "EU") == named("EU;Asia") == ["eu_only"]
-    assert named("Asia", "EU", "US") == named("World;Asia") == ["us_named"]
+    assert named("NZ", "EU") == ["eu_only"]
+    assert named("Asia", "EU", "US") == named("World;Asia") == named("US;NZ") == ["us_named"]
 
 
 def test_a_medicine_two_companies_sell_is_listed_once_on_each_page(conn):

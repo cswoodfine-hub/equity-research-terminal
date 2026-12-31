@@ -155,7 +155,7 @@ export function siteCard(page, x, near, act) {
             : m.sole === "only" || m.sole === "own_only"
               ? [h("span", {class: "ring-key"}), "only plant"]
               : alone
-                ? h("em", null, "none on file")
+                ? h("em", null, notClear(one, x) ? "not clear" : "none on file")
                 : m.others.length
                   ? spots(
                       page,
@@ -315,20 +315,27 @@ export function siteCard(page, x, near, act) {
     }),
   ];
 }
+/** Whether all that keeps a medicine from having a second plant for the work done here is that no source says
+ * which of its ingredients each plant makes. */
+const notClear = (m, x) =>
+  m.by.filter((s) => s.at.length === 1 && s.at[0] === x.id).every((s) => core.unsaid(s.job)) &&
+  m.by.some((s) => s.job !== s.step && !s.at.includes(x.id));
 /** The steps a plant does for a medicine, and for whom where no US source names it. */
 function step(m) {
-  const steps = [...new Set(m.steps.map(core.plainStep))].join(", "),
+  const steps = [...new Set(m.rows.map(core.inShort))].join(", "),
     only = m.counted && core.onlyFor(m),
+    unsaid = m.rows.some((l) => l.part && !l.part.names.length),
     more = [m.sole_text, ...m.notes].filter(Boolean).join(" ");
   return h(
     "span",
     {class: "uses-step", title: [steps, only && `Named only for ${only}.`, more].filter(Boolean).join(". ")},
     steps,
+    unsaid && h("small", null, "not said which"),
     only && h("small", null, `for ${only}`),
   );
 }
 /** What a stop would touch, by the record: sales whose medicines use the plant, and of those the
- * part with nothing else on file for the same step. It is not a forecast of sales lost. */
+ * part with nothing else on file that does the same. It is not a forecast of sales lost. */
 function stopped(page, p) {
   const only = p.site.revenue.only_share || 0,
     some = p.alone,
@@ -365,7 +372,7 @@ function stopped(page, p) {
             "p",
             null,
             h("b", {class: "is-backed"}, percent(all)),
-            ` of sales use it: ${few(backed.map((m) => m.name))}. ${backed.length === 1 ? "It has" : backed.length === 2 ? "Both have" : "Each has"} another plant on file for the same step.`,
+            ` of sales use it: ${few(backed.map((m) => m.name))}. ${backed.length === 1 ? "It has" : backed.length === 2 ? "Both have" : "Each has"} another plant on file that does the same.`,
           ),
           uncounted,
         )
@@ -377,7 +384,7 @@ function stopped(page, p) {
             null,
             h("b", null, percent(p.aloneShare)),
             named.length
-              ? ` of sales, ${few(named.map((m) => m.name))}: ${only >= p.aloneShare - 0.005 && only > 0 ? "no other plant, by the company's own account" : "no second plant on file for the step"}.`
+              ? ` of sales, ${few(named.map((m) => m.name))}: ${only >= p.aloneShare - 0.005 && only > 0 ? "no other plant, by the company's own account" : "no second plant on file that does the same"}.`
               : " of sales would have no other plant on file.",
           ),
           backed.length > 0 &&
@@ -391,6 +398,10 @@ function stopped(page, p) {
         ),
   );
 }
+
+/** Which of a medicine's several active ingredients a plant makes. */
+const which = (q) =>
+  !q.jobs ? "" : !q.part ? "all of them" : q.part.names.length ? list(q.part.names) : "not said which";
 
 /** A medicine's steps in order, each with the plants on file for it. */
 export function stepsPanel(page, p, act, title) {
@@ -411,7 +422,11 @@ export function stepsPanel(page, p, act, title) {
         {class: "chainrow-in", type: "button", onclick: () => act.pick({kind: "site", id: x.id}, true)},
         h("span", {class: `at is-${x.group || "other"}`, "data-tone": bad ? "down" : "up"}, x.country),
         h("span", {class: "chainrow-name"}, h("b", null, placeOf(page, x)), h("small", null, runBy(x))),
-        h("em", null, core.STAGES[q.stage] || (q.sole === "only" || q.sole === "own_only" ? "only plant" : "")),
+        h(
+          "em",
+          q.jobs ? {class: "is-part"} : null,
+          core.STAGES[q.stage] || (q.sole === "only" || q.sole === "own_only" ? "only plant" : which(q)),
+        ),
         chip(res, 13),
       ),
       g || h("span"),
@@ -488,7 +503,7 @@ function forUS(page, p) {
       ? [row.named, "A US source names"]
       : row.eu.length
         ? [row.eu, "No US source names a plant. The EU record names"]
-        : [row.asia, "No US source names a plant. A licence in Asia names"];
+        : [row.asia, "No US source names a plant. A licence in Asia or New Zealand names"];
   const at = some.length ? some : row.origin,
     away = [...new Set(at.map((q) => q.rate).filter((r) => r > 0))].sort((a, b) => a - b).map((r) => `${r}%`),
     deal = page.tariff.status === "agreement" && `By agreement it is 0% until ${dateText(page.tariff.until)}.`;

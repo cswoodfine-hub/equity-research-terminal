@@ -576,13 +576,17 @@ class Reading:
         owner = self.owner(row)
         money = self.revenue.get(int(row["asset_id"])) if row["asset_id"] else None
         counted = row["stage"] == "commercial" and row["step"] in MAKING
+        backed = self.proof(self.backing(f"link:{row['link_id']}"))
+        # What settles which ingredient it makes is listed too and never counts in the rating
+        backed["evidence"] += self.proof(self.backing(f"link:{row['link_id']}", "part"))["evidence"]
         return {"id": row["link_id"], "asset_id": int(row["asset_id"]) if row["asset_id"] else None,
                 "product": row["product"], "step": row["step"], "stage": row["stage"],
                 "market": [m for m in row["market"].split(";") if m], "sole": row["sole"],
                 "sole_text": SOLE.get(row["sole"], ""), "note": row["note"],
+                "part": words.part(row["note"]) if row["step"] in words.INGREDIENT else None,
                 "owner": owner, "owner_name": self.names.get(owner, owner),
                 "mine": ticker is None or self.mine(row, ticker), "counted": counted,
-                "revenue": money, **self.proof(self.backing(f"link:{row['link_id']}"))}
+                "revenue": money, **backed}
 
     def at_stake(self, links: list, ticker: str) -> dict:
         """What rests on one site for one company: each product made there counted once.
@@ -771,20 +775,22 @@ class Reading:
                     "owner_name": link["owner_name"], "sites": []})
                 have["sites"].append({"site": site["id"], "step": link["step"],
                                       "stage": link["stage"], "market": link["market"],
-                                      "sole": link["sole"], "counted": link["counted"]})
+                                      "sole": link["sole"], "counted": link["counted"],
+                                      **({"part": link["part"]} if link["part"] else {})})
         out = []
         for have in found.values():
+            words.jobs(have["sites"])
             made = [s for s in have["sites"] if s["counted"]]
             have["placed"], have["alike"] = bool(made), self.alike(have["asset_id"])
             have["inside"] = self.inside(have["revenue"], have["owner"], ticker)
             have["share"] = have["revenue"]["value"] / total["value"] if have["inside"] else None
             # Where a US source (a US label, a filing) names a plant, where only the EU
-            # register does, and where only a licence in Taiwan or Singapore does. Neither
-            # of those two says what is shipped to the US. A plant said to make it for China
-            # is none of the three.
+            # register does, and where only a licence in Taiwan, Singapore or New Zealand
+            # does. Neither of those two says what is shipped to the US. A plant said to make
+            # it for China is none of the three.
             named = {s["site"] for s in made if {"US", "World"} & set(s["market"])}
             europe = {s["site"] for s in made if "EU" in s["market"]} - named
-            asia = {s["site"] for s in made if "Asia" in s["market"]} - named - europe
+            asia = {s["site"] for s in made if {"Asia", "NZ"} & set(s["market"])} - named - europe
             have["us_named"], have["eu_only"] = sorted(named), sorted(europe)
             have["asia_only"] = sorted(asia)
             have["allowed"] = sorted({s["site"] for s in have["sites"]
