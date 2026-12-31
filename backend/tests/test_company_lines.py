@@ -13,6 +13,7 @@ import pytest
 import company_lines
 import db
 import forecast_view
+import sales_paths
 
 MM = 1e6
 
@@ -419,7 +420,9 @@ def test_a_line_held_flat_for_ever_is_one_whose_filings_show_no_decline():
             lines.setdefault((r["ticker"], r["line"]), {})[r["key"]] = r["value"]
     held = {k for k, v in lines.items()
             if float(v.get("buys_launches") or 1) != 0 and not v.get("loe_year")
-            and float(v.get("terminal_growth_pct") or 0) >= 0}
+            and float(v.get("terminal_growth_pct") or 0) >= 0
+            # A line on a sales path takes neither: its years are entered, and it halves after.
+            and not sales_paths.for_name(*k)}
     assert held == _HELD_WITHOUT_A_DECLINE, (sorted(held - _HELD_WITHOUT_A_DECLINE),
                                              sorted(_HELD_WITHOUT_A_DECLINE - held))
 
