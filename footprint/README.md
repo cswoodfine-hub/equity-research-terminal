@@ -44,7 +44,9 @@ file under `data/`, so a corrected address there would make the terminal value 7
 ## Rules
 
 1. **Every row has evidence.** So does every size, staff count, capacity, hazard, opening date and
-   "only plant", each on a row of its own with that field named in `fields`.
+   "only plant", each on a row of its own with that field named in `fields`. `part` on a link is for
+   what settles which of a medicine's ingredients the plant makes. It is listed and never counts in the
+   rating.
 2. **`sole` needs the source's own words.** "The only plant on file" is not "the only plant".
    `only` means no other plant anywhere, `own_only` the company's only plant of its own, and
    `one_of_two` one of two. "We rely entirely on" one firm, or an entire supply made with no approved
@@ -63,10 +65,13 @@ file under `data/`, so a corrected address there would make the terminal value 7
    does not show use. A site that only signs off batches for sale (`release`) is not a maker.
    A site's own note never says that no source names its medicines where a link names one.
 6. **`market` is whose record names the plant**, not where its output goes: `US` for a US label or filing, `EU`
-   for the EU register, `Asia` for a licence in Taiwan or Singapore, `China` where the source says it is made for
-   China, `World` where the company says it serves every market. Only `US` and `World` count as a US source.
+   for the EU register, `Asia` for a licence in Taiwan or Singapore, `NZ` for New Zealand's register, `China`
+   where the source says it is made for China, `World` where the company says it serves every market. Only `US`
+   and `World` count as a US source.
    Taiwan's register lists a licence's makers without pairing them with steps, so where it names several and
-   nothing else settles which does what, the evidence row's basis is `judgement`.
+   nothing else settles which does what, the evidence row's basis is `judgement`. New Zealand's gives the maker
+   of each step. Only an approval that stands there makes a link. A lapsed one settles which plant of a firm is
+   meant and nothing more.
 7. **`origin` is who knows the thing, not who printed it.** A trade paper quoting a release speaks for
    the company. Two rows with one origin are one source.
 8. **Quotes are short.** A web page is quoted once, in under 15 words. Filings, labels and FDA letters
@@ -108,8 +113,19 @@ file under `data/`, so a corrected address there would make the terminal value 7
    (`fda-ndc`) is the maker's own and FDA does not vouch for it, so the maker is its `origin`. Where the
    firm has one plant in FDA's register, that plant has the link. Where it has several and nothing else
    settles which, each has one, `unstated` and a `judgement`. A source that names the firm and not the
-   medicine backs the role and not the link. Makers of generics are on the list too, so tie an entry to
-   a brand only where no copy of it is on sale.
+   medicine backs the role and not the link. Makers of generics are on the list too, and some give the
+   brand's approval day as the start of their own entry. So an entry counts only where the firm is the
+   company itself, its partner or a contract maker. Where copies are on sale in the US, a contract
+   maker's entry also needs a tie to the brand: a start on the approval day or before the first copy,
+   the plant's former owner, or a source that names the firm for it.
+20. **A plant that makes one of a medicine's active ingredients is no second source for another.** Where a
+   medicine has several and one plant is not known to make them all, every ingredient row's note begins with
+   what that plant makes, in words the page reads: "Emtricitabine, one of its three ingredients.", "Both of
+   its ingredients." or "The US label does not say which of its two ingredients." A label or register that
+   names the plant alone can be settled by the record of a medicine that holds one of them by itself, or by
+   what FDA's product list has the firm selling. That is a `judgement`, on an evidence row for `part`.
+   An antibody sold with an enzyme that lets it go under the skin is left as one ingredient, and the
+   enzyme's maker is `unstated`.
 
 ## Sales and staff by place
 
@@ -234,7 +250,12 @@ accessed on 29 December 2026 from the Health Sciences Authority through data.gov
 available under the terms of the
 [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
 
-The map names both, with these notices, on any page that shows such a row.
+Makers named for New Zealand are from Medsafe's [product details](https://www.medsafe.govt.nz/DbSearch/),
+as read on 31 December 2026. They are Crown copyright, credited here under the
+[site's terms](https://www.medsafe.govt.nz/other/siteinfo.asp), which ask for Medsafe's written
+permission before any commercial use.
+
+The map names all three, with these notices, on any page that shows such a row.
 
 Makers of unfinished drugs are from FDA's drug listing, as read on 30 December 2026. Data provided by
 the U.S. Food and Drug Administration (https://open.fda.gov). It is in the public domain under

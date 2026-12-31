@@ -156,6 +156,23 @@ def store_document(conn, text: str | None, *, key: str | None = None,
     return digest
 
 
+def decided_before_a_merge(conn, event_id: str, rule_id: str, ticker: str, key: str) -> bool:
+    """Whether this event was decided for a row of the company that has since been folded
+    into another. The event follows the merge and its marker names the row that is gone, so
+    without this a hold that had cut the odds would cut them a second time."""
+    for (mark,) in conn.execute(
+            "SELECT change_key FROM input_changes WHERE event_id = ? AND rule_id = ?"
+            " AND ticker = ?", (event_id, rule_id, ticker)):
+        named = _MARKED.search(mark or "")
+        if named and named.group(2) == key and conn.execute(
+                "SELECT 1 FROM assets WHERE id = ?", (int(named.group(1)),)).fetchone() is None:
+            return True
+    return False
+
+
+_MARKED = re.compile(r"\|asset:(\d+)\|(.+)$")
+
+
 def sweep_read(conn) -> int:
     """Stamp read_at on each event a reader has read, at the reader row's own time.
     The readers keep their ledger in trial_readouts (one row a document read, a result

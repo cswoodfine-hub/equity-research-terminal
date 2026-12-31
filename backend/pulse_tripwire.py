@@ -123,7 +123,7 @@ def sources_for(fresh: list[dict]) -> set:
     """The watch's sources to ask for these leads: each company's own, and the
     regulators' feeds where a lead is a decision."""
     only = {lead["ticker"] for lead in fresh}
-    if any(lead["kind"] in ("approval", "rejection") for lead in fresh):
+    if any(lead["kind"] in ("approval", "rejection", "stop") for lead in fresh):
         only.update(REGULATORS)
     return only
 
@@ -131,3 +131,21 @@ def sources_for(fresh: list[dict]) -> set:
 def sentence(fresh: list[dict]) -> str:
     return "pulse lead " + "; ".join(
         f"{lead['ticker']} {lead['kind']} ({lead['day']})" for lead in fresh[:4])
+
+
+def tell(db_path, fresh: list[dict], now: dt.datetime, leads_of=None) -> None:
+    """A notification for each stop the pulse names that the look it set off has not
+    found in any source the book reads (2026-12-31). The pulse still writes nothing: a
+    person reads the page it links and decides."""
+    stops = {lead["url"] for lead in fresh if lead["kind"] == "stop"}
+    if not stops:
+        return
+    import notify
+    conn = db.get_connection(db_path)
+    try:
+        still = [lead for lead in (leads_of or leads)(conn, now.date()) if lead["url"] in stops]
+    finally:
+        conn.close()
+    for lead in still:
+        text = f"{lead['headline'][:200]} (press summary; no company source found)"
+        notify.send("Novatalis Lens: a drug may have stopped", text, phone=text)

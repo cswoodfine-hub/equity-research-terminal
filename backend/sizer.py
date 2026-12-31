@@ -37,6 +37,7 @@ import sqlite3
 
 import db
 import events
+import quote_match
 import validate
 
 STEP_FROM = "2026-12-08"
@@ -377,10 +378,10 @@ def check(conn, event: dict, proposal: dict, sources: str) -> tuple:
         (event["kind"], None), {})).get(key)
     if want and (new - old) * want < 0:
         return "refuse", f"the event cannot move {key} that way ({old} to {new})", rows
-    hay = _norm(sources)
     for phrase in proposal.get("rests_on") or []:
-        p = _norm(phrase)
-        if not p or p not in hay:
+        # The words and figures, not the spacing: Saphnelo's lupus win of 2026-12-22 was
+        # refused for a non-breaking space in the filing (quote_match.py).
+        if not quote_match.states(sources, phrase, least=1):
             return "refuse", f"it rests on words found in neither the document nor the book: {phrase[:120]}", rows
     if not proposal.get("rests_on"):
         return "refuse", "it rests on nothing it cited", rows
@@ -434,7 +435,9 @@ def size(db_path, event: dict, ask=None) -> dict:
     conn = db.get_connection(db_path)
     try:
         if conn.execute("SELECT 1 FROM input_changes WHERE change_key = ?",
-                        (_marker(event),)).fetchone():
+                        (_marker(event),)).fetchone() or events.decided_before_a_merge(
+                            conn, event["event_id"], f"{RULE_PREFIX}:{event['kind']}",
+                            event["ticker"], "*"):
             return out
         if review.demoted(conn, f"{RULE_PREFIX}:{event['kind']}"):
             _record(conn, event, "*", "held", None, None,

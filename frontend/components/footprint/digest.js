@@ -1,7 +1,7 @@
 /**
  * digest.js: the figures the panels, the tiles and the lines on the left have in common: how much
- * of a company's sales use each plant, how much of that has no other plant on file for the same
- * step, and how each medicine is made. Shares are of the company's own reported sales.
+ * of a company's sales use each plant, how much of that has no other plant on file that does the
+ * same, and how each medicine is made. Shares are of the company's own reported sales.
  */
 import * as core from "./core.js";
 
@@ -37,11 +37,17 @@ export function digest(page) {
         ),
       ];
       const spread = p.sites.some((x) => x.counted && x.sole === core.SPREAD);
-      const by = MAKING.map((step) => ({
-        step,
-        at: [...new Set(p.sites.filter((x) => x.step === step && x.counted).map((x) => x.site))],
-      })).filter((s) => s.at.length);
-      const alone = (step) => (by.find((s) => s.step === step) || {at: []}).at.length === 1;
+      // One entry a job: a step, or one active ingredient of a medicine that has several.
+      const by = MAKING.flatMap((step) => {
+        const here = p.sites.filter((x) => x.step === step && x.counted);
+        return [...new Set(here.flatMap(core.jobsOf))].map((job) => ({
+          step,
+          job,
+          at: [...new Set(here.filter((x) => core.jobsOf(x).includes(job)).map((x) => x.site))],
+        }));
+      });
+      const lone = by.filter((s) => s.at.length === 1);
+      const alone = (step) => lone.some((s) => s.step === step);
       const stated = p.sites.find((x) => x.counted && (x.sole === "only" || x.sole === "own_only") && alone(x.step));
       const live = by.length > 0,
         ahead =
@@ -55,9 +61,11 @@ export function digest(page) {
           ? "only"
           : spread
             ? "many"
-            : by.some((s) => s.at.length === 1)
-              ? "one"
-              : "more";
+            : !lone.length
+              ? "more"
+              : lone.every((s) => core.unsaid(s.job))
+                ? "unsure"
+                : "one";
       const weigh = (id) => site.get(id).revenue.share || 0;
       const order = (ids) => ids.sort((a, b) => weigh(b) - weigh(a) || (site.get(a).name < site.get(b).name ? -1 : 1));
       return {
@@ -82,7 +90,7 @@ export function digest(page) {
     .sort((a, b) => b.value - a.value || (b.verdict !== "none") - (a.verdict !== "none") || (a.name < b.name ? -1 : 1));
 
   /** One plant: the medicines on sale that use it, and of those the ones with no other plant on
-   * file for a step done here. */
+   * file that is known to do a job done here. */
   const plants = page.sites
     .filter((x) => x.group)
     .map((x) => {
@@ -130,9 +138,18 @@ export const VERDICT = {
   one: {
     label: "One on file",
     tone: "flag",
-    says: "At least one step has a single plant on file. That does not mean there is no other",
+    says: "At least one step or ingredient has a single plant on file. That does not mean there is no other",
   },
-  more: {label: "Two or more", tone: "up", says: "Every step we know of has at least two plants on file"},
+  unsure: {
+    label: "Not clear",
+    tone: "flag",
+    says: "Several plants are on file, but no source says which of its ingredients each one makes",
+  },
+  more: {
+    label: "Two or more",
+    tone: "up",
+    says: "Every step and ingredient we know of has at least two plants on file",
+  },
   many: {label: "Many alike", tone: "up", says: "Made near patients at many plants alike"},
   ahead: {label: "Lined up", tone: "muted", says: "Not on sale. These plants are named for it"},
   none: {label: "Not found", tone: "muted", says: "No source read ties it to a plant"},

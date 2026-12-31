@@ -30,8 +30,9 @@ on:
     # The news pass (backend/news_pass.py): the watch's look and its readers alone, no
     # price and no MarketData credit, as the backstop for a day the Mac's watch is off.
     # At 12:30 and 14:30 UTC, inside the morning window when most filings and releases
-    # arrive, and at 21:45 after the US close. Weekdays only. Not dispatched by the Mac:
-    # its own watch reads the same sources every few minutes.
+    # arrive, and at 21:45 after the US close. Weekdays only. These too are the backup:
+    # through December 2026 they began five to seven hours late, so the Mac starts news
+    # passes on time by workflow_dispatch, and at 07:15 and 23:00 London time as well.
     - cron: '30 12 * * 1-5'
     - cron: '30 14 * * 1-5'
     - cron: '45 21 * * 1-5'

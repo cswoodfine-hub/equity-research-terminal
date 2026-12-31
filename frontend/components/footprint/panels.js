@@ -414,11 +414,11 @@ export const runBy = (x) =>
         .split(" (")[0]
         .replace("Johnson & Johnson", "J&J")
         .replace("Boehringer Ingelheim", "Boehringer");
-/** The fewest plants on file at any step of a medicine, and which step that is. */
+/** The fewest plants on file at any step of a medicine, and which step that is, or that it is one of the
+ * medicine's several active ingredients. */
 function fewest(m) {
-  const thin = [
-    ...new Set(m.by.filter((x) => x.at.length === 1).map((x) => SHORT[x.step].toLowerCase().replace("finished ", ""))),
-  ];
+  const word = (x) => SHORT[x.step].toLowerCase().replace("finished ", "");
+  const thin = [...new Set(m.by.filter((x) => x.at.length === 1 && !core.unsaid(x.job)).map(word))];
   return m.verdict === "one" && thin.length
     ? `1 for ${thin.length === 1 ? thin[0] : `${thin.length} steps`}`
     : m.verdict === "more"
@@ -598,7 +598,7 @@ function plants(page, s, act) {
             "p",
             {class: "keys"},
             pair(h("i", {class: "k-alone"}), "no second plant on file"),
-            pair(h("i", {class: "k-all"}), "another plant does the same step"),
+            pair(h("i", {class: "k-all"}), "another plant does the same"),
           ),
       },
     ),
@@ -872,7 +872,7 @@ function supply(page, act) {
         : p.eu.length
           ? [p.eu, "EU record"]
           : p.asia.length
-            ? [p.asia, "Asia record"]
+            ? [p.asia, "Asia or NZ"]
             : p.origin.length
               ? [[], ""]
               : [p.allowed, "allowed only"],
@@ -965,7 +965,11 @@ function supply(page, act) {
           rows: rows.map(line),
           foot:
             rows.some((p) => !p.named.length && !p.origin.length) &&
-            h("p", {class: "keys"}, "EU or Asia record, or allowed only: no US source names the plant."),
+            h(
+              "p",
+              {class: "keys"},
+              "EU, Asia or New Zealand (NZ) record, or allowed only: no US source names the plant.",
+            ),
         },
       ),
     tf.rules.length > 0 &&

@@ -140,18 +140,16 @@ export function reads(page) {
   }
   for (const x of alone.filter((y) => !only || y.id !== only.id).slice(0, only ? 1 : 2)) {
     const sold = x.alone.filter((m) => m.share),
-      steps = [
-        ...new Set(
-          sold.flatMap((m) =>
-            m.by.filter((q) => q.at.length === 1 && q.at[0] === x.id).map((q) => SHORT[q.step].toLowerCase()),
-          ),
-        ),
-      ];
+      lone = sold.flatMap((m) => m.by.filter((q) => q.at.length === 1 && q.at[0] === x.id)),
+      steps = [...new Set(lone.map((q) => SHORT[q.step].toLowerCase()))],
+      // Of a medicine with several active ingredients the plant makes one, or no source says which.
+      a = lone.some((q) => q.job !== q.step) ? "an" : "the",
+      which = lone.length > 0 && lone.every((q) => core.unsaid(q.job)) ? ", and no source says which" : "";
     put(
       "flag",
       50 + 60 * x.aloneShare,
       `${nick(placeOf(page, x.site))}: no second plant on file, ${percent(x.aloneShare)} of sales`,
-      `It makes the ${steps.length === 1 ? steps[0] : `${steps.slice(0, -1).join(", ")} or ${steps[steps.length - 1]}`} ${steps[steps.length - 1] === "device" ? "for" : "of"} ${few(sold.map((m) => m.name))}${x.alonePress ? ", by trade press only" : ""}. A second may exist.`,
+      `It makes ${a} ${steps.length === 1 ? steps[0] : `${steps.slice(0, -1).join(", ")} or ${steps[steps.length - 1]}`} ${steps[steps.length - 1] === "device" ? "for" : "of"} ${few(sold.map((m) => m.name))}${which}${x.alonePress ? ", by trade press only" : ""}. A second may exist.`,
       at(x),
     );
   }

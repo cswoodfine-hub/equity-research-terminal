@@ -43,6 +43,7 @@ import db
 import events
 import llm
 import pdufa                     # reuse strip_html and the fatal-error test
+import quote_match
 
 LOOKBACK_DAYS = 950              # about 2.6 years, so measured events keep a forward window
 # gemini-flash-latest thinks before it answers; at a small budget the reasoning eats it
@@ -370,9 +371,14 @@ def validate(reply: dict | None, document: str) -> dict | None:
     quote = (reply.get("quote") or "").strip()
     haystack = _normalise(document)
     needle = _normalise(quote)
-    if not drug or _normalise(drug) not in haystack:
+    # The names and the words, whatever order and marks the document writes them in
+    # (quote_match.py): a drug given as "code (name)" was refused where the filing says
+    # 'name ("code")'.
+    if not drug or not quote_match.names(document, drug):
         return None
-    if len(needle) < 25 or needle[:120] not in haystack or not _RESULT_WORDS.search(quote):
+    if len(needle) < 25 or not _RESULT_WORDS.search(quote):
+        return None
+    if needle[:120] not in haystack and not quote_match.states(document, quote):
         return None
     if _RESTATED.search(quote):
         return None

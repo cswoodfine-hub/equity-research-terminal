@@ -44,6 +44,7 @@ import collections
 import csv
 import pathlib
 import re
+import sqlite3
 
 import assets_util
 import programme_alias
@@ -619,9 +620,21 @@ def _absorb(conn, survivor_id: int, loser_id: int) -> int:
         if stuck:
             DROPPED[table] = DROPPED.get(table, 0) + stuck
         conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (loser_id,))
+    # The readers' tables name an asset without a foreign key, so the loop above never saw
+    # them. Ianalumab's derived row was folded into Khondaya on 2026-12-18 and the approval
+    # read three days before stayed on the row that was gone. The dated records
+    # (gate_calls, assumption_edits) are left as they were written.
+    for table in READ_TABLES:
+        try:
+            conn.execute(f"UPDATE {table} SET asset_id = ? WHERE asset_id = ?",
+                         (survivor_id, loser_id))
+        except sqlite3.OperationalError:
+            continue                      # a book from before the table
     conn.execute("DELETE FROM assets WHERE id = ?", (loser_id,))
     return moved
 
+
+READ_TABLES = ("regulatory_events", "trial_readouts")
 
 PROGRAMME_NAMES = (pathlib.Path(__file__).resolve().parent.parent
                    / "data" / "programme_names.csv")

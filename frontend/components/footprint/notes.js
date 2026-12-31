@@ -7,7 +7,7 @@ import {h} from "./dom.js";
 import {dated, fact, opens, outside, quiet} from "./pieces.js";
 
 const {count, dateText} = core;
-// Two registers are lent under a licence that asks for these words beside their facts.
+// Three registers ask for these words beside their facts.
 const LICENSED = {
   "tfda-licences": [
     "Open Government Data License, version 1.0",
@@ -19,6 +19,11 @@ const LICENSED = {
     "https://data.gov.sg/open-data-licence",
     (on) =>
       `Contains information from the listing of registered therapeutic products accessed on ${on} from the Health Sciences Authority, made available under the terms of the `,
+  ],
+  "medsafe-products": [
+    "Medsafe site's terms",
+    "https://www.medsafe.govt.nz/other/siteinfo.asp",
+    (on) => `Medsafe, New Zealand (medsafe.govt.nz), product details read ${on}. Crown copyright, credited under the `,
   ],
 };
 const ask = (label, title, kids) => opens({class: "ask", title}, label, () => [h("h3", {class: "cap"}, title), kids()]);

@@ -107,7 +107,7 @@ one another, the map first, and the page scrolls.
   FDA's serious findings, what the maker says of its own supply, and an FDA decision ahead. It never says
   that a plant is the only one unless a source does. Where the company says it has two sources and one is on
   file, or another plant is named with no word that it makes this, the line says that in place of "No
-  source names a second".
+  second is on file". A medicine with several active ingredients is read one ingredient at a time.
 
 ## How a figure is made
 
@@ -116,6 +116,11 @@ one another, the map first, and the page scrolls.
   never added together, and the page says so.
 - **"No second plant on file"** is the part of those sales whose medicine has, for some step made there,
   no other plant on file. It is a fact about the record. A second may exist.
+- **A medicine with several active ingredients** (Biktarvy has three) counts one at a time. A plant that
+  makes emtricitabine is no second for the one that makes bictegravir, so its card says "1 of 3
+  ingredients" and the medicine's card names which. The words come from the row's note
+  (`footprint/README.md`, rule 20). Where no source says which a plant makes, the card says "not said
+  which", and the medicine reads "Not clear" where that alone keeps it from having two of everything.
 - **A scan dose made at dozens of plants** (Pylarify) is the exception. Its isotope lasts hours, so
   each plant serves the patients near it and no one plant holds up its sales. Each mark is lit and
   none is sized by it, and the sentence says how many plants make it.
@@ -155,10 +160,10 @@ one another, the map first, and the page scrolls.
 - **A site with no position in the registry** is counted in its country and is not on the map. The
   page says how many.
 - **Which market a plant is named for** is shown with each medicine: a US label or filing, the EU's
-  product information, or a licence in Taiwan or Singapore. Many companies do not say in the US which
-  plant makes a medicine and must say so in Asia. A plant only an Asian licence names is on the map
-  with those words, counts towards the sales at the plant, and never counts as a US source. Nor does
-  one that a source says makes it for China, and an FDA decision is not tied to that plant.
+  product information, or a licence in Taiwan, Singapore or New Zealand. Many companies do not say in
+  the US which plant makes a medicine and must say so there. A plant only such a licence names is on
+  the map with those words, counts towards the sales at the plant, and never counts as a US source. Nor
+  does one that a source says makes it for China, and an FDA decision is not tied to that plant.
 - **A contract plant's record belongs to every company that uses it.** A warning letter there is on
   each of their pages, worded by the plant and not by one customer.
 - **On a past date** a row is used only where evidence for it had been published by then, and nothing
@@ -172,9 +177,13 @@ one another, the map first, and the page scrolls.
 - **It leads with the plant a source calls the only one**, once a tenth of sales rest on it, and names
   the half made there too. Where most sales pass through another plant, that one follows: Danbury is the
   only plant that fills Tyvaso DPI, and 98% of United Therapeutics' sales pass through Silver Spring.
-- **It says whether another plant on file does the same**, one step at a time. A plant that fills the
-  dose is no stand-in for the one that makes its ingredient. This counts the plants on file and is no
-  claim that the company has no other.
+- **It says whether another plant on file does the same**, one step at a time, and one active ingredient
+  at a time. A plant that fills the dose is no stand-in for the one that makes its ingredient. This
+  counts the plants on file and is no claim that the company has no other.
+- **It never gives a plant the whole of what it makes part of.** Ansan makes some of the ingredients of
+  Gilead's HIV medicines, so they are medicines "each with at least one active ingredient made in" Ansan.
+- **A medicine's own sentence counts the places on file for it** and never says it goes through them all,
+  since several can do the same step.
 - **It is no surer than the record.** Where a company names a supplier and not the plant, the medicine
   is made "at one or more of three plants on file".
 - **Where no source names a maker, it says so**, and the line below is the first thing not known,
@@ -210,7 +219,8 @@ one another, the map first, and the page scrolls.
   trial's registered title is cut, after two lines, and it stands whole on hover and on its own page.
 - Every fact has its rating, and the rating opens its date, its words and a link to its source.
 - The foot of the frame credits the open data that is drawn: GeoNames for the towns, Natural Earth
-  for the outlines, and Taiwan's FDA and Singapore's HSA where their licence lists name a plant.
+  for the outlines, and Taiwan's FDA, Singapore's HSA and New Zealand's Medsafe where their
+  registers name a plant.
 
 ## How it is built
 

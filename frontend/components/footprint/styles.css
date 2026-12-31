@@ -543,6 +543,8 @@ button.barrow:hover, .trialrow:hover:not(.is-head), .ownrow:hover { background: 
 .chainrow-name { display: flex; gap: .45rem; align-items: baseline; min-width: 0; white-space: nowrap; }
 .chainrow-name small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .chainrow em { font-style: normal; font-size: .88rem; color: var(--muted); }
+/* The active ingredient a plant makes, where a medicine has several. */
+.chainrow em.is-part { max-width: 10.5rem; line-height: 1.15; text-align: right; overflow-wrap: anywhere; }
 .chainrow .sources { grid-column: 1 / -1; }
 .gos { flex: none; display: flex; flex-wrap: wrap; gap: .5rem; }
 .btn { padding: 0 10px; white-space: nowrap; transition: background 100ms; height: 2.1rem; border-radius: 3px; }
@@ -775,7 +777,7 @@ button.sc-chip:hover { border-color: var(--tint); }
 .sc-weak:first-child { border-top: 0; }
 button.sc-weak:hover { background: var(--lift); color: var(--text); }
 .sc-weak .sc-n { align-self: flex-start; }
-/* Every place it goes through. */
+/* Every place on file for it. */
 .sc-stephead { width: 100%; display: flex; gap: .55rem; align-items: center; min-height: 1.95rem; padding: .1rem .2rem; border-top: 1px solid var(--rule); text-align: left; white-space: nowrap; }
 .fit > .sc-stephead:first-child { border-top: 0; }
 .sc-stephead b { flex: none; }

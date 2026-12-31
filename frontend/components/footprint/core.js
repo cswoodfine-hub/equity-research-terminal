@@ -300,6 +300,17 @@ export const serious = (page, site) => Boolean(site.built && site.group && (site
 const PLAIN = {api: "Ingredient", biologic: "Ingredient", vector: "Vector", cells: "Cells", fill: "Finished dose", device: "Device", pack: "Packing", test: "Testing", release: "Release"};
 /** A step in the word or two there is room for beside a plant. */
 export const plainStep = (id) => PLAIN[id] || id;
+/** The jobs a plant does for a medicine: its step, or where the medicine has several active ingredients one job for each
+ * that it makes (``jobs`` in backend/footprint_words.py). In a job with a question mark no source says which it is. */
+export const jobsOf = (row) => row.jobs || [row.step];
+export const unsaid = (job) => job.includes("?");
+/** A step in a few words, or how many of a medicine's active ingredients where the plant does not make them all. */
+export const inShort = (link) => (link.part && link.part.names.length ? `${link.part.names.length} of ${link.part.of} ingredients` : plainStep(link.step));
+/** The same beside a mark on the map, by name where the names are short. */
+const beside = (link) => {
+  const names = link.part ? link.part.names.join(", ") : "";
+  return names && names.length <= 22 ? names.replace(/^./, (c) => c.toUpperCase()) : inShort(link);
+};
 
 /** One site as the view draws it. ``rank`` says which of several sites close together
  * stands for the group: the largest, or in the regulatory view the one in most trouble. */
@@ -320,7 +331,7 @@ export function markOf(page, site, s, most) {
     if (one) {
       const links = ties.filter((l) => l.stage !== "ended" && tiedTo(one)(l)), live = links.filter((l) => l.counted);
       mark.r = live.length ? 10 : 6; mark.tone = bad ? "down" : links.length ? "up" : "muted"; mark.fill = live.length ? "solid" : "none";
-      mark.figure = [...new Set((live.length ? live : links).map((l) => plainStep(l.step)))].slice(0, 2).join(", "); mark.worded = true;
+      mark.figure = [...new Set((live.length ? live : links).map(beside))].slice(0, 2).join(", "); mark.worded = true;
       mark.ring = live.some((l) => l.sole === "only" || l.sole === "own_only"); mark.rank = live.length ? 1 : 0.5;
     } else if (size > 0) {
       // A share of sales where the company reports a total for the year, and the sales themselves where none of its plants has one.
@@ -714,18 +725,19 @@ export function doing(site, sure = false) {
   return null;
 }
 
-const ELSEWHERE = [["EU", "the EU"], ["China", "China"], ["Asia", "Taiwan or Singapore"]];
+const ELSEWHERE = [["EU", "the EU"], ["China", "China"], ["Asia", "Taiwan or Singapore"], ["NZ", "New Zealand"]];
 /** Whose record names this plant for a medicine, where no US source does. */
 export function onlyFor(m) {
   if (m.markets.has("US") || m.markets.has("World")) return "";
   return ELSEWHERE.filter(([key]) => m.markets.has(key)).map(([, says]) => says).join(", ");
 }
 
-/** Whether another site on file does any of the same steps for the same medicine. */
+/** The other sites on file that do any of the same jobs for the same medicine. */
 function elsewhere(page, site, m) {
   const product = page.products.find((p) => p.key === m.key);
   if (!product) return [];
-  const ids = new Set(product.sites.filter((x) => x.site !== site.id && x.stage === "commercial" && m.steps.includes(x.step)).map((x) => x.site));
+  const here = new Set(product.sites.filter((x) => x.site === site.id && m.steps.includes(x.step)).flatMap(jobsOf));
+  const ids = new Set(product.sites.filter((x) => x.site !== site.id && x.stage === "commercial" && jobsOf(x).some((j) => here.has(j))).map((x) => x.site));
   return [...ids].map((id) => siteOf(page, id)).filter(Boolean);
 }
 
@@ -746,8 +758,8 @@ export function matters(page, s) {
 
 /** Where one product is made for the US and the rate that country meets. ``named`` are plants a
  * US source names, ``eu`` plants only the EU register does, ``asia`` plants only a licence in
- * Taiwan or Singapore does. Plants in one town are one place, with how many there are, and so
- * are the many plants alike that a country has (``wide``). */
+ * Taiwan, Singapore or New Zealand does. Plants in one town are one place, with how many there
+ * are, and so are the many plants alike that a country has (``wide``). */
 export function supplyOf(page, p) {
   const rate = (code) => (page.tariff.countries[code] || {}).rate;
   const places = (ids) => {

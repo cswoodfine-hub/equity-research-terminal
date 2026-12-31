@@ -1,6 +1,6 @@
 """Asset events written by rule, with no model (step 5 of the news-to-valuation plan).
 
-Four kinds of news change an input by arithmetic the book can do itself, so no model
+Six kinds of news change an input by arithmetic the book can do itself, so no model
 sizes them (docs/plans/2026-12-08-news-to-valuation.md, the event catalogue):
 
 - **A new quarter of product revenue** (``rule:revenue_rebase``). A marketed product's
@@ -31,6 +31,19 @@ sizes them (docs/plans/2026-12-08-news-to-valuation.md, the event catalogue):
   letter, and a letter before 2026-12-24 is not stepped (those were answered by hand).
   The sizer then reads what the letter adds. ``stale_decisions`` names every decision
   the odds have not caught up with, on Book and data and in the run's health.
+  An approval of a drug with no decision on the calendar steps it too (2026-12-31): from
+  the company's own release where it names the FDA, or from the FDA's own record, and only
+  where it is the drug's first approval in the United States. Khondaya was approved on
+  2026-12-14 with no gate to close and stood at 0.614 for two weeks.
+- **A drug that has stopped, in part or in whole** (``rule:programme_ended``,
+  ``rule:clinical_hold``, ``rule:stop_for_a_person``; 2026-12-31). A company that ends a
+  drug's whole development takes its odds to nil. An FDA hold on all of an unlaunched
+  drug's studies multiplies its odds by the share of holds after which the programme went
+  on, 23 of 33, and moves the launch a year (the analyst's decision of 2026-12-30). Both
+  need a second read by a different model to agree on the kind, the drug and the scope.
+  Everything else waits for a person with its sentence: a stop that covers part of a drug,
+  a pause the company called itself, a hold lifted and a plant problem have no published
+  figure behind them, so the rule states none.
 - **A result on an indication layer's own study** (``rule:layer_step``; audit OG-4,
   2026-12-28). An unapproved indication of a product on sale is carried in the value at
   its own odds, the indication's ``pos`` row. A met Phase 3 on that indication's own
@@ -111,7 +124,8 @@ def _record(conn, ev: dict, rule_id: str, key: str, status: str, old, new, reaso
 def _seen(conn, ev: dict, rule_id: str, key: str) -> bool:
     return conn.execute("SELECT 1 FROM input_changes WHERE change_key = ?",
                         (_marker(ev["event_id"], rule_id, ev["ticker"], ev["asset_id"], key),)
-                        ).fetchone() is not None
+                        ).fetchone() is not None or events.decided_before_a_merge(
+                            conn, ev["event_id"], rule_id, ev["ticker"], key)
 
 
 def _row(conn, asset_id: int, key: str) -> dict | None:
@@ -683,8 +697,8 @@ def decision_events(conn, outcome: str, since: str) -> list:
                     "event_date": str(r["event_date"] or r["resolved_at"])[:10],
                     "known_at": known,
                     "what": f"{r['title']} closed {outcome} ({r['source']})"})
-    if outcome != "missed":
-        return out
+    if outcome == "met":
+        return out + _first_approvals(conn, since, {ev["asset_id"] for ev in out})
     try:
         letters = conn.execute(
             """SELECT event_key, ticker, asset_id, event_date, read_at, quote
@@ -699,6 +713,55 @@ def decision_events(conn, outcome: str, since: str) -> list:
                     "event_date": str(r["event_date"] or r["read_at"])[:10],
                     "known_at": r["read_at"],
                     "what": f"a complete response letter: {(r['quote'] or '')[:200]}"})
+    return out
+
+
+# The factors a composite probability is built from. An approval settles one of them, so a
+# drug carried on them is a person's to restate (Casgevy's launch and payer odds).
+FACTORS = ("pos_regulatory", "pos_launch", "pos_reimbursement", "pos_durability")
+_BY_FDA = re.compile(r"\bFDA\b|\bFood (?:and|&) Drug Administration\b")
+
+
+def _first_approvals(conn, since: str, gated: set) -> list:
+    """First FDA approvals, on or after ``since``, of a drug whose decision was on no
+    calendar, one a drug: the company's release where the book has read one, else the
+    FDA's own record. A drug the FDA approved before is a new use, and is left out."""
+    firsts = {r["asset_id"]: dict(r) for r in conn.execute(
+        """SELECT asset_id, MIN(approval_date) AS day, application_number AS app
+             FROM approvals WHERE region = 'US' AND agency = 'FDA'
+              AND approval_date IS NOT NULL GROUP BY asset_id""")}
+    out = []
+    try:
+        told = conn.execute(
+            """SELECT event_key, ticker, asset_id, event_date, read_at, quote
+                 FROM regulatory_events
+                WHERE kind = 'approval' AND asset_id IS NOT NULL AND catalyst_id IS NULL
+                  AND ticker IS NOT NULL AND event_date >= ? ORDER BY event_date""",
+            (since,)).fetchall()
+    except Exception:                                              # noqa: BLE001
+        told = []                    # a book from before migration 128
+    taken = set(gated)
+    for r in told:
+        first = (firsts.get(r["asset_id"]) or {}).get("day")
+        if r["asset_id"] in taken or not _BY_FDA.search(r["quote"] or "") \
+                or (first and str(first)[:10] < since):
+            continue
+        taken.add(r["asset_id"])
+        out.append({"event_id": r["event_key"], "ticker": r["ticker"],
+                    "asset_id": r["asset_id"], "catalyst_id": None, "first": True,
+                    "event_date": str(r["event_date"])[:10], "known_at": r["read_at"],
+                    "what": f"the FDA approved it: {(r['quote'] or '')[:200]}"})
+    for asset_id, first in firsts.items():
+        if asset_id in taken or str(first["day"])[:10] < since:
+            continue
+        who = _asset(conn, asset_id)
+        if who is None:
+            continue
+        out.append({"event_id": f"approval:{first['app']}", "ticker": who["ticker"],
+                    "asset_id": asset_id, "catalyst_id": None, "first": True,
+                    "event_date": str(first["day"])[:10], "known_at": None,
+                    "what": f"the FDA's record shows its first approval, {first['app']}, on "
+                            f"{str(first['day'])[:10]}"})
     return out
 
 
@@ -870,7 +933,10 @@ def _crl_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
 
 
 def _approval_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
-    if _on_sale(conn, ev, asset):
+    # The refresh marks a drug as marketed when the FDA's record lists it, days before a
+    # model is rebuilt on sales, so on a first approval only the model says it is on sale.
+    if (_mode(conn, ev["asset_id"]) in ("marketed", "franchise") if ev.get("first")
+            else _on_sale(conn, ev, asset)):
         _nil(conn, ev, APPROVAL, "pos", f"{asset['name']} is on sale already; its odds are "
              "the product's", out)
         return
@@ -892,9 +958,186 @@ def _approval_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
              old=p_now, new=1.0)
         return
     why = f"{ev['what']}: the regulator approved it, so no step is left and the odds are one"
+    built_on = [k for k in FACTORS if _row(conn, ev["asset_id"], k)]
+    if built_on:
+        _record(conn, ev, APPROVAL, "pos", "held", round(p_now, 6), 1.0,
+                f"{why}. The odds are built from {', '.join(built_on)}, which an approval "
+                "settles only in part, so a person restates them")
+        conn.commit()
+        out["held"] += 1
+        return
     decide(db_path, conn, ev, APPROVAL, "pos", round(p_now, 6), 1.0, reason="regulatory",
            why=why, source=f"{ev['what']} ({ev['event_id']}); rule:approval_step",
            unit=(row or {}).get("unit") or "probability", region=(row or {}).get("region"),
+           person_after=ev["event_date"], out=out)
+
+
+# --------------------------------------------------------------------------- (e) stops
+ENDED, HOLD, STOP = ("rule:programme_ended", "rule:clinical_hold",
+                     "rule:stop_for_a_person")
+# The share of cell and gene therapy holds placed 2020 to 2022 after which the programme
+# went on: 26 of 33 lifted, 3 of those stopped soon after. The analyst's decision of
+# 2026-12-30 for every hold, stated first on rese-cel's own seed.
+HOLD_WENT_ON = 23 / 33
+HOLD_YEARS = 1
+HOLD_SOURCE = ("Wills CA et al., Mol Ther Methods Clin Dev 2023 "
+               "(doi:10.1016/j.omtm.2023.101125): 23 of 33 programmes went on after a hold")
+_STOP_WORDS = {"trial_paused": "the company paused it",
+               "manufacturing_problem": "a problem at a plant that makes it",
+               "hold_lifted": "a clinical hold was lifted",
+               "programme_ended": "development was stopped",
+               "clinical_hold": "the regulator placed a clinical hold"}
+
+
+def stop_events(conn, since: str = STEP_FROM) -> list:
+    """Every stop read on an asset of the book (regulatory_events.STOPS)."""
+    import regulatory_events
+    marks = ",".join("?" * len(regulatory_events.STOPS))
+    try:
+        rows = conn.execute(
+            f"""SELECT event_key, ticker, asset_id, kind, event_date, read_at, quote, scope,
+                       agreed FROM regulatory_events
+                 WHERE kind IN ({marks}) AND asset_id IS NOT NULL AND ticker IS NOT NULL
+                   AND event_date >= ? ORDER BY event_date, read_at""",
+            (*regulatory_events.STOPS, since)).fetchall()
+    except Exception:                                              # noqa: BLE001
+        return []                    # a book from before the scope column
+    return [{"event_id": r["event_key"], "ticker": r["ticker"], "asset_id": r["asset_id"],
+             "kind": r["kind"], "scope": r["scope"], "agreed": r["agreed"],
+             "event_date": str(r["event_date"] or r["read_at"])[:10], "known_at": r["read_at"],
+             "what": f"{_STOP_WORDS[r['kind']]}: \"{(r['quote'] or '')[:300]}\""}
+            for r in rows]
+
+
+def _stop_rule(ev: dict) -> str:
+    return {"programme_ended": ENDED, "clinical_hold": HOLD}.get(ev["kind"], STOP)
+
+
+def stops(db_path=None, since: str = STEP_FROM) -> dict:
+    """A drug that has stopped: to nil, by the hold record, or to a person."""
+    out = _tally()
+    conn = db.get_connection(db_path)
+    try:
+        todo = []
+        for ev in stop_events(conn, since):
+            asset = _asset(conn, ev["asset_id"])
+            if asset is None:
+                continue
+            ev.setdefault("asset_name", asset["name"])
+            if not _seen(conn, ev, _stop_rule(ev), "pos"):
+                todo.append((ev, asset))
+    finally:
+        conn.close()
+    for ev, asset in todo:
+        out["events"] += 1
+        conn = db.get_connection(db_path)
+        try:
+            _stop_one(db_path, conn, ev, asset, out)
+        except Exception as exc:                                     # noqa: BLE001
+            out["errors"].append(
+                f"{ev['ticker']} {ev['asset_name']}: {type(exc).__name__}: {exc}"[:200])
+        finally:
+            conn.close()
+    return out
+
+
+def _stop_one(db_path, conn, ev: dict, asset: dict, out: dict) -> None:
+    rule, what = _stop_rule(ev), ev["what"]
+
+    def hold(why, old=None, new=None):
+        _record(conn, ev, rule, "pos", "held", old, new, f"{asset['name']}: {what}. {why}")
+        conn.commit()
+        out["held"] += 1
+        out["lines"].append(f"{ev['ticker']} {asset['name']} waits for you: "
+                            f"{_STOP_WORDS[ev['kind']]}")
+
+    gone = conn.execute("SELECT stopped_on FROM retired_programmes WHERE asset_id = ?",
+                        (ev["asset_id"],)).fetchone()
+    if gone:
+        _nil(conn, ev, rule, "pos", f"{what}; {asset['name']} is on the register of stopped "
+             "programmes, so nothing of it is valued", out)
+        return
+    if not conn.execute("SELECT 1 FROM assumptions WHERE asset_id = ? AND scenario = 'base'"
+                        " LIMIT 1", (ev["asset_id"],)).fetchone():
+        _nil(conn, ev, rule, "pos", f"{what}; the book does not value {asset['name']}", out)
+        return
+    same = _same_letter(conn, rule, ev)
+    if same:
+        _nil(conn, ev, rule, "pos", f"{what}; the same news as {same}, already decided", out)
+        return
+    if _on_sale(conn, ev, asset):
+        hold(f"{asset['name']} is on sale, so this is a use or a supply of it, not the drug: "
+             "a person says what it changes")
+        return
+    p_now, row = _pos_in_force(conn, ev["asset_id"])
+    if p_now is None:
+        hold("the asset's odds cannot be read")
+        return
+    who = answered_since(conn, ev["asset_id"], "pos", ev["event_date"], ev.get("known_at"))
+    if who:
+        _nil(conn, ev, rule, "pos", f"{what}; the odds were restated after it by {who}, so "
+             "it is already in them", out, old=p_now)
+        return
+    p_now = round(p_now, 6)
+    if rule == STOP:
+        cut = conn.execute(
+            """SELECT old_value FROM input_changes WHERE rule_id = ? AND status = 'applied'
+                 AND ticker = ? AND change_key LIKE ? ORDER BY created_at DESC LIMIT 1""",
+            (HOLD, ev["ticker"], f"%|asset:{ev['asset_id']}|pos")).fetchone()
+        hold({"trial_paused": "A pause the company called has no published record to size it "
+                              "by, so no figure is proposed",
+              "manufacturing_problem": "No published record sizes a plant problem before a "
+                                       "decision, so no figure is proposed",
+              "hold_lifted": (f"The odds before the hold were {cut[0]:g}; a person puts them "
+                              "and the launch year back" if cut else
+                              "A person takes the hold's cut back out of the odds and the "
+                              "launch year")}[ev["kind"]], old=p_now)
+        return
+    if ev["scope"] != "drug":
+        hold("It covers part of the drug or does not say how much, so a person says which "
+             "part of the value it touches", old=p_now)
+        return
+    if not ev["agreed"]:
+        hold("A second reader did not agree on what was stopped and how much of it, so "
+             "nothing is written", old=p_now,
+             new=0.0 if rule == ENDED else round(p_now * HOLD_WENT_ON, 6))
+        return
+    region, unit = (row or {}).get("region"), (row or {}).get("unit") or "probability"
+    if rule == ENDED:
+        alone = conn.execute("SELECT 1 FROM assumptions WHERE asset_id = ? AND key = 'layer_pos'"
+                             " AND scenario = 'base' LIMIT 1", (ev["asset_id"],)).fetchone()
+        if alone:
+            hold("A use of it is valued at odds of its own, which these do not reach: enter "
+                 "the drug in data/discontinued_programmes.csv", old=p_now, new=0.0)
+            return
+        decide(db_path, conn, ev, ENDED, "pos", p_now, 0.0, reason="regulatory",
+               why=f"{what}: the company ended all development of {asset['name']}, so the "
+                   "odds are nil. Enter it in data/discontinued_programmes.csv to take it "
+                   "off the calendar and the pipeline too",
+               source=f"{what} ({ev['event_id']}); rule:programme_ended", unit=unit,
+               region=region, person_after=ev["event_date"], out=out)
+        return
+    new = round(p_now * HOLD_WENT_ON, 6)
+    decide(db_path, conn, ev, HOLD, "pos", p_now, new, reason="regulatory",
+           why=f"{what}: a hold on all of {asset['name']}'s studies, {p_now:g} x 23/33 = "
+               f"{new:g}. Enter the studies in data/clinical_holds.csv so the calendar says "
+               "they are stopped",
+           source=f"{what} ({ev['event_id']}); {HOLD_SOURCE}; rule:clinical_hold", unit=unit,
+           region=region, person_after=ev["event_date"], out=out)
+    key = "forecast_start_year"
+    start = _row(conn, ev["asset_id"], key)
+    if not start or start.get("value") is None:
+        return
+    who = answered_since(conn, ev["asset_id"], key, ev["event_date"], ev.get("known_at"))
+    if who:
+        _nil(conn, ev, HOLD, key, f"{what}; the launch was restated after it by {who}", out)
+        return
+    old = int(start["value"])
+    decide(db_path, conn, ev, HOLD, key, old, old + HOLD_YEARS, reason="regulatory",
+           why=f"{what}: a hold runs a median 5 months and a mean 6, so the launch moves from "
+               f"{old} to {old + HOLD_YEARS}",
+           source=f"{what} ({ev['event_id']}); {HOLD_SOURCE}; rule:clinical_hold",
+           unit=start.get("unit") or "year", region=start.get("region"),
            person_after=ev["event_date"], out=out)
 
 
@@ -1223,7 +1466,8 @@ def run(db_path=None, since: str = STEP_FROM) -> dict:
     parts = {}
     for name, rule in (("revenue_rebase", revenue_rebase), ("launch_delay", launch_delay),
                        ("loe", loss_of_exclusivity), ("crl_branch", crl_branch),
-                       ("approval_step", approval_step), ("layer_step", layer_step)):
+                       ("approval_step", approval_step), ("stops", stops),
+                       ("layer_step", layer_step)):
         try:
             parts[name] = rule(db_path, since)
         except Exception as exc:                                     # noqa: BLE001

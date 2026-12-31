@@ -458,8 +458,10 @@ function answer() {
   const m = s.product && core.ofSites(s.view) && digest(page).medicine(s.product);
   if (!m) return page.answers[s.view];
   const [ingredient, dose] = [m.ingredient.length, m.dose.length];
+  // Plants that each make some of a medicine's several ingredients are not plants for the one.
+  const what = m.by.some((x) => x.job !== x.step) ? "its ingredients" : "the ingredient";
   const said = ingredient
-    ? `${core.count(ingredient, "plant")} for the ingredient and ${dose || "none"} for the finished dose`
+    ? `${core.count(ingredient, "plant")} for ${what} and ${dose || "none"} for the finished dose`
     : `${core.count(dose, "plant")} for the finished dose and none for the ingredient`;
   return {lead: ingredient + dose ? `On file: ${said}.` : "No source read names a plant for it.", more: ""};
 }

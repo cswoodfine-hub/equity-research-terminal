@@ -116,6 +116,22 @@ test("a medicine lights its own plants, each with the step done there", () => {
   assert.equal(core.sizeOf(core.siteOf(P, "dock"), core.productOf(P, "1")), 0);        // released there, not made there
 });
 
+test("a plant that makes one of several ingredients is labelled with it, and shares a step only with its like", () => {
+  const p = page(), makes = (id, names) => {
+    Object.assign(p.products[1].sites.find((x) => x.site === id), {jobs: names.map((n) => `api:${n}`)});
+    Object.assign(core.siteOf(p, id).links.find((l) => l.product === "Betazol"), {part: {names, of: 3}});
+  };
+  const figure = (id) => core.marks(p, at({product: "2"})).find((i) => i.site.id === id).mark.figure;
+  const others = (id) => core.made(p, core.siteOf(p, id)).find((m) => m.name === "Betazol").others.map((x) => x.id);
+  makes("north", ["emtricitabine"]);
+  makes("river", ["bictegravir", "tenofovir alafenamide"]);
+  assert.deepEqual([figure("north"), figure("river")], ["Emtricitabine", "2 of 3 ingredients"], "a long pair is counted");
+  assert.deepEqual(others("north"), [], "a plant for another ingredient is no second");
+  makes("river", ["emtricitabine", "bictegravir"]);
+  assert.deepEqual(others("north"), ["river"]);
+  assert.deepEqual([core.inShort({step: "api", part: null}), core.inShort({step: "api", part: {names: [], of: 2}})], ["Ingredient", "Ingredient"]);
+});
+
 test("the plant in most trouble leads the regulatory view", () => {
   const items = core.marks(P, at({view: "fda"}));
   assert.equal(items[0].site.id, "river");
@@ -413,6 +429,7 @@ test("a plant no US source names says whose register does", () => {
   assert.deepEqual([says("US"), says("EU", "US"), says("World", "Asia"), says()], ["", "", "", ""]);
   assert.deepEqual([says("EU"), says("Asia"), says("Asia", "EU")], ["the EU", "Taiwan or Singapore", "the EU, Taiwan or Singapore"]);
   assert.deepEqual([says("China"), says("China", "US")], ["China", ""]);
+  assert.deepEqual([says("NZ"), says("NZ", "Asia"), says("NZ", "US")], ["New Zealand", "Taiwan or Singapore, New Zealand", ""]);
 });
 
 test("the summary names the page's own three, or the first three a filter leaves", () => {
