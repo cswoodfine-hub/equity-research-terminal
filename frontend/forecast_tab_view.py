@@ -421,7 +421,7 @@ def _inputs(detail: dict) -> list:
     entered = [{"k": "peak_yearly_sales_musd", "i": p["part"], "y": None,
                 "v": max(p["sales"]), "u": "mm USD", "s": path["source"], "e": "judgement",
                 "n": (("" if p["odds"] >= 0.9995 else f"At odds of {p['odds']:.0%}. ")
-                      + "By year, $mm: "
+                      + "Sales by year if approved, $mm: "
                       + ", ".join(f"{y} {s:,.0f}" for y, s in zip(p["years"], p["sales"]))),
                 "at": path["as_of"]} for p in path["parts"]]
     return entered + [r for r in rows

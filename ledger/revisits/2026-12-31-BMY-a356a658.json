@@ -14,11 +14,11 @@
   "price_date": "2026-12-30",
   "gap": 0.5687416562801908
  },
- "closed_at": "2026-12-31T13:53:30Z",
- "before": 87.9198,
- "after": 50.4614,
+ "closed_at": "2026-12-31T15:15:00Z",
+ "before": 87.9038,
+ "after": 49.607,
  "direction": "down",
- "change_pct": -0.4260519245949149,
+ "change_pct": -0.4356671725226896,
  "change_ref": "claude/project-thread-ohz7o5",
- "close_note": "Measured on the book of 2026-12-31 with each side's files loaded; the other 75 values are identical"
+ "close_note": "Measured on the book of 2026-12-31 with each side's files loaded; the other 75 values are identical. First closed at 50.4614; closed again after a separate check of the change moved it to 49.6070"
 }

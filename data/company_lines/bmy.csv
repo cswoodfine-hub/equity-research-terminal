@@ -5,7 +5,7 @@
 # on file. Base revenue is what the filing states for 2025. The costs are Bristol's own, as every Bristol asset
 # carries, except on the Winrevair royalty, which costs Bristol nothing.
 ticker,line,scenario,key,value,text_value,unit,source,note
-BMY,Winrevair royalty,base,base_revenue,289,,mm USD,"Bristol Myers Squibb 10-K for 2025, accession 0000014272-26-000004, note 3: 'BMS receives royalties from Merck equal to 22% of net sales. Royalties earned by BMS under the agreement are recorded within Other revenues and amounted to $289 million in 2025'",inside Other Growth Products as Bristol reports them
+BMY,Winrevair royalty,base,base_revenue,289,,mm USD,"Bristol Myers Squibb 10-K for 2025, accession 0000014272-26-000004, note 4: 'BMS receives royalties from Merck equal to 22% of net sales. Royalties earned by BMS under the agreement are recorded within Other revenues and amounted to $289 million in 2025'",inside Other Growth Products as Bristol reports them
 BMY,Winrevair royalty,base,revenue_growth_pct,0.0,,annual,not read: the sales are entered by year in data/sales_paths.csv,
 BMY,Winrevair royalty,base,forecast_start_year,2026,,year,the year after the last reported full year,
 BMY,Winrevair royalty,base,forecast_years,20,,years,the years data/sales_paths.csv states,

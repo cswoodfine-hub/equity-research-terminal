@@ -14,10 +14,16 @@ provenance.py. They are not consensus, and no share price or broker's figure set
 **Odds.** A pipeline product's chance is its asset's odds. ``follows`` names the odds the book
 held for the same event the day the path was written ("asset", an indication's name, or on a company line the
 product's) and
-``follows_odds`` what they were. Once the book's own odds move from there by more than
-``MOVED``, a readout, a filing or a decision has been read, and the book's odds replace the
-chance on the row: a result reaches the value the same pass, as it does everywhere else. A use
-that follows nothing keeps its chance until the row is read again, and says so.
+``follows_odds`` what they were. When the book's own odds move from there, by a readout, a
+filing, a decision or an edit, the chance on the row moves by the same step in log-odds
+(``carried``), so better news never lowers it. Won is one and stopped is nil. A row that
+covers several uses is one chance: an approval of the first takes all of it to one, which
+overstates it until the row is split. A use that follows nothing keeps its chance until the
+row is read again, and says so.
+
+**Partners.** ``partner_pct`` is the share of the sales paid to a partner, where the product's
+own ``royalty_pct`` was struck on another basis (iza-bren's stood beside a cut of the whole
+asset, which the path drops). Blank keeps the product's own.
 
 After the last year entered the sales halve each year (``TAIL``): the audit valued nothing
 after 2045, and by then a path is down to its last few per cent.
@@ -31,7 +37,7 @@ import pathlib
 
 PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "sales_paths.csv"
 TAIL = -0.5
-MOVED = 0.02
+SAME = 0.0005      # the register keeps the odds followed to four places
 # Past any horizon: the path carries the loss of exclusivity itself.
 NO_CLIFF = 2090
 
@@ -66,6 +72,7 @@ def _read(path: str, _stamp: float) -> dict:
             "follows_odds": float(row["follows_odds"]) if row.get("follows_odds") else None,
             "years": years, "sales": [float(row[str(y)] or 0.0) for y in years],
             "as_of": row["as_of"].strip(), "source": row["source"].strip(),
+            "partner": float(row["partner_pct"]) if row.get("partner_pct") else None,
             "note": (row.get("note") or "").strip()})
     return out
 
@@ -86,13 +93,25 @@ def for_name(ticker, *names, path=None) -> list | None:
     return None
 
 
+def carried(chance: float, then: float, now: float) -> float:
+    """``chance`` moved by the news that took the book's own odds from ``then`` to ``now``:
+    the same step in log-odds, which is how one piece of evidence moves two starting
+    points. A win or an approval (one) and a stop (nil) carry whole, and better news never
+    lowers it, however far apart the two began. Pure."""
+    if now <= 0.0 or now >= 1.0 or not 0.0 < then < 1.0 or not 0.0 < chance < 1.0:
+        return min(max(now, 0.0), 1.0)
+    odds = chance / (1 - chance) * (now / (1 - now)) / (then / (1 - then))
+    return odds / (1 + odds)
+
+
 def _odds(part: dict, book: dict) -> tuple:
-    """(odds, why) of one part: the row's chance, or the book's once it has moved."""
+    """(odds, why) of one part: the row's chance, moved as the book's own odds have been."""
     follows, then = part["follows"], part["follows_odds"]
     now = book.get(follows) if follows else None
-    if now is not None and then is not None and abs(now - then) > MOVED:
-        return now, (f"the book's own odds, {now:.1%}, which have moved from the {then:.1%} "
-                     f"they stood at on {part['as_of']}")
+    if now is not None and then is not None and abs(now - then) > SAME:
+        got = carried(part["chance"], then, now)
+        return got, (f"the audit's chance on {part['as_of']}, {part['chance']:.1%}, moved to "
+                     f"{got:.1%} as the book's own odds went from {then:.1%} to {now:.1%}")
     return part["chance"], f"the audit's chance on {part['as_of']}"
 
 
@@ -111,14 +130,17 @@ def resolve(parts: list, book_odds: dict | None = None, pipeline: bool = False) 
         by_year = dict(zip(part["years"], part["sales"]))
         read.append({"part": part["part"], "odds": odds, "odds_basis": why,
                      "sales": [weight * by_year.get(y, 0.0) for y in years],
+                     "if_approved": [by_year.get(y, 0.0) for y in years],
                      "source": part["source"], "note": part["note"]})
     if pipeline:
         opens = next(i for i, s in enumerate(read[0]["sales"]) if s > 0)
         years = years[opens:]
-        read[0]["sales"] = read[0]["sales"][opens:]
+        for key in ("sales", "if_approved"):
+            read[0][key] = read[0][key][opens:]
     return {"start": years[0], "years": years, "parts": read,
             "odds": read[0]["odds"] if pipeline else 1.0,
             "odds_basis": read[0]["odds_basis"] if pipeline else None,
+            "partner": parts[0].get("partner"),
             "as_of": max(p["as_of"] for p in parts), "source": parts[0]["source"]}
 
 
@@ -143,6 +165,8 @@ def attach(scalars: dict, path: dict, pipeline: bool = False) -> None:
         scalars["pos"] = 1.0
         if scalars.get("base_revenue") is None:
             scalars["base_revenue"] = 0.0
+    if path.get("partner") is not None:
+        scalars["royalty_pct"] = path["partner"]
     path["anchor"] = scalars.get("peak_revenue_musd" if pipeline else "base_revenue")
 
 
@@ -176,29 +200,39 @@ def levels(path: dict, years: int, scale: float = 1.0, delay: int = 0) -> list:
 
 def on_path(inputs: dict) -> dict:
     """The inputs with everything the path already carries taken off, for the engine alone.
-    The fixed part of selling joins the variable part: held to the loss of exclusivity it
-    would be read off a cliff the engine no longer sees."""
+    A launch keeps its fixed selling, its year of preparation and the selling held through a
+    regulator's delay, to the last year the path sells at half its best (``fixed_cliff``),
+    the engine having no other date for it. On a product on sale the fixed part joins the
+    variable one, so it falls with the sales entered."""
     scalars = {k: v for k, v in (inputs.get("scalars") or {}).items()
                if k not in _SCALARS_DROPPED}
-    scalars["sga_pct"] = ((scalars.get("sga_pct") or 0.0)
-                          + (scalars.get("selling_fixed_pct") or 0.0))
-    scalars["selling_fixed_pct"] = 0.0
+    cliff = None
+    if scalars.get("therapy_mode") == "launch":
+        path = inputs["sales_path"]
+        best = max(path["parts"][0]["sales"])
+        cliff = max(y for y, s in zip(path["years"], path["parts"][0]["sales"])
+                    if s >= best / 2.0)
+    else:
+        scalars["sga_pct"] = ((scalars.get("sga_pct") or 0.0)
+                              + (scalars.get("selling_fixed_pct") or 0.0))
+        scalars["selling_fixed_pct"] = 0.0
     scalars["revenue_growth_pct"] = 0.0
     scalars["terminal_growth_pct"] = TAIL
     scalars["loe_year"] = NO_CLIFF
     out = {**inputs, "scalars": scalars, "indications": [], "loe": None,
-           "record_loe": inputs.get("loe")}
+           "fixed_cliff": cliff, "record_loe": inputs.get("loe")}
     for key in _INPUTS_DROPPED:
         out[key] = [] if key in ("regions", "crowding") else None
     return out
 
 
 def shown(path: dict) -> dict:
-    """The path as a page lists its inputs: each use with its odds and its sales by year at
-    those odds, and the rows on file that set nothing while it stands."""
+    """The path as a page lists its inputs: each use with its odds and its sales by year if
+    it is approved, and the rows on file that set nothing while it stands."""
     return {"as_of": path["as_of"], "source": path["source"], "replaced": list(REPLACED),
             "parts": [{"part": p["part"], "odds": p["odds"], "odds_basis": p["odds_basis"],
-                       "note": p["note"], "years": list(path["years"]), "sales": p["sales"]}
+                       "note": p["note"], "years": list(path["years"]),
+                       "sales": p["if_approved"]}
                       for p in path["parts"]]}
 
 

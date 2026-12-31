@@ -220,6 +220,10 @@ def _odds_followed(conn, parts: list) -> dict:
             " OR LOWER(brand_name) = LOWER(?) ORDER BY id LIMIT 1", (name, name)).fetchone()
         if row is None:
             continue
+        if conn.execute("SELECT 1 FROM retired_programmes WHERE asset_id = ?",
+                        (row["id"],)).fetchone():
+            held[name] = 0.0            # stopped by its owner, so this half goes with it
+            continue
         got = assumptions_module.load(conn, row["id"])
         held[name] = 1.0 if row["is_marketed"] else forecast.pos(
             got["scalars"], got["phase"], got["pos_defaults"], area=got["therapeutic_area"],

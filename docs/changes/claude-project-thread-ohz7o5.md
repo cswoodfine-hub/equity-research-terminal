@@ -1,7 +1,7 @@
 # claude/project-thread-ohz7o5: Bristol Myers Squibb on the evidence of its audit
 
-Label: `model`. Bristol only. Fair value a share goes from $87.92 to $50.46, against a close of $56.04 on
-30 December 2026. The other 75 values are identical to the last digit.
+Label: `model`. Bristol only. Fair value a share goes from $87.90 to $49.61, against a close of $56.04 on
+30 December 2026. The other 75 values are identical to the last digit, part by part.
 
 The analyst chose this on 31 December 2026 ("About $51, evidence only") over a version that takes research to
 break even and lands near the brokers' average. No share price and no broker's figure set any input here.
@@ -12,34 +12,56 @@ Book published 31 December 2026, with each side's own files loaded as the mornin
 
 | Step | Value a share | Change | Kind |
 |---|---:|---:|---|
-| As it stood | 87.92 | | |
-| Merck's 20% to 24% of Reblozyl charged to Reblozyl alone | 86.84 | -1.08 | fact (10-K for 2025, note 3) |
-| Payments still owed to BioNTech and Hengrui, $1,850mm | 86.12 | -0.71 | fact (10-Q for September 2026, note 4); the 21% tax relief is an estimate |
-| Orencia's sales fall from 2028 | 73.44 | -12.69 | judgement, on CMS's 2028 price and a copy before the FDA |
-| Sales by year for the other 22 medicines the book had | 60.24 | -13.20 | judgement |
-| Medicines Bristol reports and the book never valued: Zenbexus, the Winrevair royalty, other growth and legacy products | 74.76 | +14.52 | 2025 sales are filed, the years after are a judgement |
-| Medicines in trials the book left out or undersized: pumitamig, RYZ101, BMS-986365, milvexian's half, about 40 others | 83.87 | +9.11 | judgement |
-| Studies of the medicines in the forecast charged as a cost | 67.58 | -16.29 | judgement: Bristol does not report research by medicine |
-| A dollar of research with no named medicine earns back 76 cents | 50.46 | -17.12 | judgement |
+| As it stood | 87.90 | | |
+| Merck's 20% to 24% of Reblozyl charged to Reblozyl alone | 86.82 | -1.08 | fact (10-K for 2025, note 4) |
+| Payments still owed: $1,850mm to BioNTech and Hengrui, $250mm on iza-bren | 86.01 | -0.81 | fact (10-Q for September 2026, notes 3 and 4); the 21% tax relief is an estimate |
+| Orencia's sales fall from 2028 | 73.33 | -12.69 | judgement, on CMS's 2028 price and a copy before the FDA |
+| Sales by year for the other 22 medicines the book had | 59.49 | -13.83 | judgement |
+| Medicines Bristol reports and the book never valued: Zenbexus, the Winrevair royalty, other growth and legacy products | 74.02 | +14.52 | 2025 sales are filed, the years after are a judgement |
+| Medicines in trials the book left out or undersized: pumitamig, RYZ101, BMS-986365, milvexian's half, about 40 others | 83.01 | +9.00 | judgement |
+| Studies of the medicines in the forecast charged as a cost | 66.73 | -16.29 | judgement: Bristol does not report research by medicine |
+| A dollar of research with no named medicine earns back 76 cents | 49.61 | -17.12 | judgement |
 
-So the two facts alone give $86.12, and $35.66 of the fall is judgement. The judgements are the settled figures
-of the independent audit of 31 December: three separate valuations and a review of 19 points, **all four of
-them Claude's**. No person has checked them.
+So the facts alone give $86.01, and $36.40 of the fall is judgement. The two research rows are $33.41 of it. The
+judgements are the settled figures of the independent audit of 31 December: three separate valuations and a
+review of 19 points, **all four of them Claude's**. No person has checked them.
 
-A cross-check on the largest one: the fair value range already prices the launches at Bristol's own record
-(seven launches, no weight on other companies). On the new book that lens gives $50.41, against $50.46 at the
-audit's 76 cents. At the pool of large companies' rate it gives $72.41. The record is seven launches, so this
-is support and not proof.
+**The 76 cents is struck at another rate.** The audit's valuers discounted at 7.6% to 7.8%, and this book
+discounts Bristol at 6.6%. A return that pays about twelve years on is worth more at the lower rate: the same
+view of research is about 86 cents here, which gives $53.20. 100 cents gives $58.48. The register keeps the 76
+cents the analyst chose until the analyst says otherwise.
+
+The fair value range already prices the launches at Bristol's own record (seven launches, no weight on other
+companies): $49.56 on the new book, and $71.55 at the pool of large companies' rate. That is weak support for
+the 76 cents. The record is seven launches, and the test of 10 December found that a company's own record
+predicted its later launches no better than the pool.
+
+## The separate check of 31 December 2026
+
+A second Claude read the change without the author's notes, reproduced both values and the 75 that do not move,
+and found eleven points. No person has. What changed for them (from $50.46 to $49.61):
+
+- News moved a chance the wrong way: the book's own odds replaced the row's once they had moved two points, so
+  worse news raised a medicine whose row stood below the book. The step is now carried in log-odds.
+- Bristol's half of milvexian outlived the asset being stopped by Johnson & Johnson. It now goes with it.
+- Iza-bren paid its partner a share struck beside a cut the path had dropped. `partner_pct`, 15.9%.
+- A launch on a path lost its year of preparation and its fixed selling. Both are back, to the last year the
+  path sells at half its best.
+- $250mm owed on an iza-bren milestone at 30 September was in neither cash nor claims.
+- The asset card called sales at their odds sales. It lists sales if approved, with the odds beside them.
+- Three citations named the wrong note of the filing.
 
 ## What the code does
 
 - `data/sales_paths.csv` and `backend/sales_paths.py`: sales entered by calendar year, one row for each use of a
   product, with the chance it is approved. A product on a path takes no growth rate, erosion curve, Medicare
-  price, copy schedule, ceiling, patient layer or crowding from the engine, because the path carries them. It is
-  costed, taxed and discounted as before. After 2045 the sales halve each year.
+  price, copy schedule, ceiling, patient layer or crowding from the engine, because the path carries them. Its
+  costs, tax and discount rate are the book's, not the audit's. After 2045 the sales halve each year.
 - The book's own odds stay in charge of news. Each row names the odds it follows and what they were on the day.
-  Once they move by more than two points, a result has been read and they replace the row's chance. Two rows
-  follow nothing and say so: Zenbexus after transplant, and Cobenfy's three smaller uses.
+  When they move, the row's chance moves by the same step in log-odds, so better news never lowers it. An
+  approval takes it to one and a stop to nil. The rows that follow nothing say so: Zenbexus after
+  transplant, Cobenfy's three smaller uses, and the line of other named medicines, whose sales are already at
+  their odds.
 - A what-if on a product with a path moves the whole path (`sales_scale`). Growth, exclusivity and erosion are
   named as levers that do nothing.
 - `data/research_view.csv` and `backend/research_view.py`: a company's own figures for what its named trials cost
@@ -77,6 +99,16 @@ refresh. Between the two Bristol would read $31. Run `curated_register.apply`, t
 `company_lines.load_seeds` and `other_claims.store`, or take it live just before a refresh.
 
 ## Known and not fixed
+
+- **The research budget is the book's, larger and longer than the audit's**: $11.5bn in 2030 against $8.8bn, and
+  charged past 2045 where the audit stopped. At 76 cents a dollar that costs about $3 a share.
+- **A row that covers several uses is one chance.** The first approval takes all of it to one, worth about $1.34
+  too much on admilparant and $0.68 on arlo-cel until the row is split.
+- **A trial that fails leaves its cost in `named_trials`** until the register is read again.
+- The range's DiMasi lens moves Bristol by nothing, since the named trials set its development cost.
+- Orencia is the largest single product change, and rests on one reading of when a copy arrives.
+- The book's costs are about $2.1 a share lighter than the audit's over all: Breyanzi's cost of goods is 17% of
+  sales here and 35% there.
 
 - The same two faults in research, named trials not charged and launches that earn more than they cost, are in
   the shared rules for every company. This change does not touch them.

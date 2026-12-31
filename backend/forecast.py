@@ -3781,7 +3781,8 @@ def _build_one(inputs: dict) -> dict:
     # own peak (a launch), held in real terms to its loss of exclusivity and halving each
     # year after (cost_structure.for_asset sets the share; roadmap R2, audit W4-04).
     fixed = selling_fixed(scalars, inputs, [years[i] for i in window],
-                          [eroded[i] for i in window], opening, loe_year, in_base)
+                          [eroded[i] for i in window], opening,
+                          inputs.get("fixed_cliff") or loe_year, in_base)
     pnl = fcff([eroded[i] for i in window], [total_patients[i] for i in window],
                scalars, mode, opening=opening,
                growth_investment=inputs.get("growth_investment") or 0.0, fixed=fixed)

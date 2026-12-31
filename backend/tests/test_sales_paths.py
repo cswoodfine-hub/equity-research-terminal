@@ -82,12 +82,55 @@ def test_a_pipeline_product_keeps_its_sales_and_hands_back_its_odds():
         sales_paths.resolve([_part([1]), _part([1])], pipeline=True)
 
 
-@pytest.mark.parametrize("now,odds", [(0.44, 0.6), (0.455, 0.6), (0.0, 0.0), (0.92, 0.92),
-                                      (None, 0.6)])
-def test_the_books_own_odds_take_over_once_a_result_has_moved_them(now, odds):
+@pytest.mark.parametrize("now,odds", [(0.44, 0.6), (0.0, 0.0), (1.0, 1.0), (None, 0.6)])
+def test_no_news_a_stop_and_an_approval_carry_whole(now, odds):
     path = sales_paths.resolve([_part([10], 0.6, "asset", 0.44)],
                                {} if now is None else {"asset": now}, pipeline=True)
     assert path["odds"] == odds
+
+
+@pytest.mark.parametrize("chance,then", [(0.682, 0.956), (0.305, 0.501), (0.772, 0.487)])
+def test_better_news_never_lowers_a_chance_and_worse_never_raises_it(chance, then):
+    # The rows stand apart from the book's odds, so taking the book's over made worse news
+    # raise admilparant's value (the check of 31 December 2026).
+    moved = [sales_paths.carried(chance, then, then + step)
+             for step in (-0.3, -0.03, -0.001, 0.0, 0.001, 0.03)]
+    assert moved == sorted(moved) and moved[3] == pytest.approx(chance)
+    assert abs(moved[2] - chance) < 0.02          # and no jump at the first small move
+
+
+def test_a_programme_its_owner_stopped_takes_this_companys_half(tmp_path):
+    import db
+    path = tmp_path / "t.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'JNJ', 'J&J')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES (7, 1, 'Milvexian')")
+    conn.execute("INSERT INTO retired_programmes (asset_id, stopped_on, basis)"
+                 " VALUES (7, '2027-01-05', 'a release')")
+    assert company_lines._odds_followed(conn, [_part([1], 0.3, "Milvexian", 0.5)]) == {
+        "Milvexian": 0.0}
+
+
+def test_a_launch_keeps_its_fixed_selling_to_the_end_of_its_best_years():
+    path = sales_paths.resolve([_part([0, 100, 400, 1000, 900, 300], 0.6, "asset", 0.44)],
+                               {"asset": 0.44}, pipeline=True)
+    held = _inputs(path, marketed=False, selling_fixed_pct=0.05)
+    held["scalars"]["forecast_years"] = 5
+    # One launch path: the forecast itself is the expectation over when approval comes.
+    alone = forecast._build_one({**sales_paths.on_path(held), "_on_path": True})
+    rows = dict(zip(range(2027, 2032), alone["pnl"]))
+    assert rows[2027]["selling_fixed"] == pytest.approx(50) == rows[2030]["selling_fixed"]
+    assert rows[2031]["selling_fixed"] == pytest.approx(25)
+    # On a product on sale it falls with the sales entered.
+    sold = _inputs(sales_paths.resolve([_part([1000, 100])]), selling_fixed_pct=0.05)
+    assert forecast.build(sold)["pnl"][1]["sga"] == pytest.approx(15)
+
+
+def test_a_partner_share_on_the_row_replaces_the_products_own():
+    path = sales_paths.resolve([{**_part([100, 100]), "partner": 0.159}])
+    assert forecast.build(_inputs(path, royalty_pct=0.04))["pnl"][0]["royalty"] == \
+        pytest.approx(15.9)
 
 
 def test_a_late_launch_climbs_later_and_loses_exclusivity_on_the_same_day():
@@ -143,6 +186,8 @@ def test_merck_is_paid_on_reblozyl_and_no_other_product_pays_for_it():
 def test_the_payments_still_owed_are_taken_after_tax():
     owed, = [c for c in other_claims.curated()["BMY"] if c["item"] == "anniversary_payments"]
     assert owed["sign"] == -1 and owed["value"] == pytest.approx(1850 * 0.79)
+    due, = [c for c in other_claims.curated()["BMY"] if c["item"] == "milestone_payable"]
+    assert due["sign"] == -1 and due["value"] == pytest.approx(250 * 0.79)
 
 
 # -------------------------------------------------------------------------- the research
@@ -191,8 +236,9 @@ def test_the_inputs_listed_are_the_ones_that_set_the_value():
     assert [(r["k"], r["i"]) for r in rows] == [
         ("peak_yearly_sales_musd", "approved uses"), ("peak_yearly_sales_musd", "new use"),
         ("cogs_pct", None)]
-    assert rows[0]["e"] == "judgement" and "2026 100, 2027 80" in rows[0]["n"]
-    assert rows[1]["n"].startswith("At odds of 40%")
+    assert rows[0]["e"] == "judgement" and "if approved, $mm: 2026 100, 2027 80" in rows[0]["n"]
+    # Every use lists its sales if approved, with its odds beside them.
+    assert rows[1]["n"].startswith("At odds of 40%. Sales by year if approved, $mm: 2026 0, 2027 50")
     # With no path the rows are as they were.
     assert len(TV._inputs({"assumptions": detail["assumptions"], "result": {}})) == 3
 
