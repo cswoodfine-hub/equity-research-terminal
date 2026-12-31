@@ -35,6 +35,7 @@ import urllib.request
 import catalysts
 import db
 import llm
+import quote_match
 
 MAX_TOKENS = 1200
 SOURCE = "8-K extraction"
@@ -260,14 +261,15 @@ def check(reply: dict | None, document: str, today=None,
 
     product = (reply.get("product") or "").strip()
     haystack = _normalise(document)
-    if not product or _normalise(product) not in haystack:
+    if not product or not quote_match.names(document, product):
         return None, "the product is not named in the document"
 
     quote = (reply.get("quote") or "").strip()
     # Match on a run of the quote rather than the whole of it, since whitespace and
     # entity handling differ between the document and what the model echoes back.
     needle = _normalise(quote)
-    if len(needle) < 25 or needle[:120] not in haystack:
+    if len(needle) < 25 or (needle[:120] not in haystack
+                            and not quote_match.states(document, quote)):
         return None, "the quote is not in the document"
 
     return {"date": when.isoformat(), "product": product,

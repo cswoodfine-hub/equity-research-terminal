@@ -151,6 +151,16 @@ def match_asset(conn, company_id: int, product: str) -> tuple:
                           for n in {_norm(h["brand_name"]), _core(h["brand_name"])})}
         if len(branded) == 1:
             hits = list(branded.values())
+        else:
+            # Or the reader wrote one asset's whole name in brackets: "islatravir/
+            # lenacapavir (ISL/LEN)" is the combination the book holds as ISL/LEN, not
+            # lenacapavir, whose name it contains.
+            pieces = {_norm(p) for p in re.split(r"[()\[\]]", product or "") if _norm(p)}
+            whole = {h["id"]: h for h in hits
+                     if pieces & {_norm(h[f]) for f in ("generic_name", "brand_name",
+                                                        "internal_code") if h[f]}}
+            if len(pieces) > 1 and len(whole) == 1:
+                hits = list(whole.values())
     if hits:
         if len({h["id"] for h in hits}) > 1:
             names = ", ".join(sorted(str(h["generic_name"] or h["brand_name"])
