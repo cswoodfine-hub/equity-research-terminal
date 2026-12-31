@@ -83,6 +83,7 @@ import valuation as valuation_module
 import financials_tab as financials_tab_module
 import financials_view as financials_view_module
 import insights as insights_module
+import morning as morning_module
 import ira
 import markets as markets_module
 import themes_view as themes_view_module
@@ -1955,6 +1956,28 @@ def company_brief(ticker: str, hash: str = Query(default="")) -> dict:
     found = insights_module.latest_brief(ticker=ticker, facts_hash=hash)
     return found or {"ticker": ticker.upper(), "body": None, "model": None,
                      "generated_at": None}
+
+
+@app.get("/companies/{ticker}/morning")
+def company_morning(ticker: str) -> dict:
+    """The newest morning note on file for a company (morning.py): a bottom line and its rows,
+    who wrote it, the value it was written on and the sources behind each row. No ``lead`` where
+    none has been written."""
+    return _morning(ticker.upper())
+
+
+@app.get("/morning/read")
+def morning_read() -> dict:
+    """The newest morning read of the universe on file, in the same shape."""
+    return _morning(morning_module.READ)
+
+
+def _morning(subject: str) -> dict:
+    conn = db.get_connection()
+    try:
+        return morning_module.latest(conn, subject) or {"subject": subject, "lead": "", "rows": []}
+    finally:
+        conn.close()
 
 
 @app.post("/companies/{ticker}/brief")
