@@ -14,11 +14,11 @@
   "price_date": "2026-12-29",
   "gap": -0.22377668032898934
  },
- "closed_at": null,
- "before": null,
- "after": null,
- "direction": null,
- "change_pct": null,
- "change_ref": null,
+ "closed_at": "2026-12-31T00:35:28Z",
+ "before": 117.2718,
+ "after": 117.5209,
+ "direction": "up",
+ "change_pct": 0.002124125322541248,
+ "change_ref": "claude/project-thread-5wsxom",
  "close_note": null
 }
