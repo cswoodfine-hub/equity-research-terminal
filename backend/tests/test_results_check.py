@@ -138,6 +138,29 @@ def test_a_pulse_result_no_company_source_carried_is_named(tmp_path):
     assert R.unconfirmed(conn, TODAY) == []
 
 
+def test_a_drug_the_press_says_has_stopped_is_a_lead_whatever_its_kind(tmp_path):
+    """GSK's pause of mocertatug rezetecan (2026-12-21) reached the pulse as "regulatory"
+    and Cabaletta's as "other", so neither was a lead."""
+    path, conn = _book(tmp_path)
+    for i, (kind, headline) in enumerate((
+            ("regulatory", "Novartis (NVS) pauses enrolment across all icotrokinra studies"),
+            ("other", "Rival halts its drug, a read-across to Novartis"),
+            ("other", "Novartis opens a plant in Durham")), 1):
+        conn.execute("INSERT INTO pulse_items (id, pulse_date, kind, headline, url, published_at)"
+                     " VALUES (?, '2026-12-01', ?, ?, ?, '2026-12-01')",
+                     (i, kind, headline, f"u{i}"))
+        conn.execute("INSERT INTO pulse_item_companies (item_id, company_id) VALUES (?, 1)", (i,))
+    # Another headline of the company's that says "FDA" is not its word on the stop.
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                 " (1, 'press_ir', 'FDA approves Rhapsido', 'https://x.test/9', '2026-12-01')")
+    conn.commit()
+    assert [(g["name"], g["url"]) for g in R.unconfirmed(conn, TODAY)] == [("stop", "u1")]
+    # The company's own headline on the drug answers it.
+    conn.execute("INSERT INTO news (company_id, source, title, url, published_at) VALUES"
+                 " (1, 'press_ir', 'Update on icotrokinra', 'https://x.test/10', '2026-12-02')")
+    assert R.unconfirmed(conn, TODAY) == []
+
+
 def test_a_feed_that_has_gone_quiet_is_named(tmp_path):
     path, conn = _book(tmp_path)
     quiet, n = R.quiet_feeds(conn, TODAY)

@@ -223,6 +223,7 @@ def look(db_path=None, make=None, pause: float = PAUSE_S, only=None) -> dict:
     import conditional
     validators = conditional.store(db_path)
     for ticker, kind, factory in wanted:
+        watch_files.beat()
         fetcher = make(factory, ticker, db_path)
         fetcher.validators = validators
         before = set(validators.held)
@@ -317,6 +318,7 @@ def read(db_path=None, today: dt.date | None = None) -> dict:
     )
     out, errors = {}, []
     for name, step in steps:
+        watch_files.beat()
         try:
             out[name] = step()
         except Exception as exc:                                # noqa: BLE001
@@ -339,6 +341,23 @@ def _closed(db_path) -> dict:
                  JOIN companies c ON c.id = cat.company_id
                 WHERE res.outcome IN ('met', 'missed')
                 ORDER BY res.id""")}
+    finally:
+        conn.close()
+
+
+def _held(db_path, since: dt.datetime) -> list:
+    """What this pass left for a person: [{ticker, name, reason}], once an event."""
+    conn = db.get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT ticker, asset_name, MIN(reason) AS reason FROM input_changes
+                WHERE status = 'held' AND created_at >= ?
+                GROUP BY event_id, ticker, asset_name ORDER BY MIN(id)""",
+            (since.strftime("%Y-%m-%dT%H:%M:%SZ"),)).fetchall()
+        return [{"ticker": r["ticker"], "name": r["asset_name"], "reason": r["reason"]}
+                for r in rows]
+    except Exception:                                           # noqa: BLE001
+        return []
     finally:
         conn.close()
 
@@ -396,6 +415,7 @@ def run(db_path=None, today: dt.date | None = None, make=None, pause: float = PA
         before = _closed(db_path)
         out["read"] = read(db_path, today=today)
         out["closed"] = [row for key, row in _closed(db_path).items() if key not in before]
+        out["held"] = _held(db_path, started)
         if mark is not None:
             mark.unlink(missing_ok=True)
     out["seconds"] = round((dt.datetime.utcnow() - started).total_seconds(), 1)
@@ -515,7 +535,7 @@ def _take_file_lock():
 # the registry's daily delta once a day after it publishes. Half of material filings
 # are accepted between 11:00 and 14:00 UTC and a third after the US close.
 TICK_S = 60
-BUSY_UTC = ((11, 0, 14, 30), (20, 30, 22, 30))
+BUSY_UTC = ((5, 0, 8, 30), (11, 0, 14, 30), (20, 30, 22, 30))
 BUSY_MINUTES = 15
 
 
@@ -530,19 +550,65 @@ def full_every(now: dt.datetime | None = None) -> int:
     return minutes() or DEFAULT_MINUTES
 
 
+WAITS = "waits for you"          # asset_rules' words on a line for a person
+TOLD_FILE = "news_told.json"
+TOLD_DAYS = 30
+
+
+def _untold(lines: list) -> list:
+    """The lines not told before: a page that will not open is tried again every pass and
+    is told once. Kept beside the log, so a watch restarted on new code does not repeat."""
+    path = _side_file(TOLD_FILE)
+    try:
+        told = json.loads(path.read_text(encoding="utf-8")) if path is not None else {}
+    except (OSError, ValueError):
+        told = {}
+    today = dt.date.today()
+    fresh = [line for line in dict.fromkeys(lines) if line not in told]
+    if fresh and path is not None:
+        since = (today - dt.timedelta(days=TOLD_DAYS)).isoformat()
+        told = {k: d for k, d in told.items() if d >= since}
+        told.update({line: today.isoformat() for line in fresh})
+        try:
+            path.write_text(json.dumps(told, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+    return fresh
+
+
+def _few(lines: list, shown: int = 3) -> str:
+    more = f"; and {len(lines) - shown} more" if len(lines) > shown else ""
+    return "; ".join(lines[:shown]) + more
+
+
 def _tell(result: dict) -> None:
-    """A notification for every close or step a pass made (notify.py)."""
+    """A notification for what a pass did (notify.py), each kind on its own: what it wrote,
+    what it holds for a person, and what it read and could not use. Until 2026-12-31 only
+    the first was told: Cabaletta's clinical hold and Glemway's approval were read on the
+    day and thrown away by a check, and nobody was told."""
     import notify
     closed = result.get("closed") or []
     read_ = result.get("read") or {}
-    steps = (((read_.get("stepper") or {}).get("lines") or [])
-             + ((read_.get("sizer") or {}).get("lines") or [])
-             + ((read_.get("asset_rules") or {}).get("lines") or [])
-             + ((read_.get("company_events") or {}).get("lines") or []))
+    steps = [line for name in ("stepper", "sizer", "asset_rules", "company_events")
+             for line in ((read_.get(name) or {}).get("lines") or []) if WAITS not in line]
     if closed or steps:
         text = "; ".join([f"{c['ticker']} {c['kind']} {c['outcome']}" for c in closed[:4]]
                          + steps[:3])
         notify.send("Novatalis Lens: the watch moved the book", text + " (unreviewed)")
+    held = result.get("held") or []
+    if held:
+        name = lambda h: " ".join(x for x in (h["ticker"], h["name"]) if x)      # noqa: E731
+        # The phone gets the drug and no figure: the reason can quote the book's odds.
+        notify.send("Novatalis Lens: an event waits for you",
+                    _few([f"{name(h)}: {h['reason']}" for h in held]),
+                    phone=_few([name(h) for h in held]) + ". Nothing was changed.")
+    news = read_.get("regulatory_events") or {}
+    lost = _untold([*(news.get("dropped") or []),
+                    *(f"{line} (the page would not open)" for line in news.get("unread") or []),
+                    *(f"{line} (no drug of the book's matched)"
+                      for line in news.get("unmatched") or [])])
+    if lost:
+        notify.send("Novatalis Lens: news read and not used", _few(lost), phone=_few(lost))
 
 
 def tick(db_path=None, state: dict | None = None, now: dt.datetime | None = None,
@@ -592,6 +658,7 @@ def tick(db_path=None, state: dict | None = None, now: dt.datetime | None = None
             result = run_once(db_path, only=pulse_tripwire.sources_for(fresh), deals_too=False)
             _tell(result)
             said.append(pulse_tripwire.sentence(fresh) + ": " + sentence(result))
+        pulse_tripwire.tell(db_path, fresh, now, leads_of=leads)
     if registry_delta.due(state, now):
         try:
             said.append(registry_delta.sentence((delta or registry_delta.run)(db_path)))
@@ -635,6 +702,7 @@ def loop(db_path=None, every_minutes: float | None = None, first_after: float = 
     started = code_stamp()
     done = 0
     while ticks is None or done < ticks:
+        watch_files.beat()
         for line in tick(db_path, state):
             _say(line)
         try:

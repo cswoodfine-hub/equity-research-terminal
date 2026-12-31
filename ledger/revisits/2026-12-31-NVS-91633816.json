@@ -1,0 +1,24 @@
+{
+ "id": "91633816",
+ "ticker": "NVS",
+ "opened_at": "2026-12-31T00:14:06Z",
+ "by": "data detection thread",
+ "trigger": "event",
+ "trigger_ref": "claude/project-thread-5wsxom",
+ "scope": "Khondaya (ianalumab), first FDA approval 2026-12-14 (BLA 761479)",
+ "note": "Found by replaying news the book had read and lost, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-30",
+  "fair_value": 117.27182055720364,
+  "price": 151.0800018310547,
+  "price_date": "2026-12-29",
+  "gap": -0.22377668032898934
+ },
+ "closed_at": "2026-12-31T00:35:28Z",
+ "before": 117.2718,
+ "after": 117.5209,
+ "direction": "up",
+ "change_pct": 0.002124125322541248,
+ "change_ref": "claude/project-thread-5wsxom",
+ "close_note": null
+}

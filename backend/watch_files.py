@@ -27,3 +27,22 @@ def side_file(name: str) -> pathlib.Path | None:
     turns them off too."""
     log = log_path()
     return log.with_name(name) if log is not None else None
+
+
+# Touched while the watch is alive; deploy/watch_alarm.py, a job of its own, tells a
+# person once it is half an hour old.
+HEARTBEAT = "watch_heartbeat"
+
+
+def beat() -> None:
+    """Say the watch is alive: once a minute between passes, and at each source and each
+    reader inside one, since a pass can run past ten minutes. A pass that hangs stops
+    beating, which is the point. Never the reason a pass fails."""
+    path = side_file(HEARTBEAT)
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    except OSError:
+        pass

@@ -104,6 +104,31 @@ def test_the_token_is_never_printed():
         assert all(SECRET not in line for line in lines)
 
 
+def _news_run(title, created, status="completed", conclusion="success"):
+    return {"display_title": title, "created_at": created, "status": status,
+            "conclusion": conclusion, "id": 11}
+
+
+def test_a_news_pass_asks_for_the_news_alone():
+    """NOW is 06:00 UTC. Yesterday's late pass and this morning's do not stop it."""
+    gh = GitHub(runs=[_news_run("News pass", "2026-11-24T04:30:00Z"),
+                      _news_run("Daily refresh", "2026-11-24T04:45:00Z", "in_progress", None),
+                      _news_run("News pass", "2026-11-24T05:50:00Z", conclusion="failure")])
+    assert _run(["news"], gh)[0] == 0
+    assert gh.sent[-1][2] == {"ref": "main",
+                              "inputs": {"pulse_only": "false", "news_only": "true"}}
+
+
+@pytest.mark.parametrize("run", [
+    _news_run("News pass", "2026-11-24T05:30:00Z"),                          # half an hour ago
+    _news_run("Daily refresh", "2026-11-24T05:40:00Z", "in_progress", None),  # reads the same
+    _news_run("News pass", "2026-11-24T03:00:00Z", "queued", None)])          # still to finish
+def test_a_news_pass_is_not_sent_behind_one_that_has_just_read_the_news(run):
+    gh = GitHub(runs=[run])
+    code, lines = _run(["news"], gh)
+    assert code == 0 and [m for m, _, _ in gh.sent] == ["GET"] and "nothing sent" in lines[-1]
+
+
 def test_an_unknown_kind_is_refused():
     assert _run(["everything"], GitHub())[0] == 64
 
@@ -113,10 +138,10 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "refresh.yml").read_text()
 
 
 def test_the_workflow_names_its_runs_as_the_trigger_expects():
-    """The trigger finds the day's refresh and pulse by their exact titles, so the news
-    pass (2026-12-09) carries a third title the trigger never mistakes for either."""
+    """The trigger finds each kind's runs by their exact titles."""
     assert "'Daily pulse' ||" in WORKFLOW and "'News pass' || 'Daily refresh'" in WORKFLOW
-    assert set(T.TITLES.values()) == {"Daily refresh", "Daily pulse"}
+    assert set(T.TITLES.values()) == {"Daily refresh", "Daily pulse", "News pass"}
+    assert set(T.INPUTS) == set(T.TITLES)
     assert "pulse_only:" in WORKFLOW and "news_only:" in WORKFLOW
     assert "workflow_dispatch:" in WORKFLOW
 
@@ -136,3 +161,33 @@ def test_every_test_of_which_schedule_fired_names_its_cron_exactly():
 def test_the_refresh_waits_on_the_gate():
     assert "needs: gate" in WORKFLOW
     assert "if: needs.gate.outputs.run == 'true'" in WORKFLOW
+
+
+# --- the jobs on the Mac --------------------------------------------------------------------
+def test_the_installer_writes_a_job_for_each_run_and_the_alarm(tmp_path):
+    """The installer run in a home of its own, with stand-ins for macOS's two commands."""
+    import os
+    import plistlib
+    import subprocess
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in ("launchctl", "plutil"):
+        (tools / name).write_text("#!/bin/sh\nexit 0\n")
+        (tools / name).chmod(0o755)
+    subprocess.run(["/bin/bash", str(ROOT / "deploy" / "install_trigger.sh")], check=True,
+                   capture_output=True, env={**os.environ, "HOME": str(tmp_path),
+                                             "PATH": f"{tools}:{os.environ['PATH']}"})
+    jobs = {p.stem.rsplit(".", 1)[1]: plistlib.loads(p.read_bytes())
+            for p in (tmp_path / "Library" / "LaunchAgents").glob("*.plist")}
+    assert set(jobs) == {"refresh", "pulse", "news", "alarm"}
+    ran = {k: j["ProgramArguments"][2] for k, j in jobs.items()}
+    assert "--kind refresh --wait" in ran["refresh"] and "--kind pulse --wait" in ran["pulse"]
+    assert ran["news"].endswith('trigger_refresh.py" news')
+    assert jobs["refresh"]["StartCalendarInterval"] == {"Hour": 6, "Minute": 0}
+    times = jobs["news"]["StartCalendarInterval"]
+    assert {(t["Hour"], t["Minute"]) for t in times} == {(7, 15), (12, 30), (14, 30), (21, 45),
+                                                        (23, 0)}
+    assert {t["Weekday"] for t in times} == {1, 2, 3, 4, 5} and len(times) == 25
+    assert jobs["alarm"]["StartInterval"] == 600
+    copies = tmp_path / "Library" / "Application Support" / "NovatalisLens"
+    assert (copies / "watch_alarm.py").exists()

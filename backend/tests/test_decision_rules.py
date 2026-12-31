@@ -231,3 +231,133 @@ def test_a_nil_failure_leg_on_a_decision_is_not_applied_on_a_letter(tmp_path):
     assert "not a final failure" in why
     assert conn.execute("SELECT value FROM assumptions WHERE asset_id = 1 AND key = 'pos'"
                         " AND indication_id IS NULL").fetchone()[0] == 0.8
+
+
+# ---------------------------------------- an approval with no gate, and a drug that stops
+def _read(conn, key, kind, *, asset_id=10, scope=None, agreed=None, day=TODAY,
+          quote="The FDA has said so in a sentence long enough to be read as one."):
+    import regulatory_events as RE
+    RE._store(conn, {"event_key": key, "source": "company", "company_id": 1, "ticker": "AAA",
+                     "kind": kind, "drug": "remibrutinib", "asset_id": asset_id,
+                     "event_date": day, "quote": quote, "scope": scope, "agreed": agreed})
+    conn.commit()
+
+
+def _fda(conn, app, day, asset_id=10, region="US", agency="FDA"):
+    conn.execute("INSERT INTO approvals (asset_id, region, agency, approval_date,"
+                 " application_number, source) VALUES (?, ?, ?, ?, ?, 'openfda')",
+                 (asset_id, region, agency, day, app))
+    conn.commit()
+
+
+def test_a_first_approval_with_no_gate_takes_the_odds_to_one(decision_book):
+    """Khondaya, approved 2026-12-14 with no decision on the calendar. The refresh had
+    already marked it as marketed, and it stood at 0.614."""
+    path, conn = decision_book
+    conn.execute("UPDATE assets SET is_marketed = 1 WHERE id = 10")
+    _fda(conn, "BLA761479", TODAY)
+    got = AR.approval_step(path)
+    assert got["applied"] == 1, got
+    assert _value(conn, 10, "pos") == 1.0
+    assert AR.approval_step(path)["events"] == 0
+
+
+def test_the_release_and_the_fda_s_record_are_one_approval(decision_book):
+    path, conn = decision_book
+    _read(conn, "url:ok", "approval", quote="the U.S. Food and Drug Administration has approved it")
+    _fda(conn, "BLA761479", TODAY)
+    assert [e["event_id"] for e in AR.decision_events(conn, "met", AR.STEP_FROM)] == ["url:ok"]
+
+
+def test_a_new_use_or_another_country_s_approval_steps_nothing(decision_book):
+    path, conn = decision_book
+    _read(conn, "url:jp", "approval", quote="Japan's Ministry of Health has approved the drug")
+    _fda(conn, "", TODAY, region="EU", agency="EMA")
+    assert AR.approval_step(path)["events"] == 0
+    _fda(conn, "BLA125787", "2023-12-08")
+    _read(conn, "url:new-use", "approval", quote="the FDA has approved it for a second disease")
+    _fda(conn, "BLA125785", TODAY)
+    assert AR.approval_step(path)["events"] == 0
+    assert _value(conn, 10, "pos") == 0.867
+
+
+def test_odds_built_from_factors_wait_for_a_person(decision_book):
+    path, conn = decision_book
+    assumptions.save(conn, 10, [{"key": "pos_reimbursement", "value": 0.85}], reason="initial_seed")
+    conn.commit()
+    _fda(conn, "BLA761479", TODAY)
+    got = AR.approval_step(path)
+    assert (got["applied"], got["held"]) == (0, 1) and _value(conn, 10, "pos") == 0.867
+
+
+def test_a_programme_the_company_ended_goes_to_nil(decision_book):
+    path, conn = decision_book
+    _read(conn, "url:end", "programme_ended", scope="drug", agreed=1)
+    got = AR.stops(path)
+    assert (got["applied"], got["held"]) == (1, 0), got
+    assert _value(conn, 10, "pos") == 0.0
+    assert AR.stops(path)["events"] == 0
+
+
+@pytest.mark.parametrize("kind,scope,agreed", [
+    ("programme_ended", "part", 1), ("programme_ended", None, 1), ("programme_ended", "drug", 0),
+    ("clinical_hold", "part", 1), ("clinical_hold", "drug", None),
+    ("trial_paused", "drug", None), ("manufacturing_problem", None, None),
+    ("hold_lifted", "drug", None)])
+def test_what_is_not_sure_or_has_no_published_figure_waits_for_a_person(
+        decision_book, kind, scope, agreed):
+    import review
+    path, conn = decision_book
+    _read(conn, "url:s", kind, scope=scope, agreed=agreed)
+    got = AR.stops(path)
+    assert (got["applied"], got["held"]) == (0, 1), got
+    assert "waits for you" in got["lines"][0]
+    assert (_value(conn, 10, "pos"), _value(conn, 10, "forecast_start_year")) == (0.867, 2027)
+    assert [i["kind"] for i in review.unreviewed(conn) if i["ticker"] == "AAA"] == ["waiting"]
+
+
+def test_a_hold_on_the_whole_drug_is_counted_as_the_analyst_decided(decision_book):
+    """23 of 33 and a year, stated by hand for rese-cel on 2026-12-30."""
+    path, conn = decision_book
+    _read(conn, "url:h", "clinical_hold", scope="drug", agreed=1)
+    assert AR.stops(path)["applied"] == 2
+    assert _value(conn, 10, "pos") == pytest.approx(0.867 * 23 / 33, abs=1e-6)
+    assert _value(conn, 10, "forecast_start_year") == 2028
+    # The company's second document on the same hold does not cut it again.
+    _read(conn, "url:h2", "clinical_hold", scope="drug", agreed=1)
+    assert AR.stops(path)["applied"] == 0
+    # When it is lifted, the person is told what the odds were.
+    _read(conn, "url:l", "hold_lifted", scope="drug")
+    AR.stops(path)
+    assert "0.867" in _decisions(conn, AR.STOP)[0]["reason"]
+
+
+def test_odds_restated_after_the_stop_stand(decision_book):
+    path, conn = decision_book
+    day = (dt.date.today() - dt.timedelta(days=2)).isoformat()
+    _read(conn, "url:h", "clinical_hold", scope="drug", agreed=1, day=day)
+    assumptions.save(conn, 10, [{"key": "pos", "value": 0.43}], reason="seed_correction")
+    conn.commit()
+    got = AR.stops(path, since=day)
+    assert (got["applied"], got["nil"]) == (0, 1)
+    assert (_value(conn, 10, "pos"), _value(conn, 10, "forecast_start_year")) == (0.43, 2027)
+
+
+def test_a_stop_on_a_drug_on_sale_waits_for_a_person(decision_book):
+    path, conn = decision_book
+    _read(conn, "url:f", "programme_ended", asset_id=11, scope="drug", agreed=1)
+    assert AR.stops(path)["held"] == 1 and _value(conn, 11, "pos") == 1.0
+
+
+def test_a_merge_carries_the_news_and_does_not_count_it_twice(decision_book):
+    import asset_merge
+    path, conn = decision_book
+    _read(conn, "url:h", "clinical_hold", scope="drug", agreed=1)
+    AR.stops(path)
+    cut = _value(conn, 10, "pos")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES (12, 1, 'new row')")
+    asset_merge._absorb(conn, 12, 10)
+    conn.commit()
+    assert conn.execute("SELECT asset_id FROM regulatory_events").fetchone()[0] == 12
+    assert AR.stops(path)["events"] == 0
+    assert _value(conn, 12, "pos") == cut

@@ -445,7 +445,10 @@ def _written(conn, company_id: int, names: dict, partners: dict) -> dict:
     out = defaultdict(list)
     said = {"approval": "FDA approval", "crl": "FDA rejection", "eu_approval": "EU approval",
             "filing_accepted": "Filing accepted", "label_expansion": "New use approved",
-            "positive_opinion": "EU backing", "review_extended": "FDA review extended"}
+            "positive_opinion": "EU backing", "review_extended": "FDA review extended",
+            "clinical_hold": "FDA clinical hold", "hold_lifted": "Clinical hold lifted",
+            "programme_ended": "Development stopped", "trial_paused": "Trial paused",
+            "manufacturing_problem": "Plant problem"}
     for r in conn.execute("SELECT asset_id, kind, indication, event_date, quote, url"
                           "  FROM regulatory_events WHERE company_id = ? AND asset_id IS NOT NULL",
                           (company_id,)):

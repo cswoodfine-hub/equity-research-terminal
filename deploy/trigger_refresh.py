@@ -10,12 +10,20 @@ and GitHub's schedule stays as the backup for a day the Mac is off.
 
     trigger_refresh.py refresh      the whole-universe refresh
     trigger_refresh.py pulse        the daily pulse pass alone
+    trigger_refresh.py news         a news pass: releases, filings and the readers, no prices
     add --dry-run to check the token and what would be sent, and send nothing
 
 Before sending, it asks GitHub for today's runs and sends nothing where a run of the
 same kind has already succeeded today or is queued or running, so a Mac that wakes at
 noon does not start a second refresh behind one GitHub has already done. The workflow
 does the same check the other way round (its gate job).
+
+The news pass runs five times a weekday, so the day's earlier ones do not stop it: it is
+sent unless another news pass is queued or running, or a news pass or a refresh, which
+reads the same sources, began in the last NEWS_GAP_MINUTES. GitHub's own three (12:30,
+14:30 and 21:45 UTC) really began around 18:00 to 22:00, 19:00 to 21:00 and 01:00 to
+04:00 UTC through December 2026, hours after the filings they were set for. One sent while
+the morning refresh is still running waits its turn behind it.
 
 The token is a fine-grained GitHub token limited to this one repository with the
 Actions permission set to read and write. It is read from the login keychain, never
@@ -46,7 +54,10 @@ SERVICE = "novatalis-lens-dispatch"
 API = "https://api.github.com"
 # The run-name the workflow gives each kind (.github/workflows/refresh.yml); the check
 # for a run already done today is made on it.
-TITLES = {"refresh": "Daily refresh", "pulse": "Daily pulse"}
+TITLES = {"refresh": "Daily refresh", "pulse": "Daily pulse", "news": "News pass"}
+INPUTS = {"refresh": {"pulse_only": "false"}, "pulse": {"pulse_only": "true"},
+          "news": {"pulse_only": "false", "news_only": "true"}}
+NEWS_GAP_MINUTES = 45
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 TIMEOUT_S = 30
 
@@ -91,13 +102,28 @@ def done_today(runs: list, kind: str, today: str) -> dict | None:
     return None
 
 
+def news_already(runs: list, now: dt.datetime) -> dict | None:
+    """A news pass still to finish, or a news pass or refresh begun within
+    NEWS_GAP_MINUTES that has not failed."""
+    since = f"{now - dt.timedelta(minutes=NEWS_GAP_MINUTES):%Y-%m-%dT%H:%M:%SZ}"
+    for run in runs:
+        title, active = run.get("display_title"), run.get("status") in ACTIVE
+        if title == TITLES["news"] and active:
+            return run
+        if (title in (TITLES["news"], TITLES["refresh"])
+                and str(run.get("created_at") or "") >= since
+                and (active or run.get("conclusion") == "success")):
+            return run
+    return None
+
+
 def main(argv: list, *, token_fn=token_from_keychain, request_fn=request,
          now=None, out=print) -> int:
     args = [a for a in argv if not a.startswith("--")]
     dry = "--dry-run" in argv
     stamp = (now or dt.datetime.now(dt.timezone.utc))
     if len(args) != 1 or args[0] not in TITLES:
-        out("usage: trigger_refresh.py refresh|pulse [--dry-run]")
+        out("usage: trigger_refresh.py refresh|pulse|news [--dry-run]")
         return 64
     kind = args[0]
     log = lambda msg: out(f"{stamp:%Y-%m-%d %H:%M:%S} UTC {kind}: {msg}")
@@ -112,14 +138,18 @@ def main(argv: list, *, token_fn=token_from_keychain, request_fn=request,
     if status != 200 or not isinstance(body, dict):
         log(f"could not read today's runs (HTTP {status}); nothing sent")
         return 3
-    already = done_today(body.get("workflow_runs") or [], kind, f"{stamp:%Y-%m-%d}")
+    runs = body.get("workflow_runs") or []
+    already = (news_already(runs, stamp) if kind == "news"
+               else done_today(runs, kind, f"{stamp:%Y-%m-%d}"))
     if already:
-        log(f"a run of this kind is already "
-            f"{already.get('conclusion') or already.get('status')} today "
+        what = ("a run that reads the news" if kind == "news" else "a run of this kind")
+        log(f"{what} is already "
+            f"{already.get('conclusion') or already.get('status')} "
+            f"{'in the last ' + str(NEWS_GAP_MINUTES) + ' minutes' if kind == 'news' else 'today'} "
             f"(run {already.get('id')}); nothing sent")
         return 0
 
-    payload = {"ref": REF, "inputs": {"pulse_only": "true" if kind == "pulse" else "false"}}
+    payload = {"ref": REF, "inputs": INPUTS[kind]}
     if dry:
         log(f"dry run: would ask for {WORKFLOW} on {REF} with {payload['inputs']}")
         return 0
