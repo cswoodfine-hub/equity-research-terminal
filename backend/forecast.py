@@ -3911,7 +3911,7 @@ def _build_one(inputs: dict) -> dict:
     return {
         "mode": mode, "years": years, "dcf_years": dcf_years,
         # Set where the sales were entered year by year (sales_paths.py).
-        "sales_path": ({"as_of": path["as_of"], "source": path["source"]} if path else None),
+        "sales_path": sales_paths.shown(path) if path else None,
         # The peak the unapproved indications reach together, taken out of the franchise
         # ceiling before the approved business is grown into it. 0.0 where there are no
         # layers or the mode has no ceiling.

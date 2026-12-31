@@ -47,6 +47,10 @@ is support and not proof.
   research line, and leaves the budget that buys launches. The sentence `research.said` prints beside the line on
   the Forecast tab, the company page and the note: that it is a judgement, and what the launch rate would give.
 - Provenance: every path is class E, a proxy, on assets and company lines alike.
+- The Forecast tab counts each year entered as a judgement: 66% of Bristol's value now shows as resting on
+  judgement, where the rows on file alone would have said 17%. An asset's card lists the yearly sales in place of
+  the growth, exclusivity and patient rows they replace, with one slider for them, and "what the price needs"
+  gives them as a multiple of the sales entered.
 - `company_rollup` leaves a partnered asset to the company line that carries it. Bristol's half of milvexian is
   such a line, because the asset row is Johnson & Johnson's and a path there would move its value. The two halves
   now rest on different forecasts of one medicine.

@@ -47,6 +47,9 @@ _SCALARS_DROPPED = ("revenue_ceiling_musd", "erosion_year1_pct", "erosion_decay_
 # Rows the path replaces, taken off the loaded inputs so no page offers one as a lever.
 _LEVERS_DROPPED = _SCALARS_DROPPED + ("revenue_growth_pct", "terminal_growth_pct",
                                       "loe_year")
+# Rows on file that no longer set anything on a path, for a reader counting what does.
+REPLACED = _LEVERS_DROPPED + ("base_revenue", "peak_revenue_musd", "therapy_mode",
+                              "forecast_start_year", "forecast_years", "pos")
 
 
 @functools.lru_cache(maxsize=4)
@@ -188,6 +191,15 @@ def on_path(inputs: dict) -> dict:
     for key in _INPUTS_DROPPED:
         out[key] = [] if key in ("regions", "crowding") else None
     return out
+
+
+def shown(path: dict) -> dict:
+    """The path as a page lists its inputs: each use with its odds and its sales by year at
+    those odds, and the rows on file that set nothing while it stands."""
+    return {"as_of": path["as_of"], "source": path["source"], "replaced": list(REPLACED),
+            "parts": [{"part": p["part"], "odds": p["odds"], "odds_basis": p["odds_basis"],
+                       "note": p["note"], "years": list(path["years"]), "sales": p["sales"]}
+                      for p in path["parts"]]}
 
 
 def described(path: dict) -> list:

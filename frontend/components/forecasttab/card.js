@@ -218,7 +218,7 @@ function moves() {
 const LINES = [["revenue", "Sales"], ["cogs", "Cost of goods"], ["sga", "Selling and admin"], ["rd", "R&D"], ["royalty", "Royalty"], ["other", "Other costs"],
   ["ebit", "Operating profit"], ["tax", "Tax"], ["fcff", "Free cash flow"]];
 const AXIS = {wacc: "Discount rate", loe_year: "Exclusivity ends", erosion_year1_pct: "Sales lost in year one", franchise_growth_pct: "Franchise growth",
-  net_price_per_patient: "Net price a patient", revenue_growth_pct: "Near-term growth", penetration_peak_pct: "Peak share of patients"};
+  net_price_per_patient: "Net price a patient", revenue_growth_pct: "Near-term growth", penetration_peak_pct: "Peak share of patients", sales_scale: "Yearly sales"};
 /** A basis that says only that the figure was stated says nothing. */
 const said = (s) => (/^stated\.?$/i.test(s || "") ? null : s);
 const source = (html) => `<div class="more" data-more>${html}</div>`;
@@ -228,7 +228,7 @@ const LISTS = {
   pl: (x) => `<table><thead><tr><th>${E(D.cur.trim())}mm</th>${x.years.map((y) => `<th class="r">${y}</th>`).join("")}</tr></thead><tbody>${LINES.filter(([k]) => some(x.pnl[k])).map(([k, words]) =>
     `<tr class="${/revenue|ebit|fcff/.test(k) ? "hv" : ""}"><td>${E(words)}</td>${x.pnl[k].map((v) => `<td class="r">${v == null ? "" : sign(v) + fix(v, 0)}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
   gr: (x) => {
-    const say = (v, k) => (/price/.test(k) ? D.cur + Math.round(v * 1e6).toLocaleString("en-GB") : k === "loe_year" ? v : pc(v, k === "erosion_year1_pct" ? 0 : 1)), name = (k) => AXIS[k] || cap(String(k).replace(/_pct$/, "").replace(/_/g, " "));
+    const say = (v, k) => (/price/.test(k) ? D.cur + Math.round(v * 1e6).toLocaleString("en-GB") : k === "loe_year" ? v : k === "sales_scale" ? "\u00d7" + fix(v, 2) : pc(v, k === "erosion_year1_pct" ? 0 : 1)), name = (k) => AXIS[k] || cap(String(k).replace(/_pct$/, "").replace(/_/g, " "));
     const share = kept(C.a, C.scenario === "base" ? x : {...x, share: null}), late = x.late.some((k) => k === "price" || k === "loe");
     return !x.grids.length || !x.shares ? `<p class="m none">${late ? "Still being worked out." : "No sensitivity table for this asset."}</p>` : `<div class="gs">${x.grids.map((g) => {
       const all = g.g.flat().filter((v) => v != null), lo = Math.min(...all), hi = Math.max(...all), i0 = near(g.y, own(x, g.yk)), j0 = near(g.x, own(x, g.xk));
@@ -255,7 +255,7 @@ const LISTS = {
   },
 };
 /** Our own figure for one side of a sensitivity table, and the row it stands on. */
-const own = (x, k) => (k === "wacc" ? x.wacc : k === "loe_year" ? x.loe : x.inputs.find((q) => q.k === k && !q.i)?.v ?? (k === "net_price_per_patient" ? "middle" : null));
+const own = (x, k) => (k === "wacc" ? x.wacc : k === "loe_year" ? x.loe : k === "sales_scale" ? 1 : x.inputs.find((q) => q.k === k && !q.i)?.v ?? (k === "net_price_per_patient" ? "middle" : null));
 const near = (list, v) => (v === "middle" ? (list.length - 1) / 2 : v == null ? -1 : list.findIndex((q) => Math.abs(q - v) <= Math.abs(v) * 1e-3 + 1e-9));
 
 export function lists() {

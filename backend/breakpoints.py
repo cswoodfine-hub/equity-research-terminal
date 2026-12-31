@@ -153,6 +153,8 @@ def _row_grades(rows: list, keys, indication: bool = False) -> list:
 
 def _lever_evidence(key: str, rows: list, built: dict) -> tuple:
     """(grade, basis) for the row or rows a lever rests on."""
+    if key == "sales_scale":
+        return "judgement", "the yearly sales entered"
     if key == "wacc":
         grades = _row_grades(rows, CAPM_KEYS)
         return evidence.weakest(grades) if grades else None, "the CAPM rows"
@@ -582,7 +584,8 @@ def company(db_path, ticker: str, top: int = TOP_ASSETS) -> dict | None:
                               current, lo, hi)
             grade, basis = _lever_evidence(key, rows_by_asset[part["asset_id"]], built)
             lever_row("asset", part["name"], part["asset_id"], label, key,
-                      "price" if key == "net_price_per_patient" else kind, current,
+                      "price" if key == "net_price_per_patient"
+                      else "scale" if key == "sales_scale" else kind, current,
                       found, grade, basis)
         peaks = _peaks(inputs)
         if peaks:
@@ -623,7 +626,7 @@ def company(db_path, ticker: str, top: int = TOP_ASSETS) -> dict | None:
                 continue
             elif key == "sales_scale":
                 found = solve(lambda x: line_gap({**scalars, key: x}), current, *SCALE)
-                kind = "level"
+                kind = "scale"
             else:
                 lo, hi = BOUNDS[key]
                 if key == "terminal_growth_pct":
@@ -632,8 +635,11 @@ def company(db_path, ticker: str, top: int = TOP_ASSETS) -> dict | None:
                 kind = "rate"
             grade = evidence.weakest([r.get("evidence") for r in rows if r["key"] == key]
                                      or [None])
+            basis = f"the {key} row"
+            if key == "sales_scale":
+                grade, basis = _lever_evidence(key, [], {})
             lever_row("line", part["line"], None, label, key, kind, current, found,
-                      grade, f"the {key} row")
+                      grade, basis)
 
     def largest_grade(keys) -> str | None:
         having = [l for l in counted
@@ -848,6 +854,8 @@ def _value_words(lever: dict, value) -> str:
         return f"${value:,.0f}mm"
     if kind == "price":
         return f"${value * 1e6:,.0f} a patient"
+    if lever["key"] == "sales_scale":
+        return f"{value:.2f} times the sales entered"
     if kind == "scale":
         shown = lever.get("shown") or []
         if len(shown) == 1:

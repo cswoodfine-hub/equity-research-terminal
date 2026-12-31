@@ -8,6 +8,7 @@ company with no row reads as it did.
 
 import csv
 import pathlib
+import sys
 
 import pytest
 
@@ -18,6 +19,10 @@ import future_pipeline
 import other_claims
 import research_view
 import sales_paths
+
+FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
+if str(FRONTEND) not in sys.path:
+    sys.path.insert(0, str(FRONTEND))
 
 DATA = pathlib.Path(__file__).resolve().parents[2] / "data"
 YEARS = [str(y) for y in range(2026, 2046)]
@@ -173,3 +178,48 @@ def test_the_page_says_the_research_figures_are_a_judgement():
     assert said.startswith("A judgement") and "25%" in said and "76 cents" in said
     assert "120" in said
     assert research_view.said(None, spend=1.0, named=0.0, worth=None, scale=None) is None
+
+
+# --- what a page says of a product on a path ------------------------------------------
+def test_the_inputs_listed_are_the_ones_that_set_the_value():
+    import forecast_tab_view as TV
+    path = sales_paths.resolve([_part([100, 80]), _part([0, 50], 0.4, name="new use")])
+    detail = {"result": {"sales_path": sales_paths.shown(path)}, "assumptions": [
+        {"key": "revenue_growth_pct", "value": 0.05}, {"key": "cogs_pct", "value": 0.1},
+        {"key": "penetration_peak_pct", "value": 0.2, "indication": "Asthma"}]}
+    rows = TV._inputs(detail)
+    assert [(r["k"], r["i"]) for r in rows] == [
+        ("peak_yearly_sales_musd", "approved uses"), ("peak_yearly_sales_musd", "new use"),
+        ("cogs_pct", None)]
+    assert rows[0]["e"] == "judgement" and "2026 100, 2027 80" in rows[0]["n"]
+    assert rows[1]["n"].startswith("At odds of 40%")
+    # With no path the rows are as they were.
+    assert len(TV._inputs({"assumptions": detail["assumptions"], "result": {}})) == 3
+
+
+def test_the_sliders_and_the_break_points_move_the_yearly_sales():
+    import breakpoints
+    import forecast_tab_view as TV
+    built = forecast.build(_inputs(sales_paths.resolve([_part([1000, 900, 400, 100, 50])])))
+    assert [s["k"] for s in TV.levers(built, {})] == ["volume", "wacc"]
+    assert breakpoints._lever_evidence("sales_scale", [], built)[0] == "judgement"
+    assert breakpoints._value_words({"key": "sales_scale", "kind": "scale"}, 1.5) == \
+        "1.50 times the sales entered"
+
+
+def test_each_year_entered_counts_as_a_judgement(tmp_path):
+    import db
+    import forecast_board
+    path = tmp_path / "t.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'BMY', 'Bristol')")
+    for i, name in ((1, "Orencia"), (2, "Unlisted")):
+        conn.execute("INSERT INTO assets (id, owner_company_id, brand_name) VALUES (?, 1, ?)",
+                     (i, name))
+        for key in ("cogs_pct", "revenue_growth_pct"):
+            conn.execute("INSERT INTO assumptions (asset_id, key, value, scenario, evidence,"
+                         " source) VALUES (?, ?, 0.1, 'base', 'filed', 'a 10-K')", (i, key))
+    got = forecast_board._evidence(conn, [1, 2], "BMY")
+    assert got[1] == {"evidence": 1, "partial evidence": 0, "assumption": 20}
+    assert got[2] == {"evidence": 2, "partial evidence": 0, "assumption": 0}
