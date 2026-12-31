@@ -87,6 +87,51 @@ def test_a_rounding_and_an_ordinary_word_are_let_through(text, ids):
     assert _wrong(text, *ids) == ""
 
 
+def test_a_day_is_named_and_an_opinion_is_not_marked_as_the_press():
+    assert "goes stale" in _wrong("The result is due tomorrow.", "F5")
+    note = json.loads(json.dumps(GOOD))
+    note["rows"][1]["sentences"] = [_s("Price now looks like our weakest input.", "F4")]
+    body, wrong = M.check_note(note, FACTS, set(), "Viking Therapeutics VKTX")
+    assert wrong == [] and dict(body["rows"])["Our read"] == "Price now looks like our weakest input."
+
+
+@pytest.mark.parametrize("exact, said", [
+    ("43.90%", "44%"), ("5.24%", "5.2%"), ("$3,892,609 a patient", "$3,890,000 a patient"),
+    ("$15,652mm", "$15.7bn"), ("$4,420 a patient", "$4,420 a patient"), ("2033", "2033")])
+def test_a_break_point_is_rounded_to_what_it_can_bear(exact, said):
+    assert E.rounded(exact) == said
+
+
+def test_a_press_claim_known_to_be_wrong_is_put_right():
+    said = E.corrected("Retail follows at $299, matching Lilly's (LLY) Zepbound cash price.")
+    assert "matching" not in said and "starting dose" in said
+    assert E.corrected(None) is None and E.corrected("Nothing to put right.") == "Nothing to put right."
+
+
+def test_a_drugs_own_results_are_told_and_a_disease_it_failed_in_ties_it_to_nobody(tmp_path):
+    path = tmp_path / "t.db"
+    db.init(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO companies (id, ticker, name) VALUES (1, 'BIIB', 'Biogen')")
+    conn.execute("INSERT INTO assets (id, owner_company_id, generic_name) VALUES (1, 1, 'Litifilimab')")
+    conn.executemany("INSERT INTO indications (id, name) VALUES (?, ?)", [(1, "Systemic lupus"), (2, "Skin lupus")])
+    conn.executemany("INSERT INTO asset_indications (id, asset_id, indication_id, phase) VALUES (?, 1, ?, 'Phase 3')",
+                     [(1, 1), (2, 2)])
+    for i, (link, kind, way, said) in enumerate([
+            (1, "data readout", "missed", "TOPAZ-1 did not meet its primary endpoint."),
+            (2, "data readout", "met", "AMETHYST met its primary endpoint."),
+            (2, "PDUFA", "missed", "The FDA sent a letter.")], 1):
+        conn.execute("INSERT INTO catalysts (id, company_id, asset_id, asset_indication_id, catalyst_type, title,"
+                     " expected_date, status) VALUES (?, 1, 1, ?, ?, 't', '2026-12-03', ?)", (i, link, kind, way))
+        conn.execute("INSERT INTO catalyst_resolutions (catalyst_id, outcome, event_date, resolved_at, source, evidence)"
+                     " VALUES (?, ?, '2026-12-03', '2026-12-03', 'hand', ?)", (i, way, f"https://x.com/a: {said}"))
+    conn.commit()
+    assert {(way, said) for _, way, said in E.results(conn, 1, DAY)} == {
+        ("missed", "TOPAZ-1 did not meet its primary endpoint."), ("met", "AMETHYST met its primary endpoint.")}
+    assert E.failed_in(conn, 1) == {"systemic lupus"}
+    conn.close()
+
+
 def test_the_shape_and_the_length_are_held():
     long = {**GOOD, "rows": [{"label": "Changed", "sentences": [_s("VK2735 is in Phase 3 now. " * 45, "F2")]}]}
     _, wrong = M.check_note(long, FACTS, set(), "Viking Therapeutics")

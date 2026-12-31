@@ -26,6 +26,17 @@ Claude writes, code checks").
 - **Off until switched on.** The step in the pulse pass (`refresh.yml`) runs only with the repository
   variable `MORNING_NOTES` set to `on`. Run by hand with `morning_trial`, the workflow writes the notes
   on the published book, prints them with what they cost, and publishes nothing.
+- **One real morning was measured on 31 December 2026** (GitHub run 52951818513, the published book): 45 notes
+  and the read by `claude-opus-5-6`, 212,767 tokens in and 61,921 out, $2.09. All 46 passed the checks, 9 on
+  the second try. The 45 notes fit the page uncut at 1,400 by 800 and 1,130 by 720.
+- **What reading those 46 changed.** A drug's own trial results are now evidence (Biogen's note tied Roche's
+  Gazyva to litifilimab in systemic lupus, where litifilimab had missed twice), and a disease it failed in
+  ties it to nobody. A note names dates and never "tomorrow". Break-points are rounded. An opinion is
+  marked as trade press only where it carries a press figure. These came after the measured run, so no
+  model has written on them yet.
+- **`data/press_corrections.csv` puts a wrong trade-press claim right before the model sees it.** One row
+  so far: the briefing said Novo's $299 matches Zepbound's cash price, which is Lilly's price for the
+  2.5 mg starting dose only.
 - `morning_notes` (migration `202612311030`) is a working table. It is not in `HISTORY_TABLES` and travels
   only inside the published book. Routes: `GET /companies/{ticker}/morning` and `GET /morning/read`.
 - **A page that tells an old decision is not news.** The FDA's "notable approvals" pages for Praluent,

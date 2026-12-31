@@ -22,8 +22,11 @@ yields are not gathered: their providers do not let them be fed to a model.
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import functools
 import json
+import pathlib
 import re
 from collections import defaultdict
 
@@ -87,7 +90,7 @@ def day_words(day: str | None) -> str:
 
 def money(musd: float) -> str:
     """A figure in millions of dollars as the note states it: $4.7bn, $655m."""
-    if abs(musd) >= 1000:
+    if abs(musd) >= 999.5:
         return f"${musd / 1000:.1f}bn"
     return f"${musd:.0f}m"
 
@@ -254,6 +257,8 @@ def happened(conn, today: dt.date, days: int = OTHERS_DAYS) -> dict:
 
     def add(ticker, key, day, text, source, url, press=False, assets=(), quote=None):
         text = " ".join(str(text or "").split())
+        if press:
+            text, quote = corrected(text), corrected(quote)
         named = {i for m in look.finditer(f"{text} {quote or ''}") for i in held[m.group(1).casefold()]}
         out[ticker].append({"key": key, "day": str(day)[:10], "text": text, "source": source,
                             "url": url or "", "press": press, "quote": quote,
@@ -479,7 +484,10 @@ def connected(conn, ticker: str, book: dict, cards: dict, car_t: set) -> list:
                                  " WHERE a.id = ?", (a,)).fetchone()
                 tie(a, r["ticker"], label(dict(r)), x,
                     f"is an engineered T cell therapy for autoimmune disease, as {x['name']} is", 3)
+        lost = set() if x["marketed"] else failed_in(conn, x["asset_id"])
         for d in card.get("rivals") or []:
+            if d["disease"].casefold() in lost:
+                continue
             for r in [*(d.get("sold") or []), *(d.get("ahead") or [])]:
                 for other in r.get("by") or []:
                     tie(names.get((other, r["name"].casefold())), other, r["name"], x,
@@ -715,6 +723,70 @@ def ahead(conn, ticker: str, company: dict, stakes: dict, today: dt.date) -> lis
 
 # --- the company's own ----------------------------------------------------------------------
 
+def results(conn, asset_id: int, today: dt.date) -> list:
+    """What a drug's own trials have shown in the last year, newest first: (day, outcome, the
+    sentence on file). The odds above a stage's usual rate come from these."""
+    found, seen = [], set()
+    for r in conn.execute(
+            "SELECT r.outcome, r.event_date, r.evidence FROM catalyst_resolutions r"
+            "  JOIN catalysts c ON c.id = r.catalyst_id AND c.status = r.outcome"
+            " WHERE c.asset_id = ? AND c.catalyst_type NOT LIKE '%PDUFA%'"
+            "   AND r.outcome IN ('met', 'missed') AND r.event_date >= ?"
+            " ORDER BY r.event_date DESC, r.id DESC", (asset_id, _since(today, 365))):
+        said = " ".join(re.sub(r"^https?://\S+:\s*", "", r["evidence"] or "").split())
+        if said and said not in seen:
+            seen.add(said)
+            found.append((r["event_date"], r["outcome"], said))
+    return found[:3]
+
+
+def failed_in(conn, asset_id: int) -> set:
+    """The diseases in which a drug's late trials missed and none has met: a rival's news there
+    says little about it."""
+    outcome = defaultdict(set)
+    for r in conn.execute(
+            "SELECT i.name, c.status FROM catalysts c"
+            "  JOIN asset_indications ai ON ai.id = c.asset_indication_id"
+            "  JOIN indications i ON i.id = ai.indication_id"
+            " WHERE c.asset_id = ? AND c.status IN ('met', 'missed')", (asset_id,)):
+        outcome[r["name"].casefold()].add(r["status"])
+    return {name for name, ways in outcome.items() if ways == {"missed"}}
+
+
+@functools.lru_cache(maxsize=1)
+def _corrections() -> tuple:
+    path = pathlib.Path(__file__).resolve().parent.parent / "data" / "press_corrections.csv"
+    with open(path, newline="", encoding="utf-8") as f:
+        return tuple((re.compile(r["match"].replace("'", "['’]"), re.I), r["instead"])
+                     for r in csv.DictReader(f))
+
+
+def corrected(text: str | None) -> str | None:
+    """A trade press story with a claim known to be wrong put right (data/press_corrections.csv),
+    so the claim never reaches a note."""
+    for look, instead in _corrections() if text else ():
+        text = look.sub(lambda _: instead, text)
+    return text
+
+
+def rounded(words: str) -> str:
+    """A break-point as a reader would say it: 44% and not 43.90%, $3,890,000 and not $3,892,609."""
+    def pct(m):
+        x = float(m.group(1).replace(",", ""))
+        return f"{x:,.0f}%" if abs(x) >= 20 else f"{x:.1f}%"
+
+    def dollars(m):
+        x = float(m.group(1).replace(",", ""))
+        if m.group(2):
+            return money(x)
+        if x < 1000:
+            return m.group(0)
+        step = 10 ** (len(str(int(x))) - 3)
+        return f"${round(x / step) * step:,.0f}"
+    words = re.sub(r"(\d[\d,]*\.\d+)%", pct, words)
+    return re.sub(r"\$(\d[\d,]*)(?!\.\d)(mm)?(?![\d,]*\d)", dollars, words)
+
+
 def odds_basis(conn, asset_id) -> str:
     """Whether a drug's odds are the usual rate for its stage or a judgement on it, and the day
     they were last changed where the book says: what lets a note say they predate the news."""
@@ -724,12 +796,12 @@ def odds_basis(conn, asset_id) -> str:
         return ""
     said = (" Those odds are the published success rate for its stage and disease area, not a judgement on "
             "this drug.") if re.match(r"published\b", r["source"] or "", re.I) else ""
-    days = re.findall(r"\b(?:changed|added|stepped|set) (?:on )?(\d{4}-\d\d-\d\d)", r["note"] or "")
+    days = re.findall(r"\b(?:changed|added|stepped|set|restated|corrected|moved) (?:on )?(\d{4}-\d\d-\d\d)", r["note"] or "")
     return said + (f" They were last changed on {day_words(max(days))}." if days and said else
                    f" Those odds were last changed on {day_words(max(days))}." if days else "")
 
 
-def _value(company: dict, conn=None) -> list:
+def _value(company: dict, conn=None, today: dt.date | None = None) -> list:
     close, value = company["close"], company["value"]
     out = [{"topic": "value", "key": "value", "day": company["close_date"], "press": False, "url": "",
             "source": "our valuation",
@@ -746,7 +818,14 @@ def _value(company: dict, conn=None) -> list:
             if x["loe_year"] and not x["loe_past"]:
                 said += f" Its protection from copies ends in {x['loe_year']}."
         else:
-            said += f" It is in {x['phase'] or 'development'} and we put its approval odds at {x['pos']:.0%}."
+            waiting = conn is not None and conn.execute(
+                "SELECT 1 FROM catalysts WHERE asset_id = ? AND catalyst_type = 'PDUFA' AND status = 'pending'",
+                (x["asset_id"],)).fetchone()
+            said += (" It is under review by the regulator" if waiting else f" It is in {x['phase'] or 'development'}")
+            said += f" and we put its approval odds at {x['pos']:.0%}."
+            for day, outcome, line in results(conn, x["asset_id"], today) if conn is not None and today else ():
+                said += (f" A trial {'met' if outcome == 'met' else 'missed'} its main goal, reported "
+                         f"{day_words(day)}: \"{line[:260]}\"")
             said += odds_basis(conn, x["asset_id"]) if conn is not None else ""
             if x["peak_musd"]:
                 said += f" If approved we have its sales peaking at {money(x['peak_musd'])} in {x['peak_year']}."
@@ -776,7 +855,10 @@ def _levers(broken: dict | None) -> list:
                 lever["model"] and 1 / 3 <= lever["break"] / lever["model"] <= 3):
             continue
         seen.add(lever["name"])
-        ours, need = (breakpoints._value_words(lever, lever[k]) for k in ("model", "break"))
+        exact = [breakpoints._value_words(lever, lever[k]) for k in ("model", "break")]
+        ours, need = [rounded(x) for x in exact]
+        if ours == need:
+            ours, need = exact
         out.append({"topic": "lever", "key": f"lever:{lever['name']}:{lever['key']}", "day": None,
                     "text": f"With nothing else changed, our value meets the share price if "
                             f"{breakpoints._subject(lever)} is {need}. We use {ours}.",
@@ -859,7 +941,7 @@ def gather(conn, ticker: str, book: dict, *, cards: dict, stakes: dict, broken: 
     if not company.get("ok") or not company.get("close"):
         return []
     car_t = car_t_autoimmune(conn) if car_t is None else car_t
-    facts = [*_value(company, conn), *_levers(broken), *_moves(company, move.get(ticker)),
+    facts = [*_value(company, conn, today), *_levers(broken), *_moves(company, move.get(ticker)),
              *_news(conn, ticker, company, news, today, get)]
     holds = {}
     for r in clinical_holds.in_force(today).values():
