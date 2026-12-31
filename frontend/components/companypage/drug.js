@@ -4,7 +4,7 @@ import {decimalsFor, esc, niceStep, num, packed, pct, salesYears, smooth} from "
 import {$, rem, stacked} from "./frame.js";
 
 let D = null, X = null, el = null, from = null, held = null;
-const st = {page: {}, rival: 0, study: "", source: -1, panel: ""};
+const st = {page: {}, rival: 0, study: "", source: -1, use: -1, panel: ""};
 const COLOUR = {mk: "var(--marketed)", pipe: "var(--pipe)"}, INK = {mk: "var(--upt)", pipe: "var(--pipet)"};
 const REPORTED = "#C9D4D2";
 
@@ -29,7 +29,7 @@ function hold(on) {
 /** Open a drug's card. `extra` is what the page itself draws for a readout, so both agree. */
 export function openDrug(card, extra) {
   D = card; X = extra; from = document.activeElement;
-  Object.assign(st, {page: {}, rival: 0, study: "", source: -1, panel: ""});
+  Object.assign(st, {page: {}, rival: 0, study: "", source: -1, use: -1, panel: ""});
   if (!el) {
     el = document.createElement("section");
     el.id = "drug";
@@ -61,7 +61,7 @@ if (typeof document !== "undefined") {
 const panel = (key, title, sub = "") => `<section class="p d-${key}" data-p="${key}"><div class="h"><h2>${title}</h2><span class="m s sub">${sub}</span><span class="pg"></span></div><div class="fill"></div></section>`;
 /* A panel with nothing to show gives its room to the others; what is missing is said once. */
 const holds = (k) => ({rivals: D.rivals.length > 0, news: D.news.length > 0, studies: D.studies.ahead.length > 0 || (D.studies.results.length > 0 && !told()), value: D.valued || D.inputs.length > 0})[k] ?? true;
-const missing = () => [[!holds("studies") && !told(), "a dated readout or a result"], [!D.rivals.length, "a rival at the companies covered here"], [!D.news.length, "a story naming this drug"], [!D.valued && !D.inputs.length, "a value of its own in our model"]].filter(([no]) => no).map(([, w]) => w);
+const missing = () => [[!holds("studies") && !told(), "a dated readout or a result"], [!D.rivals.length, "a rival at the companies covered here"], [!D.news.length, "a story naming this drug"], [!D.valued && !D.inputs.length, "a value of its own in our model"], [D.warningElsewhere, "whether its own label has a boxed warning"]].filter(([no]) => no).map(([, w]) => w);
 const bare = () => !D.label && !told();
 const widths = (keys) => keys.map((k) => `minmax(0,${{sales: 43, what: bare() ? 23 : 30, guard: 27, next: 27, studies: 29, rivals: 23, value: 25, news: 23}[k]}fr)`).join(" ");
 const NAMES = {sales: "Sales", what: "What it is", guard: "Protection", next: "What comes next", studies: "Trials", rivals: "Rivals", value: "Our inputs", news: "News"};
@@ -147,24 +147,42 @@ function sales(box) {
 }
 
 /* ---- what it is ---- */
-/* Whole lines only: the text ends in a full stop or dots, never through the middle of a line. */
-function clamp(q) { const lines = Math.floor(q.clientHeight / parseFloat(getComputedStyle(q).lineHeight)); q.style.webkitLineClamp = Math.max(1, lines); q.style.maxHeight = `${Math.max(1, lines) * parseFloat(getComputedStyle(q).lineHeight)}px`; }
 /* A drug in trials has no label, so its results stand beside what it is. */
 const told = () => D.kind === "pipe" && !D.label && D.studies.results.length > 0;
+/* Rows of one line or two, each with the height it takes at this width. */
+function sized(box, rows) {
+  const at = document.createElement("div");
+  at.className = "gauge";
+  at.innerHTML = rows.join("");
+  box.append(at);
+  const items = [...at.children].map((n, i) => ({h: n.offsetHeight, html: rows[i]}));
+  at.remove();
+  return items;
+}
+/* Whole lines only: the text ends in dots, never through the middle of a line. */
+function clamp(q) { const lines = Math.max(1, Math.floor(q.clientHeight / parseFloat(getComputedStyle(q).lineHeight))); q.style.webkitLineClamp = lines; q.style.maxHeight = `${lines * parseFloat(getComputedStyle(q).lineHeight)}px`; }
+const tall = (q) => { const at = document.createRange(); at.selectNodeContents(q); return at.getBoundingClientRect().height; };
 function what(box, own) {
-  const on = D.uses.filter((u) => u[2]), off = D.uses.filter((u) => !u[2]), tag = ([name, phase, label]) => `<span class="use ${label ? "" : "off"}">${esc(name)}${label ? "" : ` <em>${esc(phase)}</em>`}</span>`;
-  const uses = (words, list) => (list.length ? `<p class="uses"><span class="m s">${words}</span> ${list.slice(0, 5).map(tag).join(" ")}${list.length > 5 ? ` <span class="m s" title="${esc(list.slice(5).map((u) => u[0]).join(", "))}">and ${list.length - 5} more</span>` : ""}</p>` : "");
-  const L = D.label;
-  box.innerHTML = `${D.mech ? `<p class="mech">${out(D.mechUrl, "", esc(D.mech), "Mechanism, from ChEMBL or the label")}</p>` : `<p class="m">No mechanism on file.</p>`}
-    ${uses(D.kind === "mk" ? "US label covers" : "In trials for", D.kind === "mk" ? on : off)}${D.kind === "mk" ? uses("Trials beyond it", off) : ""}
-    ${L ? `<blockquote>${esc(L.text)}</blockquote><p class="s m src">US label${L.as_of ? `, ${esc(L.as_of)}` : ""}. ${L.url ? out(L.url, "ln", "Read the full label") : ""}</p>` : D.kind === "mk" ? '<p class="m">No US label on file.</p>' : ""}
-    ${D.warning ? `<div class="warn" title="${esc(D.warning)}"><p><b>Boxed warning.</b> ${esc(D.warning)}</p></div>` : ""}
-    ${missing().length ? `<p class="m s">Not on file: ${missing().join(", ")}.</p>` : ""}${told() ? '<div class="told"></div>' : ""}${D.dates.length ? `<div class="dts">${D.dates.map(([k, v]) => `<div><b class="n">${esc(v)}</b><span class="m s">${esc(k)}</span></div>`).join("")}</div>` : ""}`;
-  const late = $(".told", box);
+  const L = D.label, all = L?.uses || [], open = all.length === 1 ? all[0] : all[st.use], listed = all.length > 1 && !open;
+  const wording = (u) => `<div class="says" title="${esc([u.lead, ...u.w].filter(Boolean).join("\n"))}">${u.lead ? `<p>${esc(u.lead)}</p>` : ""}${u.lead || u.w.length > 1 ? u.w.map((w) => `<p class="b">${esc(w)}</p>`).join("") : esc(u.w[0] || "The label gives no more than the name of this use.")}</div>`;
+  const phases = [...new Set(D.trials.map((t) => t[1]))];
+  const others = phases.map((p) => `${D.trials.filter((t) => t[1] === p).map((t) => esc(t[0])).join(", ")}${p ? ` <span class="m">(${esc(p)})</span>` : ""}`);
+  const facts = [...D.dates.map(([k, v]) => [k, esc(v)]), ...(L ? [["US label", out(L.url, L.url ? "ln" : "", esc(L.as_of || "Read it"), "Read the full label")]] : [])];
+  box.innerHTML = `${D.mech ? `<p class="mech">${out(D.mechUrl, "", esc(D.mech), "How it works, from ChEMBL or the label")}</p>` : `<p class="m">No mechanism on file.</p>`}
+    ${all.length ? `<div class="us"><div class="sh s">${!listed && all.length > 1 ? `<button class="lk m" data-use="-1">\u2039 All ${all.length} uses</button>` : `<b>${all.length > 1 ? `${all.length} approved uses in the US` : "Approved use in the US"}</b>`}${listed ? ' <span class="m opt">press one for its wording</span>' : ""}</div>${listed ? '<div class="ul"></div>' : `${open.t ? `<p class="ut">${esc(open.t)}</p>` : ""}${wording(open)}`}</div>` : D.kind === "mk" ? `<p class="m">${L ? "The US label on file gives no uses." : "No US label on file."}</p>` : ""}
+    ${others.length ? `<p class="trl" title="${esc(D.trials.map((t) => t.filter(Boolean).join(", ")).join("\n"))}"><span class="m s">${D.kind === "mk" ? "Also in trials for" : "In trials for"}</span> ${others.join("; ")}</p>` : ""}
+    ${D.warning ? `<div class="warn" title="${esc(D.warning.filter(Boolean).join(". "))}"><p><b>Boxed warning${D.warning[0] ? `: ${esc(D.warning[0])}` : ""}.</b> ${esc(D.warning[1])}</p></div>` : ""}
+    ${missing().length ? `<p class="m s">Not on file: ${missing().join(", ")}.</p>` : ""}${told() ? '<div class="told"></div>' : ""}${facts.length ? `<dl class="dts">${facts.map(([k, v]) => `<div><dt class="m s">${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}`;
+  const late = $(".told", box), list = $(".ul", box), says = $(".says", box), warn = $(".warn", box);
   if (late) late.innerHTML = paged("what", late, own, [sub("Results so far", `${D.studies.resultsAll}, with ${D.studies.open} trial${D.studies.open === 1 ? "" : "s"} open`), ...D.studies.results.map(result)]);
-  const q = $("blockquote", box), w = $(".warn", box);
-  /* a short panel gives up the warning's tail first, then the label's; both are whole in the tip */
-  if (q) { q.title = L.text; if (box.scrollHeight > box.clientHeight + 1 && w) w.classList.add("tight"); clamp(q); }
+  /* a short panel gives up the warning's tail first; it is whole in the tip */
+  if (warn && all.length && $(".us", box).clientHeight < 8 * rem()) warn.classList.add("tight");
+  if (list) list.innerHTML = paged("what", list, own, sized(list, all.map((u, i) => `<button class="u" data-use="${i}" title="${esc(u.t || u.lead || u.w[0])}"><span>${esc(u.t || u.lead || u.w[0])}</span></button>`)));
+  else if (!late) $(".pg", own).innerHTML = "";
+  /* a use of a few words leaves the warning room to say more */
+  const spare = list ? list.clientHeight - [...list.children].reduce((n, c) => n + c.offsetHeight, 0) : says ? says.clientHeight - tall(says) : 0;
+  if (warn && spare > 3 * rem()) warn.classList.add("more");
+  if (says) clamp(says);
 }
 
 /* ---- protection and use ---- */
@@ -267,6 +285,7 @@ function click(e) {
   else if (d.study) { st.study = d.study; st.page.studies = 0; }
   else if (d.rival) { st.rival = +d.rival; st.page.rivals = 0; }
   else if (d.source) st.source = +d.source;
+  else if (d.use) st.use = +d.use;
   else return;
   const again = Object.keys(d).map((k) => `[data-${k}="${d[k]}"]`).join("");
   DRAW[key]($(".fill", own), own);

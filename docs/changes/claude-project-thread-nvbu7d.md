@@ -45,3 +45,27 @@ Claude writes, code checks").
   rows are still in `regulatory_events`.
 - `llm.judge` takes an `effort` and reports the tokens it spent; `llm.anthropic_text` raises where the
   provider stops with `schema_enforcement_failed` and does not hand back a partial answer.
+
+## The drug card's "What it is and treats"
+
+Asked for by Charles on 31 December 2026 ("improve this section descriptor and layout make it cleaner and
+clearer"). Display only.
+
+- **The approved uses are the label's own headings, one to a row** (`backend/label_uses.py`). Opdivo's label
+  numbers 14 and the card lists 14; pressing one shows its wording. A label that does not number its uses shows
+  its wording, a use to a line. Nothing is paraphrased. Before, the panel printed the label's legal text cut
+  part way, beside chips that named some of the diseases in it.
+- **`GET /companies/{t}/drugs`: `label.text` is now `label.uses`**, rows of `{title, words}`.
+- **A disease in trials is listed only where the label does not cover it.** The registry's "Carcinoma,
+  Non-Small-Cell Lung" was not matched to a label's "non-small cell lung cancer", so Opdivo showed lung cancer
+  twice, once as beyond its label. "Death" (from "programmed death") and "Neoplasm, Residual" no longer count
+  as diseases a drug treats. 58 marketed drugs' lists change, and with them the rivals shown on 87 cards.
+- **A boxed warning is shown only where it was read off the drug's own label.** `asset_pharmacology` takes
+  the first label openFDA returns for the ingredient, so Jardiance carried the lactic acidosis warning of a
+  metformin combination and Tresiba the thyroid warning of Xultophy. Of the 175 marketed drugs with a label of
+  their own on file and a warning from another, openFDA's copy of the drug's own label has a boxed warning for
+  144, none for 28 (Jardiance, Tivicay, Tresiba, Xgeva and Sunlenca among them), and 3 could not be read (31
+  December 2026). The card says so under "Not on file" for all of them.
+- **Not fixed here: the source.** The clinical scorecard and the landscape still read the same rows, and the
+  scorecard takes 10 points off for a boxed warning. The repair is in `fetchers/pharmacology.py` (`_label`): ask
+  for the drug's own `labels.setid` first.

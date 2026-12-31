@@ -68,6 +68,33 @@ def test_a_shared_drug_names_its_partner_and_carries_the_partners_news(tmp_path)
     assert [n["title"] for n in card["news"]] == ["Sharedex approved in Japan"]
 
 
+def test_a_boxed_warning_is_shown_only_off_the_drugs_own_label(tmp_path):
+    path = str(tmp_path / "b.db")
+    ids = _book(path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO labels (asset_id, setid, indications_text) VALUES (?, 'mine', 'SHAREDEX is indicated for asthma.')",
+                 (ids["mine"],))
+    conn.execute("INSERT INTO asset_pharmacology (asset_id, kind, value, source, source_url, fetched_at) VALUES"
+                 " (?, 'boxed_warning', 'WARNING: LACTIC ACIDOSIS It happens.', 'openfda_label', 'https://x/lookup.cfm?setid=another', ?)",
+                 (ids["mine"], NOW))
+    conn.commit()
+    card = D.cards(path, "SNY")["drugs"][str(ids["mine"])]
+    assert card["warning"] == "" and card["warningElsewhere"] is True
+    conn.execute("UPDATE asset_pharmacology SET source_url = 'https://x/lookup.cfm?setid=mine'")
+    conn.commit()
+    conn.close()
+    card = D.cards(path, "SNY")["drugs"][str(ids["mine"])]
+    assert card["warning"] == "LACTIC ACIDOSIS It happens." and card["warningElsewhere"] is False
+
+
+def test_a_lung_cancer_the_label_names_is_not_a_trial_beyond_it():
+    label = ("ACME is a programmed death receptor-1 blocking antibody indicated for the treatment of adults with metastatic "
+             "non-small cell lung cancer.")
+    assert D.treats(label, "Carcinoma, Non-Small-Cell Lung")
+    assert not D.treats(label, "Small Cell Lung Carcinoma")
+    assert not D.treats(label.replace("non-small", "non\u2013small"), "Small Cell Lung Carcinoma")
+
+
 def test_the_read_writes_nothing(tmp_path):
     path = tmp_path / "b.db"
     _book(str(path))

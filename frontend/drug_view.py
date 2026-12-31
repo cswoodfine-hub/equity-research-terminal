@@ -107,6 +107,16 @@ def _inputs(rows: list, marketed: bool = False) -> list:
     return out
 
 
+# Names that keep their capital where a label's heading is put in sentence case.
+_PROPER = re.compile(r"^(?:Alzheimer|Aspergillus|Bacillus|Barrett|Behçet|Burkitt|Candida|Castleman|Chagas|Chester|"
+                     r"Clostridioides|Clostridium|Crohn|Cushing|Dravet|Duchenne|Eaton|Ebola|Ellison|Enterococcus|Erdheim|"
+                     r"Escherichia|Ewing|Fabry|Fanconi|Fontan|Friedreich|Gastaut|Gaucher|Graves|Haemophilus|Helicobacter|"
+                     r"Hippel|Hodgkin|Huntington|Japanese|Kaposi|Lambert|Leber|Lennox|Lindau|Lyme|Merkel|Mycobacterium|"
+                     r"Neisseria|Paget|Parkinson|Peyronie|Philadelphia|Pneumocystis|Pompe|Prader|Pseudomonas|Raynaud|Rett|"
+                     r"Sj[oö]gren|Staphylococcus|Still|Streptococcus|Tourette|Turner|Waldenstr[oö]m|Wegener|Willebrand|"
+                     r"Willi|Wilson|Zollinger)")
+
+
 def plain(name) -> str:
     """A registry's "Diabetes Mellitus, Type 2" in the order it is said: "type 2 diabetes"."""
     text = str(name or "").strip()
@@ -116,7 +126,10 @@ def plain(name) -> str:
     elif len(parts) == 3:
         text = f"{parts[1]} {parts[2]} {parts[0]}"
     said = IV.disease(text)
-    return said[:1].upper() + (said[1:].lower() if said[1:2].islower() and not re.search(r"\b[A-Z]{2,}", said) else said[1:])
+    if said[1:2].islower() and not re.search(r"\b(?![IVX]+\b)[A-Z]{2,}", said):
+        said = re.sub(r"[a-zà-ÿ]+", lambda m: m[0].capitalize() if _PROPER.match(m[0].capitalize()) else m[0], said.lower())
+        said = re.sub(r"\btype (i{1,3}|iv|v)\b", lambda m: "type " + m[1].upper(), said)
+    return said[:1].upper() + said[1:]
 
 
 def _safe(url) -> str:
@@ -327,11 +340,82 @@ def _tiles(drug: dict, model: dict, row: dict, figs: dict, close, guard: dict, y
     return out
 
 
-def _once(text: str) -> str:
-    """A label's words without the second copy some labels file straight after the first."""
-    text = re.sub(r"\s+", " ", text or "").strip()
-    again = text.find(text[:60], 60) if len(text) > 120 else -1
-    return text[:again].strip() if again > 0 else text
+# A list a label gives with its bullets lost: "in: adults with X. children with Y". Short words
+# before the stop ("H. pylori", "spp.") are no end of a line.
+_ITEM = re.compile(r"\s*\u2022\s*|(?<=[A-Za-z)]{4}[.;])\s+(?:and |or )?(?=[a-z]{2})(?!replace)")
+# What a boxed warning opens with: its own name for the risk, in capitals.
+_RISK = re.compile(r"^((?:(?:[^a-z\s\u2022]*[A-Z][^a-z\s\u2022]+|[B-Z],?|and|or|of|with|in|from|by|for|including|&)\s+)+)(?=\S)")
+_SHORT = {"HIV", "HIV-1", "HBV", "HCV", "HDV", "CNS", "QT", "REMS", "PML", "DRESS", "HLH", "HLH/MAS", "MAS", "B", "C", "T", "CMV", "US",
+          "TMA", "ICANS", "CRS", "JAK", "JC", "G6PD", "DPD", "VMAT2", "NSAIDS", "TEN", "SJS", "SJS/TEN", "VOD", "RNA", "DNA", "II", "III"}
+_JOINS = {"and", "or", "of", "with", "in", "from", "by", "for", "including", "&", "to", "the"}
+
+
+def _sentence(text: str) -> str:
+    """A name in capitals on each word as a phrase, proper names and short forms kept."""
+    return _upper(re.sub(r"[A-Za-zÀ-ÿ]+", lambda m: m[0].lower() if m[0][1:].islower() and not _PROPER.match(m[0])
+                         else m[0], text))
+
+
+def use_title(text) -> str:
+    """A label's own heading as a line to scan: "Neoadjuvant Treatment of Resectable Non-Small
+    Cell Lung Cancer" as "Neoadjuvant treatment of resectable NSCLC". Capitals and the short
+    forms in brackets go; no word of the use does."""
+    said = re.sub(r"\s*\((?=[^)]*[A-Z][^)]*[A-Z])[A-Za-z0-9+/-]{2,8}\)", "", str(text or ""))
+    said = _sentence(re.sub(r"^Treatment of (?:Patients [Ww]ith )?", "", said))
+    said = re.sub(r"non-small cell lung (?:carcinoma|cancer)", "NSCLC", said, flags=re.I)
+    return _upper(re.sub(r"\s+", " ", said).strip())
+
+
+def _uses(rows: list | None) -> list:
+    """The label's uses: a heading, the words before any list, and the list a line at a time."""
+    out = []
+    for r in rows or []:
+        said, lead, items, seen = r.get("words") or "", "", [], []
+        for w in _ITEM.split(said):
+            w = re.sub(r"[\s;,]+(?:and|or)$|^(?:and|or)(?:\s+|$)|^uses$", "", w.strip(" ;,:") + (":" if w.rstrip().endswith(":") else ""), flags=re.I)
+            told = re.sub(r"[^a-z0-9]", "", re.sub(r"\([^)]*\)", "", w.lower()))
+            # A label filed as summary and full section gives its list twice. Only the same words
+            # are the same use: two lines of therapy can differ by one.
+            if told and not any(told in old for old in seen):
+                items.append(w)
+                seen.append(told)
+        opens = re.match(r"(.{10,}?:)\s+(?=[a-z])", items[0]) if len(items) > 1 else None
+        if opens:
+            lead, items[0] = opens[1], items[0][opens.end():]
+        elif len(items) > 1 and not said.lstrip(" :;,").startswith("\u2022") and not items[0].endswith("."):
+            lead, items = items[0], items[1:]
+        out.append({"t": use_title(r.get("title")), "lead": _upper(lead), "w": [_upper(w) for w in items]})
+    return out
+
+
+def _warning(text, names: list) -> list:
+    """A boxed warning as its risk, in a sentence's case, and what the label says of it. One
+    set in capitals throughout, or that names no risk first, is given whole."""
+    said = re.sub(r"\s*\[\s*see\b[^\]]*(?:\]|$)|\s*See full prescribing information for complete boxed warning\s*\.?"
+                  r"|\s*\(\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\)", "", re.sub(r"\s*[\u25cf\u2022]\s*", " \u2022 ", str(text or "")), flags=re.I)
+    said = re.sub(r"\s+([.,;])", r"\1", re.sub(r"^.{0,300}\bWARNINGS?:", "", said)).strip()
+    m = _RISK.match(said)
+    if not m:
+        return ["", said]
+    head, rest = m[1].split(), said[m.end():]
+    called = {w.upper(): w for n in names for w in str(n or "").split()}
+    if len(head) > 1 and head[-1].strip(",") in called and head[-2].lower() not in _JOINS:
+        rest = f"{head.pop()} {rest}"
+    while head and head[-1].lower() in _JOINS:
+        rest = f"{head.pop()} {rest}"
+    again = _RISK.match(rest)
+    if again and again[1].split()[:len(head)] == head:
+        rest = rest[again.end():]
+    # the risk's first part named again, as the heading over its own text
+    for n in range(len(head) // 2, 0, -1):
+        if len(" ".join(head[:n])) > 7 and [w.strip(",.:;") for w in head[-n:]] == [w.strip(",.:;") for w in head[:n]]:
+            head = head[:-n]
+            break
+    if not head or len(head) > 24 or len(" ".join(head)) < 8 or head[0] in called or not re.match(r"[A-Z0-9\u2022]", rest):
+        return ["", said]
+    risk = " ".join(w if w.strip(",.;:()") in _SHORT or re.match(r"\([A-Z]", w) else called[w] if w in called
+                    else re.sub(r"\b([bct])-cell", lambda c: c[1].upper() + "-cell", w.lower()) for w in head)
+    return [_upper(risk).strip(" .:,"), rest.strip(" \u2022")]
 
 
 def _line(drug: dict) -> str:
@@ -404,7 +488,6 @@ def cards(read: dict | None, verdict: dict | None, page: dict, held: dict, figur
         guard = _guard(p, d.get("access") or {}, d, said, now) if d.get("marketed") else None
         phase = next((x["phase"] for x in d.get("diseases") or [] if x.get("phase")), "") or model.get("phase") or ""
         sold = _sales(d.get("sales"), model, currency)
-        text = _once((d.get("label") or {}).get("text"))
         out[aid] = {
             "name": d.get("name"), "kind": "mk" if d.get("marketed") else "pipe",
             "stage": "Marketed" if d.get("marketed") else phase or "Pipeline", "line": _line(d),
@@ -413,14 +496,14 @@ def cards(read: dict | None, verdict: dict | None, page: dict, held: dict, figur
             "shared": d.get("shared") or [],
             "tiles": _tiles(d, model, row, figures.get(int(aid)) or {}, close, guard or {}, year, sold, currency),
             "sales": sold,
-            "label": {"text": text[:1].upper() + text[1:], "as_of": _written(d["label"].get("as_of")),
+            "label": {"uses": _uses(d["label"].get("uses")), "as_of": _written(d["label"].get("as_of")),
                       "url": _safe(d["label"].get("url"))} if d.get("label") else None,
-            "warning": d.get("warning") or "",
-            "uses": [[plain(x["name"]), (x.get("phase") or "").replace("Phase ", "Ph "), bool(x.get("label"))]
-                     for x in d.get("diseases") or []], "usesAll": d.get("diseasesAll") or 0,
-            "dates": [[k, _day(v)] for k, v in (("First US approval", d.get("approved")),
-                                                ("Latest new US use", d.get("newUse")),
-                                                ("Approved in Europe", d.get("europe"))) if v],
+            "warning": _warning(d.get("warning"), [d.get("name"), d.get("generic")]) if d.get("warning") else None,
+            "warningElsewhere": bool(d.get("warningElsewhere")),
+            "trials": [[_sentence(plain(x["name"])), x.get("phase") or ""] for x in d.get("diseases") or [] if not x.get("label")],
+            "dates": [[k, _day(v)] for k, v in (("US approval", d.get("approved")),
+                                                ("Newest US use", d.get("newUse")),
+                                                ("EU approval", d.get("europe"))) if v],
             "guard": guard, "gate": None if d.get("marketed") else _gate(model),
             "studies": _studies(d.get("studies"), today), "rivals": _rivals(d.get("rivals")),
             "inputs": _inputs(d.get("inputs"), bool(d.get("marketed"))), "setBy": _set_by(model),
