@@ -1422,6 +1422,9 @@ train merged. Read the ones for the code you touch.
 - 2026-12-31: [claude/project-thread-odby22, the seventh round: who makes the active ingredient](docs/changes/folded/2026-12-31/claude-footprint-ingredient-makers.md)
 - 2026-12-31: [claude/project-thread-5wsxom: stop losing news, and keep the watch running](docs/changes/folded/2026-12-31/claude-project-thread-5wsxom.md)
 - 2026-12-31: [Figures read in the wrong share unit (claude/project-thread-g2jakx)](docs/changes/folded/2026-12-31/claude-project-thread-g2jakx.md)
+- 2026-12-31: [claude/project-thread-nvbu7d: the morning note and morning read, from linked evidence](docs/changes/folded/2026-12-31/claude-project-thread-nvbu7d.md)
+- 2026-12-31: [claude/project-thread-ohz7o5: Bristol Myers Squibb on the evidence of its audit](docs/changes/folded/2026-12-31/claude-project-thread-ohz7o5.md)
+- 2026-12-31: [claude/project-thread-5wsxom: what the watch says it did, and drugs a partner holds](docs/changes/folded/2026-12-31/claude-watch-line-and-partners.md)
 
 ## House style for generated text and UI copy
 
