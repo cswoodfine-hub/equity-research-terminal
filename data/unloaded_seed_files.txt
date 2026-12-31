@@ -71,7 +71,6 @@
 # Off the list the same day: sny_aldurazyme.csv, deleted. Its EUR 305mm is a line of its own in
 # data/company_lines/sny.csv, at what Sanofi pays BioMarin for the product.
 biib_salanersen.csv
-bmy_pumitamig.csv
 gild_symtuza_revenue_share.csv
 mrk_efinopegdutide.csv
 sny_blu_808.csv

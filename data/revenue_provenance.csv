@@ -5,7 +5,6 @@
 # consensus, D extrapolation, E proxy), the reason in words, and the day it was read. A row
 # naming an asset or a part the book does not carry fails tests/test_provenance.py.
 ticker,asset,part,class,reason,read_on
-BMY,Cobenfy,base,A,"the ceiling is sized on the label population; the Truist consensus is named only as the figure it replaced (audit W3_03)",2026-12-18
 MANE,VDPHL01,Male pattern hair loss,C,"the year-ten stock share is set to carry Jefferies' published peak of about $2bn (the analyst's ruling of 2026-12-12; audit W3_03)",2026-12-18
 MANE,VDPHL01,Female pattern hair loss,C,"copies the men's row, itself set to Jefferies' peak (audit W3_03)",2026-12-18
 BEAM,BEAM-301,Hepatorenal form of glycogen storage disease,C,"carries Genglycos's rate at a multiple of 1.0, and rare_genglycos.csv solved that rate to GlobalData (audit W3_03)",2026-12-18

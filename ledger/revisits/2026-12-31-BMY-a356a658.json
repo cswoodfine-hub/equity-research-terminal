@@ -1,0 +1,24 @@
+{
+ "id": "a356a658",
+ "ticker": "BMY",
+ "opened_at": "2026-12-31T13:52:46Z",
+ "by": "Bristol audit thread",
+ "trigger": "audit_finding",
+ "trigger_ref": "Independent audit of Bristol Myers Squibb, 31 December 2026",
+ "scope": "the whole company: sales by year, medicines never valued, named trials, the return on research, Reblozyl's royalty, payments owed",
+ "note": "The analyst asked for the audit at 10:28, asked for a value closer to the analysts' at 13:23, and chose the evidence-only version (about 51 dollars) over one that reaches the brokers at 13:31. Opened after the work began on the branch and before any book was changed",
+ "book": {
+  "as_of": "2026-12-31",
+  "fair_value": 87.91228385416777,
+  "price": 56.040000915527344,
+  "price_date": "2026-12-30",
+  "gap": 0.5687416562801908
+ },
+ "closed_at": "2026-12-31T13:53:30Z",
+ "before": 87.9198,
+ "after": 50.4614,
+ "direction": "down",
+ "change_pct": -0.4260519245949149,
+ "change_ref": "claude/project-thread-ohz7o5",
+ "close_note": "Measured on the book of 2026-12-31 with each side's files loaded; the other 75 values are identical"
+}

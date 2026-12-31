@@ -1,0 +1,175 @@
+"""Sales entered year by year (sales_paths.py) and a company's own research figures
+(research_view.py), added 31 December 2026 for Bristol Myers Squibb.
+
+What has to hold: the engine sells exactly what the row says and applies no second cliff,
+Medicare price or rival; the book's own odds take over once a result has moved them; and a
+company with no row reads as it did.
+"""
+
+import csv
+import pathlib
+
+import pytest
+
+import company_lines
+import cost_structure
+import forecast
+import future_pipeline
+import other_claims
+import research_view
+import sales_paths
+
+DATA = pathlib.Path(__file__).resolve().parents[2] / "data"
+YEARS = [str(y) for y in range(2026, 2046)]
+
+
+def _part(sales, chance=1.0, follows=None, then=None, start=2026, name="approved uses"):
+    return {"part": name, "chance": chance, "follows": follows, "follows_odds": then,
+            "years": list(range(start, start + len(sales))), "sales": list(map(float, sales)),
+            "as_of": "2026-12-31", "source": "test", "note": ""}
+
+
+def _inputs(path, *, marketed=True, **scalars):
+    held = {"therapy_mode": "marketed", "base_revenue": 1000.0, "revenue_growth_pct": 0.05,
+            "terminal_growth_pct": 0.02, "growth_fade_years": 5, "wacc": 0.07,
+            "cogs_pct": 0.1, "sga_pct": 0.1, "rd_pct": 0.0, "tax_rate": 0.2, "pos": 1.0,
+            "forecast_start_year": 2026, "forecast_years": 5, "revenue_ceiling_musd": 1100.0,
+            "erosion_year1_pct": 0.5, "loe_year": 2028, **scalars}
+    sales_paths.attach(held, path, pipeline=not marketed)
+    return {"scalars": held, "indications": [], "is_marketed": marketed, "sales_path": path,
+            "valuation_year": 2025, "price_step": {"year": 2027, "cut": 0.5},
+            "loe": {"year": 2028, "basis": "a patent"}}
+
+
+def test_the_engine_sells_what_the_row_says_and_no_cliff_comes_on_top():
+    path = sales_paths.resolve([_part([1000, 900, 400, 100, 50])])
+    built = forecast.build(_inputs(path))
+    assert built["years"] == [2026, 2027, 2028, 2029, 2030]
+    assert built["revenue_after_loe"] == pytest.approx([1000, 900, 400, 100, 50])
+    assert built["sales_path"]["as_of"] == "2026-12-31"
+    assert built["loe_year"] == 2028 and "carried by the yearly sales" in built["loe_basis"]
+    assert not any("2090" in note for note in built["notes"])
+    assert "a judgement" in built["notes"][0]
+
+
+def test_sales_halve_each_year_after_the_last_one_entered():
+    path = sales_paths.resolve([_part([80, 40])])
+    (_, sales), = sales_paths.levels(path, 5)
+    assert sales == [80, 40, 20, 10, 5]
+
+
+def test_a_marketed_product_is_the_expectation_over_its_uses():
+    path = sales_paths.resolve([_part([100, 100]), _part([0, 200], 0.25, name="new use")])
+    built = forecast.build(_inputs(path))
+    assert built["revenue_after_loe"][:2] == pytest.approx([100, 150])
+    assert built["pos"] == 1.0
+    assert [c["part"] for c in built["components"]] == ["approved uses", "new use"]
+
+
+def test_a_pipeline_product_keeps_its_sales_and_hands_back_its_odds():
+    path = sales_paths.resolve([_part([0, 0, 50, 100], 0.6, "asset", 0.44)],
+                               {"asset": 0.44}, pipeline=True)
+    assert path["start"] == 2028 and path["odds"] == 0.6
+    built = forecast.build(_inputs(path, marketed=False))
+    assert built["revenue"][:2] == pytest.approx([50, 100])
+    assert built["pos"] == 0.6 and built["rnpv"] == pytest.approx(0.6 * built["npv"])
+    with pytest.raises(ValueError):
+        sales_paths.resolve([_part([1]), _part([1])], pipeline=True)
+
+
+@pytest.mark.parametrize("now,odds", [(0.44, 0.6), (0.455, 0.6), (0.0, 0.0), (0.92, 0.92),
+                                      (None, 0.6)])
+def test_the_books_own_odds_take_over_once_a_result_has_moved_them(now, odds):
+    path = sales_paths.resolve([_part([10], 0.6, "asset", 0.44)],
+                               {} if now is None else {"asset": now}, pipeline=True)
+    assert path["odds"] == odds
+
+
+def test_a_late_launch_climbs_later_and_loses_exclusivity_on_the_same_day():
+    # Launched a year late, the first year sold is the second year entered: it sells what a
+    # first year sells, and once past its best never more than the path had in that year.
+    path = sales_paths.resolve([_part([10, 50, 100, 90, 20])])
+    (_, late), = sales_paths.levels(path, 5, delay=1)
+    assert late == [10, 50, 90, 20, 10]
+
+
+def test_a_what_if_moves_the_whole_path():
+    path = sales_paths.resolve([_part([1000, 500])])
+    inputs = _inputs(path)
+    base = forecast.build(inputs)
+    for key, value in (("sales_scale", 1.1), ("base_revenue", 1100.0)):
+        moved = forecast.build({**inputs, "scalars": {**inputs["scalars"], key: value}})
+        assert moved["revenue"] == pytest.approx([1.1 * v for v in base["revenue"]])
+
+
+# ------------------------------------------------------------------------- the registers
+def test_every_row_says_it_is_a_judgement_with_its_source():
+    held = sales_paths.register()
+    assert {ticker for ticker, _ in held} == {"BMY"}
+    for (_, name), parts in held.items():
+        for part in parts:
+            assert part["source"].startswith("Independent audit"), name
+            assert 0 < part["chance"] <= 1 and min(part["sales"]) >= 0, name
+            assert len(part["years"]) == 20 and max(part["sales"]) > 0, name
+            assert (part["follows"] is None) == (part["follows_odds"] is None), name
+
+
+def test_every_company_line_on_a_path_is_in_the_companys_file():
+    with (DATA / "company_lines" / "bmy.csv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(l for l in handle if not l.startswith("#")))
+    lines = {r["line"].lower() for r in rows}
+    assert lines and lines <= {name for _, name in sales_paths.register()}
+    # What the filing reports as other growth products is on the two lines and once only.
+    base = {r["line"]: float(r["value"]) for r in rows if r["key"] == "base_revenue"}
+    assert base["Winrevair royalty"] + base["Other growth products"] == 1924
+    assert "milvexian" in company_lines.carried(
+        next(r["text_value"] for r in rows if r["key"] == "carries_product"
+             and r["line"].startswith("Milvexian")))
+
+
+def test_merck_is_paid_on_reblozyl_and_no_other_product_pays_for_it():
+    merck, = [r for r in cost_structure.partner_profits()["BMY"] if r["partner"] == "Merck"]
+    assert merck["products"] == ["reblozyl"]
+    assert 0.20 < merck["royalty"] < 0.24          # tiered royalties of 20% to 24%
+    # What leaves every product's cost of sales is what Reblozyl then pays.
+    assert merck["cut"] * 48194 == pytest.approx(merck["royalty"] * 2327)
+
+
+def test_the_payments_still_owed_are_taken_after_tax():
+    owed, = [c for c in other_claims.curated()["BMY"] if c["item"] == "anniversary_payments"]
+    assert owed["sign"] == -1 and owed["value"] == pytest.approx(1850 * 0.79)
+
+
+# -------------------------------------------------------------------------- the research
+def test_only_the_named_trials_no_asset_is_charged_for_are_added():
+    view = {"named_trials": {2026: 100.0, 2027: 50.0, 2028: 10.0}}
+    assert research_view.uncharged(view, {2026: 30.0, 2028: 25.0}) == {2026: 70.0, 2027: 50.0}
+    assert research_view.uncharged(None, {2026: 30.0}) == {}
+    assert research_view.for_company("LLY") is None
+
+
+def test_the_return_scales_every_launch_and_the_flows_still_add_up():
+    rules = dict(budget={"base": 100.0, "inflation": 0.02, "hold_until": 2030,
+                         "blend_years": 5, "intensity": 0.2,
+                         "going": {y: 1.0 for y in range(2026, 2120)}, "development": {}},
+                 rate=0.3, lag=8, life=12, erosion_year1=0.5, erosion_decay=0.3,
+                 ratios={"cogs": 0.1, "sga": 0.1, "other": 0.0, "royalty": 0.0, "tax": 0.2},
+                 discount=0.07, base_year=2025, horizon=60, long_run_growth=0.02)
+    plain = future_pipeline.programme(**rules)
+    held = future_pipeline.programme(**rules, worth=0.756)
+    assert plain["launch_scale"] is None
+    assert held["launches_value"] == pytest.approx(0.756 * held["spend_value"])
+    assert held["spend_value"] == plain["spend_value"]
+    for before, after in zip(plain["flows"], held["flows"]):
+        assert after["revenue"] == pytest.approx(before["revenue"] * held["launch_scale"])
+        assert after["net"] == pytest.approx(after["fcff"] + after["research"])
+    falling = future_pipeline.programme(**rules, worth=0.756, decay=0.037)
+    assert falling["launches_value"] < held["launches_value"]
+
+
+def test_the_page_says_the_research_figures_are_a_judgement():
+    said = research_view.said({"as_of": "2026-12-31"}, spend=100.0, named=25.0, worth=0.756,
+                              scale=0.63)
+    assert said.startswith("A judgement") and "25%" in said and "76 cents" in said
+    assert "120" in said
+    assert research_view.said(None, spend=1.0, named=0.0, worth=None, scale=None) is None
