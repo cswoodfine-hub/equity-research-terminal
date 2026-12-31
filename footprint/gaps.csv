@@ -1,5 +1,5 @@
 gap_id,ticker,text
-abbv-1,ABBV,"Most plants tied to an AbbVie medicine here come from the EU, Taiwan or Singapore registers. Its US labels name the company and not the plant."
+abbv-1,ABBV,"Most plants tied to an AbbVie medicine here come from the EU, Taiwan, Singapore or New Zealand registers. Its US labels name the company and not the plant."
 abbv-2,ABBV,"AbbVie has two plants in Barceloneta, Puerto Rico. Its announcement of $217m there does not say which one."
 abbv-3,ABBV,FDA rejected the wrinkle treatment TrenibotE in April 2026 after findings at a plant. The published letter blanks out its name and AbbVie gives none.
 abeo-1,ABEO,No filing calls Cleveland the only plant for Zevaskyn. It is the only one on file.
@@ -27,17 +27,17 @@ axsm-2,AXSM,Axsome says one outside firm keeps much of its stock in a single war
 axsm-3,AXSM,"No source read names a maker of AXS-12. Ofichem, a Dutch firm, lists its ingredient, reboxetine, with FDA, and nothing read ties it to Axsome."
 azn-1,AZN,"AstraZeneca says it has 31 operations sites in 15 countries but publishes no list. It names six countries where no address was found: Australia, Brazil, Egypt, Japan, Mexico and Russia."
 azn-2,AZN,"Most of its US labels name no plant. Taiwan and Singapore name Södertälje for Tagrisso and Barceloneta for Lynparza. The US plants on file for them are ones allowed to make them, which does not show that they do."
-azn-3,AZN,"AstraZeneca buys in most of its active ingredients. Of its tablets, only Etcamah and Voydeya have a named maker for them."
+azn-3,AZN,AstraZeneca buys in most of its active ingredients. The makers shown come from FDA's product list and New Zealand's register. No source read names one for Truqap.
 azn-4,AZN,"Rockville, Maryland is built, but no source read gives the day it opened."
 azn-5,AZN,HUTCHMED makes savolitinib in Shanghai for AstraZeneca to sell in China. No source read says who would supply the US.
 bayn-1,BAYN,"Sales by country are for the whole group, crop science included. Bayer does not split medicines by country."
 bayn-2,BAYN,"Bayer sells Xarelto, Nubeqa and Eylea with partners. Which plants supply the US is known for few of its medicines."
 beam-1,BEAM,Beam makes most of its trial supply itself and uses outside firms for the rest. It names none of them and does not split the work by medicine.
-biib-1,BIIB,"Vumerity, Skyclarys and Zurzuvae are 15% of sales with no maker on file. Alkermes made Vumerity in Athlone until it sold that plant to Novo in 2024."
+biib-1,BIIB,"No source read names who makes the capsules of Skyclarys or Zurzuvae. New Zealand's register puts Vumerity's at Athlone, a plant Alkermes sold to Novo in 2024."
 biib-2,BIIB,"Leqembi is booked by Eisai and shared with Biogen, so the terminal holds no Biogen sales for it."
 bmrn-1,BMRN,"BioMarin says outside firms do most of its filling, and that some steps have only one approved firm. It names none. Taiwan's records name three Vetter plants in Germany for six of its medicines."
-bmrn-2,BMRN,"For the medicines bought with Amicus, only Pombiliti has a named drug substance plant. The makers of Galafold and Opfolda are not in any source read."
-bmy-1,BMY,"Bristol says outside firms make all or part of the active ingredient of Eliquis, Opdivo, Yervoy, Zeposia, Camzyos, Sotyktu, Krazati, Cobenfy and others. It names none of them."
+bmrn-2,BMRN,"For Opfolda, bought with Amicus, no source read names a maker. New Zealand's register names Carbogen Amcis in Bubendorf for Galafold's ingredient and Almac in Craigavon for its capsules."
+bmy-1,BMY,"Bristol says outside firms make all or part of the active ingredient of Eliquis, Opdivo, Yervoy, Zeposia, Camzyos, Sotyktu, Krazati, Cobenfy and others. It names none. Those shown come from US labels, FDA's product list and registers abroad."
 bmy-2,BMY,Bristol does not say which cell therapy its Devens plant makes.
 bntx-1,BNTX,BioNTech's 2026 reports say it is leaving several plants and do not name them. The names and dates here are from the trade press.
 bntx-2,BNTX,BioNTech says some raw materials for its programmes have one supplier. It names none.
@@ -50,17 +50,18 @@ crsp-1,CRSP,FDA blanked out the plants that make Casgevy for the US. The plants 
 crsp-2,CRSP,CRISPR gives no staff number in its 2025 annual report.
 dyn-1,DYN,Outside firms make every part of z-rostudirsen. Dyne names none of them.
 edit-1,EDIT,"Editas has no plant of its own. It names none of the outside firms that make EDIT-401, its lead medicine."
-exel-1,EXEL,Exelixis has no plant of its own. It has hired back-up makers for Cabometyx and its active ingredient and names none of them. The plants here come from US labels.
+exel-1,EXEL,"Exelixis has no plant of its own. It has hired back-up makers for Cabometyx and its active ingredient and names none of them. The plants here come from US labels, FDA's product list and New Zealand's register."
 exel-2,EXEL,No source read names a maker of zanzalintinib.
 fate-1,FATE,"Fate makes its trial cells itself. Outside firms and hospital cell laboratories do some of the steps, and it names none of them."
-gild-1,GILD,"Gilead buys in much of its HIV active ingredient. Its reports name no supplier. The ones shown come from the EU and Asian registers, FDA's product list and the World Health Organization."
+gild-1,GILD,"Gilead buys in much of its HIV active ingredient. Its reports name no supplier. The ones shown come from FDA's product list, the World Health Organization, and the EU, Asian and New Zealand registers."
 gild-2,GILD,"For lenacapavir the World Health Organization also lists Hikma in Portugal, Esteve in Spain and Gilead in Edmonton and Carrigtohill. No US record ties those plants to Yeztugo."
 gpcr-1,GPCR,"WuXi STA makes every Structure medicine, from ingredient to finished dose. Structure does not say at which plant."
 gsk-1,GSK,"GSK has 33 plants and publishes no list. It closed Tianjin, Quality Road in Singapore, and Ulverston in 2025."
-gsk-2,GSK,Ojjaara came with Sierra Oncology in 2022. No plant for making it was found in any source read.
-incy-1,INCY,"Jakafi and Opzelura make up most of the sales of its medicines. Incyte names no plant for either, and neither does any US label."
+gsk-2,GSK,"Ojjaara came with Sierra Oncology in 2022. No US source read names who makes its tablets. New Zealand's register names Patheon, in Mississauga."
+gsk-3,GSK,"FDA's product list also names Nitto Denko Avecia, which has plants in Massachusetts and Ohio, for Hibsago's ingredient. It does not name the plant or the buyer."
+incy-1,INCY,"Jakafi and Opzelura make up most of the sales of its medicines. Incyte names no plant for either, and neither does any US label. The ones shown come from FDA's product list."
 incy-2,INCY,"Incyte says it has one supplier, or a few, for each active ingredient and finished medicine. It names few of them."
-ions-1,IONS,"Ionis relies on outside firms to make Tryngolza, Dawnzera and Zanvastro for sale. It does not say who they are, and neither do the US labels."
+ions-1,IONS,"Ionis relies on outside firms to make Tryngolza, Dawnzera and Zanvastro for sale. It does not say who they are, and neither do the US labels. FDA's product list names ST Pharm for the ingredient of the first two."
 iova-1,IOVA,Boehringer Ingelheim's contract to make Proleukin ran to October 2025. No later source read says who makes it now.
 iova-2,IOVA,Iovance does not call Philadelphia its only plant in so many words. It says it moved all the work there.
 ipsc-1,IPSC,"Century gives no street address for its Branchburg plant, and FDA's plant register does not list it."
@@ -79,27 +80,29 @@ legn-3,LEGN,"FDA lists no inspection of the Raritan plant under Legend's own reg
 legn-4,LEGN,Only Carvykti's US centres are named. Legend counts 373 sites in 20 markets and names none of those abroad.
 legn-5,LEGN,Legend counts 20 markets for Carvykti and has named 19 of them in the documents read.
 lly-1,LLY,"Lilly says it also leases research sites in California, Colorado and New York. It does not name the towns."
-lly-2,LLY,No filing or US label read says which plants make Mounjaro and Zepbound for the US. Trade press names the two in North Carolina.
+lly-2,LLY,"No filing or US label read says which plants make Mounjaro and Zepbound for the US. FDA's product list names the makers of the ingredient, Lilly and CordenPharma. Trade press names the two North Carolina plants that fill it."
+lly-3,LLY,"New Zealand's register of Mounjaro also names a WuXi STA plant in Taixing, China, for the ingredient. No source read says whether it supplies the US, or Zepbound."
 lnth-1,LNTH,"Pylarify is made at 68 pharmacies on file. Its half-life is under two hours, so each serves patients nearby and none carries the sales alone."
-lnth-2,LNTH,Lantheus names sole suppliers for the kits behind Pylarify and Neuraceq and for the lipid and gas in Definity. It gives no firm names.
+lnth-2,LNTH,"Lantheus names sole suppliers for the kits behind Pylarify and Neuraceq and for the lipid and gas in Definity. It gives no firm names. New Zealand's register names FluoroMed, of Texas, for the gas."
 lnth-3,LNTH,"FDA refused LNTH-2501, a scan agent for neuroendocrine tumours, in June 2026 over an outside plant that makes it. Lantheus does not name the plant."
 mane-1,MANE,"An outside firm will make VDPHL01, its lead medicine, for sale. Veradermics does not name it or say where it is."
-mrk-1,MRK,"Almost every plant tied to a Merck medicine here comes from the EU, Taiwan or Singapore registers. Its US labels name the company and not the plant."
+mrk-1,MRK,"Almost every plant tied to a Merck medicine here comes from the EU, Taiwan, Singapore or New Zealand registers, or from FDA's product list. Its US labels name the company and not the plant."
 mrk-2,MRK,"Merck gives no address for its research centres in the UK, Switzerland and China."
 mrk-3,MRK,"FDA's product list also names Hovione and FIS as makers of doravirine. It does not say whether for Idvynso, Delstrigo or Pifeltro."
 mrna-1,MRNA,Moderna blanks out its filling plants in the FDA papers read. US labels name Spanish and Italian plants for Spikevax and Spanish ones for mNEXSPIKE.
 mrna-2,MRNA,Moderna says some raw materials may have one supplier. It names none.
 nams-1,NAMS,"NewAmsterdam says obicetrapib, its lead medicine, is made in the US, Canada, Austria and India. It names none of the firms or towns."
-nbix-1,NBIX,"Ingrezza is about 90% of the sales of its medicines. Neurocrine has no plant, and no source read names who makes Ingrezza, Crenessity or Vykat XR."
+nbix-1,NBIX,"Ingrezza is about 90% of the sales of its medicines. Neurocrine has no plant and names no maker. The ones shown come from FDA's product list, which also names FIS of Italy for Ingrezza's ingredient."
+nbix-2,NBIX,"Neurocrine says it has one supplier, or a few, for some of its products, Vykat XR included. FDA's product list names Siegfried, in Grafton, Wisconsin, for the ingredient. No source read names who makes the tablets."
 ntla-1,NTLA,Outside firms make every part of lonvo-z. Intellia names none of them.
 nvo-1,NVO,"Novo wrote off DKK 4.1bn on its manufacturing network in the third quarter of 2026. It does not say which plants, so some of the building work shown may be smaller now."
 nvo-2,NVO,Novo gives no address for its research centres.
 nvo-3,NVO,FDA is holding up denecimig in the US over faults at a plant and has given no new date. Novo does not say which plant.
-nvs-1,NVS,"Novartis names the medicine for five of its plants. For the rest, ties come from the EU, Taiwan and Singapore registers."
+nvs-1,NVS,"Novartis names the medicine for five of its plants. For the rest, ties come from the EU, Taiwan, Singapore and New Zealand registers and FDA's product list."
 pcvx-1,PCVX,"Vaxcyte planned to supply the first US launch of VAX-31 in adults with Lonza's existing equipment, not the new suite in Visp. It does not say at which plant."
 pepg-1,PEPG,"WuXi AppTec makes the active ingredient of PGN-EDODM1, its lead medicine. PepGen does not say at which plant, or who fills the doses."
 pfe-1,PFE,Pfizer has 36 plants and publishes no list of what each makes. Its US fact sheet of 2024 describes the work at each US plant without naming medicines.
-pfe-2,PFE,"Astellas makes Xtandi and Padcev, and Takeda sells Adcetris abroad. The plants shown for Padcev and Adcetris are those firms' own. None was found for what Pfizer sells."
+pfe-2,PFE,"Astellas makes Xtandi and Padcev, and Takeda sells Adcetris abroad. The plants shown for Padcev and Adcetris are those firms' own, and none was found for what Pfizer sells. FDA's product list names Curia for Xtandi's ingredient."
 prax-1,PRAX,Outside firms make all its medicines and some raw materials have one supplier. Praxis names none.
 prme-1,PRME,Prime uses outside firms for its trial supply and makes some early material itself. It names none of them and does not say where its own work is done.
 qure-1,QURE,uniQure stopped supplying Hemgenix to CSL in October 2026. No source read says which plant supplies it now.
@@ -109,8 +112,8 @@ regn-1,REGN,Regeneron says other companies do all of its filling. Its labels and
 regn-2,REGN,"The filling plant is in East Greenbush, beside Rensselaer. The annual report calls it Rensselaer and FDA lists it by its own address."
 rgnx-1,RGNX,"REGENXBIO earns royalties on Novartis's Zolgensma and Itvisma. Those plants are on Novartis's page, not here."
 rog-1,ROG,"Roche's diagnostics plants and laboratories are left out: Rotkreuz, Tucson, Pleasanton, Suzhou and others."
-rog-2,ROG,"Roche gives no list of its plants for medicines. The ones shown come from US labels, and from the EU, Taiwan and Singapore registers."
-rvmd-1,RVMD,Rasonque has been on sale since August 2026. Neither FDA's approval letter nor the US label says who makes it.
+rog-2,ROG,"Roche gives no list of its plants for medicines. The ones shown come from US labels, FDA's product list, and the EU, Taiwan, Singapore and New Zealand registers."
+rvmd-1,RVMD,Rasonque has been on sale since August 2026. Neither FDA's approval letter nor the US label says who makes it. FDA's product list names WuXi STA for the ingredient. No source read names who makes the tablets.
 rvmd-2,RVMD,Revolution says some suppliers are its only source. It names none of them.
 sana-1,SANA,"Sana stopped building its own plant. Outside firms make its cells for trials, and it names none of them."
 sgmoq-1,SGMOQ,Sangamo filed for bankruptcy in June 2026 and has sold its main medicines to PTC and Lilly. What it still runs at Richmond and Brisbane is not reported.
@@ -127,8 +130,8 @@ vktx-1,VKTX,Viking's agreements name five CordenPharma companies but not which p
 vktx-2,VKTX,"Viking has nothing on sale, so no plant can be sized by revenue. Plants are shown for the role planned for VK2735."
 vktx-3,VKTX,Viking says it has no other long-term supply agreement. It does not name the makers of its clinical supplies.
 vor-1,VOR,"Vor relies on RemeGen, in China, for its supply of telitacicept. It does not say from which plant."
-vrtx-1,VRTX,Vertex says it has a second source for the vast majority of its medicines. It names neither the first nor the second.
-vrtx-2,VRTX,Alyftrek is 7% of sales. The EU register names where it is released and no source read says where it is made.
+vrtx-1,VRTX,"Vertex says it has a second source for the vast majority of its medicines. It names neither the first nor the second. The ones shown come from US labels, FDA's product list and New Zealand's register."
+vrtx-2,VRTX,"Alyftrek is 7% of sales. No US record read names who makes the tablets. New Zealand's register names Patheon in Cincinnati for them, and WuXi STA, Esteve and FIS for the ingredients."
 vrtx-3,VRTX,Evotec is to make the active substance of povetacicept. Who will fill it is not on file.
 vygr-1,VYGR,"Outside firms make Voyager's medicines for trials, and it names none of them."
 wve-1,WVE,Wave makes some active ingredients itself. Outside firms make the rest and the finished doses. It does not name them or say which medicines its own plant makes.

@@ -1,6 +1,7 @@
 source_id,kind,origin,publisher,title,dated,standing,url,retrieved
 abbv-10k-2025,filing,AbbVie,AbbVie,Form 10-K for 2025,2026-02-20,dated,https://www.sec.gov/Archives/edgar/data/1551152/000155115226000008/abbv-20251231.htm,2026-12-28
 abbv-10q-2026q3,filing,AbbVie,AbbVie,Form 10-Q for the quarter to September 2026,2026-11-03,dated,https://www.sec.gov/Archives/edgar/data/1551152/000155115226000037/abbv-20260930.htm,2026-12-28
+abbv-8k-20261030,filing,AbbVie,AbbVie,Form 8-K with the results for the third quarter of 2026,2026-10-30,dated,https://www.sec.gov/Archives/edgar/data/1551152/000155115226000033/abbv-20261030.htm,2026-12-31
 abbv-durham-20260422,company,AbbVie,AbbVie,AbbVie picks Durham for a $1.4bn campus,2026-04-22,dated,https://news.abbvie.com/2026-04-22-AbbVie-Selects-North-Carolina-for-New-1-4-Billion-Manufacturing-Campus,2026-12-29
 abbv-northchicago-20260223,company,AbbVie,AbbVie,AbbVie to put $380m into North Chicago,2026-02-23,dated,https://news.abbvie.com/2026-02-23-AbbVie-to-Invest-380-Million-in-North-Chicago-to-Further-Expand-Active-Pharmaceutical-Ingredient-Manufacturing-in-the-United-States,2026-12-29
 abbv-us-plants,company,AbbVie,AbbVie,AbbVie manufacturing investments,,living,https://abbvie.com/manufacturing-investments.html,2026-12-29
@@ -34,6 +35,7 @@ argx-20f-2025,filing,argenx,argenx,Form 20-F for 2025,2026-03-19,dated,https://w
 argx-6k-20261216,filing,argenx,argenx,argenx completes the purchase of Unnatural Products,2026-12-16,dated,https://www.sec.gov/Archives/edgar/data/1697862/000110465926137865/tm2632000d1_6k.htm,2026-12-28
 arwr-10k-2026,filing,Arrowhead,Arrowhead,Form 10-K for the year to September 2026,2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/879407/000087940726000078/arwr-20260930.htm,2026-12-29
 arwr-agilent-20250807,filing,Arrowhead,Arrowhead,"Supply contract with Agilent of 7 August 2025, exhibit 10.56",2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/879407/000087940726000078/arwr-20260930xex1056.htm,2026-12-30
+asiae-20250905,press,ST Pharm,The Asia Business Daily,"Visit to ST Pharm's second oligonucleotide building, Ansan",2025-09-05,dated,https://view.asiae.co.kr/en/article/2025090510391854938,2026-12-31
 atra-10k-2025,filing,Atara,Atara,Form 10-K for 2025,2026-03-16,dated,https://www.sec.gov/Archives/edgar/data/1604464/000119312526108361/atra-20251231.htm,2026-12-29
 atra-10q-2026q3,filing,Atara,Atara,Form 10-Q for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1604464/000110465926125192/tmb-20260930x10q.htm,2026-12-28
 atra-8k-20261110,filing,Atara,Atara,Results release for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1604464/000110465926125171/tmb-20261110x8k.htm,2026-12-28
@@ -82,6 +84,7 @@ bmrn-10k-2025,filing,BioMarin,BioMarin,Form 10-K for 2025,2026-02-26,dated,https
 bmrn-10q-2026q3,filing,BioMarin,BioMarin,Form 10-Q for the quarter to September 2026,2026-11-03,dated,https://www.sec.gov/Archives/edgar/data/1048477/000104847726000023/bmrn-20260930.htm,2026-12-28
 bms-rems-20250626,company,Bristol Myers Squibb,Bristol Myers Squibb,Bristol Myers Squibb on the end of FDA's safety programme for CAR-T centres,2025-06-26,dated,https://www.businesswire.com/news/home/20250626606677/en,2026-12-29
 bmy-10k-2025,filing,Bristol Myers Squibb,Bristol Myers Squibb,Form 10-K for 2025,2026-02-11,dated,https://www.sec.gov/Archives/edgar/data/14272/000001427226000004/bmy-20251231.htm,2026-12-28
+bmy-10q-2017q3,filing,Bristol Myers Squibb,Bristol Myers Squibb,Form 10-Q for the quarter to September 2017,2017-10,dated,https://www.sec.gov/Archives/edgar/data/0000014272/000001427217000195/bmy-20170930x10q.htm,2026-12-31
 bmy-10q-2026q3,filing,Bristol Myers Squibb,Bristol Myers Squibb,Form 10-Q for the quarter to September 2026,2026-10-29,dated,https://www.sec.gov/Archives/edgar/data/14272/000001427226000024/bmy-20260930.htm,2026-12-28
 bmy-houston-20260810,company,Bristol Myers Squibb,"Finviz, company release",Bristol plans a $2.3bn campus in Houston,2026-08-10,dated,https://finviz.com/news/379982/bristol-myers-squibb-plans-23-billion-houston-manufacturing-campus,2026-12-29
 bmy-san-diego-20261203,company,Bristol Myers Squibb,Bristol Myers Squibb,New research centre opens in San Diego,2026-12-03,dated,https://news.bms.com/news/corporate-financial/2026/Bristol-Myers-Squibb-Opens-New-Flagship-Science-Facility-in-San-Diego/default.aspx,2026-12-29
@@ -95,6 +98,8 @@ capr-10q-2026q3,filing,Capricor,Capricor,Form 10-Q for the quarter to September 
 capr-8k-20261214,filing,Capricor,Capricor,Job cuts and the end of a San Diego lease,2026-12-14,dated,https://www.sec.gov/Archives/edgar/data/1133869/000110465926136785/capr-20261209x8k.htm,2026-12-29
 carvykti-centres,company,Johnson & Johnson,Johnson & Johnson and Legend,Carvykti: US treatment centres,,living,https://www.carvykti.com/treatment-centers/,2026-12-29
 carvykti-hcp-centres,company,Johnson & Johnson,Johnson & Johnson and Legend,"Carvykti treatment centres, the page for doctors",,living,https://www.carvyktihcp.com/treatment-centers/,2026-12-29
+catalent-st-petersburg,company,Catalent,Catalent,"Location page: St. Petersburg, Florida",,living,https://www.catalent.com/locations/st-petersburg-united-states,2026-12-31
+catalent-winchester,company,Catalent,Catalent,"Location page: Winchester, Kentucky",,living,https://www.catalent.com/locations/winchester-united-states,2026-12-31
 cbp-guidance,regulator,US Customs and Border Protection,US Customs and Border Protection,"Updated guidance on section 232 pharmaceutical duties, CSMS 70054007",2026-09-28,dated,https://content.govdelivery.com/accounts/USDHSCBP/bulletins/42cf077,2026-12-28
 census-geocoder,gazetteer,US Census Bureau,US Census Bureau,Census geocoder,2026-12-28,living,https://geocoding.geo.census.gov/,2026-12-28
 cfr-314-106,law,FDA,Cornell Legal Information Institute,"21 CFR 314.106, Foreign data",,living,https://www.law.cornell.edu/cfr/text/21/314.106,2026-12-09
@@ -114,6 +119,7 @@ crsp-10k-2025,filing,CRISPR,CRISPR,Form 10-K for 2025,2026-02-12,dated,https://w
 crsp-10q-2026q3,filing,CRISPR,CRISPR,Form 10-Q for the quarter to September 2026,2026-11-02,dated,https://www.sec.gov/Archives/edgar/data/1674416/000119312526443665/crsp-20260930.htm,2026-12-28
 crsp-8k-20261102,filing,CRISPR,CRISPR,Results release for the quarter to September 2026,2026-11-02,dated,https://www.sec.gov/Archives/edgar/data/1674416/000119312526443644/crsp-20261102.htm,2026-12-28
 ctgov-sites,register,ClinicalTrials.gov,US National Library of Medicine,"ClinicalTrials.gov, sites listed on each trial's record",2026-12-28,living,https://clinicaltrials.gov/,2026-12-28
+dea-zuranolone-20231031,law,DEA,US Drug Enforcement Administration,Placement of zuranolone in schedule IV,2023-10-31,dated,https://www.federalregister.gov/documents/2023/10/31/2023-23982/schedules-of-controlled-substances-placement-of-zuranolone-in-schedule-iv,2026-12-31
 dpa-lly-alzey-20261224,press,dpa-AFX,dpa-AFX,"1,800 people building the Lilly plant in Alzey",2026-12-24,dated,https://www.boerse-online.de/dpa-afx/1800-menschen-arbeiten-am-bau-von-eli-lilly-werk-in-alzey-574978.html,2026-12-29
 dyn-10k-2025,filing,Dyne,Dyne,Form 10-K for 2025,2026-03-02,dated,https://www.sec.gov/Archives/edgar/data/1818794/000119312526084178/dyn-20251231.htm,2026-12-29
 eastwest-biosecure-20261221,press,East-West Bio Brief,East-West Bio Brief,Washington's BIOSECURE list is late,2026-12-21,dated,https://eastwestbiobrief.com/episodes/2026-12-21-weekly-washingtons-biosecure-list-late-who-makes-americas-medicines/,2026-12-28
@@ -723,6 +729,7 @@ incy-8k-20260227,filing,Incyte,Incyte,"Form 8-K, event of 27 February 2026",2026
 inquirer-jnj-20260218,press,The Philadelphia Inquirer,The Philadelphia Inquirer,J&J to spend $1bn on a cell therapy plant in Montgomery County,2026-02-18,dated,https://www.inquirer.com/health/jj-johnson-pennsylvania-investment-cell-therapy-20260218.html,2026-12-29
 insm-10k-2025,filing,Insmed,Insmed,Form 10-K for 2025,2026-02-19,dated,https://www.sec.gov/Archives/edgar/data/1104506/000110450626000009/insm-20251231.htm,2026-12-30
 insm-10q-2026q3,filing,Insmed,Insmed,Form 10-Q for the quarter to September 2026,2026-10-29,dated,https://www.sec.gov/Archives/edgar/data/1104506/000110450626000047/insm-20260930.htm,2026-12-30
+ions-10k-2024,filing,Ionis,Ionis,Form 10-K for 2024,2025-02,dated,https://sec.gov/Archives/edgar/data/874015/000087401525000089/form10k.htm,2026-12-31
 ions-10k-2025,filing,Ionis,Ionis,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/874015/000087401526000115/form10k.htm,2026-12-29
 ions-10q-2026q3,filing,Ionis,Ionis,Form 10-Q for the quarter to September 2026,2026-11-09,dated,https://www.sec.gov/Archives/edgar/data/874015/000087401526000271/form10q.htm,2026-12-28
 iova-10k-2025,filing,Iovance,Iovance,Form 10-K for 2025,2026-02-24,dated,https://www.sec.gov/Archives/edgar/data/1425205/000110465926018899/iova-20251231x10k.htm,2026-12-29
@@ -1173,6 +1180,7 @@ lurie-otarmeni-20261216,press,Lurie Children's,News-Medical,Lurie Children's beg
 lyfgenia-centres,company,Genetix Biotherapeutics,Genetix Biotherapeutics,Lyfgenia: find a qualified treatment centre,,living,https://www.lyfgenia.com/find-a-qualified-treatment-center,2026-12-29
 mane-10k-2025,filing,Veradermics,Veradermics,Form 10-K for 2025,2026-03-30,dated,https://www.sec.gov/Archives/edgar/data/1827635/000182763526000013/mane-20251231.htm,2026-12-29
 mane-10q-2026q3,filing,Veradermics,Veradermics,Form 10-Q for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1827635/000182763526000043/mane-20260930.htm,2026-12-28
+medsafe-products,regulator,Medsafe,"Medsafe, New Zealand","Product details, with the plant approved for each step",,living,https://www.medsafe.govt.nz/DbSearch/,2026-12-31
 mfgdive-pfe-groton-20261106,press,AdvanceCT,Manufacturing Dive,Pfizer to build a $650m centre at Groton,2026-11-06,dated,https://www.manufacturingdive.com/news/pfizer-650m-manufacturing-technology-center-connecticut/873918/,2026-12-29
 mrk-10k-2025,filing,Merck,Merck,Form 10-K for 2025,2026-02-24,dated,https://www.sec.gov/Archives/edgar/data/310158/000031015826000063/mrk-20251231.htm,2026-12-28
 mrk-8k-20261029,filing,Merck,Merck,Results release for the quarter to September 2026,2026-10-29,dated,https://www.sec.gov/Archives/edgar/data/310158/000110465926119825/tm2628203d1_8k.htm,2026-12-28
@@ -1184,6 +1192,7 @@ mrna-10k-2025,filing,Moderna,Moderna,Form 10-K for 2025,2026-02-20,dated,https:/
 mrna-10q-2026q3,filing,Moderna,Moderna,Form 10-Q for the quarter to September 2026,2026-11-06,dated,https://www.sec.gov/Archives/edgar/data/1682852/000168285226000197/mrna-20260930.htm,2026-12-28
 mrna-norwood-20251119,company,Moderna,Moderna,Moderna to fill vaccines at its Norwood plant,2025-11-19,dated,https://www.accessnewswire.com/newsroom/en/healthcare-and-pharmaceutical/moderna-expands-u.s.-manufacturing-with-onshoring-of-drug-product-cap-1103952,2026-12-29
 multibagg-zydus-20261223,press,Zydus Lifesciences,MultiBagg,Zydus completes its purchase of Zydus Hospira,2026-12-23,dated,https://www.multibagg.ai/market-pulse/articles/zydus-hospira-acquisition-completed,2026-12-29
+myov-excella-20190404,filing,Myovant,"Myovant, now part of Sumitomo Pharma","Supply contract with Excella for relugolix, 4 April 2019",2019-04-04,dated,https://contracts.justia.com/companies/myovant-sciences-ltd-5583/contract/138239/,2026-12-31
 nams-10k-2025,filing,NewAmsterdam,NewAmsterdam,Form 10-K for 2025,2026-02-18,dated,https://www.sec.gov/Archives/edgar/data/1936258/000119312526056029/nams-20251231.htm,2026-12-29
 nams-10q-2026q3,filing,NewAmsterdam,NewAmsterdam,Form 10-Q for the quarter to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/1936258/000119312526446228/nams-20260930.htm,2026-12-28
 nbix-10k-2025,filing,Neurocrine,Neurocrine,Form 10-K for 2025,2026-02-11,dated,https://www.sec.gov/Archives/edgar/data/914475/000091447526000007/nbix-20251231.htm,2026-12-29
@@ -1203,6 +1212,7 @@ nvs-halle-20251110,company,Novartis,Novartis,New radioligand plant at Halle,2025
 nvs-millburn-20230421,company,Novartis,Novartis,FDA approves Millburn for US commercial production of Pluvicto,2023-04-21,dated,https://www.novartis.com/news/fda-approves-novartis-millburn-facility-us-commercial-production-pluvicto,2026-12-29
 nvs-nc-20260116,company,Novartis,Novartis,The Novartis plants in North Carolina,2026-01-16,dated,https://www.novartis.com/us-en/stories/novartis-north-carolina-manufacturing-expansion,2026-12-29
 nvs-pluvicto-20260731,company,Novartis,Novartis,FDA approves Pluvicto for hormone-sensitive prostate cancer,2026-07-31,dated,https://www.novartis.com/news/media-releases/fda-approves-pluvicto-psma-metastatic-hormone-sensitive-prostate-cancer-mhspc-advancing-potential-new-standard-care-across-metastatic-disease,2026-12-29
+nvs-ringaskiddy-20220301,company,Novartis,Novartis,Release on passing the Ringaskiddy plant to Sterling,2022-03-01,dated,https://www.novartis.com/ie-en/news/novartis-transfer-novartis-ringaskiddy-ireland-sterling-pharma-solutions,2026-12-31
 nvs-rlt-access-2026,company,Novartis,Novartis,Making radioligand therapy accessible,2026-04,dated,https://www.rltnow.novartis.com/making-rlt-accessible,2026-12-29
 nvs-sma-order-2026,company,Novartis,Novartis,Zolgensma and Itvisma: product ordering pathways,2026-05,dated,https://www.cdn.fuse.novartis.com/FA-11574514-1_ZOL_ITA_Product_Ordering_Pathways_Digital_5.26/FA-11574514-1.PDF,2026-12-29
 nvs-swiss-20251125,company,Novartis,Novartis,Novartis reshapes its Swiss plants,2025-11-25,dated,https://www.novartis.com/ch-de/news/media-releases/novartis-passt-produktionsaktivitaeten-der-schweiz-und-investiert-innovative-herstelltechnologien,2026-12-29
@@ -1210,6 +1220,7 @@ nvs-tax-2025,company,Novartis,Novartis,Country-by-country tax report for 2025,20
 nvs-us-20260430,company,Novartis,Novartis,Novartis names the last of its seven new US sites,2026-04-30,dated,https://www.novartis.com/us-en/news/media-releases/novartis-finalizes-us-manufacturing-and-rd-expansion-plan-seventh-new-facility.md,2026-12-29
 nvs-wehr-20260505,company,Novartis,Novartis,Novartis plans to close the Wehr plant,2026-05-05,dated,https://www.novartis.com/de-de/medien/pressemitteilungen/novartis-plant-schliessung-des-produktionsstandorts-wehr,2026-12-29
 oostnl-nijmegen,government,Oost NL,Oost NL,AstraZeneca expands in Nijmegen,2025,dated,https://oostnl.nl/en/news-overview/astra-zeneca-expands-in-nijmegen-70-million-investment-in-sustainable-medicine-manufacturing,2026-12-28
+outsourcing-20090520,press,Minakem,Outsourcing-Pharma,Minakem takes over AstraZeneca's ingredient plant at Dunkirk,2009-05-20,dated,https://www.outsourcing-pharma.com/Article/2009/05/20/Minakem-adds-EU-API-capacity-to-compete-with-Asia,2026-12-31
 oxb-novartis-20211213,filing,Oxford Biomedica,Oxford Biomedica,Oxford Biomedica updates and extends its Novartis supply agreement,2021-12-13,dated,https://www.marketscreener.com/quote/stock/OXFORD-BIOMEDICA-PLC-43524070/news/Oxford-Biomedica-plc-Updates-and-Extends-Commercial-Supply-Agreement-for-Manufacture-of-Lentiviral-V-37303686/,2026-12-29
 oxb-prelims-20260325,filing,Oxford Biomedica,Oxford Biomedica,Preliminary results for 2025,2026-03-25,dated,https://oxb.com/wp-content/uploads/2026/03/OXB-Prelims-FY2025-RNS-Release-FINAL-25-Mar-2026.pdf,2026-12-29
 pbn-amgn-20231110,press,Providence Business News,Providence Business News,Amgen grows in Rhode Island,2023-11-10,dated,https://pbn.com/amgen-r-i-is-growing-its-operations-to-heal-the-world/,2026-12-29
@@ -1234,6 +1245,7 @@ pharmamfg-regn-20250804,press,Pharma Manufacturing,Pharma Manufacturing,FDA reje
 pharmaphorum-bayn-20261127,press,pharmaphorum,pharmaphorum,Bayer to spend up to €500m in Beijing,2026-11-27,dated,https://pharmaphorum.com/news/bayer-deepens-china-commitment-eu500m-beijing-manufacturing-expansion,2026-12-29
 pharmaphorum-lly-rtp-20230124,press,pharmaphorum,pharmaphorum,Lilly puts $450m into the plant making Mounjaro,2023-01-24,dated,https://pharmaphorum.com/news/lilly-injects-450m-into-plant-making-mounjaro,2026-12-29
 pharmexec-lonza-20261103,press,Lonza,Pharmaceutical Executive,Lonza to buy five US plants from Merck KGaA,2026-11-03,dated,https://www.pharmexec.com/view/lonza-acquire-five-us-cdmo-sites-merck-kgaa,2026-12-29
+pharmtech-20170616,press,SK Biotek,Pharmaceutical Technology,Bristol's Swords plant to go to SK Biotek,2017-06-16,dated,https://pharmtech.com/view/bms-sell-api-facility-sk-biotek,2026-12-31
 pierre-fabre-ebvallo-20250707,company,Pierre Fabre,Pierre Fabre Laboratories,Ebvallo goes on sale in France,2025-07-07,dated,https://mmx.prnewswire.com/media/2725700/Lancement_Ebvallo.pdf,2026-12-29
 pnt-10k-2022,filing,POINT Biopharma,POINT Biopharma,Form 10-K for 2022,2023-03-27,dated,https://www.sec.gov/Archives/edgar/data/1811764/000181176423000007/pnt-20221231.htm,2026-12-29
 prax-10k-2025,filing,Praxis,Praxis,Form 10-K for 2025,2026-02-19,dated,https://www.sec.gov/Archives/edgar/data/1689548/000168954826000029/prax-20251231.htm,2026-12-29
@@ -1312,6 +1324,8 @@ wave-lexington-lease-2016,filing,Wave Life Sciences,Wave Life Sciences,Lease of 
 wftv-otarmeni-20261120,press,Nemours Children's Hospital,WFTV,Nemours Children's Hospital offers new gene therapy for child hearing loss,2026-11-20,dated,https://www.wftv.com/news/local/nemours-childrens-hospital-offers-new-gene-therapy-child-hearing-loss/Y5U2XPFTUREIXE2WQZE2RYOMDY/,2026-12-29
 who-ha810,register,WHO,World Health Organization,"Prequalified medicine HA810, lenacapavir tablets",2025-10-06,living,https://extranet.who.int/prequal/medicines/ha810,2026-12-04
 who-ha811,register,WHO,World Health Organization,"Prequalified medicine HA811, lenacapavir injection",2025-10-06,living,https://extranet.who.int/prequal/medicines/ha811,2026-12-04
+wuxi-apptec-20250331,company,WuXi AppTec,WuXi AppTec,Release on FDA's visits to Changzhou and Taixing,2025-03-31,dated,https://www.prnewswire.com/news-releases/wuxi-apptecs-changzhou-and-taixing-api-sites-successfully-pass-fda-inspections-302415884.html,2026-12-31
+wuxi-tides-oligo,company,WuXi AppTec,WuXi AppTec,Oligonucleotide active ingredients: services page,,living,https://tides.wuxiapptec.com/?p=6922,2026-12-31
 wve-10k-2025,filing,Wave Life Sciences,Wave Life Sciences,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1631574/000119312526073472/wve-20251231.htm,2026-12-29
 wve-10q-2026q3,filing,Wave Life Sciences,Wave Life Sciences,Form 10-Q for the quarter to September 2026,2026-10-27,dated,https://www.sec.gov/Archives/edgar/data/1631574/000119312526432714/wve-20260930.htm,2026-12-28
 xinhua-nvo-tianjin-20250709,press,Xinhua,Xinhua,Novo invests in Tianjin,2025-07-09,dated,https://investinchina.chinadaily.com.cn/s/202507/09/WS6870b7a0498edec913cdddeb/danish-pharmaceutical-giant-invests-heavily-in-expansion-of-its-facility-in-chinas-tianjin.html,2026-12-29
