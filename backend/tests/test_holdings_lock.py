@@ -57,7 +57,10 @@ def _text(page):
 def test_the_file_holds_a_salted_hash_for_its_owner_alone():
     L.set_code(CODE)
     first = L.path().read_text()
-    assert CODE not in L.stored()["hash"] and set(L.stored()) == {"salt", "rounds", "hash"}
+    # The file keeps a salt, a count and a hash, and none of them is the passcode. Whole
+    # values, not digits: a random hash holds any four given digits about once in 700.
+    assert set(L.stored()) == {"salt", "rounds", "hash"}
+    assert CODE not in map(str, L.stored().values()) and len(L.stored()["hash"]) >= 40
     assert stat.S_IMODE(os.stat(L.path()).st_mode) == 0o600
     L.set_code(CODE)
     assert L.path().read_text() != first
