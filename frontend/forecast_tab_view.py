@@ -166,7 +166,7 @@ def value_notes(verdict) -> dict:
         why[label] = part.get("basis") or part.get("lag_source") if isinstance(part, dict) else None
     research = sotp.get("research") if isinstance(sotp.get("research"), dict) else {}
     return {"why": why, "research": _pick(research, "launches_per_share", "spend_per_share",
-                                          "first_launch_year"),
+                                          "first_launch_year", "said"),
             "dates": {"bs": sotp.get("balance_sheet_as_of"), "anchor": sotp.get("valuation_anchor"),
                       "price": sotp.get("price_date")}}
 
@@ -332,7 +332,11 @@ def levers(result: dict, scalars: dict) -> list:
     def add(name, key, low, high, at, step, kind):
         out.append({"n": name, "k": key, "lo": low, "hi": high, "at": at, "step": step, "f": kind})
 
-    if mode in ("marketed", "franchise"):
+    if result.get("sales_path"):
+        add("Yearly sales", "volume", 0.4, 1.6, 1.0, 0.05, "times")
+        if (result.get("pos") or 1.0) < 1.0:
+            add("Odds of approval", "pos", 0, 100, round(result["pos"] * 100, 2), 2.5, "pct")
+    elif mode in ("marketed", "franchise"):
         grown = scalars.get("franchise_growth_pct" if mode == "franchise" else "revenue_growth_pct")
         fade = scalars.get("terminal_growth_pct")
         ends = None if result.get("loe_in_base") else result.get("loe_year")
@@ -406,6 +410,24 @@ def _input(row: dict) -> dict:
             "n": row.get("note"), "at": (row.get("updated_at") or "")[:10]}
 
 
+def _inputs(detail: dict) -> list:
+    """The asset's inputs. Sales entered year by year (backend/sales_paths.py) stand in for
+    the rows they replace, one row a use, so no row is listed that sets nothing."""
+    rows = [_input(r) for r in detail.get("assumptions") or []]
+    path = (detail.get("result") or {}).get("sales_path")
+    if not path:
+        return rows
+    gone = set(path.get("replaced") or [])
+    entered = [{"k": "peak_yearly_sales_musd", "i": p["part"], "y": None,
+                "v": max(p["sales"]), "u": "mm USD", "s": path["source"], "e": "judgement",
+                "n": (("" if p["odds"] >= 0.9995 else f"At odds of {p['odds']:.0%}. ")
+                      + "Sales by year if approved, $mm: "
+                      + ", ".join(f"{y} {s:,.0f}" for y, s in zip(p["years"], p["sales"]))),
+                "at": path["as_of"]} for p in path["parts"]]
+    return entered + [r for r in rows
+                      if r["k"] not in gone and r["i"] is None and r["y"] is None]
+
+
 def odds_chain(granular) -> dict | None:
     """Where the odds were placed: the published steps still ahead, the same steps under
     each other cut the asset fits, and the design of its largest study. The design is a
@@ -451,7 +473,7 @@ def asset(detail: dict, got: dict, *, scenario: str = "base", gate_html: str = "
     """One asset's card. ``detail`` is its forecast; ``got`` its other reads (``verdict``,
     ``cash``, ``price``, ``loe``, ``changes``), missing while still running."""
     base = {"scenario": scenario, "cik": cik,
-            "inputs": [_input(r) for r in detail.get("assumptions") or []],
+            "inputs": _inputs(detail),
             "changes": changes(got.get("changes"))}
     if not detail.get("ok"):
         return {**base, "missing": detail.get("missing") or ["a forecast"]}

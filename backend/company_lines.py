@@ -176,6 +176,12 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
                     ticker, entry["line"])
         entry["scalars"]["therapy_mode"] = "marketed"
         entry["scalars"].setdefault("pos", 1.0)
+        # Sales entered year by year in place of a growth rate (sales_paths.py).
+        import sales_paths
+        parts = sales_paths.for_name(ticker, entry["line"])
+        if parts:
+            entry["sales_path"] = sales_paths.resolve(parts, _odds_followed(conn, parts))
+            sales_paths.attach(entry["scalars"], entry["sales_path"])
         entry["scalars"] = assumptions_module.live_rates(conn, entry["scalars"])
         # The issuer's own cost of debt, as its products carry it (roadmap R9). A line has
         # no regional split, so its cash stays at the dollar rate (currency_rates.py).
@@ -200,6 +206,29 @@ def load(conn, company_id: int, scenario: str = "base") -> list[dict]:
             if charge is not None:
                 scalars["other_costs_pct"] = charge
     return list(lines.values())
+
+
+def _odds_followed(conn, parts: list) -> dict:
+    """{name: odds the book holds} for the products a line's sales path follows: a medicine
+    a partner's own row carries, whose result has to reach this company's half too."""
+    import assumptions as assumptions_module
+    import forecast
+    held = {}
+    for name in {p["follows"] for p in parts} - {None}:
+        row = conn.execute(
+            "SELECT id, is_marketed FROM assets WHERE LOWER(generic_name) = LOWER(?)"
+            " OR LOWER(brand_name) = LOWER(?) ORDER BY id LIMIT 1", (name, name)).fetchone()
+        if row is None:
+            continue
+        if conn.execute("SELECT 1 FROM retired_programmes WHERE asset_id = ?",
+                        (row["id"],)).fetchone():
+            held[name] = 0.0            # stopped by its owner, so this half goes with it
+            continue
+        got = assumptions_module.load(conn, row["id"])
+        held[name] = 1.0 if row["is_marketed"] else forecast.pos(
+            got["scalars"], got["phase"], got["pos_defaults"], area=got["therapeutic_area"],
+            by_area=got["pos_by_area"], granular=got["pos_granular"])[0]
+    return held
 
 
 def reported(conn, company_id: int, scenario: str = "base") -> list[dict]:
@@ -243,6 +272,7 @@ def build(entry: dict) -> dict:
                                  "erosion_defaults": assumptions_module.erosion_defaults(),
                                  "growth_investment": entry.get("growth_investment"),
                                  "exchange": entry.get("exchange"),
+                                 "sales_path": entry.get("sales_path"),
                                  "valuation_year": entry.get("valuation_year")})
 
     except forecast.ForecastError as err:

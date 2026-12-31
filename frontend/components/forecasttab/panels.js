@@ -308,7 +308,7 @@ function why(step) {
     Pipeline: "Each candidate at its odds of approval, less the trials it still has to pay for.",
     "Other sales": "Sales the company reports that no single product carries.",
     "Future research": r.launches_per_share == null ? "Launches the research budget should buy, less the budget itself."
-      : `Launches the research budget should buy${r.first_launch_year ? ` from ${r.first_launch_year} on` : ""}, ${px(r.launches_per_share)}, less the budget itself, ${px(Math.abs(r.spend_per_share || 0))}.`,
+      : `Launches the research budget should buy${r.first_launch_year ? ` from ${r.first_launch_year} on` : ""}, ${px(r.launches_per_share)}, less the budget itself, ${px(Math.abs(r.spend_per_share || 0))}.${r.said ? ` ${E(r.said)}.` : ""}`,
     "Rolled forward to today": `The sum is struck at ${when(anchor) || "the last year end"}. Each part grows at its own discount rate to the close${on(price)}.`,
     "Cash flow the balance sheet holds": `Cash the model earns up to the balance sheet${on(bs)} is already in net cash, so it is not counted twice.`,
     "Net cash or debt": `From the balance sheet${on(bs)}.`, "Other claims": "Claims other than debt, such as minority stakes and investments.",

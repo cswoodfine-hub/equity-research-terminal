@@ -300,7 +300,10 @@ def parts(rows: list, built: dict, *, asset: str | None = None, valuation_year=N
     for comp in comps:
         name, kind = comp["part"], comp.get("kind")
         driver = None
-        if name == "base" and mode == "marketed":
+        if kind == "path":
+            cls, why, driver = ("E", "a judgement entered year by year (data/sales_paths.csv)",
+                                "sales_path")
+        elif name == "base" and mode == "marketed":
             cls, why, driver = _marketed_base(built, by)
         elif name == "base" and mode == "franchise":
             cls, why = "D", "a reported franchise and the share path its reported shares set"
@@ -347,13 +350,15 @@ def line_mix(line_parts: list) -> dict:
 
 def split(lines: list, *, streams_today: float, research_today: float,
           costs_today: float, enterprise_today: float, equity: float | None,
-          per_share: float | None, streams_c: list | tuple = ()) -> dict:
+          per_share: float | None, streams_c: list | tuple = (),
+          streams_e: list | tuple = ()) -> dict:
     """A company's value by class at the price date.
 
     ``lines`` are [(line, contribution_today, development_today)] for the counted lines,
     each line carrying its ``provenance`` parts. Company lines are D, except the ones in
     ``streams_c``, [(name, value today)] inside ``streams_today``, whose level a broker's or
-    an aggregator's figure sets (company_lines ``revenue_class``). The research programme is
+    an aggregator's figure sets (company_lines ``revenue_class``), and those in ``streams_e``,
+    whose sales are a judgement entered year by year (sales_paths.py). The research programme is
     E, and the company's own costs (G&A, growth, the tax adjustment) a bucket of their own;
     they add up with development to ``enterprise_today``, which is checked.
     ``per_share`` turns the filer's millions into the price's units a share."""
@@ -380,8 +385,9 @@ def split(lines: list, *, streams_today: float, research_today: float,
         by["C"] += value
         parts_c.append({"asset_id": None, "name": name, "part": "base",
                         "why": "the line's own file says so", "value": value})
-    by["D"] += streams_today - sum(value for _, value in streams_c)
-    by["E"] += research_today
+    entered = sum(value for _, value in streams_e)
+    by["D"] += streams_today - sum(value for _, value in streams_c) - entered
+    by["E"] += research_today + entered
     total = sum(by.values()) + development + costs_today
     c_value = by["C"]
     # Measured against the size of equity, so a value below nil whose broker-set part is

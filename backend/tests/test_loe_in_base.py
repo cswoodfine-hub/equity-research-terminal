@@ -6,6 +6,14 @@ from __future__ import annotations
 import pytest
 
 import forecast as F
+import sales_paths
+
+
+@pytest.fixture(autouse=True)
+def _no_sales_paths(monkeypatch, tmp_path):
+    """These tests build a Bristol product of their own. The real one's sales are entered
+    year by year (data/sales_paths.csv), and an exclusivity date moves nothing on a path."""
+    monkeypatch.setattr(sales_paths, "PATH", tmp_path / "none.csv")
 
 
 def test_a_cliff_before_the_window_takes_its_drop_and_every_year_of_decay():

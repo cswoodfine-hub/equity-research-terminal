@@ -208,6 +208,8 @@ def test_every_redated_line_in_the_book_opens_on_its_own_rates_year(book):
     checked, seen = 0, {}
     for row in rows:
         inputs = A.load(book, row["asset_id"])
+        if inputs.get("sales_path"):
+            continue            # its sales are entered year by year, not grown from a base
         if (inputs["scalars"] or {}).get("therapy_mode") != "marketed":
             continue            # Opdivo: re-dated, then made a franchise share of nivolumab
         own = F.growth_own_year(inputs, (inputs["scalars"] or {}).get("forecast_start_year"))

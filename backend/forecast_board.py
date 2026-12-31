@@ -66,6 +66,7 @@ import growth_investment as GI
 import interest_addback as IA
 import product_areas
 import replacement_capex as RC
+import sales_paths
 
 HISTORY_YEARS = 10         # reported years drawn before the forecast
 HORIZON_YEARS = 10         # forecast years drawn at the least
@@ -423,8 +424,10 @@ def by_phase(parts: list, years: list) -> dict:
     return out
 
 
-def _evidence(conn, asset_ids: list) -> dict:
-    """{asset id: {evidence, partial evidence, assumption}} by count of base rows."""
+def _evidence(conn, asset_ids: list, ticker: str = "") -> dict:
+    """{asset id: {evidence, partial evidence, assumption}} by count of base rows. A
+    product whose sales are entered year by year (sales_paths.py) counts each year entered
+    as a judgement, and not the rows those years replace."""
     out = {a: {"evidence": 0, "partial evidence": 0, "assumption": 0} for a in asset_ids}
     if not asset_ids:
         return out
@@ -434,6 +437,21 @@ def _evidence(conn, asset_ids: list) -> dict:
             f" WHERE asset_id IN ({marks}) AND scenario = 'base'"
             f" GROUP BY asset_id, evidence", asset_ids):
         out[row["asset_id"]][evidence.evidence_class(row["evidence"])] += row["n"]
+    for row in conn.execute(
+            f"SELECT id, brand_name, generic_name FROM assets WHERE id IN ({marks})",
+            asset_ids).fetchall():
+        parts = sales_paths.for_name(ticker, row["brand_name"], row["generic_name"])
+        if not parts:
+            continue
+        grades = {"evidence": 0, "partial evidence": 0,
+                  "assumption": sum(len(part["sales"]) for part in parts)}
+        for kept in conn.execute(
+                "SELECT key, evidence FROM assumptions WHERE asset_id = ? AND"
+                " scenario = 'base' AND indication_id IS NULL AND year IS NULL",
+                (row["id"],)):
+            if kept["key"] not in sales_paths.REPLACED:
+                grades[evidence.evidence_class(kept["evidence"])] += 1
+        out[row["id"]] = grades
     return out
 
 
@@ -492,7 +510,7 @@ def build(conn, db_path, ticker: str, verdict: dict, today: dt.date | None = Non
     assets = [p for p in parts if p["id"] is not None]
     assumed = next((p for p in parts if p["kind"] == "assumed"), None)
     ids = [p["id"] for p in assets]
-    mix = _evidence(conn, ids)
+    mix = _evidence(conn, ids, ticker)
     areas = product_areas.areas_for(db_path, ids) if ids else {}
     seen = _asset_reported(conn, ids, r_first)
     placeholder = {p_["asset_id"] for p_ in (verdict.get("placeholders") or [])}

@@ -4111,6 +4111,8 @@ def _sotp_bridge(s: dict) -> None:
                     if own is not None else
                     f"launches at {future['rate']:.2f} of revenue per research dollar, the "
                     f"pool across {future.get('pooled_filers')} filers")
+        if future.get("said"):
+            bits.append(future["said"])
         bits.append(f"{future.get('lag_years')}y lag, the first in "
                     f"{future.get('first_launch_year')}: only research spent from the first "
                     "forecast year buys one")
@@ -8346,6 +8348,8 @@ def _ki_bridge(sotp: dict, forward_check=None) -> dict:
                f"{research.get('launches_per_share') or 0:,.2f} a share bought by the "
                f"research budget, less that budget, "
                f"{-(research.get('spend_per_share') or 0):,.2f}")
+    if research.get("said"):
+        fut_tip += f". {research['said']}"
     if cap.get("applies") is False:
         fut_tip += ("; launches not held to a best year: its filings show no business at "
                     "scale, and the cap is measured on large-cap franchises")
