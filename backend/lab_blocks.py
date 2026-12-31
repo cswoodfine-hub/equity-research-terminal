@@ -373,12 +373,15 @@ FINDERS = {"filing_item": _filing_item, "readout": _readout, "approval": _approv
 # --- filters --------------------------------------------------------------------------------
 def diluted_shares(conn) -> dict:
     """{company_id: ([public_day...], [shares...])}: each period's diluted share count,
-    from the day it can be taken as public."""
+    from the day it can be taken as public, in the US-listed shares the price is for."""
     out: dict = {}
     for r in conn.execute(
-            "SELECT company_id, period_end, MAX(value) AS v FROM financials"
-            " WHERE metric = 'WeightedAverageDilutedShares' AND value > 0"
-            " GROUP BY company_id, period_end ORDER BY period_end"):
+            "SELECT f.company_id, f.period_end,"
+            "       MAX(f.value) / COALESCE(a.ordinary_per_adr, 1.0) AS v"
+            "  FROM financials f JOIN companies c ON c.id = f.company_id"
+            "  LEFT JOIN adr_ratios a ON a.ticker = c.ticker"
+            " WHERE f.metric = 'WeightedAverageDilutedShares' AND f.value > 0"
+            " GROUP BY f.company_id, f.period_end ORDER BY f.period_end"):
         try:
             public = (dt.date.fromisoformat(r["period_end"][:10])
                       + dt.timedelta(days=SHARES_PUBLIC_DAYS)).isoformat()
