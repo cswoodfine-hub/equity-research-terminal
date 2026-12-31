@@ -104,6 +104,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1020761-drug-quality-assurance,2619243,2017-07-21,VAI,Drug Quality Assurance,,fda-inspections
 1020863-drug-quality-assurance,3002807475,2017-04-04,VAI,Drug Quality Assurance,,fda-inspections
 1020864-drug-quality-assurance,3002806390,2017-04-13,NAI,Drug Quality Assurance,,fda-inspections
+1021060-drug-quality-assurance,1000519239,2017-07-19,VAI,Drug Quality Assurance,,fda-inspections
 1021086-drug-quality-assurance,3002807772,2017-07-06,VAI,Drug Quality Assurance,,fda-inspections
 1021100-drug-quality-assurance,3002807097,2017-06-27,NAI,Drug Quality Assurance,,fda-inspections
 1021532-drug-quality-assurance,2510692,2017-08-11,VAI,Drug Quality Assurance,"21 CFR 211.22(a) Authority lacking to review records, investigate errors | 21 CFR 211.67(b) Written procedures not established/followed | 21 CFR 211.68(b) Computer control of master formula records",fda-inspections
@@ -241,6 +242,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1051852-drug-quality-assurance,2518332,2018-03-27,NAI,Drug Quality Assurance,,fda-inspections
 1052209-drug-quality-assurance,1710165,2018-03-30,NAI,Drug Quality Assurance,,fda-inspections
 1053147-drug-quality-assurance,3006785053,2018-04-13,NAI,Drug Quality Assurance,,fda-inspections
+1053187-drug-quality-assurance,2024023,2018-05-18,VAI,Drug Quality Assurance,,fda-inspections
 1053519-drug-quality-assurance,3002806556,2018-05-04,VAI,Drug Quality Assurance,,fda-inspections
 1053644-drug-quality-assurance,3009150119,2018-05-11,NAI,Drug Quality Assurance,,fda-inspections
 1053840-drug-quality-assurance,3003073605,2018-06-01,VAI,Drug Quality Assurance,"21 CFR 211.25(a) GMP Training Frequency | 21 CFR 211.42(c)(10) Aseptic Processing Area | 21 CFR 211.63 Equipment Design, Size and Location | 21 CFR 211.113(b) Procedures for sterile drug products | 21 CFR 211.188(b)(5) In-Process and Laboratory Control Results | 21 CFR 211.192 Investigations of discrepancies, failures",fda-inspections
@@ -359,6 +361,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1070896-drug-quality-assurance,3004896422,2018-10-09,VAI,Drug Quality Assurance,,fda-inspections
 1071082-drug-quality-assurance,3002806964,2018-03-16,VAI,Drug Quality Assurance,,fda-inspections
 1071341-drug-quality-assurance,3007512884,2018-09-25,NAI,Drug Quality Assurance,,fda-inspections
+1071578-drug-quality-assurance,3008853591,2018-11-01,NAI,Drug Quality Assurance,,fda-inspections
 1071865-drug-quality-assurance,3004161218,2018-10-26,VAI,Drug Quality Assurance,,fda-inspections
 1072618-drug-quality-assurance,3003468553,2018-06-14,VAI,Drug Quality Assurance,,fda-inspections
 1072987-drug-quality-assurance,3013584633,2018-11-07,NAI,Drug Quality Assurance,,fda-inspections
@@ -448,6 +451,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1093554-drug-quality-assurance,1317757,2019-06-05,VAI,Drug Quality Assurance,,fda-inspections
 1093610-drug-quality-assurance,3013189568,2019-05-14,NAI,Drug Quality Assurance,,fda-inspections
 1094014-drug-quality-assurance,2510561,2019-05-08,NAI,Drug Quality Assurance,,fda-inspections
+1094231-drug-quality-assurance,2024023,2019-06-12,VAI,Drug Quality Assurance,,fda-inspections
 1094253-drug-quality-assurance,3002840477,2019-05-17,NAI,Drug Quality Assurance,,fda-inspections
 1094501-drug-quality-assurance,3002808208,2018-04-20,VAI,Drug Quality Assurance,,fda-inspections
 1094564-drug-quality-assurance,1112271,2019-06-28,VAI,Drug Quality Assurance,"21 CFR 211.42(d) Penicillin processing area not  kept separate | 21 CFR 211.192 Investigations of discrepancies, failures",fda-inspections
@@ -558,6 +562,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1113084-drug-quality-assurance,3003091951,2019-11-01,NAI,Drug Quality Assurance,,fda-inspections
 1113269-drug-quality-assurance,2513291,2019-10-17,NAI,Drug Quality Assurance,,fda-inspections
 1113435-drug-quality-assurance,3000225055,2019-11-07,NAI,Drug Quality Assurance,,fda-inspections
+1114275-drug-quality-assurance,2024023,2019-12-13,VAI,Drug Quality Assurance,,fda-inspections
 1114590-drug-quality-assurance,3003131136,2019-11-15,NAI,Drug Quality Assurance,,fda-inspections
 1114773-drug-quality-assurance,3002808497,2018-10-26,VAI,Drug Quality Assurance,,fda-inspections
 1115018-drug-quality-assurance,3002808087,2018-05-18,VAI,Drug Quality Assurance,,fda-inspections
@@ -708,6 +713,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1157719-vaccines-and-allergenic-products,1000115571,2021-11-10,VAI,Vaccines and Allergenic Products,,fda-inspections
 1158642-drug-quality-assurance,3006244497,2021-11-23,VAI,Drug Quality Assurance,,fda-inspections
 1159086-drug-quality-assurance,3013189568,2021-12-17,VAI,Drug Quality Assurance,"21 CFR 211.22(d) Procedures not  in writing, fully followed | 21 CFR 211.25(a) Training , Education , Experience overall | 21 CFR 211.58 Buildings not maintained in good state of repair | 21 CFR 211.113(b) Validation lacking for sterile drug products",fda-inspections
+1159374-drug-quality-assurance,1000519239,2021-11-19,NAI,Drug Quality Assurance,,fda-inspections
 1160831-drug-quality-assurance,1000291122,2021-02-26,VAI,Drug Quality Assurance,,fda-inspections
 1161093-drug-quality-assurance,3002806419,2020-01-29,VAI,Drug Quality Assurance,,fda-inspections
 1161256-drug-quality-assurance,3004161147,2022-01-28,VAI,Drug Quality Assurance,"21 CFR 211.22(a) Approve or reject components, products | 21 CFR 211.22(d) Procedures not  in writing, fully followed | 21 CFR 211.42(a) Buildings of Suitable Size, Construction, Location | 21 CFR 211.63 Equipment Design, Size and Location | 21 CFR 211.68(b) Backup file not maintained | 21 CFR 211.103 Actual vs. theoretical yields not determined | 21 CFR 211.110(a) Control procedures to monitor and validate performance | 21 CFR 211.125(d) Destruction of excess labels with lot numbers | 21 CFR 211.130(e) Packaging line inspection before use | 21 CFR 211.142 Written warehousing procedures established/followed | 21 CFR 211.188(a) Accurate reproduction | 21 CFR 211.192 Written record of investigation incomplete | 21 CFR 211.198(b)(2) Complaint Investigation/Follow-Up Findings",fda-inspections
@@ -995,6 +1001,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1230625-drug-quality-assurance,3013358387,2023-01-25,VAI,Drug Quality Assurance,,fda-inspections
 1230688-drug-quality-assurance,2246315,2024-03-18,VAI,Drug Quality Assurance,21 CFR 211.113(b) Procedures for sterile drug products,fda-inspections
 1230849-vaccines-and-allergenic-products,3006525584,2024-06-12,NAI,Vaccines and Allergenic Products,,fda-inspections
+1230864-drug-quality-assurance,3008853591,2024-01-12,VAI,Drug Quality Assurance,,fda-inspections
 1230982-drug-quality-assurance,3008694906,2023-04-21,VAI,Drug Quality Assurance,,fda-inspections
 1231009-drug-quality-assurance,3006785053,2022-09-23,VAI,Drug Quality Assurance,,fda-inspections
 1231042-drug-quality-assurance,3000209735,2024-01-31,NAI,Drug Quality Assurance,,fda-inspections
@@ -1053,11 +1060,13 @@ inspection_id,fei,ended,result,area,citations,source_id
 1243845-drug-quality-assurance,3001670824,2024-04-05,VAI,Drug Quality Assurance,,fda-inspections
 1243875-drug-quality-assurance,3002807938,2022-09-16,VAI,Drug Quality Assurance,,fda-inspections
 1244033-drug-quality-assurance,3002807114,2023-10-26,VAI,Drug Quality Assurance,,fda-inspections
+1244716-drug-quality-assurance,2024023,2024-06-28,VAI,Drug Quality Assurance,,fda-inspections
 1245099-drug-quality-assurance,2131129,2024-06-28,NAI,Drug Quality Assurance,,fda-inspections
 1245306-drug-quality-assurance,3000151819,2023-03-29,VAI,Drug Quality Assurance,,fda-inspections
 1245682-drug-quality-assurance,3008297570,2024-07-12,VAI,Drug Quality Assurance,,fda-inspections
 1245906-drug-quality-assurance,3002808000,2023-05-12,VAI,Drug Quality Assurance,,fda-inspections
 1245942-human-cellular-tissue-and-gene-therapies,3010353512,2024-08-08,VAI,"Human Cellular, Tissue, and Gene Therapies",,fda-inspections
+1246171-drug-quality-assurance,1000519239,2024-05-10,VAI,Drug Quality Assurance,,fda-inspections
 1246180-drug-quality-assurance,3002808341,2023-03-10,VAI,Drug Quality Assurance,,fda-inspections
 1246550-drug-quality-assurance,3007647000,2023-04-07,VAI,Drug Quality Assurance,,fda-inspections
 1246771-drug-quality-assurance,1317757,2024-09-19,NAI,Drug Quality Assurance,,fda-inspections
@@ -1394,6 +1403,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 1314200-vaccines-and-allergenic-products,3004161147,2026-04-22,NAI,Vaccines and Allergenic Products,,fda-inspections
 1315626-drug-quality-assurance,3004864869,2025-05-23,VAI,Drug Quality Assurance,,fda-inspections
 1315750-drug-quality-assurance,3009018997,2025-06-26,VAI,Drug Quality Assurance,,fda-inspections
+1315898-drug-quality-assurance,2024023,2026-05-04,VAI,Drug Quality Assurance,,fda-inspections
 1315938-drug-quality-assurance,3002806556,2025-05-15,VAI,Drug Quality Assurance,,fda-inspections
 1316126-drug-quality-assurance,3003382089,2024-01-26,VAI,Drug Quality Assurance,,fda-inspections
 1316666-drug-quality-assurance,3004708748,2023-06-29,VAI,Drug Quality Assurance,,fda-inspections
@@ -1567,6 +1577,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 572094-drug-quality-assurance,3002807079,2009-03-13,NAI,Drug Quality Assurance,,fda-inspections
 572789-drug-quality-assurance,2242843,2009-04-09,NAI,Drug Quality Assurance,,fda-inspections
 572931-drug-quality-assurance,3002807436,2009-03-19,NAI,Drug Quality Assurance,,fda-inspections
+573000-drug-quality-assurance,1000519239,2009-03-27,NAI,Drug Quality Assurance,,fda-inspections
 573369-drug-quality-assurance,3002808084,2009-03-10,OAI,Drug Quality Assurance,,fda-inspections
 574811-compliance-devices,1033845,2009-03-27,NAI,Compliance: Devices,,fda-inspections
 574811-drug-quality-assurance,1033845,2009-03-27,NAI,Drug Quality Assurance,,fda-inspections
@@ -1731,6 +1742,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 638081-drug-quality-assurance,3003809840,2009-10-30,VAI,Drug Quality Assurance,,fda-inspections
 638139-drug-quality-assurance,3006244497,2009-12-16,VAI,Drug Quality Assurance,,fda-inspections
 638769-drug-quality-assurance,1876582,2010-01-19,OAI,Drug Quality Assurance,"21 CFR 211.22(d) Procedures not  in writing, fully followed | 21 CFR 211.42(a) Buildings of Suitable Size, Construction, Location | 21 CFR 211.42(c)(10)(iv) Environmental Monitoring System | 21 CFR 211.56(c) Written procedures lacking for use of pesticides etc. | 21 CFR 211.58 Buildings not maintained in good state of repair | 21 CFR 211.67(b) Written procedures not established/followed | 21 CFR 211.80(a) Procedures To Be in Writing | 21 CFR 211.142 Written warehousing procedures established/followed | 21 CFR 211.192 Written record of investigation incomplete | 21 CFR 211.194(a)(8) Second person sign off",fda-inspections
+638781-drug-quality-assurance,1000519239,2010-01-13,NAI,Drug Quality Assurance,,fda-inspections
 639034-compliance-devices,1021343,2010-01-19,OAI,Compliance: Devices,21 CFR 820.70(a) Process control procedures | 21 CFR 820.70(a) Production processes | 21 CFR 820.75(a) Documentation | 21 CFR 820.100(a)(6) Dissemination of problem information,fda-inspections
 639034-drug-quality-assurance,1021343,2010-01-19,OAI,Drug Quality Assurance,21 CFR 211.110(a) Control procedures to monitor and validate performance | 21 CFR 211.110(b) In-process materials specifications,fda-inspections
 639503-drug-quality-assurance,3000210838,2010-01-21,VAI,Drug Quality Assurance,21 CFR 211.182 Written records kept in individual logs | 21 CFR 211.198(b)(3) Determination not to conduct investigation of complaint,fda-inspections
@@ -1783,6 +1795,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 655446-drug-quality-assurance,3002806757,2010-04-01,VAI,Drug Quality Assurance,,fda-inspections
 655482-drug-quality-assurance,2242829,2010-04-28,VAI,Drug Quality Assurance,"21 CFR 211.192 Investigations of discrepancies, failures | 21 CFR 314.81(b)(1)(ii) Failure to meet specifications",fda-inspections
 655499-drug-quality-assurance,3005987757,2010-04-01,VAI,Drug Quality Assurance,,fda-inspections
+657426-drug-quality-assurance,2024023,2010-03-10,NAI,Drug Quality Assurance,,fda-inspections
 657721-drug-quality-assurance,1925262,2010-04-16,NAI,Drug Quality Assurance,,fda-inspections
 658300-drug-quality-assurance,3002808846,2010-04-01,VAI,Drug Quality Assurance,,fda-inspections
 659007-blood-and-blood-products,3002270322,2010-04-01,VAI,Blood and Blood Products,,fda-inspections
@@ -1981,6 +1994,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 728831-drug-quality-assurance,1810189,2011-06-03,NAI,Drug Quality Assurance,,fda-inspections
 728837-drug-quality-assurance,3001599766,2011-04-28,VAI,Drug Quality Assurance,,fda-inspections
 729112-drug-quality-assurance,3001610451,2011-05-20,VAI,Drug Quality Assurance,,fda-inspections
+729152-drug-quality-assurance,2024023,2011-06-14,NAI,Drug Quality Assurance,,fda-inspections
 729174-drug-quality-assurance,3002781621,2011-05-19,VAI,Drug Quality Assurance,,fda-inspections
 729379-drug-quality-assurance,3002807337,2011-05-06,NAI,Drug Quality Assurance,,fda-inspections
 729681-drug-quality-assurance,3003113148,2011-06-15,VAI,Drug Quality Assurance,,fda-inspections
@@ -1998,6 +2012,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 732379-drug-quality-assurance,1925262,2011-05-25,NAI,Drug Quality Assurance,,fda-inspections
 732886-compliance-devices,1021343,2011-06-17,VAI,Compliance: Devices,"21 CFR 820.20(c) Management review - defined interval, sufficient frequency | 21 CFR 820.22 Quality audits - Lack of or inadequate procedures | 21 CFR 820.30(b) Design plans - Lack of or  inadequate | 21 CFR 820.75(a) Documentation",fda-inspections
 732886-drug-quality-assurance,1021343,2011-06-17,OAI,Drug Quality Assurance,"21 CFR 211.22(d) Procedures not  in writing, fully followed | 21 CFR 211.25(a) Training--operations, GMPs, written procedures | 21 CFR 211.42(a) Buildings of Suitable Size, Construction, Location | 21 CFR 211.42(c) Defined areas of adequate size for operations | 21 CFR 211.63 Equipment Design, Size and Location | 21 CFR 211.67(b) Written procedures not established/followed | 21 CFR 211.110(a) Control procedures to monitor and validate performance | 21 CFR 211.160(a) Deviations from laboratory control requirements | 21 CFR 211.166(a) Lack of written stability program | 21 CFR 211.192 Extent of discrepancy, failure  investigations | 21 CFR 211.192 Investigations of discrepancies, failures | 21 CFR 211.192 Written record of investigation incomplete | 21 CFR 314.81(b)(1)(ii) Failure to meet specifications",fda-inspections
+732994-drug-quality-assurance,1000519239,2011-07-07,NAI,Drug Quality Assurance,,fda-inspections
 733195-drug-quality-assurance,3003382089,2011-06-17,VAI,Drug Quality Assurance,,fda-inspections
 733748-drug-quality-assurance,1216602,2011-07-18,VAI,Drug Quality Assurance,"21 CFR 211.25(a) Training , Education , Experience overall | 21 CFR 211.63 Equipment Design, Size and Location | 21 CFR 211.84(d)(6) Microbiological Contamination Exam | 21 CFR 211.113(b) Procedures for sterile drug products | 21 CFR 211.160(a) Following/documenting laboratory controls | 21 CFR 211.160(b) Scientifically sound laboratory controls | 21 CFR 211.192 Investigations of discrepancies, failures | 21 CFR 314.81(b)(1)(ii) Contamination, chemical or physical change, deterioration",fda-inspections
 733806-drug-quality-assurance,3003065803,2011-06-21,VAI,Drug Quality Assurance,,fda-inspections
@@ -2120,6 +2135,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 764250-drug-quality-assurance,2650089,2012-01-19,NAI,Drug Quality Assurance,,fda-inspections
 764310-drug-quality-assurance,1824725,2012-01-25,VAI,Drug Quality Assurance,,fda-inspections
 764501-drug-quality-assurance,3003583056,2012-01-26,NAI,Drug Quality Assurance,,fda-inspections
+764964-drug-quality-assurance,2024023,2012-01-20,VAI,Drug Quality Assurance,,fda-inspections
 765637-drug-quality-assurance,3002989591,2012-02-02,VAI,Drug Quality Assurance,21 CFR 211.110(a) Written in-process control procedures,fda-inspections
 765937-drug-quality-assurance,3008705620,2012-01-06,VAI,Drug Quality Assurance,,fda-inspections
 766688-drug-quality-assurance,3005564767,2012-01-18,NAI,Drug Quality Assurance,,fda-inspections
@@ -2133,6 +2149,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 769902-drug-quality-assurance,1940118,2012-02-29,NAI,Drug Quality Assurance,,fda-inspections
 770005-drug-quality-assurance,3002807003,2012-02-10,NAI,Drug Quality Assurance,,fda-inspections
 770058-compliance-devices,3006244497,2011-11-22,NAI,Compliance: Devices,,fda-inspections
+770485-drug-quality-assurance,1000519239,2012-02-22,VAI,Drug Quality Assurance,,fda-inspections
 770948-drug-quality-assurance,2242829,2012-03-07,OAI,Drug Quality Assurance,21 CFR 211.113(b) Validation lacking for sterile drug products,fda-inspections
 771754-drug-quality-assurance,3003623839,2012-01-24,VAI,Drug Quality Assurance,,fda-inspections
 772032-drug-quality-assurance,3009389940,2012-02-17,NAI,Drug Quality Assurance,,fda-inspections
@@ -2329,6 +2346,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 814484-drug-quality-assurance,2242829,2013-01-17,NAI,Drug Quality Assurance,,fda-inspections
 815472-drug-quality-assurance,3004362706,2012-12-12,NAI,Drug Quality Assurance,,fda-inspections
 815514-drug-quality-assurance,3002929455,2013-01-14,NAI,Drug Quality Assurance,,fda-inspections
+815983-drug-quality-assurance,2024023,2013-01-28,NAI,Drug Quality Assurance,,fda-inspections
 816103-drug-quality-assurance,3007140727,2013-01-17,VAI,Drug Quality Assurance,,fda-inspections
 817083-drug-quality-assurance,3004977184,2013-02-01,VAI,Drug Quality Assurance,,fda-inspections
 817177-drug-quality-assurance,3007141183,2012-12-13,NAI,Drug Quality Assurance,,fda-inspections
@@ -2377,6 +2395,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 826803-drug-quality-assurance,2011068,2013-04-02,NAI,Drug Quality Assurance,,fda-inspections
 827247-drug-quality-assurance,3006563584,2013-04-12,VAI,Drug Quality Assurance,,fda-inspections
 827273-drug-quality-assurance,3002996751,2013-04-17,NAI,Drug Quality Assurance,,fda-inspections
+827287-drug-quality-assurance,1000519239,2013-04-12,NAI,Drug Quality Assurance,,fda-inspections
 827578-drug-quality-assurance,3003262904,2013-04-25,VAI,Drug Quality Assurance,,fda-inspections
 827737-drug-quality-assurance,3003583056,2013-03-15,VAI,Drug Quality Assurance,,fda-inspections
 827757-drug-quality-assurance,3006942691,2013-03-15,NAI,Drug Quality Assurance,,fda-inspections
@@ -2740,6 +2759,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 902520-drug-quality-assurance,1000513211,2014-10-16,VAI,Drug Quality Assurance,"21 CFR 211.192 Investigations of discrepancies, failures | 21 CFR 314.80(b) Failure to develop written procedures | 21 CFR 314.80(c)(1)(i) Late submission of 15-day report",fda-inspections
 902814-drug-quality-assurance,3002806873,2014-11-07,NAI,Drug Quality Assurance,,fda-inspections
 902815-drug-quality-assurance,3002929455,2014-11-10,VAI,Drug Quality Assurance,,fda-inspections
+903179-drug-quality-assurance,2024023,2014-11-07,VAI,Drug Quality Assurance,,fda-inspections
 903203-drug-quality-assurance,2242829,2014-11-04,NAI,Drug Quality Assurance,,fda-inspections
 903362-drug-quality-assurance,3005949964,2014-11-07,NAI,Drug Quality Assurance,,fda-inspections
 903424-drug-quality-assurance,3004134577,2014-09-26,VAI,Drug Quality Assurance,,fda-inspections
@@ -2965,6 +2985,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 952513-drug-quality-assurance,3002806546,2015-11-20,VAI,Drug Quality Assurance,21 CFR 211.42(c)(10)(iv) Environmental Monitoring System | 21 CFR 211.46(b) Equipment for Environmental Control | 21 CFR 211.58 Buildings not maintained in good state of repair | 21 CFR 211.100(a) Absence of Written Procedures | 21 CFR 211.100(b) Procedure Deviations Recorded and Justified | 21 CFR 211.100(b) SOPs not followed / documented,fda-inspections
 952968-compliance-devices,3003195501,2015-12-10,NAI,Compliance: Devices,"21 CFR 820.20(c) Management review - defined interval, sufficient frequency",fda-inspections
 953293-drug-quality-assurance,3000215659,2015-10-29,NAI,Drug Quality Assurance,,fda-inspections
+953881-drug-quality-assurance,1000519239,2015-12-03,NAI,Drug Quality Assurance,,fda-inspections
 954213-compliance-devices,1000208912,2015-12-17,NAI,Compliance: Devices,,fda-inspections
 954213-drug-quality-assurance,1000208912,2015-12-17,NAI,Drug Quality Assurance,,fda-inspections
 954340-blood-and-blood-products,1810189,2015-11-12,VAI,Blood and Blood Products,,fda-inspections
@@ -2993,6 +3014,7 @@ inspection_id,fei,ended,result,area,citations,source_id
 960794-drug-quality-assurance,3007135117,2016-01-29,NAI,Drug Quality Assurance,,fda-inspections
 961008-drug-quality-assurance,3006577728,2016-03-03,VAI,Drug Quality Assurance,,fda-inspections
 961153-drug-quality-assurance,3009856092,2016-02-18,NAI,Drug Quality Assurance,,fda-inspections
+961372-drug-quality-assurance,2024023,2016-02-25,VAI,Drug Quality Assurance,,fda-inspections
 961572-drug-quality-assurance,3004967045,2016-02-19,NAI,Drug Quality Assurance,,fda-inspections
 961626-drug-quality-assurance,1036761,2016-01-21,NAI,Drug Quality Assurance,,fda-inspections
 961772-drug-quality-assurance,3008203661,2015-12-04,NAI,Drug Quality Assurance,,fda-inspections

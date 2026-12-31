@@ -35,7 +35,7 @@ export const DOES = {
   test: "tests",
   release: "releases",
 };
-const RECORD = {US: "US", EU: "EU", Asia: "Asian", World: "company"};
+const RECORD = {US: "US", EU: "EU", Asia: "Asian", China: "China", World: "company"};
 /** Steps that happen at a treatment centre, and those that send something to or from one. */
 export const AT_CENTRE = new Set(["collect", "give"]);
 const MOVES = {collect: -1, ship: 1, give: 1};

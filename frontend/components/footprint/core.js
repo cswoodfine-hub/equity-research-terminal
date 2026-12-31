@@ -714,11 +714,11 @@ export function doing(site, sure = false) {
   return null;
 }
 
-/** Whose register names this plant for a medicine, where no US source does. */
+const ELSEWHERE = [["EU", "the EU"], ["China", "China"], ["Asia", "Taiwan or Singapore"]];
+/** Whose record names this plant for a medicine, where no US source does. */
 export function onlyFor(m) {
   if (m.markets.has("US") || m.markets.has("World")) return "";
-  const asia = m.markets.has("Asia") ? "Taiwan or Singapore" : "";
-  return m.markets.has("EU") ? `the EU${asia && `, ${asia}`}` : asia;
+  return ELSEWHERE.filter(([key]) => m.markets.has(key)).map(([, says]) => says).join(", ");
 }
 
 /** Whether another site on file does any of the same steps for the same medicine. */
@@ -744,13 +744,13 @@ export function matters(page, s) {
   return (sells.length ? sells : lit).slice(0, 3);
 }
 
-/** Each product on sale with where it is made for the US and the rate that country meets.
- * ``named`` are plants a US source names, ``eu`` plants only the EU register does, ``asia``
- * plants only a licence in Taiwan or Singapore does. Plants in one town are one place, with
- * how many there are, and so are the many plants alike that a country has (``wide``). */
-export function supply(page) {
+/** Where one product is made for the US and the rate that country meets. ``named`` are plants a
+ * US source names, ``eu`` plants only the EU register does, ``asia`` plants only a licence in
+ * Taiwan or Singapore does. Plants in one town are one place, with how many there are, and so
+ * are the many plants alike that a country has (``wide``). */
+export function supplyOf(page, p) {
   const rate = (code) => (page.tariff.countries[code] || {}).rate;
-  const places = (p, ids) => {
+  const places = (ids) => {
     const out = new Map(), many = new Set(p.sites.filter((x) => x.sole === SPREAD).map((x) => x.site));
     for (const x of ids.map((id) => siteOf(page, id)).filter(Boolean)) {
       const wide = many.has(x.id), at = wide ? `Across ${inWords(x.country_name)}` : town(x);
@@ -760,10 +760,14 @@ export function supply(page) {
     }
     return [...out.values()];
   };
+  return {key: p.key, name: p.name, revenue: p.revenue,
+    named: places(p.us_named), eu: places(p.eu_only), asia: places(p.asia_only), allowed: places(p.allowed),
+    origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))};
+}
+/** The same for each product with sales on file. */
+export function supply(page) {
   return page.products.filter((p) => p.revenue && [p.us_named, p.eu_only, p.asia_only, p.origin, p.allowed].some((x) => x.length))
-    .map((p) => ({key: p.key, name: p.name, revenue: p.revenue,
-      named: places(p, p.us_named), eu: places(p, p.eu_only), asia: places(p, p.asia_only), allowed: places(p, p.allowed),
-      origin: p.origin.map((code) => ({code, name: (page.countries.find((c) => c.code === code) || {name: code}).name, rate: rate(code)}))}));
+    .map((p) => supplyOf(page, p));
 }
 
 /** Two round figures to show how large a mark is. */

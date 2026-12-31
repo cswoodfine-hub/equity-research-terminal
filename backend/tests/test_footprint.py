@@ -223,6 +223,7 @@ def test_an_only_plant_needs_the_sources_words(tmp_path):
     ("We rely entirely on MannKind to manufacture Tyvaso DPI", True),
     ("We manufacture our entire supply of Orenitram without an approved back-up site.", True),
     ("one of two manufacturing facilities for VIMIZIM", True),
+    ("we have dual sourcing for the APIs for all three of our PMO commercial products", True),
     ("We manufacture Orenitram drug product at this location.", False),
 ])
 def test_how_a_company_says_there_is_no_other_plant(quote, says):
@@ -699,6 +700,13 @@ def test_a_supplier_in_china_is_said_to_make_what_it_makes():
     assert words._there(page, [site]).endswith("Asymchem, which makes Pylarify.")
 
 
+def test_a_medicine_made_in_china_is_told_by_the_part_made_there(page):
+    """Brinsupri's tablets are made in Canada, so nothing may read as all of it made there."""
+    assert page("SNY")["answers"]["china"]["more"].endswith(
+        "are in China, and the active ingredient of Brinsupri, sold in the US, is made there.")
+    assert "are in China, and part or all of Akeega, " in page("JNJ")["answers"]["china"]["lead"]
+
+
 # --- regulators ------------------------------------------------------------------------------
 
 def test_one_plant_reaches_three_covered_companies(page):
@@ -945,6 +953,28 @@ def test_a_decision_is_said_once_and_finds_a_row_kept_for_two_brands(ahead, monk
                               "confirmed", None, None))
     assert [(d["product"], d["key"]) for d in due] == [("Vimizim / Vimizim Sub", "638")]
     assert "novato-biomarin" in due[0]["sites"]
+
+
+def test_a_plant_that_makes_it_for_china_is_not_the_one_fda_decides_on(ahead, monkeypatch):
+    real = footprint.load
+    monkeypatch.setattr(footprint, "load", lambda *a: {
+        k: [{**r, "market": "China"} if k == "links" and r["asset_id"] == "638" else r
+            for r in rows] for k, rows in real(*a).items()})
+    got, due = ahead("BMRN", (638, "Vimizim PDUFA, Morquio syndrome", "2027-04-01", "confirmed",
+                              None, None))
+    assert [d["sites"] for d in due] == [[]]
+    assert got["gaps"][-1].endswith("not on file: Vimizim (by 1 April 2027).")
+    vimizim = next(p for p in got["products"] if p["name"] == "Vimizim")
+    assert not (vimizim["asia_only"] or vimizim["us_named"] or vimizim["eu_only"])
+    assert next(m["say"] for m in got["chain"]["medicines"] if m["name"] == "Vimizim").endswith(
+        "for China. FDA decides by 1 Apr 2027, and no plant for the US is on file.")
+
+
+def test_another_companys_rejection_is_told_as_news_of_the_plant(page):
+    told = {t: [c["title"] for c in page(t)["changed"] if "Zynyz" in c["title"]]
+            for t in ("INCY", "REGN")}
+    assert told == {"INCY": ["FDA rejected Zynyz in lung cancer"],
+                    "REGN": ["Bloomington: FDA rejected Zynyz in lung cancer"]}
 
 
 def test_every_project_state_has_a_mark_on_the_map():

@@ -412,6 +412,7 @@ test("a plant no US source names says whose register does", () => {
   const says = (...markets) => core.onlyFor({markets: new Set(markets)});
   assert.deepEqual([says("US"), says("EU", "US"), says("World", "Asia"), says()], ["", "", "", ""]);
   assert.deepEqual([says("EU"), says("Asia"), says("Asia", "EU")], ["the EU", "Taiwan or Singapore", "the EU, Taiwan or Singapore"]);
+  assert.deepEqual([says("China"), says("China", "US")], ["China", ""]);
 });
 
 test("the summary names the page's own three, or the first three a filter leaves", () => {

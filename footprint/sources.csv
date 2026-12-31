@@ -33,6 +33,7 @@ arct-8k-20261105,filing,Arcturus,Arcturus,Results release for the quarter to Sep
 argx-20f-2025,filing,argenx,argenx,Form 20-F for 2025,2026-03-19,dated,https://www.sec.gov/Archives/edgar/data/1697862/000169786226000032/argx-20251231.htm,2026-12-29
 argx-6k-20261216,filing,argenx,argenx,argenx completes the purchase of Unnatural Products,2026-12-16,dated,https://www.sec.gov/Archives/edgar/data/1697862/000110465926137865/tm2632000d1_6k.htm,2026-12-28
 arwr-10k-2026,filing,Arrowhead,Arrowhead,Form 10-K for the year to September 2026,2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/879407/000087940726000078/arwr-20260930.htm,2026-12-29
+arwr-agilent-20250807,filing,Arrowhead,Arrowhead,"Supply contract with Agilent of 7 August 2025, exhibit 10.56",2026-11-12,dated,https://www.sec.gov/Archives/edgar/data/879407/000087940726000078/arwr-20260930xex1056.htm,2026-12-30
 atra-10k-2025,filing,Atara,Atara,Form 10-K for 2025,2026-03-16,dated,https://www.sec.gov/Archives/edgar/data/1604464/000119312526108361/atra-20251231.htm,2026-12-29
 atra-10q-2026q3,filing,Atara,Atara,Form 10-Q for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1604464/000110465926125192/tmb-20260930x10q.htm,2026-12-28
 atra-8k-20261110,filing,Atara,Atara,Results release for the quarter to September 2026,2026-11-10,dated,https://www.sec.gov/Archives/edgar/data/1604464/000110465926125171/tmb-20261110x8k.htm,2026-12-28
@@ -559,6 +560,7 @@ ema-xolair,regulator,EMA,European Medicines Agency,"Product information, Annex I
 ema-xultophy,regulator,EMA,European Medicines Agency,"Product information, Annex II: Xultophy",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/xultophy-epar-product-information_en.pdf,2026-12-28
 ema-yervoy,regulator,EMA,European Medicines Agency,"Product information, Annex II: Yervoy",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/yervoy-epar-product-information_en.pdf,2026-12-28
 ema-yescarta,regulator,EMA,European Medicines Agency,"Product information, Annex II: Yescarta",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/yescarta-epar-product-information_en.pdf,2026-12-28
+ema-yeytuo,regulator,EMA,European Medicines Agency,"Product information, Annex II: Yeytuo",2026-08-26,dated,https://www.ema.europa.eu/en/documents/product-information/yeytuo-epar-product-information_en.pdf,2026-12-30
 ema-zaltrap,regulator,EMA,European Medicines Agency,"Product information, Annex II: Zaltrap",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/zaltrap-epar-product-information_en.pdf,2026-12-28
 ema-zavicefta,regulator,EMA,European Medicines Agency,"Product information, Annex II: Zavicefta",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/zavicefta-epar-product-information_en.pdf,2026-12-28
 ema-zeffix,regulator,EMA,European Medicines Agency,"Product information, Annex II: Zeffix",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/zeffix-epar-product-information_en.pdf,2026-12-28
@@ -577,6 +579,7 @@ ema-zynyz,regulator,EMA,European Medicines Agency,"Product information, Annex II
 ema-zytiga,regulator,EMA,European Medicines Agency,"Product information, Annex II: Zytiga",2026-10-08,dated,https://www.ema.europa.eu/en/documents/product-information/zytiga-epar-product-information_en.pdf,2026-12-28
 eurofound-pfe-catania-20260707,government,Eurofound,Eurofound,Pfizer job cuts at Catania,2026-07-07,dated,https://apps.eurofound.europa.eu/restructuring-events/detail/300721,2026-12-29
 evansville-living-20250128,press,Evansville Living,Evansville Living,Inside AstraZeneca at Mount Vernon,2025-01-28,dated,https://www.evansvilleliving.com/?p=38511,2026-12-28
+evotec-6k-20261105,filing,Evotec,Evotec,Results release for the nine months to September 2026,2026-11-05,dated,https://www.sec.gov/Archives/edgar/data/0001412558/000110465926123049/tm2629114d1_ex99-2.htm,2026-12-30
 exel-10k-2025,filing,Exelixis,Exelixis,Form 10-K for 2025,2026-02-10,dated,https://www.sec.gov/Archives/edgar/data/939767/000093976726000021/exel-20260102.htm,2026-12-29
 exel-10q-2026q3,filing,Exelixis,Exelixis,Form 10-Q for the quarter to September 2026,2026-10-29,dated,https://www.sec.gov/Archives/edgar/data/939767/000093976726000116/exel-20261002.htm,2026-12-28
 fact-accredited,register,Foundation for the Accreditation of Cellular Therapy,Foundation for the Accreditation of Cellular Therapy,Accredited organisations,,living,https://accredited.factglobal.org/,2026-12-29
@@ -590,9 +593,11 @@ fda-crysvita-approval,regulator,FDA,US Food and Drug Administration,"Approval le
 fda-elevidys-approval,regulator,FDA,US Food and Drug Administration,"Approval letter for Elevidys, BLA 125781",2023-06-22,dated,https://fda.gov/media/169715/download,2026-12-29
 fda-fayuvi-approval,regulator,FDA,US Food and Drug Administration,"Approval letter for Fayuvi, BLA 125845",2026-09-17,dated,https://www.fda.gov/media/194921/download,2026-12-29
 fda-genglycos-approval,regulator,FDA,US Food and Drug Administration,"Approval letter for Genglycos, BLA 125858",2026-08-19,dated,https://www.fda.gov/media/194371/download,2026-12-29
+fda-idvynso-chemistry,regulator,FDA,US Food and Drug Administration,"Chemistry review of Idvynso, NDA 216964",2026-03-19,dated,https://www.accessdata.fda.gov/drugsatfda_docs/nda/2026/216964s000ChemR.pdf,2026-10-03
 fda-inspections,regulator,FDA,US Food and Drug Administration,"Data dashboard, inspections dataset",2026-12-28,living,https://datadashboard.fda.gov/oii/cd/inspections.htm,2026-12-28
 fda-kresladi-approval,regulator,FDA,US Food and Drug Administration,"Approval letter for Kresladi, BLA 125806",2026-03-26,dated,https://www.fda.gov/media/191723/download,2026-12-29
 fda-mnexspike-basis,regulator,FDA,US Food and Drug Administration,"Summary basis for regulatory action, mNEXSPIKE, BLA 125835",2025-05-30,dated,https://www.fda.gov/media/187164/download,2026-12-29
+fda-ndc,register,FDA,US Food and Drug Administration,"National Drug Code directory, unfinished drugs",2026-12-29,living,https://open.fda.gov/apis/drug/ndc/,2026-12-30
 fda-register,register,FDA,US Food and Drug Administration,Drug Establishments Current Registration Site,2026-12-28,living,https://www.fda.gov/drugs/drug-approvals-and-databases/drug-establishments-current-registration-site,2026-12-28
 fda-rems-20250626,regulator,US FDA,US FDA,FDA ends the safety programme for autologous CAR-T therapies,2025-06-26,dated,https://www.fda.gov/vaccines-blood-biologics/safety-availability-biologics/fda-eliminates-risk-evaluation-and-mitigation-strategies-rems-autologous-chimeric-antigen-receptor,2026-12-29
 fda-unituxin-review,regulator,FDA,US Food and Drug Administration,"Cross-discipline review of Unituxin, BLA 125516",2015,dated,https://www.accessdata.fda.gov/drugsatfda_docs/nda/2015/125516Orig1s000CrossR.Pdf,2026-12-29
@@ -704,6 +709,9 @@ gsk-6k-20260728-cambridge,filing,GSK,GSK,GSK to open a research centre in Cambri
 gsk-6k-20261028,filing,GSK,GSK,Results release for the nine months to September 2026,2026-10-28,dated,https://www.sec.gov/Archives/edgar/data/1131399/000165495426009181/a6993a.htm,2026-12-28
 gsk-tax-2025,company,GSK,GSK,Country-by-country tax report for 2025,2026-06-25,dated,https://www.gsk.com/media/imgnjtue/gsk-cbcr-data-2025.pdf,2026-12-29
 halozyme-10k-2025,filing,Halozyme,Halozyme,Form 10-K for 2025,2026-02-17,dated,https://www.sec.gov/Archives/edgar/data/0001159036/000115903626000024/halo-20251231.htm,2026-12-29
+hcm-20f-2025,filing,HUTCHMED,HUTCHMED,Form 20-F for 2025,2026-03-05,dated,https://www.sec.gov/Archives/edgar/data/1648257/000110465926023822/hcm-20251231x20f.htm,2026-12-30
+hcm-6k-20250114,filing,HUTCHMED,HUTCHMED,Announcement on Orpathys of 14 January 2025,2025-01-14,dated,https://www.sec.gov/Archives/edgar/data/1648257/000164825725000004/hcm-20250114xex99d1.htm,2026-12-30
+hcm-6k-20260730,filing,HUTCHMED,HUTCHMED,Results release for the half year to June 2026,2026-07-30,dated,https://www.sec.gov/Archives/edgar/data/1648257/000110465926088458/hcm-20260730xex99d1.htm,2026-12-30
 hemgenix-centres,company,CSL Behring,CSL Behring,Hemgenix: find a treatment centre,,living,https://www.hemgenix.com/support/find-treatment-center,2026-12-29
 hipa-sny-20200917,government,Hungarian Investment Promotion Agency,Hungarian Investment Promotion Agency,Sanofi's injections plant at Csanyikvölgy grows,2020-09-17,dated,https://hipa.hu/another-development-in-one-of-europe-s-most-modern-injection-production-plants-in-csanyikvolgy,2026-12-29
 hsa-products,regulator,Singapore HSA,"Health Sciences Authority, data.gov.sg",Listing of registered therapeutic products,,living,https://data.gov.sg/datasets/d_767279312753558cbf19d48344577084/view,2026-12-29
@@ -1183,6 +1191,7 @@ nbix-10q-2026q3,filing,Neurocrine,Neurocrine,Form 10-Q for the quarter to Septem
 nc-warn-2026,government,North Carolina Department of Commerce,North Carolina Department of Commerce,Layoff notices filed in 2026,,living,https://www.commerce.nc.gov/data-tools-reports/labor-market-data-tools/workforce-warn-reports/report-workforce-warn-summary-list-2026,2026-12-29
 novo-holdings-20241218,company,Novo Holdings,Novo Holdings,Novo Holdings completes acquisition of Catalent,2024-12-18,dated,https://novoholdings.com/news/novo-holdings-completes-acquisition-of-catalent,2026-12-28
 ntla-10k-2025,filing,Intellia,Intellia,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1652130/000119312526076550/ntla-20251231.htm,2026-12-29
+nuvl-10k-2025,filing,GSK,"Nuvalent, now part of GSK",Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1861560/000119312526073317/nuvl-20251231.htm,2026-12-30
 nvo-20f-2025,filing,Novo Nordisk,Novo Nordisk,Form 20-F for 2025,2026-02-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000035327826000012/nvo-20251231.htm,2026-12-28
 nvo-6k-20261005,filing,Novo Nordisk,Novo Nordisk,FDA takes longer over denecimig,2026-10-05,dated,https://www.sec.gov/Archives/edgar/data/353278/000117184326006374/f6k_100226.htm,2026-12-29
 nvo-6k-20261104,filing,Novo Nordisk,Novo Nordisk,Report on the nine months to September 2026,2026-11-04,dated,https://www.sec.gov/Archives/edgar/data/353278/000162828026069805/caq32026.htm,2026-12-28
@@ -1301,6 +1310,8 @@ vygr-10k-2025,filing,Voyager,Voyager,Form 10-K for 2025,2026-03-09,dated,https:/
 vygr-10q-2026q3,filing,Voyager,Voyager,Form 10-Q for the quarter to September 2026,2026-11-05,dated,https://www.sec.gov/Archives/edgar/data/1640266/000119312526449719/vygr-20260930.htm,2026-12-28
 wave-lexington-lease-2016,filing,Wave Life Sciences,Wave Life Sciences,Lease of the Lexington plant,2016-09,dated,https://www.sec.gov/Archives/edgar/data/1631574/000119312516720779/d261915dex101.htm,2026-12-29
 wftv-otarmeni-20261120,press,Nemours Children's Hospital,WFTV,Nemours Children's Hospital offers new gene therapy for child hearing loss,2026-11-20,dated,https://www.wftv.com/news/local/nemours-childrens-hospital-offers-new-gene-therapy-child-hearing-loss/Y5U2XPFTUREIXE2WQZE2RYOMDY/,2026-12-29
+who-ha810,register,WHO,World Health Organization,"Prequalified medicine HA810, lenacapavir tablets",2025-10-06,living,https://extranet.who.int/prequal/medicines/ha810,2026-12-04
+who-ha811,register,WHO,World Health Organization,"Prequalified medicine HA811, lenacapavir injection",2025-10-06,living,https://extranet.who.int/prequal/medicines/ha811,2026-12-04
 wve-10k-2025,filing,Wave Life Sciences,Wave Life Sciences,Form 10-K for 2025,2026-02-26,dated,https://www.sec.gov/Archives/edgar/data/1631574/000119312526073472/wve-20251231.htm,2026-12-29
 wve-10q-2026q3,filing,Wave Life Sciences,Wave Life Sciences,Form 10-Q for the quarter to September 2026,2026-10-27,dated,https://www.sec.gov/Archives/edgar/data/1631574/000119312526432714/wve-20260930.htm,2026-12-28
 xinhua-nvo-tianjin-20250709,press,Xinhua,Xinhua,Novo invests in Tianjin,2025-07-09,dated,https://investinchina.chinadaily.com.cn/s/202507/09/WS6870b7a0498edec913cdddeb/danish-pharmaceutical-giant-invests-heavily-in-expansion-of-its-facility-in-chinas-tianjin.html,2026-12-29

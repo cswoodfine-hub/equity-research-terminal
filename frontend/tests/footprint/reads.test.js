@@ -36,6 +36,20 @@ test("a warning newer than FDA's last visit is what is said, and a newer visit i
   assert.deepEqual([first.title, first.line.slice(0, 9)], ["Rivermouth: serious FDA findings", "Aug 2026."]);
 });
 
+test("plants in China are told with all they make, and with which of it a US record names", () => {
+  const p = page();
+  p.china.bars[0].share = 0.05;
+  for (const id of ["north", "river"]) site(p, id).country = "CN";
+  const told = (...us) => {
+    p.china.to_us = us;
+    const {title, line} = reads(p).find((r) => r.title.includes(" in China"));
+    assert.equal(title, "2 plants in China for Alphamab and Betazol");
+    return line.split(". ").pop();
+  };
+  assert.deepEqual([told("Betazol"), told("Alphamab", "Betazol"), told()], [
+    "Only Betazol is on a US record.", "Named on a US record.", "None is known to supply the US."]);
+});
+
 test("a failed plant that makes nothing on sale says what it is on the record for", () => {
   const only = {stage: "planned", sole: "only", counted: false}, off = (x) => x.links.filter((l) => !l.mine);
   const use = (x, p, step, more) => {

@@ -483,7 +483,7 @@ function whichSales(page, p, m) {
 }
 /** Where the US supply is made, by whose word, and the rate a medicine made there would meet. */
 function forUS(page, p) {
-  const row = core.supply(page).find((q) => q.key === p.key) || {named: [], eu: [], asia: [], origin: [], allowed: []},
+  const row = core.supplyOf(page, p),
     [some, who] = row.named.length
       ? [row.named, "A US source names"]
       : row.eu.length
