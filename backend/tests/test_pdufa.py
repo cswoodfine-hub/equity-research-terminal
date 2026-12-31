@@ -400,3 +400,16 @@ def test_a_page_that_gives_no_text_is_tried_again_while_the_release_is_new(tmp_p
     assert not asked and not conn.execute("SELECT COUNT(*) FROM pdufa_reads").fetchone()[0]
     pdufa.extract(db_file, today=dt.date(2026, 8, 14))
     assert conn.execute("SELECT outcome FROM pdufa_reads").fetchone()[0] == "skipped"
+
+
+def test_a_row_under_the_name_the_release_gives_in_brackets_is_the_same_decision(tmp_path):
+    db_file = tmp_path / "n.db"
+    db.init(db_file)
+    seed.load_companies(db_file)
+    held = catalysts.add_catalyst(db_file, "ATRA", "PDUFA", "2027-03-31",
+                                  "Tab-cel PDUFA, EBV-positive post-transplant lymphoproliferative disease")
+    conn = db.get_connection(db_file)
+    text = "The resubmitted Tabelecleucel (Tab-cel®) application has been accepted."
+    assert pdufa.already_dated(conn, "ATRA", "tabelecleucel", "2027-03-31", text) == held
+    assert pdufa.already_dated(conn, "ATRA", "tabelecleucel", "2027-03-31") is None
+    assert pdufa.already_dated(conn, "ATRA", "tabelecleucel", "2027-04-01", text) is None

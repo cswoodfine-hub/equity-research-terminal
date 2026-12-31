@@ -385,7 +385,7 @@ def record_read(conn, filing: dict, outcome: str, detail: str | None) -> None:
     conn.commit()
 
 
-def already_dated(conn, ticker: str, product: str, date: str) -> int | None:
+def already_dated(conn, ticker: str, product: str, date: str, document: str = "") -> int | None:
     """The id of a pending decision already on file for this company, product and date.
 
     A company restates its goal date in later filings, and each filing has its own URL,
@@ -408,6 +408,11 @@ def already_dated(conn, ticker: str, product: str, date: str) -> int | None:
         # A release says "mezigdomide" where the row says "Mezigdomide (CC-92480)", and
         # "Lonvo-z" where it says the generic: one name inside the other, or the asset's.
         names = [head, row["brand_name"], row["generic_name"], row["internal_code"]]
+        # Or the name the row goes by is in the document: Atara's release says
+        # "Tabelecleucel (Tab-cel)" and the row entered by hand says "Tab-cel".
+        said = _normalise(head)
+        if len(said) >= 5 and f" {said} " in f" {_normalise(document)} ":
+            return row["id"]
         for name in (_normalise(n).replace(" ", "") for n in names):
             if name == wanted or (min(len(name), len(wanted)) >= 5
                                   and (name in wanted or wanted in name)):
@@ -496,7 +501,7 @@ def extract(db_path=None, limit: int = 25, today=None) -> dict:
                 note(filing, "dropped" if why != "no decision date stated" else "none",
                      why)
                 continue
-            on_file = already_dated(conn, filing["ticker"], row["product"], row["date"])
+            on_file = already_dated(conn, filing["ticker"], row["product"], row["date"], document)
             if on_file is not None:
                 note(filing, "found", f"{row['date']}, already on file as catalyst "
                                       f"{on_file}")
