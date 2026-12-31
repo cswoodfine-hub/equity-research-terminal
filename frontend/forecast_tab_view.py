@@ -166,7 +166,7 @@ def value_notes(verdict) -> dict:
         why[label] = part.get("basis") or part.get("lag_source") if isinstance(part, dict) else None
     research = sotp.get("research") if isinstance(sotp.get("research"), dict) else {}
     return {"why": why, "research": _pick(research, "launches_per_share", "spend_per_share",
-                                          "first_launch_year"),
+                                          "first_launch_year", "said"),
             "dates": {"bs": sotp.get("balance_sheet_as_of"), "anchor": sotp.get("valuation_anchor"),
                       "price": sotp.get("price_date")}}
 

@@ -382,7 +382,12 @@ def grid_axis(mode, scalars: dict, price) -> dict:
     refused rather than centred on nought. Pure.
     """
     scalars = scalars or {}
-    if mode == "marketed":
+    if scalars.get("sales_scale") is not None:
+        # Sales entered year by year (sales_paths.py) have a level and no rate.
+        key, kind = "sales_scale", "level"
+        basis, label = "the yearly sales entered, as a multiple", "sales, times"
+        centre = scalars.get(key)
+    elif mode == "marketed":
         key, kind = "revenue_growth_pct", "rate"
         basis, label = "near-term revenue growth, before erosion", "growth"
         centre = scalars.get(key)
@@ -437,6 +442,10 @@ def sensitivity(db_path, ticker: str, asset_id: int, scenario: str = "base",
         built = forecast.build(inputs)
     except forecast.ForecastError as err:
         return {"ok": False, "missing": err.missing}
+    if preset == "loe" and built.get("sales_path"):
+        reason = ("the sales are entered year by year and already carry the loss of "
+                  "exclusivity, so neither its year nor the year-one erosion moves the value")
+        return {"ok": False, "missing": [reason], "reason": reason}
     if preset == "loe" and built.get("loe_in_base"):
         # The record puts the loss in the reported revenue already, where neither its year
         # nor its first-year fall can move the value, so a grid would be one figure
@@ -542,7 +551,9 @@ def whatif(db_path, ticker: str, asset_id: int, scenario: str = "base",
                     series[year] = series[year] * volume
             if (ind.get("scalars") or {}).get("penetration_peak_pct") is not None:
                 ind["scalars"]["penetration_peak_pct"] *= volume
-        if mode == "launch" and scalars.get("peak_revenue_musd") is not None:
+        if inputs.get("sales_path"):
+            scalars["sales_scale"] = volume
+        elif mode == "launch" and scalars.get("peak_revenue_musd") is not None:
             # A launch builds no patient curve: its size is the published peak, the
             # level its sensitivity grid also scales, so volume is the multiple on it.
             scalars["peak_revenue_musd"] = scalars["peak_revenue_musd"] * volume
@@ -602,6 +613,12 @@ def whatif(db_path, ticker: str, asset_id: int, scenario: str = "base",
             default = forecast.erosion_default(inputs)[0]
             if default:
                 scalars["erosion_decay_pct"] = default["decay_pct"]
+    if inputs.get("sales_path"):
+        for key, moved in (("growth", growth), ("terminal_growth", terminal_growth),
+                           ("loe_year", loe_year), ("erosion", erosion)):
+            if moved is not None:
+                ignored[key] = ("the sales are entered year by year (data/sales_paths.csv) "
+                                "and carry it already; volume scales them")
     try:
         varied = forecast.build(varied_inputs)
     except forecast.ForecastError as err:
@@ -2617,6 +2634,12 @@ def company_rollup(db_path, ticker: str):
             """SELECT DISTINCT asset_id FROM assumptions
                 WHERE key = 'partner_ticker'
                   AND UPPER(COALESCE(text_value, '')) = ?""", (ticker.upper(),))]
+        # A partner's half this company carries on a line of its own (Bristol's milvexian)
+        # is that line's, not counted again off the partner's row.
+        partnered = [a for a in partnered if company_lines.carrier(
+            conn, company["id"], *(conn.execute(
+                "SELECT generic_name, brand_name FROM assets WHERE id = ?", (a,)
+            ).fetchone())) is None]
         revenue_actuals = [dict(r) for r in conn.execute(
             """SELECT fiscal_year, value / 1e6 AS value FROM financials
                 WHERE company_id = ? AND metric = 'Revenues' AND period_type = 'FY'
@@ -2685,6 +2708,8 @@ def company_rollup(db_path, ticker: str):
                       # and the ceiling rule's reading of a marketed line.
                       "provenance": state.get("provenance") or [],
                       "ceiling_rule": result.get("ceiling_rule"),
+                      # Set where the sales were entered year by year (sales_paths.py).
+                      "sales_path": result.get("sales_path"),
                       # The PoS as a page prints it, beside the float (R7).
                       "pos_odds": pos_odds, "pos_display": pos_odds.get("display"),
                       "is_marketed": marketed, "gate": gate,
@@ -2769,6 +2794,7 @@ def company_rollup(db_path, ticker: str):
                             entry["scalars"].get("in_reported_revenue", 1) != 0,
                         "carries_product": entry["scalars"].get("carries_product"),
                         "revenue_class": entry["scalars"].get("revenue_class"),
+                        "sales_path": result.get("sales_path"),
                         "loe_year": entry["scalars"].get("loe_year"),
                         "terminal_tail": result.get("terminal_tail"),
                         "years": result["years"], "revenue": result["revenue_after_loe"],
@@ -2874,6 +2900,13 @@ def lever_specs(inputs, built) -> list:
     mode = built.get("mode")
     fifth = "a fifth either way"
     levers = [("discount rate", "wacc", built["wacc"], "rate", fifth)]
+    if inputs.get("sales_path"):
+        # Sales entered year by year have a level, and odds where not yet approved.
+        levers.append(("yearly sales", "sales_scale", scalars.get("sales_scale"), "level",
+                       fifth))
+        if built["pos"] is not None and built["pos"] < 1.0:
+            levers.append(("probability of success", "pos", built["pos"], "rate", fifth))
+        return levers
     if mode in ("marketed", "franchise"):
         # A loss the record puts in the base does not erode again, and the engine keeps the
         # record's year whatever year is stated, so neither lever can move it.
@@ -3878,6 +3911,7 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
     import future_pipeline as FP
     from fetchers import rates_fred
     import exchange_basis
+    import research_view
     anchor = _valuation_anchor(conn)
     base_year = int(anchor[:4]) if anchor else None
     # The filed lines at the exchange rates the value is read in dollars at, each over the
@@ -3926,6 +3960,7 @@ def _company_context(conn, db_path, ticker: str, company_id: int, coverage,
         "blend_years": int(CS.value("envelope_blend_years", 5)),
         "rd_intensity_median": CS.value("rd_intensity_median", 0.2012),
         "nol_limit": CS.value("nol_limit", 0.8),
+        "research_view": research_view.for_company(ticker),
     }
 
 
@@ -4070,6 +4105,15 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
     going = _going(parts, span)
     development = _development(parts)
     development_rd = _development(parts, "rd_schedule")
+    # Studies of medicines whose sales are in the book and whose cost no asset carries,
+    # where that was worked out for the company (research_view.py).
+    import research_view
+    view = ctx.get("research_view")
+    named = {y: gap for y, gap in research_view.uncharged(view, development_rd).items()
+             if y >= first}
+    for y, gap in named.items():
+        development[y] = development.get(y, 0.0) + gap
+        development_rd[y] = development_rd.get(y, 0.0) + gap
     ratios = _cost_ratios(medicines)
     tax_rate = ratios["tax"] or _cost_ratios(parts)["tax"]
     inflation = ctx["long_run"] or 0.0
@@ -4198,10 +4242,31 @@ def company_bridge(db_path, parts: list, ctx: dict, rate_override: float | None 
             horizon=horizon, long_run_growth=ctx["long_run"],
             room=space if at_scale else None,
             growth={"share": growth.get("value") or 0.0, "wc": growth.get("wc") or 0.0},
-            book=book, decay=decay)
+            book=book, decay=decay,
+            # A lens that asks what another launch rate makes of it keeps that rate.
+            worth=(view or {}).get("research_return") if rate_override is None else None)
+        named_value = sum(gap * (1.0 - tax_rate) / (1.0 + wacc) ** ((y - base_year) - 0.5)
+                          for y, gap in named.items())
+        if named:
+            got["value"] -= named_value
+            got["spend_value"] += named_value
+            for f in got["flows"]:
+                paid = named.get(f["year"], 0.0) * (1.0 - tax_rate)
+                f["research"] -= paid
+                f["net"] -= paid
         research = {
             "value": got["value"], "reason": None,
             "launches_value": got["launches_value"], "spend_value": got["spend_value"],
+            # What of the spend is studies of medicines the book names, and what a dollar of
+            # the rest earns back, where the company has figures of its own.
+            "named_trials_value": named_value if named else None,
+            "return_on_spend": (view or {}).get("research_return")
+            if got.get("launch_scale") is not None else None,
+            "launch_scale": got.get("launch_scale"),
+            # The judgement in words, for the pages to print beside the line.
+            "said": research_view.said(view, spend=got["spend_value"], named=named_value,
+                                       worth=(view or {}).get("research_return"),
+                                       scale=got.get("launch_scale")),
             "rate": pool.get("rate"), "rate_used": rate_used,
             "own_rate": own["rate"] if own else None,
             "own_launches": own["launch_count"] if own else 0,
@@ -4948,6 +5013,8 @@ def _sotp(conn, db_path, ticker: str, company_id: int, lines: list, streams: lis
         provenance_lines, streams_today=streams_today,
         streams_c=[(s["line"], today) for s, today in zip(streams, after_lines)
                    if s.get("revenue_class") == "C"],
+        streams_e=[(s["line"], today) for s, today in zip(streams, after_lines)
+                   if s.get("sales_path")],
         research_today=research_today,
         costs_today=sum(company_costs_today), enterprise_today=enterprise_today,
         equity=equity, per_share=per_share(1.0))

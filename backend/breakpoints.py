@@ -609,7 +609,8 @@ def company(db_path, ticker: str, top: int = TOP_ASSETS) -> dict | None:
         scalars = entry["scalars"]
         for label, key in (("near-term growth", "revenue_growth_pct"),
                            ("long-run growth", "terminal_growth_pct"),
-                           ("growth fade", "growth_fade_years")):
+                           ("growth fade", "growth_fade_years"),
+                           ("yearly sales", "sales_scale")):
             current = scalars.get(key)
             if key == "growth_fade_years":
                 if scalars.get("terminal_growth_pct") is None:
@@ -620,6 +621,9 @@ def company(db_path, ticker: str, top: int = TOP_ASSETS) -> dict | None:
                 kind = "years"
             elif current is None:
                 continue
+            elif key == "sales_scale":
+                found = solve(lambda x: line_gap({**scalars, key: x}), current, *SCALE)
+                kind = "level"
             else:
                 lo, hi = BOUNDS[key]
                 if key == "terminal_growth_pct":

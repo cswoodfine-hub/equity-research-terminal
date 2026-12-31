@@ -690,7 +690,8 @@ def programme(*, budget: dict, rate: float, lag: int, life: int, erosion_year1: 
               erosion_decay: float, ratios: dict, discount: float, base_year: int,
               horizon: int, long_run_growth: float | None = None,
               room: dict | None = None, growth: dict | None = None,
-              book: dict | None = None, decay: float = 0.0) -> dict:
+              book: dict | None = None, decay: float = 0.0,
+              worth: float | None = None) -> dict:
     """The research programme: the company's research budget, the launches it buys, and
     the two valued together (roadmap R4 of the 2026-12-18 audit, built 2026-12-23).
 
@@ -720,6 +721,10 @@ def programme(*, budget: dict, rate: float, lag: int, life: int, erosion_year1: 
     working capital given back on a fall, charged on book and launches together less what
     the book's own line charges. ``decay``: a fall a year in what a dollar buys, for the
     lens only (the analyst's registered test of 2026-12-10 rejected it for the headline).
+    ``worth``: what a dollar of the budget earns back where that was worked out for the
+    company itself (research_view.py): the launches are scaled, every year alike, until
+    their value is that share of the spend's. ``launch_scale`` says by how much, and a
+    ``decay`` falls from there.
 
     Pure. Research spend is valued after tax at the launches' rate, as a company that
     deducts it; the sum's tax adjustment takes back a deduction a loss-maker cannot use."""
@@ -801,7 +806,20 @@ def programme(*, budget: dict, rate: float, lag: int, life: int, erosion_year1: 
                       "ebit": ebit, "tax": max(0.0, ebit * tax), "growth_investment": invested,
                       "envelope": envelope[y], "spend": spend[y],
                       "research": -research, "net": launch_cash - research})
-    return {"value": pv_launch - pv_spend, "launches_value": pv_launch,
+    scale = None
+    if worth is not None and pv_launch > 0:
+        level = pv_launch if not decay else programme(
+            budget=budget, rate=rate, lag=lag, life=life, erosion_year1=erosion_year1,
+            erosion_decay=erosion_decay, ratios=ratios, discount=discount,
+            base_year=base_year, horizon=horizon, long_run_growth=long_run_growth,
+            room=room, growth=growth, book=book)["launches_value"]
+        scale = worth * pv_spend / level
+        pv_launch *= scale
+        for f in flows:
+            for key in ("revenue", "fcff", "ebit", "tax", "growth_investment"):
+                f[key] *= scale
+            f["net"] = f["fcff"] + f["research"]
+    return {"value": pv_launch - pv_spend, "launches_value": pv_launch, "launch_scale": scale,
             "spend_value": pv_spend, "flows": flows,
             "first_launch_year": next((f["year"] for f in flows if f["revenue"] > 0), None),
             "cohorts": cohorts, "renewal": generation, "credited_share": credited,

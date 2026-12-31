@@ -563,6 +563,8 @@ def _sotp_body(v: dict) -> list[str]:
             line += (f", {v['ticker']} earns {own:.2f} on "
                      f"{future.get('own_launches')} launches, and those launches earn "
                      f"its own record a {future.get('credibility', 0):.0%} weight")
+        if future.get("said"):
+            line += f". {future['said']}"
         line += (f". Each year's research is taken to buy launches "
                  f"{future.get('lag_years')} years later, earning that rate for "
                  f"{future.get('life_years')} years before eroding, costed on what the "

@@ -444,6 +444,8 @@ def sourced_corrections(book: B.Book) -> dict | None:
     odds_add, climbing = 0.0, 0.0
     phase3, left = 0, 0
     for part in book.counted:
+        if part.get("sales_path"):
+            continue            # an expectation with its own odds, not a median peak
         value = part.get("rnpv_share") or 0.0
         if not part.get("is_marketed") and part.get("phase") == "Phase 3":
             corrected = recalibrated_value(part.get("gate"))

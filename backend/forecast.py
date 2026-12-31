@@ -2377,6 +2377,9 @@ def build(inputs: dict) -> dict:
     absent. An unlaunched drug's NPV is the expectation over its approval on the first
     cycle or after a complete response letter, and over its next readout slipping
     (approval_tree_branches); the eventual probability is unchanged."""
+    if inputs.get("sales_path") and not inputs.get("_on_path"):
+        import sales_paths
+        inputs = {**sales_paths.on_path(inputs), "_on_path": True}
     base = _build_one(inputs)
     moved = inputs.get("launch_floor") or {}
     if moved.get("applied") and not inputs.get("_branch"):
@@ -2514,8 +2517,11 @@ def _build_one(inputs: dict) -> dict:
     # put the cliff three years past the end, so the terminal value capitalised the
     # peak as though it never came: Elecoglipron carried 70% of its value there.
     # Only a launch is stretched; a marketed product's horizon is the analyst's.
-    loe_ahead = scalars.get("loe_year") or (inputs.get("loe") or {}).get("year")
-    if loe_ahead is None and inputs.get("is_marketed") is False and start:
+    # Sales entered year by year (sales_paths.py) carry their own loss of exclusivity.
+    path = inputs.get("sales_path")
+    loe_ahead = (None if path else
+                 scalars.get("loe_year") or (inputs.get("loe") or {}).get("year"))
+    if not path and loe_ahead is None and inputs.get("is_marketed") is False and start:
         defaults = inputs.get("loe_defaults") or {}
         default = defaults.get(inputs.get("modality") or "") or defaults.get("unknown")
         # A small molecule is dated at the middle of the measured spread of its generic.
@@ -2548,7 +2554,17 @@ def _build_one(inputs: dict) -> dict:
 
     # A launched product is anchored on what it reported, so it never enters the patient
     # build at all: there is no funnel to rebuild for a drug already selling.
-    if mode == "marketed":
+    if path:
+        import sales_paths
+        entered = sales_paths.levels(path, len(years), sales_paths.scale(path, scalars),
+                                      start - path["start"])
+        components = [{"part": name, "kind": "path", "revenue": sales}
+                      for name, sales in entered]
+        revenue = [sum(c) for c in zip(*(sales for _name, sales in entered))]
+        per_indication = {}
+        treated = total_patients = [None] * len(years)
+        notes += sales_paths.described(path)
+    elif mode == "marketed":
         base_rev = scalars["base_revenue"]
         growth = scalars["revenue_growth_pct"]
         ceiling = scalars.get("revenue_ceiling_musd")
@@ -3827,11 +3843,14 @@ def _build_one(inputs: dict) -> dict:
         notes.append("no terminal value taken")
     npv = sum(pvs) + tv_pv
 
+    path_basis = (path or {}).get("odds_basis")
     probability, pos_basis = pos(scalars, inputs.get("phase"),
                                  inputs.get("pos_defaults"),
                                  area=inputs.get("therapeutic_area"),
                                  by_area=inputs.get("pos_by_area"),
                                  granular=inputs.get("pos_granular"))
+    if path_basis and probability == path["odds"]:
+        pos_basis = path_basis
     if probability is None:
         raise ForecastError(["pos (factors, a stated value, or a phase for the "
                              "curated default)"])
@@ -3880,8 +3899,19 @@ def _build_one(inputs: dict) -> dict:
                      f"{reached / ceiling:.0%} of its {ceiling:,.0f}mm ceiling: the "
                      "published peak and the cliff disagree, so one of them needs a look")
 
+    if path:
+        # The record's own date, for the reader: the engine applied none (sales_paths.py).
+        record = inputs.get("record_loe") or {}
+        loe_year, in_base, us_cliff = record.get("year"), False, None
+        loe_basis = ((record.get("basis") or "no date on file")
+                     + ", carried by the yearly sales")
+        erosion_basis = None
+        # The stand-in date the engine ran on is not something to tell a reader.
+        notes[:] = [note for note in notes if "LOE" not in note]
     return {
         "mode": mode, "years": years, "dcf_years": dcf_years,
+        # Set where the sales were entered year by year (sales_paths.py).
+        "sales_path": ({"as_of": path["as_of"], "source": path["source"]} if path else None),
         # The peak the unapproved indications reach together, taken out of the franchise
         # ceiling before the approved business is grown into it. 0.0 where there are no
         # layers or the mode has no ceiling.

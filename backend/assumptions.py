@@ -966,7 +966,7 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
             entry["launch_basis"] = basis
             if year is not None:
                 entry["launch_year"] = year
-    return {
+    loaded = {
         "scalars": scalars,
         "indications": list(indications.values()),
         # A loss known to be past with no date is carried as that, not as a year.
@@ -1094,6 +1094,32 @@ def load(conn, asset_id: int, scenario: str = "base") -> dict:
         # Where the launch was moved to the evidence floor (W7-16), from what year.
         "launch_floor": floor_moved,
     }
+    return _on_sales_path(conn, asset_id, asset, loaded)
+
+
+def _on_sales_path(conn, asset_id: int, asset, loaded: dict) -> dict:
+    """The inputs of a product whose sales are entered year by year (data/sales_paths.csv),
+    with the path beside them; any other product's exactly as they were."""
+    if asset is None:
+        return loaded
+    import sales_paths
+    parts = sales_paths.for_name(asset["ticker"], asset["brand_name"], asset["generic_name"])
+    if not parts:
+        return loaded
+    pipeline = not asset["is_marketed"]
+    odds = {(e.get("name") or ""): (e.get("scalars") or {}).get("pos")
+            for e in loaded["indications"]}
+    odds["asset"] = 1.0 if not pipeline else forecast.pos(
+        loaded["scalars"], loaded["phase"], loaded["pos_defaults"],
+        area=loaded["therapeutic_area"], by_area=loaded["pos_by_area"],
+        granular=loaded["pos_granular"])[0]
+    path = sales_paths.resolve(parts, odds, pipeline)
+    sales_paths.attach(loaded["scalars"], path, pipeline)
+    loaded["sales_path"] = path
+    # The path states its own launch, so the readout ahead is read against that one.
+    loaded["launch_floor"] = None
+    loaded.update(_tree_inputs(conn, asset_id, asset, loaded["scalars"]["forecast_start_year"]))
+    return loaded
 
 
 def _time_pipeline_layers(conn, asset_id: int, indications: dict, scalars: dict,
