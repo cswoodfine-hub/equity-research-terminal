@@ -1,0 +1,24 @@
+{
+ "id": "e735ef08",
+ "ticker": "MRK",
+ "opened_at": "2026-12-31T00:14:06Z",
+ "by": "data detection thread",
+ "trigger": "event",
+ "trigger_ref": "claude/project-thread-5wsxom",
+ "scope": "nemtabrutinib, development ended 2026-11-17 (Merck release)",
+ "note": "Found by replaying news the book had read and lost, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-30",
+  "fair_value": 149.1885412415353,
+  "price": 138.0800018310547,
+  "price_date": "2026-12-29",
+  "gap": 0.08045002363247544
+ },
+ "closed_at": null,
+ "before": null,
+ "after": null,
+ "direction": null,
+ "change_pct": null,
+ "change_ref": null,
+ "close_note": null
+}

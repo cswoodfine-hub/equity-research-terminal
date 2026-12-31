@@ -1,0 +1,24 @@
+{
+ "id": "665ac009",
+ "ticker": "AZN",
+ "opened_at": "2026-12-31T00:14:06Z",
+ "by": "data detection thread",
+ "trigger": "event",
+ "trigger_ref": "claude/project-thread-5wsxom",
+ "scope": "volrustomig, development ended 2026-12-22 (6-K 0001654954-26-010717)",
+ "note": "Found by replaying news the book had read and lost, not by the gap to the price",
+ "book": {
+  "as_of": "2026-12-30",
+  "fair_value": 182.38438102350023,
+  "price": 176.6999969482422,
+  "price_date": "2026-12-29",
+  "gap": 0.03216968971948009
+ },
+ "closed_at": null,
+ "before": null,
+ "after": null,
+ "direction": null,
+ "change_pct": null,
+ "change_ref": null,
+ "close_note": null
+}
