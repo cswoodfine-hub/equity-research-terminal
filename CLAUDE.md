@@ -1421,6 +1421,7 @@ train merged. Read the ones for the code you touch.
 - 2026-12-31: [claude/project-thread-odby22, the sixth round: the plants behind the medicines FDA decides on next](docs/changes/folded/2026-12-31/claude-footprint-decision-plants.md)
 - 2026-12-31: [claude/project-thread-odby22, the seventh round: who makes the active ingredient](docs/changes/folded/2026-12-31/claude-footprint-ingredient-makers.md)
 - 2026-12-31: [claude/project-thread-5wsxom: stop losing news, and keep the watch running](docs/changes/folded/2026-12-31/claude-project-thread-5wsxom.md)
+- 2026-12-31: [Figures read in the wrong share unit (claude/project-thread-g2jakx)](docs/changes/folded/2026-12-31/claude-project-thread-g2jakx.md)
 
 ## House style for generated text and UI copy
 
