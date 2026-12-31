@@ -38,6 +38,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import pathlib
+import re
 
 import catalyst_outcomes as C
 import company_names
@@ -47,6 +48,14 @@ LEAD_DAYS = 14
 CONFIRM_DAYS = 3
 QUIET_DAYS = 45
 LEAD_KINDS = ("readout", "approval", "rejection")
+# A drug stopped, paused or put on hold reaches the pulse under whatever kind its writer
+# chose: GSK's pause of mocertatug rezetecan (2026-12-21) was "regulatory", Cabaletta's
+# "other". GSK said it on no page the book reads, so the pulse was the only word of it.
+# These are read from the headline and listed as "stop".
+STOPPED = re.compile(r"\b(?:discontinu\w+|paus(?:es|ed|ing)|halt(?:s|ed|ing)|suspend(?:s|ed|ing)"
+                     r"|terminat(?:es|ed|ing)|stop(?:s|ped)|clinical hold)\b", re.I)
+# The kinds a stop is read as (regulatory_events.STOPS, less a hold lifted).
+STOPS = ("clinical_hold", "programme_ended", "trial_paused", "manufacturing_problem")
 PRESS = ("press_ir", "press_page")
 COMPANY_SOURCES = ("press_ir", "press_page", "edgar_8k", "fda_drugs", "fda_press",
                    "fda_safety", "ema")
@@ -330,23 +339,31 @@ def _carried(conn, r, held, lo: str, hi: str, hand: dict) -> bool:
     return False
 
 
+def _lead_kind(kind: str | None, headline: str | None) -> str | None:
+    """What a pulse item is as a lead: its own kind, "stop" where the headline says a drug
+    stopped, or None."""
+    if kind in LEAD_KINDS:
+        return kind
+    return "stop" if STOPPED.search(headline or "") else None
+
+
 def unconfirmed(conn, today: dt.date) -> list[dict]:
     """Pulse results about a covered company that none of its own sources carried."""
     since = (today - dt.timedelta(days=LEAD_DAYS)).isoformat()
-    marks = ",".join("?" * len(LEAD_KINDS))
     out = []
     hand = _hand_results()
     dismissed = {row["url"] for row in dismissed_leads() if row.get("url")}
     for r in conn.execute(
-            f"""SELECT p.id, p.kind, p.headline, p.url,
+            """SELECT p.id, p.kind, p.headline, p.url,
                        COALESCE(p.published_at, p.pulse_date) AS day,
                        c.id AS company_id, c.ticker, c.name
                   FROM pulse_items p
                   JOIN pulse_item_companies pc ON pc.item_id = p.id
                   JOIN companies c ON c.id = pc.company_id
-                 WHERE p.kind IN ({marks}) AND p.pulse_date >= ?
-                 ORDER BY day DESC""", (*LEAD_KINDS, since)):
-        if not _led_by(r["headline"], r["ticker"], r["name"]):
+                 WHERE p.pulse_date >= ?
+                 ORDER BY day DESC""", (since,)):
+        kind = _lead_kind(r["kind"], r["headline"])
+        if kind is None or not _led_by(r["headline"], r["ticker"], r["name"]):
             continue
         lo, hi = _shift(r["day"], -CONFIRM_DAYS), _shift(r["day"], CONFIRM_DAYS)
         head = (r["headline"] or "").lower()
@@ -368,7 +385,14 @@ def unconfirmed(conn, today: dt.date) -> list[dict]:
                 """SELECT drug FROM trial_readouts WHERE company_id = ?
                       AND outcome IN ('positive', 'negative') AND event_date BETWEEN ? AND ?""",
                 (r["company_id"], lo, hi)))
-        if not found and r["kind"] != "readout":
+        if kind == "stop":
+            # Any headline of the company's with "FDA" in it does not confirm a stop. A stop
+            # the book has read does, whatever its release calls the drug.
+            found = conn.execute(
+                f"""SELECT 1 FROM regulatory_events WHERE company_id = ? AND event_date
+                     BETWEEN ? AND ? AND kind IN ({",".join("?" * len(STOPS))})""",
+                (r["company_id"], lo, hi, *STOPS)).fetchone() is not None
+        elif not found and kind != "readout":
             marks2 = ",".join("?" * len(COMPANY_SOURCES))
             for n in conn.execute(
                     f"""SELECT title FROM news WHERE company_id = ? AND source IN ({marks2})
@@ -394,7 +418,7 @@ def unconfirmed(conn, today: dt.date) -> list[dict]:
             found = _carried(conn, r, held, lo, hi, hand)
         if found or (r["url"] or "") in dismissed:
             continue
-        out.append({"ticker": r["ticker"], "name": r["kind"],
+        out.append({"ticker": r["ticker"], "name": kind,
                     "why": f"{r['day'][:10]}: {r['headline']}", "url": r["url"]})
     return out
 

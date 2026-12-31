@@ -270,6 +270,33 @@ def test_only_a_recent_unconfirmed_lead_trips(tmp_path, monkeypatch):
     assert pulse_tripwire.sources_for(got) == {"AAA"}
 
 
+def test_a_stop_only_the_press_carries_is_told_to_a_person_and_moves_nothing(tmp_path,
+                                                                            monkeypatch):
+    """GSK paused enrolment in every mocertatug rezetecan study on 2026-12-21 and said so
+    on no page the book reads."""
+    import notify
+    path, _conn = _book(tmp_path)
+    before = db.version(path)
+    lead = {**LEAD, "kind": "stop", "headline": "AAA pauses all trials of its drug"}
+    looked, sent = [], []
+    monkeypatch.setattr(watch, "run_once", lambda db_path=None, **kw: looked.append(kw) or {
+        "look": {"asked": 1, "new": {}}, "seconds": 0})
+    monkeypatch.setattr(notify, "send", lambda title, text, phone=None: sent.append((text, phone)))
+    state = {"full_at": NOW}
+    tick = lambda at, leads: watch.tick(path, state, at, feed=lambda: [],       # noqa: E731
+                                        delta=lambda p: {}, leads=leads)
+    tick(NOW, lambda conn, today: [lead])
+    assert looked == [{"only": {"AAA", "FDA", "EMA"}, "deals_too": False}]
+    assert len(sent) == 1 and sent[0][0] == sent[0][1]
+    assert sent[0][0].startswith("AAA pauses all trials") and "no company source" in sent[0][0]
+    tick(NOW + dt.timedelta(minutes=5), lambda conn, today: [lead])
+    assert len(sent) == 1 and db.version(path) == before
+    # Where the look found the company's own word, nobody is told to go and find it.
+    state["full_at"], found = NOW + dt.timedelta(minutes=10), [[{**lead, "url": "u2"}], []]
+    tick(NOW + dt.timedelta(minutes=10), lambda conn, today: found.pop(0))
+    assert len(looked) == 2 and len(sent) == 1
+
+
 def test_the_tripwire_writes_nothing_to_the_book(tmp_path):
     path, conn = _book(tmp_path)
     before = db.version(path)

@@ -1,9 +1,10 @@
 #!/bin/bash
-# Install, or remove, the launchd jobs that start the refresh from this Mac
-# (deploy/trigger_refresh.py says why).
+# Install, or remove, the launchd jobs that start the refresh and the news passes from this
+# Mac (deploy/trigger_refresh.py says why), and the one that says when the watch has gone
+# silent (deploy/watch_alarm.py).
 #
 #   bash deploy/install_trigger.sh            install, or reinstall after a change
-#   bash deploy/install_trigger.sh remove     take both jobs out
+#   bash deploy/install_trigger.sh remove     take every job out
 #
 # The script is copied out of the repository to ~/Library/Application Support, because
 # the repository sits in iCloud Drive, which macOS protects from background jobs and
@@ -15,7 +16,9 @@
 #
 # Times are this Mac's local time: the refresh at 06:00 every day and the pulse pass at
 # 10:00 on weekdays. In London that is 06:00 UTC in winter and 05:00 UTC in summer,
-# before any market the book quotes opens either way. A time missed while the Mac
+# before any market the book quotes opens either way. The news pass at 07:15 (European
+# releases), 12:30 and 14:30 (before the US open), 21:45 and 23:00 (after its close) on
+# weekdays; the book it publishes is taken by the watch's own look for a newer one. A time missed while the Mac
 # sleeps runs at the next wake, which is launchd's own rule; the script then sends
 # nothing if GitHub has already done that day's run.
 #
@@ -31,7 +34,9 @@ UID_NOW="$(id -u)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$HERE/trigger_refresh.py"
 SYNC="$HERE/sync_book.py"
-LABELS=("com.novatalis.lens.trigger.refresh" "com.novatalis.lens.trigger.pulse")
+ALARM="$HERE/watch_alarm.py"
+LABELS=("com.novatalis.lens.trigger.refresh" "com.novatalis.lens.trigger.pulse"
+        "com.novatalis.lens.trigger.news" "com.novatalis.lens.alarm")
 
 remove() {
   for label in "${LABELS[@]}"; do
@@ -42,7 +47,7 @@ remove() {
 
 if [ "${1:-}" = "remove" ]; then
   remove
-  echo "Removed both trigger jobs. The copied script and the log are left in place."
+  echo "Removed the trigger jobs and the alarm. The copied scripts and the logs are left in place."
   exit 0
 fi
 
@@ -50,14 +55,16 @@ fi
 mkdir -p "$APP_DIR" "$LOG_DIR" "$AGENTS"
 cp "$SRC" "$APP_DIR/trigger_refresh.py"
 cp "$SYNC" "$APP_DIR/sync_book.py"
-chmod 700 "$APP_DIR/trigger_refresh.py" "$APP_DIR/sync_book.py"
+cp "$ALARM" "$APP_DIR/watch_alarm.py"
+chmod 700 "$APP_DIR/trigger_refresh.py" "$APP_DIR/sync_book.py" "$APP_DIR/watch_alarm.py"
 # The copied sync carries the Mac's edits with the repository's backend, so it is told
 # where the repository is.
 dirname "$HERE" > "$APP_DIR/repo_path"
 
-plist() {   # label, kind, calendar entries
-  # Start the run, then wait for it and bring this Mac's book up to the one it publishes
-  # (deploy/sync_book.py). The sync waits up to six hours and logs why if it does not swap.
+RUN="/usr/bin/python3 \"$APP_DIR/trigger_refresh.py\""
+SYNC_RUN="/usr/bin/python3 \"$APP_DIR/sync_book.py\""
+
+plist() {   # label, command, when (a launchd key and its value), log
   cat > "$AGENTS/$1.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,34 +75,47 @@ plist() {   # label, kind, calendar entries
     <array>
         <string>/bin/sh</string>
         <string>-c</string>
-        <string>/usr/bin/python3 "$APP_DIR/trigger_refresh.py" $2; /usr/bin/python3 "$APP_DIR/sync_book.py" --kind $2 --wait</string>
+        <string>$2</string>
     </array>
-    <key>StartCalendarInterval</key>
     $3
-    <key>StandardOutPath</key><string>$LOG_DIR/trigger.log</string>
-    <key>StandardErrorPath</key><string>$LOG_DIR/trigger.log</string>
+    <key>StandardOutPath</key><string>$LOG_DIR/$4</string>
+    <key>StandardErrorPath</key><string>$LOG_DIR/$4</string>
 </dict>
 </plist>
 PLIST
 }
 
-DAILY='<dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>0</integer></dict>'
-WEEKDAYS='<array>'
-for day in 1 2 3 4 5; do
-  WEEKDAYS="$WEEKDAYS<dict><key>Weekday</key><integer>$day</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>"
-done
-WEEKDAYS="$WEEKDAYS</array>"
+weekdays() {   # hour:minute ... -> the launchd array for Monday to Friday
+  local out="<key>StartCalendarInterval</key><array>" at day
+  for at in "$@"; do
+    for day in 1 2 3 4 5; do
+      out="$out<dict><key>Weekday</key><integer>$day</integer><key>Hour</key><integer>$((10#${at%:*}))</integer><key>Minute</key><integer>$((10#${at#*:}))</integer></dict>"
+    done
+  done
+  echo "$out</array>"
+}
+DAILY='<key>StartCalendarInterval</key><dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>0</integer></dict>'
 
 remove
-plist "${LABELS[0]}" refresh "$DAILY"
-plist "${LABELS[1]}" pulse "$WEEKDAYS"
+# Start the run, then wait for it and bring this Mac's book up to the one it publishes
+# (deploy/sync_book.py). The sync waits up to six hours and logs why if it does not swap.
+plist "${LABELS[0]}" "$RUN refresh; $SYNC_RUN --kind refresh --wait" "$DAILY" trigger.log
+plist "${LABELS[1]}" "$RUN pulse; $SYNC_RUN --kind pulse --wait" "$(weekdays 10:00)" trigger.log
+plist "${LABELS[2]}" "$RUN news" "$(weekdays 07:15 12:30 14:30 21:45 23:00)" trigger.log
+plist "${LABELS[3]}" "/usr/bin/python3 \"$APP_DIR/watch_alarm.py\"" \
+  "<key>StartInterval</key><integer>600</integer>" alarm.log
 for label in "${LABELS[@]}"; do
   plutil -lint "$AGENTS/$label.plist" >/dev/null
   launchctl bootstrap "gui/$UID_NOW" "$AGENTS/$label.plist"
 done
 
 echo "Installed: refresh at 06:00 daily, pulse at 10:00 on weekdays (this Mac's local time),"
-echo "each followed by a sync of this Mac's book to the one the run publishes."
+echo "each followed by a sync of this Mac's book to the one the run publishes; the news pass at"
+echo "07:15, 12:30, 14:30, 21:45 and 23:00 on weekdays; and, every ten minutes, a check that the"
+echo "watch is alive."
+echo "Send one test notification, and turn alerts to your phone on:"
+echo "  /usr/bin/python3 \"$APP_DIR/watch_alarm.py\" --test"
+echo "  /usr/bin/python3 \"$APP_DIR/watch_alarm.py\" --phone-on"
 echo "Check the sync without changing anything:"
 echo "  /usr/bin/python3 \"$APP_DIR/sync_book.py\" --dry-run"
 echo "Check the token without sending anything:"
