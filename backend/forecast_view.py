@@ -822,9 +822,10 @@ def award_overhang(conn, company_id: int):
     out. So a loss-maker's divisor is its basic count, and a value read against it gives
     the holders of its options and units a share of the company for nothing (audit W1-15,
     W5-14: Praxis's 1.87mm options at $103.06 and 0.66mm units, all outside its 29.18mm).
-    The cover count holds no awards either. Dollar filers whose price is a share, not a
-    depositary receipt, only: a strike per ordinary share in the reporting currency is
-    compared with a value in the price's units, and those are the same only there.
+    The cover count holds no awards either. Dollar filers only: a strike in another currency
+    is not compared with a value in dollars. Counts and strike are in the price's units, as
+    the divisor is: a filer states them for ordinary shares, and Structure's price is for a
+    US-listed share worth three.
     """
     import datetime as dt
     metric, row, _scaled = share_count_pick(conn, company_id)
@@ -832,9 +833,9 @@ def award_overhang(conn, company_id: int):
         return None
     company = conn.execute("SELECT reporting_currency FROM companies WHERE id = ?",
                            (company_id,)).fetchone()
-    if (company is None or (company["reporting_currency"] or "USD") != "USD"
-            or abs(_to_price_units(conn, company_id, 1e6) / 1e6 - 1.0) > 1e-9):
+    if company is None or (company["reporting_currency"] or "USD") != "USD":
         return None
+    per_listed = 1e6 / _to_price_units(conn, company_id, 1e6)   # ordinary shares to one
     if metric == "WeightedAverageDilutedShares":
         income = conn.execute(
             """SELECT value FROM financials WHERE company_id = ? AND metric = 'NetIncomeLoss'
@@ -866,10 +867,11 @@ def award_overhang(conn, company_id: int):
                 AND metric = 'OptionsExercisePrice' AND period_end = ?""",
             (company_id, options["period_end"])).fetchone()
         if strike and strike["value"] is not None and strike["value"] >= 0:
-            out.update(options=options["value"], strike=strike["value"],
+            out.update(options=options["value"] / per_listed,
+                       strike=strike["value"] * per_listed,
                        options_as_of=options["period_end"])
     if units and units["value"] > 0 and fresh(units):
-        out.update(units=units["value"], as_of=units["period_end"])
+        out.update(units=units["value"] / per_listed, as_of=units["period_end"])
     if out["options"] is None and out["units"] is None:
         return None
     out["as_of"] = out["as_of"] or out["options_as_of"]

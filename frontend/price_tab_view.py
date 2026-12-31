@@ -123,7 +123,8 @@ def our_target(verdict: dict | None) -> dict | None:
 def targets(street: dict | None, verdict: dict | None) -> dict:
     ours = our_target(verdict)
     return {"street": street_target(street), "ours": ours, "why": {
-        "street": "No analysts\u2019 target on file",
+        "street": str((street or {}).get("target_withheld")
+                      or "No analysts\u2019 target on file"),
         "ours": "" if ours else str((verdict or {}).get("reason")
                                     or "The book has no value for this company")}}
 

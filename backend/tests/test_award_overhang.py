@@ -81,6 +81,27 @@ def test_a_loss_makers_awards_are_counted(tmp_path):
     assert s["net_cash_per_share"] == pytest.approx(s["net_cash"] * 1e6 / s["diluted_shares"])
 
 
+def test_awards_are_counted_in_the_shares_the_price_is_for(tmp_path):
+    """Structure files for ordinary shares and trades as a share worth three of them. Its
+    value a listed share is three times its value an ordinary share, options counted."""
+    import db
+    import forecast_view as V
+    path = _loss_maker(tmp_path)
+    ordinary = V.company_verdict(path, "TST")["sotp"]
+    conn = db.get_connection(path)
+    conn.execute("INSERT INTO adr_ratios (ticker, ordinary_per_adr) VALUES ('TST', 3.0)")
+    conn.commit()
+    conn.close()
+    listed = V.company_verdict(path, "TST")["sotp"]
+    awards = listed["award_overhang"]
+    assert awards["options"] == pytest.approx(10e6 / 3)
+    assert awards["strike"] == pytest.approx(15.0)
+    assert awards["units"] == pytest.approx(2e6 / 3)
+    assert awards["exercised"]
+    assert listed["equity"] == pytest.approx(ordinary["equity"])
+    assert listed["equity_per_share"] == pytest.approx(3 * ordinary["equity_per_share"])
+
+
 def test_a_profitable_count_holds_its_awards_already(tmp_path):
     import forecast_view as V
     s = V.company_verdict(_loss_maker(tmp_path, income=50e6), "TST")["sotp"]

@@ -35,6 +35,10 @@ def test_our_target_carries_its_tier_and_a_missing_one_says_why():
     none = PV.targets({}, {"reason": "This company is not modelled"})
     assert none["ours"] is None and none["street"] is None
     assert none["why"]["ours"] == "This company is not modelled"
+    assert none["why"]["street"] == "No analysts\u2019 target on file"
+    withheld = PV.targets({"target_withheld": "The average mixes two shares"}, {})
+    assert withheld["street"] is None
+    assert withheld["why"]["street"] == "The average mixes two shares"
 
 
 def test_the_recorded_values_are_only_the_ones_stated_on_their_day():

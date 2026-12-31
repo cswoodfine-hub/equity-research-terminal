@@ -184,6 +184,22 @@ def test_market_value_uses_only_a_share_count_already_public(book):
     assert L.market_value(prices, shares, 1, "2024-07-01") == 2000.0
 
 
+def test_market_value_counts_the_shares_the_price_is_for(book):
+    """GSK's price is for a US-listed share worth two London shares, and its count is of
+    London shares, so the count is halved. A company with no ratio is left as filed."""
+    gsk, plain = [r["id"] for r in book.execute("SELECT id FROM companies ORDER BY id LIMIT 2")]
+    book.execute("UPDATE companies SET ticker = 'GSK' WHERE id = ?", (gsk,))
+    for cid in (gsk, plain):
+        book.execute("INSERT INTO financials (company_id, metric, period_type, fiscal_year,"
+                     " period_end, value, unit) VALUES (?, 'WeightedAverageDilutedShares', 'Q',"
+                     " 2023, '2023-12-31', 100.0, 'shares')", (cid,))
+    book.commit()
+    shares = L.diluted_shares(book)
+    prices = {gsk: _prices([10.0] * 200), plain: _prices([10.0] * 200)}
+    assert L.market_value(prices, shares, gsk, "2024-07-01") == 500.0
+    assert L.market_value(prices, shares, plain, "2024-07-01") == 1000.0
+
+
 def test_the_cap_filter_keeps_the_band_and_counts_what_it_cannot_value(book):
     _filing(book, 1, "c1", "2024-07-01", "Other events")
     _filing(book, 2, "c2", "2024-07-01", "Other events")

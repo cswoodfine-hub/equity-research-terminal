@@ -673,6 +673,37 @@ def test_route_marks_an_incomplete_body(valuation_db, monkeypatch):
     assert response.headers.get("x-cache-skip") == "1"
 
 
+def test_a_target_set_for_the_home_share_reads_the_same_here_and_in_its_history(
+        valuation_db, tmp_path):
+    """GSK's mean of a London target and US ones (consensus.target_reader): the revision
+    list called its unit a cut, from 57.95 to 43.16."""
+    path = tmp_path / "targets.db"
+    shutil.copy(valuation_db, path)
+    conn = db.get_connection(path)
+    conn.execute("INSERT OR REPLACE INTO adr_ratios (ticker, ordinary_per_adr)"
+                 " VALUES ('GSK', 2.0)")
+    note = "0 buy, 1 hold, 2 sell; per US-listed share"
+    for as_of, value, low, high in (("2026-11-03", 57.95, 55.9, 60.0),
+                                    ("2026-12-17", 43.16, 24.377475, 55.9)):
+        _estimate(conn, "GSK", "PriceTarget", "12M", value, "nasdaq", as_of, low, high, note)
+    conn.commit()
+    gsk = _by(cv.build(path, today=TODAY))["GSK"]
+    target = gsk["street"]["price_target"]
+    assert (target["value"], target["low"], target["high"]) == (51.28, 48.75, 55.9)
+    assert target["ratings"] == {"buy": 0, "hold": 1, "sell": 2}
+    moved = next(r for r in gsk["detail"]["revisions"] if r["metric"] == "PriceTarget")
+    assert (moved["first_value"], moved["value"], moved["revisions"]) == (57.95, 51.28, 1)
+
+    # A newer mean nothing on file proves is no target, and not the older one in its place.
+    _estimate(conn, "GSK", "PriceTarget", "12M", 44.0, "nasdaq", "2026-12-18", 25.0004, 55.9,
+              note)
+    conn.commit()
+    conn.close()
+    gsk = _by(cv.build(path, today=TODAY))["GSK"]
+    assert gsk["street"]["price_target"] is None and gsk["na"].get("street.price_target")
+    assert not [r for r in gsk["detail"]["revisions"] if r["metric"] == "PriceTarget"]
+
+
 def test_cache_never_stores_an_incomplete_body(valuation_db, tmp_path, monkeypatch):
     database = tmp_path / "copy.db"
     shutil.copy(valuation_db, database)

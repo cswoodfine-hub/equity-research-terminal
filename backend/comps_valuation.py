@@ -417,6 +417,7 @@ class _Universe:
                 GROUP BY entity_key""")}
 
     def _consensus(self):
+        self.read_target = consensus.target_reader(self.conn)
         self.consensus: dict = {}
         first = None
         for r in self.conn.execute(
@@ -1349,9 +1350,11 @@ def _record(u: _Universe, co: dict, stage: dict) -> tuple:
 
     # --- street -------------------------------------------------------------------------
     stage["name"] = "street"
-    target_rows = cons.get(("PriceTarget", "12M", "nasdaq")) or []
-    if target_rows and not consensus.target_usable(t, target_rows[-1]["as_of"]):
-        target_rows = []                  # a mean of mixed units (data/target_mixed_units.csv)
+    target_rows = [u.read_target(t, r)
+                   for r in cons.get(("PriceTarget", "12M", "nasdaq")) or []]
+    if target_rows and target_rows[-1] is None:
+        target_rows = []                  # the newest mean mixes share units (consensus.py)
+    target_rows = [r for r in target_rows if r is not None]
     street: dict = {"price_target": None,
                     "consensus_checked_at": (u.lineage.get(t, {}).get("consensus_nasdaq")
                                              or {}).get("live")}

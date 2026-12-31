@@ -2,6 +2,28 @@
 
 28 December 2026. The study behind `backend/readout_moves.py` and `data/readout_moves.csv`.
 
+## Correction, 31 December 2026
+
+The market caps of Structure's four rows were three times too high. Its US-listed share is three
+ordinary shares, and the count they were worked out from is of ordinary shares. The register now
+holds $2,744mm, $1,594mm, $2,097mm and $3,261mm. The other companies in it whose US share is not
+one ordinary share were checked and are right.
+
+The method is unchanged. On the corrected register its own test reads a little lower than the
+figures below, which are left as they were written:
+
+| 2021 to 2026 | As written below | Corrected |
+| --- | --- | --- |
+| Inside the 80% range, all 584 | 77.9% | 77.6% |
+| Inside the 80% range, under $25bn | 80.0% | 79.5% |
+| Middle width of a range, under $25bn | 83 points | 82 points |
+| Widening of a pass range, under $25bn | 1.27 | 1.26 |
+
+The average errors, the misses by third, the 75% at covered companies and the column for $25bn and
+over are the same as printed. The 9.6% was not worked out again. The largest change to a range on
+the calendar is Structure's own: a miss in Phase 3 goes from between -82% and +4% to between -91%
+and +6%.
+
 ## The finding
 
 The figure the terminal showed for a readout was the change in its own value a share when the odds
