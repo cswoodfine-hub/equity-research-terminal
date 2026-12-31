@@ -756,13 +756,21 @@ def china(page: dict) -> tuple:
     return facts[0], " ".join(facts[1:3])
 
 
+def _of_them(links: list) -> str:
+    """What these rows make of their medicines, to go before the names, or nothing where they
+    make both halves. A plant can make one of a medicine's several active ingredients."""
+    half = _half({l["step"] for l in links})
+    if half == "active ingredient" and any(l.get("part") for l in links):
+        return f"at least one {half} of "
+    return f"the {half} of " if half else ""
+
+
 def _there(page: dict, sites: list) -> str:
     """Its plants and suppliers in China, and whether one is known to supply the US."""
     name, read = page["name"], page["china"]
     if len(sites) == 1 and sites[0]["group"] == "contract":
-        half = _half({l["step"] for l in sites[0]["links"] if l["mine"] and l["counted"]})
-        made = (f", which makes {f'the {half} of ' if half else ''}{_and(read['made'])}"
-                if read["made"] else "")
+        done = _of_them([l for l in sites[0]["links"] if l["mine"] and l["counted"]])
+        made = f", which makes {done}{_and(read['made'])}" if read["made"] else ""
         return f"One {name} supplier is in China: {sites[0]['operator']}{made}."
     whole = sum(1 for s in page["sites"] if s["built"])
     some = len(sites) < whole
@@ -771,10 +779,10 @@ def _there(page: dict, sites: list) -> str:
             f"Every {name} plant on file is in China")
     sold = read["to_us"]
     if sold:
-        half = _half({l["step"] for s in sites for l in s["links"]
-                      if l["mine"] and l["counted"] and {"US", "World"} & set(l["market"])})
-        return (f"{lead}, and {f'the {half}' if half else 'part or all'} of {_and(sold)}, sold in "
-                "the US, is made there.")
+        done = _of_them([l for s in sites for l in s["links"]
+                         if l["mine"] and l["counted"] and {"US", "World"} & set(l["market"])])
+        return (f"{lead}, and {done or 'part or all of '}{_and(sold)}, sold in the US, is made "
+                "there.")
     return f"{lead}, {'not' if len(sites) == 1 else 'none'} known to supply the US."
 
 

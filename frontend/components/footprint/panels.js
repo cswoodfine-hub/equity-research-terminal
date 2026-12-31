@@ -418,13 +418,7 @@ export const runBy = (x) =>
  * medicine's several active ingredients. */
 function fewest(m) {
   const word = (x) => SHORT[x.step].toLowerCase().replace("finished ", "");
-  const thin = [
-    ...new Set(
-      m.by
-        .filter((x) => x.at.length === 1 && !core.unsaid(x.job))
-        .map((x) => (x.job === x.step ? "" : "an ") + word(x)),
-    ),
-  ];
+  const thin = [...new Set(m.by.filter((x) => x.at.length === 1 && !core.unsaid(x.job)).map(word))];
   return m.verdict === "one" && thin.length
     ? `1 for ${thin.length === 1 ? thin[0] : `${thin.length} steps`}`
     : m.verdict === "more"

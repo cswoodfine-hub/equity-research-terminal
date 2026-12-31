@@ -775,6 +775,10 @@ def test_a_supplier_in_china_is_said_to_make_what_it_makes():
         "Pylarify.")
     site["links"].append({**made, "step": "fill"})
     assert words._there(page, [site]).endswith("Asymchem, which makes Pylarify.")
+    # One of a medicine's several active ingredients is never called the active ingredient of it.
+    site["links"] = [made, {**made, "part": {"names": ["emtricitabine"], "of": 3}}]
+    assert words._there(page, [site]).endswith(
+        "Asymchem, which makes at least one active ingredient of Pylarify.")
 
 
 def test_a_medicine_made_in_china_is_told_by_the_part_made_there(page):
